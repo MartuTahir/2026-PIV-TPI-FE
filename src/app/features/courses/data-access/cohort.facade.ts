@@ -2,6 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { PAGE_SIZE, persistedPageSize, readPersistedPageSize } from '../../../core/pagination';
 import { TokenStoreService } from '../../../core/services/token-store.service';
 import {
   CloneCourseCohortRequest,
@@ -40,7 +41,7 @@ export class CohortFacade {
   readonly page = signal<number>(0);
 
   /** Maximum number of cohort items per page. */
-  readonly pageSize = signal<number>(10);
+  readonly pageSize = persistedPageSize(PAGE_SIZE.cards);
 
   /**
    * Reactive HTTP resource querying cohorts for the authenticated professor.
@@ -180,7 +181,7 @@ export class CohortFacade {
   reset(tab: CohortStatus | 'ALL' = 'ACTIVE', pageSize = 10): void {
     this.selectedTab.set(tab);
     this.page.set(0);
-    this.pageSize.set(pageSize);
+    this.pageSize.set(readPersistedPageSize(pageSize));
     this.reload();
   }
 

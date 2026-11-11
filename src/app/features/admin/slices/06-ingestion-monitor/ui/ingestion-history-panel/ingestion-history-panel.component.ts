@@ -34,6 +34,7 @@ import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { RegionalFormatService } from '../../../../../../core/format';
+import { PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { eventScope, IngestedEvent } from '../../data-access/ingestion-event.model';
@@ -45,7 +46,6 @@ import {
 import { eventLabel, sourceLabel } from '../../data-access/ingestion-labels';
 import {
   INGESTION_PAGE_SIZE,
-  INGESTION_PAGE_SIZES,
   IngestionHistoryFilters,
   IngestionPeriodKey,
   IngestionSearch,
@@ -244,7 +244,7 @@ export class IngestionHistoryPanelComponent {
   readonly hasPage = computed(() => this.lastPage() !== undefined);
   readonly reloadFailed = computed(() => this.hasPage() && Boolean(this.resource.error()));
   readonly total = computed(() => this.lastPage()?.totalElements ?? 0);
-  readonly pageSizes = [...INGESTION_PAGE_SIZES];
+  readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   readonly sourceOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();

@@ -4,6 +4,7 @@ import { ApplicationRef, type Provider, signal, type WritableSignal } from '@ang
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -32,6 +33,7 @@ import type {
 import { anonymousAlias } from '../../domain/anonymous-alias';
 import { ExportService } from '../../../../core/services/export.service';
 import { exportFileName, RankingPageComponent } from './ranking-page.component';
+import { RankingPodium3dComponent } from '../../ui/ranking-podium-3d/ranking-podium-3d.component';
 
 const QUIET_MY_COURSES = {
   provide: HttpGenericService,
@@ -210,6 +212,116 @@ function isOwnRow(tr: Element | null | undefined): boolean {
 }
 
 describe('RankingPageComponent', () => {
+  describe('relative 3D podium', () => {
+    function render(
+      list: RankingRow[],
+      me: RankingRow | null,
+      visibility: 'FULL' | 'COMPACT' = 'FULL',
+    ) {
+      signedInRole = 'STUDENT';
+      const views = new BehaviorSubject<StudentRankingView>({
+        role: 'STUDENT',
+        visibility,
+        me,
+        list,
+        top3: [],
+        bottom3: [],
+        cutoffs: null,
+        totalEnrolled: 100,
+      });
+      TestBed.configureTestingModule({
+        imports: [RankingPageComponent],
+        providers: [
+          provideSystemSettingsTesting(),
+          provideRouter([]),
+          provideSpanishI18n(),
+          IN_COURSE,
+          ...signedIn(),
+          {
+            provide: RankingDataPort,
+            useValue: {
+              getRanking: () => views,
+              getCurrentLives: () => of(3),
+              getAccount: () => of(null),
+            },
+          },
+          {
+            provide: BadgesDataPort,
+            useValue: { getStudentBadges: () => of({ earned: [], pending: [] }) },
+          },
+        ],
+      });
+      const fixture = TestBed.createComponent(RankingPageComponent);
+      fixture.detectChanges();
+      const stage = fixture.debugElement.query(By.directive(RankingPodium3dComponent))
+        .componentInstance as RankingPodium3dComponent;
+      const positions = () =>
+        ['silver', 'gold', 'bronze'].map(
+          tier => stage.steps().find(step => step.tier === tier)?.position ?? null,
+        );
+      return { fixture, stage, positions, views };
+    }
+
+    it.each([
+      { places: [86, 87, 88], own: 1, expected: [87, 86, 88] },
+      { places: [1, 2, 3], own: 0, expected: [2, 1, 3] },
+      { places: [1, 2, 3], own: 1, expected: [2, 1, 3] },
+      { places: [98, 99, 100], own: 1, expected: [99, 98, 100] },
+      { places: [98, 99, 100], own: 2, expected: [100, 99, null] },
+      { places: [1], own: 0, expected: [null, 1, null] },
+      { places: [1, 2], own: 0, expected: [2, 1, null] },
+      { places: [1, 2], own: 1, expected: [2, 1, null] },
+      { places: [85, 87, 87, 90], own: 2, expected: [87, 87, 90] },
+    ])(
+      'places $places around student $own without changing global ranks',
+      ({ places, own, expected }) => {
+        const list = places.map((place, i) =>
+          row(place, { studentId: `student-${i}`, lastName: `Student ${i}` }),
+        );
+        const { stage, positions } = render(list, list[own]);
+        expect(positions()).toEqual(expected);
+        expect(stage.steps().filter(step => step.isMe)).toHaveLength(1);
+        expect(
+          new Set(
+            stage
+              .steps()
+              .filter(step => step.label)
+              .map(step => step.label),
+          ).size,
+        ).toBe(stage.steps().filter(step => step.label).length);
+      },
+    );
+
+    it('keeps the classic podium separate and opens the relative occupant detail', () => {
+      const list = Array.from({ length: 100 }, (_, i) => row(i + 1));
+      const { fixture, stage, positions } = render(list, list[86]);
+      expect(positions()).toEqual([87, 86, 88]);
+      const page = fixture.componentInstance as unknown as {
+        podium(): { position: number | null }[];
+        selected(): RankingRow | null;
+      };
+      expect(page.podium().map(step => step.position)).toEqual([1, 2, 3]);
+      stage.stepOpened.emit('silver');
+      fixture.detectChanges();
+      expect(page.selected()?.studentId).toBe(list[86].studentId);
+    });
+
+    it('replaces occupants and score values when the ranking reloads', () => {
+      const list = [row(86), row(87), row(88)];
+      const { fixture, stage, positions, views } = render(list, list[1], 'COMPACT');
+      const next = [row(4, { avgScore: 90 }), row(5, { avgScore: 80 })];
+      views.next({ ...views.value, list: next, me: next[1], rankingOrder: 'SCORE' });
+      fixture.detectChanges();
+      expect(positions()).toEqual([5, 4, null]);
+      expect(stage.steps().find(step => step.isMe)).toMatchObject({ value: 80, metric: 'score' });
+    });
+
+    it('falls back to the general podium when the own row is absent', () => {
+      const { positions } = render([row(1), row(2), row(3)], null);
+      expect(positions()).toEqual([2, 1, 3]);
+    });
+  });
+
   it('shows staff names, the cutoff marks and the status of each row', () => {
     const rows = Array.from({ length: 10 }, (_, i) =>
       row(
@@ -571,7 +683,7 @@ describe('RankingPageComponent', () => {
       expect(table?.querySelectorAll(DATA_ROWS)).toHaveLength(3);
     });
 
-    it('shows the page-size selector in the complete view even with fewer than ten students', () => {
+    it('shows the page-size selector in the complete view even with fewer than twenty students', () => {
       const me = row(2);
       const el = student({
         me,
@@ -583,8 +695,8 @@ describe('RankingPageComponent', () => {
       const size = pager?.querySelector<HTMLSelectElement>('select.tpi-pager-size');
 
       expect(pager).not.toBeNull();
-      expect([...size!.options].map(option => option.value)).toEqual(['10', '20', '50', '100']);
-      expect(size?.value).toBe('10');
+      expect([...size!.options].map(option => option.value)).toEqual(['20', '50', '100']);
+      expect(size?.value).toBe('20');
     });
 
     it('shows more classmates when the student selects a larger page size', () => {
@@ -595,11 +707,11 @@ describe('RankingPageComponent', () => {
         el.querySelectorAll(`generic-table.student-table ${DATA_ROWS}`).length;
       const size = el.querySelector<HTMLSelectElement>('.pagination select.tpi-pager-size');
 
-      expect(visibleRows()).toBe(10);
-      size!.value = '20';
+      expect(visibleRows()).toBe(20);
+      size!.value = '50';
       size!.dispatchEvent(new Event('change'));
       TestBed.inject(ApplicationRef).tick();
-      expect(visibleRows()).toBe(20);
+      expect(visibleRows()).toBe(25);
     });
 
     it('tones the candidates, the rows at risk and the own row, with a hidden word for each', () => {
@@ -1264,11 +1376,11 @@ describe('RankingPageComponent', () => {
     expect(el.querySelector('.zones-off')?.textContent).toContain('menos de 10 inscriptos');
   });
 
-  it('paginates by 10 rows', () => {
-    const rows = Array.from({ length: 12 }, (_, i) => row(i + 1));
-    const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 12 });
+  it('paginates by 20 rows', () => {
+    const rows = Array.from({ length: 25 }, (_, i) => row(i + 1));
+    const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 25 });
 
-    expect(el.querySelectorAll('tbody tr:not(.cut):not(:has(.cut-rule))').length).toBe(10);
+    expect(el.querySelectorAll('tbody tr:not(.cut):not(:has(.cut-rule))').length).toBe(20);
   });
 
   it('shows one spinner, announced once, while the ranking loads', () => {
@@ -2098,7 +2210,7 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
       queryParams: { group: null },
       queryParamsHandling: 'merge',
     });
-    expect(bodyRows()).toBe(10);
+    expect(bodyRows()).toBe(20);
   });
 
   it('ignores a group that is not of the course and shows the whole course', () => {
@@ -2117,25 +2229,25 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
       ...el.querySelectorAll(`generic-table.staff-table ${DATA_ROWS}`),
     ];
 
-    expect(rows()).toHaveLength(10);
+    expect(rows()).toHaveLength(20);
     expect(cellText(rows()[0].querySelector('td'))).toBe('1');
     expect(el.querySelector('generic-table.staff-table generic-pagination')).toBeNull();
     const size = el.querySelector<HTMLSelectElement>('.pagination select.tpi-pager-size');
-    expect([...size!.options].map(option => option.value)).toEqual(['10', '20', '50', '100']);
-
-    size!.value = '20';
-    size!.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
-    expect(rows()).toHaveLength(20);
-    expect(internals(fixture.componentInstance).page()).toBe(0);
+    expect([...size!.options].map(option => option.value)).toEqual(['20', '50', '100']);
 
     internals(fixture.componentInstance).page.set(1);
     fixture.detectChanges();
     expect(rows()).toHaveLength(5);
     expect(cellText(rows()[0].querySelector('td'))).toBe('21');
+
+    size!.value = '50';
+    size!.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(rows()).toHaveLength(25);
+    expect(internals(fixture.componentInstance).page()).toBe(0);
   });
 
-  it('keeps the staff pager visible with fewer than ten students', () => {
+  it('keeps the staff pager visible with fewer than twenty students', () => {
     const el = create(staffOf(3));
     expect(el.querySelector('generic-table.staff-table generic-pagination')).toBeNull();
     expect(el.querySelector('.pagination generic-pagination')).not.toBeNull();

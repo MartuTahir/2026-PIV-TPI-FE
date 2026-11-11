@@ -34,6 +34,7 @@ import {
 import { RegionalFormatService } from '../../../../core/format';
 import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -121,8 +122,6 @@ function averageProgress(group: ScopeGroup): number | null {
   return Math.round(done.reduce((sum, value) => sum + value, 0) / done.length);
 }
 
-/** Rows of the history per page: the teachers dislike scrolling. */
-const PAGE_SIZES = [5, 10, 20];
 /** While a run is going, the history asks again this often. */
 const REFRESH_MS = 10_000;
 /** How many refreshes a just launched run may take to show up in the history. */
@@ -176,8 +175,8 @@ export class LaunchCalibrationPageComponent {
   private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
 
   protected readonly help = CALIBRATION_HELP;
-  protected readonly pageSizes = PAGE_SIZES;
-  readonly pageSize = signal(PAGE_SIZES[0]);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
+  readonly pageSize = persistedPageSize(PAGE_SIZE.list);
   protected readonly newCasesAvailable = AUTHORING_SERVER_SUPPORT.newCases;
   readonly scopeId = this.scope.id;
   readonly canLaunch = this.scope.canLaunch;

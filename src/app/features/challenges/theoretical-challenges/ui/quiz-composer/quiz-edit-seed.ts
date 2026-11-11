@@ -33,6 +33,8 @@ export interface QuizEditSeed {
   selections: BankSelection[];
   navigation: NavigationMode;
   randomOrder: boolean;
+  /** Whether the student sees the correction when finished; absent in the content means `true`. */
+  showCorrection: boolean;
   /**
    * How many questions each student gets, when the quiz is exactly the draw the composer authors
    * (one rule over every question); null otherwise. The composer then edits it as the draw switch.
@@ -66,6 +68,7 @@ export function quizEditSeed(content: TeacherContent): QuizEditSeed {
     })),
     navigation: content.navigation ?? 'FREE',
     randomOrder: content.shuffleQuestions ?? false,
+    showCorrection: content.showCorrection ?? true,
     drawCount: editableDrawCount(
       content.drawRules,
       content.questions.map(question => question.drawRule),

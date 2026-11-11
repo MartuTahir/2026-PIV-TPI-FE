@@ -11,6 +11,7 @@ import {
 
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../../core/pagination';
 import { RetestBatch } from '../../data-access/challenge-retest.models';
 
 /**
@@ -29,7 +30,9 @@ import { RetestBatch } from '../../data-access/challenge-retest.models';
       [columns]="columns()"
       [rows]="rows()"
       rowKey="id"
-      [pageSize]="10"
+      [(pageSize)]="pageSize"
+      [pageSizeOptions]="pageSizeOptions"
+      allowCustomPageSize
       [caption]="'challengeRetest.batches.caption' | t"
       [emptyMessage]="'challengeRetest.batches.caption' | t"
     >
@@ -56,6 +59,9 @@ import { RetestBatch } from '../../data-access/challenge-retest.models';
   `,
 })
 export class RetestBatchesComponent {
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
+
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
 

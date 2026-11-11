@@ -18,6 +18,7 @@ import { GenericDisclosure, GenericIconName } from '@2026-p4-fe/ui';
       [open]="open()"
       (openChange)="open.set($event)"
     >
+      <ng-content select="[disclosureActions]" disclosureActions />
       <ng-content />
     </generic-disclosure>
   `,

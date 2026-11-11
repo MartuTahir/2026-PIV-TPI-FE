@@ -30,11 +30,16 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
+import { parsePageSize } from '../../../../../../core/pagination';
 import { MultiSelectDropdownComponent } from '../../../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
 import type { MultiSelectOption } from '../../../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.models';
 import { createLinkedDateRange, todayIsoDate } from '../../../../utils/date-range.util';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error-state.component';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../../../core/utils/persisted-view-mode.util';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { CsvColumn, ExportService } from '../../../../../../core/services/export.service';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
@@ -92,6 +97,8 @@ export const PEOPLE_SEARCH_DEBOUNCE_MS = 300;
 
 /** Fewest characters the people search asks for: one letter matches half the directory. */
 const PEOPLE_SEARCH_MIN_CHARS = 2;
+
+export const USERS_AUDIT_VIEW_KEY = 'tpi.adminAudit.users.viewMode';
 
 /**
  * Users and access tab of the audit screen: the history users-service keeps of accounts, the
@@ -169,7 +176,12 @@ export class UsersAuditPanelComponent {
   private readonly exportError = signal<unknown>(null);
 
   /** Whether the page shows as a table or as cards. */
-  readonly view = signal<ViewMode>('list');
+  readonly view = signal<ViewMode>(readPersistedViewMode(USERS_AUDIT_VIEW_KEY, 'list'));
+
+  protected setView(mode: ViewMode): void {
+    this.view.set(mode);
+    persistViewMode(USERS_AUDIT_VIEW_KEY, mode);
+  }
 
   /** Rows per page the ADMIN picked; users-service pages by number, so changing it starts over. */
   readonly pageSize = signal(USERS_AUDIT_PAGE_SIZE);
@@ -254,6 +266,24 @@ export class UsersAuditPanelComponent {
     customRangeErrorParams(this.rangeError(), this.reportLimits()),
   );
 
+  /** Data identity excludes the page and order, so those loads keep the sorted header mounted. */
+  private readonly dataScope = computed(() => ({
+    scope: this.scope(),
+    kinds: this.kinds(),
+    period: this.period(),
+    from: this.customFrom(),
+    to: this.customTo(),
+    actor: this.actorId(),
+    account: this.accountId(),
+    pageSize: this.pageSize(),
+  }));
+
+  /** Unspecified means newest first; reset when a view or filter rebuilds the header. */
+  readonly sort = linkedSignal<unknown, string | undefined>({
+    source: () => ({ data: this.dataScope(), view: this.view(), search: this.search() }),
+    computation: () => undefined,
+  });
+
   /** The request of the tab; none while the custom range is invalid, so nothing wrong is asked. */
   readonly query = computed<UserAuditQuery | undefined>(() => {
     if (this.rangeError() !== '') {
@@ -270,6 +300,7 @@ export class UsersAuditPanelComponent {
       pageSize: this.pageSize(),
       actor: this.actorId(),
       account: this.accountId(),
+      sort: this.sort(),
     };
   });
 
@@ -278,10 +309,10 @@ export class UsersAuditPanelComponent {
   /**
    * The last page read for the query on screen. A failed refresh leaves the resource in error,
    * where it holds no value; this keeps the rows already read so the failure can show inline above
-   * them. A new query drops it: the rows of another filter must never sit under this one.
+   * them. New filters drop it; a page or sort keeps it so the header retains its direction.
    */
-  private readonly lastPage = linkedSignal<UserAuditQuery | undefined, UserAuditPage | undefined>({
-    source: () => this.query(),
+  private readonly lastPage = linkedSignal<unknown, UserAuditPage | undefined>({
+    source: this.dataScope,
     computation: () => undefined,
   });
 
@@ -422,6 +453,12 @@ export class UsersAuditPanelComponent {
     });
   });
 
+  /** Requests whole-history ordering and starts on the first page, closing any open detail. */
+  setSort(sort: string): void {
+    this.sort.set(sort);
+    this.restart();
+  }
+
   /** A new filter starts from the first page and closes the open detail. */
   setKinds(kinds: string[]): void {
     this.kinds.set(kinds);
@@ -523,7 +560,7 @@ export class UsersAuditPanelComponent {
 
   /** Changes the rows per page and goes back to the first page: the old page number has no meaning. */
   setPageSize(size: number): void {
-    if (!AUDIT_PAGE_SIZE_OPTIONS.includes(size) || size === this.pageSize()) {
+    if (parsePageSize(size, 0) === 0 || size === this.pageSize()) {
       return;
     }
     this.openRowId.set(null);

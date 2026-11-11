@@ -173,8 +173,8 @@ export interface FilteredMovement {
 
 /**
  * The transactions a filter shows. A filter of orders keeps those of its origin; the one of items
- * keeps those that moved an item and shows only the item, not the coins it cost: the row says
- * where it came from. The others show every transaction whole.
+ * keeps those that moved an item. Every filter shows each transaction whole, the item and the
+ * coins it cost, so a row never hides part of what moved.
  */
 export function applyFilter(
   transactions: readonly StaffMovement[],
@@ -185,8 +185,7 @@ export function applyFilter(
   return transactions.flatMap(movement => {
     const parts = staffMovementParts(movement);
     if (filter === 'items') {
-      const items = parts.filter(part => part.resource === 'items');
-      return items.length ? [{ movement, amounts: items }] : [];
+      return parts.some(part => part.resource === 'items') ? [{ movement, amounts: parts }] : [];
     }
     const mapChest = filter === 'chest' && movement.movementType === 'CHEST_REWARD_CREDIT';
     if (origin && !mapChest && staffOrigin(movement, chestOrders) !== origin) return [];

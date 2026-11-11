@@ -41,7 +41,6 @@ import { ChestStudentService } from '../../data-access/chest-student.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { chestErrorMessage, marketErrorMessage } from '../../data-access/market-api-error';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
-import { marketPageSizeOptions } from '../../data-access/market-page-size';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { injectStudentMarketLink } from '../../data-access/student-market-link';
 import { ChestSpinRound } from '../../ui/chest-roulette/chest-roulette.component';
@@ -49,9 +48,12 @@ import { ChestsViewComponent } from '../../ui/chests-view/chests-view.component'
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
-
-/** Chests per page of the picker; the student can choose more. */
-const PAGE_SIZE = 6;
+import {
+  PAGE_SIZE,
+  PAGE_SIZE_OPTIONS,
+  parsePageSize,
+  persistedPageSize,
+} from '../../../../core/pagination';
 
 /** Query parameter naming the open chest, so the way back and the browser back close it. */
 export const CHEST_QUERY_PARAM = 'chest';
@@ -166,6 +168,7 @@ export const CHEST_COINS_CREDIT_LATE_MS = 15000;
                 [page]="page()"
                 [pageSize]="pageSize()"
                 [pageSizeOptions]="pageSizeOptions"
+                allowCustomPageSize
                 [total]="totalChests()"
                 [noun]="'marketplace.chests.student.noun' | t"
                 [showingLabel]="'common.pagination.showing' | t"
@@ -211,9 +214,10 @@ export class CourseChestsStudentPageComponent {
   private readonly wallet = computed(() => this.headerData.walletOf(this.courseId()));
   protected readonly balance = computed(() => this.wallet()?.available ?? 0);
 
-  protected readonly pageSizeOptions = marketPageSizeOptions(PAGE_SIZE);
+  /** The picker is a cards grid: the shared cards options. */
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.cards;
   /** Chests per page, as the student chose it. */
-  protected readonly pageSize = signal(PAGE_SIZE);
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.cards);
   protected readonly page = signal(0);
 
   protected readonly totalChests = computed(() => this.chestsResource.value()?.length ?? 0);
@@ -556,8 +560,9 @@ export class CourseChestsStudentPageComponent {
   }
 
   setPageSize(size: number): void {
-    if (!this.pageSizeOptions.includes(size)) return;
-    this.pageSize.set(size);
+    const valid = parsePageSize(size, this.pageSize());
+    if (valid === this.pageSize()) return;
+    this.pageSize.set(valid);
     this.page.set(0);
   }
 

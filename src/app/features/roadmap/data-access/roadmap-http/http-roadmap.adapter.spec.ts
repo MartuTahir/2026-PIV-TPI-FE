@@ -736,8 +736,47 @@ describe('HttpRoadmapAdapter', () => {
     });
 
     expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-2/ai');
-    expect(httpService.lastBody).toEqual({ usesAi: true });
+    expect(httpService.lastBody).toEqual({ usesAi: true, aiMode: null, agentLevel: null });
     expect(usesAi).toBe(true);
+  });
+
+  it('sends the contract 02 bodies of PATCH /nodes/{id}/ai', () => {
+    const bodies: unknown[] = [];
+    httpService.patchHandler = (endpoint: string, body: unknown): Observable<never> => {
+      void endpoint;
+      bodies.push(body);
+      const parsed = body as Record<string, unknown>;
+      return of(
+        wrap({
+          id: 'n-2',
+          type: 'CONTENT',
+          name: 'Lectura',
+          sortOrder: 1,
+          mandatory: true,
+          usesAi: parsed['usesAi'],
+          aiMode: parsed['aiMode'],
+          agentLevel: parsed['agentLevel'],
+        }) as never,
+      ) as unknown as Observable<never>;
+    };
+
+    adapter.updateAiUsage('c-1', 'n-2', true, { aiMode: 'TUTOR', agentLevel: null }).subscribe();
+    adapter
+      .updateAiUsage('c-1', 'n-2', true, { aiMode: 'AGENT', agentLevel: 'ASSISTED' })
+      .subscribe();
+    adapter
+      .updateAiUsage('c-1', 'n-2', false, { aiMode: 'AGENT', agentLevel: 'AGENTIC' })
+      .subscribe();
+    let inherited: unknown;
+    adapter.updateAiUsage('c-1', 'n-2', null).subscribe(activity => (inherited = activity.usesAi));
+
+    expect(bodies).toEqual([
+      { usesAi: true, aiMode: 'TUTOR', agentLevel: null },
+      { usesAi: true, aiMode: 'AGENT', agentLevel: 'ASSISTED' },
+      { usesAi: false, aiMode: null, agentLevel: null },
+      { usesAi: null, aiMode: null, agentLevel: null },
+    ]);
+    expect(inherited).toBeUndefined();
   });
 
   it('lists files and links as materials for each roadmap unit, including roadmap-owned units', () => {

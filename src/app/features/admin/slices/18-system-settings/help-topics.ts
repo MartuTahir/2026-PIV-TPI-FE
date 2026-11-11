@@ -16,7 +16,8 @@ export const SYSTEM_SETTINGS_HELP_TOPICS: Readonly<
     | 'reportPeriod'
     | 'gitLink'
     | 'organizationGit'
-    | 'trustedDevices',
+    | 'trustedDevices'
+    | 'viewMode',
     HelpTopic
   >
 > = {
@@ -77,5 +78,11 @@ export const SYSTEM_SETTINGS_HELP_TOPICS: Readonly<
       'admin.settings.help.gitLink.step3',
     ],
     staffKey: 'admin.settings.help.gitLink.staff',
+  },
+  viewMode: {
+    id: 'viewMode',
+    titleKey: 'admin.settings.help.viewMode.title',
+    stepKeys: ['admin.settings.help.viewMode.step1', 'admin.settings.help.viewMode.step2'],
+    staffKey: 'admin.settings.help.viewMode.staff',
   },
 };

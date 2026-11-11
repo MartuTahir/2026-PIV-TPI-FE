@@ -30,6 +30,14 @@ const FLAG_LABEL_KEYS: Readonly<Record<string, string>> = {
   LINEAR_AUTHORSHIP: 'linearAuthorship',
   FIRST_RUN_SUCCESS: 'firstRunSuccess',
   RETURN_THEN_BURST: 'returnThenBurst',
+  COPILOT_CUSTOMIZATION_IN_WORKSPACE: 'assistantCustomization',
+  ASSISTANT_CUSTOMIZATION_IN_WORKSPACE: 'assistantCustomization',
+  DELEGATED_STATEMENT: 'delegatedStatement',
+  AI_REQUEST_UNRECOGNIZED_CLIENT: 'aiRequestUnrecognizedClient',
+  AGENT_REVERT_THEN_PASTE: 'agentRevertThenPaste',
+  LATE_AGENT_COMPLETION: 'lateAgentCompletion',
+  AGENT_TEST_LOOP: 'agentTestLoop',
+  SHARED_PROMPT: 'sharedPrompt',
 };
 
 /**
@@ -187,8 +195,8 @@ export class EvidenceFlagsPanelComponent {
    * @returns the text to show
    */
   label(code: string): string {
-    const key = Object.hasOwn(FLAG_LABEL_KEYS, code) ? FLAG_LABEL_KEYS[code] : undefined;
-    return evidenceText(this.i18n, `evidencePanel.flags.labels.${key ?? 'unknown'}`);
+    if (!Object.hasOwn(FLAG_LABEL_KEYS, code)) return code;
+    return evidenceText(this.i18n, `evidencePanel.flags.labels.${FLAG_LABEL_KEYS[code]}`);
   }
 
   severity(code: string): string {

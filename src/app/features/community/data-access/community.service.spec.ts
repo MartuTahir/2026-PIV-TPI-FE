@@ -430,10 +430,60 @@ describe('CommunityService', () => {
       '/community/posts/p-1/answers',
       {
         contentMarkdown: mockAnswer.contentMarkdown,
+        contentFormat: 'MARKDOWN',
       },
       { context: ANY_CONTEXT },
     );
     expect(result).toEqual(mockAnswer);
+  });
+
+  it('sends the format an answer is written in', () => {
+    httpMock.post.mockReturnValue(of({ id: 'a-2' }));
+
+    service.createAnswer('p-1', '<p>hola</p>', 'HTML').subscribe();
+
+    expect(httpMock.post).toHaveBeenCalledWith(
+      '/community/posts/p-1/answers',
+      { contentMarkdown: '<p>hola</p>', contentFormat: 'HTML' },
+      { context: ANY_CONTEXT },
+    );
+  });
+
+  it('sends the format of a post on creation and on edit', () => {
+    httpMock.post.mockReturnValue(of({ id: 'p-9' }));
+    httpMock.patch.mockReturnValue(of({ id: 'p-9' }));
+    const request = {
+      title: 'Una tabla',
+      contentMarkdown: '<table></table>',
+      contentFormat: 'HTML' as const,
+      tags: ['java'],
+      postType: 'QUESTION' as const,
+    };
+
+    service.createPost('f-1', request).subscribe();
+    service.updatePost('p-9', { contentMarkdown: '<p>x</p>', contentFormat: 'HTML' }).subscribe();
+
+    expect(httpMock.post.mock.calls[0][1]).toEqual(request);
+    expect(httpMock.patch.mock.calls[0][1]).toEqual({
+      contentMarkdown: '<p>x</p>',
+      contentFormat: 'HTML',
+    });
+  });
+
+  it('keeps the format the backend sends on a thread, null when the body is masked', () => {
+    const detail: Partial<PostDetail> = {
+      id: 'p-1',
+      contentMarkdown: null,
+      contentFormat: null,
+      answers: [{ id: 'a-1', contentMarkdown: '<p>x</p>', contentFormat: 'HTML' } as ThreadAnswer],
+    };
+    httpMock.get.mockReturnValue(of(detail));
+
+    let result: PostDetail | undefined;
+    service.getPostThread('p-1').subscribe(res => (result = res));
+
+    expect(result?.contentFormat).toBeNull();
+    expect(result?.answers[0].contentFormat).toBe('HTML');
   });
 
   it('accepts an answer and returns updated post detail', () => {
@@ -827,7 +877,8 @@ describe('CommunityService', () => {
       expect(result).toEqual(createdComment);
       const [url, body, options] = httpMock.post.mock.calls[0] as MutationCall;
       expect(url).toBe('/community/posts/p-1/comments');
-      expect(body).toEqual({ contentText: 'Buen punto' });
+      // Comments are written in Markdown now; the backend keeps the older ones as TEXT
+      expect(body).toEqual({ contentText: 'Buen punto', contentFormat: 'MARKDOWN' });
       // The composer shows the failure inline, so the global toast must not fire as well
       expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
     });
@@ -841,7 +892,7 @@ describe('CommunityService', () => {
       expect(result?.answerId).toBe('a-1');
       const [url, body, options] = httpMock.post.mock.calls[0] as MutationCall;
       expect(url).toBe('/community/answers/a-1/comments');
-      expect(body).toEqual({ contentText: 'Gracias' });
+      expect(body).toEqual({ contentText: 'Gracias', contentFormat: 'MARKDOWN' });
       expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
     });
 

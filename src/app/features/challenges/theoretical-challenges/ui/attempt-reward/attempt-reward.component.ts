@@ -3,16 +3,14 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { GenericIcon, GenericItemIcon, GenericProgress } from '@2026-p4-fe/ui';
 
 import {
-  ABSORB_FAILURE_EFFECT,
   AttemptItemsView,
-  ConsumedItem,
   LifeOutcome,
   lifeOutcomeWithItems,
 } from '../../data-access/attempt-summary';
 import { ResultSummaryComponent } from '../../../practical-review/ui/result-summary/result-summary.component';
 import { MotorExperienceBreakdown } from '../../../practical-review/data-access/attempt-feedback.models';
 import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
-import { ITEM_RECAP_KINDS } from '../../../data-access/node-feedback.service';
+import { ItemRow, itemRowsOf } from '../../data-access/item-rows';
 import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
@@ -54,14 +52,6 @@ interface RewardView {
    * waiting, so the line says they could not be confirmed instead of "not confirmed yet".
    */
   coinsUnconfirmed: boolean;
-}
-
-/** One consumed item, with the key of the sentence that says what it did. */
-interface ItemRow {
-  item: ConsumedItem;
-  /** The name to translate when the inventory gives none: the one of its effect. */
-  nameKey: string;
-  hintKey: string;
 }
 
 /**
@@ -740,23 +730,9 @@ export class AttemptRewardComponent {
   }
 
   /** The consumed items, each with its name to fall back on and the sentence of what it did. */
-  readonly itemRows = computed<ItemRow[]>(() => {
-    const shielded = this.view()?.lifeOutcome === 'shielded';
-    return (this.items()?.consumed ?? []).map(item => ({
-      item,
-      nameKey: Object.hasOwn(ITEM_RECAP_KINDS, item.effect)
-        ? `challengeItemRecap.itemNames.${item.effect}`
-        : 'challengeItemRecap.itemUsed',
-      hintKey:
-        shielded && item.effect === ABSORB_FAILURE_EFFECT
-          ? 'attemptResult.reward.lives.shielded'
-          : item.remainingUses === 0
-            ? 'attemptResult.reward.items.consumed'
-            : item.remainingUses !== null && item.maxCharges !== null
-              ? 'attemptResult.reward.items.charge'
-              : 'attemptResult.reward.items.used',
-    }));
-  });
+  readonly itemRows = computed<ItemRow[]>(() =>
+    itemRowsOf(this.items()?.consumed ?? [], this.view()?.lifeOutcome === 'shielded'),
+  );
 
   /**
    * Formats a gain with its sign, e.g. "+50".

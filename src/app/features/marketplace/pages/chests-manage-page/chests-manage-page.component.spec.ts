@@ -138,13 +138,13 @@ describe('ChestsManagePageComponent', () => {
   it('keeps every server result and pagination available next to the server search', () => {
     mockChestsResource.value.set({
       ...MOCK_PAGE,
-      page: { size: 6, totalElements: 8, totalPages: 2, number: 0 },
+      page: { size: 12, totalElements: 13, totalPages: 2, number: 0 },
     });
     fixture.detectChanges();
 
     expect(host().textContent).toContain('Cofre Novato');
     expect(host().textContent).toContain('Cofre Maestro');
-    expect(host().textContent).toContain('8 cofres');
+    expect(host().textContent).toContain('13 cofres');
     expect(host().querySelector('generic-search-field')).toBeTruthy();
     expect(host().querySelector('generic-pagination')).toBeTruthy();
   });
@@ -158,80 +158,19 @@ describe('ChestsManagePageComponent', () => {
     }
     const page = fixture.componentInstance;
     const paging = page as unknown as Paging;
-    expect(paging.pageSizeOptions()).toEqual([6, 12, 24]);
+    expect(paging.pageSizeOptions()).toEqual([12, 24, 48]);
+    expect(paging.pageSize()).toBe(12);
     page.page.set(2);
 
-    paging.setPageSize(12);
-    expect(paging.pageSize()).toBe(12);
+    paging.setPageSize(24);
+    expect(paging.pageSize()).toBe(24);
     expect(page.page()).toBe(0);
 
     paging.onViewModeChange('list');
-    expect(paging.pageSize()).toBe(8);
-    paging.onViewModeChange('cards');
-    expect(paging.pageSize()).toBe(12);
-  });
-
-  describe('cards grid columns', () => {
-    const callbacks = new Map<Element, () => void>();
-    beforeEach(() => {
-      callbacks.clear();
-      vi.stubGlobal(
-        'ResizeObserver',
-        class {
-          constructor(private readonly callback: ResizeObserverCallback) {}
-          observe(target: Element): void {
-            callbacks.set(target, () => this.callback([], this));
-          }
-          disconnect(): void {
-            callbacks.clear();
-          }
-          unobserve(target: Element): void {
-            callbacks.delete(target);
-          }
-        },
-      );
-    });
-    afterEach(() => vi.unstubAllGlobals());
-
-    /** Resizes the page: 20rem tracks and 1rem gaps, so 1328px is four columns and 1327px three. */
-    function resize(width: number): void {
-      const element = host();
-      Object.defineProperty(element, 'clientWidth', { configurable: true, value: width });
-      element.style.setProperty('--space-4', '1rem');
-      element.style.fontSize = '16px';
-      callbacks.get(element)?.();
-      fixture.detectChanges();
-    }
-
-    it('pages whole rows of the grid and follows the columns when the window is resized', async () => {
-      interface Paging {
-        pageSizeOptions(): number[];
-        pageSize(): number;
-        setPageSize(size: number): void;
-      }
-      fixture = TestBed.createComponent(ChestsManagePageComponent);
-      fixture.componentRef.setInput('courseId', 'C1');
-      fixture.detectChanges();
-      await fixture.whenStable();
-      const page = fixture.componentInstance;
-      const paging = page as unknown as Paging;
-
-      resize(1328);
-      expect(paging.pageSizeOptions()).toEqual([8, 16, 32]);
-      expect(paging.pageSize()).toBe(8);
-
-      page.page.set(2);
-      paging.setPageSize(16);
-      expect(paging.pageSize()).toBe(16);
-      expect(page.page()).toBe(0);
-
-      page.page.set(1);
-      resize(1327);
-      expect(paging.pageSizeOptions()).toEqual([6, 12, 24]);
-      // The pick is the second option, whatever the columns are.
-      expect(paging.pageSize()).toBe(12);
-      expect(page.page()).toBe(0);
-    });
+    expect(paging.pageSizeOptions()).toEqual([10, 20, 50]);
+    expect(paging.pageSize()).toBe(10);
+    paging.setPageSize(20);
+    expect(paging.pageSize()).toBe(20);
   });
 
   it('shows empty state when no chests match filter', () => {

@@ -163,3 +163,12 @@ generic-select {
   gap: 0.5rem;
   margin-bottom: 0.75rem;
 }
+
+/* "Quitar respuesta" sits on its own line under the options, flush with their left edge.
+   The ghost button's 12px side padding is cancelled so its text lines up with the options. */
+.clear-answer {
+  display: flex;
+  width: fit-content;
+  margin-top: var(--space-4);
+  margin-inline-start: -0.75rem;
+}

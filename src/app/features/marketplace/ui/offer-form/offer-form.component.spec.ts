@@ -183,6 +183,34 @@ describe('OfferFormComponent', () => {
       expect(component.durationMinutes()).toBe('');
     });
 
+    it('seeds a boost without template scope with tpi-market defaults: all challenges, usable in exams', () => {
+      component.usableInExams.set(false);
+
+      pickTemplate(component, 'tpl-boost-xp');
+
+      expect(component.applicableChallenges()).toBe('ALL');
+      expect(component.usableInExams()).toBe(true);
+    });
+
+    it('seeds a boost with the scope and exam flag of its template', () => {
+      fixture.componentRef.setInput('templates', [
+        {
+          ...BOOST_COINS_TEMPLATE,
+          defaultConfiguration: {
+            ...BOOST_COINS_TEMPLATE.defaultConfiguration,
+            applicableChallenges: 'PRACTICAL_ONLY',
+            usableInExams: false,
+          },
+        },
+      ]);
+      fixture.detectChanges();
+
+      pickTemplate(component, 'tpl-boost-coins');
+
+      expect(component.applicableChallenges()).toBe('PRACTICAL_ONLY');
+      expect(component.usableInExams()).toBe(false);
+    });
+
     it('never leaves the literal "null" in a field, whichever template is picked', () => {
       for (const template of ALL_TEMPLATES) {
         pickTemplate(component, template.templateId);
@@ -227,6 +255,7 @@ describe('OfferFormComponent', () => {
     it('requires multiplier, boostMode, and mode-specific fields for BOOST_XP', () => {
       fillCommonFields();
       component.itemType.set('BOOST_XP');
+      component.applicableChallenges.set('ALL');
       component.multiplier.set('1.5');
       component.boostMode.set('TTL');
 
@@ -237,9 +266,25 @@ describe('OfferFormComponent', () => {
       expect(component.isValid()).toBe(true);
     });
 
+    it('requires where a boost applies, like a shield', () => {
+      fillCommonFields();
+      component.itemType.set('BOOST_XP');
+      component.multiplier.set('1.5');
+      component.boostMode.set('TTL');
+      component.durationMinutes.set('120');
+
+      expect(component.applicableChallengesRawError()).not.toBe('');
+      expect(component.isValid()).toBe(false);
+
+      component.applicableChallenges.set('THEORETICAL_ONLY');
+
+      expect(component.isValid()).toBe(true);
+    });
+
     it('requires attempts and consumptionRule for a PER_EXAM boost', () => {
       fillCommonFields();
       component.itemType.set('BOOST_COINS');
+      component.applicableChallenges.set('ALL');
       component.multiplier.set('2');
       component.boostMode.set('PER_EXAM');
 
@@ -586,6 +631,8 @@ describe('OfferFormComponent', () => {
       component.boostMode.set('PER_EXAM');
       component.attempts.set('3');
       component.consumptionRule.set('CONSUME_ON_PASS_ONLY');
+      component.applicableChallenges.set('PRACTICAL_ONLY');
+      component.usableInExams.set(false);
 
       const config = component.buildConfiguration();
 
@@ -596,7 +643,41 @@ describe('OfferFormComponent', () => {
         durationMinutes: undefined,
         attempts: 3,
         consumptionRule: 'CONSUME_ON_PASS_ONLY',
+        applicableChallenges: 'PRACTICAL_ONLY',
+        usableInExams: false,
       });
+    });
+
+    it('loads and shows the scope and exam setting of an existing boost offer', () => {
+      fixture.componentRef.setInput('mode', 'edit');
+      fixture.componentRef.setInput('initialValue', {
+        id: 8,
+        courseId: 'COURSE_PROG4_2026',
+        templateId: 'tpl-boost-xp',
+        itemType: 'BOOST_XP',
+        customName: 'Elixir',
+        coinPrice: 400,
+        unitsSold: 0,
+        icon: { shape: 1, variant: 'default' },
+        active: true,
+        configuration: {
+          itemType: 'BOOST_XP',
+          multiplier: 1.5,
+          boostMode: 'TTL',
+          durationMinutes: 120,
+          applicableChallenges: 'PRACTICAL_ONLY',
+          usableInExams: false,
+        },
+      } satisfies CourseCatalogManageOffer);
+      fixture.detectChanges();
+      component.goToStep('mechanics');
+      fixture.detectChanges();
+
+      const summary =
+        (fixture.nativeElement as HTMLElement).querySelector('dl.summary')?.textContent ?? '';
+      expect(component.applicableChallenges()).toBe('PRACTICAL_ONLY');
+      expect(summary).toContain('Solo prácticos');
+      expect(summary).toContain('No se permite en exámenes');
     });
 
     it('builds a LIFE configuration', () => {
@@ -1055,6 +1136,17 @@ describe('OfferFormComponent', () => {
       expect(text()).toContain('Qué pasa en el juego cuando el alumno la usa.');
       expect(text()).toContain('Fallos que absorbe');
       expect(text()).toContain('Dónde aplica');
+    });
+
+    it('shows the shield scope selector and exam switch for a boost too', () => {
+      pickType('tpl-boost-coins');
+      component.customName.set('Imán');
+      component.customDescription.set('Duplica monedas');
+      component.goToStep('mechanics');
+      fixture.detectChanges();
+
+      expect(text()).toContain('Dónde aplica');
+      expect(text()).toContain('¿Se puede usar en exámenes?');
     });
 
     it('shows the empty preview until a type is chosen, then the storefront card', () => {

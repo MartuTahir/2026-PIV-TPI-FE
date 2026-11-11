@@ -5,23 +5,18 @@ import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
 import {
-  GLOBAL_PET_ENDPOINT,
-  PET_KINDS,
-  petFromResponse,
-} from '../../../../features/challenges/theoretical-challenges/data-access/student-pet';
-import {
   MODULAR_CONFIG_KEY,
   readModularConfig,
 } from '../../../../features/harbor/data-access/avatar-config';
 import { AuthService } from '../../../auth/auth.service';
 import { HttpGenericService } from '../../../http/http-generic.service';
 import { MeResponse } from '../../../models/auth.model';
+import { STUDENT_PET_ENDPOINT } from '../../../roadmap/student-pet.contract';
 import { TokenStoreService } from '../../../services/token-store.service';
 import {
   HelpMascotSourceService,
   LOCAL_PET_STORAGE_KEY,
-  STUDENT_PET_ENDPOINT,
-  normalizeStudentPet,
+  helpMascotFromStudentPet,
   readLocalStudentPet,
 } from './help-mascot-source.service';
 
@@ -44,42 +39,46 @@ const PROFESSOR_ME: MeResponse = {
   role: 'PROFESSOR',
 };
 
-describe('normalizeStudentPet', () => {
+describe('helpMascotFromStudentPet', () => {
   it('normalizes uppercase pet names from the 20-pet catalog to lowercase', () => {
-    expect(normalizeStudentPet({ pet: 'FOX', color: null })).toEqual({ kind: 'fox' });
-    expect(normalizeStudentPet({ pet: 'OWL', color: null })).toEqual({ kind: 'owl' });
-    expect(normalizeStudentPet({ pet: 'ROBOT_V2', color: null })).toEqual({ kind: 'robot_v2' });
-    expect(normalizeStudentPet({ pet: 'DEMON_WALK', color: null })).toEqual({ kind: 'demon_walk' });
+    expect(helpMascotFromStudentPet({ pet: 'FOX', color: null })).toEqual({ kind: 'fox' });
+    expect(helpMascotFromStudentPet({ pet: 'OWL', color: null })).toEqual({ kind: 'owl' });
+    expect(helpMascotFromStudentPet({ pet: 'ROBOT_V2', color: null })).toEqual({
+      kind: 'robot_v2',
+    });
+    expect(helpMascotFromStudentPet({ pet: 'DEMON_WALK', color: null })).toEqual({
+      kind: 'demon_walk',
+    });
   });
 
   it('normalizes color variants A and B for CHICKEN and ROBOT', () => {
-    expect(normalizeStudentPet({ pet: 'CHICKEN', color: 'A' })).toEqual({
+    expect(helpMascotFromStudentPet({ pet: 'CHICKEN', color: 'A' })).toEqual({
       kind: 'chicken',
       variant: 'A',
     });
-    expect(normalizeStudentPet({ pet: 'CHICKEN', color: 'B' })).toEqual({
+    expect(helpMascotFromStudentPet({ pet: 'CHICKEN', color: 'B' })).toEqual({
       kind: 'chicken',
       variant: 'B',
     });
-    expect(normalizeStudentPet({ pet: 'CHICKEN', color: null })).toEqual({
+    expect(helpMascotFromStudentPet({ pet: 'CHICKEN', color: null })).toEqual({
       kind: 'chicken',
       variant: 'A',
     });
-    expect(normalizeStudentPet({ pet: 'ROBOT', color: 'B' })).toEqual({
+    expect(helpMascotFromStudentPet({ pet: 'ROBOT', color: 'B' })).toEqual({
       kind: 'robot',
       variant: 'B',
     });
   });
 
   it('falls back to null for null, NONE, empty, or legacy pets outside the 20-pet catalog', () => {
-    expect(normalizeStudentPet(null)).toBeNull();
-    expect(normalizeStudentPet({ pet: null, color: null })).toBeNull();
-    expect(normalizeStudentPet({ pet: 'NONE', color: null })).toBeNull();
-    expect(normalizeStudentPet({ pet: '', color: null })).toBeNull();
-    expect(normalizeStudentPet({ pet: 'DOG', color: null })).toBeNull();
-    expect(normalizeStudentPet({ pet: 'FROG', color: null })).toBeNull();
-    expect(normalizeStudentPet({ pet: 'DRAGONFLY', color: null })).toBeNull();
-    expect(normalizeStudentPet({ pet: 'SALAMANDER', color: null })).toBeNull();
+    expect(helpMascotFromStudentPet(null)).toBeNull();
+    expect(helpMascotFromStudentPet({ pet: null, color: null })).toBeNull();
+    expect(helpMascotFromStudentPet({ pet: 'NONE', color: null })).toBeNull();
+    expect(helpMascotFromStudentPet({ pet: '', color: null })).toBeNull();
+    expect(helpMascotFromStudentPet({ pet: 'DOG', color: null })).toBeNull();
+    expect(helpMascotFromStudentPet({ pet: 'FROG', color: null })).toBeNull();
+    expect(helpMascotFromStudentPet({ pet: 'DRAGONFLY', color: null })).toBeNull();
+    expect(helpMascotFromStudentPet({ pet: 'SALAMANDER', color: null })).toBeNull();
   });
 });
 
@@ -522,29 +521,11 @@ describe('HelpMascotSourceService', () => {
   });
 });
 
-describe('contract shared with the other places that know the pet', () => {
+describe('Harbor local pet storage compatibility', () => {
   afterEach(() => localStorage.removeItem(MODULAR_CONFIG_KEY));
 
   it('reads the pet from the same storage key as the Harbor dock', () => {
     expect(LOCAL_PET_STORAGE_KEY).toBe(MODULAR_CONFIG_KEY);
-  });
-
-  it('asks the same endpoint as the pet of the challenges', () => {
-    expect(STUDENT_PET_ENDPOINT).toBe(GLOBAL_PET_ENDPOINT);
-  });
-
-  it('understands every pet of the challenges, with the same color, and the old UFO', () => {
-    for (const kind of PET_KINDS) {
-      for (const color of ['A', 'B', null]) {
-        const challenges = petFromResponse({ pet: kind, color });
-        const mascot = normalizeStudentPet({ pet: kind, color });
-
-        expect(mascot?.kind).toBe(challenges.kind.toLowerCase());
-        expect(mascot?.variant).toBe(challenges.color);
-      }
-    }
-    expect(normalizeStudentPet({ pet: 'UFO', color: null })).toEqual({ kind: 'ovni' });
-    expect(normalizeStudentPet({ pet: ' ufo ', color: null })).toEqual({ kind: 'ovni' });
   });
 
   it('reads a saved config like the Harbor config does', () => {

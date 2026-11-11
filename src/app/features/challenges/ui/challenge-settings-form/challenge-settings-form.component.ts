@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 
 import {
+  GenericCallout,
   GenericCard,
   GenericCheckbox,
   GenericInput,
@@ -30,6 +31,7 @@ import {
   SettingsContext,
   allowsSingleAttempt,
   hasCustomRetryOptions,
+  hidesResultsUntilClose,
   withoutRetryOptions,
 } from '../../types/challenge-settings';
 
@@ -70,7 +72,15 @@ const optionLabel = (list: GenericSelectOption[], value: string | null): string 
  */
 @Component({
   selector: 'app-challenge-settings-form',
-  imports: [TPipe, GenericCard, GenericInput, GenericSelect, GenericCheckbox, FieldHelpComponent],
+  imports: [
+    TPipe,
+    GenericCallout,
+    GenericCard,
+    GenericInput,
+    GenericSelect,
+    GenericCheckbox,
+    FieldHelpComponent,
+  ],
   templateUrl: './challenge-settings-form.component.html',
   styleUrl: './challenge-settings-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -80,6 +90,8 @@ export class ChallengeSettingsFormComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly settings = model<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
+  /** Whether the loaded version still hides results until the due date; the next save changes that. */
+  readonly resultsVisibilityRetired = computed(() => hidesResultsUntilClose(this.settings()));
   readonly disabled = input(false);
   /** Values of the basic fields that some options below depend on. */
   readonly context = input<SettingsContext>(EMPTY_SETTINGS_CONTEXT);

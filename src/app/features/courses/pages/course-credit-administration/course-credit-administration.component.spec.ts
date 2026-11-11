@@ -161,7 +161,7 @@ describe('CourseCreditAdministrationComponent', () => {
     const page = fixture.componentInstance;
     page.query.set('PEREZ');
     fixture.detectChanges();
-    expect(page.shownMatches()).toHaveLength(8);
+    expect(page.shownMatches()).toHaveLength(10);
     expect(page.matchCount()).toBe(12);
     page.toggle('s3', true);
     page.toggle('s7', true);
@@ -309,7 +309,7 @@ describe('CourseCreditAdministrationComponent', () => {
     await create();
     fixture.componentRef.setInput(
       'students',
-      Array.from({ length: 19 }, (_, i) => ({ id: String(i), name: 'Ana ' + i })),
+      Array.from({ length: 23 }, (_, i) => ({ id: String(i), name: 'Ana ' + i })),
     );
     fixture.detectChanges();
     const page = fixture.componentInstance;
@@ -319,8 +319,8 @@ describe('CourseCreditAdministrationComponent', () => {
     expect(nav?.getAttribute('aria-label')).toMatch(/^Paginación de /);
     page.matchPage.set(2);
     expect(page.shownMatches()).toHaveLength(3);
-    page.toggle('18', true);
-    expect(page.recipients()).toEqual(['18']);
+    page.toggle('22', true);
+    expect(page.recipients()).toEqual(['22']);
   });
   it('locks editing and retries the immutable pending payload after navigation', async () => {
     const pending: CourseCreditCommand = {

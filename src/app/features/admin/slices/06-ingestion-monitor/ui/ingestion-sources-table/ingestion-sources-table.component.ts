@@ -26,7 +26,12 @@ import {
 
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { formatRelativeTime, RegionalFormatService } from '../../../../../../core/format';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../../core/pagination';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../../../core/utils/persisted-view-mode.util';
 import {
   connectionKey,
   disabledReasonKey,
@@ -39,13 +44,11 @@ import {
 } from '../../data-access/ingestion-guidance';
 import { sourceLabel } from '../../data-access/ingestion-labels';
 import {
-  INGESTION_PAGE_SIZES,
   IngestionSourceOverview,
   IngestionSourceStatus,
 } from '../../data-access/ingestion-monitor.model';
 
-/** Sources per page when the admin chose none: every source the catalog knows fits in it. */
-const SOURCES_PAGE_SIZE = 10;
+export const INGESTION_SOURCES_VIEW_KEY = 'tpi.ingestionMonitor.sources.viewMode';
 
 /** Action of a source: open the failures or the received events filtered by it. */
 export type SourceAction = 'failures' | 'history';
@@ -114,10 +117,10 @@ export class IngestionSourcesTableComponent {
 
   readonly sourceAction = output<{ sourceTeam: string; action: SourceAction }>();
 
-  readonly view = signal<SourcesView>('list');
+  readonly view = signal<SourcesView>(readPersistedViewMode(INGESTION_SOURCES_VIEW_KEY, 'list'));
   /** Rows per page chosen in the pager. */
-  readonly pageSize = signal(SOURCES_PAGE_SIZE);
-  readonly pageSizes = [...INGESTION_PAGE_SIZES];
+  readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   /** Zero-based page; another sort or page size starts over. */
   readonly page = linkedSignal({
     source: () => [this.sort(), this.pageSize()],
@@ -235,7 +238,7 @@ export class IngestionSourcesTableComponent {
   }
 
   protected setPageSize(size: number): void {
-    this.pageSize.set(size || SOURCES_PAGE_SIZE);
+    this.pageSize.set(size || PAGE_SIZE.dense);
   }
 
   /** The line under a state: why it is off, why nothing arrives, or what the state means. */
@@ -255,6 +258,7 @@ export class IngestionSourcesTableComponent {
 
   protected setView(mode: SourcesView): void {
     this.view.set(mode);
+    persistViewMode(INGESTION_SOURCES_VIEW_KEY, mode);
   }
 
   protected run(sourceTeam: string, action: string): void {

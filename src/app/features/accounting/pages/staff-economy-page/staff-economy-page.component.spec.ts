@@ -382,7 +382,7 @@ describe('StaffEconomyPageComponent', () => {
     await answer(backend);
     host().querySelector<HTMLButtonElement>('button.more')?.click();
     await settle();
-    host().querySelector<HTMLButtonElement>('.student-action button')?.click();
+    host().querySelector<HTMLButtonElement>('button.student-action')?.click();
     await settle();
     // The student has more transactions than one read takes: the read stops at the most pages,
     // asked a few at a time, so it takes more than one round of answers.
@@ -408,7 +408,7 @@ describe('StaffEconomyPageComponent', () => {
     await answer(backend);
     host().querySelector<HTMLButtonElement>('button.more')?.click();
     await settle();
-    host().querySelector<HTMLButtonElement>('.student-action button')?.click();
+    host().querySelector<HTMLButtonElement>('button.student-action')?.click();
     await settle();
 
     const asked = http.match(
@@ -1139,7 +1139,9 @@ describe('StaffEconomyPageComponent credit adjustment', () => {
       set(value: { id: string; name: string; studentNumber: string | null }): void;
     };
     adjustHistoryStudent(): void;
+    openAdjust(): void;
     adjustOpen(): boolean;
+    adjustLocked(): boolean;
     adjustPreselected(): readonly string[];
     adjustStudents(): readonly { userId: string }[];
   }
@@ -1216,13 +1218,17 @@ describe('StaffEconomyPageComponent credit adjustment', () => {
     expect(page().canAdjust()).toBe(false);
   });
 
-  it('goes from the history of a student to the adjustment, with that student picked', async () => {
+  it('goes from the history of a student to the adjustment, for that student only', async () => {
     await answerPolicy();
     page().historyStudent.set({ id: 's1', name: 'Ana Real', studentNumber: null });
     page().adjustHistoryStudent();
     expect(page().historyStudent()).toBeNull();
     expect(page().adjustOpen()).toBe(true);
     expect(page().adjustPreselected()).toEqual(['s1']);
+    expect(page().adjustLocked()).toBe(true);
+
+    page().openAdjust();
+    expect(page().adjustLocked()).toBe(false);
   });
 
   it('confirms with the label of the concept', async () => {
@@ -1280,8 +1286,7 @@ describe('StaffEconomyPageComponent credit adjustment', () => {
         concepts: [CONCEPT],
       });
     await settle();
-    page().historyStudent.set({ id: 's1', name: 'Ana Real', studentNumber: null });
-    page().adjustHistoryStudent();
+    page().openAdjust();
     await settle();
     for (const request of http.match(
       candidate =>

@@ -207,24 +207,24 @@ export function auctionFormErrors(value: AuctionFormValue, step: number): Auctio
 function lotOf(value: AuctionFormValue): AuctionLaunchLot {
   const name = value.name.trim();
   const description = value.description.trim();
+  // Shields and boosts share where they apply and whether they work in exams.
+  const scope = { applicableChallenges: value.applies, usableInExams: value.usableInExams };
   const configuration =
     value.itemType === 'SHIELD'
-      ? {
-          charges: numberOf(value.charges) ?? 1,
-          applicableChallenges: value.applies,
-          usableInExams: value.usableInExams,
-        }
+      ? { charges: numberOf(value.charges) ?? 1, ...scope }
       : value.boostMode === 'TTL'
         ? {
             multiplier: numberOf(value.multiplier) ?? undefined,
             boostMode: 'TTL' as const,
             durationMinutes: numberOf(value.boostDuration) ?? undefined,
+            ...scope,
           }
         : {
             multiplier: numberOf(value.multiplier) ?? undefined,
             boostMode: 'PER_EXAM' as const,
             attempts: numberOf(value.attempts) ?? undefined,
             consumptionRule: value.consumption,
+            ...scope,
           };
   return {
     templateId: value.templateId,
