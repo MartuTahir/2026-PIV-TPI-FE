@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -315,6 +316,7 @@ const REPORT_STATUSES: readonly ReportStatus[] = ['PENDING', 'RESOLVED', 'DISMIS
   styleUrl: './moderation-page.component.css',
 })
 export class ModerationPageComponent {
+  private readonly document = inject(DOCUMENT);
   private readonly community = inject(CommunityService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
@@ -329,6 +331,8 @@ export class ModerationPageComponent {
   protected readonly auditStore = inject(ModerationAuditStore);
 
   private readonly route = inject(ActivatedRoute);
+  /** Whether the last page visibility state was hidden, so we reload only on a return. */
+  private wasHidden = this.document.visibilityState === 'hidden';
 
   /** Tab asked for, by the user or by `?tab=`; it only shows when the caller may see it. */
   private readonly requestedTab = signal<ModerationTab>(
@@ -343,6 +347,18 @@ export class ModerationPageComponent {
 
   /** The tab row, only rendered when there is more than one section. */
   private readonly tabsRef = viewChild(GenericTabs);
+
+  /** Refresh the reports when the moderator returns; the list never polls in the background. */
+  private readonly refreshReportsOnReturn = (): void => {
+    if (this.document.visibilityState === 'hidden') {
+      this.wasHidden = true;
+      return;
+    }
+    if (this.document.visibilityState !== 'visible' || !this.wasHidden) return;
+    this.wasHidden = false;
+    if (this.activeTab() !== 'REPORTS' || !this.store.canManageReports()) return;
+    this.store.reload();
+  };
 
   /** Cohort the community access guard resolved (`courses/:cohortId/community/moderation`). */
   protected readonly cohortId = this.store.cohortId;
@@ -492,6 +508,10 @@ export class ModerationPageComponent {
   );
 
   constructor() {
+    this.document.addEventListener('visibilitychange', this.refreshReportsOnReturn);
+    inject(DestroyRef).onDestroy(() =>
+      this.document.removeEventListener('visibilitychange', this.refreshReportsOnReturn),
+    );
     effect(() => {
       this.i18n.lang();
       this.applyPageTitle();
