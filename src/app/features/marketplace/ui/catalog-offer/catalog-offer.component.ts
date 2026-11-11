@@ -26,7 +26,7 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
 import { ItemIcon3dComponent, MARKET_ART_3D } from '../item-icon-3d/item-icon-3d.component';
 import { ItemArtComponent } from '../item-art/item-art.component';
 
-/** Shape and tone of the status next to its text, so the state is not told by colour alone. */
+/** Tone of the status badge. Color is paired with the visible text of the state. */
 const STATUS_MARKERS: Readonly<Record<OfferPublicationState, { readonly tone: Tone }>> = {
   ACTIVE: { tone: 'success' },
   INACTIVE: { tone: 'neutral' },

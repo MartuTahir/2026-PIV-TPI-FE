@@ -307,7 +307,9 @@ describe('CourseChestsStudentPageComponent', () => {
       expect(back?.getAttribute('href')).toContain('/chests');
       expect(back?.getAttribute('href')).not.toContain('chest=');
       expect(root().querySelector('.page-title')).toBeNull();
-      expect(root().querySelector('h2.tpi-sr-only')?.textContent).toContain('Cofre Novato');
+      expect(root().querySelector('generic-title.tpi-sr-only')?.textContent).toContain(
+        'Cofre Novato',
+      );
       expect(root().querySelector('.open-view .open-head')).toBeNull();
     });
 
@@ -352,6 +354,38 @@ describe('CourseChestsStudentPageComponent', () => {
       fixture.detectChanges();
       expect(back?.classList.contains('waiting')).toBe(false);
       expect(back?.hasAttribute('inert')).toBe(false);
+    });
+
+    it('restores the chest parameter in the address if the browser navigates back while busy', async () => {
+      const router = TestBed.inject(Router);
+      component.selectChest(mockChests[0]);
+      await fixture.whenStable();
+      expect(router.url).toContain(`chest=${mockChests[0].chestId}`);
+
+      // While the roulette spins / chest is busy
+      component.purchasing.set(true);
+      fixture.detectChanges();
+
+      // Browser back is pressed, dropping ?chest=
+      await router.navigateByUrl('/');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      // Chest stays open because it is busy
+      expect(component.selected()?.chestId).toBe(mockChests[0].chestId);
+      // And the address was restored with replaceUrl so ?chest= remains in the URL
+      expect(router.url).toContain(`chest=${mockChests[0].chestId}`);
+
+      // Once busy ends, navigating back closes the chest
+      component.purchasing.set(false);
+      fixture.detectChanges();
+
+      await router.navigateByUrl('/');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(component.selected()).toBeNull();
+      expect(root().querySelector('.picker-view')).toBeTruthy();
     });
   });
 

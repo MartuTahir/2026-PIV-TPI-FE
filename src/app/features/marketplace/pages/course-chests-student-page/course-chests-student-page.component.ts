@@ -10,6 +10,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { map } from 'rxjs';
@@ -23,12 +24,12 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PageComponent } from '../../../../core/layout/page/page.component';
 import { WalletFlightService } from '../../../../core/layout/wallet-flight/wallet-flight.service';
 import { scrollPageToTop } from '../../../../core/utils/scroll-to-top';
 import { generateUuidV4 } from '../../../../core/utils/secure-random-uuid';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
-import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import {
   ChestStudentPrize,
   ChestStudentView,
@@ -85,7 +86,6 @@ export const CHEST_COINS_CREDIT_LATE_MS = 15000;
   selector: 'app-course-chests-student-page',
   host: { 'data-market-viewport': '' },
   imports: [
-    BackLinkComponent,
     ChestsViewComponent,
     ErrorStateComponent,
     GenericEmptyState,
@@ -93,6 +93,8 @@ export const CHEST_COINS_CREDIT_LATE_MS = 15000;
     GenericSkeleton,
     MarketHeaderComponent,
     HelpHintComponent,
+    NgTemplateOutlet,
+    PageComponent,
     TPipe,
   ],
   template: `
@@ -104,14 +106,17 @@ export const CHEST_COINS_CREDIT_LATE_MS = 15000;
 
     <section class="chests-page" [attr.aria-label]="'marketplace.chests.student.title' | t">
       @if (selected(); as chest) {
-        <!-- While a chest opens the way back keeps its place but cannot be used. -->
-        <app-back-link
-          [class.waiting]="isBusy()"
-          [attr.inert]="isBusy() ? '' : null"
-          [to]="chestsLink()"
-          [label]="'marketplace.chests.student.back' | t"
-        />
-        <h2 class="tpi-sr-only">{{ chest.name }}</h2>
+        <!-- An open chest is a detail screen: its name, with the way back to the chests above it. -->
+        <app-page
+          [title]="chest.name"
+          [titleLevel]="2"
+          titleHidden
+          [backLink]="chestsLink()"
+          [backLabel]="'marketplace.chests.student.back' | t"
+          [backWaiting]="isBusy()"
+        >
+          <ng-container [ngTemplateOutlet]="body" />
+        </app-page>
       } @else {
         <header class="page-head">
           <div class="head-text">
@@ -121,70 +126,74 @@ export const CHEST_COINS_CREDIT_LATE_MS = 15000;
             </div>
           </div>
         </header>
+
+        <ng-container [ngTemplateOutlet]="body" />
       }
 
-      @if (chestsResource.isLoading() && !chestsResource.hasValue()) {
-        <div class="loading-grid">
-          @for (_ of [1, 2, 3, 4, 5, 6]; track $index) {
-            <generic-skeleton height="260px" />
-          }
-        </div>
-      } @else if (chestsResource.error()) {
-        <app-error-state
-          [title]="'marketplace.chests.student.errorTitle' | t"
-          [description]="loadErrorMessage()"
-          (retry)="chestsResource.reload()"
-        />
-      } @else if (totalChests() === 0) {
-        <div class="empty">
-          <generic-empty-state
-            [title]="'marketplace.chests.student.emptyTitle' | t"
-            [description]="'marketplace.chests.student.emptyDescription' | t"
+      <ng-template #body>
+        @if (chestsResource.isLoading() && !chestsResource.hasValue()) {
+          <div class="loading-grid">
+            @for (_ of [1, 2, 3, 4, 5, 6]; track $index) {
+              <generic-skeleton height="260px" />
+            }
+          </div>
+        } @else if (chestsResource.error()) {
+          <app-error-state
+            [title]="'marketplace.chests.student.errorTitle' | t"
+            [description]="loadErrorMessage()"
+            (retry)="chestsResource.reload()"
           />
-        </div>
-      } @else {
-        <app-chests-view
-          [chests]="pageChests()"
-          [selected]="selected()"
-          [balance]="balance()"
-          [round]="round()"
-          [waiting]="purchasing() || tracking()"
-          [busy]="isBusy()"
-          [canOpen]="canOpen()"
-          [wonPrize]="wonPrize()"
-          [lifeNotCredited]="lifeNotCredited()"
-          [coinsCreditLate]="coinsCreditLate()"
-          [confirmedPending]="confirmedPendingPrize() !== null"
-          [announcement]="announcement()"
-          (chestSelected)="selectChest($event)"
-          (closed)="closeChest()"
-          (opened)="openChest($event)"
-          (prizeRetried)="retryLoadPrize()"
-          (stopped)="onRouletteStopped($event)"
-        >
-          @if (totalChests() > pageSizeOptions[0]) {
-            <div class="pagination-wrapper">
-              <generic-pagination
-                [page]="page()"
-                [pageSize]="pageSize()"
-                [pageSizeOptions]="pageSizeOptions"
-                allowCustomPageSize
-                [total]="totalChests()"
-                [noun]="'marketplace.chests.student.noun' | t"
-                [showingLabel]="'common.pagination.showing' | t"
-                [ofLabel]="'common.pagination.of' | t"
-                [pageSizeLabel]="'common.pagination.pageSize' | t"
-                [navLabel]="'common.pagination.nav' | t"
-                [previousLabel]="'common.pagination.previous' | t"
-                [nextLabel]="'common.pagination.next' | t"
-                [pageLabel]="'common.pagination.page' | t"
-                (pageChange)="onPageChange($event)"
-                (pageSizeChange)="setPageSize($event)"
-              />
-            </div>
-          }
-        </app-chests-view>
-      }
+        } @else if (totalChests() === 0) {
+          <div class="empty">
+            <generic-empty-state
+              [title]="'marketplace.chests.student.emptyTitle' | t"
+              [description]="'marketplace.chests.student.emptyDescription' | t"
+            />
+          </div>
+        } @else {
+          <app-chests-view
+            [chests]="pageChests()"
+            [selected]="selected()"
+            [balance]="balance()"
+            [round]="round()"
+            [waiting]="purchasing() || tracking()"
+            [busy]="isBusy()"
+            [canOpen]="canOpen()"
+            [wonPrize]="wonPrize()"
+            [lifeNotCredited]="lifeNotCredited()"
+            [coinsCreditLate]="coinsCreditLate()"
+            [confirmedPending]="confirmedPendingPrize() !== null"
+            [announcement]="announcement()"
+            (chestSelected)="selectChest($event)"
+            (closed)="closeChest()"
+            (opened)="openChest($event)"
+            (prizeRetried)="retryLoadPrize()"
+            (stopped)="onRouletteStopped($event)"
+          >
+            @if (totalChests() > pageSizeOptions[0]) {
+              <div class="pagination-wrapper">
+                <generic-pagination
+                  [page]="page()"
+                  [pageSize]="pageSize()"
+                  [pageSizeOptions]="pageSizeOptions"
+                  allowCustomPageSize
+                  [total]="totalChests()"
+                  [noun]="'marketplace.chests.student.noun' | t"
+                  [showingLabel]="'common.pagination.showing' | t"
+                  [ofLabel]="'common.pagination.of' | t"
+                  [pageSizeLabel]="'common.pagination.pageSize' | t"
+                  [navLabel]="'common.pagination.nav' | t"
+                  [previousLabel]="'common.pagination.previous' | t"
+                  [nextLabel]="'common.pagination.next' | t"
+                  [pageLabel]="'common.pagination.page' | t"
+                  (pageChange)="onPageChange($event)"
+                  (pageSizeChange)="setPageSize($event)"
+                />
+              </div>
+            }
+          </app-chests-view>
+        }
+      </ng-template>
     </section>
   `,
   styleUrl: './course-chests-student-page.component.css',
@@ -332,10 +341,23 @@ export class CourseChestsStudentPageComponent {
 
   /**
    * Opens the chest the address names, or closes the open one when the address drops it (the back
-   * link, the browser back). An opening in progress keeps its chest: the back link is hidden then.
+   * link, the browser back). An opening in progress keeps its chest: if the address dropped it (e.g.
+   * browser back pressed while busy), the query parameter is restored so the URL stays in sync.
    */
   private followAddress(id: number | null): void {
-    if (id === this.selectedChestId() || this.isBusy()) return;
+    if (id === this.selectedChestId()) return;
+    if (this.isBusy()) {
+      const selected = this.selectedChestId();
+      if (selected !== null) {
+        void this.router.navigate([], {
+          relativeTo: this.route,
+          queryParams: { [CHEST_QUERY_PARAM]: selected },
+          queryParamsHandling: 'merge',
+          replaceUrl: true,
+        });
+      }
+      return;
+    }
     this.showChest(id);
   }
 

@@ -17,11 +17,6 @@
   width: 100%;
 }
 
-/* While a chest opens, the way back keeps its place (the page does not jump) but is not there to use. */
-app-back-link.waiting {
-  visibility: hidden;
-}
-
 .page-head {
   display: flex;
   justify-content: space-between;

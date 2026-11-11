@@ -29,7 +29,7 @@ import {
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
+import { PageComponent } from '../../../../core/layout/page/page.component';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { auctionStage } from '../../data-access/auction-stage';
 import { goalClock } from '../../data-access/goal-clock';
@@ -72,7 +72,6 @@ const STUDENT = 'marketplace.goals.student';
   providers: [GoalContributionSubmissionService],
   imports: [
     AuctionTimeComponent,
-    BackLinkComponent,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -87,6 +86,7 @@ const STUDENT = 'marketplace.goals.student';
     GoalContributorsComponent,
     MarketBenefitComponent,
     MarketHeaderComponent,
+    PageComponent,
     TPipe,
   ],
   template: `
@@ -96,153 +96,159 @@ const STUDENT = 'marketplace.goals.student';
       [showInventory]="showInventory()"
     />
 
-    <div class="detail-page">
-      <app-back-link [to]="listLink()" [label]="'marketplace.goals.student.detail.back' | t" />
-      @if (goalResource.isLoading() && !goalResource.hasValue()) {
-        <div aria-busy="true">
-          <div class="loading" aria-hidden="true">
-            <generic-skeleton variant="card" />
-            <generic-skeleton variant="text" [lines]="6" />
+    <app-page
+      [title]="pageTitle()"
+      [titleLevel]="2"
+      titleHidden
+      [backLink]="listLink()"
+      [backLabel]="'marketplace.goals.student.detail.back' | t"
+    >
+      <div class="detail-page">
+        @if (goalResource.isLoading() && !goalResource.hasValue()) {
+          <div aria-busy="true">
+            <div class="loading" aria-hidden="true">
+              <generic-skeleton variant="card" />
+              <generic-skeleton variant="text" [lines]="6" />
+            </div>
           </div>
-        </div>
-        <p class="tpi-sr-only" role="status">
-          {{ 'marketplace.goals.student.loadingDetail' | t }}
-        </p>
-      } @else if (notFound()) {
-        <generic-empty-state
-          [title]="'marketplace.goals.student.notFoundTitle' | t"
-          [description]="'marketplace.goals.student.notFoundDescription' | t"
-        />
-      } @else if (errorMessage(); as message) {
-        <generic-callout
-          tone="danger"
-          [title]="'marketplace.goals.student.loadFailedDetailTitle' | t"
-        >
-          <p>{{ message }}</p>
-          <generic-button variant="ghost" size="sm" (click)="goalResource.reload()">
-            {{ 'marketplace.goals.student.retry' | t }}
-          </generic-button>
-        </generic-callout>
-      } @else if (goal(); as g) {
-        <h2 class="tpi-sr-only">{{ g.title }}</h2>
-
-        @if (reloadFailed()) {
+          <p class="tpi-sr-only" role="status">
+            {{ 'marketplace.goals.student.loadingDetail' | t }}
+          </p>
+        } @else if (notFound()) {
+          <generic-empty-state
+            [title]="'marketplace.goals.student.notFoundTitle' | t"
+            [description]="'marketplace.goals.student.notFoundDescription' | t"
+          />
+        } @else if (errorMessage(); as message) {
           <generic-callout
-            tone="warning"
-            density="compact"
-            [title]="'marketplace.goals.student.reloadFailedTitle' | t"
+            tone="danger"
+            [title]="'marketplace.goals.student.loadFailedDetailTitle' | t"
           >
-            <p>{{ 'marketplace.goals.student.reloadFailedDescription' | t }}</p>
+            <p>{{ message }}</p>
             <generic-button variant="ghost" size="sm" (click)="goalResource.reload()">
               {{ 'marketplace.goals.student.retry' | t }}
             </generic-button>
           </generic-callout>
-        }
-        @if (outcome(); as o) {
-          <generic-callout [tone]="o.tone" [title]="o.titleKey | t">
-            <p>{{ o.descriptionKey | t: o.params }}</p>
-          </generic-callout>
-        }
+        } @else if (goal(); as g) {
+          @if (reloadFailed()) {
+            <generic-callout
+              tone="warning"
+              density="compact"
+              [title]="'marketplace.goals.student.reloadFailedTitle' | t"
+            >
+              <p>{{ 'marketplace.goals.student.reloadFailedDescription' | t }}</p>
+              <generic-button variant="ghost" size="sm" (click)="goalResource.reload()">
+                {{ 'marketplace.goals.student.retry' | t }}
+              </generic-button>
+            </generic-callout>
+          }
+          @if (outcome(); as o) {
+            <generic-callout [tone]="o.tone" [title]="o.titleKey | t">
+              <p>{{ o.descriptionKey | t: o.params }}</p>
+            </generic-callout>
+          }
 
-        <div class="detail" [attr.data-stage]="stage()">
-          <div class="main-col">
-            <generic-card class="info-card" padding="md" customTopAccentColor="var(--sem)">
-              <div class="info-stack">
-                @if (benefit(); as b) {
-                  <div class="benefit-section">
-                    <app-market-benefit [benefit]="b" layout="detail" [use3d]="true" />
+          <div class="detail" [attr.data-stage]="stage()">
+            <div class="main-col">
+              <generic-card class="info-card" padding="md" customTopAccentColor="var(--sem)">
+                <div class="info-stack">
+                  @if (benefit(); as b) {
+                    <div class="benefit-section">
+                      <app-market-benefit [benefit]="b" layout="detail" [use3d]="true" />
+                    </div>
+                  }
+                  <div class="progress-head">
+                    <strong class="percent tpi-num">{{ g.progressPercent }}%</strong>
+                    <span class="amounts tpi-num">
+                      <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
+                      {{
+                        'marketplace.goals.student.card.compactProgress'
+                          | t
+                            : { confirmed: coins(g.confirmedAmount), target: coins(g.targetAmount) }
+                      }}
+                    </span>
                   </div>
-                }
-                <div class="progress-head">
-                  <strong class="percent tpi-num">{{ g.progressPercent }}%</strong>
-                  <span class="amounts tpi-num">
-                    <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
-                    {{
-                      'marketplace.goals.student.card.compactProgress'
-                        | t: { confirmed: coins(g.confirmedAmount), target: coins(g.targetAmount) }
-                    }}
-                  </span>
+                  <generic-progress
+                    tone="primary"
+                    [value]="g.progressPercent"
+                    [max]="100"
+                    [label]="'marketplace.goals.student.progressLabel' | t"
+                    [valueText]="progressValueText()"
+                  />
+                  <p class="remaining">{{ remainingLine() }}</p>
+                  <generic-data-list [items]="facts()" [columns]="2" />
                 </div>
-                <generic-progress
-                  tone="primary"
-                  [value]="g.progressPercent"
-                  [max]="100"
-                  [label]="'marketplace.goals.student.progressLabel' | t"
-                  [valueText]="progressValueText()"
-                />
-                <p class="remaining">{{ remainingLine() }}</p>
-                <generic-data-list [items]="facts()" [columns]="2" />
-              </div>
-            </generic-card>
+              </generic-card>
 
-            <generic-card class="people-card" padding="md">
-              <app-goal-contributors [count]="g.contributorsCount" [mine]="g.myContribution" />
-            </generic-card>
+              <generic-card class="people-card" padding="md">
+                <app-goal-contributors [count]="g.contributorsCount" [mine]="g.myContribution" />
+              </generic-card>
+            </div>
+
+            <div class="side-col">
+              <generic-card class="clock-card" padding="md" customTopAccentColor="var(--sem)" stack>
+                <app-auction-time
+                  variant="clock"
+                  [showStage]="true"
+                  [auction]="clock()"
+                  [now]="now()"
+                  endedKey="marketplace.goals.student.card.ended"
+                  elapsedKey="marketplace.goals.student.card.elapsedAria"
+                >
+                  <p class="span">{{ closesLine() }}</p>
+                </app-auction-time>
+              </generic-card>
+
+              <generic-card class="contribute-card" padding="md">
+                <section class="contribute" aria-labelledby="goal-contribute-title">
+                  <h3 id="goal-contribute-title" class="eyebrow">
+                    {{ 'marketplace.goals.student.contribute.title' | t }}
+                  </h3>
+                  @if (g.status === 'OPEN') {
+                    <dl class="tiles">
+                      <div class="tile">
+                        <dt>{{ 'marketplace.goals.student.contribute.missingTile' | t }}</dt>
+                        <dd class="tpi-num">
+                          <generic-item-icon kind="coin" [size]="14" aria-hidden="true" />
+                          {{ coins(missing()) }}
+                        </dd>
+                      </div>
+                      <div class="tile">
+                        <dt>{{ 'marketplace.goals.student.contribute.balanceTile' | t }}</dt>
+                        <dd class="tpi-num">
+                          <generic-item-icon kind="coin" [size]="14" aria-hidden="true" />
+                          {{ balanceText() }}
+                        </dd>
+                      </div>
+                    </dl>
+                  }
+                  <!-- Keep the form mounted while hidden so a dismissed error restores its draft. -->
+                  @if (contributionState(); as state) {
+                    <app-goal-contribution-status
+                      [state]="state"
+                      (retry)="retryContribution()"
+                      (refresh)="goalResource.reload()"
+                      (dismiss)="dismissContribution()"
+                    />
+                  }
+                  @if (g.status === 'OPEN') {
+                    <app-goal-contribution-form
+                      [goal]="g"
+                      [busy]="submission.busy()"
+                      [available]="available()"
+                      [hidden]="!!contributionState()"
+                      (contributeRequested)="askConfirmation($event)"
+                    />
+                  } @else {
+                    <p class="note">{{ 'marketplace.goals.student.contribute.closedNote' | t }}</p>
+                  }
+                </section>
+              </generic-card>
+            </div>
           </div>
-
-          <div class="side-col">
-            <generic-card class="clock-card" padding="md" customTopAccentColor="var(--sem)" stack>
-              <app-auction-time
-                variant="clock"
-                [showStage]="true"
-                [auction]="clock()"
-                [now]="now()"
-                endedKey="marketplace.goals.student.card.ended"
-                elapsedKey="marketplace.goals.student.card.elapsedAria"
-              >
-                <p class="span">{{ closesLine() }}</p>
-              </app-auction-time>
-            </generic-card>
-
-            <generic-card class="contribute-card" padding="md">
-              <section class="contribute" aria-labelledby="goal-contribute-title">
-                <h3 id="goal-contribute-title" class="eyebrow">
-                  {{ 'marketplace.goals.student.contribute.title' | t }}
-                </h3>
-                @if (g.status === 'OPEN') {
-                  <dl class="tiles">
-                    <div class="tile">
-                      <dt>{{ 'marketplace.goals.student.contribute.missingTile' | t }}</dt>
-                      <dd class="tpi-num">
-                        <generic-item-icon kind="coin" [size]="14" aria-hidden="true" />
-                        {{ coins(missing()) }}
-                      </dd>
-                    </div>
-                    <div class="tile">
-                      <dt>{{ 'marketplace.goals.student.contribute.balanceTile' | t }}</dt>
-                      <dd class="tpi-num">
-                        <generic-item-icon kind="coin" [size]="14" aria-hidden="true" />
-                        {{ balanceText() }}
-                      </dd>
-                    </div>
-                  </dl>
-                }
-                <!-- Keep the form mounted while hidden so a dismissed error restores its draft. -->
-                @if (contributionState(); as state) {
-                  <app-goal-contribution-status
-                    [state]="state"
-                    (retry)="retryContribution()"
-                    (refresh)="goalResource.reload()"
-                    (dismiss)="dismissContribution()"
-                  />
-                }
-                @if (g.status === 'OPEN') {
-                  <app-goal-contribution-form
-                    [goal]="g"
-                    [busy]="submission.busy()"
-                    [available]="available()"
-                    [hidden]="!!contributionState()"
-                    (contributeRequested)="askConfirmation($event)"
-                  />
-                } @else {
-                  <p class="note">{{ 'marketplace.goals.student.contribute.closedNote' | t }}</p>
-                }
-              </section>
-            </generic-card>
-          </div>
-        </div>
-      }
-    </div>
+        }
+      </div>
+    </app-page>
 
     @if (goal(); as g) {
       @if (pendingAmount(); as amount) {
@@ -296,6 +302,11 @@ export class GoalDetailStudentPageComponent {
   readonly goal = computed<GoalStudentView | undefined>(() =>
     this.goalResource.error() ? this.lastGoal() : this.goalResource.value(),
   );
+
+  protected readonly pageTitle = computed(() => {
+    this.i18n.lang();
+    return this.goal()?.title ?? this.i18n.t(`${STUDENT}.title`);
+  });
 
   readonly notFound = computed(() => {
     const err = this.goalResource.error();
