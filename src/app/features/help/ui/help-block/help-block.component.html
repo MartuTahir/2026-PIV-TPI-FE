@@ -52,6 +52,9 @@
           <p>{{ item.text }}</p>
         </generic-disclosure>
       }
+      @for (note of notes(); track $index) {
+        <p>{{ note.text }}</p>
+      }
       @if (limits().length) {
         <generic-callout tone="warning" [title]="'helpCenter.manual.limits' | t" [titleLevel]="3">
           @for (item of limits(); track $index) {

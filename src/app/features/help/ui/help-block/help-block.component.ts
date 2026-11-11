@@ -62,6 +62,8 @@ export class HelpBlockComponent {
 
   /** A message in guillemets is an error; the other labelled items are limits. */
   readonly errors = computed(() => this.items().filter(item => item.label?.startsWith('«')));
+  /** Advice with no message in front ("Si el logotipo no se acepta, revisá…"): shown as plain text. */
+  readonly notes = computed(() => this.items().filter(item => !item.label && item.text));
   readonly limits = computed(() =>
     this.items().filter(
       // i18n-exempt: label of the manual's own error list, matched against the server text

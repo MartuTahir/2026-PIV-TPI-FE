@@ -18,10 +18,9 @@ import {
   GenericCallout,
   GenericDataList,
   GenericEmptyState,
-  GenericFilterChips,
+  GenericFilter,
   GenericFilterGroup,
   GenericFilterSelection,
-  GenericBadge,
   GenericIcon,
   GenericSearchField,
   GenericSegmented,
@@ -62,7 +61,6 @@ import { HelpPreviewComponent } from '../../ui/help-preview/help-preview.compone
 
 /** Key of the category group in the filter of the bar. */
 const CATEGORY_FILTER = 'category';
-const ALL_CHAPTERS = 'all';
 
 @Component({
   selector: 'app-help-center-page',
@@ -70,13 +68,12 @@ const ALL_CHAPTERS = 'all';
     NgTemplateOutlet,
     RouterLink,
     GenericButton,
-    GenericBadge,
     GenericButtonStyle,
     GenericCallout,
     GenericSkeleton,
     GenericDataList,
     GenericEmptyState,
-    GenericFilterChips,
+    GenericFilter,
     GenericIcon,
     GenericSearchField,
     GenericSegmented,
@@ -169,15 +166,6 @@ export class HelpCenterPageComponent {
           })),
     },
   ]);
-  /** Chapter chips of the mock: "All" plus one per chapter, single selection. */
-  readonly chapterChips = computed(() => [
-    { value: ALL_CHAPTERS, label: this.i18n.t('helpCenter.filters.all') },
-    ...(this.filterGroups()[0]?.options ?? []),
-  ]);
-  readonly chapterChipValue = computed(() => {
-    const selected = this.selectedCategories();
-    return selected.length ? [selected[0]] : [ALL_CHAPTERS];
-  });
   /** Search and each selected category count as one active filter of the bar. */
   readonly activeFilterCount = computed(
     () => this.selectedCategories().length + (this.query().trim() ? 1 : 0),
@@ -387,11 +375,6 @@ export class HelpCenterPageComponent {
   reloadManual(): void {
     this.manualIndex.reload();
     this.manualDetail.reload();
-  }
-
-  setChapter(values: string[]): void {
-    const [value] = values;
-    this.filters.set(!value || value === ALL_CHAPTERS ? {} : { [CATEGORY_FILTER]: [value] });
   }
 
   clearFilters(): void {

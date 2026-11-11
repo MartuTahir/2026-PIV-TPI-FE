@@ -235,9 +235,7 @@
     </generic-empty-state>
   } @else {
     <header class="intro">
-      <p class="section-label">{{ 'helpCenter.title' | t }}</p>
       <h1 #heading tabindex="-1">{{ 'helpCenter.question' | t }}</h1>
-      <p class="lead">{{ 'helpCenter.subtitle' | t }}</p>
     </header>
     @if (manualMode && manualState() !== 'ready') {
       @switch (manualState()) {
@@ -266,19 +264,7 @@
         }
       }
     } @else if (hasContent()) {
-      @if (manualInfo(); as info) {
-        <p class="badges">
-          <generic-badge tone="primary">
-            {{
-              'helpCenter.manual.audienceBadge'
-                | t: { audience: 'helpCenter.manual.audience.' + info.audience | t }
-            }}
-          </generic-badge>
-          <generic-badge>
-            {{ 'helpCenter.manual.version' | t: { version: info.version } }}
-          </generic-badge>
-        </p>
-      } @else {
+      @if (!manualInfo()) {
         <p class="muted">{{ 'helpCenter.personalized' | t }}</p>
       }
       <!-- One bar above the list, as the UI standard asks: search, then the filter, then the count. -->
@@ -296,12 +282,15 @@
           [value]="query()"
           (valueChange)="query.set($event)"
         />
-        <generic-filter-chips
+        <generic-filter
+          class="categories"
           filters
-          [label]="'helpCenter.filters.category' | t"
-          [options]="chapterChips()"
-          [value]="chapterChipValue()"
-          (valueChange)="setChapter($event)"
+          showLabel
+          [label]="'helpCenter.filters.button' | t"
+          [groups]="filterGroups()"
+          [value]="filters()"
+          [clearLabel]="'common.filters.clearSelection' | t"
+          (valueChange)="filters.set($event)"
         />
         <generic-view-toggle
           end
@@ -314,22 +303,18 @@
           [listLabel]="'helpCenter.view.list' | t"
           [listTitle]="'helpCenter.view.listTitle' | t"
         />
+        <generic-button
+          end
+          variant="secondary"
+          size="sm"
+          [disabled]="isSearching() || !chapters().length"
+          (click)="toggleAll()"
+        >
+          {{ (allOpen() ? 'helpCenter.collapseAll' : 'helpCenter.expandAll') | t }}
+        </generic-button>
       </app-list-filter-bar>
-      <section class="results" aria-labelledby="help-tasks">
-        <h2 id="help-tasks">
-          {{ (isFiltering() ? 'helpCenter.results' : 'helpCenter.tasks') | t }}
-        </h2>
+      <section class="results" [attr.aria-label]="'helpCenter.filters.label' | t">
         @if (chapters().length) {
-          <div class="list-actions">
-            <generic-button
-              variant="secondary"
-              size="sm"
-              [disabled]="isSearching()"
-              (click)="toggleAll()"
-            >
-              {{ (allOpen() ? 'helpCenter.collapseAll' : 'helpCenter.expandAll') | t }}
-            </generic-button>
-          </div>
           <app-help-guide-list
             [chapters]="chapters()"
             [layout]="layout()"

@@ -39155,8 +39155,7 @@
     "filters": {
       "label": "Help center filters",
       "button": "Categories",
-      "category": "Category",
-      "all": "All"
+      "category": "Category"
     },
     "tasks": "Tasks to get started",
     "results": "Search results",

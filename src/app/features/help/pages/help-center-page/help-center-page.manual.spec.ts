@@ -74,12 +74,11 @@ describe('HelpCenterPageComponent reading the manual', () => {
     fixture = TestBed.createComponent(HelpCenterPageComponent);
   });
 
-  it('lists the chapters of the manual with the audience and version badges', async () => {
+  it('lists the chapters of the manual without audience or version badges', async () => {
     fixture.detectChanges();
     http.expectOne(request => request.url.endsWith('/help/features')).flush(INDEX);
     await settle();
-    expect(host().textContent).toContain('Manual de administradores');
-    expect(host().textContent).toContain('Versión 3');
+    expect(host().querySelector('generic-badge')).toBeNull();
     expect(host().textContent).toContain('Revisar las alertas');
   });
 
