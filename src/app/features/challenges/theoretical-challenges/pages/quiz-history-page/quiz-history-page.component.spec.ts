@@ -98,7 +98,7 @@ describe('QuizHistoryPageComponent', () => {
     );
     expect(fixture.componentInstance.canRestore()).toBe(true);
     fixture.componentInstance.restore(entry);
-    expect(restore).toHaveBeenCalledWith('challenge-1', 'content-1');
+    expect(restore).toHaveBeenCalledWith('challenge-1', 'content-1', 1);
     expect(reload).toHaveBeenCalled();
     context.canWrite.set(false);
     expect(fixture.componentInstance.canRestore()).toBe(false);

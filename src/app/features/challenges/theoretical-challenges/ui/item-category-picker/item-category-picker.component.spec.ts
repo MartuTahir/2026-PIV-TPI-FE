@@ -50,6 +50,14 @@ describe('ItemCategoryPickerComponent', () => {
     expect(labelsOf(dropdowns()[0])).toEqual(['Java', 'SQL']);
   });
 
+  it('names the categories once: the heading above, with the dropdown label out of sight (H-07)', () => {
+    const element = render([java, sql]);
+
+    expect(element.querySelectorAll('.picker-heading')).toHaveLength(1);
+    expect(element.querySelector('.field-label')?.classList.contains('tpi-sr-only')).toBe(true);
+    expect(dropdowns()[0].showLabel()).toBe(false);
+  });
+
   it('can leave the question without a category', () => {
     render([java, sql]);
 

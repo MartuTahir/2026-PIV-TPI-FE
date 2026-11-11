@@ -56,6 +56,9 @@ import { IntegritySnapshotPlayerComponent } from '../../ui/integrity-snapshot-pl
 /** HTTP status the back answers when the alert is already dismissed or confirmed (HU117). */
 const RESOLVED_CODE = 'THEORY_INTEGRITY_FLAG_RESOLVED';
 
+/** 409 the back answers when the attempt is annulled while one of its open answers is not corrected yet (H-56). */
+const ANNUL_NEEDS_CORRECTION_CODE = 'THEORY_INTEGRITY_ANNUL_NEEDS_CORRECTION';
+
 /** What the contact form of one alert shows: the request in flight, its failure and its last acknowledgement. */
 interface FlagContactState {
   readonly sending: boolean;
@@ -110,6 +113,48 @@ interface QuestionView {
   /** How many of its alerts are still open (OPEN or CONTACTED). */
   readonly openCount: number;
 }
+
+/**
+ * Seconds the student was out of the tab: from the leave to the return that follows it in the question's
+ * events. 0 when the return is not recorded.
+ * @param event the leave event (`VISIBILITY_HIDDEN` or `WINDOW_BLUR`)
+ * @param question the question the event belongs to
+ * @returns the seconds out, rounded
+ */
+const secondsOutOfTab = (
+  event: IntegrityReviewEvent,
+  question: IntegrityReviewQuestion,
+): number => {
+  const resume = question.events.find(
+    next =>
+      next.seq > event.seq && (next.type === 'VISIBILITY_VISIBLE' || next.type === 'WINDOW_FOCUS'),
+  );
+  return resume
+    ? Math.max(0, Math.round((Date.parse(resume.clientTs) - Date.parse(event.clientTs)) / 1000))
+    : 0;
+};
+
+/**
+ * Whether an event says nothing to the professor (H-37): an input that changed no text, or a tab switch of
+ * no time. They stay in the evidence of the alerts that cite them.
+ * @param event the timeline event
+ * @param question the question the event belongs to
+ * @returns true when the line would read "0 caracteres" or "0 s"
+ */
+const isEmptyActivity = (
+  event: IntegrityReviewEvent,
+  question: IntegrityReviewQuestion,
+): boolean => {
+  if (event.type === 'INPUT_DELTA') {
+    return ['inserted', 'deleted', 'keystrokes'].every(
+      field => Number(event.data[field] ?? 0) === 0,
+    );
+  }
+  if (event.type === 'VISIBILITY_HIDDEN' || event.type === 'WINDOW_BLUR') {
+    return secondsOutOfTab(event, question) === 0;
+  }
+  return false;
+};
 
 /** Whether a question has nothing for the professor to look at: no alert, no activity, no snapshots. */
 const isQuiet = (view: QuestionView): boolean =>
@@ -601,6 +646,7 @@ export class IntegrityReviewDetailPageComponent {
         openCount: question.flags.filter(flag => isResolvable(flag.status)).length,
         events: question.events
           .filter(event => !HIDDEN_TIMELINE_EVENTS.has(event.type))
+          .filter(event => !isEmptyActivity(event, question))
           .map<EventView>(event => ({
             event,
             time: this.formatTime(event.clientTs),
@@ -672,6 +718,9 @@ export class IntegrityReviewDetailPageComponent {
         next: () => {
           if (evaluationId !== this.evaluationId() || epoch !== this.contextEpoch) return;
           this.setState(scope, IDLE);
+          // The alert changed state: a contact acknowledged before it (`Contacto registrado`) no longer
+          // describes it, so the contact forms start again from the back's state.
+          this.contactStates.set({});
           this.detail.reload();
           // The queue is shared with the list page: refresh it so the way back shows what is left.
           this.review.list.reload();
@@ -872,15 +921,9 @@ export class IntegrityReviewDetailPageComponent {
   ): string {
     const length = Number(event.data['length'] ?? 0);
     if (event.type === 'VISIBILITY_HIDDEN' || event.type === 'WINDOW_BLUR') {
-      const resume = question.events.find(
-        next =>
-          next.seq > event.seq &&
-          (next.type === 'VISIBILITY_VISIBLE' || next.type === 'WINDOW_FOCUS'),
-      );
-      const seconds = resume
-        ? Math.max(0, Math.round((Date.parse(resume.clientTs) - Date.parse(event.clientTs)) / 1000))
-        : 0;
-      return this.i18n.t('integrity.events.leftTab', { seconds });
+      return this.i18n.t('integrity.events.leftTab', {
+        seconds: secondsOutOfTab(event, question),
+      });
     }
     if (event.type === 'PASTE')
       return this.i18n.t(
@@ -933,6 +976,8 @@ const RESOLUTION_ERRORS: Readonly<Record<number, string>> = {
 export function resolutionErrorKey(error: unknown): string {
   if (errorCode(error) === RESOLVED_CODE) return 'errors.byCode.THEORY_INTEGRITY_FLAG_RESOLVED';
   if (httpStatusOf(error) === 0) return 'integrityResolution.errors.generic';
+  if (errorCode(error) === ANNUL_NEEDS_CORRECTION_CODE)
+    return 'integrityResolution.annulNeedsCorrection';
   if (errorStatus(error) === 400 && !hasIntegrityField(error, 'reason')) {
     return 'integrityResolution.errors.operationFailed';
   }

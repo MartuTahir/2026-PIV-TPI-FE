@@ -85,11 +85,40 @@ describe('CountFieldComponent (HU120)', () => {
     expect(emitted).toEqual([12]);
   });
 
-  it('keeps two digits, also on screen', () => {
-    type('123');
+  it('H-52 - takes only whole numbers: a decimal point is refused, not turned into digits', () => {
+    type('2.5');
+
+    expect(emitted).toEqual([]);
+    expect(input().value).toBe('5');
+    expect(host().querySelector('.notice')?.textContent?.trim()).toBe(
+      'Escribí solo números enteros, 0 o más.',
+    );
+  });
+
+  it('H-52 - refuses a minus sign, so -3 is not read as 3', () => {
+    type('-3');
+
+    expect(emitted).toEqual([]);
+    expect(input().value).toBe('5');
+    expect(host().querySelector('.notice')).not.toBeNull();
+  });
+
+  it('H-52 - a count past the room left is brought back to it, and says the total maximum', () => {
+    type('29');
+
+    expect(emitted).toEqual([25]);
+    expect(input().value).toBe('25');
+    expect(host().querySelector('.notice')?.textContent?.trim()).toBe(
+      'El máximo es 30 preguntas en total',
+    );
+  });
+
+  it('H-52 - a count taken as typed shows no notice, and the next valid count clears it', () => {
+    type('2.5');
+    type('12');
 
     expect(emitted).toEqual([12]);
-    expect(input().value).toBe('12');
+    expect(host().querySelector('.notice')).toBeNull();
   });
 
   it('brings a count past the room left back to it, on screen too', () => {

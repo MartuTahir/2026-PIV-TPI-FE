@@ -51,6 +51,34 @@ describe('QuestionFileExportService', () => {
     },
   );
 
+  it('sends the type and the category id chosen when they are set (H-46)', async () => {
+    const pending = firstValueFrom(
+      service.exportFile('course-1', 'json', { type: 'TRUE_FALSE', categoryId: 7 }),
+    );
+    const request = controller.expectOne(
+      req => req.url === '/api/theoretical-challenge/items/export',
+    );
+
+    expect(request.request.params.get('type')).toBe('TRUE_FALSE');
+    expect(request.request.params.get('categoryId')).toBe('7');
+    expect(request.request.params.has('category')).toBe(false);
+    expect(request.request.params.get('format')).toBe('json');
+    request.flush(new Blob(['bank']));
+    await pending;
+  });
+
+  it('leaves out the filters that are not set', async () => {
+    const pending = firstValueFrom(service.exportFile('course-1', 'json', {}));
+    const request = controller.expectOne(
+      req => req.url === '/api/theoretical-challenge/items/export',
+    );
+
+    expect(request.request.params.has('type')).toBe(false);
+    expect(request.request.params.has('categoryId')).toBe(false);
+    request.flush(new Blob(['bank']));
+    await pending;
+  });
+
   it.each<{
     status: number;
     code: string;

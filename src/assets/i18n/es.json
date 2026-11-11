@@ -6131,7 +6131,7 @@
     "textDetail": "Se editó el texto de {{ count }} preguntas.",
     "textDetailOne": "Se editó el texto de 1 pregunta.",
     "configDetail": "Configuración: {{ changes }}.",
-    "restoreDetail": "Se restauró la versión {{ number }}.",
+    "restoreDetail": "Se restauró la versión {{ number }} ({{ operation }}).",
     "restoreDetailUnknown": "Se restauró una versión anterior.",
     "config": {
       "yes": "sí",
@@ -6166,6 +6166,12 @@
     "pointsDetail": "Se modificaron los puntajes; {{ count }} entregas se enviaron a recalcular.",
     "questionDetail": "El cuestionario quedó con {{ count }} preguntas.",
     "changeDetail": "Se modificó el cuestionario.",
+    "titles": {
+      "create": "Creación · v{{ number }}",
+      "editPoints": "Cambio de puntajes (sobre v{{ number }})",
+      "restore": "Restauración · v{{ number }}",
+      "other": "{{ operation }} · v{{ number }}"
+    },
     "operations": {
       "CREATE": "Creación",
       "EDIT_QUESTIONS": "Cambio de preguntas",
@@ -6433,6 +6439,11 @@
     "preview": {
       "title": "Vista previa",
       "subtitle": "Así lo va a ver el alumno: sin ninguna respuesta marcada.",
+      "subtitleKey": "Vista del profesor: cada pregunta muestra su clave, que el alumno no ve.",
+      "keySwitch": "Mostrar respuestas correctas",
+      "keyLabel": "Clave",
+      "keyNone": "Sin clave disponible",
+      "draw": "Se sortean {{ count }} de {{ total }} preguntas por alumno.",
       "loading": "Buscando el cuestionario...",
       "errorTitle": "No pudimos traer el cuestionario",
       "errorDescription": "No pudimos cargar la vista previa. Volvé a intentar.",
@@ -10103,6 +10114,8 @@
         "note": "No se puede revertir: después no vas a poder cambiar las respuestas.",
         "unansweredOne": "Te quedó 1 pregunta sin responder.",
         "unansweredMany": "Te quedaron {{ count }} preguntas sin responder.",
+        "noneAnswered": "No respondiste ninguna pregunta. Si entregás ahora el intento se cierra sin respuestas y gasta un intento. ¿Querés entregar igual?",
+        "confirmAnyway": "Entregar igual",
         "keep": "Seguir respondiendo",
         "confirm": "Entregar",
         "noteLate": "Venció el plazo: se toman las respuestas que guardaste antes. No se puede revertir."
@@ -10151,9 +10164,12 @@
           "partial": "Parcialmente correcta",
           "incorrect": "Incorrecta",
           "penalized": "Incorrecta, con penalización",
-          "pending": "Pendiente de corrección"
+          "pending": "Pendiente de corrección",
+          "annulled": "Anulada"
         },
-        "manuallyAdjusted": "Nota ajustada por el profesor"
+        "manuallyAdjusted": "Nota ajustada por el profesor",
+        "annulledTitle": "Intento anulado",
+        "attemptAnnulled": "Este intento fue anulado por el profesor."
       },
       "result": {
         "title": "Resultado",
@@ -10302,7 +10318,7 @@
       "approvePending": "Aprobar todas las pendientes",
       "approveSet": "Aprobar el conjunto y continuar",
       "addTitle": "Se añadirán {{ count }} preguntas al banco del curso",
-      "addTitleNamed": "Se añadirán {{ count }} preguntas al banco de {{ course }}",
+      "addTitleNamed": "Se añadirán {{ count }} preguntas a {{ course }}",
       "byType": "Por tipo",
       "categories": {
         "add": "Agregar categoría",
@@ -10317,7 +10333,7 @@
       "importedCount": "{{ count }} preguntas ya están en el banco",
       "newRequest": "Realizar otra solicitud",
       "addTitleOne": "Se añadirá {{ count }} pregunta al banco del curso",
-      "addTitleNamedOne": "Se añadirá {{ count }} pregunta al banco de {{ course }}",
+      "addTitleNamedOne": "Se añadirá {{ count }} pregunta a {{ course }}",
       "importedCountOne": "{{ count }} pregunta ya está en el banco",
       "importButtonOne": "Añadir {{ count }} pregunta al banco",
       "countApprovedOne": "{{ count }} aprobada",
@@ -10378,6 +10394,11 @@
           "titleOne": "¿Regenerar {{ count }} pregunta?",
           "title": "¿Regenerar {{ count }} preguntas?",
           "message": "Cada una se reemplaza por otra nueva y usa uno de sus intentos. Las aprobadas y las que ya no tienen intentos no se incluyen.",
+          "confirm": "Regenerar"
+        },
+        "regenerateOne": {
+          "title": "¿Regenerar la pregunta {{ position }}?",
+          "message": "Se reemplaza por otra nueva y usa uno de sus intentos: después te quedan {{ after }} de {{ max }}.",
           "confirm": "Regenerar"
         },
         "cancel": "Cancelar",
@@ -10643,6 +10664,8 @@
         "total": "Total: {{ count }} preguntas",
         "addType": "Agregar tipo",
         "removeType": "Quitar {{ type }}",
+        "countInvalid": "Escribí solo números enteros, 0 o más.",
+        "countCapped": "El máximo es {{ max }} preguntas en total",
         "typesEmpty": "Todavía no elegiste tipos de pregunta. Agregá al menos uno.",
         "spreadEvenly": "Repartir en partes iguales",
         "documentsBadge": "{{ count }} documentos",
@@ -10742,6 +10765,7 @@
       "pending": "Volver a pendiente",
       "edit": "Editar",
       "limit": "Ya se usaron las 3 regeneraciones de esta pregunta.",
+      "attemptsLeft": "Intentos restantes: {{ left }} de {{ max }}",
       "status": {
         "PENDING": "Pendiente",
         "APPROVED": "Aprobada",
@@ -24053,7 +24077,8 @@
     "addCode": "+ Agregar código",
     "mcLegend": "Opciones y clave de corrección",
     "howGraded": "Cómo se corrige",
-    "weightsRange": "Cada peso tiene que ser un entero de -100 a 100 %",
+    "weightsRange": "Cada peso tiene que ser un número de -100 a 100 %, con hasta 5 decimales",
+    "weightNone": "Ninguno",
     "optionWeight": "Peso de la opción {{ n }}, en %",
     "splitEvenly": "Repartir equitativamente",
     "removeOption": "Eliminar la opción {{ n }}",
@@ -24197,6 +24222,8 @@
       "DECIMAL": "Decimal"
     },
     "problem": {
+      "optionsEmpty": "Las opciones no pueden estar vacías.",
+      "mwOptionsEmpty": "Las opciones de cada espacio no pueden estar vacías.",
       "varNameInvalid": "La variable {{ n }} tiene que tener un nombre válido: letras, números o guion bajo, sin empezar por número.",
       "varNameReserved": "La variable {{ n }} usa un nombre reservado de la fórmula ({{ name }}).",
       "varNameRepeated": "La variable {{ n }} repite el nombre {{ name }}.",
@@ -24204,7 +24231,7 @@
       "varMinMax": "La variable {{ n }} tiene que tener un mínimo menor que su máximo.",
       "varIntegerBounds": "La variable {{ n }} es entera: sus límites tienen que ser enteros.",
       "varDecimalBounds": "La variable {{ n }} es decimal: sus límites admiten hasta 2 decimales.",
-      "blankPoints": "El espacio {{ n }} tiene que valer una cantidad de puntos mayor que 0, con hasta 2 decimales.",
+      "blankPoints": "El espacio {{ n }} tiene que valer una cantidad de puntos mayor que 0, con hasta 5 decimales.",
       "blankMinOptions": "El espacio {{ n }} necesita al menos 2 opciones.",
       "blankPrefix": "Espacio {{ n }}: {{ message }}",
       "blankNeedsAnswer": "El espacio {{ n }} necesita al menos una respuesta aceptada.",
@@ -24238,8 +24265,8 @@
       "clozeCountMismatch": "Espacios en el texto: {{ count }}; espacios configurados: {{ rows }}. Revisá el texto.",
       "clozeSum": "Los espacios suman {{ sum }} puntos y tienen que sumar {{ total }}.",
       "scoringCorrectRequired": "Marcá al menos una opción correcta.",
-      "weightOne": "El peso de la opción {{ n }} tiene que ser un número entre -100 y 100 %, con hasta 2 decimales.",
-      "weightMany": "Los pesos de las opciones {{ positions }} tienen que ser números entre -100 y 100 %, con hasta 2 decimales.",
+      "weightOne": "El peso de la opción {{ n }} tiene que ser un número entre -100 y 100 %, con hasta 5 decimales.",
+      "weightMany": "Los pesos de las opciones {{ positions }} tienen que ser números entre -100 y 100 %, con hasta 5 decimales.",
       "weightSum": "Las opciones correctas suman {{ sum }} % y tienen que sumar 100 %.",
       "criteriaSum": "Los pesos de los criterios suman {{ sum }} y tienen que sumar 100. Corregilos para guardar la pregunta.",
       "criteriaIncomplete": "Al criterio {{ n }} le falta el nombre o lo que se espera.",
@@ -27690,7 +27717,8 @@
     },
     "actionOn": "{{ action }}: {{ subject }}",
     "questionActionsLabel": "Resolver la pregunta {{ order }}",
-    "attemptActionsLabel": "Resolver el intento completo"
+    "attemptActionsLabel": "Resolver el intento completo",
+    "annulNeedsCorrection": "Corregí primero las preguntas abiertas pendientes y volvé a anular el intento."
   },
   "theoryBankUi": {
     "searchTooShort": "Escribí al menos {{ n }} letras para buscar.",
@@ -27771,7 +27799,6 @@
     "searchLabel": "Buscar por enunciado",
     "searchPlaceholder": "Ej.: encapsulamiento",
     "typeLabel": "Tipo de pregunta",
-    "sortLabel": "Ordenar por",
     "searching": "Buscando tus preguntas...",
     "loadFailedTitle": "No pudimos traer el banco",
     "loadFailedBody": "No pudimos cargar las preguntas. Volvé a intentar.",
@@ -27784,12 +27811,6 @@
     "emptyBank": "Todavía no cargaste ninguna pregunta",
     "emptyTryOther": "Probá con otras palabras o con otro tipo de pregunta.",
     "emptyStart": "Cuando cargues una pregunta, va a aparecer acá con su número de versión.",
-    "sort": {
-      "newest": "Más nuevas primero",
-      "oldest": "Más antiguas primero",
-      "recentlyEdited": "Editadas más recientemente",
-      "statementAsc": "Enunciado de la A a la Z"
-    },
     "table": {
       "unused": "Sin usar",
       "usedOne": "Usada en {{ n }} cuestionario",
@@ -27987,6 +28008,7 @@
       "template": {
         "title": "Si usás Excel o CSV, descargá la plantilla",
         "body": "Tiene una columna por dato y un ejemplo de cada tipo: opción múltiple, verdadero/falso, respuesta corta, numérica y abierta.",
+        "jsonOnly": "Completar, ordenar, relacionar, calculadas y completar huecos solo se importan por JSON: la plantilla de Excel y el CSV no las incluyen.",
         "download": {
           "xlsx": "Descargar plantilla de Excel",
           "csv": "Descargar en CSV"
@@ -28103,6 +28125,8 @@
     "moveDown": "Bajar",
     "gap": "Espacio {{ n }}",
     "gapUnavailable": "Este hueco no se puede responder desde esta pantalla.",
+    "gapNotEditable": "Hueco no editable aquí",
+    "calculatedOptionsPerAttempt": "Las opciones se calculan para cada intento",
     "viewShort": "Respuesta corta",
     "viewNumeric": "Respuesta numérica",
     "viewOpen": "Respuesta abierta",
@@ -28258,7 +28282,9 @@
     "classicDescription": "Las preguntas de a una, en una pantalla simple.",
     "arcadeLabel": "Arcade",
     "arcadeDescription": "Una pasarela 2D: su mascota camina y los personajes le hacen las preguntas.",
-    "sampleQuestion": "{{ n }}. ¿Qué protocolo es orientado a conexión?"
+    "sampleQuestion1": "¿Qué protocolo es orientado a conexión?",
+    "sampleQuestion2": "¿Cuál de los dos no garantiza que el dato llegue?",
+    "sampleQuestion3": "¿Cuál arma la conexión con un saludo de tres pasos?"
   },
   "typewriter": {
     "saved": "Respuesta guardada: {{ text }}",
@@ -33698,6 +33724,8 @@
     "retry": "Reintentar",
     "emptyTitle": "No hay alertas abiertas",
     "emptyDescription": "Cuando un intento tenga alertas para revisar, va a aparecer acá.",
+    "chooseCourseTitle": "Elegí un curso para revisar la integridad",
+    "chooseCourseDescription": "Las alertas se revisan curso por curso. Abrí la revisión desde un curso para ver sus intentos.",
     "listLabel": "Intentos con alertas de integridad",
     "openAlerts": {
       "one": "1 alerta abierta",
@@ -37641,8 +37669,16 @@
   },
   "teacherAttempt": {
     "title": "Entrega del intento",
-    "back": "Volver a las calificaciones",
-    "backToTracking": "Volver al seguimiento de entregas",
+    "back": "Calificaciones",
+    "backToTracking": "Seguimiento de entregas",
+    "saveHint": "Se guarda con “Guardar cambios” al final de la página",
+    "saveHintAction": "Ir a «Guardar cambios»",
+    "annulled": {
+      "badge": "Anulada",
+      "reasonLabel": "Motivo",
+      "attemptTitle": "Intento anulado",
+      "attempt": "El profesor anuló este intento por integridad."
+    },
     "loading": "Cargando la entrega...",
     "loadErrorTitle": "No pudimos abrir la entrega",
     "loadError": "El servicio de desafíos teóricos no respondió. Probá de nuevo en un rato.",
@@ -37682,6 +37718,7 @@
     "pointsLabel": "Puntaje (máximo {{ max }})",
     "preview": {
       "title": "Vista previa de la nota",
+      "applyHint": "Se aplican con «Guardar cambios», al final de la página.",
       "pending": "Cambios sin aplicar",
       "change": "{{ from }} → {{ to }} ({{ delta }})",
       "firstGrade": "Con estos puntajes la nota total quedaría en {{ to }}.",
@@ -37697,7 +37734,7 @@
     "reasonHint": "Opcional. Queda en el historial de rectificaciones.",
     "actions": {
       "discard": "Descartar",
-      "correct": "Corregir",
+      "correct": "Guardar cambios",
       "saving": "Guardando..."
     },
     "rectifications": {
@@ -38854,6 +38891,7 @@
       "editContent": "Editar contenido",
       "content": {
         "configured": "Configurado · {{ count }} preguntas · {{ total }} pts",
+        "configuredDraw": "Configurado · cada alumno recibe {{ draw }} de {{ count }} preguntas · {{ total }} pts",
         "invalid": "Sin terminar: revisá los puntos de las preguntas",
         "empty": "Sin configurar: no tiene preguntas todavía",
         "generated": "Generado en el editor práctico",

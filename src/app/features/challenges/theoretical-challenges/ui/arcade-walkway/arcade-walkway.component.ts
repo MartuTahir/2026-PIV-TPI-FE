@@ -1482,14 +1482,26 @@ export class ArcadeWalkwayComponent {
     return Math.max(0, Math.min(Math.floor(level + 0.001) * step, keepLowest));
   });
 
-  /** What the status line says about the tour, for screen readers; empty before it. */
+  /**
+   * What the status line says about the tour, for screen readers; empty before it. It counts over
+   * the same questions as the sign (`signTotal`), and says what is left for the professor, so the
+   * two never disagree on the score.
+   */
   readonly tourStatus = computed(() => {
     this.i18n.lang();
     if (this.tourDone()) {
-      return this.i18n.t('arcadeWalkway.tourDone', {
-        correct: this.correctCount(),
-        total: this.questions().length,
-      });
+      const correct = this.correctCount();
+      const total = this.signTotal();
+      const pending = this.reviewPendingCount();
+      if (pending > 0) {
+        const score = this.i18n.t('arcadeWalkway.finishScore', { correct, total });
+        const left = this.i18n.t(
+          pending === 1 ? 'arcadeWalkway.finishReviewOne' : 'arcadeWalkway.finishReviewMany',
+          { count: pending },
+        );
+        return `${this.i18n.t('arcadeWalkway.finishReviewTitle')} ${score}. ${left}`;
+      }
+      return this.i18n.t('arcadeWalkway.tourDone', { correct, total });
     }
     return this.tourX() !== null ? this.i18n.t('arcadeWalkway.tourLook') : '';
   });
@@ -1606,6 +1618,9 @@ export class ArcadeWalkwayComponent {
 
   /** Questions still without an answer, for the warning at the door. */
   readonly pendingCount = computed(() => this.questions().length - this.answeredCount());
+
+  /** H-59: nothing is answered yet, so delivering now would go out empty; the door warns about it. */
+  readonly noneAnswered = computed(() => this.questions().length > 0 && this.answeredCount() === 0);
 
   /** The jump button: to the next character still to talk to, or to the door. */
   readonly nextLabel = computed(() =>
