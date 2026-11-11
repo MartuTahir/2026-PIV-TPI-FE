@@ -521,6 +521,31 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     ).not.toBeNull();
   });
 
+  it('offers the exam AI level with the rules of the challenge, never with those of a single node', () => {
+    // The card is not mounted here (NO_ERRORS_SCHEMA): this reads the value bound to its
+    // `aiLevelField` input, which stays at the card's default (shown) when the page binds nothing.
+    const levelField = (): boolean | undefined =>
+      (fixture.nativeElement as HTMLElement).querySelector<
+        HTMLElement & { aiLevelField?: boolean }
+      >('app-challenge-rules-card')?.aiLevelField;
+
+    // The rules of this node: the level is not saved there, so the card leaves it out.
+    page.setSource('existing');
+    page.step.set('rules');
+    fixture.detectChanges();
+    expect(page.ruleScope()).toBe('node');
+    expect(levelField()).toBe(false);
+
+    // The rules of the challenge itself: nothing is bound, the card shows the level.
+    page.setRuleScope('challenge');
+    fixture.detectChanges();
+    expect(page.ruleScope()).toBe('challenge');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-challenge-rules-card'),
+    ).not.toBeNull();
+    expect(levelField()).toBeUndefined();
+  });
+
   it('prefills null as active without an override, an empty list as inactive, and a list as selected', () => {
     expect(page.nodeEffects()).toEqual([ITEM_EFFECTS[0]]);
     const nullNode = { ...node, id: 'node-null', allowedItemEffects: null };

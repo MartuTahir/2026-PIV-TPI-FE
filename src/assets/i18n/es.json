@@ -4016,8 +4016,7 @@
       "retries": "Podés permitir hasta {{ max }} intentos que no consumen vidas.",
       "xp": "Hoy, al aprobar se ganan {{ easy }} puntos en Fácil, {{ medium }} en Medio y {{ hard }} en Difícil.",
       "quality": "Hoy en Backoffice (PAR-04): variación de hasta {{ percent }} %.",
-      "ai": "Hoy en Backoffice (PAR-05): bono o penalización de {{ percent }} %.",
-      "llm": "Hoy en Backoffice (PAR-02), XP por complejidad: baja {{ low }} · media {{ medium }} · alta {{ high }}."
+      "ai": "Hoy en Backoffice (PAR-05): bono o penalización de {{ percent }} %."
     },
     "retries": "Cuántos intentos puede hacer el alumno sin consumir una vida.\nCon 0, ningún intento sin consumir vidas.",
     "approvalThreshold": "Puntaje que el alumno tiene que superar para aprobar, de 0 a 100.\nPor ejemplo, con 60 aprueba desde 61: un 60 justo no alcanza.",
@@ -4040,8 +4039,8 @@
     "itemsAllowed": "Permite que los estudiantes utilicen ítems de su inventario (como escudos ante fallos o potenciadores de puntos) durante la resolución del desafío.\nSi lo desactivás, los estudiantes no podrán reservar ningún ítem de ayuda para este desafío.",
     "allowedItemEffects": "Qué hace: limita qué efectos de ítems valen: Escudo (absorbe un fallo), Potenciador de XP (×1,5) y Potenciador de monedas (×2). Cuándo: permití solo los que no distorsionen la evaluación. Ojo: sin marcar ninguno se permiten TODOS.",
     "maxItemsPerAttempt": "Qué hace: cuántos ítems puede reservar el alumno por intento (0 a 3). Cuándo: para acotar el impacto de los ítems. Vacío = sin tope propio. Ojo: 0 equivale, en la práctica, a no permitir ítems.",
-    "llmAllowed": "Qué hace: permite que el desafío tenga una variante generada con un modelo de lenguaje (LLM). Cuándo: para práctica adaptada. Ojo: la variante depende del servicio de IA y su experiencia se calcula por complejidad.",
-    "assessmentAiCeiling": "Qué hace: fija hasta dónde puede ayudar la IA solo cuando este desafío se rinde como evaluación: Sin IA, Tutor socrático, Asistido o Agente. Fuera de una evaluación no tiene efecto. Cuándo: al permitir IA en el desafío; es obligatorio y no tiene valor por defecto. Ojo: no es el modo de IA del nodo. El modo Tutor o Agente (y su nivel) se elige en el nodo del roadmap; el techo lo limita en una evaluación, nunca lo amplía.",
+    "llmAllowed": "Tutor: la IA acompaña al alumno durante el intento. Apagado, no hay IA en ningún lado: ni en práctica ni en examen.\nNivel máximo de IA en un examen: en la práctica decide el nodo (sin nivel propio, es Tutor socrático); en un examen vale el menor entre el nivel del nodo y este.\nTutor socrático: solo preguntas y pistas, nunca código resuelto.\nAsistido: responde consultas y muestra código, sin tocar archivos.\nAgéntico: además edita los archivos del alumno, solo si el nodo lo habilita.\nEvaluador: la IA arma el plan de corrección asistida del práctico.",
+    "llmAllowedNode": "Tutor: la IA acompaña al alumno durante el intento. Apagado, en este nodo no hay IA.\nEvaluador: la IA arma el plan de corrección asistida del práctico.\nEl nivel máximo de IA en un examen se define en las reglas del desafío, no en el nodo.",
     "resultsVisibility": "Qué hace: los alumnos ven su nota y su veredicto apenas se corrige el intento (Al corregir). Cuándo: siempre; es la única opción que acepta el motor. Ojo: un desafío guardado con «Después de la fecha límite» muestra un aviso y pasa a «Al corregir» en el próximo guardado."
   },
   "challengeSettings": {
@@ -35297,25 +35296,11 @@
       "aiEditLocked": "El uso de IA no se puede cambiar al editar.",
       "aiTutor": "Tutor",
       "aiEvaluator": "Evaluador",
-      "aiCeilingLabel": "Techo de IA en evaluación (obligatorio)",
-      "aiCeilingRequired": "Elegí hasta dónde puede ayudar la IA en una evaluación de este desafío.",
+      "aiCeilingLabel": "Nivel máximo de IA en un examen",
       "aiCeiling": {
-        "NONE": {
-          "label": "Sin IA",
-          "description": "En una evaluación el alumno trabaja sin ninguna ayuda de IA."
-        },
-        "SOCRATIC_TUTOR": {
-          "label": "Tutor socrático",
-          "description": "Solo el tutor con preguntas y pistas, sin código resuelto."
-        },
-        "ASSISTED": {
-          "label": "Asistido",
-          "description": "Un asistente que responde consultas y muestra código, sin editar archivos."
-        },
-        "AGENT": {
-          "label": "Agente",
-          "description": "Permite el modo agente, que también edita archivos, si el nodo lo habilita."
-        }
+        "SOCRATIC_TUTOR": "Tutor socrático",
+        "ASSISTED": "Asistido",
+        "AGENT": "Agéntico"
       },
       "aiEvaluatorReason": {
         "theoretical": "En teóricos la IA solo sugiere la corrección de respuestas abiertas.",

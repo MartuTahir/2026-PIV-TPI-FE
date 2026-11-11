@@ -4016,8 +4016,7 @@
       "retries": "You can allow up to {{ max }} attempts that do not consume lives.",
       "xp": "Today, passing gives {{ easy }} points on Easy, {{ medium }} on Medium and {{ hard }} on Hard.",
       "quality": "Today in Backoffice (PAR-04): variation of up to {{ percent }} %.",
-      "ai": "Today in Backoffice (PAR-05): bonus or penalty of {{ percent }} %.",
-      "llm": "Today in Backoffice (PAR-02), XP by complexity: low {{ low }} · medium {{ medium }} · high {{ high }}."
+      "ai": "Today in Backoffice (PAR-05): bonus or penalty of {{ percent }} %."
     },
     "retries": "How many attempts the student may take without consuming a life.\nWith 0, no attempt without consuming a life.",
     "approvalThreshold": "Score the student has to exceed to pass, from 0 to 100.\nFor example, with 60 they pass from 61: exactly 60 is not enough.",
@@ -4040,8 +4039,8 @@
     "itemsAllowed": "Allows students to use inventory items (such as failure shields or point boosters) while solving the challenge.\nIf turned off, students cannot reserve any helper items for this challenge.",
     "allowedItemEffects": "What it does: limits which item effects apply: Shield (absorbs a failure), XP booster (×1.5) and Coin booster (×2). When: allow only those that do not distort the assessment. Watch out: with none ticked, ALL are allowed.",
     "maxItemsPerAttempt": "What it does: how many items a student may reserve per attempt (0 to 3). When: to bound the impact of items. Empty = no cap of its own. Watch out: 0 amounts to not allowing items.",
-    "llmAllowed": "What it does: lets the challenge have a variant generated with a language model (LLM). When: for adapted practice. Watch out: the variant depends on the AI service and its experience is computed by complexity.",
-    "assessmentAiCeiling": "What it does: sets how far the AI may help only when this challenge is taken as an exam: No AI, Socratic tutor, Assisted or Agent. Outside an exam it has no effect. When: whenever the challenge allows AI; it is required and has no default. Watch out: it is not the AI mode of the node. The Tutor or Agent mode (and its level) is chosen on the roadmap node; the ceiling caps it in an exam, never raises it.",
+    "llmAllowed": "Tutor: the AI accompanies the student during the attempt. Off, there is no AI anywhere: neither in practice nor in an exam.\nMaximum AI level in an exam: in practice the node decides (without its own level, it is Socratic tutor); in an exam the lower of the node's level and this one applies.\nSocratic tutor: only questions and hints, never solved code.\nAssisted: answers questions and shows code, without touching files.\nAgentic: also edits the student's files, only if the node enables it.\nEvaluator: the AI builds the assisted correction plan of the practical.",
+    "llmAllowedNode": "Tutor: the AI accompanies the student during the attempt. Off, there is no AI in this node.\nEvaluator: the AI builds the assisted correction plan of the practical.\nThe maximum AI level in an exam is set in the challenge rules, not in the node.",
     "resultsVisibility": "What it does: students see their score and verdict as soon as the attempt is corrected (On correction). When: always; it is the only option the engine accepts. Watch out: a challenge saved with “After the due date” shows a notice and switches to “On correction” on the next save."
   },
   "challengeSettings": {
@@ -35297,25 +35296,11 @@
       "aiEditLocked": "AI use cannot be changed when editing.",
       "aiTutor": "Tutor",
       "aiEvaluator": "Evaluator",
-      "aiCeilingLabel": "AI ceiling in exams (required)",
-      "aiCeilingRequired": "Choose how far the AI may help in an exam of this challenge.",
+      "aiCeilingLabel": "Maximum AI level in an exam",
       "aiCeiling": {
-        "NONE": {
-          "label": "No AI",
-          "description": "In an exam the student works without any AI help."
-        },
-        "SOCRATIC_TUTOR": {
-          "label": "Socratic tutor",
-          "description": "Only the tutor with questions and hints, no solved code."
-        },
-        "ASSISTED": {
-          "label": "Assisted",
-          "description": "An assistant that answers questions and shows code, without editing files."
-        },
-        "AGENT": {
-          "label": "Agent",
-          "description": "Allows the agent mode, which also edits files, if the node enables it."
-        }
+        "SOCRATIC_TUTOR": "Socratic tutor",
+        "ASSISTED": "Assisted",
+        "AGENT": "Agentic"
       },
       "aiEvaluatorReason": {
         "theoretical": "In theoretical challenges AI only suggests grading for open answers.",
