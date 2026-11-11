@@ -36,6 +36,7 @@ import type {
 
 import { LocalDateTimePipe } from '../../../../core/format/local-date.pipes';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -51,9 +52,6 @@ import {
 import { isIncomplete } from '../../data-access/read-all-items';
 import { PlatformOrganizationsService } from '../../data-access/platform-organizations.service';
 import { OrganizationAttentionListComponent } from '../../ui/organization-attention-list/organization-attention-list.component';
-
-/** Rows the table shows per page; every page of the directory is read, so search and sort cover all rows. */
-const PAGE_SIZE = 10;
 
 /** Platform organization directory: a sortable table with a row menu and server-side paging. */
 @Component({
@@ -91,7 +89,8 @@ export class PlatformHomePageComponent {
   private readonly injector = inject(Injector);
   protected readonly permissions = inject(PermissionsService);
 
-  readonly pageSize = PAGE_SIZE;
+  readonly pageSize = persistedPageSize(PAGE_SIZE.list);
+  readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   readonly suspendTarget = signal<PlatformOrganization | null>(null);
   readonly suspendConfirmationOpen = signal(false);
   readonly mutatingId = signal<string | null>(null);

@@ -23,9 +23,10 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RegionalFormatService } from '../../../../core/format';
+import { PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { VoteValue } from '../../data-access/community.models';
-import { FEED_PAGE_SIZES, FeedTab } from '../../data-access/feed.models';
+import { FeedTab } from '../../data-access/feed.models';
 import { FeedCard, FeedQuery, viewOfTab } from '../../data-access/feed-view';
 import { ThreadViewerContext } from '../../data-access/thread-permissions';
 import { CommunityPostCardComponent } from '../community-post-card/community-post-card.component';
@@ -110,8 +111,7 @@ export class CommunityFeedComponent {
 
   protected readonly skeletons = SKELETON_CARDS;
 
-  /** Sizes the pager offers; the kit select takes a mutable array. */
-  protected readonly pageSizeOptions = [...FEED_PAGE_SIZES];
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
 
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);

@@ -33,6 +33,7 @@ import {
 
 import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../core/pagination';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
@@ -63,9 +64,6 @@ import {
 
 /** Longest reason the page sends; the backend keeps 1000 characters. */
 const MAX_REASON_LENGTH = 1000;
-
-/** Outcomes the result table shows per page; a recalculation is a pool's attempts, so one page is the normal case. */
-const TABLE_PAGE_SIZE = 50;
 
 /** Page state of the challenge and its active plan, as the teacher sees it. */
 type LoadState = 'loading' | 'ready' | 'not-available' | 'error';
@@ -212,7 +210,9 @@ export class GradingRecalculationPageComponent {
   protected readonly openConflicts = computed(() => this.counts().CONFLICT);
 
   /** Rows the result table shows per page. */
-  protected readonly tablePageSize = TABLE_PAGE_SIZE;
+  /** Rows per page of the result table; the pager changes it. */
+  protected readonly tablePageSize = persistedPageSize(PAGE_SIZE.list);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
 
   /** Columns of the result table. */
   protected readonly columns = computed<GenericTableColumn[]>(() => {

@@ -282,7 +282,7 @@ describe('ModerationAuditTableComponent', () => {
     function renderPager(page: number): void {
       fixture.componentRef.setInput('items', [item()]);
       fixture.componentRef.setInput('total', 25);
-      fixture.componentRef.setInput('pageSize', 10);
+      fixture.componentRef.setInput('pageSize', 20);
       fixture.componentRef.setInput('page', page);
       fixture.detectChanges();
     }
@@ -293,11 +293,16 @@ describe('ModerationAuditTableComponent', () => {
       return select;
     }
 
-    it('offers 10, 12 and 20 per page, with the current size selected', () => {
+    it('offers the dense page sizes (20, 50, 100 and custom), with the current size selected', () => {
       renderPager(0);
 
-      expect([...sizeSelect().options].map(option => option.value)).toEqual(['10', '12', '20']);
-      expect(sizeSelect().value).toBe('10');
+      expect([...sizeSelect().options].map(option => option.value)).toEqual([
+        '20',
+        '50',
+        '100',
+        'custom',
+      ]);
+      expect(sizeSelect().value).toBe('20');
     });
 
     it('emits pageSizeChange with the size picked in the select', () => {
@@ -305,10 +310,10 @@ describe('ModerationAuditTableComponent', () => {
       const sizes: number[] = [];
       component.pageSizeChange.subscribe(size => sizes.push(size));
 
-      sizeSelect().value = '20';
+      sizeSelect().value = '50';
       sizeSelect().dispatchEvent(new Event('change'));
 
-      expect(sizes).toEqual([20]);
+      expect(sizes).toEqual([50]);
     });
 
     it('still emits pageChange when the moderator moves to another page', () => {

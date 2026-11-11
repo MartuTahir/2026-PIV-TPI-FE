@@ -28,9 +28,9 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
-  COMMUNITY_TABLE_PAGE_SIZES,
   type ModerationActionResponse,
   type ReportItem,
   type ReportStatus,
@@ -270,6 +270,7 @@ const REPORT_STATUSES: readonly ReportStatus[] = ['PENDING', 'RESOLVED', 'DISMIS
                   <app-community-moderation-table
                     [items]="store.reports()"
                     [status]="store.status()"
+                    [pageSize]="store.pageSize()"
                     [loading]="store.isLoading()"
                     [canDecide]="canDecide()"
                     (actionSelected)="onRowAction($event)"
@@ -294,6 +295,7 @@ const REPORT_STATUSES: readonly ReportStatus[] = ['PENDING', 'RESOLVED', 'DISMIS
                 [pageLabel]="'community.moderation.pagination.page' | t"
                 [pageSize]="store.pageSize()"
                 [pageSizeOptions]="pageSizeOptions"
+                allowCustomPageSize
                 [page]="store.page()"
                 (pageChange)="store.selectPage($event)"
                 (pageSizeChange)="store.setPageSize($event)"
@@ -436,8 +438,7 @@ export class ModerationPageComponent {
    */
   protected readonly showPagination = computed(() => this.store.total() > 0);
 
-  /** Sizes the reports pager offers; the kit select takes a mutable array. */
-  protected readonly pageSizeOptions = [...COMMUNITY_TABLE_PAGE_SIZES];
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   protected readonly help = COMMUNITY_HELP_TOPICS;
 

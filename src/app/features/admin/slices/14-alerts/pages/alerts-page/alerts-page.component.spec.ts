@@ -191,6 +191,7 @@ describe('AlertsPageComponent', () => {
   let canManageThresholds: boolean;
 
   beforeEach(async () => {
+    localStorage.clear();
     canManageThresholds = true;
     await TestBed.configureTestingModule({
       imports: [AlertsPageComponent],

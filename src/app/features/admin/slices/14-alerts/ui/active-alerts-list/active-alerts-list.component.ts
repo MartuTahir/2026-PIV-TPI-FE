@@ -76,8 +76,6 @@ export type AlertStatusFilter = typeof ALL_STATUSES | AlertStatus;
 /** Where the chosen view of this screen is remembered (`list-views` §1). */
 export const ALERTS_VIEW_KEY = 'tpi.view.admin.alerts';
 
-/** Alerts per page: cards are taller than rows, so a page of cards holds fewer. */
-
 /** The view this screen was left in; cards by default, as HU23 CA1 asks for a grid of cards. */
 function savedView(): ViewMode {
   return readPersistedViewMode(ALERTS_VIEW_KEY, 'cards');
@@ -404,7 +402,6 @@ export class ActiveAlertsListComponent {
     this.focusResults();
   }
 
-  /** Return keyboard focus to the results after explicit pagination. */
   changePage(page: number): void {
     this.page.set(page);
     this.focusResults();

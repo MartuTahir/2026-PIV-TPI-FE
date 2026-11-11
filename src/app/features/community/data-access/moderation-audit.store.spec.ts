@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { PAGE_SIZE } from '../../../core/pagination';
 import { CommunityService } from './community.service';
 import { CommunityStore } from './community.store';
 import type {
@@ -103,6 +104,7 @@ describe('ModerationAuditStore', () => {
   const isLoadingSignal = signal(false);
 
   beforeEach(() => {
+    localStorage.clear();
     capturedQuery = undefined;
     resource = fakeResource<ModerationAuditPage | undefined>(undefined);
     currentCohortId.set('cohort-1');
@@ -151,7 +153,7 @@ describe('ModerationAuditStore', () => {
 
   it('initializes with default pagination and empty filters', () => {
     expect(store.page()).toBe(0);
-    expect(store.pageSize()).toBe(10);
+    expect(store.pageSize()).toBe(PAGE_SIZE.dense);
     expect(store.action()).toBeNull();
     expect(store.moderatorUserId()).toBeNull();
     expect(store.canViewAudit()).toBe(true);
@@ -160,7 +162,7 @@ describe('ModerationAuditStore', () => {
     expect(q).toEqual({
       cohortId: 'cohort-1',
       page: 0,
-      size: 10,
+      size: PAGE_SIZE.dense,
       action: undefined,
       moderatorUserId: undefined,
     });
@@ -176,6 +178,16 @@ describe('ModerationAuditStore', () => {
     expect(store.canViewAudit()).toBe(false);
   });
 
+  it('asks for the new size from the first page with setPageSize', () => {
+    store.selectPage(3);
+
+    store.setPageSize(50);
+
+    expect(store.pageSize()).toBe(50);
+    expect(store.page()).toBe(0);
+    expect(capturedQuery?.()).toEqual(expect.objectContaining({ page: 0, size: 50 }));
+  });
+
   it('updates page index with selectPage', () => {
     store.selectPage(2);
     expect(store.page()).toBe(2);
@@ -186,23 +198,23 @@ describe('ModerationAuditStore', () => {
 
   it('asks for the first page with the new size via setPageSize', () => {
     store.selectPage(3);
-    store.setPageSize(20);
+    store.setPageSize(50);
 
-    expect(store.pageSize()).toBe(20);
+    expect(store.pageSize()).toBe(50);
     expect(store.page()).toBe(0);
 
     const q = capturedQuery?.();
     expect(q?.page).toBe(0);
-    expect(q?.size).toBe(20);
+    expect(q?.size).toBe(50);
   });
 
   it('ignores the size already active, keeping the page', () => {
     store.selectPage(3);
-    store.setPageSize(10);
+    store.setPageSize(PAGE_SIZE.dense);
 
     const q = capturedQuery?.();
     expect(q?.page).toBe(3);
-    expect(q?.size).toBe(10);
+    expect(q?.size).toBe(PAGE_SIZE.dense);
   });
 
   it('applies action filter and resets page to 0', () => {

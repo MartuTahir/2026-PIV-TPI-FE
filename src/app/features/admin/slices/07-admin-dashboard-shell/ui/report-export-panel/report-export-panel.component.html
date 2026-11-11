@@ -263,6 +263,7 @@
             [page]="jobPage()"
             [pageSize]="jobPageSize()"
             [pageSizeOptions]="jobPageSizeOptions"
+            allowCustomPageSize
             [total]="matchingJobs().length"
             [noun]="'admin.reportExport.jobs.noun' | t"
             [showingLabel]="'common.pagination.showing' | t"
