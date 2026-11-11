@@ -16,8 +16,10 @@ import { TPipe } from '../../../../core/i18n';
 import { ReportExportTracker } from '../../../admin/slices/07-admin-dashboard-shell/services/report-export-tracker.service';
 import type { ReportExportJob } from '../../../admin/slices/07-admin-dashboard-shell/services/report-export.models';
 import {
+  ORGANIZATION_SUMMARY_MAX_COURSES,
   OrganizationSummaryCoursesService,
   SummaryPeriod,
+  coursesInPeriod,
   SummaryPeriodProblem,
   defaultSummaryPeriod,
   summaryPeriodProblem,
@@ -124,8 +126,14 @@ export class OrganizationPeriodReportSectionComponent {
       .readCourses()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: courses => {
+        next: all => {
           this.loadingCourses.set(false);
+          const courses = coursesInPeriod(all, period);
+          // More than one request may carry: the backend would refuse it with a generic 400.
+          if (courses.length > ORGANIZATION_SUMMARY_MAX_COURSES) {
+            this.courseErrorKey.set('admin.settings.periodReport.errors.tooManyCourses');
+            return;
+          }
           this.tracker.request({
             exportType: 'ORGANIZATION_SUMMARY',
             format: 'PDF',

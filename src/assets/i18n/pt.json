@@ -15745,7 +15745,8 @@
           "inverted": "“Até” não pode ser anterior a “De”.",
           "tooLong": "O período não pode passar de 366 dias.",
           "future": "Nenhuma data pode ser futura.",
-          "courses": "Não foi possível ler os cursos. Verifique sua conexão e tente de novo."
+          "courses": "Não foi possível ler os cursos. Verifique sua conexão e tente de novo.",
+          "tooManyCourses": "O período tem mais de 200 cursos e o relatório não pode incluir todos. Escolha um período mais curto."
         }
       },
       "load": {
