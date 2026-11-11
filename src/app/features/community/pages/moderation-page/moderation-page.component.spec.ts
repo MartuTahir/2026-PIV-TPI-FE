@@ -149,10 +149,21 @@ describe('ModerationPageComponent', () => {
   let router: Router;
   let resolveReport: ReturnType<typeof vi.fn>;
   let moderate: ReturnType<typeof vi.fn>;
+  let originalVisibilityState: PropertyDescriptor | undefined;
 
   // Only the search debounce runs on a timer; the rest of the page stays on real time.
-  beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
-  afterEach(() => vi.useRealTimers());
+  beforeEach(() => {
+    originalVisibilityState = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    if (originalVisibilityState) {
+      Object.defineProperty(document, 'visibilityState', originalVisibilityState);
+    } else {
+      Reflect.deleteProperty(document, 'visibilityState');
+    }
+  });
 
   beforeEach(async () => {
     localStorage.clear();
@@ -241,6 +252,11 @@ describe('ModerationPageComponent', () => {
 
   function callout(tone: string): HTMLElement | null {
     return host.querySelector(`generic-callout[tone="${tone}"]`);
+  }
+
+  function setVisibility(state: 'hidden' | 'visible'): void {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: state });
+    document.dispatchEvent(new Event('visibilitychange'));
   }
 
   it('ends the breadcrumb with Comunidad then Moderación, and goes back to the community', () => {
@@ -339,6 +355,30 @@ describe('ModerationPageComponent', () => {
         button => button.textContent?.trim() === 'Reintentar',
       ),
     ).toBe(true);
+    expect(pageQuery()).toBeUndefined();
+  });
+
+  it('reloads the report queue once on return to the visible tab, never while hidden', () => {
+    grant();
+
+    setVisibility('hidden');
+    expect(pageResource.reload).not.toHaveBeenCalled();
+
+    setVisibility('visible');
+    expect(pageResource.reload).toHaveBeenCalledTimes(1);
+
+    // A duplicate visible event does not cause another request.
+    setVisibility('visible');
+    expect(pageResource.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not reload the report queue when the moderator cannot manage reports', () => {
+    grant({ permissions: { ...PERMISSIONS, canManageReports: false } });
+
+    setVisibility('hidden');
+    setVisibility('visible');
+
+    expect(pageResource.reload).not.toHaveBeenCalled();
     expect(pageQuery()).toBeUndefined();
   });
 
