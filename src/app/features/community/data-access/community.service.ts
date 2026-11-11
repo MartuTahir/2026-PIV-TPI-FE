@@ -25,6 +25,7 @@ import {
   ModerationAuditPage,
   ModerationAuditQuery,
   PostComment,
+  PostContentFormat,
   PostDetail,
   PostAttachment,
   PostResponse,
@@ -351,7 +352,8 @@ export class CommunityService {
    * Publishes a new question or challenge resolution in the specified forum.
    *
    * @param forumId UUID of the destination forum.
-   * @param body Payload with title, markdown content, tags, postType, and optional challengeId.
+   * @param body Payload with title, content, optional `contentFormat` (MARKDOWN by default), tags,
+   *   postType, and optional challengeId.
    * @returns Newly created post.
    */
   createPost(forumId: string, body: CreatePostRequest): Observable<PostResponse> {
@@ -419,10 +421,14 @@ export class CommunityService {
    * Posts an answer to an existing question post thread. The thread explains a refusal, so there
    * is no global toast.
    */
-  createAnswer(postId: string, contentMarkdown: string): Observable<ThreadAnswer> {
+  createAnswer(
+    postId: string,
+    contentMarkdown: string,
+    contentFormat: PostContentFormat = 'MARKDOWN',
+  ): Observable<ThreadAnswer> {
     return this.http.post<ThreadAnswer, CreateAnswerRequest>(
       `${COMMUNITY_BASE}/posts/${postId}/answers`,
-      { contentMarkdown },
+      { contentMarkdown, contentFormat },
       { context: skipErrorToast() },
     );
   }
@@ -730,13 +736,13 @@ export class CommunityService {
    * Comments a question. The composer renders the failure.
    *
    * @param postId Commented question.
-   * @param contentText Plain text, 1 to 1000 characters.
+   * @param contentText Markdown text, 1 to 1000 characters.
    * @returns The created comment.
    */
   commentPost(postId: string, contentText: string): Observable<PostComment> {
     return this.http.post<PostComment, CreateCommentRequest>(
       `${COMMUNITY_BASE}/posts/${postId}/comments`,
-      { contentText },
+      { contentText, contentFormat: 'MARKDOWN' },
       { context: skipErrorToast() },
     );
   }
@@ -745,13 +751,13 @@ export class CommunityService {
    * Comments an answer. The composer renders the failure.
    *
    * @param answerId Commented answer.
-   * @param contentText Plain text, 1 to 1000 characters.
+   * @param contentText Markdown text, 1 to 1000 characters.
    * @returns The created comment.
    */
   commentAnswer(answerId: string, contentText: string): Observable<PostComment> {
     return this.http.post<PostComment, CreateCommentRequest>(
       `${COMMUNITY_BASE}/answers/${answerId}/comments`,
-      { contentText },
+      { contentText, contentFormat: 'MARKDOWN' },
       { context: skipErrorToast() },
     );
   }

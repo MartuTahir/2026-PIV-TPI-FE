@@ -4036,7 +4036,7 @@
     "maxItemsPerAttempt": "What it does: how many items a student may reserve per attempt (0 to 3). When: to bound the impact of items. Empty = no cap of its own. Watch out: 0 amounts to not allowing items.",
     "llmAllowed": "What it does: lets the challenge have a variant generated with a language model (LLM). When: for adapted practice. Watch out: the variant depends on the AI service and its experience is computed by complexity.",
     "assessmentAiCeiling": "What it does: sets how far the AI may help only when this challenge is taken as an exam: No AI, Socratic tutor, Assisted or Agent. Outside an exam it has no effect. When: whenever the challenge allows AI; it is required and has no default. Watch out: it is not the AI mode of the node. The Tutor or Agent mode (and its level) is chosen on the roadmap node; the ceiling caps it in an exam, never raises it.",
-    "resultsVisibility": "What it does: when students see their score and verdict: On correction (as soon as it is corrected) or After the due date. When: After the due date prevents results from circulating before everyone submits. Watch out: with it, nobody sees a score until the deadline passes."
+    "resultsVisibility": "What it does: students see their score and verdict as soon as the attempt is corrected (On correction). When: always; it is the only option the engine accepts. Watch out: a challenge saved with “After the due date” shows a notice and switches to “On correction” on the next save."
   },
   "challengeSettings": {
     "singleAttempt": {
@@ -4128,6 +4128,10 @@
     "visibility": {
       "title": "Visibility",
       "resultsVisibility": "When score and verdict are shown",
+      "retiredAfterClose": {
+        "title": "This challenge hides results until the due date",
+        "description": "It was saved with “After the due date”, which is no longer offered: students do not see their score or verdict until the deadline passes, and without a due date they never do. Saving any change switches it to “On correction”, so students will see their results as soon as they are corrected."
+      },
       "visibleBeforeOpen": "Visible before opening"
     },
     "options": {
@@ -4157,8 +4161,7 @@
         "FIRST_PASSED": "First passed"
       },
       "resultsVisibility": {
-        "ON_CORRECTION": "On correction",
-        "AFTER_CLOSE": "After the due date"
+        "ON_CORRECTION": "On correction"
       },
       "lifeAtStakePolicy": {
         "NEVER": "Never",
@@ -11372,6 +11375,7 @@
         }
       },
       "thresholdTable": {
+        "noun": "thresholds",
         "emptyTitle": "No thresholds configured",
         "emptyDescription": "Create a new threshold to begin monitoring system indicators.",
         "actions": "Actions",
@@ -23209,9 +23213,15 @@
       "loading": "Loading the challenge...",
       "statement": "Statement",
       "noStatement": "The professor did not write a statement for this challenge.",
+      "statementLoading": "Loading the statement...",
+      "statementErrorTitle": "The statement could not be loaded",
+      "statementErrorBody": "The challenge statement could not be read. You can retry; the rest of the introduction is still available.",
       "rules": "How the attempt works",
       "itemsAllowed": "You can use items from your backpack.",
       "llmAllowed": "You can use the AI assistant.",
+      "llmTutor": "You can use the AI tutor, which guides you without giving the solution.",
+      "llmAssisted": "You can use the AI assistant, which answers questions but does not edit your files.",
+      "llmAgentic": "You can use the AI agent, which can also edit your files during the attempt.",
       "start": "Start challenge",
       "resume": "Resume attempt",
       "exhausted": "You have used every attempt of this challenge.",
@@ -25996,6 +26006,9 @@
     "allowedItemsHint": "Pick the shop items the student may use in this challenge.",
     "allowedItemsSelectAll": "Select all",
     "itemList": {
+      "unavailable": "Not available",
+      "noneAvailable": "The challenge of this node allows no items, so the node cannot allow any either.",
+      "someUnavailable": "Some items are not available because the challenge does not allow them. The node can only narrow what the challenge allows.",
       "search": "Search by name",
       "searchPlaceholder": "Item name…",
       "type": "Item type",
@@ -31685,6 +31698,7 @@
     "limitOtherMemory": "Other memory limit"
   },
   "studentAttempts": {
+    "manageInTracking": "Manage attempts (annul)",
     "title": "Student Attempts",
     "noun": "attempts",
     "loadingAttempts": "Loading student attempts...",
@@ -32012,7 +32026,9 @@
       }
     },
     "markdown": {
-      "opensInNewTab": "(opens in a new tab)"
+      "opensInNewTab": "(opens in a new tab)",
+      "table": "Table",
+      "footnotes": "Footnotes"
     },
     "title": "Community",
     "composer": {
@@ -33017,6 +33033,7 @@
         "success": "Comment posted.",
         "errors": {
           "required": "Write a comment before sending it.",
+          "tooLong": "The comment cannot be longer than 1000 characters.",
           "submitFailed": "The comment could not be posted. Try again in a few minutes.",
           "locked": "This post is closed and does not accept comments.",
           "readOnly": "The community is in read-only mode.",
@@ -33264,25 +33281,31 @@
       }
     },
     "richEditor": {
-      "toolbar": {
-        "label": "Text formatting",
-        "bold": "Bold",
-        "italic": "Italic",
-        "code": "Inline code",
-        "link": "Link",
-        "list": "Bulleted list",
-        "heading": "Heading",
-        "quote": "Quote",
-        "codeBlock": "Code block",
-        "linkUrl": "Link address",
-        "linkApply": "Apply",
-        "linkCancel": "Cancel",
-        "linkInvalid": "Enter a valid address that starts with http://, https:// or mailto:"
+      "tabs": {
+        "write": "Write",
+        "preview": "Preview",
+        "emptyPreview": "Nothing to preview"
       },
       "counter": {
         "count": "{used} of {max} characters",
         "limit": "Character limit reached",
         "nearLimit": "You are close to the character limit"
+      },
+      "toolbar": {
+        "label": "Text formatting",
+        "bold": "Bold (Ctrl+B)",
+        "italic": "Italic (Ctrl+I)",
+        "code": "Code",
+        "link": "Link (Ctrl+K)",
+        "list": "List",
+        "heading": "Heading",
+        "quote": "Quote"
+      },
+      "format": {
+        "label": "Content format",
+        "markdown": "Markdown",
+        "html": "HTML",
+        "htmlHint": "Only a safe subset of HTML is shown: no styles, images become links and scripts do not run."
       }
     }
   },

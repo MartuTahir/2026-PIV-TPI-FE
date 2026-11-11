@@ -443,6 +443,45 @@ describe('CohortModeratorsStore', () => {
     );
   });
 
+  it('asks the backend for the page it moves to, with the same size', () => {
+    const store = setup();
+    store.load();
+
+    store.selectPage(2);
+
+    expect(moderators.list).toHaveBeenLastCalledWith(
+      'cohort-1',
+      expect.objectContaining({ page: 2, size: 10 }),
+    );
+  });
+
+  it('asks the backend again from the first page with a new page size', () => {
+    const store = setup();
+    store.load();
+    store.selectPage(2);
+
+    store.setPageSize(20);
+
+    expect(store.page()).toBe(0);
+    expect(store.pageSize()).toBe(20);
+    expect(moderators.list).toHaveBeenLastCalledWith(
+      'cohort-1',
+      expect.objectContaining({ page: 0, size: 20 }),
+    );
+  });
+
+  it('ignores the page size already active, without asking the backend again', () => {
+    const store = setup();
+    store.load();
+    store.selectPage(2);
+    const calls = moderators.list.mock.calls.length;
+
+    store.setPageSize(10);
+
+    expect(moderators.list).toHaveBeenCalledTimes(calls);
+    expect(store.page()).toBe(2);
+  });
+
   it('keeps the total and the active students of the whole cohort from the page', () => {
     moderators.list.mockReturnValue(
       of({ ...historyOf([moderator('1')]), total: 37, activeStudentIds: ['student-9'] }),

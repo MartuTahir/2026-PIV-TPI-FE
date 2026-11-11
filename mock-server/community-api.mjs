@@ -119,6 +119,47 @@ export function registerCommunityMock(app, { requireSession } = {}) {
     },
   ];
 
+  // Content formats like the backend: posts and answers are MARKDOWN (default) or HTML, comments are
+  // MARKDOWN when written now. Anything else is a 422. Rows without a format read as the default.
+  const POST_FORMATS = ['MARKDOWN', 'HTML'];
+  const COMMENT_FORMATS = ['MARKDOWN'];
+
+  /** The format of a request body, the default when absent, or null when it is not allowed. */
+  function requestedFormat(body, allowed) {
+    const value = body?.contentFormat ?? body?.content_format;
+    if (value === undefined || value === null) return 'MARKDOWN';
+    return allowed.includes(value) ? value : null;
+  }
+
+  function sendInvalidContentFormat(res, instance) {
+    res.status(422).json({
+      type: 'https://tpi.utn.edu.ar/errors/validation-failed',
+      title: 'validation-failed',
+      status: 422,
+      detail: 'content_format is not allowed here.',
+      instance,
+      request_id: randomUUID(),
+    });
+  }
+
+  // Comments by the id of what they hang from: a post id, or an answer id.
+  const commentsStore = {};
+
+  function commentsOf(targetId) {
+    return (commentsStore[targetId] || []).map(comment => ({
+      ...comment,
+      content_format: comment.content_format || 'TEXT',
+    }));
+  }
+
+  function answerWithFormat(answer) {
+    return {
+      ...answer,
+      content_format: answer.content_format || 'MARKDOWN',
+      comments: commentsOf(answer.id),
+    };
+  }
+
   let posts = [
     {
       id: 'post-1',
@@ -845,6 +886,7 @@ export function registerCommunityMock(app, { requireSession } = {}) {
       content_markdown:
         post.content_markdown ||
         'Buenas gente, les comparto esta consulta sobre el avance del proyecto.',
+      content_format: post.content_format || 'MARKDOWN',
       status: post.status,
       score: post.score,
       upvotes_count: Math.max(0, post.score),
@@ -859,8 +901,8 @@ export function registerCommunityMock(app, { requireSession } = {}) {
       updated_at: post.created_at,
       tags: post.tags,
       attachments: [],
-      comments: [],
-      answers: postAnswers,
+      comments: commentsOf(post.id),
+      answers: postAnswers.map(answerWithFormat),
       page: 0,
       size: 50,
       total_answers: postAnswers.length,
@@ -899,6 +941,8 @@ export function registerCommunityMock(app, { requireSession } = {}) {
   app.post(`${base}/posts/:postId/answers`, (req, res) => {
     const { postId } = req.params;
     const post = posts.find(p => p.id === postId);
+    const contentFormat = requestedFormat(req.body, POST_FORMATS);
+    if (!contentFormat) return sendInvalidContentFormat(res, `${base}/posts/${postId}/answers`);
 
     const newAnswer = {
       id: `ans-${Date.now()}`,
@@ -911,6 +955,7 @@ export function registerCommunityMock(app, { requireSession } = {}) {
       },
       content_markdown:
         req.body?.contentMarkdown || req.body?.content_markdown || 'Respuesta agregada.',
+      content_format: contentFormat,
       score: 1,
       upvotes_count: 1,
       downvotes_count: 0,
@@ -989,6 +1034,8 @@ export function registerCommunityMock(app, { requireSession } = {}) {
     const forum = forums.find(f => f.id === forumId) || forums[0];
     const postType = req.body?.postType || req.body?.post_type || 'QUESTION';
     const tagNames = req.body?.tags || ['general'];
+    const contentFormat = requestedFormat(req.body, POST_FORMATS);
+    if (!contentFormat) return sendInvalidContentFormat(res, `${base}/forums/${forumId}/posts`);
 
     const newPost = {
       id: `post-${Date.now()}`,
@@ -997,6 +1044,7 @@ export function registerCommunityMock(app, { requireSession } = {}) {
       title: req.body?.title || 'Nueva consulta',
       content_markdown:
         req.body?.contentMarkdown || req.body?.content_markdown || req.body?.content || '',
+      content_format: contentFormat,
       status: 'OPEN',
       author: {
         user_id: 'user-mock-123',
@@ -1024,8 +1072,89 @@ export function registerCommunityMock(app, { requireSession } = {}) {
       forumId: newPost.forum_id,
       title: newPost.title,
       postType: newPost.post_type,
+      contentFormat: newPost.content_format,
       createdAt: newPost.created_at,
     });
+  });
+
+  // PATCH /api/community/posts/:postId (edit title, body and the format of the body)
+  app.patch(`${base}/posts/:postId`, (req, res) => {
+    const post = posts.find(p => p.id === req.params.postId);
+    if (!post) return res.status(404).json({ title: 'not-found', status: 404 });
+    const contentFormat = requestedFormat(req.body, POST_FORMATS);
+    if (!contentFormat) return sendInvalidContentFormat(res, `${base}/posts/${post.id}`);
+
+    const content = req.body?.contentMarkdown ?? req.body?.content_markdown;
+    if (typeof req.body?.title === 'string') post.title = req.body.title;
+    if (typeof content === 'string') {
+      post.content_markdown = content;
+      post.content_format = contentFormat;
+    }
+    res.json({ ...post, content_format: post.content_format || 'MARKDOWN' });
+  });
+
+  // PATCH /api/community/answers/:answerId (edit body and the format of the body)
+  app.patch(`${base}/answers/:answerId`, (req, res) => {
+    const { answerId } = req.params;
+    const answer = Object.values(answersStore)
+      .flat()
+      .find(a => a.id === answerId);
+    if (!answer) return res.status(404).json({ title: 'not-found', status: 404 });
+    const contentFormat = requestedFormat(req.body, POST_FORMATS);
+    if (!contentFormat) return sendInvalidContentFormat(res, `${base}/answers/${answerId}`);
+
+    const content = req.body?.contentMarkdown ?? req.body?.content_markdown;
+    if (typeof content === 'string') {
+      answer.content_markdown = content;
+      answer.content_format = contentFormat;
+      answer.updated_at = new Date().toISOString();
+    }
+    res.json(answerWithFormat(answer));
+  });
+
+  function createComment(req, res, { postId, answerId }) {
+    const targetId = answerId ?? postId;
+    const contentFormat = requestedFormat(req.body, COMMENT_FORMATS);
+    if (!contentFormat) return sendInvalidContentFormat(res, req.originalUrl);
+    const text = req.body?.contentText ?? req.body?.content_text;
+    if (typeof text !== 'string' || !text.trim() || text.length > 1000) {
+      return res.status(422).json({
+        type: 'https://tpi.utn.edu.ar/errors/validation-failed',
+        title: 'validation-failed',
+        status: 422,
+        detail: 'content_text must have between 1 and 1000 characters.',
+        instance: req.originalUrl,
+        request_id: randomUUID(),
+      });
+    }
+
+    const comment = {
+      id: `comment-${randomUUID()}`,
+      post_id: postId,
+      answer_id: answerId ?? null,
+      author_user_id: 'user-mock-123',
+      author: { user_id: 'user-mock-123', display_name: 'Alumno D.', avatar_url: null },
+      content_text: text,
+      content_format: contentFormat,
+      is_hidden: false,
+      is_deleted: false,
+      created_at: new Date().toISOString(),
+    };
+    (commentsStore[targetId] ||= []).push(comment);
+    res.status(201).json(comment);
+  }
+
+  // POST /api/community/posts/:postId/comments
+  app.post(`${base}/posts/:postId/comments`, (req, res) =>
+    createComment(req, res, { postId: req.params.postId }),
+  );
+
+  // POST /api/community/answers/:answerId/comments
+  app.post(`${base}/answers/:answerId/comments`, (req, res) => {
+    const answer = Object.values(answersStore)
+      .flat()
+      .find(a => a.id === req.params.answerId);
+    createComment(req, res, { postId: answer?.post_id ?? '', answerId: req.params.answerId });
   });
 
   // POST /api/community/cohorts/:cohortId/questions (Legacy question creation endpoint)
