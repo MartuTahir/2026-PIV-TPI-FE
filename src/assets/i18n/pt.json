@@ -14934,6 +14934,7 @@
           "openrouter": "Um único acesso a muitos modelos.",
           "deepseek": "Modelos DeepSeek.",
           "mistral": "Modelos Mistral.",
+          "opencode": "OpenCode Go. Preencha a URL base e o header de sessão que ele exige.",
           "custom": "Ollama ou outro servidor compatível. Pede-se a URL base e a chave."
         },
         "card": {

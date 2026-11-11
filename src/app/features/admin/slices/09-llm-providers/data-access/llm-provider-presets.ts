@@ -7,6 +7,8 @@ export interface OpenAiCompatiblePreset {
   readonly name: string;
   readonly baseUrl: string;
   readonly keyPlaceholder: string;
+  /** Header the provider needs to group requests into a session; empty when it needs none. */
+  readonly sessionHeader?: string;
 }
 
 /** Same list as the approved mockup. `custom` leaves name and URL empty. */
@@ -26,6 +28,13 @@ export const OPENAI_COMPATIBLE_PRESETS: readonly OpenAiCompatiblePreset[] = [
     keyPlaceholder: 'sk-…',
   },
   { key: 'mistral', name: 'Mistral', baseUrl: 'https://api.mistral.ai/v1', keyPlaceholder: '' },
+  {
+    key: 'opencode',
+    name: 'OpenCode Go',
+    baseUrl: 'https://opencode.ai/inference/go/openai/v1',
+    keyPlaceholder: '',
+    sessionHeader: 'x-opencode-session',
+  },
   { key: 'custom', name: '', baseUrl: '', keyPlaceholder: '' },
 ];
 

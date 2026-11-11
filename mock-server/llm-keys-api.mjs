@@ -32,6 +32,13 @@ const PROTOCOLS = [
     display_name: 'OpenAI compatible',
     credential_fields: [
       { key: 'baseUrl', label: 'URL base', secret: false, required: true, hint: 'https://…/v1' },
+      {
+        key: 'sessionHeader',
+        label: 'Header de sesión',
+        secret: false,
+        required: false,
+        hint: 'Opcional. Ej.: x-opencode-session',
+      },
       { key: 'apiKey', label: 'Clave de API', secret: true, required: true, hint: null },
     ],
   },
