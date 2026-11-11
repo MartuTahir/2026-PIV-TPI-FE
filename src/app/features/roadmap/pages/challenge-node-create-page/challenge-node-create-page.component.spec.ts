@@ -854,11 +854,25 @@ describe('ChallengeNodeCreatePageComponent — how the AI helps on an edited nod
   });
 
   it('turns on only the corrector of a theoretical node, never the tutor', async () => {
-    await edit({ ...base, type: 'theoretical-challenge', usesAi: true });
+    await edit({ ...base, type: 'theoretical-challenge', usesAi: true, aiRoles: ['TUTOR'] });
 
     page.setNodeEvaluator(true);
 
     expect(page.nodeAiRoles()).toEqual(['CORRECTOR']);
+    page.submit();
+    await settle();
+    expect(sentChanges()['aiRoles']).toEqual(['CORRECTOR']);
+  });
+
+  it('sends no tutor mode for a theoretical node, even one saved with it', async () => {
+    await edit({ ...base, type: 'theoretical-challenge', usesAi: true, aiMode: 'TUTOR' });
+
+    page.submit();
+    await settle();
+
+    expect(sentChanges()['usesAi']).toBe(true);
+    expect('aiMode' in sentChanges()).toBe(false);
+    expect('agentLevel' in sentChanges()).toBe(false);
   });
 
   it('holds the save on «Reglas» while the AI is on and no mode is chosen', async () => {
@@ -2327,7 +2341,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
       expect('usesAi' in sentDto()).toBe(false);
     });
 
-    it('sends true for a new challenge with the tutor on', async () => {
+    it('sends true but no tutor mode for a new theoretical challenge with the tutor on', async () => {
       await answerCohort(true);
       fillTheoretical();
       page.form.settings.update(settings => ({ ...settings, llmAllowed: true }));
@@ -2338,7 +2352,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
       await settle();
 
       expect(sentDto()['usesAi']).toBe(true);
-      expect(sentDto()['aiMode']).toBe('TUTOR');
+      expect('aiMode' in sentDto()).toBe(false);
       expect('agentLevel' in sentDto()).toBe(false);
     });
 
@@ -2423,6 +2437,33 @@ describe('ChallengeNodeCreatePageComponent', () => {
       expect(page.aiMode()).toBe('AGENT');
       expect(page.agentLevel()).toBe('AGENTIC');
       expect(page.aiChoiceIncomplete()).toBe(false);
+    });
+
+    it('drops the tutor role of a theoretical node draft before the corrector is turned on', async () => {
+      TestBed.inject(NodeDraftStorage).save({
+        unitId: UNIT_ID,
+        courseSectionId: SECTION_ID,
+        intent: 'challenge',
+        knownIds: [],
+        savedAt: Date.now(),
+        form: {
+          title: 'Recursión',
+          description: '',
+          url: '',
+          isMandatory: true,
+          heading: '',
+          nodeType: 'theoretical-challenge',
+          usesAi: true,
+          aiRoles: ['TUTOR'],
+        },
+      });
+
+      fixture.componentRef.setInput('resumeNodeDraft', '1');
+      fixture.detectChanges();
+      await answerCohort(true);
+      page.setNodeEvaluator(true);
+
+      expect(page.nodeAiRoles()).toEqual(['CORRECTOR']);
     });
 
     it('sends true for a new challenge with only the evaluator on', async () => {
