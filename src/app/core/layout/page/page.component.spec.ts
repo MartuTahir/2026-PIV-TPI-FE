@@ -20,7 +20,6 @@ import { PageComponent } from './page.component';
       [titleLevel]="titleLevel()"
       [backHidden]="backHidden()"
       [backWaiting]="backWaiting()"
-      [backInert]="backInert()"
       [titleHidden]="titleHidden()"
     >
       <div actions><button type="button" class="test-action">Crear</button></div>
@@ -39,7 +38,6 @@ class TestHostComponent {
   readonly titleLevel = signal<1 | 2>(1);
   readonly backHidden = signal(false);
   readonly backWaiting = signal(false);
-  readonly backInert = signal(false);
   readonly titleHidden = signal(false);
 }
 
@@ -236,16 +234,5 @@ describe('PageComponent', () => {
     fixture.detectChanges();
     expect(link?.classList.contains('waiting')).toBe(false);
     expect(link?.hasAttribute('inert')).toBe(false);
-  });
-
-  it('keeps the back link inert and hidden when backInert is set', () => {
-    host.backLink.set('/courses');
-    host.backInert.set(true);
-    fixture.detectChanges();
-
-    const link = element.querySelector('app-back-link');
-    expect(link).not.toBeNull();
-    expect(link?.classList.contains('waiting')).toBe(true);
-    expect(link?.hasAttribute('inert')).toBe(true);
   });
 });

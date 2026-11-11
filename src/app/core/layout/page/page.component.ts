@@ -35,8 +35,8 @@ let nextInstanceId = 0;
       <header class="head">
         @if (back(); as back) {
           <app-back-link
-            [class.waiting]="isBackInert()"
-            [attr.inert]="isBackInert() ? '' : null"
+            [class.waiting]="backWaiting()"
+            [attr.inert]="backWaiting() ? '' : null"
             [to]="back.to"
             [queryParams]="back.queryParams"
             [label]="back.label"
@@ -101,16 +101,12 @@ export class PageComponent {
    * while an action is in progress (e.g. while opening a chest).
    */
   readonly backWaiting = input(false, { transform: booleanAttribute });
-  /** Alias for `backWaiting`. */
-  readonly backInert = input(false, { transform: booleanAttribute });
   /**
    * Leaves the title visible only to screen readers (`.tpi-sr-only`), for screens where the main
    * card already names the entity (e.g. an auction, a goal or an open chest) and a visible `h1`/`h2`
    * right below the back link would be redundant.
    */
   readonly titleHidden = input(false, { transform: booleanAttribute });
-
-  protected readonly isBackInert = computed(() => this.backWaiting() || this.backInert());
 
   protected readonly titleId = `app-page-title-${nextInstanceId++}`;
   private readonly titleElement = viewChild<unknown, ElementRef<HTMLElement>>('pageTitle', {
