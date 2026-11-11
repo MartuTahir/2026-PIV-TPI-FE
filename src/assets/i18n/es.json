@@ -37677,7 +37677,8 @@
       "scoreBar": "Puntaje del {{ level }}",
       "scoreExact": "Puntaje exacto del {{ level }}",
       "notOrdered": "Tiene que ser mayor que el nivel anterior.",
-      "toCases": "Siguiente: casos de prueba"
+      "toCases": "Siguiente: casos de prueba",
+      "toCasesBlocked": "Completá el comportamiento y el ejemplo de todos los niveles para seguir."
     },
     "score": {
       "of100": "de 100",

@@ -887,6 +887,31 @@ describe('AuthoringFlowPageComponent (next version of a rubric)', () => {
       (fixture.nativeElement as HTMLElement).querySelectorAll('generic-button'),
     ).find(button => button.textContent?.includes('Siguiente: casos de prueba'));
     expect(next?.querySelector('button')?.disabled).toBe(true);
+    // The reason is written next to the button, not only in the list of problems.
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[data-test="levels-blocked"]'),
+    ).not.toBeNull();
+
+    // A locked step does not open, whatever way it is asked for.
+    const locked = page.steps().find(step => step.id === 'cases');
+    if (locked) page.goToStep({ step: locked, index: 3 });
+    expect(page.store.step()).toBe('levels');
+  });
+
+  it('also keeps the test cases closed when a level lacks its behavior', () => {
+    const { fixture, page } = mount([goldenSet], baseCases, 'scores');
+    page.store.step.set('levels');
+    page.store.updateLevel(0, 0, { behavior: '' });
+    fixture.detectChanges();
+
+    expect(page.levelProblemCount()).toBeGreaterThan(0);
+    expect(page.steps().find(step => step.id === 'cases')?.locked).toBe(true);
+
+    page.store.updateLevel(0, 0, { behavior: 'Pide ayuda en cada paso.' });
+    fixture.detectChanges();
+
+    expect(page.levelProblemCount()).toBe(0);
+    expect(page.steps().find(step => step.id === 'cases')?.locked).toBe(false);
   });
 
   it('waits for the saved prompt before it opens the AI request', () => {
