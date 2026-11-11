@@ -367,7 +367,7 @@ describe('CommunityFeedComponent', () => {
 
   describe('pagination', () => {
     it('pages with the kit pagination and the list page size options', () => {
-      render({ total: 57, query: { ...QUERY, page: 1, size: 10 } });
+      const host = render({ total: 57, query: { ...QUERY, page: 1, size: 10 } });
       const pagination = kit(GenericPagination);
 
       expect(pagination.total()).toBe(57);
@@ -375,6 +375,28 @@ describe('CommunityFeedComponent', () => {
       expect(pagination.pageSize()).toBe(10);
       expect(pagination.pageSizeOptions()).toEqual(PAGE_SIZE_OPTIONS.list);
       expect(pagination.navLabel()).toBe('common.pagination.nav');
+      const select = host.querySelector<HTMLSelectElement>('generic-pagination select');
+      expect(select?.getAttribute('aria-label')).toBe('common.pagination.pageSize');
+      expect([...(select?.options ?? [])].map(option => option.value)).toEqual([
+        '10',
+        '20',
+        '50',
+        'custom',
+      ]);
+      expect(select?.value).toBe('10');
+    });
+
+    it('emits the size picked in the selector, back on the first page', () => {
+      const host = render({ total: 57, query: { ...QUERY, page: 2, size: 12 } });
+      const pages = emitted<number>(next => feed.pageChange.subscribe(next));
+      const sizes = emitted<number>(next => feed.pageSizeChange.subscribe(next));
+      const select = host.querySelector<HTMLSelectElement>('generic-pagination select');
+
+      select!.value = '20';
+      select!.dispatchEvent(new Event('change'));
+
+      expect(pages).toEqual([0]);
+      expect(sizes).toEqual([20]);
     });
 
     it('emits page and page size changes', () => {

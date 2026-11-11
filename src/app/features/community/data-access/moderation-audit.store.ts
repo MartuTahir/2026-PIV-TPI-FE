@@ -1,5 +1,6 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
+import { persistedPageSize } from '../../../core/pagination';
 import { CommunityService } from './community.service';
 import { CommunityStore } from './community.store';
 import {
@@ -24,7 +25,7 @@ export class ModerationAuditStore {
   readonly page = signal(0);
 
   /** Records per page. */
-  readonly pageSize = signal(MODERATION_AUDIT_PAGE_SIZE);
+  readonly pageSize = persistedPageSize(MODERATION_AUDIT_PAGE_SIZE, 'community.moderation.audit');
 
   /** Action filter; null when no filter is active. */
   readonly action = signal<string | null>(null);
@@ -98,11 +99,13 @@ export class ModerationAuditStore {
   }
 
   /**
-   * Changes the records per page and returns to the first page.
+   * Changes how many records a page holds and resets pagination to page 0. The size
+   * already active changes nothing.
    *
-   * @param size Records per page.
+   * @param size Records per page the pager picked.
    */
   setPageSize(size: number): void {
+    if (this.pageSize() === size) return;
     this.pageSize.set(size);
     this.page.set(0);
   }

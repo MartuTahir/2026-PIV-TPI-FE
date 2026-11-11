@@ -89,7 +89,7 @@ export class ModerationAuditTableComponent {
   readonly searchFeedback = input('');
 
   readonly pageChange = output<number>();
-  /** Another rows-per-page choice was picked in the pager. */
+  /** Records per page the moderator picked in the pager. */
   readonly pageSizeChange = output<number>();
   readonly actionFilterChange = output<string | null>();
   readonly moderatorFilterChange = output<string | null>();

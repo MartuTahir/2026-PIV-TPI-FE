@@ -260,6 +260,12 @@ describe('ModeratorsHistoryTableComponent', () => {
     expect(pages).toEqual([1]);
   });
 
+  function sizeSelect(): HTMLSelectElement {
+    const select = host.querySelector<HTMLSelectElement>('generic-pagination.pagination select');
+    if (!select) throw new Error('Page size select not rendered');
+    return select;
+  }
+
   it('offers the dense page sizes and passes the picked one on', () => {
     const sizes: number[] = [];
     fixture.componentInstance.pageSizeChange.subscribe(size => sizes.push(size));
@@ -269,7 +275,17 @@ describe('ModeratorsHistoryTableComponent', () => {
       .componentInstance as GenericPagination;
 
     expect(pager.pageSizeOptions()).toEqual([20, 50, 100]);
-    pager.pageSize.set(50);
+    expect([...sizeSelect().options].map(option => option.value)).toEqual([
+      '20',
+      '50',
+      '100',
+      'custom',
+    ]);
+    expect(sizeSelect().value).toBe('20');
+    expect(sizeSelect().getAttribute('aria-label')).toBe('common.pagination.pageSize');
+
+    sizeSelect().value = '50';
+    sizeSelect().dispatchEvent(new Event('change'));
 
     expect(sizes).toEqual([50]);
   });

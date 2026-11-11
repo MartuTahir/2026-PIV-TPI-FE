@@ -30,10 +30,10 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { ToastService } from '../../../../core/services/toast.service';
-import type {
-  ModerationActionResponse,
-  ReportItem,
-  ReportStatus,
+import {
+  type ModerationActionResponse,
+  type ReportItem,
+  type ReportStatus,
 } from '../../data-access/community.models';
 import { describeCommunityFailure } from '../../data-access/community.errors';
 import { CommunityCohortLoader } from '../../data-access/community-cohort-loader';
@@ -294,11 +294,11 @@ const REPORT_STATUSES: readonly ReportStatus[] = ['PENDING', 'RESOLVED', 'DISMIS
                 [nextLabel]="'community.moderation.pagination.next' | t"
                 [pageLabel]="'community.moderation.pagination.page' | t"
                 [pageSize]="store.pageSize()"
-                (pageSizeChange)="store.setPageSize($event)"
                 [pageSizeOptions]="pageSizeOptions"
                 allowCustomPageSize
                 [page]="store.page()"
                 (pageChange)="store.selectPage($event)"
+                (pageSizeChange)="store.setPageSize($event)"
               />
             }
           }

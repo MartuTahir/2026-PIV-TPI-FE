@@ -1,5 +1,6 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
+import { persistedPageSize } from '../../../core/pagination';
 import { CommunityService } from './community.service';
 import { CommunityStore } from './community.store';
 import {
@@ -29,8 +30,8 @@ export class ModerationQueueStore {
   /** Zero-based page of the tray. */
   readonly page = signal(0);
 
-  /** Reports per page; the tray keeps the backend default range. */
-  readonly pageSize = signal(MODERATION_PAGE_SIZE);
+  /** Reports per page; the moderator picks it in the pager. */
+  readonly pageSize = persistedPageSize(MODERATION_PAGE_SIZE, 'community.moderation.reports');
 
   /** Free-text term the tray searches for; empty when the moderator is not searching. */
   readonly search = signal('');
@@ -123,11 +124,13 @@ export class ModerationQueueStore {
   }
 
   /**
-   * Changes how many reports a page holds and returns to the first page.
+   * Changes how many reports a page holds and returns to the first page: the previous
+   * offset would point at different reports. The size already active changes nothing.
    *
-   * @param size Reports per page.
+   * @param size Reports per page the pager picked.
    */
   setPageSize(size: number): void {
+    if (this.pageSize() === size) return;
     this.pageSize.set(size);
     this.page.set(0);
   }

@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 
 import { CommunityService } from './community.service';
 import { CommunityStore } from './community.store';
+import { PAGE_SIZE } from '../../../core/pagination';
 import type { CohortMe, ReportItem, ReportPage, ReportPageQuery } from './community.models';
 import { ModerationQueueStore } from './moderation-queue.store';
 
@@ -127,6 +128,7 @@ describe('ModerationQueueStore', () => {
   };
 
   beforeEach(() => {
+    localStorage.clear();
     pageResource = fakeResource<ReportPage>();
     pageQuery = computed(() => undefined);
   });
@@ -413,6 +415,35 @@ describe('ModerationQueueStore', () => {
       store.selectPage(2);
 
       expect(pageQuery()?.page).toBe(2);
+    });
+  });
+
+  describe('setPageSize', () => {
+    it('asks the backend for the first page with the new size', () => {
+      const store = load();
+      communityStore.setCohortId('cohort-1');
+      communityStore.setMe(me());
+      store.selectPage(3);
+
+      store.setPageSize(50);
+
+      expect(store.pageSize()).toBe(50);
+      expect(store.page()).toBe(0);
+      expect(pageQuery()?.page).toBe(0);
+      expect(pageQuery()?.size).toBe(50);
+    });
+
+    it('ignores the size already active, so the tray keeps its page', () => {
+      const store = load();
+      communityStore.setCohortId('cohort-1');
+      communityStore.setMe(me());
+      store.selectPage(3);
+
+      store.setPageSize(PAGE_SIZE.dense);
+
+      expect(store.page()).toBe(3);
+      expect(pageQuery()?.page).toBe(3);
+      expect(pageQuery()?.size).toBe(PAGE_SIZE.dense);
     });
   });
 

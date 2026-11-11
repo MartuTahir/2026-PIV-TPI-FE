@@ -2,7 +2,7 @@ import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } f
 import { firstValueFrom, type Observable } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import { PAGE_SIZE } from '../../../core/pagination';
+import { PAGE_SIZE, persistPageSize, readPersistedPageSize } from '../../../core/pagination';
 import {
   isParticipantActive,
   type CohortParticipant,
@@ -67,7 +67,7 @@ export class CohortModeratorsStore {
   private readonly assignments = signal<readonly CohortModerator[]>([]);
   private readonly query = signal<ModeratorQuery>({
     page: 0,
-    size: MODERATORS_PAGE_SIZE,
+    size: readPersistedPageSize(MODERATORS_PAGE_SIZE, 'community.moderators'),
     sort: 'ASSIGNED_AT',
     direction: 'DESC',
   });
@@ -249,9 +249,10 @@ export class CohortModeratorsStore {
     this.requery({ page });
   }
 
-  /** Changes the assignments per page and returns to the first page. */
+  /** Changes how many assignments a page holds, from the first page; the active size is a no-op. */
   setPageSize(size: number): void {
     if (size === untracked(this.query).size) return;
+    persistPageSize(size, MODERATORS_PAGE_SIZE, 'community.moderators');
     this.requery({ size, page: 0 });
   }
 
