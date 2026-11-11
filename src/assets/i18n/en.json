@@ -37661,8 +37661,8 @@
   },
   "teacherAttempt": {
     "title": "Attempt delivery",
-    "back": "grades",
-    "backToTracking": "submission tracking",
+    "back": "Grades",
+    "backToTracking": "Submission tracking",
     "saveHint": "It is saved with “Save changes” at the bottom of the page",
     "saveHintAction": "Go to “Save changes”",
     "annulled": {

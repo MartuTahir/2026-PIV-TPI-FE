@@ -37661,8 +37661,8 @@
   },
   "teacherAttempt": {
     "title": "Entrega del intento",
-    "back": "las calificaciones",
-    "backToTracking": "el seguimiento de entregas",
+    "back": "Calificaciones",
+    "backToTracking": "Seguimiento de entregas",
     "saveHint": "Se guarda con “Guardar cambios” al final de la página",
     "saveHintAction": "Ir a «Guardar cambios»",
     "annulled": {

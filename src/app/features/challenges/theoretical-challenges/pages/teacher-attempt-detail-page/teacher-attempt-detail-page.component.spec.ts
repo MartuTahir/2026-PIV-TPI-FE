@@ -219,7 +219,7 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
     await open();
 
     const back = (fixture.nativeElement as HTMLElement).querySelector('a.back');
-    expect(back?.getAttribute('aria-label')).toBe('Volver a las calificaciones');
+    expect(back?.getAttribute('aria-label')).toBe('Volver a Calificaciones');
   });
 
   it('shows an annulled question with its reason instead of its outcome, and the annulled attempt (H-57)', async () => {
@@ -719,7 +719,7 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       expect(() => fixture.detectChanges()).not.toThrow();
 
       expect(tabs()).toHaveLength(0);
-      expect(text()).toContain('las calificaciones');
+      expect(text()).toContain('Calificaciones');
     });
 
     it('names the student by account when the navigation did not carry the name', async () => {
@@ -735,7 +735,8 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
 
       const back = (fixture.nativeElement as HTMLElement).querySelector('a[href*="/tracking"]');
       expect(back?.getAttribute('href')).toBe('/challenges/ch-1/tracking?cohortId=cohort-1');
-      expect(back?.textContent).toContain('el seguimiento de entregas');
+      expect(back?.textContent).toContain('Seguimiento de entregas');
+      expect(back?.getAttribute('aria-label')).toBe('Volver a Seguimiento de entregas');
       expect(tabs()[1].getAttribute('href')).toContain('from=tracking');
     });
   });

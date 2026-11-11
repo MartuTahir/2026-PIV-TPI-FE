@@ -37661,8 +37661,8 @@
   },
   "teacherAttempt": {
     "title": "Entrega da tentativa",
-    "back": "notas",
-    "backToTracking": "acompanhamento das entregas",
+    "back": "Notas",
+    "backToTracking": "Acompanhamento das entregas",
     "saveHint": "É salvo com “Salvar alterações” no final da página",
     "saveHintAction": "Ir para “Salvar alterações”",
     "annulled": {
