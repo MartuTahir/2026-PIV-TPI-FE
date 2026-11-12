@@ -62,7 +62,7 @@
             }
             <span class="mono model-name" [title]="info.model">{{ info.model }}</span>
           } @else {
-            <span class="muted-empty">{{ 'admin.llm.functions.none' | t }}</span>
+            <span class="muted-empty">{{ noCourseModelKey() | t }}</span>
           }
         </div>
         @if (!(readOnly() && drawerExtra())) {
@@ -71,7 +71,7 @@
               <generic-badge tone="primary" size="sm">
                 {{ 'admin.llm.functions.customized' | t }}
               </generic-badge>
-            } @else if (!readOnly()) {
+            } @else if (!readOnly() && (courseModelInfo() || key() !== 'CODE_AGENT')) {
               <span class="muted">{{ 'admin.llm.functions.usesGlobal' | t }}</span>
             }
             @if (state.assignedLabel) {

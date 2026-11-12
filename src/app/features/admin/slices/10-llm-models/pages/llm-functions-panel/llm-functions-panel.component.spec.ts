@@ -713,8 +713,9 @@ describe('LlmFunctionsPanelComponent', () => {
       expect(panel.savedDrafts().AUTHORING.backups).toEqual([]);
     });
 
-    it('theCodeAgentShowsOnlyWhenTheCourseBringsIt_andSavesItsBackups', () => {
-      render(COURSE, [GROQ_CARD], { assignments: [assignment('TUTOR')] });
+    // The backend lists the Code agent for every course; the card shows whenever the list brings it.
+    it('theCodeAgentShowsWhenTheCourseListBringsIt_andSavesItsBackups', () => {
+      render(COURSE, [GROQ_CARD, ANTHROPIC_CARD], { assignments: [assignment('TUTOR')] });
       expect(panel.functions().map(fn => fn.key)).not.toContain('CODE_AGENT');
 
       resources['assignments'].value.set([assignment('TUTOR'), assignment('CODE_AGENT')]);
@@ -723,11 +724,22 @@ describe('LlmFunctionsPanelComponent', () => {
 
       panel.save('CODE_AGENT', {
         principal: 'p1|llama-3.3-70b-versatile',
-        backups: ['p1|llama-3.1-8b-instant'],
+        backups: ['p2|claude-haiku-5-5'],
       });
 
-      expect(models['saveForCourse']).toHaveBeenCalledWith('c1', 'CODE_AGENT', 'd1', ['d9']);
+      expect(models['saveForCourse']).toHaveBeenCalledWith('c1', 'CODE_AGENT', 'd1', ['d3']);
       expect(models['saveChain']).not.toHaveBeenCalled();
+    });
+
+    it('theCodeAgentWithoutAnyModelInACourse_saysItIsDisabled', () => {
+      const host = render(COURSE, [GROQ_CARD], {
+        assignments: [{ ...assignment('CODE_AGENT'), principalModelDeploymentId: null }],
+      });
+
+      const card = host.querySelector('#function-CODE_AGENT')?.closest('app-llm-function-card');
+      expect(card?.textContent).toContain('el agente de código está deshabilitado');
+      expect(card?.textContent).not.toContain('Ninguno');
+      expect(card?.textContent).not.toContain('Usa la configuración global');
     });
 
     it('resettingTheCodeAgentInACourse_deletesItsOwnAssignment', () => {

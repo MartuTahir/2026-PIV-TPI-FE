@@ -381,6 +381,11 @@ export class LlmFunctionCardComponent {
       : 'admin.llm.functions.noModelAssigned',
   );
 
+  /** A course card without a model: the Code agent says it is disabled, the rest say none. */
+  readonly noCourseModelKey = computed(() =>
+    this.key() === 'CODE_AGENT' ? this.unassignedKey() : 'admin.llm.functions.none',
+  );
+
   readonly pickedRef = computed(() => this.draft().principal);
 
   readonly activeModelLabel = computed(() => {
@@ -389,7 +394,7 @@ export class LlmFunctionCardComponent {
       if (current) {
         return current;
       }
-      return this.i18n.t('admin.llm.functions.none');
+      return this.i18n.t(this.noCourseModelKey());
     }
     if (this.isEvaluator()) {
       const active = this.evaluator()?.activeLabel;
