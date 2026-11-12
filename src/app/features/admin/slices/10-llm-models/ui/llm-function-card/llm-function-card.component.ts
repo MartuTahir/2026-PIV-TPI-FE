@@ -209,7 +209,6 @@ export class LlmFunctionCardComponent {
   /** The "discard the unsaved changes?" question is open. */
   readonly confirmingDiscard = signal(false);
   readonly helpOpen = signal(false);
-  readonly drawerHelpOpen = signal(false);
   readonly pipelineHelpOpen = signal(false);
   readonly saving = signal(false);
   /** The policy is being saved: the model waits for it (the policy goes first). */

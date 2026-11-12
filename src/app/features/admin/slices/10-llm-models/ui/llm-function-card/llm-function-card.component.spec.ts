@@ -950,7 +950,7 @@ describe('LlmFunctionCardComponent', () => {
       const button = document.querySelector('.history-btn');
 
       expect(button?.textContent?.trim()).toBe('Ver historial');
-      expect(document.querySelector('.drawer-title-row')?.contains(button ?? null)).toBe(true);
+      expect(document.querySelector('.drawer-tools')?.contains(button ?? null)).toBe(true);
     });
 
     it('theSaveIsOffWithoutChangesAndOnWithOne', () => {

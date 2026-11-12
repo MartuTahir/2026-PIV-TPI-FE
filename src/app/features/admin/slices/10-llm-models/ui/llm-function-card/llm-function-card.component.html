@@ -171,51 +171,36 @@
   </section>
 </generic-card>
 
+<!-- The kit draws the title and the X in a fixed head with its own background: the content scrolls
+     below it, never behind the X. -->
 <generic-drawer
   [(open)]="drawerOpen"
   size="md"
+  [title]="name()"
+  [subtitle]="description()"
   [closeLabel]="'admin.llm.common.close' | t"
   [ariaLabel]="name()"
   (closed)="requestClose()"
 >
   <div class="drawer-body">
-    <div class="drawer-head-custom">
-      <div class="drawer-title-row">
-        <h2 class="drawer-title">{{ name() }}</h2>
-        <generic-popover
-          [triggerLabel]="name()"
-          [panelLabel]="name()"
-          placement="bottom"
-          alignment="start"
-          [width]="320"
-          [(open)]="drawerHelpOpen"
+    @if (showHistoryButton()) {
+      <div class="drawer-tools">
+        <generic-button
+          class="history-btn"
+          variant="link"
+          size="sm"
+          [ariaExpanded]="policyForm()?.historyOpen() ?? false"
+          (click)="policyForm()?.toggleHistory()"
         >
-          <span popoverTrigger class="glyph">
-            <generic-status-icon tone="info" [size]="16" />
-          </span>
-
-          <div class="hint-popover-content">
-            <p class="hint-text">{{ description() }}</p>
-          </div>
-        </generic-popover>
-        @if (showHistoryButton()) {
-          <generic-button
-            class="history-btn"
-            variant="link"
-            size="sm"
-            [ariaExpanded]="policyForm()?.historyOpen() ?? false"
-            (click)="policyForm()?.toggleHistory()"
-          >
-            {{
-              ((policyForm()?.historyOpen() ?? false)
-                ? 'admin.llm.policy.history.hide'
-                : 'admin.llm.policy.history.open'
-              ) | t
-            }}
-          </generic-button>
-        }
+          {{
+            ((policyForm()?.historyOpen() ?? false)
+              ? 'admin.llm.policy.history.hide'
+              : 'admin.llm.policy.history.open'
+            ) | t
+          }}
+        </generic-button>
       </div>
-    </div>
+    }
 
     @if (!isCourse() && overrides() > 0) {
       <p class="overrides">{{ 'admin.llm.functions.overrides' | t: { count: overrides() } }}</p>

@@ -256,27 +256,11 @@ section {
   padding: var(--space-4);
 }
 
-/* The end of the row is the "Ver historial" link; the room on the right is the drawer's X. */
-.drawer-head-custom {
+/* "Ver historial" sits right under the kit's head, on the right edge. */
+.drawer-tools {
   display: flex;
-  align-items: center;
-  padding-inline-end: 3rem;
-  padding-bottom: var(--space-2);
-  border-bottom: 1px solid var(--tpi-border);
-}
-
-.drawer-title-row {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.drawer-title {
-  margin: 0;
-  font-size: var(--fs-h2);
-  color: var(--tpi-text);
+  justify-content: flex-end;
+  margin-top: calc(-1 * var(--space-2));
 }
 
 .active-card {
