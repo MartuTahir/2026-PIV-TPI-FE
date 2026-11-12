@@ -45,15 +45,7 @@
       (valueChange)="onPointsPick($event)"
     />
     @if (customOpen()) {
-      <div
-        #customField
-        class="points-custom"
-        role="group"
-        [attr.aria-label]="'myQuiz.composer.customPointsLabel' | t"
-        (keydown.enter)="confirmCustom()"
-        (keydown.escape)="cancelCustom()"
-        (focusout)="onCustomFocusOut()"
-      >
+      <div #customField class="points-custom" (focusout)="onCustomFocusOut()">
         <generic-input
           [label]="'myQuiz.composer.customPointsLabel' | t"
           [(value)]="customDraft"
