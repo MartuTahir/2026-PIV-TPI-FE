@@ -71,8 +71,7 @@ describe('CasesEditorComponent', () => {
     select.value.set('HIGH');
     expect(changes).toHaveBeenCalledWith({ index: 0, value: { ...cases[0], hint: 'HIGH' } });
     // There is no empty option to go back to: a case keeps a level once it has one.
-    select.value.set('');
-    expect(changes).toHaveBeenCalledTimes(1);
+    expect(select.options().some(option => option.value === '')).toBe(false);
   });
 
   it('shows a case without level as such, asks to choose it and counts it as missing', () => {
