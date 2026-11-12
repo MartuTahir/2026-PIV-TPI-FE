@@ -31459,6 +31459,13 @@
         "step3": "Si la clase no aparece en la lista, podés escribir su nombre a mano.",
         "staff": "La clase de test es una de las pruebas privadas de la plantilla del desafío. En «Métodos» elegís cuáles cuentan; si no aparece en la lista, escribí su nombre."
       },
+      "importFile": {
+        "title": "Importar pruebas desde un archivo",
+        "step1": "Cada fila del archivo define una prueba: su nombre, {{ classLabel }}, {{ methodsLabel }}, puntos, puntaje y visibilidad.",
+        "step2": "No hace falta un ID: el sistema se lo asigna.",
+        "step3": "Si ponés una ref y esa prueba ya existe, se actualiza en vez de duplicarse, así podés volver a importar el mismo archivo sin crear copias.",
+        "staff": "Cada fila define una prueba ({{ classLabel }}, {{ methodsLabel }}, puntos, puntaje y visibilidad). No hace falta un ID; si ponés una ref de una prueba existente, se actualiza en vez de duplicarse."
+      },
       "limits": {
         "title": "Límites de ejecución",
         "step1": "Son el tiempo y la memoria máximos que tiene cada corrida de las pruebas.",
@@ -31736,10 +31743,11 @@
       },
       "importDrawer": {
         "title": "Importar pruebas desde un archivo",
-        "help": "Cargá muchas pruebas de una vez con un archivo .json o .csv. Cada fila define nombre, {{ classLabel }}, {{ methodsLabel }}, puntos, puntaje y visibilidad. No hace falta un ID: el sistema se lo asigna. Si ponés una ref y esa prueba ya existe, se actualiza en vez de duplicarse, así podés volver a importar el mismo archivo sin crear copias.",
+        "help": "Cargá varias pruebas de una vez desde un archivo.",
         "downloadJson": "Descargar plantilla JSON",
         "downloadCsv": "Descargar plantilla CSV",
         "dropzonePrompt": "Arrastrá un archivo acá o elegilo desde tu equipo",
+        "acceptedFormats": "Formatos aceptados: .json o .csv",
         "replaceWarning": "Se van a reemplazar los datos de {{ count }} {{ testLabel }} (nombre, métodos, puntos, modo y visibilidad). Podés deshacerlo después.",
         "existingSingular": "prueba existente",
         "existingPlural": "pruebas existentes",
