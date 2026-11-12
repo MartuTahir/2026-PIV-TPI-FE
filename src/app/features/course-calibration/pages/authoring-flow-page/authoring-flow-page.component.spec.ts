@@ -894,7 +894,8 @@ describe('AuthoringFlowPageComponent (next version of a rubric)', () => {
 
     // A locked step does not open, whatever way it is asked for.
     const locked = page.steps().find(step => step.id === 'cases');
-    if (locked) page.goToStep({ step: locked, index: 3 });
+    expect(locked).toBeDefined();
+    page.goToStep({ step: locked!, index: 3 });
     expect(page.store.step()).toBe('levels');
   });
 
