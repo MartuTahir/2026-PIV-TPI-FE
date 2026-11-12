@@ -29,6 +29,7 @@
       (dragleave)="onDragLeave($event)"
       (drop)="onDrop($event)"
     >
+      <generic-icon class="import-dropzone-icon" name="upload" [size]="28" aria-hidden="true" />
       <div class="import-dropzone-text">
         <span>{{ 'autoGrading.listTools.importDrawer.dropzonePrompt' | t }}</span>
         <span class="import-formats">

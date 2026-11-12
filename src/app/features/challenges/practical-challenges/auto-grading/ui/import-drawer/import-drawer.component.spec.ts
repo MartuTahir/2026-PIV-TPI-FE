@@ -124,6 +124,15 @@ describe('ImportDrawerComponent', () => {
     ]);
   });
 
+  it('stacks the drop zone like the other file pickers: upload icon, prompt, then the button', () => {
+    setup();
+
+    const zone = host().querySelector('[data-testid="import-dropzone"]')!;
+    const order = Array.from(zone.children).map(node => node.tagName.toLowerCase());
+    expect(order).toEqual(['generic-icon', 'div', 'generic-import-button']);
+    expect(zone.querySelector('generic-icon')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
   it('previews a valid file: one row per test, what happens to each and the count to import', async () => {
     setup();
 

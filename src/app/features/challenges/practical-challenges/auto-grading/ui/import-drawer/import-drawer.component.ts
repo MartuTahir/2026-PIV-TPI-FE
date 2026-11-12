@@ -14,6 +14,7 @@ import {
 import {
   GenericButton,
   GenericCallout,
+  GenericIcon,
   GenericImportButton,
   GenericModal,
   GenericTable,
@@ -51,6 +52,7 @@ type TemplateKind = 'json' | 'csv';
   imports: [
     GenericButton,
     GenericCallout,
+    GenericIcon,
     GenericImportButton,
     GenericModal,
     GenericTable,
