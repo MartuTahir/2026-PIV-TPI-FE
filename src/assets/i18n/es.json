@@ -6380,6 +6380,7 @@
       "failedTitle": "No pudimos cargar el cuestionario",
       "failed": "Reintentá en unos momentos. Si el problema sigue, volvé al listado.",
       "retry": "Reintentar",
+      "backToCatalog": "Volver al catálogo",
       "backToChallenge": "Volver a la edición del desafío",
       "submittedCount": "Este cuestionario tiene {{ count }} entregas.",
       "submittedCountOne": "Este cuestionario tiene 1 entrega.",

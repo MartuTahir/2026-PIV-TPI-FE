@@ -6380,6 +6380,7 @@
       "failedTitle": "We could not load the quiz",
       "failed": "Try again in a moment. If the problem continues, go back to the list.",
       "retry": "Try again",
+      "backToCatalog": "Back to the catalog",
       "backToChallenge": "Back to challenge editing",
       "submittedCount": "This quiz has {{ count }} submissions.",
       "submittedCountOne": "This quiz has 1 submission.",
