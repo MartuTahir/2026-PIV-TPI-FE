@@ -24,7 +24,7 @@ describe('GradingPlanAddDialogComponent', () => {
     fixture = TestBed.createComponent(GradingPlanAddDialogComponent);
     dialog = fixture.componentInstance;
     fixture.componentRef.setInput('dimensions', []);
-    fixture.componentRef.setInput('aiEnabled', true);
+    fixture.componentRef.setInput('mode', 'ai');
     setOpen(true);
   });
 
@@ -50,5 +50,25 @@ describe('GradingPlanAddDialogComponent', () => {
     ]);
     expect(label()).toBe('');
     expect(description()).toBe('');
+  });
+
+  it('fills the form with an idea the teacher can adapt', () => {
+    dialog.useIdea('explains');
+
+    expect(label()).toBe('Explica su solución');
+    expect(description()).toContain('README');
+  });
+
+  it('lists the dimensions with the ones already in the plan marked and not offered', () => {
+    fixture.componentRef.setInput('mode', 'system');
+    fixture.componentRef.setInput('dimensions', [
+      { value: 'CORRECTNESS', blocked: 'added' },
+      { value: 'STYLE', blocked: null },
+    ]);
+    fixture.detectChanges();
+    const drawer = document.body;
+
+    expect(drawer.textContent).toContain('Ya está en el plan');
+    expect(drawer.textContent).toContain('Sobre el resultado');
   });
 });

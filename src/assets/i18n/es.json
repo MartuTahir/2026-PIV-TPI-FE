@@ -28714,7 +28714,9 @@
     "summary": {
       "title": "Cómo se reparte la nota",
       "total": "Suma 100%",
-      "barLabel": "Reparto de la nota entre las áreas"
+      "barLabel": "Reparto de la nota entre las áreas",
+      "segment": "{{ name }} · {{ value }} %",
+      "percent": "{{ value }} %"
     },
     "criteria": {
       "title": "Criterios personalizados",
@@ -28815,7 +28817,8 @@
           "title": "Administrar mis plantillas",
           "delete": "Eliminar plantilla {{ name }}",
           "deleteTitle": "¿Eliminar la plantilla «{{ name }}»?",
-          "deleteMessage": "Se elimina de tu lista y ya no vas a poder usarla en otros desafíos. No se puede deshacer. El plan que estás editando no cambia."
+          "deleteMessage": "Se elimina de tu lista y ya no vas a poder usarla en otros desafíos. No se puede deshacer. El plan que estás editando no cambia.",
+          "subtitle": "Tus plantillas de este lenguaje. Son privadas."
         },
         "dialog": {
           "title": "Guardar como plantilla",
@@ -28852,7 +28855,7 @@
       "publish": {
         "title": "Qué pasa al guardar",
         "activates": "Se activa ahora mismo: los intentos nuevos van a usar este plan.",
-        "waits": "Queda como candidata y no se activa hasta que apruebes el prompt de: {{ items }}. Después de guardar vas a poder revisarlos y aprobarlos acá."
+        "waits": "Queda como candidata hasta que apruebes el prompt de: {{ items }} (si ese mismo contenido ya se aprobó en otra versión de este desafío, se activa al guardar). Mientras tanto, los intentos nuevos siguen con la versión en uso."
       },
       "saved": {
         "active": "Plan guardado y activado",
@@ -28923,7 +28926,7 @@
         "approveAfterSave": "Guardá los cambios para poder aprobar este prompt.",
         "notStored": "El servidor no guardó tu texto del prompt: todavía no admite reglas propias. Tus cambios siguen acá, sin guardar.",
         "confirmTitle": "Aprobar el prompt definitivamente",
-        "confirmBody": "Los intentos nuevos se van a corregir con este prompt una vez que la rúbrica esté calibrada y activa. Si lo editás después, vas a tener que volver a aprobarlo.",
+        "confirmBody": "Los intentos nuevos se van a corregir con este prompt en cuanto se active la versión guardada del plan. Si cambiás el criterio o las reglas, vas a tener que volver a aprobarlo.",
         "confirmYes": "Aprobar",
         "confirmNo": "Seguir revisando",
         "approvedToast": "Prompt aprobado",
@@ -28979,10 +28982,10 @@
         "intro": "Mové los puntajes y mirá cómo actúan los mínimos y el umbral. Es una simulación: no cambia el plan.",
         "draftOnly": "No guarda cambios",
         "limit": "Hasta 20 casos. No se ejecuta código ni se consulta a la IA.",
-        "exampleStudent": "Alumno de ejemplo",
-        "scenarioHigh": "Sale bien",
-        "scenarioBorderline": "Al límite",
-        "scenarioLow": "Le cuesta",
+        "exampleStudent": "Desempeño del estudiante",
+        "scenarioHigh": "Alto",
+        "scenarioBorderline": "Cerca del mínimo",
+        "scenarioLow": "Bajo",
         "reset": "Restablecer",
         "casesLabel": "Casos",
         "caseHint": "Cambiá los puntajes para ver cómo impacta cada evaluación.",
@@ -29045,6 +29048,156 @@
         "fixPlanFirst": "Corregí los problemas del plan antes de iniciar la simulación.",
         "scorePrecision": "El puntaje admite hasta 12 decimales.",
         "scoreHint": "Hasta 12 decimales; los criterios de IA requieren un entero."
+      },
+      "heading": {
+        "title": "¿Cómo se corrige este desafío?",
+        "help": "Elegí qué se mira en cada entrega y cuánto vale. La nota va de 0 a 100: el resumen de la derecha muestra cómo se reparte y si el plan está listo para guardar.",
+        "helpFirstRun": "Empezá por un nivel ya armado. Después podés cambiar todo: qué se mira, cuánto vale y qué tan exigente es.",
+        "active": "En uso: versión {{ version }}",
+        "noActive": "Todavía no se usa en ningún intento"
+      },
+      "start": {
+        "label": "Punto de partida: {{ name }}",
+        "custom": "Cambiaste el nivel con el que empezaste. Podés guardarlo como plantilla para reusarlo.",
+        "change": "Cambiar",
+        "dialogTitle": "Cambiar el punto de partida",
+        "dialogSubtitle": "Reemplaza lo que hay ahora en el plan. Si no guardás, podés descartarlo.",
+        "levels": "Niveles",
+        "mine": "Mis plantillas",
+        "useLevel": "Usar este nivel",
+        "useTemplate": "Usar",
+        "noTemplates": "Todavía no tenés plantillas de este lenguaje.",
+        "savedName": "el plan guardado",
+        "savedText": "Es el plan que usa este desafío. Cambialo abajo o elegí otro punto de partida con «Cambiar».",
+        "blankName": "solo Corrección",
+        "blankText": "Empezaste solo con Corrección. Agregá revisiones abajo o elegí un nivel con «Cambiar».",
+        "customFrom": "Partiste de «{{ name }}» y lo cambiaste. Podés guardarlo como plantilla para reusarlo.",
+        "customEdited": "Cambiaste el plan guardado. Podés guardarlo como plantilla para reusarlo.",
+        "savedAsTemplate": "Guardaste este plan como la plantilla «{{ name }}». Podés usarla en otros desafíos del mismo lenguaje."
+      },
+      "firstRun": {
+        "title": "Elegí un punto de partida",
+        "noLevels": "No hay niveles predefinidos para este lenguaje.",
+        "templates": "Usar una de mis plantillas",
+        "blank": "Empezar solo con Corrección",
+        "templatesHint": "Las plantillas son tus planes guardados de otros desafíos del mismo lenguaje.",
+        "tag": "Corrección {{ weight }} % · {{ count }} criterios",
+        "tagOne": "Corrección {{ weight }} % · {{ count }} criterio"
+      },
+      "groups": {
+        "system": "Lo corrige el sistema",
+        "ai": "Lo corrige la IA",
+        "aiHelp": "Antes de usarse, revisás y aprobás lo que recibe.",
+        "optional": "Opcional",
+        "sum": "{{ count }} · {{ weight }} % de la nota"
+      },
+      "quality": {
+        "title": "Calidad del código",
+        "count": "{{ count }} revisiones",
+        "note": "El {{ weight }} % se reparte entre estas revisiones. Podés cambiar cuánto vale cada una o qué tan exigente es.",
+        "moreNames": "{{ names }} y {{ count }} más"
+      },
+      "row": {
+        "weightOf": "Peso de {{ name }}",
+        "expand": "Ajustar {{ name }}",
+        "collapse": "Ocultar ajustes de {{ name }}",
+        "aiLabel": "Nombre que ve el estudiante",
+        "aiDescription": "Qué se espera",
+        "aiDescriptionHint": "Escribilo como se lo dirías al estudiante: lo ve en su devolución. Si lo cambiás, hay que volver a aprobar el prompt.",
+        "aiEmpty": "Escribí qué tiene que mirar la IA.",
+        "strictness": "Qué tan exigente",
+        "noParams": "Esta revisión no tiene nada para ajustar: se aplica tal cual.",
+        "required": "¿Es obligatoria?",
+        "requireMinimum": "Exigir un mínimo para aprobar",
+        "minimumOff": "Si la activás, por debajo del mínimo el intento no aprueba.",
+        "minimumOn": "Si no llega al {{ value }} %, el intento no aprueba aunque la nota alcance.",
+        "advanced": "Avanzado",
+        "promptNote": {
+          "approved": "La IA va a usar el prompt que aprobaste.",
+          "pending": "Hasta que lo apruebes, este criterio no se usa.",
+          "draft": "Después de guardar, revisás el prompt y lo aprobás. Hasta entonces este criterio no se usa."
+        },
+        "promptBadge": {
+          "approved": "Prompt aprobado",
+          "pending": "Falta aprobar el prompt",
+          "draft": "Prompt sin guardar"
+        },
+        "viewPrompt": "Ver prompt",
+        "reviewPrompt": "Revisar y aprobar",
+        "remove": "Quitar",
+        "removeBalanced": "Se quita esta evaluación del plan, se pierde lo que escribiste en ella y su peso se reparte entre las demás."
+      },
+      "addSystem": {
+        "title": "Agregar una revisión automática",
+        "subtitle": "El sistema la mide con reglas fijas. Después ajustás cuánto vale.",
+        "result": "Sobre el resultado",
+        "quality": "Sobre la calidad del código",
+        "done": "Listo"
+      },
+      "addAi": {
+        "title": "Agregar un criterio para la IA",
+        "subtitle": "La IA lee el código y lo puntúa de 0 a 100 según lo que escribas acá.",
+        "ideasTitle": "Ideas para empezar",
+        "ideas": {
+          "explains": {
+            "label": "Explica su solución",
+            "description": "El README explica con palabras propias cómo resolvió el problema y por qué eligió ese enfoque."
+          },
+          "classTools": {
+            "label": "Usa lo visto en clase",
+            "description": "La solución usa las estructuras vistas en la unidad en lugar de atajos de librerías."
+          },
+          "comments": {
+            "label": "Comentarios útiles",
+            "description": "Los comentarios explican el porqué de las partes difíciles, no repiten lo que hace cada línea."
+          }
+        },
+        "descriptionHint": "Escribilo como se lo dirías al estudiante. Lo ve en su devolución.",
+        "approveNote": "Después de guardar, revisás el prompt completo y lo aprobás. Hasta entonces la IA no corrige este criterio.",
+        "submit": "Agregar criterio"
+      },
+      "summary": {
+        "title": "Resumen",
+        "menu": "Plantillas",
+        "passHint": "Nota mínima, de 0 a 100",
+        "split": "Cómo se reparte la nota",
+        "autoBalance": "Mantener el total en 100 %",
+        "autoBalanceHint": "Al mover un peso, los demás se ajustan solos.",
+        "nothingToSplit": "Todavía no hay nada para repartir.",
+        "beforeSave": "Antes de guardar",
+        "fixFirst": "Corregí lo marcado para poder guardar.",
+        "simulate": "Probar con un estudiante de ejemplo",
+        "advanced": "Mostrar opciones avanzadas",
+        "advancedHint": "Prioridad de cada evaluación.",
+        "recalculate": "Recalcular notas de intentos anteriores",
+        "recalculateHint": "Vuelve a calcular las notas ya publicadas con la versión en uso. No vuelve a ejecutar el código ni la IA, ni genera devoluciones nuevas.",
+        "checks": {
+          "what": "Qué se mira",
+          "whatOne": "1 cosa para corregir",
+          "whatMany": "{{ count }} cosas para corregir",
+          "whatNone": "Elegí un punto de partida",
+          "split": "Reparto",
+          "splitOk": "Suma exactamente 100 %",
+          "splitOver": "Sobran {{ n }} %: el total pasa de 100 %",
+          "splitUnder": "Faltan {{ n }} % para llegar a 100 %",
+          "data": "Datos",
+          "dataOk": "Todo completo",
+          "dataOne": "1 dato para revisar",
+          "dataMany": "{{ count }} datos para revisar",
+          "prompt": "Prompt de la IA",
+          "promptOk": "Aprobado",
+          "promptPending": "Falta aprobar {{ count }}",
+          "promptAfterSave": "Falta aprobar {{ count }}: se aprueba después de guardar",
+          "splitNone": "Se arma con el punto de partida",
+          "dataNone": "Nada para revisar todavía"
+        },
+        "firstRunSave": "Cuando elijas un punto de partida vas a ver acá qué pasa al guardar.",
+        "noChanges": "No hay cambios sin guardar: los intentos nuevos se corrigen con la versión en uso.",
+        "autoBalanceNote": "El total no suma 100 %: al mover un peso, los demás se reajustan para llegar a 100 %. También podés usar «Ajustar a 100 %»."
+      },
+      "promptDrawer": {
+        "subtitle": "Esto es exactamente lo que recibe la IA. Al aprobarlo se aprueba esta versión.",
+        "empty": "El plan no tiene criterios para la IA."
       }
     }
   },

@@ -28714,7 +28714,9 @@
     "summary": {
       "title": "How the grade is split",
       "total": "Adds up to 100%",
-      "barLabel": "Split of the grade between the areas"
+      "barLabel": "Split of the grade between the areas",
+      "segment": "{{ name }} · {{ value }} %",
+      "percent": "{{ value }} %"
     },
     "criteria": {
       "title": "Custom criteria",
@@ -28815,7 +28817,8 @@
           "title": "Manage my templates",
           "delete": "Delete template {{ name }}",
           "deleteTitle": "Delete the template \"{{ name }}\"?",
-          "deleteMessage": "It is removed from your list and you will no longer be able to use it in other challenges. This cannot be undone. The plan you are editing does not change."
+          "deleteMessage": "It is removed from your list and you will no longer be able to use it in other challenges. This cannot be undone. The plan you are editing does not change.",
+          "subtitle": "Your templates for this language. They are private."
         },
         "dialog": {
           "title": "Save as template",
@@ -28852,7 +28855,7 @@
       "publish": {
         "title": "What happens when you save",
         "activates": "It activates right away: new attempts will use this plan.",
-        "waits": "It stays as a candidate and does not activate until you approve the prompt of: {{ items }}. After saving you can review and approve them here."
+        "waits": "It stays as a candidate until you approve the prompt of: {{ items }} (if that same content was already approved in another version of this challenge, it goes live on save). Meanwhile, new attempts keep the version in use."
       },
       "saved": {
         "active": "Plan saved and activated",
@@ -28923,7 +28926,7 @@
         "approveAfterSave": "Save the changes to be able to approve this prompt.",
         "notStored": "The server did not store your prompt text: it does not support your own rules yet. Your changes are still here, unsaved.",
         "confirmTitle": "Approve the prompt for good",
-        "confirmBody": "New attempts will be graded with this prompt once the rubric is calibrated and active. If you edit it later, you will have to approve it again.",
+        "confirmBody": "New attempts will be graded with this prompt as soon as the saved version of the plan is active. If you change the criterion or the rules, you will have to approve it again.",
         "confirmYes": "Approve",
         "confirmNo": "Keep reviewing",
         "approvedToast": "Prompt approved",
@@ -28979,10 +28982,10 @@
         "intro": "Move the scores to see how minimums and the passing threshold affect the result. This simulation does not change the plan.",
         "draftOnly": "Does not save changes",
         "limit": "You can try up to 20 cases. No code is run and no AI model is called.",
-        "exampleStudent": "Example student",
-        "scenarioHigh": "Strong result",
-        "scenarioBorderline": "On the edge",
-        "scenarioLow": "Needs work",
+        "exampleStudent": "Student performance",
+        "scenarioHigh": "High",
+        "scenarioBorderline": "Near the minimum",
+        "scenarioLow": "Low",
         "reset": "Reset",
         "casesLabel": "Cases",
         "caseHint": "Change the scores to see how each evaluation affects the result.",
@@ -29045,6 +29048,156 @@
         "fixPlanFirst": "Fix the plan issues before starting the simulation.",
         "scorePrecision": "Scores may have up to 12 decimal places.",
         "scoreHint": "Up to 12 decimals; AI criteria require a whole number."
+      },
+      "heading": {
+        "title": "How is this challenge graded?",
+        "help": "Choose what is checked in each submission and how much it is worth. The grade goes from 0 to 100: the summary on the right shows how it is split and whether the plan is ready to save.",
+        "helpFirstRun": "Start from a ready-made level. Then you can change everything: what is checked, how much it is worth and how strict it is.",
+        "active": "In use: version {{ version }}",
+        "noActive": "Not used by any attempt yet"
+      },
+      "start": {
+        "label": "Starting point: {{ name }}",
+        "custom": "You changed the level you started from. You can save it as a template to reuse it.",
+        "change": "Change",
+        "dialogTitle": "Change the starting point",
+        "dialogSubtitle": "It replaces what the plan has now. If you do not save, you can discard it.",
+        "levels": "Levels",
+        "mine": "My templates",
+        "useLevel": "Use this level",
+        "useTemplate": "Use",
+        "noTemplates": "You have no templates for this language yet.",
+        "savedName": "the saved plan",
+        "savedText": "This is the plan this challenge uses. Change it below or choose another starting point with «Change».",
+        "blankName": "Correctness only",
+        "blankText": "You started with Correctness only. Add checks below or choose a level with «Change».",
+        "customFrom": "You started from «{{ name }}» and changed it. You can save it as a template to reuse it.",
+        "customEdited": "You changed the saved plan. You can save it as a template to reuse it.",
+        "savedAsTemplate": "You saved this plan as the template «{{ name }}». You can use it in other challenges of the same language."
+      },
+      "firstRun": {
+        "title": "Choose a starting point",
+        "noLevels": "There are no ready-made levels for this language.",
+        "templates": "Use one of my templates",
+        "blank": "Start with Correctness only",
+        "templatesHint": "Templates are your saved plans from other challenges in the same language.",
+        "tag": "Correctness {{ weight }} % · {{ count }} criteria",
+        "tagOne": "Correctness {{ weight }} % · {{ count }} criterion"
+      },
+      "groups": {
+        "system": "Graded by the system",
+        "ai": "Graded by the AI",
+        "aiHelp": "Before it is used, you review and approve what it receives.",
+        "optional": "Optional",
+        "sum": "{{ count }} · {{ weight }} % of the grade"
+      },
+      "quality": {
+        "title": "Code quality",
+        "count": "{{ count }} checks",
+        "note": "The {{ weight }} % is shared among these checks. You can change how much each one is worth or how strict it is.",
+        "moreNames": "{{ names }} and {{ count }} more"
+      },
+      "row": {
+        "weightOf": "Weight of {{ name }}",
+        "expand": "Adjust {{ name }}",
+        "collapse": "Hide the settings of {{ name }}",
+        "aiLabel": "Name the student sees",
+        "aiDescription": "What is expected",
+        "aiDescriptionHint": "Write it as you would tell the student: they see it in their feedback. If you change it, the prompt has to be approved again.",
+        "aiEmpty": "Write what the AI has to look at.",
+        "strictness": "How strict",
+        "noParams": "This check has nothing to adjust: it applies as it is.",
+        "required": "Is it required?",
+        "requireMinimum": "Require a minimum to pass",
+        "minimumOff": "If you turn it on, an attempt below the minimum does not pass.",
+        "minimumOn": "If it does not reach {{ value }} %, the attempt does not pass even if the grade is enough.",
+        "advanced": "Advanced",
+        "promptNote": {
+          "approved": "The AI will use the prompt you approved.",
+          "pending": "Until you approve it, this criterion is not used.",
+          "draft": "After saving, you review the prompt and approve it. Until then this criterion is not used."
+        },
+        "promptBadge": {
+          "approved": "Prompt approved",
+          "pending": "Prompt to approve",
+          "draft": "Prompt not saved"
+        },
+        "viewPrompt": "View prompt",
+        "reviewPrompt": "Review and approve",
+        "remove": "Remove",
+        "removeBalanced": "This evaluation leaves the plan, what you wrote in it is lost and its weight is shared among the others."
+      },
+      "addSystem": {
+        "title": "Add an automatic check",
+        "subtitle": "The system measures it with fixed rules. Then you set how much it is worth.",
+        "result": "About the result",
+        "quality": "About the quality of the code",
+        "done": "Done"
+      },
+      "addAi": {
+        "title": "Add a criterion for the AI",
+        "subtitle": "The AI reads the code and scores it from 0 to 100 against what you write here.",
+        "ideasTitle": "Ideas to start with",
+        "ideas": {
+          "explains": {
+            "label": "Explains the solution",
+            "description": "The README explains in the student’s own words how they solved the problem and why they chose that approach."
+          },
+          "classTools": {
+            "label": "Uses what was seen in class",
+            "description": "The solution uses the structures seen in the unit instead of library shortcuts."
+          },
+          "comments": {
+            "label": "Useful comments",
+            "description": "The comments explain the why of the hard parts and do not repeat what each line does."
+          }
+        },
+        "descriptionHint": "Write it as you would tell the student. They see it in their feedback.",
+        "approveNote": "After saving, you review the whole prompt and approve it. Until then the AI does not grade this criterion.",
+        "submit": "Add criterion"
+      },
+      "summary": {
+        "title": "Summary",
+        "menu": "Templates",
+        "passHint": "Lowest grade, from 0 to 100",
+        "split": "How the grade is split",
+        "autoBalance": "Keep the total at 100 %",
+        "autoBalanceHint": "When you move a weight, the others adjust by themselves.",
+        "nothingToSplit": "There is nothing to split yet.",
+        "beforeSave": "Before saving",
+        "fixFirst": "Fix what is marked to be able to save.",
+        "simulate": "Try it with a sample student",
+        "advanced": "Show advanced options",
+        "advancedHint": "Priority of each evaluation.",
+        "recalculate": "Recalculate grades of earlier attempts",
+        "recalculateHint": "Recalculates the published grades with the version in use. It does not run the code or the AI again, nor create new feedback.",
+        "checks": {
+          "what": "What is checked",
+          "whatOne": "1 thing to grade",
+          "whatMany": "{{ count }} things to grade",
+          "whatNone": "Choose a starting point",
+          "split": "Split",
+          "splitOk": "Adds up to exactly 100 %",
+          "splitOver": "{{ n }} % over 100 %",
+          "splitUnder": "{{ n }} % missing to reach 100 %",
+          "data": "Data",
+          "dataOk": "All complete",
+          "dataOne": "1 item to review",
+          "dataMany": "{{ count }} items to review",
+          "prompt": "AI prompt",
+          "promptOk": "Approved",
+          "promptPending": "{{ count }} to approve",
+          "promptAfterSave": "{{ count }} to approve: it is approved after saving",
+          "splitNone": "Set by the starting point",
+          "dataNone": "Nothing to review yet"
+        },
+        "firstRunSave": "Once you choose a starting point you will see here what saving does.",
+        "noChanges": "No unsaved changes: new attempts are graded with the version in use.",
+        "autoBalanceNote": "The total is not 100 %: when you move a weight, the others adjust to reach 100 %. You can also use «Adjust to 100 %»."
+      },
+      "promptDrawer": {
+        "subtitle": "This is exactly what the AI receives. Approving it approves this version.",
+        "empty": "The plan has no criteria for the AI."
       }
     }
   },

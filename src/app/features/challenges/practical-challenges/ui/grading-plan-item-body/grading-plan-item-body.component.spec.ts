@@ -1,0 +1,128 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+
+import { GradingPlanItem } from '../../data-access/grading-plan.models';
+import { GradingPlanItemBodyComponent, PlanItemChange } from './grading-plan-item-body.component';
+
+describe('GradingPlanItemBodyComponent', () => {
+  let fixture: ComponentFixture<GradingPlanItemBodyComponent>;
+  let changes: PlanItemChange[];
+  const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const item = (extra: Partial<GradingPlanItem> = {}): GradingPlanItem => ({
+    itemId: 'correctness',
+    source: 'DETERMINISTIC',
+    refType: 'DIMENSION',
+    refId: 'CORRECTNESS',
+    weight: 60,
+    priority: 1,
+    minimum: null,
+    configuration: { label: '', description: '', params: {} },
+    ...extra,
+  });
+  const render = (value: GradingPlanItem): void => {
+    fixture.componentRef.setInput('item', value);
+    fixture.detectChanges();
+  };
+
+  beforeEach(() => {
+    changes = [];
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+    fixture = TestBed.createComponent(GradingPlanItemBodyComponent);
+    fixture.componentInstance.itemChange.subscribe(change => changes.push(change));
+  });
+
+  it('turns the minimum on without assuming a number, and off by clearing it', () => {
+    render(item());
+    expect(root().textContent).toContain('¿Es obligatoria?');
+    expect(root().querySelector('.minimum generic-input')).toBeNull();
+
+    root()
+      .querySelector<HTMLInputElement>('.minimum input[role="switch"], .minimum input')
+      ?.click();
+    fixture.detectChanges();
+    expect(root().querySelector('.minimum generic-input')).not.toBeNull();
+    expect(changes).toEqual([]);
+
+    render(item({ minimum: 50 }));
+    expect(root().textContent).toContain('Si no llega al 50 %');
+    fixture.componentInstance.minimumOn.set(true);
+    root().querySelector<HTMLInputElement>('.minimum input')?.click();
+    fixture.detectChanges();
+    expect(changes).toEqual([{ minimum: null }]);
+  });
+
+  it('shows the priority with the advanced options or when it has a problem', () => {
+    render(item());
+    expect(root().textContent).not.toContain('Prioridad');
+
+    fixture.componentRef.setInput('advanced', true);
+    fixture.detectChanges();
+    expect(root().textContent).toContain('Prioridad');
+
+    fixture.componentRef.setInput('advanced', false);
+    fixture.componentRef.setInput('issues', [
+      { target: 'item', index: 0, field: 'priority', key: 'priorityInvalid' },
+    ]);
+    fixture.detectChanges();
+    expect(root().textContent).toContain('Prioridad');
+  });
+
+  it('offers to review the prompt of an AI criterion', () => {
+    let opened = 0;
+    fixture.componentInstance.openPrompt.subscribe(() => opened++);
+    render(
+      item({
+        itemId: 'names',
+        source: 'NON_DETERMINISTIC',
+        refType: 'LLM_CRITERION',
+        refId: 'names',
+        configuration: { label: 'Nombres', description: 'Claros', params: {} },
+      }),
+    );
+    fixture.componentRef.setInput('promptState', 'pending');
+    fixture.detectChanges();
+
+    expect(root().textContent).toContain('Hasta que lo apruebes');
+    [...root().querySelectorAll<HTMLButtonElement>('button')]
+      .find(button => button.textContent?.includes('Revisar y aprobar'))
+      ?.click();
+    expect(opened).toBe(1);
+  });
+
+  it('keeps the minimum switch on while other parts of the item change', () => {
+    render(item());
+    root().querySelector<HTMLInputElement>('.minimum input')?.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.minimumOn()).toBe(true);
+
+    // Auto-balance moved the weight and the label changed: the box the teacher opened stays.
+    render(item({ weight: 45, configuration: { label: 'Otro', description: '', params: {} } }));
+    expect(fixture.componentInstance.minimumOn()).toBe(true);
+    expect(root().querySelector('.minimum generic-input')).not.toBeNull();
+  });
+
+  it('explains the Style dimension next to its checks', () => {
+    fixture.componentRef.setInput('styleAvailable', ['NAMING']);
+    render(item({ itemId: 'style', refId: 'STYLE' }));
+    expect(root().querySelector('app-dimension-explanation')).not.toBeNull();
+    expect(root().querySelector('app-rubric-style-criteria')).not.toBeNull();
+  });
+
+  it('says when the item counts, its order and its minimum without advanced options', () => {
+    fixture.componentRef.setInput('order', 2);
+    render(item({ minimum: 40 }));
+    const text = root().textContent ?? '';
+    expect(text).toContain('Cuándo suma');
+    expect(text).toContain('Suma a la nota en todos los intentos');
+    expect(text).toContain('Se evalúa en el orden 2');
+    expect(text).toContain('Si no llega al 40 %, el intento no aprueba aunque la nota final');
+  });
+
+  it('says a partly applicable criterion counts only in part, with the reason', () => {
+    fixture.componentRef.setInput('support', { applicability: 'PARTIAL', reason: 'solo clases' });
+    render(item({ refType: 'CATALOG_CRITERION', refId: 'x', itemId: 'x' }));
+    expect(root().textContent).toContain('Aplica en parte');
+    expect(root().textContent).toContain('solo clases');
+  });
+});

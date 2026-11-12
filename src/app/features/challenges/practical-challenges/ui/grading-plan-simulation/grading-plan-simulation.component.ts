@@ -50,6 +50,9 @@ const scoreDecimalPlaces = (value: string): number => {
   return Math.max(0, fractionalDigits - exponent);
 };
 
+/** Score every item of a new case starts with: the "Cerca del mínimo" student. */
+export const INITIAL_SCORE = '60';
+
 /** Step of the score slider of a system item; an AI item moves in whole points. */
 export const SCORE_STEP = 0.1;
 export const AI_SCORE_STEP = 1;
@@ -90,6 +93,8 @@ export class GradingPlanSimulationComponent {
   readonly busy = input(false);
   readonly failed = input(false);
   readonly planValid = input(true);
+  /** Shows the title and its help; off when a drawer already titles the simulation. */
+  readonly showTitle = input(true);
 
   readonly simulate = output<readonly PlanSimulationCaseInput[]>();
   readonly invalidateResult = output<void>();
@@ -98,7 +103,7 @@ export class GradingPlanSimulationComponent {
   private nextCaseNumber = 1;
   readonly cases = signal<readonly EditableSimulationCase[]>([]);
   readonly activeCaseId = signal('case-1');
-  readonly activeScenario = signal('100');
+  readonly activeScenario = signal(INITIAL_SCORE);
   readonly activeCase = computed(
     () => this.cases().find(testCase => testCase.caseId === this.activeCaseId()) ?? this.cases()[0],
   );
@@ -225,7 +230,7 @@ export class GradingPlanSimulationComponent {
     const testCase = this.createCase(document.items);
     this.cases.update(current => [...current, testCase]);
     this.activeCaseId.set(testCase.caseId);
-    this.activeScenario.set('100');
+    this.activeScenario.set(INITIAL_SCORE);
     this.invalidateResult.emit();
   }
 
@@ -276,8 +281,8 @@ export class GradingPlanSimulationComponent {
   }
 
   resetActiveCase(): void {
-    this.activeScenario.set('100');
-    this.applyScenario(100);
+    this.activeScenario.set(INITIAL_SCORE);
+    this.applyScenario(Number(INITIAL_SCORE));
   }
 
   setActiveScore(itemId: string, score: string): void {
@@ -370,7 +375,9 @@ export class GradingPlanSimulationComponent {
         ...testCase,
         items: items.map(item => {
           const existing = testCase.items.find(entry => entry.itemId === item.itemId);
-          return existing ?? { itemId: item.itemId, state: 'EVALUATED' as const, score: '100' };
+          return (
+            existing ?? { itemId: item.itemId, state: 'EVALUATED' as const, score: INITIAL_SCORE }
+          );
         }),
       }));
     });
@@ -384,7 +391,7 @@ export class GradingPlanSimulationComponent {
     return {
       caseId: `case-${number}`,
       label: this.i18n.t('rubricAuthoring.gradingPlan.simulation.caseDefault', { number }),
-      items: items.map(item => ({ itemId: item.itemId, state: 'EVALUATED', score: '100' })),
+      items: items.map(item => ({ itemId: item.itemId, state: 'EVALUATED', score: INITIAL_SCORE })),
     };
   }
 }

@@ -47,8 +47,9 @@ describe('GradingPlanSimulationComponent', () => {
     const rendered = fixture.nativeElement as HTMLElement;
     expect(component().cases().length).toBe(1);
     expect(component().cases()[0].items).toEqual([
-      { itemId: 'correctness', state: 'EVALUATED', score: '100' },
-      { itemId: 'names', state: 'EVALUATED', score: '100' },
+      // A new case starts as the "Cerca del mínimo" student, with that preset selected.
+      { itemId: 'correctness', state: 'EVALUATED', score: '60' },
+      { itemId: 'names', state: 'EVALUATED', score: '60' },
     ]);
     expect(rendered.textContent).toContain('Simular resultados');
     expect(rendered.querySelector('.probe-name h4')?.textContent?.trim()).toBe('Corrección');
@@ -90,18 +91,18 @@ describe('GradingPlanSimulationComponent', () => {
   it('applies a mock-style score preset only to the selected case', () => {
     component().addCase();
     component().selectCase('case-1');
-    component().applyScenario(60);
+    component().applyScenario(30);
 
     expect(
       component()
         .cases()[0]
         .items.map(entry => entry.score),
-    ).toEqual(['60', '60']);
+    ).toEqual(['30', '30']);
     expect(
       component()
         .cases()[1]
         .items.map(entry => entry.score),
-    ).toEqual(['100', '100']);
+    ).toEqual(['60', '60']);
   });
 
   it('formats slider output without changing the precise score sent to the simulator', () => {
@@ -120,11 +121,12 @@ describe('GradingPlanSimulationComponent', () => {
     component().resetActiveCase();
 
     expect(component().cases()[0].label).toBe('Caso personalizado');
+    expect(component().activeScenario()).toBe('60');
     expect(
       component()
         .cases()[0]
         .items.map(entry => entry.score),
-    ).toEqual(['100', '100']);
+    ).toEqual(['60', '60']);
   });
 
   it('requires integer scores for AI criteria and does not emit invalid cases', () => {
@@ -145,7 +147,7 @@ describe('GradingPlanSimulationComponent', () => {
           caseId: 'case-1',
           label: 'Estudiante simulado 1',
           items: [
-            { itemId: 'correctness', state: 'EVALUATED', score: 100 },
+            { itemId: 'correctness', state: 'EVALUATED', score: 60 },
             { itemId: 'names', state: 'EVALUATED', score: 80 },
           ],
         },
@@ -250,7 +252,7 @@ describe('GradingPlanSimulationComponent', () => {
         label: 'Estudiante simulado 1',
         items: [
           { itemId: 'correctness', state: 'NOT_APPLICABLE' },
-          { itemId: 'names', state: 'EVALUATED', score: 100 },
+          { itemId: 'names', state: 'EVALUATED', score: 60 },
         ],
       },
     ]);

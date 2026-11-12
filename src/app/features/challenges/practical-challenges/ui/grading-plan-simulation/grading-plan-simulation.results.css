@@ -141,6 +141,9 @@
   display: flex;
   align-items: stretch;
   height: 2.5rem;
+
+  /* Room above the bar for the threshold label, so it never covers the cards above it. */
+  margin-top: 2rem;
   overflow: visible;
   border: 1px solid var(--tpi-border);
   border-radius: var(--radius-control, 0.5rem);

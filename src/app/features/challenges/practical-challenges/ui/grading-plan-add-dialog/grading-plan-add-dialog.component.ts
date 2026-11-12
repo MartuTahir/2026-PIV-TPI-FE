@@ -4,7 +4,6 @@ import {
   computed,
   inject,
   input,
-  linkedSignal,
   output,
   signal,
 } from '@angular/core';
@@ -16,8 +15,6 @@ import {
   GenericDisclosure,
   GenericDrawer,
   GenericInput,
-  GenericSegmented,
-  GenericSegmentedOption,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
@@ -60,12 +57,18 @@ export interface NewAiCriterion {
   readonly description: string;
 }
 
-type Kind = 'dimension' | 'catalog' | 'ai';
+/** What the drawer adds: a review the system makes, or a criterion the AI grades. */
+export type AddDialogMode = 'system' | 'ai';
+
+/** Example AI criteria the teacher can start from (keys under `gradingPlan.addAi.ideas`). */
+const AI_IDEAS: readonly string[] = ['explains', 'classTools', 'comments'];
 
 /**
- * "Agregar evaluación": adds a dimension, a criterion of the catalog or a criterion the AI grades.
- * It opens as a drawer (a form) and closes once something is added. A dimension the language does
- * not weigh stays visible with its reason instead of disappearing.
+ * Adds an evaluation to the plan. In `system` mode it lists the dimensions ("about the result")
+ * and the catalog by category ("about the quality of the code"), each one that cannot be added
+ * visible with its reason; it stays open so several can be added. In `ai` mode it asks for the
+ * name and the description of a criterion the AI grades, with ideas to start from; the text
+ * survives closing the drawer and starts over once the criterion is added.
  */
 @Component({
   selector: 'app-grading-plan-add-dialog',
@@ -76,7 +79,6 @@ type Kind = 'dimension' | 'catalog' | 'ai';
     GenericDisclosure,
     GenericDrawer,
     GenericInput,
-    GenericSegmented,
     OverlayFocusDirective,
     GenericTextarea,
     TPipe,
@@ -86,9 +88,19 @@ type Kind = 'dimension' | 'catalog' | 'ai';
       [open]="open()"
       (openChange)="onOpenChange($event)"
       side="right"
-      size="lg"
-      [title]="'rubricAuthoring.gradingPlan.add.title' | t"
-      [subtitle]="'rubricAuthoring.gradingPlan.add.subtitle' | t"
+      [size]="mode() === 'ai' ? 'md' : 'lg'"
+      [title]="
+        (mode() === 'ai'
+          ? 'rubricAuthoring.gradingPlan.addAi.title'
+          : 'rubricAuthoring.gradingPlan.addSystem.title'
+        ) | t
+      "
+      [subtitle]="
+        (mode() === 'ai'
+          ? 'rubricAuthoring.gradingPlan.addAi.subtitle'
+          : 'rubricAuthoring.gradingPlan.addSystem.subtitle'
+        ) | t
+      "
       [closeLabel]="'rubricAuthoring.style.dialog.close' | t"
     >
       <div class="dialog">
@@ -97,14 +109,10 @@ type Kind = 'dimension' | 'catalog' | 'ai';
             <p>{{ 'rubricAuthoring.gradingPlan.add.full' | t }}</p>
           </generic-callout>
         }
-        <generic-segmented
-          [label]="'rubricAuthoring.gradingPlan.add.kind' | t"
-          [options]="kindOptions()"
-          [(value)]="kind"
-        />
 
-        @switch (kind()) {
-          @case ('dimension') {
+        @if (mode() === 'system') {
+          <section class="group">
+            <h3 class="sub">{{ 'rubricAuthoring.gradingPlan.addSystem.result' | t }}</h3>
             <ul class="choices">
               @for (choice of dimensions(); track choice.value) {
                 <li class="choice">
@@ -116,27 +124,33 @@ type Kind = 'dimension' | 'catalog' | 'ai';
                       {{
                         (choice.blocked === 'notApplicable'
                           ? 'rubricAuthoring.gradingPlan.add.notApplicable'
-                          : choice.blocked === 'added'
-                            ? 'rubricAuthoring.gradingPlan.add.alreadyAdded'
-                            : 'rubricAuthoring.dimensionHints.' + choice.value.toLowerCase()
+                          : 'rubricAuthoring.dimensionHints.' + choice.value.toLowerCase()
                         ) | t
                       }}
                     </span>
                   </div>
-                  <generic-button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    [disabled]="full() || choice.blocked !== null"
-                    (click)="addDimension.emit(choice.value)"
-                  >
-                    {{ 'rubricAuthoring.gradingPlan.add.add' | t }}
-                  </generic-button>
+                  @if (choice.blocked === 'added') {
+                    <generic-badge size="sm" appearance="outline">
+                      {{ 'rubricAuthoring.gradingPlan.add.alreadyAdded' | t }}
+                    </generic-badge>
+                  } @else {
+                    <generic-button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      [disabled]="full() || choice.blocked !== null"
+                      (click)="addDimension.emit(choice.value)"
+                    >
+                      {{ 'rubricAuthoring.gradingPlan.add.add' | t }}
+                    </generic-button>
+                  }
                 </li>
               }
             </ul>
-          }
-          @case ('catalog') {
+          </section>
+
+          <section class="group">
+            <h3 class="sub">{{ 'rubricAuthoring.gradingPlan.addSystem.quality' | t }}</h3>
             @for (category of catalog(); track category.id) {
               <generic-disclosure flush [title]="category.name" [count]="category.criteria.length">
                 <ul class="choices">
@@ -146,11 +160,9 @@ type Kind = 'dimension' | 'catalog' | 'ai';
                         <strong>{{ choice.criterion.name }}</strong>
                         <span class="hint">
                           {{
-                            choice.blocked === 'added'
-                              ? ('rubricAuthoring.gradingPlan.add.alreadyAdded' | t)
-                              : choice.blocked === 'notApplicable'
-                                ? ('rubricAuthoring.gradingPlan.add.criterionNotApplicable' | t)
-                                : choice.criterion.description
+                            choice.blocked === 'notApplicable'
+                              ? ('rubricAuthoring.gradingPlan.add.criterionNotApplicable' | t)
+                              : choice.criterion.description
                           }}
                         </span>
                         @if (choice.reason && choice.blocked !== 'added') {
@@ -164,15 +176,21 @@ type Kind = 'dimension' | 'catalog' | 'ai';
                           </generic-badge>
                         }
                       </div>
-                      <generic-button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        [disabled]="full() || choice.blocked !== null"
-                        (click)="addCriterion.emit(choice.criterion)"
-                      >
-                        {{ 'rubricAuthoring.gradingPlan.add.add' | t }}
-                      </generic-button>
+                      @if (choice.blocked === 'added') {
+                        <generic-badge size="sm" appearance="outline">
+                          {{ 'rubricAuthoring.gradingPlan.add.alreadyAdded' | t }}
+                        </generic-badge>
+                      } @else {
+                        <generic-button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          [disabled]="full() || choice.blocked !== null"
+                          (click)="addCriterion.emit(choice.criterion)"
+                        >
+                          {{ 'rubricAuthoring.gradingPlan.add.add' | t }}
+                        </generic-button>
+                      }
                     </li>
                   }
                 </ul>
@@ -180,37 +198,57 @@ type Kind = 'dimension' | 'catalog' | 'ai';
             } @empty {
               <p class="hint">{{ 'rubricAuthoring.gradingPlan.add.noCatalog' | t }}</p>
             }
-          }
-          @case ('ai') {
-            <div class="form">
-              <p class="hint">{{ 'rubricAuthoring.gradingPlan.add.aiHint' | t }}</p>
-              <generic-input
-                [label]="'llmGradingRubric.criteria.label' | t"
-                [placeholder]="'llmGradingRubric.criteria.labelPlaceholder' | t"
-                [required]="true"
-                [(value)]="aiLabel"
-              />
-              <generic-textarea
-                [label]="'llmGradingRubric.criteria.description' | t"
-                [placeholder]="'llmGradingRubric.criteria.descriptionPlaceholder' | t"
-                [hint]="'llmGradingRubric.criteria.descriptionHint' | t"
-                [rows]="4"
-                [required]="true"
-                [(value)]="aiDescription"
-              />
-              <div>
-                <generic-button
-                  type="button"
-                  variant="primary"
-                  size="md"
-                  [disabled]="full() || !aiReady()"
-                  (click)="submitAi()"
-                >
-                  {{ 'rubricAuthoring.gradingPlan.add.add' | t }}
+          </section>
+        } @else {
+          <section class="group">
+            <h3 class="sub">{{ 'rubricAuthoring.gradingPlan.addAi.ideasTitle' | t }}</h3>
+            <div class="ideas">
+              @for (idea of ideas; track idea) {
+                <generic-button type="button" variant="secondary" size="sm" (click)="useIdea(idea)">
+                  {{ 'rubricAuthoring.gradingPlan.addAi.ideas.' + idea + '.label' | t }}
                 </generic-button>
-              </div>
+              }
             </div>
-          }
+          </section>
+          <div class="form">
+            <generic-input
+              [label]="'rubricAuthoring.gradingPlan.row.aiLabel' | t"
+              [placeholder]="'llmGradingRubric.criteria.labelPlaceholder' | t"
+              [required]="true"
+              [(value)]="aiLabel"
+            />
+            <generic-textarea
+              [label]="'rubricAuthoring.gradingPlan.row.aiDescription' | t"
+              [placeholder]="'llmGradingRubric.criteria.descriptionPlaceholder' | t"
+              [hint]="'rubricAuthoring.gradingPlan.addAi.descriptionHint' | t"
+              [rows]="4"
+              [required]="true"
+              [(value)]="aiDescription"
+            />
+            <generic-callout tone="info" density="compact" [live]="false">
+              <p>{{ 'rubricAuthoring.gradingPlan.addAi.approveNote' | t }}</p>
+            </generic-callout>
+          </div>
+        }
+      </div>
+
+      <div footer class="footer">
+        @if (mode() === 'ai') {
+          <generic-button type="button" variant="ghost" (click)="closed.emit()">
+            {{ 'common.actions.cancel' | t }}
+          </generic-button>
+          <generic-button
+            type="button"
+            variant="primary"
+            [disabled]="full() || !aiReady()"
+            (click)="submitAi()"
+          >
+            {{ 'rubricAuthoring.gradingPlan.addAi.submit' | t }}
+          </generic-button>
+        } @else {
+          <generic-button type="button" variant="secondary" (click)="closed.emit()">
+            {{ 'rubricAuthoring.gradingPlan.addSystem.done' | t }}
+          </generic-button>
         }
       </div>
     </generic-drawer>
@@ -222,11 +260,11 @@ export class GradingPlanAddDialogComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly open = input(false);
+  /** What the drawer adds. */
+  readonly mode = input<AddDialogMode>('system');
   readonly dimensions = input.required<readonly DimensionChoice[]>();
   /** The catalog by category, each criterion with what the language and the plan say about it. */
   readonly catalog = input<readonly CatalogChoiceCategory[]>([]);
-  /** Whether the course lets the AI grade (an AI criterion needs it). */
-  readonly aiEnabled = input(false);
   /** The plan reached its maximum number of items. */
   readonly full = input(false);
 
@@ -235,11 +273,8 @@ export class GradingPlanAddDialogComponent {
   readonly addAi = output<NewAiCriterion>();
   readonly closed = output<void>();
 
-  /** The kind being added; starts over on the first kind each time the drawer opens. */
-  protected readonly kind = linkedSignal<boolean, string>({
-    source: this.open,
-    computation: () => 'dimension',
-  });
+  protected readonly ideas = AI_IDEAS;
+
   /**
    * The AI criterion being written. It survives closing the drawer without adding it (Cancel, X,
    * Escape), so reopening it gives the text back; it starts over once the criterion is added.
@@ -250,16 +285,13 @@ export class GradingPlanAddDialogComponent {
     () => this.aiLabel().trim() !== '' && this.aiDescription().trim() !== '',
   );
 
-  protected readonly kindOptions = computed<GenericSegmentedOption[]>(() => {
-    this.i18n.lang();
-    const kinds: readonly Kind[] = this.aiEnabled()
-      ? ['dimension', 'catalog', 'ai']
-      : ['dimension', 'catalog'];
-    return kinds.map(value => ({
-      value,
-      label: this.i18n.t(`rubricAuthoring.gradingPlan.add.kinds.${value}`),
-    }));
-  });
+  /** Fills the form with an example criterion, which the teacher then adapts. */
+  useIdea(idea: string): void {
+    this.aiLabel.set(this.i18n.t(`rubricAuthoring.gradingPlan.addAi.ideas.${idea}.label`));
+    this.aiDescription.set(
+      this.i18n.t(`rubricAuthoring.gradingPlan.addAi.ideas.${idea}.description`),
+    );
+  }
 
   submitAi(): void {
     if (!this.aiReady()) return;

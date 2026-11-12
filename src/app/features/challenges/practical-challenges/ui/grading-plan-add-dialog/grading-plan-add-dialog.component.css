@@ -37,3 +37,29 @@
   display: grid;
   gap: var(--space-3, 0.75rem);
 }
+
+.group {
+  display: grid;
+  gap: var(--space-2, 0.5rem);
+}
+
+.sub {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.ideas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2, 0.5rem);
+}
+
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2, 0.5rem);
+}
