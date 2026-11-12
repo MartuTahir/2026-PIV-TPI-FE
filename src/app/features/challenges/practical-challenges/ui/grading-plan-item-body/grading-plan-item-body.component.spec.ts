@@ -74,7 +74,7 @@ describe('GradingPlanItemBodyComponent', () => {
         'Ejemplo que cumple',
       );
       expect(info?.querySelector('.sample-bad')?.textContent).toContain('No cumple');
-      expect(info?.querySelector('.sample-bad')?.textContent).toContain('5 parameters');
+      expect(info?.querySelector('.sample-bad')?.textContent).toContain('5 parámetros');
       expect(info?.querySelector('.sample-good')?.textContent).toContain('Cumple');
       expect(config?.querySelector('generic-code-block')).toBeNull();
     });

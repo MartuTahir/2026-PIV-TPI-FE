@@ -2,8 +2,8 @@
  * Small code examples of what each automatic evaluation of the grading plan looks at: one snippet it
  * flags and one it accepts, shown in the expanded row so a teacher sees the difference at a glance.
  *
- * The snippets are not translated. They use English identifiers and a language-neutral, Java-like
- * syntax that reads fine in Java, C# and JavaScript. Where a criterion is about files or text (not
+ * The snippets use English identifiers and a language-neutral, Java-like syntax that reads fine in
+ * Java, C# and JavaScript; only their comments are in Spanish, like the rest of the copy a teacher reads. Where a criterion is about files or text (not
  * code) the snippet is a file tree or a short rule. They illustrate the DEFAULT parameters of the
  * catalog; a teacher who changes a parameter changes where the line is drawn.
  *
@@ -33,14 +33,14 @@ export const PLAN_EXAMPLES: Readonly<Record<string, PlanExample>> = {
       '  return a * b;',
       '}',
       '',
-      'assertEquals(5, add(2, 3));   // fails: returns 6',
+      'assertEquals(5, add(2, 3));   // falla: devuelve 6',
     ),
     good: lines(
       'int add(int a, int b) {',
       '  return a + b;',
       '}',
       '',
-      'assertEquals(5, add(2, 3));   // passes',
+      'assertEquals(5, add(2, 3));   // pasa',
     ),
   },
   COMPLEXITY: {
@@ -49,7 +49,7 @@ export const PLAN_EXAMPLES: Readonly<Record<string, PlanExample>> = {
       '  if (o != null)',
       '    for (Item i : o.items)',
       '      if (i.stock > 0)',
-      '        while (i.stock > 0)   // 4 levels deep',
+      '        while (i.stock > 0)   // 4 niveles',
       '          i.stock--;',
       '}',
     ),
@@ -69,11 +69,11 @@ export const PLAN_EXAMPLES: Readonly<Record<string, PlanExample>> = {
   // Catalog criteria.
   short_functions: {
     bad: lines(
-      'void ship(Order o, int a, int b, int c, int d) {   // 5 parameters',
+      'void ship(Order o, int a, int b, int c, int d) {   // 5 parámetros',
       '  if (o != null)',
       '    for (Item i : o.items)',
       '      if (i.stock > a)',
-      '        while (b > c)   // 4 levels deep',
+      '        while (b > c)   // 4 niveles',
       '          b--;',
       '}',
     ),
@@ -92,7 +92,7 @@ export const PLAN_EXAMPLES: Readonly<Record<string, PlanExample>> = {
       '  void sendEmail() { ... }',
       '  void printInvoice() { ... }',
       '  void saveToDatabase() { ... }',
-      '  // ... 12 more methods',
+      '  // ... 12 métodos más',
       '}',
     ),
     good: lines(
@@ -104,9 +104,9 @@ export const PLAN_EXAMPLES: Readonly<Record<string, PlanExample>> = {
   },
   clear_naming: {
     bad: lines(
-      'class customer_order {        // not PascalCase',
-      '  int d;                      // too short',
-      '  int Total_Price() { ... }   // not camelCase',
+      'class customer_order {        // no es PascalCase',
+      '  int d;                      // muy corto',
+      '  int Total_Price() { ... }   // no es camelCase',
       '}',
     ),
     good: lines('class CustomerOrder {', '  int days;', '  int totalPrice() { ... }', '}'),
@@ -114,9 +114,9 @@ export const PLAN_EXAMPLES: Readonly<Record<string, PlanExample>> = {
   no_dead_code: {
     bad: lines(
       'class Cart {',
-      '  private int discount;        // never read',
-      '  int total(int price, int qty) {   // qty is never used',
-      '    int unused = 0;            // never read',
+      '  private int discount;        // nunca se lee',
+      '  int total(int price, int qty) {   // qty no se usa',
+      '    int unused = 0;            // nunca se lee',
       '    return price * 10;',
       '  }',
       '}',
@@ -133,21 +133,21 @@ export const PLAN_EXAMPLES: Readonly<Record<string, PlanExample>> = {
     bad: lines(
       'try {',
       '  save(order);',
-      '} catch (Exception e) {   // too generic',
-      '}                         // empty: hides the error',
+      '} catch (Exception e) {   // demasiado genérico',
+      '}                         // vacío: oculta el error',
     ),
     good: lines(
       'try {',
       '  save(order);',
       '} catch (IOException e) {',
-      '  throw new SaveException("save failed", e);   // keeps the cause',
+      '  throw new SaveException("save failed", e);   // conserva la causa',
       '}',
     ),
   },
   no_debug_code: {
     bad: lines(
       'int total(int a, int b) {',
-      '  System.out.println("a=" + a);   // debug output',
+      '  System.out.println("a=" + a);   // salida de depuración',
       '  return a + b;',
       '}',
     ),
@@ -156,14 +156,14 @@ export const PLAN_EXAMPLES: Readonly<Record<string, PlanExample>> = {
   no_duplicated_code: {
     bad: lines(
       'int sumA() { int s = 0; for (int x : a) s += x * 2; return s; }',
-      'int sumB() { int s = 0; for (int x : b) s += x * 2; return s; }   // copied',
+      'int sumB() { int s = 0; for (int x : b) s += x * 2; return s; }   // copiado',
     ),
     good: lines('int sum(int[] xs) { int s = 0; for (int x : xs) s += x * 2; return s; }'),
   },
   inheritance_polymorphism: {
     bad: lines(
       'class Circle { double area() { ... } }',
-      'class Square { double area() { ... } }   // no shared type',
+      'class Square { double area() { ... } }   // sin tipo común',
     ),
     good: lines(
       'abstract class Shape { abstract double area(); }',
@@ -176,7 +176,7 @@ export const PLAN_EXAMPLES: Readonly<Record<string, PlanExample>> = {
       '@Test void addsTwoNumbers() {',
       '  assertEquals(5, add(2, 3));',
       '}',
-      '// 1 test written, 3 are expected',
+      '// 1 test escrito, se esperan 3',
     ),
     good: lines(
       '@Test void addsTwoNumbers() { assertEquals(5, add(2, 3)); }',
@@ -186,25 +186,20 @@ export const PLAN_EXAMPLES: Readonly<Record<string, PlanExample>> = {
   },
   text_count: {
     bad: lines(
-      '// rule: count "TODO", at most 0',
-      '// TODO: fix this later',
+      '// regla: contar "TODO", máximo 0',
+      '// TODO: arreglar después',
       'int total = compute();',
     ),
-    good: lines('// rule: count "TODO", at most 0', 'int total = compute();'),
+    good: lines('// regla: contar "TODO", máximo 0', 'int total = compute();'),
   },
   project_structure: {
     bad: lines(
-      '// rule: README.md required, target/ forbidden',
+      '// regla: README.md sí, target/ no',
       'project/',
       '  src/Main.java',
       '  target/classes/',
     ),
-    good: lines(
-      '// rule: README.md required, target/ forbidden',
-      'project/',
-      '  README.md',
-      '  src/Main.java',
-    ),
+    good: lines('// regla: README.md sí, target/ no', 'project/', '  README.md', '  src/Main.java'),
   },
 };
 

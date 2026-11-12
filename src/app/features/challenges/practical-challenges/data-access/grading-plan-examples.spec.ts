@@ -55,11 +55,29 @@ describe('PLAN_EXAMPLES', () => {
     expect(problems).toEqual([]);
   });
 
-  it('writes the snippets with English identifiers only', () => {
+  it('writes the snippets with English identifiers only, keeping Spanish for the comments', () => {
     const spanish = /[áéíóúñ¿¡]/i;
+    const withoutComments = (code: string): string =>
+      code
+        .split('\n')
+        .map(row => row.replace(/\/\/.*$/, ''))
+        .join('\n');
     const problems = Object.entries(PLAN_EXAMPLES)
-      .filter(([, example]) => spanish.test(example.bad + example.good))
+      .filter(([, example]) => spanish.test(withoutComments(example.bad + example.good)))
       .map(([id]) => id);
+
+    expect(problems).toEqual([]);
+  });
+
+  it('writes the comments of the snippets in Spanish', () => {
+    const english = /\b(the|never|too|rule|fails|passes|copied|levels|methods|written)\b/i;
+    const problems = Object.entries(PLAN_EXAMPLES).flatMap(([id, example]) =>
+      (example.bad + '\n' + example.good)
+        .split('\n')
+        .map(row => /\/\/(.*)$/.exec(row)?.[1] ?? '')
+        .filter(comment => english.test(comment))
+        .map(comment => `${id}:${comment}`),
+    );
 
     expect(problems).toEqual([]);
   });
