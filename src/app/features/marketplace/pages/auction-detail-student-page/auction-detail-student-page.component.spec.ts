@@ -182,17 +182,23 @@ describe('AuctionDetailStudentPageComponent', () => {
     );
   });
 
-  it('links back to the auctions of the course', async () => {
+  it('links back to the auctions saying so, with no visible title over the lot card', async () => {
     await open('auc-1');
-    const back = host().querySelector<HTMLAnchorElement>('a.back');
+
+    // The back link of the professor market screens: "Volver a …", the lot card names the lot.
+    const back = host().querySelector<HTMLAnchorElement>('app-page app-back-link a');
     expect(back?.getAttribute('href')).toBe('/courses/course-prog4/market/auctions');
     expect(back?.textContent).toContain('marketplace.studentAuctions.detail.back');
+    expect(host().querySelector('app-page')).not.toBeNull();
+    expect(host().querySelector('generic-title.tpi-sr-only')?.textContent).toContain(
+      'Escudo Dorado',
+    );
   });
 
   it('shows the rules, the clock, the ranking and the bid panel of the auction in the URL', async () => {
     await open('auc-1');
 
-    expect(host().querySelector('h2')?.textContent).toContain('Escudo Dorado');
+    expect(host().querySelector('generic-title')?.textContent).toContain('Escudo Dorado');
     expect(host().querySelector('.info-card app-auction-rules')).toBeTruthy();
     expect(host().querySelector('.clock-card app-countdown')).toBeTruthy();
     expect(host().querySelector('.clock-card .span')?.textContent).toContain(
@@ -202,6 +208,18 @@ describe('AuctionDetailStudentPageComponent', () => {
     expect(panel().auction().id).toBe('auc-1');
     expect(panel().myBid()).toBe(45);
     expect(panel().balance()).toBe(200);
+  });
+
+  it('stacks the lot and the ranking in one column and the clock and the bid panel in the other', async () => {
+    await open('auc-1');
+
+    // Each column stacks its own cards, so no card stretches to match the one beside it.
+    const classesOf = (column: string): string[] =>
+      Array.from(host().querySelectorAll(`.detail > .${column} > generic-card`)).map(
+        card => card.className.split(' ').find(c => c.endsWith('-card')) ?? '',
+      );
+    expect(classesOf('main-col')).toEqual(['info-card', 'ranking-card']);
+    expect(classesOf('side-col')).toEqual(['clock-card', 'bid-card']);
   });
 
   it('keeps the balance unknown, not 0, while the wallet loads', async () => {

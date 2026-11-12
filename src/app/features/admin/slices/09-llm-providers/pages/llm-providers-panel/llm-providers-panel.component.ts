@@ -114,7 +114,7 @@ function savedOrder(scope: string): readonly string[] {
 }
 
 function savedView(): ViewMode {
-  return readPersistedViewMode(VIEW_KEY, 'cards');
+  return readPersistedViewMode(VIEW_KEY);
 }
 
 /**

@@ -204,7 +204,9 @@ export function transformTimelineForPeriod(
       }
     }
 
-    const sortedEntries = Array.from(monthlyMap.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+    const sortedEntries = Array.from(monthlyMap.entries())
+      .filter(([, data]) => data.xp > 0)
+      .sort((a, b) => a[0].localeCompare(b[0]));
     return sortedEntries.map(([, data]) => {
       const monthLabel = new Intl.DateTimeFormat(locale, {
         month: 'short',
@@ -235,7 +237,9 @@ export function transformTimelineForPeriod(
     }
   }
 
-  const sortedEntries = Array.from(monthlyMap.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+  const sortedEntries = Array.from(monthlyMap.entries())
+    .filter(([, data]) => data.xp > 0)
+    .sort((a, b) => a[0].localeCompare(b[0]));
   return sortedEntries.map(([, data]) => {
     const monthLabel = new Intl.DateTimeFormat(locale, {
       month: 'short',

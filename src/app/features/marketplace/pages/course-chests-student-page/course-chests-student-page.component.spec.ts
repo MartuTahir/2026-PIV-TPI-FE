@@ -1,6 +1,6 @@
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { Subject, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -178,6 +178,7 @@ describe('CourseChestsStudentPageComponent', () => {
           'marketplace.chests.student.emptyDescription': 'El docente todavía no publicó cofres.',
           'marketplace.chests.student.errorTitle': 'Error al cargar los cofres',
           'marketplace.chests.student.orderFailed': 'No se pudo completar la apertura.',
+          'marketplace.chests.student.openFailedTitle': 'No se pudo abrir el cofre',
           'marketplace.chests.student.pick': 'Elegir',
           'marketplace.chests.student.pickAria': 'Elegir cofre {{ name }}',
           'marketplace.chests.student.back': 'Volver a los cofres',
@@ -226,6 +227,26 @@ describe('CourseChestsStudentPageComponent', () => {
     expect(root.querySelector('.loading-grid')).toBeTruthy();
   });
 
+  it('opens the chosen chest at the top of the page, not where the picker was scrolled to', () => {
+    fixture.detectChanges();
+    const scroller = document.createElement('div');
+    scroller.style.overflowY = 'auto';
+    document.body.appendChild(scroller);
+    scroller.appendChild(fixture.nativeElement as HTMLElement);
+    // jsdom does not lay out, so scrollTop only keeps a value if the property is redefined.
+    let top = 400;
+    Object.defineProperty(scroller, 'scrollTop', {
+      get: () => top,
+      set: (v: number) => (top = v),
+      configurable: true,
+    });
+
+    component.selectChest(mockChests[0]);
+
+    expect(top).toBe(0);
+    scroller.remove();
+  });
+
   it('keeps the open chest on screen while the catalog reloads', () => {
     component.selectChest(mockChests[0]);
     isLoadingSignal.set(true);
@@ -271,6 +292,101 @@ describe('CourseChestsStudentPageComponent', () => {
     fixture.detectChanges();
 
     expect(root.querySelector('.picker-view')).toBeTruthy();
+  });
+
+  describe('the open chest as a page of its own', () => {
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+    it('links back to the chests saying so, with no visible title over the chest', () => {
+      component.selectChest(mockChests[0]);
+      fixture.detectChanges();
+
+      // The back link of the professor market screens: "Volver a …", the chest names itself.
+      const back = root().querySelector<HTMLAnchorElement>('app-back-link a');
+      expect(back?.textContent).toContain('Volver a los cofres');
+      expect(back?.getAttribute('href')).toContain('/chests');
+      expect(back?.getAttribute('href')).not.toContain('chest=');
+      expect(root().querySelector('.page-title')).toBeNull();
+      expect(root().querySelector('generic-title.tpi-sr-only')?.textContent).toContain(
+        'Cofre Novato',
+      );
+      expect(root().querySelector('.open-view .open-head')).toBeNull();
+    });
+
+    it('keeps the list header while no chest is open', () => {
+      expect(root().querySelector('app-back-link')).toBeNull();
+      expect(root().querySelector('.page-title')?.textContent).toContain('Cofres de recompensa');
+    });
+
+    it('names the open chest in the address, so going back closes it', async () => {
+      const router = TestBed.inject(Router);
+      component.selectChest(mockChests[1]);
+      await fixture.whenStable();
+      expect(router.url).toContain(`chest=${mockChests[1].chestId}`);
+
+      // The back link (or the browser) drops the chest from the address.
+      await router.navigateByUrl('/');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(component.selected()).toBeNull();
+      expect(root().querySelector('.picker-view')).toBeTruthy();
+    });
+
+    it('opens the chest the address names', async () => {
+      await TestBed.inject(Router).navigateByUrl(`/?chest=${mockChests[1].chestId}`);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(component.selected()?.chestId).toBe(mockChests[1].chestId);
+    });
+
+    it('hides the way back while the chest is being opened, keeping its place', () => {
+      component.selectChest(mockChests[0]);
+      component.purchasing.set(true);
+      fixture.detectChanges();
+
+      const back = root().querySelector('app-back-link');
+      expect(back?.classList.contains('waiting')).toBe(true);
+      expect(back?.hasAttribute('inert')).toBe(true);
+
+      component.purchasing.set(false);
+      fixture.detectChanges();
+      expect(back?.classList.contains('waiting')).toBe(false);
+      expect(back?.hasAttribute('inert')).toBe(false);
+    });
+
+    it('restores the chest parameter in the address if the browser navigates back while busy', async () => {
+      const router = TestBed.inject(Router);
+      component.selectChest(mockChests[0]);
+      await fixture.whenStable();
+      expect(router.url).toContain(`chest=${mockChests[0].chestId}`);
+
+      // While the roulette spins / chest is busy
+      component.purchasing.set(true);
+      fixture.detectChanges();
+
+      // Browser back is pressed, dropping ?chest=
+      await router.navigateByUrl('/');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      // Chest stays open because it is busy
+      expect(component.selected()?.chestId).toBe(mockChests[0].chestId);
+      // And the address was restored with replaceUrl so ?chest= remains in the URL
+      expect(router.url).toContain(`chest=${mockChests[0].chestId}`);
+
+      // Once busy ends, navigating back closes the chest
+      component.purchasing.set(false);
+      fixture.detectChanges();
+
+      await router.navigateByUrl('/');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(component.selected()).toBeNull();
+      expect(root().querySelector('.picker-view')).toBeTruthy();
+    });
   });
 
   it('pages the picker by the size the student picks, from the first page', () => {
@@ -443,7 +559,11 @@ describe('CourseChestsStudentPageComponent', () => {
     fixture.detectChanges();
 
     expect(component.spinning()).toBe(false);
-    expect(toastSpy.error).toHaveBeenCalled();
+    // The list loaded fine: the title names the failed opening, not a loading error.
+    expect(toastSpy.error).toHaveBeenCalledWith(
+      'No se pudo abrir el cofre',
+      'No se pudo completar la apertura.',
+    );
     expect(reloadAccountSpy).toHaveBeenCalled();
   });
 

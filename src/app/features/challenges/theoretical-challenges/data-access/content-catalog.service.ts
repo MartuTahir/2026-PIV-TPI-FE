@@ -127,10 +127,15 @@ export class ContentCatalogService {
     });
   }
 
-  restore(challengeId: string, contentId: string): Observable<ComposedContent> {
+  /**
+   * Restores a version of the quiz.
+   * @param historyId the history entry being restored; CREATE and EDIT_POINTS entries share a content,
+   * so the back restores the points of this entry's own snapshot
+   */
+  restore(challengeId: string, contentId: string, historyId: number): Observable<ComposedContent> {
     return this.httpService.post<ComposedContent>(
       `${contentByChallengeEndpoint(challengeId)}/restore`,
-      { contentId },
+      { contentId, history_id: historyId },
       { context: inlineErrors() },
     );
   }

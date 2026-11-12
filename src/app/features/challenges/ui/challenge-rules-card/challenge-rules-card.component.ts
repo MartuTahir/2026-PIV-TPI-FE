@@ -209,7 +209,8 @@ export class ChallengeRulesCardComponent {
     }
 
     // The exam ceiling has no default: a challenge with the AI on must say how far it may go.
-    if (settings.llmAllowed && !settings.assessmentAiCeiling) {
+    // Only where it is asked, though: with the AI block hidden there is nothing to choose.
+    if (this.asksCeiling() && !settings.assessmentAiCeiling) {
       errors['assessmentAiCeiling'] = t('challengeCreate.rules.aiCeilingRequired');
     }
 

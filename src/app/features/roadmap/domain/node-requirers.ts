@@ -1,12 +1,13 @@
 import {
   activitiesOf,
   prerequisiteModeOf,
+  withSubsections,
   type Activity,
   type Connection,
   type RuleGroup,
   type Section,
 } from '../data-access/roadmap/roadmap.models';
-import { combinedRuleOf, ruleLeaves, withoutElement } from './rule-tree';
+import { combinedRuleOf, ruleLeaves, ruleLeavesTyped, withoutElement } from './rule-tree';
 import { connectionsWithoutBoundary, prerequisitesOf } from './unlock-rules';
 
 /**
@@ -56,4 +57,42 @@ export function requirersOf(
   return activitiesOf(sections).filter(
     activity => activity.id !== nodeId && ruleWithoutRequirement(activity, own, nodeId) !== null,
   );
+}
+
+/** Something whose rule needs a node: another node or a unit. */
+export interface NodeDependent {
+  readonly owner: 'node' | 'section';
+  readonly id: string;
+  readonly name: string;
+}
+
+/**
+ * Everything that needs `nodeId` to open: the nodes that require it (simple prerequisites or
+ * inside a group of their rule), then the units whose rule names it as a node leaf. This is the
+ * order the removal dialog lists them in.
+ *
+ * @param sections the units of the roadmap, zones included
+ * @param connections the connections of the roadmap
+ * @param nodeId the node that may be a prerequisite
+ */
+export function dependentsOf(
+  sections: readonly Section[],
+  connections: readonly Connection[],
+  nodeId: string,
+): NodeDependent[] {
+  const nodes = requirersOf(sections, connections, nodeId).map(activity => ({
+    owner: 'node' as const,
+    id: activity.id,
+    name: activity.name,
+  }));
+  const units = withSubsections(sections)
+    .filter(
+      section =>
+        section.rule !== undefined &&
+        ruleLeavesTyped(section.rule, 'section').some(
+          ref => ref.kind === 'node' && ref.id === nodeId,
+        ),
+    )
+    .map(section => ({ owner: 'section' as const, id: section.id, name: section.name }));
+  return [...nodes, ...units];
 }

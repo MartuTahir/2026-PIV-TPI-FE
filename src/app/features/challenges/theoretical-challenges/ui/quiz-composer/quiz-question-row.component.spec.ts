@@ -130,7 +130,7 @@ describe('QuizQuestionRowComponent', () => {
     };
     const pressKey = (key: string): void => {
       element
-        .querySelector('.points-custom')!
+        .querySelector('.points-custom generic-input')!
         .dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
       fixture.detectChanges();
     };
@@ -214,13 +214,17 @@ describe('QuizQuestionRowComponent', () => {
     it('confirms a valid value when the field loses focus, and drops an empty one', () => {
       pick('Personalizado');
       typeValue('20');
-      element.querySelector('.points-custom')!.dispatchEvent(new FocusEvent('focusout'));
+      element
+        .querySelector('.points-custom input')!
+        .dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
       fixture.detectChanges();
       expect(host.points).toEqual(['20,00']);
 
       pick('Personalizado');
       typeValue('');
-      element.querySelector('.points-custom')!.dispatchEvent(new FocusEvent('focusout'));
+      element
+        .querySelector('.points-custom input')!
+        .dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
       fixture.detectChanges();
       expect(field()).toBeNull();
       expect(host.points).toEqual(['20,00']);

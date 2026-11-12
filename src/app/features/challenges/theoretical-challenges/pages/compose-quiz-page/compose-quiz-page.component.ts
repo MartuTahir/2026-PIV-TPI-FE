@@ -119,10 +119,12 @@ import {
   toStoredCents,
 } from '../../data-access/grade-scale';
 import {
+  FULL_SCORE_CENTS,
   isWithinSumTolerance,
   pointsChoices,
   pointsFormatProblem,
   rebalancePoints,
+  sumToleranceCents,
   toCents,
 } from '../../data-access/quiz-points';
 import { statementText } from '../../data-access/statement-code';
@@ -1167,15 +1169,15 @@ export class ComposeQuizPageComponent {
       : this.selected().reduce((sum, selection) => sum + toCents(selection.pointsInput), 0),
   );
   /**
-   * What the footer shows as the sum. Within the tolerance it reads as the full score ("100,00"),
-   * not as the cent or two the rounding leaves (33,33 x 3): the backend normalises the grade.
+   * What the footer shows as the sum. A small rounding shortfall reads as the full score ("100,00");
+   * the save request assigns the residual cent to the final question.
    */
   readonly totalLabel = computed(() =>
     this.sumWithinTolerance()
       ? this.fullScoreLabel()
       : formatCents(this.totalCents(), this.i18n.locale()),
   );
-  /** Whether the points add up to the full score within the tolerance the backend accepts. */
+  /** Whether the points reach the full score, allowing only a small rounding shortfall. */
   readonly sumWithinTolerance = computed(() =>
     isWithinSumTolerance(
       this.totalCents(),
@@ -1261,7 +1263,7 @@ export class ComposeQuizPageComponent {
     const firstFixed = list.findIndex(selection => selection.locked) + 1 || 1;
     for (const kind of ['empty', 'invalid', 'notPositive'] as const) {
       // What is fixed already passing the full score is the cause; the automatic rows at zero
-      // are only its effect, so the overshoot is said first, unless it stays inside the tolerance the backend accepts (6 x 16,67).
+      // are only its effect, so the overshoot is said first; small rounding shortfalls are normalized on save.
       if (
         kind === 'notPositive' &&
         this.totalCents() > this.fullScore() &&
@@ -1847,7 +1849,8 @@ export class ComposeQuizPageComponent {
    * off, they go back to the automatic split.
    */
   onRandomDrawChange(value: boolean): void {
-    if (this.drawBlocked() !== null) return;
+    // The switch saying what it already is changes nothing: re-setting the draw would reset its amount.
+    if (this.drawBlocked() !== null || value === this.randomDraw()) return;
     this.randomDraw.set(value);
     if (value) {
       // Not clamped to the questions loaded so far: `drawAmount` does it, so questions added after
@@ -2174,19 +2177,8 @@ export class ComposeQuizPageComponent {
     // A question being written counts as unsaved work too, even before it is added to the quiz.
     if (!this.editorHasEdits()) {
       if (this.selected().length === 0) return true;
-      // The quiz just as it was loaded to edit has nothing to lose: every change of a question makes a
-      // new list, and the navigation and the random order are compared with what was loaded.
-      const seed = this.editSeed;
-      if (
-        this.selected() === seed?.selections &&
-        this.navigation() === seed.navigation &&
-        this.randomOrder() === seed.randomOrder &&
-        this.showCorrection() === seed.showCorrection &&
-        this.randomDraw() === (seed.drawCount !== null) &&
-        (!this.randomDraw() || this.drawAmount() === seed.drawCount)
-      ) {
-        return true;
-      }
+      // The quiz just as it was loaded to edit has nothing to lose.
+      if (this.editSeed && !this.compositionChanged(this.editSeed)) return true;
     }
     // HU51: only one dialog at a time. The editor is hidden, not closed, while the leave dialog is open
     // (`editorOpen`), so "Seguir editando" gives the question back as it was; leaving closes it.
@@ -2229,9 +2221,30 @@ export class ComposeQuizPageComponent {
   hasUnsavedComposition(): boolean {
     const seed = this.editSeed;
     if (!seed) return this.editorHasEdits() || this.selected().length > 0;
+    return this.editorHasEdits() || this.compositionChanged(seed);
+  }
+
+  /**
+   * Whether the composition differs from the quiz as it was loaded, compared by value: a list rebuilt
+   * with the same questions, points and settings is no change. The lock of each point is left out, since
+   * the draw locks them all while it is on.
+   * @param seed the quiz as it was loaded to edit
+   */
+  private compositionChanged(seed: QuizEditSeed): boolean {
+    const sameQuestions =
+      this.selected().length === seed.selections.length &&
+      this.selected().every((selection, index) => {
+        const saved = seed.selections[index];
+        return (
+          saved !== undefined &&
+          selection.kind === 'bank' &&
+          selection.key === saved.key &&
+          selection.item.itemVersionId === saved.item.itemVersionId &&
+          selection.pointsInput === saved.pointsInput
+        );
+      });
     return (
-      this.editorHasEdits() ||
-      this.selected() !== seed.selections ||
+      !sameQuestions ||
       this.navigation() !== seed.navigation ||
       this.randomOrder() !== seed.randomOrder ||
       this.showCorrection() !== seed.showCorrection ||
@@ -2246,7 +2259,15 @@ export class ComposeQuizPageComponent {
    */
   save(challengeId?: string): void {
     const id = (challengeId ?? this.challengeId())?.trim();
-    if (!id || !UUID_PATTERN.test(id) || this.contentProblem() !== null) return;
+    if (!id || !UUID_PATTERN.test(id)) {
+      this.stopSave(this.i18n.t('myQuiz.validation.missingChallenge'));
+      return;
+    }
+    const contentProblem = this.contentProblem();
+    if (contentProblem !== null) {
+      this.stopSave(contentProblem.text);
+      return;
+    }
     // Generated questions still to review would be lost without a word: ask first.
     if (this.aiPendingCount() > 0) {
       this.aiSaveHeld.set({ challengeId });
@@ -2463,6 +2484,13 @@ export class ComposeQuizPageComponent {
   /** Embedded: tells the page that holds the composer that its save stopped. */
   private reportStopped(): void {
     if (this.embedded()) this.saveFailed.emit();
+  }
+
+  /** A precondition can stop a save before any request; never leave the embedding page waiting. */
+  private stopSave(message: string): void {
+    this.submitting.set(false);
+    this.submitError.set(message);
+    this.reportStopped();
   }
 
   confirmPoints(): void {
@@ -2916,7 +2944,7 @@ export class ComposeQuizPageComponent {
   ): ComposeQuestionRequest[] {
     // A quiz saved as a pool the composer shows as a switch: turning it off makes every question fixed.
     const keepsSavedRules = !pool && !!edit && edit.drawCount === null;
-    return selections.flatMap((selection, index) => {
+    const request = selections.flatMap((selection, index) => {
       const item =
         savedByKey.get(selection.key) ?? (selection.kind === 'bank' ? selection.item : undefined);
       return item
@@ -2933,6 +2961,24 @@ export class ComposeQuizPageComponent {
           ]
         : [];
     });
+    // The UI accepts a small shortfall caused by hundredth rounding (33,33 x 3). Carry that
+    // residual into the final item so the request has an exact total without relying on service
+    // rounding. Overages remain invalid in `contentProblem` and are never normalized silently.
+    if (!pool && request.length > 0) {
+      const totalCents = request.reduce((sum, item) => sum + Math.round(item.points * 100), 0);
+      const residual = FULL_SCORE_CENTS - totalCents;
+      if (residual > 0 && residual <= sumToleranceCents(request.length)) {
+        const last = request.length - 1;
+        const finalItem = request[last];
+        if (finalItem) {
+          request[last] = {
+            ...finalItem,
+            points: (Math.round(finalItem.points * 100) + residual) / 100,
+          };
+        }
+      }
+    }
+    return request;
   }
 
   /**

@@ -86,11 +86,12 @@ describe('HelpCenterPageComponent', () => {
     render();
     expect(search.value).toBe('');
     expect(fixture.componentInstance.filters()).toEqual({});
+    // A course, a student and a challenge guide, plus the four community ones of `readCourseContent`
     expect(host().querySelectorAll('.tasks li')).toHaveLength(7);
   });
 
   it('lists the tasks under the title of their category, in catalog order', () => {
-    // GIVEN: an account with guides of two categories
+    // GIVEN: an account with guides of four categories
     grants.set(
       new Set([
         'authorChallenges',

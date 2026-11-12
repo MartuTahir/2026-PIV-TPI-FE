@@ -267,6 +267,30 @@ describe('cohort-xp-filter', () => {
       expect(points[0].label.toLowerCase()).toContain('ene');
     });
 
+    it('filters out ghost months with zero XP from cross-month ISO weeks', () => {
+      // GIVEN: 2026-W44 (starts in October, ends Nov 1). Roadmap returns W44 with 0 XP for Nov query.
+      const timeline: RoadmapXpTimeline = {
+        courseId: 'c1',
+        generatedAt: '',
+        granularity: 'week',
+        from: '2026-11-01',
+        to: '2026-11-11',
+        status: 'AVAILABLE',
+        points: [
+          { period: '2026-W44', xpTotal: 0, activeStudents: null },
+          { period: '2026-W45', xpTotal: 1200, activeStudents: null },
+        ],
+      };
+
+      // WHEN
+      const points = transformTimelineForPeriod(timeline, 'month', 'es-AR');
+
+      // THEN: October with 0 XP is excluded, only November (W45) is returned
+      expect(points.length).toBe(1);
+      expect(points[0].xp).toBe(1200);
+      expect(points[0].label.toLowerCase()).toContain('nov');
+    });
+
     it('aggregates points into monthly progression when year is selected', () => {
       // GIVEN
       const timeline: RoadmapXpTimeline = {

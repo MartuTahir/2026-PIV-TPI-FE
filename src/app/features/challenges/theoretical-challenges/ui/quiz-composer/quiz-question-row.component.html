@@ -58,6 +58,8 @@
           [label]="'myQuiz.composer.customPointsLabel' | t"
           [(value)]="customDraft"
           [error]="customError()"
+          (keydown.enter)="confirmCustom()"
+          (keydown.escape)="cancelCustom()"
         />
       </div>
     }

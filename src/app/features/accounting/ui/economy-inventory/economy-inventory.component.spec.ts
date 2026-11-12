@@ -374,6 +374,26 @@ describe('EconomyInventoryComponent', () => {
     expect(titles('.compartment:nth-child(3)')).toEqual(['General']);
   });
 
+  it('keeps a general item in Todos los desafíos with the row of the challenge the student came from (issue #2436)', () => {
+    show({
+      ...course,
+      equippedItems: [],
+      unlockedItems: [item('General'), item('Práctico', { scope: 'PRACTICAL_ONLY' })],
+    });
+    fixture.componentRef.setInput('preferredRow', 'THEORETICAL');
+    fixture.detectChanges();
+
+    doubleClick(poolTile('General'));
+    doubleClick(poolTile('Práctico'));
+
+    // Todos los desafíos serves the theoretical challenge too, and every other one: it stays first.
+    expect(titles('.compartment:nth-child(3)')).toEqual(['General']);
+    // An item that has no place in that row still goes to its own.
+    expect(titles('.compartment:nth-child(1)').map(title => title.split(':')[0])).toEqual([
+      'Práctico',
+    ]);
+  });
+
   it('takes an equipped item back to the list with a double click, but not while saving', () => {
     const reloj = (): HTMLElement | null =>
       host.querySelector<HTMLElement>('.compartment:nth-child(2) generic-item-tile button');
