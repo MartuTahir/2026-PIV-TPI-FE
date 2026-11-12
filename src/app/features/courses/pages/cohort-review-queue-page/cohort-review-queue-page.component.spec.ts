@@ -150,6 +150,16 @@ describe('CohortReviewQueuePageComponent', () => {
     expect(text()).toContain('3 para revisar de 4 intentos');
   });
 
+  it('shows Crítico in the table for a high similarity', async () => {
+    await choose('ch-1');
+    http
+      .expectOne(candidate => candidate.url === endpoint)
+      .flush(board([row('a-1', 'ana', 0, 1, { similarityLevel: 'HIGH' })]));
+    await settle();
+    const badge = (fixture.nativeElement as HTMLElement).querySelector('generic-badge');
+    expect(badge?.textContent).toContain('Crítico');
+  });
+
   it('offers only the grave and the critical attempts, never the normal ones', async () => {
     await choose('ch-1');
     http

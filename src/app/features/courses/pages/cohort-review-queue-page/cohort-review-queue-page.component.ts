@@ -162,9 +162,9 @@ const LEVEL_TONES: Readonly<Record<ReviewLevel, 'neutral' | 'gold' | 'danger'>> 
               actionsMode="buttons"
               (actionClick)="open($event.row)"
             >
-              <ng-template genericTableCell="level" let-value>
-                <generic-badge [tone]="tone(value)">
-                  {{ 'courses.reviewQueue.levels.' + levelOf(value) | t }}
+              <ng-template genericTableCell="level" let-row>
+                <generic-badge [tone]="tone(row['level'])">
+                  {{ 'courses.reviewQueue.levels.' + levelOf(row['level']) | t }}
                 </generic-badge>
               </ng-template>
             </generic-table>
