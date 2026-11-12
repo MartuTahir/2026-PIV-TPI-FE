@@ -223,6 +223,12 @@ export class TopbarComponent {
     return this.permissions.can('managePersonalAiKeys');
   });
 
+  /** "Mi key de IA": the student's own assistant key (BYOK), also the gate of its route. */
+  protected readonly managesOwnAssistantKey = computed(() => {
+    this.user();
+    return this.permissions.can('manageOwnAssistantKey');
+  });
+
   /** "Mis credenciales de Git": the read capability that also gates the profile route. */
   protected readonly viewsGitCredentials = computed(() => {
     this.user();

@@ -228,6 +228,26 @@ describe('TopbarComponent', () => {
     expect(menu()!.querySelector('a[href="/profile/ai-keys"]')).toBeNull();
   });
 
+  it('offers "Mi key de IA" to a student and not to a professor', () => {
+    trigger().click();
+    fixture.detectChanges();
+    expect(menu()!.querySelector('a[href="/profile/assistant-key"]')).toBeNull();
+
+    TestBed.inject(TokenStoreService).setFromMe({
+      ...meWithRole('STUDENT'),
+      organizationId: 'org-tup',
+      organizationSlug: 'tup',
+    });
+    fixture.componentRef.setInput('user', {
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+      role: 'STUDENT',
+    });
+    fixture.detectChanges();
+
+    expect(menu()!.querySelector('a[href="/profile/assistant-key"]')).not.toBeNull();
+  });
+
   it('offers the light and dark theme in the account menu, with no color blind or dyslexia switch', () => {
     trigger().click();
     fixture.detectChanges();

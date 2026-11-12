@@ -123,6 +123,28 @@
             </generic-card>
           }
 
+          @if (permissions.can('manageOwnAssistantKey')) {
+            <generic-card>
+              <section class="panel" aria-labelledby="profile-assistant-key-title">
+                <h2 id="profile-assistant-key-title">
+                  {{ 'profile.assistantKey.card.title' | t }}
+                </h2>
+                <p class="lead">{{ 'profile.assistantKey.card.lead' | t }}</p>
+                <div class="row end">
+                  <generic-button
+                    [block]="true"
+                    variant="primary"
+                    size="md"
+                    (click)="navigate('/profile/assistant-key')"
+                  >
+                    <generic-icon name="key" [size]="16" />
+                    {{ 'profile.assistantKey.card.action' | t }}
+                  </generic-button>
+                </div>
+              </section>
+            </generic-card>
+          }
+
           <!-- Extended profile (editable); left out when it failed to load. -->
           @if (profileDetails(); as extended) {
             <app-profile-details-card
