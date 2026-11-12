@@ -1,6 +1,6 @@
 <generic-drawer
   side="right"
-  size="lg"
+  size="sm"
   [open]="open()"
   (openChange)="open.set($event)"
   [title]="'autoGrading.listTools.importDrawer.title' | t"
@@ -28,9 +28,6 @@
       (drop)="onDrop($event)"
     >
       <span>{{ 'autoGrading.listTools.importDrawer.dropzonePrompt' | t }}</span>
-      <span class="import-formats">
-        {{ 'autoGrading.listTools.importDrawer.acceptedFormats' | t }}
-      </span>
       <generic-import-button
         variant="secondary"
         size="sm"
@@ -38,6 +35,9 @@
         [label]="'autoGrading.listTools.importDrawer.chooseFile' | t"
         (filesSelected)="onFilesSelected($event)"
       />
+      <p class="import-formats">
+        {{ 'autoGrading.listTools.importDrawer.acceptedFormats' | t }}
+      </p>
     </div>
 
     <div class="import-result" role="status" aria-live="polite">
