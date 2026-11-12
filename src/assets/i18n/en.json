@@ -14484,12 +14484,7 @@
           "removedFields": "Removed fields: {{ count }}",
           "createdValue": "New: {{ value }}",
           "removedValue": "Removed: {{ value }}",
-          "rangeSingle": "Showing 1 of 1 record",
-          "kinds": {
-            "GLOBAL_PARAMETER": "Global parameter",
-            "PARAMETER_DEFINITION": "Parameter definition",
-            "SYSTEM_SETTING": "System setting"
-          }
+          "rangeSingle": "Showing 1 of 1 record"
         },
         "tabs": {
           "label": "Audit sources",

@@ -35,6 +35,7 @@ import {
 import {
   auditActorLabelKey,
   eventLabelKey,
+  entityTypeLabelKey,
   eventTone,
   serviceRoleLabelKey,
 } from '../../data-access/audit-event-types';
@@ -302,8 +303,11 @@ export class AdminAuditTableComponent {
   /** Known entity kinds are translated; unknown kinds remain distinct for traceability. */
   private kindName(kind: string | null | undefined): string {
     const value = kind?.trim() ?? '';
-    const key = `admin.backoffice.audit.table.kinds.${value}`;
-    return value ? (this.i18n.has(key) ? this.i18n.t(key) : value) : MISSING_VALUE;
+    const key: string | null = entityTypeLabelKey(value);
+    if (value === '') {
+      return MISSING_VALUE;
+    }
+    return key !== null && this.i18n.has(key) ? this.i18n.t(key) : value;
   }
 
   /** Current name of the entity when the backend sends one, else the resource as a person or code. */

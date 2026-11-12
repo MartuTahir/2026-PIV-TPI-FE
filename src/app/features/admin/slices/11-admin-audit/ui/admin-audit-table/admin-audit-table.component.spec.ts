@@ -97,6 +97,12 @@ describe('AdminAuditTableComponent', () => {
     expect(text).toContain('Recorded reason');
   });
 
+  it('kind_unknownResourceType_showsTheRawCode', () => {
+    fixture.componentRef.setInput('entries', [{ ...entry, entityType: 'UNKNOWN_RESOURCE' }]);
+    fixture.detectChanges();
+    expect(component.rows()[0]['kind']).toBe('UNKNOWN_RESOURCE');
+  });
+
   it.each(['list', 'cards'])(
     'actor_historicName_%sView_winsOverTheCurrentNameEvenWhileResolving',
     view => {

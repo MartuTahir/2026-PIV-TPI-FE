@@ -14484,12 +14484,7 @@
           "removedFields": "Campos removidos: {{ count }}",
           "createdValue": "Novo: {{ value }}",
           "removedValue": "Removido: {{ value }}",
-          "rangeSingle": "Mostrando 1 de 1 registro",
-          "kinds": {
-            "GLOBAL_PARAMETER": "Parâmetro global",
-            "PARAMETER_DEFINITION": "Definição de parâmetro",
-            "SYSTEM_SETTING": "Configuração do sistema"
-          }
+          "rangeSingle": "Mostrando 1 de 1 registro"
         },
         "tabs": {
           "label": "Fontes de auditoria",
