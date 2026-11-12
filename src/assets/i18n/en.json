@@ -31384,6 +31384,13 @@
         "step3": "If the class is not in the list, you can type its name by hand.",
         "staff": "The test class is one of the private tests of the challenge template. In “Methods” you choose which ones count; if it is not listed, type its name."
       },
+      "importFile": {
+        "title": "Import tests from a file",
+        "step1": "Each row of the file defines one test: its name, {{ classLabel }}, {{ methodsLabel }}, points, scoring, and visibility.",
+        "step2": "No ID required: the system assigns it.",
+        "step3": "If you provide a ref and that test already exists, it updates instead of duplicating, so you can re-import the file without creating copies.",
+        "staff": "Each row defines one test ({{ classLabel }}, {{ methodsLabel }}, points, scoring, and visibility). No ID required; a ref of an existing test updates it instead of duplicating it."
+      },
       "limits": {
         "title": "Execution limits",
         "step1": "They are the maximum time and memory each run of the tests gets.",
@@ -31661,10 +31668,11 @@
       },
       "importDrawer": {
         "title": "Import tests from file",
-        "help": "Load many tests at once using a .json or .csv file. Each row defines name, {{ classLabel }}, {{ methodsLabel }}, points, scoring, and visibility. No ID required: the system assigns it. If you provide a ref and that test already exists, it updates instead of duplicating so you can re-import the file safely.",
+        "help": "Load several tests at once from a file.",
         "downloadJson": "Download JSON template",
         "downloadCsv": "Download CSV template",
         "dropzonePrompt": "Drag a file here or browse from your computer",
+        "acceptedFormats": "Accepted formats: .json or .csv",
         "replaceWarning": "Data will be replaced for {{ count }} {{ testLabel }} (name, methods, points, mode and visibility). You can undo this afterwards.",
         "existingSingular": "existing test",
         "existingPlural": "existing tests",

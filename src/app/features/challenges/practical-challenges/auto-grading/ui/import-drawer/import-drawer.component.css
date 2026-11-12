@@ -4,6 +4,12 @@
   gap: var(--space-3, 0.75rem);
 }
 
+.import-intro {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+}
+
 .import-help,
 .import-summary {
   margin: 0;
@@ -21,10 +27,21 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: var(--space-3, 0.75rem);
-  padding: var(--space-4, 1rem);
+  justify-content: space-between;
+  gap: var(--space-3, 0.75rem) var(--space-4, 1rem);
+  padding: var(--space-5, 1.5rem);
   border: var(--border-width, 2px) dashed var(--border-subtle);
+}
+
+.import-dropzone-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1, 0.25rem);
+}
+
+.import-formats {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary, var(--text-secondary));
 }
 
 .import-dropzone.is-over {

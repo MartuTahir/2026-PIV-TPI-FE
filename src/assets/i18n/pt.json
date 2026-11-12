@@ -31521,6 +31521,13 @@
         "step3": "Se a turma não estiver listada, você pode escrever seu nome à mão.",
         "staff": "A classe de teste é uma dos testes privados do template do desafio. Em «Métodos» você escolhe quais contam; se não estiver listada, escreva o nome dela."
       },
+      "importFile": {
+        "title": "Importar testes de um arquivo",
+        "step1": "Cada linha do arquivo define um teste: nome, {{ classLabel }}, {{ methodsLabel }}, pontos, pontuação e visibilidade.",
+        "step2": "Não é preciso um ID: o sistema atribui um.",
+        "step3": "Se você colocar uma ref e esse teste já existir, ele é atualizado em vez de duplicado, assim você pode importar o mesmo arquivo de novo sem criar cópias.",
+        "staff": "Cada linha define um teste ({{ classLabel }}, {{ methodsLabel }}, pontos, pontuação e visibilidade). Não é preciso um ID; uma ref de um teste existente o atualiza em vez de duplicar."
+      },
       "limits": {
         "title": "Limites de execução",
         "step1": "São o tempo e a memória máximos que cada execução dos testes tem.",
@@ -31798,10 +31805,11 @@
       },
       "importDrawer": {
         "title": "Importar testes de um arquivo",
-        "help": "Carregue muitos testes de uma vez com um arquivo .json ou .csv. Cada linha define nome, {{ classLabel }}, {{ methodsLabel }}, pontos, pontuação e visibilidade. Não é preciso um ID: o sistema atribui um. Se você colocar uma ref e esse teste já existir, ele é atualizado em vez de duplicado, assim você pode importar o mesmo arquivo de novo sem criar cópias.",
+        "help": "Carregue vários testes de uma vez a partir de um arquivo.",
         "downloadJson": "Baixar modelo JSON",
         "downloadCsv": "Baixar modelo CSV",
         "dropzonePrompt": "Arraste um arquivo aqui ou escolha-o no seu computador",
+        "acceptedFormats": "Formatos aceitos: .json ou .csv",
         "replaceWarning": "Serão substituídos os dados de {{ count }} {{ testLabel }} (nome, métodos, pontos, modo e visibilidade). Você pode desfazer depois.",
         "existingSingular": "teste existente",
         "existingPlural": "testes existentes",

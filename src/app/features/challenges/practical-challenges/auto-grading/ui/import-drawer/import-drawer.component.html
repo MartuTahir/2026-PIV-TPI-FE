@@ -1,13 +1,15 @@
-<generic-drawer
-  side="right"
-  size="xl"
+<generic-modal
+  [size]="hasPreview() ? 'lg' : 'md'"
   [open]="open()"
   (openChange)="open.set($event)"
   [title]="'autoGrading.listTools.importDrawer.title' | t"
   [closeLabel]="'common.actions.close' | t"
 >
   <div class="import-body">
-    <p class="import-help">{{ helpText() }}</p>
+    <div class="import-intro">
+      <p class="import-help">{{ helpText() }}</p>
+      <app-help-hint [topic]="helpTopic" [params]="helpParams()" />
+    </div>
 
     <div class="import-links">
       <generic-button variant="secondary" size="sm" (click)="downloadTemplate('json')">
@@ -27,7 +29,12 @@
       (dragleave)="onDragLeave($event)"
       (drop)="onDrop($event)"
     >
-      <span>{{ 'autoGrading.listTools.importDrawer.dropzonePrompt' | t }}</span>
+      <div class="import-dropzone-text">
+        <span>{{ 'autoGrading.listTools.importDrawer.dropzonePrompt' | t }}</span>
+        <span class="import-formats">
+          {{ 'autoGrading.listTools.importDrawer.acceptedFormats' | t }}
+        </span>
+      </div>
       <generic-import-button
         variant="secondary"
         size="sm"
@@ -51,7 +58,7 @@
       </generic-callout>
     }
 
-    @if (tableRows().length > 0 && !errorText()) {
+    @if (hasPreview()) {
       <div class="import-table">
         <generic-table
           [columns]="columns()"
@@ -77,4 +84,4 @@
       {{ confirmLabel() }}
     </generic-button>
   </div>
-</generic-drawer>
+</generic-modal>

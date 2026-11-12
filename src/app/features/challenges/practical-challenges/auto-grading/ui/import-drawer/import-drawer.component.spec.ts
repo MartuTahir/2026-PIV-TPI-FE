@@ -83,6 +83,47 @@ describe('ImportDrawerComponent', () => {
     expect(confirm()?.textContent?.trim()).toBe('Importar');
   });
 
+  it('opens as a centered kit modal, not as a side drawer', () => {
+    setup();
+
+    expect(host().querySelector('generic-drawer')).toBeNull();
+    expect(host().querySelector('generic-modal [role="dialog"]')).not.toBeNull();
+  });
+
+  it('is a medium modal until a preview shows and a large one while the preview is shown', async () => {
+    setup();
+    const panel = (): Element | null => host().querySelector('[role="dialog"]');
+
+    expect(panel()?.classList.contains('size-md')).toBe(true);
+
+    await load(json([row()]));
+    expect(panel()?.classList.contains('size-lg')).toBe(true);
+
+    await load('{');
+    expect(panel()?.classList.contains('size-md')).toBe(true);
+  });
+
+  it('explains the import in one sentence and keeps the details in a help hint', () => {
+    setup();
+
+    const help = host().querySelector('.import-help');
+    expect(help?.textContent?.trim()).toBe('Cargá varias pruebas de una vez desde un archivo.');
+    expect(host().querySelector('.import-intro app-help-hint')).not.toBeNull();
+  });
+
+  it('tells the accepted formats inside the drop zone, right after the prompt', () => {
+    setup();
+
+    const zone = host().querySelector('[data-testid="import-dropzone"]')!;
+    const lines = Array.from(zone.querySelectorAll('.import-dropzone-text > span')).map(node =>
+      node.textContent?.trim(),
+    );
+    expect(lines).toEqual([
+      'Arrastrá un archivo acá o elegilo desde tu equipo',
+      'Formatos aceptados: .json o .csv',
+    ]);
+  });
+
   it('previews a valid file: one row per test, what happens to each and the count to import', async () => {
     setup();
 
