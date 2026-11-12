@@ -87,20 +87,17 @@
 }
 
 /*
- * Independent evaluations are separate cards, one each, each with its own weight. The composite
- * evaluation is one container whose reviews sit inside it as indented members behind a guide line.
+ * Independent evaluations are single full-width rows: the name with its info marker on the left, the
+ * tag and Quitar (or Agregar) on the right. The composite evaluation is one container whose reviews
+ * sit inside it as indented members behind a guide line.
  */
-.cards {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
-  gap: var(--space-3, 0.75rem);
-}
-
-.choice-card {
-  align-content: start;
-  padding: var(--space-3, 0.75rem);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
-  background: var(--tpi-surface);
+.choice-name {
+  display: inline-flex;
+  flex: 1 1 10rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1, 0.25rem);
+  min-width: 0;
 }
 
 .composite {

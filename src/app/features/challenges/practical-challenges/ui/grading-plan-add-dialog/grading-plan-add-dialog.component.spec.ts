@@ -420,13 +420,96 @@ describe('GradingPlanAddDialogComponent', () => {
       expect(document.body.querySelectorAll('generic-disclosure').length).toBe(2);
     });
 
-    it('draws each independent evaluation as its own card outside the composite one', () => {
-      show(categories());
+    describe('independent evaluations as single rows', () => {
+      const rows = (): HTMLElement[] => [
+        ...document.body.querySelectorAll<HTMLElement>('section.group-result li.choice-row'),
+      ];
+      const hints: Record<string, string> = {
+        Corrección: 'Si la solución cumple el enunciado y pasa las pruebas automáticas.',
+        Complejidad: 'Si el código está ordenado, sin anidar ni enredar de más.',
+        Estilo: 'Si el código se lee bien y respeta las convenciones de nombres y estructura.',
+      };
 
-      const cards = [...document.body.querySelectorAll('.choice-card')];
-      expect(cards.length).toBe(3);
-      for (const card of cards) expect(card.closest('.composite')).toBeNull();
-      expect(document.body.querySelector('.composite .choice-card')).toBeNull();
+      it('draws one full-width row per evaluation, stacked, and no card grid', () => {
+        show(categories());
+
+        const list = rows();
+        expect(list.length).toBe(3);
+        expect(list.map(row => row.querySelector('strong')?.textContent?.trim())).toEqual([
+          'Corrección',
+          'Complejidad',
+          'Estilo',
+        ]);
+        for (const row of list) {
+          expect(row.closest('.composite')).toBeNull();
+          expect(row.parentElement?.matches('ul.choices.rows')).toBe(true);
+        }
+        expect(document.body.querySelector('.choice-card')).toBeNull();
+        expect(document.body.querySelector('.cards')).toBeNull();
+      });
+
+      it('puts the name, its info marker and the action inside the same row', () => {
+        show(categories());
+
+        expect(rows().length).toBe(3);
+        for (const row of rows()) {
+          const name = row.querySelector('.choice-name');
+          expect(name?.querySelector('strong')).not.toBeNull();
+          expect(name?.querySelector('app-help-hint')).not.toBeNull();
+          const action = row.querySelector('.choice-actions generic-button button');
+          expect(action?.textContent).toContain('Agregar');
+          expect(name?.contains(action ?? null)).toBe(false);
+        }
+      });
+
+      it('names the evaluation in the info marker and keeps its description out of the row', () => {
+        show(categories());
+
+        expect(rows().length).toBe(3);
+        for (const row of rows()) {
+          const name = row.querySelector('strong')?.textContent?.trim() ?? '';
+          const trigger = row.querySelector<HTMLElement>('app-help-hint button');
+          expect(trigger).not.toBeNull();
+          expect(trigger?.getAttribute('aria-label')).toContain(name);
+          expect(row.querySelector('.hint')).toBeNull();
+          expect(row.textContent).not.toContain(hints[name]);
+        }
+      });
+
+      it('gives the description as the content of the info marker, reachable from its button', () => {
+        show(categories());
+
+        const trigger = rows()[0].querySelector<HTMLButtonElement>('app-help-hint button');
+        trigger?.click();
+        fixture.detectChanges();
+
+        expect(trigger?.getAttribute('aria-haspopup')).toBe('dialog');
+        expect(document.body.textContent).toContain(hints['Corrección']);
+        expect(rows()[0].textContent).not.toContain(hints['Corrección']);
+      });
+
+      it('shows the tag and Quitar in the row of an evaluation that is in the plan', () => {
+        fixture.componentRef.setInput('mode', 'system');
+        fixture.componentRef.setInput('dimensions', [
+          { value: 'CORRECTNESS', blocked: 'added' },
+          { value: 'COMPLEXITY', blocked: null },
+          { value: 'STYLE', blocked: 'notApplicable' },
+        ]);
+        fixture.detectChanges();
+
+        const [added, open, off] = rows();
+        const actions = added.querySelector('.choice-actions');
+        expect(actions?.textContent).toContain('Ya está en el plan');
+        expect(
+          actions?.querySelector('[data-focus="d:CORRECTNESS:remove"] button')?.textContent,
+        ).toContain('Quitar');
+        expect(open.querySelector('[data-focus="d:COMPLEXITY:add"] button')).not.toBeNull();
+        const disabled = off.querySelector<HTMLButtonElement>('[data-focus="d:STYLE:add"] button');
+        expect(disabled?.disabled).toBe(true);
+        expect(off.querySelector('.choice-actions')?.textContent).toContain(
+          'Este lenguaje no evalúa esta dimensión',
+        );
+      });
     });
   });
 

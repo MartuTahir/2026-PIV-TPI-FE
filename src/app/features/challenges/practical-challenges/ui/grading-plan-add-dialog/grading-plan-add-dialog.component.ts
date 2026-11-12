@@ -23,6 +23,7 @@ import {
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 
 import { PlanDimension } from '../../data-access/grading-plan.models';
 import { CatalogCriterion } from '../../data-access/rubric-document.models';
@@ -85,6 +86,7 @@ const AI_IDEAS: readonly string[] = ['explains', 'classTools', 'comments'];
     NgTemplateOutlet,
     OverlayFocusDirective,
     GenericTextarea,
+    HelpHintComponent,
     TPipe,
   ],
   template: `
@@ -151,22 +153,25 @@ const AI_IDEAS: readonly string[] = ['explains', 'classTools', 'comments'];
               </generic-badge>
             </div>
             <p class="hint">{{ 'rubricAuthoring.gradingPlan.addSystem.independent.hint' | t }}</p>
-            <ul class="choices cards">
+            <ul class="choices rows">
               @for (choice of dimensions(); track choice.value) {
-                <li class="choice choice-card">
-                  <div class="choice-text">
+                <li class="choice choice-row">
+                  <span class="choice-name">
                     <strong>
                       {{ 'rubricAuthoring.dimensions.' + choice.value.toLowerCase() | t }}
                     </strong>
-                    <span class="hint">
-                      {{
-                        (choice.blocked === 'notApplicable'
-                          ? 'rubricAuthoring.gradingPlan.add.notApplicable'
-                          : 'rubricAuthoring.dimensionHints.' + choice.value.toLowerCase()
-                        ) | t
-                      }}
-                    </span>
-                  </div>
+                    <app-help-hint
+                      [title]="'rubricAuthoring.dimensions.' + choice.value.toLowerCase() | t"
+                      [steps]="
+                        choice.blocked === 'notApplicable'
+                          ? [
+                              'rubricAuthoring.dimensionHints.' + choice.value.toLowerCase() | t,
+                              'rubricAuthoring.gradingPlan.add.notApplicable' | t,
+                            ]
+                          : ['rubricAuthoring.dimensionHints.' + choice.value.toLowerCase() | t]
+                      "
+                    />
+                  </span>
                   @if (choice.blocked === 'added') {
                     <span class="choice-actions">
                       <generic-badge size="sm" appearance="outline">
@@ -182,16 +187,32 @@ const AI_IDEAS: readonly string[] = ['explains', 'classTools', 'comments'];
                       />
                     </span>
                   } @else {
-                    <generic-button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      [attr.data-focus]="'d:' + choice.value + ':add'"
-                      [disabled]="full() || choice.blocked !== null"
-                      (click)="addDimension.emit(choice.value)"
-                    >
-                      {{ 'rubricAuthoring.gradingPlan.add.add' | t }}
-                    </generic-button>
+                    <span class="choice-actions">
+                      @if (choice.blocked === 'notApplicable') {
+                        <generic-badge size="sm" appearance="outline">
+                          {{ 'rubricAuthoring.gradingPlan.add.notApplicable' | t }}
+                        </generic-badge>
+                      }
+                      <generic-button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        [attr.data-focus]="'d:' + choice.value + ':add'"
+                        [ariaLabel]="
+                          'rubricAuthoring.gradingPlan.add.addNamed'
+                            | t
+                              : {
+                                  name:
+                                    ('rubricAuthoring.dimensions.' + choice.value.toLowerCase()
+                                    | t),
+                                }
+                        "
+                        [disabled]="full() || choice.blocked !== null"
+                        (click)="addDimension.emit(choice.value)"
+                      >
+                        {{ 'rubricAuthoring.gradingPlan.add.add' | t }}
+                      </generic-button>
+                    </span>
                   }
                 </li>
               }
