@@ -1,15 +1,13 @@
 import { Injectable, signal } from '@angular/core';
 import { Observable } from 'rxjs';
 
+import { skipErrorToast } from '../../../core/http/http-context-tokens';
 import type { LangCode } from '../../../core/i18n';
 import type {
   ReportExportJob,
   ReportExportRequest,
 } from '../../admin/slices/07-admin-dashboard-shell/services/report-export.models';
-import {
-  ReportExportService,
-  quiet,
-} from '../../admin/slices/07-admin-dashboard-shell/services/report-export.service';
+import { ReportExportService } from '../../admin/slices/07-admin-dashboard-shell/services/report-export.service';
 
 /** Body of the platform request: only the period; the Backoffice reads the courses itself. */
 interface PlatformSummaryBody {
@@ -49,7 +47,8 @@ export class PlatformOrganizationSummaryExportService extends ReportExportServic
     return this.http.post<ReportExportJob, PlatformSummaryBody>(
       this.endpoint(),
       { from: period?.from ?? '', to: period?.to ?? '', language: this.i18n.lang() },
-      quiet(),
+      // The section shows the refusal in place; the global toast would repeat it.
+      { context: skipErrorToast() },
     );
   }
 

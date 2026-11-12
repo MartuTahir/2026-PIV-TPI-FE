@@ -64,7 +64,7 @@ function isTransientStatusError(error: unknown): boolean {
  *
  * @returns the request options
  */
-export function quiet(): { context: HttpContext } {
+function quiet(): { context: HttpContext } {
   return { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
 }
 
