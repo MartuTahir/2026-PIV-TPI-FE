@@ -87,12 +87,6 @@
           </generic-callout>
         }
 
-        @if (savedPromptFailed()) {
-          <generic-callout tone="warning" density="compact" data-test="saved-prompt-failed">
-            {{ 'calibrationFlow.criteria.savedPromptFailed' | t }}
-          </generic-callout>
-        }
-
         <app-criteria-editor
           [criteria]="store.criteria()"
           [selected]="store.selected()"
@@ -371,6 +365,7 @@
     [prompt]="request.prompt()"
     [weightsWarning]="request.weightsWarning()"
     [preloaded]="request.preloaded()"
+    [savedFailed]="savedPromptFailed()"
     [regenerating]="request.regenerating()"
     [regenerateFailed]="request.regenerateFailed()"
     [attemptsUsed]="request.attemptsUsed()"

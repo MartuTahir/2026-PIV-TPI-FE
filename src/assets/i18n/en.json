@@ -38162,7 +38162,6 @@
       }
     },
     "criteria": {
-      "savedPromptFailed": "The saved prompt could not be read: the AI will start from the suggested prompt, not the previous one.",
       "title": "What you will evaluate",
       "intro": "Write what you want to evaluate. The weights must add up to 100.",
       "introNext": "You are making version {{ version }} of this rubric. Change what you need; the weights must add up to 100.",
@@ -38240,6 +38239,7 @@
       "confirm": "Continue"
     },
     "prompt": {
+      "savedFailed": "The saved prompt could not be read: this text is the suggested one, not your previous request.",
       "title": {
         "closed": "Request to the AI",
         "loading": "Request to the AI",
