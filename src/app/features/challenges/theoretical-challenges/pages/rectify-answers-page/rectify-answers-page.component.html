@@ -1,24 +1,10 @@
 <app-page
   focusTitle
   [title]="'rectifyAnswers.title' | t"
-  [subtitle]="'rectifyAnswers.subtitle' | t"
   [backLink]="backTree()"
   [backLabel]="'rectifyAnswers.back' | t"
 >
   <section class="rectify-page" [attr.aria-busy]="versions.isLoading() || resource.isLoading()">
-    <generic-button
-      variant="secondary"
-      size="sm"
-      [disabled]="resource.isLoading() || !contentId()"
-      (click)="resource.reload()"
-    >
-      {{
-        (resource.isLoading()
-          ? 'manualCorrection.refreshingState'
-          : 'manualCorrection.refreshState'
-        ) | t
-      }}
-    </generic-button>
     @if (notice()) {
       <generic-callout tone="success" [title]="'manualCorrection.settledTitle' | t">
         <p>{{ 'rectifyAnswers.saved' | t }}</p>
@@ -139,10 +125,7 @@
         }
       </div>
       @if (items().length === 0) {
-        <generic-empty-state
-          [title]="'rectifyAnswers.emptyTitle' | t"
-          [description]="'rectifyAnswers.emptyDescription' | t"
-        />
+        <generic-empty-state [title]="'rectifyAnswers.emptyTitle' | t" />
       } @else if (filteredItems().length === 0) {
         <generic-empty-state [title]="'rectifyAnswers.filters.empty' | t">
           <generic-button action variant="secondary" (click)="clearFilters()">

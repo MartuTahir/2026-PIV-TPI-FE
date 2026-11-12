@@ -598,3 +598,7 @@
   grid-template-columns: 236px minmax(0, 1fr);
   gap: 14px;
 }
+
+.create-page .back-top {
+  align-self: flex-start;
+}

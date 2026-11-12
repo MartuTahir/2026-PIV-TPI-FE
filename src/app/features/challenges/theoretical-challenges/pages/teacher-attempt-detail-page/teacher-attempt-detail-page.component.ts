@@ -655,6 +655,9 @@ interface QuestionSuggestion {
   styles: [
     `
       :host {
+        /* A long review: the title scrolls away with the page instead of keeping a fifth of the window. */
+        --page-head-position: static;
+
         display: block;
       }
 

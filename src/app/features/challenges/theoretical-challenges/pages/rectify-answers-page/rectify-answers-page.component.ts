@@ -14,7 +14,7 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { catchError, of } from 'rxjs';
+import { catchError, interval, of } from 'rxjs';
 import {
   BreadcrumbService,
   PageCrumb,
@@ -75,6 +75,9 @@ import {
 } from '../../data-access/settled-corrections.service';
 import { CorrectionCardComponent } from '../../ui/correction-card/correction-card.component';
 import { AppealQueuePageComponent } from '../appeal-queue-page/appeal-queue-page.component';
+
+/** How often the settled answers reload on their own while the professor is not working on one. */
+const AUTO_REFRESH_MS = 30_000;
 
 @Component({
   selector: 'app-rectify-answers-page',
@@ -374,6 +377,17 @@ export class RectifyAnswersPageComponent {
       this.bulkBatchError.set(null);
       this.bulkRemainingIds.set(null);
     });
+    interval(AUTO_REFRESH_MS)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.refreshWhenIdle());
+  }
+
+  /** Quiet reload: skipped while the tab is hidden, loading, or the professor is typing a rectification. */
+  private refreshWhenIdle(): void {
+    if (document.hidden || !this.contentId() || this.status() === 'appealed') return;
+    if (this.answersLoading() || this.selected() !== null) return;
+    if (this.bulkDrawerOpen() || this.bulkConfirmOpen()) return;
+    this.resource.reload();
   }
 
   reloadContent(): void {

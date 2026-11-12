@@ -480,6 +480,27 @@ describe('RectifyAnswersPageComponent', () => {
     contentLoading.set(false);
   });
 
+  it('recarga las respuestas cada 30 s, sin botón, salvo cargando o rectificando una', () => {
+    vi.useFakeTimers();
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    try {
+      const fixture = render();
+      expect(fixture.nativeElement.textContent).not.toContain('Actualizar estado');
+      vi.advanceTimersByTime(30_000);
+      expect(reload).toHaveBeenCalledTimes(1);
+      loading.set(true);
+      vi.advanceTimersByTime(30_000);
+      expect(reload).toHaveBeenCalledTimes(1);
+      loading.set(false);
+      fixture.componentInstance.selected.set(answer());
+      vi.advanceTimersByTime(30_000);
+      expect(reload).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
+  });
+
   it('muestra carga y error del contenido con un reintento propio', () => {
     versionsValue.set(undefined);
     contentLoading.set(true);
