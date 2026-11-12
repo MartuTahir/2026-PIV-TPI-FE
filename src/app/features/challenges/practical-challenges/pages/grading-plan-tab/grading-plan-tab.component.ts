@@ -615,11 +615,6 @@ export class GradingPlanTabComponent {
     this.i18n.lang();
     return [
       {
-        id: 'saveTemplate',
-        label: this.i18n.t('rubricAuthoring.gradingPlan.templates.save'),
-        disabled: this.templateSaveDisabled(),
-      },
-      {
         id: 'manageTemplates',
         label: this.i18n.t('rubricAuthoring.gradingPlan.templates.manage.title'),
         disabled: this.templates.templates().length === 0 && !this.templates.loadFailed(),

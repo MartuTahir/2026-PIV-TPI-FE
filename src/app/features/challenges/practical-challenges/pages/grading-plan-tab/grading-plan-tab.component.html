@@ -284,6 +284,7 @@
           [templateReason]="
             planValid() ? '' : ('rubricAuthoring.gradingPlan.templates.invalidReason' | t)
           "
+          [templateDisabled]="templateSaveDisabled()"
           [recalculationLink]="recalculationLink()"
           [menuItems]="menuItems()"
           [(autoBalance)]="autoBalance"

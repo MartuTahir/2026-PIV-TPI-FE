@@ -29,6 +29,9 @@ import {
   SplitPart,
 } from '../rubric-split-summary/rubric-split-summary.component';
 
+/** Id the host's `selectMenu` knows for "save the plan as a template". */
+const SAVE_TEMPLATE_ID = 'saveTemplate';
+
 /** One line of "Antes de guardar". */
 export interface SummaryCheck {
   readonly id: string;
@@ -81,9 +84,6 @@ export interface SummaryIssue {
             (itemSelect)="menuSelect.emit($event.id)"
           />
         </div>
-        @if (templateReason()) {
-          <p class="note" id="grading-plan-template-reason">{{ templateReason() }}</p>
-        }
         <div class="pass">
           <div>
             <h3>{{ 'rubricAuthoring.plan.approveTitle' | t }}</h3>
@@ -185,6 +185,20 @@ export interface SummaryIssue {
             <p>{{ saveSentence() }}</p>
           </div>
         }
+        <div class="template-action">
+          <generic-button
+            variant="secondary"
+            [block]="true"
+            [disabled]="templateDisabled()"
+            [ariaDescribedBy]="templateReason() ? 'grading-plan-template-reason' : null"
+            (click)="requestSaveTemplate()"
+          >
+            {{ 'rubricAuthoring.gradingPlan.templates.save' | t }}
+          </generic-button>
+          @if (templateReason()) {
+            <p class="note" id="grading-plan-template-reason">{{ templateReason() }}</p>
+          }
+        </div>
         <generic-button
           variant="secondary"
           icon="eye"
@@ -241,6 +255,8 @@ export class GradingPlanSummaryComponent {
   readonly menuItems = input<GenericMenuItem[]>([]);
   /** Why the plan cannot be saved as a template right now; empty when it can. */
   readonly templateReason = input('');
+  /** The plan cannot be saved as a template right now (invalid, saving, still loading, locked). */
+  readonly templateDisabled = input(false);
   /** Keep the total at 100 when a weight moves. */
   readonly autoBalance = model(true);
   /** Show the advanced options (priority) of every row. */
@@ -262,6 +278,11 @@ export class GradingPlanSummaryComponent {
   protected readonly thresholdFallback = computed(() =>
     Number.isNaN(this.threshold()) ? null : this.threshold(),
   );
+
+  /** Same event the menu entry emitted: the host opens its template dialog for this id. */
+  protected requestSaveTemplate(): void {
+    this.menuSelect.emit(SAVE_TEMPLATE_ID);
+  }
 
   protected commitThreshold(value: number | null): void {
     if (value !== null && value !== this.threshold()) this.thresholdChange.emit(value);

@@ -456,6 +456,18 @@ describe('GradingPlanTabComponent professor templates', () => {
       fixture.detectChanges();
       click(label);
     };
+    /** The visible "Guardar como plantilla" button of the summary. */
+    const summarySaveButton = (): HTMLButtonElement => {
+      const found = [
+        ...root().querySelectorAll<HTMLButtonElement>('app-grading-plan-summary button'),
+      ].find(candidate => candidate.textContent?.trim() === 'Guardar como plantilla');
+      if (!found) throw new Error('no save-as-template button');
+      return found;
+    };
+    const saveFromSummary = (): void => {
+      summarySaveButton().click();
+      fixture.detectChanges();
+    };
     /** The templates the start dialog lists, by name. */
     const startNames = (): string[] =>
       [
@@ -479,6 +491,57 @@ describe('GradingPlanTabComponent professor templates', () => {
 
     afterEach(() => root().remove());
 
+    it('keeps "Guardar como plantilla" out of the menu, which still has "Administrar mis plantillas"', () => {
+      render([template('t-1', 'Alpha')]);
+      attach();
+
+      expect(
+        tab()
+          .menuItems()
+          .map(entry => entry.id),
+      ).toEqual(['manageTemplates']);
+      const trigger = root().querySelector<HTMLButtonElement>(
+        'app-grading-plan-summary generic-dropdown button',
+      );
+      trigger?.click();
+      fixture.detectChanges();
+      const entries = [...document.querySelectorAll('[role="menuitem"]')].map(entry =>
+        entry.textContent?.trim(),
+      );
+      expect(entries).toEqual(['Administrar mis plantillas']);
+    });
+
+    it('opens the save dialog from the visible button and gives the focus back to it', () => {
+      render([]);
+      attach();
+
+      const button = summarySaveButton();
+      expect(button.disabled).toBe(false);
+      button.focus();
+      button.click();
+      fixture.detectChanges();
+      expect(tab().templateDialogOpen()).toBe(true);
+      expect(tab().templateDialogMode()).toBe('save');
+
+      tab().closeTemplateDialog();
+      fixture.detectChanges();
+      expect(tab().templateDialogOpen()).toBe(false);
+      expect(document.activeElement).toBe(button);
+    });
+
+    it('disables the button and explains why while the plan has problems', () => {
+      render([]);
+      attach();
+      tab().setThreshold(Number.NaN);
+      fixture.detectChanges();
+
+      const button = summarySaveButton();
+      expect(button.disabled).toBe(true);
+      const reason = root().querySelector('#grading-plan-template-reason');
+      expect(reason?.textContent).toContain('Corregí los problemas del plan');
+      expect(button.getAttribute('aria-describedby')).toBe('grading-plan-template-reason');
+    });
+
     it('reads the whole list but offers only the language of the challenge to start from', () => {
       render([template('t-1', 'Alpha'), template('t-3', 'Taken', 'PYTHON')]);
       attach();
@@ -495,7 +558,7 @@ describe('GradingPlanTabComponent professor templates', () => {
       render([template('t-1', 'Alpha'), template('t-3', 'Taken', 'PYTHON')]);
       attach();
 
-      menu('Guardar como plantilla');
+      saveFromSummary();
       const field = document.querySelector<HTMLInputElement>(
         'app-grading-plan-template-dialog input',
       );
@@ -532,7 +595,7 @@ describe('GradingPlanTabComponent professor templates', () => {
       render([template('t-1', 'Alpha'), template('t-3', 'Taken', 'PYTHON')]);
       attach();
 
-      menu('Guardar como plantilla');
+      saveFromSummary();
       typeName('ALPHA');
       expect(document.body.textContent).not.toContain('Ya tenés una plantilla con ese nombre en');
       click('Reemplazar plantilla');
@@ -547,7 +610,7 @@ describe('GradingPlanTabComponent professor templates', () => {
       render(many);
       attach();
 
-      menu('Guardar como plantilla');
+      saveFromSummary();
       typeName('A new one');
       const dialog = document.querySelector<HTMLElement>('app-grading-plan-template-dialog');
       expect(dialog?.textContent).toContain('Ya tenés 50 plantillas, el máximo.');
@@ -605,7 +668,7 @@ describe('GradingPlanTabComponent professor templates', () => {
       render([]);
       attach();
 
-      menu('Guardar como plantilla');
+      saveFromSummary();
       expect(tab().templateDialogOpen()).toBe(true);
       typeName('Mine');
       click('Guardar plantilla');
@@ -620,7 +683,7 @@ describe('GradingPlanTabComponent professor templates', () => {
       render([template('t-1', 'Alpha')]);
       attach();
 
-      menu('Guardar como plantilla');
+      saveFromSummary();
       typeName('alpha');
       expect(document.body.textContent).toContain('Ya tenés una plantilla con ese nombre');
       click('Reemplazar plantilla');
