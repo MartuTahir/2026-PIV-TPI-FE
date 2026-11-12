@@ -28872,6 +28872,7 @@
           "ai": "AI criterion"
         },
         "add": "Add",
+        "addNamed": "Add {{ name }}",
         "alreadyAdded": "Already in the plan",
         "notApplicable": "This language does not evaluate this dimension",
         "noCatalog": "There are no catalog criteria for this language.",

@@ -45,11 +45,39 @@
 
 .sub {
   margin: 0;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-micro);
+  color: var(--tpi-text);
+  font-size: var(--fs-small);
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
+}
+
+/*
+ * The two kinds of review read as two zones: single checks of the result sit on the bare drawer
+ * behind a primary bar; groups of code-quality rubrics sit as cards on a tinted panel behind a
+ * secondary bar. The bar is decoration: each zone is told by its heading too.
+ */
+.group-result,
+.group-quality {
+  padding: var(--space-3, 0.75rem) var(--space-3, 0.75rem) var(--space-3, 0.75rem)
+    var(--space-4, 1rem);
+  border-left: 0.25rem solid var(--zone-color);
+  border-radius: var(--radius-card);
+}
+
+.group-result {
+  --zone-color: var(--tpi-primary);
+}
+
+.group-quality {
+  --zone-color: var(--tpi-secondary);
+
+  gap: var(--space-3, 0.75rem);
+  background: color-mix(in srgb, var(--tpi-secondary) 9%, var(--tpi-surface));
+}
+
+.group-result .choice:last-child {
+  border-bottom: 0;
 }
 
 .ideas {

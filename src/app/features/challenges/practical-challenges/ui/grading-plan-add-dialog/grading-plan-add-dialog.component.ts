@@ -111,7 +111,7 @@ const AI_IDEAS: readonly string[] = ['explains', 'classTools', 'comments'];
         }
 
         @if (mode() === 'system') {
-          <section class="group">
+          <section class="group group-result">
             <h3 class="sub">{{ 'rubricAuthoring.gradingPlan.addSystem.result' | t }}</h3>
             <ul class="choices">
               @for (choice of dimensions(); track choice.value) {
@@ -149,10 +149,33 @@ const AI_IDEAS: readonly string[] = ['explains', 'classTools', 'comments'];
             </ul>
           </section>
 
-          <section class="group">
+          <section class="group group-quality">
             <h3 class="sub">{{ 'rubricAuthoring.gradingPlan.addSystem.quality' | t }}</h3>
             @for (category of catalog(); track category.id) {
-              <generic-disclosure flush [title]="category.name" [count]="category.criteria.length">
+              <generic-disclosure [title]="category.name" [count]="category.criteria.length">
+                <!-- A group with one rubric is added from its header; with several, from each row. -->
+                <!-- Each projected block has one root element so it lands in the header slot. -->
+                @if (loneChoice(category)?.blocked === 'added') {
+                  <generic-badge disclosureActions size="sm" appearance="outline">
+                    {{ 'rubricAuthoring.gradingPlan.add.alreadyAdded' | t }}
+                  </generic-badge>
+                }
+                @if (loneOpenChoice(category); as only) {
+                  <generic-button
+                    disclosureActions
+                    type="button"
+                    class="quick-add"
+                    variant="secondary"
+                    size="sm"
+                    [ariaLabel]="
+                      'rubricAuthoring.gradingPlan.add.addNamed' | t: { name: category.name }
+                    "
+                    [disabled]="full() || only.blocked !== null"
+                    (click)="addCriterion.emit(only.criterion)"
+                  >
+                    {{ 'rubricAuthoring.gradingPlan.add.add' | t }}
+                  </generic-button>
+                }
                 <ul class="choices">
                   @for (choice of category.criteria; track choice.criterion.id) {
                     <li class="choice">
@@ -185,6 +208,10 @@ const AI_IDEAS: readonly string[] = ['explains', 'classTools', 'comments'];
                           type="button"
                           variant="secondary"
                           size="sm"
+                          [ariaLabel]="
+                            'rubricAuthoring.gradingPlan.add.addNamed'
+                              | t: { name: choice.criterion.name }
+                          "
                           [disabled]="full() || choice.blocked !== null"
                           (click)="addCriterion.emit(choice.criterion)"
                         >
@@ -298,6 +325,17 @@ export class GradingPlanAddDialogComponent {
     this.addAi.emit({ label: this.aiLabel().trim(), description: this.aiDescription().trim() });
     this.aiLabel.set('');
     this.aiDescription.set('');
+  }
+
+  /** The only criterion of a group, or null when the group has none or several. */
+  protected loneChoice(category: CatalogChoiceCategory): CatalogChoice | null {
+    return category.criteria.length === 1 ? category.criteria[0] : null;
+  }
+
+  /** The only criterion of a group while it can still be added from the header. */
+  protected loneOpenChoice(category: CatalogChoiceCategory): CatalogChoice | null {
+    const lone = this.loneChoice(category);
+    return lone !== null && lone.blocked !== 'added' ? lone : null;
   }
 
   protected onOpenChange(open: boolean): void {

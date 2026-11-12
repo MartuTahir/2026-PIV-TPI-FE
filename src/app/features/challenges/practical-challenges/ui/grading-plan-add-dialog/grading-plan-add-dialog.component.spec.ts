@@ -2,7 +2,13 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
-import { GradingPlanAddDialogComponent, NewAiCriterion } from './grading-plan-add-dialog.component';
+import { CatalogCriterion } from '../../data-access/rubric-document.models';
+import {
+  CatalogChoice,
+  CatalogChoiceCategory,
+  GradingPlanAddDialogComponent,
+  NewAiCriterion,
+} from './grading-plan-add-dialog.component';
 
 describe('GradingPlanAddDialogComponent', () => {
   let fixture: ComponentFixture<GradingPlanAddDialogComponent>;
@@ -57,6 +63,101 @@ describe('GradingPlanAddDialogComponent', () => {
 
     expect(label()).toBe('Explica su solución');
     expect(description()).toContain('README');
+  });
+
+  describe('quality groups', () => {
+    const criterion = (id: string, name: string): CatalogCriterion => ({
+      id,
+      name,
+      description: `${name} description`,
+      defaultImportance: 'HIGH',
+      params: [],
+    });
+    const choice = (
+      id: string,
+      name: string,
+      blocked: CatalogChoice['blocked'] = null,
+    ): CatalogChoice => ({
+      criterion: criterion(id, name),
+      blocked,
+      partial: false,
+      reason: '',
+    });
+    const catalog = (blockedLone: CatalogChoice['blocked'] = null): CatalogChoiceCategory[] => [
+      {
+        id: 'functions',
+        name: 'Funciones',
+        criteria: [choice('fn', 'Largo de función', blockedLone)],
+      },
+      {
+        id: 'sql',
+        name: 'SQL',
+        criteria: [choice('sql-1', 'Sin SELECT *'), choice('sql-2', 'Índices')],
+      },
+    ];
+    const group = (name: string): HTMLElement | null =>
+      [...document.body.querySelectorAll<HTMLElement>('generic-disclosure')].find(element =>
+        element.textContent?.includes(name),
+      ) ?? null;
+    const headerAdd = (name: string): HTMLButtonElement | null =>
+      group(name)?.querySelector<HTMLButtonElement>('generic-button.quick-add button') ?? null;
+    const rowAdds = (name: string): HTMLButtonElement[] => [
+      ...(group(name)?.querySelectorAll<HTMLButtonElement>('li.choice button') ?? []),
+    ];
+    const showSystem = (choices: CatalogChoiceCategory[]): void => {
+      fixture.componentRef.setInput('mode', 'system');
+      fixture.componentRef.setInput('catalog', choices);
+      fixture.detectChanges();
+    };
+
+    it('adds the lone rubric of a group from its header, without opening the group', () => {
+      const added: CatalogCriterion[] = [];
+      dialog.addCriterion.subscribe(value => added.push(value));
+      showSystem(catalog());
+
+      const button = headerAdd('Funciones');
+      expect(button).not.toBeNull();
+      expect(button?.closest('button') === button).toBe(true);
+      expect(button?.parentElement?.closest('button')).toBeNull();
+      expect(button?.getAttribute('aria-label')).toBe('Agregar Funciones');
+      button?.click();
+
+      expect(added.map(value => value.id)).toEqual(['fn']);
+      const toggle = group('Funciones')?.querySelector('button[aria-expanded]');
+      expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('offers no header button for a group with several rubrics, but one on each row', () => {
+      const added: CatalogCriterion[] = [];
+      dialog.addCriterion.subscribe(value => added.push(value));
+      showSystem(catalog());
+
+      expect(headerAdd('SQL')).toBeNull();
+      const rows = rowAdds('SQL');
+      expect(rows.length).toBe(2);
+      expect(rows.map(button => button.getAttribute('aria-label'))).toEqual([
+        'Agregar Sin SELECT *',
+        'Agregar Índices',
+      ]);
+      rows[1].click();
+      expect(added.map(value => value.id)).toEqual(['sql-2']);
+    });
+
+    it('shows the tag instead of the header button when the lone rubric is in the plan', () => {
+      showSystem(catalog('added'));
+
+      expect(headerAdd('Funciones')).toBeNull();
+      const header = group('Funciones')?.querySelector('generic-badge[disclosureActions]');
+      expect(header?.textContent).toContain('Ya está en el plan');
+    });
+  });
+
+  it('marks the result and the quality sections as two different zones', () => {
+    fixture.componentRef.setInput('mode', 'system');
+    fixture.detectChanges();
+
+    expect(document.body.querySelector('section.group-result')).not.toBeNull();
+    expect(document.body.querySelector('section.group-quality')).not.toBeNull();
   });
 
   it('lists the dimensions with the ones already in the plan marked and not offered', () => {

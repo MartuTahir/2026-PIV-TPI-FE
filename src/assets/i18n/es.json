@@ -28872,6 +28872,7 @@
           "ai": "Criterio de IA"
         },
         "add": "Agregar",
+        "addNamed": "Agregar {{ name }}",
         "alreadyAdded": "Ya está en el plan",
         "notApplicable": "Este lenguaje no evalúa esta dimensión",
         "noCatalog": "No hay criterios del catálogo para este lenguaje.",
