@@ -116,7 +116,21 @@
       "description": "Check the link or go back to the start.",
       "action": "Back to start"
     },
+    "byReason": {
+      "STUDENT_KEY_REQUIRED": "Add a key to continue.",
+      "STUDENT_KEY_CONSENT_REQUIRED": "Accept the use of your key to continue.",
+      "STUDENT_KEY_INVALID": "The key is invalid. Check it or add another.",
+      "STUDENT_KEY_QUOTA": "The key has no available balance. Check your account or add another.",
+      "STUDENT_KEY_FAILED": "The key could not be used. Try again or add another.",
+      "STUDENT_KEY_CHANGED": "The key changed during the turn. Start another turn.",
+      "STUDENT_KEY_SUSPENDED": "The key is suspended. Check it or add another."
+    },
     "byCode": {
+      "LLM_STUDENT_KEY_RATE_LIMITED": "You reached the test limit. Wait before trying again.",
+      "LLM_ASSISTANT_TOKEN_CAP_REACHED": "You reached the challenge assistance limit. Contact your teacher.",
+      "LLM_FUNCTION_DISABLED": "This function is disabled. Contact your teacher.",
+      "LLM_FUNCTION_TEACHER_KEY_ONLY": "This function requires a teacher key. Contact your teacher.",
+      "LLM_FUNCTION_MODERATOR_UNAVAILABLE": "This function is unavailable due to a service problem. Try again later.",
       "PRACTICAL_TEMPLATE_OPERATION_IN_FLIGHT": "The save is still in progress. Wait a few seconds and try again.",
       "PRACTICAL_TEMPLATE_OPERATION_PAYLOAD_MISMATCH": "That save operation was already sent with different content. Reload the template and save again.",
       "PRACTICAL_TEMPLATE_OPERATION_NOT_COMPLETED": "A previous save with this operation did not finish successfully. Reload the template and save again.",

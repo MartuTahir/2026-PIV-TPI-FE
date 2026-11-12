@@ -116,7 +116,21 @@
       "description": "Verifique o link ou volte ao início.",
       "action": "Voltar ao início"
     },
+    "byReason": {
+      "STUDENT_KEY_REQUIRED": "Adicione uma chave para continuar.",
+      "STUDENT_KEY_CONSENT_REQUIRED": "Aceite o uso da sua chave para continuar.",
+      "STUDENT_KEY_INVALID": "A chave é inválida. Confira ou adicione outra.",
+      "STUDENT_KEY_QUOTA": "A chave não tem saldo disponível. Confira sua conta ou adicione outra.",
+      "STUDENT_KEY_FAILED": "Não foi possível usar a chave. Tente novamente ou adicione outra.",
+      "STUDENT_KEY_CHANGED": "A chave mudou durante o turno. Inicie outro turno.",
+      "STUDENT_KEY_SUSPENDED": "A chave está suspensa. Confira ou adicione outra."
+    },
     "byCode": {
+      "LLM_STUDENT_KEY_RATE_LIMITED": "Você atingiu o limite de testes. Aguarde antes de tentar novamente.",
+      "LLM_ASSISTANT_TOKEN_CAP_REACHED": "Você atingiu o limite de assistência do desafio. Consulte seu professor.",
+      "LLM_FUNCTION_DISABLED": "Esta função está desativada. Consulte seu professor.",
+      "LLM_FUNCTION_TEACHER_KEY_ONLY": "Esta função exige uma chave do professor. Consulte seu professor.",
+      "LLM_FUNCTION_MODERATOR_UNAVAILABLE": "Esta função está indisponível por um problema no serviço. Tente mais tarde.",
       "PRACTICAL_TEMPLATE_OPERATION_IN_FLIGHT": "O salvamento ainda está em andamento. Aguarde alguns segundos e tente novamente.",
       "PRACTICAL_TEMPLATE_OPERATION_PAYLOAD_MISMATCH": "Essa operação de salvamento já foi enviada com outro conteúdo. Recarregue o modelo e salve de novo.",
       "PRACTICAL_TEMPLATE_OPERATION_NOT_COMPLETED": "Um salvamento anterior com esta operação não terminou com sucesso. Recarregue o modelo e salve de novo.",

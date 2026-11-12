@@ -2,7 +2,7 @@ import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable } from 'rxjs';
 
-import { errorBody, errorStatus } from '../../../core/http';
+import { errorReason, errorStatus } from '../../../core/http';
 import { AssistantKeyService } from './assistant-key.service';
 import {
   ASSISTANT_KEY_ERROR_REASONS,
@@ -27,7 +27,7 @@ const FEEDBACK_ROOT = 'profile.assistantKey.feedback';
  * of each operation, and nothing else: the typed key goes through the methods straight to the
  * request and is never kept here, in a signal or in a log.
  */
-@Injectable()
+@Injectable({ providedIn: 'root' })
 export class AssistantKeyFacade {
   private readonly service = inject(AssistantKeyService);
   private readonly destroyRef = inject(DestroyRef);
@@ -50,7 +50,14 @@ export class AssistantKeyFacade {
     return this.providers().find(item => item.provider === provider)?.label ?? provider;
   }
 
+  private hasLoaded = false;
+
+  ensureLoaded(): void {
+    if (!this.hasLoaded) this.load();
+  }
+
   load(): void {
+    this.hasLoaded = true;
     this.status.set('loading');
     this.service
       .load()
@@ -146,7 +153,7 @@ export class AssistantKeyFacade {
 
 /** Dictionary key of the failure: by the `reason` of the ProblemDetail, then by status. */
 export function errorKeyOf(error: unknown): string {
-  const reason = errorBody(error)?.['reason'];
+  const reason = errorReason(error);
   if (
     typeof reason === 'string' &&
     (ASSISTANT_KEY_ERROR_REASONS as readonly string[]).includes(reason)

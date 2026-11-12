@@ -46,7 +46,6 @@ import { AssistantKeyFacade } from '../../data-access/assistant-key.facade';
     LocalDateTimePipe,
     TPipe,
   ],
-  providers: [AssistantKeyFacade],
   templateUrl: './assistant-key-page.component.html',
   styleUrl: './assistant-key-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -34,6 +34,7 @@ import {
 import { NoticeDotComponent } from '../../ui/notice-dot/notice-dot.component';
 import { CountBubbleDirective } from '../../../shared/ui/count-bubble/count-bubble.directive';
 import { NotificationBellComponent } from '../../../features/notifications/ui/notification-bell/notification-bell.component';
+import { AssistantKeyFacade } from '../../../features/profile/data-access/assistant-key.facade';
 import { ChatPanelStateService } from '../../../features/chat/data-access/chat-panel-state.service';
 import { ChatUnreadPollingService } from '../../../features/chat/data-access/chat-unread-polling.service';
 import { ChatPanelPageComponent } from '../../../features/chat/pages/chat-panel-page/chat-panel-page.component';
@@ -120,6 +121,7 @@ export class TopbarComponent {
   private chatPolling: ChatUnreadPollingService | null = null;
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionsService);
+  private readonly assistantKey = inject(AssistantKeyFacade);
   protected readonly hasOrganizationContext = computed(() => {
     const organizationId = this.tokenStore.organizationId();
     return organizationId !== null && organizationId !== undefined;
@@ -154,6 +156,10 @@ export class TopbarComponent {
   }
 
   constructor() {
+    effect(() => {
+      this.user();
+      if (this.permissions.can('manageOwnAssistantKey')) this.assistantKey.ensureLoaded();
+    });
     // The unread badge needs fresh counts only for the roles that have the chat, and only
     // those roles may have a chat notification opened in the panel.
     effect(() => {
@@ -226,7 +232,9 @@ export class TopbarComponent {
   /** "Mi key de IA": the student's own assistant key (BYOK), also the gate of its route. */
   protected readonly managesOwnAssistantKey = computed(() => {
     this.user();
-    return this.permissions.can('manageOwnAssistantKey');
+    return (
+      this.permissions.can('manageOwnAssistantKey') && this.assistantKey.status() !== 'unavailable'
+    );
   });
 
   /** "Mis credenciales de Git": the read capability that also gates the profile route. */

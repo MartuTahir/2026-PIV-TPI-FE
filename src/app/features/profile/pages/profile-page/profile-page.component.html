@@ -123,7 +123,9 @@
             </generic-card>
           }
 
-          @if (permissions.can('manageOwnAssistantKey')) {
+          @if (
+            permissions.can('manageOwnAssistantKey') && assistantKey.status() !== 'unavailable'
+          ) {
             <generic-card>
               <section class="panel" aria-labelledby="profile-assistant-key-title">
                 <h2 id="profile-assistant-key-title">

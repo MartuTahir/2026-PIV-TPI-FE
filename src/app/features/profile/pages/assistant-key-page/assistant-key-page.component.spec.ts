@@ -224,10 +224,16 @@ describe('AssistantKeyPageComponent', () => {
     expect(host.textContent).toContain('Tenés que aceptar el uso de tu propia key');
   });
 
-  it('explains that the feature is unavailable on 404', () => {
+  it('shows a load error on a network failure', () => {
+    render(throwError(() => new HttpErrorResponse({ status: 0 })));
+    expect(host.querySelector('section.page')).not.toBeNull();
+    expect(host.querySelector('generic-callout[tone="danger"]')).not.toBeNull();
+  });
+
+  it('hides the page when the endpoint returns 404', () => {
     render(throwError(() => new HttpErrorResponse({ status: 404 })));
 
-    expect(host.textContent).toContain('Esta función todavía no está disponible');
+    expect(host.querySelector('section.page')).toBeNull();
     expect(host.querySelector('input')).toBeNull();
   });
 });

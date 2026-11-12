@@ -116,7 +116,21 @@
       "description": "Verificá el enlace o volvé al inicio.",
       "action": "Volver al inicio"
     },
+    "byReason": {
+      "STUDENT_KEY_REQUIRED": "Necesitás cargar una key para continuar.",
+      "STUDENT_KEY_CONSENT_REQUIRED": "Aceptá el uso de tu key para continuar.",
+      "STUDENT_KEY_INVALID": "La key no es válida. Revisala o cargá otra.",
+      "STUDENT_KEY_QUOTA": "La key no tiene saldo disponible. Revisá tu cuenta o cargá otra.",
+      "STUDENT_KEY_FAILED": "No se pudo usar la key. Intentá de nuevo o cargá otra.",
+      "STUDENT_KEY_CHANGED": "La key cambió durante el turno. Iniciá otro turno.",
+      "STUDENT_KEY_SUSPENDED": "La key está suspendida. Revisala o cargá otra."
+    },
     "byCode": {
+      "LLM_STUDENT_KEY_RATE_LIMITED": "Alcanzaste el límite de pruebas. Esperá antes de volver a intentar.",
+      "LLM_ASSISTANT_TOKEN_CAP_REACHED": "Alcanzaste el tope de asistencia del desafío. Consultá a tu docente.",
+      "LLM_FUNCTION_DISABLED": "Esta función está desactivada. Consultá a tu docente.",
+      "LLM_FUNCTION_TEACHER_KEY_ONLY": "Esta función requiere una key docente. Consultá a tu docente.",
+      "LLM_FUNCTION_MODERATOR_UNAVAILABLE": "La función no está disponible por un problema de servicio. Intentá más tarde.",
       "PRACTICAL_TEMPLATE_OPERATION_IN_FLIGHT": "El guardado sigue en curso. Esperá unos segundos y volvé a intentar.",
       "PRACTICAL_TEMPLATE_OPERATION_PAYLOAD_MISMATCH": "Esa operación de guardado ya se había enviado con otro contenido. Recargá la plantilla y volvé a guardar.",
       "PRACTICAL_TEMPLATE_OPERATION_NOT_COMPLETED": "Un guardado anterior con esta operación no terminó correctamente. Recargá la plantilla y volvé a guardar.",
