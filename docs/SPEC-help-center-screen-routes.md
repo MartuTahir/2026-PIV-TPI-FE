@@ -1,9 +1,9 @@
 # SDD Frontend — Consumo de rutas de pantalla del Centro de ayuda
 
-> **Estado:** IMPLEMENTADO en `feature/help-center-manual-sections` → PR contra `develop`.  
-> **Rama:** `feature/help-center-manual-sections`  
-> **Servicio consumido:** `llm-service` (Tema 07), endpoints `/api/llm/v1/help/**`  
-> **Stack:** Angular 22, TypeScript estático, Signals, Control Flow nativo (`@if`, `@for`), componentes Standalone, `OnPush`.  
+> **Estado:** IMPLEMENTADO en `feature/help-center-manual-sections` → PR contra `develop`.
+> **Rama:** `feature/help-center-manual-sections`
+> **Servicio consumido:** `llm-service` (Tema 07), endpoints `/api/llm/v1/help/**`
+> **Stack:** Angular 22, TypeScript estático, Signals, Control Flow nativo (`@if`, `@for`), componentes Standalone, `OnPush`.
 > **Base:** Conversación con el equipo backend sobre `feature/rag-centro-ayuda`.
 
 ---
