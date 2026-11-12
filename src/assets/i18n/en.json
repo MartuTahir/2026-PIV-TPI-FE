@@ -575,6 +575,7 @@
       "ROADMAP_RULE_OPTIONAL_PREREQUISITE": "The rule requires an optional node that the learner can skip. Remove it and save again.",
       "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "A section cannot require its containing section or one of its subsections.",
       "MARKET_AUCTION_BID_STUDENT_EXCLUDED": "You withdrew your bid and can no longer bid in this auction.",
+      "MARKET_AUCTION_BID_ATTEMPT_IN_PROGRESS": "We are still processing an operation with your bid. Try again in a few moments.",
       "LLM_MODEL_NOT_ASSIGNED": "Your organization has no AI configured for this feature. Ask an administrator to add a provider key and choose a model."
     },
     "byStatus": {
@@ -7616,6 +7617,8 @@
       "bidSuccessDetail": "Your bid of {{ amount }} coins has been registered.",
       "bidErrorTitle": "Bid error",
       "bidErrorDetail": "Could not register your bid. Check your balance and try again.",
+      "bidInProgressTitle": "Operation in progress",
+      "bidInProgressDetail": "We are still processing an operation with your bid. Try again in a few moments.",
       "withdrawSuccessTitle": "Bid withdrawn",
       "withdrawSuccessDetail": "Your bid was withdrawn and the hold will be released.",
       "withdrawErrorTitle": "Withdrawal error",
@@ -7649,6 +7652,9 @@
         "lotValue": "1 unit",
         "base": "Base offer",
         "increment": "Minimum increment",
+        "withdrawal": "Bid withdrawal",
+        "withdrawalRebid": "You can bid again",
+        "withdrawalFinal": "You cannot bid again",
         "closes": "Closes",
         "coins": "{{ amount }} coins",
         "coinsOne": "{{ amount }} coin"
@@ -7708,9 +7714,12 @@
       "withdrawConfirm": {
         "title": "Withdraw your bid?",
         "message": "If you withdraw your bid, you will not be able to bid in this auction again. The refund of your coins may take a moment.",
+        "messageRebid": "If you withdraw your bid, you will be able to bid again in this auction once your coins are released. The refund may take a moment.",
         "confirm": "Withdraw bid"
       },
-      "withdrawSuccessRefundPendingDetail": "Your bid was withdrawn. The refund of your coins is processing and may take a moment."
+      "withdrawSuccessRefundPendingDetail": "Your bid was withdrawn. The refund of your coins is processing and may take a moment.",
+      "withdrawSuccessRebidDetail": "Your bid was withdrawn and your coins are already released. You can bid again now.",
+      "withdrawSuccessRebidRefundPendingDetail": "Your bid was withdrawn. The refund of your coins is processing; once it is released, you will be able to bid again."
     },
     "orders": {
       "statusLabel": "Status",

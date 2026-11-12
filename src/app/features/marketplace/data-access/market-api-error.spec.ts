@@ -9,6 +9,7 @@ import {
 import {
   AUCTION_ERROR_CODES,
   isStudentExcludedError,
+  isBidAttemptInProgressError,
   CHEST_ERROR_CODES,
   CHEST_ERROR_KEYS,
   CHEST_ERROR_SLUGS,
@@ -364,5 +365,50 @@ describe('isStudentExcludedError', () => {
   it('returns false for non-error or null', () => {
     expect(isStudentExcludedError(null)).toBe(false);
     expect(isStudentExcludedError(undefined)).toBe(false);
+  });
+});
+
+describe('isBidAttemptInProgressError', () => {
+  it('returns true for an ApiError with the attempt-in-progress code and 409', () => {
+    const error = apiError(
+      'conflict',
+      409,
+      'Another attempt is running.',
+      [],
+      AUCTION_ERROR_CODES.ATTEMPT_IN_PROGRESS,
+    );
+    expect(isBidAttemptInProgressError(error)).toBe(true);
+  });
+
+  it('returns true for an HttpErrorResponse with 409 and the code in the body', () => {
+    const error = new HttpErrorResponse({
+      status: 409,
+      error: { code: 'MARKET_AUCTION_BID_ATTEMPT_IN_PROGRESS' },
+    });
+    expect(isBidAttemptInProgressError(error)).toBe(true);
+  });
+
+  it('returns true for a raw error object with the code and no status', () => {
+    expect(isBidAttemptInProgressError({ code: 'MARKET_AUCTION_BID_ATTEMPT_IN_PROGRESS' })).toBe(
+      true,
+    );
+  });
+
+  it('returns false for another code, another status or no error', () => {
+    expect(
+      isBidAttemptInProgressError(
+        new HttpErrorResponse({ status: 409, error: { code: 'MARKET_AUCTION_VERSION_CONFLICT' } }),
+      ),
+    ).toBe(false);
+    expect(
+      isBidAttemptInProgressError(
+        new HttpErrorResponse({
+          status: 403,
+          error: { code: 'MARKET_AUCTION_BID_ATTEMPT_IN_PROGRESS' },
+        }),
+      ),
+    ).toBe(false);
+    expect(isBidAttemptInProgressError({ code: 'OTHER' })).toBe(false);
+    expect(isBidAttemptInProgressError(null)).toBe(false);
   });
 });

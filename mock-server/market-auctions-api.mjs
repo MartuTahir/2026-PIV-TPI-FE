@@ -74,6 +74,7 @@ export function registerMarketAuctionsMock(app) {
       base_amount: 25,
       best_bid: null,
       in_final_phase: null,
+      allow_rebid_after_withdrawal: true,
       lot: {
         template_id: 'phoenix-life',
         item_type: 'LIFE',
@@ -251,7 +252,7 @@ export function registerMarketAuctionsMock(app) {
         },
       },
     },
-  ];
+  ].map(auction => ({ allow_rebid_after_withdrawal: false, ...auction }));
 
   // In-memory student's own bids
   const ownBids = new Map([
@@ -401,7 +402,8 @@ export function registerMarketAuctionsMock(app) {
     });
   });
 
-  // DELETE withdraw a bid in a blind auction
+  // DELETE withdraw a bid in a blind auction. The mock never excludes the student afterwards, so a
+  // re-bid works whether or not the auction has `allow_rebid_after_withdrawal`.
   app.delete('/api/market/courses/:courseId/auctions/:auctionId/bids', (req, res) => {
     const { auctionId } = req.params;
     const bid = ownBids.get(auctionId);
