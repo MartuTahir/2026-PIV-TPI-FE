@@ -205,7 +205,7 @@ describe('ResultBreakdownComponent', () => {
 
   it('explains a row the correctness minimum leaves out, and keeps long evidence one click away', () => {
     const style = component.views()[1];
-    expect(style.facts.at(-1)?.value).toBe(
+    expect(style.facts.find(fact => fact.label === 'Aporta')?.value).toBe(
       'No suma porque la correctitud quedó por debajo de su mínimo.',
     );
     expect(style.lines[0].text).toBe('Long method');

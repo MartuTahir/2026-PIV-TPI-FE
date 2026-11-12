@@ -374,11 +374,9 @@
   overflow-wrap: anywhere;
 }
 
+/* The facts span the whole detail, one column per fact; a lone fact stays a compact box. */
 .facts {
-  justify-self: start;
-  width: fit-content;
-  min-width: min(18rem, 100%);
-  max-width: 100%;
+  width: 100%;
   padding: var(--space-3);
   border: 1px solid var(--tpi-border);
   border-radius: var(--radius-card);
@@ -393,8 +391,10 @@
   font-size: var(--fs-body);
 }
 
-@media (width <= 48rem) {
-  .facts {
-    width: 100%;
-  }
+
+.facts.facts-compact {
+  justify-self: start;
+  width: fit-content;
+  min-width: min(18rem, 100%);
+  max-width: 100%;
 }
