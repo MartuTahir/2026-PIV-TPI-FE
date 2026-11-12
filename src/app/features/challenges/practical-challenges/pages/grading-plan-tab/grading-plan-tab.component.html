@@ -268,6 +268,23 @@
       </div>
 
       <div class="plan-side">
+        <!-- First element of the sticky panel: stays pinned at the top of its scroller. -->
+        <div class="template-action">
+          <generic-button
+            variant="secondary"
+            [block]="true"
+            [disabled]="templateSaveDisabled()"
+            [ariaDescribedBy]="planValid() ? null : 'grading-plan-template-reason'"
+            (click)="openTemplateDialog()"
+          >
+            {{ 'rubricAuthoring.gradingPlan.templates.save' | t }}
+          </generic-button>
+          @if (!planValid()) {
+            <p class="template-reason" id="grading-plan-template-reason">
+              {{ 'rubricAuthoring.gradingPlan.templates.invalidReason' | t }}
+            </p>
+          }
+        </div>
         <app-grading-plan-summary
           [threshold]="doc.passingThreshold"
           [thresholdError]="thresholdError()"
@@ -281,10 +298,6 @@
           [saveSentence]="saveSentence()"
           [canSimulate]="canSimulate()"
           [promptAction]="aiRows().length > 0"
-          [templateReason]="
-            planValid() ? '' : ('rubricAuthoring.gradingPlan.templates.invalidReason' | t)
-          "
-          [templateDisabled]="templateSaveDisabled()"
           [recalculationLink]="recalculationLink()"
           [menuItems]="menuItems()"
           [(autoBalance)]="autoBalance"

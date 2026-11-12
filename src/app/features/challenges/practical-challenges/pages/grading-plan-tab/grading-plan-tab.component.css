@@ -34,6 +34,27 @@
   padding-bottom: 4.5rem;
 }
 
+/*
+ * "Guardar como plantilla" sits above the Resumen card. The whole panel is the scroller, so the
+ * button is its first sticky child: opaque, under the shell header, and never scrolled away.
+ */
+.template-action {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  gap: 0.25rem;
+  padding-bottom: 0.75rem;
+  background: var(--tpi-bg);
+}
+
+.template-reason {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  line-height: 1.5;
+}
+
 .plan-heading {
   display: flex;
   flex-wrap: wrap;
@@ -168,5 +189,10 @@
   .plan-side {
     position: static;
     max-height: none;
+  }
+
+  /* No inner scroller here: the button is just the first block above the card. */
+  .template-action {
+    position: static;
   }
 }

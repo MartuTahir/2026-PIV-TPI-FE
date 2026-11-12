@@ -456,10 +456,10 @@ describe('GradingPlanTabComponent professor templates', () => {
       fixture.detectChanges();
       click(label);
     };
-    /** The visible "Guardar como plantilla" button of the summary. */
+    /** The visible "Guardar como plantilla" button, above the summary card in the side panel. */
     const summarySaveButton = (): HTMLButtonElement => {
       const found = [
-        ...root().querySelectorAll<HTMLButtonElement>('app-grading-plan-summary button'),
+        ...root().querySelectorAll<HTMLButtonElement>('.plan-side .template-action button'),
       ].find(candidate => candidate.textContent?.trim() === 'Guardar como plantilla');
       if (!found) throw new Error('no save-as-template button');
       return found;
@@ -509,6 +509,21 @@ describe('GradingPlanTabComponent professor templates', () => {
         entry.textContent?.trim(),
       );
       expect(entries).toEqual(['Administrar mis plantillas']);
+    });
+
+    it('puts the button above the summary card, inside the side panel and outside the card', () => {
+      render([]);
+      attach();
+
+      const button = summarySaveButton();
+      const summary = root().querySelector('app-grading-plan-summary');
+      const side = root().querySelector('.plan-side');
+      expect(side?.contains(button)).toBe(true);
+      expect(summary?.contains(button)).toBe(false);
+      expect(
+        button.compareDocumentPosition(summary as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(side?.firstElementChild?.contains(button)).toBe(true);
     });
 
     it('opens the save dialog from the visible button and gives the focus back to it', () => {
