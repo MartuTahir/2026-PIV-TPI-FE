@@ -139,7 +139,7 @@ export class CalibrationHubPageComponent {
   protected readonly nextVersionAvailable = AUTHORING_SERVER_SUPPORT.nextVersion;
 
   private savedView(): ViewMode {
-    return readPersistedViewMode(this.viewKey, 'cards');
+    return readPersistedViewMode(this.viewKey);
   }
 
   setView(mode: ViewMode): void {

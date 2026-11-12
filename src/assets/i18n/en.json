@@ -15888,6 +15888,13 @@
         "viewMode": {
           "label": "Default view mode",
           "hint": "Sets whether platform lists and catalogs initially display as cards or as a table."
+        },
+        "pageSize": {
+          "label": "Default page size limit",
+          "hint": "Number of items per page that lists start with in this browser. Large data tables and card views keep their own size.",
+          "other": "Other...",
+          "customLabel": "Custom number of items",
+          "customHint": "Enter an integer between 1 and {{ max }}."
         }
       },
       "viewMode": {
@@ -15925,6 +15932,8 @@
         "language": "Default language",
         "timeZone": "Official time zone",
         "viewMode": "Default view mode",
+        "pageSize": "Default page size limit (in this browser)",
+        "pageSizeValue": "{{ size }} per page",
         "date": "Date and time",
         "number": "Numbers",
         "period": "Default report period",
@@ -15981,6 +15990,7 @@
         "maxBelowDefault": "The maximum cannot be shorter than the default period.",
         "minAboveMax": "The minimum cannot be longer than the maximum.",
         "maxBelowMin": "The maximum cannot be shorter than the minimum.",
+        "customPageSize": "Enter an integer between 1 and {{ max }}.",
         "trustedDevices": "Enter a whole number of devices between 0 and {{ max }}.",
         "trustedDevicesLoad": "The maximum of trusted devices could not be loaded. The other settings can still be saved.",
         "rejected": "The server did not accept this value. Choose another one and try again.",

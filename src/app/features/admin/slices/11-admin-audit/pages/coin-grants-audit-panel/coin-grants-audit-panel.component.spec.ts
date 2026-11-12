@@ -114,6 +114,7 @@ describe('CoinGrantsAuditPanelComponent', () => {
     Object.fromEntries(new URLSearchParams(request.request.params.toString()));
 
   beforeEach(async () => {
+    localStorage.clear();
     await TestBed.configureTestingModule({
       imports: [CoinGrantsAuditPanelComponent],
       providers: [
@@ -128,12 +129,27 @@ describe('CoinGrantsAuditPanelComponent', () => {
     await settle();
   });
 
+  afterEach(() => {
+    localStorage.clear();
+  });
+
   it('asks the first page of the last seven days, with instants that carry their zone', () => {
     const params = paramsOf(entriesRequest());
     expect(params['page']).toBe('0');
     expect(params['size']).toBe('20');
     expect(params['from']).toMatch(/Z$/);
     expect(params['course_id']).toBeUndefined();
+  });
+
+  it('remembers the rows per page across reloads and asks that many rows', async () => {
+    entriesRequest().flush(PAGE);
+    await settle();
+
+    panel().setPageSize(50);
+    await settle();
+
+    expect(paramsOf(entriesRequest())['size']).toBe('50');
+    expect(localStorage.getItem('tpi.pageSize.admin.audit.coinGrants')).toBe('50');
   });
 
   it('lists what Accounting answers', async () => {

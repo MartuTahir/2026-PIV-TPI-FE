@@ -15888,6 +15888,13 @@
         "viewMode": {
           "label": "Modo de exibição padrão",
           "hint": "Define se listas e catálogos da plataforma são exibidos inicialmente como cartões ou como tabela."
+        },
+        "pageSize": {
+          "label": "Limite de paginação padrão",
+          "hint": "Quantidade de registros por página com que as listas começam neste navegador. Tabelas de dados extensas e visualizações em cartões mantêm seu próprio tamanho.",
+          "other": "Outro...",
+          "customLabel": "Quantidade personalizada de registros",
+          "customHint": "Digite um número inteiro entre 1 e {{ max }}."
         }
       },
       "viewMode": {
@@ -15925,6 +15932,8 @@
         "language": "Idioma padrão",
         "timeZone": "Fuso horário oficial",
         "viewMode": "Modo de visualização padrão",
+        "pageSize": "Limite de paginação padrão (neste navegador)",
+        "pageSizeValue": "{{ size }} por página",
         "date": "Data e hora",
         "number": "Números",
         "period": "Período padrão dos relatórios",
@@ -15981,6 +15990,7 @@
         "maxBelowDefault": "O máximo não pode ser inferior ao período padrão.",
         "minAboveMax": "O mínimo não pode ser maior que o máximo.",
         "maxBelowMin": "O máximo não pode ser inferior ao mínimo.",
+        "customPageSize": "Digite um número inteiro entre 1 e {{ max }}.",
         "trustedDevices": "Insira um número inteiro de dispositivos entre 0 e {{ max }}.",
         "trustedDevicesLoad": "Não foi possível carregar o máximo de dispositivos confiáveis. Outras configurações podem ser salvas da mesma forma.",
         "rejected": "O servidor não aceitou esse valor. Escolha outro e tente novamente.",

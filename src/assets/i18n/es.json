@@ -15888,6 +15888,13 @@
         "viewMode": {
           "label": "Modo de visualización predeterminado",
           "hint": "Define si las listas y catálogos de la plataforma se muestran inicialmente como tarjetas o como tabla."
+        },
+        "pageSize": {
+          "label": "Límite de paginado predeterminado",
+          "hint": "Cantidad de registros por página con la que arrancan las listas en este navegador. Las tablas de datos extensas y las vistas de tarjetas mantienen su propio tamaño.",
+          "other": "Otro...",
+          "customLabel": "Cantidad personalizada de registros",
+          "customHint": "Ingresá un número entero entre 1 y {{ max }}."
         }
       },
       "viewMode": {
@@ -15925,6 +15932,8 @@
         "language": "Idioma predeterminado",
         "timeZone": "Zona horaria oficial",
         "viewMode": "Modo de visualización predeterminado",
+        "pageSize": "Límite de paginado predeterminado (en este navegador)",
+        "pageSizeValue": "{{ size }} por página",
         "date": "Fecha y hora",
         "number": "Números",
         "period": "Período por defecto de los reportes",
@@ -15981,6 +15990,7 @@
         "maxBelowDefault": "El máximo no puede ser menor que el período por defecto.",
         "minAboveMax": "El mínimo no puede ser mayor que el máximo.",
         "maxBelowMin": "El máximo no puede ser menor que el mínimo.",
+        "customPageSize": "Ingresá un número entero entre 1 y {{ max }}.",
         "trustedDevices": "Ingresá un número entero de dispositivos entre 0 y {{ max }}.",
         "trustedDevicesLoad": "No se pudo cargar el máximo de dispositivos de confianza. Los demás ajustes se pueden guardar igual.",
         "rejected": "El servidor no aceptó este valor. Elegí otro e intentá de nuevo.",

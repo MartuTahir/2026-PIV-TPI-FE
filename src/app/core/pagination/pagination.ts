@@ -1,5 +1,14 @@
 import { linkedSignal, signal, type WritableSignal } from '@angular/core';
 
+/** Storage key where the user's/admin's default page size preference is saved. */
+export const DEFAULT_PAGE_SIZE_STORAGE_KEY = 'tpi.pagination.defaultPageSize';
+
+/** Institutional standard default page size across the platform. */
+export const DEFAULT_PAGE_SIZE = 10;
+
+/** Standard page size choices available in the settings selector. */
+export const DEFAULT_PAGE_SIZE_OPTIONS: readonly number[] = [10, 20, 30, 50, 100];
+
 /**
  * Items per page of every paginated list of the platform. Cards are a multi-column grid, so they
  * take a bigger page than a list.
@@ -74,20 +83,62 @@ function resolvePageSizeStorageKey(fallback: number, key?: string): string | nul
 }
 
 /**
- * Reads the rows-per-page size remembered in `localStorage` for a screen or profile, or returns
- * `fallback` when none was saved or the stored value is outside `1..MAX_PAGE_SIZE`.
+ * Returns the globally configured default page size, or null if unconfigured or invalid.
+ */
+export function readConfiguredDefaultPageSize(): number | null {
+  if (typeof localStorage === 'undefined') return null;
+  try {
+    const stored = localStorage.getItem(DEFAULT_PAGE_SIZE_STORAGE_KEY);
+    return stored !== null ? parsePageSize(stored, 0) || null : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Returns the globally configured default page size, falling back to 10.
+ */
+export function readDefaultPageSize(): number {
+  return readConfiguredDefaultPageSize() ?? DEFAULT_PAGE_SIZE;
+}
+
+/**
+ * Persists the globally configured default page size.
+ *
+ * @param size default items per page to remember (bounded to 1..MAX_PAGE_SIZE)
+ */
+export function persistDefaultPageSize(size: number): void {
+  const valid = parsePageSize(size, 0);
+  if (valid === 0) return;
+  try {
+    localStorage.setItem(DEFAULT_PAGE_SIZE_STORAGE_KEY, String(valid));
+  } catch {
+    // Persistence is optional.
+  }
+}
+
+/**
+ * Reads the rows-per-page size of a screen or profile. Checks in order:
+ * 1. The size remembered for this screen (`key`, or the normalized pathname + `fallback`).
+ * 2. The default page size configured in `/admin/settings`, only for the `list` profile: `dense`
+ *    tables and `cards` grids keep their own default because their pager options (`20/50/100`,
+ *    `12/24/48`) would not include it.
+ * 3. `fallback`.
+ * Stored values outside `1..MAX_PAGE_SIZE` are ignored.
  *
  * @param fallback default size of the list (`PAGE_SIZE.list`, `PAGE_SIZE.dense` or `PAGE_SIZE.cards`)
  * @param key optional storage key suffix (defaults to the normalized pathname + fallback)
  */
 export function readPersistedPageSize(fallback: number, key?: string): number {
+  const configured = fallback === PAGE_SIZE.list ? readConfiguredDefaultPageSize() : null;
+  const effectiveFallback = configured ?? fallback;
   const storageKey = resolvePageSizeStorageKey(fallback, key);
-  if (!storageKey) return fallback;
+  if (!storageKey) return effectiveFallback;
   try {
     const stored = localStorage.getItem(storageKey);
-    return parsePageSize(stored, fallback);
+    return stored !== null ? parsePageSize(stored, effectiveFallback) : effectiveFallback;
   } catch {
-    return fallback;
+    return effectiveFallback;
   }
 }
 
