@@ -25,16 +25,30 @@
   background: color-mix(in srgb, var(--tpi-text-secondary) 6%, var(--tpi-surface));
 }
 
+/* A click anywhere on the header (outside its controls) toggles the body, like the chevron. */
 .row-head {
   display: grid;
   grid-template-columns: 0.75rem minmax(0, 1fr) minmax(13rem, 19rem) auto;
   align-items: center;
   gap: 0.875rem;
   padding: 0.75rem 0.875rem 0.75rem 1rem;
+  border-radius: var(--radius-card);
+  cursor: pointer;
 }
 
 .is-nested .row-head {
   padding-block: 0.5rem;
+}
+
+.row.is-open .row-head {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+@media (hover: hover) {
+  .row-head:hover {
+    background: color-mix(in srgb, var(--tpi-text-secondary) 6%, transparent);
+  }
 }
 
 .dot {
@@ -106,6 +120,7 @@
   grid-template-columns: 5.5rem minmax(0, 1fr);
   align-items: center;
   gap: 0.625rem;
+  cursor: auto;
 }
 
 .row-more {

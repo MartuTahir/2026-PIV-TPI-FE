@@ -19,6 +19,27 @@ import { RubricWeightSliderComponent } from '../rubric-weight-slider/rubric-weig
 
 let nextRowId = 0;
 
+/** Everything inside the header that does its own thing on click and must not toggle the row. */
+const CONTROL_SELECTOR =
+  'input, button, a, select, textarea, [role="slider"], [role="button"], [data-no-toggle], .row-weight';
+
+function isControl(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest(CONTROL_SELECTOR) !== null;
+}
+
+/** Whether the person has selected some text that starts inside the given header. */
+function selectedTextIn(head: EventTarget | null): boolean {
+  const selection = window.getSelection();
+  return (
+    head instanceof Node &&
+    selection !== null &&
+    !selection.isCollapsed &&
+    selection.toString() !== '' &&
+    selection.anchorNode !== null &&
+    head.contains(selection.anchorNode)
+  );
+}
+
 /**
  * One evaluation of the grading plan as a row: its colour, its name with chips, a one-line
  * description, the exact weight (a number box before the bar) and a chevron that shows the body
@@ -36,7 +57,9 @@ let nextRowId = 0;
       [class.is-nested]="nested()"
       [attr.data-tone]="tone()"
     >
-      <div class="row-head">
+      <!-- Pointer convenience only: the chevron stays the keyboard and screen-reader control. -->
+      <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+      <div class="row-head" (pointerdown)="rememberPress($event)" (click)="toggleFromHead($event)">
         <span class="dot" [class.dot-stack]="stack().length > 0" aria-hidden="true">
           @for (member of stack(); track $index) {
             <i [attr.data-tone]="member"></i>
@@ -147,6 +170,26 @@ export class GradingPlanRowComponent {
   /** The weight with the decimal separator of the screen language, like the legend. */
   private textOf(weight: number): string {
     return numericText(weight, decimalSeparator(this.i18n.locale()));
+  }
+
+  /** Whether the last press started on a control, so a drag released over the header is not a click. */
+  private pressedOnControl = false;
+
+  protected rememberPress(event: Event): void {
+    this.pressedOnControl = isControl(event.target);
+  }
+
+  /**
+   * A click on the header card toggles the body like the chevron does, unless it comes from a
+   * control (weight box, bar, chip button or link, the chevron itself, anything marked
+   * `data-no-toggle`), from a press that began on one (a bar drag released elsewhere makes the
+   * browser fire the click on the common ancestor), or from a text selection made in the header.
+   */
+  protected toggleFromHead(event: Event): void {
+    const pressedOnControl = this.pressedOnControl;
+    this.pressedOnControl = false;
+    if (pressedOnControl || isControl(event.target) || selectedTextIn(event.currentTarget)) return;
+    this.expanded.set(!this.expanded());
   }
 
   protected commitWeight(value: number | null): void {

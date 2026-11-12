@@ -1,3 +1,4 @@
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -79,6 +80,99 @@ describe('GradingPlanRowComponent', () => {
     expect(fixture.componentInstance.expanded()).toBe(true);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     expect(body.hidden).toBe(false);
+  });
+
+  describe('click on the header', () => {
+    const head = (): HTMLElement => root().querySelector('.row-head')!;
+    const open = (): boolean => fixture.componentInstance.expanded();
+    const press = (target: Element): void => {
+      target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    };
+
+    it('toggles from the name, the description, the dot and the empty header space', () => {
+      const targets = ['.name-text', '.row-desc', '.dot', '.row-id', '.row-head'];
+      targets.forEach((selector, index) => {
+        const target = selector === '.row-head' ? head() : root().querySelector(selector)!;
+        target.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        expect(open())
+          .withContext(selector)
+          .toBe(index % 2 === 0);
+      });
+    });
+
+    it('does not toggle from the weight box, the bar or the space between them', () => {
+      for (const target of [
+        weightInput(),
+        root().querySelector('[role="slider"]')!,
+        root().querySelector('.rail-area')!,
+        root().querySelector('.row-weight')!,
+      ]) {
+        target.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      }
+      expect(open()).toBe(false);
+    });
+
+    it('does not toggle after a press that began on the bar and was released on the header', () => {
+      const track = root().querySelector<HTMLElement>('[role="slider"]')!;
+      // jsdom has no pointer capture.
+      track.setPointerCapture = (): void => undefined;
+      press(track);
+      head().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      expect(open()).toBe(false);
+
+      // The next plain click works again.
+      press(root().querySelector('.name-text')!);
+      head().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      expect(open()).toBe(true);
+    });
+
+    it('toggles once, not twice, from the chevron', () => {
+      root().querySelector<HTMLButtonElement>('.row-more button')!.click();
+      expect(open()).toBe(true);
+    });
+
+    it('does not toggle while text of the header is selected', () => {
+      const range = document.createRange();
+      range.selectNodeContents(root().querySelector('.row-desc')!);
+      window.getSelection()!.removeAllRanges();
+      window.getSelection()!.addRange(range);
+      root()
+        .querySelector('.row-desc')!
+        .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      expect(open()).toBe(false);
+
+      window.getSelection()!.removeAllRanges();
+      root()
+        .querySelector('.row-desc')!
+        .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      expect(open()).toBe(true);
+    });
+
+    it('keeps the chevron as the keyboard control and the header out of the tab order', () => {
+      expect(head().getAttribute('tabindex')).toBeNull();
+      expect(head().getAttribute('role')).toBeNull();
+    });
+  });
+
+  it('does not toggle from a button or link a host puts in the chips', () => {
+    @Component({
+      imports: [GradingPlanRowComponent],
+      template: `
+        <app-grading-plan-row name="A" [weight]="10" [(expanded)]="open">
+          <span rowChips><button class="chip-button" type="button">chip</button></span>
+        </app-grading-plan-row>
+      `,
+    })
+    class HostComponent {
+      readonly open = signal(false);
+    }
+    const host = TestBed.createComponent(HostComponent);
+    host.detectChanges();
+    const element = host.nativeElement as HTMLElement;
+    element.querySelector<HTMLButtonElement>('.chip-button')!.click();
+    expect(host.componentInstance.open()).toBe(false);
+    element.querySelector<HTMLElement>('.name-text')!.click();
+    expect(host.componentInstance.open()).toBe(true);
   });
 
   it('shows the stored weight again when the plan clamps or ignores the number typed', () => {
