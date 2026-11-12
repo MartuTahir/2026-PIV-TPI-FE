@@ -313,9 +313,15 @@ export class LlmFunctionCardComponent {
   private readonly translate = (key: string, params?: Record<string, string | number>): string =>
     this.i18n.t(key, params);
   /** The card line: the mode, the fallback and the cap, with the scheduled change as a chip. */
-  readonly policyBadge = computed<PolicyBadge>(() =>
-    cardBadge(this.policySummary(), this.translate),
-  );
+  readonly policyBadge = computed<PolicyBadge>(() => {
+    const summary = this.policySummary();
+    // Without an organization model the fallback cannot happen: the card says "sin respaldo".
+    const blocked = !this.activeModelRef();
+    return cardBadge(
+      blocked ? { ...summary, fallback: false, cap: null } : summary,
+      this.translate,
+    );
+  });
   /** The history button sits on the title, for whoever manages the policy and is not the Agent. */
   readonly showHistoryButton = computed(
     () => this.showPolicy() && this.key() !== 'AGENT' && !!this.policyForm()?.canManage(),

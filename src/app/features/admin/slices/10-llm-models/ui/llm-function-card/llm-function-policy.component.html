@@ -80,7 +80,11 @@
           <div class="switch-row">
             <generic-switch
               [label]="'admin.llm.policy.fallback.label' | t"
-              [checked]="fallbackYes()"
+              [hint]="
+                fallbackBlocked() ? ('admin.llm.policy.fallback.noOrganizationModel' | t) : ''
+              "
+              [disabled]="fallbackBlocked()"
+              [checked]="fallbackOn()"
               (checkedChange)="onFallback($event)"
             />
             <generic-popover
@@ -99,7 +103,7 @@
               </div>
             </generic-popover>
           </div>
-          @if (fallbackYes()) {
+          @if (fallbackOn()) {
             <div
               class="setting-row setting-row-stacked"
               role="group"

@@ -1,3 +1,4 @@
+import { GenericSwitch } from '@2026-p4-fe/ui';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -242,6 +243,39 @@ describe('LlmFunctionPolicyComponent', () => {
     cmp.save();
 
     expect(outcomes).toEqual([true]);
+  });
+
+  it('blocksTheFallbackWhenTheOrganizationHasNoModel', () => {
+    models.savePolicy.mockReturnValue(of(policy({ mode: 'TEACHER_KEY_ONLY' })));
+    const host = render('TUTOR');
+    fixture.componentRef.setInput('organizationServes', false);
+    cmp.onMode('TEACHER_KEY_ONLY');
+    fixture.detectChanges();
+
+    const toggle = fixture.debugElement.query(By.css('generic-switch'))
+      .componentInstance as GenericSwitch;
+    expect(toggle.disabled()).toBe(true);
+    expect(toggle.checked()).toBe(false);
+    expect(text(host)).toContain('La organización no tiene un modelo guardado para esta función');
+    expect(host.querySelector('.cap-row')).toBeNull();
+
+    cmp.reason.set('Motivo');
+    cmp.effectiveChoice.set('now');
+    cmp.save();
+    const sent = models.savePolicy.mock.calls[0][1];
+    expect(sent.fallbackToOrganization).toBe(false);
+    expect(sent.fallbackCapUsd).toBeNull();
+  });
+
+  it('keepsTheFallbackAvailableWhenTheOrganizationHasAModel', () => {
+    render('TUTOR');
+    cmp.onMode('TEACHER_KEY_ONLY');
+    fixture.detectChanges();
+
+    const toggle = fixture.debugElement.query(By.css('generic-switch'))
+      .componentInstance as GenericSwitch;
+    expect(toggle.disabled()).toBe(false);
+    expect(toggle.checked()).toBe(true);
   });
 
   it('reportsARefusedSaveAsNotSaved', () => {

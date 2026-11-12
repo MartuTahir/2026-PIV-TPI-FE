@@ -1006,6 +1006,7 @@ describe('LlmFunctionCardComponent', () => {
 
     it('aCardSaysItsModeInWordsWithTheCapAndNoFallback', () => {
       const host = renderPolicy({
+        saved: { principal: CHOICES[0].ref, backups: [] },
         policy: {
           ...POLICY,
           mode: 'TEACHER_KEY_ONLY',
@@ -1016,6 +1017,15 @@ describe('LlmFunctionCardComponent', () => {
       });
 
       expect(text(host)).toContain('Key del docente · sin respaldo · tope 50 USD/semana');
+    });
+
+    it('aCardWithoutAnOrganizationModelSaysThereIsNoFallback', () => {
+      const host = renderPolicy({
+        policy: { ...POLICY, mode: 'TEACHER_KEY_ONLY', fallbackToOrganization: true },
+      });
+
+      expect(host.querySelector('.policy-line')?.textContent).toContain('sin respaldo');
+      expect(policySection().organizationServes()).toBe(false);
     });
 
     it('anOffFunctionSaysOffAndDimsItsModel', () => {

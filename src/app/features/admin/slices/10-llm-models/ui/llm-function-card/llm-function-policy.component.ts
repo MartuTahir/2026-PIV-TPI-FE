@@ -122,6 +122,11 @@ export class LlmFunctionPolicyComponent {
   readonly fn = input.required<LlmFunction>();
   /** The policy as the panel read it; null while it is not loaded. */
   readonly policy = input<FunctionPolicy | null>(null);
+  /**
+   * The organization has a saved, enabled model for this function. Without it the fallback has
+   * nothing to fall back to: the switch stays off and disabled, and the change sends it off.
+   */
+  readonly organizationServes = input(true);
   /** Asked before saving; the impact dialog replaces the default, which confirms. */
   readonly confirmChange = input<PolicyChangeConfirmer>(() =>
     of({ confirmed: true, acknowledgeDependents: false }),
@@ -197,6 +202,10 @@ export class LlmFunctionPolicyComponent {
   /** The fallback and its cap are edited only in teacher-key mode; elsewhere they keep what is stored. */
   readonly fallbackEditable = computed(() => this.mode() === 'TEACHER_KEY_ONLY');
   readonly fallbackYes = computed(() => this.fallback() === 'yes');
+  /** In teacher-key mode the fallback needs an organization model to fall back to. */
+  readonly fallbackBlocked = computed(() => this.fallbackEditable() && !this.organizationServes());
+  /** The fallback as it is shown and sent: off whenever it is blocked. */
+  readonly fallbackOn = computed(() => this.fallbackYes() && !this.fallbackBlocked());
   readonly minDateTime = computed(() => localInputValue(new Date()));
 
   /** Whether the form holds a change that is not stored yet: the drawer's Save depends on it. */
@@ -271,7 +280,7 @@ export class LlmFunctionPolicyComponent {
       reason: this.reason().trim() ? '' : this.i18n.t('admin.llm.policy.reason.required'),
       cap:
         this.fallbackEditable() &&
-        this.fallbackYes() &&
+        this.fallbackOn() &&
         amount &&
         !(Number.isFinite(Number(amount)) && Number(amount) > 0)
           ? this.i18n.t('admin.llm.policy.cap.invalid')
@@ -360,7 +369,7 @@ export class LlmFunctionPolicyComponent {
     const amount = this.capAmount().trim();
     const capped =
       this.fallbackApplies() &&
-      this.fallbackYes() &&
+      this.fallbackOn() &&
       !!amount &&
       Number.isFinite(Number(amount)) &&
       Number(amount) > 0;
@@ -375,7 +384,7 @@ export class LlmFunctionPolicyComponent {
     return {
       mode: this.mode(),
       ...(effectiveAt ? { effectiveAt } : {}),
-      fallbackToOrganization: this.fallbackYes(),
+      fallbackToOrganization: this.fallbackBlocked() ? false : this.fallbackYes(),
       fallbackCapUsd: capped ? Number(amount) : null,
       fallbackCapPeriod: capped ? (this.capPeriod() as FallbackCapPeriod) : null,
       aiHoldHours: Number(this.holdHours()),

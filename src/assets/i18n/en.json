@@ -15060,6 +15060,7 @@
           "no": "No, stop the function if the teacher's key fails",
           "help": "It applies in \"Organization\" and in \"Teacher key only\". Without a backup, if the teacher key fails the function stops.",
           "label": "Use the organization key as a backup",
+          "noOrganizationModel": "The organization has no saved model for this function. Assign one and save it to use the fallback.",
           "subtitle": "Set how the backup is handled.",
           "info": "If the teacher key fails or runs out of balance, the function keeps working with the organization key. The organization pays for that use, up to the cap if you set one.",
           "infoLabel": "How the backup works"

@@ -15060,6 +15060,7 @@
           "no": "No, cortar la función si la key del docente falla",
           "help": "Rige en «La organización» y en «Solo con key del docente». Sin respaldo, si la key del docente falla la función se corta.",
           "label": "Usar la key de la organización como respaldo",
+          "noOrganizationModel": "La organización no tiene un modelo guardado para esta función. Asigná uno y guardalo para poder usar el respaldo.",
           "subtitle": "Configurá cómo se maneja el respaldo.",
           "info": "Si la key del docente falla o se queda sin saldo, la función sigue andando con la key de la organización. La organización paga ese uso, hasta el tope si lo ponés.",
           "infoLabel": "Cómo funciona el respaldo"

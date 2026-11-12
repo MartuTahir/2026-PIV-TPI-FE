@@ -663,6 +663,7 @@
       <app-llm-function-policy
         [fn]="key()"
         [policy]="policy()"
+        [organizationServes]="!!activeModelRef()"
         [confirmChange]="confirmChange"
         (policyChanged)="policyChanged.emit($event)"
         (saveDone)="onPolicySaveDone($event)"
