@@ -428,3 +428,30 @@ export function normalizeImportPreview(raw: RawQuestionImportPreview): QuestionI
     })),
   };
 }
+
+/** Widest range the professor can type, so `1-999999` never builds a huge list. */
+const MAX_RANGE_ROWS = 1000;
+
+/**
+ * Reads the rows the professor types to mark several at once: numbers and ranges separated by commas,
+ * such as `12-16` or `2, 5, 8-10`.
+ * @param text what the professor typed
+ * @returns the row numbers, or undefined when the text has another shape
+ */
+export function parseRowRanges(text: string): number[] | undefined {
+  const parts = text
+    .split(',')
+    .map(part => part.trim())
+    .filter(Boolean);
+  if (parts.length === 0) return undefined;
+  const rows = new Set<number>();
+  for (const part of parts) {
+    const match = /^(\d+)\s*(?:-\s*(\d+))?$/.exec(part);
+    if (!match) return undefined;
+    const from = Number(match[1]);
+    const to = match[2] === undefined ? from : Number(match[2]);
+    if (to < from || to - from >= MAX_RANGE_ROWS) return undefined;
+    for (let row = from; row <= to; row++) rows.add(row);
+  }
+  return [...rows];
+}

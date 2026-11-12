@@ -1,4 +1,4 @@
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -28,6 +28,7 @@ import {
   GenericCard,
   GenericImportButton,
   GenericIcon,
+  GenericInput,
   GenericSelect,
   GenericSelectOption,
   GenericStat,
@@ -39,7 +40,7 @@ import {
 
 import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { PAGE_SIZE, persistedPageSize } from '../../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../core/pagination';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { ExportService } from '../../../../../core/services/export.service';
 import {
@@ -69,6 +70,7 @@ import {
   formatMegabytes,
   importFailureOf,
   importFileProblem,
+  parseRowRanges,
   questionImportSource,
   questionImportTemplateName,
   rowReasonKey,
@@ -115,9 +117,11 @@ const ANY_VALUE = 'ALL';
     GenericCard,
     GenericImportButton,
     GenericIcon,
+    GenericInput,
     GenericSelect,
     GenericStat,
     GenericTable,
+    NgTemplateOutlet,
     PageComponent,
     TPipe,
   ],
@@ -125,6 +129,8 @@ const ANY_VALUE = 'ALL';
   styleUrl: './question-import-page.component.css',
 })
 export class QuestionImportPageComponent {
+  /** Rows-per-page choices of the tables, shared by the whole app. */
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   /** Rows per page of the duplicates table. */
   protected readonly duplicatesPageSize = persistedPageSize(
     PAGE_SIZE.list,
@@ -222,12 +228,21 @@ export class QuestionImportPageComponent {
   readonly hasPreviewWarnings = computed(
     () => this.preview()?.rows.some(row => row.warnings.length > 0) ?? false,
   );
-  readonly previewPageSize = signal(PAGE_SIZE.list);
+  /** Rows per page of the preview table. */
+  protected readonly previewPageSize = persistedPageSize(
+    PAGE_SIZE.list,
+    'challenges.questionImport.preview',
+  );
+  /** Rows the professor typed to mark at once (`12-16`), and whether the text could be read. */
+  readonly rangeText = signal('');
+  readonly rangeInvalid = signal(false);
   readonly previewColumns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     return ['row', 'type', 'statement', 'categories', 'status'].map(key => ({
       key,
       header: this.i18n.t(`theoryBankUi.import.preview.columns.${key}`),
+      // The statement is long free text: sorting by it helps nobody.
+      sortable: key !== 'statement',
     }));
   });
   readonly previewRows = computed<GenericTableRow[]>(() => {
@@ -280,6 +295,24 @@ export class QuestionImportPageComponent {
     if (this.submitting()) return;
     const requested = new Set(keys);
     this.selectedRows.set(this.validRowKeys().filter(key => requested.has(key)));
+  }
+
+  /** Keeps what the professor types in the range field; an old error leaves with the next keystroke. */
+  typeRange(text: string): void {
+    this.rangeText.set(text);
+    this.rangeInvalid.set(false);
+  }
+
+  /** Adds the valid rows of the typed ranges to the selection; repeated and invalid rows stay out. */
+  markRange(): void {
+    if (this.submitting()) return;
+    const rows = parseRowRanges(this.rangeText());
+    if (!rows) {
+      this.rangeInvalid.set(true);
+      return;
+    }
+    this.selectRows([...this.selectedRows(), ...rows.map(String)]);
+    this.rangeText.set('');
   }
 
   /** Applies to the entire file, beyond the table's current page. */

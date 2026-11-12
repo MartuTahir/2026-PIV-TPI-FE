@@ -28146,6 +28146,13 @@
           "categoryLimit": "Aviso: ultrapassaria o limite de 100 categorias por curso.",
           "subcategoryLimit": "Aviso: ultrapassaria o limite de 20 subcategorias por categoria.",
           "unknown": "Aviso: esta pergunta pode falhar na importação. Revise sua categoria."
+        },
+        "cancel": "Cancelar importação",
+        "range": {
+          "label": "Marcar linhas",
+          "placeholder": "12-16 ou 2, 5, 8-10",
+          "invalid": "Digite linhas ou intervalos separados por vírgulas, como 12-16.",
+          "mark": "Marcar"
         }
       },
       "formats": {
@@ -28167,6 +28174,9 @@
         "summary": "Vale para importar e exportar",
         "files": "Arquivos para importar",
         "exportCategories": "Categorias ao exportar"
+      },
+      "setup": {
+        "title": "Arquivo, modelo e exportação"
       }
     },
     "export": {

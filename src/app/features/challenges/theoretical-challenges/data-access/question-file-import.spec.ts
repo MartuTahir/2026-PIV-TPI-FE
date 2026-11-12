@@ -19,6 +19,7 @@ import {
   normalizeImportResult,
   questionImportSource,
   rowReasonKey,
+  parseRowRanges,
 } from './question-file-import.models';
 import {
   QUESTION_IMPORT_FILE_FIELD,
@@ -437,5 +438,16 @@ describe('HU108 - question file import wire contract', () => {
         },
       ],
     });
+  });
+});
+
+describe('HU108 - rows typed to mark them at once', () => {
+  it('reads single rows and ranges separated by commas', () => {
+    expect(parseRowRanges('12-16')).toEqual([12, 13, 14, 15, 16]);
+    expect(parseRowRanges(' 2, 5 ,8 - 10, 5')).toEqual([2, 5, 8, 9, 10]);
+  });
+
+  it.each(['', 'a', '5-2', '1-', '3,,x', '1-5000'])('rejects %j', text => {
+    expect(parseRowRanges(text)).toBeUndefined();
   });
 });

@@ -530,6 +530,33 @@ describe('QuestionImportPageComponent (HU108)', () => {
     });
   });
 
+  it('marks the valid rows of a typed range, says when the text cannot be read, and cancels the import', () => {
+    const page = render();
+    page.onFilesSelected([csv()]);
+    refresh();
+    page.selectAllValid(false);
+
+    page.typeRange('3-9');
+    page.markRange();
+    expect(page.selectedRows()).toEqual(['3']);
+    expect(page.rangeText()).toBe('');
+
+    page.typeRange('x-2');
+    page.markRange();
+    expect(page.rangeInvalid()).toBe(true);
+    expect(page.selectedRows()).toEqual(['3']);
+
+    refresh();
+    expect(pageText()).toContain('Archivo, plantilla y exportación');
+    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
+      .find(button => button.textContent?.trim() === 'Cancelar importación')
+      ?.click();
+    refresh();
+    expect(page.preview()).toBeUndefined();
+    expect(page.selectedFile()).toBeUndefined();
+    expect(importFile).not.toHaveBeenCalled();
+  });
+
   it('offers only the types the export format can write and says which categories it keeps', () => {
     formatsResource.mockReturnValue({
       hasValue: (): boolean => true,

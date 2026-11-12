@@ -28146,6 +28146,13 @@
           "categoryLimit": "Warning: this would exceed 100 categories per course.",
           "subcategoryLimit": "Warning: this would exceed 20 subcategories per category.",
           "unknown": "Warning: this question may fail to import. Review its category."
+        },
+        "cancel": "Cancel import",
+        "range": {
+          "label": "Mark rows",
+          "placeholder": "12-16 or 2, 5, 8-10",
+          "invalid": "Type rows or ranges separated by commas, such as 12-16.",
+          "mark": "Mark"
         }
       },
       "formats": {
@@ -28167,6 +28174,9 @@
         "summary": "Applies to importing and exporting",
         "files": "Files to import",
         "exportCategories": "Categories when exporting"
+      },
+      "setup": {
+        "title": "File, template and export"
       }
     },
     "export": {

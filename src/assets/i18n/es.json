@@ -28146,6 +28146,13 @@
           "categoryLimit": "Aviso: se superaría el límite de 100 categorías por curso.",
           "subcategoryLimit": "Aviso: se superaría el límite de 20 subcategorías por categoría.",
           "unknown": "Aviso: esta pregunta puede fallar al importar. Revisá su categoría."
+        },
+        "cancel": "Cancelar importación",
+        "range": {
+          "label": "Marcar filas",
+          "placeholder": "12-16 o 2, 5, 8-10",
+          "invalid": "Escribí filas o rangos separados por comas, como 12-16.",
+          "mark": "Marcar"
         }
       },
       "formats": {
@@ -28167,6 +28174,9 @@
         "summary": "Vale para importar y para exportar",
         "files": "Archivos para importar",
         "exportCategories": "Categorías al exportar"
+      },
+      "setup": {
+        "title": "Archivo, plantilla y exportación"
       }
     },
     "export": {

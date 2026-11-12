@@ -5,7 +5,25 @@
   [backLink]="bankReturnTree()"
   [backLabel]="'theoryBankUi.import.result.backToBank' | t"
 >
-  <generic-card padding="md">
+  <!-- While previewing, the setup folds into one closed disclosure so the table comes first. -->
+  @if (preview()) {
+    <generic-card padding="md">
+      <generic-disclosure
+        [title]="'theoryBankUi.import.setup.title' | t"
+        [summary]="selectedFile()?.name ?? ''"
+        [open]="false"
+        flush
+      >
+        <ng-container [ngTemplateOutlet]="setup" />
+      </generic-disclosure>
+    </generic-card>
+  } @else {
+    <generic-card padding="md">
+      <ng-container [ngTemplateOutlet]="setup" />
+    </generic-card>
+  }
+
+  <ng-template #setup>
     <ol class="steps">
       <li class="step">
         <h2 id="import-template-title" class="step-title">
@@ -196,7 +214,7 @@
         }
       </li>
     </ol>
-  </generic-card>
+  </ng-template>
 
   <!-- The kit's alert announces export failures; do not repeat them in the polite live region. -->
   @if (exportFailureMessage(); as message) {
@@ -243,18 +261,37 @@
         {{ 'theoryBankUi.import.preview.title' | t }}
       </h2>
       <p class="hint">{{ 'theoryBankUi.import.preview.body' | t }}</p>
-      <generic-checkbox
-        [label]="'theoryBankUi.import.preview.selectAll' | t"
-        [checked]="allValidSelected()"
-        [disabled]="submitting() || validRowKeys().length === 0"
-        (checkedChange)="selectAllValid($event)"
-      />
-      <p aria-live="polite">
-        {{
-          'theoryBankUi.import.preview.selected'
-            | t: { count: selectedRows().length, total: inspected.rows.length }
-        }}
-      </p>
+      <div class="preview-toolbar">
+        <generic-checkbox
+          [label]="'theoryBankUi.import.preview.selectAll' | t"
+          [checked]="allValidSelected()"
+          [disabled]="submitting() || validRowKeys().length === 0"
+          (checkedChange)="selectAllValid($event)"
+        />
+        <p class="preview-count" aria-live="polite">
+          {{
+            'theoryBankUi.import.preview.selected'
+              | t: { count: selectedRows().length, total: inspected.rows.length }
+          }}
+        </p>
+        <form class="preview-range" (submit)="$event.preventDefault(); markRange()">
+          <generic-input
+            [label]="'theoryBankUi.import.preview.range.label' | t"
+            [placeholder]="'theoryBankUi.import.preview.range.placeholder' | t"
+            [value]="rangeText()"
+            [disabled]="submitting()"
+            [error]="rangeInvalid() ? ('theoryBankUi.import.preview.range.invalid' | t) : ''"
+            (valueChange)="typeRange($event)"
+          />
+          <generic-button
+            type="submit"
+            variant="secondary"
+            [disabled]="submitting() || !rangeText().trim()"
+          >
+            {{ 'theoryBankUi.import.preview.range.mark' | t }}
+          </generic-button>
+        </form>
+      </div>
       @if (hasPreviewWarnings()) {
         <generic-callout
           class="preview-warnings"
@@ -270,7 +307,8 @@
         [caption]="'theoryBankUi.import.preview.title' | t"
         [columns]="previewColumns()"
         [rows]="previewRows()"
-        [pageSize]="previewPageSize()"
+        [(pageSize)]="previewPageSize"
+        [pageSizeOptions]="pageSizeOptions"
         [selectedRowKeys]="selectedRows()"
         [selectionDisabled]="selectionDisabled"
         [selectAllLabel]="'theoryBankUi.import.preview.selectPage' | t"
@@ -304,8 +342,11 @@
         </ng-template>
       </generic-table>
       <div class="result-actions preview-actions">
+        <generic-button variant="ghost" [disabled]="submitting()" (click)="clearSelection()">
+          {{ 'theoryBankUi.import.preview.cancel' | t }}
+        </generic-button>
         <generic-button
-          variant="ghost"
+          variant="secondary"
           [disabled]="submitting() || exporting()"
           (click)="previewSelected()"
         >
@@ -362,7 +403,8 @@
           [caption]="resultTexts().duplicatesCaption | t"
           [columns]="duplicateColumns()"
           [rows]="duplicateRows()"
-          [pageSize]="duplicatesPageSize()"
+          [(pageSize)]="duplicatesPageSize"
+          [pageSizeOptions]="pageSizeOptions"
           [actions]="duplicateActions()"
           [actionsHeader]="'theoryBankUi.import.result.actions' | t"
           (actionClick)="openExisting($event)"
@@ -377,7 +419,8 @@
           [caption]="resultTexts().errorsCaption | t"
           [columns]="errorColumns()"
           [rows]="errorRows()"
-          [pageSize]="errorsPageSize()"
+          [(pageSize)]="errorsPageSize"
+          [pageSizeOptions]="pageSizeOptions"
         />
       }
 
