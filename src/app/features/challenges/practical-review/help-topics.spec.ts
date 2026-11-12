@@ -31,8 +31,8 @@ describe('Approved attempt review and evidence help', () => {
     })),
   ];
 
-  it('includes the six approved concepts and their sources', () => {
-    const reviewKeys = ['aiEvaluation', 'aiUsageFeedback', 'grade', 'review', 'technicalRubric'];
+  it('includes the five approved concepts and their sources', () => {
+    const reviewKeys = ['aiEvaluation', 'grade', 'review', 'technicalRubric'];
     expect(Object.keys(PRACTICAL_REVIEW_HELP_TOPICS).sort()).toEqual(reviewKeys);
     expect(Object.keys(EVIDENCE_HELP_TOPICS)).toEqual(['capture', 'reviewMarks']);
     expect(Object.keys(PRACTICAL_REVIEW_HELP_SOURCES).sort()).toEqual(reviewKeys);
@@ -58,15 +58,12 @@ describe('Approved attempt review and evidence help', () => {
       } else {
         expect(sources.some(source => source.startsWith('2026-PIV-TPI-FE@'))).toBe(true);
       }
-      // The AI usage help is a draft until the requesting user approves its wording.
-      const pending = sources.some(source => source.includes('pending approval'));
       expect(
-        pending ||
-          sources.some(
-            source =>
-              source.includes('Spanish and English explicitly approved') ||
-              source.includes('Spanish explicitly approved and English translation authorized'),
-          ),
+        sources.some(
+          source =>
+            source.includes('Spanish and English explicitly approved') ||
+            source.includes('Spanish explicitly approved and English translation authorized'),
+        ),
       ).toBe(true);
     });
   }

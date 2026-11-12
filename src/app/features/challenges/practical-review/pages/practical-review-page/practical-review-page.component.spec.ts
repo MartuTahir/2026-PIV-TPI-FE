@@ -1023,7 +1023,8 @@ describe('PracticalReviewPageComponent', () => {
       // Same heading pattern as the AI-use evaluation above it: a title with its help hint.
       const title = section?.querySelector('generic-title#ai-usage-feedback-title');
       expect(title?.textContent).toContain('Cómo usaste la IA');
-      expect(section?.querySelector('.title-row app-help-hint')).not.toBeNull();
+      // La ayuda de este tema queda fuera hasta que la persona apruebe el texto
+      expect(section?.querySelector('.title-row app-help-hint')).toBeNull();
       expect(section?.classList.contains('subsection')).toBe(true);
       expect(section?.closest('section[aria-labelledby="ai-evaluation-title"]')).toBeNull();
     });

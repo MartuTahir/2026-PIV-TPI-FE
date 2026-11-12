@@ -904,12 +904,6 @@
         "step2": "It shows the original score and explanations for each criterion; if a teacher reviewed it, that score appears separately.",
         "step3": "It is not the technical quality of the code.",
         "staff": "Assessment of the AI tutor use in this attempt (score and per-criterion explanations; teacher review shown apart). Not the code's technical quality."
-      },
-      "aiUsageFeedback": {
-        "title": "How you used the AI",
-        "step1": "It is a guide about how you worked with the AI assistant in this attempt.",
-        "step2": "It shows how many requests you made, how much of the final code is yours and what you did well or can improve.",
-        "step3": "It is formative: it does not change your grade."
       }
     },
     "title": "Attempt review",

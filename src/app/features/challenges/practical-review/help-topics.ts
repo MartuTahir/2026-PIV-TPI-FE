@@ -2,7 +2,7 @@ import type { HelpTopic } from '../../../core/ui/help-hint/help-hint.models';
 
 /** Approved review definitions; source metadata stays in the test-only help-sources file. */
 export const PRACTICAL_REVIEW_HELP_TOPICS: Readonly<
-  Record<'grade' | 'review' | 'technicalRubric' | 'aiEvaluation' | 'aiUsageFeedback', HelpTopic>
+  Record<'grade' | 'review' | 'technicalRubric' | 'aiEvaluation', HelpTopic>
 > = {
   grade: {
     id: 'practicalReviewGrade',
@@ -41,14 +41,5 @@ export const PRACTICAL_REVIEW_HELP_TOPICS: Readonly<
       'practicalReview.help.aiEvaluation.step3',
     ],
     staffKey: 'practicalReview.help.aiEvaluation.staff',
-  },
-  aiUsageFeedback: {
-    id: 'practicalReviewAiUsageFeedback',
-    titleKey: 'practicalReview.help.aiUsageFeedback.title',
-    stepKeys: [
-      'practicalReview.help.aiUsageFeedback.step1',
-      'practicalReview.help.aiUsageFeedback.step2',
-      'practicalReview.help.aiUsageFeedback.step3',
-    ],
   },
 };

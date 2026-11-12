@@ -6,7 +6,8 @@ export type AiUsageVerdict = 'none' | 'good' | 'improve';
 /**
  * One verdict derived on the client from the formative feedback the student already loads:
  * no AI at all, more things done well than to improve, or the rest. Null while there is no
- * feedback, so the summary shows nothing instead of guessing.
+ * feedback or none of it is evaluable (only neutral items), so the summary shows nothing instead
+ * of guessing.
  */
 export function aiUsageVerdictOf(
   feedback: AiUsageFeedback | null | undefined,
@@ -17,5 +18,7 @@ export function aiUsageVerdictOf(
   if (feedback.available === false) return null;
   const strengths = items.filter(item => item.kind === 'STRENGTH').length;
   const improvements = items.filter(item => item.kind === 'IMPROVE').length;
+  // Sin fortalezas ni mejoras evaluables no hay nada que valorar: no se emite veredicto
+  if (strengths + improvements === 0) return null;
   return strengths > improvements ? 'good' : 'improve';
 }

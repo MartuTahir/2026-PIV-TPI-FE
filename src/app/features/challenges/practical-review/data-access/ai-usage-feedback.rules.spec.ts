@@ -28,11 +28,16 @@ describe('aiUsageVerdictOf', () => {
     ).toBe('good');
   });
 
-  it('says improve on a tie, on more improvements or on no items', () => {
+  it('returns null when there is no strength or improvement to evaluate', () => {
+    expect(aiUsageVerdictOf({ feedback: [] })).toBeNull();
+    expect(aiUsageVerdictOf({})).toBeNull();
+    expect(aiUsageVerdictOf(feedbackOf(['SOME_NOTE', 'NOTE']))).toBeNull();
+  });
+
+  it('says improve on a tie or on more improvements', () => {
     expect(
       aiUsageVerdictOf(feedbackOf(['PLANNED_FIRST', 'STRENGTH'], ['HIT_LIMITS', 'IMPROVE'])),
     ).toBe('improve');
     expect(aiUsageVerdictOf(feedbackOf(['HIT_LIMITS', 'IMPROVE']))).toBe('improve');
-    expect(aiUsageVerdictOf({ feedback: [] })).toBe('improve');
   });
 });

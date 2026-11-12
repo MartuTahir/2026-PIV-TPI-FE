@@ -904,12 +904,6 @@
         "step2": "Muestra el puntaje original y las explicaciones por criterio; si hubo una revisión docente, su puntaje aparece por separado.",
         "step3": "No es la calidad técnica del código.",
         "staff": "Valoración del uso del tutor de IA en este intento (puntaje y explicaciones por criterio; la revisión docente va aparte). No es la calidad técnica del código."
-      },
-      "aiUsageFeedback": {
-        "title": "Cómo usaste la IA",
-        "step1": "Es una guía sobre tu forma de trabajar con el asistente de IA en este intento.",
-        "step2": "Muestra cuántos pedidos hiciste, cuánto del código final es tuyo y qué hiciste bien o podés mejorar.",
-        "step3": "Es formativa: no cambia tu nota."
       }
     },
     "title": "Revisión del intento",
