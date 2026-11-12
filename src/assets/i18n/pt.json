@@ -4022,8 +4022,7 @@
       "retries": "Você pode permitir até {{ max }} tentativas que não consomem vidas.",
       "xp": "Hoje, ao ser aprovado ganham-se {{ easy }} pontos em Fácil, {{ medium }} em Médio e {{ hard }} em Difícil.",
       "quality": "Hoje no Backoffice (PAR-04): variação de até {{ percent }} %.",
-      "ai": "Hoje no Backoffice (PAR-05): bônus ou penalidade de {{ percent }} %.",
-      "llm": "Hoje no Backoffice (PAR-02), XP por complexidade: baixa {{ low }} · média {{ medium }} · alta {{ high }}."
+      "ai": "Hoje no Backoffice (PAR-05): bônus ou penalidade de {{ percent }} %."
     },
     "retries": "Quantas tentativas o aluno pode fazer sem consumir uma vida.\nCom 0, nenhuma tentativa sem consumir vidas.",
     "approvalThreshold": "Nota que o aluno precisa superar para ser aprovado, de 0 a 100.\nPor exemplo, com 60 é aprovado a partir de 61: um 60 exato não basta.",
@@ -4046,9 +4045,9 @@
     "itemsAllowed": "Permite que os alunos usem itens do inventário (como escudos contra falhas ou potenciadores de pontos) durante a resolução do desafio.\nSe desativar, os alunos não poderão reservar nenhum item de ajuda para este desafio.",
     "allowedItemEffects": "O que faz: limita quais efeitos de itens valem: Escudo (absorve uma falha), Potenciador de XP (×1,5) e Potenciador de moedas (×2). Quando: permita só os que não distorçam a avaliação. Atenção: sem marcar nenhum, TODOS são permitidos.",
     "maxItemsPerAttempt": "O que faz: quantos itens o aluno pode reservar por tentativa (0 a 3). Quando: para limitar o impacto dos itens. Vazio = sem limite próprio. Atenção: 0 equivale, na prática, a não permitir itens.",
-    "llmAllowed": "O que faz: permite que o desafio tenha uma variante gerada com um modelo de linguagem (LLM). Quando: para prática adaptada. Atenção: a variante depende do serviço de IA e sua experiência é calculada pela complexidade.",
-    "resultsVisibility": "O que faz: os alunos veem a nota e o veredicto assim que a tentativa é corrigida (Ao corrigir). Quando: sempre; é a única opção que o motor aceita. Atenção: um desafio salvo com “Depois da data limite” mostra um aviso e passa para “Ao corrigir” no próximo salvamento.",
-    "assessmentAiCeiling": "O que faz: define até onde a IA pode ajudar somente quando este desafio é feito como avaliação: Sem IA, Tutor socrático, Assistido ou Agente. Fora de uma avaliação não tem efeito. Quando: ao permitir IA no desafio; é obrigatório e não tem valor padrão. Atenção: não é o modo de IA do nó. O modo Tutor ou Agente (e o seu nível) é escolhido no nó do roadmap; o teto o limita em uma avaliação, nunca o amplia."
+    "llmAllowed": "Tutor: a IA acompanha o aluno durante a tentativa. Desligado, não há IA em lugar nenhum: nem na prática nem em exame.\nNível máximo de IA em um exame: na prática quem decide é o nó (sem nível próprio, é Tutor socrático); em um exame vale o menor entre o nível do nó e este.\nTutor socrático: apenas perguntas e dicas, nunca código resolvido.\nAssistido: responde dúvidas e mostra código, sem tocar em arquivos.\nAgêntico: além disso edita os arquivos do aluno, somente se o nó habilitar.\nAvaliador: a IA monta o plano de correção assistida do prático.",
+    "llmAllowedNode": "Tutor: a IA acompanha o aluno durante a tentativa. Desligado, neste nó não há IA.\nAvaliador: a IA monta o plano de correção assistida do prático.\nO nível máximo de IA em um exame é definido nas regras do desafio, não no nó.",
+    "resultsVisibility": "O que faz: os alunos veem a nota e o veredicto assim que a tentativa é corrigida (Ao corrigir). Quando: sempre; é a única opção que o motor aceita. Atenção: um desafio salvo com “Depois da data limite” mostra um aviso e passa para “Ao corrigir” no próximo salvamento."
   },
   "challengeSettings": {
     "singleAttempt": {
@@ -28816,7 +28815,9 @@
     "summary": {
       "title": "Como a nota é distribuída",
       "total": "Soma 100%",
-      "barLabel": "Distribuição da nota entre as áreas"
+      "barLabel": "Distribuição da nota entre as áreas",
+      "segment": "{{ name }} · {{ value }}%",
+      "percent": "{{ value }}%"
     },
     "criteria": {
       "title": "Critérios personalizados",
@@ -28917,7 +28918,8 @@
           "title": "Gerenciar meus modelos",
           "delete": "Excluir modelo {{ name }}",
           "deleteTitle": "Excluir o modelo «{{ name }}»?",
-          "deleteMessage": "Ele é removido da sua lista e você não poderá mais usá-lo em outros desafios. Não é possível desfazer. O plano que você está editando não muda."
+          "deleteMessage": "Ele é removido da sua lista e você não poderá mais usá-lo em outros desafios. Não é possível desfazer. O plano que você está editando não muda.",
+          "subtitle": "Seus templates desta linguagem. São privados."
         },
         "dialog": {
           "title": "Salvar como modelo",
@@ -28954,7 +28956,7 @@
       "publish": {
         "title": "O que acontece ao salvar",
         "activates": "É ativado agora mesmo: as novas tentativas usarão este plano.",
-        "waits": "Fica como candidata e não é ativada até você aprovar o prompt de: {{ items }}. Depois de salvar, você poderá revisá-los e aprová-los aqui."
+        "waits": "Fica como candidata até você aprovar o prompt de: {{ items }} (se esse mesmo conteúdo já foi aprovado em outra versão deste desafio, é ativada ao salvar). Enquanto isso, as novas tentativas seguem com a versão em uso."
       },
       "saved": {
         "active": "Plano salvo e ativado",
@@ -28971,7 +28973,9 @@
           "ai": "Critério de IA"
         },
         "add": "Adicionar",
+        "addNamed": "Adicionar {{ name }}",
         "alreadyAdded": "Já está no plano",
+        "removeNamed": "Remover {{ name }} do plano",
         "notApplicable": "Esta linguagem não avalia esta dimensão",
         "noCatalog": "Não há critérios do catálogo para esta linguagem.",
         "full": "O plano atingiu o máximo de avaliações.",
@@ -29025,7 +29029,7 @@
         "approveAfterSave": "Salve as alterações para poder aprovar este prompt.",
         "notStored": "O servidor não guardou o texto do seu prompt: ainda não aceita regras próprias. Suas alterações continuam aqui, sem salvar.",
         "confirmTitle": "Aprovar o prompt definitivamente",
-        "confirmBody": "As novas tentativas serão corrigidas com este prompt assim que a rubrica estiver calibrada e ativa. Se você editá-lo depois, terá de aprová-lo novamente.",
+        "confirmBody": "As novas tentativas serão corrigidas com este prompt assim que a versão salva do plano estiver ativa. Se você mudar o critério ou as regras, terá de aprová-lo novamente.",
         "confirmYes": "Aprovar",
         "confirmNo": "Continuar revisando",
         "approvedToast": "Prompt aprovado",
@@ -29081,10 +29085,10 @@
         "intro": "Mova as pontuações e veja como atuam os mínimos e o limite. É uma simulação: não altera o plano.",
         "draftOnly": "Não salva alterações",
         "limit": "Até 20 casos. Nenhum código é executado nem a IA é consultada.",
-        "exampleStudent": "Aluno de exemplo",
-        "scenarioHigh": "Vai bem",
-        "scenarioBorderline": "No limite",
-        "scenarioLow": "Tem dificuldade",
+        "exampleStudent": "Desempenho do aluno",
+        "scenarioHigh": "Alto",
+        "scenarioBorderline": "Perto do mínimo",
+        "scenarioLow": "Baixo",
         "reset": "Restaurar",
         "casesLabel": "Casos",
         "caseHint": "Altere as pontuações para ver como cada avaliação impacta.",
@@ -29126,7 +29130,6 @@
         "minimumShort": "mínimo",
         "state": "Estado",
         "noXp": "O XP não é calculado nesta simulação.",
-        "xpTitle": "XP do desafio",
         "weightedResult": "Nota ponderada",
         "verdict": "Veredicto",
         "score": "Pontuação",
@@ -29147,6 +29150,170 @@
         "fixPlanFirst": "Corrija os problemas do plano antes de iniciar a simulação.",
         "scorePrecision": "A pontuação admite até 12 casas decimais.",
         "scoreHint": "Até 12 casas decimais; os critérios de IA exigem um número inteiro."
+      },
+      "heading": {
+        "title": "Como este desafio é corrigido?",
+        "help": "Escolha o que é avaliado em cada entrega e quanto vale. A nota vai de 0 a 100: o resumo à direita mostra como ela é dividida e se o plano está pronto para salvar.",
+        "helpFirstRun": "Comece por um nível pronto. Depois você pode mudar tudo: o que é avaliado, quanto vale e quão exigente é.",
+        "active": "Em uso: versão {{ version }}",
+        "noActive": "Ainda não é usado em nenhuma tentativa"
+      },
+      "start": {
+        "label": "Ponto de partida: {{ name }}",
+        "custom": "Você mudou o nível com que começou. Pode salvá-lo como template para reutilizá-lo.",
+        "change": "Alterar",
+        "dialogTitle": "Alterar o ponto de partida",
+        "dialogSubtitle": "Substitui o que o plano tem agora. Se você não salvar, pode descartar.",
+        "levels": "Níveis",
+        "mine": "Meus templates",
+        "useLevel": "Usar este nível",
+        "useTemplate": "Usar",
+        "noTemplates": "Você ainda não tem templates desta linguagem.",
+        "savedName": "o plano salvo",
+        "savedText": "É o plano que este desafio usa. Altere-o abaixo ou escolha outro ponto de partida com «Alterar».",
+        "blankName": "só Correção",
+        "blankText": "Você começou só com Correção. Adicione revisões abaixo ou escolha um nível com «Alterar».",
+        "customFrom": "Você partiu de «{{ name }}» e o alterou. Pode salvá-lo como template para reutilizá-lo.",
+        "customEdited": "Você alterou o plano salvo. Pode salvá-lo como template para reutilizá-lo.",
+        "savedAsTemplate": "Você salvou este plano como o template «{{ name }}». Pode usá-lo em outros desafios da mesma linguagem."
+      },
+      "firstRun": {
+        "title": "Escolha um ponto de partida",
+        "noLevels": "Não há níveis prontos para esta linguagem.",
+        "templates": "Usar um dos meus templates",
+        "blank": "Começar só com Correção",
+        "templatesHint": "Os templates são seus planos salvos de outros desafios da mesma linguagem.",
+        "tag": "Correção {{ weight }}% · {{ count }} critérios",
+        "tagOne": "Correção {{ weight }}% · {{ count }} critério"
+      },
+      "groups": {
+        "system": "Corrigido pelo sistema",
+        "ai": "Corrigido pela IA",
+        "aiHelp": "Antes de ser usada, você revisa e aprova o que ela recebe.",
+        "optional": "Opcional",
+        "sum": "{{ count }} · {{ weight }}% da nota"
+      },
+      "quality": {
+        "title": "Qualidade do código",
+        "count": "{{ count }} revisões",
+        "note": "Os {{ weight }}% são divididos entre estas revisões. Você pode mudar quanto vale cada uma ou quão exigente é.",
+        "moreNames": "{{ names }} e mais {{ count }}"
+      },
+      "row": {
+        "weightOf": "Peso de {{ name }}",
+        "expand": "Ajustar {{ name }}",
+        "collapse": "Ocultar ajustes de {{ name }}",
+        "aiLabel": "Nome que o aluno vê",
+        "aiDescription": "O que se espera",
+        "aiDescriptionHint": "Escreva como você diria ao aluno: ele vê na devolutiva. Se mudar, o prompt precisa ser aprovado de novo.",
+        "aiEmpty": "Escreva o que a IA tem que observar.",
+        "exampleBad": "Não cumpre",
+        "exampleBadLabel": "Exemplo que não cumpre",
+        "exampleGood": "Cumpre",
+        "exampleGoodLabel": "Exemplo que cumpre",
+        "strictness": "Quão exigente",
+        "noParams": "Esta revisão não tem nada para ajustar: aplica-se como está.",
+        "required": "É obrigatória?",
+        "requireMinimum": "Exigir um mínimo para aprovar",
+        "minimumOff": "Se ativar, abaixo do mínimo a tentativa não é aprovada.",
+        "minimumOn": "Se não chegar a {{ value }}%, a tentativa não é aprovada mesmo que a nota seja suficiente.",
+        "advanced": "Avançado",
+        "promptNote": {
+          "approved": "A IA vai usar o prompt que você aprovou.",
+          "pending": "Até você aprovar, este critério não é usado.",
+          "draft": "Depois de salvar, você revisa o prompt e o aprova. Até lá este critério não é usado."
+        },
+        "promptBadge": {
+          "approved": "Prompt aprovado",
+          "pending": "Falta aprovar o prompt",
+          "draft": "Prompt não salvo"
+        },
+        "viewPrompt": "Ver prompt",
+        "reviewPrompt": "Revisar e aprovar",
+        "remove": "Remover",
+        "removeBalanced": "Esta avaliação sai do plano, o que você escreveu nela se perde e o peso dela é dividido entre as demais."
+      },
+      "addSystem": {
+        "title": "Adicionar uma revisão automática",
+        "subtitle": "O sistema a mede com regras fixas. Depois você ajusta quanto vale.",
+        "independent": {
+          "title": "Avaliações independentes",
+          "hint": "Cada uma vale por si só e tem o seu próprio peso",
+          "count": "{{ count }} avaliações",
+          "countOne": "1 avaliação"
+        },
+        "composite": {
+          "title": "Avaliação composta",
+          "hint": "Uma única avaliação formada por várias revisões. Você escolhe quais a compõem e o peso dela é um só",
+          "count": "1 avaliação · {{ count }} revisões",
+          "countOne": "1 avaliação · 1 revisão"
+        },
+        "done": "Pronto"
+      },
+      "addAi": {
+        "title": "Adicionar um critério para a IA",
+        "subtitle": "A IA lê o código e o pontua de 0 a 100 conforme o que você escrever aqui.",
+        "ideasTitle": "Ideias para começar",
+        "ideas": {
+          "explains": {
+            "label": "Explica a solução",
+            "description": "O README explica com palavras próprias como resolveu o problema e por que escolheu essa abordagem."
+          },
+          "classTools": {
+            "label": "Usa o que foi visto em aula",
+            "description": "A solução usa as estruturas vistas na unidade em vez de atalhos de bibliotecas."
+          },
+          "comments": {
+            "label": "Comentários úteis",
+            "description": "Os comentários explicam o porquê das partes difíceis e não repetem o que cada linha faz."
+          }
+        },
+        "descriptionHint": "Escreva como você diria ao aluno. Ele vê na devolutiva.",
+        "approveNote": "Depois de salvar, você revisa o prompt completo e o aprova. Até lá a IA não corrige este critério.",
+        "submit": "Adicionar critério"
+      },
+      "summary": {
+        "title": "Resumo",
+        "menu": "Templates",
+        "passHint": "Nota mínima, de 0 a 100",
+        "split": "Como a nota é dividida",
+        "autoBalance": "Manter o total em 100%",
+        "autoBalanceHint": "Ao mover um peso, os demais se ajustam sozinhos.",
+        "nothingToSplit": "Ainda não há nada para dividir.",
+        "beforeSave": "Antes de salvar",
+        "fixFirst": "Corrija o que está marcado para poder salvar.",
+        "simulate": "Testar com um aluno de exemplo",
+        "advanced": "Mostrar opções avançadas",
+        "advancedHint": "Prioridade de cada avaliação.",
+        "recalculate": "Recalcular notas de tentativas anteriores",
+        "recalculateHint": "Recalcula as notas já publicadas com a versão em uso. Não executa o código nem a IA de novo, nem gera novas devolutivas.",
+        "checks": {
+          "what": "O que é avaliado",
+          "whatOne": "1 coisa para corrigir",
+          "whatMany": "{{ count }} coisas para corrigir",
+          "whatNone": "Escolha um ponto de partida",
+          "split": "Divisão",
+          "splitOk": "Soma exatamente 100%",
+          "splitOver": "Sobram {{ n }}%: o total passa de 100%",
+          "splitUnder": "Faltam {{ n }}% para chegar a 100%",
+          "data": "Dados",
+          "dataOk": "Tudo completo",
+          "dataOne": "1 dado para revisar",
+          "dataMany": "{{ count }} dados para revisar",
+          "prompt": "Prompt da IA",
+          "promptOk": "Aprovado",
+          "promptPending": "Falta aprovar {{ count }}",
+          "promptAfterSave": "Falta aprovar {{ count }}: é aprovado depois de salvar",
+          "splitNone": "Definida pelo ponto de partida",
+          "dataNone": "Nada para revisar ainda"
+        },
+        "firstRunSave": "Quando você escolher um ponto de partida, verá aqui o que acontece ao salvar.",
+        "noChanges": "Não há mudanças sem salvar: as novas tentativas são corrigidas com a versão em uso.",
+        "autoBalanceNote": "O total não soma 100%: ao mover um peso, os demais se reajustam para chegar a 100%. Você também pode usar «Ajustar para 100%»."
+      },
+      "promptDrawer": {
+        "subtitle": "Isto é exatamente o que a IA recebe. Ao aprová-lo, esta versão é aprovada.",
+        "empty": "O plano não tem critérios para a IA."
       }
     }
   },
@@ -35581,25 +35748,11 @@
       "thresholdAtLeast": "Aprova com {{ value }} ou mais.",
       "thresholdOver": "Aprova com mais de {{ value }}.",
       "timeLimitActionHint": "Defina o limite de tempo para escolher o que fazer quando ele terminar.",
-      "aiCeilingLabel": "Teto de IA na avaliação (obrigatório)",
-      "aiCeilingRequired": "Escolha até onde a IA pode ajudar em uma avaliação deste desafio.",
+      "aiCeilingLabel": "Nível máximo de IA em um exame",
       "aiCeiling": {
-        "NONE": {
-          "label": "Sem IA",
-          "description": "Em uma avaliação o aluno trabalha sem nenhuma ajuda de IA."
-        },
-        "SOCRATIC_TUTOR": {
-          "label": "Tutor socrático",
-          "description": "Apenas o tutor com perguntas e dicas, sem código resolvido."
-        },
-        "ASSISTED": {
-          "label": "Assistido",
-          "description": "Um assistente que responde dúvidas e mostra código, sem editar arquivos."
-        },
-        "AGENT": {
-          "label": "Agente",
-          "description": "Permite o modo agente, que também edita arquivos, se o nó o habilitar."
-        }
+        "SOCRATIC_TUTOR": "Tutor socrático",
+        "ASSISTED": "Assistido",
+        "AGENT": "Agêntico"
       }
     },
     "ui": {

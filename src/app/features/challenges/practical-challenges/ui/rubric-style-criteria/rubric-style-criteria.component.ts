@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { GenericCallout, GenericCheckbox, GenericCodeBlock } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
+import { CodeVerdictComponent } from '../../../../../shared/ui/code-verdict/code-verdict.component';
 
 import {
   RUBRIC_COMMON_STYLE_CHECKS,
@@ -28,12 +29,19 @@ interface StyleGroup {
  */
 @Component({
   selector: 'app-rubric-style-criteria',
-  imports: [GenericCallout, GenericCheckbox, GenericCodeBlock, TPipe],
+  imports: [CodeVerdictComponent, GenericCallout, GenericCheckbox, GenericCodeBlock, TPipe],
   templateUrl: './rubric-style-criteria.component.html',
   styleUrl: './rubric-style-criteria.component.css',
+  host: { '[class.wide]': "layout() === 'wide'" },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RubricStyleCriteriaComponent {
+  /**
+   * `wide` is for a host that gives the list the full width of its row: the criteria flow in a
+   * responsive grid and each example pair stays side by side while it fits. The default keeps the
+   * single column of the drawer and the legacy editor.
+   */
+  readonly layout = input<'default' | 'wide'>('default');
   /** Criteria that are active. */
   readonly selected = input.required<readonly RubricStyleCheck[]>();
   readonly available = input<readonly RubricStyleCheck[]>(RUBRIC_STYLE_CHECKS);

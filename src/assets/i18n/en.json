@@ -4022,8 +4022,7 @@
       "retries": "You can allow up to {{ max }} attempts that do not consume lives.",
       "xp": "Today, passing gives {{ easy }} points on Easy, {{ medium }} on Medium and {{ hard }} on Hard.",
       "quality": "Today in Backoffice (PAR-04): variation of up to {{ percent }} %.",
-      "ai": "Today in Backoffice (PAR-05): bonus or penalty of {{ percent }} %.",
-      "llm": "Today in Backoffice (PAR-02), XP by complexity: low {{ low }} · medium {{ medium }} · high {{ high }}."
+      "ai": "Today in Backoffice (PAR-05): bonus or penalty of {{ percent }} %."
     },
     "retries": "How many attempts the student may take without consuming a life.\nWith 0, no attempt without consuming a life.",
     "approvalThreshold": "Score the student has to exceed to pass, from 0 to 100.\nFor example, with 60 they pass from 61: exactly 60 is not enough.",
@@ -4046,8 +4045,8 @@
     "itemsAllowed": "Allows students to use inventory items (such as failure shields or point boosters) while solving the challenge.\nIf turned off, students cannot reserve any helper items for this challenge.",
     "allowedItemEffects": "What it does: limits which item effects apply: Shield (absorbs a failure), XP booster (×1.5) and Coin booster (×2). When: allow only those that do not distort the assessment. Watch out: with none ticked, ALL are allowed.",
     "maxItemsPerAttempt": "What it does: how many items a student may reserve per attempt (0 to 3). When: to bound the impact of items. Empty = no cap of its own. Watch out: 0 amounts to not allowing items.",
-    "llmAllowed": "What it does: lets the challenge have a variant generated with a language model (LLM). When: for adapted practice. Watch out: the variant depends on the AI service and its experience is computed by complexity.",
-    "assessmentAiCeiling": "What it does: sets how far the AI may help only when this challenge is taken as an exam: No AI, Socratic tutor, Assisted or Agent. Outside an exam it has no effect. When: whenever the challenge allows AI; it is required and has no default. Watch out: it is not the AI mode of the node. The Tutor or Agent mode (and its level) is chosen on the roadmap node; the ceiling caps it in an exam, never raises it.",
+    "llmAllowed": "Tutor: the AI accompanies the student during the attempt. Off, there is no AI anywhere: neither in practice nor in an exam.\nMaximum AI level in an exam: in practice the node decides (without its own level, it is Socratic tutor); in an exam the lower of the node's level and this one applies.\nSocratic tutor: only questions and hints, never solved code.\nAssisted: answers questions and shows code, without touching files.\nAgentic: also edits the student's files, only if the node enables it.\nEvaluator: the AI builds the assisted correction plan of the practical.",
+    "llmAllowedNode": "Tutor: the AI accompanies the student during the attempt. Off, there is no AI in this node.\nEvaluator: the AI builds the assisted correction plan of the practical.\nThe maximum AI level in an exam is set in the challenge rules, not in the node.",
     "resultsVisibility": "What it does: students see their score and verdict as soon as the attempt is corrected (On correction). When: always; it is the only option the engine accepts. Watch out: a challenge saved with “After the due date” shows a notice and switches to “On correction” on the next save."
   },
   "challengeSettings": {
@@ -28816,7 +28815,9 @@
     "summary": {
       "title": "How the grade is split",
       "total": "Adds up to 100%",
-      "barLabel": "Split of the grade between the areas"
+      "barLabel": "Split of the grade between the areas",
+      "segment": "{{ name }} · {{ value }} %",
+      "percent": "{{ value }} %"
     },
     "criteria": {
       "title": "Custom criteria",
@@ -28917,7 +28918,8 @@
           "title": "Manage my templates",
           "delete": "Delete template {{ name }}",
           "deleteTitle": "Delete the template \"{{ name }}\"?",
-          "deleteMessage": "It is removed from your list and you will no longer be able to use it in other challenges. This cannot be undone. The plan you are editing does not change."
+          "deleteMessage": "It is removed from your list and you will no longer be able to use it in other challenges. This cannot be undone. The plan you are editing does not change.",
+          "subtitle": "Your templates for this language. They are private."
         },
         "dialog": {
           "title": "Save as template",
@@ -28954,7 +28956,7 @@
       "publish": {
         "title": "What happens when you save",
         "activates": "It activates right away: new attempts will use this plan.",
-        "waits": "It stays as a candidate and does not activate until you approve the prompt of: {{ items }}. After saving you can review and approve them here."
+        "waits": "It stays as a candidate until you approve the prompt of: {{ items }} (if that same content was already approved in another version of this challenge, it goes live on save). Meanwhile, new attempts keep the version in use."
       },
       "saved": {
         "active": "Plan saved and activated",
@@ -28971,7 +28973,9 @@
           "ai": "AI criterion"
         },
         "add": "Add",
+        "addNamed": "Add {{ name }}",
         "alreadyAdded": "Already in the plan",
+        "removeNamed": "Remove {{ name }} from the plan",
         "notApplicable": "This language does not evaluate this dimension",
         "noCatalog": "There are no catalog criteria for this language.",
         "full": "The plan reached its maximum number of evaluations.",
@@ -29025,7 +29029,7 @@
         "approveAfterSave": "Save the changes to be able to approve this prompt.",
         "notStored": "The server did not store your prompt text: it does not support your own rules yet. Your changes are still here, unsaved.",
         "confirmTitle": "Approve the prompt for good",
-        "confirmBody": "New attempts will be graded with this prompt once the rubric is calibrated and active. If you edit it later, you will have to approve it again.",
+        "confirmBody": "New attempts will be graded with this prompt as soon as the saved version of the plan is active. If you change the criterion or the rules, you will have to approve it again.",
         "confirmYes": "Approve",
         "confirmNo": "Keep reviewing",
         "approvedToast": "Prompt approved",
@@ -29081,10 +29085,10 @@
         "intro": "Move the scores to see how minimums and the passing threshold affect the result. This simulation does not change the plan.",
         "draftOnly": "Does not save changes",
         "limit": "You can try up to 20 cases. No code is run and no AI model is called.",
-        "exampleStudent": "Example student",
-        "scenarioHigh": "Strong result",
-        "scenarioBorderline": "On the edge",
-        "scenarioLow": "Needs work",
+        "exampleStudent": "Student performance",
+        "scenarioHigh": "High",
+        "scenarioBorderline": "Near the minimum",
+        "scenarioLow": "Low",
         "reset": "Reset",
         "casesLabel": "Cases",
         "caseHint": "Change the scores to see how each evaluation affects the result.",
@@ -29126,7 +29130,6 @@
         "minimumShort": "minimum",
         "state": "State",
         "noXp": "XP is not calculated in this simulation.",
-        "xpTitle": "Challenge XP",
         "weightedResult": "Weighted grade",
         "verdict": "Verdict",
         "score": "Score",
@@ -29147,6 +29150,170 @@
         "fixPlanFirst": "Fix the plan issues before starting the simulation.",
         "scorePrecision": "Scores may have up to 12 decimal places.",
         "scoreHint": "Up to 12 decimals; AI criteria require a whole number."
+      },
+      "heading": {
+        "title": "How is this challenge graded?",
+        "help": "Choose what is checked in each submission and how much it is worth. The grade goes from 0 to 100: the summary on the right shows how it is split and whether the plan is ready to save.",
+        "helpFirstRun": "Start from a ready-made level. Then you can change everything: what is checked, how much it is worth and how strict it is.",
+        "active": "In use: version {{ version }}",
+        "noActive": "Not used by any attempt yet"
+      },
+      "start": {
+        "label": "Starting point: {{ name }}",
+        "custom": "You changed the level you started from. You can save it as a template to reuse it.",
+        "change": "Change",
+        "dialogTitle": "Change the starting point",
+        "dialogSubtitle": "It replaces what the plan has now. If you do not save, you can discard it.",
+        "levels": "Levels",
+        "mine": "My templates",
+        "useLevel": "Use this level",
+        "useTemplate": "Use",
+        "noTemplates": "You have no templates for this language yet.",
+        "savedName": "the saved plan",
+        "savedText": "This is the plan this challenge uses. Change it below or choose another starting point with «Change».",
+        "blankName": "Correctness only",
+        "blankText": "You started with Correctness only. Add checks below or choose a level with «Change».",
+        "customFrom": "You started from «{{ name }}» and changed it. You can save it as a template to reuse it.",
+        "customEdited": "You changed the saved plan. You can save it as a template to reuse it.",
+        "savedAsTemplate": "You saved this plan as the template «{{ name }}». You can use it in other challenges of the same language."
+      },
+      "firstRun": {
+        "title": "Choose a starting point",
+        "noLevels": "There are no ready-made levels for this language.",
+        "templates": "Use one of my templates",
+        "blank": "Start with Correctness only",
+        "templatesHint": "Templates are your saved plans from other challenges in the same language.",
+        "tag": "Correctness {{ weight }} % · {{ count }} criteria",
+        "tagOne": "Correctness {{ weight }} % · {{ count }} criterion"
+      },
+      "groups": {
+        "system": "Graded by the system",
+        "ai": "Graded by the AI",
+        "aiHelp": "Before it is used, you review and approve what it receives.",
+        "optional": "Optional",
+        "sum": "{{ count }} · {{ weight }} % of the grade"
+      },
+      "quality": {
+        "title": "Code quality",
+        "count": "{{ count }} checks",
+        "note": "The {{ weight }} % is shared among these checks. You can change how much each one is worth or how strict it is.",
+        "moreNames": "{{ names }} and {{ count }} more"
+      },
+      "row": {
+        "weightOf": "Weight of {{ name }}",
+        "expand": "Adjust {{ name }}",
+        "collapse": "Hide the settings of {{ name }}",
+        "aiLabel": "Name the student sees",
+        "aiDescription": "What is expected",
+        "aiDescriptionHint": "Write it as you would tell the student: they see it in their feedback. If you change it, the prompt has to be approved again.",
+        "aiEmpty": "Write what the AI has to look at.",
+        "exampleBad": "Does not comply",
+        "exampleBadLabel": "Example that does not comply",
+        "exampleGood": "Complies",
+        "exampleGoodLabel": "Example that complies",
+        "strictness": "How strict",
+        "noParams": "This check has nothing to adjust: it applies as it is.",
+        "required": "Is it required?",
+        "requireMinimum": "Require a minimum to pass",
+        "minimumOff": "If you turn it on, an attempt below the minimum does not pass.",
+        "minimumOn": "If it does not reach {{ value }} %, the attempt does not pass even if the grade is enough.",
+        "advanced": "Advanced",
+        "promptNote": {
+          "approved": "The AI will use the prompt you approved.",
+          "pending": "Until you approve it, this criterion is not used.",
+          "draft": "After saving, you review the prompt and approve it. Until then this criterion is not used."
+        },
+        "promptBadge": {
+          "approved": "Prompt approved",
+          "pending": "Prompt to approve",
+          "draft": "Prompt not saved"
+        },
+        "viewPrompt": "View prompt",
+        "reviewPrompt": "Review and approve",
+        "remove": "Remove",
+        "removeBalanced": "This evaluation leaves the plan, what you wrote in it is lost and its weight is shared among the others."
+      },
+      "addSystem": {
+        "title": "Add an automatic check",
+        "subtitle": "The system measures it with fixed rules. Then you set how much it is worth.",
+        "independent": {
+          "title": "Independent evaluations",
+          "hint": "Each one counts on its own and has its own weight",
+          "count": "{{ count }} evaluations",
+          "countOne": "1 evaluation"
+        },
+        "composite": {
+          "title": "Composite evaluation",
+          "hint": "A single evaluation made of several reviews. You choose which ones make it up and it has one weight",
+          "count": "1 evaluation · {{ count }} reviews",
+          "countOne": "1 evaluation · 1 review"
+        },
+        "done": "Done"
+      },
+      "addAi": {
+        "title": "Add a criterion for the AI",
+        "subtitle": "The AI reads the code and scores it from 0 to 100 against what you write here.",
+        "ideasTitle": "Ideas to start with",
+        "ideas": {
+          "explains": {
+            "label": "Explains the solution",
+            "description": "The README explains in the student’s own words how they solved the problem and why they chose that approach."
+          },
+          "classTools": {
+            "label": "Uses what was seen in class",
+            "description": "The solution uses the structures seen in the unit instead of library shortcuts."
+          },
+          "comments": {
+            "label": "Useful comments",
+            "description": "The comments explain the why of the hard parts and do not repeat what each line does."
+          }
+        },
+        "descriptionHint": "Write it as you would tell the student. They see it in their feedback.",
+        "approveNote": "After saving, you review the whole prompt and approve it. Until then the AI does not grade this criterion.",
+        "submit": "Add criterion"
+      },
+      "summary": {
+        "title": "Summary",
+        "menu": "Templates",
+        "passHint": "Lowest grade, from 0 to 100",
+        "split": "How the grade is split",
+        "autoBalance": "Keep the total at 100 %",
+        "autoBalanceHint": "When you move a weight, the others adjust by themselves.",
+        "nothingToSplit": "There is nothing to split yet.",
+        "beforeSave": "Before saving",
+        "fixFirst": "Fix what is marked to be able to save.",
+        "simulate": "Try it with a sample student",
+        "advanced": "Show advanced options",
+        "advancedHint": "Priority of each evaluation.",
+        "recalculate": "Recalculate grades of earlier attempts",
+        "recalculateHint": "Recalculates the published grades with the version in use. It does not run the code or the AI again, nor create new feedback.",
+        "checks": {
+          "what": "What is checked",
+          "whatOne": "1 thing to grade",
+          "whatMany": "{{ count }} things to grade",
+          "whatNone": "Choose a starting point",
+          "split": "Split",
+          "splitOk": "Adds up to exactly 100 %",
+          "splitOver": "{{ n }} % over 100 %",
+          "splitUnder": "{{ n }} % missing to reach 100 %",
+          "data": "Data",
+          "dataOk": "All complete",
+          "dataOne": "1 item to review",
+          "dataMany": "{{ count }} items to review",
+          "prompt": "AI prompt",
+          "promptOk": "Approved",
+          "promptPending": "{{ count }} to approve",
+          "promptAfterSave": "{{ count }} to approve: it is approved after saving",
+          "splitNone": "Set by the starting point",
+          "dataNone": "Nothing to review yet"
+        },
+        "firstRunSave": "Once you choose a starting point you will see here what saving does.",
+        "noChanges": "No unsaved changes: new attempts are graded with the version in use.",
+        "autoBalanceNote": "The total is not 100 %: when you move a weight, the others adjust to reach 100 %. You can also use «Adjust to 100 %»."
+      },
+      "promptDrawer": {
+        "subtitle": "This is exactly what the AI receives. Approving it approves this version.",
+        "empty": "The plan has no criteria for the AI."
       }
     }
   },
@@ -35418,25 +35585,11 @@
       "aiEditLocked": "AI use cannot be changed when editing.",
       "aiTutor": "Tutor",
       "aiEvaluator": "Evaluator",
-      "aiCeilingLabel": "AI ceiling in exams (required)",
-      "aiCeilingRequired": "Choose how far the AI may help in an exam of this challenge.",
+      "aiCeilingLabel": "Maximum AI level in an exam",
       "aiCeiling": {
-        "NONE": {
-          "label": "No AI",
-          "description": "In an exam the student works without any AI help."
-        },
-        "SOCRATIC_TUTOR": {
-          "label": "Socratic tutor",
-          "description": "Only the tutor with questions and hints, no solved code."
-        },
-        "ASSISTED": {
-          "label": "Assisted",
-          "description": "An assistant that answers questions and shows code, without editing files."
-        },
-        "AGENT": {
-          "label": "Agent",
-          "description": "Allows the agent mode, which also edits files, if the node enables it."
-        }
+        "SOCRATIC_TUTOR": "Socratic tutor",
+        "ASSISTED": "Assisted",
+        "AGENT": "Agentic"
       },
       "aiEvaluatorReason": {
         "theoretical": "In theoretical challenges AI only suggests grading for open answers.",
