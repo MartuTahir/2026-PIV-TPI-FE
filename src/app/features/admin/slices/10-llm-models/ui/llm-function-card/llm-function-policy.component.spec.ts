@@ -164,7 +164,7 @@ describe('LlmFunctionPolicyComponent', () => {
     expect(host.querySelector('generic-disclosure')).toBeNull();
     expect(text(host)).not.toContain('Avanzado');
     expect(host.querySelector('.hold-row')).not.toBeNull();
-    expect(text(host)).toContain('Esperar');
+    expect(text(host)).toContain('Si no hay IA para corregir, esperar');
     expect(text(host)).toContain('antes de pasar a corrección manual');
   });
 

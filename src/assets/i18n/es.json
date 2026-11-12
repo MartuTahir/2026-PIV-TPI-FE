@@ -15077,7 +15077,7 @@
         },
         "hold": {
           "label": "Horas de espera antes de pasar a corrección manual",
-          "before": "Esperar",
+          "before": "Si no hay IA para corregir, esperar",
           "after": "antes de pasar a corrección manual",
           "invalid": "Ingresá un número entero de horas, mayor a cero."
         },
