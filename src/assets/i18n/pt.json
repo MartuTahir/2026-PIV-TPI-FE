@@ -9690,9 +9690,18 @@
       "emptyPeople": "Não há pessoas neste curso.",
       "selectedSingular": "{{ count }} selecionada",
       "selectedPlural": "{{ count }} selecionadas",
+      "tooMany": {
+        "title": "São pessoas demais",
+        "body": "Você escolheu {{ count }} pessoas e uma difusão alcança {{ max }} no máximo. Tire {{ extra }} para poder enviar."
+      },
       "errors": {
         "title": "A mensagem não foi enviada",
         "validation": "Revise o nome, a mensagem e as pessoas escolhidas.",
+        "recipientsInvalid": "Alguma das pessoas escolhidas não está mais em um curso seu que continue ativo. Reabra a lista e escolha de novo.",
+        "recipientsCount": "Escolha entre 1 e {{ max }} pessoas para a difusão.",
+        "nameInvalid": "Revise o nome: é obrigatório e tem até {{ max }} caracteres.",
+        "bodyInvalid": "Revise a mensagem: é obrigatória e tem até {{ max }} caracteres.",
+        "inProgress": "Sua difusão já está sendo enviada. Aguarde alguns segundos e toque em Enviar de novo: ela não é enviada duas vezes.",
         "forbidden": "Somente quem criou a difusão pode continuar escrevendo nela. Crie uma nova difusão para este público.",
         "notFound": "Esta difusão não existe mais. Crie uma nova para continuar escrevendo.",
         "conflict": "A difusão mudou enquanto você a enviava. Abra-a novamente e tente de novo.",

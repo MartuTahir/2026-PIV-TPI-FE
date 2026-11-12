@@ -6,7 +6,7 @@ import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GenericPagination } from '@2026-p4-fe/ui';
+import { GenericInput, GenericPagination, GenericTextarea } from '@2026-p4-fe/ui';
 
 try {
   TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
@@ -1368,6 +1368,41 @@ describe('ChatPanelPageComponent', () => {
     const screen = (): string => find('.difusion-board').textContent;
     const error = (status: number): Observable<never> =>
       throwError(() => new HttpErrorResponse({ status }));
+    /** A refusal as the interceptor delivers it: the contract code and the fields it names. */
+    const problem = (
+      status: number,
+      code: string | null,
+      fields: readonly string[] = [],
+    ): Observable<never> =>
+      throwError(
+        () =>
+          new ApiError(
+            {
+              type: 'about:blank',
+              title: 'Error',
+              status,
+              detail: '',
+              instance: '',
+              requestId: 'r-1',
+              ...(code ? { code } : {}),
+              errors: fields.map(field => ({
+                field,
+                code: 'VALIDATION_INVALID_VALUE',
+                params: {},
+              })),
+            },
+            null,
+          ),
+      );
+    const openScreen = (): void => {
+      professor = TestBed.createComponent(ChatPanelPageComponent);
+      state.open();
+      professor.detectChanges();
+      (professor.nativeElement as HTMLElement)
+        .querySelector<HTMLButtonElement>('button.panel-difusion')!
+        .click();
+      detect();
+    };
 
     beforeEach(() => {
       data.courses.set([...COURSES, { id: 'c3', name: 'Química', unread: 0 }]);
@@ -1388,13 +1423,7 @@ describe('ChatPanelPageComponent', () => {
         appendBroadcastMessage,
         deleteBroadcast,
       });
-      professor = TestBed.createComponent(ChatPanelPageComponent);
-      state.open();
-      professor.detectChanges();
-      (professor.nativeElement as HTMLElement)
-        .querySelector<HTMLButtonElement>('button.panel-difusion')!
-        .click();
-      detect();
+      openScreen();
     });
 
     describe('the people list', () => {
@@ -1670,6 +1699,115 @@ describe('ChatPanelPageComponent', () => {
 
         expect(page().difusionError()).toBeNull();
         expect(screen()).not.toContain('No pudimos enviar el mensaje de la difusión.');
+      });
+
+      it('tells a double click that the first send is still going, not that the campaign changed', () => {
+        createBroadcast.mockReturnValue(problem(409, 'NOTIFICATIONS_CHAT_SEND_IN_PROGRESS'));
+        fill('Aviso de parcial', 'Mañana hay parcial');
+        selectAll();
+
+        send();
+
+        expect(screen()).toContain('Tu difusión ya se está enviando.');
+        expect(screen()).not.toContain('La difusión cambió mientras la enviabas.');
+      });
+
+      it('keeps the key of a send that is still going, so the retry gets its stored result', () => {
+        createBroadcast
+          .mockReturnValueOnce(problem(409, 'NOTIFICATIONS_CHAT_SEND_IN_PROGRESS'))
+          .mockReturnValueOnce(of(created(3)));
+        fill('Aviso de parcial', 'Mañana hay parcial');
+        selectAll();
+
+        send();
+        send();
+
+        expect(createBroadcast.mock.calls[1][1]).toBe(createBroadcast.mock.calls[0][1]);
+        expect(toast.success).toHaveBeenCalledWith('Enviaste el mensaje a 3 personas');
+      });
+
+      it('keeps the text of the conflict of a campaign that changed for any other 409', () => {
+        createBroadcast.mockReturnValue(problem(409, 'NOTIFICATIONS_CHAT_COURSE_ARCHIVED'));
+        fill('Aviso de parcial', 'Mañana hay parcial');
+        selectAll();
+
+        send();
+
+        expect(screen()).toContain('La difusión cambió mientras la enviabas.');
+      });
+
+      it.each([
+        [['recipients.user_id'], 'ya no está en un curso tuyo que siga activo'],
+        [['recipients.course_id'], 'ya no está en un curso tuyo que siga activo'],
+        [['recipients'], 'Elegí entre 1 y 500 personas'],
+        [['name'], 'es obligatorio y llega hasta 120 caracteres'],
+        [['body'], 'es obligatorio y llega hasta 2000 caracteres'],
+        [['something.else'], 'Revisá el nombre, el mensaje y las personas elegidas.'],
+        [[], 'Revisá el nombre, el mensaje y las personas elegidas.'],
+      ])('names what a 400 on %j asks the sender to fix', (fields, words) => {
+        createBroadcast.mockReturnValue(problem(400, 'VALIDATION_ERROR', fields));
+        fill('Aviso de parcial', 'Mañana hay parcial');
+        selectAll();
+
+        send();
+
+        expect(screen()).toContain(words);
+        expect(page().difusionDraft()).toBe('Mañana hay parcial');
+      });
+    });
+
+    describe('the limits of the server', () => {
+      const EVERYBODY = Array.from({ length: 501 }, (_, index) =>
+        person(`u${index}`, `Persona ${index}`, 'c1', 'MAT'),
+      );
+      const instanceOf = <T>(selector: string): T =>
+        professor.debugElement.query(By.css(selector)).componentInstance as T;
+
+      beforeEach(() => {
+        professor.destroy();
+        data.allPeople.mockReturnValue(EVERYBODY);
+        openScreen();
+      });
+
+      it('does not let 501 people be sent and says how many to take out', () => {
+        fill('Aviso general', 'Hola a todos');
+        selectAll();
+
+        expect(sendButton().disabled).toBe(true);
+        expect(screen()).toContain('Elegiste 501 personas');
+        expect(screen()).toContain('Sacá 1 para poder enviar.');
+      });
+
+      it('sends nothing from the keyboard either while over the limit', () => {
+        fill('Aviso general', 'Hola a todos');
+        selectAll();
+
+        emit(
+          '.difusion-compose generic-textarea',
+          'keydown',
+          new KeyboardEvent('keydown', { key: 'Enter' }),
+        );
+
+        expect(createBroadcast).not.toHaveBeenCalled();
+      });
+
+      it('lets exactly 500 people be sent and drops the warning', () => {
+        fill('Aviso general', 'Hola a todos');
+        selectAll();
+
+        clickPerson('Persona 0');
+
+        expect(sendButton().disabled).toBe(false);
+        expect(screen()).not.toContain('Elegiste');
+        send();
+        expect((recipientsSent() as unknown[]).length).toBe(500);
+      });
+
+      it('stops the name at 120 characters and the text at 2000, as the server counts them', () => {
+        expect(instanceOf<GenericInput>('.difusion-name-field').maxlength()).toBe(120);
+        expect(instanceOf<GenericTextarea>('.difusion-compose generic-textarea').maxLength()).toBe(
+          2000,
+        );
       });
     });
 

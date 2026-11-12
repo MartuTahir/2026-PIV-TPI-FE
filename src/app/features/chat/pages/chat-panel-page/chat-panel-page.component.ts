@@ -50,6 +50,12 @@ import {
 } from '../../data-access/chat-difusion-history.service';
 import { ChatPanelDataService } from '../../data-access/chat-panel-data.service';
 import { BROADCAST_MESSAGES_PAGE_SIZE, ChatService } from '../../data-access/chat.service';
+import { difusionErrorText } from '../../data-access/chat-difusion-errors';
+import {
+  DIFUSION_MAX_BODY_LENGTH,
+  DIFUSION_MAX_NAME_LENGTH,
+  DIFUSION_MAX_RECIPIENTS,
+} from '../../data-access/chat-difusion.limits';
 import {
   DifusionPerson,
   difusionTargets,
@@ -1063,10 +1069,22 @@ export class ChatPanelPageComponent {
     () => this.difusionThread()?.recipients.length ?? this.selectedDifusionRecipients().length,
   );
 
+  /** Limits the server holds a campaign to, shown on the fields and in the warning. */
+  readonly difusionMaxRecipients = DIFUSION_MAX_RECIPIENTS;
+  readonly difusionNameMaxLength = DIFUSION_MAX_NAME_LENGTH;
+  readonly difusionBodyMaxLength = DIFUSION_MAX_BODY_LENGTH;
+
+  /** How many people have to come out of the list for the campaign to fit; zero when it fits. */
+  readonly difusionExtraRecipients = computed(() =>
+    Math.max(0, this.difusionRecipientCount() - DIFUSION_MAX_RECIPIENTS),
+  );
+
   readonly canSendDifusionMessage = computed(
     () =>
       this.difusionDraft().trim().length > 0 &&
       this.difusionRecipientCount() > 0 &&
+      // The server refuses a campaign of more people than it takes: say so before, not after.
+      this.difusionExtraRecipients() === 0 &&
       !this.difusionSending() &&
       !this.difusionThreadLoading() &&
       // A campaign that failed to open may leave the previous audience checked.
@@ -1288,12 +1306,8 @@ export class ChatPanelPageComponent {
 
   /** Why a diffusion message was not sent, in words the sender can act on. */
   private difusionErrorText(error: unknown): string {
-    const status = httpStatusOf(error);
-    if (status === 400 || status === 422) return this.i18n.t('chat.difusion.errors.validation');
-    if (status === 403) return this.i18n.t('chat.difusion.errors.forbidden');
-    if (status === 404) return this.i18n.t('chat.difusion.errors.notFound');
-    if (status === 409) return this.i18n.t('chat.difusion.errors.conflict');
-    return this.i18n.t('chat.difusion.sendFailed');
+    const text = difusionErrorText(error);
+    return this.i18n.t(text.key, text.params);
   }
 
   selectExpandedTab(value: string): void {

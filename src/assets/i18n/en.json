@@ -9690,9 +9690,18 @@
       "emptyPeople": "No people in this course.",
       "selectedSingular": "{{ count }} selected",
       "selectedPlural": "{{ count }} selected",
+      "tooMany": {
+        "title": "Too many people",
+        "body": "You chose {{ count }} people and a broadcast reaches {{ max }} at most. Remove {{ extra }} to send."
+      },
       "errors": {
         "title": "The message was not sent",
         "validation": "Check the name, the message and the people you chose.",
+        "recipientsInvalid": "Some of the people you chose are no longer in one of your courses that is still active. Reopen the list and choose again.",
+        "recipientsCount": "Choose between 1 and {{ max }} people for the broadcast.",
+        "nameInvalid": "Check the name: it is required and up to {{ max }} characters.",
+        "bodyInvalid": "Check the message: it is required and up to {{ max }} characters.",
+        "inProgress": "Your broadcast is already being sent. Wait a few seconds and press Send again: it is not sent twice.",
         "forbidden": "Only the person who created the broadcast can keep writing to it. Create a new broadcast for this audience.",
         "notFound": "This broadcast no longer exists. Create a new one to keep writing.",
         "conflict": "The broadcast changed while you were sending. Open it again and try once more.",

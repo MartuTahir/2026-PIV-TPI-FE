@@ -473,6 +473,7 @@
                 [label]="'chat.difusion.namePlaceholder' | t"
                 [placeholder]="'chat.difusion.namePlaceholder' | t"
                 [ariaLabel]="'chat.difusion.namePlaceholder' | t"
+                [maxlength]="difusionNameMaxLength"
                 [value]="difusionName()"
                 (valueChange)="difusionName.set($event)"
               />
@@ -487,6 +488,7 @@
                 label=""
                 [placeholder]="'chat.difusion.draftPlaceholder' | t"
                 [rows]="6"
+                [maxLength]="difusionBodyMaxLength"
                 [value]="difusionDraft()"
                 (valueChange)="difusionDraft.set($event)"
                 (keydown)="onDifusionDraftKeydown($event)"
@@ -506,6 +508,21 @@
                 {{ (difusionSending() ? 'chat.difusion.sending' : 'chat.difusion.send') | t }}
               </button>
             </footer>
+            @if (difusionExtraRecipients() > 0) {
+              <generic-callout tone="warning" [title]="'chat.difusion.tooMany.title' | t">
+                <p>
+                  {{
+                    'chat.difusion.tooMany.body'
+                      | t
+                        : {
+                            count: difusionRecipientCount(),
+                            max: difusionMaxRecipients,
+                            extra: difusionExtraRecipients(),
+                          }
+                  }}
+                </p>
+              </generic-callout>
+            }
             @if (difusionError(); as message) {
               <generic-callout tone="danger" [title]="'chat.difusion.errors.title' | t">
                 <p>{{ message }}</p>
