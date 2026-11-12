@@ -31717,7 +31717,6 @@
     },
     "target": {
       "label": "Destino de execução",
-      "summaryDefault": "Padrão: {{ name }}",
       "kind": {
         "JENKINS": "Jenkins",
         "GITHUB_ACTIONS": "GitHub Actions"
