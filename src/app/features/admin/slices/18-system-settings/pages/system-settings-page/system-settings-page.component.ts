@@ -163,6 +163,15 @@ const FIELD_LABEL_KEYS: Record<keyof SystemSettingsDraft, string> = {
   institutionalDomain: 'admin.settings.fields.institutionalDomain.label',
   viewMode: 'admin.settings.fields.viewMode.label',
   pageSize: 'admin.settings.fields.pageSize.label',
+  defaultChartType: 'admin.settings.fields.defaultChartType.label',
+};
+
+/** Translation key of each default chart type option (SYS-09). */
+const CHART_TYPE_OPTION_KEYS: Record<string, string> = {
+  donut: 'admin.settings.fields.defaultChartType.options.donut',
+  bar: 'admin.settings.fields.defaultChartType.options.bar',
+  'bar-horizontal': 'admin.settings.fields.defaultChartType.options.barHorizontal',
+  table: 'admin.settings.fields.defaultChartType.options.table',
 };
 
 /** Locale of the date previews: month and am/pm names follow the drafted language. */
@@ -437,6 +446,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     'formats',
     'reports',
     'viewMode',
+    'visualization',
   ]);
 
   /** Help of the screen, beside its heading; the groups' helps live in the form. */
@@ -817,6 +827,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
         trustedDevicesDraft === null ? null : parseTrustedDevices(trustedDevicesDraft),
       viewMode: this.i18n.t('admin.settings.viewMode.' + draft.viewMode),
       pageSize: this.i18n.t('admin.settings.preview.pageSizeValue', { size: draft.pageSize }),
+      defaultChartType: this.chartTypeLabel(draft.defaultChartType),
     };
   });
 
@@ -1485,6 +1496,11 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   private numberLocaleName(locale: string): string {
     const key = NUMBER_LOCALE_NAME_KEYS[locale];
     return key ? this.labelOr(`admin.settings.numberLocales.${key}`, locale) : locale;
+  }
+
+  private chartTypeLabel(value: string): string {
+    const key = CHART_TYPE_OPTION_KEYS[value];
+    return key ? this.labelOr(key, value) : value;
   }
 
   private labelOr(key: string, fallback: string): string {

@@ -359,7 +359,12 @@ describe('SystemSettingsPageComponent', () => {
       'trustedDevices',
       'region',
     ]);
-    expect(ids('.groups-wide > fieldset')).toEqual(['formats', 'reports', 'viewMode']);
+    expect(ids('.groups-wide > fieldset')).toEqual([
+      'formats',
+      'reports',
+      'viewMode',
+      'visualization',
+    ]);
     expect(element.querySelector('.summary .preview-brand-name')?.textContent).toContain(
       'Plataforma',
     );
@@ -505,6 +510,7 @@ describe('SystemSettingsPageComponent', () => {
       'es-AR',
       'cards',
       '10',
+      'donut',
     ]);
     expect(domainBadges().map(b => b.textContent?.trim())).toContain('institucion.edu');
     expect(domainInput().placeholder).toBe('ej. frc.utn.edu.ar, gmail.com');
@@ -1657,7 +1663,7 @@ describe('SystemSettingsPageComponent', () => {
 
       expect(element.querySelector('input[role="switch"]')).toBeNull();
       expect(group().textContent).toContain('No se pudo cargar esta opción.');
-      expect(selects().length).toBe(7);
+      expect(selects().length).toBe(8);
       expect(preview()).toContain('Vinculación de repositorios — ');
 
       button('Reintentar').click();
@@ -1953,8 +1959,8 @@ describe('SystemSettingsPageComponent', () => {
       expect(group().textContent).toContain(
         'No se pudo cargar el máximo de dispositivos de confianza.',
       );
-      // Language, time zone, date format, number locale, time cycle, view mode and page size: all still there.
-      expect(selects().length).toBe(7);
+      // Language, time zone, date format, number locale, time cycle, view mode, page size and chart type: all still there.
+      expect(selects().length).toBe(8);
       expect(summary()).toMatch(/Dispositivos de confianza\s*—/);
 
       button('Reintentar').click();
@@ -1983,6 +1989,7 @@ describe('SystemSettingsPageComponent', () => {
         'Ayuda: Formatos',
         'Ayuda: Período de los reportes',
         'Ayuda: Modo de visualización',
+        'Ayuda: Visualización',
       ]);
     });
 
@@ -2004,6 +2011,7 @@ describe('SystemSettingsPageComponent', () => {
         'formats',
         'reports',
         'viewMode',
+        'visualization',
       ]);
 
       for (const group of groups) {
@@ -2037,6 +2045,7 @@ describe('SystemSettingsPageComponent', () => {
       'formats',
       'reports',
       'viewMode',
+      'visualization',
     ];
     const toggle = (key: string): HTMLButtonElement =>
       element.querySelector<HTMLButtonElement>(
@@ -2052,7 +2061,16 @@ describe('SystemSettingsPageComponent', () => {
       const expanded = keys.map(key => toggle(key).getAttribute('aria-expanded'));
 
       // THEN
-      expect(expanded).toEqual(['true', 'false', 'false', 'false', 'false', 'false', 'false']);
+      expect(expanded).toEqual([
+        'true',
+        'false',
+        'false',
+        'false',
+        'false',
+        'false',
+        'false',
+        'false',
+      ]);
     });
 
     it('tells the default view mode and page size under its closed title', () => {
@@ -2379,6 +2397,55 @@ describe('SystemSettingsPageComponent', () => {
       // THEN
       expect(customInput()).toBeNull();
       expect(pageSizeSelect().value).toBe('10');
+      expect(element.textContent).toContain('No hay cambios sin guardar.');
+    });
+  });
+
+  describe('default chart type setting (SYS-09)', () => {
+    const chartTypeSelect = (): HTMLSelectElement => selects()[7];
+    const preview = (): string =>
+      (element.querySelector('.summary .preview')?.textContent ?? '').replace(/\s+/g, ' ');
+
+    it('displays the visualization group, options, and preview row', () => {
+      expect(chartTypeSelect().value).toBe('donut');
+      expect(
+        Array.from(chartTypeSelect().options).map(option => ({
+          value: option.value,
+          label: option.textContent?.trim(),
+        })),
+      ).toEqual([
+        { value: 'donut', label: 'Torta' },
+        { value: 'bar', label: 'Barras' },
+        { value: 'bar-horizontal', label: 'Horizontal' },
+        { value: 'table', label: 'Tabla accesible' },
+      ]);
+      expect(preview()).toMatch(/Tipo de gráfico por defecto\s*Torta/);
+    });
+
+    it('marks the form dirty when default chart type changes, updates preview, and saves SYS-09', async () => {
+      const update = vi.spyOn(settings, 'update');
+
+      choose(chartTypeSelect(), 'bar-horizontal');
+
+      expect(element.textContent).toContain('Sin guardar: Tipo de gráfico predeterminado.');
+      expect(preview()).toMatch(/Tipo de gráfico por defecto\s*Horizontal/);
+      expect(button('Guardar cambios').disabled).toBe(false);
+
+      await submit();
+
+      expect(update.mock.calls).toEqual([['SYS-09', 'bar-horizontal']]);
+      expect(toast.success).toHaveBeenCalled();
+      expect(button('Guardar cambios').disabled).toBe(true);
+    });
+
+    it('discards default chart type changes back to the saved setting', () => {
+      choose(chartTypeSelect(), 'bar');
+      expect(chartTypeSelect().value).toBe('bar');
+
+      discardChanges();
+
+      expect(chartTypeSelect().value).toBe('donut');
+      expect(preview()).toMatch(/Tipo de gráfico por defecto\s*Torta/);
       expect(element.textContent).toContain('No hay cambios sin guardar.');
     });
   });

@@ -159,6 +159,7 @@ export interface SystemSettingsDraft {
   institutionalDomain: string;
   viewMode: ViewMode;
   pageSize: number;
+  defaultChartType: string;
 }
 
 /**
@@ -194,6 +195,7 @@ export function toDraft(
     institutionalDomain: domains[0] ?? '',
     viewMode: viewMode ?? readDefaultViewMode(),
     pageSize: pageSize ?? readDefaultPageSize(),
+    defaultChartType: settings.defaultChartType,
   };
 }
 
@@ -565,6 +567,13 @@ export function changedSettings(
       value: draft.institutionalDomains.map(d => normalizeDomainString(d)),
     });
   }
+  if (draft.defaultChartType !== saved.defaultChartType) {
+    changes.push({
+      key: SYSTEM_SETTING_KEYS.defaultChartType,
+      field: 'defaultChartType',
+      value: draft.defaultChartType,
+    });
+  }
   return changes;
 }
 
@@ -591,6 +600,9 @@ export function dirtyFields(
   }
   if (!sameDomains(draft.institutionalDomains, saved.institutionalDomains)) {
     fields.push('institutionalDomains');
+  }
+  if (draft.defaultChartType !== savedDraft.defaultChartType) {
+    fields.push('defaultChartType');
   }
   return fields;
 }

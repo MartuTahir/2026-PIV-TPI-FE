@@ -759,6 +759,43 @@
           </div>
         </generic-disclosure>
       </fieldset>
+      <fieldset
+        class="group"
+        role="group"
+        data-settings-group="visualization"
+        [attr.aria-labelledby]="visualizationGroup.titleId"
+      >
+        <generic-disclosure
+          #visualizationGroup
+          icon="eye"
+          [title]="'admin.settings.groups.visualization' | t"
+          [summary]="summaries().visualization"
+          [(open)]="visualizationOpen"
+        >
+          <app-help-hint
+            disclosureBadges
+            [title]="'admin.settings.groups.visualization' | t"
+            [steps]="['admin.settings.groups.descriptions.visualization' | t]"
+          />
+          <div class="group-body">
+            <p class="group-description">
+              {{ 'admin.settings.groups.descriptions.visualization' | t }}
+            </p>
+
+            <div class="fields">
+              <generic-select
+                [label]="'admin.settings.fields.defaultChartType.label' | t"
+                [hint]="'admin.settings.fields.defaultChartType.hint' | t"
+                [error]="errors().defaultChartType ? (errors().defaultChartType! | t) : ''"
+                [options]="chartTypeOptions()"
+                [value]="draft().defaultChartType"
+                [disabled]="saving()"
+                (valueChange)="fieldChange.emit({ field: 'defaultChartType', value: $event })"
+              />
+            </div>
+          </div>
+        </generic-disclosure>
+      </fieldset>
     </div>
 
     <!-- Last in the DOM on purpose: the keyboard reaches the actions after every field, Formats and
@@ -908,6 +945,10 @@
               <div class="preview-row">
                 <dt>{{ 'admin.settings.preview.pageSize' | t }}</dt>
                 <dd>{{ preview().pageSize }}</dd>
+              </div>
+              <div class="preview-row">
+                <dt>{{ 'admin.settings.preview.defaultChartType' | t }}</dt>
+                <dd>{{ preview().defaultChartType }}</dd>
               </div>
               <div class="preview-row">
                 <dt>{{ 'admin.settings.preview.date' | t }}</dt>

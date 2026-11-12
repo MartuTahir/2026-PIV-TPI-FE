@@ -11,6 +11,8 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import { createSystemSettingsStub } from '../../../../core/config/system-settings/system-settings.testing';
 import {
   FakeI18nPort,
   englishI18n,
@@ -504,6 +506,66 @@ describe('DashboardAccessibleChartComponent', () => {
       // THEN svg aria-label announcement updates to English
       expect(name()).toContain('values, maximum');
       expect(name()).not.toContain('valores');
+    });
+  });
+
+  describe('system settings defaultChartType (SYS-09)', () => {
+    it('initializes with the configured defaultChartType when SystemSettingsService is loaded', () => {
+      TestBed.resetTestingModule();
+      const settings = createSystemSettingsStub({ defaultChartType: 'bar-horizontal' });
+      TestBed.configureTestingModule({
+        imports: [DashboardAccessibleChartComponent],
+        providers: [
+          { provide: I18nPort, useValue: new PlainFieldPort() },
+          { provide: SystemSettingsService, useValue: settings },
+        ],
+      });
+      fixture = TestBed.createComponent(DashboardAccessibleChartComponent);
+
+      render({ chartType: 'donut' });
+
+      expect(root().querySelector('.dashboard-horizontal-chart')).not.toBeNull();
+      expect(root().querySelector('generic-chart')).toBeNull();
+    });
+
+    it('falls back to chartType input while SystemSettingsService is not loaded', () => {
+      TestBed.resetTestingModule();
+      const settings = createSystemSettingsStub({ defaultChartType: 'table' });
+      settings.isLoaded.set(false);
+      TestBed.configureTestingModule({
+        imports: [DashboardAccessibleChartComponent],
+        providers: [
+          { provide: I18nPort, useValue: new PlainFieldPort() },
+          { provide: SystemSettingsService, useValue: settings },
+        ],
+      });
+      fixture = TestBed.createComponent(DashboardAccessibleChartComponent);
+
+      render({ chartType: 'bar' });
+
+      const chart = fixture.debugElement.query(By.directive(GenericChart))
+        .componentInstance as GenericChart;
+      expect(chart.type()).toBe('bar');
+      expect(root().querySelector('generic-table')).toBeNull();
+    });
+
+    it('allows manual view switching locally without modifying global system settings', () => {
+      TestBed.resetTestingModule();
+      const settings = createSystemSettingsStub({ defaultChartType: 'donut' });
+      TestBed.configureTestingModule({
+        imports: [DashboardAccessibleChartComponent],
+        providers: [
+          { provide: I18nPort, useValue: new PlainFieldPort() },
+          { provide: SystemSettingsService, useValue: settings },
+        ],
+      });
+      fixture = TestBed.createComponent(DashboardAccessibleChartComponent);
+
+      render({ chartType: 'donut' });
+      showTable();
+
+      expect(root().querySelector('generic-table')).not.toBeNull();
+      expect(settings.settings().defaultChartType).toBe('donut');
     });
   });
 });

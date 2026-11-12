@@ -15801,6 +15801,7 @@
         "trustedDevices": "Dispositivos confiáveis",
         "mascot": "Mascote",
         "viewMode": "Modo de exibição",
+        "visualization": "Visualização",
         "descriptions": {
           "organization": "Personalize a identidade visual da sua instituição e os domínios permitidos.",
           "organizationGit": "Conecte sua organização do GitHub para sincronizar repositórios.",
@@ -15810,7 +15811,8 @@
           "region": "Configure o idioma padrão e o fuso horário da plataforma.",
           "formats": "Defina como as datas, horas e números serão exibidos nos relatórios, auditoria e painéis.",
           "reports": "Configure o intervalo de dias exibido por padrão nos relatórios.",
-          "viewMode": "Configure o modo de exibição padrão para listas e painéis da plataforma."
+          "viewMode": "Configure o modo de exibição padrão para listas e painéis da plataforma.",
+          "visualization": "Defina a visualização padrão dos gráficos da plataforma."
         }
       },
       "fields": {
@@ -15896,6 +15898,16 @@
           "other": "Outro...",
           "customLabel": "Quantidade personalizada de registros",
           "customHint": "Digite um número inteiro entre 1 e {{ max }}."
+        },
+        "defaultChartType": {
+          "label": "Tipo de gráfico padrão",
+          "hint": "Define como os gráficos da plataforma são exibidos inicialmente.",
+          "options": {
+            "donut": "Rosca",
+            "bar": "Barras",
+            "barHorizontal": "Horizontal",
+            "table": "Tabela acessível"
+          }
         }
       },
       "viewMode": {
@@ -15935,6 +15947,7 @@
         "viewMode": "Modo de visualização padrão",
         "pageSize": "Limite de paginação padrão (neste navegador)",
         "pageSizeValue": "{{ size }} por página",
+        "defaultChartType": "Tipo de gráfico padrão",
         "date": "Data e hora",
         "number": "Números",
         "period": "Período padrão dos relatórios",

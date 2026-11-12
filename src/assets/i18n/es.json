@@ -15801,6 +15801,7 @@
         "trustedDevices": "Dispositivos de confianza",
         "mascot": "Mascota",
         "viewMode": "Visualización",
+        "visualization": "Visualización",
         "descriptions": {
           "organization": "Personalizá la identidad visual de tu institución y los dominios permitidos.",
           "organizationGit": "Conectá tu organización de GitHub para sincronizar repositorios.",
@@ -15810,7 +15811,8 @@
           "region": "Configurá el idioma predeterminado y la zona horaria de la plataforma.",
           "formats": "Definí cómo se mostrarán las fechas, horas y números en los reportes, auditoría y paneles.",
           "reports": "Configurá el rango de días que se muestra por defecto en los reportes.",
-          "viewMode": "Configurá el modo de visualización predeterminado para las listas y paneles de la plataforma."
+          "viewMode": "Configurá el modo de visualización predeterminado para las listas y paneles de la plataforma.",
+          "visualization": "Definí la visualización predeterminada de los gráficos de la plataforma."
         }
       },
       "fields": {
@@ -15896,6 +15898,16 @@
           "other": "Otro...",
           "customLabel": "Cantidad personalizada de registros",
           "customHint": "Ingresá un número entero entre 1 y {{ max }}."
+        },
+        "defaultChartType": {
+          "label": "Tipo de gráfico predeterminado",
+          "hint": "Define cómo se muestran inicialmente los gráficos de la plataforma.",
+          "options": {
+            "donut": "Torta",
+            "bar": "Barras",
+            "barHorizontal": "Horizontal",
+            "table": "Tabla accesible"
+          }
         }
       },
       "viewMode": {
@@ -15935,6 +15947,7 @@
         "viewMode": "Modo de visualización predeterminado",
         "pageSize": "Límite de paginado predeterminado (en este navegador)",
         "pageSizeValue": "{{ size }} por página",
+        "defaultChartType": "Tipo de gráfico por defecto",
         "date": "Fecha y hora",
         "number": "Números",
         "period": "Período por defecto de los reportes",
