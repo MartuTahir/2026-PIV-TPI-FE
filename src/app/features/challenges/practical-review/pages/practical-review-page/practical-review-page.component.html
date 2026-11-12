@@ -814,6 +814,35 @@
           </section>
         </div>
       </generic-section-card>
+      <!-- Formative and separate from the grade and from the AI-use evaluation above. -->
+      @if (aiUsageFeedbackShown()) {
+        <generic-section-card
+          [title]="'practicalReview.aiUsageFeedback.title' | t"
+          [description]="'practicalReview.aiUsageFeedback.subtitle' | t"
+          [headingLevel]="2"
+        >
+          <div class="card-body" data-testid="ai-usage-feedback">
+            @if (aiUsageFeedbackData(); as usage) {
+              <app-ai-usage-feedback [feedback]="usage" />
+            } @else {
+              <generic-callout
+                tone="warning"
+                [title]="'practicalReview.aiUsageFeedback.failed' | t"
+              >
+                {{ 'practicalReview.aiUsageFeedback.failedBody' | t }}
+                <generic-button
+                  action
+                  variant="secondary"
+                  size="sm"
+                  (click)="aiUsageFeedback.reload()"
+                >
+                  {{ 'practicalReview.retry' | t }}
+                </generic-button>
+              </generic-callout>
+            }
+          </div>
+        </generic-section-card>
+      }
       <app-review-metrics
         mode="details"
         [showTechnicalQuality]="!!correctionData()"

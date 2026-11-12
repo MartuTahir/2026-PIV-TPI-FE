@@ -129,6 +129,7 @@ import {
 } from '../../ui/grading-feedback/grading-feedback.component';
 import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../help-topics';
 import { AiEvaluationComponent } from '../../ui/ai-evaluation/ai-evaluation.component';
+import { AiUsageFeedbackComponent } from '../../ui/ai-usage-feedback/ai-usage-feedback.component';
 import { ResultBreakdownComponent } from '../../ui/result-breakdown/result-breakdown.component';
 import { ResultSummaryComponent } from '../../ui/result-summary/result-summary.component';
 import { FindingsListComponent } from '../../ui/findings-list/findings-list.component';
@@ -276,6 +277,7 @@ type SqlFailure = 'retry' | 'forbidden' | 'conflict';
     GenericSubtitle,
     HelpHintComponent,
     AiEvaluationComponent,
+    AiUsageFeedbackComponent,
     ResultBreakdownComponent,
     ResultSummaryComponent,
     FindingsListComponent,
@@ -975,6 +977,29 @@ export class PracticalReviewPageComponent {
   readonly aiEvaluationFailure = computed(() => {
     const error = this.aiEvaluation.error();
     return error ? readFailure(error) : null;
+  });
+  // How the student used the AI: formative, never part of the grade. Practical answers 404 while the
+  // attempt is open, so the section only appears once it can be read.
+  readonly aiUsageFeedback = this.service.aiUsageFeedback(() =>
+    this.aiEvaluationRequested() && !this.isTeacher ? (this.attemptId() ?? undefined) : undefined,
+  );
+  /** The feedback to show: none when the attempt has no readable one (404 or not available). */
+  readonly aiUsageFeedbackData = computed(() => {
+    if (this.aiUsageFeedback.error()) return null;
+    const value = this.aiUsageFeedback.hasValue() ? this.aiUsageFeedback.value() : undefined;
+    if (value?.attemptId !== this.attemptId()) return null;
+    const noAiUsed = (value?.feedback ?? []).some(item => item.code === 'NO_AI_USED');
+    return value?.available === false && !noAiUsed ? null : (value ?? null);
+  });
+  readonly aiUsageFeedbackFailure = computed(() => {
+    const error = this.aiUsageFeedback.error();
+    return error ? readFailure(error) : null;
+  });
+  /** Whether the section is shown: the feedback, or a failure worth a retry (not a 404). */
+  readonly aiUsageFeedbackShown = computed(() => {
+    if (this.isTeacher || this.aiUsageFeedback.isLoading()) return false;
+    const failure = this.aiUsageFeedbackFailure();
+    return !!this.aiUsageFeedbackData() || (!!failure && failure !== 'unavailable');
   });
   readonly codeOpen = linkedSignal<ReviewOpening, boolean>({
     source: this.opening,
@@ -1848,6 +1873,7 @@ export class PracticalReviewPageComponent {
     this.countedAttempt.reload();
     this.submission.reload();
     this.aiEvaluation.reload();
+    this.aiUsageFeedback.reload();
     this.retryRefactoringCorrection();
   }
 

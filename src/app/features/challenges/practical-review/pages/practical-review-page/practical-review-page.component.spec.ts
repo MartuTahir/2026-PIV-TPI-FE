@@ -248,6 +248,7 @@ describe('PracticalReviewPageComponent', () => {
             'practicalReview.help',
             'core.helpHint',
             'practicalReview.gradingFeedback',
+            'practicalReview.aiUsageFeedback',
             'practicalReview.refactoring',
             'challengeVariants',
             'navbar.items',
@@ -331,6 +332,10 @@ describe('PracticalReviewPageComponent', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    // The student section asks for its feedback once the details open; tests that do not care get a 404.
+    http
+      .match(req => req.url.endsWith('/ai-usage-feedback'))
+      .forEach(req => req.cancelled || req.flush({}, { status: 404, statusText: 'Not Found' }));
     http
       .match(req => req.url.endsWith(LIFE_OUTCOME_SUFFIX))
       .forEach(
@@ -972,6 +977,86 @@ describe('PracticalReviewPageComponent', () => {
       .flush(review({ attempt_id: 'a2', status: 'IN_PROGRESS', score: null, verdict: null }));
     await answerList();
     http.expectNone(PRACTICAL('a2', 'ai-evaluation'));
+  });
+
+  describe('how the student used the AI', () => {
+    const feedbackBody = (patch: Record<string, unknown> = {}): Record<string, unknown> => ({
+      attempt_id: 'a1',
+      available: true,
+      profile_version: 'aiu-v1',
+      summary: {
+        prompts_total: 6,
+        turns_total: 4,
+        own_code_ratio: 0.4,
+        verified_changes_ratio: 0.17,
+      },
+      feedback: [
+        { code: 'GAVE_CONTEXT', kind: 'STRENGTH', params: {} },
+        { code: 'ASKED_FOR_FULL_SOLUTION', kind: 'IMPROVE', params: { count: 4, total: 6 } },
+      ],
+      ...patch,
+    });
+
+    const openDetails = async (): Promise<void> => {
+      await openReady();
+      http
+        .expectOne(PRACTICAL('a1', 'submission'))
+        .flush({ attempt_id: 'a1', files_available: false });
+      fixture.componentInstance.detailsOpen.set(true);
+      await tick();
+      http
+        .expectOne(PRACTICAL('a1', 'ai-evaluation'))
+        .flush({}, { status: 404, statusText: 'Not found' });
+    };
+
+    it('shows the student a separate section that says it does not change the grade', async () => {
+      await openDetails();
+      http.expectOne(PRACTICAL('a1', 'ai-usage-feedback')).flush(feedbackBody());
+      await tick();
+
+      const section = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-testid="ai-usage-feedback"]',
+      );
+      expect(section).not.toBeNull();
+      expect(section?.closest('generic-section-card')?.textContent).toContain('No cambia tu nota');
+      expect(section?.querySelector('app-ai-usage-feedback')).not.toBeNull();
+      expect(section?.closest('section[aria-labelledby="ai-evaluation-title"]')).toBeNull();
+    });
+
+    it('hides the section when Practical answers 404 (open attempt or not the owner)', async () => {
+      await openDetails();
+      http
+        .expectOne(PRACTICAL('a1', 'ai-usage-feedback'))
+        .flush({}, { status: 404, statusText: 'Not found' });
+      await tick();
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[data-testid="ai-usage-feedback"]'),
+      ).toBeNull();
+      expect(text()).not.toContain('Cómo usaste la IA');
+    });
+
+    it('hides the section when the feedback is not available and there is no AI note', async () => {
+      await openDetails();
+      http
+        .expectOne(PRACTICAL('a1', 'ai-usage-feedback'))
+        .flush(feedbackBody({ available: false, feedback: [] }));
+      await tick();
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[data-testid="ai-usage-feedback"]'),
+      ).toBeNull();
+    });
+
+    it('offers a retry when the read fails for another reason', async () => {
+      await openDetails();
+      http
+        .expectOne(PRACTICAL('a1', 'ai-usage-feedback'))
+        .flush({}, { status: 503, statusText: 'Unavailable' });
+      await tick();
+
+      expect(text()).toContain('No se pudo cargar cómo usaste la IA');
+    });
   });
 
   it('does not present a missing or foreign-course evaluation as a zero grade', async () => {
