@@ -1,14 +1,16 @@
-import { NgTemplateOutlet } from '@angular/common';
 import {
   afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
@@ -22,28 +24,28 @@ import {
   GenericFilterGroup,
   GenericFilterSelection,
   GenericIcon,
+  GenericPagination,
   GenericSearchField,
   GenericSegmented,
+  GenericSelect,
   GenericSkeleton,
+  GenericTooltip,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { errorStatus } from '../../../../core/http/user-error-message';
-import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   organizationPathPrefix,
   scopeOrganizationPath,
 } from '../../../../core/organization/organization-route.util';
 import { PermissionsService } from '../../../../core/services/permissions.service';
-import { ViewToggleKeysDirective } from '../../../../core/ui/view-toggle-keys/view-toggle-keys.directive';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { foldText } from '../../../../core/utils/fold-text';
 import { ListFilterBarComponent } from '../../../../shared/ui/list-filter-bar/list-filter-bar.component';
 
-import { HelpManualService } from '../../data-access/help-manual.service';
-import { helpScreenRoute } from '../../data-access/help-screen-routes';
-import { resolveHelpScreenPath } from '../../data-access/resolve-help-screen-path';
-import { HELP_FROM_MANUAL } from '../../data-access/help-source.config';
+import { helpCenterGuides } from '../../data-access/help-center-catalog';
 import {
   availableHelpGuides,
   guideAreas,
@@ -51,16 +53,45 @@ import {
   HelpGuide,
   normalizeHelpSearch,
 } from '../../data-access/help-guides';
+import { HelpManualService } from '../../data-access/help-manual.service';
+import { HELP_FROM_MANUAL } from '../../data-access/help-source.config';
+import { helpScreenRoute } from '../../data-access/help-screen-routes';
+import { resolveHelpScreenPath } from '../../data-access/resolve-help-screen-path';
+import { HelpArticleComponent } from '../../ui/help-article/help-article.component';
+import { HelpGuideCardComponent } from '../../ui/help-guide-card/help-guide-card.component';
+import { HelpGuideRowComponent } from '../../ui/help-guide-row/help-guide-row.component';
 import {
   HelpChapterToggle,
   HelpChapterView,
   HelpGuideListComponent,
 } from '../../ui/help-guide-list/help-guide-list.component';
-import { HelpArticleComponent } from '../../ui/help-article/help-article.component';
 import { HelpPreviewComponent } from '../../ui/help-preview/help-preview.component';
 
 /** Key of the category group in the filter of the bar. */
 const CATEGORY_FILTER = 'category';
+const VIEW_STORAGE_KEY = 'tpi.view.help.center';
+const PAGE_SIZE_OPTIONS = [10, 20, 50] as const;
+
+type CatalogView = 'cards' | 'list';
+
+/** Loads the stored catalog view, if it is valid. */
+function readStoredView(): CatalogView | null {
+  try {
+    const value = globalThis.localStorage?.getItem(VIEW_STORAGE_KEY);
+    return value === 'cards' || value === 'list' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Persists the catalog view choice. */
+function writeStoredView(view: CatalogView): void {
+  try {
+    globalThis.localStorage?.setItem(VIEW_STORAGE_KEY, view);
+  } catch {
+    /* storage may be unavailable */
+  }
+}
 
 @Component({
   selector: 'app-help-center-page',
@@ -70,20 +101,24 @@ const CATEGORY_FILTER = 'category';
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
-    GenericSkeleton,
     GenericDataList,
     GenericEmptyState,
     GenericFilter,
     GenericIcon,
+    GenericPagination,
     GenericSearchField,
     GenericSegmented,
+    GenericSelect,
+    GenericSkeleton,
+    GenericTooltip,
     GenericViewToggle,
     TPipe,
-    ViewToggleKeysDirective,
     HelpGuideListComponent,
     HelpArticleComponent,
     ErrorStateComponent,
     HelpPreviewComponent,
+    HelpGuideCardComponent,
+    HelpGuideRowComponent,
     ListFilterBarComponent,
   ],
   templateUrl: './help-center-page.component.html',
@@ -329,7 +364,72 @@ export class HelpCenterPageComponent {
     );
   });
 
+  // ── Spec catalog view (local index, no article) ───────────────────────
+  readonly catalogGuides = helpCenterGuides();
+  readonly catalogView = signal<CatalogView>(this.initialCatalogView());
+  readonly catalogQuery = signal('');
+  readonly catalogSearch = signal('');
+  readonly catalogPage = signal(0);
+  readonly catalogPageSize = signal<number>(10);
+  readonly catalogLoading = signal(false);
+  readonly catalogLoadError = signal(false);
+  readonly pageSizeOptions = [...PAGE_SIZE_OPTIONS];
+
+  readonly catalogFiltered = computed(() => {
+    const query = foldText(this.catalogSearch());
+    return this.catalogGuides.filter(guide =>
+      foldText(`${guide.title} ${guide.description}`).includes(query),
+    );
+  });
+  readonly catalogTotal = computed(() => this.catalogFiltered().length);
+  readonly catalogVisible = computed(() => {
+    const start = this.catalogPage() * this.catalogPageSize();
+    return this.catalogFiltered().slice(start, start + this.catalogPageSize());
+  });
+  readonly catalogRangeStart = computed(() =>
+    this.catalogTotal() === 0 ? 0 : this.catalogPage() * this.catalogPageSize() + 1,
+  );
+  readonly catalogRangeEnd = computed(() =>
+    Math.min((this.catalogPage() + 1) * this.catalogPageSize(), this.catalogTotal()),
+  );
+  readonly catalogFilteredOut = computed(
+    () => this.catalogSearch().trim() !== '' && this.catalogTotal() === 0,
+  );
+  readonly showCatalog = computed(() => !this.manualMode && !this.articleId() && !this.article());
+
   constructor() {
+    let searchTimer: ReturnType<typeof setTimeout> | undefined;
+    effect(onCleanup => {
+      const value = this.catalogQuery();
+      searchTimer = setTimeout(() => this.catalogSearch.set(value), 250);
+      onCleanup(() => clearTimeout(searchTimer));
+    });
+    effect(() => {
+      this.catalogSearch();
+      this.catalogPageSize();
+      untracked(() => this.catalogPage.set(0));
+    });
+    effect(() => {
+      const total = this.catalogTotal();
+      const size = this.catalogPageSize();
+      const maxPage = Math.max(0, Math.ceil(total / size) - 1);
+      if (this.catalogPage() > maxPage) {
+        untracked(() => this.catalogPage.set(maxPage));
+      }
+    });
+    effect(() => {
+      const view = this.catalogView();
+      writeStoredView(view);
+      const current = this.params().get('vista');
+      if ((view === 'list' ? 'lista' : 'tarjetas') !== (current ?? 'tarjetas')) {
+        void this.router.navigate([], {
+          relativeTo: this.route,
+          queryParams: { vista: view === 'list' ? 'lista' : null },
+          queryParamsHandling: 'merge',
+          replaceUrl: true,
+        });
+      }
+    });
     afterRenderEffect(() => {
       const article = this.articleId();
       const heading = this.heading();
@@ -380,5 +480,25 @@ export class HelpCenterPageComponent {
   clearFilters(): void {
     this.query.set('');
     this.filters.set({});
+  }
+
+  clearCatalogSearch(): void {
+    this.catalogQuery.set('');
+    this.catalogSearch.set('');
+  }
+
+  retryCatalog(): void {
+    this.catalogLoadError.set(false);
+  }
+
+  setCatalogView(view: ViewMode): void {
+    this.catalogView.set(view === 'list' ? 'list' : 'cards');
+  }
+
+  private initialCatalogView(): CatalogView {
+    const param = this.params().get('vista');
+    if (param === 'lista') return 'list';
+    if (param === 'tarjetas') return 'cards';
+    return readStoredView() ?? 'cards';
   }
 }

@@ -1,0 +1,15 @@
+<a
+  class="row"
+  [routerLink]="guide().href"
+  [style.--tile-bg]="palette().bg"
+  [style.--tile-fg]="palette().fg"
+>
+  <span class="tile" aria-hidden="true">
+    <generic-icon [name]="guide().icon" [size]="20" />
+  </span>
+  <span class="text">
+    <span class="title">{{ guide().title }}</span>
+    <span class="description">{{ guide().description }}</span>
+  </span>
+  <generic-icon class="chevron" name="chevron" [size]="20" aria-hidden="true" />
+</a>

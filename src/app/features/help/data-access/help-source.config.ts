@@ -9,5 +9,5 @@ import { environment } from '../../../../environments/environment';
  */
 export const HELP_FROM_MANUAL = new InjectionToken<boolean>('HELP_FROM_MANUAL', {
   providedIn: 'root',
-  factory: () => environment.helpFromManual,
+  factory: (): boolean => environment.helpFromManual,
 });

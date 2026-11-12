@@ -1,0 +1,75 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 11.5625rem;
+  border: 1px solid var(--tpi-border);
+  border-radius: 0.75rem;
+  background: var(--tpi-surface-subtle);
+  color: var(--tpi-text);
+  text-decoration: none;
+  overflow: hidden;
+}
+
+.card:hover {
+  border-color: var(--tpi-primary);
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+.tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 4.6875rem;
+  background: var(--tile-bg);
+  color: var(--tile-fg);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2, 0.5rem);
+  padding: 0.875rem;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--tpi-text);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.description {
+  margin: 0;
+  font-size: var(--fs-micro);
+  line-height: 1.5;
+  color: var(--tpi-text-secondary);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: auto;
+  padding-top: var(--space-1, 0.25rem);
+  pointer-events: none;
+}

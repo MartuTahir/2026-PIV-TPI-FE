@@ -1,6 +1,6 @@
 # SDD — Help Center fed by the role manual (frontend)
 
-> **Status:** PROPOSAL (nothing implemented). **Date:** 2026-11-10 (rev. 3).
+> **Status:** IMPLEMENTED in `feature/help-center-manual-sections` → PR against `develop`. **Date:** 2026-11-12 (rev. 4).
 > **Branch:** `feature/help-center-manual-sections` → PR against `develop` (Draft).
 > **Reads first:** `AGENTS.md`, `docs/design/SKILL.md`, `docs/skills/accessibility/SKILL.md`,
 > `docs/skills/ui-standardization/SKILL.md`, `src/app/features/help/HANDOFF.md`.

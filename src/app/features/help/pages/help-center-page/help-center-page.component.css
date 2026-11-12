@@ -2,6 +2,205 @@
   display: block;
 }
 
+/* ── Catalog view (spec) ─────────────────────────────────────────────── */
+
+.help-catalog {
+  max-width: 59.375rem;
+  margin: 0 auto;
+  padding: var(--space-4, 1rem) var(--space-6, 1.5rem) var(--space-4, 1rem);
+  display: grid;
+  gap: var(--space-6, 1.5rem);
+  color: var(--tpi-text);
+}
+
+.hero {
+  min-height: 7.5rem;
+  padding: var(--space-6, 2rem);
+  border-radius: 1rem;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--tpi-primary) 92%, black) 0%,
+    var(--tpi-primary) 50%,
+    color-mix(in srgb, var(--tpi-primary) 65%, var(--tpi-surface)) 100%
+  );
+  color: white;
+}
+
+.hero-content {
+  display: grid;
+  gap: var(--space-2, 0.5rem);
+}
+
+.hero-title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+}
+
+.hero h1 {
+  margin: 0;
+  font-size: var(--fs-title-1);
+  font-weight: 700;
+  line-height: 1.2;
+  color: white;
+}
+
+.hero-info .info-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 1px solid currentcolor;
+  border-radius: 50%;
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  font-style: italic;
+  color: white;
+}
+
+.hero-subtitle {
+  margin: 0;
+  font-size: var(--fs-micro);
+  line-height: 1.5;
+  color: white;
+}
+
+.hero-search {
+  width: min(100%, 40%);
+  min-width: 16rem;
+  margin-top: var(--space-1, 0.25rem);
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4, 1rem);
+  flex-wrap: wrap;
+}
+
+.section-title {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2, 0.5rem);
+}
+
+.guides-label {
+  font-size: var(--fs-ui);
+  font-weight: 700;
+  color: var(--tpi-text);
+}
+
+.guides-count {
+  font-size: var(--fs-ui);
+  color: var(--tpi-text-secondary);
+}
+
+.catalog-body {
+  min-height: 12rem;
+}
+
+.guides-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.guides-grid > li {
+  min-width: 0;
+}
+
+.guides-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.guides-list > li:first-child .row {
+  border-top: 1px solid var(--tpi-border);
+}
+
+.guides-list-loading {
+  display: grid;
+  gap: var(--space-2, 0.5rem);
+}
+
+.catalog-footer {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--space-3, 0.75rem);
+  margin-top: auto;
+}
+
+.showing {
+  margin: 0;
+  font-size: var(--fs-micro);
+  color: var(--tpi-text-secondary);
+}
+
+.pager {
+  display: flex;
+  justify-content: center;
+}
+
+.per-page {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2, 0.5rem);
+  font-size: var(--fs-micro);
+  color: var(--tpi-text-secondary);
+}
+
+.per-page generic-select {
+  width: 5rem;
+}
+
+@media (width <= 64rem) {
+  .guides-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hero-search {
+    width: 100%;
+  }
+}
+
+@media (width <= 40rem) {
+  .help-catalog {
+    padding: var(--space-3, 0.75rem);
+  }
+
+  .hero {
+    padding: var(--space-5, 1.25rem);
+  }
+
+  .guides-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .catalog-footer {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    text-align: center;
+  }
+
+  .per-page {
+    justify-content: center;
+  }
+
+  .section-header {
+    align-items: flex-start;
+  }
+}
+
+/* ── Existing help center (article / manual / legacy) ────────────────── */
+
 .help-center {
   width: 100%;
   padding: clamp(var(--space-3), 1.5vw, var(--space-5));
@@ -15,42 +214,37 @@
   gap: var(--space-3);
 }
 
-/*
- * TODO(ui-kit): the labelled trigger of generic-filter (showLabel) reads --control-height,
- * --control-padding-x and --control-bg, which the kit only defines inside .tpi-tag-box. Without
- * them it shrinks to its text (22px) and sits below the search bar. These are the values of
- * generic-search-field, so both controls are 38px high and line up: if the kit changes the height
- * or the padding of the search field, these two values follow it.
- */
 generic-filter.categories {
   --control-height: 38px;
   --control-padding-x: 12px;
   --control-bg: var(--bg-app);
 }
 
-h1,
-h2,
-h3,
-p {
+.help-center h1,
+.help-center h2,
+.help-center h3,
+.help-center p,
+.hero h1,
+.hero p {
   margin: 0;
 }
 
-h1 {
+.help-center h1 {
   font-size: var(--fs-title-1);
   line-height: 1.2;
   text-wrap: balance;
 }
 
-h2 {
+.help-center h2 {
   font-size: var(--fs-title-2);
   line-height: 1.35;
 }
 
-h3 {
+.help-center h3 {
   font-size: var(--fs-title-3);
 }
 
-p {
+.help-center p {
   line-height: 1.6;
 }
 
@@ -80,7 +274,6 @@ p {
   padding: 0;
 }
 
-/* The results, and each group of tasks under the title of its category. */
 .results {
   display: grid;
   gap: var(--space-6);
@@ -119,7 +312,6 @@ p {
   gap: var(--space-6);
 }
 
-/* A screen guide says where its screen lives and links to it, under the purpose. */
 .screen-location {
   display: flex;
   flex-wrap: wrap;
@@ -229,7 +421,6 @@ p {
   }
 }
 
-/* The back button keeps the width of its text instead of stretching across the grid. */
 .help-center > a {
   justify-self: start;
 }
