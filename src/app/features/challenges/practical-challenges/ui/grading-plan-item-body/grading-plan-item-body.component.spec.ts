@@ -67,15 +67,13 @@ describe('GradingPlanItemBodyComponent', () => {
       const blocks = info?.querySelectorAll('.samples generic-code-block') ?? [];
 
       expect(blocks.length).toBe(2);
-      expect(info?.querySelector('.sample-bad')?.getAttribute('aria-label')).toBe(
-        'Ejemplo que no cumple',
-      );
-      expect(info?.querySelector('.sample-good')?.getAttribute('aria-label')).toBe(
-        'Ejemplo que cumple',
-      );
-      expect(info?.querySelector('.sample-bad')?.textContent).toContain('No cumple');
-      expect(info?.querySelector('.sample-bad')?.textContent).toContain('5 parámetros');
-      expect(info?.querySelector('.sample-good')?.textContent).toContain('Cumple');
+      const bad = info?.querySelector('app-code-verdict[data-verdict="bad"]');
+      const good = info?.querySelector('app-code-verdict[data-verdict="good"]');
+      expect(bad?.getAttribute('aria-label')).toBe('Ejemplo que no cumple');
+      expect(good?.getAttribute('aria-label')).toBe('Ejemplo que cumple');
+      expect(bad?.textContent).toContain('No cumple');
+      expect(bad?.textContent).toContain('5 parámetros');
+      expect(good?.textContent).toContain('Cumple');
       expect(config?.querySelector('generic-code-block')).toBeNull();
     });
 

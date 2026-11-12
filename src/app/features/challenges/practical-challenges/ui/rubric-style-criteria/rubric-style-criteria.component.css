@@ -67,22 +67,10 @@
   gap: var(--space-3);
 }
 
-.example {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-1);
-  min-width: 0;
-  margin: 0;
-}
-
-/* The caption says which example is which, so the pair never relies on color. */
-.example-caption {
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-micro);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
+/*
+ * Each block is framed by `app-code-verdict` (the look shared with the generic example of the grading
+ * plan). Its header says "Evitar" / "Preferir", so the pair never relies on the tint alone.
+ */
 
 .note {
   margin: 0;

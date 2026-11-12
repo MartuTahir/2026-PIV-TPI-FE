@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { GenericCallout, GenericCheckbox, GenericCodeBlock } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
+import { CodeVerdictComponent } from '../../../../../shared/ui/code-verdict/code-verdict.component';
 
 import {
   RUBRIC_COMMON_STYLE_CHECKS,
@@ -28,7 +29,7 @@ interface StyleGroup {
  */
 @Component({
   selector: 'app-rubric-style-criteria',
-  imports: [GenericCallout, GenericCheckbox, GenericCodeBlock, TPipe],
+  imports: [CodeVerdictComponent, GenericCallout, GenericCheckbox, GenericCodeBlock, TPipe],
   templateUrl: './rubric-style-criteria.component.html',
   styleUrl: './rubric-style-criteria.component.css',
   host: { '[class.wide]': "layout() === 'wide'" },

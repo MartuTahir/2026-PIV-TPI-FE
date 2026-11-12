@@ -20,6 +20,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { CodeVerdictComponent } from '../../../../../shared/ui/code-verdict/code-verdict.component';
 
 import { PlanIssue } from '../../data-access/grading-plan-draft';
 import { PlanExample, planExampleFor } from '../../data-access/grading-plan-examples';
@@ -88,6 +89,7 @@ const WIDE_BODY_DIMENSIONS: ReadonlySet<string> = new Set(['STYLE']);
     GenericStatusIcon,
     GenericSwitch,
     GenericTextarea,
+    CodeVerdictComponent,
     DimensionExplanationComponent,
     NumericFieldDirective,
     RubricParamFieldComponent,
@@ -175,28 +177,26 @@ const WIDE_BODY_DIMENSIONS: ReadonlySet<string> = new Set(['STYLE']);
           <section class="sec">
             <h4>{{ 'rubricAuthoring.dimensionDetails.labels.example' | t }}</h4>
             <div class="samples">
-              <div
-                class="sample sample-bad"
-                role="group"
-                [attr.aria-label]="'rubricAuthoring.gradingPlan.row.exampleBadLabel' | t"
+              <app-code-verdict
+                verdict="bad"
+                [label]="'rubricAuthoring.gradingPlan.row.exampleBadLabel' | t"
               >
                 <generic-code-block
                   [code]="sample.bad"
                   [filename]="'rubricAuthoring.gradingPlan.row.exampleBad' | t"
                   [showCopyButton]="false"
                 />
-              </div>
-              <div
-                class="sample sample-good"
-                role="group"
-                [attr.aria-label]="'rubricAuthoring.gradingPlan.row.exampleGoodLabel' | t"
+              </app-code-verdict>
+              <app-code-verdict
+                verdict="good"
+                [label]="'rubricAuthoring.gradingPlan.row.exampleGoodLabel' | t"
               >
                 <generic-code-block
                   [code]="sample.good"
                   [filename]="'rubricAuthoring.gradingPlan.row.exampleGood' | t"
                   [showCopyButton]="false"
                 />
-              </div>
+              </app-code-verdict>
             </div>
           </section>
         }
