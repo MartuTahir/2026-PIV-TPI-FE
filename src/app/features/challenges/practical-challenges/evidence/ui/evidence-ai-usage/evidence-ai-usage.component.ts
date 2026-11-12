@@ -26,6 +26,7 @@ import {
   hasAiActivity,
   ratioPercent,
 } from '../../data-access/evidence-ai-usage';
+import { EvidenceAiProfileComponent } from '../evidence-ai-profile/evidence-ai-profile.component';
 import { EvidenceAiTurnComponent } from '../evidence-ai-turn/evidence-ai-turn.component';
 
 /** Tone of each way a line of the final code appeared; the human line carries none. */
@@ -46,6 +47,7 @@ const ORIGIN_TONES: Readonly<Record<CodeOriginKey, GenericProgressStackItem['ton
 @Component({
   selector: 'app-evidence-ai-usage',
   imports: [
+    EvidenceAiProfileComponent,
     EvidenceAiTurnComponent,
     GenericBadge,
     GenericButton,
@@ -92,6 +94,7 @@ const ORIGIN_TONES: Readonly<Record<CodeOriginKey, GenericProgressStackItem['ton
           [description]="'evidencePanel.aiUsage.empty.description' | t"
         />
       } @else {
+        <app-evidence-ai-profile [attemptId]="attemptId()" [turns]="turns()" />
         <section class="usage__stats" [attr.aria-label]="'evidencePanel.aiUsage.stats.label' | t">
           <generic-stat
             [label]="'evidencePanel.aiUsage.stats.messages' | t"

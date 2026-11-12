@@ -65,6 +65,7 @@ describe('EvidenceAiUsageComponent', () => {
   let fixture: ComponentFixture<EvidenceAiUsageComponent>;
   let http: HttpTestingController;
   const usageUrl = '/api/practical-challenge/assessment/attempts/a1/evidence/ai-usage';
+  const profileUrl = '/api/practical-challenge/assessment/attempts/a1/evidence/ai-usage/profile';
   const turnUrl = '/api/practical-challenge/assessment/attempts/a1/evidence/ai-turns/turn-1';
 
   const settle = async (): Promise<void> => {
@@ -100,6 +101,9 @@ describe('EvidenceAiUsageComponent', () => {
     fixture.detectChanges();
     TestBed.tick();
     http.expectOne(usageUrl).flush(body);
+    await settle();
+    // The profile is asked for once there is activity; here it does not exist (404) and stays hidden.
+    http.match(profileUrl).forEach(req => req.flush({}, { status: 404, statusText: 'Not Found' }));
     await settle();
     return fixture.nativeElement as HTMLElement;
   };
