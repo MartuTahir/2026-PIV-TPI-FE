@@ -18328,10 +18328,23 @@
           "title": "Import course from JSON",
           "subtitle": "Fills the form with the file content. Nothing is created until you confirm the course."
         },
-        "tabs": {
-          "load": "Load JSON",
-          "template": "Template",
-          "ai": "With AI"
+        "steps": {
+          "prompt": "1. Prompt",
+          "template": "2. Template",
+          "load": "3. Load JSON",
+          "previous": "Back",
+          "next": "Next",
+          "finish": "Finish import"
+        },
+        "prompt": {
+          "description": "An AI assistant can turn your syllabus into the course format. Copy this prompt and paste it into the assistant (ChatGPT, Claude, Gemini…), together with your syllabus.",
+          "editTitle": "Are you sure you want to modify the prompt?",
+          "editWarning": "Modifying the prompt may cause the AI to return a wrong result or a JSON the platform rejects. You can restore the original at any time."
+        },
+        "template": {
+          "description": "Download or copy the template and give it to the assistant as a model, or fill it in by hand. Then go to step 3 to load the resulting JSON.",
+          "editTitle": "Are you sure you want to modify the template?",
+          "editWarning": "Modifying the template may cause the AI to return a wrong result or a JSON the platform rejects. You can restore the original at any time."
         },
         "load": {
           "description": "Paste the content of a JSON file or choose the file. Review it before applying: nothing is created yet.",
@@ -18343,8 +18356,9 @@
           "review": "Review",
           "unreadableTitle": "The file could not be read",
           "unreadableFile": "The browser did not allow reading the file. Try again or paste the content.",
-          "rootPath": "Whole document",
           "pastedText": "Pasted text",
+          "cursor": "Line {{ line }}, column {{ column }}",
+          "goToLine": "Go to line {{ line }}",
           "apply": "Apply to the form"
         },
         "report": {
@@ -18356,14 +18370,11 @@
           "moreIssues": "and {{ count }} more"
         },
         "ai": {
-          "description": "An AI assistant can turn your syllabus into the course format. Follow these steps:",
-          "stepOne": "Copy the prompt and paste it into the assistant, together with your syllabus.",
-          "stepTwo": "Download or copy the template so the assistant uses it as a model.",
-          "stepThree": "Paste or load here the JSON it returns, in the Load JSON tab.",
           "copyPrompt": "Copy AI prompt",
-          "promptPreviewLabel": "Prompt preview (read-only)",
-          "templateDescription": "Fill in this template by hand or with an AI assistant, then load it in the Load JSON tab.",
-          "templatePreviewLabel": "Template preview (read-only)",
+          "promptViewerLabel": "Prompt for the AI",
+          "restore": "Restore original",
+          "editContinue": "Continue anyway",
+          "templateViewerLabel": "Course template",
           "downloadTemplate": "Download template",
           "copyTemplate": "Copy template",
           "fallbackHint": "If the browser blocks the download, use Copy template.",
