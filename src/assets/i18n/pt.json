@@ -37781,7 +37781,7 @@
     },
     "firstCorrection": {
       "title": "Corrigir a tentativa",
-      "reasonHint": "Opcional. Só é necessário se você alterar uma pontuação que já estava registrada: essa alteração fica no histórico de retificações."
+      "reasonHint": "Opcional. Se você alterar uma pontuação já registrada, a alteração fica no histórico de retificações."
     },
     "suggestion": {
       "use": "Usar a sugestão ({{ points }})",

@@ -1,4 +1,4 @@
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   HttpTestingController,
   TestRequest,
@@ -7,7 +7,7 @@ import {
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { Subject, of } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -105,6 +105,9 @@ const courseQueue = vi.fn((_cohortId: () => string | undefined) => ({
 
 const manualCorrection = {
   settle: vi.fn(() => of({ correctionId: 'c-2', pointsObtained: 45, challengeGraded: false })),
+  acceptSuggestion: vi.fn(() =>
+    of({ correctionId: 'c-1', pointsObtained: 45, challengeGraded: false }),
+  ),
   courseQueue,
 };
 
@@ -161,6 +164,7 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
     typeTotal(text: string): void;
     reason: { set(value: string): void };
     correct(): void;
+    useAllSuggestions(): void;
     canLeave(url: string): boolean;
     confirmLeave(): void;
     pointsError(question: { itemVersionId: number; correctionId: string | null }): string;
@@ -201,6 +205,7 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
 
   beforeEach(() => {
     manualCorrection.settle.mockClear();
+    manualCorrection.acceptSuggestion.mockClear();
     queueAnswers.set(undefined);
     queueReload.mockClear();
     courseQueue.mockClear();
@@ -580,33 +585,123 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       expect(course()).toBe('cohort-1');
     });
 
-    it('shows the suggestion under the answer and types its points with «Usar», sending nothing yet', async () => {
+    it('shows the suggestion under the answer and saves «Usar» by accepting it, as the queue does', async () => {
       queueAnswers.set([suggested('c-1', 45)]);
       await open();
 
       expect(text()).toContain('Sugerencia de la IA');
       expect(text()).toContain('Justificación de c-1');
       click('Usar la sugerencia');
-      expect(manualCorrection.settle).not.toHaveBeenCalled();
+      // Nothing is sent until «Guardar cambios».
+      expect(manualCorrection.acceptSuggestion).not.toHaveBeenCalled();
 
       ui().correct();
 
-      expect(manualCorrection.settle).toHaveBeenCalledTimes(1);
-      expect(manualCorrection.settle).toHaveBeenCalledWith('c-1', 45, null);
+      // `accept-suggestion` keeps the exact grade suggested and the audit of an accepted
+      // suggestion (HU123); it is not a manual grade.
+      expect(manualCorrection.acceptSuggestion).toHaveBeenCalledTimes(1);
+      expect(manualCorrection.acceptSuggestion).toHaveBeenCalledWith('c-1');
+      expect(manualCorrection.settle).not.toHaveBeenCalled();
       expect(queueReload).toHaveBeenCalled();
       http.match(() => true);
     });
 
-    it('types every suggestion at once, to check and save as one', async () => {
+    it('saves a suggestion changed by hand as the grade the professor typed', async () => {
+      queueAnswers.set([suggested('c-1', 45)]);
+      await open();
+
+      click('Usar la sugerencia');
+      ui().typePoints(1, '40');
+      ui().correct();
+
+      expect(manualCorrection.acceptSuggestion).not.toHaveBeenCalled();
+      expect(manualCorrection.settle).toHaveBeenCalledWith('c-1', 40, null);
+      http.match(() => true);
+    });
+
+    it('uses every suggestion at once, each one accepted', async () => {
       queueAnswers.set([suggested('c-1', 45), suggested('c-2', 40)]);
       await open();
 
       click('Usar las 2 sugerencias');
       ui().correct();
 
-      expect(manualCorrection.settle).toHaveBeenCalledWith('c-1', 45, null);
-      expect(manualCorrection.settle).toHaveBeenCalledWith('c-2', 40, null);
+      expect(manualCorrection.acceptSuggestion).toHaveBeenCalledWith('c-1');
+      expect(manualCorrection.acceptSuggestion).toHaveBeenCalledWith('c-2');
+      expect(manualCorrection.settle).not.toHaveBeenCalled();
       http.match(() => true);
+    });
+
+    it('never replaces a value the professor typed when using every suggestion', async () => {
+      queueAnswers.set([suggested('c-1', 45), suggested('c-2', 40)]);
+      await open();
+
+      ui().typePoints(2, '5');
+      fixture.detectChanges();
+      // Only one question is left to fill, so the button for all of them is gone.
+      expect(hasButton('Usar las')).toBe(false);
+      ui().useAllSuggestions();
+      ui().correct();
+
+      expect(manualCorrection.acceptSuggestion).toHaveBeenCalledWith('c-1');
+      expect(manualCorrection.settle).toHaveBeenCalledWith('c-2', 5, null);
+      expect(manualCorrection.acceptSuggestion).not.toHaveBeenCalledWith('c-2');
+      http.match(() => true);
+    });
+
+    it('reads the queue again after a save that failed halfway', async () => {
+      queueAnswers.set([suggested('c-1', 45), suggested('c-2', 40)]);
+      manualCorrection.acceptSuggestion
+        .mockReturnValueOnce(
+          of({ correctionId: 'c-1', pointsObtained: 45, challengeGraded: false }),
+        )
+        .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
+      await open();
+
+      click('Usar las 2 sugerencias');
+      ui().correct();
+
+      // The first answer was graded: the queue is read again so it offers nothing for it.
+      expect(queueReload).toHaveBeenCalled();
+      http.match(() => true);
+    });
+
+    it('leaves out the key terms of a suggestion when the delivery does not reveal the key', async () => {
+      const byTerms = suggested('c-1', 25, {
+        suggestion: {
+          ...suggested('c-1', 25).suggestion!,
+          aiOutcome: 'NOT_APPLIED',
+          reviewReason: 'PARTIAL_COVERAGE',
+          correctionPath: 'NO_AI',
+          matchedTerms: ['clave-encontrada'],
+          missingTerms: ['clave-faltante'],
+        },
+      });
+      queueAnswers.set([byTerms]);
+      await open(reviewBody({ answers_revealed: false }));
+
+      expect(text()).toContain('Sugerencia de la IA');
+      expect(text()).not.toContain('clave-encontrada');
+      expect(text()).not.toContain('clave-faltante');
+    });
+
+    it('shows the key terms of a suggestion when the delivery reveals the key', async () => {
+      queueAnswers.set([
+        suggested('c-1', 25, {
+          suggestion: {
+            ...suggested('c-1', 25).suggestion!,
+            aiOutcome: 'NOT_APPLIED',
+            reviewReason: 'PARTIAL_COVERAGE',
+            correctionPath: 'NO_AI',
+            matchedTerms: ['clave-encontrada'],
+            missingTerms: ['clave-faltante'],
+          },
+        }),
+      ]);
+      await open();
+
+      expect(text()).toContain('clave-encontrada');
+      expect(text()).toContain('clave-faltante');
     });
 
     it('shows the suggestion of an answer already graded with nothing to use, as the queue does', async () => {
@@ -640,9 +735,22 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
   });
 
   describe('a first correction is not a rectification (#2430)', () => {
+    /** The open answers of `reviewBody`, none graded yet. */
+    const ungraded = (): Record<string, unknown>[] =>
+      (reviewBody()['questions'] as Record<string, unknown>[]).map(question => ({
+        ...question,
+        outcome: 'PENDING',
+        points_obtained: null,
+      }));
     /** An attempt the professor has not graded yet. */
     const firstCorrection = (overrides: Record<string, unknown> = {}): Record<string, unknown> =>
-      reviewBody({ status: 'UNDER_REVIEW', grade: null, effective_grade: null, ...overrides });
+      reviewBody({
+        status: 'UNDER_REVIEW',
+        grade: null,
+        effective_grade: null,
+        questions: ungraded(),
+        ...overrides,
+      });
     const heading = (): string =>
       (fixture.nativeElement as HTMLElement)
         .querySelector('#teacher-rectify')
@@ -654,7 +762,9 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       expect(heading()).toBe('Corregir el intento');
       expect(text()).not.toContain('Historial de rectificaciones');
       expect((fixture.nativeElement as HTMLElement).querySelector('generic-disclosure')).toBeNull();
-      expect(text()).toContain('Solo hace falta si cambiás un puntaje que ya estaba asentado');
+      expect(text()).toContain(
+        'Opcional. Si cambiás un puntaje ya asentado, el cambio queda en el historial de rectificaciones.',
+      );
     });
 
     it('names the change of a graded attempt a rectification, with its history', async () => {
@@ -665,8 +775,20 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       expect(text()).toContain('Opcional. Queda en el historial de rectificaciones.');
     });
 
+    it('names a rectification the change of an answer already graded while others still wait', async () => {
+      const [graded, waiting] = ungraded();
+      await open(
+        firstCorrection({
+          questions: [{ ...graded, outcome: 'PARTIAL', points_obtained: 36.25 }, waiting],
+        }),
+      );
+
+      expect(heading()).toBe('Corregir la nota');
+      expect(text()).toContain('Historial de rectificaciones');
+    });
+
     it('shows the history of an attempt under review as soon as it has an entry', async () => {
-      await open({ ...historyReview(), status: 'UNDER_REVIEW' });
+      await open({ ...historyReview(), status: 'UNDER_REVIEW', questions: ungraded() });
 
       expect(heading()).toBe('Corregir el intento');
       expect(

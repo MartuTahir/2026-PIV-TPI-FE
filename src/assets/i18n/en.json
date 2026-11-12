@@ -37781,7 +37781,7 @@
     },
     "firstCorrection": {
       "title": "Grade the attempt",
-      "reasonHint": "Optional. Only needed if you change a score that was already settled: that change is kept in the rectification history."
+      "reasonHint": "Optional. If you change a score that was already settled, the change is kept in the rectification history."
     },
     "suggestion": {
       "use": "Use the suggestion ({{ points }})",

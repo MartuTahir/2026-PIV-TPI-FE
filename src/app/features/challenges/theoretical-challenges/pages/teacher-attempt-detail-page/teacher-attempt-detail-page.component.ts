@@ -163,12 +163,6 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
   );
 };
 
-/**
- * The professor's view of a delivered theoretical attempt (`attempts/:attemptId/teacher-review`):
- * the answers and the key, the points per question with editable grades, the integrity alerts,
- * the history of rectifications, and the total grade that can be set by hand (HU36, HU121, HU123).
- * The preview of the grade is only on screen; nothing reaches the backend until "Corregir".
- */
 /** #2428: what a question shows of the AI suggestion of its answer. */
 interface QuestionSuggestion {
   readonly view: SuggestionView;
@@ -178,6 +172,12 @@ interface QuestionSuggestion {
   readonly points: string | null;
 }
 
+/**
+ * The professor's view of a delivered theoretical attempt (`attempts/:attemptId/teacher-review`):
+ * the answers and the key, the points per question with editable grades, the integrity alerts,
+ * the history of rectifications, and the total grade that can be set by hand (HU36, HU121, HU123).
+ * The preview of the grade is only on screen; nothing reaches the backend until "Corregir".
+ */
 @Component({
   selector: 'app-teacher-attempt-detail-page',
   imports: [
@@ -1326,10 +1326,19 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
   protected readonly rectificationList = computed(() => this.current()?.rectifications ?? []);
 
   /**
-   * Whether this is the first correction: the attempt still waits for the professor and has no
-   * grade to rectify (#2430). A grade changed later is a rectification.
+   * Whether this is the first correction: the attempt still waits for the professor and none of the
+   * answers the professor grades has a grade yet (#2430). Once one has it, changing it is a
+   * rectification, even while the others still wait.
    */
-  protected readonly firstCorrection = computed(() => this.current()?.status === 'UNDER_REVIEW');
+  protected readonly firstCorrection = computed(() => {
+    const current = this.current();
+    return (
+      current?.status === 'UNDER_REVIEW' &&
+      current.questions.every(
+        question => !question.correctionId || question.pointsObtained === null,
+      )
+    );
+  });
 
   /** The history of rectifications shows once there is a grade, or as soon as it has an entry. */
   protected readonly showsRectifications = computed(
@@ -1348,9 +1357,11 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
    * #2428: what each question shows of its AI suggestion, by `itemVersionId`: the suggestion as the
    * correction queue words it, and the points «Usar» types, only for an answer without a grade yet
    * and a suggestion graded with the rubric, as the queue accepts it (HU123). A question with no
-   * suggestion and nothing suspect is left out.
+   * suggestion and nothing suspect is left out. The key terms of a suggestion come from the answer
+   * key, so they are left out when the delivery does not reveal it.
    */
   protected readonly suggestions = computed(() => {
+    const keyRevealed = this.current()?.answersRevealed ?? false;
     const queue = this.courseQueue.hasValue() ? (this.courseQueue.value() ?? []) : [];
     const answers = new Map(queue.map(item => [item.correctionId, item]));
     const scale = this.scale();
@@ -1359,7 +1370,11 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
     for (const question of this.current()?.questions ?? []) {
       const answer = question.correctionId ? answers.get(question.correctionId) : undefined;
       if (!answer) continue;
-      const view = suggestionView(answer.suggestion, scale, locale);
+      const suggested = suggestionView(answer.suggestion, scale, locale);
+      const view: SuggestionView =
+        suggested.kind === 'terms' && !keyRevealed
+          ? { ...suggested, matchedTerms: [], missingTerms: [] }
+          : suggested;
       const suspect = isSuspectAnswer(answer.suggestion);
       if (view.kind === 'none' && !suspect) continue;
       const points =
@@ -1371,10 +1386,26 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
     return byQuestion;
   });
 
-  /** How many questions have suggested points to use. */
-  protected readonly acceptableSuggestions = computed(
-    () => [...this.suggestions().values()].filter(suggestion => suggestion.points).length,
-  );
+  /**
+   * The questions «Usar las N sugerencias» fills: the ones with suggested points whose field the
+   * professor has not typed in. A value typed by hand is never replaced.
+   */
+  private readonly fillableSuggestions = computed(() => {
+    const typed = this.typed();
+    return [...this.suggestions()].filter(
+      ([itemVersionId, suggestion]) => suggestion.points && typed[itemVersionId] === undefined,
+    );
+  });
+
+  /** How many questions «Usar las N sugerencias» would fill. */
+  protected readonly acceptableSuggestions = computed(() => this.fillableSuggestions().length);
+
+  /**
+   * The questions whose field still holds the suggestion «Usar» typed, untouched: they are saved by
+   * accepting the suggestion (`accept-suggestion`), as the queue does, so the grade is the exact one
+   * suggested and the audit says it was accepted (HU123). One changed by hand is a manual grade.
+   */
+  private readonly usedSuggestions = signal<ReadonlySet<number>>(new Set());
 
   /**
    * Types the suggested points in the question's field: the professor checks them, may change them,
@@ -1383,15 +1414,32 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
    * @param points the suggested points, in the scale of the questionnaire
    */
   protected useSuggestion(itemVersionId: number, points: string): void {
-    this.typePoints(itemVersionId, points);
+    this.setTyped(itemVersionId, points);
+    this.usedSuggestions.update(used => new Set(used).add(itemVersionId));
   }
 
-  /** Types the suggested points of every question that has them, to check and save as one. */
+  /** Types the suggested points of every question the professor has not typed in yet. */
   protected useAllSuggestions(): void {
-    for (const [itemVersionId, suggestion] of this.suggestions()) {
-      if (suggestion.points) this.typePoints(itemVersionId, suggestion.points);
+    for (const [itemVersionId, suggestion] of this.fillableSuggestions()) {
+      if (suggestion.points) this.useSuggestion(itemVersionId, suggestion.points);
     }
   }
+
+  /** The answers saved by accepting their suggestion, by `correctionId`. */
+  private readonly acceptedCorrections = computed(() => {
+    const used = this.usedSuggestions();
+    const typed = this.typed();
+    const suggestions = this.suggestions();
+    return new Set(
+      (this.current()?.questions ?? []).flatMap(question =>
+        question.correctionId &&
+        used.has(question.itemVersionId) &&
+        typed[question.itemVersionId] === suggestions.get(question.itemVersionId)?.points
+          ? [question.correctionId]
+          : [],
+      ),
+    );
+  });
 
   /** Error of the total field: the local range check, or the back's `grade` error. */
   protected readonly totalFieldError = computed(
@@ -1440,8 +1488,18 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
     return this.questionEdits().errors[question.itemVersionId]?.message ?? '';
   }
 
-  /** Stores what the professor typed for a question's points. */
+  /** Stores what the professor typed for a question's points: a manual grade, not the suggestion. */
   protected typePoints(itemVersionId: number, text: string): void {
+    this.setTyped(itemVersionId, text);
+    this.usedSuggestions.update(used => {
+      if (!used.has(itemVersionId)) return used;
+      const next = new Set(used);
+      next.delete(itemVersionId);
+      return next;
+    });
+  }
+
+  private setTyped(itemVersionId: number, text: string): void {
     this.savedNotice.set(false);
     this.typed.update(current => ({ ...current, [itemVersionId]: text }));
   }
@@ -1465,8 +1523,11 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
     const attemptId = this.attemptId();
     const totalValue = this.totalChanged() ? this.totalEdit().scaleValue : null;
     const reasonText = this.reason().trim();
+    const accepted = this.acceptedCorrections();
     const questionCalls: Observable<unknown>[] = this.questionEdits().changes.map(change =>
-      this.manualCorrection.settle(change.correctionId, change.points, reasonText || null),
+      accepted.has(change.correctionId)
+        ? this.manualCorrection.acceptSuggestion(change.correctionId)
+        : this.manualCorrection.settle(change.correctionId, change.points, reasonText || null),
     );
     this.saving.set(true);
     this.saveError.set(null);
@@ -1487,6 +1548,7 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
         next: () => {
           this.saving.set(false);
           this.typed.set({});
+          this.usedSuggestions.set(new Set());
           this.typedTotal.set(null);
           this.reason.set('');
           this.savedNotice.set(true);
@@ -1498,8 +1560,10 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
           this.saving.set(false);
           this.saveError.set(this.i18n.t('teacherAttempt.errors.saveFailed'));
           this.serverErrors.set(fieldErrorsOf(error, this.i18n));
-          // Some changes may have gone through: read the attempt again so it shows what is saved.
+          // Some changes may have gone through: read the attempt and the queue again so they show
+          // what is saved, and an answer graded meanwhile has nothing left to accept.
           this.refresh();
+          this.courseQueue.reload();
         },
       });
   }
@@ -1507,6 +1571,7 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
   /** Throws away the changes that were not sent. */
   protected discard(): void {
     this.typed.set({});
+    this.usedSuggestions.set(new Set());
     this.typedTotal.set(null);
     this.reason.set('');
     this.serverErrors.set({});

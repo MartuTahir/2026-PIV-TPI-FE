@@ -37781,7 +37781,7 @@
     },
     "firstCorrection": {
       "title": "Corregir el intento",
-      "reasonHint": "Opcional. Solo hace falta si cambiás un puntaje que ya estaba asentado: ese cambio queda en el historial de rectificaciones."
+      "reasonHint": "Opcional. Si cambiás un puntaje ya asentado, el cambio queda en el historial de rectificaciones."
     },
     "suggestion": {
       "use": "Usar la sugerencia ({{ points }})",
