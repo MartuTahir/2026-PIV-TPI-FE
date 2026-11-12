@@ -421,7 +421,7 @@ describe('GradingPlanAddDialogComponent', () => {
       const subtitle = 'El sistema la mide con reglas fijas. Después ajustás cuánto vale.';
       const sectionHint = 'Cada una vale por sí misma y tiene su propio peso';
       const drawerMarker = (): HTMLButtonElement | null =>
-        document.body.querySelector<HTMLButtonElement>('.dialog-head app-help-hint button');
+        document.body.querySelector<HTMLButtonElement>('.dialog-title app-help-hint button');
       const sectionMarker = (): HTMLButtonElement | null =>
         document.body.querySelector<HTMLButtonElement>(
           'section.group-result .section-head app-help-hint button',
@@ -441,16 +441,61 @@ describe('GradingPlanAddDialogComponent', () => {
         expect(document.body.querySelector('section.group-result p.hint')).toBeNull();
       });
 
-      it('puts the drawer marker at the top of the body, before both sections, named after the title', () => {
+      const title = 'Agregar una revisión automática';
+      const headings = (): HTMLElement[] =>
+        [...document.body.querySelectorAll<HTMLElement>('h2')].filter(
+          heading => heading.textContent?.trim() === title,
+        );
+
+      it('puts the drawer marker right after the title text, in the same row, named after the title', () => {
         show(categories());
 
         const marker = drawerMarker();
         expect(marker).not.toBeNull();
-        expect(marker?.getAttribute('aria-label')).toBe('Ayuda: Agregar una revisión automática');
+        expect(marker?.getAttribute('aria-label')).toBe(`Ayuda: ${title}`);
         expect(marker?.getAttribute('aria-haspopup')).toBe('dialog');
-        const head = document.body.querySelector('.dialog > .dialog-head');
-        expect(head?.nextElementSibling?.matches('section.group-result')).toBe(true);
-        expect(document.body.querySelector('section')?.contains(marker)).toBe(false);
+        const [heading] = headings();
+        const host = marker?.closest('app-help-hint');
+        expect(heading).toBeDefined();
+        expect(host?.parentElement).toBe(heading.parentElement);
+        expect(heading.nextElementSibling).toBe(host ?? null);
+        expect(heading.parentElement?.matches('.dialog > .dialog-title')).toBe(true);
+        expect(heading.contains(marker)).toBe(false);
+      });
+
+      it('leaves no standalone row for the marker: the title row comes first, before both sections', () => {
+        show(categories());
+
+        expect(document.body.querySelector('.dialog-head')).toBeNull();
+        const row = document.body.querySelector('.dialog > .dialog-title');
+        expect(document.body.querySelector('.dialog')?.firstElementChild).toBe(row);
+        expect(row?.nextElementSibling?.matches('section.group-result')).toBe(true);
+        expect(document.body.querySelector('section')?.contains(drawerMarker())).toBe(false);
+      });
+
+      it('announces the title once: the dialog is named after it and the kit draws no second heading', () => {
+        show(categories());
+
+        const dialogs = document.body.querySelectorAll('[role="dialog"][aria-label]');
+        const named = [...dialogs].filter(element => element.getAttribute('aria-label') === title);
+        expect(named.length).toBe(1);
+        expect(headings().length).toBe(1);
+        expect(document.body.querySelector('.tpi-drawer-head')).toBeNull();
+        expect(
+          document.body.querySelector('[role="dialog"] button[aria-label="Cerrar"]'),
+        ).not.toBeNull();
+      });
+
+      it('keeps the kit title and subtitle in AI mode, with no title row of its own', () => {
+        fixture.componentRef.setInput('mode', 'ai');
+        fixture.detectChanges();
+
+        const kitHead = document.body.querySelector('.tpi-drawer-head');
+        expect(kitHead?.querySelector('h2')?.textContent?.trim()).toBe(
+          'Agregar un criterio para la IA',
+        );
+        expect(document.body.querySelector('.dialog-title')).toBeNull();
+        expect(document.body.querySelector('.dialog app-help-hint')).toBeNull();
       });
 
       it('gives the drawer subtitle as the content of its marker', () => {

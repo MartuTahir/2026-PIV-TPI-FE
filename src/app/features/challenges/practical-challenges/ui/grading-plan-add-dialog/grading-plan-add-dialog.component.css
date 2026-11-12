@@ -79,10 +79,20 @@
   text-transform: uppercase;
 }
 
-.dialog-head {
-  display: flex;
-  align-items: center;
+/*
+ * The drawer title drawn in the body (the kit takes plain text only): the heading is inline so the
+ * info marker follows its last word, also when the title wraps. The end padding keeps the text
+ * clear of the kit's close button, which sits in the panel corner when the drawer has no title.
+ */
+.dialog-title {
   min-width: 0;
+  padding-inline-end: var(--space-6, 2rem);
+}
+
+.dialog-heading {
+  display: inline;
+  margin: 0;
+  font-size: var(--fs-h2);
 }
 
 .section-head {

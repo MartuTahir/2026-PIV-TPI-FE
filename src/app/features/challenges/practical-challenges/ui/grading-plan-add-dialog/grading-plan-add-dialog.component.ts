@@ -95,12 +95,8 @@ const AI_IDEAS: readonly string[] = ['explains', 'classTools', 'comments'];
       (openChange)="onOpenChange($event)"
       side="right"
       [size]="mode() === 'ai' ? 'md' : 'lg'"
-      [title]="
-        (mode() === 'ai'
-          ? 'rubricAuthoring.gradingPlan.addAi.title'
-          : 'rubricAuthoring.gradingPlan.addSystem.title'
-        ) | t
-      "
+      [title]="mode() === 'ai' ? ('rubricAuthoring.gradingPlan.addAi.title' | t) : ''"
+      [ariaLabel]="mode() === 'ai' ? '' : ('rubricAuthoring.gradingPlan.addSystem.title' | t)"
       [subtitle]="mode() === 'ai' ? ('rubricAuthoring.gradingPlan.addAi.subtitle' | t) : ''"
       [closeLabel]="'rubricAuthoring.style.dialog.close' | t"
     >
@@ -134,10 +130,14 @@ const AI_IDEAS: readonly string[] = ['explains', 'classTools', 'comments'];
 
         @if (mode() === 'system') {
           <!--
-            The kit's drawer takes its title as plain text and has no slot for a marker, so the
-            explanation of the drawer sits in the body header, named after the drawer title.
+            The kit's drawer takes its title as plain text and has no slot beside it, so in this mode
+            the drawer gets no kit title (its accessible name comes from ariaLabel) and the visible
+            title is drawn here, with the info marker flowing right after its last word.
           -->
-          <div class="dialog-head">
+          <div class="dialog-title">
+            <h2 class="dialog-heading">
+              {{ 'rubricAuthoring.gradingPlan.addSystem.title' | t }}
+            </h2>
             <app-help-hint
               [title]="'rubricAuthoring.gradingPlan.addSystem.title' | t"
               [steps]="['rubricAuthoring.gradingPlan.addSystem.subtitle' | t]"
