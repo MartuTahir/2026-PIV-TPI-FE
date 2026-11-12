@@ -345,6 +345,31 @@ describe('GradingPlanSimulationComponent', () => {
     expect(rendered.textContent).toContain('60%');
   });
 
+  it('shows only the weighted grade and verdict cards, with no challenge XP card', () => {
+    const rendered = fixture.nativeElement as HTMLElement;
+    fixture.componentRef.setInput('result', {
+      passingThreshold: 60,
+      cases: [
+        {
+          caseId: 'rules',
+          label: 'Reglas visibles',
+          items: [],
+          automaticGrade: 80,
+          suggestedPass: true,
+          failedMinimumItemIds: [],
+          reason: 'PASSED',
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    expect(rendered.querySelectorAll('.result-card').length).toBe(2);
+    expect(rendered.querySelector('.xp-card')).toBeNull();
+    expect(rendered.querySelector('.simulation-results')?.textContent).not.toContain(
+      'XP del desafío',
+    );
+  });
+
   describe('contribution bar scale', () => {
     const contributionItem = (
       itemId: string,
