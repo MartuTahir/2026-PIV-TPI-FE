@@ -276,33 +276,35 @@ const AI_IDEAS: readonly string[] = ['explains', 'classTools', 'comments'];
                     [flush]="true"
                   >
                     <!-- A group with one rubric is added from its header; with several, from each row. -->
-                    <!-- Each projected block has one root element so it lands in the header slot. -->
-                    @if (loneChoice(category); as lone) {
-                      @if (lone.blocked === 'added') {
-                        <generic-badge disclosureActions size="sm" appearance="outline">
+                    <!--
+                      A projected @if block lands in a named slot only when its content is ONE
+                      element carrying the slot attribute: a nested block or a second root sends
+                      the whole block to the default (body) slot, hidden while the group is closed.
+                    -->
+                    @if (loneAddedChoice(category); as lone) {
+                      <span disclosureActions class="header-state">
+                        <generic-badge size="sm" appearance="outline">
                           {{ 'rubricAuthoring.gradingPlan.add.alreadyAdded' | t }}
                         </generic-badge>
-                        <span disclosureActions class="header-remove">
-                          @if (isPending('h:' + lone.criterion.id)) {
-                            <ng-container
-                              [ngTemplateOutlet]="confirmControls"
-                              [ngTemplateOutletContext]="{
-                                key: 'h:' + lone.criterion.id,
-                                name: category.name,
-                              }"
-                            />
-                          } @else {
-                            <ng-container
-                              [ngTemplateOutlet]="removeButton"
-                              [ngTemplateOutletContext]="{
-                                key: 'h:' + lone.criterion.id,
-                                name: category.name,
-                                criterion: lone.criterion,
-                              }"
-                            />
-                          }
-                        </span>
-                      }
+                        @if (isPending('h:' + lone.criterion.id)) {
+                          <ng-container
+                            [ngTemplateOutlet]="confirmControls"
+                            [ngTemplateOutletContext]="{
+                              key: 'h:' + lone.criterion.id,
+                              name: category.name,
+                            }"
+                          />
+                        } @else {
+                          <ng-container
+                            [ngTemplateOutlet]="removeButton"
+                            [ngTemplateOutletContext]="{
+                              key: 'h:' + lone.criterion.id,
+                              name: category.name,
+                              criterion: lone.criterion,
+                            }"
+                          />
+                        }
+                      </span>
                     }
                     @if (loneOpenChoice(category); as only) {
                       <generic-button
@@ -533,6 +535,12 @@ export class GradingPlanAddDialogComponent {
   /** The only criterion of a group, or null when the group has none or several. */
   protected loneChoice(category: CatalogChoiceCategory): CatalogChoice | null {
     return category.criteria.length === 1 ? category.criteria[0] : null;
+  }
+
+  /** The only criterion of a group while it is in the plan, shown and removed from the header. */
+  protected loneAddedChoice(category: CatalogChoiceCategory): CatalogChoice | null {
+    const lone = this.loneChoice(category);
+    return lone !== null && lone.blocked === 'added' ? lone : null;
   }
 
   /** The only criterion of a group while it can still be added from the header. */

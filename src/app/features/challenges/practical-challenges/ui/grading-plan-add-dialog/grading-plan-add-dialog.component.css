@@ -30,8 +30,23 @@
   gap: var(--space-2, 0.5rem);
 }
 
-.header-remove {
+/*
+ * The tag and Quitar (or its inline confirmation) of a group header, in the kit's actions slot.
+ * Narrow screens let it wrap inside the slot instead of pushing the header past the viewport.
+ */
+.header-state {
   display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2, 0.5rem);
+  max-width: 15rem;
+}
+
+@media (width >= 40rem) {
+  .header-state {
+    max-width: none;
+  }
 }
 
 .confirm-ask {

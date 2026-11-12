@@ -147,8 +147,61 @@ describe('GradingPlanAddDialogComponent', () => {
       showSystem(catalog('added'));
 
       expect(headerAdd('Funciones')).toBeNull();
-      const header = group('Funciones')?.querySelector('generic-badge[disclosureActions]');
+      const header = group('Funciones')?.querySelector('.head .slot-actions');
       expect(header?.textContent).toContain('Ya está en el plan');
+    });
+
+    // The kit renders the header (`.head`, with the `.slot-actions` slot) and the collapsible
+    // `.body` as siblings: a control is visible while the group is closed only if it is in the
+    // header. jsdom does not hide a closed body, so the test checks where the nodes land.
+    describe('projection into the header slot', () => {
+      const header = (name: string): HTMLElement | null =>
+        group(name)?.querySelector<HTMLElement>('.head .slot-actions') ?? null;
+      const inBody = (name: string, element: Element | null): boolean =>
+        !!element && !!group(name)?.querySelector('.body')?.contains(element);
+      const isClosed = (name: string): boolean =>
+        group(name)?.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded') ===
+        'false';
+
+      it('puts the tag and Quitar of a lone rubric in the plan in the header of the closed group', () => {
+        showSystem(catalog('added'));
+
+        const slot = header('Funciones');
+        const tag = slot?.querySelector('generic-badge') ?? null;
+        const remove =
+          slot?.querySelector<HTMLButtonElement>('[data-focus="h:fn:remove"] button') ?? null;
+        expect(isClosed('Funciones')).toBe(true);
+        expect(tag?.textContent).toContain('Ya está en el plan');
+        expect(remove?.textContent).toContain('Quitar');
+        expect(inBody('Funciones', tag)).toBe(false);
+        expect(inBody('Funciones', remove)).toBe(false);
+      });
+
+      it('keeps the inline confirmation in the header too', () => {
+        showSystem(catalog('added'));
+        header('Funciones')?.querySelector<HTMLButtonElement>('button')?.click();
+        fixture.detectChanges();
+
+        const slot = header('Funciones');
+        expect(slot?.querySelector('[role="group"]')).not.toBeNull();
+        expect(slot?.querySelector('[data-focus="h:fn:yes"] button')).not.toBeNull();
+        expect(inBody('Funciones', slot?.querySelector('[role="group"]') ?? null)).toBe(false);
+      });
+
+      it('puts the quick Agregar of a lone rubric in the header of the closed group', () => {
+        showSystem(catalog());
+
+        const add = header('Funciones')?.querySelector('generic-button.quick-add') ?? null;
+        expect(isClosed('Funciones')).toBe(true);
+        expect(add).not.toBeNull();
+        expect(inBody('Funciones', add)).toBe(false);
+      });
+
+      it('leaves the header of a group with several rubrics empty', () => {
+        showSystem(catalog('added'));
+
+        expect(header('SQL')?.children.length ?? 0).toBe(0);
+      });
     });
   });
 
