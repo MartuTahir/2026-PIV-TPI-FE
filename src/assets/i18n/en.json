@@ -14382,26 +14382,15 @@
         },
         "events": {
           "parameterChanged": "Parameter update",
-          "parameterConfirmed": "Parameter confirmed",
           "parameterDefinitionCreated": "Parameter creation",
           "systemSettingChanged": "System setting changed",
-          "adminAssigned": "Administrator added",
-          "adminRevoked": "Administrator removed",
-          "accessApproved": "Access approved",
-          "accessRejected": "Access rejected",
-          "emailEnabled": "Email enabled",
-          "emailRemoved": "Email removed",
-          "credentialCreated": "Credential created",
-          "credentialEnabled": "Credential enabled",
-          "credentialDisabled": "Credential disabled",
-          "modelsDiscovered": "Models discovered",
-          "dltReplayed": "DLT replay"
+          "parameterDeleted": "Parameter deletion"
         },
         "eventGroups": {
           "parameters": "Parameters",
           "security": "Security and access",
           "credentials": "Credentials",
-          "system": "System and DLT"
+          "system": "System"
         },
         "roles": {
           "service": "Service"
@@ -14730,7 +14719,9 @@
           "invertedRange": "The \"from\" date must be before the \"to\" date.",
           "futureDate": "You cannot choose a future date.",
           "entity": "Entity / Topic",
-          "allEntities": "All topics"
+          "allEntities": "All topics",
+          "entityType": "Resource type",
+          "allEntityTypes": "All resources"
         },
         "coinGrants": {
           "intro": "Coins credited or debited by hand by teachers and administrators.",
@@ -14837,6 +14828,11 @@
             "pickCourse": "Pick a course to see its students.",
             "loading": "Loading what you can adjust in this course…"
           }
+        },
+        "entityTypes": {
+          "globalParameter": "Global parameter",
+          "parameterDefinition": "Parameter definition",
+          "systemSetting": "System setting"
         }
       },
       "notifications": {

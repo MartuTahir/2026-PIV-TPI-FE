@@ -14382,26 +14382,15 @@
         },
         "events": {
           "parameterChanged": "Actualización de parámetro",
-          "parameterConfirmed": "Parámetro confirmado",
           "parameterDefinitionCreated": "Creación de parámetro",
           "systemSettingChanged": "Cambio de configuración del sistema",
-          "adminAssigned": "Alta de administrador",
-          "adminRevoked": "Baja de administrador",
-          "accessApproved": "Acceso aprobado",
-          "accessRejected": "Acceso rechazado",
-          "emailEnabled": "Email habilitado",
-          "emailRemoved": "Email quitado",
-          "credentialCreated": "Credencial creada",
-          "credentialEnabled": "Credencial activada",
-          "credentialDisabled": "Credencial desactivada",
-          "modelsDiscovered": "Modelos descubiertos",
-          "dltReplayed": "Reproceso desde DLT"
+          "parameterDeleted": "Eliminación de parámetro"
         },
         "eventGroups": {
           "parameters": "Parámetros",
           "security": "Seguridad y accesos",
           "credentials": "Credenciales",
-          "system": "Sistema y DLT"
+          "system": "Sistema"
         },
         "roles": {
           "service": "Servicio"
@@ -14730,7 +14719,9 @@
           "invertedRange": "La fecha \"desde\" debe ser anterior a la fecha \"hasta\".",
           "futureDate": "No podés elegir una fecha futura.",
           "entity": "Entidad / Tema",
-          "allEntities": "Todos los temas"
+          "allEntities": "Todos los temas",
+          "entityType": "Tipo de recurso",
+          "allEntityTypes": "Todos los recursos"
         },
         "coinGrants": {
           "intro": "Acreditaciones y descuentos de monedas que hicieron a mano docentes y administradores.",
@@ -14837,6 +14828,11 @@
             "pickCourse": "Elegí un curso para ver a sus alumnos.",
             "loading": "Cargando lo que podés ajustar en este curso…"
           }
+        },
+        "entityTypes": {
+          "globalParameter": "Parámetro global",
+          "parameterDefinition": "Definición de parámetro",
+          "systemSetting": "Configuración del sistema"
         }
       },
       "notifications": {

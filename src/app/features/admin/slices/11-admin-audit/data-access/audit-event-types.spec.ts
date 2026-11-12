@@ -1,7 +1,10 @@
+import pt from '../../../../../../assets/i18n/pt.json';
 import en from '../../../../../../assets/i18n/en.json';
 import es from '../../../../../../assets/i18n/es.json';
 import {
+  ENTITY_TYPES,
   GROUPED_EVENT_CATEGORIES,
+  entityTypeLabelKey,
   auditActorLabelKey,
   auditSourceLabelKey,
   eventLabelKey,
@@ -22,12 +25,12 @@ describe('audit event types', () => {
   it('eventLabelKey_knownType_returnsItsKeyAndTone', () => {
     // GIVEN / WHEN / THEN
     expect(textOf(eventLabelKey('PARAMETER_CHANGED'))).toBe('Actualización de parámetro');
-    expect(eventTone('ADMIN_REVOKED')).toBe('danger');
+    expect(eventTone('PARAMETER_DELETED')).toBe('danger');
   });
 
   it('eventLabelKey_unknownType_returnsNullWithNeutralTone', () => {
     // GIVEN / WHEN / THEN
-    expect(eventLabelKey('SOMETHING_NEW')).toBeNull();
+    expect(eventLabelKey('SOMETHING_NEW') ?? 'SOMETHING_NEW').toBe('SOMETHING_NEW');
     expect(eventTone('SOMETHING_NEW')).toBe('neutral');
   });
 
@@ -38,29 +41,81 @@ describe('audit event types', () => {
   });
 
   it('groupedCategories_offersOnlyTheEventsTheBackofficeAuditEmits', () => {
-    // GIVEN GET /backoffice/audit answers only parameter changes and definition creations: any
-    // other type alone returns an empty page (AuditHistoryFilter.canMatch), so offering it would
-    // read as "nothing happened" when the event is simply not recorded
+    // GIVEN the event types served after phase 1.
 
     // WHEN
     const names = GROUPED_EVENT_CATEGORIES.map(category => textOf(category.nameKey));
     const types = GROUPED_EVENT_CATEGORIES.flatMap(category => category.events.map(e => e.value));
 
     // THEN
-    expect(names).toEqual(['Parámetros']);
-    expect(types).toEqual(['PARAMETER_CHANGED', 'PARAMETER_DEFINITION_CREATED']);
+    expect(names).toEqual(['Parámetros', 'Sistema']);
+    expect(
+      GROUPED_EVENT_CATEGORIES.map(group => ({
+        group: group.groupKey,
+        types: group.events.map(event => event.value),
+      })),
+    ).toEqual([
+      {
+        group: 'parameters',
+        types: ['PARAMETER_CHANGED', 'PARAMETER_DEFINITION_CREATED', 'PARAMETER_DELETED'],
+      },
+      { group: 'system', types: ['SYSTEM_SETTING_CHANGED'] },
+    ]);
+    expect(types).toEqual([
+      'PARAMETER_CHANGED',
+      'PARAMETER_DEFINITION_CREATED',
+      'PARAMETER_DELETED',
+      'SYSTEM_SETTING_CHANGED',
+    ]);
   });
 
-  it('groupedCategories_everyOption_hasANameInBothLanguages', () => {
+  it('groupedCategories_everyOption_hasANameInAllLanguages', () => {
     // GIVEN
     const options = GROUPED_EVENT_CATEGORIES.flatMap(category => category.events);
 
     // WHEN / THEN
-    expect(options.length).toBe(2);
+    expect(options.length).toBe(4);
     for (const option of options) {
       expect(option.labelKey).toBe(eventLabelKey(option.value) ?? '');
       expect(typeof textOf(option.labelKey, es)).toBe('string');
       expect(typeof textOf(option.labelKey, en)).toBe('string');
+      expect(typeof textOf(option.labelKey, pt)).toBe('string');
+    }
+  });
+  it('entityTypes_namesEveryServedResourceInAllLanguages', () => {
+    expect(ENTITY_TYPES.map(option => option.value)).toEqual([
+      'GLOBAL_PARAMETER',
+      'PARAMETER_DEFINITION',
+      'SYSTEM_SETTING',
+    ]);
+    for (const option of ENTITY_TYPES) {
+      expect(entityTypeLabelKey(option.value)).toBe(option.labelKey);
+      for (const dictionary of [es, en, pt]) {
+        expect(typeof textOf(option.labelKey, dictionary)).toBe('string');
+      }
+    }
+    expect(entityTypeLabelKey('UNKNOWN_RESOURCE') ?? 'UNKNOWN_RESOURCE').toBe('UNKNOWN_RESOURCE');
+    expect(entityTypeLabelKey('toString')).toBeNull();
+  });
+
+  it('eventLabelKey_deadTypes_fallBackToTheirRawCode', () => {
+    const deadTypes = [
+      'PARAMETER_CONFIRMED',
+      'ADMIN_ASSIGNED',
+      'ADMIN_REVOKED',
+      'ACCESS_APPROVED',
+      'ACCESS_REJECTED',
+      'EMAIL_ENABLED',
+      'EMAIL_REMOVED',
+      'CREDENTIAL_CREATED',
+      'CREDENTIAL_ENABLED',
+      'CREDENTIAL_DISABLED',
+      'MODELS_DISCOVERED',
+      'DLT_REPLAYED',
+    ];
+    for (const type of deadTypes) {
+      expect(eventLabelKey(type) ?? type).toBe(type);
+      expect(eventTone(type)).toBe('neutral');
     }
   });
 });

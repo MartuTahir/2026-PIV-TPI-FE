@@ -84,13 +84,28 @@ describe('AdminAuditFiltersComponent', () => {
     // THEN
     expect(element.querySelector('generic-search-field')).not.toBeNull();
     expect(element.querySelector('.dropdown-trigger')).not.toBeNull();
-    // Only the period, drawn like the event type dropdown: with a single theme, a theme select
-    // would offer no real choice
-    expect(element.querySelectorAll('generic-select').length).toBe(0);
-    expect(element.querySelectorAll('app-multi-select-dropdown').length).toBe(1);
+    // Both themes are available alongside the resource and period dropdowns.
+    expect(component.showsEntity).toBe(true);
+    expect(element.querySelectorAll('generic-select').length).toBe(1);
+    expect(element.querySelectorAll('app-multi-select-dropdown').length).toBe(2);
     // No "Aplicar" and no "Actualizar": the filters apply as they change, the page refreshes the
     // history by itself, and "Limpiar filtros" waits for a filter
     expect(buttons()).toEqual([]);
+  });
+
+  it('entityType_multipleSelections_emitsCommaSeparatedTypesAndResets', () => {
+    component.selectedEntityTypes.set(['GLOBAL_PARAMETER', 'SYSTEM_SETTING']);
+    settle();
+    expect(emitted.at(-1)?.entityType).toBe('GLOBAL_PARAMETER,SYSTEM_SETTING');
+    expect(component.hasFilters()).toBe(true);
+    component.selectedEntityTypes.set(['PARAMETER_DEFINITION']);
+    settle();
+    expect(emitted.at(-1)?.entityType).toBe('PARAMETER_DEFINITION');
+    component.clear();
+    settle();
+    expect(component.selectedEntityTypes()).toEqual([]);
+    expect(emitted.at(-1)?.entityType).toBe('');
+    expect(component.hasFilters()).toBe(false);
   });
 
   it('init_emitsOnceTheLast7DaysTheBarShows', () => {
@@ -99,7 +114,15 @@ describe('AdminAuditFiltersComponent', () => {
     // THEN the first query is the period on screen, with nothing else
     expect(component.period()).toBe('7d');
     expect(initial).toEqual([
-      { resource: '', q: '', actorId: '', eventType: '', entity: '', ...defaultBounds() },
+      {
+        resource: '',
+        q: '',
+        actorId: '',
+        eventType: '',
+        entity: '',
+        entityType: '',
+        ...defaultBounds(),
+      },
     ]);
   });
 
@@ -159,6 +182,7 @@ describe('AdminAuditFiltersComponent', () => {
         actorId: '',
         eventType: 'PARAMETER_CHANGED',
         entity: '',
+        entityType: '',
         from: '',
         to: '',
       },
@@ -186,6 +210,7 @@ describe('AdminAuditFiltersComponent', () => {
         actorId: '',
         eventType: '',
         entity: '',
+        entityType: '',
         from: '',
         to: '',
       },
@@ -261,7 +286,16 @@ describe('AdminAuditFiltersComponent', () => {
 
     // THEN no timer to wait for
     expect(emitted).toEqual([
-      { resource: '', q: '', actorId: '', eventType: '', entity: '', from: '', to: '' },
+      {
+        resource: '',
+        q: '',
+        actorId: '',
+        eventType: '',
+        entity: '',
+        entityType: '',
+        from: '',
+        to: '',
+      },
     ]);
   });
 
@@ -630,7 +664,15 @@ describe('AdminAuditFiltersComponent', () => {
     expect(component.period()).toBe('7d');
     expect(component.hasFilters()).toBe(false);
     expect(emitted).toEqual([
-      { resource: '', q: '', actorId: '', eventType: '', entity: '', ...defaultBounds() },
+      {
+        resource: '',
+        q: '',
+        actorId: '',
+        eventType: '',
+        entity: '',
+        entityType: '',
+        ...defaultBounds(),
+      },
     ]);
   });
 
@@ -676,7 +718,7 @@ describe('AdminAuditFiltersComponent', () => {
     const labels = comp.entityOptions().map(option => option.label);
 
     // THEN
-    expect(labels).toEqual(['Todos los temas', 'Parámetros']);
+    expect(labels).toEqual(['Todos los temas', 'Parámetros', 'Sistema']);
   });
 
   it('entity_selectParameters_filtersVisibleCategoriesAndEmitsEntityAndEvents', () => {
@@ -694,8 +736,9 @@ describe('AdminAuditFiltersComponent', () => {
         resource: '',
         q: '',
         actorId: '',
-        eventType: 'PARAMETER_CHANGED,PARAMETER_DEFINITION_CREATED',
+        eventType: 'PARAMETER_CHANGED,PARAMETER_DEFINITION_CREATED,PARAMETER_DELETED',
         entity: 'parameters',
+        entityType: '',
         from: '',
         to: '',
       },
@@ -704,7 +747,7 @@ describe('AdminAuditFiltersComponent', () => {
 
   it('entity_selectCategory_clearsNonMatchingSelectedEvents', () => {
     // GIVEN
-    component.selectedEvents.set(['PARAMETER_CHANGED', 'ADMIN_ASSIGNED']);
+    component.selectedEvents.set(['PARAMETER_CHANGED', 'SYSTEM_SETTING_CHANGED']);
 
     // WHEN
     component.setEntity('parameters');
@@ -724,6 +767,7 @@ describe('AdminAuditFiltersComponent', () => {
     expect(component.selectedEvents()).toEqual([
       'PARAMETER_CHANGED',
       'PARAMETER_DEFINITION_CREATED',
+      'PARAMETER_DELETED',
     ]);
     expect(component.isAllEventsSelected()).toBe(true);
   });

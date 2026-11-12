@@ -262,13 +262,14 @@ describe('AdminAuditPageComponent', () => {
     // THEN the query is the one the filter bar shows, not the whole history
     const { from, to } = calculatePeriodBounds('7d', '', '');
     expect(capturedQuery?.()).toEqual({
-      // The filter bar does not emit entityType/courseId yet (later work unit).
+      // The filter bar emits resource types; course filtering is not exposed yet.
       filters: {
         resource: '',
         q: '',
         actorId: '',
         eventType: '',
         entity: '',
+        entityType: '',
         from,
         to,
       },
