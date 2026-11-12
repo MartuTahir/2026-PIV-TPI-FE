@@ -1256,10 +1256,8 @@ describe('GradingPlanTabComponent', () => {
       tab().openAdd('system');
       fixture.detectChanges();
     };
-    const answer = (key: string, reply: 'yes' | 'no'): void => {
+    const quit = (key: string): void => {
       control(`${key}:remove`)?.click();
-      fixture.detectChanges();
-      control(`${key}:${reply}`)?.click();
       fixture.detectChanges();
     };
 
@@ -1267,12 +1265,13 @@ describe('GradingPlanTabComponent', () => {
       openDrawer();
       expect(control('d:STYLE:add')).toBeNull();
 
-      answer('d:STYLE', 'yes');
+      quit('d:STYLE');
 
       expect(ids()).toEqual(['correctness', 'short_functions']);
       expect(weights()).toEqual([75, 25]);
       expect(tab().isDirty()).toBe(true);
       expect(tab().addMode()).toBe('system');
+      expect(document.body.querySelector('app-grading-plan-add-dialog [role="group"]')).toBeNull();
       expect(control('d:STYLE:remove')).toBeNull();
       expect(control('d:STYLE:add')).not.toBeNull();
     });
@@ -1280,21 +1279,11 @@ describe('GradingPlanTabComponent', () => {
     it('takes a quality group out from its header with the same weight rebalance', () => {
       openDrawer();
 
-      answer('h:short_functions', 'yes');
+      quit('h:short_functions');
 
       expect(ids()).toEqual(['correctness', 'style']);
       expect(weights()).toEqual([75, 25]);
       expect(control('h:short_functions:add')).not.toBeNull();
-    });
-
-    it('keeps the plan when the answer is no', () => {
-      openDrawer();
-
-      answer('d:STYLE', 'no');
-
-      expect(ids()).toEqual(['correctness', 'style', 'short_functions']);
-      expect(tab().isDirty()).toBe(false);
-      expect(control('d:STYLE:remove')).not.toBeNull();
     });
   });
 

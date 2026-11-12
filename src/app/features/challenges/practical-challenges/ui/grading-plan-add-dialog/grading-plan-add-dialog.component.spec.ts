@@ -177,15 +177,21 @@ describe('GradingPlanAddDialogComponent', () => {
         expect(inBody('Funciones', remove)).toBe(false);
       });
 
-      it('keeps the inline confirmation in the header too', () => {
+      it('removes from the header at once and leaves no confirmation behind', () => {
+        const removed: string[] = [];
+        dialog.removeCriterion.subscribe(value => removed.push(value.id));
         showSystem(catalog('added'));
-        header('Funciones')?.querySelector<HTMLButtonElement>('button')?.click();
+
+        header('Funciones')
+          ?.querySelector<HTMLButtonElement>('[data-focus="h:fn:remove"] button')
+          ?.click();
         fixture.detectChanges();
 
+        expect(removed).toEqual(['fn']);
+        expect(group('Funciones')?.querySelector('[role="group"]')).toBeNull();
         const slot = header('Funciones');
-        expect(slot?.querySelector('[role="group"]')).not.toBeNull();
-        expect(slot?.querySelector('[data-focus="h:fn:yes"] button')).not.toBeNull();
-        expect(inBody('Funciones', slot?.querySelector('[role="group"]') ?? null)).toBe(false);
+        expect(slot?.querySelector('[data-focus="h:fn:remove"] button')).not.toBeNull();
+        expect(inBody('Funciones', slot?.querySelector('generic-badge') ?? null)).toBe(false);
       });
 
       it('puts the quick Agregar of a lone rubric in the header of the closed group', () => {
@@ -276,50 +282,46 @@ describe('GradingPlanAddDialogComponent', () => {
       expect(control('r:sql-2:remove')).toBeNull();
     });
 
-    it('asks inline first, with the focus on the safe answer, and emits nothing until confirmed', async () => {
+    it('removes a dimension at once on a single click, with no confirmation', () => {
       const removed: string[] = [];
       dialog.removeDimension.subscribe(value => removed.push(value));
       show();
 
       click('d:CORRECTNESS:remove');
-      await fixture.whenStable();
 
-      expect(removed).toEqual([]);
-      expect(control('d:CORRECTNESS:yes')).not.toBeNull();
-      expect(document.body.querySelector('[role="group"]')).not.toBeNull();
-      expect(document.activeElement).toBe(control('d:CORRECTNESS:no'));
-      expect(document.body.querySelector('.confirm-strip')?.textContent).toContain('peso');
+      expect(removed).toEqual(['CORRECTNESS']);
+      expect(document.body.querySelector('[role="group"]')).toBeNull();
+      expect(document.body.querySelector('.confirm-strip')).toBeNull();
+      expect(control('d:CORRECTNESS:yes')).toBeNull();
+      expect(control('d:CORRECTNESS:no')).toBeNull();
     });
 
-    it('emits the dimension and the criterion only after "Sí"', () => {
-      const dimensions: string[] = [];
+    it('removes the lone group header rubric and a sub-rubric row on one click each', () => {
       const criteria: string[] = [];
-      dialog.removeDimension.subscribe(value => dimensions.push(value));
       dialog.removeCriterion.subscribe(value => criteria.push(value.id));
       show();
 
-      click('d:CORRECTNESS:remove');
-      click('d:CORRECTNESS:yes');
       click('h:fn:remove');
-      click('h:fn:yes');
       click('r:sql-1:remove');
-      click('r:sql-1:yes');
 
-      expect(dimensions).toEqual(['CORRECTNESS']);
       expect(criteria).toEqual(['fn', 'sql-1']);
+      expect(document.body.querySelector('[role="group"]')).toBeNull();
     });
 
-    it('goes back to Quitar when the answer is "No"', () => {
-      const removed: string[] = [];
-      dialog.removeCriterion.subscribe(value => removed.push(value.id));
+    it('moves the focus to Agregar once the entry flips', async () => {
       show();
 
-      click('r:sql-1:remove');
-      click('r:sql-1:no');
+      // The parent flips the entry in the same pass the click triggers: no render in between.
+      control('d:CORRECTNESS:remove')?.click();
+      fixture.componentRef.setInput('dimensions', [
+        { value: 'CORRECTNESS', blocked: null },
+        { value: 'COMPLEXITY', blocked: null },
+        { value: 'STYLE', blocked: 'notApplicable' },
+      ]);
+      fixture.detectChanges();
+      await fixture.whenStable();
 
-      expect(removed).toEqual([]);
-      expect(control('r:sql-1:yes')).toBeNull();
-      expect(control('r:sql-1:remove')).not.toBeNull();
+      expect(document.activeElement).toBe(control('d:CORRECTNESS:add'));
     });
 
     it('flips the entry back to Agregar once the plan no longer holds it', () => {
@@ -341,17 +343,6 @@ describe('GradingPlanAddDialogComponent', () => {
       fixture.detectChanges();
 
       expect(control('d:CORRECTNESS:remove')?.disabled).toBe(true);
-    });
-
-    it('drops a half-made confirmation when the drawer closes', () => {
-      show();
-      click('d:CORRECTNESS:remove');
-      expect(control('d:CORRECTNESS:yes')).not.toBeNull();
-
-      setOpen(false);
-      setOpen(true);
-
-      expect(control('d:CORRECTNESS:yes')).toBeNull();
     });
   });
 

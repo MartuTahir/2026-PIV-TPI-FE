@@ -22,8 +22,7 @@
   border-bottom: 1px solid var(--tpi-border);
 }
 
-.choice-actions,
-.confirm-inline {
+.choice-actions {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
@@ -31,7 +30,7 @@
 }
 
 /*
- * The tag and Quitar (or its inline confirmation) of a group header, in the kit's actions slot.
+ * The tag and Quitar of a group header, in the kit's actions slot.
  * Narrow screens let it wrap inside the slot instead of pushing the header past the viewport.
  */
 .header-state {
@@ -49,21 +48,6 @@
   }
 }
 
-.confirm-ask {
-  color: var(--tpi-danger);
-  font-size: var(--fs-small);
-  font-weight: 700;
-}
-
-.confirm-strip {
-  display: flex;
-  flex-basis: 100%;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2, 0.5rem);
-}
-
 .choice-text {
   display: grid;
   gap: 0.15rem;
@@ -74,10 +58,6 @@
   margin: 0;
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
-}
-
-.confirm-strip .hint {
-  flex: 1 1 14rem;
 }
 
 .form {
