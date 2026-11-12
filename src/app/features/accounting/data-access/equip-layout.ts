@@ -232,8 +232,10 @@ export function slotOf(layout: BagLayout, instanceId: string): BagSlot | null {
 
 /**
  * First free slot an item fits in, in the order of its rows; `null` when there is none.
- * @param preferred row to look in first when the item admits it: the row of the challenge the
- *   student came from, so a general item does not land in Prácticos before a theoretical one
+ * @param preferred the row of the challenge the student came from (issue #2436): the rows that
+ *   serve that challenge, Todos los desafíos and that row, are looked in before the others, so a
+ *   general item does not land in Prácticos before a theoretical challenge. A general item still
+ *   goes to Todos los desafíos first, where it also enters every other challenge.
  */
 export function firstFreeSlot(
   layout: BagLayout,
@@ -241,10 +243,8 @@ export function firstFreeSlot(
   preferred: BagRow | null = null,
 ): BagSlot | null {
   const rows = rowsOf(fit);
-  const ordered =
-    preferred && rows.includes(preferred)
-      ? [preferred, ...rows.filter(row => row !== preferred)]
-      : rows;
+  const serves = (row: BagRow): boolean => row === preferred || row === 'ALL_CHALLENGES';
+  const ordered = preferred ? [...rows.filter(serves), ...rows.filter(row => !serves(row))] : rows;
   for (const row of ordered) {
     const index = layout[row].indexOf(null);
     if (index >= 0) return { row, index };

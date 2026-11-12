@@ -416,9 +416,9 @@ export class AccountingPageComponent {
     { initialValue: null },
   );
   /**
-   * The row an item equipped here goes to first: the one of the challenge the student left, so it
-   * goes into that challenge. Only a row the backpack has, and only for the course it was opened
-   * for, like the way back.
+   * The row of the challenge the student left: an item equipped here goes first to a row that
+   * serves that challenge (`firstFreeSlot`). Only a row the backpack has, and only for the course
+   * it was opened for, like the way back.
    */
   protected readonly preferredRow = computed((): BagRow | null => {
     const row = this.rowParam();

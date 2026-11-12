@@ -374,7 +374,7 @@ describe('EconomyInventoryComponent', () => {
     expect(titles('.compartment:nth-child(3)')).toEqual(['General']);
   });
 
-  it('sends a general item to the row of the challenge the student came from (issue #2436)', () => {
+  it('keeps a general item in Todos los desafíos with the row of the challenge the student came from (issue #2436)', () => {
     show({
       ...course,
       equippedItems: [],
@@ -386,8 +386,8 @@ describe('EconomyInventoryComponent', () => {
     doubleClick(poolTile('General'));
     doubleClick(poolTile('Práctico'));
 
-    // A theoretical challenge takes Teóricos: the general item goes there, not to Prácticos.
-    expect(titles('.compartment:nth-child(2)')).toEqual(['General']);
+    // Todos los desafíos serves the theoretical challenge too, and every other one: it stays first.
+    expect(titles('.compartment:nth-child(3)')).toEqual(['General']);
     // An item that has no place in that row still goes to its own.
     expect(titles('.compartment:nth-child(1)').map(title => title.split(':')[0])).toEqual([
       'Práctico',

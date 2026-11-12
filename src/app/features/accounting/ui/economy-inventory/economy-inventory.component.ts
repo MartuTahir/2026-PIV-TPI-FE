@@ -175,8 +175,9 @@ export class EconomyInventoryComponent {
   readonly saveError = input<string | null>(null);
   /**
    * Row of the challenge the student came from to equip items (`?row=`): with no slot chosen, an
-   * item that fits it goes there first, so a general item equipped before a theoretical challenge
-   * does not land in Prácticos, where that challenge does not take it (issue #2436).
+   * item goes first to a row that serves that challenge (Todos los desafíos, then that row), so a
+   * general item equipped before a theoretical challenge does not land in Prácticos, where that
+   * challenge does not take it (issue #2436).
    */
   readonly preferredRow = input<BagRow | null>(null);
 

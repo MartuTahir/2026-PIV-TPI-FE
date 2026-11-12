@@ -147,6 +147,14 @@ describe('theoretical screens gated by a catalogue code', () => {
       tokenStore.role.set('PROFESSOR');
       expect(guard()).toBe(true);
     });
+
+    it(`sends whoever cannot correct from ${path} to the dashboard, as the role guard did`, () => {
+      // Not the wildcard 404: `permissionGuard` redirects, unlike `hiddenPermissionGuard`.
+      tokenStore.role.set('STUDENT');
+      const denied = runCanMatchGuard(ROUTES.find(route => route.path === path)?.canMatch?.[0]);
+
+      expect(denied instanceof UrlTree && denied.toString()).toBe('/dashboard');
+    });
   }
 });
 
