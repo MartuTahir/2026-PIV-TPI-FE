@@ -1,7 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
 import es from '../../../../../assets/i18n/es.json';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { provideFakeAuthoringParameters } from '../../data-access/authoring-parameters.testing';
 import { CHALLENGE_SETTINGS_DEFAULTS, ChallengeSettings } from '../../types/challenge-settings';
 import { ChallengeRulesCardComponent } from './challenge-rules-card.component';
@@ -230,6 +232,45 @@ describe('ChallengeRulesCardComponent', () => {
       fixture.detectChanges();
       expect(lockNote()).toBeUndefined();
       expect(root().querySelector('app-field-help#gradingHelp button')).not.toBeNull();
+    });
+  });
+
+  describe('time-limit action hint', () => {
+    const hintText = es.challengeCreate.rules.timeLimitActionHint;
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const markerSteps = (): readonly string[] =>
+      (
+        fixture.debugElement.query(By.css('.field-time-action app-help-hint'))
+          .componentInstance as HelpHintComponent
+      ).steps();
+
+    it('lives inside the info marker of the label, not as plain text under the select', () => {
+      expect(component.timeLimit()).toBeNull();
+      expect(root().querySelector('.field-time-action .lbl app-field-help button')).not.toBeNull();
+      expect(markerSteps()).toContain(hintText);
+      expect(root().querySelector('.field-time-action .tpi-hint')).toBeNull();
+      expect(root().querySelector('.field-time-action generic-select')?.textContent).not.toContain(
+        hintText,
+      );
+    });
+
+    it('opens the marker and reads the hint as its last step', async () => {
+      root().querySelector<HTMLButtonElement>('.field-time-action app-field-help button')!.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+      const total = markerSteps().length;
+      expect(dialog.textContent).toContain(`Paso 1 de ${total}`);
+      expect(markerSteps()[total - 1]).toBe(hintText);
+    });
+
+    it('drops the hint from the marker once there is a time limit, keeping the marker', () => {
+      fixture.componentRef.setInput('settings', settings({ timeLimitMinutes: 30 }));
+      fixture.detectChanges();
+
+      expect(root().querySelector('.field-time-action .lbl app-field-help button')).not.toBeNull();
+      expect(markerSteps()).not.toContain(hintText);
     });
   });
 

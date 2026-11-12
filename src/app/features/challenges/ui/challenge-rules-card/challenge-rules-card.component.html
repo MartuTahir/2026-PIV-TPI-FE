@@ -201,12 +201,17 @@
     <div class="field field-time-action">
       <div class="lbl">
         {{ 'challengeCreate.rules.timeLimitActionLabel' | t }}
-        <app-field-help placement="right" field="onTimeLimit" />
+        <app-field-help
+          placement="right"
+          field="onTimeLimit"
+          [extraStep]="
+            timeLimit() === null ? ('challengeCreate.rules.timeLimitActionHint' | t) : ''
+          "
+        />
       </div>
       <generic-select
         [label]="'challengeCreate.rules.timeLimitActionLabel' | t"
         [labelHidden]="true"
-        [hint]="timeLimit() === null ? ('challengeCreate.rules.timeLimitActionHint' | t) : ''"
         [options]="options().onTimeLimit"
         [value]="settings().onTimeLimit ?? defaultAction()"
         [disabled]="generalFieldDisabled() || timeLimit() === null"
