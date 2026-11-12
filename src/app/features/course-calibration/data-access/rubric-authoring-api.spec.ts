@@ -74,10 +74,41 @@ describe('rubric authoring (wire contract)', () => {
     expect(failed).toBe(true);
   });
 
-  it('never reads a saved prompt for the platform, which has no such endpoint yet', () => {
+  it('reads the prompt of an institutional template, approved or from before approval', () => {
     const answers: (string | null)[] = [];
-    service.detailedPrompt(PLATFORM_SCOPE, 't1').subscribe(value => answers.push(value));
+    service.detailedPrompt(PLATFORM_SCOPE, 't 1').subscribe(value => answers.push(value));
+    const approved = http.expectOne('/api/llm/admin/rubric-templates/t%201/detailed-prompt');
+    expect(approved.request.method).toBe('GET');
+    approved.flush({
+      rubric_version_id: 't 1',
+      detailed_prompt: 'Texto aprobado',
+      source: 'APPROVED',
+      origin: 'EDITED',
+      approved_at: '2026-11-01T10:00:00Z',
+    });
+    service.detailedPrompt(PLATFORM_SCOPE, 't2').subscribe(value => answers.push(value));
+    http.expectOne('/api/llm/admin/rubric-templates/t2/detailed-prompt').flush({
+      rubric_version_id: 't2',
+      detailed_prompt: 'Texto del docente',
+      source: 'USER_PROMPT',
+    });
+    expect(answers).toEqual(['Texto aprobado', 'Texto del docente']);
+  });
+
+  it('reads a 404 on a template as none saved, and any other failure reaches the caller', () => {
+    const answers: (string | null)[] = [];
+    service.detailedPrompt(PLATFORM_SCOPE, 't3').subscribe(value => answers.push(value));
+    http
+      .expectOne('/api/llm/admin/rubric-templates/t3/detailed-prompt')
+      .flush({ code: 'LLM_RESOURCE_NOT_FOUND' }, { status: 404, statusText: 'Not Found' });
     expect(answers).toEqual([null]);
+
+    let failed = false;
+    service.detailedPrompt(PLATFORM_SCOPE, 't4').subscribe({ error: () => (failed = true) });
+    http
+      .expectOne('/api/llm/admin/rubric-templates/t4/detailed-prompt')
+      .flush({}, { status: 403, statusText: 'Forbidden' });
+    expect(failed).toBe(true);
   });
 
   it('reads the institutional Golden Sets for the admin', () => {

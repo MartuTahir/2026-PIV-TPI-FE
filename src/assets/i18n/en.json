@@ -38349,6 +38349,7 @@
       "confirm": "Continue"
     },
     "prompt": {
+      "savedFailed": "The saved prompt could not be read: this text is the suggested one, not your previous request.",
       "title": {
         "closed": "Request to the AI",
         "loading": "Request to the AI",
@@ -38478,7 +38479,8 @@
       "scoreBar": "Score of the {{ level }}",
       "scoreExact": "Exact score of the {{ level }}",
       "notOrdered": "It must be higher than the previous level.",
-      "toCases": "Next: test cases"
+      "toCases": "Next: test cases",
+      "toCasesBlocked": "Fix the highlighted levels to continue."
     },
     "score": {
       "of100": "of 100",

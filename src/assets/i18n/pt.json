@@ -38349,6 +38349,7 @@
       "confirm": "Continuar"
     },
     "prompt": {
+      "savedFailed": "Não foi possível ler o prompt salvo: este texto é o sugerido, não o seu pedido anterior.",
       "title": {
         "closed": "Pedido à IA",
         "loading": "Pedido à IA",
@@ -38478,7 +38479,8 @@
       "scoreBar": "Pontuação do {{ level }}",
       "scoreExact": "Pontuação exata do {{ level }}",
       "notOrdered": "Tem que ser maior que o nível anterior.",
-      "toCases": "Seguinte: casos de teste"
+      "toCases": "Seguinte: casos de teste",
+      "toCasesBlocked": "Corrija os níveis indicados para continuar."
     },
     "score": {
       "of100": "de 100",

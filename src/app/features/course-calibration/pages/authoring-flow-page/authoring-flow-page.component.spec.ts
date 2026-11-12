@@ -752,9 +752,11 @@ describe('AuthoringFlowPageComponent (next version of a rubric)', () => {
     saved: string | null = null,
     savedSource?: Observable<string | null>,
     casesParam?: string,
+    scope: AuthoringScope | null = null,
   ) => {
     const api = {
       detailedPrompt: vi.fn(() => savedSource ?? of(saved)),
+      platformGoldenSets: vi.fn(() => of({ items: [] })),
       lock: vi.fn(() => of({ blocked: false, attempts_used: 0 })),
       previewPrompt: vi.fn(() =>
         of({ user_prompt: 'Sugerido', template_version: 'v1', case_count: 3 }),
@@ -776,6 +778,8 @@ describe('AuthoringFlowPageComponent (next version of a rubric)', () => {
       { packs, templates: resource({ items: [] }) },
       undefined,
       { from: 'p1', goldenSets, cases, casesParam },
+      undefined,
+      scope,
     );
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     return { api, fixture, page: fixture.componentInstance };
@@ -834,6 +838,106 @@ describe('AuthoringFlowPageComponent (next version of a rubric)', () => {
     expect(page.request.prompt()).toBe('Mi pedido guardado');
     expect(page.request.preloaded()).toBe(true);
     expect(api.previewPrompt).not.toHaveBeenCalled();
+  });
+
+  it('reads the prompt of the institutional template for the admin', () => {
+    const scope: AuthoringScope = {
+      id: signal('platform').asReadonly(),
+      platform: true,
+      rubrics: packs as unknown as AuthoringScope['rubrics'],
+      templates: null,
+      hubLink: signal(['/admin/institutional-calibration']).asReadonly(),
+      models: {
+        options: signal([{ id: 'd1', label: 'anthropic · claude-a' }]),
+        defaultId: signal('d1'),
+        loading: signal(false),
+        failed: signal(false),
+        defaultMissing: signal(false),
+        manageLink: signal(null),
+        reload: vi.fn(),
+      },
+    };
+    const { api, page } = mount(
+      [goldenSet],
+      baseCases,
+      'ai',
+      'Prompt de la plantilla',
+      undefined,
+      undefined,
+      scope,
+    );
+    expect(api.detailedPrompt).toHaveBeenCalledWith('platform', 'p1');
+    expect(page.store.savedPrompt()).toBe('Prompt de la plantilla');
+  });
+
+  it('keeps the test cases closed until every level has its behavior and example', () => {
+    const { fixture, page } = mount([goldenSet], baseCases, 'manual');
+    const casesStep = (): boolean | undefined =>
+      page.steps().find(step => step.id === 'cases')?.locked;
+    expect(page.levelProblemCount()).toBe(0);
+    expect(casesStep()).toBe(false);
+
+    page.store.step.set('levels');
+    page.store.updateLevel(0, 1, { example: '' });
+    fixture.detectChanges();
+
+    expect(page.levelProblemCount()).toBeGreaterThan(0);
+    expect(casesStep()).toBe(true);
+    const next = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('generic-button'),
+    ).find(button => button.textContent?.includes('Siguiente: casos de prueba'));
+    expect(next?.querySelector('button')?.disabled).toBe(true);
+    // The reason is written next to the button, not only in the list of problems.
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[data-test="levels-blocked"]'),
+    ).not.toBeNull();
+
+    // A locked step does not open, whatever way it is asked for.
+    const locked = page.steps().find(step => step.id === 'cases');
+    expect(locked).toBeDefined();
+    page.goToStep({ step: locked!, index: 3 });
+    expect(page.store.step()).toBe('levels');
+  });
+
+  it('also keeps the test cases closed when a level lacks its behavior', () => {
+    const { fixture, page } = mount([goldenSet], baseCases, 'manual');
+    page.store.step.set('levels');
+    page.store.updateLevel(0, 0, { behavior: '' });
+    fixture.detectChanges();
+
+    expect(page.levelProblemCount()).toBeGreaterThan(0);
+    expect(page.steps().find(step => step.id === 'cases')?.locked).toBe(true);
+
+    page.store.updateLevel(0, 0, { behavior: 'Pide ayuda en cada paso.' });
+    fixture.detectChanges();
+
+    expect(page.levelProblemCount()).toBe(0);
+    expect(page.steps().find(step => step.id === 'cases')?.locked).toBe(false);
+  });
+
+  it('does not lock the test cases in the scores mode, where the levels cannot be edited', () => {
+    const { fixture, page } = mount([goldenSet], baseCases, 'scores');
+    page.store.step.set('levels');
+    page.store.updateLevel(0, 1, { example: '' });
+    fixture.detectChanges();
+
+    expect(page.levelProblemCount()).toBeGreaterThan(0);
+    expect(page.levelsBlockCases()).toBe(false);
+    expect(page.steps().find(step => step.id === 'cases')?.locked).toBe(false);
+  });
+
+  it('warns when the saved prompt cannot be read, instead of passing it off as none', () => {
+    const { fixture, page } = mount(
+      [goldenSet],
+      baseCases,
+      'ai',
+      null,
+      throwError(() => new Error('boom')),
+    );
+    fixture.detectChanges();
+
+    expect(page.savedPromptFailed()).toBe(true);
+    expect(page.store.savedPrompt()).toBeNull();
   });
 
   it('waits for the saved prompt before it opens the AI request', () => {
