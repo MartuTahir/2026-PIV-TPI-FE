@@ -262,8 +262,9 @@ interface GroupDeadline {
         />
       } @else if (selectedGroup(); as group) {
         <section class="focus" aria-labelledby="focus-title" [style.--bar-height.px]="barHeight()">
-          <!-- Outside the bar: the way back on the left, the refresh on the right. -->
-          <div class="focus-top">
+          <!-- One slim sticky bar: the way back, what is being graded with its deadlines, the
+               progress and the refresh, so the answer gets the height of the screen. -->
+          <header class="focus-bar">
             <div class="focus-back">
               <a
                 genericButton
@@ -276,23 +277,6 @@ interface GroupDeadline {
                 {{ back().labelKey | t }}
               </a>
             </div>
-            <generic-button
-              class="bar-refresh"
-              variant="ghost"
-              size="sm"
-              [disabled]="pending.isLoading()"
-              (click)="service.reload()"
-            >
-              {{
-                (pending.isLoading()
-                  ? 'manualCorrection.refreshingState'
-                  : 'manualCorrection.refreshState'
-                ) | t
-              }}
-            </generic-button>
-          </div>
-          <!-- One slim bar: what is being graded, its deadlines, and the progress. -->
-          <header class="focus-bar">
             <div class="bar-heading">
               <h2 id="focus-title">
                 {{ 'manualCorrection.focus.barTitle' | t: { title: titleOf(group) } }}
@@ -356,6 +340,20 @@ interface GroupDeadline {
                 [showValue]="false"
               />
             </div>
+            <generic-button
+              class="bar-refresh"
+              variant="ghost"
+              size="sm"
+              [disabled]="pending.isLoading()"
+              (click)="service.reload()"
+            >
+              {{
+                (pending.isLoading()
+                  ? 'manualCorrection.refreshingState'
+                  : 'manualCorrection.refreshState'
+                ) | t
+              }}
+            </generic-button>
           </header>
 
           <div class="focus-layout">
@@ -987,7 +985,7 @@ interface GroupDeadline {
         }
       }
 
-      /* One slim bar: name and deadlines on the left, progress on the right. */
+      /* One slim bar: back, name and deadlines, then progress and refresh at the end. */
       .focus-bar {
         position: sticky;
         top: var(--bar-top);
@@ -996,19 +994,19 @@ interface GroupDeadline {
         flex-wrap: wrap;
         align-items: center;
         gap: var(--space-2) var(--space-4);
-        padding-block: var(--space-3) var(--space-5);
+        padding-block: var(--space-2);
         /* Not a card: page background so the sticky bar still hides what scrolls under it,
            and one divider below it. */
         background: var(--tpi-bg);
         border-block-end: 1px solid var(--tpi-border);
       }
 
-      /* The way back and the refresh, above the bar at its two corners. */
-      .focus-top {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--space-3);
+      .focus-bar .focus-back {
+        flex: none;
+      }
+
+      .bar-refresh {
+        flex: none;
       }
 
       .bar-heading {
@@ -1211,7 +1209,7 @@ interface GroupDeadline {
       /* One active answer: the evidence in the centre, the grading decision beside it. */
       .correction-workspace {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
+        grid-template-columns: minmax(0, 1fr) minmax(20rem, 26rem);
         align-items: start;
         gap: var(--space-4);
         min-width: 0;
@@ -1367,14 +1365,15 @@ interface GroupDeadline {
         gap: var(--space-2);
       }
 
-      /* The grade stays in view while the long answer scrolls; a taller card scrolls on its own. */
+      /*
+       * The grade stays in view while a long answer scrolls. No inner scroll: a card taller than the
+       * screen scrolls with the page, so its button is never hidden inside a box.
+       */
       .correction-editor {
         position: sticky;
         top: var(--rail-top);
         min-width: 0;
-        max-height: calc(100dvh - var(--rail-top) - var(--space-4));
         padding: var(--space-1);
-        overflow-y: auto;
       }
 
       .grade-card-body {
@@ -1446,8 +1445,6 @@ interface GroupDeadline {
         /* Stacked under the answer: fixing it would cover the text. */
         .correction-editor {
           position: static;
-          max-height: none;
-          overflow-y: visible;
         }
       }
 

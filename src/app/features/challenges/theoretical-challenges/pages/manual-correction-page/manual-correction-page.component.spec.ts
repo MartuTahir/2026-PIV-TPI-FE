@@ -255,17 +255,16 @@ describe('ManualCorrectionPageComponent', () => {
       expect(back?.textContent).toContain('Volver al seguimiento de entregas');
     });
 
-    it('puts the way back and the refresh above the bar, back on the left and refresh on the right', () => {
+    it('puts the way back first and the refresh last, in the one bar', () => {
       openInCourse('cohort-9');
       pendingValue.set([answer({ challengeId: 'ch-1' })]);
 
       const fixture = render('content-1');
-      const top = host(fixture).querySelector('.focus-top');
+      const bar = host(fixture).querySelector('.focus-bar');
 
-      expect(top?.firstElementChild?.matches('.focus-back')).toBe(true);
-      expect(top?.lastElementChild?.matches('.bar-refresh')).toBe(true);
-      expect(host(fixture).querySelector('.focus-bar .focus-back')).toBeNull();
-      expect(host(fixture).querySelector('.focus-bar .bar-refresh')).toBeNull();
+      expect(bar?.firstElementChild?.matches('.focus-back')).toBe(true);
+      expect(bar?.lastElementChild?.matches('.bar-refresh')).toBe(true);
+      expect(host(fixture).querySelector('.focus-top')).toBeNull();
       expect(backLink(fixture)?.classList.contains('tpi-btn-quiet')).toBe(true);
     });
 
@@ -501,15 +500,16 @@ describe('ManualCorrectionPageComponent', () => {
     expect(card.querySelector('.answer-body, .answer-main, .answer-grade')).toBeNull();
   });
 
-  it('keeps the grading panel in view while the long answer scrolls', () => {
+  it('keeps the grading panel in view while the long answer scrolls, with no inner scroll', () => {
     pendingValue.set([answer()]);
 
     const editor = host(render('content-1')).querySelector<HTMLElement>('.correction-editor')!;
     const style = getComputedStyle(editor);
 
     expect(style.position).toBe('sticky');
-    expect(style.maxHeight).not.toBe('');
-    expect(style.overflowY).toBe('auto');
+    // A box with its own scroll hid the save button: a taller card scrolls with the page.
+    expect(style.overflowY).toBe('visible');
+    expect(style.maxHeight).toBe('none');
   });
 
   it('shows the professor the code the question asked about, to grade the answer', () => {
