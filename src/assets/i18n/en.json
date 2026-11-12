@@ -9695,6 +9695,9 @@
       "emptyPeople": "No people in this course.",
       "selectedSingular": "{{ count }} selected",
       "selectedPlural": "{{ count }} selected",
+      "nameHint": "Up to {{ max }} characters.",
+      "draftLabel": "Message",
+      "draftCount": "Used {used} of {max} characters",
       "tooMany": {
         "title": "Too many people",
         "body": "You chose {{ count }} people and a broadcast reaches {{ max }} at most. Remove {{ extra }} to send."

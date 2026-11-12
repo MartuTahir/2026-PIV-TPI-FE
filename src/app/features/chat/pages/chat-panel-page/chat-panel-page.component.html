@@ -333,7 +333,7 @@
               (selectionChange)="setDifusionCourses($event)"
             />
             <header class="difusion-people-head">
-              <p class="difusion-card-meta">
+              <p class="difusion-card-meta" role="status">
                 @if (difusionSelectedRecipients().size === 1) {
                   {{ 'chat.difusion.selectedSingular' | t: { count: 1 } }}
                 } @else {
@@ -473,6 +473,7 @@
                 [label]="'chat.difusion.namePlaceholder' | t"
                 [placeholder]="'chat.difusion.namePlaceholder' | t"
                 [ariaLabel]="'chat.difusion.namePlaceholder' | t"
+                [hint]="'chat.difusion.nameHint' | t: { max: difusionNameMaxLength }"
                 [maxlength]="difusionNameMaxLength"
                 [value]="difusionName()"
                 (valueChange)="difusionName.set($event)"
@@ -485,17 +486,19 @@
             </h3>
             <div class="difusion-compose">
               <generic-textarea
-                label=""
+                [label]="'chat.difusion.draftLabel' | t"
                 [placeholder]="'chat.difusion.draftPlaceholder' | t"
                 [rows]="6"
                 [maxLength]="difusionBodyMaxLength"
+                [showCount]="true"
+                [countLabel]="'chat.difusion.draftCount' | t"
                 [value]="difusionDraft()"
                 (valueChange)="difusionDraft.set($event)"
                 (keydown)="onDifusionDraftKeydown($event)"
               />
             </div>
             <footer class="difusion-sendbar">
-              <p class="difusion-count">
+              <p class="difusion-count" role="status">
                 {{ 'chat.difusion.recipients' | t: { count: difusionRecipientCount() } }}
               </p>
               <button

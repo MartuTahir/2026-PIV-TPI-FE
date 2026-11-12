@@ -1811,6 +1811,44 @@ describe('ChatPanelPageComponent', () => {
       });
     });
 
+    describe('what the fields tell the sender', () => {
+      const instanceOf = <T>(selector: string): T =>
+        professor.debugElement.query(By.css(selector)).componentInstance as T;
+
+      it('gives the message field a name a screen reader can read', () => {
+        const label = find('.difusion-compose label') as HTMLLabelElement;
+        const field = find('.difusion-compose textarea') as HTMLTextAreaElement;
+
+        expect(label.textContent.trim()).toBe('Mensaje');
+        expect(field.id).not.toBe('');
+        expect(label.htmlFor).toBe(field.id);
+      });
+
+      it('counts the characters of the message against its limit, in the language of the screen', () => {
+        const area = instanceOf<GenericTextarea>('.difusion-compose generic-textarea');
+        expect(area.showCount()).toBe(true);
+        // The kit fills {used} and {max} itself; its own default text is Spanish whatever the locale.
+        expect(area.countLabel()).toBe('Usaste {used} de {max} caracteres');
+
+        emit('.difusion-compose generic-textarea', 'valueChange', 'Hola');
+
+        expect(find('.difusion-compose').textContent).toMatch(/4\s*\/\s*2000/);
+      });
+
+      it('says how long the name may be', () => {
+        expect(instanceOf<GenericInput>('.difusion-name-field').hint()).toBe(
+          'Hasta 120 caracteres.',
+        );
+      });
+
+      it('announces how many people are chosen and how many will receive it as they change', () => {
+        expect(find('.difusion-people-head .difusion-card-meta').getAttribute('role')).toBe(
+          'status',
+        );
+        expect(find('.difusion-count').getAttribute('role')).toBe('status');
+      });
+    });
+
     describe('continuing a campaign that is open', () => {
       const open = (): void => {
         TestBed.inject(ChatDifusionHistoryService).open('b1');

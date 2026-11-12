@@ -9695,6 +9695,9 @@
       "emptyPeople": "No hay personas en este curso.",
       "selectedSingular": "{{ count }} seleccionada",
       "selectedPlural": "{{ count }} seleccionadas",
+      "nameHint": "Hasta {{ max }} caracteres.",
+      "draftLabel": "Mensaje",
+      "draftCount": "Usaste {used} de {max} caracteres",
       "tooMany": {
         "title": "Son demasiadas personas",
         "body": "Elegiste {{ count }} personas y una difusión llega a {{ max }} como máximo. Sacá {{ extra }} para poder enviar."
