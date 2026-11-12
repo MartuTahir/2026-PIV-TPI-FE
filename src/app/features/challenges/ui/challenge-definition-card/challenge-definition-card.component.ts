@@ -121,7 +121,7 @@ export class ChallengeDefinitionCardComponent {
   });
 
   readonly difficultyLabel = computed(
-    () => this.difficultyOptions().find((option) => option.value === this.difficulty())?.label ?? '',
+    () => this.difficultyOptions().find(option => option.value === this.difficulty())?.label ?? '',
   );
 
   constructor() {
