@@ -50,6 +50,12 @@ import {
 } from '../../data-access/chat-difusion-history.service';
 import { ChatPanelDataService } from '../../data-access/chat-panel-data.service';
 import { BROADCAST_MESSAGES_PAGE_SIZE, ChatService } from '../../data-access/chat.service';
+import {
+  DifusionPerson,
+  difusionTargets,
+  groupDifusionPeople,
+  isInCourses,
+} from '../../data-access/chat-difusion-people.logic';
 import { PanelRow, tabUnread } from '../../data-access/chat-panel.logic';
 import {
   ChatPanelTab,
@@ -87,15 +93,6 @@ import { ChatNotesComponent } from '../chat-notes/chat-notes.component';
 
 /** Key this container registers its presence watch under. */
 const PRESENCE_OWNER = 'chat-panel';
-
-export interface DifusionRecipient {
-  readonly userId: string;
-  readonly name: string;
-  readonly role: string;
-  readonly courseId: string;
-  readonly courseName: string;
-  readonly courseTag: string;
-}
 
 /** Status the list consumes: the data layer `'idle'` folds into `'loading'`. */
 type ChatPanelListStatus = 'loading' | 'ready' | 'error';
@@ -1025,25 +1022,26 @@ export class ChatPanelPageComponent {
   /** Counters of the last message sent: how many got it out of how many. */
   readonly difusionLastResult = this.difusionHistoryStore.lastResult;
 
+  /**
+   * Everyone the sender can reach through an active course, once each: a person who shares two
+   * courses is one entry with both courses, not two rows.
+   */
+  private readonly difusionPeople = computed<readonly DifusionPerson[]>(() =>
+    groupDifusionPeople(
+      this.directoryPeople(),
+      new Map(this.difusionCourses().map(course => [course.id, course.name])),
+    ),
+  );
+
   /** People of the selected active courses. An empty selection keeps every active course. */
-  readonly difusionFilteredPeople = computed<readonly DifusionRecipient[]>(() => {
-    const active = new Set(this.difusionCourses().map(course => course.id));
+  readonly difusionFilteredPeople = computed<readonly DifusionPerson[]>(() => {
     const selected = new Set(this.difusionCourseIds());
-    const all = this.directoryPeople().filter(
-      person => !!person.courseId && active.has(person.courseId),
-    );
-    const people = selected.size === 0 ? all : all.filter(p => selected.has(p.courseId ?? ''));
     const query = this.difusionQuery().trim().toLocaleLowerCase();
-    return people
-      .filter(p => !query || p.name.toLocaleLowerCase().includes(query))
-      .map(p => ({
-        userId: p.userId,
-        name: p.name,
-        role: p.role,
-        courseId: p.courseId ?? '',
-        courseName: this.data.courses().find(c => c.id === p.courseId)?.name ?? p.courseId ?? '',
-        courseTag: p.courseTag ?? '',
-      }));
+    return this.difusionPeople().filter(
+      person =>
+        isInCourses(person, selected) &&
+        (!query || person.name.toLocaleLowerCase().includes(query)),
+    );
   });
 
   /** True when every person in the current list is already checked. */
@@ -1062,7 +1060,7 @@ export class ChatPanelPageComponent {
 
   /** Recipients of the next message: the audience of the open campaign, or the people checked. */
   readonly difusionRecipientCount = computed(
-    () => this.difusionThread()?.recipients.length ?? this.difusionSelectedRecipients().size,
+    () => this.difusionThread()?.recipients.length ?? this.selectedDifusionRecipients().length,
   );
 
   readonly canSendDifusionMessage = computed(
@@ -1267,24 +1265,17 @@ export class ChatPanelPageComponent {
     this.difusionAppendKey.set(null);
   }
 
-  /** The people checked, once each, with the course that lets the sender write to them. */
+  /**
+   * The people checked, once each, with an active course they share with the sender. The server
+   * refuses the whole campaign when one recipient has an inactive course, so the course comes from
+   * the same active, filtered list the sender is looking at.
+   */
   private selectedDifusionRecipients(): BroadcastRecipient[] {
-    const selected = this.difusionSelectedRecipients();
-    const seen = new Set<string>();
-    const recipients: BroadcastRecipient[] = [];
-    for (const person of this.directoryPeople()) {
-      if (
-        !person.userId ||
-        !person.courseId ||
-        !selected.has(person.userId) ||
-        seen.has(person.userId)
-      ) {
-        continue;
-      }
-      seen.add(person.userId);
-      recipients.push({ userId: person.userId, courseId: person.courseId });
-    }
-    return recipients;
+    return difusionTargets(
+      this.difusionPeople(),
+      this.difusionSelectedRecipients(),
+      new Set(this.difusionCourseIds()),
+    );
   }
 
   /** Name of a person of the directory, or a neutral label when the roster does not have them. */

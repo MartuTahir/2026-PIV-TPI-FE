@@ -360,7 +360,7 @@
               @if (difusionFilteredPeople().length === 0) {
                 <li class="difusion-empty">{{ 'chat.difusion.emptyPeople' | t }}</li>
               }
-              @for (person of difusionFilteredPeople(); track person.userId + person.courseId) {
+              @for (person of difusionFilteredPeople(); track person.userId) {
                 <li>
                   <div class="difusion-person">
                     <generic-checkbox
@@ -389,13 +389,15 @@
                               ? ('chat.panel.role.professor' | t)
                               : ('chat.panel.role.student' | t)
                           }}
-                          @if (person.courseName) {
-                            · {{ person.courseName }}
+                          @for (course of person.courses; track course.id; let first = $first) {
+                            {{ first ? '·' : ',' }} {{ course.name }}
                           }
                         </span>
                       </span>
-                      @if (person.courseTag) {
-                        <span class="difusion-tag">{{ person.courseTag }}</span>
+                      @for (course of person.courses; track course.id) {
+                        @if (course.tag) {
+                          <span class="difusion-tag">{{ course.tag }}</span>
+                        }
                       }
                     </button>
                   </div>
