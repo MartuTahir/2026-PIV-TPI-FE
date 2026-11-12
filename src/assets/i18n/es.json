@@ -117,6 +117,11 @@
       "action": "Volver al inicio"
     },
     "byCode": {
+      "PRACTICAL_TEMPLATE_OPERATION_IN_FLIGHT": "El guardado sigue en curso. Esperá unos segundos y volvé a intentar.",
+      "PRACTICAL_TEMPLATE_OPERATION_PAYLOAD_MISMATCH": "Esa operación de guardado ya se había enviado con otro contenido. Recargá la plantilla y volvé a guardar.",
+      "PRACTICAL_TEMPLATE_OPERATION_NOT_COMPLETED": "Un guardado anterior con esta operación no terminó correctamente. Recargá la plantilla y volvé a guardar.",
+      "GRADING_COMPONENT_STACK_REQUIRED": "Un componente seleccionado para corregir no tiene stack, y ejecutaría otro lenguaje distinto al del desafío. Elegí un stack para ese componente y volvé a intentar.",
+      "GRADING_COMPONENT_STACKS_NOT_DISPATCHED": "Mientras los componentes usen perfiles distintos, la corrección todavía no envía un stack por componente. Usá el mismo perfil en todos los componentes seleccionados o quitá alguno de la corrección.",
       "PAYLOAD_TOO_LARGE": "El contenido que enviaste supera el tamaño máximo permitido. Reducilo y volvé a intentar.",
       "PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED": "Para crear o guardar un práctico necesitás vincular tu cuenta de GitHub y completar tu usuario y correo de autor. Vinculalos desde tu perfil y volvé a intentar.",
       "PRACTICAL_AUTHORING_ELIGIBILITY_UNAVAILABLE": "No pudimos verificar si tu cuenta está habilitada para crear prácticos. Reintentá en unos instantes; tu formulario quedó completo.",
@@ -397,6 +402,7 @@
       "BACKOFFICE_EXPORT_NOT_READY": "La exportación todavía se está generando. Esperá unos segundos y volvé a intentar.",
       "BACKOFFICE_EXPORT_FAILED": "No se pudo generar la exportación. Pedí una nueva.",
       "BACKOFFICE_EXPORT_NO_DATA": "No hay datos para exportar con esta selección. Elegí otro curso o ajustá los filtros del reporte.",
+      "ORGANIZATION_MISMATCH": "La organización o los cursos elegidos no pertenecen a tu sesión. Actualizá la página y probá de nuevo.",
       "BACKOFFICE_EXPORT_COURSE_MISMATCH": "El curso de la exportación no coincide con el del reporte. Pedí la exportación de nuevo desde el reporte que está en pantalla.",
       "BACKOFFICE_EXPORT_DEFINITION_NOT_ALLOWED": "Este tipo de reporte no admite una definición propia. Para exportar un reporte del constructor, elegí «Métricas dinámicas».",
       "BACKOFFICE_LLM_NOT_CONFIGURED": "La evaluación con IA todavía no está configurada. Configurá un proveedor de IA e intentá de nuevo.",
@@ -6327,7 +6333,7 @@
           "title": "Clásico"
         }
       },
-      "splitEvenlyTitle": "Divide el 100 en partes iguales entre todas las preguntas y libera los puntajes que habías fijado.",
+      "splitEvenlyTitle": "Reparte el total en partes iguales y libera los puntajes que habías fijado.",
       "automaticHint": "Puntaje automático: se reparte solo. Tocá para fijarlo",
       "fixedHint": "Puntaje fijo. Tocá para devolverlo al reparto automático",
       "steps": {
@@ -6535,14 +6541,14 @@
       "missingPoints": "Falta el puntaje de las preguntas {{positions}}.",
       "invalidPoints": "El puntaje de las preguntas {{ positions }} no es válido. Usá hasta 3 cifras enteras y 2 decimales.",
       "positivePoints": "El puntaje de las preguntas {{positions}} tiene que ser mayor a 0.",
-      "pointsMissing": "Faltan {{amount}} puntos para llegar a {{total}}.",
-      "pointsOver": "El puntaje supera el total por {{amount}} puntos; debe ser exactamente {{total}}."
+      "pointsMissing": "Faltan {{amount}} puntos para llegar a {{total}}; la diferencia supera el margen de redondeo permitido.",
+      "pointsOver": "El puntaje supera el total por {{amount}} puntos. Reducilo para poder guardar."
     },
     "save": {
       "errorTitle": "No se pudo guardar",
       "genericError": "No pudimos guardar el cuestionario. Volvé a intentar.",
       "needsCourse": "Las preguntas nuevas se crean en el banco de un curso: abrí el desafío desde su curso para guardarlas.",
-      "totalMismatch": "Los puntajes tienen que sumar exactamente {{total}}.",
+      "totalMismatch": "Los puntajes deben sumar {{total}}. Se admite un faltante pequeño por redondeo, que se ajusta al guardar; no se admite superar el total.",
       "backendMissing": "Los puntajes suman {{sum}} de {{total}}: faltan {{amount}}.",
       "backendOver": "Los puntajes suman {{sum}} de {{total}}: sobran {{amount}}.",
       "wizardArcade": "El cuestionario del mago requiere el modo clásico. Elegí ese modo para continuar.",
@@ -6605,7 +6611,7 @@
     },
     "points": {
       "title": "Puntaje por pregunta",
-      "description": "Asigná el puntaje de cada pregunta. La suma tiene que llegar exactamente al total de la escala.",
+      "description": "Asigná el puntaje de cada pregunta. Se admite un faltante pequeño por redondeo y se ajusta al guardar; la suma no puede superar el total.",
       "fieldLabel": "Puntaje de la pregunta {{position}}"
     },
     "review": {
@@ -6646,8 +6652,8 @@
         "title": "Armado del cuestionario",
         "step1": "Es la evaluación teórica asociada al desafío de este nodo.",
         "step2": "Podés sumar preguntas existentes del banco, redactar preguntas nuevas o generarlas con IA.",
-        "step3": "Cada pregunta tiene su puntaje y el total debe sumar exactamente 100 puntos para poder guardar.",
-        "staff": "La evaluación teórica del desafío de este nodo: sumá preguntas del banco, redactá nuevas o generalas con IA. Cada una tiene puntaje y el total debe sumar 100."
+        "step3": "Cada pregunta tiene su puntaje. Se admite un faltante pequeño por redondeo y se ajusta al guardar (por ejemplo, 99,99 de 100); no se admite superar 100.",
+        "staff": "La evaluación teórica del desafío de este nodo: sumá preguntas del banco, redactá nuevas o generalas con IA. Se admite un faltante pequeño por redondeo, que se ajusta al guardar; no se admite superar el total."
       },
       "quizBankPicker": {
         "title": "Banco de preguntas",
@@ -6673,8 +6679,8 @@
       "quizSplitPoints": {
         "title": "Repartir puntos",
         "step1": "Divide automáticamente los 100 puntos totales en partes iguales entre las preguntas del cuestionario.",
-        "step2": "Libera los puntajes que hayas fijado manualmente y ajusta decimales para completar el total.",
-        "staff": "Divide los 100 puntos en partes iguales entre las preguntas, liberando los puntajes fijados a mano y ajustando decimales para completar el total."
+        "step2": "Libera los puntajes fijados y redondea cada parte. Si hace falta, reparte los centavos restantes para sumar 100.",
+        "staff": "Divide los 100 puntos en partes iguales entre las preguntas, libera los puntajes fijados a mano y reparte los centavos restantes para sumar 100."
       }
     }
   },
@@ -8309,6 +8315,7 @@
         "people": {
           "title": "Aportantes",
           "you": "Vos",
+          "unknownName": "Alumno sin nombre",
           "yourContribution": "Tu aporte",
           "yourPending": "Tu aporte en proceso",
           "noneYet": "Todavía no aportaste",
@@ -8983,6 +8990,7 @@
         "emptyDescription": "El docente todavía no publicó cofres para este curso.",
         "errorTitle": "Error al cargar los cofres",
         "orderFailed": "No se pudo completar la apertura. Tus monedas han sido devueltas.",
+        "openFailedTitle": "No se pudo abrir el cofre",
         "orderCancelled": "La orden fue cancelada. No se debitaron monedas.",
         "announcementWon": "¡Felicitaciones! Has obtenido {{ name }}, de rareza {{ rarity }}.",
         "confirmedTitle": "¡Compra confirmada!",
@@ -15755,6 +15763,22 @@
     "settings": {
       "title": "Configuración del sistema",
       "subtitle": "Ajustes generales de la plataforma: idioma, formato regional, límites e integraciones.",
+      "periodReport": {
+        "title": "Informe del período de la organización",
+        "description": "Descargá un PDF con los cursos de la organización dentro del período elegido.",
+        "summary": "Período: {{ from }} – {{ to }}",
+        "from": "Desde",
+        "to": "Hasta",
+        "generate": "Generar informe",
+        "generating": "Generando informe…",
+        "errors": {
+          "required": "Elegí las dos fechas del período.",
+          "inverted": "La fecha “Hasta” no puede ser anterior a “Desde”.",
+          "tooLong": "El período no puede superar los 366 días.",
+          "future": "Ninguna de las fechas puede ser futura.",
+          "courses": "No pudimos leer los cursos. Revisá tu conexión y probá de nuevo."
+        }
+      },
       "load": {
         "loading": "Cargando la configuración…",
         "errorTitle": "No se pudo cargar la configuración",
@@ -25745,9 +25769,9 @@
     "factVisited": "Visitados",
     "deleteBlockedTitle": "No se puede borrar este nodo",
     "deleteBlockedBody": "Dejaría sin camino desde el inicio a: {{ names }}. Conectá ese contenido con el resto del recorrido y volvé a intentar.",
-    "deleteDependentsTitle": "«{{ name }}» es prerrequisito de otros nodos",
-    "deleteDependentsLead": "Estos nodos lo piden para abrirse:",
-    "deleteDependentsAnywayNote": "Podés editar sus reglas primero: te llevamos a cada una y después volvés acá. O borrarlo igual: se quita de los prerrequisitos simples de esos nodos; si alguno lo usa dentro de un grupo de reglas, ahí no se quita.",
+    "deleteDependentsTitle": "«{{ name }}» es prerrequisito de otros nodos o unidades",
+    "deleteDependentsLead": "Estos nodos o unidades lo piden para abrirse:",
+    "deleteDependentsAnywayNote": "Podés editar sus reglas primero: te llevamos a cada una y después volvés acá. O borrarlo igual: se quita de los prerrequisitos simples de esos nodos; si alguno lo usa dentro de una regla de nodo o unidad, ahí no se quita.",
     "deleteAnyway": "Borrar igual",
     "editDependents": "Editar dependientes",
     "deleteChangePrerequisites": "Cambiar prerrequisitos",
@@ -29332,12 +29356,20 @@
         "stackUnavailable": "El stack elegido no está disponible en este momento, así que no se puede generar este componente. No se puede corregir desde este diálogo: probá más tarde o elegí otro stack.",
         "multiServiceUnavailable": "Esta composición ya tiene otro servicio HTTP, y el componente que querés agregar también lo sería. Quitá el segundo servicio o cambiá su función, y volvé a intentar.",
         "initialPathExists": "La primera composición reemplazaría archivos que tu borrador ya tiene con otro contenido. No se cambió nada: renombrá o quitá esos archivos y probá de nuevo.",
+        "rootMoved": "El proyecto original se movió a su propia carpeta para que el nuevo componente quede a su lado. Revisá los archivos movidos y guardá para aplicar el cambio.",
+        "rootMoveUnsaved": "Algunos archivos del proyecto original todavía no tienen contenido guardado, así que no se puede mover el proyecto. Guardá tu borrador primero y volvé a agregar el componente.",
+        "rootPathConflict": "El proyecto original no se puede mover a su propia carpeta porque esa carpeta ya existe. Renombrala o quitala y probá de nuevo.",
+        "gradingStackRequired": "Un componente seleccionado para corregir no tiene stack y ejecutaría otro lenguaje distinto al del desafío. Tu borrador no cambió; elegí un stack para ese componente e intentá de nuevo.",
+        "gradingStacksNotDispatched": "Los componentes usan perfiles distintos y la corrección todavía no envía un stack por componente. Tu borrador no cambió; usá el mismo perfil en los componentes seleccionados o dejá solo uno.",
+        "gradingRejected": "Agregar este componente dejaría inválida la configuración de corrección. Tu borrador no cambió; revisá el archivo de corrección y probá de nuevo.",
+        "compositionRejected": "Agregar este componente dejaría inválida la composición. Tu borrador no cambió; revisá los valores y probá de nuevo.",
         "draftChanged": "Tu borrador cambió mientras se preparaba el componente, así que se descartó la propuesta. No se cambió nada: agregá el componente de nuevo.",
         "generic": "No se pudo agregar el componente. Tu borrador no cambió; revisá los valores y probá de nuevo.",
         "requestFailed": "La solicitud falló. Se conservaron tu borrador y los valores ingresados; probá de nuevo."
       },
       "warnings": {
         "componentNotSelected": "El componente “{{ component }}” se agregó, pero no está seleccionado para evaluación: no se puntúa. Podés guardar igual.",
+        "rootMoveBinaryLeft": "Algunos archivos binarios del proyecto original no se movieron y quedaron en su lugar. Revisalos antes de guardar.",
         "generic": "Se agregó el componente “{{ component }}” con una advertencia. Podés guardar igual."
       }
     },
@@ -29347,6 +29379,7 @@
       "unknownComponent": "un componente seleccionado"
     },
     "validatingSave": "Validando y guardando…",
+    "retryingSave": "Reintentando el guardado…",
     "commitMessageLabel": "Mensaje del commit (obligatorio)",
     "commitMessageRequired": "Escribí un mensaje para el commit.",
     "send": "Enviar",
@@ -35736,6 +35769,11 @@
       "allowedDomainsSave": "Guardar dominios permitidos",
       "allowedDomainsDuplicate": "Ese dominio ya está en la lista.",
       "reactivateAction": "Reactivar organización",
+      "report": {
+        "title": "Informe del período",
+        "description": "El informe se genera desde la propia organización: iniciá sesión con una cuenta administradora de «{{ name }}» y abrí Configuración.",
+        "open": "Ir a la organización"
+      },
       "description": "Administrá organizaciones desde tu cuenta de plataforma.",
       "listLabel": "Organizaciones de la plataforma",
       "organizationDetails": "Datos de la organización",

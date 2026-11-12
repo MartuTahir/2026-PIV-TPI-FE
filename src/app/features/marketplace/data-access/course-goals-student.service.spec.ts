@@ -215,4 +215,48 @@ describe('CourseGoalsStudentService', () => {
     expect(result?.effectiveAmount).toBe(120);
     expect(result?.myTotalAmount).toBe(120);
   });
+
+  it('reads who contributed and how much, and asks again when the version changes', async () => {
+    const version = signal(1);
+    const resource = TestBed.runInInjectionContext(() =>
+      service.contributorsSummary(
+        () => COURSE_ID,
+        () => 7,
+        () => version(),
+      ),
+    );
+
+    TestBed.tick();
+    http.expectOne(`${BASE_URL}/7/contributors/summary`).flush({
+      goal_id: 7,
+      contributors: [
+        {
+          display_name: 'Ana Pérez',
+          amount: 100,
+          is_me: false,
+          contributed_at: '2026-11-10T10:00:00',
+        },
+      ],
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(resource.value()?.contributors).toEqual([
+      { displayName: 'Ana Pérez', amount: 100, isMe: false, contributedAt: '2026-11-10T10:00:00' },
+    ]);
+
+    version.set(2);
+    TestBed.tick();
+    http.expectOne(`${BASE_URL}/7/contributors/summary`).flush({ goal_id: 7, contributors: [] });
+  });
+
+  it('does not request contributors summary when goalId is undefined or empty', () => {
+    TestBed.runInInjectionContext(() =>
+      service.contributorsSummary(
+        () => COURSE_ID,
+        () => undefined,
+      ),
+    );
+    TestBed.tick();
+    http.expectNone(`${BASE_URL}/undefined/contributors/summary`);
+  });
 });

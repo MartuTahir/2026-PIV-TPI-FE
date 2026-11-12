@@ -7,7 +7,7 @@ import {
 } from '@angular/common/http';
 
 import { NEVER, Observable, Subject, firstValueFrom, of, throwError } from 'rxjs';
-import { it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
@@ -909,6 +909,223 @@ describe('ChallengeAuthoringService', () => {
           { ref: 'refs/heads/tests', sha: null },
         ],
         commitMessage: 'Fix the starter',
+        operationId: expect.any(String) as unknown,
+      });
+    });
+
+    describe('retrying a save that may have landed', () => {
+      const saved = { commitSha: 'sha-1', branch: 'main', timestamp: 't' };
+      const unavailable = (): Observable<never> =>
+        throwError(() => new HttpErrorResponse({ status: 503, statusText: 'Service Unavailable' }));
+      const problem = (status: number, code: string, type: string): Observable<never> =>
+        throwError(
+          () =>
+            new ApiError(
+              {
+                type,
+                title: 't',
+                status,
+                detail: 'd',
+                instance: '/i',
+                requestId: 'r',
+                code,
+                retryAfterSeconds: status === 409 ? 3 : undefined,
+              },
+              null,
+            ),
+        );
+      const inFlight = (): Observable<never> =>
+        problem(
+          409,
+          'PRACTICAL_TEMPLATE_OPERATION_IN_FLIGHT',
+          'https://tpi.utn.frc/errors/template-operation-in-flight',
+        );
+      const sync = (): Promise<unknown> => {
+        const service = TestBed.inject(ChallengeAuthoringService);
+        service.select('challenge-1');
+        return firstValueFrom(service.syncTemplate([{ path: 'a', content: 'b' }], [], 'Save'));
+      };
+      const operationIds = (post: { mock: { calls: unknown[][] } }): unknown[] =>
+        post.mock.calls.map(call => (call[1] as { operationId?: string }).operationId);
+
+      beforeEach(() => vi.useFakeTimers());
+      afterEach(() => {
+        vi.restoreAllMocks();
+        vi.useRealTimers();
+      });
+
+      it('repeats the identical request with the same operation id after a gateway 503', async () => {
+        const post = vi
+          .spyOn(httpStub, 'post')
+          .mockReturnValueOnce(unavailable())
+          .mockReturnValueOnce(of(saved));
+        const result = sync();
+        await vi.advanceTimersByTimeAsync(10_000);
+        await expect(result).resolves.toEqual(saved);
+        expect(post).toHaveBeenCalledTimes(2);
+        const [first, second] = operationIds(post);
+        expect(first).toEqual(expect.any(String));
+        expect(second).toBe(first);
+        expect(post.mock.calls[1][1]).toEqual(post.mock.calls[0][1]);
+        expect(post.mock.calls[1][2]?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+      });
+
+      it('repeats after a lost connection', async () => {
+        const post = vi
+          .spyOn(httpStub, 'post')
+          .mockReturnValueOnce(
+            throwError(() => new HttpErrorResponse({ status: 0, statusText: 'Unknown Error' })),
+          )
+          .mockReturnValueOnce(of(saved));
+        const result = sync();
+        await vi.advanceTimersByTimeAsync(10_000);
+        await expect(result).resolves.toEqual(saved);
+        expect(post).toHaveBeenCalledTimes(2);
+      });
+
+      it('waits the Retry-After of an in-flight save and then gets the real result', async () => {
+        const post = vi
+          .spyOn(httpStub, 'post')
+          .mockReturnValueOnce(inFlight())
+          .mockReturnValueOnce(of(saved));
+        const result = sync();
+        await vi.advanceTimersByTimeAsync(2_900);
+        expect(post).toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(200);
+        await expect(result).resolves.toEqual(saved);
+        expect(post).toHaveBeenCalledTimes(2);
+        expect(operationIds(post)[1]).toBe(operationIds(post)[0]);
+      });
+
+      it('does not repeat a payload mismatch', async () => {
+        const post = vi
+          .spyOn(httpStub, 'post')
+          .mockReturnValue(
+            problem(
+              409,
+              'PRACTICAL_TEMPLATE_OPERATION_PAYLOAD_MISMATCH',
+              'https://tpi.utn.frc/errors/template-operation-payload-mismatch',
+            ),
+          );
+        const result = sync();
+        const failure = expect(result).rejects.toMatchObject({
+          status: 409,
+          code: 'PRACTICAL_TEMPLATE_OPERATION_PAYLOAD_MISMATCH',
+        });
+        await vi.advanceTimersByTimeAsync(120_000);
+        await failure;
+        expect(post).toHaveBeenCalledTimes(1);
+      });
+
+      it('does not repeat another client error', async () => {
+        const post = vi
+          .spyOn(httpStub, 'post')
+          .mockReturnValue(
+            throwError(() => new HttpErrorResponse({ status: 400, statusText: 'Bad Request' })),
+          );
+        const failure = expect(sync()).rejects.toMatchObject({ status: 400 });
+        await vi.advanceTimersByTimeAsync(120_000);
+        await failure;
+        expect(post).toHaveBeenCalledTimes(1);
+      });
+
+      it('gives up within the waiting budget and surfaces the last failure', async () => {
+        const post = vi.spyOn(httpStub, 'post').mockImplementation(() => unavailable());
+        const failure = expect(sync()).rejects.toMatchObject({ status: 503 });
+        await vi.advanceTimersByTimeAsync(90_000);
+        await failure;
+        const attempts = post.mock.calls.length;
+        expect(attempts).toBeGreaterThan(2);
+        await vi.advanceTimersByTimeAsync(120_000);
+        expect(post.mock.calls.length).toBe(attempts);
+      });
+
+      it('uses a new operation id for every new save', async () => {
+        const post = vi.spyOn(httpStub, 'post').mockReturnValue(of(saved));
+        await sync();
+        await sync();
+        const [first, second] = operationIds(post);
+        expect(first).toEqual(expect.any(String));
+        expect(second).toEqual(expect.any(String));
+        expect(second).not.toBe(first);
+      });
+
+      it('reports the retry wait while it lasts and clears it when the save ends', async () => {
+        const service = TestBed.inject(ChallengeAuthoringService);
+        service.select('challenge-1');
+        vi.spyOn(httpStub, 'post')
+          .mockReturnValueOnce(unavailable())
+          .mockReturnValueOnce(of(saved));
+        expect(service.saveRetrying()).toBe(false);
+        const result = firstValueFrom(service.syncTemplate([{ path: 'a', content: 'b' }], [], 'S'));
+        await vi.advanceTimersByTimeAsync(500);
+        expect(service.saveRetrying()).toBe(true);
+        await vi.advanceTimersByTimeAsync(1_000);
+        await result;
+        expect(service.saveRetrying()).toBe(false);
+      });
+
+      it('still sends an operation id when crypto.randomUUID does not exist', async () => {
+        const original = crypto.randomUUID;
+        Object.defineProperty(crypto, 'randomUUID', { value: undefined, configurable: true });
+        try {
+          const post = vi.spyOn(httpStub, 'post').mockReturnValue(of(saved));
+          await sync();
+          expect(operationIds(post)[0]).toMatch(/^[0-9a-f-]{36}$/);
+        } finally {
+          Object.defineProperty(crypto, 'randomUUID', { value: original, configurable: true });
+        }
+      });
+
+      describe('a manual save after the retry budget ran out', () => {
+        const exhaust = async (service: ChallengeAuthoringService, files = 'b'): Promise<void> => {
+          const failure = expect(
+            firstValueFrom(service.syncTemplate([{ path: 'a', content: files }], [], 'Save')),
+          ).rejects.toMatchObject({ status: 503 });
+          await vi.advanceTimersByTimeAsync(120_000);
+          await failure;
+        };
+
+        it('reuses the operation id when the payload is identical', async () => {
+          const service = TestBed.inject(ChallengeAuthoringService);
+          service.select('challenge-1');
+          const post = vi.spyOn(httpStub, 'post').mockImplementation(() => unavailable());
+          await exhaust(service);
+          const exhaustedId = operationIds(post)[0];
+          post.mockReset();
+          post.mockReturnValue(of(saved));
+          await firstValueFrom(service.syncTemplate([{ path: 'a', content: 'b' }], [], 'Save'));
+          expect(operationIds(post)[0]).toBe(exhaustedId);
+        });
+
+        it('uses a new id when the payload changed', async () => {
+          const service = TestBed.inject(ChallengeAuthoringService);
+          service.select('challenge-1');
+          const post = vi.spyOn(httpStub, 'post').mockImplementation(() => unavailable());
+          await exhaust(service);
+          const exhaustedId = operationIds(post)[0];
+          post.mockReset();
+          post.mockReturnValue(of(saved));
+          await firstValueFrom(
+            service.syncTemplate([{ path: 'a', content: 'changed' }], [], 'Save'),
+          );
+          expect(operationIds(post)[0]).not.toBe(exhaustedId);
+        });
+
+        it('forgets the id once a save succeeds', async () => {
+          const service = TestBed.inject(ChallengeAuthoringService);
+          service.select('challenge-1');
+          const post = vi.spyOn(httpStub, 'post').mockImplementation(() => unavailable());
+          await exhaust(service);
+          post.mockReset();
+          post.mockReturnValue(of(saved));
+          const save = (): Promise<unknown> =>
+            firstValueFrom(service.syncTemplate([{ path: 'a', content: 'b' }], [], 'Save'));
+          await save();
+          await save();
+          const [reused, fresh] = operationIds(post);
+          expect(fresh).not.toBe(reused);
+        });
       });
     });
 
@@ -1083,9 +1300,13 @@ describe('ChallengeAuthoringService', () => {
           .syncTemplate([{ path: 'Main.java', content: 'draft' }], [], 'Save content')
           .subscribe();
         await vi.advanceTimersByTimeAsync(0);
-        expect(
-          post.mock.calls.map(call => (call[1] as { operationId?: string }).operationId),
-        ).toEqual([undefined, 'save-1', undefined, 'save-2']);
+        const ids = post.mock.calls.map(call => (call[1] as { operationId?: string }).operationId);
+        expect(ids[1]).toBe('save-1');
+        expect(ids[3]).toBe('save-2');
+        // The first request of each save carries its own client id, never the previous save's.
+        expect(ids[0]).toEqual(expect.any(String));
+        expect(ids[2]).toEqual(expect.any(String));
+        expect(ids[2]).not.toBe(ids[0]);
       } finally {
         vi.restoreAllMocks();
         vi.useRealTimers();
