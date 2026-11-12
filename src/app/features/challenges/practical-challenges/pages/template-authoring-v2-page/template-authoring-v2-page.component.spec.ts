@@ -5986,6 +5986,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       'Crear carpeta',
       'Crear a partir de template',
       'Agregar componente',
+      'Deshacer agregar componente (no hay nada para deshacer)',
       'Cargar desafío de ejemplo',
       'Contraer explorador de archivos',
     ]);
@@ -6915,6 +6916,263 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect.stringContaining('Probá con otra o volvé más tarde'),
         8000,
       );
+    });
+
+    describe('validation at add time', () => {
+      const refusal = (code: string): { status: 'REJECTED'; diagnostics: unknown[] } => ({
+        status: 'REJECTED',
+        diagnostics: [{ code, message: 'tests/hidden/T.java', repairable: true }],
+      });
+      const text = (key: string): string =>
+        spanishI18n().t(`practicalAuthoringV2.componentAdd.notice.${key}`);
+      const files = [
+        { path: 'Main.java', content: 'class Main {}' },
+        { path: COMPOSITION, content: '{}' },
+      ];
+
+      it('keeps the draft and explains when the preview refuses a misplaced test source', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render(files);
+        preview(refusal('TEST_SOURCE_MISPLACED'));
+        fixture.componentInstance.openComponentAdd();
+
+        fixture.componentInstance.addComponent(intent);
+
+        expect(fixture.componentInstance.draftFiles()).toEqual(files);
+        expect(fixture.componentInstance.componentAddOpen()).toBe(true);
+        expect(fixture.componentInstance.canUndoComponentAdd()).toBe(false);
+        expect(toast.show).toHaveBeenCalledWith(
+          'warning',
+          expect.any(String),
+          text('testSourceMisplaced'),
+          8000,
+        );
+        expect(text('testSourceMisplaced')).toContain('no se agregó');
+        const shown = toast.show.mock.calls.map(call => String(call[2]));
+        expect(shown.some(item => item.includes('tests/hidden/T.java'))).toBe(false);
+      });
+
+      it('explains an invalid workspace path', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render(files);
+        preview(refusal('WORKSPACE_PATH_INVALID'));
+
+        fixture.componentInstance.addComponent(intent);
+
+        expect(toast.show).toHaveBeenCalledWith(
+          'warning',
+          expect.any(String),
+          text('pathInvalid'),
+          8000,
+        );
+      });
+
+      it('shows the incomplete-content text instead of technology unavailable', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render(files);
+        preview(refusal('TEMPLATE_CONTENT_INCOMPLETE'));
+
+        fixture.componentInstance.addComponent(intent);
+
+        expect(toast.show).toHaveBeenCalledWith(
+          'warning',
+          expect.any(String),
+          text('contentIncomplete'),
+          8000,
+        );
+        expect(toast.show).not.toHaveBeenCalledWith(
+          expect.anything(),
+          expect.anything(),
+          text('unavailable'),
+          expect.anything(),
+        );
+      });
+
+      it('keeps the previous text for a capability that is unavailable', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render(files);
+        preview({
+          status: 'REJECTED',
+          diagnostics: [{ code: 'COMPONENT_CAPABILITY_UNAVAILABLE', repairable: false }],
+        });
+
+        fixture.componentInstance.addComponent(intent);
+
+        expect(toast.show).toHaveBeenCalledWith(
+          'error',
+          expect.any(String),
+          text('unavailable'),
+          8000,
+        );
+      });
+    });
+
+    describe('undoing an addition', () => {
+      const draft = [
+        { path: 'src/Main.java', content: 'edited' },
+        { path: 'tests/hidden/T.java', content: 'private' },
+        { path: COMPOSITION, content: '{}' },
+      ];
+      const move = {
+        status: 'PROPOSED',
+        proposedFiles: [
+          { path: COMPOSITION, content: '{"components":2}' },
+          { path: 'components/api/src/Main.java', content: 'edited' },
+          { path: 'components/api/tests/hidden/T.java', content: 'private' },
+          { path: 'components/web-2/package.json', content: '{}' },
+        ],
+        proposedDeletedPaths: ['src/Main.java', 'tests/hidden/T.java'],
+      };
+      const undoButton = (): HTMLButtonElement => {
+        const buttons = Array.from(
+          (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
+        );
+        const found = buttons.find(button => button.title.startsWith('Deshacer'));
+        if (!found) throw new Error('undo button not rendered');
+        return found;
+      };
+      const ctrlZ = (target: EventTarget, init: KeyboardEventInit = {}): KeyboardEvent => {
+        const event = new KeyboardEvent('keydown', {
+          key: 'z',
+          ctrlKey: true,
+          bubbles: true,
+          cancelable: true,
+          ...init,
+        });
+        target.dispatchEvent(event);
+        return event;
+      };
+      const start = (): ComponentAddStore => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render(draft);
+        fixture.componentInstance.selectFile('src/Main.java');
+        return preview(move);
+      };
+
+      it('undo restores files, deleted paths and the pending component in one click', () => {
+        const store = start();
+        const openBefore = fixture.componentInstance.openPaths();
+        expect(undoButton().disabled).toBe(true);
+        fixture.componentInstance.addComponent(intent);
+        fixture.detectChanges();
+        expect(store.addedComponents()).toEqual([{ id: 'web-2', rootPath: 'components/web-2' }]);
+        expect(undoButton().disabled).toBe(false);
+        expect(undoButton().title).toBe('Deshacer: agregar componente “web-2” (Ctrl+Z)');
+        expect(fixture.componentInstance.draftFiles().map(file => file.path)).not.toContain(
+          'src/Main.java',
+        );
+
+        undoButton().click();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.draftFiles()).toEqual(draft);
+        expect(fixture.componentInstance.openPaths()).toEqual(openBefore);
+        expect(fixture.componentInstance.selectedPath()).toBe('src/Main.java');
+        expect(store.addedComponents()).toEqual([]);
+        expect(undoButton().disabled).toBe(true);
+        expect(toast.show).toHaveBeenCalledWith(
+          'info',
+          expect.any(String),
+          spanishI18n().t('practicalAuthoringV2.componentAdd.notice.undone', { name: 'web-2' }),
+          6000,
+        );
+        // Back on the saved files: nothing is left to save, and no path is deleted.
+        expect(fixture.componentInstance.pendingChanges()).toBe(0);
+      });
+
+      it('undoes two additions in reverse order', () => {
+        const store = start();
+        fixture.componentInstance.addComponent(intent);
+        const afterFirst = fixture.componentInstance.draftFiles();
+        vi.mocked(store.preview).mockReturnValue(
+          of({
+            status: 'PROPOSED',
+            proposedFiles: [
+              { path: COMPOSITION, content: '{"components":3}' },
+              { path: 'components/worker/pom.xml', content: '<project/>' },
+            ],
+          } as ScaffoldPreviewWire),
+        );
+        fixture.componentInstance.addComponent({
+          ...intent,
+          name: 'worker',
+          rootPath: 'components/worker',
+        });
+
+        fixture.componentInstance.undoComponentAdd();
+        expect(fixture.componentInstance.draftFiles()).toEqual(afterFirst);
+        expect(store.addedComponents().map(item => item.id)).toEqual(['web-2']);
+        expect(fixture.componentInstance.canUndoComponentAdd()).toBe(true);
+
+        fixture.componentInstance.undoComponentAdd();
+        expect(fixture.componentInstance.draftFiles()).toEqual(draft);
+        expect(store.addedComponents()).toEqual([]);
+        expect(fixture.componentInstance.canUndoComponentAdd()).toBe(false);
+      });
+
+      it('Ctrl+Z is ignored inside Monaco and acts elsewhere', () => {
+        start();
+        fixture.componentInstance.addComponent(intent);
+        const editor = document.createElement('div');
+        editor.className = 'monaco-editor';
+        const inner = document.createElement('textarea');
+        editor.appendChild(inner);
+        document.body.appendChild(editor);
+        try {
+          expect(ctrlZ(inner).defaultPrevented).toBe(false);
+          expect(ctrlZ(editor).defaultPrevented).toBe(false);
+          expect(fixture.componentInstance.canUndoComponentAdd()).toBe(true);
+          expect(ctrlZ(document.body, { shiftKey: true }).defaultPrevented).toBe(false);
+          expect(fixture.componentInstance.canUndoComponentAdd()).toBe(true);
+
+          expect(ctrlZ(document.body).defaultPrevented).toBe(true);
+          expect(fixture.componentInstance.canUndoComponentAdd()).toBe(false);
+          expect(fixture.componentInstance.draftFiles()).toEqual(draft);
+        } finally {
+          editor.remove();
+        }
+      });
+
+      it('clears undo after a save', () => {
+        start();
+        fixture.componentInstance.addComponent(intent);
+        expect(fixture.componentInstance.canUndoComponentAdd()).toBe(true);
+
+        saveWithPrompt();
+
+        expect(fixture.componentInstance.canUndoComponentAdd()).toBe(false);
+        fixture.componentInstance.undoComponentAdd();
+        expect(fixture.componentInstance.draftFiles().map(file => file.path)).toContain(
+          'components/web-2/package.json',
+        );
+      });
+
+      it('asks before undoing when the draft changed after the add', () => {
+        const store = start();
+        fixture.componentInstance.addComponent(intent);
+        fixture.componentInstance.draftFiles.update(files =>
+          files.map(file =>
+            file.path === 'components/web-2/package.json' ? { ...file, content: 'mine' } : file,
+          ),
+        );
+        const edited = fixture.componentInstance.draftFiles();
+
+        fixture.componentInstance.undoComponentAdd();
+
+        expect(fixture.componentInstance.undoConfirmOpen()).toBe(true);
+        expect(fixture.componentInstance.draftFiles()).toBe(edited);
+
+        fixture.componentInstance.cancelComponentUndo();
+        expect(fixture.componentInstance.undoConfirmOpen()).toBe(false);
+        expect(fixture.componentInstance.draftFiles()).toBe(edited);
+        expect(fixture.componentInstance.canUndoComponentAdd()).toBe(true);
+
+        fixture.componentInstance.undoComponentAdd();
+        fixture.componentInstance.confirmComponentUndo();
+        expect(fixture.componentInstance.undoConfirmOpen()).toBe(false);
+        expect(fixture.componentInstance.draftFiles()).toEqual(draft);
+        expect(store.addedComponents()).toEqual([]);
+      });
     });
   });
 

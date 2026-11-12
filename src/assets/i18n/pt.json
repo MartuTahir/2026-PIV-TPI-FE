@@ -29559,6 +29559,13 @@
         "generic": "Não foi possível adicionar o componente com estes valores. Revise-os e tente novamente."
       },
       "open": "Adicionar componente",
+      "undo": {
+        "label": "Desfazer: adicionar componente “{{ name }}” (Ctrl+Z)",
+        "none": "Desfazer adicionar componente (nada para desfazer)",
+        "confirmTitle": "Desfazer a adição do componente",
+        "confirmBody": "Você editou o rascunho depois de adicionar “{{ name }}”. Se desfizer, essas edições também serão perdidas e o rascunho voltará ao estado anterior à adição.",
+        "confirm": "Desfazer"
+      },
       "unavailable": {
         "loading": "Lendo as tecnologias e a composição deste desafio…",
         "loadFailed": "Não foi possível ler a composição. Feche este diálogo e abra novamente para tentar de novo; seu rascunho não foi alterado.",
@@ -29587,7 +29594,11 @@
         "compositionRejected": "Adicionar este componente deixaria a composição inválida. Seu rascunho não foi alterado; confira os valores e tente de novo.",
         "draftChanged": "Seu rascunho mudou enquanto o componente era preparado, então a proposta foi descartada. Nada foi alterado: adicione o componente de novo.",
         "generic": "Não foi possível adicionar o componente. Seu rascunho não foi alterado; confira os valores e tente de novo.",
-        "requestFailed": "A solicitação falhou. Seu rascunho e os valores digitados foram mantidos; tente novamente."
+        "requestFailed": "A solicitação falhou. Seu rascunho e os valores digitados foram mantidos; tente novamente.",
+        "testSourceMisplaced": "O componente não foi adicionado: um arquivo de teste ficaria fora das pastas de testes visíveis e o salvamento o rejeitaria. Seu rascunho não foi alterado; confira onde esse componente guarda os testes e tente de novo.",
+        "pathInvalid": "O componente não foi adicionado: algum dos seus arquivos teria um caminho que o repositório não aceita. Seu rascunho não foi alterado; confira a pasta raiz do componente e tente de novo.",
+        "contentIncomplete": "O componente não foi adicionado: o modelo desta tecnologia está incompleto e o salvamento o rejeitaria. Seu rascunho não foi alterado; tente outra tecnologia ou volte mais tarde.",
+        "undone": "A adição do componente “{{ name }}” foi desfeita. Seu rascunho voltou ao estado anterior."
       },
       "warnings": {
         "componentNotSelected": "O componente “{{ component }}” foi adicionado, mas não está selecionado para avaliação, então não pontua. Você pode salvar mesmo assim.",
