@@ -183,7 +183,11 @@ export class ChatPanelPageComponent {
 
   readonly isAdmin = computed(() => this.data.actorRole() === 'ADMIN');
   readonly isProfessor = computed(() => this.data.actorRole() === 'PROFESSOR');
-  readonly canSendDifusion = computed(() => this.isProfessor() || this.isAdmin());
+  /**
+   * A diffusion is a private message to each person, so it belongs to whoever has a chat:
+   * professors. Administrators and gestores have none, and the server answers them 403.
+   */
+  readonly canSendDifusion = computed(() => this.isProfessor());
   /** Role filter the Notes strip follows. The panel itself no longer filters by role. */
   readonly roleFilter = signal<ChatRoleFilter>('ALL');
   /** Classmates of the selected course. Users authorizes each one on `GET /users/notes`. */

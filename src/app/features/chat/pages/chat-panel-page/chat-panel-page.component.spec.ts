@@ -1075,6 +1075,18 @@ describe('ChatPanelPageComponent', () => {
       expect(element.querySelector('.panel-difusion')).toBeNull();
     });
 
+    it('is not offered to an administrator or a gestor, who have no chat', () => {
+      for (const role of ['ADMIN', 'GESTOR']) {
+        data.actorRole.mockReturnValue(role as never);
+        const person = TestBed.createComponent(ChatPanelPageComponent);
+        state.open();
+        person.detectChanges();
+
+        expect((person.nativeElement as HTMLElement).querySelector('.panel-difusion')).toBeNull();
+        expect(person.componentInstance.canSendDifusion()).toBe(false);
+      }
+    });
+
     it('lets a professor open the full screen straight on the broadcast', () => {
       data.actorRole.mockReturnValue('PROFESSOR' as never);
       const professor = TestBed.createComponent(ChatPanelPageComponent);
