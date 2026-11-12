@@ -1691,8 +1691,8 @@ export class GradingPlanTabComponent {
       items = items.map((entry, index) => ({ ...entry, weight: weights[index] }));
     }
     this.firstRunDismissed.set(true);
+    // The new row stays collapsed (name, chips, weight and bar): the teacher opens it when needed.
     this.edit({ ...draft, items });
-    this.setExpanded(planItemKey(item.itemId), true);
   }
 
   private updateItem(index: number, change: (item: GradingPlanItem) => GradingPlanItem): void {

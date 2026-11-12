@@ -1142,7 +1142,32 @@ describe('GradingPlanTabComponent', () => {
       render(stateOf(documentOf([item('correctness', 100)])));
       tab().addDimension('STYLE');
       expect(weights()).toEqual([90, 10]);
-      expect(tab().isExpanded('item:style')).toBe(true);
+    });
+
+    it('adds every kind of item as a collapsed row', () => {
+      render(stateOf(documentOf([item('correctness', 100)])));
+      tab().addDimension('STYLE');
+      tab().addCriterion({
+        id: 'naming',
+        name: 'Naming',
+        description: 'Names say what they hold',
+        defaultImportance: 'HIGH',
+        params: [],
+      });
+      tab().addAi({ label: 'Explains', description: 'The README explains the solution.' });
+      fixture.detectChanges();
+
+      const keys = tab()
+        .draft()!
+        .items.map(entry => `item:${entry.itemId}`);
+      expect(keys.length).toBe(4);
+      for (const key of keys.slice(1)) expect(tab().isExpanded(key)).toBe(false);
+      const added = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        '[data-row-key="item:style"]',
+      );
+      expect(added).not.toBeNull();
+      expect(added?.querySelector('.row-more button')?.getAttribute('aria-expanded')).toBe('false');
+      expect(added?.querySelector<HTMLElement>('.row-body')?.hidden).toBe(true);
     });
 
     it('gives the weight of a removed item to the others', () => {
