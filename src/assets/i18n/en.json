@@ -27649,6 +27649,9 @@
         "correct_option": {
           "invalid": "The correct option must be a number"
         },
+        "ai_correction": {
+          "invalid": "The AI flag must be true or false"
+        },
         "correct_value": {
           "invalid": "It must be true or false"
         },
@@ -28049,12 +28052,17 @@
       "title": "Import/Export questions",
       "intro": "Import questions from a file or export this course's question bank.",
       "template": {
-        "title": "For Excel or CSV, download the template",
+        "title": "Download the template in the format you will use",
         "body": "There is a column for each value and examples of multiple choice, true/false, short answer, numeric, open answer, matching and ordering.",
         "jsonOnly": "Cloze, calculated, drag and drop and missing word questions require JSON. GIFT supports matching but not ordering.",
-        "download": {
-          "xlsx": "Download Excel template",
-          "csv": "Download as CSV"
+        "format": "Template format",
+        "download": "Download template",
+        "formats": {
+          "xlsx": "Excel (.xlsx)",
+          "csv": "CSV (.csv)",
+          "json": "JSON (.json)",
+          "xml": "Moodle XML (.xml)",
+          "gift": "GIFT (.gift)"
         },
         "excel": "Fill it in Excel and upload it as it is. If you prefer the CSV, save it as \"CSV UTF-8 (Comma delimited)\": the plain CSV breaks accented characters and the file is rejected.",
         "downloading": "Downloading…",
@@ -28207,6 +28215,13 @@
       "download": "Download",
       "cancel": "Cancel",
       "downloading": "Downloading…",
+      "checking": "Checking…",
+      "downloadSome": "Download the {{ count }} that fit",
+      "omitted": {
+        "title": "{{ count }} questions do not fit this format",
+        "body": "The other {{ count }} will be downloaded. To keep them all, choose JSON.",
+        "none": "No question fits this format. Choose JSON or change the filters."
+      },
       "failedTitle": "The bank was not downloaded",
       "categoriesNote": {
         "all": "JSON keeps every category of each question.",

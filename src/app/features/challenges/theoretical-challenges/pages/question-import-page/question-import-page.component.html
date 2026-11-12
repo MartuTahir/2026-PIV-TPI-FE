@@ -31,22 +31,28 @@
         </h2>
         <p class="hint">{{ 'theoryBankUi.import.template.body' | t }}</p>
         <div class="template-actions">
-          @for (format of templateFormats; track format; let first = $first) {
-            <generic-button
-              [variant]="first ? 'secondary' : 'ghost'"
-              [attr.data-format]="format"
-              [disabled]="downloading() !== undefined"
-              aria-describedby="import-template-excel"
-              (click)="downloadTemplate(format)"
-            >
-              {{
-                (downloading() === format
-                  ? 'theoryBankUi.import.template.downloading'
-                  : 'theoryBankUi.import.template.download.' + format
-                ) | t
-              }}
-            </generic-button>
-          }
+          <generic-select
+            class="template-format"
+            [label]="'theoryBankUi.import.template.format' | t"
+            [options]="templateFormatOptions()"
+            [value]="templateFormat()"
+            [disabled]="downloading() !== undefined"
+            (valueChange)="selectTemplateFormat($event)"
+          />
+          <generic-button
+            variant="secondary"
+            [attr.data-format]="templateFormat()"
+            [disabled]="downloading() !== undefined"
+            aria-describedby="import-template-excel"
+            (click)="downloadTemplate(templateFormat())"
+          >
+            {{
+              (downloading() !== undefined
+                ? 'theoryBankUi.import.template.downloading'
+                : 'theoryBankUi.import.template.download'
+              ) | t
+            }}
+          </generic-button>
         </div>
         <!-- One closed help for both directions, so the first look is the template and the actions. -->
         <generic-disclosure
@@ -158,6 +164,29 @@
               (valueChange)="selectExportCategory($event)"
               (keydown.escape)="closeExport($event)"
             />
+            @if (exportCheck(); as check) {
+              <generic-callout
+                tone="warning"
+                [title]="'theoryBankUi.export.omitted.title' | t: { count: check.omitted.length }"
+              >
+                <p>
+                  {{
+                    (check.exportableCount > 0
+                      ? 'theoryBankUi.export.omitted.body'
+                      : 'theoryBankUi.export.omitted.none'
+                    ) | t: { count: check.exportableCount }
+                  }}
+                </p>
+                <ul class="omitted-list">
+                  @for (question of check.omitted; track question.itemId) {
+                    <li>
+                      <span class="omitted-statement">{{ question.statement }}</span>
+                      <span class="hint">{{ question.reason }}</span>
+                    </li>
+                  }
+                </ul>
+              </generic-callout>
+            }
             <div class="file-actions">
               <generic-button
                 variant="ghost"
@@ -169,14 +198,17 @@
               </generic-button>
               <generic-button
                 variant="primary"
-                [disabled]="exporting()"
+                [disabled]="exporting() || exportCheck()?.exportableCount === 0"
                 (click)="downloadBank()"
                 (keydown.escape)="closeExport($event)"
               >
-                {{
-                  (exporting() ? 'theoryBankUi.export.downloading' : 'theoryBankUi.export.download')
-                    | t
-                }}
+                @if (exporting()) {
+                  {{ 'theoryBankUi.export.downloading' | t }}
+                } @else if (exportCheck(); as check) {
+                  {{ 'theoryBankUi.export.downloadSome' | t: { count: check.exportableCount } }}
+                } @else {
+                  {{ 'theoryBankUi.export.download' | t }}
+                }
               </generic-button>
             </div>
           </section>
