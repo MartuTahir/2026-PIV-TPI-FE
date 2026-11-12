@@ -22,6 +22,25 @@ const COURSES_PAGE_SIZE = 100;
 /** Why a period cannot be generated, or null when it can. */
 export type SummaryPeriodProblem = 'required' | 'inverted' | 'tooLong' | 'future' | null;
 
+/** i18n key of the message for each problem with the chosen period. */
+export const SUMMARY_PERIOD_PROBLEM_KEYS: Record<Exclude<SummaryPeriodProblem, null>, string> = {
+  required: 'admin.settings.periodReport.errors.required',
+  inverted: 'admin.settings.periodReport.errors.inverted',
+  tooLong: 'admin.settings.periodReport.errors.tooLong',
+  future: 'admin.settings.periodReport.errors.future',
+};
+
+/**
+ * A day of the period as the closed summary shows it.
+ *
+ * @param value a day as YYYY-MM-DD
+ * @returns the day as dd/MM/yyyy, or a dash for anything else (an empty input)
+ */
+export function displaySummaryDate(value: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : '—';
+}
+
 /** Period of a summary: two days, YYYY-MM-DD, both included. */
 export interface SummaryPeriod {
   from: string;
