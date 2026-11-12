@@ -12,6 +12,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericCodeBlock,
   GenericInput,
   GenericStatusIcon,
   GenericSwitch,
@@ -21,6 +22,7 @@ import {
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import { PlanIssue } from '../../data-access/grading-plan-draft';
+import { PlanExample, planExampleFor } from '../../data-access/grading-plan-examples';
 import { planIssueText } from '../../data-access/grading-plan-issue-text';
 import { GradingPlanItem } from '../../data-access/grading-plan.models';
 import {
@@ -78,6 +80,7 @@ const FIELDS: readonly string[] = ['weight', 'minimum', 'priority', 'label', 'de
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericCodeBlock,
     GenericInput,
     GenericStatusIcon,
     GenericSwitch,
@@ -99,7 +102,7 @@ const FIELDS: readonly string[] = ['weight', 'minimum', 'priority', 'label', 'de
           <h4>{{ 'rubricAuthoring.plan.looksAt' | t }}</h4>
           @if (dimensionArea(); as area) {
             <!-- What the system measures in a dimension (Style too), in the professor's words. -->
-            <app-dimension-explanation [area]="area" />
+            <app-dimension-explanation [area]="area" [showExample]="!example()" />
           }
           @if (isAi()) {
             <div class="fields fields-stack">
@@ -163,6 +166,36 @@ const FIELDS: readonly string[] = ['weight', 'minimum', 'priority', 'label', 'de
             </p>
           }
         </section>
+
+        @if (example(); as sample) {
+          <section class="sec">
+            <h4>{{ 'rubricAuthoring.dimensionDetails.labels.example' | t }}</h4>
+            <div class="samples">
+              <div
+                class="sample sample-bad"
+                role="group"
+                [attr.aria-label]="'rubricAuthoring.gradingPlan.row.exampleBadLabel' | t"
+              >
+                <generic-code-block
+                  [code]="sample.bad"
+                  [filename]="'rubricAuthoring.gradingPlan.row.exampleBad' | t"
+                  [showCopyButton]="false"
+                />
+              </div>
+              <div
+                class="sample sample-good"
+                role="group"
+                [attr.aria-label]="'rubricAuthoring.gradingPlan.row.exampleGoodLabel' | t"
+              >
+                <generic-code-block
+                  [code]="sample.good"
+                  [filename]="'rubricAuthoring.gradingPlan.row.exampleGood' | t"
+                  [showCopyButton]="false"
+                />
+              </div>
+            </div>
+          </section>
+        }
       </div>
 
       <div class="col col-config">
@@ -337,6 +370,13 @@ export class GradingPlanItemBodyComponent {
     if (this.item().refType !== 'DIMENSION') return null;
     const area = this.item().refId.toLowerCase();
     return RUBRIC_AREAS.includes(area as RubricArea) ? (area as RubricArea) : null;
+  });
+  /** Code the evaluation flags and code it accepts; none for an AI criterion or an unknown id. */
+  protected readonly example = computed<PlanExample | undefined>(() => {
+    const { source, refType, refId } = this.item();
+    return source === 'NON_DETERMINISTIC' || refType === 'LLM_CRITERION'
+      ? undefined
+      : planExampleFor(refId);
   });
   readonly isStyle = computed(
     () => this.item().refType === 'DIMENSION' && this.item().refId === 'STYLE',

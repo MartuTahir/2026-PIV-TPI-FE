@@ -49,6 +49,68 @@ describe('GradingPlanItemBodyComponent', () => {
     expect(config?.querySelector('.foot')?.textContent).toContain('Quitar');
   });
 
+  describe('code example', () => {
+    const catalogItem = (refId: string): GradingPlanItem =>
+      item({ itemId: refId, refType: 'CATALOG_CRITERION', refId });
+
+    it('shows a flagged and an accepted snippet in the left column only', () => {
+      fixture.componentRef.setInput('criterion', {
+        id: 'short_functions',
+        name: 'Funciones cortas y simples',
+        description: 'Cada función tiene que ser corta.',
+        defaultImportance: 'HIGH',
+        params: [],
+      });
+      render(catalogItem('short_functions'));
+      const info = root().querySelector<HTMLElement>('.col-info');
+      const config = root().querySelector<HTMLElement>('.col-config');
+      const blocks = info?.querySelectorAll('.samples generic-code-block') ?? [];
+
+      expect(blocks.length).toBe(2);
+      expect(info?.querySelector('.sample-bad')?.getAttribute('aria-label')).toBe(
+        'Ejemplo que no cumple',
+      );
+      expect(info?.querySelector('.sample-good')?.getAttribute('aria-label')).toBe(
+        'Ejemplo que cumple',
+      );
+      expect(info?.querySelector('.sample-bad')?.textContent).toContain('No cumple');
+      expect(info?.querySelector('.sample-bad')?.textContent).toContain('5 parameters');
+      expect(info?.querySelector('.sample-good')?.textContent).toContain('Cumple');
+      expect(config?.querySelector('generic-code-block')).toBeNull();
+    });
+
+    it('replaces the plain-text example of a dimension, so "Ejemplo" is not repeated', () => {
+      render(item());
+      const info = root().querySelector<HTMLElement>('.col-info');
+
+      expect(info?.querySelectorAll('.samples generic-code-block').length).toBe(2);
+      expect(info?.querySelector('app-dimension-explanation .example')).toBeNull();
+      expect(info?.textContent?.match(/Ejemplo(?! que)/g)?.length).toBe(1);
+    });
+
+    it('shows nothing for a criterion without a registered example', () => {
+      render(catalogItem('some_new_criterion'));
+
+      expect(root().querySelector('generic-code-block')).toBeNull();
+      expect(root().querySelector('.samples')).toBeNull();
+    });
+
+    it('shows nothing for an AI criterion, even when its id looks like a known one', () => {
+      render(
+        item({
+          itemId: 'short_functions',
+          source: 'NON_DETERMINISTIC',
+          refType: 'LLM_CRITERION',
+          refId: 'short_functions',
+          configuration: { label: 'Nombres', description: 'Claros', params: {} },
+        }),
+      );
+
+      expect(root().querySelector('generic-code-block')).toBeNull();
+      expect(root().querySelector('.samples')).toBeNull();
+    });
+  });
+
   it('keeps the advanced options in the right column', () => {
     fixture.componentRef.setInput('advanced', true);
     render(item());
