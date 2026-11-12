@@ -73,6 +73,10 @@
       <div class="loading">
         <generic-skeleton variant="text" [lines]="6" />
       </div>
+    } @else if (forbidden()) {
+      <generic-callout tone="warning" [title]="'rectifyAnswers.forbiddenTitle' | t">
+        <p>{{ 'rectifyAnswers.forbidden' | t }}</p>
+      </generic-callout>
     } @else if (versions.error()) {
       <!-- A callout as wide as the page: app-error-state is centered and narrow here (decision pending with the UI team). -->
       <generic-callout tone="danger" [title]="'rectifyAnswers.loadErrorTitle' | t">

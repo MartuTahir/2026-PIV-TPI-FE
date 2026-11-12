@@ -15688,7 +15688,7 @@
         "title": "Panel docente",
         "context": "Los alumnos del curso con su nivel de riesgo, para saber a quién acompañar primero.",
         "pickCourseTitle": "Elegí un curso",
-        "pickCourseBody": "Elegí un curso de la lista para ver el panel de sus alumnos.",
+        "pickCourseBody": "Acá vas a ver a sus alumnos y su nivel de riesgo.",
         "refreshFailedTitle": "No se pudo actualizar el panel",
         "refreshFailedBody": "Se muestran los últimos datos.",
         "namesWarningTitle": "Alumnos sin nombre",
@@ -35535,6 +35535,8 @@
     }
   },
   "rectifyAnswers": {
+    "forbiddenTitle": "Sin acceso a esta pantalla",
+    "forbidden": "Rectificar respuestas es una tarea del equipo docente del curso.",
     "filters": {
       "status": "Estado",
       "statusOptions": {

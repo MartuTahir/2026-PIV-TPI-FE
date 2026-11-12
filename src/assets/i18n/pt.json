@@ -15688,7 +15688,7 @@
         "title": "Painel docente",
         "context": "Os alunos do curso com seu nível de risco, para saber quem acompanhar primeiro.",
         "pickCourseTitle": "Escolha um curso",
-        "pickCourseBody": "Escolha um curso na lista para visualizar o painel do aluno.",
+        "pickCourseBody": "Aqui você verá os alunos e o nível de risco.",
         "refreshFailedTitle": "Não foi possível atualizar o painel",
         "refreshFailedBody": "Mostram-se os últimos dados.",
         "namesWarningTitle": "Alunos sem nome",
@@ -35672,6 +35672,8 @@
     }
   },
   "rectifyAnswers": {
+    "forbiddenTitle": "Sem acesso a esta tela",
+    "forbidden": "Retificar respostas é uma tarefa da equipe docente do curso.",
     "filters": {
       "status": "Situação",
       "statusOptions": {

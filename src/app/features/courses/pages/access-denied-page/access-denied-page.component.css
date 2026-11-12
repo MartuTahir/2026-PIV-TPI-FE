@@ -34,3 +34,8 @@ p {
 .actions {
   margin-top: 1rem;
 }
+
+/* The heading takes focus by script for screen readers; it is not a control, so it draws no ring. */
+h1:focus-visible {
+  outline: none;
+}

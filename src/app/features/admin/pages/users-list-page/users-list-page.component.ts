@@ -47,6 +47,7 @@ import {
   scopeOrganizationPath,
 } from '../../../../core/organization/organization-route.util';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { PhotoLoadState } from '../../../../core/utils/photo-load-state';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
 import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
@@ -202,6 +203,7 @@ export class UsersListPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly perms = inject(PermissionsService);
+  private readonly tokenStore = inject(TokenStoreService);
 
   // Filter state lives in the URL (bound by `withComponentInputBinding`), so a deep link or a
   // back/forward rebuilds it. A search still waiting on the debounce is not written before the
@@ -274,7 +276,9 @@ export class UsersListPageComponent {
 
   protected readonly roleOptions = computed(() => {
     this.i18n.lang();
-    return ROLES.map(value => ({ value, label: this.i18n.t(`navbar.roles.${value}`) }));
+    // Only an ADMIN gets administrators in the list: for anyone else that filter is always empty.
+    const roles = this.tokenStore.isAdmin() ? ROLES : ROLES.filter(role => role !== 'ADMIN');
+    return roles.map(value => ({ value, label: this.i18n.t(`navbar.roles.${value}`) }));
   });
 
   /**

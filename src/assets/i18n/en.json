@@ -15688,7 +15688,7 @@
         "title": "Teacher panel",
         "context": "The students of the course with their risk level, to know who to support first.",
         "pickCourseTitle": "Pick a course",
-        "pickCourseBody": "Pick a course from the list to see the panel of its students.",
+        "pickCourseBody": "You will see its students and their risk level here.",
         "refreshFailedTitle": "The panel could not be updated",
         "refreshFailedBody": "The latest data is shown.",
         "namesWarningTitle": "Students without a name",
@@ -35535,6 +35535,8 @@
     }
   },
   "rectifyAnswers": {
+    "forbiddenTitle": "No access to this screen",
+    "forbidden": "Rectifying answers is a task for the course teaching staff.",
     "filters": {
       "status": "Status",
       "statusOptions": {
