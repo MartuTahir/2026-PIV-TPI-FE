@@ -204,9 +204,9 @@ export class TokenStoreService {
    * and authGuard bounces straight back to /login, because setFromMe() was
    * never called.
    */
-  markSessionEstablished(): void {
+  markSessionEstablished(namespace: SessionNamespace = this.currentNamespace()): void {
     this._authenticated.set(true);
-    this.writeSessionHint(this.currentNamespace(), true);
+    this.writeSessionHint(namespace, true);
   }
 
   /** Partial merge with no network call — optimistic shortcut after finishing onboarding. */
@@ -225,8 +225,10 @@ export class TokenStoreService {
    * change-password.ts. That's why clear() doesn't navigate: it only notifies
    * the other tabs, and clearRemote() is what does it for them.
    */
-  clear(options: { broadcast?: boolean; keepHint?: boolean } = {}): void {
-    const namespace = this.currentNamespace();
+  clear(
+    options: { broadcast?: boolean; keepHint?: boolean; namespace?: SessionNamespace } = {},
+  ): void {
+    const namespace = options.namespace ?? this.currentNamespace();
     if (this._claims() || this._authenticated()) {
       this._scopeRevision.update(revision => revision + 1);
     }
