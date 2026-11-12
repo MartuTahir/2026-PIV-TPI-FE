@@ -765,12 +765,19 @@ describe('COURSES_ROUTES', () => {
       group?.children?.find(child => child.path === path);
 
     expect(at('rubrics/:versionId')?.canDeactivate).toEqual([unsavedChangesGuard]);
-    // Creating a rubric asks before leaving it unfinished; launching has nothing to lose.
+    // Creating a rubric asks before leaving it unfinished; launching asks before dropping the
+    // scores modified in the run drawer and not launched yet.
     expect(at('create')?.canDeactivate).toEqual([unsavedChangesGuard]);
     expect(at('create')?.canActivate?.length).toBe(1);
-    expect(at('launch')?.canDeactivate).toBeUndefined();
+    expect(at('launch')?.canDeactivate).toEqual([unsavedChangesGuard]);
     expect(at('runs/:runId')?.canDeactivate).toEqual([unsavedChangesGuard]);
+    // The lists have nothing to lose.
+    expect(at('history')?.loadComponent).toBeDefined();
+    expect(at('history')?.canDeactivate).toBeUndefined();
     const overlays = at('challenges/:challengeId/rubric-overlay')?.children ?? [];
+    const overlayList = overlays.find(child => child.path === '');
+    expect(overlayList?.loadComponent).toBeDefined();
+    expect(overlayList?.canDeactivate).toBeUndefined();
     expect(overlays.find(child => child.path === ':versionId')?.canDeactivate).toEqual([
       unsavedChangesGuard,
     ]);
