@@ -4831,7 +4831,7 @@
       "expires": "O link expira em {{ date }}.",
       "emailLabel": "E-mail institucional",
       "emailHint": "É o e-mail que recebeu o convite: não pode ser alterado.",
-      "passwordHint": "Mínimo de 12 caracteres, com maiúscula, minúscula e número.",
+      "passwordHint": "Mínimo de {{ min }} caracteres, com maiúscula, minúscula e número.",
       "photoLegend": "Foto do perfil (opcional)",
       "choosePhoto": "Escolher foto",
       "uploadingPhoto": "Subindo…",
@@ -4864,7 +4864,7 @@
         "firstNames": "Digite seu nome.",
         "lastNames": "Digite seu sobrenome.",
         "namesTooLong": "Use até {{ max }} caracteres.",
-        "password": "Use pelo menos 12 caracteres com letras maiúsculas, minúsculas e números.",
+        "password": "Use pelo menos {{ min }} caracteres com letras maiúsculas, minúsculas e números.",
         "confirmPassword": "Repita a senha.",
         "passwordMismatch": "As senhas não coincidem.",
         "acceptTerms": "Você tem que aceitar os termos.",
@@ -4982,7 +4982,7 @@
       "title": "Nova senha",
       "newPassword": "Nova senha",
       "passwordRequirements": "A senha não atende aos requisitos indicados.",
-      "passwordHint": "Mínimo de 12 caracteres, com maiúscula, minúscula e número.",
+      "passwordHint": "Mínimo de {{ min }} caracteres, com maiúscula, minúscula e número.",
       "confirmPassword": "Confirmar senha",
       "passwordMismatch": "As senhas não coincidem.",
       "successTitle": "Senha atualizada",
@@ -5011,7 +5011,7 @@
       "currentPasswordRequired": "Digite sua senha atual.",
       "newPassword": "Nova senha",
       "passwordRequirements": "A senha não atende aos requisitos indicados.",
-      "passwordHint": "Mínimo de 12 caracteres, com maiúscula, minúscula e número.",
+      "passwordHint": "Mínimo de {{ min }} caracteres, com maiúscula, minúscula e número.",
       "confirmPassword": "Confirmar nova senha",
       "passwordMismatch": "As senhas não coincidem.",
       "passwordSameAsCurrent": "A nova senha deve ser diferente da atual.",
@@ -16972,7 +16972,7 @@
       "studentNumberRequired": "Informe seu registro acadêmico.",
       "password": "Senha",
       "passwordRequirements": "A senha não atende aos requisitos abaixo.",
-      "passwordHint": "Mínimo de 12 caracteres, com maiúscula, minúscula e número.",
+      "passwordHint": "Mínimo de {{ min }} caracteres, com maiúscula, minúscula e número.",
       "confirmPassword": "Confirmar senha",
       "passwordMismatch": "As senhas não coincidem.",
       "photoLegend": "Foto do perfil (opcional)",
@@ -18550,7 +18550,7 @@
       },
       "conditions": {
         "title": "Condições",
-        "step1": "Cada condição é uma data, um grupo ou uma seção anterior, e você pode adicionar até 10.",
+        "step1": "Cada condição é uma data, um grupo ou uma seção anterior, e você pode adicionar até {{ max }}.",
         "step2": "Com uma data, a seção fica habilitada dentro desse intervalo; com um grupo, apenas os alunos desse grupo entram.",
         "step3": "Com uma seção anterior, o aluno precisa ter concluído antes essa outra seção.",
         "staff": "Cada condição é uma data, um grupo ou uma seção anterior (até 10). Com data, abre nesse intervalo; com grupo, só entram os alunos dele."
@@ -23258,6 +23258,7 @@
       "exhausted": "Você já usou todas as tentativas deste desafio.",
       "risksLife": "Sua próxima tentativa arrisca uma vida.",
       "awaitingCorrection": "Sua entrega está pendente de correção. Você poderá tentar novamente quando a correção terminar.",
+      "locatingNode": "Procurando este desafio no mapa do curso…",
       "openFromMap": "Abra o desafio pelo mapa do curso para começá-lo.",
       "goToMap": "Ir para o mapa do curso",
       "errorTitle": "Não conseguimos carregar o desafio",
@@ -27345,6 +27346,12 @@
       "listLabel": "Itens bloqueados pelo desafio",
       "badge": "Bloqueado pelo desafio",
       "note": "O desafio não permite estes itens: eles continuam equipados e não são gastos."
+    },
+    "otherRow": {
+      "message": "Seus itens equipados estão em outra fileira da mochila, então você entra sem itens.",
+      "listLabel": "Itens equipados em outra fileira",
+      "badge": "Em outra fileira",
+      "note": "Cada item só é usado nos desafios da fileira onde você o equipa. Para usá-lo neste desafio, mova-o para a fileira {{ row }} no seu inventário."
     },
     "unknown": {
       "message": "Não conseguimos ver seus itens equipados. Se algum servir, ele é reservado só quando a tentativa começa; ao começar, verificamos se ainda está disponível."

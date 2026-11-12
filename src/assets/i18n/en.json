@@ -4818,7 +4818,7 @@
       "expires": "The link expires on {{ date }}.",
       "emailLabel": "Institutional email",
       "emailHint": "This is the email address that received the invitation and cannot be changed.",
-      "passwordHint": "At least 12 characters, with an uppercase letter, a lowercase letter, and a number.",
+      "passwordHint": "At least {{ min }} characters, with an uppercase letter, a lowercase letter, and a number.",
       "photoLegend": "Profile photo (optional)",
       "choosePhoto": "Choose photo",
       "uploadingPhoto": "Uploading…",
@@ -4852,7 +4852,7 @@
         "firstNames": "Enter your first name.",
         "lastNames": "Enter your last name.",
         "namesTooLong": "Use up to {{ max }} characters.",
-        "password": "Use at least 12 characters with uppercase, lowercase, and a number.",
+        "password": "Use at least {{ min }} characters with uppercase, lowercase, and a number.",
         "confirmPassword": "Repeat the password.",
         "passwordMismatch": "The passwords do not match.",
         "acceptTerms": "You must accept the terms.",
@@ -4978,7 +4978,7 @@
       "title": "New password",
       "newPassword": "New password",
       "passwordRequirements": "The password does not meet the specified requirements.",
-      "passwordHint": "Minimum 12 characters, with uppercase, lowercase, and number.",
+      "passwordHint": "Minimum {{ min }} characters, with uppercase, lowercase, and number.",
       "confirmPassword": "Confirm password",
       "passwordMismatch": "Passwords do not match.",
       "successTitle": "Password updated",
@@ -5007,7 +5007,7 @@
       "currentPasswordRequired": "Enter your current password.",
       "newPassword": "New password",
       "passwordRequirements": "The password does not meet the specified requirements.",
-      "passwordHint": "Minimum 12 characters, with uppercase, lowercase, and number.",
+      "passwordHint": "Minimum {{ min }} characters, with uppercase, lowercase, and number.",
       "confirmPassword": "Confirm new password",
       "passwordMismatch": "Passwords do not match.",
       "passwordSameAsCurrent": "The new password must be different from the current one.",
@@ -16972,7 +16972,7 @@
       "studentNumberRequired": "Enter your student number.",
       "password": "Password",
       "passwordRequirements": "The password does not meet the requirements below.",
-      "passwordHint": "At least 12 characters, with an uppercase letter, a lowercase letter, and a number.",
+      "passwordHint": "At least {{ min }} characters, with an uppercase letter, a lowercase letter, and a number.",
       "confirmPassword": "Confirm password",
       "passwordMismatch": "The passwords do not match.",
       "photoLegend": "Profile photo (optional)",
@@ -18550,7 +18550,7 @@
       },
       "conditions": {
         "title": "Conditions",
-        "step1": "Each condition is a date, a group or a previous section, and you can add up to 10.",
+        "step1": "Each condition is a date, a group or a previous section, and you can add up to {{ max }}.",
         "step2": "With a date, the section opens within that range; with a group, only the students in that group can enter.",
         "step3": "With a previous section, the student must have completed that other section first.",
         "staff": "Each condition is a date, a group or a previous section (up to 10). A date opens it within that range; a group lets only its students in."
@@ -23258,6 +23258,7 @@
       "exhausted": "You have used every attempt of this challenge.",
       "risksLife": "Your next attempt risks a life.",
       "awaitingCorrection": "Your submission is pending correction. You will be able to try again once the correction finishes.",
+      "locatingNode": "Finding this challenge on the course map…",
       "openFromMap": "Open the challenge from the course map to start it.",
       "goToMap": "Go to the course map",
       "errorTitle": "We could not load the challenge",
@@ -27345,6 +27346,12 @@
       "listLabel": "Items blocked by the challenge",
       "badge": "Blocked by the challenge",
       "note": "The challenge does not allow these items: they stay equipped and are not spent."
+    },
+    "otherRow": {
+      "message": "Your equipped items are in another row of the backpack, so you enter without items.",
+      "listLabel": "Items equipped in another row",
+      "badge": "In another row",
+      "note": "Each item is used only in the challenges of the row you equip it in. To use it in this challenge, move it to the {{ row }} row in your inventory."
     },
     "unknown": {
       "message": "We could not see your equipped items. If one works in this challenge, it is reserved only when the attempt starts; when it starts we check it is still available."

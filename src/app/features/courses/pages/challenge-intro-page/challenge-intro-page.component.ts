@@ -3,13 +3,15 @@ import {
   Component,
   DestroyRef,
   computed,
+  effect,
   inject,
   input,
   signal,
+  untracked,
 } from '@angular/core';
 
 import { rxResource } from '@angular/core/rxjs-interop';
-import { catchError, of } from 'rxjs';
+import { catchError, map, of } from 'rxjs';
 
 import {
   GenericBadge,
@@ -20,7 +22,7 @@ import {
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
-import { Router, RouterLink, UrlTree } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
@@ -42,7 +44,12 @@ import {
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
 import { ChallengeEntryConfirmComponent } from '../../../roadmap/ui/challenge-entry-confirm/challenge-entry-confirm.component';
 import { LivesNoticeService } from '../../../roadmap/data-access/lives/lives-notice.service';
-import { LIVES_POLICIES, LivesPolicy } from '../../../roadmap/data-access/roadmap/roadmap.models';
+import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
+import {
+  LIVES_POLICIES,
+  LivesPolicy,
+  type Section,
+} from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { roadmapReturnTarget } from '../../../challenges/data-access/roadmap-return-context';
 import {
   attemptsLeftOf,
@@ -52,6 +59,7 @@ import {
   correctionBlocksNewAttempt,
   runningAttemptOf,
 } from '../../data-access/attempt-budget';
+import { challengeIntroQueryParams, introNodeOf } from '../../data-access/challenge-intro-route';
 import { PracticalChallengesService } from '../../../challenges/practical-challenges/data-access/practical-challenges.service';
 import { isKeyAuthoredType } from '../../../challenges/practical-challenges/data-access/inline-attempt.models';
 import { ChallengeIntroService } from '../../data-access/challenge-intro.service';
@@ -101,6 +109,8 @@ export class ChallengeIntroPageComponent {
   private readonly attempts = inject(ChallengeAttemptService);
   private readonly livesNotice = inject(LivesNoticeService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly roadmapData = inject(RoadmapDataPort);
 
   /**
    * Entry this page asked for. The question «enter with these items?» lives in a shared service,
@@ -364,6 +374,65 @@ export class ChallengeIntroPageComponent {
 
   /** Whether the route carries what the node needs to open the attempt. */
   readonly canStart = computed(() => !!this.nodeId() && this.attemptNodeType() !== null);
+
+  /**
+   * Whether the address names the challenge but not its node (a bookmark, a shared or typed link):
+   * the page then looks the node up in the course map instead of only asking to open it from there.
+   */
+  private readonly missingNode = computed(
+    () => !this.nodeId() && !!this.cohortId() && !!this.challengeId(),
+  );
+
+  /**
+   * The course map, read only while the address names no node, so the node can be looked up in
+   * it. The page reads it on its own instead of opening the shared roadmap store, which the course
+   * screens drive. A read that fails (a group to pick first, an error, no map yet) ends the lookup
+   * with no units, so the page never keeps waiting: the student opens the challenge from the map.
+   */
+  private readonly courseMap = rxResource({
+    params: () => {
+      const courseId = this.cohortId();
+      return this.missingNode() && courseId ? { courseId } : undefined;
+    },
+    stream: ({ params }) =>
+      this.roadmapData.getRoadmap(params.courseId, undefined, { quiet: true }).pipe(
+        map(roadmap => roadmap.sections),
+        catchError(() => of<Section[]>([])),
+      ),
+  });
+
+  /** The page is looking the node up in the course map; the button waits and says so. */
+  readonly locatingNode = computed(() => this.missingNode() && this.courseMap.isLoading());
+
+  /**
+   * The only node of the course map that opens this challenge for the student, once the map is
+   * read. Null with no such node or with several: then the student opens it from the map.
+   */
+  private readonly nodeFromMap = computed(() => {
+    const challengeId = this.challengeId();
+    if (!this.missingNode() || !challengeId || !this.courseMap.hasValue()) return null;
+    return introNodeOf(this.courseMap.value(), challengeId);
+  });
+
+  /**
+   * Once the node is found, the address takes its parameters as if the student came from the
+   * course list: the gate is asked for that node, so a refusal (no free lives, attempts used up)
+   * is said in its own words, and the start opens the attempt like the node does.
+   */
+  private readonly adoptNodeFromMap = effect(() => {
+    const found = this.nodeFromMap();
+    if (!found) return;
+    untracked(() => {
+      // Merged into the address: its other parameters (the way back among them) stay, and the
+      // node's own ones replace whatever partial copy of them it carried.
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: challengeIntroQueryParams(found.node, found.sectionId),
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    });
+  });
 
   /**
    * The gate's answer for this node, read when the page opens. The list the student came from may

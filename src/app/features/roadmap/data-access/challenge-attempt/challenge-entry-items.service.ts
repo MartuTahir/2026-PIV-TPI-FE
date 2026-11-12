@@ -6,11 +6,12 @@ import { SKIP_ERROR_TOAST } from '../../../../core/http/http-context-tokens';
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
 import type { BackendInventoryItem } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
+import type { BagRow } from '../../../accounting/data-access/equip-layout';
 import { type ItemArt, itemArt } from '../../../accounting/data-access/item-art';
 import {
   type ChallengeItemRules,
-  unitsBlockedByChallenge,
-  unitsForChallenge,
+  type ItemSelection,
+  itemSelection,
 } from '../../../accounting/data-access/item-use';
 import type { AttemptStatus } from '../../../challenges/data-access/my-attempts.models';
 import {
@@ -49,6 +50,18 @@ const OPEN_STATUSES: readonly AttemptStatus[] = ['STARTED', 'PROVISIONING'];
  */
 const OPEN_ATTEMPTS_PAGE_SIZE = 48;
 
+/** Row of the backpack a challenge of this node takes items from, besides the exercises row. */
+export type EntryRow = Extract<BagRow, 'PRACTICAL' | 'THEORETICAL'>;
+
+/**
+ * The backpack row a challenge of this node uses, as the reservation tells them apart: a
+ * theoretical challenge takes the Teóricos row and every other challenge the Prácticos one.
+ * @param nodeType type of the challenge node
+ */
+export function entryRowOf(nodeType: AttemptNodeType): EntryRow {
+  return nodeType === 'theoretical-challenge' ? 'THEORETICAL' : 'PRACTICAL';
+}
+
 /** One equipped unit the challenge would reserve, as the entry confirmation names it. */
 export interface EntryItem {
   itemInstanceId: string;
@@ -65,6 +78,11 @@ export interface EntryItem {
 export interface EntryItems {
   items: EntryItem[];
   blocked: EntryItem[];
+  /**
+   * Equipped units the challenge leaves out only because they sit in another row: moved to the
+   * row it uses, they would go in (issue #2436).
+   */
+  otherRow: EntryItem[];
   /**
    * Whether the challenge takes some item at all, as far as the front can tell: false when it
    * takes none (its intro) or its node allows no effect, so equipping is not the way in.
@@ -97,7 +115,7 @@ interface OwnAttemptsPage {
 /**
  * Reads, before an attempt is created, which equipped items the challenge would reserve, so the
  * student confirms entering with them instead of spending them unnoticed. The Motor reserves them
- * when it creates the attempt, with Accounting's own rules (`unitsForChallenge`).
+ * when it creates the attempt, with Accounting's own rules (`itemSelection`).
  */
 @Injectable({ providedIn: 'root' })
 export class ChallengeEntryItemsService {
@@ -122,7 +140,7 @@ export class ChallengeEntryItemsService {
     nodeType: AttemptNodeType,
     options: EntryItemsOptions = {},
   ): Observable<EntryItems | null> {
-    const content = nodeType === 'theoretical-challenge' ? 'THEORETICAL' : 'PRACTICAL';
+    const content = entryRowOf(nodeType);
     return forkJoin({
       inventory: this.accounting.getMyItems(courseId),
       policy: this.itemPolicy(courseId, challengeId, options.nodeId),
@@ -146,26 +164,29 @@ export class ChallengeEntryItemsService {
     courseId: string,
     challengeId: string,
     units: BackendInventoryItem[],
-    content: 'THEORETICAL' | 'PRACTICAL',
+    content: EntryRow,
     options: EntryItemsOptions,
   ): Observable<EntryItems> {
     const exam = options.exam === true;
-    // The intro only matters when some equipped unit would go in by its row; a screen that
-    // already shows it passes its answer, so it is never read twice.
-    const applies = unitsForChallenge(units, content, exam).length > 0;
+    const known: ChallengeItemRules = { allowedEffects: options.nodeEffects ?? null };
+    // The units are read once with what is known. The intro only says whether the challenge
+    // takes items at all, so it matters only when some unit would go in, from its row or once
+    // moved; a screen that already shows it passes its answer, so it is never read twice.
+    const selection = itemSelection(units, content, exam, known);
     const itemsAllowed$ =
       options.itemsAllowed !== undefined
         ? of(options.itemsAllowed)
-        : applies
+        : selection.items.length > 0 || selection.otherRow.length > 0
           ? this.itemsAllowed(courseId, challengeId)
           : of(null);
     return itemsAllowed$.pipe(
-      map(itemsAllowed =>
-        entryFor(units, content, exam, false, {
-          itemsAllowed,
-          allowedEffects: options.nodeEffects ?? null,
-        }),
-      ),
+      map(itemsAllowed => {
+        const rules = { ...known, itemsAllowed };
+        // Only a challenge that takes no items changes the lists: every unit is left out.
+        const final =
+          itemsAllowed === false ? itemSelection(units, content, exam, rules) : selection;
+        return entryOf(final, rules, false);
+      }),
     );
   }
 
@@ -238,27 +259,28 @@ export class ChallengeEntryItemsService {
  */
 function exactEntry(
   units: BackendInventoryItem[],
-  content: 'THEORETICAL' | 'PRACTICAL',
+  content: EntryRow,
   policy: ChallengeItemPolicy,
 ): EntryItems {
   const effects = policy.allowedItemEffects ?? [];
-  return entryFor(units, content, policy.exam === true, true, {
+  const rules: ChallengeItemRules = {
     itemsAllowed: policy.itemsAllowed,
     allowedEffects: policy.itemsAllowed && effects.length === 0 ? null : effects,
     maxItems: policy.maxItemsPerAttempt ?? null,
-  });
+  };
+  return entryOf(itemSelection(units, content, policy.exam === true, rules), rules, true);
 }
 
-function entryFor(
-  units: BackendInventoryItem[],
-  content: 'THEORETICAL' | 'PRACTICAL',
-  exam: boolean,
-  exact: boolean,
+/** The entry question's lists from the selection the rules made. */
+function entryOf(
+  selection: ItemSelection<BackendInventoryItem>,
   rules: ChallengeItemRules,
+  exact: boolean,
 ): EntryItems {
   return {
-    items: unitsForChallenge(units, content, exam, rules).map(toEntryItem),
-    blocked: unitsBlockedByChallenge(units, content, exam, rules).map(toEntryItem),
+    items: selection.items.map(toEntryItem),
+    blocked: selection.blocked.map(toEntryItem),
+    otherRow: selection.otherRow.map(toEntryItem),
     acceptsItems:
       rules.itemsAllowed !== false && rules.allowedEffects?.length !== 0 && rules.maxItems !== 0,
     exact,
