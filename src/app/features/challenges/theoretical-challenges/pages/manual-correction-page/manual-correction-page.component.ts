@@ -63,6 +63,7 @@ import {
 import {
   CorrectionHistoryEntry,
   PendingCorrection,
+  Reanalysis,
   SettledCorrection,
 } from '../../data-access/manual-correction.models';
 import {
@@ -73,10 +74,13 @@ import {
 } from '../../data-access/correction-suggestion.rules';
 import { CorrectionGradeFormComponent } from '../../ui/correction-grade-form/correction-grade-form.component';
 import { CorrectionSuggestionComponent } from '../../ui/correction-suggestion/correction-suggestion.component';
+import { CorrectionReanalysisComponent } from '../../ui/correction-reanalysis/correction-reanalysis.component';
 import {
   CORRECTION_HISTORY_AVAILABLE,
+  MAX_REANALYSIS_CONTEXT_LENGTH,
   ManualCorrectionService,
 } from '../../data-access/manual-correction.service';
+import { errorCodeMessage, errorStatus } from '../../../../../core/http';
 import { MiniProfileService, sameIds } from '../../../../../core/services/mini-profile.service';
 import { IntegrityFlagsBadgeComponent } from '../../ui/integrity-flags-badge.component';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
@@ -98,6 +102,12 @@ const HANDOFF_SWEEP_LAG_MS = 120_000;
 
 /** HU96: while answers wait for a deadline, how often the queue is read again. */
 const HANDOFF_REREAD_MS = 300_000;
+
+/** While a new AI analysis runs, how often the queue is read again to show its result. */
+export const REANALYSIS_POLL_MS = 5_000;
+
+/** How long the queue is read that often: past it, the refresh button is left to the professor. */
+export const REANALYSIS_POLL_LIMIT_MS = 180_000;
 
 /** The answers to one question of a challenge, with the question's own data shown once. */
 /**
@@ -191,6 +201,7 @@ interface GroupDeadline {
     IntegrityFlagsBadgeComponent,
     CorrectionGradeFormComponent,
     CorrectionSuggestionComponent,
+    CorrectionReanalysisComponent,
     TPipe,
   ],
   template: `
@@ -652,10 +663,11 @@ interface GroupDeadline {
                                 @if (points || justificationOf(answer.item)) {
                                   <div class="ai-actions">
                                     @if (points && canCorrect()) {
+                                      <!-- While a new analysis runs, the suggestion on screen is the old one. -->
                                       <generic-button
                                         variant="primary"
                                         size="sm"
-                                        [disabled]="submitting() !== null"
+                                        [disabled]="busy() || isReanalyzing(answer.item)"
                                         (click)="accept(answer.item)"
                                       >
                                         {{
@@ -677,6 +689,23 @@ interface GroupDeadline {
                                     }
                                   </div>
                                 }
+                              }
+                              @if (showsReanalysis(answer)) {
+                                <app-correction-reanalysis
+                                  [reanalysis]="reanalysisOf(answer.item)"
+                                  [canAct]="canReanalyze(answer)"
+                                  [open]="reanalysisOpen() === answer.item.correctionId"
+                                  [context]="reanalysisContexts()[answer.item.correctionId] ?? ''"
+                                  [maxContextLength]="maxReanalysisContextLength"
+                                  [error]="reanalysisErrors()[answer.item.correctionId] ?? ''"
+                                  [sending]="reanalysisSending() === answer.item.correctionId"
+                                  [busy]="busy()"
+                                  (openChange)="toggleReanalysis(answer.item.correctionId, $event)"
+                                  (contextChange)="
+                                    typeReanalysisContext(answer.item.correctionId, $event)
+                                  "
+                                  (submitted)="reanalyze(answer.item)"
+                                />
                               }
                             </section>
                           </generic-card>
@@ -704,7 +733,7 @@ interface GroupDeadline {
                               [reason]="reasons()[answer.item.correctionId] ?? ''"
                               [reasonError]="reasonErrors()[answer.item.correctionId] ?? ''"
                               [saving]="submitting() === answer.item.correctionId"
-                              [busy]="submitting() !== null"
+                              [busy]="busy()"
                               [historyAvailable]="historyAvailable"
                               [canSettle]="canCorrect()"
                               (gradeChange)="type(answer.item.correctionId, $event)"
@@ -1521,6 +1550,27 @@ export class ManualCorrectionPageComponent {
 
   constructor() {
     pollEvery(() => this.tick(), { intervalMs: CLOCK_TICK_MS });
+    // A new AI analysis is registered and run later by a sweep: read the queue until it ends. The
+    // drafts live in this page, by answer, so a read never loses what is being typed.
+    effect(onCleanup => {
+      if (!this.reanalysisRunning()) return;
+      const startedAt = Date.now();
+      const stop = pollEvery(
+        () => {
+          if (Date.now() - startedAt >= REANALYSIS_POLL_LIMIT_MS) {
+            stop();
+            return;
+          }
+          this.service.reload();
+        },
+        {
+          intervalMs: REANALYSIS_POLL_MS,
+          isBusy: () => this.service.pending.isLoading(),
+          injector: this.injector,
+        },
+      );
+      onCleanup(stop);
+    });
     this.destroyRef.onDestroy(() => this.cancelLeave());
     // There is no list of challenges: without `?content=` the way in is the tracking screen or the gradebook.
     effect(() => {
@@ -1969,7 +2019,8 @@ export class ManualCorrectionPageComponent {
     return (
       this.viewOf(answer.item).kind !== 'none' ||
       this.isSuspect(answer.item) ||
-      (!!answer.item.handedToAi && !answer.graded)
+      (!!answer.item.handedToAi && !answer.graded) ||
+      this.showsReanalysis(answer)
     );
   }
 
@@ -2135,7 +2186,7 @@ export class ManualCorrectionPageComponent {
 
   /** Drafts stay in memory when returning to the queue; leaving this route needs a decision. */
   protected readonly dirty = computed(() =>
-    [this.typed(), this.feedbacks(), this.reasons()].some(values =>
+    [this.typed(), this.feedbacks(), this.reasons(), this.reanalysisContexts()].some(values =>
       Object.values(values).some(value => value.trim().length > 0),
     ),
   );
@@ -2143,9 +2194,187 @@ export class ManualCorrectionPageComponent {
   private pendingLeave: Promise<boolean> | null = null;
   private resolveLeave: ((allow: boolean) => void) | null = null;
 
+  /** The answer whose new AI analysis is being asked for, if any. */
+  protected readonly reanalysisSending = signal<string | null>(null);
+
+  /** Some grade or request is on its way: nothing else is sent meanwhile. */
+  protected readonly busy = computed(
+    () => this.submitting() !== null || this.reanalysisSending() !== null,
+  );
+
+  /** The answer whose context for the AI is open, if any: one at a time. */
+  protected readonly reanalysisOpen = signal<string | null>(null);
+
+  /** What the professor wrote for the AI, by answer; kept while the queue is read again. */
+  protected readonly reanalysisContexts = signal<Record<string, string>>({});
+
+  /** Why the last request for a new analysis of each answer failed. */
+  protected readonly reanalysisErrors = signal<Record<string, string>>({});
+
+  /** The longest context for the AI the service keeps. */
+  protected readonly maxReanalysisContextLength = MAX_REANALYSIS_CONTEXT_LENGTH;
+
+  /**
+   * The new analyses the service just registered, until the queue is read again: so the page
+   * shows them running at once instead of after the read.
+   */
+  private readonly reanalysisOverrides = linkedSignal<
+    readonly PendingCorrection[],
+    Readonly<Record<string, Reanalysis>>
+  >({
+    source: () => this.items(),
+    computation: () => ({}),
+  });
+
+  /** Whether some answer of the queue waits for a new analysis; a failed read stops the polling. */
+  private readonly reanalysisRunning = computed(
+    () =>
+      !this.service.pending.error() &&
+      this.items().some(item => this.reanalysisOf(item)?.status === 'REQUESTED'),
+  );
+
+  /**
+   * The new AI analyses of an answer, the one just registered first.
+   * @param item the answer
+   * @returns the analyses, or null from a service that does not send them
+   */
+  protected reanalysisOf(item: PendingCorrection): Reanalysis | null {
+    return this.reanalysisOverrides()[item.correctionId] ?? item.reanalysis ?? null;
+  }
+
+  /**
+   * Whether a new analysis of the answer is running: its suggestion on screen is the old one.
+   * @param item the answer
+   * @returns true while it is `REQUESTED`
+   */
+  protected isReanalyzing(item: PendingCorrection): boolean {
+    return this.reanalysisOf(item)?.status === 'REQUESTED';
+  }
+
+  /**
+   * Whether the person may ask for a new analysis of the answer, when the service offers one: may
+   * correct, and the answer still waits for its grade and was not handed to the AI.
+   * @param answer the answer, graded in this visit or not
+   * @returns false for a read-only person or an answer that no longer waits
+   */
+  protected canReanalyze(answer: QueueAnswer): boolean {
+    return (
+      this.canCorrect() &&
+      !answer.graded &&
+      !answer.item.handedToAi &&
+      !isAlreadySettled(answer.item)
+    );
+  }
+
+  /**
+   * Whether the AI card has something about the new analyses to show: a state, the action or the
+   * limit. Nothing from a service that does not send them.
+   * @param answer the answer, graded in this visit or not
+   * @returns true when the card shows the new-analysis block
+   */
+  protected showsReanalysis(answer: QueueAnswer): boolean {
+    const reanalysis = this.reanalysisOf(answer.item);
+    if (!reanalysis || answer.graded) return false;
+    return (
+      reanalysis.status !== null ||
+      (this.canReanalyze(answer) &&
+        (reanalysis.available || reanalysis.unavailableReason === 'LIMIT_REACHED'))
+    );
+  }
+
+  /**
+   * Opens or closes the context for the AI of an answer; opening closes any other one.
+   * @param correctionId the answer
+   * @param open whether to open it
+   */
+  protected toggleReanalysis(correctionId: string, open: boolean): void {
+    this.setReanalysisError(correctionId, null);
+    this.reanalysisOpen.set(open ? correctionId : null);
+  }
+
+  /**
+   * Keeps what the professor writes for the AI.
+   * @param correctionId the answer
+   * @param value the typed context
+   */
+  protected typeReanalysisContext(correctionId: string, value: string): void {
+    this.reanalysisContexts.update(all => ({ ...all, [correctionId]: value }));
+  }
+
+  /**
+   * Asks the AI for a new analysis of the answer's suggestion, with the context written, if any.
+   * The service registers it and a sweep runs it; the queue is read until it ends.
+   * @param item the answer
+   */
+  protected reanalyze(item: PendingCorrection): void {
+    if (!this.canCorrect() || this.busy()) return;
+    const id = item.correctionId;
+    this.setReanalysisError(id, null);
+    this.reanalysisSending.set(id);
+    this.service.reanalyze(id, this.reanalysisContexts()[id]).subscribe({
+      next: reanalysis => {
+        this.reanalysisSending.set(null);
+        if (reanalysis?.status) {
+          this.reanalysisOverrides.update(all => ({ ...all, [id]: reanalysis }));
+        }
+        this.reanalysisContexts.update(({ [id]: _sent, ...rest }) => rest);
+        this.reanalysisOpen.set(null);
+        this.notice.set(this.i18n.t('manualCorrection.reanalysis.sent'));
+        // The panel that held the focus is gone: put it on the state of the new analysis.
+        afterNextRender(
+          () =>
+            this.host.nativeElement
+              .querySelector<HTMLElement>(
+                `[data-correction="${CSS.escape(id)}"] [data-reanalysis-status]`,
+              )
+              ?.focus(),
+          { injector: this.injector },
+        );
+        this.service.reload();
+      },
+      error: (error: unknown) => {
+        this.reanalysisSending.set(null);
+        const status = httpStatusOf(error);
+        // Refused or unconfirmed: read the queue again, so the action shows what is possible now.
+        if (status !== null && [0, 403, 404, 409].includes(status)) this.service.reload();
+        this.setReanalysisError(id, this.reanalysisFailure(error));
+      },
+    });
+  }
+
+  /**
+   * Why a new analysis could not be asked for: the text of the service's code when there is one
+   * (in progress, limit, not available, deadline), else one by status. Never the backend text.
+   * @param error the failed response
+   * @returns the message to show next to the action
+   */
+  private reanalysisFailure(error: unknown): string {
+    const status = errorStatus(error);
+    if (status === 400) {
+      return this.i18n.t('manualCorrection.reanalysis.errors.tooLong', {
+        max: MAX_REANALYSIS_CONTEXT_LENGTH,
+      });
+    }
+    const byStatus: Readonly<Record<number, string>> = {
+      403: 'manualCorrection.errors.forbidden',
+      404: 'manualCorrection.errors.notAvailable',
+      409: 'manualCorrection.reanalysis.errors.conflict',
+    };
+    return (
+      errorCodeMessage(error, this.i18n) ??
+      this.i18n.t(byStatus[status] ?? 'manualCorrection.reanalysis.errors.failed')
+    );
+  }
+
+  private setReanalysisError(correctionId: string, message: string | null): void {
+    this.reanalysisErrors.update(({ [correctionId]: _old, ...rest }) =>
+      message ? { ...rest, [correctionId]: message } : rest,
+    );
+  }
+
   /** The shared guard waits for the decision instead of replaying browser history. */
   canLeave(): boolean | Promise<boolean> {
-    if (this.submitting()) return false;
+    if (this.busy()) return false;
     if (!this.dirty()) return true;
     if (this.pendingLeave) return this.pendingLeave;
     this.leaveOpen.set(true);
@@ -2164,7 +2393,7 @@ export class ManualCorrectionPageComponent {
   }
 
   protected onBeforeUnload(event: BeforeUnloadEvent): void {
-    if (this.dirty() || this.submitting()) event.preventDefault();
+    if (this.dirty() || this.busy()) event.preventDefault();
   }
 
   private finishLeave(allow: boolean): void {
@@ -2380,7 +2609,11 @@ export class ManualCorrectionPageComponent {
    * @returns the text key of the note, or null when the full card is needed
    */
   protected aiNoteOf(answer: QueueAnswer): string | null {
-    if (this.isSuspect(answer.item) || (answer.item.handedToAi && !answer.graded)) {
+    if (
+      this.isSuspect(answer.item) ||
+      (answer.item.handedToAi && !answer.graded) ||
+      this.showsReanalysis(answer)
+    ) {
       return null;
     }
     const kind = this.viewOf(answer.item).kind;

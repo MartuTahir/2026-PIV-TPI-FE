@@ -23,6 +23,7 @@ import {
   CorrectionSuggestion,
   PendingByContent,
   PendingCorrection,
+  Reanalysis,
 } from '../../data-access/manual-correction.models';
 import {
   CORRECTION_HISTORY_AVAILABLE,
@@ -83,6 +84,7 @@ describe('ManualCorrectionPageComponent', () => {
     challengesById: challenges,
     settle: vi.fn(),
     acceptSuggestion: vi.fn(),
+    reanalyze: vi.fn(),
     history: vi.fn(),
     reload: vi.fn(),
   };
@@ -185,6 +187,7 @@ describe('ManualCorrectionPageComponent', () => {
     challenges.set(new Map());
     service.settle.mockReset();
     service.acceptSuggestion.mockReset();
+    service.reanalyze.mockReset();
     service.history.mockReset();
     service.reload.mockReset();
     namesOf.mockClear();
@@ -1652,6 +1655,312 @@ describe('ManualCorrectionPageComponent', () => {
       pendingValue.set([answer({ suggestion: suggestion({ suspectAnswer: true }) })]);
 
       expect(text(render('content-1'))).toContain('Respuesta sospechosa');
+    });
+  });
+
+  describe('a new AI analysis of the suggestion', () => {
+    const offered = (overrides: Partial<Reanalysis> = {}): Reanalysis => ({
+      status: null,
+      count: 0,
+      max: 3,
+      available: true,
+      unavailableReason: null,
+      ...overrides,
+    });
+
+    const reanalysisBlock = (
+      fixture: ComponentFixture<ManualCorrectionPageComponent>,
+    ): HTMLElement | null => host(fixture).querySelector('app-correction-reanalysis');
+
+    const contextField = (
+      fixture: ComponentFixture<ManualCorrectionPageComponent>,
+    ): GenericTextarea | undefined =>
+      fixture.debugElement
+        .queryAll(By.directive(GenericTextarea))
+        .map(element => element.componentInstance as GenericTextarea)
+        .find(textarea => textarea.label().includes('Contexto para la IA'));
+
+    const acceptButton = (
+      fixture: ComponentFixture<ManualCorrectionPageComponent>,
+    ): HTMLButtonElement | null | undefined =>
+      [...host(fixture).querySelectorAll('generic-button')]
+        .find(element => element.textContent?.includes('Aceptar 25,00 / 100'))
+        ?.querySelector('button');
+
+    const conflict = (code: string, params?: Record<string, unknown>): ApiError => {
+      const body: ProblemDetails = {
+        type: 'about:blank',
+        title: 'Conflict',
+        status: 409,
+        detail: 'detalle interno del servicio',
+        code,
+        ...(params ? { params } : {}),
+        instance: '/theoretical-challenge/corrections/corr-1/reanalyze',
+        requestId: 'r1',
+      };
+      return new ApiError(body, problemTypeSlug(body));
+    };
+
+    const registered = offered({
+      status: 'REQUESTED',
+      count: 1,
+      available: false,
+      unavailableReason: 'IN_PROGRESS',
+    });
+
+    it('looks as before with a service that does not send it: no action, no state', () => {
+      pendingValue.set([answer({ suggestion: suggestion() })]);
+
+      const fixture = render('content-1');
+
+      expect(reanalysisBlock(fixture)).toBeNull();
+      expect(text(fixture)).not.toContain('Pedir nuevo análisis');
+      expect(acceptButton(fixture)?.disabled).toBe(false);
+    });
+
+    it('offers the action only when the service says it would be accepted', () => {
+      pendingValue.set([answer({ suggestion: suggestion(), reanalysis: offered() })]);
+      expect(text(render('content-1'))).toContain('Pedir nuevo análisis');
+
+      for (const unavailableReason of ['NO_AI_RESULT', 'IN_PROGRESS', 'NO_SUGGESTION']) {
+        pendingValue.set([
+          answer({
+            suggestion: suggestion(),
+            reanalysis: offered({ available: false, unavailableReason }),
+          }),
+        ]);
+        expect(text(render('content-1'))).not.toContain('Pedir nuevo análisis');
+      }
+    });
+
+    it('hides the action from a person who cannot correct', () => {
+      TestBed.inject(AuthService).currentUser.set({ role: 'GESTOR' } as never);
+      pendingValue.set([answer({ suggestion: suggestion(), reanalysis: offered() })]);
+
+      expect(text(render('content-1'))).not.toContain('Pedir nuevo análisis');
+    });
+
+    it('hides the action from an answer handed to the AI or already graded', () => {
+      pendingValue.set([
+        answer({ suggestion: suggestion(), reanalysis: offered(), handedToAi: true }),
+      ]);
+      expect(text(render('content-1'))).not.toContain('Pedir nuevo análisis');
+
+      pendingValue.set([
+        answer({ suggestion: suggestion(), reanalysis: offered(), currentScore: 20 }),
+      ]);
+      expect(text(render('content-1'))).not.toContain('Pedir nuevo análisis');
+    });
+
+    it('says the limit was reached instead of offering the action', () => {
+      pendingValue.set([
+        answer({
+          suggestion: suggestion(),
+          reanalysis: offered({
+            status: 'COMPLETED',
+            count: 3,
+            available: false,
+            unavailableReason: 'LIMIT_REACHED',
+          }),
+        }),
+      ]);
+
+      const fixture = render('content-1');
+
+      expect(text(fixture)).toContain('Ya se usaron los 3 nuevos análisis de esta respuesta.');
+      expect(text(fixture)).not.toContain('Pedir nuevo análisis');
+    });
+
+    it('offers it in the AI card when the AI failed with nothing by key terms', () => {
+      pendingValue.set([
+        answer({
+          suggestion: suggestion({
+            aiOutcome: 'UNAVAILABLE',
+            reviewReason: 'REVIEW',
+            correct: null,
+            suggestedPoints: null,
+            justification: null,
+          }),
+          reanalysis: offered(),
+        }),
+      ]);
+
+      const fixture = render('content-1');
+
+      expect(host(fixture).querySelector('.ai-note')).toBeNull();
+      expect(host(fixture).querySelector('.ai-block')?.textContent).toContain(
+        'La IA no pudo corregir esta respuesta',
+      );
+      expect(text(fixture)).toContain('Pedir nuevo análisis');
+    });
+
+    it('asks without a context, then shows it running and keeps the old suggestion unaccepted', () => {
+      pendingValue.set([answer({ suggestion: suggestion(), reanalysis: offered() })]);
+      service.reanalyze.mockReturnValue(of(registered));
+
+      const fixture = render('content-1');
+      click(fixture, 'Pedir nuevo análisis');
+      expect(contextField(fixture)).toBeDefined();
+      click(fixture, 'Re-analizar');
+
+      expect(service.reanalyze).toHaveBeenCalledWith('corr-1', undefined);
+      expect(service.reload).toHaveBeenCalled();
+      expect(contextField(fixture)).toBeUndefined();
+      expect(text(fixture)).toContain('Re-analizando con IA…');
+      expect(text(fixture)).toContain('Define la herencia y da un ejemplo.');
+      expect(acceptButton(fixture)?.disabled).toBe(true);
+      expect(text(fixture)).toContain('Pedimos un nuevo análisis a la IA.');
+    });
+
+    it('sends the context written for the AI', () => {
+      pendingValue.set([answer({ suggestion: suggestion(), reanalysis: offered() })]);
+      service.reanalyze.mockReturnValue(of(registered));
+
+      const fixture = render('content-1');
+      click(fixture, 'Pedir nuevo análisis');
+      const field = contextField(fixture);
+      expect(field?.maxLength()).toBe(1000);
+      field?.value.set('Pedía solo dos ejemplos.');
+      fixture.detectChanges();
+      click(fixture, 'Re-analizar');
+
+      expect(service.reanalyze).toHaveBeenCalledWith('corr-1', 'Pedía solo dos ejemplos.');
+    });
+
+    it('sends nothing when the panel is cancelled', () => {
+      pendingValue.set([answer({ suggestion: suggestion(), reanalysis: offered() })]);
+
+      const fixture = render('content-1');
+      click(fixture, 'Pedir nuevo análisis');
+      click(fixture, 'Cancelar');
+
+      expect(service.reanalyze).not.toHaveBeenCalled();
+      expect(contextField(fixture)).toBeUndefined();
+      expect(text(fixture)).toContain('Pedir nuevo análisis');
+    });
+
+    it('shows a running analysis from the queue with the accept action disabled', () => {
+      pendingValue.set([answer({ suggestion: suggestion(), reanalysis: registered })]);
+
+      const fixture = render('content-1');
+
+      expect(text(fixture)).toContain('Re-analizando con IA…');
+      expect(acceptButton(fixture)?.disabled).toBe(true);
+      expect(text(fixture)).not.toContain('Pedir nuevo análisis');
+    });
+
+    it('warns when the last one failed and keeps the previous suggestion acceptable', () => {
+      pendingValue.set([
+        answer({ suggestion: suggestion(), reanalysis: offered({ status: 'FAILED', count: 1 }) }),
+      ]);
+
+      const fixture = render('content-1');
+
+      expect(text(fixture)).toContain(
+        'No se pudo hacer el nuevo análisis. Se mantiene la sugerencia anterior.',
+      );
+      expect(acceptButton(fixture)?.disabled).toBe(false);
+    });
+
+    it('notes a suggestion that came from a new analysis, with the count as it comes', () => {
+      pendingValue.set([
+        answer({
+          suggestion: suggestion(),
+          reanalysis: offered({ status: 'COMPLETED', count: 1 }),
+        }),
+      ]);
+
+      expect(text(render('content-1'))).toContain('Sugerencia re-analizada (1/3)');
+    });
+
+    it('reads the queue every 5 s while one runs, and stops once it ends', () => {
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+      try {
+        pendingValue.set([answer({ suggestion: suggestion(), reanalysis: registered })]);
+        const fixture = render('content-1');
+
+        vi.advanceTimersByTime(5_000);
+        expect(service.reload).toHaveBeenCalledTimes(1);
+        vi.advanceTimersByTime(5_000);
+        expect(service.reload).toHaveBeenCalledTimes(2);
+
+        pendingValue.set([
+          answer({
+            suggestion: suggestion(),
+            reanalysis: offered({ status: 'COMPLETED', count: 1 }),
+          }),
+        ]);
+        fixture.detectChanges();
+        vi.advanceTimersByTime(20_000);
+        expect(service.reload).toHaveBeenCalledTimes(2);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('stops reading the queue after 3 minutes even if it still runs', () => {
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+      try {
+        pendingValue.set([answer({ suggestion: suggestion(), reanalysis: registered })]);
+        render('content-1');
+
+        vi.advanceTimersByTime(180_000);
+        const calls = service.reload.mock.calls.length;
+        vi.advanceTimersByTime(50_000);
+
+        // Only the minute clock may read it again, never every 5 s.
+        expect(service.reload.mock.calls.length - calls).toBeLessThanOrEqual(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('keeps the feedback, the grade and the context typed when the queue is read again', () => {
+      pendingValue.set([answer({ suggestion: suggestion(), reanalysis: offered() })]);
+
+      const fixture = render('content-1');
+      typeGrade(fixture, '20');
+      typeFeedback(fixture, 'Bien encaminada.');
+      click(fixture, 'Pedir nuevo análisis');
+      contextField(fixture)?.value.set('Pedía dos ejemplos.');
+      fixture.detectChanges();
+
+      pendingValue.set([
+        answer({ suggestion: suggestion(), reanalysis: offered({ status: 'FAILED', count: 1 }) }),
+      ]);
+      fixture.detectChanges();
+
+      expect(contextField(fixture)?.value()).toBe('Pedía dos ejemplos.');
+      const form = fixture.debugElement.query(By.css('app-correction-grade-form'));
+      expect(
+        (form.query(By.directive(GenericTextarea)).componentInstance as GenericTextarea).value(),
+      ).toBe('Bien encaminada.');
+      expect(
+        (form.query(By.directive(GenericInput)).componentInstance as GenericInput).value(),
+      ).toBe('20');
+    });
+
+    it.each([
+      ['THEORY_REANALYSIS_IN_PROGRESS', undefined, 'Ya hay un nuevo análisis en curso'],
+      ['THEORY_REANALYSIS_LIMIT_REACHED', { max: 3 }, 'Ya se pidieron los 3 nuevos análisis'],
+      [
+        'THEORY_REANALYSIS_NOT_AVAILABLE',
+        { reason: 'HANDED_TO_AI' },
+        'Esta respuesta ya no admite un nuevo análisis de la IA',
+      ],
+      ['THEORY_CORRECTION_DEADLINE_PASSED', undefined, 'Venció el plazo de corrección'],
+      ['CONFLICT', undefined, 'puede que ya tenga nota'],
+    ])('tells the 409 %s with its own text and reads the queue again', (code, params, message) => {
+      pendingValue.set([answer({ suggestion: suggestion(), reanalysis: offered() })]);
+      service.reanalyze.mockReturnValue(throwError(() => conflict(code, params)));
+
+      const fixture = render('content-1');
+      click(fixture, 'Pedir nuevo análisis');
+      click(fixture, 'Re-analizar');
+
+      expect(text(fixture)).toContain(message);
+      expect(text(fixture)).not.toContain('detalle interno del servicio');
+      expect(service.reload).toHaveBeenCalledTimes(1);
     });
   });
 

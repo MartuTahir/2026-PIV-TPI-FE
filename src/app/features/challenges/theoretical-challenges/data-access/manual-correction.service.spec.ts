@@ -19,6 +19,7 @@ import {
   QUEUE_WITH_GRADED_PATH,
   acceptSuggestionEndpoint,
   correctionHistoryEndpoint,
+  reanalyzeEndpoint,
   settleCorrectionEndpoint,
 } from './manual-correction.service';
 
@@ -267,6 +268,62 @@ describe('ManualCorrectionService.acceptSuggestion (HU123)', () => {
     const { service, postSpy } = serviceWithPost();
 
     service.acceptSuggestion('c-1').subscribe();
+
+    const options = postSpy.mock.calls[0][2] as
+      { context: import('@angular/common/http').HttpContext } | undefined;
+    expect(options?.context.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+});
+
+describe('ManualCorrectionService.reanalyze', () => {
+  const ENDPOINT = '/theoretical-challenge/corrections/c-1/reanalyze';
+
+  it('asks for a new analysis by the correctionId alone', () => {
+    expect(reanalyzeEndpoint('5b1f0c2e')).toBe(
+      '/theoretical-challenge/corrections/5b1f0c2e/reanalyze',
+    );
+  });
+
+  it('sends the trimmed context for the AI and returns the registered analysis', () => {
+    const { service, postSpy } = serviceWithPost();
+    const registered = {
+      status: 'REQUESTED',
+      count: 1,
+      max: 3,
+      available: false,
+      unavailableReason: 'IN_PROGRESS',
+    };
+    postSpy.mockReturnValue(of(registered));
+    let result: unknown;
+
+    service.reanalyze('c-1', '  Pedía solo dos ejemplos.  ').subscribe(res => (result = res));
+
+    expect(postSpy).toHaveBeenCalledWith(
+      ENDPOINT,
+      { teacherContext: 'Pedía solo dos ejemplos.' },
+      expect.anything(),
+    );
+    expect(result).toEqual(registered);
+  });
+
+  it('sends an empty body without a context, or with a blank one', () => {
+    const { service, postSpy } = serviceWithPost();
+
+    service.reanalyze('c-1').subscribe();
+    service.reanalyze('c-1', '   ').subscribe();
+    service.reanalyze('c-1', null).subscribe();
+
+    for (const call of postSpy.mock.calls) {
+      expect(call[0]).toBe(ENDPOINT);
+      expect(call[1]).toEqual({});
+    }
+    expect(postSpy).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps the global toast quiet when the request fails: the page shows its own error', () => {
+    const { service, postSpy } = serviceWithPost();
+
+    service.reanalyze('c-1').subscribe();
 
     const options = postSpy.mock.calls[0][2] as
       { context: import('@angular/common/http').HttpContext } | undefined;

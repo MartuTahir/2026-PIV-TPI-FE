@@ -491,6 +491,9 @@
       "COURSE_BASE_HAS_COHORTS": "This subject has courses, archived ones included, so it cannot be deactivated. Only a subject without courses can be deactivated.",
       "THEORY_CORRECTION_DEADLINE_PASSED": "The correction deadline has passed. This answer no longer accepts grade changes.",
       "THEORY_CORRECTION_BULK_TOO_LARGE": "The request exceeds the maximum of {{ max }} answers per batch.",
+      "THEORY_REANALYSIS_NOT_AVAILABLE": "This answer no longer accepts a new AI analysis. We refreshed its state.",
+      "THEORY_REANALYSIS_IN_PROGRESS": "A new analysis of this answer is already running. Wait for it to finish.",
+      "THEORY_REANALYSIS_LIMIT_REACHED": "All {{ max }} new analyses allowed for this answer were already requested.",
       "THEORY_INTEGRITY_FLAG_RESOLVED": "This alert has already been dismissed or confirmed and no longer accepts this action.",
       "THEORY_ATTEMPT_ANSWER_LOCKED": "This answer is locked and cannot be changed.",
       "THEORY_ATTEMPT_SEQUENTIAL_ONLY": "This attempt requires progressing through questions in order.",
@@ -24792,6 +24795,27 @@
       "review": "The AI could not decide: review it yourself.",
       "suspectTitle": "Suspicious answer",
       "suspectBody": "It seems to carry instructions aimed at an AI. Read it carefully before grading it."
+    },
+    "reanalysis": {
+      "request": "Ask for a new analysis",
+      "contextLabel": "Context for the AI (optional)",
+      "contextHint": "Optional: tell the AI what to keep in mind. The student does not see it.",
+      "contextPlaceholder": "For example: the statement asked for only two examples.",
+      "contextCount": "{used} of {max} characters",
+      "submit": "Re-analyze",
+      "sending": "Sending…",
+      "cancel": "Cancel",
+      "requestedTitle": "Re-analyzing with AI…",
+      "requestedBody": "The previous suggestion stays until the new one arrives. Meanwhile it cannot be accepted.",
+      "failed": "The new analysis could not be done. The previous suggestion stays.",
+      "completed": "Re-analyzed suggestion ({{ count }}/{{ max }})",
+      "limitReached": "All {{ max }} new analyses of this answer were used.",
+      "sent": "We asked the AI for a new analysis. The suggestion updates by itself when it arrives.",
+      "errors": {
+        "conflict": "This answer no longer accepts a new analysis: it may already have a grade. We refreshed its state.",
+        "tooLong": "The context can have up to {{ max }} characters. Shorten it and send it again.",
+        "failed": "The new analysis could not be requested. What you wrote is kept; try again in a moment."
+      }
     },
     "handoff": {
       "badge": "In the hands of the AI",
