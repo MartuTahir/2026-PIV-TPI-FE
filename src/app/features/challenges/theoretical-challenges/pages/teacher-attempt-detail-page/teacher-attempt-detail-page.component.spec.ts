@@ -19,6 +19,7 @@ import {
 } from '../../../../courses/data-access/pending-corrections.service';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { ManualCorrectionService } from '../../data-access/manual-correction.service';
+import type { PendingCorrection as QueueAnswer } from '../../data-access/manual-correction.models';
 import {
   TeacherAttemptDetailPageComponent,
   studentNameOf,
@@ -90,9 +91,61 @@ const reviewBody = (overrides: Record<string, unknown> = {}): Record<string, unk
  * The manual correction queue reads its own lists as soon as it exists; the page only needs its
  * settle call, so the spec swaps it for a fake and keeps the HTTP calls of this page alone.
  */
+/** The course queue the page reads the AI suggestions from (#2428); nothing until a spec sets it. */
+const queueAnswers = signal<QueueAnswer[] | undefined>(undefined);
+const queueReload = vi.fn();
+const courseQueue = vi.fn((_cohortId: () => string | undefined) => ({
+  value: queueAnswers,
+  hasValue: (): boolean => queueAnswers() !== undefined,
+  isLoading: signal(false),
+  error: signal(undefined),
+  status: signal('resolved'),
+  reload: queueReload,
+}));
+
 const manualCorrection = {
   settle: vi.fn(() => of({ correctionId: 'c-2', pointsObtained: 45, challengeGraded: false })),
+  courseQueue,
 };
+
+/**
+ * An answer of the queue with an AI suggestion graded by the rubric (HU91, HU123), on 100: the
+ * points the "Usar" button types.
+ */
+const suggested = (
+  correctionId: string,
+  suggestedPoints: number,
+  overrides: Partial<QueueAnswer> = {},
+): QueueAnswer => ({
+  correctionId,
+  contentId: 'content-1',
+  statement: 'Primera',
+  instructions: null,
+  rubric: null,
+  points: 50,
+  answer: 'Una respuesta',
+  gradeScale: 100,
+  dueSoon: false,
+  currentScore: null,
+  suggestion: {
+    status: 'SUGGESTED',
+    correct: true,
+    suggestedPoints,
+    reviewReason: 'RUBRIC_MET',
+    source: 'LLM_SERVICE',
+    suspectAnswer: false,
+    coverage: null,
+    matchedTerms: null,
+    missingTerms: null,
+    needsReview: true,
+    correctionPath: 'AI',
+    aiOutcome: 'APPLIED',
+    score: 0.9,
+    justification: `Justificación de ${correctionId}`,
+    criteriaScores: null,
+  },
+  ...overrides,
+});
 
 describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
   const cohortValue = signal<{ id: string } | null>({ id: 'cohort-1' });
@@ -148,6 +201,9 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
 
   beforeEach(() => {
     manualCorrection.settle.mockClear();
+    queueAnswers.set(undefined);
+    queueReload.mockClear();
+    courseQueue.mockClear();
     cohortValue.set({ id: 'cohort-1' });
     canWriteValue.set(true);
     cohortError.set(null);
@@ -495,6 +551,139 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
     fixture.detectChanges();
 
     expect(text()).toContain('Autor del cambio: Docente');
+  });
+
+  describe('the AI suggestion of each answer (#2428)', () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    /** The kit button whose text contains `label`, clicked on its native button. */
+    const click = (label: string): void => {
+      const button = Array.from(host().querySelectorAll('generic-button')).find(each =>
+        each.textContent?.includes(label),
+      );
+      expect(button, label).toBeDefined();
+      button!.querySelector('button')!.click();
+      fixture.detectChanges();
+    };
+    const hasButton = (label: string): boolean =>
+      Array.from(host().querySelectorAll('generic-button')).some(each =>
+        each.textContent?.includes(label),
+      );
+
+    it('reads the queue of the course the link names', async () => {
+      create();
+      fixture.componentRef.setInput('attemptId', 'att-1');
+      fixture.componentRef.setInput('cohortId', 'cohort-1');
+      fixture.detectChanges();
+      await answerPending();
+
+      const course = courseQueue.mock.calls[0][0];
+      expect(course()).toBe('cohort-1');
+    });
+
+    it('shows the suggestion under the answer and types its points with «Usar», sending nothing yet', async () => {
+      queueAnswers.set([suggested('c-1', 45)]);
+      await open();
+
+      expect(text()).toContain('Sugerencia de la IA');
+      expect(text()).toContain('Justificación de c-1');
+      click('Usar la sugerencia');
+      expect(manualCorrection.settle).not.toHaveBeenCalled();
+
+      ui().correct();
+
+      expect(manualCorrection.settle).toHaveBeenCalledTimes(1);
+      expect(manualCorrection.settle).toHaveBeenCalledWith('c-1', 45, null);
+      expect(queueReload).toHaveBeenCalled();
+      http.match(() => true);
+    });
+
+    it('types every suggestion at once, to check and save as one', async () => {
+      queueAnswers.set([suggested('c-1', 45), suggested('c-2', 40)]);
+      await open();
+
+      click('Usar las 2 sugerencias');
+      ui().correct();
+
+      expect(manualCorrection.settle).toHaveBeenCalledWith('c-1', 45, null);
+      expect(manualCorrection.settle).toHaveBeenCalledWith('c-2', 40, null);
+      http.match(() => true);
+    });
+
+    it('shows the suggestion of an answer already graded with nothing to use, as the queue does', async () => {
+      queueAnswers.set([suggested('c-1', 45, { currentScore: 36.25 })]);
+      await open();
+
+      expect(text()).toContain('Justificación de c-1');
+      expect(hasButton('Usar la sugerencia')).toBe(false);
+    });
+
+    it('shows the suggestion to who can only read, with nothing to use', async () => {
+      queueAnswers.set([suggested('c-1', 45)]);
+      canWriteValue.set(false);
+      create();
+      fixture.componentRef.setInput('attemptId', 'att-1');
+      fixture.componentRef.setInput('cohortId', 'cohort-1');
+      fixture.detectChanges();
+      await answerPending();
+
+      expect(text()).toContain('Justificación de c-1');
+      expect(hasButton('Usar')).toBe(false);
+    });
+
+    it('shows no suggestion block when the queue has no suggestion for the answers', async () => {
+      queueAnswers.set([suggested('c-1', 45, { suggestion: null })]);
+      await open();
+
+      expect(text()).not.toContain('Sugerencia de la IA');
+      expect(host().querySelector('app-correction-suggestion')).toBeNull();
+    });
+  });
+
+  describe('a first correction is not a rectification (#2430)', () => {
+    /** An attempt the professor has not graded yet. */
+    const firstCorrection = (overrides: Record<string, unknown> = {}): Record<string, unknown> =>
+      reviewBody({ status: 'UNDER_REVIEW', grade: null, effective_grade: null, ...overrides });
+    const heading = (): string =>
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('#teacher-rectify')
+        ?.textContent?.trim() ?? '';
+
+    it('names the first correction as such, with no history of rectifications yet', async () => {
+      await open(firstCorrection());
+
+      expect(heading()).toBe('Corregir el intento');
+      expect(text()).not.toContain('Historial de rectificaciones');
+      expect((fixture.nativeElement as HTMLElement).querySelector('generic-disclosure')).toBeNull();
+      expect(text()).toContain('Solo hace falta si cambiás un puntaje que ya estaba asentado');
+    });
+
+    it('names the change of a graded attempt a rectification, with its history', async () => {
+      await open();
+
+      expect(heading()).toBe('Corregir la nota');
+      expect(text()).toContain('Historial de rectificaciones');
+      expect(text()).toContain('Opcional. Queda en el historial de rectificaciones.');
+    });
+
+    it('shows the history of an attempt under review as soon as it has an entry', async () => {
+      await open({ ...historyReview(), status: 'UNDER_REVIEW' });
+
+      expect(heading()).toBe('Corregir el intento');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('generic-disclosure'),
+      ).not.toBeNull();
+    });
+
+    it('leaves out the empty section for who can only read a first correction', async () => {
+      canWriteValue.set(false);
+      create();
+      fixture.componentRef.setInput('attemptId', 'att-1');
+      fixture.componentRef.setInput('cohortId', 'cohort-1');
+      fixture.detectChanges();
+      await answerPending(firstCorrection());
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('section.rectify')).toBeNull();
+    });
   });
 
   it('shows the readable answer key of a question that has one', async () => {
