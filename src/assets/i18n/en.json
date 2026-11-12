@@ -28152,14 +28152,21 @@
         "title": "Supported formats and question types",
         "format": "Format",
         "extensions": "Extensions",
-        "types": "Supported types"
+        "types": "Supported types",
+        "both": "Each format takes the same types when importing and exporting."
       },
       "categoriesHelp": {
-        "title": "File categories",
+        "title": "Categories when importing",
         "sheet": "In CSV and XLSX, category and subcategory columns are optional. A subcategory requires a category.",
         "json": "In JSON, use categories: a list of objects with category and subcategory. A question may have several categories.",
         "moodle": "Moodle XML uses a category question; GIFT uses a $CATEGORY: line. They apply to subsequent questions.",
         "created": "A category or subcategory that does not exist is created when importing. Preview creates nothing."
+      },
+      "help": {
+        "title": "Help: formats, types and categories",
+        "summary": "Applies to importing and exporting",
+        "files": "Files to import",
+        "exportCategories": "Categories when exporting"
       }
     },
     "export": {

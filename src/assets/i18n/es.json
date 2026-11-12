@@ -28152,14 +28152,21 @@
         "title": "Formatos y tipos de pregunta admitidos",
         "format": "Formato",
         "extensions": "Extensiones",
-        "types": "Tipos admitidos"
+        "types": "Tipos admitidos",
+        "both": "Cada formato admite los mismos tipos al importar y al exportar."
       },
       "categoriesHelp": {
-        "title": "Categorías del archivo",
+        "title": "Categorías al importar",
         "sheet": "En CSV y XLSX, las columnas category y subcategory son opcionales. Subcategory necesita una category.",
         "json": "En JSON, usá categories: una lista de objetos con category y subcategory. Una pregunta puede tener varias categorías.",
         "moodle": "En Moodle XML se usa la pregunta de tipo category; en GIFT, la línea $CATEGORY:. Se aplican a las preguntas que siguen.",
         "created": "La categoría o subcategoría que no existe se crea al importar. Previsualizar no crea nada."
+      },
+      "help": {
+        "title": "Ayuda: formatos, tipos y categorías",
+        "summary": "Vale para importar y para exportar",
+        "files": "Archivos para importar",
+        "exportCategories": "Categorías al exportar"
       }
     },
     "export": {

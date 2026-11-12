@@ -12,7 +12,6 @@
           {{ 'theoryBankUi.import.template.title' | t }}
         </h2>
         <p class="hint">{{ 'theoryBankUi.import.template.body' | t }}</p>
-        <p class="hint">{{ 'theoryBankUi.import.template.jsonOnly' | t }}</p>
         <div class="template-actions">
           @for (format of templateFormats; track format; let first = $first) {
             <generic-button
@@ -31,31 +30,51 @@
             </generic-button>
           }
         </div>
-        <p id="import-template-excel" class="hint">
-          {{ 'theoryBankUi.import.template.excel' | t }}
-        </p>
-        <p class="hint">{{ 'theoryBankUi.import.template.moodle' | t }}</p>
-        <generic-disclosure [title]="'theoryBankUi.import.categoriesHelp.title' | t" flush>
-          <p>{{ 'theoryBankUi.import.categoriesHelp.sheet' | t }}</p>
-          <p>{{ 'theoryBankUi.import.categoriesHelp.json' | t }}</p>
-          <p>{{ 'theoryBankUi.import.categoriesHelp.moodle' | t }}</p>
-          <p>{{ 'theoryBankUi.import.categoriesHelp.created' | t }}</p>
+        <!-- One closed help for both directions, so the first look is the template and the actions. -->
+        <generic-disclosure
+          class="import-help"
+          [title]="'theoryBankUi.import.help.title' | t"
+          [summary]="'theoryBankUi.import.help.summary' | t"
+          [open]="false"
+          flush
+        >
+          <div class="help-body">
+            <section class="help-section">
+              <h3 class="table-title">{{ 'theoryBankUi.import.help.files' | t }}</h3>
+              <p class="hint">{{ 'theoryBankUi.import.template.jsonOnly' | t }}</p>
+              <p id="import-template-excel" class="hint">
+                {{ 'theoryBankUi.import.template.excel' | t }}
+              </p>
+              <p class="hint">{{ 'theoryBankUi.import.template.moodle' | t }}</p>
+            </section>
+            @if (formatRows().length > 0) {
+              <section class="help-section format-help">
+                <h3 class="table-title">{{ 'theoryBankUi.import.formats.title' | t }}</h3>
+                <p class="hint">{{ 'theoryBankUi.import.formats.both' | t }}</p>
+                <generic-table
+                  rowKey="key"
+                  [caption]="'theoryBankUi.import.formats.title' | t"
+                  [columns]="formatColumns()"
+                  [rows]="formatRows()"
+                  [pageSize]="formatRows().length"
+                  [searchable]="false"
+                />
+              </section>
+            }
+            <section class="help-section">
+              <h3 class="table-title">{{ 'theoryBankUi.import.categoriesHelp.title' | t }}</h3>
+              <p class="hint">{{ 'theoryBankUi.import.categoriesHelp.sheet' | t }}</p>
+              <p class="hint">{{ 'theoryBankUi.import.categoriesHelp.json' | t }}</p>
+              <p class="hint">{{ 'theoryBankUi.import.categoriesHelp.moodle' | t }}</p>
+              <p class="hint">{{ 'theoryBankUi.import.categoriesHelp.created' | t }}</p>
+            </section>
+            <section class="help-section">
+              <h3 class="table-title">{{ 'theoryBankUi.import.help.exportCategories' | t }}</h3>
+              <p class="hint">{{ 'theoryBankUi.export.categoriesNote.all' | t }}</p>
+              <p class="hint">{{ 'theoryBankUi.export.categoriesNote.first' | t }}</p>
+            </section>
+          </div>
         </generic-disclosure>
-        @if (formatRows().length > 0) {
-          <generic-disclosure
-            class="format-help"
-            [title]="'theoryBankUi.import.formats.title' | t"
-            flush
-          >
-            <generic-table
-              rowKey="key"
-              [caption]="'theoryBankUi.import.formats.title' | t"
-              [columns]="formatColumns()"
-              [rows]="formatRows()"
-              [pageSize]="formatRows().length"
-            />
-          </generic-disclosure>
-        }
       </li>
 
       <li class="step">
