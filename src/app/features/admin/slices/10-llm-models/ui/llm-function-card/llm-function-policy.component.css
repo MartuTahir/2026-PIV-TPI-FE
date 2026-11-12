@@ -31,26 +31,50 @@
   color: var(--tpi-text-secondary);
 }
 
-/* The cap reads as one row: label, then a narrow USD amount and the period. */
-.cap-field {
-  display: grid;
-  gap: var(--space-2);
+/* A settings row: icon left, title plus one-line subtitle, compact control right; it wraps on narrow widths. */
+.setting-row,
+.switch-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-md, 0.5rem);
 }
 
-.cap-label {
+.switch-row {
+  justify-content: space-between;
+}
+
+.setting-icon {
+  flex: none;
+  color: var(--tpi-primary);
+}
+
+.setting-text {
+  display: grid;
+  flex: 1 1 14rem;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.setting-title {
   color: var(--tpi-text);
   font-weight: 600;
 }
 
-.cap-row {
+.setting-control {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: var(--space-2);
+  margin-inline-start: auto;
 }
 
 .cap-row generic-select {
-  min-width: 11rem;
+  min-width: 10rem;
 }
 
 /* A 2-3 digit amount does not need the whole drawer. */
@@ -59,13 +83,49 @@
   width: 8rem;
 }
 
-/* "Esperar [72 h] antes de pasar a corrección manual": a sentence with the field inside it. */
-.hold-row {
+.policy-header {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.icon-tile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  color: var(--tpi-primary);
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-md, 0.5rem);
+}
+
+.glyph {
+  display: inline-flex;
+  cursor: pointer;
+  color: var(--tpi-text-secondary);
+}
+
+.confirm-group {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.confirm-heading {
+  display: flex;
   align-items: center;
   gap: var(--space-2);
+  margin: 0;
+  font-size: var(--fs-h3);
   color: var(--tpi-text);
+}
+
+.info-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .confirm-block {

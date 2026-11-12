@@ -15034,7 +15034,7 @@
           "current": "Current mode: {{ mode }}"
         },
         "effectiveAt": {
-          "label": "When the change takes effect",
+          "label": "When does the change apply?",
           "now": "Now",
           "default": "In 7 days",
           "scheduled": "Pick a date…",
@@ -15059,15 +15059,18 @@
           "yes": "Yes, use the organization's key as a backup",
           "no": "No, stop the function if the teacher's key fails",
           "help": "It applies in \"Organization\" and in \"Teacher key only\". Without a backup, if the teacher key fails the function stops.",
-          "label": "Use the organization key as a backup"
+          "label": "Use the organization key as a backup",
+          "subtitle": "Set how the backup is handled.",
+          "info": "If the teacher key fails or runs out of balance, the function keeps working with the organization key. The organization pays for that use, up to the cap if you set one.",
+          "infoLabel": "How the backup works"
         },
         "cap": {
           "title": "Backup cap",
-          "row": "Backup spending cap per course",
+          "row": "Backup spending limit",
           "amount": "Maximum amount in USD",
           "period": "Cap period",
           "none": "No cap",
-          "help": "Empty = no cap. It only counts what the backup spends, not the teacher's key.",
+          "help": "Per course. It only counts what the backup spends.",
           "invalid": "Enter an amount greater than zero or leave the cap empty."
         },
         "period": {
@@ -15077,13 +15080,13 @@
         },
         "hold": {
           "label": "Hours to wait before moving to manual grading",
-          "before": "If no AI is available to grade, wait",
-          "after": "before moving to manual grading",
+          "title": "Wait time for manual grading",
+          "subtitle": "If no AI is available to grade, the job waits this long and then moves to manual grading.",
           "invalid": "Enter a whole number of hours, greater than zero."
         },
         "reason": {
-          "label": "Reason for the change",
-          "help": "It is kept in the history.",
+          "label": "Why are you making this change?",
+          "placeholder": "Write the reason for the change…",
           "required": "Write the reason for the change."
         },
         "save": "Save policy",

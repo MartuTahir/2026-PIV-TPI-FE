@@ -122,8 +122,8 @@ describe('LlmFunctionPolicyComponent', () => {
     cmp.onMode('TEACHER_KEY_ONLY');
     fixture.detectChanges();
     expect(host.querySelector('.cap-row')).not.toBeNull();
-    expect(text(host)).toContain('Tope de gasto del respaldo por curso');
-    expect(text(host)).toContain('Vacío = sin tope. Solo cuenta lo que gasta el respaldo');
+    expect(text(host)).toContain('Límite de gasto del respaldo');
+    expect(text(host)).toContain('Por curso. Solo cuenta lo que gasta el respaldo');
     expect(host.querySelector('.cap-by')).toBeNull();
     expect(cmp.periodOptions().map(option => option.label)).toEqual([
       'por mes',
@@ -142,13 +142,14 @@ describe('LlmFunctionPolicyComponent', () => {
   it('theConfirmationBlockAppearsOnlyWithAChange', () => {
     const host = render('TUTOR');
     expect(host.querySelector('.confirm-block')).toBeNull();
-    expect(text(host)).not.toContain('Cuándo rige el cambio');
+    expect(text(host)).not.toContain('Cuándo se aplica el cambio');
 
     cmp.onMode('TEACHER_KEY_ONLY');
     fixture.detectChanges();
     expect(host.querySelector('.confirm-block')).not.toBeNull();
-    expect(text(host)).toContain('Cuándo rige el cambio');
-    expect(text(host)).toContain('Motivo del cambio');
+    expect(text(host)).toContain('¿Cuándo se aplica el cambio?');
+    expect(text(host)).toContain('¿Por qué hacés este cambio?');
+    expect(host.querySelector('.confirm-block generic-textarea')).not.toBeNull();
     const labels = cmp.effectiveOptions().map(option => option.value);
     expect(labels).toEqual(['now', 'default', 'scheduled']);
     expect(cmp.effectiveOptions()[1].label).toBe('En 7 días');
@@ -160,14 +161,52 @@ describe('LlmFunctionPolicyComponent', () => {
     expect(host.querySelector('.confirm-block')).toBeNull();
   });
 
-  it('hasNoAdvancedDisclosureAndKeepsTheHoldHoursInline', () => {
-    const host = render('TUTOR');
+  for (const fn of ['EVALUATOR', 'PRACTICAL_GRADER'] as const) {
+    it(`showsTheHoldRowInEveryModeFor${fn}`, () => {
+      const host = render(fn);
+      expect(host.querySelector('generic-disclosure')).toBeNull();
+      expect(host.querySelector('.hold-input')).not.toBeNull();
+      expect(text(host)).toContain('Tiempo de espera para corrección manual');
+      cmp.onMode('OFF');
+      fixture.detectChanges();
+      expect(host.querySelector('.hold-input')).not.toBeNull();
+    });
+  }
 
-    expect(host.querySelector('generic-disclosure')).toBeNull();
-    expect(text(host)).not.toContain('Avanzado');
-    expect(host.querySelector('.hold-row')).not.toBeNull();
-    expect(text(host)).toContain('Si no hay IA para corregir, esperar');
-    expect(text(host)).toContain('antes de pasar a corrección manual');
+  for (const fn of [
+    'TUTOR',
+    'GENERATOR',
+    'MODERATOR',
+    'AUTHORING',
+    'OPEN_ANSWER_GRADER',
+  ] as const) {
+    it(`hidesTheHoldRowFor${fn}`, () => {
+      expect(render(fn).querySelector('.hold-input')).toBeNull();
+    });
+  }
+
+  it('showsTheFallbackSubsectionAsAnIconHeaderAndAHighlightedSwitchRow', () => {
+    const host = render('TUTOR');
+    cmp.onMode('TEACHER_KEY_ONLY');
+    fixture.detectChanges();
+    expect(host.querySelector('.policy-header generic-icon')).not.toBeNull();
+    expect(text(host)).toContain('Configurá cómo se maneja el respaldo.');
+    expect(host.querySelector('.switch-row generic-switch')).not.toBeNull();
+    expect(host.querySelector('.switch-row generic-popover generic-status-icon')).not.toBeNull();
+  });
+
+  it('keepsTheReasonRequiredAndOnlyOffersTheEffectiveDateWhenNeeded', () => {
+    const host = render('TUTOR');
+    cmp.onMode('TEACHER_KEY_ONLY');
+    fixture.detectChanges();
+    expect(host.querySelector('.confirm-block generic-segmented')).not.toBeNull();
+    expect(cmp.errors().reason).not.toBe('');
+    cmp.reason.set('Porque sí');
+    expect(cmp.errors().reason).toBe('');
+    expect(text(host)).not.toContain('(opcional)');
+    cmp.onMode('ORGANIZATION');
+    fixture.detectChanges();
+    expect(host.querySelector('.confirm-block')).toBeNull();
   });
 
   it('theCalibrationNoteOnlyAppearsForTheTeacherMode', () => {

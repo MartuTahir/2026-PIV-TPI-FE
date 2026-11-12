@@ -41,22 +41,71 @@
         />
       </section>
 
+      @if (holdApplies()) {
+        <div class="setting-row">
+          <generic-icon class="setting-icon" name="clock" [size]="20" />
+          <div class="setting-text">
+            <span class="setting-title" [id]="'policy-hold-' + fn()">
+              {{ 'admin.llm.policy.hold.title' | t }}
+            </span>
+            <p class="policy-help">{{ 'admin.llm.policy.hold.subtitle' | t }}</p>
+          </div>
+          <div class="setting-control">
+            <generic-input
+              class="hold-input"
+              type="number"
+              inputmode="numeric"
+              min="1"
+              unit="h"
+              [max]="maxHold"
+              [ariaLabel]="'admin.llm.policy.hold.label' | t"
+              [error]="submitted() ? errors().hold : ''"
+              [(value)]="holdHours"
+            />
+          </div>
+        </div>
+      }
+
       @if (fallbackEditable()) {
         <section class="policy-section" [attr.aria-labelledby]="'policy-fallback-' + fn()">
-          <h3 class="policy-heading" [id]="'policy-fallback-' + fn()">
-            {{ 'admin.llm.policy.fallback.title' | t }}
-          </h3>
-          <generic-switch
-            [label]="'admin.llm.policy.fallback.label' | t"
-            [checked]="fallbackYes()"
-            (checkedChange)="onFallback($event)"
-          />
-          @if (fallbackYes()) {
-            <div class="cap-field" role="group" [attr.aria-labelledby]="'policy-cap-' + fn()">
-              <span class="cap-label" [id]="'policy-cap-' + fn()">
-                {{ 'admin.llm.policy.cap.row' | t }}
+          <div class="policy-header">
+            <span class="icon-tile"><generic-icon name="key" [size]="20" /></span>
+            <div class="setting-text">
+              <h3 class="policy-heading" [id]="'policy-fallback-' + fn()">
+                {{ 'admin.llm.policy.fallback.title' | t }}
+              </h3>
+              <p class="policy-help">{{ 'admin.llm.policy.fallback.subtitle' | t }}</p>
+            </div>
+          </div>
+          <div class="switch-row">
+            <generic-switch
+              [label]="'admin.llm.policy.fallback.label' | t"
+              [checked]="fallbackYes()"
+              (checkedChange)="onFallback($event)"
+            />
+            <generic-popover
+              [triggerLabel]="'admin.llm.policy.fallback.infoLabel' | t"
+              [panelLabel]="'admin.llm.policy.fallback.infoLabel' | t"
+              placement="bottom"
+              [width]="320"
+              [(open)]="fallbackHelpOpen"
+            >
+              <span popoverTrigger class="glyph">
+                <generic-status-icon tone="info" [size]="16" />
               </span>
-              <div class="cap-row">
+              <p class="policy-help">{{ 'admin.llm.policy.fallback.info' | t }}</p>
+            </generic-popover>
+          </div>
+          @if (fallbackYes()) {
+            <div class="setting-row" role="group" [attr.aria-labelledby]="'policy-cap-' + fn()">
+              <generic-icon class="setting-icon" name="coin" [size]="20" />
+              <div class="setting-text">
+                <span class="setting-title" [id]="'policy-cap-' + fn()">
+                  {{ 'admin.llm.policy.cap.row' | t }}
+                </span>
+                <p class="policy-help">{{ 'admin.llm.policy.cap.help' | t }}</p>
+              </div>
+              <div class="setting-control cap-row">
                 <generic-input
                   class="cap-amount"
                   type="number"
@@ -74,27 +123,10 @@
                   [(value)]="capPeriod"
                 />
               </div>
-              <p class="policy-help">{{ 'admin.llm.policy.cap.help' | t }}</p>
             </div>
           }
         </section>
       }
-
-      <div class="hold-row">
-        <span>{{ 'admin.llm.policy.hold.before' | t }}</span>
-        <generic-input
-          class="hold-input"
-          type="number"
-          inputmode="numeric"
-          min="1"
-          unit="h"
-          [max]="maxHold"
-          [ariaLabel]="'admin.llm.policy.hold.label' | t"
-          [error]="submitted() ? errors().hold : ''"
-          [(value)]="holdHours"
-        />
-        <span>{{ 'admin.llm.policy.hold.after' | t }}</span>
-      </div>
 
       @if (isEmbedding()) {
         <generic-callout tone="info" density="compact">
@@ -115,34 +147,53 @@
       @if (dirty()) {
         <section class="policy-section confirm-block">
           @if (scheduledMode()) {
-            <span class="policy-heading" [id]="'policy-effective-' + fn()">
-              {{ 'admin.llm.policy.effectiveAt.label' | t }}
-            </span>
-            <generic-segmented
-              [label]="'admin.llm.policy.effectiveAt.label' | t"
-              [options]="effectiveOptions()"
-              [value]="effectiveChoice()"
-              (valueChange)="onEffective($event)"
-            />
-            @if (effectiveChoice() === 'scheduled') {
-              <generic-date-time-field
-                [label]="'admin.llm.policy.effectiveAt.scheduledField' | t"
-                [min]="minDateTime()"
-                [error]="submitted() ? errors().effectiveAt : ''"
-                [(value)]="scheduledAt"
+            <div
+              class="confirm-group"
+              role="group"
+              [attr.aria-labelledby]="'policy-effective-' + fn()"
+            >
+              <h3 class="confirm-heading" [id]="'policy-effective-' + fn()">
+                <generic-icon name="calendar" [size]="18" />
+                {{ 'admin.llm.policy.effectiveAt.label' | t }}
+              </h3>
+              <generic-segmented
+                fullWidth
+                [label]="'admin.llm.policy.effectiveAt.label' | t"
+                [options]="effectiveOptions()"
+                [value]="effectiveChoice()"
+                (valueChange)="onEffective($event)"
               />
-            }
+              @if (effectiveChoice() === 'scheduled') {
+                <generic-date-time-field
+                  [label]="'admin.llm.policy.effectiveAt.scheduledField' | t"
+                  [min]="minDateTime()"
+                  [error]="submitted() ? errors().effectiveAt : ''"
+                  [(value)]="scheduledAt"
+                />
+              }
+            </div>
           }
-          <generic-textarea
-            [required]="true"
-            [rows]="2"
-            [maxLength]="maxReason"
-            [label]="'admin.llm.policy.reason.label' | t"
-            [hint]="'admin.llm.policy.reason.help' | t"
-            [error]="submitted() ? errors().reason : ''"
-            [(value)]="reason"
-          />
-          <p class="policy-help effective-line">{{ effectiveLine() }}</p>
+          <div class="confirm-group" role="group" [attr.aria-labelledby]="'policy-reason-' + fn()">
+            <h3 class="confirm-heading" [id]="'policy-reason-' + fn()">
+              <generic-icon name="chat" [size]="18" />
+              {{ 'admin.llm.policy.reason.label' | t }}
+            </h3>
+            <generic-textarea
+              [required]="true"
+              [rows]="2"
+              [showCount]="true"
+              [maxLength]="maxReason"
+              [placeholder]="'admin.llm.policy.reason.placeholder' | t"
+              [error]="submitted() ? errors().reason : ''"
+              [(value)]="reason"
+            />
+          </div>
+          @if (effectiveLine()) {
+            <p class="info-row effective-line">
+              <generic-status-icon tone="info" [size]="16" />
+              <span>{{ effectiveLine() }}</span>
+            </p>
+          }
         </section>
       }
 

@@ -18,14 +18,17 @@ import {
   GenericCallout,
   GenericConfirmModal,
   GenericDateTimeField,
+  GenericIcon,
   GenericIconName,
   GenericInput,
   GenericOptionCard,
   GenericOptionCards,
+  GenericPopover,
   GenericSegmented,
   GenericSegmentedOption,
   GenericSelect,
   GenericSelectOption,
+  GenericStatusIcon,
   GenericSwitch,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
@@ -90,10 +93,13 @@ function localInputValue(date: Date): string {
     GenericCallout,
     GenericConfirmModal,
     GenericDateTimeField,
+    GenericIcon,
     GenericInput,
     GenericOptionCards,
+    GenericPopover,
     GenericSegmented,
     GenericSelect,
+    GenericStatusIcon,
     GenericSwitch,
     GenericTextarea,
     TPipe,
@@ -128,6 +134,9 @@ export class LlmFunctionPolicyComponent {
   readonly isEmbedding = computed(() => this.fn() === 'EMBEDDING');
   readonly isEvaluator = computed(() => this.fn() === 'EVALUATOR');
   readonly isGenerator = computed(() => this.fn() === 'GENERATOR');
+  /** `ai_hold_hours` only acts in the two grading functions (tpi-llm: EvaluatorPolicyHold, PracticalGraderRoutes). */
+  readonly holdApplies = computed(() => this.isEvaluator() || this.fn() === 'PRACTICAL_GRADER');
+  readonly fallbackHelpOpen = signal(false);
 
   /** The policy in force: the input until a save or a cancellation returns a newer one. */
   readonly current = linkedSignal<FunctionPolicy | null>(() => this.policy());

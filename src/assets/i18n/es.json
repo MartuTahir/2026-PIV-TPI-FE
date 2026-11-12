@@ -15034,7 +15034,7 @@
           "current": "Modo actual: {{ mode }}"
         },
         "effectiveAt": {
-          "label": "Cuándo rige el cambio",
+          "label": "¿Cuándo se aplica el cambio?",
           "now": "Ahora",
           "default": "En 7 días",
           "scheduled": "Elegir fecha…",
@@ -15059,15 +15059,18 @@
           "yes": "Sí, usar la key de la organización como respaldo",
           "no": "No, cortar la función si la key del docente falla",
           "help": "Rige en «La organización» y en «Solo con key del docente». Sin respaldo, si la key del docente falla la función se corta.",
-          "label": "Usar la key de la organización como respaldo"
+          "label": "Usar la key de la organización como respaldo",
+          "subtitle": "Configurá cómo se maneja el respaldo.",
+          "info": "Si la key del docente falla o se queda sin saldo, la función sigue andando con la key de la organización. La organización paga ese uso, hasta el tope si lo ponés.",
+          "infoLabel": "Cómo funciona el respaldo"
         },
         "cap": {
           "title": "Tope del respaldo",
-          "row": "Tope de gasto del respaldo por curso",
+          "row": "Límite de gasto del respaldo",
           "amount": "Monto máximo en USD",
           "period": "Período del tope",
           "none": "Sin tope",
-          "help": "Vacío = sin tope. Solo cuenta lo que gasta el respaldo, no la key del docente.",
+          "help": "Por curso. Solo cuenta lo que gasta el respaldo.",
           "invalid": "Ingresá un monto mayor a cero o dejá el tope vacío."
         },
         "period": {
@@ -15077,13 +15080,13 @@
         },
         "hold": {
           "label": "Horas de espera antes de pasar a corrección manual",
-          "before": "Si no hay IA para corregir, esperar",
-          "after": "antes de pasar a corrección manual",
+          "title": "Tiempo de espera para corrección manual",
+          "subtitle": "Si no hay IA para corregir, el trabajo espera este tiempo y después pasa a corrección manual.",
           "invalid": "Ingresá un número entero de horas, mayor a cero."
         },
         "reason": {
-          "label": "Motivo del cambio",
-          "help": "Queda en el historial.",
+          "label": "¿Por qué hacés este cambio?",
+          "placeholder": "Escribí el motivo del cambio…",
           "required": "Escribí el motivo del cambio."
         },
         "save": "Guardar política",
