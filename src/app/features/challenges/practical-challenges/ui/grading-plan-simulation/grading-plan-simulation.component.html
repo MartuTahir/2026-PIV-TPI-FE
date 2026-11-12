@@ -366,6 +366,7 @@
             </article>
           </div>
 
+          @let segmentWidths = contributionWidths(caseResult.items);
           <div
             class="contribution-track"
             role="img"
@@ -379,11 +380,11 @@
             "
           >
             @for (row of caseResult.items; track row.itemId) {
-              @if (row.contribution !== null && row.contribution > 0) {
+              @if (row.contribution !== null && (segmentWidths.get(row.itemId) ?? 0) > 0) {
                 <span
                   class="contribution-segment"
                   [attr.data-tone]="toneOf(row.itemId)"
-                  [style.flex-grow]="row.contribution"
+                  [style.width.%]="segmentWidths.get(row.itemId) ?? 0"
                   [attr.title]="
                     planItemLabel(row.itemId) + ': ' + (row.contribution | number: '1.0-2') + '%'
                   "
@@ -401,6 +402,14 @@
               </span>
             </span>
           </div>
+          @if (caseResult.automaticGrade !== null) {
+            <p class="contribution-total">
+              {{ 'rubricAuthoring.gradingPlan.simulation.weightedResult' | t }}
+              <strong class="contribution-total-value">
+                {{ caseResult.automaticGrade | number: '1.0-2' }} / 100
+              </strong>
+            </p>
+          }
 
           <details class="result-details">
             <summary>{{ 'rubricAuthoring.gradingPlan.simulation.itemResults' | t }}</summary>

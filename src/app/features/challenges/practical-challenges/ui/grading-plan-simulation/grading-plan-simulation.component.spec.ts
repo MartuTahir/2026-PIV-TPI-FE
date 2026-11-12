@@ -344,4 +344,63 @@ describe('GradingPlanSimulationComponent', () => {
     expect(rendered.querySelector('.probe-name h4')?.textContent?.trim()).toBe('Corrección');
     expect(rendered.textContent).toContain('60%');
   });
+
+  describe('contribution bar scale', () => {
+    const contributionItem = (
+      itemId: string,
+      contribution: number,
+    ): GradingPlanSimulationResponse['cases'][number]['items'][number] => ({
+      itemId,
+      source: 'DETERMINISTIC' as const,
+      state: 'EVALUATED' as const,
+      score: 50,
+      weight: 50,
+      effectiveWeight: 50,
+      contribution,
+      exactContribution: contribution,
+      minimum: null,
+      minimumMet: null,
+    });
+    const render = (contributions: number[], automaticGrade: number): HTMLElement => {
+      fixture.componentRef.setInput('result', {
+        passingThreshold: 60,
+        cases: [
+          {
+            caseId: 'scale',
+            label: 'Scale',
+            items: contributions.map((value, index) => contributionItem(`item-${index}`, value)),
+            automaticGrade,
+            suggestedPass: false,
+            failedMinimumItemIds: [],
+            reason: 'BELOW_THRESHOLD',
+          },
+        ],
+      });
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+    const widths = (rendered: HTMLElement): string[] =>
+      Array.from(rendered.querySelectorAll<HTMLElement>('.contribution-segment')).map(
+        segment => segment.style.width,
+      );
+
+    it('sizes each segment as its contribution percent of the track and shows the total', () => {
+      const rendered = render([23, 4, 3], 30);
+      const segments = Array.from(rendered.querySelectorAll<HTMLElement>('.contribution-segment'));
+
+      expect(widths(rendered)).toEqual(['23%', '4%', '3%']);
+      expect(segments.every(segment => segment.style.flexGrow === '')).toBe(true);
+      expect(rendered.querySelector('.contribution-total-value')?.textContent?.trim()).toBe(
+        '30 / 100',
+      );
+    });
+
+    it('never lets the cumulative width exceed 100% of the track', () => {
+      const rendered = render([70, 50, 20], 100);
+      const total = widths(rendered).reduce((sum, width) => sum + parseFloat(width), 0);
+
+      expect(widths(rendered)).toEqual(['70%', '30%']);
+      expect(total).toBeLessThanOrEqual(100);
+    });
+  });
 });

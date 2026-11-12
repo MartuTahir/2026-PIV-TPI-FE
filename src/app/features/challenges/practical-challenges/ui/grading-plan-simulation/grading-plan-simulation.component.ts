@@ -208,6 +208,24 @@ export class GradingPlanSimulationComponent {
     );
   }
 
+  /**
+   * Width (in % of the track) of each contribution segment, on the same 0-100 scale as the
+   * threshold marker. Each width is clamped so the cumulative total never exceeds 100.
+   */
+  contributionWidths(
+    items: readonly { itemId: string; contribution: number | null }[],
+  ): ReadonlyMap<string, number> {
+    const widths = new Map<string, number>();
+    let used = 0;
+    for (const row of items) {
+      if (row.contribution === null || row.contribution <= 0) continue;
+      const width = Math.min(row.contribution, 100 - used);
+      widths.set(row.itemId, width);
+      used += width;
+    }
+    return widths;
+  }
+
   scoreError(item: GradingPlanItem, rawScore: string): string {
     if (rawScore.trim() === '')
       return this.i18n.t('rubricAuthoring.gradingPlan.simulation.scoreRequired');
