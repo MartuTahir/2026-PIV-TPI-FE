@@ -26,6 +26,7 @@ import { OfferFormComponent } from '../../ui/offer-form/offer-form.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { FormLeave } from '../../data-access/form-leave';
+import { AutoDismiss } from '../../data-access/auto-dismiss';
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import {
@@ -84,11 +85,20 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
             class="publish-error"
             tone="danger"
             [title]="'marketplace.manage.publishFailedTitle' | t"
+            (mouseenter)="errorAutoDismiss.pause()"
+            (mouseleave)="errorAutoDismiss.resume()"
+            (focusin)="errorAutoDismiss.pause()"
+            (focusout)="errorAutoDismiss.resume()"
           >
             <p>{{ message }}</p>
-            <generic-button variant="ghost" size="sm" (click)="retry()">
-              {{ 'marketplace.manage.retry' | t }}
-            </generic-button>
+            <div class="publish-error-actions">
+              <generic-button variant="ghost" size="sm" (click)="retry()">
+                {{ 'marketplace.manage.retry' | t }}
+              </generic-button>
+              <generic-button variant="ghost" size="sm" (click)="errorAutoDismiss.dismiss()">
+                {{ 'marketplace.manage.dismissError' | t }}
+              </generic-button>
+            </div>
           </generic-callout>
         }
 
@@ -230,6 +240,8 @@ export class PublishOfferPageComponent implements LeaveConfirmable {
   readonly isSubmitting = signal(false);
   readonly errorDetail = signal<string | undefined>(undefined);
   readonly fieldErrors = signal<ApiFieldErrors>({});
+  /** Closes the failure above the form after a while; the field errors stay. */
+  protected readonly errorAutoDismiss = new AutoDismiss(this.errorDetail);
 
   private readonly form = viewChild(OfferFormComponent);
   /** Asks before the form is discarded; also arms the browser's own prompt. */

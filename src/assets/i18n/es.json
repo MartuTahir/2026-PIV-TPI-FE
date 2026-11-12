@@ -7272,6 +7272,7 @@
       "published": "\"{{ name }}\" ya está en la vitrina{{ cohort }}.",
       "aiCreditsPausedTitle": "\"{{ name }}\" quedó guardada pero pausada",
       "aiCreditsPausedDetail": "El equipo de IA todavía no habilitó el cupo de créditos de este curso. Activala desde la tienda cuando esté listo.",
+      "dismissError": "Cerrar",
       "editTitle": "Editar oferta",
       "editSubtitle": "Los cambios se ven en la tienda de {{ name }} apenas guardás.",
       "editFailedTitle": "No pudimos guardar los cambios",

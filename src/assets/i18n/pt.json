@@ -7272,6 +7272,7 @@
       "published": "\"{{ name }}\" já está na vitrine{{ cohort }}.",
       "aiCreditsPausedTitle": "\"{{ name }}\" foi salva, mas pausada",
       "aiCreditsPausedDetail": "A equipe de IA ainda não liberou a cota de créditos deste curso. Ative a oferta pela loja quando estiver pronta.",
+      "dismissError": "Fechar",
       "editTitle": "Editar oferta",
       "editSubtitle": "As alterações aparecem na loja de {{ name }} assim que você salva.",
       "editFailedTitle": "Não foi possível salvar as alterações",
