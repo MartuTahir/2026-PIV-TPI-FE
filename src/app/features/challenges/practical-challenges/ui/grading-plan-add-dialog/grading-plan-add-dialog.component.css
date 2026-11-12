@@ -14,11 +14,39 @@
 
 .choice {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3, 0.75rem);
   padding: var(--space-2, 0.5rem) 0;
   border-bottom: 1px solid var(--tpi-border);
+}
+
+.choice-actions,
+.confirm-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+}
+
+.header-remove {
+  display: inline-flex;
+}
+
+.confirm-ask {
+  color: var(--tpi-danger);
+  font-size: var(--fs-small);
+  font-weight: 700;
+}
+
+.confirm-strip {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2, 0.5rem);
 }
 
 .choice-text {
@@ -31,6 +59,10 @@
   margin: 0;
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
+}
+
+.confirm-strip .hint {
+  flex: 1 1 14rem;
 }
 
 .form {

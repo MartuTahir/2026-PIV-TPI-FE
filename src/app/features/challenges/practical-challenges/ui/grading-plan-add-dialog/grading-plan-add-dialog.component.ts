@@ -1,11 +1,16 @@
+import { NgTemplateOutlet, DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  Injector,
+  afterNextRender,
   computed,
+  effect,
   inject,
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 
 import {
@@ -60,6 +65,13 @@ export interface NewAiCriterion {
 /** What the drawer adds: a review the system makes, or a criterion the AI grades. */
 export type AddDialogMode = 'system' | 'ai';
 
+/** A removal waiting for the answer: the entry it belongs to and what it takes out. */
+interface PendingRemoval {
+  readonly key: string;
+  readonly dimension?: PlanDimension;
+  readonly criterion?: CatalogCriterion;
+}
+
 /** Example AI criteria the teacher can start from (keys under `gradingPlan.addAi.ideas`). */
 const AI_IDEAS: readonly string[] = ['explains', 'classTools', 'comments'];
 
@@ -79,6 +91,7 @@ const AI_IDEAS: readonly string[] = ['explains', 'classTools', 'comments'];
     GenericDisclosure,
     GenericDrawer,
     GenericInput,
+    NgTemplateOutlet,
     OverlayFocusDirective,
     GenericTextarea,
     TPipe,
@@ -103,6 +116,58 @@ const AI_IDEAS: readonly string[] = ['explains', 'classTools', 'comments'];
       "
       [closeLabel]="'rubricAuthoring.style.dialog.close' | t"
     >
+      <ng-template
+        #removeButton
+        let-key="key"
+        let-name="name"
+        let-dimension="dimension"
+        let-criterion="criterion"
+      >
+        <generic-button
+          type="button"
+          variant="ghost"
+          size="sm"
+          [destructive]="true"
+          [attr.data-focus]="key + ':remove'"
+          [ariaLabel]="'rubricAuthoring.gradingPlan.add.removeNamed' | t: { name }"
+          [disabled]="locked()"
+          (click)="askRemove(key, dimension, criterion)"
+        >
+          {{ 'rubricAuthoring.gradingPlan.row.remove' | t }}
+        </generic-button>
+      </ng-template>
+
+      <!-- The confirmation lives inside the drawer: overlays are never stacked. -->
+      <ng-template #confirmControls let-key="key" let-name="name">
+        <span
+          class="confirm-inline"
+          role="group"
+          [attr.aria-label]="'rubricAuthoring.gradingPlan.add.removeAsk' | t"
+        >
+          <span class="confirm-ask">{{ 'rubricAuthoring.gradingPlan.add.removeAsk' | t }}</span>
+          <generic-button
+            type="button"
+            variant="danger"
+            size="sm"
+            [attr.data-focus]="key + ':yes'"
+            [ariaLabel]="'rubricAuthoring.gradingPlan.add.removeYesNamed' | t: { name }"
+            (click)="confirmRemove()"
+          >
+            {{ 'rubricAuthoring.gradingPlan.add.removeYes' | t }}
+          </generic-button>
+          <generic-button
+            type="button"
+            variant="ghost"
+            size="sm"
+            [attr.data-focus]="key + ':no'"
+            [ariaLabel]="'rubricAuthoring.gradingPlan.add.removeNoNamed' | t: { name }"
+            (click)="cancelRemove()"
+          >
+            {{ 'rubricAuthoring.gradingPlan.add.removeNo' | t }}
+          </generic-button>
+        </span>
+      </ng-template>
+
       <div class="dialog">
         @if (full()) {
           <generic-callout tone="warning" [live]="false">
@@ -130,14 +195,37 @@ const AI_IDEAS: readonly string[] = ['explains', 'classTools', 'comments'];
                     </span>
                   </div>
                   @if (choice.blocked === 'added') {
-                    <generic-badge size="sm" appearance="outline">
-                      {{ 'rubricAuthoring.gradingPlan.add.alreadyAdded' | t }}
-                    </generic-badge>
+                    <span class="choice-actions">
+                      <generic-badge size="sm" appearance="outline">
+                        {{ 'rubricAuthoring.gradingPlan.add.alreadyAdded' | t }}
+                      </generic-badge>
+                      <ng-container
+                        [ngTemplateOutlet]="removeButton"
+                        [ngTemplateOutletContext]="{
+                          key: 'd:' + choice.value,
+                          name: ('rubricAuthoring.dimensions.' + choice.value.toLowerCase() | t),
+                          dimension: choice.value,
+                        }"
+                      />
+                    </span>
+                    @if (isPending('d:' + choice.value)) {
+                      <div class="confirm-strip">
+                        <p class="hint">{{ removeMessage() | t }}</p>
+                        <ng-container
+                          [ngTemplateOutlet]="confirmControls"
+                          [ngTemplateOutletContext]="{
+                            key: 'd:' + choice.value,
+                            name: ('rubricAuthoring.dimensions.' + choice.value.toLowerCase() | t),
+                          }"
+                        />
+                      </div>
+                    }
                   } @else {
                     <generic-button
                       type="button"
                       variant="secondary"
                       size="sm"
+                      [attr.data-focus]="'d:' + choice.value + ':add'"
                       [disabled]="full() || choice.blocked !== null"
                       (click)="addDimension.emit(choice.value)"
                     >
@@ -155,10 +243,32 @@ const AI_IDEAS: readonly string[] = ['explains', 'classTools', 'comments'];
               <generic-disclosure [title]="category.name" [count]="category.criteria.length">
                 <!-- A group with one rubric is added from its header; with several, from each row. -->
                 <!-- Each projected block has one root element so it lands in the header slot. -->
-                @if (loneChoice(category)?.blocked === 'added') {
-                  <generic-badge disclosureActions size="sm" appearance="outline">
-                    {{ 'rubricAuthoring.gradingPlan.add.alreadyAdded' | t }}
-                  </generic-badge>
+                @if (loneChoice(category); as lone) {
+                  @if (lone.blocked === 'added') {
+                    <generic-badge disclosureActions size="sm" appearance="outline">
+                      {{ 'rubricAuthoring.gradingPlan.add.alreadyAdded' | t }}
+                    </generic-badge>
+                    <span disclosureActions class="header-remove">
+                      @if (isPending('h:' + lone.criterion.id)) {
+                        <ng-container
+                          [ngTemplateOutlet]="confirmControls"
+                          [ngTemplateOutletContext]="{
+                            key: 'h:' + lone.criterion.id,
+                            name: category.name,
+                          }"
+                        />
+                      } @else {
+                        <ng-container
+                          [ngTemplateOutlet]="removeButton"
+                          [ngTemplateOutletContext]="{
+                            key: 'h:' + lone.criterion.id,
+                            name: category.name,
+                            criterion: lone.criterion,
+                          }"
+                        />
+                      }
+                    </span>
+                  }
                 }
                 @if (loneOpenChoice(category); as only) {
                   <generic-button
@@ -170,6 +280,7 @@ const AI_IDEAS: readonly string[] = ['explains', 'classTools', 'comments'];
                     [ariaLabel]="
                       'rubricAuthoring.gradingPlan.add.addNamed' | t: { name: category.name }
                     "
+                    [attr.data-focus]="'h:' + only.criterion.id + ':add'"
                     [disabled]="full() || only.blocked !== null"
                     (click)="addCriterion.emit(only.criterion)"
                   >
@@ -200,14 +311,37 @@ const AI_IDEAS: readonly string[] = ['explains', 'classTools', 'comments'];
                         }
                       </div>
                       @if (choice.blocked === 'added') {
-                        <generic-badge size="sm" appearance="outline">
-                          {{ 'rubricAuthoring.gradingPlan.add.alreadyAdded' | t }}
-                        </generic-badge>
+                        <span class="choice-actions">
+                          <generic-badge size="sm" appearance="outline">
+                            {{ 'rubricAuthoring.gradingPlan.add.alreadyAdded' | t }}
+                          </generic-badge>
+                          <ng-container
+                            [ngTemplateOutlet]="removeButton"
+                            [ngTemplateOutletContext]="{
+                              key: 'r:' + choice.criterion.id,
+                              name: choice.criterion.name,
+                              criterion: choice.criterion,
+                            }"
+                          />
+                        </span>
+                        @if (isPending('r:' + choice.criterion.id)) {
+                          <div class="confirm-strip">
+                            <p class="hint">{{ removeMessage() | t }}</p>
+                            <ng-container
+                              [ngTemplateOutlet]="confirmControls"
+                              [ngTemplateOutletContext]="{
+                                key: 'r:' + choice.criterion.id,
+                                name: choice.criterion.name,
+                              }"
+                            />
+                          </div>
+                        }
                       } @else {
                         <generic-button
                           type="button"
                           variant="secondary"
                           size="sm"
+                          [attr.data-focus]="'r:' + choice.criterion.id + ':add'"
                           [ariaLabel]="
                             'rubricAuthoring.gradingPlan.add.addNamed'
                               | t: { name: choice.criterion.name }
@@ -285,6 +419,15 @@ const AI_IDEAS: readonly string[] = ['explains', 'classTools', 'comments'];
 })
 export class GradingPlanAddDialogComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
+
+  constructor() {
+    // A half-made confirmation does not survive closing the drawer.
+    effect(() => {
+      if (!this.open()) untracked(() => this.pending.set(null));
+    });
+  }
 
   readonly open = input(false);
   /** What the drawer adds. */
@@ -298,7 +441,24 @@ export class GradingPlanAddDialogComponent {
   readonly addDimension = output<PlanDimension>();
   readonly addCriterion = output<CatalogCriterion>();
   readonly addAi = output<NewAiCriterion>();
+  /** The teacher confirmed taking a dimension that is in the plan out of it. */
+  readonly removeDimension = output<PlanDimension>();
+  /** The teacher confirmed taking a catalog criterion that is in the plan out of it. */
+  readonly removeCriterion = output<CatalogCriterion>();
   readonly closed = output<void>();
+
+  /** Items cannot be taken out while a save runs or the language metadata is missing. */
+  readonly locked = input(false);
+  /** Removing shares the weight of the item among the others (auto-balance is on). */
+  readonly balanced = input(true);
+
+  /** The removal waiting for the teacher's answer, inline in the drawer. */
+  private readonly pending = signal<PendingRemoval | null>(null);
+  protected readonly removeMessage = computed(() =>
+    this.balanced()
+      ? 'rubricAuthoring.gradingPlan.row.removeBalanced'
+      : 'rubricAuthoring.gradingPlan.item.removeConfirm.message',
+  );
 
   protected readonly ideas = AI_IDEAS;
 
@@ -336,6 +496,41 @@ export class GradingPlanAddDialogComponent {
   protected loneOpenChoice(category: CatalogChoiceCategory): CatalogChoice | null {
     const lone = this.loneChoice(category);
     return lone !== null && lone.blocked !== 'added' ? lone : null;
+  }
+
+  protected isPending(key: string): boolean {
+    return this.pending()?.key === key;
+  }
+
+  /** "Quitar": asks inline first, with the focus on the safe answer. */
+  protected askRemove(key: string, dimension?: PlanDimension, criterion?: CatalogCriterion): void {
+    if (this.locked()) return;
+    this.pending.set({ key, dimension, criterion });
+    this.focusEntry(`${key}:no`);
+  }
+
+  protected cancelRemove(): void {
+    const pending = this.pending();
+    this.pending.set(null);
+    if (pending) this.focusEntry(`${pending.key}:remove`);
+  }
+
+  protected confirmRemove(): void {
+    const pending = this.pending();
+    this.pending.set(null);
+    if (!pending || this.locked()) return;
+    if (pending.dimension) this.removeDimension.emit(pending.dimension);
+    else if (pending.criterion) this.removeCriterion.emit(pending.criterion);
+    // The entry flips back to "Agregar": the focus follows it.
+    this.focusEntry(`${pending.key}:add`);
+  }
+
+  /** Focuses a control of the drawer once the view has rendered it. */
+  private focusEntry(name: string): void {
+    afterNextRender(
+      () => this.document.querySelector<HTMLElement>(`[data-focus="${name}"] button`)?.focus(),
+      { injector: this.injector },
+    );
   }
 
   protected onOpenChange(open: boolean): void {

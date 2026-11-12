@@ -1230,6 +1230,74 @@ describe('GradingPlanTabComponent', () => {
     });
   });
 
+  describe('removing from the add drawer', () => {
+    const plan = (): GradingPlanState =>
+      stateOf(
+        documentOf([
+          item('correctness', 60),
+          item('style', 20),
+          item('short_functions', 20, { refType: 'CATALOG_CRITERION', refId: 'short_functions' }),
+        ]),
+      );
+    const control = (name: string): HTMLButtonElement | null =>
+      document.body.querySelector<HTMLButtonElement>(`[data-focus="${name}"] button`);
+    const ids = (): string[] =>
+      tab()
+        .draft()!
+        .items.map(entry => entry.itemId);
+    const weights = (): number[] =>
+      tab()
+        .draft()!
+        .items.map(entry => entry.weight);
+
+    const openDrawer = (): void => {
+      service['catalog'].mockReturnValue(resource(catalog));
+      render(plan());
+      tab().openAdd('system');
+      fixture.detectChanges();
+    };
+    const answer = (key: string, reply: 'yes' | 'no'): void => {
+      control(`${key}:remove`)?.click();
+      fixture.detectChanges();
+      control(`${key}:${reply}`)?.click();
+      fixture.detectChanges();
+    };
+
+    it('takes a dimension out through the same removal as its row, and offers Agregar again', () => {
+      openDrawer();
+      expect(control('d:STYLE:add')).toBeNull();
+
+      answer('d:STYLE', 'yes');
+
+      expect(ids()).toEqual(['correctness', 'short_functions']);
+      expect(weights()).toEqual([75, 25]);
+      expect(tab().isDirty()).toBe(true);
+      expect(tab().addMode()).toBe('system');
+      expect(control('d:STYLE:remove')).toBeNull();
+      expect(control('d:STYLE:add')).not.toBeNull();
+    });
+
+    it('takes a quality group out from its header with the same weight rebalance', () => {
+      openDrawer();
+
+      answer('h:short_functions', 'yes');
+
+      expect(ids()).toEqual(['correctness', 'style']);
+      expect(weights()).toEqual([75, 25]);
+      expect(control('h:short_functions:add')).not.toBeNull();
+    });
+
+    it('keeps the plan when the answer is no', () => {
+      openDrawer();
+
+      answer('d:STYLE', 'no');
+
+      expect(ids()).toEqual(['correctness', 'style', 'short_functions']);
+      expect(tab().isDirty()).toBe(false);
+      expect(control('d:STYLE:remove')).not.toBeNull();
+    });
+  });
+
   it('links to the grade recalculation only for a teacher who may recalculate', () => {
     render(stateOf(documentOf([item('correctness', 100)])));
     expect(tab().recalculationLink()).toBeNull();

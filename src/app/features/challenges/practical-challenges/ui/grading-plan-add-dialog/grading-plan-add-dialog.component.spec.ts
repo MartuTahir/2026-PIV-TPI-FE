@@ -152,6 +152,156 @@ describe('GradingPlanAddDialogComponent', () => {
     });
   });
 
+  describe('taking an item out of the plan', () => {
+    const criterion = (id: string, name: string): CatalogCriterion => ({
+      id,
+      name,
+      description: `${name} description`,
+      defaultImportance: 'HIGH',
+      params: [],
+    });
+    const choice = (
+      id: string,
+      name: string,
+      blocked: CatalogChoice['blocked'],
+    ): CatalogChoice => ({
+      criterion: criterion(id, name),
+      blocked,
+      partial: false,
+      reason: '',
+    });
+    const show = (): void => {
+      fixture.componentRef.setInput('mode', 'system');
+      fixture.componentRef.setInput('dimensions', [
+        { value: 'CORRECTNESS', blocked: 'added' },
+        { value: 'COMPLEXITY', blocked: null },
+        { value: 'STYLE', blocked: 'notApplicable' },
+      ]);
+      fixture.componentRef.setInput('catalog', [
+        { id: 'functions', name: 'Funciones', criteria: [choice('fn', 'Largo', 'added')] },
+        {
+          id: 'sql',
+          name: 'SQL',
+          criteria: [choice('sql-1', 'Sin SELECT *', 'added'), choice('sql-2', 'Índices', null)],
+        },
+      ] satisfies CatalogChoiceCategory[]);
+      fixture.detectChanges();
+    };
+    const control = (name: string): HTMLButtonElement | null =>
+      document.body.querySelector<HTMLButtonElement>(`[data-focus="${name}"] button`);
+    const click = (name: string): void => {
+      control(name)?.click();
+      fixture.detectChanges();
+    };
+
+    it('offers Quitar next to the tag in the result row, the lone group header and the sub-rubric row', () => {
+      show();
+
+      for (const key of ['d:CORRECTNESS', 'h:fn', 'r:sql-1']) {
+        const remove = control(`${key}:remove`);
+        expect(remove).not.toBeNull();
+        expect(remove?.textContent).toContain('Quitar');
+      }
+      const header = document.body.querySelector('generic-disclosure [disclosureActions]');
+      expect(header).not.toBeNull();
+      expect(control('h:fn:remove')?.parentElement?.closest('button')).toBeNull();
+      const toggle = [...document.body.querySelectorAll('generic-disclosure')]
+        .find(element => element.textContent?.includes('Funciones'))
+        ?.querySelector('button[aria-expanded]');
+      expect(toggle?.contains(control('h:fn:remove') as Node)).toBe(false);
+    });
+
+    it('names the rubric in the accessible name and offers nothing for what is not in the plan', () => {
+      show();
+
+      expect(control('h:fn:remove')?.getAttribute('aria-label')).toBe('Quitar Funciones del plan');
+      expect(control('r:sql-1:remove')?.getAttribute('aria-label')).toBe(
+        'Quitar Sin SELECT * del plan',
+      );
+      expect(control('d:COMPLEXITY:remove')).toBeNull();
+      expect(control('d:STYLE:remove')).toBeNull();
+      expect(control('r:sql-2:remove')).toBeNull();
+    });
+
+    it('asks inline first, with the focus on the safe answer, and emits nothing until confirmed', async () => {
+      const removed: string[] = [];
+      dialog.removeDimension.subscribe(value => removed.push(value));
+      show();
+
+      click('d:CORRECTNESS:remove');
+      await fixture.whenStable();
+
+      expect(removed).toEqual([]);
+      expect(control('d:CORRECTNESS:yes')).not.toBeNull();
+      expect(document.body.querySelector('[role="group"]')).not.toBeNull();
+      expect(document.activeElement).toBe(control('d:CORRECTNESS:no'));
+      expect(document.body.querySelector('.confirm-strip')?.textContent).toContain('peso');
+    });
+
+    it('emits the dimension and the criterion only after "Sí"', () => {
+      const dimensions: string[] = [];
+      const criteria: string[] = [];
+      dialog.removeDimension.subscribe(value => dimensions.push(value));
+      dialog.removeCriterion.subscribe(value => criteria.push(value.id));
+      show();
+
+      click('d:CORRECTNESS:remove');
+      click('d:CORRECTNESS:yes');
+      click('h:fn:remove');
+      click('h:fn:yes');
+      click('r:sql-1:remove');
+      click('r:sql-1:yes');
+
+      expect(dimensions).toEqual(['CORRECTNESS']);
+      expect(criteria).toEqual(['fn', 'sql-1']);
+    });
+
+    it('goes back to Quitar when the answer is "No"', () => {
+      const removed: string[] = [];
+      dialog.removeCriterion.subscribe(value => removed.push(value.id));
+      show();
+
+      click('r:sql-1:remove');
+      click('r:sql-1:no');
+
+      expect(removed).toEqual([]);
+      expect(control('r:sql-1:yes')).toBeNull();
+      expect(control('r:sql-1:remove')).not.toBeNull();
+    });
+
+    it('flips the entry back to Agregar once the plan no longer holds it', () => {
+      show();
+      fixture.componentRef.setInput('dimensions', [
+        { value: 'CORRECTNESS', blocked: null },
+        { value: 'COMPLEXITY', blocked: null },
+        { value: 'STYLE', blocked: 'notApplicable' },
+      ]);
+      fixture.detectChanges();
+
+      expect(control('d:CORRECTNESS:remove')).toBeNull();
+      expect(control('d:CORRECTNESS:add')).not.toBeNull();
+    });
+
+    it('does not offer to remove while the plan is locked', () => {
+      show();
+      fixture.componentRef.setInput('locked', true);
+      fixture.detectChanges();
+
+      expect(control('d:CORRECTNESS:remove')?.disabled).toBe(true);
+    });
+
+    it('drops a half-made confirmation when the drawer closes', () => {
+      show();
+      click('d:CORRECTNESS:remove');
+      expect(control('d:CORRECTNESS:yes')).not.toBeNull();
+
+      setOpen(false);
+      setOpen(true);
+
+      expect(control('d:CORRECTNESS:yes')).toBeNull();
+    });
+  });
+
   it('marks the result and the quality sections as two different zones', () => {
     fixture.componentRef.setInput('mode', 'system');
     fixture.detectChanges();

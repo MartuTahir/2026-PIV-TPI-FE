@@ -1165,7 +1165,7 @@ export class GradingPlanTabComponent {
   }
 
   /** Takes an item out; with auto-balance its weight goes to the others in proportion. */
-  removeItem(index: number): void {
+  removeItem(index: number, handFocus = true): void {
     const draft = this.draft();
     if (!draft || this.saving()) return;
     const remaining = draft.items.filter((_, position) => position !== index);
@@ -1174,8 +1174,9 @@ export class GradingPlanTabComponent {
       items: this.autoBalance() && remaining.length > 0 ? adjustPlanWeights(remaining) : remaining,
     });
     // The button that had the focus went with its row: hand the focus to the neighbour row.
+    // Removing from the add drawer keeps the focus there, which handles it itself.
     const neighbour = remaining[index] ?? remaining[index - 1];
-    if (neighbour) {
+    if (handFocus && neighbour) {
       const key = planItemKey(neighbour.itemId);
       afterNextRender(() => this.focusRowToggle(key), { injector: this.injector });
     }
@@ -1211,6 +1212,23 @@ export class GradingPlanTabComponent {
 
   addCriterion(criterion: CatalogCriterion): void {
     this.append(newCatalogItem(criterion, this.usedIds(), defaultParams(criterion)));
+  }
+
+  /** The add drawer already asked inline: takes the dimension out through the row's own removal. */
+  removeDimension(dimension: PlanDimension): void {
+    this.removeByReference('DIMENSION', dimension);
+  }
+
+  removeCriterion(criterion: CatalogCriterion): void {
+    this.removeByReference('CATALOG_CRITERION', criterion.id);
+  }
+
+  private removeByReference(refType: GradingPlanItem['refType'], refId: string): void {
+    if (this.locked()) return;
+    const index = (this.draft()?.items ?? []).findIndex(
+      item => item.refType === refType && item.refId === refId,
+    );
+    if (index >= 0) this.removeItem(index, false);
   }
 
   addAi(criterion: NewAiCriterion): void {
