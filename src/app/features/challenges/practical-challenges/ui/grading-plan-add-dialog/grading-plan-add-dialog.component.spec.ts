@@ -119,7 +119,7 @@ describe('GradingPlanAddDialogComponent', () => {
       expect(button).not.toBeNull();
       expect(button?.closest('button') === button).toBe(true);
       expect(button?.parentElement?.closest('button')).toBeNull();
-      expect(button?.getAttribute('aria-label')).toBe('Agregar Funciones');
+      expect(button?.getAttribute('aria-label')).toBe('Agregar Largo de función');
       button?.click();
 
       expect(added.map(value => value.id)).toEqual(['fn']);
@@ -151,6 +151,47 @@ describe('GradingPlanAddDialogComponent', () => {
       expect(header?.textContent).toContain('Ya está en el plan');
     });
 
+    describe('title of a group', () => {
+      const titleText = (name: string): string =>
+        group(name)?.querySelector('.title-text')?.textContent?.trim() ?? '';
+      const chip = (name: string): HTMLElement | null =>
+        group(name)?.querySelector<HTMLElement>('.head .slot-meta generic-badge') ?? null;
+
+      it('titles a group with one rubric with the rubric and tells the category in a chip', () => {
+        showSystem(catalog());
+
+        expect(titleText('Funciones')).toBe('Largo de función');
+        expect(chip('Funciones')?.textContent?.trim()).toBe('Funciones');
+        expect(group('Funciones')?.querySelector('.body')?.contains(chip('Funciones'))).toBe(false);
+      });
+
+      it('repeats no heading with the rubric name in the body of a lone rubric', () => {
+        showSystem(catalog());
+        group('Funciones')?.querySelector<HTMLButtonElement>('button[aria-expanded]')?.click();
+        fixture.detectChanges();
+
+        const body = group('Funciones')?.querySelector<HTMLElement>('.body');
+        expect(body?.querySelector('strong')).toBeNull();
+        expect(body?.textContent?.trim()).toBe('Largo de función description');
+      });
+
+      it('titles a group with several rubrics with the category and shows no category chip', () => {
+        showSystem(catalog());
+
+        expect(titleText('SQL')).toBe('SQL');
+        expect(chip('SQL')).toBeNull();
+      });
+
+      it('names the rubric, not the category, in the Quitar of a lone rubric in the plan', () => {
+        showSystem(catalog('added'));
+
+        const remove = group('Funciones')?.querySelector('[data-focus="h:fn:remove"] button');
+        expect(remove?.getAttribute('aria-label')).toBe('Quitar Largo de función del plan');
+        expect(titleText('Funciones')).toBe('Largo de función');
+        expect(chip('Funciones')?.textContent?.trim()).toBe('Funciones');
+      });
+    });
+
     describe('expanded body', () => {
       const body = (name: string): HTMLElement | null =>
         group(name)?.querySelector<HTMLElement>('.body') ?? null;
@@ -161,7 +202,7 @@ describe('GradingPlanAddDialogComponent', () => {
         fixture.detectChanges();
       };
 
-      it('shows only the name and description of a lone rubric to add, with the Agregar in the header', () => {
+      it('shows only the description of a lone rubric to add, with the Agregar in the header', () => {
         showSystem(catalog());
         expand('Funciones');
 
@@ -349,7 +390,7 @@ describe('GradingPlanAddDialogComponent', () => {
     it('names the rubric in the accessible name and offers nothing for what is not in the plan', () => {
       show();
 
-      expect(control('h:fn:remove')?.getAttribute('aria-label')).toBe('Quitar Funciones del plan');
+      expect(control('h:fn:remove')?.getAttribute('aria-label')).toBe('Quitar Largo del plan');
       expect(control('r:sql-1:remove')?.getAttribute('aria-label')).toBe(
         'Quitar Sin SELECT * del plan',
       );

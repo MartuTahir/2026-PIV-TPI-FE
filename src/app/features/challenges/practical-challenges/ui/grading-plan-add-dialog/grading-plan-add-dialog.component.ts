@@ -246,19 +246,35 @@ const AI_IDEAS: readonly string[] = ['explains', 'classTools', 'comments'];
               <p class="hint">{{ 'rubricAuthoring.gradingPlan.addSystem.composite.hint' | t }}</p>
               <div class="members">
                 @for (category of catalog(); track category.id) {
+                  <!--
+                    A group with one rubric is titled with the rubric (the name the plan row will use)
+                    and tells its category in a chip beside the title; with several, the category
+                    titles the group and the rubric names are its rows.
+                  -->
+                  @let lone = loneChoice(category);
                   <generic-disclosure
-                    [title]="category.name"
+                    [title]="lone ? lone.criterion.name : category.name"
                     [count]="category.criteria.length"
                     density="compact"
                     [flush]="true"
                   >
+                    @if (lone) {
+                      <generic-badge
+                        disclosureBadges
+                        class="category-chip"
+                        size="sm"
+                        appearance="outline"
+                      >
+                        {{ category.name }}
+                      </generic-badge>
+                    }
                     <!-- A group with one rubric is added from its header; with several, from each row. -->
                     <!--
                       A projected @if block lands in a named slot only when its content is ONE
                       element carrying the slot attribute: a nested block or a second root sends
                       the whole block to the default (body) slot, hidden while the group is closed.
                     -->
-                    @if (loneAddedChoice(category); as lone) {
+                    @if (loneAddedChoice(category); as added) {
                       <span disclosureActions class="header-state">
                         <generic-badge size="sm" appearance="outline">
                           {{ 'rubricAuthoring.gradingPlan.add.alreadyAdded' | t }}
@@ -266,9 +282,9 @@ const AI_IDEAS: readonly string[] = ['explains', 'classTools', 'comments'];
                         <ng-container
                           [ngTemplateOutlet]="removeButton"
                           [ngTemplateOutletContext]="{
-                            key: 'h:' + lone.criterion.id,
-                            name: category.name,
-                            criterion: lone.criterion,
+                            key: 'h:' + added.criterion.id,
+                            name: added.criterion.name,
+                            criterion: added.criterion,
                           }"
                         />
                       </span>
@@ -281,7 +297,8 @@ const AI_IDEAS: readonly string[] = ['explains', 'classTools', 'comments'];
                         variant="secondary"
                         size="sm"
                         [ariaLabel]="
-                          'rubricAuthoring.gradingPlan.add.addNamed' | t: { name: category.name }
+                          'rubricAuthoring.gradingPlan.add.addNamed'
+                            | t: { name: only.criterion.name }
                         "
                         [attr.data-focus]="'h:' + only.criterion.id + ':add'"
                         [disabled]="full() || only.blocked !== null"
@@ -290,13 +307,15 @@ const AI_IDEAS: readonly string[] = ['explains', 'classTools', 'comments'];
                         {{ 'rubricAuthoring.gradingPlan.add.add' | t }}
                       </generic-button>
                     }
-                    <!-- A lone rubric keeps only its name and description here: its controls are in the header. -->
+                    <!-- A lone rubric keeps only its description here: its name and controls are in the header. -->
                     @let several = category.criteria.length > 1;
                     <ul class="choices">
                       @for (choice of category.criteria; track choice.criterion.id) {
                         <li class="choice">
                           <div class="choice-text">
-                            <strong>{{ choice.criterion.name }}</strong>
+                            @if (!lone) {
+                              <strong>{{ choice.criterion.name }}</strong>
+                            }
                             <span class="hint">
                               {{
                                 choice.blocked === 'notApplicable'
