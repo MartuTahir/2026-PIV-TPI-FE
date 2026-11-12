@@ -183,8 +183,7 @@ describe('ManualCorrectionService.settle (HU34)', () => {
 
     TestBed.inject(ManualCorrectionService).settle('c-1', 80).subscribe();
 
-    const options = postSpy.mock.calls[0][2] as
-      { context: import('@angular/common/http').HttpContext } | undefined;
+    const options = postSpy.mock.calls[0][2] as { context: HttpContext } | undefined;
     expect(options?.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 });
@@ -269,8 +268,7 @@ describe('ManualCorrectionService.acceptSuggestion (HU123)', () => {
 
     service.acceptSuggestion('c-1').subscribe();
 
-    const options = postSpy.mock.calls[0][2] as
-      { context: import('@angular/common/http').HttpContext } | undefined;
+    const options = postSpy.mock.calls[0][2] as { context: HttpContext } | undefined;
     expect(options?.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 });
@@ -325,8 +323,7 @@ describe('ManualCorrectionService.reanalyze', () => {
 
     service.reanalyze('c-1').subscribe();
 
-    const options = postSpy.mock.calls[0][2] as
-      { context: import('@angular/common/http').HttpContext } | undefined;
+    const options = postSpy.mock.calls[0][2] as { context: HttpContext } | undefined;
     expect(options?.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 });

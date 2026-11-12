@@ -58,7 +58,10 @@ export const acceptSuggestionEndpoint = (correctionId: string): string =>
 export const reanalyzeEndpoint = (correctionId: string): string =>
   `${CORRECTIONS_PATH}/${correctionId}/reanalyze`;
 
-/** The longest context for the AI the service keeps, after trimming. */
+/**
+ * The longest context for the AI the screen accepts: the limit of its field. The backend rejects a
+ * longer one; this service only trims it.
+ */
 export const MAX_REANALYSIS_CONTEXT_LENGTH = 1000;
 
 /**

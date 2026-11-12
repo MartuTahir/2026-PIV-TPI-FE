@@ -1839,6 +1839,47 @@ describe('ManualCorrectionPageComponent', () => {
       expect(text(fixture)).toContain('Pedir nuevo análisis');
     });
 
+    it('drops the context written when the panel is cancelled: leaving asks nothing', () => {
+      pendingValue.set([answer({ suggestion: suggestion(), reanalysis: offered() })]);
+
+      const fixture = render('content-1');
+      const page = fixture.componentInstance as ManualCorrectionPageComponent & {
+        canLeave(): boolean | Promise<boolean>;
+      };
+      click(fixture, 'Pedir nuevo análisis');
+      contextField(fixture)?.value.set('Pedía dos ejemplos.');
+      fixture.detectChanges();
+      expect(page.canLeave()).not.toBe(true);
+
+      click(fixture, 'Cancelar');
+      expect(page.canLeave()).toBe(true);
+
+      click(fixture, 'Pedir nuevo análisis');
+      expect(contextField(fixture)?.value()).toBe('');
+    });
+
+    it('closes the panel and drops its context when a read says it is no longer available', () => {
+      pendingValue.set([answer({ suggestion: suggestion(), reanalysis: offered() })]);
+
+      const fixture = render('content-1');
+      click(fixture, 'Pedir nuevo análisis');
+      contextField(fixture)?.value.set('Pedía dos ejemplos.');
+      fixture.detectChanges();
+
+      pendingValue.set([answer({ suggestion: suggestion(), reanalysis: registered })]);
+      fixture.detectChanges();
+      expect(contextField(fixture)).toBeUndefined();
+
+      pendingValue.set([
+        answer({ suggestion: suggestion(), reanalysis: offered({ status: 'FAILED', count: 1 }) }),
+      ]);
+      fixture.detectChanges();
+      expect(contextField(fixture)).toBeUndefined();
+      expect(text(fixture)).toContain('Pedir nuevo análisis');
+      click(fixture, 'Pedir nuevo análisis');
+      expect(contextField(fixture)?.value()).toBe('');
+    });
+
     it('shows a running analysis from the queue with the accept action disabled', () => {
       pendingValue.set([answer({ suggestion: suggestion(), reanalysis: registered })]);
 

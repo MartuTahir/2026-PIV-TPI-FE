@@ -84,6 +84,7 @@ import { errorCodeMessage, errorStatus } from '../../../../../core/http';
 import { MiniProfileService, sameIds } from '../../../../../core/services/mini-profile.service';
 import { IntegrityFlagsBadgeComponent } from '../../ui/integrity-flags-badge.component';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { StickyFitDirective } from '../../../../../core/ui/sticky-fit/sticky-fit.directive';
 import { RegionalFormatService } from '../../../../../core/format';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
@@ -108,6 +109,18 @@ export const REANALYSIS_POLL_MS = 5_000;
 
 /** How long the queue is read that often: past it, the refresh button is left to the professor. */
 export const REANALYSIS_POLL_LIMIT_MS = 180_000;
+
+/**
+ * Whether a read of the queue says a new analysis of the answer is no longer accepted (another one
+ * started, or the limit was reached). An answer the read does not bring is left as it was.
+ * @param items the answers the queue read brought
+ * @param correctionId the answer
+ * @returns true when the answer came and its new analysis is not available
+ */
+const reanalysisClosed = (items: readonly PendingCorrection[], correctionId: string): boolean => {
+  const item = items.find(each => each.correctionId === correctionId);
+  return item !== undefined && item.reanalysis?.available !== true;
+};
 
 /** The answers to one question of a challenge, with the question's own data shown once. */
 /**
@@ -181,6 +194,7 @@ interface GroupDeadline {
     StatementTextPipe,
     StatementViewComponent,
     OverlayFocusDirective,
+    StickyFitDirective,
     RouterLink,
     GenericAvatar,
     GenericBadge,
@@ -711,7 +725,7 @@ interface GroupDeadline {
                       </div>
 
                       <!-- The grade card: the grade first, then the feedback, and the rubric closing it. -->
-                      <div class="correction-editor" data-grading-panel>
+                      <div class="correction-editor" data-grading-panel appStickyFit>
                         <generic-card padding="md" outlineColor="success">
                           <div class="grade-card-body">
                             @if (answer.graded?.challengeGraded) {
@@ -1367,11 +1381,11 @@ interface GroupDeadline {
 
       /*
        * The grade stays in view while a long answer scrolls. No inner scroll: a card taller than the
-       * screen scrolls with the page, so its button is never hidden inside a box.
+       * screen scrolls with the page until its end (the save button) shows, and sticks there.
        */
       .correction-editor {
         position: sticky;
-        top: var(--rail-top);
+        top: min(var(--rail-top), calc(100dvh - var(--sticky-height, 0px) - var(--space-4)));
         min-width: 0;
         padding: var(--space-1);
       }
@@ -2199,11 +2213,32 @@ export class ManualCorrectionPageComponent {
     () => this.submitting() !== null || this.reanalysisSending() !== null,
   );
 
-  /** The answer whose context for the AI is open, if any: one at a time. */
-  protected readonly reanalysisOpen = signal<string | null>(null);
+  /**
+   * The answer whose context for the AI is open, if any: one at a time. Closed when a read of the
+   * queue says that answer no longer takes a new analysis, so it never comes back by itself.
+   */
+  protected readonly reanalysisOpen = linkedSignal<readonly PendingCorrection[], string | null>({
+    source: () => this.items(),
+    computation: (items, previous) => {
+      const open = previous?.value ?? null;
+      return open !== null && reanalysisClosed(items, open) ? null : open;
+    },
+  });
 
-  /** What the professor wrote for the AI, by answer; kept while the queue is read again. */
-  protected readonly reanalysisContexts = signal<Record<string, string>>({});
+  /**
+   * What the professor wrote for the AI, by answer; kept while the queue is read again, and dropped
+   * when the read says that answer no longer takes a new analysis.
+   */
+  protected readonly reanalysisContexts = linkedSignal<
+    readonly PendingCorrection[],
+    Readonly<Record<string, string>>
+  >({
+    source: () => this.items(),
+    computation: (items, previous) =>
+      Object.fromEntries(
+        Object.entries(previous?.value ?? {}).filter(([id]) => !reanalysisClosed(items, id)),
+      ),
+  });
 
   /** Why the last request for a new analysis of each answer failed. */
   protected readonly reanalysisErrors = signal<Record<string, string>>({});
@@ -2280,13 +2315,17 @@ export class ManualCorrectionPageComponent {
   }
 
   /**
-   * Opens or closes the context for the AI of an answer; opening closes any other one.
+   * Opens or closes the context for the AI of an answer; opening closes any other one. Closing it
+   * (Cancel) drops what was written: the professor gave up on that request.
    * @param correctionId the answer
    * @param open whether to open it
    */
   protected toggleReanalysis(correctionId: string, open: boolean): void {
     this.setReanalysisError(correctionId, null);
     this.reanalysisOpen.set(open ? correctionId : null);
+    if (!open) {
+      this.reanalysisContexts.update(({ [correctionId]: _dropped, ...rest }) => rest);
+    }
   }
 
   /**
