@@ -29471,7 +29471,7 @@
     },
     "compositionWarnings": {
       "title": "Hay componentes que no puntúan",
-      "componentNotScored": "El componente “{{ component }}” está seleccionado para evaluación pero no tiene tests ocultos (solo visibles o ninguno), así que no puntúa. Podés guardar igual.",
+      "componentNotScored": "El componente “{{ component }}” está seleccionado para evaluación, pero no tiene asignada ninguna suite de tests/grading.yml, así que todavía no puntúa. Asígnale una suite (o edita tests/grading.yml) para que puntúe. Puedes guardar igual.",
       "unknownComponent": "un componente seleccionado"
     },
     "validatingSave": "Validando y guardando…",

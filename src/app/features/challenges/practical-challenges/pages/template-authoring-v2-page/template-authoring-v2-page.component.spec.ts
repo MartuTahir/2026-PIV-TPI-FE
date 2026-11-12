@@ -7177,7 +7177,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
   });
 
   describe('publish warnings', () => {
-    it('tells which selected component has no hidden test and does not score, without blocking the save', () => {
+    it('tells which selected component has no grading.yml suite assigned and does not score, without blocking the save', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       vi.spyOn(fixture.componentInstance.componentAdd, 'warnings').mockReturnValue([
         { code: 'COMPONENT_NOT_SCORED', componentId: 'web' },
@@ -7191,6 +7191,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
       );
       expect(callout?.textContent).toContain('web');
       expect(callout?.textContent).toContain('no puntúa');
+      expect(callout?.textContent).toContain('ninguna suite de tests/grading.yml');
+      expect(callout?.textContent).not.toContain('tests ocultos');
       expect(fixture.componentInstance.saveBlocked()).toBe(false);
     });
   });

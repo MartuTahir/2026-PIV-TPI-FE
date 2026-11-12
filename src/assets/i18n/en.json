@@ -29471,7 +29471,7 @@
     },
     "compositionWarnings": {
       "title": "Some components do not score",
-      "componentNotScored": "Component “{{ component }}” is selected for evaluation but has no hidden tests (only visible ones, or none), so it does not score. You can still save.",
+      "componentNotScored": "Component “{{ component }}” is selected for evaluation, but no suite in tests/grading.yml is assigned to it, so it does not score yet. Assign it a suite (or edit tests/grading.yml) so it scores. You can still save.",
       "unknownComponent": "a selected component"
     },
     "validatingSave": "Validating and saving…",
