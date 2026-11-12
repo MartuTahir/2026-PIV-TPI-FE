@@ -244,9 +244,6 @@
             <li>{{ dependent.name }}</li>
           }
         </ul>
-        @if (removalNotice()) {
-          <generic-callout tone="warning">{{ removalNotice() }}</generic-callout>
-        }
         <p class="remove-confirm-lead">{{ 'courseMap.deleteDependentsAnywayNote' | t }}</p>
         @if (shouldDeleteAttachedResource(row)) {
           <p class="remove-confirm-lead">

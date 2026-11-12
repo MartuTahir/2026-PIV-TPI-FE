@@ -185,7 +185,7 @@ describe('CohortSettingsFormComponent', () => {
     expect(emitted).toEqual([]);
   });
 
-  it('shows the display-name error when the value reaches 50 characters', () => {
+  it('allows the display name to reach its 50-character limit without an error', () => {
     render();
     const general = (fixture.nativeElement as HTMLElement).querySelector(
       '[data-section="general"]',
@@ -199,30 +199,24 @@ describe('CohortSettingsFormComponent', () => {
     expect(input.maxLength).toBe(50);
     expect(input.placeholder).toBe('Ej. PROGRAMACION');
     expect(count).toContain('50/50');
-    expect(general.querySelector('generic-input .tpi-err')?.textContent).toContain(
-      'Usá como máximo 50 caracteres.',
-    );
+    expect(general.querySelector('generic-input .tpi-err')).toBeNull();
   });
 
-  it('shows errors when the descriptions reach their character limits', () => {
+  it('allows descriptions to reach their character limits without errors', () => {
     render();
     component.shortDescription.set('x'.repeat(150));
     component.longDescription.set('x'.repeat(1500));
     fixture.detectChanges();
 
     const textareas = (fixture.nativeElement as HTMLElement).querySelectorAll('generic-textarea');
-    expect(textareas[0]?.querySelector('.tpi-err')?.textContent).toContain(
-      'Usá como máximo 150 caracteres.',
-    );
-    expect(textareas[1]?.querySelector('.tpi-err')?.textContent).toContain(
-      'Usá como máximo 1500 caracteres.',
-    );
+    expect(textareas[0]?.querySelector('.tpi-err')).toBeNull();
+    expect(textareas[1]?.querySelector('.tpi-err')).toBeNull();
 
     expect(component.shortDescription().length).toBe(150);
     expect(component.longDescription().length).toBe(1500);
   });
 
-  it('shows a tags error when the value reaches its visible maximum', () => {
+  it('allows tags to reach their 100-character maximum without an error', () => {
     render();
     component.tags.set(`${'x'.repeat(50)}, ${'y'.repeat(48)}`);
     fixture.detectChanges();
@@ -233,9 +227,8 @@ describe('CohortSettingsFormComponent', () => {
     expect(inputs[1]?.maxLength).toBe(100);
     expect(component.tagsError()).toBe('');
     expect(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('generic-input .tpi-err')[1]
-        ?.textContent,
-    ).toContain('Usá como máximo 100 caracteres.');
+      (fixture.nativeElement as HTMLElement).querySelectorAll('generic-input .tpi-err').length,
+    ).toBe(0);
   });
 
   it('never emits while read-only or saving', () => {

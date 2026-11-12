@@ -103,7 +103,7 @@ export function streakSettingsErrors(draft: StreakSettingsDraft): Record<string,
       const normalized = raw.trim();
       const number = Number(normalized);
       const minimum = streakFieldMinimum(field);
-      const maximum = streakFieldMaximum(field);
+      const maximum = draft.groups[group].enabled ? streakFieldMaximum(field) : undefined;
       if (
         !/^\d+$/.test(normalized) ||
         !Number.isSafeInteger(number) ||
@@ -189,13 +189,12 @@ export function courseStreakBlocks(
     const daily = progress.daily;
     blocks.push({
       kind: 'daily',
-      count: Math.min(daily.days, MAX_STREAK_LENGTH),
-      target: Math.min(daily.minDays, MAX_STREAK_LENGTH),
+      count: daily.days,
+      target: daily.minDays,
       claimedToday: daily.claimedToday,
       dayRule: daily.dayRule,
       boostPercent: daily.boostPercent,
-      nextBoostAt:
-        daily.nextBoostAtDays > 0 ? Math.min(daily.nextBoostAtDays, MAX_STREAK_LENGTH) : null,
+      nextBoostAt: daily.nextBoostAtDays > 0 ? daily.nextBoostAtDays : null,
       bonusXp: daily.bonusXp,
       bonusCoins: daily.bonusCoins,
     });
@@ -204,15 +203,12 @@ export function courseStreakBlocks(
     const challenges = progress.challenges;
     blocks.push({
       kind: 'challenges',
-      count: Math.min(challenges.count, MAX_STREAK_LENGTH),
-      target: Math.min(challenges.minChallenges, MAX_STREAK_LENGTH),
+      count: challenges.count,
+      target: challenges.minChallenges,
       claimedToday: null,
       dayRule: null,
       boostPercent: challenges.boostPercent,
-      nextBoostAt:
-        challenges.nextBoostAtCount > 0
-          ? Math.min(challenges.nextBoostAtCount, MAX_STREAK_LENGTH)
-          : null,
+      nextBoostAt: challenges.nextBoostAtCount > 0 ? challenges.nextBoostAtCount : null,
       bonusXp: challenges.bonusXp,
       bonusCoins: challenges.bonusCoins,
     });

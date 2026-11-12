@@ -181,9 +181,7 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
                   [label]="'courses.settingsForm.displayName' | t"
                   [placeholder]="'courses.settingsForm.displayNamePlaceholder' | t"
                   [maxlength]="displayNameMaxLength"
-                  [error]="
-                    displayNameError() || limitReachedMessage(displayName(), displayNameMaxLength)
-                  "
+                  [error]="displayNameError()"
                   [disabled]="locked()"
                   [(value)]="displayName"
                 />
@@ -229,10 +227,7 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
                 [label]="'courses.settingsForm.shortDescription' | t"
                 [placeholder]="'courses.settingsForm.shortDescriptionPlaceholder' | t"
                 [maxLength]="shortDescriptionMaxLength"
-                [error]="
-                  shortDescriptionError() ||
-                  limitReachedMessage(shortDescription(), shortDescriptionMaxLength)
-                "
+                [error]="shortDescriptionError()"
                 [showCount]="true"
                 [rows]="2"
                 [disabled]="locked()"
@@ -243,10 +238,7 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
                 [label]="'courses.settingsForm.longDescription' | t"
                 [placeholder]="'courses.settingsForm.longDescriptionPlaceholder' | t"
                 [maxLength]="longDescriptionMaxLength"
-                [error]="
-                  longDescriptionError() ||
-                  limitReachedMessage(longDescription(), longDescriptionMaxLength)
-                "
+                [error]="longDescriptionError()"
                 [showCount]="true"
                 [rows]="3"
                 [disabled]="locked()"
@@ -260,7 +252,7 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
                 [placeholder]="'courses.settingsForm.tagsPlaceholder' | t"
                 [maxlength]="tagsMaxLength"
                 [hint]="tagsHint()"
-                [error]="tagsError() || limitReachedMessage(tags(), tagsMaxLength)"
+                [error]="tagsError()"
                 [disabled]="locked()"
                 [(value)]="tags"
               />
@@ -778,13 +770,6 @@ export class CohortSettingsFormComponent {
     this.i18n.lang();
     return validateCohortTags(this.tags(), (k, p) => this.i18n.t(k, p));
   });
-
-  /** Warns at the visible maximum while keeping each field's native character limit. */
-  limitReachedMessage(value: string, max: number): string {
-    if (value.length <= max) return '';
-    this.i18n.lang();
-    return this.i18n.t('courses.settingsForm.errors.maxLength', { max });
-  }
 
   readonly enrollmentDatesError = computed(() => {
     this.i18n.lang();

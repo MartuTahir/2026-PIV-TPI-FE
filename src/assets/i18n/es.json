@@ -686,7 +686,7 @@
       "bad-request": "No pudimos procesar la solicitud. Revisá los datos e intentá de nuevo."
     },
     "navigationFailed": "No pudimos redirigirte a la página solicitada. Probá de nuevo.",
-    "teachingOptionsPartial": "No se pudieron cargar todas tus comisiones. Es posible que la lista esté incompleta.",
+    "teachingOptionsPartial": "No se pudieron cargar todas tus asignaciones docentes. Es posible que la lista esté incompleta.",
     "validation": {
       "retry": "Revisá los datos ingresados y volvé a intentar.",
       "byCode": {
@@ -7416,7 +7416,7 @@
         "auctionsTitle": "No hay subastas abiertas en este curso.",
         "auctionsDescription": "Cuando tu profesor abra una, vas a poder ofertar tus monedas acá.",
         "goalsTitle": "Todavía no hay metas colaborativas.",
-        "goalsDescription": "Son objetivos que el curso completo en equipo, juntando monedas entre todos.",
+        "goalsDescription": "Son objetivos que la cohorte alcanza en equipo, juntando monedas entre todos.",
         "defaultTitle": "Próximamente en este curso",
         "defaultDescription": "Esta sección de la tienda todavía no está disponible."
       },
@@ -11713,10 +11713,10 @@
         "riskLegend": "Filtrar por nivel de riesgo",
         "riskHint": "Sin selección se incluyen todos los niveles.",
         "surveyMetricsHint": "Las métricas de encuesta se calculan por curso, con su encuesta ya cerrada. El período del reporte no se aplica a ellas.",
-        "outcomeMetricsHint": "Promoción y abandono se calculan por curso, con su cohorte ya archivada. El período del reporte no se aplica a ellas.",
+        "outcomeMetricsHint": "Promoción y abandono se calculan por curso, una vez archivada la cohorte correspondiente. El período del reporte no se aplica a estas métricas.",
         "courseRequiredHint": "Con tu rol los reportes se generan de a un curso: ver todos los cursos juntos es solo para administradores.",
         "assignmentMetricsHint": "Las entregas tardías se calculan por curso con lo que informa Prácticos y se actualizan cada pocos minutos. El período del reporte no se aplica a ellas.",
-        "cohortGroupByHint": "Con métricas de encuesta, de promoción y abandono o de entregas tardías solo se puede agrupar por curso: cada una se calcula sobre el curso de un curso.",
+        "cohortGroupByHint": "Con métricas de encuesta, promoción, abandono o entregas tardías, solo se puede agrupar por curso: cada una se calcula para la cohorte correspondiente.",
         "cohortRiskHint": "Las métricas de encuesta, de promoción y abandono y de entregas tardías no se pueden filtrar por nivel de riesgo, para que no se crucen con subgrupos de alumnos.",
         "errorsTitle": "Revisá la definición del reporte",
         "summary": "Resumen:",
@@ -20227,7 +20227,7 @@
       "title": "Recursos de la sección",
       "subtitle": "Publicá archivos, enlaces o videos externos para los estudiantes.",
       "errorTitle": "No se pudo completar la operación",
-      "titleTooLong": "El nombre alcanzó el límite de {{ max }} caracteres.",
+      "titleTooLong": "El título no puede superar los {{ max }} caracteres.",
       "publishing": "Publicando recurso",
       "uploadingHint": "Estamos subiendo y confirmando el recurso. No cierres esta página.",
       "addTitle": "Agregar un recurso",
@@ -25790,7 +25790,6 @@
     "deleteBlockedBody": "Dejaría sin camino desde el inicio a: {{ names }}. Conectá ese contenido con el resto del recorrido y volvé a intentar.",
     "deleteDependentsTitle": "«{{ name }}» es prerrequisito de otros nodos o unidades",
     "deleteDependentsLead": "Estos nodos o unidades lo piden para abrirse:",
-    "deleteNoDependents": "Ya no hay nodos o unidades que dependan de este. Cerrá este aviso e intentá eliminarlo de nuevo.",
     "deleteDependentsAnywayNote": "Podés editar sus reglas primero: te llevamos a cada una y después volvés acá. O borrarlo igual: se quita de los prerrequisitos simples de esos nodos; si alguno lo usa dentro de una regla de nodo o unidad, ahí no se quita.",
     "deleteAnyway": "Borrar igual",
     "editDependents": "Editar dependientes",
@@ -32595,7 +32594,7 @@
       "toast": "Pregunta marcada como duplicada.",
       "errors": {
         "conflict": "Esa pregunta ya está oculta o marcada como duplicada. Se actualizó para que veas cómo quedó.",
-        "invalid": "La pregunta original no sirve: tiene que ser otra pregunta de la misma curso, visible y que no sea duplicada. Elegí otra.",
+        "invalid": "La pregunta original no sirve: tiene que ser otra pregunta del mismo curso, visible y que no sea una duplicada. Elegí otra.",
         "forbidden": "No tenés permiso para marcar duplicadas en este curso.",
         "readOnly": "La comunidad está archivada: no se puede moderar.",
         "notFound": "Esa pregunta o su original no están disponibles.",

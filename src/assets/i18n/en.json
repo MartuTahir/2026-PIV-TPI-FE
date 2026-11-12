@@ -686,7 +686,7 @@
       "bad-request": "We could not process the request. Check the data and try again."
     },
     "navigationFailed": "Could not navigate to the requested page. Try again.",
-    "teachingOptionsPartial": "Could not load all of your course courses. The list may be incomplete.",
+    "teachingOptionsPartial": "Could not load all of your teaching assignments. The list may be incomplete.",
     "validation": {
       "retry": "Check the data you entered and try again.",
       "byCode": {
@@ -1629,7 +1629,7 @@
       "bugFixingHint": "The starter code must carry the bug: when you save the content, the platform runs the hidden tests against that code, and the ones that fail are what the student must fix.",
       "refactoringHint": "The starter code must work: when you save the content, the platform runs the hidden tests against that code, freezes its metrics and the student must improve maintainability without changing behavior.",
       "sqlHint": "It is solved in the browser: the server runs and grades the student script against the data you load. You load it on the next screen.",
-      "contextUnavailable": "We could not verify this course's course. Retry the lookup or return to the course; no other course will be assigned automatically.",
+      "contextUnavailable": "We could not verify this course's cohort. Retry the lookup or return to the course; no other cohort will be assigned automatically.",
       "prepareFailed": "The challenge was created, but we could not prepare its content. Use Continue to content to retry without creating another challenge.",
       "openFailed": "The challenge was created, but we could not open its content. Use Continue to content to retry.",
       "chooseCohort": "Choose the course to attach the practical challenge to."
@@ -7416,7 +7416,7 @@
         "auctionsTitle": "There are no open auctions in this course.",
         "auctionsDescription": "When your teacher opens one, you will be able to bid your coins here.",
         "goalsTitle": "There are no collaborative goals yet.",
-        "goalsDescription": "They are goals the whole course completes as a team, pooling coins together.",
+        "goalsDescription": "They are goals the cohort reaches together by pooling their coins.",
         "defaultTitle": "Coming soon to this course",
         "defaultDescription": "This section of the shop is not available yet."
       },
@@ -11713,10 +11713,10 @@
         "riskLegend": "Filter by risk level",
         "riskHint": "With no selection, every level is included.",
         "surveyMetricsHint": "Survey metrics are calculated per course, once its survey is closed. The report period does not apply to them.",
-        "outcomeMetricsHint": "Promotion and dropout are calculated per course, once its cohort is archived. The report period does not apply to them.",
+        "outcomeMetricsHint": "Promotion and dropout are calculated per course, once its cohort is archived. The reporting period does not apply to these metrics.",
         "courseRequiredHint": "With your role, reports are generated one course at a time: viewing all courses together is for administrators only.",
         "assignmentMetricsHint": "Late submissions are calculated per course from what Practicals reports and refreshed every few minutes. The report period does not apply to them.",
-        "cohortGroupByHint": "With survey, promotion, dropout or late submissions metrics you can only group by course: each one is calculated on the course of a course.",
+        "cohortGroupByHint": "With survey, promotion, dropout or late-submission metrics, you can only group by course: each one is calculated for the corresponding cohort.",
         "cohortRiskHint": "Survey, promotion, dropout and late submissions metrics cannot be filtered by risk level, so they are never crossed with subgroups of students.",
         "errorsTitle": "Review the report definition",
         "summary": "Summary:",
@@ -20227,7 +20227,7 @@
       "title": "Section resources",
       "subtitle": "Publish files, links or external videos for students.",
       "errorTitle": "Couldn't complete the operation",
-      "titleTooLong": "The name has reached the limit of {{ max }} characters.",
+      "titleTooLong": "The title cannot exceed {{ max }} characters.",
       "publishing": "Publishing resource",
       "uploadingHint": "We're uploading and confirming the resource. Don't close this page.",
       "addTitle": "Add a resource",
@@ -25790,7 +25790,6 @@
     "deleteBlockedBody": "It would leave these without a path from the start: {{ names }}. Connect that content to the rest of the path and try again.",
     "deleteDependentsTitle": "«{{ name }}» is a prerequisite of other nodes or units",
     "deleteDependentsLead": "These nodes or units need it to open:",
-    "deleteNoDependents": "No nodes or units depend on this anymore. Close this notice and try deleting it again.",
     "deleteDependentsAnywayNote": "You can edit their rules first: we take you to each one and then back here. Or remove it anyway: it leaves the plain prerequisites of those nodes; if one uses it inside a node or unit rule, it is not removed from there.",
     "deleteAnyway": "Remove anyway",
     "editDependents": "Edit dependents",

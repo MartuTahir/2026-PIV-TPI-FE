@@ -1,7 +1,6 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, inject, input } from '@angular/core';
 import { GenericStreakFlame } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { MAX_STREAK_LENGTH } from '../../../courses/data-access/course-streaks.view';
 
 /**
  * Streak HUD: current streak via the institutional `generic-streak-flame`
@@ -23,13 +22,13 @@ import { MAX_STREAK_LENGTH } from '../../../courses/data-access/course-streaks.v
   template: `
     <span class="streak">
       <generic-streak-flame
-        [days]="cappedCurrent()"
-        [active]="cappedCurrent() > 0"
+        [days]="current()"
+        [active]="current() > 0"
         [activeLabel]="activeFlameLabel"
         [lostLabel]="'roadmapShell.streakLost' | t"
       />
-      @if (cappedMax() > 0) {
-        <span class="streak-max tabular">{{ cappedMax() }}</span>
+      @if (max() > 0) {
+        <span class="streak-max tabular">{{ max() }}</span>
       }
     </span>
   `,
@@ -37,8 +36,6 @@ import { MAX_STREAK_LENGTH } from '../../../courses/data-access/course-streaks.v
 export class StreakComponent {
   readonly current = input(0);
   readonly max = input(0);
-  readonly cappedCurrent = computed(() => Math.min(this.current(), MAX_STREAK_LENGTH));
-  readonly cappedMax = computed(() => Math.min(this.max(), MAX_STREAK_LENGTH));
 
   private readonly i18n = inject(I18nPort);
 
@@ -51,7 +48,7 @@ export class StreakComponent {
   protected readonly activeFlameLabel = (days: number): string => {
     this.i18n.lang();
     const current = this.i18n.t('roadmapShell.streak', { n: days });
-    const best = this.i18n.t('roadmapShell.streakBest', { n: this.cappedMax() });
+    const best = this.i18n.t('roadmapShell.streakBest', { n: this.max() });
     return `${current}. ${best}`;
   };
 }
