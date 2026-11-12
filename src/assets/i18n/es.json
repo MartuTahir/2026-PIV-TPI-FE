@@ -3407,15 +3407,20 @@
           "noText": "El texto de este fragmento no está disponible.",
           "lines": "{{ file }}, líneas {{ from }} a {{ to }}",
           "otherStudent": "Otro alumno del curso",
-          "matched": "Lo que coincide para el comparador (nombres, textos y números cuentan igual):"
+          "matched": "Lo que coincide para el comparador (en el código, nombres, textos y números cuentan igual; en HTML y CSS, solo el texto exacto):",
+          "level": {
+            "MEDIUM": "Vale la pena mirar",
+            "HIGH": "Abrir primero"
+          }
         },
         "how": {
           "title": "Qué compara realmente",
-          "normalized": "Antes de comparar, el código se normaliza: los nombres de variables, los textos y los números cuentan como iguales, y se ignoran los comentarios y el formato.",
-          "structure": "Lo que queda es la estructura: palabras clave y símbolos, como llaves, dos puntos y punto y coma. Por eso dos bloques pueden marcarse parecidos aunque el texto sea distinto, por ejemplo dos listas de variables CSS.",
-          "starter": "Se descarta lo que ya venía en el código inicial del desafío, porque todos lo recibieron.",
-          "score": "El porcentaje es la proporción de huellas de esa estructura que las dos entregas comparten (coeficiente de Dice). Cada fragmento es una zona donde coinciden.",
-          "limit": "Las zonas de HTML y CSS suelen coincidir por su forma y no por copia: lee el fragmento antes de darle peso. No prueba quién copió de quién."
+          "normalized": "Antes de comparar, el código se normaliza: los nombres de variables, los textos y los números cuentan como iguales, y se ignoran los comentarios, el formato y los imports. En HTML y CSS no se normaliza: ahí solo cuenta el texto exacto.",
+          "structure": "Solo cuentan los tramos largos que coinciden en el mismo orden, de unas tres líneas o más. Las coincidencias cortas aparecen entre cualquier par de soluciones del mismo ejercicio y no se cuentan.",
+          "starter": "Se descarta lo que ya venía en el código inicial que recibió el alumno y los archivos que escribe una herramienta, como los tests de ejemplo de un generador o las migraciones.",
+          "common": "También se ignora lo que escribió buena parte del curso: si muchos alumnos tienen el mismo tramo, es lo que pide el ejercicio y no una copia.",
+          "score": "El porcentaje es la parte del código propio de la entrega más chica que aparece en la otra. Desde 50 % vale la pena mirar y desde 80 % conviene abrirla primero. Cada fragmento es una zona donde coinciden.",
+          "limit": "No prueba quién copió de quién: las dos entregas pueden venir de una fuente común, como un ejemplo de la cátedra. Leé los fragmentos antes de darle peso."
         }
       },
       "provenance": {
