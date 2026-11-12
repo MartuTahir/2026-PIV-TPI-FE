@@ -82,7 +82,14 @@ describe('CasesEditorComponent', () => {
     expect(rows[0]).toContain('Sin nivel');
     expect(rows[0]).toContain('Faltan 2');
     expect(host().textContent).toContain('Elegí qué nivel es este caso');
+    expect(host().querySelector('generic-select')?.textContent).toContain('Elegí el nivel');
+  });
+
+  it('shows the level placeholder only while the case has no level', () => {
     expect(host().querySelector('generic-select')?.textContent).not.toContain('Elegí el nivel');
+    fixture.componentRef.setInput('cases', [{ ...cases[0], hint: null }, cases[1]]);
+    fixture.detectChanges();
+    expect(host().querySelector('generic-select')?.textContent).toContain('Elegí el nivel');
   });
 
   it('opens a case from the grid and from the list', () => {

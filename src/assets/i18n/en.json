@@ -38392,6 +38392,7 @@
       "caseColumn": "Case",
       "caseNumber": "Case {{ n }}",
       "levelLabel": "Case level",
+      "levelPlaceholder": "Choose the level",
       "levelNone": "No level",
       "levelMissing": "Choose which level this case is: low, medium or high.",
       "missing": "missing",
