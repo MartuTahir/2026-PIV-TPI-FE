@@ -258,8 +258,10 @@
   font-weight: 500;
 }
 
-/* The opened detail takes the colour of its minimum: green when it met it, red when it did not. */
-/* The explanation first, the figures right below it as a compact box: no empty column beside short text. */
+/*
+ * The opened detail takes the colour of its minimum: green when it met it, red when it did not.
+ * The explanation comes first and the figures right below it as a compact box: no empty column.
+ */
 .eval-detail {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
