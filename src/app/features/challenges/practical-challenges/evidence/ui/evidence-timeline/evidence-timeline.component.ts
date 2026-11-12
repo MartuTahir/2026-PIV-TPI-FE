@@ -43,6 +43,7 @@ import {
   EvidenceTrailCategory,
   evidenceEventGroup,
   evidenceEventText,
+  evidenceCredentialScopeText,
   evidencePreviewDetailText,
   evidenceTrailCategory,
   evidenceValueText,
@@ -56,6 +57,7 @@ import {
   EvidenceGap,
   EvidenceSession,
   TimelineItem,
+  TimelinePreview,
 } from '../../evidence-panel.models';
 import {
   formatEvidenceTick,
@@ -2165,7 +2167,20 @@ export class EvidenceTimelineComponent {
     if (preview.applied === true) {
       parts.push(this.i18n.t('evidencePanel.timeline.preview.applied'));
     }
+    parts.push(...this.aiOrigin(preview));
     return parts.join(' · ');
+  }
+
+  /**
+   * Provider, model and credential of an AI answer, when the preview carries them.
+   * @param preview the bounded identity of the fact
+   * @returns the localized parts, none when the fact is not an AI answer
+   */
+  private aiOrigin(preview: TimelinePreview): string[] {
+    const credential = preview.credentialScope
+      ? evidenceCredentialScopeText(this.i18n, preview.credentialScope)
+      : null;
+    return [preview.provider, preview.model, credential].filter((part): part is string => !!part);
   }
 
   /**

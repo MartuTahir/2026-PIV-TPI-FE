@@ -24,6 +24,7 @@ import {
   type ConsoleLogEntryDetail,
 } from '../../evidence-event-detail.state';
 import {
+  evidenceCredentialScopeText,
   evidenceEventText,
   evidenceEventSummary,
   evidenceText,
@@ -100,7 +101,9 @@ const FIELD_LABEL_KEYS: Readonly<Record<string, string>> = {
   conversationId: 'families.ai.response.conversationId',
   latencyMs: 'families.ai.response.latencyMs',
   llmInteractionId: 'families.ai.response.llmInteractionId',
+  provider: 'families.ai.response.provider',
   model: 'families.ai.response.model',
+  credentialScope: 'families.ai.response.credential',
   tokens: 'families.ai.response.tokens',
   guardAction: 'families.ai.response.guardAction',
   payload: 'families.fields.payload',
@@ -435,10 +438,22 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                       <dd>{{ durationLabel(d.latencyMs) }}</dd>
                     </div>
                   }
+                  @if (d.provider) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('provider') }}</dt>
+                      <dd>{{ d.provider }}</dd>
+                    </div>
+                  }
                   @if (d.model) {
                     <div class="detail__field">
                       <dt>{{ fieldLabel('model') }}</dt>
                       <dd>{{ d.model }}</dd>
+                    </div>
+                  }
+                  @if (credentialLabel(d.credentialScope); as credential) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('credentialScope') }}</dt>
+                      <dd>{{ credential }}</dd>
                     </div>
                   }
                   @if (d.tokens !== undefined) {
@@ -1154,6 +1169,15 @@ export class EvidenceEventDetailComponent {
     return suffix
       ? evidenceText(this.i18n, `evidencePanel.detail.values.${group}.${suffix}`)
       : evidenceText(this.i18n, 'evidencePanel.catalog.unknown.name');
+  }
+
+  /**
+   * Whose key answered an AI request, in words; `null` when the payload has no scope or an unknown one.
+   * @param scope the recorded scope (STUDENT, COURSE or SYSTEM)
+   * @returns the text to show, or `null` to show nothing
+   */
+  credentialLabel(scope: string | undefined): string | null {
+    return scope ? evidenceCredentialScopeText(this.i18n, scope) : null;
   }
 
   /**

@@ -196,7 +196,10 @@ export interface AiResponseEventDetail {
   readonly conversationId?: string;
   readonly latencyMs?: number;
   readonly llmInteractionId?: string;
+  readonly provider?: string;
   readonly model?: string;
+  /** Whose key answered: STUDENT, COURSE or SYSTEM. */
+  readonly credentialScope?: string;
   readonly tokens?: number;
   readonly guardAction?: string;
 }
@@ -516,7 +519,9 @@ export const toEventDetail = (type: string, payload: unknown): EventDetail => {
         conversationId: asString(record['conversationId']),
         latencyMs: asNumber(record['latencyMs']),
         llmInteractionId: asString(record['llmInteractionId']),
+        provider: asString(record['provider']),
         model: asString(record['model']),
+        credentialScope: asString(record['credentialScope']),
         tokens: asNumber(record['tokens']),
         guardAction: asString(record['guardAction']),
       };

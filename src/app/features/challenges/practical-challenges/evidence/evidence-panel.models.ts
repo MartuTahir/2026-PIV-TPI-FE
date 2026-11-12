@@ -155,6 +155,10 @@ export interface TimelinePreview {
   readonly characters: number | null;
   readonly bytes: number | null;
   readonly applied: boolean | null;
+  /** AI answers only: the provider, the model and whose key (STUDENT, COURSE or SYSTEM) answered. */
+  readonly provider?: string | null;
+  readonly model?: string | null;
+  readonly credentialScope?: string | null;
 }
 
 /** A page of the timeline. */

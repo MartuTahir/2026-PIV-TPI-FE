@@ -126,6 +126,28 @@ describe('EvidenceTimelineComponent', () => {
     );
   });
 
+  it('names the provider, the model and the credential of an AI answer in its row', async () => {
+    render([
+      item({
+        type: 'AI_RESPONSE',
+        preview: { ...preview, provider: 'gemini', model: 'gem-y', credentialScope: 'STUDENT' },
+      }),
+    ]);
+    await renderRows();
+
+    const qualifier = (fixture.nativeElement as HTMLElement).querySelector('.timeline__qualifier');
+    expect(qualifier?.textContent).toContain('gemini');
+    expect(qualifier?.textContent).toContain('gem-y');
+    expect(qualifier?.textContent).toContain('Key del alumno');
+  });
+
+  it('adds nothing about the origin when the preview of an AI answer has none', async () => {
+    render([item({ type: 'AI_RESPONSE', preview: { ...preview } })]);
+    await renderRows();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.timeline__qualifier')).toBeNull();
+  });
+
   it('falls back to the event type when the record carries no preview', async () => {
     render([item({ preview: null })]);
     await renderRows();

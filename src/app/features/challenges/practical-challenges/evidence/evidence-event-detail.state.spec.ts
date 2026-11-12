@@ -1,4 +1,5 @@
 import {
+  AiResponseEventDetail,
   EVENT_NOT_FOUND,
   EvidenceDetailStateInput,
   isErasedPayloadMarker,
@@ -276,6 +277,21 @@ describe('Event detail view model', () => {
       tokens: 120,
       guardAction: 'REDACT',
     });
+  });
+
+  it('maps the provider and the credential scope of an AI_RESPONSE when present', () => {
+    const full = toEventDetail('AI_RESPONSE', {
+      provider: 'openai',
+      model: 'gpt-x',
+      credentialScope: 'STUDENT',
+    }) as AiResponseEventDetail;
+    expect([full.provider, full.model, full.credentialScope]).toEqual([
+      'openai',
+      'gpt-x',
+      'STUDENT',
+    ]);
+    const bare = toEventDetail('AI_RESPONSE', { model: 'gpt-x' }) as AiResponseEventDetail;
+    expect([bare.provider, bare.credentialScope]).toEqual([undefined, undefined]);
   });
 
   it('maps GIT_PUSH_ACCEPTED and keeps the full shas in the model', () => {

@@ -171,6 +171,25 @@ export function evidencePreviewDetailText(i18n: I18nPort, code: string): string 
   return key !== '' && i18n.has(key) ? i18n.t(key) : code;
 }
 
+const CREDENTIAL_SCOPE_KEYS: Readonly<Record<string, string>> = {
+  STUDENT: 'student',
+  COURSE: 'course',
+  SYSTEM: 'system',
+};
+
+/**
+ * Whose key paid for an AI answer, in words (student, course or platform key). A code the catalog
+ * does not know yields `null`, so the screens show nothing instead of a raw wire value.
+ */
+export function evidenceCredentialScopeText(i18n: I18nPort, scope: string): string | null {
+  i18n.lang();
+  const suffix = Object.hasOwn(CREDENTIAL_SCOPE_KEYS, scope)
+    ? CREDENTIAL_SCOPE_KEYS[scope]
+    : undefined;
+  const key = suffix === undefined ? '' : `evidencePanel.detail.values.credentialScope.${suffix}`;
+  return key !== '' && i18n.has(key) ? i18n.t(key) : null;
+}
+
 const VALUE_KEYS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   source: {
     APP: 'app',

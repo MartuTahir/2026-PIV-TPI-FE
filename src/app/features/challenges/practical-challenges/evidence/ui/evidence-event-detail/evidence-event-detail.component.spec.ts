@@ -247,6 +247,44 @@ describe('EvidenceEventDetailComponent', () => {
     expect(text()).toContain('800 ms');
   });
 
+  it('shows the provider, the model and whose key answered an AI_RESPONSE', () => {
+    const credentials: [string, string][] = [
+      ['STUDENT', 'Key del alumno'],
+      ['COURSE', 'Key del curso'],
+      ['SYSTEM', 'Key de la plataforma'],
+    ];
+    for (const [scope, label] of credentials) {
+      render(
+        'ready',
+        { state: 'completed', provider: 'openai', model: 'gpt-x', credentialScope: scope },
+        null,
+        { type: 'AI_RESPONSE' },
+      );
+
+      expect(text()).toContain('Proveedor');
+      expect(text()).toContain('openai');
+      expect(text()).toContain('Credencial');
+      expect(text()).toContain(label);
+    }
+  });
+
+  it('shows no provider nor credential when an AI_RESPONSE does not carry them', () => {
+    render('ready', { state: 'completed', model: 'tutor-mini' }, null, { type: 'AI_RESPONSE' });
+
+    expect(text()).toContain('tutor-mini');
+    expect(text()).not.toContain('Proveedor');
+    expect(text()).not.toContain('Credencial');
+  });
+
+  it('shows nothing for a credential scope it does not know', () => {
+    render('ready', { state: 'completed', credentialScope: 'OTHER' }, null, {
+      type: 'AI_RESPONSE',
+    });
+
+    expect(text()).not.toContain('Credencial');
+    expect(text()).not.toContain('OTHER');
+  });
+
   it('renders a GIT_PUSH_ACCEPTED with the changed files but no shas', () => {
     render(
       'ready',
