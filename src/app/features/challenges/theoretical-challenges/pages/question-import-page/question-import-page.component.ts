@@ -199,6 +199,9 @@ export class QuestionImportPageComponent {
     () =>
       this.validRowKeys().length > 0 && this.selectedRows().length === this.validRowKeys().length,
   );
+  readonly hasPreviewWarnings = computed(
+    () => this.preview()?.rows.some(row => row.warnings.length > 0) ?? false,
+  );
   readonly previewPageSize = signal(PAGE_SIZE.list);
   readonly previewColumns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
@@ -230,6 +233,13 @@ export class QuestionImportPageComponent {
         )
         .join('; '),
       status: this.i18n.t(`theoryBankUi.import.preview.status.${row.status}`),
+      warnings: row.warnings
+        .map(warning =>
+          this.i18n.t(
+            `theoryBankUi.import.preview.warnings.${warning.rule === 'item.category.limit_reached' ? 'categoryLimit' : warning.rule === 'item.category.subcategory_limit_reached' ? 'subcategoryLimit' : 'unknown'}`,
+          ),
+        )
+        .join(' '),
       errors: row.errors
         .map(error => this.i18n.t(rowReasonKey(error.rule, key => this.i18n.has(key))))
         .join(' '),

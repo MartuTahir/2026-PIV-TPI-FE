@@ -28139,6 +28139,13 @@
         "categoryStatus": {
           "EXISTING": "Existing",
           "NEW": "New"
+        },
+        "warnings": {
+          "title": "Some new categories exceed the limit",
+          "body": "These warnings assume you import all valid questions. Select fewer questions with new categories so they may fit. Warnings do not prevent selection; the bank validates the file again when importing.",
+          "categoryLimit": "Warning: this would exceed 100 categories per course.",
+          "subcategoryLimit": "Warning: this would exceed 20 subcategories per category.",
+          "unknown": "Warning: this question may fail to import. Review its category."
         }
       }
     },

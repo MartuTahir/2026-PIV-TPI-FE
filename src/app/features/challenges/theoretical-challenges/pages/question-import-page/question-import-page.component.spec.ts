@@ -218,6 +218,40 @@ describe('QuestionImportPageComponent (HU108)', () => {
     expect(pageText()).toContain('Inválida');
   });
 
+  it('keeps valid rows with category limit warnings selectable and explains both limits', () => {
+    const inspected = previewResult();
+    inspected.rows[0].warnings = [
+      {
+        rowNumber: 2,
+        field: 'category',
+        code: 'VALIDATION_INVALID_VALUE',
+        rule: 'item.category.limit_reached',
+      },
+    ];
+    inspected.rows[1].warnings = [
+      {
+        rowNumber: 3,
+        field: 'subcategory',
+        code: 'VALIDATION_INVALID_VALUE',
+        rule: 'item.category.subcategory_limit_reached',
+      },
+    ];
+    previewFile.mockReturnValue(of(inspected));
+    importFile.mockReturnValue(of(result()));
+    const page = render();
+    const file = csv();
+    page.onFilesSelected([file]);
+    refresh();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.preview-warnings')?.textContent).toContain('Elegí menos');
+    expect(root.querySelector('generic-table')?.textContent).toContain('100 categorías');
+    expect(root.querySelector('generic-table')?.textContent).toContain('20 subcategorías');
+    expect(page.selectedRows()).toEqual(['2', '3']);
+    page.selectRows(['3']);
+    page.submit();
+    expect(importFile).toHaveBeenCalledWith('course-1', file, [3]);
+  });
+
   it('shows preview loading, prevents a second request and preserves the file for retry', () => {
     const pending = new Subject<QuestionImportPreview>();
     previewFile.mockReturnValue(pending);

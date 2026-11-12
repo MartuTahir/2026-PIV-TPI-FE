@@ -28139,6 +28139,13 @@
         "categoryStatus": {
           "EXISTING": "Existente",
           "NEW": "Nova"
+        },
+        "warnings": {
+          "title": "Algumas categorias novas ultrapassam o limite",
+          "body": "Estes avisos consideram a importação de todas as válidas. Selecione menos perguntas com categorias novas para que possam caber. Os avisos não impedem a seleção; o banco valida o arquivo novamente ao importar.",
+          "categoryLimit": "Aviso: ultrapassaria o limite de 100 categorias por curso.",
+          "subcategoryLimit": "Aviso: ultrapassaria o limite de 20 subcategorias por categoria.",
+          "unknown": "Aviso: esta pergunta pode falhar na importação. Revise sua categoria."
         }
       }
     },
