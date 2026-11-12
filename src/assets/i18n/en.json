@@ -15036,7 +15036,7 @@
         "effectiveAt": {
           "label": "When the change takes effect",
           "now": "Now",
-          "default": "In 7 days ({{ date }}) — recommended, gives time to notify teachers",
+          "default": "In 7 days",
           "scheduled": "Pick a date…",
           "scheduledField": "Date and time",
           "help": "If you pick no date, the change applies after 7 days. Teachers see it in their panel and get a notice.",

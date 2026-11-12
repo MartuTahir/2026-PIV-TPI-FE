@@ -20,8 +20,10 @@ import {
   GenericDateTimeField,
   GenericIconName,
   GenericInput,
-  GenericRadioGroup,
-  GenericRadioOption,
+  GenericOptionCard,
+  GenericOptionCards,
+  GenericSegmented,
+  GenericSegmentedOption,
   GenericSelect,
   GenericSelectOption,
   GenericSwitch,
@@ -89,7 +91,8 @@ function localInputValue(date: Date): string {
     GenericConfirmModal,
     GenericDateTimeField,
     GenericInput,
-    GenericRadioGroup,
+    GenericOptionCards,
+    GenericSegmented,
     GenericSelect,
     GenericSwitch,
     GenericTextarea,
@@ -199,24 +202,20 @@ export class LlmFunctionPolicyComponent {
     return policy?.pendingMode && policy.pendingEffectiveAt ? policy.pendingMode : null;
   });
 
-  /** Who pays, one radio per mode: every explanation stays visible, not only the picked one. */
-  readonly modeOptions = computed<GenericRadioOption[]>(() =>
+  /** Who pays, one card per mode: every explanation stays visible, not only the picked one. */
+  readonly modeOptions = computed<GenericOptionCard[]>(() =>
     FUNCTION_MODES.map(value => ({
       value,
-      label: this.i18n.t(`admin.llm.policy.who.${value}.label`),
+      title: this.i18n.t(`admin.llm.policy.who.${value}.label`),
       description: this.i18n.t(`admin.llm.policy.who.${value}.description`),
       icon: MODE_ICONS[value],
     })),
   );
 
-  readonly effectiveOptions = computed<GenericRadioOption[]>(() => [
+  /** Short choices that need no explanation: the line under them says the exact date. */
+  readonly effectiveOptions = computed<GenericSegmentedOption[]>(() => [
     { value: 'now', label: this.i18n.t('admin.llm.policy.effectiveAt.now') },
-    {
-      value: 'default',
-      label: this.i18n.t('admin.llm.policy.effectiveAt.default', {
-        date: this.formatDate(this.defaultEffectiveAt()),
-      }),
-    },
+    { value: 'default', label: this.i18n.t('admin.llm.policy.effectiveAt.default') },
     { value: 'scheduled', label: this.i18n.t('admin.llm.policy.effectiveAt.scheduled') },
   ]);
 
@@ -280,7 +279,7 @@ export class LlmFunctionPolicyComponent {
 
   private lastSubmission: { readonly body: string; readonly key: string } | null = null;
 
-  /** @param value the mode the radio group picked */
+  /** @param value the mode the card picked */
   onMode(value: string | undefined): void {
     if (FUNCTION_MODES.includes(value as FunctionMode)) {
       this.mode.set(value as FunctionMode);
@@ -292,7 +291,7 @@ export class LlmFunctionPolicyComponent {
     this.fallback.set(checked ? 'yes' : 'no');
   }
 
-  /** @param value the effective-date choice the radio picked */
+  /** @param value the effective-date choice the segmented control picked */
   onEffective(value: string | undefined): void {
     if (value === 'default' || value === 'now' || value === 'scheduled') {
       this.effectiveChoice.set(value);

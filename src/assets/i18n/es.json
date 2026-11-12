@@ -15036,7 +15036,7 @@
         "effectiveAt": {
           "label": "Cuándo rige el cambio",
           "now": "Ahora",
-          "default": "En 7 días ({{ date }}) — recomendado, da tiempo a avisar a los docentes",
+          "default": "En 7 días",
           "scheduled": "Elegir fecha…",
           "scheduledField": "Fecha y hora",
           "help": "Si no elegís fecha, el cambio rige a los 7 días. Los docentes lo ven en su panel y reciben un aviso.",

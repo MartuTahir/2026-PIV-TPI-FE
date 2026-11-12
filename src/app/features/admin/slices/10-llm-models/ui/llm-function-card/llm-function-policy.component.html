@@ -31,10 +31,10 @@
       }
 
       <section class="policy-section">
-        <generic-radio-group
+        <generic-option-cards
           [name]="'policy-mode-' + fn()"
           [label]="'admin.llm.policy.who.title' | t"
-          orientation="vertical"
+          density="compact"
           [options]="modeOptions()"
           [value]="mode()"
           (valueChange)="onMode($event)"
@@ -115,10 +115,11 @@
       @if (dirty()) {
         <section class="policy-section confirm-block">
           @if (scheduledMode()) {
-            <generic-radio-group
-              [name]="'policy-effective-' + fn()"
+            <span class="policy-heading" [id]="'policy-effective-' + fn()">
+              {{ 'admin.llm.policy.effectiveAt.label' | t }}
+            </span>
+            <generic-segmented
               [label]="'admin.llm.policy.effectiveAt.label' | t"
-              orientation="vertical"
               [options]="effectiveOptions()"
               [value]="effectiveChoice()"
               (valueChange)="onEffective($event)"

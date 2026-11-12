@@ -75,10 +75,10 @@ describe('LlmFunctionPolicyComponent', () => {
     };
   });
 
-  it('offersTheThreeModesAsARadioGroupWithEveryExplanationVisible', () => {
+  it('offersTheThreeModesAsOptionCardsWithEveryExplanationVisible', () => {
     const host = render('TUTOR');
 
-    expect(host.querySelector('generic-radio-group')).not.toBeNull();
+    expect(host.querySelector('generic-option-cards')).not.toBeNull();
     expect(host.querySelector('generic-segmented')).toBeNull();
     expect(text(host)).toContain('¿Quién paga el uso de IA?');
     expect(text(host)).toContain('La organización');
@@ -91,11 +91,11 @@ describe('LlmFunctionPolicyComponent', () => {
     expect(text(host)).toContain('La función queda desactivada en todos los cursos');
   });
 
-  it('theRadioGroupChangesTheMode', () => {
+  it('theOptionCardsChangeTheMode', () => {
     render('TUTOR');
 
     fixture.debugElement
-      .query(By.css('generic-radio-group'))
+      .query(By.css('generic-option-cards'))
       .triggerEventHandler('valueChange', 'OFF');
     fixture.detectChanges();
 
@@ -151,7 +151,9 @@ describe('LlmFunctionPolicyComponent', () => {
     expect(text(host)).toContain('Motivo del cambio');
     const labels = cmp.effectiveOptions().map(option => option.value);
     expect(labels).toEqual(['now', 'default', 'scheduled']);
-    expect(cmp.effectiveOptions()[1].label).toContain('recomendado');
+    expect(cmp.effectiveOptions()[1].label).toBe('En 7 días');
+    expect(host.querySelector('.confirm-block generic-segmented')).not.toBeNull();
+    expect(host.querySelector('.confirm-block generic-radio-group')).toBeNull();
 
     cmp.onMode('ORGANIZATION');
     fixture.detectChanges();
@@ -257,12 +259,12 @@ describe('LlmFunctionPolicyComponent', () => {
 
   it('asksForTheEffectiveDateOnlyForTheScheduledModes', () => {
     const host = render('TUTOR');
-    expect(host.querySelector('input[name="policy-effective-TUTOR"]')).toBeNull();
+    expect(host.querySelector('.confirm-block generic-segmented')).toBeNull();
 
     cmp.onMode('TEACHER_KEY_ONLY');
     fixture.detectChanges();
 
-    expect(host.querySelector('input[name="policy-effective-TUTOR"]')).not.toBeNull();
+    expect(host.querySelector('.confirm-block generic-segmented')).not.toBeNull();
     expect(text(host)).toContain('Ahora');
     cmp.onMode('ORGANIZATION');
     fixture.detectChanges();
