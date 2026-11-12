@@ -7,8 +7,9 @@ them without clearing them: turning it back on shows the same values, and they a
 still sent on save. A course without AI shows neither the switch nor the rubric.
 
 Nonempty weighted criteria must have a name, a description, valid weights and a
-total of 100 before the question can be added while the AI corrects it. Hidden
-criteria (AI off) do not block adding the question.
+total of 100 before the question can be added. Hidden criteria (AI off) are still
+sent and the backend validates them all the same, so invalid ones still block the
+question, with one message asking to turn "Corregir con IA" on to review them.
 
 ## Saved switch state
 

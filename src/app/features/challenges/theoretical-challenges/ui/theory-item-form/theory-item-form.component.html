@@ -477,7 +477,7 @@
             class="open-field step-ai"
             [view]="stepIndex() === 2 ? 'criteria' : 'instruction'"
             [statement]="statement()"
-            [applyDefault]="item() === null"
+            [applyDefault]="item() === null && !defaultCriterionOffered()"
             [(text)]="openGradingInstructions"
             [(rubricRef)]="openRubricRef"
             (defaultApplied)="onDefaultCriterion()"

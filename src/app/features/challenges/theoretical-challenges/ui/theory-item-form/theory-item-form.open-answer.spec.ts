@@ -78,6 +78,27 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
       expect(element(fixture).querySelector('app-open-answer-criteria-library')).toBeNull();
     });
 
+    it('offers the default rubric once: turning the AI off and on does not fill it again', () => {
+      const fixture = render('OPEN_ANSWER');
+      fixture.componentInstance.aiCorrection.set(true);
+      fixture.detectChanges();
+      interface Block {
+        applyDefault: () => boolean;
+        defaultApplied: { emit: () => void };
+      }
+      const block = (): Block =>
+        fixture.debugElement.query(By.css('app-open-answer-criterion')).componentInstance as Block;
+      expect(block().applyDefault()).toBe(true);
+      block().defaultApplied.emit();
+
+      fixture.componentInstance.aiCorrection.set(false);
+      fixture.detectChanges();
+      fixture.componentInstance.aiCorrection.set(true);
+      fixture.detectChanges();
+
+      expect(block().applyDefault()).toBe(false);
+    });
+
     it('shows no AI rubric and no switch in a course without AI', () => {
       const fixture = render('OPEN_ANSWER', null, false);
 
@@ -514,15 +535,28 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
       );
     });
 
-    it('does not block the question on criteria hidden with the AI off', () => {
+    it('still blocks invalid criteria hidden with the AI off, saying where to fix them', () => {
+      // They are still sent, and the backend checks them with the AI off too.
       const fixture = stepped();
       fixture.componentInstance.openCriteria.set([criterion({ weight: 70 })]);
       expect(fixture.componentInstance.validationError()).toContain('suman 70');
 
       fixture.componentInstance.aiCorrection.set(false);
 
-      expect(fixture.componentInstance.criteriaProblems()).toEqual([]);
+      expect(fixture.componentInstance.isComplete()).toBe(false);
+      expect(fixture.componentInstance.criteriaProblems()).toEqual([
+        'Los criterios de la corrección con IA tienen errores. Activá «Corregir con IA» para revisarlos antes de guardar la pregunta.',
+      ]);
       expect(fixture.componentInstance.validationError() ?? '').not.toContain('suman 70');
+    });
+
+    it('does not block on valid criteria hidden with the AI off', () => {
+      const fixture = stepped();
+      fixture.componentInstance.openCriteria.set([criterion({ weight: 100 })]);
+
+      fixture.componentInstance.aiCorrection.set(false);
+
+      expect(fixture.componentInstance.criteriaProblems()).toEqual([]);
     });
   });
 

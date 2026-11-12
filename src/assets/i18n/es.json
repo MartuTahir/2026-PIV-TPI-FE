@@ -24314,6 +24314,7 @@
       "weightMany": "Los pesos de las opciones {{ positions }} tienen que ser números entre -100 y 100 %, con hasta 5 decimales.",
       "weightSum": "Las opciones correctas suman {{ sum }} % y tienen que sumar 100 %.",
       "criteriaSum": "Los pesos de los criterios suman {{ sum }} y tienen que sumar 100. Corregilos para guardar la pregunta.",
+      "criteriaHidden": "Los criterios de la corrección con IA tienen errores. Activá «Corregir con IA» para revisarlos antes de guardar la pregunta.",
       "criteriaIncomplete": "Al criterio {{ n }} le falta el nombre o lo que se espera.",
       "criteriaWeight": "El peso del criterio {{ n }} tiene que ser mayor que 0 y como máximo 100, con hasta dos decimales."
     },

@@ -24311,6 +24311,7 @@
       "weightMany": "Os pesos das opções {{ positions }} precisam ser números entre -100 e 100%, com até 2 casas decimais.",
       "weightSum": "As opções corretas somam {{ sum }} % e precisam somar 100%.",
       "criteriaSum": "Os pesos dos critérios somam {{ sum }} e devem somar 100. Corrija-os para salvar a pergunta.",
+      "criteriaHidden": "Os critérios da correção com IA têm erros. Ative “Corrigir com IA” para revisá-los antes de salvar a pergunta.",
       "criteriaIncomplete": "Falta o nome ou o que se espera no critério {{ n }}.",
       "criteriaWeight": "O peso do critério {{ n }} deve ser maior que 0 e no máximo 100, com até duas casas decimais.",
       "optionsEmpty": "As opções não podem estar vazias.",

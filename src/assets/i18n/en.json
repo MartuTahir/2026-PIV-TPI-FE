@@ -24314,6 +24314,7 @@
       "weightMany": "The weights of options {{ positions }} must be numbers between -100 and 100 %, with up to 5 decimals.",
       "weightSum": "The correct options add up to {{ sum }} % and must add up to 100 %.",
       "criteriaSum": "The criteria weights add up to {{ sum }} and must add up to 100. Fix them to save the question.",
+      "criteriaHidden": "The AI correction criteria have errors. Turn on “Correct with AI” to review them before saving the question.",
       "criteriaIncomplete": "Criterion {{ n }} is missing its name or what is expected.",
       "criteriaWeight": "The weight of criterion {{ n }} must be more than 0 and at most 100, with up to two decimals."
     },
