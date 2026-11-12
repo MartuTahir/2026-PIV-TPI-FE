@@ -707,9 +707,7 @@ const COMPONENT_ADD_WARNING_KEYS: Readonly<Record<string, string>> = {
                           aria-hidden="true"
                           data-testid="save-challenge"
                         >
-                          {{
-                            saveLabelKey() | t
-                          }}
+                          {{ saveLabelKey() | t }}
                         </span>
                         <form class="save-prompt" novalidate (submit)="confirmSave($event)">
                           <div #commitMessageField>
@@ -758,9 +756,7 @@ const COMPONENT_ADD_WARNING_KEYS: Readonly<Record<string, string>> = {
                         [disabled]="saveNativeDisabled()"
                         (click)="saveHeader()"
                       >
-                        {{
-                          saveLabelKey() | t
-                        }}
+                        {{ saveLabelKey() | t }}
                       </button>
                     }
                   </generic-tooltip>
@@ -3182,7 +3178,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly saveLabelKey = computed(() => {
     if (!this.headerSaving()) return 'practicalAuthoringV2.save';
     if (this.service.saveRetrying()) return 'practicalAuthoringV2.retryingSave';
-    return this.isBugFixing() ? 'practicalAuthoringV2.validatingSave' : 'practicalAuthoringV2.saving';
+    return this.isBugFixing()
+      ? 'practicalAuthoringV2.validatingSave'
+      : 'practicalAuthoringV2.saving';
   });
   readonly autoGradingSaveReason = computed(() =>
     this.gradingBlocksSave() ? this.autoGrading.saveDisabledReason() : null,
