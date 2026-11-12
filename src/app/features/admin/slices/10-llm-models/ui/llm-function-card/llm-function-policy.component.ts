@@ -1,8 +1,11 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
+  Injector,
   input,
   linkedSignal,
   output,
@@ -113,6 +116,8 @@ export class LlmFunctionPolicyComponent {
   private readonly models = inject(FunctionModelsService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly permissions = inject(PermissionsService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   readonly fn = input.required<LlmFunction>();
   /** The policy as the panel read it; null while it is not loaded. */
@@ -472,8 +477,23 @@ export class LlmFunctionPolicyComponent {
       });
   }
 
+  /**
+   * The history renders at the end of the drawer, below the form: opening it scrolls there and
+   * moves the focus to its heading, or the button would look like it does nothing.
+   */
   toggleHistory(): void {
     this.historyOpen.update(open => !open);
+    if (!this.historyOpen()) {
+      return;
+    }
+    afterNextRender(
+      () => {
+        const heading = this.host.nativeElement.querySelector<HTMLElement>('.history-title');
+        heading?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        heading?.focus({ preventScroll: true });
+      },
+      { injector: this.injector },
+    );
   }
 
   private refreshHistory(): void {

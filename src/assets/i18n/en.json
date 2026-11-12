@@ -15139,7 +15139,8 @@
           "by": "By {{ user }} on {{ date }}",
           "effective": "Effective from {{ date }}",
           "reason": "Reason: {{ reason }}",
-          "open": "View history"
+          "open": "View history",
+          "hide": "Hide history"
         },
         "fallbackUsage": {
           "title": "Organization backup usage",

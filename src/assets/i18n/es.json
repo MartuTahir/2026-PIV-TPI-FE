@@ -15139,7 +15139,8 @@
           "by": "Por {{ user }} el {{ date }}",
           "effective": "Rige desde el {{ date }}",
           "reason": "Motivo: {{ reason }}",
-          "open": "Ver historial"
+          "open": "Ver historial",
+          "hide": "Ocultar historial"
         },
         "fallbackUsage": {
           "title": "Uso del respaldo de la organización",

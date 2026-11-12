@@ -212,6 +212,9 @@
 
       <div class="policy-history" [id]="'policy-history-' + fn()" [hidden]="!historyOpen()">
         @if (historyOpen()) {
+          <h3 class="policy-heading history-title" tabindex="-1">
+            {{ 'admin.llm.policy.history.title' | t }}
+          </h3>
           @if (history.error()) {
             <generic-callout tone="danger" density="compact" role="alert">
               {{ 'admin.llm.policy.history.loadError' | t }}

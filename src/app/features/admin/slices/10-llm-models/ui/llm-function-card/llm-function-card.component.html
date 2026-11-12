@@ -206,7 +206,12 @@
             [ariaExpanded]="policyForm()?.historyOpen() ?? false"
             (click)="policyForm()?.toggleHistory()"
           >
-            {{ 'admin.llm.policy.history.open' | t }}
+            {{
+              ((policyForm()?.historyOpen() ?? false)
+                ? 'admin.llm.policy.history.hide'
+                : 'admin.llm.policy.history.open'
+              ) | t
+            }}
           </generic-button>
         }
       </div>
