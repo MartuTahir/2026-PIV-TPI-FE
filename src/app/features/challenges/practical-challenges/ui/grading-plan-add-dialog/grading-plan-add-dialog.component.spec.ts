@@ -151,6 +151,82 @@ describe('GradingPlanAddDialogComponent', () => {
       expect(header?.textContent).toContain('Ya está en el plan');
     });
 
+    describe('expanded body', () => {
+      const body = (name: string): HTMLElement | null =>
+        group(name)?.querySelector<HTMLElement>('.body') ?? null;
+      const headerOf = (name: string): HTMLElement | null =>
+        group(name)?.querySelector<HTMLElement>('.head .slot-actions') ?? null;
+      const expand = (name: string): void => {
+        group(name)?.querySelector<HTMLButtonElement>('button[aria-expanded]')?.click();
+        fixture.detectChanges();
+      };
+
+      it('shows only the name and description of a lone rubric to add, with the Agregar in the header', () => {
+        showSystem(catalog());
+        expand('Funciones');
+
+        expect(
+          group('Funciones')?.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded'),
+        ).toBe('true');
+        expect(body('Funciones')?.textContent).toContain('Largo de función');
+        expect(body('Funciones')?.textContent).toContain('Largo de función description');
+        expect(body('Funciones')?.querySelectorAll('button, generic-badge').length).toBe(0);
+        expect(
+          headerOf('Funciones')?.querySelector('generic-button.quick-add button'),
+        ).not.toBeNull();
+      });
+
+      it('shows no tag nor Quitar in the body of a lone rubric in the plan, only in the header', () => {
+        showSystem(catalog('added'));
+        expand('Funciones');
+
+        expect(body('Funciones')?.textContent).toContain('Largo de función');
+        expect(body('Funciones')?.querySelectorAll('button, generic-badge').length).toBe(0);
+        expect(body('Funciones')?.textContent).not.toContain('Ya está en el plan');
+        expect(headerOf('Funciones')?.textContent).toContain('Ya está en el plan');
+        expect(
+          headerOf('Funciones')?.querySelector('[data-focus="h:fn:remove"] button') ?? null,
+        ).not.toBeNull();
+      });
+
+      it('keeps Agregar, Quitar and the tag on the rows of a group with several rubrics', () => {
+        showSystem([
+          {
+            id: 'sql',
+            name: 'SQL',
+            criteria: [choice('sql-1', 'Sin SELECT *', 'added'), choice('sql-2', 'Índices')],
+          },
+        ]);
+        expand('SQL');
+
+        const rows = body('SQL')?.querySelectorAll<HTMLElement>('li.choice') ?? [];
+        expect(rows.length).toBe(2);
+        expect(rows[0].textContent).toContain('Ya está en el plan');
+        expect(rows[0].querySelector('[data-focus="r:sql-1:remove"] button')).not.toBeNull();
+        expect(rows[1].querySelector('[data-focus="r:sql-2:add"] button')).not.toBeNull();
+        expect(headerOf('SQL')?.children.length ?? 0).toBe(0);
+      });
+
+      it('emits the criterion from the header Agregar of a lone rubric and focuses its Quitar', async () => {
+        const added: string[] = [];
+        dialog.addCriterion.subscribe(value => added.push(value.id));
+        showSystem(catalog());
+        expand('Funciones');
+
+        headerOf('Funciones')
+          ?.querySelector<HTMLButtonElement>('generic-button.quick-add button')
+          ?.click();
+        fixture.componentRef.setInput('catalog', catalog('added'));
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        expect(added).toEqual(['fn']);
+        expect(document.activeElement).toBe(
+          headerOf('Funciones')?.querySelector('[data-focus="h:fn:remove"] button') ?? null,
+        );
+      });
+    });
+
     // The kit renders the header (`.head`, with the `.slot-actions` slot) and the collapsible
     // `.body` as siblings: a control is visible while the group is closed only if it is in the
     // header. jsdom does not hide a closed body, so the test checks where the nodes land.

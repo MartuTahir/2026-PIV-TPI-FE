@@ -285,11 +285,13 @@ const AI_IDEAS: readonly string[] = ['explains', 'classTools', 'comments'];
                         "
                         [attr.data-focus]="'h:' + only.criterion.id + ':add'"
                         [disabled]="full() || only.blocked !== null"
-                        (click)="addCriterion.emit(only.criterion)"
+                        (click)="addFromHeader(only.criterion)"
                       >
                         {{ 'rubricAuthoring.gradingPlan.add.add' | t }}
                       </generic-button>
                     }
+                    <!-- A lone rubric keeps only its name and description here: its controls are in the header. -->
+                    @let several = category.criteria.length > 1;
                     <ul class="choices">
                       @for (choice of category.criteria; track choice.criterion.id) {
                         <li class="choice">
@@ -315,35 +317,37 @@ const AI_IDEAS: readonly string[] = ['explains', 'classTools', 'comments'];
                               </generic-badge>
                             }
                           </div>
-                          @if (choice.blocked === 'added') {
-                            <span class="choice-actions">
-                              <generic-badge size="sm" appearance="outline">
-                                {{ 'rubricAuthoring.gradingPlan.add.alreadyAdded' | t }}
-                              </generic-badge>
-                              <ng-container
-                                [ngTemplateOutlet]="removeButton"
-                                [ngTemplateOutletContext]="{
-                                  key: 'r:' + choice.criterion.id,
-                                  name: choice.criterion.name,
-                                  criterion: choice.criterion,
-                                }"
-                              />
-                            </span>
-                          } @else {
-                            <generic-button
-                              type="button"
-                              variant="secondary"
-                              size="sm"
-                              [attr.data-focus]="'r:' + choice.criterion.id + ':add'"
-                              [ariaLabel]="
-                                'rubricAuthoring.gradingPlan.add.addNamed'
-                                  | t: { name: choice.criterion.name }
-                              "
-                              [disabled]="full() || choice.blocked !== null"
-                              (click)="addCriterion.emit(choice.criterion)"
-                            >
-                              {{ 'rubricAuthoring.gradingPlan.add.add' | t }}
-                            </generic-button>
+                          @if (several) {
+                            @if (choice.blocked === 'added') {
+                              <span class="choice-actions">
+                                <generic-badge size="sm" appearance="outline">
+                                  {{ 'rubricAuthoring.gradingPlan.add.alreadyAdded' | t }}
+                                </generic-badge>
+                                <ng-container
+                                  [ngTemplateOutlet]="removeButton"
+                                  [ngTemplateOutletContext]="{
+                                    key: 'r:' + choice.criterion.id,
+                                    name: choice.criterion.name,
+                                    criterion: choice.criterion,
+                                  }"
+                                />
+                              </span>
+                            } @else {
+                              <generic-button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                [attr.data-focus]="'r:' + choice.criterion.id + ':add'"
+                                [ariaLabel]="
+                                  'rubricAuthoring.gradingPlan.add.addNamed'
+                                    | t: { name: choice.criterion.name }
+                                "
+                                [disabled]="full() || choice.blocked !== null"
+                                (click)="addCriterion.emit(choice.criterion)"
+                              >
+                                {{ 'rubricAuthoring.gradingPlan.add.add' | t }}
+                              </generic-button>
+                            }
                           }
                         </li>
                       }
@@ -485,6 +489,12 @@ export class GradingPlanAddDialogComponent {
   protected loneOpenChoice(category: CatalogChoiceCategory): CatalogChoice | null {
     const lone = this.loneChoice(category);
     return lone !== null && lone.blocked !== 'added' ? lone : null;
+  }
+
+  /** "Agregar" in a group header: adds the criterion and keeps the focus on the header's "Quitar". */
+  protected addFromHeader(criterion: CatalogCriterion): void {
+    this.addCriterion.emit(criterion);
+    this.focusEntry(`h:${criterion.id}:remove`);
   }
 
   /** "Quitar": takes the entry out at once and moves the focus to its "Agregar", where it flips. */
