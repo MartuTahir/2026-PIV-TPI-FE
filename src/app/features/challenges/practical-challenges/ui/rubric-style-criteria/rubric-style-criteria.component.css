@@ -93,17 +93,24 @@
 }
 
 /*
- * Opt-in wide layout (full-width row): as many cards per row as fit at 28rem, and inside a card the
- * pair stays side by side until each block would get under 14rem, then stacks. No viewport
- * breakpoint; a snippet still wider than its block scrolls inside the block, never the page.
+ * Opt-in wide layout (full-width row): one card per row, each as wide as the list. Inside a card the
+ * AVOID / PREFER pair stays stacked until the card (a size container, not the viewport) is wide
+ * enough for both blocks to show their longest line, then goes side by side. A snippet still wider
+ * than its block scrolls inside the block, never the page.
  */
-:host(.wide) .criteria {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
-  align-items: start;
+:host(.wide) .criterion {
+  container-type: inline-size;
 }
 
 :host(.wide) .examples {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Two blocks of the longest snippet (about 28rem each, measured), the gap and the card padding. */
+@container (width >= 60rem) {
+  :host(.wide) .examples {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (width <= 40rem) {
