@@ -8,6 +8,7 @@ import {
   Signal,
   afterNextRender,
   computed,
+  effect,
   inject,
   signal,
   viewChild,
@@ -41,8 +42,13 @@ import {
   QUESTION_EXPORT_FORMATS,
   QuestionFileExportService,
   QuestionExportFormat,
+  QuestionExportFilters,
 } from '../../data-access/question-file-export.service';
 import { bankUrl, editQuestionUrl, routeCohortId } from '../../data-access/course-bank';
+import { ALL_CATEGORIES, categoryRows } from '../../data-access/item-category.models';
+import { ItemCategoryService } from '../../data-access/item-category.service';
+import { theoryItemTypeLabel } from '../../data-access/theory-bank.models';
+import { EDITABLE_THEORY_ITEM_TYPES } from '../../ui/theory-item-form/theory-item-form.component';
 import {
   ImportFailure,
   ImportFileProblem,
@@ -67,6 +73,9 @@ import { TheoryBankService } from '../../data-access/theory-bank.service';
 
 /** Action of the "already in your bank" table that opens the existing question. */
 export const OPEN_EXISTING_ACTION = 'open';
+
+/** Value of the export filters that keeps every question (every type, every category). */
+const ANY_VALUE = 'ALL';
 
 /**
  * Imports questions from a file and exports the bank of the current course.
@@ -122,6 +131,7 @@ export class QuestionImportPageComponent {
   private readonly imports = inject(QuestionFileImportService);
   private readonly exports = inject(QuestionFileExportService);
   private readonly bank = inject(TheoryBankService);
+  private readonly categoryService = inject(ItemCategoryService);
   private readonly files = inject(ExportService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -144,6 +154,11 @@ export class QuestionImportPageComponent {
     maxQuestions: String(QUESTION_IMPORT_MAX_QUESTIONS),
     maxSize: formatMegabytes(QUESTION_IMPORT_MAX_BYTES),
   };
+
+  constructor() {
+    // The categories of the export filter follow the course of the route.
+    effect(() => this.categoryService.useCourse(this.cohortId()));
+  }
 
   /** Any added questions invalidate the previous list context, even across subsequent imports. */
   private readonly hasImportedQuestions = signal(false);
@@ -169,11 +184,41 @@ export class QuestionImportPageComponent {
   private readonly _exporting = signal(false);
   private readonly _exportFormat = signal<QuestionExportFormat>('json');
   private readonly _exportFailure = signal<unknown>(undefined);
+  private readonly _exportType = signal<string>(ANY_VALUE);
+  private readonly _exportCategory = signal<string>(ANY_VALUE);
 
   readonly exportOpen = this._exportOpen.asReadonly();
   readonly exporting = this._exporting.asReadonly();
   readonly exportFormat = this._exportFormat.asReadonly();
   readonly exportFailure = this._exportFailure.asReadonly();
+  readonly exportType = this._exportType.asReadonly();
+  readonly exportCategory = this._exportCategory.asReadonly();
+
+  /** Type filter of the export: every type, then the 12 types the editor offers (H-46). */
+  readonly exportTypeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: ANY_VALUE, label: this.i18n.t('theoryBankUi.allTypes') },
+      ...EDITABLE_THEORY_ITEM_TYPES.map(type => ({
+        value: type,
+        label: theoryItemTypeLabel(this.i18n, type),
+      })),
+    ];
+  });
+
+  /** Category filter of the export: the course's first-level categories, like the bank's. */
+  readonly exportCategoryOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const categories = this.categoryService.categories.hasValue()
+      ? this.categoryService.categories.value()
+      : [];
+    return [
+      { value: ALL_CATEGORIES, label: this.i18n.t('theoryBankUi.categories.all') },
+      ...categoryRows(categories)
+        .filter(({ depth }) => depth === 0)
+        .map(({ category }) => ({ value: String(category.id), label: category.name })),
+    ];
+  });
   readonly exportFailureMessage = computed(() => {
     this.i18n.lang();
     const error = this.exportFailure();
@@ -209,15 +254,33 @@ export class QuestionImportPageComponent {
     if (format) this._exportFormat.set(format);
   }
 
-  /** Downloads the complete bank in the selected format. */
+  /** Keeps the type filter of the export: a type the editor offers, or every type. */
+  selectExportType(value: string): void {
+    if (this.exporting()) return;
+    if (value === ANY_VALUE || EDITABLE_THEORY_ITEM_TYPES.some(type => type === value)) {
+      this._exportType.set(value);
+    }
+  }
+
+  /** Keeps the category filter of the export: a category of the course, none, or every one. */
+  selectExportCategory(value: string): void {
+    if (!this.exporting()) this._exportCategory.set(value);
+  }
+
+  /** Downloads the bank in the selected format, with the type and category chosen (if any). */
   downloadBank(): void {
     const cohortId = this.cohortId();
     if (!cohortId || this.exporting() || this.submitting()) return;
     const format = this.exportFormat();
+    const category = this.exportCategory();
+    const filters: QuestionExportFilters = {
+      type: this.exportType() === ANY_VALUE ? undefined : this.exportType(),
+      categoryId: category === ANY_VALUE ? undefined : Number(category),
+    };
     this._exporting.set(true);
     this._exportFailure.set(undefined);
     this.exports
-      .exportFile(cohortId, format)
+      .exportFile(cohortId, format, filters)
       .pipe(
         finalize(() => {
           this._exporting.set(false);

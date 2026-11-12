@@ -117,6 +117,11 @@
       "action": "Back to start"
     },
     "byCode": {
+      "PRACTICAL_TEMPLATE_OPERATION_IN_FLIGHT": "The save is still in progress. Wait a few seconds and try again.",
+      "PRACTICAL_TEMPLATE_OPERATION_PAYLOAD_MISMATCH": "That save operation was already sent with different content. Reload the template and save again.",
+      "PRACTICAL_TEMPLATE_OPERATION_NOT_COMPLETED": "A previous save with this operation did not finish successfully. Reload the template and save again.",
+      "GRADING_COMPONENT_STACK_REQUIRED": "A component selected for grading has no stack, so it would run a different language than the challenge. Choose a stack for that component and try again.",
+      "GRADING_COMPONENT_STACKS_NOT_DISPATCHED": "While components use different profiles, grading does not yet send a stack per component. Use the same profile in every selected component or leave only one selected.",
       "PAYLOAD_TOO_LARGE": "What you sent exceeds the maximum allowed size. Reduce it and try again.",
       "PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED": "To create or save a practical challenge you need to link your GitHub account and complete your username and author email. Link them from your profile and try again.",
       "PRACTICAL_AUTHORING_ELIGIBILITY_UNAVAILABLE": "We could not verify whether your account is eligible to create practical challenges. Try again in a moment; your form was kept.",
@@ -6132,7 +6137,7 @@
     "textDetail": "The text of {{ count }} questions was edited.",
     "textDetailOne": "The text of 1 question was edited.",
     "configDetail": "Settings: {{ changes }}.",
-    "restoreDetail": "Version {{ number }} was restored.",
+    "restoreDetail": "Version {{ number }} was restored ({{ operation }}).",
     "restoreDetailUnknown": "An earlier version was restored.",
     "config": {
       "yes": "yes",
@@ -6167,6 +6172,12 @@
     "pointsDetail": "Scores changed; {{ count }} submissions were queued for recalculation.",
     "questionDetail": "The quiz now has {{ count }} questions.",
     "changeDetail": "The quiz was changed.",
+    "titles": {
+      "create": "Creation · v{{ number }}",
+      "editPoints": "Points change (from v{{ number }})",
+      "restore": "Restore · v{{ number }}",
+      "other": "{{ operation }} · v{{ number }}"
+    },
     "operations": {
       "CREATE": "Created",
       "EDIT_QUESTIONS": "Questions changed",
@@ -6322,7 +6333,7 @@
           "title": "Classic"
         }
       },
-      "splitEvenlyTitle": "Splits the total evenly again and drops the fixed scores",
+      "splitEvenlyTitle": "Splits the total evenly and drops the fixed scores",
       "automaticHint": "Automatic score: it splits itself. Click to fix it",
       "fixedHint": "Fixed score. Click to return it to the automatic split",
       "steps": {
@@ -6434,6 +6445,11 @@
     "preview": {
       "title": "Preview",
       "subtitle": "How the student will see it: without any marked answer.",
+      "subtitleKey": "Teacher view: each question shows its key, which students do not see.",
+      "keySwitch": "Show correct answers",
+      "keyLabel": "Key",
+      "keyNone": "No key available",
+      "draw": "{{ count }} of {{ total }} questions are drawn per student.",
       "loading": "Loading quiz...",
       "errorTitle": "Could not load quiz",
       "errorDescription": "We could not load the preview. Try again.",
@@ -6525,14 +6541,14 @@
       "missingPoints": "Questions {{positions}} are missing their scores.",
       "invalidPoints": "The points for questions {{ positions }} are invalid. Use up to 3 integer digits and 2 decimal places.",
       "positivePoints": "Questions {{positions}} must have a score greater than 0.",
-      "pointsMissing": "{{amount}} points are missing to reach {{total}}.",
-      "pointsOver": "The score exceeds the total by {{amount}} points; it must be exactly {{total}}."
+      "pointsMissing": "{{amount}} points are missing to reach {{total}}; the difference is outside the allowed rounding tolerance.",
+      "pointsOver": "The score exceeds the total by {{amount}} points. Reduce it to save."
     },
     "save": {
       "errorTitle": "Couldn't save",
       "genericError": "We could not save the quiz. Try again.",
       "needsCourse": "New questions are created in the bank of a course: open the challenge from its course to save them.",
-      "totalMismatch": "Scores must add up to exactly {{total}}.",
+      "totalMismatch": "Scores must add up to {{total}}. A small rounding shortfall is adjusted on save; exceeding the total is not allowed.",
       "backendMissing": "Scores add up to {{sum}} of {{total}}: {{amount}} are missing.",
       "wizardArcade": "The wizard quiz requires classic mode. Select that mode to continue.",
       "backendOver": "Scores add up to {{sum}} of {{total}}: {{amount}} are over.",
@@ -6595,7 +6611,7 @@
     },
     "points": {
       "title": "Score per question",
-      "description": "Assign the score of each question. The sum must match the full score of the scale exactly.",
+      "description": "Assign each question's score. A small rounding shortfall is adjusted on save; the sum cannot exceed the total.",
       "fieldLabel": "Score of question {{position}}"
     },
     "review": {
@@ -6636,8 +6652,8 @@
         "title": "Quiz builder",
         "step1": "This is the theoretical assessment linked to this node's challenge.",
         "step2": "You can add existing questions from the bank, write new ones, or generate them with AI.",
-        "step3": "Each question has a point value and the total must equal 100 points to save.",
-        "staff": "The theoretical assessment of this node's challenge: add bank questions, write new ones or generate them with AI. Each has points and the total must be 100."
+        "step3": "Each question has a point value. A small rounding shortfall is adjusted on save (for example, 99.99 of 100); exceeding 100 is not allowed.",
+        "staff": "The theoretical assessment of this node's challenge: add bank questions, write new ones or generate them with AI. A small rounding shortfall is adjusted on save; exceeding the total is not allowed."
       },
       "quizBankPicker": {
         "title": "Question bank",
@@ -6663,8 +6679,8 @@
       "quizSplitPoints": {
         "title": "Distribute points",
         "step1": "Automatically splits the 100 total points equally among all questions in the quiz.",
-        "step2": "Releases any manually locked scores and rounds decimals to complete the total.",
-        "staff": "Splits the 100 points equally among the questions, releasing manually set scores and adjusting decimals to complete the total."
+        "step2": "Releases locked scores and rounds each share. If needed, it distributes leftover cents so the scores add up to 100.",
+        "staff": "Splits the 100 points equally among the questions, releases manually set scores, and distributes leftover cents so the scores add up to 100."
       }
     }
   },
@@ -8299,6 +8315,7 @@
         "people": {
           "title": "Contributors",
           "you": "You",
+          "unknownName": "Unnamed student",
           "yourContribution": "Your contribution",
           "yourPending": "Your contribution in progress",
           "noneYet": "You haven't contributed yet",
@@ -8973,6 +8990,7 @@
         "emptyDescription": "The professor has not published any chests for this course yet.",
         "errorTitle": "Error loading chests",
         "orderFailed": "The opening could not be completed. Your coins have been refunded.",
+        "openFailedTitle": "Could not open the chest",
         "orderCancelled": "The order was cancelled. No coins were debited.",
         "announcementWon": "Congratulations! You obtained {{ name }}, rarity {{ rarity }}.",
         "confirmedTitle": "Purchase confirmed!",
@@ -10104,6 +10122,8 @@
         "note": "This cannot be undone: you will not be able to change your answers afterwards.",
         "unansweredOne": "You left 1 question unanswered.",
         "unansweredMany": "You left {{ count }} questions unanswered.",
+        "noneAnswered": "You have not answered any question. If you submit now, the attempt closes without answers and uses up an attempt. Do you want to submit anyway?",
+        "confirmAnyway": "Submit anyway",
         "keep": "Keep answering",
         "confirm": "Submit",
         "noteLate": "The deadline passed: the answers you saved before it are taken. This cannot be undone."
@@ -10152,9 +10172,12 @@
           "partial": "Partially correct",
           "incorrect": "Incorrect",
           "penalized": "Incorrect, with a penalty",
-          "pending": "Pending correction"
+          "pending": "Pending correction",
+          "annulled": "Annulled"
         },
-        "manuallyAdjusted": "Grade adjusted by the professor"
+        "manuallyAdjusted": "Grade adjusted by the professor",
+        "annulledTitle": "Attempt annulled",
+        "attemptAnnulled": "This attempt was annulled by the professor."
       },
       "result": {
         "title": "Result",
@@ -10303,7 +10326,7 @@
       "approvePending": "Approve all pending questions",
       "approveSet": "Approve the set and continue",
       "addTitle": "{{ count }} questions will be added to the course bank",
-      "addTitleNamed": "{{ count }} questions will be added to the bank of {{ course }}",
+      "addTitleNamed": "{{ count }} questions will be added to {{ course }}",
       "byType": "By type",
       "categories": {
         "add": "Add category",
@@ -10318,7 +10341,7 @@
       "importedCount": "{{ count }} questions are now in the bank",
       "newRequest": "Make another request",
       "addTitleOne": "{{ count }} question will be added to the course bank",
-      "addTitleNamedOne": "{{ count }} question will be added to the bank of {{ course }}",
+      "addTitleNamedOne": "{{ count }} question will be added to {{ course }}",
       "importedCountOne": "{{ count }} question is now in the bank",
       "importButtonOne": "Add {{ count }} question to the bank",
       "countApprovedOne": "{{ count }} approved",
@@ -10379,6 +10402,11 @@
           "titleOne": "Regenerate {{ count }} question?",
           "title": "Regenerate {{ count }} questions?",
           "message": "Each one is replaced by a new one and uses one of its attempts. Approved questions and those with no attempts left are not included.",
+          "confirm": "Regenerate"
+        },
+        "regenerateOne": {
+          "title": "Regenerate question {{ position }}?",
+          "message": "It is replaced by a new one and uses one of its attempts: afterwards {{ after }} of {{ max }} are left.",
           "confirm": "Regenerate"
         },
         "cancel": "Cancel",
@@ -10644,6 +10672,8 @@
         "total": "Total: {{ count }} questions",
         "addType": "Add type",
         "removeType": "Remove {{ type }}",
+        "countInvalid": "Type whole numbers only, 0 or more.",
+        "countCapped": "The maximum is {{ max }} questions in total",
         "typesEmpty": "You have not chosen any question types yet. Add at least one.",
         "spreadEvenly": "Split evenly",
         "documentsBadge": "{{ count }} documents",
@@ -10743,6 +10773,7 @@
       "pending": "Mark as pending",
       "edit": "Edit",
       "limit": "This question has used all 3 regenerations.",
+      "attemptsLeft": "Attempts left: {{ left }} of {{ max }}",
       "status": {
         "PENDING": "Pending",
         "APPROVED": "Approved",
@@ -24071,7 +24102,8 @@
     "addCode": "+ Add code",
     "mcLegend": "Options and answer key",
     "howGraded": "How it is graded",
-    "weightsRange": "Each weight must be a whole number from -100 to 100 %",
+    "weightsRange": "Each weight must be a number from -100 to 100 %, with up to 5 decimals",
+    "weightNone": "None",
     "optionWeight": "Weight of option {{ n }}, in %",
     "splitEvenly": "Split evenly",
     "removeOption": "Remove option {{ n }}",
@@ -24215,6 +24247,8 @@
       "DECIMAL": "Decimal"
     },
     "problem": {
+      "optionsEmpty": "The options cannot be empty.",
+      "mwOptionsEmpty": "The options of each gap cannot be empty.",
       "varNameInvalid": "Variable {{ n }} must have a valid name: letters, numbers or underscore, not starting with a number.",
       "varNameReserved": "Variable {{ n }} uses a name reserved by the formula ({{ name }}).",
       "varNameRepeated": "Variable {{ n }} repeats the name {{ name }}.",
@@ -24222,7 +24256,7 @@
       "varMinMax": "Variable {{ n }} must have a minimum lower than its maximum.",
       "varIntegerBounds": "Variable {{ n }} is an integer: its bounds must be integers.",
       "varDecimalBounds": "Variable {{ n }} is a decimal: its bounds allow up to 2 decimals.",
-      "blankPoints": "Blank {{ n }} must be worth a number of points greater than 0, with up to 2 decimals.",
+      "blankPoints": "Blank {{ n }} must be worth a number of points greater than 0, with up to 5 decimals.",
       "blankMinOptions": "Blank {{ n }} needs at least 2 options.",
       "blankPrefix": "Blank {{ n }}: {{ message }}",
       "blankNeedsAnswer": "Blank {{ n }} needs at least one accepted answer.",
@@ -24256,8 +24290,8 @@
       "clozeCountMismatch": "Blanks in the text: {{ count }}; configured blanks: {{ rows }}. Check the text.",
       "clozeSum": "The blanks add up to {{ sum }} points and must add up to {{ total }}.",
       "scoringCorrectRequired": "Tick at least one correct option.",
-      "weightOne": "The weight of option {{ n }} must be a number between -100 and 100 %, with up to 2 decimals.",
-      "weightMany": "The weights of options {{ positions }} must be numbers between -100 and 100 %, with up to 2 decimals.",
+      "weightOne": "The weight of option {{ n }} must be a number between -100 and 100 %, with up to 5 decimals.",
+      "weightMany": "The weights of options {{ positions }} must be numbers between -100 and 100 %, with up to 5 decimals.",
       "weightSum": "The correct options add up to {{ sum }} % and must add up to 100 %.",
       "criteriaSum": "The criteria weights add up to {{ sum }} and must add up to 100. Fix them to save the question.",
       "criteriaIncomplete": "Criterion {{ n }} is missing its name or what is expected.",
@@ -25735,9 +25769,9 @@
     "factVisited": "Visited",
     "deleteBlockedTitle": "This node cannot be deleted",
     "deleteBlockedBody": "It would leave these without a path from the start: {{ names }}. Connect that content to the rest of the path and try again.",
-    "deleteDependentsTitle": "«{{ name }}» is a prerequisite of other nodes",
-    "deleteDependentsLead": "These nodes need it to open:",
-    "deleteDependentsAnywayNote": "You can edit their rules first: we take you to each one and then back here. Or remove it anyway: it leaves the plain prerequisites of those nodes; if one uses it inside a rule group, it is not removed from there.",
+    "deleteDependentsTitle": "«{{ name }}» is a prerequisite of other nodes or units",
+    "deleteDependentsLead": "These nodes or units need it to open:",
+    "deleteDependentsAnywayNote": "You can edit their rules first: we take you to each one and then back here. Or remove it anyway: it leaves the plain prerequisites of those nodes; if one uses it inside a node or unit rule, it is not removed from there.",
     "deleteAnyway": "Remove anyway",
     "editDependents": "Edit dependents",
     "deleteChangePrerequisites": "Change prerequisites",
@@ -27708,7 +27742,8 @@
     },
     "actionOn": "{{ action }}: {{ subject }}",
     "questionActionsLabel": "Resolve question {{ order }}",
-    "attemptActionsLabel": "Resolve the whole attempt"
+    "attemptActionsLabel": "Resolve the whole attempt",
+    "annulNeedsCorrection": "Correct the pending open questions first, then annul the attempt again."
   },
   "theoryBankUi": {
     "searchTooShort": "Type at least {{ n }} letters to search.",
@@ -27789,7 +27824,6 @@
     "searchLabel": "Search by statement",
     "searchPlaceholder": "E.g.: encapsulation",
     "typeLabel": "Question type",
-    "sortLabel": "Sort by",
     "searching": "Looking for your questions...",
     "loadFailedTitle": "We could not load the bank",
     "loadFailedBody": "We could not load the questions. Try again.",
@@ -27802,12 +27836,6 @@
     "emptyBank": "You have not added any question yet",
     "emptyTryOther": "Try other words or another question type.",
     "emptyStart": "When you add a question, it will appear here with its version number.",
-    "sort": {
-      "newest": "Newest first",
-      "oldest": "Oldest first",
-      "recentlyEdited": "Most recently edited",
-      "statementAsc": "Statement A to Z"
-    },
     "table": {
       "unused": "Unused",
       "usedOne": "Used in {{ n }} quiz",
@@ -28005,6 +28033,7 @@
       "template": {
         "title": "For Excel or CSV, download the template",
         "body": "It has one column per field and an example of each type: multiple choice, true/false, short answer, numeric and open answer.",
+        "jsonOnly": "Fill in the blank, ordering, matching, calculated and cloze questions are only imported as JSON: the Excel template and the CSV do not include them.",
         "download": {
           "xlsx": "Download Excel template",
           "csv": "Download as CSV"
@@ -28121,6 +28150,8 @@
     "moveDown": "Move down",
     "gap": "Gap {{ n }}",
     "gapUnavailable": "This blank cannot be answered on this screen.",
+    "gapNotEditable": "Blank not editable here",
+    "calculatedOptionsPerAttempt": "The options are calculated for each attempt",
     "viewShort": "Short answer",
     "viewNumeric": "Numeric answer",
     "viewOpen": "Open answer",
@@ -28276,7 +28307,9 @@
     "classicDescription": "The questions one at a time, on a simple screen.",
     "arcadeLabel": "Arcade",
     "arcadeDescription": "A 2D walkway: your pet walks and the characters ask you the questions.",
-    "sampleQuestion": "{{ n }}. Which protocol is connection-oriented?"
+    "sampleQuestion1": "Which protocol is connection-oriented?",
+    "sampleQuestion2": "Which of the two does not guarantee the data arrives?",
+    "sampleQuestion3": "Which one sets up the connection with a three-way handshake?"
   },
   "typewriter": {
     "saved": "Answer saved: {{ text }}",
@@ -29317,12 +29350,20 @@
         "stackUnavailable": "The chosen stack is not available right now, so this component cannot be generated. It cannot be fixed from this dialog: try again later or choose another stack.",
         "multiServiceUnavailable": "This composition already has another HTTP service, and the component you are adding would be one too. Remove the second service or change its function, then try again.",
         "initialPathExists": "The first composition would replace files your draft already has with other content. Nothing was changed: rename or remove those files and try again.",
+        "rootMoved": "The original project was moved to its own folder so the new component can sit next to it. Review the moved files and save to apply the change.",
+        "rootMoveUnsaved": "Some files of the original project have no saved content yet, so the project cannot be moved. Save your draft first and add the component again.",
+        "rootPathConflict": "The original project cannot move to its own folder because that folder already exists. Rename or remove it and try again.",
+        "gradingStackRequired": "A component selected for grading has no stack, so it would run a different language than the challenge. Your draft was not changed; choose a stack for that component and try again.",
+        "gradingStacksNotDispatched": "The components use different profiles and grading does not yet send a stack per component. Your draft was not changed; use the same profile in the selected components or leave only one selected.",
+        "gradingRejected": "Adding this component would leave the grading setup invalid. Your draft was not changed; review the grading file and try again.",
+        "compositionRejected": "Adding this component would leave the composition invalid. Your draft was not changed; check the values and try again.",
         "draftChanged": "Your draft changed while the component was being prepared, so the proposal was discarded. Nothing was changed; add the component again.",
         "generic": "The component could not be added. Your draft was not changed; check the values and try again.",
         "requestFailed": "The request failed. Your draft and the values you entered were kept; try again."
       },
       "warnings": {
         "componentNotSelected": "Component “{{ component }}” was added, but it is not selected for evaluation, so it does not score. You can still save.",
+        "rootMoveBinaryLeft": "Some binary files of the original project were not moved and stayed in place. Review them before saving.",
         "generic": "Component “{{ component }}” was added with a warning. You can still save."
       }
     },
@@ -29332,6 +29373,7 @@
       "unknownComponent": "a selected component"
     },
     "validatingSave": "Validating and saving…",
+    "retryingSave": "Retrying the save…",
     "commitMessageLabel": "Commit message (required)",
     "commitMessageRequired": "Write a message for the commit.",
     "send": "Send",
@@ -33716,6 +33758,8 @@
     "retry": "Retry",
     "emptyTitle": "There are no open alerts",
     "emptyDescription": "Attempts with alerts to review will appear here.",
+    "chooseCourseTitle": "Choose a course to review integrity",
+    "chooseCourseDescription": "Alerts are reviewed course by course. Open the review from a course to see its attempts.",
     "listLabel": "Attempts with integrity alerts",
     "openAlerts": {
       "one": "1 open alert",
@@ -37664,8 +37708,16 @@
   },
   "teacherAttempt": {
     "title": "Attempt delivery",
-    "back": "Back to grades",
-    "backToTracking": "Back to submission tracking",
+    "back": "Grades",
+    "backToTracking": "Submission tracking",
+    "saveHint": "It is saved with “Save changes” at the bottom of the page",
+    "saveHintAction": "Go to “Save changes”",
+    "annulled": {
+      "badge": "Annulled",
+      "reasonLabel": "Reason",
+      "attemptTitle": "Attempt annulled",
+      "attempt": "The professor annulled this attempt for integrity reasons."
+    },
     "loading": "Loading the delivery...",
     "loadErrorTitle": "We could not open the delivery",
     "loadError": "The theoretical challenges service did not respond. Try again in a while.",
@@ -37705,6 +37757,7 @@
     "pointsLabel": "Points (maximum {{ max }})",
     "preview": {
       "title": "Grade preview",
+      "applyHint": "They are applied with “Save changes”, at the bottom of the page.",
       "pending": "Unapplied changes",
       "change": "{{ from }} → {{ to }} ({{ delta }})",
       "firstGrade": "With these points the total grade would be {{ to }}.",
@@ -37720,7 +37773,7 @@
     "reasonHint": "Optional. It is kept in the rectification history.",
     "actions": {
       "discard": "Discard",
-      "correct": "Correct",
+      "correct": "Save changes",
       "saving": "Saving..."
     },
     "rectifications": {
@@ -38877,6 +38930,7 @@
       "editContent": "Edit content",
       "content": {
         "configured": "Configured · {{ count }} questions · {{ total }} pts",
+        "configuredDraw": "Configured · each student gets {{ draw }} of {{ count }} questions · {{ total }} pts",
         "invalid": "Unfinished: check the points of the questions",
         "empty": "Not configured: it has no questions yet",
         "generated": "Generated in the practical editor",

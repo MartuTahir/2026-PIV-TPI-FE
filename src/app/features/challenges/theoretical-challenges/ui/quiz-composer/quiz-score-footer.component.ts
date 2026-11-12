@@ -27,7 +27,8 @@ export type ScoreTone = 'success' | 'danger' | 'gold';
 
 /**
  * Colour of the score bar for a total against the full score, both in cents. A total within the
- * tolerance the backend accepts (99,99 of 100) is green too, as the exact one.
+ * tolerance the composer accepts for rounding (99,99 of 100) is green too; the save normalizes
+ * that shortfall to an exact total.
  */
 export function scoreTone(
   totalCents: number,

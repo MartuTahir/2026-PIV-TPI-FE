@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
@@ -23,6 +31,7 @@ import { PAGE_SIZE_OPTIONS } from '../../../../../core/pagination';
 import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { IntegrityReviewService } from '../../data-access/integrity-review.service';
 import { THEORY_HELP_TOPICS } from '../../help-topics';
 import {
@@ -140,7 +149,13 @@ const savedViewMode = (): ViewMode => {
             {{ 'integrity.loading' | t }}
           }
         </p>
-        @if (service.list.isLoading() && !service.list.value()) {
+        @if (!activeCourseId()) {
+          <!-- Alerts are read per course: without one the list would only ever be empty. -->
+          <generic-empty-state
+            [title]="'integrity.chooseCourseTitle' | t"
+            [description]="'integrity.chooseCourseDescription' | t"
+          />
+        } @else if (service.list.isLoading() && !service.list.value()) {
           <div
             class="reviews"
             aria-busy="true"
@@ -379,11 +394,20 @@ export class IntegrityReviewPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
   private readonly query = inject(ActivatedRoute).queryParamMap;
+  private readonly cohortContext = inject(CohortContextFacade);
   /** The course the professor came from (`?cohortId=`); empty when the review is opened on its own. */
   protected readonly cohortId = toSignal(
     this.query.pipe(map(params => params.get('cohortId') ?? '')),
     { initialValue: '' },
   );
+  /**
+   * The course the list is about: the one in the URL, else the active course of the context (the
+   * last one the professor opened), else none. Without a course the page asks for one instead.
+   */
+  protected readonly activeCourseId = computed(() => {
+    const fromUrl = this.cohortId();
+    return fromUrl !== '' ? fromUrl : (this.cohortContext.cohort()?.id ?? '');
+  });
   /**
    * The challenge the review was opened from (`?challengeId=`), not the one the filter shows: the
    * filter only changes what the list holds, so the way back must not follow it.
@@ -444,9 +468,18 @@ export class IntegrityReviewPageComponent {
     });
     // The service outlives the page: every visit says which course and challenge it is about.
     this.query.pipe(takeUntilDestroyed()).subscribe(params => {
-      this.service.cohortId.set(params.get('cohortId') ?? '');
       this.service.challengeId.set(params.get('challengeId') ?? '');
       this.service.page.set(0);
+    });
+    // The course of the list follows the URL or, when it has none, the active course of the context. A
+    // new course restarts the list from its first page, as a new URL does.
+    effect(() => {
+      const cohortId = this.activeCourseId();
+      untracked(() => {
+        if (this.service.cohortId() === cohortId) return;
+        this.service.cohortId.set(cohortId);
+        this.service.page.set(0);
+      });
     });
   }
 

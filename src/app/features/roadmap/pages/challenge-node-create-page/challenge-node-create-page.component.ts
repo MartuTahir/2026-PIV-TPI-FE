@@ -962,10 +962,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** When the page opened: the node cannot open before it, to the minute. */
   readonly openedAt = signal(dateTimeFieldValue());
   /**
-   * Off: the node is open from the moment it is created, with no dates. On: it opens and closes
-   * on the dates below. The dates stay on screen while off, dimmed and not editable.
+   * New nodes default to the same seven-day window as the roadmap node editor. Teachers can turn
+   * it off to leave the node available from creation with no expiry. Dates stay visible while off.
    */
-  readonly hasWindow = signal(false);
+  readonly hasWindow = signal(true);
   readonly availableFrom = signal(this.openedAt());
   readonly availableUntil = signal(dateTimeFieldValue(new Date(), 7));
   readonly nodeRetries = signal('');
@@ -1324,6 +1324,14 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.i18n.lang();
     const state = this.contentState();
     const composer = this.composer();
+    // A quiz that draws says how many each student gets, so the review does not read as a fixed quiz.
+    if (state === 'configured' && composer?.randomDraw()) {
+      return this.i18n.t('challengeNodeCreate.review.content.configuredDraw', {
+        draw: composer.drawAmount(),
+        count: this.quizQuestionCount(),
+        total: composer.totalLabel(),
+      });
+    }
     return this.i18n.t('challengeNodeCreate.review.content.' + state, {
       count: this.quizQuestionCount(),
       total: composer?.totalLabel() ?? '',
@@ -1927,13 +1935,17 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   // ---- Leaving.
   readonly pendingNavigation = signal<{ url: string } | null>(null);
   private leaveConfirmed = false;
-  /** Anything typed or chosen: a pristine page leaves without asking. */
+  /**
+   * Anything typed, chosen or composed that differs from what the page opened with: a pristine page leaves
+   * without asking, and walking through the steps alone is not an edit. An existing node opens with its own
+   * challenge, so keeping it is no change.
+   */
   readonly hasUnsavedChanges = computed(
     () =>
       this.progress() !== NOTHING_SAVED ||
-      this.reached() > 0 ||
       !!this.form.title().trim() ||
-      !!this.existingId(),
+      this.existingId() !== (this.node()?.challengeId ?? '') ||
+      this.composer()?.hasUnsavedComposition() === true,
   );
 
   private hydratedNodeId: string | null = null;
@@ -1946,8 +1958,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       const roadmapId = this.roadmapId();
       const group = this.group();
       untracked(() => {
-        if (roadmapId) this.store.open(cohortId, roadmapId);
-        else this.store.ensureOpen(cohortId);
+        // This route must resolve its `nodeId` against the selected roadmap now. `ensureOpen`
+        // only checks the cohort, so a reused route injector can keep an old roadmap snapshot and
+        // incorrectly report that a node visible in the map is missing.
+        this.store.open(cohortId, roadmapId ?? null);
         if (group) this.store.selectGroup(group);
       });
     });

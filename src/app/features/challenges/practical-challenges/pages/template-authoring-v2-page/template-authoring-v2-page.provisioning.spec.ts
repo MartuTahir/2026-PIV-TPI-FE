@@ -88,6 +88,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
   ];
 
   const api = {
+    saveRetrying: signal(false),
     challenge: resource(),
     templateFiles: resource(),
     contentStatus: resource(),
