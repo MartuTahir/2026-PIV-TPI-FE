@@ -297,6 +297,17 @@ describe('HU108 - question file import wire contract', () => {
     },
   );
 
+  it('reads the format catalogue as an array, including GIFT without ordering', async () => {
+    const resource = TestBed.runInInjectionContext(() => service.formatsResource());
+    TestBed.tick();
+    const request = controller.expectOne(req => req.url.endsWith('/imports/formats'));
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    const formats = [{ format: 'gift', extensions: ['gift', 'txt'], types: ['MATCHING'] }];
+    request.flush(formats);
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(resource.value()).toEqual(formats);
+  });
+
   it('loads formats as an optional quiet resource and survives its failure', async () => {
     const resource = TestBed.runInInjectionContext(() => service.formatsResource());
     TestBed.tick();

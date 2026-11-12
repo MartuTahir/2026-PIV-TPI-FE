@@ -207,10 +207,17 @@ describe('QuestionImportPageComponent (HU108)', () => {
     page.selectRows(['2', '4', '5', '999']);
     expect(page.selectedRows()).toEqual(['2']);
     page.selectAllValid(false);
+    refresh();
+    const importButton = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '.preview-actions generic-button[variant="primary"] button',
+    )!;
+    expect(importButton.disabled).toBe(true);
     page.submit();
     expect(importFile).not.toHaveBeenCalled();
     page.selectAllValid(true);
     expect(page.selectedRows()).toEqual(['2', '3']);
+    refresh();
+    expect(importButton.disabled).toBe(false);
     expect(pageText()).toContain('El enunciado no puede estar vacío');
     expect(pageText()).toContain('Existente');
     expect(pageText()).toContain('Nueva');
@@ -250,6 +257,106 @@ describe('QuestionImportPageComponent (HU108)', () => {
     page.selectRows(['3']);
     page.submit();
     expect(importFile).toHaveBeenCalledWith('course-1', file, [3]);
+  });
+
+  it('shows the format types translated and explains optional category locations', () => {
+    formatsResource.mockReturnValue({
+      hasValue: (): boolean => true,
+      value: () => [
+        { format: 'csv', extensions: ['csv'], types: ['MATCHING', 'ORDERING'] },
+        { format: 'gift', extensions: ['gift', 'txt'], types: ['MATCHING'] },
+      ],
+    });
+    render();
+    const root = fixture.nativeElement as HTMLElement;
+    const help = root.querySelector('.format-help')!;
+    expect(help.textContent).toContain('Emparejamiento');
+    expect(help.textContent).toContain('Ordenamiento');
+    expect(help.textContent).not.toContain('MATCHING');
+    expect(help.textContent).toContain('.txt');
+    expect(pageText()).toContain('category');
+    expect(pageText()).toContain('subcategory');
+    expect(pageText()).toContain('categories');
+    expect(pageText()).toContain('$CATEGORY:');
+    expect(pageText()).toContain('se crea al importar');
+  });
+
+  it('keeps importing available if the optional format help has failed', () => {
+    formatsResource.mockReturnValue({
+      hasValue: (): boolean => false,
+      error: () => new Error('formats unavailable'),
+    });
+    importFile.mockReturnValue(of(result()));
+    const page = render();
+    page.onFilesSelected([csv()]);
+    refresh();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.format-help')).toBeNull();
+    expect(pageText()).not.toContain('formats unavailable');
+    expect(page.selectedRows()).toEqual(['2', '3']);
+    page.submit();
+    expect(page.result()).toBeDefined();
+  });
+
+  it.each(['empty', 'unknown'])(
+    'shows rows.%s inline and preserves the preview for recovery',
+    rule => {
+      importFile.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 400,
+              error: {
+                detail: 'PRIVATE SERVER DETAIL',
+                errors: [{ field: 'rows', params: { rule: `item_import.rows.${rule}` } }],
+              },
+            }),
+        ),
+      );
+      const page = render();
+      const file = csv();
+      page.onFilesSelected([file]);
+      page.submit();
+      refresh();
+      expect(page.failure()?.key).toBe(
+        `theoryBankUi.import.failure.${rule === 'empty' ? 'rowsEmpty' : 'rowsUnknown'}`,
+      );
+      expect(pageText()).not.toContain('PRIVATE SERVER DETAIL');
+      expect(page.selectedFile()).toBe(file);
+      expect(page.preview()).toBeDefined();
+      expect(page.submitting()).toBe(false);
+    },
+  );
+
+  it('selects every valid question beyond the visible page and resets when replacing the file', () => {
+    const inspected = previewResult();
+    inspected.rows = Array.from({ length: 15 }, (_, i) => ({
+      ...inspected.rows[0],
+      rowNumber: i + 2,
+    }));
+    inspected.validCount = inspected.processedCount = 15;
+    previewFile.mockReturnValue(of(inspected));
+    const page = render();
+    page.onFilesSelected([csv()]);
+    refresh();
+    const root = fixture.nativeElement as HTMLElement;
+    const checkbox = root.querySelector<HTMLInputElement>('generic-checkbox input')!;
+    expect(checkbox.labels?.length).toBeGreaterThan(0);
+    checkbox.click();
+    refresh();
+    expect(page.selectedRows()).toEqual([]);
+    checkbox.click();
+    refresh();
+    expect(page.selectedRows()).toHaveLength(15);
+    expect(page.selectedRows()).toContain('16');
+    expect(root.querySelectorAll('generic-table tbody tr').length).toBe(10);
+    const disabled = page.previewRows().filter(row => page.selectionDisabled(row));
+    expect(disabled).toHaveLength(0);
+    page.clearSelection();
+    expect(page.preview()).toBeUndefined();
+    expect(page.selectedRows()).toEqual([]);
+    previewFile.mockReturnValue(of(previewResult()));
+    page.onFilesSelected([csv('other.csv')]);
+    expect(page.selectedRows()).toEqual(['2', '3']);
   });
 
   it('shows preview loading, prevents a second request and preserves the file for retry', () => {
@@ -699,7 +806,7 @@ describe('QuestionImportPageComponent (HU108)', () => {
     render();
 
     expect(pageText()).toContain(
-      'Completar, ordenar, relacionar, calculadas y completar huecos solo se importan por JSON',
+      'Completar, calculadas, arrastrar y soltar y completar huecos requieren JSON',
     );
   });
 

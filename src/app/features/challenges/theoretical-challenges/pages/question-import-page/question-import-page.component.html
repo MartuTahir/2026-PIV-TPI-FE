@@ -35,6 +35,27 @@
           {{ 'theoryBankUi.import.template.excel' | t }}
         </p>
         <p class="hint">{{ 'theoryBankUi.import.template.moodle' | t }}</p>
+        <generic-disclosure [title]="'theoryBankUi.import.categoriesHelp.title' | t" flush>
+          <p>{{ 'theoryBankUi.import.categoriesHelp.sheet' | t }}</p>
+          <p>{{ 'theoryBankUi.import.categoriesHelp.json' | t }}</p>
+          <p>{{ 'theoryBankUi.import.categoriesHelp.moodle' | t }}</p>
+          <p>{{ 'theoryBankUi.import.categoriesHelp.created' | t }}</p>
+        </generic-disclosure>
+        @if (formatRows().length > 0) {
+          <generic-disclosure
+            class="format-help"
+            [title]="'theoryBankUi.import.formats.title' | t"
+            flush
+          >
+            <generic-table
+              rowKey="key"
+              [caption]="'theoryBankUi.import.formats.title' | t"
+              [columns]="formatColumns()"
+              [rows]="formatRows()"
+              [pageSize]="formatRows().length"
+            />
+          </generic-disclosure>
+        }
       </li>
 
       <li class="step">
@@ -137,26 +158,20 @@
             >
               {{ 'theoryBankUi.import.file.remove' | t }}
             </generic-button>
-            <generic-button
-              variant="primary"
-              [disabled]="
-                submitting() ||
-                exporting() ||
-                (preview() !== undefined && selectedRows().length === 0)
-              "
-              (click)="preview() ? submit() : previewSelected()"
-            >
-              {{
-                (submitting()
-                  ? preview()
-                    ? 'theoryBankUi.import.file.sending'
-                    : 'theoryBankUi.import.preview.loading'
-                  : preview()
-                    ? 'theoryBankUi.import.file.send'
+            @if (!preview()) {
+              <generic-button
+                variant="primary"
+                [disabled]="submitting() || exporting()"
+                (click)="previewSelected()"
+              >
+                {{
+                  (submitting()
+                    ? 'theoryBankUi.import.preview.loading'
                     : 'theoryBankUi.import.preview.retry'
-                ) | t
-              }}
-            </generic-button>
+                  ) | t
+                }}
+              </generic-button>
+            }
           </div>
         }
       </li>
@@ -171,6 +186,9 @@
   }
 
   <div class="status" aria-live="polite">
+    @if (submitting() && !preview()) {
+      <p>{{ 'theoryBankUi.import.preview.loading' | t }}</p>
+    }
     @if (templateFailed()) {
       <generic-callout tone="danger" [title]="'theoryBankUi.import.template.failedTitle' | t">
         <p>{{ 'theoryBankUi.import.template.failed' | t }}</p>
@@ -265,6 +283,25 @@
           }
         </ng-template>
       </generic-table>
+      <div class="result-actions preview-actions">
+        <generic-button
+          variant="ghost"
+          [disabled]="submitting() || exporting()"
+          (click)="previewSelected()"
+        >
+          {{ 'theoryBankUi.import.preview.retry' | t }}
+        </generic-button>
+        <generic-button
+          variant="primary"
+          [disabled]="submitting() || exporting() || selectedRows().length === 0"
+          (click)="submit()"
+        >
+          {{
+            (submitting() ? 'theoryBankUi.import.file.sending' : 'theoryBankUi.import.file.send')
+              | t
+          }}
+        </generic-button>
+      </div>
     </section>
   }
 

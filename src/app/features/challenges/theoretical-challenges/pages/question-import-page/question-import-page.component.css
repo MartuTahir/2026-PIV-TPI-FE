@@ -115,3 +115,8 @@
   overflow-wrap: anywhere;
   margin: 0;
 }
+
+.step > generic-disclosure {
+  align-self: stretch;
+  min-width: 0;
+}

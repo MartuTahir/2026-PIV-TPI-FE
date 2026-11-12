@@ -28031,8 +28031,8 @@
       "intro": "Importe perguntas de um arquivo ou exporte o banco do curso.",
       "template": {
         "title": "Para Excel ou CSV, baixe o modelo",
-        "body": "Possui uma coluna por dado e um exemplo de cada tipo: múltipla escolha, verdadeiro/falso, resposta curta, numérica e aberta.",
-        "jsonOnly": "Completar, ordenar, relacionar, calculadas e completar lacunas só são importadas por JSON: o template do Excel e o CSV não as incluem.",
+        "body": "Há uma coluna para cada dado e exemplos de múltipla escolha, verdadeiro/falso, resposta curta, numérica, aberta, relacionar e ordenar.",
+        "jsonOnly": "Completar, calculadas, arrastar e soltar e palavras ausentes requerem JSON. GIFT aceita relacionar, mas não ordenar.",
         "download": {
           "xlsx": "Baixar template do Excel",
           "csv": "Baixar em CSV"
@@ -28147,6 +28147,19 @@
           "subcategoryLimit": "Aviso: ultrapassaria o limite de 20 subcategorias por categoria.",
           "unknown": "Aviso: esta pergunta pode falhar na importação. Revise sua categoria."
         }
+      },
+      "formats": {
+        "title": "Formatos e tipos de pergunta aceitos",
+        "format": "Formato",
+        "extensions": "Extensões",
+        "types": "Tipos aceitos"
+      },
+      "categoriesHelp": {
+        "title": "Categorias do arquivo",
+        "sheet": "Em CSV e XLSX, as colunas category e subcategory são opcionais. Subcategory precisa de uma category.",
+        "json": "Em JSON, use categories: uma lista de objetos com category e subcategory. Uma pergunta pode ter várias categorias.",
+        "moodle": "Moodle XML usa uma pergunta do tipo category; GIFT usa a linha $CATEGORY:. Elas se aplicam às perguntas seguintes.",
+        "created": "A categoria ou subcategoria que não existe é criada ao importar. A visualização não cria nada."
       }
     },
     "export": {

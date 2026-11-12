@@ -28031,8 +28031,8 @@
       "intro": "Import questions from a file or export this course's question bank.",
       "template": {
         "title": "For Excel or CSV, download the template",
-        "body": "It has one column per field and an example of each type: multiple choice, true/false, short answer, numeric and open answer.",
-        "jsonOnly": "Fill in the blank, ordering, matching, calculated and cloze questions are only imported as JSON: the Excel template and the CSV do not include them.",
+        "body": "There is a column for each value and examples of multiple choice, true/false, short answer, numeric, open answer, matching and ordering.",
+        "jsonOnly": "Cloze, calculated, drag and drop and missing word questions require JSON. GIFT supports matching but not ordering.",
         "download": {
           "xlsx": "Download Excel template",
           "csv": "Download as CSV"
@@ -28147,6 +28147,19 @@
           "subcategoryLimit": "Warning: this would exceed 20 subcategories per category.",
           "unknown": "Warning: this question may fail to import. Review its category."
         }
+      },
+      "formats": {
+        "title": "Supported formats and question types",
+        "format": "Format",
+        "extensions": "Extensions",
+        "types": "Supported types"
+      },
+      "categoriesHelp": {
+        "title": "File categories",
+        "sheet": "In CSV and XLSX, category and subcategory columns are optional. A subcategory requires a category.",
+        "json": "In JSON, use categories: a list of objects with category and subcategory. A question may have several categories.",
+        "moodle": "Moodle XML uses a category question; GIFT uses a $CATEGORY: line. They apply to subsequent questions.",
+        "created": "A category or subcategory that does not exist is created when importing. Preview creates nothing."
       }
     },
     "export": {

@@ -19,6 +19,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { finalize } from 'rxjs';
 
 import {
+  GenericDisclosure,
   GenericBadge,
   GenericCheckbox,
   GenericTableCell,
@@ -105,6 +106,7 @@ const ANY_VALUE = 'ALL';
   selector: 'app-question-import-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    GenericDisclosure,
     GenericBadge,
     GenericCheckbox,
     GenericTableCell,
@@ -190,6 +192,24 @@ export class QuestionImportPageComponent {
   readonly preview = signal<QuestionImportPreview | undefined>(undefined);
   readonly selectedRows = signal<string[]>([]);
   readonly formats = this.imports.formatsResource();
+  readonly formatColumns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    return ['format', 'extensions', 'types'].map(key => ({
+      key,
+      header: this.i18n.t(`theoryBankUi.import.formats.${key}`),
+    }));
+  });
+  readonly formatRows = computed<GenericTableRow[]>(() => {
+    this.i18n.lang();
+    return (this.formats.hasValue() ? (this.formats.value() ?? []) : []).map(format => ({
+      key: format.format,
+      format: this.i18n.has(`theoryBankUi.export.formats.${format.format}`)
+        ? this.i18n.t(`theoryBankUi.export.formats.${format.format}`)
+        : format.format,
+      extensions: format.extensions.map(extension => `.${extension}`).join(', '),
+      types: format.types.map(type => theoryItemTypeLabel(this.i18n, type)).join(', '),
+    }));
+  });
   readonly validRowKeys = computed(() =>
     (this.preview()?.rows ?? [])
       .filter(row => row.status === 'VALID')
