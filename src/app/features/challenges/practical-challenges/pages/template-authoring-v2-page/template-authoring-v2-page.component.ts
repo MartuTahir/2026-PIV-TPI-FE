@@ -775,7 +775,11 @@ const COMPONENT_ADD_WARNING_KEYS: Readonly<Record<string, string>> = {
             (tabChange)="selectTab($event.id)"
           />
         </header>
-        <tpi-retest-notice [challengeId]="challengeId()" />
+        <tpi-retest-notice
+          [challengeId]="challengeId()"
+          [revision]="retestRevision()"
+          [dirty]="headerDirty()"
+        />
         @if (inheritsEvaluation()) {
           <generic-callout tone="info" [title]="'challengeVariants.inherited.title' | t">
             <p>{{ 'challengeVariants.inherited.body' | t }}</p>
@@ -3174,6 +3178,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly headerPending = computed(() => this.pendingChanges() + this.rubricPending());
   readonly headerSaving = computed(() => this.saving() || !!this.rubricTab()?.isSaving());
 
+  /** Goes up each time a save finishes, so the retest notice compares the saved tests again. */
+  readonly retestRevision = signal(0);
+  private wasSaving = false;
+
   /** Label of the save button: the retry wait is named so a long save does not look frozen. */
   readonly saveLabelKey = computed(() => {
     if (!this.headerSaving()) return 'practicalAuthoringV2.save';
@@ -3235,6 +3243,13 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   });
 
   constructor() {
+    effect(() => {
+      const saving = this.headerSaving();
+      untracked(() => {
+        if (this.wasSaving && !saving) this.retestRevision.update(revision => revision + 1);
+        this.wasSaving = saving;
+      });
+    });
     // The targets load as soon as the repository is known, so the Execution tab opens with them.
     effect(() => {
       const scope = this.testsScope();
