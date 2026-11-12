@@ -194,6 +194,8 @@ export class AuthoringFlowPageComponent {
   /** The prompt saved with the base is being read: the AI request waits for it. */
   private readonly savedPromptPending = signal(false);
   private openWhenSaved = false;
+  /** The saved prompt could not be read (not the same as having none): the AI starts from a suggestion. */
+  readonly savedPromptFailed = signal(false);
   /** Platform templates a new course rubric may start from; the admin has none. */
   private readonly templates = this.scope.templates;
   private readonly publishedPacks = computed(() =>
@@ -378,6 +380,7 @@ export class AuthoringFlowPageComponent {
    */
   private loadSavedPrompt(courseId: string, baseId: string): void {
     this.savedPromptPending.set(true);
+    this.savedPromptFailed.set(false);
     // error-toast-exempt: a convenience; without it the dialog starts from the suggested prompt.
     this.api
       .detailedPrompt(courseId, baseId)
@@ -389,6 +392,7 @@ export class AuthoringFlowPageComponent {
         },
         // Unreadable is not "not read yet": nothing is known of it, so none is offered to refresh.
         error: () => {
+          this.savedPromptFailed.set(true);
           this.store.savedPrompt.set(null);
           this.savedPromptRead();
         },

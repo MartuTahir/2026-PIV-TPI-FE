@@ -38162,6 +38162,7 @@
       }
     },
     "criteria": {
+      "savedPromptFailed": "No pudimos leer el prompt guardado: la IA va a partir del prompt sugerido, no del anterior.",
       "title": "Qué vas a evaluar",
       "intro": "Escribí qué querés evaluar. Los pesos tienen que sumar 100.",
       "introNext": "Vas a sacar la versión {{ version }} de esta rúbrica. Cambiá lo que necesites; los pesos tienen que sumar 100.",

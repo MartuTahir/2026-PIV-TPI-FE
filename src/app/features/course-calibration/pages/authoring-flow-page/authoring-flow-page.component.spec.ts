@@ -925,6 +925,20 @@ describe('AuthoringFlowPageComponent (next version of a rubric)', () => {
     expect(page.steps().find(step => step.id === 'cases')?.locked).toBe(false);
   });
 
+  it('warns when the saved prompt cannot be read, instead of passing it off as none', () => {
+    const { fixture, page } = mount(
+      [goldenSet],
+      baseCases,
+      'ai',
+      null,
+      throwError(() => new Error('boom')),
+    );
+    fixture.detectChanges();
+
+    expect(page.savedPromptFailed()).toBe(true);
+    expect(page.store.savedPrompt()).toBeNull();
+  });
+
   it('waits for the saved prompt before it opens the AI request', () => {
     const source = new Subject<string | null>();
     const { page } = mount([goldenSet], baseCases, 'ai', null, source);

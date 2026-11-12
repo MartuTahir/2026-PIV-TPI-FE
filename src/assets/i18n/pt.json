@@ -38162,6 +38162,7 @@
       }
     },
     "criteria": {
+      "savedPromptFailed": "Não foi possível ler o prompt salvo: a IA vai partir do prompt sugerido, não do anterior.",
       "title": "O que você vai avaliar",
       "intro": "Escreva o que você quer avaliar. Os pesos têm que somar 100.",
       "introNext": "Você vai criar a versão {{ version }} desta rubrica. Altere o que precisar; os pesos têm que somar 100.",
