@@ -970,7 +970,7 @@ export class TheoryItemFormComponent {
   });
   /** Whether the AI suggests a score and feedback for each answer; a new question starts off. */
   readonly aiCorrection = linkedSignal(() => this.seed().aiCorrection);
-  /** Whether the question uses AI correction and the three-step editing flow. */
+  /** The AI corrects this question: the course has AI and the switch is on. Only then are its criterion and steps shown. */
   protected readonly aiCorrects = computed(() => this.courseHasAi() && this.aiCorrection());
 
   // --- Steps of an open question corrected by AI ---
@@ -1079,13 +1079,14 @@ export class TheoryItemFormComponent {
 
   /**
    * What the weighted criteria still need before the question is added: each one its name and what
-   * is expected, a valid weight, and all the weights adding up to 100, with or without AI correction.
+   * is expected, a valid weight, and all the weights adding up to 100. Only while the AI corrects:
+   * hidden criteria do not block adding the question.
    */
   readonly criteriaProblems = computed((): string[] => {
     const i18n = this.i18n;
     i18n.lang();
     const criteria = this.effectiveCriteria();
-    if (this.type() !== 'OPEN_ANSWER' || criteria.length === 0) {
+    if (this.type() !== 'OPEN_ANSWER' || !this.aiCorrects() || criteria.length === 0) {
       return [];
     }
     const rows = this.openCriteria();

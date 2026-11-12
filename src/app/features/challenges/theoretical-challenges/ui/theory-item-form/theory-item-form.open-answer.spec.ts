@@ -62,28 +62,26 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
     const criterionOf = (fixture: ComponentFixture<TheoryItemFormComponent>): Element | null =>
       element(fixture).querySelector('app-open-answer-criterion');
 
-    it('keeps the criterion and its library editable when AI correction is turned off', () => {
+    it('shows what the AI looks at only while the AI corrects the question', () => {
       const fixture = render('OPEN_ANSWER');
+      expect(criterionOf(fixture)).toBeNull();
+
       fixture.componentInstance.aiCorrection.set(true);
       fixture.detectChanges();
       expect(criterionOf(fixture)).not.toBeNull();
+      const block = fixture.debugElement.query(By.css('app-open-answer-criterion'));
+      expect((block.componentInstance as { view: () => string }).view()).toBe('instruction');
 
       fixture.componentInstance.aiCorrection.set(false);
       fixture.detectChanges();
-
-      expect(criterionOf(fixture)).not.toBeNull();
-      expect(element(fixture).querySelector('app-open-answer-criteria-library')).not.toBeNull();
-      const block = fixture.debugElement.query(By.css('app-open-answer-criterion'));
-      expect((block.componentInstance as { view: () => string }).view()).toBe('all');
+      expect(criterionOf(fixture)).toBeNull();
+      expect(element(fixture).querySelector('app-open-answer-criteria-library')).toBeNull();
     });
 
-    it('shows the manual rubric in a course without AI without applying the automatic default', () => {
+    it('shows no AI rubric and no switch in a course without AI', () => {
       const fixture = render('OPEN_ANSWER', null, false);
-      expect(criterionOf(fixture)).not.toBeNull();
-      const block = fixture.debugElement.query(By.css('app-open-answer-criterion'));
-      expect((block.componentInstance as { applyDefault: () => boolean }).applyDefault()).toBe(
-        false,
-      );
+
+      expect(criterionOf(fixture)).toBeNull();
       expect(element(fixture).querySelector('generic-switch')).toBeNull();
     });
 
@@ -516,13 +514,15 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
       );
     });
 
-    it('also rejects invalid manual criteria when AI correction is off', () => {
+    it('does not block the question on criteria hidden with the AI off', () => {
       const fixture = stepped();
       fixture.componentInstance.openCriteria.set([criterion({ weight: 70 })]);
+      expect(fixture.componentInstance.validationError()).toContain('suman 70');
+
       fixture.componentInstance.aiCorrection.set(false);
 
-      expect(fixture.componentInstance.isComplete()).toBe(false);
-      expect(fixture.componentInstance.validationError()).toContain('suman 70');
+      expect(fixture.componentInstance.criteriaProblems()).toEqual([]);
+      expect(fixture.componentInstance.validationError() ?? '').not.toContain('suman 70');
     });
   });
 

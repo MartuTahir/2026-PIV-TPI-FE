@@ -467,32 +467,37 @@
             />
           }
         </div>
-        <!-- Manual and AI correction share the rubric. Only AI correction uses the stepper. -->
-        <!-- AI correction splits the instruction and weighted criteria into separate steps. -->
-        <app-open-answer-criterion
-          class="open-field step-ai"
-          [view]="hasSteps() ? (stepIndex() === 2 ? 'criteria' : 'instruction') : 'all'"
-          [statement]="statement()"
-          [applyDefault]="item() === null && aiCorrects()"
-          [(text)]="openGradingInstructions"
-          [(rubricRef)]="openRubricRef"
-          (defaultApplied)="onDefaultCriterion()"
-          [withCriteria]="effectiveCriteria().length > 0"
-          [criteria]="effectiveCriteria()"
-          [presetError]="getFieldError('criterion.rubric_ref')"
-          [error]="
-            getFieldError('criterion.grading_instructions') || getFieldError('criterion.criteria')
-          "
-        >
-          <!-- D24: weighted criteria, with the course library (T-R4) to load and save them. -->
-          <app-open-answer-criteria-library
-            [(criteria)]="openCriteria"
-            [(generalInstructions)]="openGradingInstructions"
+        <!--
+          What the AI looks at and the weighted criteria are for the AI corrector, so they show only
+          while the AI corrects this question (steps 2 and 3). Hidden, their values stay: turning the
+          AI back on shows them again. A new question starts from the default rubric.
+        -->
+        @if (aiCorrects()) {
+          <app-open-answer-criterion
+            class="open-field step-ai"
+            [view]="stepIndex() === 2 ? 'criteria' : 'instruction'"
+            [statement]="statement()"
+            [applyDefault]="item() === null"
+            [(text)]="openGradingInstructions"
             [(rubricRef)]="openRubricRef"
-            [(savedRubricRef)]="openSavedRubricRef"
-            [errors]="fieldErrors()"
-          />
-        </app-open-answer-criterion>
+            (defaultApplied)="onDefaultCriterion()"
+            [withCriteria]="effectiveCriteria().length > 0"
+            [criteria]="effectiveCriteria()"
+            [presetError]="getFieldError('criterion.rubric_ref')"
+            [error]="
+              getFieldError('criterion.grading_instructions') || getFieldError('criterion.criteria')
+            "
+          >
+            <!-- D24: weighted criteria, with the course library (T-R4) to load and save them. -->
+            <app-open-answer-criteria-library
+              [(criteria)]="openCriteria"
+              [(generalInstructions)]="openGradingInstructions"
+              [(rubricRef)]="openRubricRef"
+              [(savedRubricRef)]="openSavedRubricRef"
+              [errors]="fieldErrors()"
+            />
+          </app-open-answer-criterion>
+        }
       </fieldset>
     }
 
