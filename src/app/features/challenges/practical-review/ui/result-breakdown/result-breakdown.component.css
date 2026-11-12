@@ -391,7 +391,6 @@
   font-size: var(--fs-body);
 }
 
-
 .facts.facts-compact {
   justify-self: start;
   width: fit-content;
