@@ -3645,6 +3645,14 @@
           "CONCEPTUAL_CONSULTATION": "Conceptual consultation",
           "TRIAL_AND_ERROR": "Trial and error",
           "LIMIT_PUSHING": "Limit pushing"
+        },
+        "explanations": {
+          "FULL_DELEGATION": "Asked the AI to solve the assignment and kept what it returned.",
+          "ITERATIVE_BUILDING": "Built the solution in rounds: asked, tried it alone and asked again.",
+          "PLAN_FIRST": "Laid out a step-by-step plan before asking for help and used it to guide the requests.",
+          "CONCEPTUAL_CONSULTATION": "Used the AI to understand concepts and wrote the code alone.",
+          "TRIAL_AND_ERROR": "Tried and fixed many times, leaning on the AI to get past errors.",
+          "LIMIT_PUSHING": "Kept sending requests that the AI policy or filter stopped."
         }
       },
       "feedback": {
@@ -3673,19 +3681,7 @@
       "groups": {
         "beforeAsking": {
           "title": "Before asking",
-          "minutes": "Minutes until the first request",
-          "ownEdits": "Own edits before the first request",
-          "ownRuns": "Own runs before the first request",
           "priorActivity": "Turns with prior own activity"
-        },
-        "intents": {
-          "title": "Request intents",
-          "asksSolution": "Ask for the solution",
-          "asksHowTo": "Ask how to do it",
-          "asksExplanation": "Ask for an explanation",
-          "asksDebug": "Ask for help with an error",
-          "offTopic": "Off topic",
-          "other": "Other"
         },
         "quality": {
           "title": "Request quality",
@@ -3704,15 +3700,6 @@
         "ownership": {
           "title": "Ownership",
           "similarity": "Similarity of the final code to what the AI said",
-          "humanLines": "Lines written by hand",
-          "agentAppliedLines": "Lines applied by the agent",
-          "agentAppliedThenEditedLines": "Agent lines edited afterwards",
-          "aiPastedLines": "Lines pasted from the AI",
-          "proposed": "Changes proposed by the agent",
-          "accepted": "Changes accepted",
-          "modified": "Changes modified",
-          "rejected": "Changes rejected",
-          "reverted": "Changes reverted",
           "editedAfter": "Changes edited after being applied"
         },
         "verification": {
@@ -3726,6 +3713,60 @@
           "solutionRequests": "Solution requests",
           "guardActions": "Answers trimmed by the filter"
         }
+      },
+      "verdict": {
+        "kicker": "Main pattern",
+        "showTurns": "Show turns",
+        "strengthLabel": "Strength of \"{{ pattern }}\": {{ percent }} %"
+      },
+      "metrics": {
+        "title": "Key metrics",
+        "states": {
+          "good": "Good",
+          "warning": "Attention",
+          "critical": "Critical",
+          "neutral": "No data"
+        },
+        "ownCode": {
+          "label": "Own code",
+          "hint": "of the lines with a known origin"
+        },
+        "verified": {
+          "label": "AI changes verified",
+          "hint": "followed by a run of their own"
+        },
+        "solution": {
+          "label": "Solution requests",
+          "value": "{{ count }} of {{ total }}",
+          "hint": "requests asked for the full solution"
+        },
+        "tried": {
+          "label": "Tried before asking",
+          "value": "{{ minutes }} min",
+          "hint": "{{ edits }} own edits and {{ runs }} own runs"
+        }
+      },
+      "breakdown": {
+        "intents": {
+          "title": "What was asked",
+          "asksSolution": "Solution",
+          "asksHowTo": "How to",
+          "asksExplanation": "Explanation",
+          "asksDebug": "Help with an error",
+          "offTopic": "Off topic",
+          "other": "Other"
+        },
+        "changes": {
+          "title": "What was done with the agent changes",
+          "accepted": "Accepted",
+          "modified": "Modified",
+          "rejected": "Rejected",
+          "reverted": "Reverted"
+        }
+      },
+      "detail": {
+        "title": "Show detail",
+        "empty": "No data"
       }
     }
   },

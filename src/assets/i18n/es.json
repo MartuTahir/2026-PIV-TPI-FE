@@ -3645,6 +3645,14 @@
           "CONCEPTUAL_CONSULTATION": "Consulta conceptual",
           "TRIAL_AND_ERROR": "Prueba y error",
           "LIMIT_PUSHING": "Exploración de límites"
+        },
+        "explanations": {
+          "FULL_DELEGATION": "Le pidió a la IA que resolviera la consigna y se quedó con lo que le devolvió.",
+          "ITERATIVE_BUILDING": "Fue armando la solución en vueltas: pedía, probaba por su cuenta y volvía a pedir.",
+          "PLAN_FIRST": "Planteó un plan por pasos antes de pedir ayuda y lo usó para guiar los pedidos.",
+          "CONCEPTUAL_CONSULTATION": "Usó la IA para entender conceptos y escribió el código por su cuenta.",
+          "TRIAL_AND_ERROR": "Probó y corrigió muchas veces, apoyándose en la IA para destrabar errores.",
+          "LIMIT_PUSHING": "Insistió con pedidos que la política o el filtro de la IA frenaron."
         }
       },
       "feedback": {
@@ -3673,19 +3681,7 @@
       "groups": {
         "beforeAsking": {
           "title": "Antes de preguntar",
-          "minutes": "Minutos hasta el primer pedido",
-          "ownEdits": "Ediciones propias antes del primer pedido",
-          "ownRuns": "Ejecuciones propias antes del primer pedido",
           "priorActivity": "Turnos con actividad propia previa"
-        },
-        "intents": {
-          "title": "Intenciones de los pedidos",
-          "asksSolution": "Piden la solución",
-          "asksHowTo": "Piden cómo hacerlo",
-          "asksExplanation": "Piden una explicación",
-          "asksDebug": "Piden ayuda con un error",
-          "offTopic": "Fuera de tema",
-          "other": "Otras"
         },
         "quality": {
           "title": "Calidad del pedido",
@@ -3704,15 +3700,6 @@
         "ownership": {
           "title": "Apropiación",
           "similarity": "Parecido del código final con lo que dijo la IA",
-          "humanLines": "Líneas escritas a mano",
-          "agentAppliedLines": "Líneas aplicadas por el agente",
-          "agentAppliedThenEditedLines": "Líneas del agente luego editadas",
-          "aiPastedLines": "Líneas pegadas desde la IA",
-          "proposed": "Cambios propuestos por el agente",
-          "accepted": "Cambios aceptados",
-          "modified": "Cambios modificados",
-          "rejected": "Cambios rechazados",
-          "reverted": "Cambios revertidos",
           "editedAfter": "Cambios editados después de aplicarse"
         },
         "verification": {
@@ -3726,6 +3713,60 @@
           "solutionRequests": "Pedidos de la solución",
           "guardActions": "Respuestas recortadas por el filtro"
         }
+      },
+      "verdict": {
+        "kicker": "Patrón principal",
+        "showTurns": "Ver turnos",
+        "strengthLabel": "Intensidad de «{{ pattern }}»: {{ percent }} %"
+      },
+      "metrics": {
+        "title": "Indicadores clave",
+        "states": {
+          "good": "Bien",
+          "warning": "Atención",
+          "critical": "Crítico",
+          "neutral": "Sin datos"
+        },
+        "ownCode": {
+          "label": "Código propio",
+          "hint": "de las líneas con origen conocido"
+        },
+        "verified": {
+          "label": "Cambios de la IA verificados",
+          "hint": "seguidos de una ejecución propia"
+        },
+        "solution": {
+          "label": "Pedidos de la solución",
+          "value": "{{ count }} de {{ total }}",
+          "hint": "pedidos buscaban la solución completa"
+        },
+        "tried": {
+          "label": "Probó antes de preguntar",
+          "value": "{{ minutes }} min",
+          "hint": "{{ edits }} ediciones y {{ runs }} ejecuciones propias"
+        }
+      },
+      "breakdown": {
+        "intents": {
+          "title": "Qué pidió",
+          "asksSolution": "Solución",
+          "asksHowTo": "Cómo hacerlo",
+          "asksExplanation": "Explicación",
+          "asksDebug": "Ayuda con un error",
+          "offTopic": "Fuera de tema",
+          "other": "Otros"
+        },
+        "changes": {
+          "title": "Qué hizo con los cambios del agente",
+          "accepted": "Aceptados",
+          "modified": "Modificados",
+          "rejected": "Rechazados",
+          "reverted": "Revertidos"
+        }
+      },
+      "detail": {
+        "title": "Ver detalle",
+        "empty": "Sin datos"
       }
     }
   },

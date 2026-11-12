@@ -136,15 +136,77 @@ describe('EvidenceAiProfileComponent', () => {
     return root();
   };
 
-  it('renders the patterns as chips, strongest first, with their strength', async () => {
+  it('shows the strongest pattern as the verdict and the others as chips', async () => {
     await answer(PROFILE);
 
+    const verdict = root().querySelector('[data-testid="ai-verdict"]');
+    expect(verdict?.querySelector('[data-testid="ai-verdict-title"]')?.textContent).toContain(
+      'Delegación total',
+    );
+    expect(verdict?.querySelector('[data-testid="ai-verdict-why"]')?.textContent).toContain(
+      'resolviera la consigna',
+    );
+    expect(verdict?.querySelector('[data-testid="ai-verdict-strength"]')?.textContent).toContain(
+      '82 %',
+    );
+    expect(verdict?.querySelector('[role="progressbar"]')?.getAttribute('aria-label')).toContain(
+      '82',
+    );
     const chips = Array.from(root().querySelectorAll('[data-testid="ai-patterns"] li'));
-    expect(chips.length).toBe(2);
-    expect(chips[0].textContent).toContain('Delegación total');
-    expect(chips[0].textContent).toContain('82 %');
-    expect(chips[1].textContent).toContain('Prueba y error');
-    expect(chips[1].textContent).toContain('40 %');
+    expect(chips.length).toBe(1);
+    expect(chips[0].textContent).toContain('Prueba y error');
+    expect(chips[0].textContent).toContain('40 %');
+  });
+
+  it('paints the four key metrics with their state', async () => {
+    await answer(PROFILE);
+
+    const state = (key: string): string | null =>
+      root().querySelector(`[data-metric="${key}"]`)?.getAttribute('data-state') ?? null;
+    expect(state('ownCode')).toBe('warning');
+    expect(state('verified')).toBe('critical');
+    expect(state('solution')).toBe('critical');
+    expect(state('tried')).toBe('critical');
+    const text = root().querySelector('[data-testid="ai-metrics"]')?.textContent ?? '';
+    expect(text).toContain('40 %');
+    expect(text).toContain('17 %');
+    expect(text).toContain('4 de 6');
+    expect(text).toContain('1.5 min');
+  });
+
+  it('draws the intents and the agent changes as stacked bars, without the empty parts', async () => {
+    await answer(PROFILE);
+
+    const bars = root().querySelectorAll('[data-testid="ai-breakdowns"] app-evidence-ai-breakdown');
+    expect(bars.length).toBe(2);
+    const intents = Array.from(bars[0].querySelectorAll('[data-part]'), el =>
+      el.getAttribute('data-part'),
+    );
+    expect(intents).toEqual(['asksSolution', 'asksHowTo', 'asksExplanation']);
+    const changes = Array.from(bars[1].querySelectorAll('[data-part]'), el =>
+      el.getAttribute('data-part'),
+    );
+    expect(changes).toEqual(['accepted', 'modified']);
+    expect(bars[0].querySelector('[role="img"]')).not.toBeNull();
+  });
+
+  it('hides the agent changes bar when the agent proposed nothing', async () => {
+    const indicators = PROFILE.indicators;
+    await answer({
+      ...PROFILE,
+      indicators: {
+        ...indicators,
+        ownership: {
+          ...indicators.ownership,
+          agent_changes: { proposed: 0, accepted: 0, modified: 0, rejected: 0, reverted: 0 },
+        },
+      },
+    });
+
+    expect(root().querySelectorAll('app-evidence-ai-breakdown [data-part="accepted"]').length).toBe(
+      0,
+    );
+    expect(root().querySelectorAll('[data-testid="ai-breakdowns"] section').length).toBe(1);
   });
 
   it('renders the feedback in the teacher wording, and an unknown code verbatim', async () => {
@@ -158,27 +220,31 @@ describe('EvidenceAiProfileComponent', () => {
     );
   });
 
-  it('groups the new indicators: before asking, intents, quality, iteration, ownership, verification, limits', async () => {
+  it('keeps the detail collapsed and leaves out the zeros', async () => {
     await answer(PROFILE);
 
+    const text = root().querySelector('[data-testid="ai-detail"]')?.textContent ?? '';
+    expect(text).toContain('Ver detalle');
+    expect(text).toContain('Respuestas recortadas por el filtro');
+    expect(text).toContain('Repreguntas');
+    expect(text).not.toContain('Veces que mejoraron los tests');
+    expect(text).not.toContain('Cambios revertidos');
     const keys = Array.from(root().querySelectorAll('[data-group]'), el =>
       el.getAttribute('data-group'),
     );
-    expect(keys).toEqual([
-      'beforeAsking',
-      'intents',
-      'quality',
-      'iteration',
-      'ownership',
-      'verification',
-      'limits',
-    ]);
-    const text = root().textContent ?? '';
-    expect(text).toContain('Antes de preguntar');
-    expect(text).toContain('25 %');
-    expect(text).toContain('62 %');
-    expect(text).toContain('17 %');
-    expect(text).toContain('Respuestas recortadas por el filtro');
+    expect(keys).toEqual(['beforeAsking', 'quality', 'iteration', 'ownership', 'limits']);
+  });
+
+  it('says there is no data when every detail indicator is zero', async () => {
+    await answer({
+      ...PROFILE,
+      indicators: { prompts_total: 2, intents: { asks_solution: 1 } },
+    });
+
+    expect(root().querySelector('[data-testid="ai-detail-empty"]')?.textContent).toContain(
+      'Sin datos',
+    );
+    expect(root().querySelector('[data-group]')).toBeNull();
   });
 
   it('lists the turns of a pattern on click and opens the reconstruction of one', async () => {
