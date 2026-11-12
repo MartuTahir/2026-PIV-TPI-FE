@@ -1,4 +1,5 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
@@ -16,6 +17,7 @@ import { UserCapabilitiesService } from '../../../../core/services/user-capabili
 import { PlatformOrganization } from '../../data-access/platform-organizations.models';
 import { OrganizationLogoPickerComponent } from '../../ui/organization-logo-picker/organization-logo-picker.component';
 import { PlatformOrganizationsService } from '../../data-access/platform-organizations.service';
+import { PlatformOrganizationPeriodReportSectionComponent } from '../platform-organization-period-report-section/platform-organization-period-report-section.component';
 import { PlatformOrganizationDetailPageComponent } from './platform-organization-detail-page.component';
 
 const activeOrganization: PlatformOrganization = {
@@ -43,6 +45,7 @@ describe('PlatformOrganizationDetailPageComponent', () => {
   const suspendPermission = signal(true);
   const domainPermission = signal(false);
   const brandPermission = signal(false);
+  const exportPermission = signal(false);
   let updateBranding: ReturnType<typeof vi.fn>;
   let updateGitLinkRequired: ReturnType<typeof vi.fn>;
   let uploadLogo: ReturnType<typeof vi.fn>;
@@ -81,6 +84,7 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     suspendPermission.set(true);
     domainPermission.set(false);
     brandPermission.set(false);
+    exportPermission.set(false);
     updateBranding = vi.fn((): Observable<void> => of(undefined));
     updateGitLinkRequired = vi.fn((): Observable<void> => of(undefined));
     uploadLogo = vi.fn((): Observable<PlatformOrganization> =>
@@ -95,6 +99,8 @@ describe('PlatformOrganizationDetailPageComponent', () => {
       imports: [PlatformOrganizationDetailPageComponent],
       providers: [
         provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
         provideSpanishI18n(),
         { provide: ToastService, useValue: toast },
         { provide: UserCapabilitiesService, useValue: { state: (): 'ready' => 'ready' } },
@@ -106,7 +112,9 @@ describe('PlatformOrganizationDetailPageComponent', () => {
                 ? suspendPermission()
                 : capability === 'createPlatformOrganization'
                   ? brandPermission()
-                  : capability === 'managePlatformOrganizationDomains' && domainPermission(),
+                  : capability === 'exportPlatformOrganizationSummary'
+                    ? exportPermission()
+                    : capability === 'managePlatformOrganizationDomains' && domainPermission(),
           },
         },
         {
@@ -791,13 +799,26 @@ describe('PlatformOrganizationDetailPageComponent', () => {
   });
 
   describe('period report', () => {
-    it('does not generate the report from the platform session: no drawer, no form', () => {
-      expect(root().querySelector('generic-drawer')).toBeNull();
+    it('without the platform permission, offers no form to generate it', () => {
+      expect(root().querySelector('app-platform-organization-period-report-section')).toBeNull();
       expect(root().querySelector('input[type="date"]')).toBeNull();
       expect(root().textContent).not.toContain('Generar informe');
     });
 
-    it('sends the administrator to the organization, behind its own sign-in', () => {
+    it('with the platform permission, generates it here for the organization of the page', () => {
+      exportPermission.set(true);
+      fixture.detectChanges();
+
+      const section = fixture.debugElement.query(
+        By.css('app-platform-organization-period-report-section'),
+      );
+      expect(section).not.toBeNull();
+      const report = section.componentInstance as PlatformOrganizationPeriodReportSectionComponent;
+      expect(report.organizationId()).toBe('org-1');
+      expect(root().querySelector('a[href*="/o/engineering/login"]')).toBeNull();
+    });
+
+    it('without the platform permission, sends the administrator to the organization sign-in', () => {
       const link = root().querySelector<HTMLAnchorElement>('a[href*="/o/engineering/login"]');
 
       expect(link).not.toBeNull();
