@@ -69,6 +69,20 @@ describe('OfferFormComponent with AI credits', () => {
   });
 
   it('previews what the package delivers', () => {
-    expect(component.previewEffectSummary()).toBe('Entrega 50 créditos de IA');
+    expect(component.previewEffectSummary()).toBe(
+      'Cada compra da 50 créditos para consultar a los tutores de IA',
+    );
+  });
+
+  it('tells in the hint what one purchase gives, with the typed amount once it is valid', () => {
+    expect(component.aiCreditsHint()).toBe(
+      'Cada compra le da al alumno 50 créditos para consultar a los tutores de IA. Múltiplo de 10, hasta 10000.',
+    );
+
+    component.creditsQuantity.set('15');
+
+    expect(component.aiCreditsHint()).toBe(
+      'Es lo que recibe el alumno en cada compra, para consultar a los tutores de IA. Múltiplo de 10, hasta 10000.',
+    );
   });
 });

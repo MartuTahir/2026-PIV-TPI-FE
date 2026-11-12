@@ -67,6 +67,7 @@ import {
   MAX_ITEM_CHARGES,
   MAX_ITEM_LIVES,
   AI_CREDITS_STEP,
+  aiCreditsPackageOf,
   MAX_AI_CREDITS_PACKAGE,
 } from '../../data-access/market-input-limits';
 import { describeItemType } from '../../data-access/offer-effect.text';
@@ -575,7 +576,7 @@ let nextLegendGroup = 0;
                         class="tpi-num"
                         [appCodeField]="digitChar"
                         [maxlength]="fieldLength.aiCredits"
-                        [hint]="'marketplace.offerForm.aiCreditsHint' | t"
+                        [hint]="aiCreditsHint()"
                         [required]="true"
                         [value]="creditsQuantity()"
                         (valueChange)="onIntFieldChange('creditsQuantity', creditsQuantity, $event)"
@@ -1535,6 +1536,16 @@ export class OfferFormComponent {
     return Number.isInteger(value) && value > 0 && value <= MAX_ITEM_LIVES
       ? ''
       : this.i18n.t('marketplace.offerForm.error.livesInvalid', { max: MAX_ITEM_LIVES });
+  });
+
+  /** Says what one purchase gives the student, with the typed amount once it is a valid one. */
+  readonly aiCreditsHint = computed(() => {
+    this.i18n.lang();
+    const n = aiCreditsPackageOf(this.creditsQuantity());
+    const limits = { step: AI_CREDITS_STEP, max: MAX_AI_CREDITS_PACKAGE };
+    return n === null
+      ? this.i18n.t('marketplace.offerForm.aiCreditsHint', limits)
+      : this.i18n.t('marketplace.offerForm.aiCreditsHintValue', { n, ...limits });
   });
 
   /** A whole positive multiple of 10 up to the front-end ceiling, as tpi-market accepts it. */
