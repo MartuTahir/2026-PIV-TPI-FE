@@ -554,7 +554,12 @@ describe('QuestionImportPageComponent (HU108)', () => {
 
     page.typeRange('x-2');
     page.markRange();
-    expect(page.rangeInvalid()).toBe(true);
+    expect(page.rangeError()).toBe('invalid');
+
+    page.typeRange('50-60');
+    page.markRange();
+    expect(page.rangeError()).toBe('none');
+    expect(page.rangeText()).toBe('50-60');
     expect(page.selectedRows()).toEqual(['3']);
 
     refresh();

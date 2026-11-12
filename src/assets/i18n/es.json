@@ -28141,7 +28141,6 @@
         "selectRow": "Seleccionar pregunta {{ row }}",
         "selected": "{{ count }} de {{ total }} seleccionadas",
         "empty": "El archivo no contiene preguntas. Elegí otro archivo.",
-        "subcategory": "Subcategoría",
         "columns": {
           "row": "Fila / posición",
           "type": "Tipo",
@@ -28170,6 +28169,7 @@
           "label": "Marcar filas",
           "placeholder": "12-16 o 2, 5, 8-10",
           "invalid": "Escribí filas o rangos separados por comas, como 12-16.",
+          "none": "No hay preguntas válidas en ese rango.",
           "mark": "Marcar"
         },
         "search": "Buscar por enunciado, tipo o categoría",

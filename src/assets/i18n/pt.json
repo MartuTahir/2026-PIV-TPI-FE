@@ -28141,7 +28141,6 @@
         "selectRow": "Selecionar pergunta {{ row }}",
         "selected": "{{ count }} de {{ total }} selecionadas",
         "empty": "O arquivo não contém perguntas. Escolha outro arquivo.",
-        "subcategory": "Subcategoria",
         "columns": {
           "row": "Linha / posição",
           "type": "Tipo",
@@ -28170,6 +28169,7 @@
           "label": "Marcar linhas",
           "placeholder": "12-16 ou 2, 5, 8-10",
           "invalid": "Digite linhas ou intervalos separados por vírgulas, como 12-16.",
+          "none": "Não há perguntas válidas nesse intervalo.",
           "mark": "Marcar"
         },
         "search": "Buscar por enunciado, tipo ou categoria",

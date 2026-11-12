@@ -28141,7 +28141,6 @@
         "selectRow": "Select question {{ row }}",
         "selected": "{{ count }} of {{ total }} selected",
         "empty": "The file contains no questions. Choose another file.",
-        "subcategory": "Subcategory",
         "columns": {
           "row": "Row / position",
           "type": "Type",
@@ -28170,6 +28169,7 @@
           "label": "Mark rows",
           "placeholder": "12-16 or 2, 5, 8-10",
           "invalid": "Type rows or ranges separated by commas, such as 12-16.",
+          "none": "There are no valid questions in that range.",
           "mark": "Mark"
         },
         "search": "Search by statement, type or category",

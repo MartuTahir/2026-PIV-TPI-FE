@@ -235,9 +235,9 @@ export class QuestionImportPageComponent {
     PAGE_SIZE.list,
     'challenges.questionImport.preview',
   );
-  /** Rows the professor typed to mark at once (`12-16`), and whether the text could be read. */
+  /** Rows the professor typed to mark at once (`12-16`), and why they could not be marked. */
   readonly rangeText = signal('');
-  readonly rangeInvalid = signal(false);
+  readonly rangeError = signal<'' | 'invalid' | 'none'>('');
   /** What the professor searches in the preview; the toolbar holds it, not the table. */
   readonly previewQuery = signal('');
   readonly previewColumns = computed<GenericTableColumn[]>(() => {
@@ -316,7 +316,7 @@ export class QuestionImportPageComponent {
   /** Keeps what the professor types in the range field; an old error leaves with the next keystroke. */
   typeRange(text: string): void {
     this.rangeText.set(text);
-    this.rangeInvalid.set(false);
+    this.rangeError.set('');
   }
 
   /** Adds the valid rows of the typed ranges to the selection; repeated and invalid rows stay out. */
@@ -324,7 +324,12 @@ export class QuestionImportPageComponent {
     if (this.submitting()) return;
     const rows = parseRowRanges(this.rangeText());
     if (!rows) {
-      this.rangeInvalid.set(true);
+      this.rangeError.set('invalid');
+      return;
+    }
+    // Keeps the text so the professor can fix a range that falls outside the valid rows.
+    if (!rows.some(row => this.validRowKeys().includes(String(row)))) {
+      this.rangeError.set('none');
       return;
     }
     this.selectRows([...this.selectedRows(), ...rows.map(String)]);

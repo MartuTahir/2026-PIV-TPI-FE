@@ -278,7 +278,8 @@
           [disabled]="submitting() || validRowKeys().length === 0"
           (checkedChange)="selectAllValid($event)"
         />
-        <p class="preview-count" aria-live="polite">
+        <!-- No aria-live: the table already announces the same count when the selection changes. -->
+        <p class="preview-count">
           {{
             'theoryBankUi.import.preview.selected'
               | t: { count: selectedRows().length, total: inspected.rows.length }
@@ -290,7 +291,7 @@
             [placeholder]="'theoryBankUi.import.preview.range.placeholder' | t"
             [value]="rangeText()"
             [disabled]="submitting()"
-            [error]="rangeInvalid() ? ('theoryBankUi.import.preview.range.invalid' | t) : ''"
+            [error]="rangeError() ? ('theoryBankUi.import.preview.range.' + rangeError() | t) : ''"
             (valueChange)="typeRange($event)"
           />
           <generic-button
@@ -345,10 +346,10 @@
             {{ row['status'] }}
           </generic-badge>
           @if (row['warnings']) {
-            <p>{{ row['warnings'] }}</p>
+            <p class="row-reason">{{ row['warnings'] }}</p>
           }
           @if (row['errors']) {
-            <p>{{ row['errors'] }}</p>
+            <p class="row-reason">{{ row['errors'] }}</p>
           }
         </ng-template>
       </generic-table>
