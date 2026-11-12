@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import {
@@ -7,9 +15,13 @@ import {
   GenericEmptyState,
   GenericPageLoading,
   GenericSubtitle,
+  GenericSwitch,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { describeCriterion } from '../../data-access/attempt-review';
+import { ReviewAnswerLine } from '../../data-access/attempt-review.models';
+import { TeacherContentQuestion } from '../../data-access/content-catalog.models';
 import { gradeScaleOf } from '../../data-access/grade-scale';
 import { QUIZ_RETURNS, quizReturnOf, quizReturnUrl } from '../../data-access/quiz-links';
 import { TeacherContentViewService } from '../../data-access/teacher-content-view.service';
@@ -33,6 +45,7 @@ import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theor
     GenericEmptyState,
     GenericPageLoading,
     GenericSubtitle,
+    GenericSwitch,
     GenericTitle,
     TheoryQuestionViewComponent,
     TPipe,
@@ -41,8 +54,18 @@ import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theor
     <section class="preview-page">
       <header>
         <generic-title [level]="2">{{ 'myQuiz.preview.title' | t }}</generic-title>
-        <generic-subtitle>{{ 'myQuiz.preview.subtitle' | t }}</generic-subtitle>
+        <generic-subtitle>
+          {{ (showKey() ? 'myQuiz.preview.subtitleKey' : 'myQuiz.preview.subtitle') | t }}
+        </generic-subtitle>
       </header>
+
+      <!-- Off by default: the page is what the student sees. On, each question shows its key too. -->
+      <generic-switch
+        class="key-switch"
+        [label]="'myQuiz.preview.keySwitch' | t"
+        [checked]="showKey()"
+        (checkedChange)="showKey.set($event)"
+      />
 
       <generic-page-loading
         [title]="'myQuiz.preview.loading' | t"
@@ -66,6 +89,9 @@ import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theor
             [description]="'myQuiz.preview.empty' | t"
           />
         } @else {
+          @if (drawNote(); as note) {
+            <p class="draw-note">{{ note }}</p>
+          }
           <div class="questions">
             @for (question of loaded.questions; track question.itemVersionId) {
               <app-theory-question-view
@@ -75,6 +101,26 @@ import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theor
                 [points]="question.points"
                 [gradeScale]="gradeScale()"
               />
+              @if (showKey()) {
+                <div class="answer-key">
+                  <strong>{{ 'myQuiz.preview.keyLabel' | t }}</strong>
+                  @let key = keyLines(question);
+                  @if (key.length > 0) {
+                    <ul>
+                      @for (answer of key; track $index) {
+                        <li>
+                          @if (answer.label) {
+                            <span class="answer-key-part">{{ answer.label }}:</span>
+                          }
+                          {{ answer.text }}
+                        </li>
+                      }
+                    </ul>
+                  } @else {
+                    <p class="answer-key-none">{{ 'myQuiz.preview.keyNone' | t }}</p>
+                  }
+                </div>
+              }
             }
           </div>
         }
@@ -112,6 +158,37 @@ export class QuizPreviewPageComponent {
 
   /** The scale the professor chose for the content (HU71); 100 until it loads. */
   readonly gradeScale = computed(() => gradeScaleOf(this.content.value()?.gradeScale));
+
+  /** Whether each question shows its correct answer too; off until the professor turns it on. */
+  readonly showKey = signal(false);
+
+  /**
+   * The correct answer of a question, read from its criterion as the professor's view sends it.
+   * A type whose key the model does not read gives no lines, which the page shows as no key.
+   * @param question the question of the preview
+   * @returns the lines of its key, empty when there is none to show
+   */
+  keyLines(question: TeacherContentQuestion): ReviewAnswerLine[] {
+    this.i18n.lang();
+    return describeCriterion(question.type, question.criterion, question.payload, (key, params) =>
+      this.i18n.t(key, params),
+    );
+  }
+
+  /**
+   * The draw of a question pool with one rule: each student gets K of the N questions, so the preview
+   * says so. Null for a fixed quiz, or one with several draw groups.
+   */
+  readonly drawNote = computed(() => {
+    this.i18n.lang();
+    const loaded = this.content.value();
+    const [rule] = loaded?.drawRules ?? [];
+    if (!loaded || loaded.drawRules?.length !== 1 || !rule) return null;
+    return this.i18n.t('myQuiz.preview.draw', {
+      count: rule.drawCount,
+      total: loaded.questions.length,
+    });
+  });
 
   constructor() {
     // The way back is the screen that linked here, not the list of quizzes, which says nothing of

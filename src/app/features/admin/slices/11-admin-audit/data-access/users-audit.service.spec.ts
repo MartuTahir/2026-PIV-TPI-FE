@@ -18,13 +18,13 @@ describe('buildUsersAuditParams', () => {
     const params = buildUsersAuditParams({ kinds: [], from: '', to: '', page: 2 });
 
     // THEN
-    expect(params).toEqual({ page: 2, size: 10 });
+    expect(params).toEqual({ page: 2, size: 20 });
   });
 
   it('sort_whenSet_travelsAsOneWireParameter', () => {
     expect(
       buildUsersAuditParams({ kinds: [], from: '', to: '', page: 0, sort: 'actor,desc' }),
-    ).toEqual({ page: 0, size: 10, sort: 'actor,desc' });
+    ).toEqual({ page: 0, size: 20, sort: 'actor,desc' });
   });
 
   it('kindsAndPeriod_travelAsTheBackendNamesThem', () => {

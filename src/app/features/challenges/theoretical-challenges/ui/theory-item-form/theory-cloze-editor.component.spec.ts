@@ -111,7 +111,7 @@ describe('TheoryClozeEditorComponent', () => {
     fixture.detectChanges();
     const options = component.pointsOptions({ ...blanks[0], points: '33.34' });
     expect(options).toEqual(
-      expect.arrayContaining([expect.objectContaining({ value: '33.33', label: '33,33' })]),
+      expect.arrayContaining([expect.objectContaining({ value: '33.33333', label: '33,33333' })]),
     );
     expect(options).toEqual(
       expect.arrayContaining([expect.objectContaining({ value: '33.34', label: '33,34' })]),
@@ -217,6 +217,16 @@ describe('TheoryClozeEditorComponent', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('.cloze-points generic-button'),
     ).toBeNull();
+  });
+
+  it('paints the points bar green for three shares of 33,33 and gold for 33,3 (0,05 tolerance)', () => {
+    fixture.componentRef.setInput('pointsSum', 99.99);
+    fixture.detectChanges();
+    expect(component.pointsTone()).toBe('success');
+
+    fixture.componentRef.setInput('pointsSum', 99.9);
+    fixture.detectChanges();
+    expect(component.pointsTone()).toBe('gold');
   });
 
   it('shows a backend error beside the affected blank and a payload error beside the text', () => {

@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { Observable } from 'rxjs';
+import { Observable, take } from 'rxjs';
 
 import {
   GenericButton,
@@ -28,6 +28,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { errorStatus } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CourseImportApi } from '../../data-access/course-import/course-import.api';
 import type { CourseImportElementKind } from '../../data-access/course-import/course-import.api.models';
@@ -154,13 +155,6 @@ interface PendingFileView {
   readonly heading: string;
   readonly files: readonly { readonly name: string; readonly description: string }[];
 }
-
-/** Failures where the import may not exist yet: retrying the same id is safe. */
-const RETRY_SAME_IMPORT = new Set([
-  'COURSE_IMPORT_CREATE_INTERRUPTED',
-  'COURSE_IMPORT_UNREACHABLE',
-  'COURSE_IMPORT_UNEXPECTED',
-]);
 
 /** i18n prefix of every text of the run. */
 const RUN_KEYS = 'courses.import.run';
@@ -412,19 +406,31 @@ export class CourseImportRunComponent implements OnInit {
   }
 
   /**
-   * Runs the import again. A creation refused by Courses stays FAILED for its import id: retrying
-   * that id would replay the same failure. A new document/attempt gets a new id; a lost answer is
-   * resumed with the same id, where the replay is idempotent and does not create a second course.
+   * Runs the import again. A creation refused by Courses left no import behind, so the only safe
+   * restart is the one confirmed by a missing import; anything else resumes the same id, where the
+   * replay is idempotent and never creates a second course or abandons recorded steps.
    */
   retry(): void {
     if (this.running() || !this.importId) return;
     const submission = this.submission();
-    const code = this.state().fatalError?.code ?? '';
-    if (submission && this.phase() === 'interrupted' && !RETRY_SAME_IMPORT.has(code)) {
-      this.start(submission);
+    if (!submission) {
+      this.run(this.orchestrator.resume(this.importId));
       return;
     }
-    this.run(this.orchestrator.resume(this.importId));
+    const importId = this.importId;
+    this.api
+      .get(importId)
+      .pipe(take(1), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.run(this.orchestrator.resume(importId)),
+        error: (error: unknown) => {
+          if (errorStatus(error) === 404) {
+            this.start(submission);
+          } else {
+            this.run(this.orchestrator.resume(importId));
+          }
+        },
+      });
   }
 
   /** Closing while the import runs asks first; once it stopped, it closes right away. */

@@ -1,6 +1,7 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Observable, Subject, of } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FakeI18nPort, provideFakeI18n } from '../../../../core/i18n/i18n-testing';
@@ -289,6 +290,9 @@ describe('CourseImportRunComponent', () => {
     orchestrator.current.complete();
     fixture.detectChanges();
 
+    // The refused creation left no import to resume.
+    api.get.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 404 })));
+
     const retry = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('generic-button'),
     ).find(button => button.textContent?.includes('courses.import.run.retry'));
@@ -298,6 +302,27 @@ describe('CourseImportRunComponent', () => {
     expect(orchestrator.start).toHaveBeenCalledTimes(2);
     const secondId = (orchestrator.start.mock.calls[1]?.[0] as { importId: string }).importId;
     expect(secondId).not.toBe(importId);
+  });
+
+  it('resumes the same import when a step failed after the course was created', () => {
+    render({ submission: SUBMISSION });
+    const importId = (orchestrator.start.mock.calls[0]?.[0] as { importId: string }).importId;
+
+    orchestrator.current.next(
+      stateOf('interrupted', ELEMENTS_RUNNING, {
+        fatalError: { code: 'COURSE_IMPORT_STEP_RECORD_FAILED', status: 503 },
+      }),
+    );
+    orchestrator.current.complete();
+    fixture.detectChanges();
+
+    const retry = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('generic-button'),
+    ).find(button => button.textContent?.includes('courses.import.run.retry'));
+    retry?.click();
+
+    expect(orchestrator.start).toHaveBeenCalledTimes(1);
+    expect(orchestrator.resume).toHaveBeenCalledWith(importId);
   });
 
   it('resumes an open import by its id and reads its stored document for the pending files', () => {

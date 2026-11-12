@@ -201,6 +201,51 @@ export function periodBoundsErrorKey(
   return null;
 }
 
+/** UTC offset of Argentina, where the platform's days start and end (it has no daylight saving). */
+export const ARGENTINA_UTC_OFFSET = '-03:00';
+
+const ISO_DATE_PREFIX_REGEX = /^\d{4}-\d{2}-\d{2}/;
+
+/** Bounds of a backend economy window: `from` included, `to` excluded; an unset end stays open. */
+export interface EconomyWindowBounds {
+  readonly from?: string;
+  readonly to?: string;
+}
+
+/**
+ * Turns the days of a filter into the zoned instants the accounting economy endpoints expect
+ * (`ZonedDateTime`, ISO date-time): the start of the `from` day and the start of the day after
+ * `to`, in Argentina, because the backend reads `to` as exclusive. A value that already carries a
+ * zone (`Z` or an offset) is an instant on purpose and goes through unchanged. A missing or
+ * malformed day leaves that end open.
+ *
+ * @param from first day of the filter (`yyyy-MM-dd`, `datetime-local` or a zoned instant)
+ * @param to last day of the filter, included (`yyyy-MM-dd`, `datetime-local` or a zoned instant)
+ * @returns the zoned `from` and `to` to send, each one only when it is set
+ */
+export function economyWindowBounds(from?: string, to?: string): EconomyWindowBounds {
+  const start = zonedDayStart(from, 0);
+  const end = zonedDayStart(to, 1);
+  return { ...(start ? { from: start } : {}), ...(end ? { to: end } : {}) };
+}
+
+/** Argentina start of the day `dayOffset` days after `value`'s; a zoned `value` as it is. */
+function zonedDayStart(value: string | undefined, dayOffset: number): string | null {
+  const trimmed = value?.trim() ?? '';
+  if (trimmed.includes('T') && ISO_INSTANT_SUFFIX_REGEX.test(trimmed)) {
+    return trimmed;
+  }
+  if (!ISO_DATE_PREFIX_REGEX.test(trimmed)) {
+    return null;
+  }
+  const day = new Date(`${trimmed.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(day.getTime())) {
+    return null;
+  }
+  day.setUTCDate(day.getUTCDate() + dayOffset);
+  return `${day.toISOString().slice(0, 10)}T00:00:00${ARGENTINA_UTC_OFFSET}`;
+}
+
 /** UTC midnight of a `yyyy-MM-dd` (or `datetime-local`) date, in milliseconds; NaN when malformed. */
 function utcDay(isoDate: string): number {
   const datePart = isoDate.includes('T') ? isoDate.slice(0, 10) : isoDate;

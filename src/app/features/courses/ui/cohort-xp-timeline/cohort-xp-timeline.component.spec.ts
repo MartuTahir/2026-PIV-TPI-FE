@@ -297,6 +297,96 @@ describe('CohortXpTimelineComponent', () => {
     expect(figure).not.toContain('XP generada por semana');
   });
 
+  it('showFilters_rendersUnitAndTargetSelects_andEmitsChanges', async () => {
+    // GIVEN
+    fixture.componentRef.setInput('showFilters', true);
+    fixture.componentRef.setInput('own', true);
+    show({ state: 'ready', timeline: timeline() });
+
+    const emitted: { unit: string; target: string }[] = [];
+    fixture.componentInstance.filterRangeChange.subscribe(e => emitted.push(e));
+
+    // WHEN
+    await openSection();
+
+    // THEN: selects should be present in disclosureActions
+    const unitSelect = el().querySelector('.xp-filter-unit');
+    const targetSelect = el().querySelector('.xp-filter-target');
+    expect(unitSelect).not.toBeNull();
+    expect(targetSelect).not.toBeNull();
+
+    // WHEN: changing unit to month
+    (fixture.componentInstance as unknown as { onUnitChange: (u: string) => void }).onUnitChange(
+      'month',
+    );
+    fixture.detectChanges();
+
+    // THEN: should emit filterRangeChange with month unit
+    expect(emitted.length).toBe(1);
+    expect(emitted[0].unit).toBe('month');
+    expect(fixture.componentInstance.periodUnit()).toBe('month');
+
+    // WHEN: changing target range
+    (
+      fixture.componentInstance as unknown as { onTargetChange: (t: string) => void }
+    ).onTargetChange('3');
+    fixture.detectChanges();
+
+    // THEN: should emit target change and caption should reflect the friendly label
+    expect(emitted.length).toBe(2);
+    expect(emitted[1]).toEqual({ unit: 'month', target: '3' });
+    expect(fixture.componentInstance.selectedTarget()).toBe('3');
+    const caption = (fixture.componentInstance as unknown as { caption: () => string }).caption();
+    expect(caption).toContain('Últimos 3 meses');
+  });
+
+  it('showFilters_whenYearSelected_switchesActiveChartTypeToLine', async () => {
+    // GIVEN
+    fixture.componentRef.setInput('showFilters', true);
+    fixture.componentRef.setInput('own', true);
+    fixture.componentRef.setInput('chartType', 'bar-horizontal');
+    show({ state: 'ready', timeline: timeline() });
+    await openSection();
+
+    const instance = fixture.componentInstance as unknown as {
+      activeChartType: () => string;
+      onUnitChange: (u: string) => void;
+    };
+
+    // Default with week is bar-horizontal
+    expect(instance.activeChartType()).toBe('bar-horizontal');
+
+    // WHEN: changing unit to year
+    instance.onUnitChange('year');
+    fixture.detectChanges();
+
+    // THEN: activeChartType should switch to line
+    expect(instance.activeChartType()).toBe('line');
+
+    // WHEN: changing unit to month
+    instance.onUnitChange('month');
+    fixture.detectChanges();
+
+    // THEN: activeChartType switches back to bar-horizontal
+    expect(instance.activeChartType()).toBe('bar-horizontal');
+  });
+
+  it('showFilters_whenError_keepsFiltersVisibleInDisclosure', async () => {
+    // GIVEN: filters enabled, but request failed
+    fixture.componentRef.setInput('showFilters', true);
+    fixture.componentRef.setInput('own', true);
+    show({ state: 'error' });
+
+    // WHEN
+    await openSection();
+
+    // THEN: disclosure is still mounted and filters remain visible alongside the error
+    expect(el().querySelector('generic-disclosure')).not.toBeNull();
+    expect(el().querySelector('.xp-filter-unit')).not.toBeNull();
+    expect(el().querySelector('.xp-filter-target')).not.toBeNull();
+    expect(el().querySelector('app-error-state')).not.toBeNull();
+  });
+
   it('own_noData_explainsItToTheReader', () => {
     // GIVEN
     fixture.componentRef.setInput('own', true);

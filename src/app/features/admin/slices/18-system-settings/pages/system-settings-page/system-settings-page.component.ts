@@ -48,6 +48,7 @@ import { LeaveConfirmable } from '../../../../../../core/guards/unsaved-changes.
 import { parameterErrorMessage } from '../../../01-parameters-catalog/data-access/parameter-error-message';
 import { PARAMETER_CATALOG_HELP_TOPICS } from '../../../01-parameters-catalog/help-topics';
 import { ToastService } from '../../../../../../core/services/toast.service';
+import { OrganizationPeriodReportSectionComponent } from '../../../../../organization/pages/organization-period-report-section/organization-period-report-section.component';
 import { ParameterCreateDrawerComponent } from '../../../01-parameters-catalog/ui/parameter-create-drawer/parameter-create-drawer.component';
 import { ParametersService } from '../../../01-parameters-catalog/data-access/parameters.service';
 import {
@@ -210,6 +211,7 @@ function isPendingInstallationConflict(error: unknown): boolean {
     GenericSkeleton,
     GenericTitle,
     HelpHintComponent,
+    OrganizationPeriodReportSectionComponent,
     ParameterCreateDrawerComponent,
     SystemSettingsFormComponent,
     TPipe,
@@ -244,6 +246,10 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
    * The Users git-link switch belongs to the organization: only a session of that organization
    * whose validated snapshot holds `users.organization.write` may read or write it.
    */
+  /** The period report of the organization: `backoffice.org-reports.read` of the own organization. */
+  protected readonly canExportOrganizationSummary = computed(() =>
+    this.permissions.can('exportOrganizationSummary'),
+  );
   protected readonly canManageOrganizationGitLink = computed(() =>
     this.permissions.can('manageOrganizationGitLinkSettings'),
   );

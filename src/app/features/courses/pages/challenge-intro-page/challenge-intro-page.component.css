@@ -120,3 +120,8 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.practical-text {
+  margin: 0;
+  white-space: pre-line;
+}

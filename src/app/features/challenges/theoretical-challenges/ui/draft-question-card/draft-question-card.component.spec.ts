@@ -183,6 +183,12 @@ describe('DraftQuestionCardComponent (HU86)', () => {
       expect(regenerateButton()?.disabled).toBe(true);
     });
 
+    it('H-54 - says how many attempts the question has left, out of 3', () => {
+      render(question({ regenerationsUsed: 1, regenerationsLeft: 2 }));
+
+      expect(text()).toContain('Intentos restantes: 2 de 3');
+    });
+
     it('leaves no empty menu on a question that failed to generate, which cannot be edited', () => {
       render(question({ generationFailed: true }));
 

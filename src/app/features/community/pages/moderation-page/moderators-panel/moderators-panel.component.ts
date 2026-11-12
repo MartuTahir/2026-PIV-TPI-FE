@@ -157,6 +157,7 @@ interface RevokeTarget {
             [pageSize]="store.pageSize()"
             [activeStudentIds]="store.activeStudentIds()"
             (pageChange)="store.selectPage($event)"
+            (pageSizeChange)="store.setPageSize($event)"
             (sortChange)="onSort($event)"
             [loading]="store.loading()"
             [canManage]="store.canAssign()"

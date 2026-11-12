@@ -20,7 +20,6 @@ import { MarketItemCardComponent } from './market-item-card.component';
       [statusLabel]="statusLabel()"
       [art3d]="art3d()"
       [interactive]="interactive()"
-      statusIcon="check"
       statusTone="success"
     >
       <span badges class="extra">-20%</span>
@@ -71,12 +70,12 @@ describe('MarketItemCardComponent', () => {
     expect(root.querySelector('.item-badges generic-badge')?.textContent?.trim()).toBe('Escudo');
   });
 
-  it('says the status in text next to an icon, not by colour alone', () => {
+  it('says the status with its colour and text only, without an icon', () => {
     render();
     const status = root.querySelector('.item-status');
 
     expect(status?.textContent?.trim()).toBe('Activa');
-    expect(status?.querySelector('generic-icon')).not.toBeNull();
+    expect(status?.querySelector('generic-icon')).toBeNull();
   });
 
   it('draws no status when none is given', () => {
