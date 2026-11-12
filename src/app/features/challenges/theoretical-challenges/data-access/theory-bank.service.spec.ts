@@ -151,9 +151,9 @@ describe('TheoryBankService', () => {
 
     service.setPageSize(5);
 
-    // Page 3 of 8 starts at the 17th question, which is on page 4 of 5.
-    expect(service.currentPage()).toBe(3);
-    expect(listing().params).toEqual({ page: 3, size: 5 });
+    // Page 3 of 10 (the shared list size) starts at the 21st question, which is on page 5 of 5.
+    expect(service.currentPage()).toBe(4);
+    expect(listing().params).toEqual({ page: 4, size: 5 });
 
     service.setPageSize(500);
     expect(service.pageSize()).toBe(50);
