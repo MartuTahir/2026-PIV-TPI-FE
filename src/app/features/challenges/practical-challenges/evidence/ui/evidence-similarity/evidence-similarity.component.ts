@@ -134,7 +134,8 @@ const STATUS_KEYS: Readonly<Record<string, string>> = {
                     }}
                   </generic-badge>
                   @if (pair.level === 'MEDIUM' || pair.level === 'HIGH') {
-                    <generic-badge [tone]="pair.level === 'HIGH' ? 'danger' : 'warning'">
+                    <!-- The kit's badges have no warning tone: a medium level is gold, a high one danger. -->
+                    <generic-badge [tone]="pair.level === 'HIGH' ? 'danger' : 'gold'">
                       {{ 'evidencePanel.integrity.similarity.pair.level.' + pair.level | t }}
                     </generic-badge>
                   }
