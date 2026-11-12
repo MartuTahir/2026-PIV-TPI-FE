@@ -418,6 +418,20 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     expect(statsText).toContain('Preguntas con apelación');
   });
 
+  it('oculta a quienes no empezaron cuando se activa el interruptor', () => {
+    const fixture = render();
+    const page = fixture.componentInstance;
+    const total = page.rows().length;
+    const started = page.rows().filter(row => row.attempt).length;
+    expect(page.tableRows().length).toBe(total);
+
+    page.hideNotStarted.set(true);
+    expect(page.tableRows().length).toBe(started);
+
+    page.hideNotStarted.set(false);
+    expect(page.tableRows().length).toBe(total);
+  });
+
   it('muestra el número de preguntas apeladas y tono de atención si pending > 0', () => {
     appealsValue.set({ pending: 4 });
     const fixture = render();

@@ -3795,6 +3795,7 @@
     "appealsError": "Could not check appeals",
     "appealsNoContent": "No questionnaire associated",
     "summaryNote": "Counts unique students by their latest attempt; the table shows one row per attempt.",
+    "hideNotStarted": "Hide students who have not started",
     "otherCount": "Other states: {{ count }}.",
     "empty": "No students or submissions",
     "emptyDetail": "This cohort has no active validated enrollments or recorded attempts for this challenge.",

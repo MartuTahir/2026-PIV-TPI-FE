@@ -8,7 +8,7 @@ import {
   linkedSignal,
   output,
 } from '@angular/core';
-import { GenericTooltip } from '@2026-p4-fe/ui';
+import { GenericTooltip, GenericTooltipContent } from '@2026-p4-fe/ui';
 import { TPipe } from '../../../../../core/i18n';
 import { TheoryItemType } from '../../data-access/theory-bank.models';
 import { QuestionTypeIconComponent } from '../question-type-icon/question-type-icon.component';
@@ -64,7 +64,7 @@ const ARROW_STEP: Readonly<Record<string, number>> = {
  */
 @Component({
   selector: 'app-question-type-picker',
-  imports: [GenericTooltip, QuestionTypeIconComponent, TPipe],
+  imports: [GenericTooltip, GenericTooltipContent, QuestionTypeIconComponent, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.collapsed]': 'collapsed()' },
   template: `
@@ -81,9 +81,15 @@ const ARROW_STEP: Readonly<Record<string, number>> = {
             <generic-tooltip
               class="type-tip"
               position="left"
+              appearance="surface"
               [text]="choice.title"
               [disabled]="!tipsOn()"
             >
+              <!-- The rail shows the name and, under it, what the type is for. -->
+              <ng-template genericTooltipContent>
+                <span class="tip-title">{{ choice.title }}</span>
+                <span class="tip-description">{{ choice.description }}</span>
+              </ng-template>
               <!-- ui-kit#223: GenericListItem has no slot for our own icons nor a selected state yet. -->
               <button
                 type="button"
@@ -117,6 +123,19 @@ const ARROW_STEP: Readonly<Record<string, number>> = {
     </div>
   `,
   styles: `
+    /* The tooltip of the rail: the name in bold and, under it, one line of what the type is for. */
+    .tip-title {
+      display: block;
+      font-weight: 700;
+    }
+
+    .tip-description {
+      display: block;
+      margin-block-start: 2px;
+      font-weight: 400;
+      color: var(--text-secondary);
+    }
+
     :host {
       display: flex;
       flex-direction: column;

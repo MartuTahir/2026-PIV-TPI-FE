@@ -181,3 +181,8 @@ generic-table {
     align-items: stretch;
   }
 }
+
+.not-started-switch {
+  display: block;
+  margin-block-end: var(--space-2);
+}

@@ -112,6 +112,14 @@
             }
           </div>
         </div>
+        @if (summary().notStarted > 0 && summary().total > summary().notStarted) {
+          <generic-switch
+            class="not-started-switch"
+            [label]="'submissionTracking.hideNotStarted' | t"
+            [checked]="hideNotStarted()"
+            (checkedChange)="hideNotStarted.set($event)"
+          />
+        }
         @if (rows().length) {
           <div
             class="table-scroll"

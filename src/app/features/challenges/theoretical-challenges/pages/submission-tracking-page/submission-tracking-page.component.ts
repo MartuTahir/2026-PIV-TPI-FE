@@ -21,8 +21,10 @@ import {
   GenericSkeleton,
   GenericSpinner,
   GenericStat,
+  GenericSwitch,
   GenericTable,
   GenericTableCell,
+  GenericTableRow,
   GenericTextarea,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
@@ -67,6 +69,7 @@ import { injectTheoreticalContentResources } from '../../data-access/theoretical
     GenericSkeleton,
     GenericSpinner,
     GenericStat,
+    GenericSwitch,
     GenericTable,
     GenericTableCell,
     GenericTextarea,
@@ -153,6 +156,13 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
 
   /** Polite announcement of the corrections that just became ready, for screen readers. */
   readonly progressAnnouncement = signal('');
+  /** Hides the students who have not started: in a big cohort they fill whole pages of the table. */
+  readonly hideNotStarted = signal(false);
+  override readonly tableRows = computed<GenericTableRow[]>(() =>
+    this.rows()
+      .filter(row => !this.hideNotStarted() || row.attempt)
+      .map(row => ({ id: row.id })),
+  );
 
   /** The students whose correction was in progress at the previous read. */
   private inProgressBefore = new Set<string>();

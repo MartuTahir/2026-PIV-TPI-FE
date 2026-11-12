@@ -3795,6 +3795,7 @@
     "appealsError": "No se pudieron consultar las apelaciones",
     "appealsNoContent": "Sin cuestionario asociado",
     "summaryNote": "Cuenta alumnos únicos según su último intento; la tabla muestra una fila por intento.",
+    "hideNotStarted": "Ocultar a quienes no empezaron",
     "otherCount": "Otros estados: {{ count }}.",
     "empty": "No hay alumnos ni entregas",
     "emptyDetail": "Este curso no tiene matrículas validadas activas ni intentos registrados para el desafío.",
