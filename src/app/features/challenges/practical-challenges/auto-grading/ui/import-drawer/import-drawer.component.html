@@ -1,6 +1,6 @@
 <generic-drawer
   side="right"
-  size="sm"
+  size="xl"
   [open]="open()"
   (openChange)="open.set($event)"
   [title]="'autoGrading.listTools.importDrawer.title' | t"
@@ -35,9 +35,6 @@
         [label]="'autoGrading.listTools.importDrawer.chooseFile' | t"
         (filesSelected)="onFilesSelected($event)"
       />
-      <p class="import-formats">
-        {{ 'autoGrading.listTools.importDrawer.acceptedFormats' | t }}
-      </p>
     </div>
 
     <div class="import-result" role="status" aria-live="polite">

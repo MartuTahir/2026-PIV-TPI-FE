@@ -31802,7 +31802,6 @@
         "downloadJson": "Baixar modelo JSON",
         "downloadCsv": "Baixar modelo CSV",
         "dropzonePrompt": "Arraste um arquivo aqui ou escolha-o no seu computador",
-        "acceptedFormats": "Formatos aceitos: .json ou .csv",
         "replaceWarning": "Serão substituídos os dados de {{ count }} {{ testLabel }} (nome, métodos, pontos, modo e visibilidade). Você pode desfazer depois.",
         "existingSingular": "teste existente",
         "existingPlural": "testes existentes",
