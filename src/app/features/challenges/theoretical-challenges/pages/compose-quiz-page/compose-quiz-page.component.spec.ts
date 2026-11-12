@@ -1081,7 +1081,8 @@ describe('ComposeQuizPageComponent', () => {
 
       page.setSelectionPoints('bank-10', '12,25');
 
-      expect(points()).toEqual(['12,25', '43,88', '43,88']);
+      // 87,75 left for two: rounded shares never pass the full score, so the last gives a cent.
+      expect(points()).toEqual(['12,25', '43,88', '43,87']);
       expect(page.questionRows()[0].locked).toBe(true);
       expect(
         (page.pointsLimits().get('bank-10')?.options ?? []).map(option => option.value),

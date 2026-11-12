@@ -409,8 +409,9 @@ describe('SQL setup HTTP lifecycle', () => {
       page.saveSqlSetup();
       const retry = http.expectOne(endpoint(ID) + '/template/sync');
       const sent = retry.request.body as Sent;
-      // A new save attempt is a new operation.
-      expect(operationIds.has(sent.operation_id)).toBe(false);
+      // A manual repeat of the very same save keeps its operation, so the backend replays it
+      // instead of committing twice.
+      expect(sent.operation_id).toBe([...operationIds][0]);
       retry.flush({ commit_sha: 'retry', branch: 'main', committed_at: '2026-10-26T00:00:00Z' });
       await vi.advanceTimersByTimeAsync(0);
       await answerSavedReads(sent.files);
