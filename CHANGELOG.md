@@ -9,6 +9,9 @@ uses [Conventional Commits](https://www.conventionalcommits.org/).
 
 ### Added
 
+- Template authoring: adding a component is validated with the same checks as the save. When the scaffold preview reports that the save would refuse the result (`TEST_SOURCE_MISPLACED`, `WORKSPACE_PATH_INVALID`, `TEMPLATE_CONTENT_INCOMPLETE`), the dialog explains it and the draft stays untouched; `TEMPLATE_CONTENT_INCOMPLETE` no longer shows the "technology unavailable" text.
+- Template authoring: a "<-" button in the explorer toolbar, and Ctrl+Z outside the code editor and form fields, undo the last component additions that were not saved yet (files, open tabs and pending components), asking first when the draft was edited after the add. The history is cleared after a save, a discard or a baseline reload.
+
 - "Load sample challenge" now also loads a complete TypeScript sample (shipping cost for bug fixing, ticket prices for refactoring) in the layout of the TypeScript base template, with its README in es/en/pt. The editor marks the Vitest cases of a bug-fixing run in red and green like the JUnit ones, and the copilot rules say where TypeScript tests go. The untouched-template warning covers the generic `add_numbers` exercise, and the draft preview of a TypeScript bug-fixing challenge checks `tests/hidden/` and `visible/` instead of the Maven tree.
 - Search and explicitly create credential groups inside the challenge clone drawer selector.
 
