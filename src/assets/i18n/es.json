@@ -24530,8 +24530,8 @@
     "finishScore": "{{ correct }} de {{ total }} correctas",
     "finishGrade": "Nota {{ grade }}",
     "finishReviewTitle": "¡Cuestionario entregado!",
-    "finishReviewOne": "Falta corregir 1 respuesta abierta: la corrige tu docente.",
-    "finishReviewMany": "Faltan corregir {{ count }} respuestas abiertas: las corrige tu docente.",
+    "finishReviewOne": "Falta corregir 1 respuesta abierta.",
+    "finishReviewMany": "Faltan corregir {{ count }} respuestas abiertas.",
     "seeDetail": "Mostrar corrección",
     "finishHome": "Ir al inicio",
     "tourDone": "¡Cuestionario completado! {{ correct }} de {{ total }} correctas.",
@@ -28191,7 +28191,7 @@
       },
       "UNDER_REVIEW": {
         "title": "En corrección por el profesor",
-        "message": "Este desafío tiene preguntas que corrige un profesor. Vas a ver tu nota y el resultado de tus vidas cuando lo haga. Si este intento puso una vida en juego, queda reservada hasta entonces."
+        "message": "Tu docente corrige las respuestas abiertas. Vas a ver tu nota y el resultado de tus vidas cuando termine; si este intento puso una vida en juego, queda reservada hasta entonces."
       },
       "NO_ANSWERS": {
         "title": "Entregado sin respuestas",

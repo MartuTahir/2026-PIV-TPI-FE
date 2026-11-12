@@ -24530,8 +24530,8 @@
     "finishScore": "{{ correct }} of {{ total }} correct",
     "finishGrade": "Grade {{ grade }}",
     "finishReviewTitle": "Quiz handed in!",
-    "finishReviewOne": "1 open answer is left to grade: your professor grades it.",
-    "finishReviewMany": "{{ count }} open answers are left to grade: your professor grades them.",
+    "finishReviewOne": "1 open answer is left to grade.",
+    "finishReviewMany": "{{ count }} open answers are left to grade.",
     "seeDetail": "Show correction",
     "finishHome": "Go to home",
     "tourDone": "Quiz completed! {{ correct }} of {{ total }} correct.",
@@ -28191,7 +28191,7 @@
       },
       "UNDER_REVIEW": {
         "title": "Being graded by the teacher",
-        "message": "This challenge has questions a teacher grades. You will see your grade and the result of your lives when they do. If this attempt put a life at stake, it stays reserved until then."
+        "message": "Your professor grades the open answers. You will see your grade and the result of your lives when they finish; if this attempt put a life at stake, it stays reserved until then."
       },
       "NO_ANSWERS": {
         "title": "Submitted without answers",

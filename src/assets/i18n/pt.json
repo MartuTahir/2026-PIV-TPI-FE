@@ -24530,8 +24530,8 @@
     "finishEmptyResult": "Ver resultado",
     "finishGrade": "Nota {{ grade }}",
     "finishReviewTitle": "Questionário entregue!",
-    "finishReviewOne": "Falta corrigir 1 resposta aberta: seu docente a corrige.",
-    "finishReviewMany": "Faltam corrigir {{ count }} respostas abertas: seu docente as corrige.",
+    "finishReviewOne": "Falta corrigir 1 resposta aberta.",
+    "finishReviewMany": "Faltam corrigir {{ count }} respostas abertas.",
     "seeDetail": "Mostrar correção",
     "finishHome": "Ir para o início",
     "tourDone": "Questionário concluído! {{ correct }} de {{ total }} corretas.",
@@ -28191,7 +28191,7 @@
       },
       "UNDER_REVIEW": {
         "title": "Em correção pelo professor",
-        "message": "Este desafio tem perguntas corrigidas por um professor. Você verá sua nota e o resultado das suas vidas quando ele corrigir. Se esta tentativa colocou uma vida em jogo, ela fica reservada até lá."
+        "message": "Seu docente corrige as respostas abertas. Você verá sua nota e o resultado das suas vidas quando terminar; se esta tentativa colocou uma vida em jogo, ela fica reservada até lá."
       },
       "NO_ANSWERS": {
         "title": "Entregue sem respostas",
