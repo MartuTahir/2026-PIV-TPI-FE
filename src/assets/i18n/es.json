@@ -28072,7 +28072,9 @@
         "coursesUnavailable": "No pudimos verificar el curso. Probá de nuevo en unos minutos.",
         "network": "No hay conexión con el servidor. Revisá tu conexión y volvé a intentar.",
         "unexpected": "No pudimos completar la importación. Revisá el banco antes de volver a subir el archivo.",
-        "tooLargeUnknown": "El archivo supera el tamaño admitido para esta importación. Elegí un archivo más pequeño."
+        "tooLargeUnknown": "El archivo supera el tamaño admitido para esta importación. Elegí un archivo más pequeño.",
+        "rowsEmpty": "No hay preguntas seleccionadas. Elegí al menos una pregunta válida.",
+        "rowsUnknown": "La selección contiene filas que no están en este archivo. Volvé a previsualizar el archivo y seleccioná las preguntas."
       },
       "result": {
         "title": "Resultado",
@@ -28109,6 +28111,34 @@
           "errorsBody": "Corregí estas preguntas en Moodle, exportalas de nuevo y subí el archivo: las que ya se importaron no se repiten.",
           "errorsCaption": "Preguntas que no se importaron, con su número y su nombre en el archivo y el motivo de cada error",
           "unknownReason": "La pregunta no se pudo importar."
+        }
+      },
+      "preview": {
+        "title": "Previsualizar y seleccionar preguntas",
+        "body": "Todavía no se creó ninguna pregunta. Solo podés seleccionar las válidas; las repetidas y las inválidas quedan fuera.",
+        "loading": "Previsualizando…",
+        "retry": "Previsualizar archivo",
+        "selectAll": "Seleccionar todas las válidas",
+        "selectPage": "Seleccionar las válidas de esta página",
+        "selectRow": "Seleccionar pregunta {{ row }}",
+        "selected": "{{ count }} de {{ total }} seleccionadas",
+        "empty": "El archivo no contiene preguntas. Elegí otro archivo.",
+        "subcategory": "Subcategoría",
+        "columns": {
+          "row": "Fila / posición",
+          "type": "Tipo",
+          "statement": "Enunciado",
+          "categories": "Categoría y subcategoría",
+          "status": "Estado"
+        },
+        "status": {
+          "VALID": "Válida",
+          "DUPLICATE": "Repetida",
+          "INVALID": "Inválida"
+        },
+        "categoryStatus": {
+          "EXISTING": "Existente",
+          "NEW": "Nueva"
         }
       }
     },

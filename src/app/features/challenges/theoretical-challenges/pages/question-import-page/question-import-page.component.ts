@@ -19,6 +19,9 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { finalize } from 'rxjs';
 
 import {
+  GenericBadge,
+  GenericCheckbox,
+  GenericTableCell,
   GenericButton,
   GenericCallout,
   GenericCard,
@@ -35,7 +38,7 @@ import {
 
 import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../core/pagination';
+import { PAGE_SIZE, persistedPageSize } from '../../../../../core/pagination';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { ExportService } from '../../../../../core/services/export.service';
 import {
@@ -57,6 +60,7 @@ import {
   QUESTION_IMPORT_MAX_QUESTIONS,
   QUESTION_IMPORT_TEMPLATE_FORMATS,
   QuestionImportResult,
+  QuestionImportPreview,
   QuestionImportSource,
   QuestionImportTemplateFormat,
   UNKNOWN_ROW_REASON,
@@ -101,6 +105,9 @@ const ANY_VALUE = 'ALL';
   selector: 'app-question-import-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    GenericBadge,
+    GenericCheckbox,
+    GenericTableCell,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -116,7 +123,6 @@ const ANY_VALUE = 'ALL';
   styleUrl: './question-import-page.component.css',
 })
 export class QuestionImportPageComponent {
-  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   /** Rows per page of the duplicates table. */
   protected readonly duplicatesPageSize = persistedPageSize(
     PAGE_SIZE.list,
@@ -146,6 +152,7 @@ export class QuestionImportPageComponent {
 
   /** Heading of the result: the focus lands on it when the import finishes. */
   private readonly resultHeading = viewChild<ElementRef<HTMLElement>>('resultHeading');
+  private readonly previewHeading = viewChild<ElementRef<HTMLElement>>('previewHeading');
   private readonly exportTrigger = viewChild<GenericButton>('exportTrigger');
 
   protected readonly accept = QUESTION_IMPORT_ACCEPT;
@@ -179,6 +186,101 @@ export class QuestionImportPageComponent {
   private readonly _downloading = signal<QuestionImportTemplateFormat | undefined>(undefined);
   private readonly _templateFailed = signal(false);
   private readonly _source = signal<QuestionImportSource>('sheet');
+
+  readonly preview = signal<QuestionImportPreview | undefined>(undefined);
+  readonly selectedRows = signal<string[]>([]);
+  readonly formats = this.imports.formatsResource();
+  readonly validRowKeys = computed(() =>
+    (this.preview()?.rows ?? [])
+      .filter(row => row.status === 'VALID')
+      .map(row => String(row.rowNumber)),
+  );
+  readonly allValidSelected = computed(
+    () =>
+      this.validRowKeys().length > 0 && this.selectedRows().length === this.validRowKeys().length,
+  );
+  readonly previewPageSize = signal(PAGE_SIZE.list);
+  readonly previewColumns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    return ['row', 'type', 'statement', 'categories', 'status'].map(key => ({
+      key,
+      header: this.i18n.t(`theoryBankUi.import.preview.columns.${key}`),
+    }));
+  });
+  readonly previewRows = computed<GenericTableRow[]>(() => {
+    this.i18n.lang();
+    return (this.preview()?.rows ?? []).map(row => ({
+      key: String(row.rowNumber),
+      row: row.rowNumber,
+      statusCode: row.status,
+      type: row.type ? theoryItemTypeLabel(this.i18n, row.type) : '',
+      statement: row.statement ?? row.questionName ?? '',
+      categories: row.categories
+        .map(category =>
+          [
+            category.category
+              ? `${category.category}${category.categoryStatus ? ` (${this.i18n.t(`theoryBankUi.import.preview.categoryStatus.${category.categoryStatus}`)})` : ''}`
+              : '',
+            category.subcategory
+              ? `${category.subcategory}${category.subcategoryStatus ? ` (${this.i18n.t(`theoryBankUi.import.preview.categoryStatus.${category.subcategoryStatus}`)})` : ''}`
+              : '',
+          ]
+            .filter(Boolean)
+            .join(' / '),
+        )
+        .join('; '),
+      status: this.i18n.t(`theoryBankUi.import.preview.status.${row.status}`),
+      errors: row.errors
+        .map(error => this.i18n.t(rowReasonKey(error.rule, key => this.i18n.has(key))))
+        .join(' '),
+    }));
+  });
+  readonly selectionDisabled = (row: GenericTableRow): boolean =>
+    this.submitting() || row['statusCode'] !== 'VALID';
+  readonly selectRowLabel = (row: GenericTableRow): string =>
+    this.i18n.t('theoryBankUi.import.preview.selectRow', { row: String(row['row']) });
+  readonly selectionAnnouncement = (count: number): string =>
+    this.i18n.t('theoryBankUi.import.preview.selected', {
+      count,
+      total: this.preview()?.rows.length ?? 0,
+    });
+
+  /** Selection is validated against the preview, including events from the table header. */
+  selectRows(keys: string[]): void {
+    if (this.submitting()) return;
+    const requested = new Set(keys);
+    this.selectedRows.set(this.validRowKeys().filter(key => requested.has(key)));
+  }
+
+  /** Applies to the entire file, beyond the table's current page. */
+  selectAllValid(checked: boolean): void {
+    this.selectRows(checked ? this.validRowKeys() : []);
+  }
+
+  /** Keeps the file in memory: preview creates no server draft. */
+  previewSelected(): void {
+    const cohortId = this.cohortId();
+    const file = this.selectedFile();
+    if (!cohortId || !file || this.submitting() || this.exporting()) return;
+    this._submitting.set(true);
+    this._failure.set(undefined);
+    this.preview.set(undefined);
+    this.selectedRows.set([]);
+    this.imports
+      .previewFile(cohortId, file)
+      .pipe(
+        finalize(() => this._submitting.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: preview => {
+          this.preview.set(preview);
+          this.selectedRows.set(this.validRowKeys());
+          this.focusAfterRender(this.previewHeading);
+        },
+        error: (error: unknown) => this._failure.set(importFailureOf(error)),
+      });
+  }
 
   private readonly _exportOpen = signal(false);
   private readonly _exporting = signal(false);
@@ -465,6 +567,7 @@ export class QuestionImportPageComponent {
    * @param files the files the picker returned; only the first one is used
    */
   onFilesSelected(files: File[]): void {
+    if (this.submitting() || this.exporting()) return;
     const file = files[0];
     this._failure.set(undefined);
     if (!file) {
@@ -477,10 +580,17 @@ export class QuestionImportPageComponent {
     this._selectedFile.set(problem ? undefined : file);
     // The result belongs to the previous file: it leaves even when the new one cannot be sent.
     this._result.set(undefined);
+    this.preview.set(undefined);
+    this.selectedRows.set([]);
+    if (!problem) this.previewSelected();
   }
 
   /** Drops the picked file without sending it; the "remove" button leaves, so the focus moves. */
   clearSelection(): void {
+    if (this.submitting()) return;
+    this.preview.set(undefined);
+    this.selectedRows.set([]);
+    this._failure.set(undefined);
     this._selectedFile.set(undefined);
     this._fileProblem.set(undefined);
     this.focusAfterRender(this.fileHeading);
@@ -490,13 +600,20 @@ export class QuestionImportPageComponent {
   submit(): void {
     const cohortId = this.cohortId();
     const file = this.selectedFile();
-    if (!cohortId || !file || this.submitting() || this.exporting()) {
+    if (
+      !cohortId ||
+      !file ||
+      !this.preview() ||
+      this.selectedRows().length === 0 ||
+      this.submitting() ||
+      this.exporting()
+    ) {
       return;
     }
     this._submitting.set(true);
     this._failure.set(undefined);
     this.imports
-      .importFile(cohortId, file)
+      .importFile(cohortId, file, this.selectedRows().map(Number))
       .pipe(
         finalize(() => this._submitting.set(false)),
         takeUntilDestroyed(this.destroyRef),
@@ -505,6 +622,8 @@ export class QuestionImportPageComponent {
         next: result => {
           this._source.set(questionImportSource(file.name));
           this._result.set(result);
+          this.preview.set(undefined);
+          this.selectedRows.set([]);
           // The "import" button leaves with the staged file: the focus goes to the result
           // instead of falling back to the top of the page (WCAG 2.4.3).
           this._selectedFile.set(undefined);

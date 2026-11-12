@@ -139,13 +139,21 @@
             </generic-button>
             <generic-button
               variant="primary"
-              [disabled]="submitting() || exporting()"
-              (click)="submit()"
+              [disabled]="
+                submitting() ||
+                exporting() ||
+                (preview() !== undefined && selectedRows().length === 0)
+              "
+              (click)="preview() ? submit() : previewSelected()"
             >
               {{
                 (submitting()
-                  ? 'theoryBankUi.import.file.sending'
-                  : 'theoryBankUi.import.file.send'
+                  ? preview()
+                    ? 'theoryBankUi.import.file.sending'
+                    : 'theoryBankUi.import.preview.loading'
+                  : preview()
+                    ? 'theoryBankUi.import.file.send'
+                    : 'theoryBankUi.import.preview.retry'
                 ) | t
               }}
             </generic-button>
@@ -191,6 +199,63 @@
     }
   </div>
 
+  @if (preview(); as inspected) {
+    <section class="result" aria-labelledby="import-preview-title" [attr.aria-busy]="submitting()">
+      <h2 #previewHeading id="import-preview-title" class="step-title" tabindex="-1">
+        {{ 'theoryBankUi.import.preview.title' | t }}
+      </h2>
+      <p class="hint">{{ 'theoryBankUi.import.preview.body' | t }}</p>
+      <generic-checkbox
+        [label]="'theoryBankUi.import.preview.selectAll' | t"
+        [checked]="allValidSelected()"
+        [disabled]="submitting() || validRowKeys().length === 0"
+        (checkedChange)="selectAllValid($event)"
+      />
+      <p aria-live="polite">
+        {{
+          'theoryBankUi.import.preview.selected'
+            | t: { count: selectedRows().length, total: inspected.rows.length }
+        }}
+      </p>
+      <generic-table
+        rowKey="key"
+        selectable
+        [caption]="'theoryBankUi.import.preview.title' | t"
+        [columns]="previewColumns()"
+        [rows]="previewRows()"
+        [pageSize]="previewPageSize()"
+        [selectedRowKeys]="selectedRows()"
+        [selectionDisabled]="selectionDisabled"
+        [selectAllLabel]="'theoryBankUi.import.preview.selectPage' | t"
+        [selectRowLabel]="selectRowLabel"
+        [selectionAnnouncementLabel]="selectionAnnouncement"
+        [emptyMessage]="'theoryBankUi.import.preview.empty' | t"
+        (selectionChange)="selectRows($event)"
+      >
+        <ng-template genericTableCell="statement" let-row>
+          <p class="preview-statement">{{ row['statement'] }}</p>
+        </ng-template>
+        <ng-template genericTableCell="status" let-row>
+          <generic-badge
+            [tone]="
+              row['statusCode'] === 'VALID'
+                ? 'success'
+                : row['statusCode'] === 'DUPLICATE'
+                  ? 'neutral'
+                  : 'danger'
+            "
+            size="sm"
+          >
+            {{ row['status'] }}
+          </generic-badge>
+          @if (row['errors']) {
+            <p>{{ row['errors'] }}</p>
+          }
+        </ng-template>
+      </generic-table>
+    </section>
+  }
+
   @if (result(); as done) {
     <section class="result" aria-labelledby="import-result-title">
       <!-- The import button leaves the page with the result: the focus lands here. -->
@@ -228,9 +293,7 @@
           [caption]="resultTexts().duplicatesCaption | t"
           [columns]="duplicateColumns()"
           [rows]="duplicateRows()"
-          [(pageSize)]="duplicatesPageSize"
-          [pageSizeOptions]="pageSizeOptions"
-          allowCustomPageSize
+          [pageSize]="duplicatesPageSize()"
           [actions]="duplicateActions()"
           [actionsHeader]="'theoryBankUi.import.result.actions' | t"
           (actionClick)="openExisting($event)"
@@ -245,9 +308,7 @@
           [caption]="resultTexts().errorsCaption | t"
           [columns]="errorColumns()"
           [rows]="errorRows()"
-          [(pageSize)]="errorsPageSize"
-          [pageSizeOptions]="pageSizeOptions"
-          allowCustomPageSize
+          [pageSize]="errorsPageSize()"
         />
       }
 

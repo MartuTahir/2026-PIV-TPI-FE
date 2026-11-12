@@ -28072,7 +28072,9 @@
         "coursesUnavailable": "We could not check the course. Try again in a few minutes.",
         "network": "There is no connection to the server. Check your connection and try again.",
         "unexpected": "We could not complete the import. Check the bank before uploading the file again.",
-        "tooLargeUnknown": "The file exceeds the size allowed for this import. Choose a smaller file."
+        "tooLargeUnknown": "The file exceeds the size allowed for this import. Choose a smaller file.",
+        "rowsEmpty": "No questions are selected. Select at least one valid question.",
+        "rowsUnknown": "The selection contains rows absent from this file. Preview the file again and select the questions."
       },
       "result": {
         "title": "Result",
@@ -28109,6 +28111,34 @@
           "errorsBody": "Fix these questions in Moodle, export them again and upload the file: the ones already imported are not repeated.",
           "errorsCaption": "Questions that were not imported, with their number and name in the file and the reason of each error",
           "unknownReason": "The question could not be imported."
+        }
+      },
+      "preview": {
+        "title": "Preview and select questions",
+        "body": "No questions have been created yet. Only valid questions can be selected; duplicates and invalid questions are excluded.",
+        "loading": "Preparing preview…",
+        "retry": "Preview file",
+        "selectAll": "Select all valid questions",
+        "selectPage": "Select valid questions on this page",
+        "selectRow": "Select question {{ row }}",
+        "selected": "{{ count }} of {{ total }} selected",
+        "empty": "The file contains no questions. Choose another file.",
+        "subcategory": "Subcategory",
+        "columns": {
+          "row": "Row / position",
+          "type": "Type",
+          "statement": "Statement",
+          "categories": "Category and subcategory",
+          "status": "Status"
+        },
+        "status": {
+          "VALID": "Valid",
+          "DUPLICATE": "Duplicate",
+          "INVALID": "Invalid"
+        },
+        "categoryStatus": {
+          "EXISTING": "Existing",
+          "NEW": "New"
         }
       }
     },

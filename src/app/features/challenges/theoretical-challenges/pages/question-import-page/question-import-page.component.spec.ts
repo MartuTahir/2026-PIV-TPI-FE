@@ -25,6 +25,7 @@ import {
 import { ExportService } from '../../../../../core/services/export.service';
 import {
   QuestionImportResult,
+  QuestionImportPreview,
   QuestionImportTemplateFormat,
 } from '../../data-access/question-file-import.models';
 import { QuestionFileImportService } from '../../data-access/question-file-import.service';
@@ -42,7 +43,12 @@ import {
 
 describe('QuestionImportPageComponent (HU108)', () => {
   let fixture: ComponentFixture<QuestionImportPageComponent>;
-  const importFile = vi.fn<(cohortId: string, file: File) => Observable<QuestionImportResult>>();
+  const importFile =
+    vi.fn<
+      (cohortId: string, file: File, rows?: readonly number[]) => Observable<QuestionImportResult>
+    >();
+  const previewFile = vi.fn<(cohortId: string, file: File) => Observable<QuestionImportPreview>>();
+  const formatsResource = vi.fn();
   const downloadTemplate = vi.fn<(format: QuestionImportTemplateFormat) => Observable<Blob>>();
   const exportFile =
     vi.fn<
@@ -154,6 +160,81 @@ describe('QuestionImportPageComponent (HU108)', () => {
     ...overrides,
   });
 
+  const previewResult = (): QuestionImportPreview => ({
+    processedCount: 4,
+    validCount: 2,
+    duplicateCount: 1,
+    invalidCount: 1,
+    rows: [2, 3, 4, 5].map(rowNumber => ({
+      rowNumber,
+      status: rowNumber < 4 ? 'VALID' : rowNumber === 4 ? 'DUPLICATE' : 'INVALID',
+      questionName: null,
+      type: 'TRUE_FALSE',
+      statement: `Question ${rowNumber}`,
+      payload: {},
+      criterion: {},
+      categories: [
+        {
+          category: 'Structures',
+          subcategory: 'Stacks',
+          categoryStatus: 'EXISTING',
+          subcategoryStatus: 'NEW',
+        },
+      ],
+      errors:
+        rowNumber === 5
+          ? [
+              {
+                rowNumber,
+                field: 'statement',
+                code: 'VALIDATION_REQUIRED',
+                rule: 'item.statement.required',
+              },
+            ]
+          : [],
+      warnings: [],
+    })),
+  });
+
+  it('previews without importing and selects only valid rows across all pages', () => {
+    const page = render();
+    const file = csv();
+    page.onFilesSelected([file]);
+    refresh();
+    expect(previewFile).toHaveBeenCalledWith('course-1', file);
+    expect(importFile).not.toHaveBeenCalled();
+    expect(page.selectedRows()).toEqual(['2', '3']);
+    page.selectRows(['2', '4', '5', '999']);
+    expect(page.selectedRows()).toEqual(['2']);
+    page.selectAllValid(false);
+    page.submit();
+    expect(importFile).not.toHaveBeenCalled();
+    page.selectAllValid(true);
+    expect(page.selectedRows()).toEqual(['2', '3']);
+    expect(pageText()).toContain('El enunciado no puede estar vacío');
+    expect(pageText()).toContain('Existente');
+    expect(pageText()).toContain('Nueva');
+    expect(pageText()).toContain('Repetida');
+    expect(pageText()).toContain('Inválida');
+  });
+
+  it('shows preview loading, prevents a second request and preserves the file for retry', () => {
+    const pending = new Subject<QuestionImportPreview>();
+    previewFile.mockReturnValue(pending);
+    const page = render();
+    const file = csv();
+    page.onFilesSelected([file]);
+    page.previewSelected();
+    expect(previewFile).toHaveBeenCalledTimes(1);
+    expect(page.submitting()).toBe(true);
+    pending.error(new HttpErrorResponse({ status: 0 }));
+    refresh();
+    expect(page.preview()).toBeUndefined();
+    expect(page.selectedFile()).toBe(file);
+    expect(page.submitting()).toBe(false);
+    expect(pageText()).toContain('No hay conexión con el servidor');
+  });
+
   const render = (): QuestionImportPageComponent => {
     fixture = TestBed.createComponent(QuestionImportPageComponent);
     fixture.detectChanges();
@@ -169,6 +250,11 @@ describe('QuestionImportPageComponent (HU108)', () => {
 
   beforeEach(() => {
     importFile.mockReset();
+    previewFile.mockReset().mockReturnValue(of(previewResult()));
+    formatsResource.mockReturnValue({
+      hasValue: (): boolean => false,
+      value: (): undefined => undefined,
+    });
     downloadTemplate.mockReset();
     exportFile.mockReset();
     saveBlob.mockReset();
@@ -177,7 +263,10 @@ describe('QuestionImportPageComponent (HU108)', () => {
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
-        { provide: QuestionFileImportService, useValue: { importFile, downloadTemplate } },
+        {
+          provide: QuestionFileImportService,
+          useValue: { importFile, previewFile, formatsResource, downloadTemplate },
+        },
         { provide: QuestionFileExportService, useValue: { exportFile } },
         { provide: ExportService, useValue: { saveBlob } },
         { provide: TheoryBankService, useValue: { reload } },
@@ -771,7 +860,7 @@ describe('QuestionImportPageComponent (HU108)', () => {
     page.submit();
     refresh();
 
-    expect(importFile).toHaveBeenCalledWith('course-1', file);
+    expect(importFile).toHaveBeenCalledWith('course-1', file, [2, 3]);
     expect(page.selectedFile()).toBeUndefined();
     const text = pageText();
     expect(text).toContain('Importación terminada, con filas para revisar');
