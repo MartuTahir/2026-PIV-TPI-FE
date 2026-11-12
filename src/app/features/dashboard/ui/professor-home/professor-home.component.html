@@ -142,7 +142,13 @@
                 }
               </small>
             </span>
-            <a genericButton variant="secondary" size="sm" [routerLink]="task.link">
+            <a
+              genericButton
+              variant="secondary"
+              size="sm"
+              [routerLink]="task.link"
+              [queryParams]="task.queryParams"
+            >
               {{ 'homeSummary.professor.tasks.' + task.kind + 'Action' | t }}
             </a>
           </li>

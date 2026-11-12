@@ -449,13 +449,28 @@ describe('AutoGradingPageComponent', () => {
       fixture.detectChanges();
     });
 
-    it('asksForTheAssignmentOfTheChallengeAndShowsTheDefaultTargetInTheSummary', () => {
+    it('asksForTheAssignmentOfTheChallengeAndShowsOnlyTheTargetNameInTheSummary', () => {
       expect(targetService.get).toHaveBeenCalledWith({ testsRepo: 'org/repo', testsPath: 'tests' });
       const items = (fixture.nativeElement as HTMLElement).querySelectorAll(
         '.auto-grading-summary-item',
       );
       expect(items.length).toBe(4);
-      expect(items[3].textContent).toContain('Por defecto: Jenkins UTN');
+      expect(items[3].textContent).toContain('Jenkins UTN');
+      expect(items[3].textContent).not.toContain('Por defecto');
+    });
+
+    it('showsTheTargetChosenInTheFormInTheSummaryAndTheSavedOneAfterCancelling', () => {
+      const summaryTarget = () =>
+        (fixture.nativeElement as HTMLElement).querySelectorAll('.auto-grading-summary-item')[3]
+          .textContent;
+      component.openLimitsEditor();
+      component.onTargetChange('GITHUB_ACTIONS');
+      fixture.detectChanges();
+      expect(summaryTarget()).toContain('Actions org');
+
+      component.cancelLimitsEditing();
+      fixture.detectChanges();
+      expect(summaryTarget()).toContain('Jenkins UTN');
     });
 
     it('doesNotAskWithoutAScope', () => {

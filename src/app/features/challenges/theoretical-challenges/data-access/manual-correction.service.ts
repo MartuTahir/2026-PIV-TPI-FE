@@ -83,6 +83,10 @@ export interface CourseCorrections {
   readonly pendingByContent: HttpResourceRef<PendingByContent[] | undefined>;
 }
 
+/** The `cohortId=` query of a course, or undefined without one: then nothing is read. */
+const courseQuery = (cohortId: string | undefined): string | undefined =>
+  cohortId ? `cohortId=${encodeURIComponent(cohortId)}` : undefined;
+
 /**
  * Access to the professor's manual correction queue. The queue is anonymous
  * (HU56): nothing here reads or sends who the student is.
@@ -136,24 +140,31 @@ export class ManualCorrectionService {
    * @returns both reads of the course
    */
   courseCorrections(cohortId: () => string | undefined): CourseCorrections {
-    const query = (): string | undefined => {
-      const id = cohortId();
-      return id ? `cohortId=${encodeURIComponent(id)}` : undefined;
-    };
     return {
-      queue: this.httpService.resource<PendingCorrection[]>(() => {
-        const course = query();
-        return course
-          ? { url: `${QUEUE_WITH_GRADED_PATH}&${course}`, context: skipErrorToast() }
-          : undefined;
-      }),
+      queue: this.courseQueue(cohortId),
       pendingByContent: this.httpService.resource<PendingByContent[]>(() => {
-        const course = query();
+        const course = courseQuery(cohortId());
         return course
           ? { url: `${PENDING_BY_CONTENT_PATH}?${course}`, context: skipErrorToast() }
           : undefined;
       }),
     };
+  }
+
+  /**
+   * The queue of one course, graded answers included, each with its Tema 07 suggestion (HU91,
+   * HU123): for a screen outside the queue that only needs the answers, such as the professor's
+   * view of one attempt. Nothing is read without a course. Call it in an injection context.
+   * @param cohortId the course, read again whenever it changes
+   * @returns the read of the course queue
+   */
+  courseQueue(cohortId: () => string | undefined): CourseCorrections['queue'] {
+    return this.httpService.resource<PendingCorrection[]>(() => {
+      const course = courseQuery(cohortId());
+      return course
+        ? { url: `${QUEUE_WITH_GRADED_PATH}&${course}`, context: skipErrorToast() }
+        : undefined;
+    });
   }
 
   /**

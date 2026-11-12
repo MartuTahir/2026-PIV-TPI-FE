@@ -1,3 +1,4 @@
+import '@angular/compiler';
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
@@ -61,6 +62,7 @@ import {
 } from '../../data-access/trusted-devices-settings.service';
 import { SystemSettingsPageComponent, saveErrorKey } from './system-settings-page.component';
 import { persistDefaultViewMode } from '../../../../../../core/utils/persisted-view-mode.util';
+import { DEFAULT_PAGE_SIZE_STORAGE_KEY } from '../../../../../../core/pagination';
 
 /** A collapsible group by its key. */
 const groupKey = (group: HTMLElement): string | null => group.dataset['settingsGroup'] ?? null;
@@ -114,6 +116,7 @@ describe('SystemSettingsPageComponent', () => {
   let canManageSystemSettings: ReturnType<typeof signal<boolean>>;
   let canManageOrganizationGit: ReturnType<typeof signal<boolean>>;
   let canManageParameters: ReturnType<typeof signal<boolean>>;
+  let canExportOrganizationSummary: ReturnType<typeof signal<boolean>>;
   let organizationScope: ReturnType<typeof signal<string>>;
 
   /** The organization Git installation and its flow. */
@@ -174,6 +177,7 @@ describe('SystemSettingsPageComponent', () => {
     canManageSystemSettings = signal(true);
     canManageOrganizationGit = signal(true);
     canManageParameters = signal(true);
+    canExportOrganizationSummary = signal(false);
     organizationScope = signal('tpi:o:org-a:u:ana:');
     organizationGitStored = signal<OrganizationGitIntegration | undefined>(organizationGit);
     organizationGitError = signal<unknown>(null);
@@ -189,6 +193,8 @@ describe('SystemSettingsPageComponent', () => {
     sessionOrganizationId = signal<string | null>(ORG_A);
     queryParams = new Subject<ParamMap>();
     persistDefaultViewMode('cards');
+    // A size saved by an earlier test would leak into the next one through localStorage.
+    localStorage.removeItem(DEFAULT_PAGE_SIZE_STORAGE_KEY);
     // The platform has no default institution; these specs start from an organization with one.
     settings = createSystemSettingsStub({ institutionalDomains: ['institucion.edu'] });
     toast = { success: vi.fn(), warning: vi.fn(), error: vi.fn() };
@@ -223,6 +229,7 @@ describe('SystemSettingsPageComponent', () => {
               if (capability === 'manageParameters') return canManageParameters();
               if (capability === 'manageSystemSettings') return canManageSystemSettings();
               if (capability === 'manageOrganizationGit') return canManageOrganizationGit();
+              if (capability === 'exportOrganizationSummary') return canExportOrganizationSummary();
               return true;
             },
           },
@@ -497,6 +504,7 @@ describe('SystemSettingsPageComponent', () => {
       '24h',
       'es-AR',
       'cards',
+      '10',
     ]);
     expect(domainBadges().map(b => b.textContent?.trim())).toContain('institucion.edu');
     expect(domainInput().placeholder).toBe('ej. frc.utn.edu.ar, gmail.com');
@@ -1649,7 +1657,7 @@ describe('SystemSettingsPageComponent', () => {
 
       expect(element.querySelector('input[role="switch"]')).toBeNull();
       expect(group().textContent).toContain('No se pudo cargar esta opción.');
-      expect(selects().length).toBe(6);
+      expect(selects().length).toBe(7);
       expect(preview()).toContain('Vinculación de repositorios — ');
 
       button('Reintentar').click();
@@ -1945,8 +1953,8 @@ describe('SystemSettingsPageComponent', () => {
       expect(group().textContent).toContain(
         'No se pudo cargar el máximo de dispositivos de confianza.',
       );
-      // Language, time zone, date format, number locale, time cycle and view mode: all still there.
-      expect(selects().length).toBe(6);
+      // Language, time zone, date format, number locale, time cycle, view mode and page size: all still there.
+      expect(selects().length).toBe(7);
       expect(summary()).toMatch(/Dispositivos de confianza\s*—/);
 
       button('Reintentar').click();
@@ -2047,9 +2055,9 @@ describe('SystemSettingsPageComponent', () => {
       expect(expanded).toEqual(['true', 'false', 'false', 'false', 'false', 'false', 'false']);
     });
 
-    it('tells the default view mode under its closed title', () => {
+    it('tells the default view mode and page size under its closed title', () => {
       // THEN
-      expect(summaryOf('viewMode')).toBe('Tarjetas');
+      expect(summaryOf('viewMode')).toBe('Tarjetas · 10 por página');
       expect(toggle('viewMode').getAttribute('aria-expanded')).toBe('false');
     });
 
@@ -2299,6 +2307,78 @@ describe('SystemSettingsPageComponent', () => {
       discardChanges();
 
       expect(selects()[5].value).toBe('cards');
+      expect(element.textContent).toContain('No hay cambios sin guardar.');
+    });
+  });
+
+  describe('default page size setting', () => {
+    const pageSizeSelect = (): HTMLSelectElement => selects()[6];
+    const customInput = (): HTMLInputElement | null =>
+      element.querySelector<HTMLInputElement>(
+        'fieldset[data-settings-group="viewMode"] input[type="number"]',
+      );
+    const storedDefault = (): string | null => localStorage.getItem(DEFAULT_PAGE_SIZE_STORAGE_KEY);
+
+    it('marks the form dirty when another listed size is picked and saves it', async () => {
+      // GIVEN
+      expect(pageSizeSelect().value).toBe('10');
+
+      // WHEN
+      choose(pageSizeSelect(), '30');
+
+      // THEN
+      expect(element.textContent).toContain('Sin guardar: Límite de paginado predeterminado');
+      await submit();
+      expect(toast.success).toHaveBeenCalled();
+      expect(storedDefault()).toBe('30');
+      expect(pageSizeSelect().value).toBe('30');
+      expect(element.textContent).toContain('Guardado a las');
+    });
+
+    it('"Otro..." opens the custom field, saves a valid amount and closes the field', async () => {
+      // GIVEN
+      expect(customInput()).toBeNull();
+
+      // WHEN
+      choose(pageSizeSelect(), 'custom');
+      type(customInput()!, '37');
+      await submit();
+
+      // THEN: the saved amount becomes an option of the select
+      expect(toast.success).toHaveBeenCalled();
+      expect(storedDefault()).toBe('37');
+      expect(customInput()).toBeNull();
+      expect(pageSizeSelect().value).toBe('37');
+    });
+
+    it.each(['500', '0'])('an amount of %s shows its error and blocks the save', async amount => {
+      // GIVEN
+      choose(pageSizeSelect(), 'custom');
+
+      // WHEN
+      type(customInput()!, amount);
+
+      // THEN: the save is offered, but it stops on the field instead of saving another size
+      expect(customInput()!.getAttribute('aria-invalid')).toBe('true');
+      expect(element.textContent).toContain('Ingresá un número entero entre 1 y 100.');
+      expect(button('Guardar cambios').disabled).toBe(false);
+      await submit();
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(storedDefault()).toBeNull();
+    });
+
+    it('discard closes the custom field and goes back to the stored default', () => {
+      // GIVEN
+      choose(pageSizeSelect(), 'custom');
+      type(customInput()!, '37');
+      expect(element.textContent).toContain('Sin guardar: Límite de paginado predeterminado');
+
+      // WHEN
+      discardChanges();
+
+      // THEN
+      expect(customInput()).toBeNull();
+      expect(pageSizeSelect().value).toBe('10');
       expect(element.textContent).toContain('No hay cambios sin guardar.');
     });
   });
@@ -2728,6 +2808,32 @@ describe('SystemSettingsPageComponent', () => {
       fixture.detectChanges();
 
       expect(component.draft().language).toBe('en');
+    });
+  });
+
+  describe('period report of the organization', () => {
+    const section = (): HTMLElement | null =>
+      element.querySelector('app-organization-period-report-section');
+
+    it('does not offer the report without the organization report capability', () => {
+      expect(section()).toBeNull();
+    });
+
+    it('offers the report with the organization report capability', () => {
+      canExportOrganizationSummary.set(true);
+      fixture.detectChanges();
+
+      expect(section()).not.toBeNull();
+      expect(section()?.textContent).toContain('Informe del período de la organización');
+    });
+
+    it('takes the report away when the capability is lost', () => {
+      canExportOrganizationSummary.set(true);
+      fixture.detectChanges();
+      canExportOrganizationSummary.set(false);
+      fixture.detectChanges();
+
+      expect(section()).toBeNull();
     });
   });
 });

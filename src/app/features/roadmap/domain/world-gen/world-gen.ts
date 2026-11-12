@@ -372,7 +372,18 @@ function pickStreetRows(field: TileRef[]): { r: number; from: number; len: numbe
   return picked;
 }
 
-export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
+/**
+ * @param u the section the world is generated for
+ * @param subjectId the subject of the section; with the section id, it seeds the generation
+ * @param placeChest picks the reward chest area; specs pass a variant to steer where it lands,
+ * since the test runner cannot mock a relative module
+ * @returns the world layout of the section
+ */
+export function genSectionWorld(
+  u: Section,
+  subjectId: string,
+  placeChest: typeof placeRewardChestArea = placeRewardChestArea,
+): WorldLayout {
   const rand = rng(hash(`${subjectId}:${u.id}`));
   const color = colorFor(u.color);
   const biome = biomeOf(u);
@@ -767,7 +778,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   // Select an accessible boundary only after the original island and portals are complete.
   // The approach converts existing land to road without changing walkable connectivity.
   const rewardOccupied = [...modules, ...attachments, ...portals, { q: endQ, r: endR }];
-  const rewardChestArea = placeRewardChestArea({
+  const rewardChestArea = placeChest({
     walkable: [...tiles.values(), ...roads],
     occupied: rewardOccupied,
     spawn,

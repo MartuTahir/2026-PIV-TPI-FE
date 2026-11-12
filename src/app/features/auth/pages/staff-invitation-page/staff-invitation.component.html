@@ -154,7 +154,9 @@
             [password]="form.controls.password.value"
             [userInputs]="[form.controls.firstNames.value, form.controls.lastNames.value, email()]"
           />
-          <p class="hint">{{ 'auth.staffInvitation.passwordHint' | t }}</p>
+          <p class="hint">
+            {{ 'auth.staffInvitation.passwordHint' | t: { min: passwordMinLength } }}
+          </p>
         </div>
 
         <app-terms-acceptance

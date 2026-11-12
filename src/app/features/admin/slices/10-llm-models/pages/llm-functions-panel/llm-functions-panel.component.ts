@@ -118,7 +118,7 @@ interface PanelItem {
 const orderKey = (scope: string): string => `tpi.order.admin.llmModels.${scope}`;
 
 function savedView(): ViewMode {
-  return readPersistedViewMode(VIEW_KEY, 'cards');
+  return readPersistedViewMode(VIEW_KEY);
 }
 
 function savedOrder(scope: string): readonly string[] {

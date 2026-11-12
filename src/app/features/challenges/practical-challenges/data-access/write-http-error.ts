@@ -163,7 +163,8 @@ export function describeWriteHttpError(
   const language_message = languageFailureKey(error.code ?? error.type);
   if (language_message) return i18n.t(language_message);
 
-  const codeKey = error.code ? errorCodeMessageKey(error.code) : undefined;
+  const code = error.code ?? templateOperationCode(error.type);
+  const codeKey = code ? errorCodeMessageKey(code) : undefined;
   if (codeKey && i18n.has(codeKey)) return i18n.t(codeKey);
 
   // UUID-012 / ERR-038: only the kind of failure shapes the copy. The HTTP status, the problem
@@ -176,6 +177,17 @@ export function describeWriteHttpError(
       : i18n.t('writeError.rateLimitedFor', { action, seconds });
   }
   return i18n.t(`writeError.${writeFailureKind(error.status)}`, { action });
+}
+
+/** Problem slugs of the template-operation answers that may arrive without a `code`. */
+const TEMPLATE_OPERATION_TYPES: Readonly<Record<string, string>> = {
+  'template-operation-in-flight': 'PRACTICAL_TEMPLATE_OPERATION_IN_FLIGHT',
+  'template-operation-payload-mismatch': 'PRACTICAL_TEMPLATE_OPERATION_PAYLOAD_MISMATCH',
+  'template-operation-not-completed': 'PRACTICAL_TEMPLATE_OPERATION_NOT_COMPLETED',
+};
+
+function templateOperationCode(type: string | undefined): string | undefined {
+  return type ? TEMPLATE_OPERATION_TYPES[type.split('/').pop() ?? ''] : undefined;
 }
 
 /** Kind of write failure the user can act on, named by its `writeError.*` key. */

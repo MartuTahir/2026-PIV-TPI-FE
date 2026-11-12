@@ -47,7 +47,7 @@ const VIEW_KEY = 'tpi.view.courses.aiModels';
 const ORDER_KEY = 'tpi.order.courses.aiModels';
 
 function savedView(): ViewMode {
-  return readPersistedViewMode(VIEW_KEY, 'cards');
+  return readPersistedViewMode(VIEW_KEY);
 }
 
 function savedOrder(): readonly string[] {

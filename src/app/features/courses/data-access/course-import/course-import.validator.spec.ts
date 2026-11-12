@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { containsHtml, validateCourseImport } from './course-import.validator';
 import {
-  COURSE_IMPORT_LIMITS,
   COURSE_IMPORT_TEXT_LIMITS,
   CourseImportDocument,
   CourseImportIssue,
@@ -213,89 +212,27 @@ describe('validateCourseImport', () => {
       expect(change('units', undefined).filter(issue => issue.path === 'units')).toEqual([]);
     });
 
+    it('accepts more units, sections and challenges than the old caps', () => {
+      const units = Array.from({ length: 40 }, (_, unitIndex) => ({
+        ref: `x${unitIndex}`,
+        name: 'Unidad',
+        isVisible: true,
+        sections: Array.from({ length: 4 }, (_, sectionIndex) => ({
+          ref: `x${unitIndex}s${sectionIndex}`,
+          name: 'Seccion',
+          isVisible: true,
+          materials: [],
+          quizzes: [],
+          pendingFiles: [],
+        })),
+        challenges: Array.from({ length: 3 }, (_, challengeIndex) => practical(challengeIndex)),
+      }));
+
+      expect(change('units', units).filter(issue => issue.code === 'LIMIT_EXCEEDED')).toEqual([]);
+    });
+
     it('refuses a value of the wrong type', () => {
       expectIssue(change('cohort.tags', 'web'), 'cohort.tags', 'INVALID_TYPE');
-    });
-
-    it('refuses more than the allowed number of units', () => {
-      const units = Array.from({ length: COURSE_IMPORT_LIMITS.maxUnits + 1 }, (_, i) => ({
-        ref: `x${i}`,
-        name: 'Unidad',
-        isVisible: true,
-        sections: [],
-        challenges: [],
-      }));
-      expectIssue(change('units', units), 'units', 'LIMIT_EXCEEDED');
-    });
-
-    it('refuses more than the allowed number of challenges, at the challenges list', () => {
-      const challenges = Array.from({ length: 101 }, (_, i) => practical(i));
-      expectIssue(
-        change('units[0].challenges', challenges),
-        'units[0].challenges',
-        'LIMIT_EXCEEDED',
-      );
-    });
-
-    it('points a units limit at the units list, with the maximum as its param', () => {
-      const units = Array.from({ length: 31 }, (_, i) => ({
-        ref: `x${i}`,
-        name: 'Unidad',
-        isVisible: true,
-        sections: [],
-        challenges: [],
-      }));
-      expect(change('units', units)).toEqual([
-        expect.objectContaining({
-          path: 'units',
-          code: 'LIMIT_EXCEEDED',
-          params: { limit: 'units', max: 30 },
-        }),
-      ]);
-    });
-
-    it('points a sections limit at the unit whose sections cross it', () => {
-      const sections = Array.from({ length: 101 }, (_, i) => ({
-        ref: `s${i}`,
-        name: 'Seccion',
-        isVisible: true,
-        materials: [],
-        quizzes: [],
-        pendingFiles: [],
-      }));
-      expect(change('units[0].sections', sections)).toEqual([
-        expect.objectContaining({
-          path: 'units[0].sections',
-          code: 'LIMIT_EXCEEDED',
-          params: { limit: 'sections', max: 100 },
-        }),
-      ]);
-    });
-
-    it('points a materials limit at the first section whose running total crosses it', () => {
-      const materials = (prefix: string, count: number): Record<string, unknown>[] =>
-        Array.from({ length: count }, (_, i) => ({
-          ref: `${prefix}${i}`,
-          type: 'LINK',
-          title: 'Enlace',
-          url: 'https://example.com',
-        }));
-      const doc = JSON.parse(JSON.stringify(VALID)) as Record<string, unknown>;
-      const unit = (doc['units'] as Record<string, unknown>[])[0];
-      const section = (unit['sections'] as Record<string, unknown>[])[0];
-      section['materials'] = materials('a', 300);
-      const second = JSON.parse(JSON.stringify(unit)) as Record<string, unknown>;
-      second['ref'] = 'u2';
-      (second['sections'] as Record<string, unknown>[])[0]['ref'] = 'u2s1';
-      (second['sections'] as Record<string, unknown>[])[0]['materials'] = materials('b', 201);
-      (doc['units'] as unknown[]).push(second);
-      const issues = validateCourseImport(doc as unknown as CourseImportDocument);
-      expect(issues.filter(issue => issue.code === 'LIMIT_EXCEEDED')).toEqual([
-        expect.objectContaining({
-          path: 'units[1].sections[0].materials',
-          params: { limit: 'materials', max: 500 },
-        }),
-      ]);
     });
   });
 
@@ -697,20 +634,6 @@ describe('validateCourseImport', () => {
         'INVALID_ENUM',
       );
     });
-
-    it('refuses more materials than the document allows', () => {
-      const materials = Array.from({ length: 501 }, (_, i) => ({
-        ref: `mm${i}`,
-        type: 'LINK',
-        title: 'Enlace',
-        url: 'https://example.com',
-      }));
-      expectIssue(
-        change('units[0].sections[0].materials', materials),
-        'units[0].sections[0].materials',
-        'LIMIT_EXCEEDED',
-      );
-    });
   });
 
   describe('quizzes', () => {
@@ -852,15 +775,6 @@ describe('validateCourseImport', () => {
 
     it('accepts a null frontend and persistence', () => {
       expect(change('units[0].challenges[1].persistence', null)).toEqual([]);
-    });
-
-    it('refuses more challenges than the document allows', () => {
-      const challenges = Array.from({ length: 101 }, (_, i) => practical(i));
-      expectIssue(
-        change('units[0].challenges', challenges),
-        'units[0].challenges',
-        'LIMIT_EXCEEDED',
-      );
     });
   });
 

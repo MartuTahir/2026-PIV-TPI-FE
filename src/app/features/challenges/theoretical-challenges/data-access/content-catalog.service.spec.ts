@@ -52,10 +52,10 @@ describe('ContentCatalogService', () => {
     const historyRequest = httpStub.resource.mock.calls.at(-1)?.[0] as
       (() => { url: string }) | undefined;
     expect(historyRequest?.().url).toBe(`${CONTENTS_PATH}/by-challenge/challenge-1/history`);
-    catalog.restore('challenge-1', 'content-1').subscribe();
+    catalog.restore('challenge-1', 'content-1', 7).subscribe();
     expect(post).toHaveBeenCalledWith(
       `${CONTENTS_PATH}/by-challenge/challenge-1/restore`,
-      { contentId: 'content-1' },
+      { contentId: 'content-1', history_id: 7 },
       expect.anything(),
     );
     catalog.deactivationCheck('challenge-1').subscribe();

@@ -9,6 +9,7 @@ import { GoalPageResponse } from './course-goals-manage.models';
 import {
   GoalContributionRequest,
   GoalContributionResponse,
+  GoalContributorsSummary,
   GoalStudentView,
   GoalStatus,
   GoalBenefitType,
@@ -95,6 +96,32 @@ export class CourseGoalsStudentService {
       return id && gid
         ? {
             url: `${this.goalsBasePath(id)}/${gid}`,
+            context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+          }
+        : undefined;
+    });
+  }
+
+  /**
+   * Reactive query for who contributed to a goal and how much (DEC-048). It asks again whenever
+   * `version` changes, so the list follows the goal's own figures after a contribution.
+   * @param courseId the course-cohort id
+   * @param goalId the goal id
+   * @param version anything that changes when the contributors may have changed
+   * @returns the contributors, oldest first, with the student's own row marked
+   */
+  contributorsSummary(
+    courseId: () => string | undefined,
+    goalId: () => number | string | undefined,
+    version: () => unknown = () => 0,
+  ): HttpResourceRef<GoalContributorsSummary | undefined> {
+    return this.httpService.resource<GoalContributorsSummary>(() => {
+      const id = courseId();
+      const gid = goalId();
+      version();
+      return id && gid !== undefined && gid !== ''
+        ? {
+            url: `${this.goalsBasePath(id)}/${gid}/contributors/summary`,
             context: new HttpContext().set(SKIP_ERROR_TOAST, true),
           }
         : undefined;

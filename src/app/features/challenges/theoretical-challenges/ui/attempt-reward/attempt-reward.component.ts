@@ -23,6 +23,9 @@ let nextBreakdownId = 0;
 /** How long the XP bar takes to fill from end to end. */
 const XP_BAR_FILL_MS = 900;
 
+/** Most lives drawn one heart each; more than this is written as a number (100 hearts overflow the card). */
+const MAX_DRAWN_HEARTS = 8;
+
 /** One part of the XP bar: its share of the total, when it fills and what it stands for. */
 interface XpBarPart {
   width: number;
@@ -106,7 +109,7 @@ interface RewardView {
                 </dt>
                 @if (v.livesNow !== null) {
                   <dd class="res-v">
-                    @if (v.maxLives !== null) {
+                    @if (v.maxLives !== null && v.maxLives <= MAX_DRAWN_HEARTS) {
                       <generic-progress
                         [hearts]="true"
                         [value]="v.livesNow"
@@ -114,6 +117,9 @@ interface RewardView {
                         [label]="'attemptResult.reward.livesLabel' | t"
                         size="sm"
                       />
+                      <span class="res-num">{{ v.livesNow }}/{{ v.maxLives }}</span>
+                    } @else if (v.maxLives !== null) {
+                      <!-- Too many to draw one heart each: the number alone, so the row stays in its card. -->
                       <span class="res-num">{{ v.livesNow }}/{{ v.maxLives }}</span>
                     } @else {
                       <span class="res-num">{{ v.livesNow }}</span>
@@ -557,6 +563,7 @@ interface RewardView {
 export class AttemptRewardComponent {
   private readonly i18n = inject(I18nPort);
   private readonly regional = inject(RegionalFormatService);
+  protected readonly MAX_DRAWN_HEARTS = MAX_DRAWN_HEARTS;
   readonly coinBoost = computed(() => {
     const step = this.step();
     const modifier =
