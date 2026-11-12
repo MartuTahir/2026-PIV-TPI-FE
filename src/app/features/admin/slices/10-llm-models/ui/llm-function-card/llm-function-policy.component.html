@@ -87,13 +87,16 @@
               [triggerLabel]="'admin.llm.policy.fallback.infoLabel' | t"
               [panelLabel]="'admin.llm.policy.fallback.infoLabel' | t"
               placement="bottom"
+              alignment="end"
               [width]="320"
               [(open)]="fallbackHelpOpen"
             >
               <span popoverTrigger class="glyph">
                 <generic-status-icon tone="info" [size]="16" />
               </span>
-              <p class="policy-help">{{ 'admin.llm.policy.fallback.info' | t }}</p>
+              <div class="hint-popover-content">
+                <p class="hint-text">{{ 'admin.llm.policy.fallback.info' | t }}</p>
+              </div>
             </generic-popover>
           </div>
           @if (fallbackYes()) {

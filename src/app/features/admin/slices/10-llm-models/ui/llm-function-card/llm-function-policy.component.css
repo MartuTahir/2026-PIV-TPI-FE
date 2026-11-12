@@ -116,12 +116,6 @@
   border-radius: var(--radius-md, 0.5rem);
 }
 
-.glyph {
-  display: inline-flex;
-  cursor: pointer;
-  color: var(--tpi-text-secondary);
-}
-
 .confirm-group {
   display: grid;
   gap: var(--space-2);
@@ -178,4 +172,27 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+}
+
+/* Same popover body as the drawer title's (i): padded, readable, below the trigger. */
+.glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  color: var(--tpi-text-secondary);
+  cursor: help;
+}
+
+.hint-popover-content {
+  padding: var(--space-3) var(--space-4);
+}
+
+.hint-text {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--fs-ui);
+  line-height: 1.5;
+  color: var(--tpi-text-secondary);
 }
