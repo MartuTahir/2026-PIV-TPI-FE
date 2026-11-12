@@ -126,9 +126,30 @@ describe('EvidenceAiUsageComponent', () => {
 
     expect(root.querySelector('generic-progress')).not.toBeNull();
     const legend = Array.from(root.querySelectorAll('.usage__legend li'), li => li.textContent);
-    expect(legend.length).toBe(5);
+    expect(legend.length).toBe(3);
     expect(legend[0]).toContain('140 líneas (90 %)');
-    expect(legend[3]).toContain('12 líneas (8 %)');
+    expect(legend[1]).toContain('12 líneas (8 %)');
+  });
+
+  it('puts the legend before the bar and leaves out the origins without lines', async () => {
+    const root = await answer(USAGE);
+
+    const section = root.querySelector('.usage__origin')!;
+    const legend = section.querySelector('.usage__legend')!;
+    const bar = section.querySelector('generic-progress')!;
+    expect(legend.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(section.querySelector('[data-origin="agentApplied"]')).toBeNull();
+    expect(section.querySelector('[data-origin="agentAppliedThenEdited"]')).toBeNull();
+    expect(section.querySelector('[data-origin="human"]')).not.toBeNull();
+  });
+
+  it('shows the start of a turn formatted, not as the raw ISO instant', async () => {
+    const root = await answer(USAGE);
+
+    const label = root.querySelector('.usage__turns generic-button')?.textContent ?? '';
+    expect(label).toContain('3 pasos');
+    expect(label).not.toContain('2026-11-09T12:00:00Z');
+    expect(label).not.toContain('T12:00');
   });
 
   it('shows a policy it does not know as the backend sent it', async () => {

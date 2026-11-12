@@ -3507,6 +3507,7 @@
       "work": {
         "title": "How the code was built up",
         "note": "It shows how much code the student added over time, not counting the code the challenge started with, and when the app was not in the foreground. It describes timing: leaving the app or pasting text does not prove anything is wrong.",
+        "noActivity": "No activity recorded",
         "chartDescription": "Lines of code added over time, not counting the starter code, with pastes marked by vertical lines and absences from the app shaded.",
         "legend": "Pink bubble: a paste or a block inserted at once; the bigger, the more lines it brought. Shaded band: the app was not in the foreground. Both are listed below. Click a bubble or a paste in the list to go to that event. The horizontal axis follows the order of the changes, not the clock: a long pause takes no room and a block that arrives at once is a steep climb.",
         "lines": "Lines added",

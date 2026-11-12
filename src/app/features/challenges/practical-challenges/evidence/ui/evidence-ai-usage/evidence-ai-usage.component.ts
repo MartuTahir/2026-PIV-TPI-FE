@@ -14,6 +14,7 @@ import {
   GenericStat,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../../core/format';
 import { HttpGenericService } from '../../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
@@ -26,6 +27,7 @@ import {
   hasAiActivity,
   ratioPercent,
 } from '../../data-access/evidence-ai-usage';
+import { formatEvidenceTimestamp } from '../../evidence-timestamps';
 import { EvidenceAiProfileComponent } from '../evidence-ai-profile/evidence-ai-profile.component';
 import { EvidenceAiTurnComponent } from '../evidence-ai-turn/evidence-ai-turn.component';
 
@@ -118,12 +120,8 @@ const ORIGIN_TONES: Readonly<Record<CodeOriginKey, GenericProgressStackItem['ton
             [attr.aria-label]="'evidencePanel.aiUsage.origin.title' | t"
           >
             <h4>{{ 'evidencePanel.aiUsage.origin.title' | t }}</h4>
-            <generic-progress
-              [stack]="originStack()"
-              [ariaLabel]="'evidencePanel.aiUsage.origin.title' | t"
-            />
             <ul class="usage__legend">
-              @for (share of origin(); track share.key) {
+              @for (share of visibleOrigin(); track share.key) {
                 <li [attr.data-origin]="share.key">
                   <strong>{{ originLabel(share.key) }}</strong>
                   <span>
@@ -135,6 +133,10 @@ const ORIGIN_TONES: Readonly<Record<CodeOriginKey, GenericProgressStackItem['ton
                 </li>
               }
             </ul>
+            <generic-progress
+              [stack]="originStack()"
+              [ariaLabel]="'evidencePanel.aiUsage.origin.title' | t"
+            />
             <p class="usage__note">{{ 'evidencePanel.aiUsage.origin.note' | t }}</p>
           </section>
         }
@@ -152,7 +154,7 @@ const ORIGIN_TONES: Readonly<Record<CodeOriginKey, GenericProgressStackItem['ton
                   >
                     {{
                       'evidencePanel.aiUsage.turns.item'
-                        | t: { time: turn.startedAt ?? '—', steps: turn.steps ?? 0 }
+                        | t: { time: turnTime(turn.startedAt), steps: turn.steps ?? 0 }
                     }}
                     @if (turn.reason) {
                       · {{ reasonText(turn.reason) }}
@@ -223,6 +225,7 @@ const ORIGIN_TONES: Readonly<Record<CodeOriginKey, GenericProgressStackItem['ton
 export class EvidenceAiUsageComponent {
   private readonly http = inject(HttpGenericService);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** The attempt whose AI activity is read. */
   readonly attemptId = input.required<string>();
@@ -241,7 +244,9 @@ export class EvidenceAiUsageComponent {
   readonly active = computed(() => hasAiActivity(this.data()));
   readonly turns = computed(() => this.data()?.turns ?? []);
   readonly origin = computed(() => codeOriginShares(this.data()?.codeOriginBreakdown));
-  readonly hasOrigin = computed(() => this.origin().some(share => share.lines > 0));
+  /** Only the origins with lines: a colour with nothing behind it would only add noise. */
+  readonly visibleOrigin = computed(() => this.origin().filter(share => share.lines > 0));
+  readonly hasOrigin = computed(() => this.visibleOrigin().length > 0);
 
   readonly totalMessages = computed(() => {
     const profiles = this.data()?.messagesByProfile;
@@ -297,12 +302,17 @@ export class EvidenceAiUsageComponent {
   /** One segment per origin, in the order of the legend. */
   readonly originStack = computed<GenericProgressStackItem[]>(() => {
     this.i18n.lang();
-    return this.origin().map(share => ({
+    return this.visibleOrigin().map(share => ({
       value: share.lines,
       tone: ORIGIN_TONES[share.key],
       label: this.originLabel(share.key),
     }));
   });
+
+  /** The start of a turn in the regional format; a dash when the backend sent none. */
+  turnTime(startedAt: string | null | undefined): string {
+    return startedAt ? formatEvidenceTimestamp(startedAt, this.regionalFormat) : '—';
+  }
 
   originLabel(key: CodeOriginKey): string {
     return this.i18n.t(`evidencePanel.aiUsage.origin.keys.${key}`);
