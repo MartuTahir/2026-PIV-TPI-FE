@@ -196,6 +196,56 @@ describe('GradingPlanItemBodyComponent', () => {
     expect(root().querySelector('app-rubric-style-criteria')).not.toBeNull();
   });
 
+  describe('wide layout (Style)', () => {
+    const style = (): GradingPlanItem => item({ itemId: 'style', refId: 'STYLE', minimum: 40 });
+
+    it('uses one full-width column: information first, settings after it', () => {
+      fixture.componentRef.setInput('styleAvailable', ['NAMING']);
+      fixture.componentRef.setInput('advanced', true);
+      render(style());
+      const cols = root().querySelector<HTMLElement>('.cols');
+      const info = cols?.querySelector<HTMLElement>(':scope > .col-info');
+      const config = cols?.querySelector<HTMLElement>(':scope > .col-config');
+
+      expect(cols?.classList).toContain('cols-wide');
+      expect(cols?.getAttribute('data-layout')).toBe('wide');
+      expect(info?.nextElementSibling).toBe(config);
+      expect(info?.querySelector('app-rubric-style-criteria.wide')).not.toBeNull();
+      expect(config?.textContent).toContain('Cuándo suma');
+      expect(config?.textContent).toContain('¿Es obligatoria?');
+      expect(config?.textContent).toContain('Prioridad');
+      expect(config?.querySelector('.foot')?.textContent).toContain('Quitar');
+      expect(config?.lastElementChild).toBe(config?.querySelector('.foot') ?? null);
+    });
+
+    it('does not repeat the generic example pair, since the checks carry their own', () => {
+      fixture.componentRef.setInput('styleAvailable', ['NAMING']);
+      render(style());
+
+      expect(root().querySelector('.samples')).toBeNull();
+      expect(root().querySelector('app-dimension-explanation .example')).toBeNull();
+    });
+
+    it('keeps two columns and the example pair for another dimension', () => {
+      render(item({ itemId: 'complexity', refId: 'COMPLEXITY' }));
+
+      expect(root().querySelector('.cols')?.classList).not.toContain('cols-wide');
+      expect(root().querySelector('.cols > .col-info + .col-config')).not.toBeNull();
+      expect(root().querySelectorAll('.samples generic-code-block').length).toBe(2);
+      expect(root().querySelector('app-rubric-style-criteria')).toBeNull();
+    });
+
+    it('keeps two columns and the example pair for a catalog criterion', () => {
+      render(
+        item({ itemId: 'short_functions', refType: 'CATALOG_CRITERION', refId: 'short_functions' }),
+      );
+
+      expect(root().querySelector('.cols')?.getAttribute('data-layout')).toBe('columns');
+      expect(root().querySelector('.cols > .col-info + .col-config')).not.toBeNull();
+      expect(root().querySelectorAll('.samples generic-code-block').length).toBe(2);
+    });
+  });
+
   it('says when the item counts, its order and its minimum without advanced options', () => {
     fixture.componentRef.setInput('order', 2);
     render(item({ minimum: 40 }));

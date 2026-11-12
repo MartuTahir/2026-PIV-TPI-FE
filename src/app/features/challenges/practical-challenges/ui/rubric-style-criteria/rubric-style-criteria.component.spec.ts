@@ -27,6 +27,15 @@ describe('RubricStyleCriteriaComponent', () => {
     TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
   });
 
+  it('keeps its default layout and opts in to the wide one only when asked', () => {
+    render();
+    expect(view().classList).not.toContain('wide');
+
+    render(COMMON, { layout: 'wide' });
+    expect(view().classList).toContain('wide');
+    expect(view().querySelectorAll('.criterion').length).toBe(RUBRIC_STYLE_CHECKS.length);
+  });
+
   it('is listed in place, with no drawer around it', () => {
     render();
     expect(view().querySelector('generic-drawer')).toBeNull();

@@ -68,6 +68,9 @@ export type PlanPromptState = 'approved' | 'pending' | 'draft';
 /** Fields the body shows an error for next to their own control (the weight goes to the row). */
 const FIELDS: readonly string[] = ['weight', 'minimum', 'priority', 'label', 'description'];
 
+/** Dimensions whose explanation is long (check cards with code pairs) and needs the full row. */
+const WIDE_BODY_DIMENSIONS: ReadonlySet<string> = new Set(['STYLE']);
+
 /**
  * Settings of one evaluation of the grading plan, inside its expanded row: what it looks at (the
  * explanation of a dimension, the Style checks, the parameters of a catalog criterion, or the text
@@ -96,7 +99,7 @@ const FIELDS: readonly string[] = ['weight', 'minimum', 'priority', 'label', 'de
       <generic-callout tone="danger" density="compact" [live]="false" [title]="other" />
     }
 
-    <div class="cols">
+    <div class="cols" [class.cols-wide]="wide()" [attr.data-layout]="wide() ? 'wide' : 'columns'">
       <div class="col col-info">
         <section class="sec">
           <h4>{{ 'rubricAuthoring.plan.looksAt' | t }}</h4>
@@ -134,6 +137,7 @@ const FIELDS: readonly string[] = ['weight', 'minimum', 'priority', 'label', 'de
               [defaults]="styleDefaults()"
               [styleWeight]="item().weight"
               [disabled]="disabled()"
+              [layout]="wide() ? 'wide' : 'default'"
               (selectedChange)="styleChange.emit($event)"
             />
           } @else if (criterion(); as catalog) {
@@ -167,7 +171,7 @@ const FIELDS: readonly string[] = ['weight', 'minimum', 'priority', 'label', 'de
           }
         </section>
 
-        @if (example(); as sample) {
+        @if (shownExample(); as sample) {
           <section class="sec">
             <h4>{{ 'rubricAuthoring.dimensionDetails.labels.example' | t }}</h4>
             <div class="samples">
@@ -378,6 +382,21 @@ export class GradingPlanItemBodyComponent {
       ? undefined
       : planExampleFor(refId);
   });
+  /**
+   * Whether the body uses the full width (info on top, settings below). It is data, not a template
+   * check: a dimension listed in `WIDE_BODY_DIMENSIONS` carries its own side-by-side examples.
+   */
+  protected readonly wide = computed(
+    () => this.item().refType === 'DIMENSION' && WIDE_BODY_DIMENSIONS.has(this.item().refId),
+  );
+  /**
+   * The generic example pair to render. Not shown in wide mode: those rubrics (Style) already
+   * show their own AVOID / PREFER pair per check, so the generic one would repeat it. The entry
+   * stays in `PLAN_EXAMPLES` (its spec requires every id).
+   */
+  protected readonly shownExample = computed<PlanExample | undefined>(() =>
+    this.wide() ? undefined : this.example(),
+  );
   readonly isStyle = computed(
     () => this.item().refType === 'DIMENSION' && this.item().refId === 'STYLE',
   );

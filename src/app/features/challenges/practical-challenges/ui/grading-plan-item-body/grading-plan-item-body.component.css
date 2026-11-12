@@ -116,3 +116,22 @@
   gap: 0.5rem 0.75rem;
   font-size: var(--fs-small);
 }
+
+/*
+ * Wide body (rubrics with a lot of example content, like Style): one column, so the information
+ * takes the full width of the row and the settings follow below it, laid out in an auto-fit grid so
+ * the full width does not look empty. The footer (remove) stays last and spans the row.
+ */
+.cols-wide {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.cols-wide .col-config {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  align-items: start;
+  gap: 1rem 2rem;
+}
+
+.cols-wide .col-config .foot {
+  grid-column: 1 / -1;
+}

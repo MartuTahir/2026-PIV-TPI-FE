@@ -92,6 +92,20 @@
   font-size: var(--fs-small);
 }
 
+/*
+ * Opt-in wide layout (full-width row): as many cards per row as fit at 28rem, and inside a card the
+ * pair stays side by side until each block would get under 14rem, then stacks. No viewport
+ * breakpoint; a snippet still wider than its block scrolls inside the block, never the page.
+ */
+:host(.wide) .criteria {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+  align-items: start;
+}
+
+:host(.wide) .examples {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+
 @media (width <= 40rem) {
   .examples {
     grid-template-columns: minmax(0, 1fr);
