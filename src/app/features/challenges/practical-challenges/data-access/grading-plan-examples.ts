@@ -69,7 +69,7 @@ export const PLAN_EXAMPLES: Readonly<Record<string, PlanExample>> = {
   // Catalog criteria.
   short_functions: {
     bad: lines(
-      'void ship(Order o, int a, int b, int c, int d) {   // 5 parámetros',
+      'void ship(Order o, int a, int b, int c, int d) {   // 5 parámetros', // i18n-exempt: code sample
       '  if (o != null)',
       '    for (Item i : o.items)',
       '      if (i.stock > a)',
@@ -92,7 +92,7 @@ export const PLAN_EXAMPLES: Readonly<Record<string, PlanExample>> = {
       '  void sendEmail() { ... }',
       '  void printInvoice() { ... }',
       '  void saveToDatabase() { ... }',
-      '  // ... 12 métodos más',
+      '  // ... 12 métodos más', // i18n-exempt: code sample
       '}',
     ),
     good: lines(
@@ -133,8 +133,8 @@ export const PLAN_EXAMPLES: Readonly<Record<string, PlanExample>> = {
     bad: lines(
       'try {',
       '  save(order);',
-      '} catch (Exception e) {   // demasiado genérico',
-      '}                         // vacío: oculta el error',
+      '} catch (Exception e) {   // demasiado genérico', // i18n-exempt: code sample
+      '}                         // vacío: oculta el error', // i18n-exempt: code sample
     ),
     good: lines(
       'try {',
@@ -147,7 +147,7 @@ export const PLAN_EXAMPLES: Readonly<Record<string, PlanExample>> = {
   no_debug_code: {
     bad: lines(
       'int total(int a, int b) {',
-      '  System.out.println("a=" + a);   // salida de depuración',
+      '  System.out.println("a=" + a);   // salida de depuración', // i18n-exempt: code sample
       '  return a + b;',
       '}',
     ),
@@ -163,7 +163,7 @@ export const PLAN_EXAMPLES: Readonly<Record<string, PlanExample>> = {
   inheritance_polymorphism: {
     bad: lines(
       'class Circle { double area() { ... } }',
-      'class Square { double area() { ... } }   // sin tipo común',
+      'class Square { double area() { ... } }   // sin tipo común', // i18n-exempt: code sample
     ),
     good: lines(
       'abstract class Shape { abstract double area(); }',
@@ -186,20 +186,20 @@ export const PLAN_EXAMPLES: Readonly<Record<string, PlanExample>> = {
   },
   text_count: {
     bad: lines(
-      '// regla: contar "TODO", máximo 0',
-      '// TODO: arreglar después',
+      '// regla: contar "TODO", máximo 0', // i18n-exempt: code sample
+      '// TODO: arreglar después', // i18n-exempt: code sample
       'int total = compute();',
     ),
-    good: lines('// regla: contar "TODO", máximo 0', 'int total = compute();'),
+    good: lines('// regla: contar "TODO", máximo 0', 'int total = compute();'), // i18n-exempt: code sample
   },
   project_structure: {
     bad: lines(
-      '// regla: README.md sí, target/ no',
+      '// regla: README.md sí, target/ no', // i18n-exempt: code sample
       'project/',
       '  src/Main.java',
       '  target/classes/',
     ),
-    good: lines('// regla: README.md sí, target/ no', 'project/', '  README.md', '  src/Main.java'),
+    good: lines('// regla: README.md sí, target/ no', 'project/', '  README.md', '  src/Main.java'), // i18n-exempt: code sample
   },
 };
 
