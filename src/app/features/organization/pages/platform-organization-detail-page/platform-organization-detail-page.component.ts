@@ -57,6 +57,7 @@ import {
   PlatformOrganizationStatus,
 } from '../../data-access/platform-organizations.models';
 import { PlatformOrganizationsService } from '../../data-access/platform-organizations.service';
+import { PlatformOrganizationPeriodReportSectionComponent } from '../platform-organization-period-report-section/platform-organization-period-report-section.component';
 
 /** Users accepts at most 100 allowed domains. */
 const DOMAINS_MAX_COUNT = 100;
@@ -83,6 +84,7 @@ const DOMAINS_MAX_COUNT = 100;
     OrganizationBrandPreviewComponent,
     OrganizationLogoPickerComponent,
     PageComponent,
+    PlatformOrganizationPeriodReportSectionComponent,
     RouterLink,
     TPipe,
   ],
@@ -174,6 +176,10 @@ export class PlatformOrganizationDetailPageComponent {
     this.permissions.can('managePlatformOrganizationDomains'),
   );
   protected readonly canEdit = latched(() => this.canEditBrand() || this.canManageDomains());
+  /** The period report from here (`backoffice.platform-org-reports.read`); else, a link to sign in. */
+  protected readonly canExportSummary = latched(() =>
+    this.permissions.can('exportPlatformOrganizationSummary'),
+  );
 
   protected readonly displayNameErrorText = computed(() =>
     this.displayName().trim().length > DISPLAY_NAME_MAX_LENGTH ||

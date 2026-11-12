@@ -112,7 +112,7 @@ type AddActivityAt = (
 ) => void;
 
 class RoadmapStoreStub {
-  readonly roadmapStatus = signal<'ready' | 'loading'>('ready');
+  readonly roadmapStatus = signal<'ready' | 'loading' | 'error'>('ready');
   readonly sections = signal<{ id: string; name: string; activities: Activity[] }[]>([
     { id: UNIT_ID, name: 'Unidad 1', activities: [] },
   ]);
@@ -1593,6 +1593,12 @@ describe('ChallengeNodeCreatePageComponent', () => {
     const [, dto, , , , rule] = store.addActivityAt.mock.calls[0];
     expect(dto).toMatchObject({ type: 'boss', timeLimitMinutes: 45 });
     expect(rule?.operands).toEqual([{ elementId: 'unit-b', elementType: 'SECTION' }]);
+  });
+
+  it('does not claim the unit is missing when the roadmap failed to load', () => {
+    store.roadmapStatus.set('error');
+
+    expect(page.unitMissing()).toBe(false);
   });
 
   it('holds an exam without time per attempt, and offers it only for a new challenge', () => {
@@ -3547,5 +3553,40 @@ describe('ChallengeNodeCreatePageComponent — technology summary', () => {
       expect(rows()[index]).toContain(component.technology);
     });
     expect(page.technologySummaryState()).toBe('ready');
+  });
+});
+
+describe('ChallengeNodeCreatePageComponent first step (issue #2284)', () => {
+  beforeEach(async () => {
+    await createPage({ realTemplate: true });
+  });
+
+  afterEach(() => {
+    TestBed.inject(HttpTestingController)
+      .match(() => true)
+      .filter(request => !request.cancelled)
+      .forEach(request => request.flush({}));
+  });
+
+  const card = (): Element | null =>
+    (fixture.nativeElement as HTMLElement).querySelector('.cn-step app-challenge-definition-card');
+
+  it('asks for a new challenge, its difficulty included, on «Desafío»', () => {
+    expect(page.step()).toBe('challenge');
+    expect(page.source()).toBe('new');
+    expect(card()).not.toBeNull();
+  });
+
+  it('sends the difficulty picked on «Desafío» in the challenge it creates', () => {
+    page.form.difficulty.set('ADVANCED');
+
+    expect(page.form.createRequest(false).difficulty).toBe('ADVANCED');
+  });
+
+  it('leaves the card out when the node takes an existing challenge', () => {
+    page.setSource('existing');
+    fixture.detectChanges();
+
+    expect(card()).toBeNull();
   });
 });

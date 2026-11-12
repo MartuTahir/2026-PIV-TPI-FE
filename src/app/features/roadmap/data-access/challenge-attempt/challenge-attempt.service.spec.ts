@@ -222,12 +222,24 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         command,
         items: [shield],
         blocked: [],
+        otherRow: [],
+        row: 'PRACTICAL',
         acceptsItems: true,
         exact: false,
       });
       expect(service.isLocked('n-1')).toBe(true);
       httpTesting.expectNone(gateUrl);
       expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('names the items in another row and the row of a theoretical challenge (issue #2436)', () => {
+      entryItems.mockReturnValue(of({ items: [], blocked: [], otherRow: [shield] }));
+
+      service.open(theoretical);
+      passPrecheck();
+
+      expect(service.entryConfirmation()?.otherRow).toEqual([shield]);
+      expect(service.entryConfirmation()?.row).toBe('THEORETICAL');
     });
 
     it('opens the attempt once the student confirms', async () => {
@@ -426,6 +438,8 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         command: theoretical,
         items: null,
         blocked: [],
+        otherRow: [],
+        row: 'THEORETICAL',
         acceptsItems: true,
         exact: false,
       });
@@ -515,7 +529,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       expect(service.isLocked('n-1')).toBe(true);
       expect(service.checkingEntry()).toBe(true);
 
-      reading.next({ items: [], blocked: [], acceptsItems: true, exact: false });
+      reading.next({ items: [], blocked: [], otherRow: [], acceptsItems: true, exact: false });
       reading.complete();
       httpTesting.expectNone(gateUrl);
       expect(service.checkingEntry()).toBe(false);
@@ -523,6 +537,8 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         command,
         items: [],
         blocked: [],
+        otherRow: [],
+        row: 'PRACTICAL',
         acceptsItems: true,
         exact: false,
       });
@@ -604,7 +620,13 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       passPrecheck();
 
       service.cancelEntry();
-      reading.next({ items: [shield], blocked: [], acceptsItems: true, exact: false });
+      reading.next({
+        items: [shield],
+        blocked: [],
+        otherRow: [],
+        acceptsItems: true,
+        exact: false,
+      });
       reading.complete();
 
       expect(service.entryConfirmation()).toBeNull();
@@ -623,6 +645,8 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         command: theoretical,
         items: [],
         blocked: [],
+        otherRow: [],
+        row: 'THEORETICAL',
         acceptsItems: true,
         exact: false,
       });

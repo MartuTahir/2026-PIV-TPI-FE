@@ -24,6 +24,7 @@ import {
   GenericCard,
   GenericConfirmModal,
   GenericDisclosure,
+  GenericIcon,
   GenericInput,
   GenericNavTabLink,
   GenericNavTabs,
@@ -50,6 +51,14 @@ import { CohortContextFacade } from '../../../../courses/data-access/cohort-cont
 import { PendingCorrectionBarComponent } from '../../../../courses/ui/pending-correction-bar/pending-correction-bar.component';
 import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
 import { StatementViewComponent } from '../../ui/statement-view/statement-view.component';
+import { CorrectionSuggestionComponent } from '../../ui/correction-suggestion/correction-suggestion.component';
+import {
+  type SuggestionView,
+  canAcceptSuggestion,
+  isSuspectAnswer,
+  suggestionView,
+} from '../../data-access/correction-suggestion.rules';
+import { isAlreadySettled } from '../../data-access/correction-grading';
 import { ManualCorrectionService } from '../../data-access/manual-correction.service';
 import {
   KNOWN_RECTIFICATION_ORIGINS,
@@ -154,6 +163,15 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
   );
 };
 
+/** #2428: what a question shows of the AI suggestion of its answer. */
+interface QuestionSuggestion {
+  readonly view: SuggestionView;
+  /** The answer seems to carry instructions for a model. */
+  readonly suspect: boolean;
+  /** The points «Usar» types, in the scale of the questionnaire; null when there is none to use. */
+  readonly points: string | null;
+}
+
 /**
  * The professor's view of a delivered theoretical attempt (`attempts/:attemptId/teacher-review`):
  * the answers and the key, the points per question with editable grades, the integrity alerts,
@@ -172,11 +190,13 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
     GenericCard,
     GenericConfirmModal,
     GenericDisclosure,
+    GenericIcon,
     GenericInput,
     GenericNavTabLink,
     GenericNavTabs,
     GenericPageLoading,
     GenericTextarea,
+    CorrectionSuggestionComponent,
     StatementViewComponent,
     TPipe,
   ],
@@ -305,6 +325,19 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
             @if (!data.answersRevealed) {
               <p class="muted">{{ 'teacherAttempt.answerHidden' | t }}</p>
             }
+            @if (canEdit() && acceptableSuggestions() > 1) {
+              <div class="use-all">
+                <generic-button
+                  variant="secondary"
+                  size="sm"
+                  [disabled]="saving()"
+                  (click)="useAllSuggestions()"
+                >
+                  {{ 'teacherAttempt.suggestion.useAll' | t: { count: acceptableSuggestions() } }}
+                </generic-button>
+                <p class="muted">{{ 'teacherAttempt.suggestion.useAllHint' | t }}</p>
+              </div>
+            }
             <ol class="questions" [attr.aria-label]="'teacherAttempt.questionsTitle' | t">
               @for (question of data.questions; track question.itemVersionId) {
                 <li>
@@ -390,6 +423,34 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
                         </ul>
                       }
 
+                      <!-- #2428: the AI suggestion of the answer, the same the correction queue shows. -->
+                      @if (suggestions().get(question.itemVersionId); as suggestion) {
+                        <section
+                          class="ai-suggestion"
+                          [attr.aria-labelledby]="'tai-' + question.itemVersionId"
+                        >
+                          <h4 class="part-title ai-title" [id]="'tai-' + question.itemVersionId">
+                            <generic-icon name="bot" [size]="16" label="" />
+                            {{ 'manualCorrection.suggestion.title' | t }}
+                          </h4>
+                          <app-correction-suggestion
+                            [view]="suggestion.view"
+                            [scale]="scale()"
+                            [suspect]="suggestion.suspect"
+                          />
+                          @if (canEdit() && suggestion.points; as points) {
+                            <generic-button
+                              variant="secondary"
+                              size="sm"
+                              [disabled]="saving()"
+                              (click)="useSuggestion(question.itemVersionId, points)"
+                            >
+                              {{ 'teacherAttempt.suggestion.use' | t: { points } }}
+                            </generic-button>
+                          }
+                        </section>
+                      }
+
                       @if (question.correctionId && canEdit()) {
                         <generic-input
                           class="points-input"
@@ -463,104 +524,117 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
             </section>
           }
 
-          <section class="rectify" aria-labelledby="teacher-rectify">
-            <h2 id="teacher-rectify" class="section-title">
-              {{
-                (canEdit() ? 'teacherAttempt.rectify.title' : 'teacherAttempt.rectifications.title')
-                  | t
-              }}
-            </h2>
-            <generic-card padding="md">
-              @if (canEdit()) {
-                <div class="total-row">
-                  <generic-input
-                    class="total-input"
-                    inputmode="decimal"
-                    [label]="'teacherAttempt.totalLabel' | t: { max: scale() }"
-                    [value]="totalDisplay()"
-                    (valueChange)="typeTotal($event)"
-                    [error]="totalFieldError()"
-                  />
-                </div>
-                <generic-textarea
-                  [label]="'teacherAttempt.reasonLabel' | t"
-                  [hint]="'teacherAttempt.reasonHint' | t"
-                  [value]="reason()"
-                  (valueChange)="reason.set($event)"
-                  [maxLength]="reasonMaxLength"
-                  [showCount]="true"
-                  [rows]="3"
-                  [error]="reasonFieldError()"
-                />
-                <div class="actions" #correctActions>
-                  <generic-button
-                    variant="ghost"
-                    [disabled]="!isDirty() || saving()"
-                    (click)="discard()"
-                  >
-                    {{ 'teacherAttempt.actions.discard' | t }}
-                  </generic-button>
-                  <generic-button variant="primary" [disabled]="!canSave()" (click)="correct()">
-                    {{
-                      (saving()
-                        ? 'teacherAttempt.actions.saving'
-                        : 'teacherAttempt.actions.correct'
+          <!-- Without the edit there is only the history: a first correction has none to show yet. -->
+          @if (canEdit() || showsRectifications()) {
+            <section class="rectify" aria-labelledby="teacher-rectify">
+              <h2 id="teacher-rectify" class="section-title">
+                {{ editTitleKey() | t }}
+              </h2>
+              <generic-card padding="md">
+                @if (canEdit()) {
+                  <div class="total-row">
+                    <generic-input
+                      class="total-input"
+                      inputmode="decimal"
+                      [label]="'teacherAttempt.totalLabel' | t: { max: scale() }"
+                      [value]="totalDisplay()"
+                      (valueChange)="typeTotal($event)"
+                      [error]="totalFieldError()"
+                    />
+                  </div>
+                  <generic-textarea
+                    [label]="'teacherAttempt.reasonLabel' | t"
+                    [hint]="
+                      (firstCorrection()
+                        ? 'teacherAttempt.firstCorrection.reasonHint'
+                        : 'teacherAttempt.reasonHint'
                       ) | t
-                    }}
-                  </generic-button>
-                </div>
-              }
-              <!-- Secondary: closed until asked for, and the same for who can edit and who can only read. -->
-              <generic-disclosure
-                flush
-                [title]="'teacherAttempt.rectifications.title' | t"
-                [count]="rectificationList().length"
-                [(open)]="historyOpen"
-              >
-                @if (rectificationList().length === 0) {
-                  <p class="muted">{{ 'teacherAttempt.rectifications.empty' | t }}</p>
-                } @else {
-                  <ol class="history" [attr.aria-label]="'teacherAttempt.rectifications.title' | t">
-                    @for (entry of rectificationList(); track entry.auditId) {
-                      <li>
-                        <generic-card padding="sm">
-                          <p>
-                            <strong>
-                              {{
-                                'teacherAttempt.rectifications.change'
-                                  | t
-                                    : {
-                                        previous:
-                                          entry.previousGrade === null
-                                            ? '—'
-                                            : scaleLabel(scaled(entry.previousGrade)),
-                                        next: scaleLabel(scaled(entry.newGrade)),
-                                      }
-                              }}
-                            </strong>
-                          </p>
-                          <p class="muted">
-                            {{
-                              'teacherAttempt.rectifications.origin.' + originKey(entry.origin) | t
-                            }}
-                            · {{ entry.reason ?? ('teacherAttempt.rectifications.noReason' | t) }}
-                          </p>
-                          <p class="muted">
-                            {{ 'teacherAttempt.rectifications.author' | t }}:
-                            {{ actorLabel(entry) }}
-                            @if (entry.rectifiedAt; as date) {
-                              ·
-                              <time [attr.datetime]="date">{{ formatDate(date) }}</time>
-                            }
-                          </p>
-                        </generic-card>
-                      </li>
-                    }
-                  </ol>
+                    "
+                    [value]="reason()"
+                    (valueChange)="reason.set($event)"
+                    [maxLength]="reasonMaxLength"
+                    [showCount]="true"
+                    [rows]="3"
+                    [error]="reasonFieldError()"
+                  />
+                  <div class="actions" #correctActions>
+                    <generic-button
+                      variant="ghost"
+                      [disabled]="!isDirty() || saving()"
+                      (click)="discard()"
+                    >
+                      {{ 'teacherAttempt.actions.discard' | t }}
+                    </generic-button>
+                    <generic-button variant="primary" [disabled]="!canSave()" (click)="correct()">
+                      {{
+                        (saving()
+                          ? 'teacherAttempt.actions.saving'
+                          : 'teacherAttempt.actions.correct'
+                        ) | t
+                      }}
+                    </generic-button>
+                  </div>
                 }
-              </generic-disclosure>
-            </generic-card>
-          </section>
+                <!-- Secondary: closed until asked for, and the same for who can edit and who can only read.
+                   A first correction has no grade to rectify yet: the history shows once it has one. -->
+                @if (showsRectifications()) {
+                  <generic-disclosure
+                    flush
+                    [title]="'teacherAttempt.rectifications.title' | t"
+                    [count]="rectificationList().length"
+                    [(open)]="historyOpen"
+                  >
+                    @if (rectificationList().length === 0) {
+                      <p class="muted">{{ 'teacherAttempt.rectifications.empty' | t }}</p>
+                    } @else {
+                      <ol
+                        class="history"
+                        [attr.aria-label]="'teacherAttempt.rectifications.title' | t"
+                      >
+                        @for (entry of rectificationList(); track entry.auditId) {
+                          <li>
+                            <generic-card padding="sm">
+                              <p>
+                                <strong>
+                                  {{
+                                    'teacherAttempt.rectifications.change'
+                                      | t
+                                        : {
+                                            previous:
+                                              entry.previousGrade === null
+                                                ? '—'
+                                                : scaleLabel(scaled(entry.previousGrade)),
+                                            next: scaleLabel(scaled(entry.newGrade)),
+                                          }
+                                  }}
+                                </strong>
+                              </p>
+                              <p class="muted">
+                                {{
+                                  'teacherAttempt.rectifications.origin.' + originKey(entry.origin)
+                                    | t
+                                }}
+                                ·
+                                {{ entry.reason ?? ('teacherAttempt.rectifications.noReason' | t) }}
+                              </p>
+                              <p class="muted">
+                                {{ 'teacherAttempt.rectifications.author' | t }}:
+                                {{ actorLabel(entry) }}
+                                @if (entry.rectifiedAt; as date) {
+                                  ·
+                                  <time [attr.datetime]="date">{{ formatDate(date) }}</time>
+                                }
+                              </p>
+                            </generic-card>
+                          </li>
+                        }
+                      </ol>
+                    }
+                  </generic-disclosure>
+                }
+              </generic-card>
+            </section>
+          }
         }
       </div>
     </app-page>
@@ -757,6 +831,37 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
         gap: var(--space-2);
       }
 
+      /* #2428: the AI suggestion under the answer, set apart like the answer box. */
+      .ai-suggestion {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: var(--space-2);
+        margin-top: var(--space-3);
+        padding: 0.75rem;
+        border-left: 3px solid var(--tpi-border);
+        background: var(--tpi-surface-alt);
+      }
+
+      .ai-suggestion .ai-title {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-1);
+        margin: 0;
+      }
+
+      .use-all {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2);
+        margin-bottom: var(--space-3);
+      }
+
+      .use-all .muted {
+        margin: 0;
+      }
+
       .annulled-reason {
         margin: 0;
         font-size: var(--fs-small);
@@ -789,6 +894,13 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
 
   /** The cohort the tracking was opened for, so the page can go back to its course. */
   readonly cohortId = input<string>();
+
+  /**
+   * #2428: the answers of the course with their AI suggestion, from the same queue the correction
+   * page reads (graded answers included). Only with the course in the link, as the tracking opens
+   * it; a failed read only leaves the suggestions out.
+   */
+  private readonly courseQueue = this.manualCorrection.courseQueue(() => this.cohortId());
 
   /** The challenge and the student the tracking page came from, to offer the student's other attempts. */
   readonly challengeId = input<string>();
@@ -1213,6 +1325,122 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
   /** The rectifications in the order the back sends them, or none while the review is loading. */
   protected readonly rectificationList = computed(() => this.current()?.rectifications ?? []);
 
+  /**
+   * Whether this is the first correction: the attempt still waits for the professor and none of the
+   * answers the professor grades has a grade yet (#2430). Once one has it, changing it is a
+   * rectification, even while the others still wait.
+   */
+  protected readonly firstCorrection = computed(() => {
+    const current = this.current();
+    return (
+      current?.status === 'UNDER_REVIEW' &&
+      current.questions.every(
+        question => !question.correctionId || question.pointsObtained === null,
+      )
+    );
+  });
+
+  /** The history of rectifications shows once there is a grade, or as soon as it has an entry. */
+  protected readonly showsRectifications = computed(
+    () => !this.firstCorrection() || this.rectificationList().length > 0,
+  );
+
+  /** Title of the grade section: a first correction, a rectification, or only its history. */
+  protected readonly editTitleKey = computed(() => {
+    if (!this.canEdit()) return 'teacherAttempt.rectifications.title';
+    return this.firstCorrection()
+      ? 'teacherAttempt.firstCorrection.title'
+      : 'teacherAttempt.rectify.title';
+  });
+
+  /**
+   * #2428: what each question shows of its AI suggestion, by `itemVersionId`: the suggestion as the
+   * correction queue words it, and the points «Usar» types, only for an answer without a grade yet
+   * and a suggestion graded with the rubric, as the queue accepts it (HU123). A question with no
+   * suggestion and nothing suspect is left out. The key terms of a suggestion come from the answer
+   * key, so they are left out when the delivery does not reveal it.
+   */
+  protected readonly suggestions = computed(() => {
+    const keyRevealed = this.current()?.answersRevealed ?? false;
+    const queue = this.courseQueue.hasValue() ? (this.courseQueue.value() ?? []) : [];
+    const answers = new Map(queue.map(item => [item.correctionId, item]));
+    const scale = this.scale();
+    const locale = this.i18n.locale();
+    const byQuestion = new Map<number, QuestionSuggestion>();
+    for (const question of this.current()?.questions ?? []) {
+      const answer = question.correctionId ? answers.get(question.correctionId) : undefined;
+      if (!answer) continue;
+      const suggested = suggestionView(answer.suggestion, scale, locale);
+      const view: SuggestionView =
+        suggested.kind === 'terms' && !keyRevealed
+          ? { ...suggested, matchedTerms: [], missingTerms: [] }
+          : suggested;
+      const suspect = isSuspectAnswer(answer.suggestion);
+      if (view.kind === 'none' && !suspect) continue;
+      const points =
+        view.kind === 'rubric' && canAcceptSuggestion(view) && !isAlreadySettled(answer)
+          ? view.points
+          : null;
+      byQuestion.set(question.itemVersionId, { view, suspect, points });
+    }
+    return byQuestion;
+  });
+
+  /**
+   * The questions «Usar las N sugerencias» fills: the ones with suggested points whose field the
+   * professor has not typed in. A value typed by hand is never replaced.
+   */
+  private readonly fillableSuggestions = computed(() => {
+    const typed = this.typed();
+    return [...this.suggestions()].filter(
+      ([itemVersionId, suggestion]) => suggestion.points && typed[itemVersionId] === undefined,
+    );
+  });
+
+  /** How many questions «Usar las N sugerencias» would fill. */
+  protected readonly acceptableSuggestions = computed(() => this.fillableSuggestions().length);
+
+  /**
+   * The questions whose field still holds the suggestion «Usar» typed, untouched: they are saved by
+   * accepting the suggestion (`accept-suggestion`), as the queue does, so the grade is the exact one
+   * suggested and the audit says it was accepted (HU123). One changed by hand is a manual grade.
+   */
+  private readonly usedSuggestions = signal<ReadonlySet<number>>(new Set());
+
+  /**
+   * Types the suggested points in the question's field: the professor checks them, may change them,
+   * and saves them with the rest («Guardar cambios»). Nothing is sent here.
+   * @param itemVersionId the question
+   * @param points the suggested points, in the scale of the questionnaire
+   */
+  protected useSuggestion(itemVersionId: number, points: string): void {
+    this.setTyped(itemVersionId, points);
+    this.usedSuggestions.update(used => new Set(used).add(itemVersionId));
+  }
+
+  /** Types the suggested points of every question the professor has not typed in yet. */
+  protected useAllSuggestions(): void {
+    for (const [itemVersionId, suggestion] of this.fillableSuggestions()) {
+      if (suggestion.points) this.useSuggestion(itemVersionId, suggestion.points);
+    }
+  }
+
+  /** The answers saved by accepting their suggestion, by `correctionId`. */
+  private readonly acceptedCorrections = computed(() => {
+    const used = this.usedSuggestions();
+    const typed = this.typed();
+    const suggestions = this.suggestions();
+    return new Set(
+      (this.current()?.questions ?? []).flatMap(question =>
+        question.correctionId &&
+        used.has(question.itemVersionId) &&
+        typed[question.itemVersionId] === suggestions.get(question.itemVersionId)?.points
+          ? [question.correctionId]
+          : [],
+      ),
+    );
+  });
+
   /** Error of the total field: the local range check, or the back's `grade` error. */
   protected readonly totalFieldError = computed(
     () => this.totalEdit().error ?? this.serverErrors()['grade']?.message ?? '',
@@ -1260,8 +1488,18 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
     return this.questionEdits().errors[question.itemVersionId]?.message ?? '';
   }
 
-  /** Stores what the professor typed for a question's points. */
+  /** Stores what the professor typed for a question's points: a manual grade, not the suggestion. */
   protected typePoints(itemVersionId: number, text: string): void {
+    this.setTyped(itemVersionId, text);
+    this.usedSuggestions.update(used => {
+      if (!used.has(itemVersionId)) return used;
+      const next = new Set(used);
+      next.delete(itemVersionId);
+      return next;
+    });
+  }
+
+  private setTyped(itemVersionId: number, text: string): void {
     this.savedNotice.set(false);
     this.typed.update(current => ({ ...current, [itemVersionId]: text }));
   }
@@ -1285,8 +1523,11 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
     const attemptId = this.attemptId();
     const totalValue = this.totalChanged() ? this.totalEdit().scaleValue : null;
     const reasonText = this.reason().trim();
+    const accepted = this.acceptedCorrections();
     const questionCalls: Observable<unknown>[] = this.questionEdits().changes.map(change =>
-      this.manualCorrection.settle(change.correctionId, change.points, reasonText || null),
+      accepted.has(change.correctionId)
+        ? this.manualCorrection.acceptSuggestion(change.correctionId)
+        : this.manualCorrection.settle(change.correctionId, change.points, reasonText || null),
     );
     this.saving.set(true);
     this.saveError.set(null);
@@ -1307,17 +1548,22 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
         next: () => {
           this.saving.set(false);
           this.typed.set({});
+          this.usedSuggestions.set(new Set());
           this.typedTotal.set(null);
           this.reason.set('');
           this.savedNotice.set(true);
           this.refresh();
+          // An answer graded now has nothing left to accept.
+          this.courseQueue.reload();
         },
         error: (error: unknown) => {
           this.saving.set(false);
           this.saveError.set(this.i18n.t('teacherAttempt.errors.saveFailed'));
           this.serverErrors.set(fieldErrorsOf(error, this.i18n));
-          // Some changes may have gone through: read the attempt again so it shows what is saved.
+          // Some changes may have gone through: read the attempt and the queue again so they show
+          // what is saved, and an answer graded meanwhile has nothing left to accept.
           this.refresh();
+          this.courseQueue.reload();
         },
       });
   }
@@ -1325,6 +1571,7 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
   /** Throws away the changes that were not sent. */
   protected discard(): void {
     this.typed.set({});
+    this.usedSuggestions.set(new Set());
     this.typedTotal.set(null);
     this.reason.set('');
     this.serverErrors.set({});

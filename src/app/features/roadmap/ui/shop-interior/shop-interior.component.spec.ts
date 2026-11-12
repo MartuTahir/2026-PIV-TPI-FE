@@ -82,7 +82,8 @@ describe('ShopInteriorComponent', () => {
     const cta = root.querySelector<HTMLElement>('.market-access-cta');
 
     expect(cta).toBeTruthy();
-    expect(cta!.textContent).toContain('Ir al Mercado');
+    // The Market screen is called Tienda in the interface.
+    expect(cta!.textContent).toContain('Ir a la tienda');
 
     cta!.click();
 

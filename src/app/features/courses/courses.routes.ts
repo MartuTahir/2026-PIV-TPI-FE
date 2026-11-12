@@ -472,6 +472,8 @@ export const COURSES_ROUTES: Routes = [
         path: 'challenges/:challengeId/intro',
         title: () => inject(I18nPort).t('courses.challengeIntro.routeTitle'),
         canActivate: [cohortStudentGuard],
+        // Without a `nodeId` the intro reads the course map to find the node, so it needs the roadmap data port.
+        providers: ROADMAP_DATA_PROVIDERS,
         loadComponent: () =>
           import('./pages/challenge-intro-page/challenge-intro-page.component').then(
             m => m.ChallengeIntroPageComponent,

@@ -38,7 +38,6 @@ import {
   readPersistedViewMode,
 } from '../../../../../../core/utils/persisted-view-mode.util';
 import { CodeFieldDirective } from '../../../../../../core/ui/code-field/code-field.directive';
-import { ViewToggleKeysDirective } from '../../../../../../core/ui/view-toggle-keys/view-toggle-keys.directive';
 import { ItemType } from '../../../../data-access/catalog-manage.models';
 import { CHEST_COIN_PRIZES_ENABLED } from '../../../../data-access/chest-coin-prizes.flag';
 import {
@@ -116,7 +115,6 @@ let nextKeysHintId = 0;
     RouterLink,
     TPipe,
     ItemArtComponent,
-    ViewToggleKeysDirective,
   ],
   templateUrl: './chest-step-prizes.component.html',
   styleUrl: './chest-step-prizes.component.css',

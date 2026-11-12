@@ -77,15 +77,6 @@ export function hasInvalidCharacters(text: string): boolean {
 
 /** Minimum options of a multiple choice question. */
 const MIN_OPTIONS = 2;
-/** Largest count the limits allow, per kind of element counted across the whole course. */
-const COUNT_LIMITS = {
-  sections: COURSE_IMPORT_LIMITS.maxSections,
-  materials: COURSE_IMPORT_LIMITS.maxMaterials,
-  challenges: COURSE_IMPORT_LIMITS.maxChallenges,
-  questions: COURSE_IMPORT_LIMITS.maxQuestions,
-} as const;
-type CountedKind = keyof typeof COUNT_LIMITS;
-
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Languages a practical challenge may have a frontend with (the backend's catalog). */
 const FRONTEND_LANGUAGES: readonly string[] = ['JAVA', 'CSHARP'];
@@ -170,7 +161,6 @@ class CourseImportValidation {
     if (cohort) this.cohort(cohort);
     // A course with no units is valid: a missing `units` key is an empty list.
     const units = this.array('units', raw['units'], false) ?? [];
-    this.totals(units);
     units.forEach((unit, index) => this.unit(unit, itemPath('units', index)));
   }
 
@@ -400,73 +390,6 @@ class CourseImportValidation {
     if (githubOnly && !GITHUB_HOSTS.includes(parsed.hostname)) {
       this.report(path, 'INVALID_URL');
     }
-  }
-
-  /**
-   * Checks the limits on the whole course. Units are one list. The other kinds are counted with a
-   * running total in document order, and each one is reported once, at the first list whose items
-   * take the total over the limit (e.g. `units[2].sections[0].materials` for the 501st material).
-   */
-  private totals(units: readonly unknown[]): void {
-    this.limit('units', units.length, COURSE_IMPORT_LIMITS.maxUnits, 'units');
-
-    const running = new Map<CountedKind, number>();
-    const crossedAt = new Map<CountedKind, string>();
-    const count = (kind: CountedKind, amount: number, listPath: string): void => {
-      if (amount === 0 || crossedAt.has(kind)) return;
-      const total = (running.get(kind) ?? 0) + amount;
-      running.set(kind, total);
-      if (total > COUNT_LIMITS[kind]) crossedAt.set(kind, listPath);
-    };
-
-    units.forEach((unit, unitIndex) => {
-      if (!isPlainObject(unit)) return;
-      const unitPath = itemPath('units', unitIndex);
-      const sectionsPath = childPath(unitPath, 'sections');
-      const sections = Array.isArray(unit['sections']) ? unit['sections'] : [];
-      sections.forEach((section, sectionIndex) => {
-        count('sections', 1, sectionsPath);
-        if (!isPlainObject(section)) return;
-        const sectionPath = itemPath(sectionsPath, sectionIndex);
-        if (Array.isArray(section['materials'])) {
-          count('materials', section['materials'].length, childPath(sectionPath, 'materials'));
-        }
-        const quizzesPath = childPath(sectionPath, 'quizzes');
-        const quizzes = Array.isArray(section['quizzes']) ? section['quizzes'] : [];
-        quizzes.forEach((quiz, quizIndex) => {
-          if (isPlainObject(quiz) && Array.isArray(quiz['questions'])) {
-            count(
-              'questions',
-              quiz['questions'].length,
-              childPath(itemPath(quizzesPath, quizIndex), 'questions'),
-            );
-          }
-        });
-      });
-      const challengesPath = childPath(unitPath, 'challenges');
-      const challenges = Array.isArray(unit['challenges']) ? unit['challenges'] : [];
-      count('challenges', challenges.length, challengesPath);
-      challenges.forEach((challenge, challengeIndex) => {
-        if (isPlainObject(challenge) && Array.isArray(challenge['questions'])) {
-          count(
-            'questions',
-            challenge['questions'].length,
-            childPath(itemPath(challengesPath, challengeIndex), 'questions'),
-          );
-        }
-      });
-    });
-
-    for (const kind of Object.keys(COUNT_LIMITS) as CountedKind[]) {
-      const listPath = crossedAt.get(kind);
-      if (listPath !== undefined) {
-        this.report(listPath, 'LIMIT_EXCEEDED', { limit: kind, max: COUNT_LIMITS[kind] });
-      }
-    }
-  }
-
-  private limit(path: string, count: number, max: number, name: string): void {
-    if (count > max) this.report(path, 'LIMIT_EXCEEDED', { limit: name, max });
   }
 
   private subject(subject: Obj): void {
