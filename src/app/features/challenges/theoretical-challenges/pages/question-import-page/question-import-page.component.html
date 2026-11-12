@@ -265,7 +265,8 @@
         <generic-search-field
           class="preview-search"
           size="md"
-          [label]="'theoryBankUi.import.preview.search' | t"
+          [showLabel]="true"
+          [label]="'theoryBankUi.import.preview.searchLabel' | t"
           [placeholder]="'theoryBankUi.import.preview.search' | t"
           [clearLabel]="'theoryBankUi.import.preview.clearSearch' | t"
           [value]="previewQuery()"
@@ -285,7 +286,7 @@
         </p>
         <form class="preview-range" (submit)="$event.preventDefault(); markRange()">
           <generic-input
-            [ariaLabel]="'theoryBankUi.import.preview.range.label' | t"
+            [label]="'theoryBankUi.import.preview.range.label' | t"
             [placeholder]="'theoryBankUi.import.preview.range.placeholder' | t"
             [value]="rangeText()"
             [disabled]="submitting()"

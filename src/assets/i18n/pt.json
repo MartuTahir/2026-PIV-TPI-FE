@@ -28074,7 +28074,7 @@
         "unexpected": "Não foi possível concluir a importação. Confira o banco antes de enviar o arquivo novamente.",
         "tooLargeUnknown": "O arquivo excede o tamanho permitido para esta importação. Escolha um arquivo menor.",
         "rowsEmpty": "Nenhuma pergunta selecionada. Selecione pelo menos uma pergunta válida.",
-        "rowsUnknown": "A seleção contém linhas ausentes neste arquivo. Visualize o arquivo novamente e selecione as perguntas."
+        "rowsUnknown": "A seleção tinha linhas ausentes neste arquivo. Visualizamos de novo: revise as perguntas selecionadas e confirme novamente."
       },
       "result": {
         "title": "Resultado",
@@ -28155,7 +28155,8 @@
           "mark": "Marcar"
         },
         "search": "Buscar por enunciado, tipo ou categoria",
-        "clearSearch": "Limpar busca"
+        "clearSearch": "Limpar busca",
+        "searchLabel": "Buscar"
       },
       "formats": {
         "title": "Formatos e tipos de pergunta aceitos",

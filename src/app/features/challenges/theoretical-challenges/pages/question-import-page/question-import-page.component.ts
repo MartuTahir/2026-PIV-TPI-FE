@@ -337,12 +337,13 @@ export class QuestionImportPageComponent {
   }
 
   /** Keeps the file in memory: preview creates no server draft. */
-  previewSelected(): void {
+  previewSelected(reason?: ImportFailure): void {
     const cohortId = this.cohortId();
     const file = this.selectedFile();
     if (!cohortId || !file || this.submitting() || this.exporting()) return;
     this._submitting.set(true);
-    this._failure.set(undefined);
+    // A refresh after a rejected selection keeps saying why the selection was reset.
+    this._failure.set(reason);
     this.preview.set(undefined);
     this.selectedRows.set([]);
     this.imports
@@ -477,8 +478,10 @@ export class QuestionImportPageComponent {
     if (!cohortId || this.exporting() || this.submitting()) return;
     const format = this.exportFormat();
     const category = this.exportCategory();
+    // The format list may arrive after the type was chosen: never send a type the format cannot write.
+    const type = this.exportableTypes().includes(this.exportType()) ? this.exportType() : undefined;
     const filters: QuestionExportFilters = {
-      type: this.exportType() === ANY_VALUE ? undefined : this.exportType(),
+      type,
       categoryId: category === ANY_VALUE ? undefined : Number(category),
     };
     this._exporting.set(true);
@@ -714,10 +717,15 @@ export class QuestionImportPageComponent {
     }
     this._submitting.set(true);
     this._failure.set(undefined);
+    // rows.unknown: the selection no longer matches the file, so the preview is rebuilt by itself.
+    let stalePreview: ImportFailure | undefined;
     this.imports
       .importFile(cohortId, file, this.selectedRows().map(Number))
       .pipe(
-        finalize(() => this._submitting.set(false)),
+        finalize(() => {
+          this._submitting.set(false);
+          if (stalePreview) this.previewSelected(stalePreview);
+        }),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
@@ -736,7 +744,11 @@ export class QuestionImportPageComponent {
             this.bank.reload();
           }
         },
-        error: (error: unknown) => this._failure.set(importFailureOf(error)),
+        error: (error: unknown) => {
+          const failure = importFailureOf(error);
+          this._failure.set(failure);
+          if (failure.key === 'theoryBankUi.import.failure.rowsUnknown') stalePreview = failure;
+        },
       });
   }
 

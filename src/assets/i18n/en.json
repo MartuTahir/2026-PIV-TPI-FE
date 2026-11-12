@@ -28074,7 +28074,7 @@
         "unexpected": "We could not complete the import. Check the bank before uploading the file again.",
         "tooLargeUnknown": "The file exceeds the size allowed for this import. Choose a smaller file.",
         "rowsEmpty": "No questions are selected. Select at least one valid question.",
-        "rowsUnknown": "The selection contains rows absent from this file. Preview the file again and select the questions."
+        "rowsUnknown": "The selection had rows absent from this file. We previewed it again: check the selected questions and confirm again."
       },
       "result": {
         "title": "Result",
@@ -28155,7 +28155,8 @@
           "mark": "Mark"
         },
         "search": "Search by statement, type or category",
-        "clearSearch": "Clear search"
+        "clearSearch": "Clear search",
+        "searchLabel": "Search"
       },
       "formats": {
         "title": "Supported formats and question types",

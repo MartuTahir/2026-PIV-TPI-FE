@@ -137,11 +137,14 @@
   min-width: 0;
 }
 
-/* Search on the left; select-all, the counter and the range field on the right, all on one line. */
+/*
+ * Search on the left; select-all, the counter and the range field on the right, all on one line.
+ * Both fields keep a visible label (a placeholder is not one), so the line aligns on its bottom edge.
+ */
 .preview-toolbar {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   gap: var(--space-3) var(--space-4);
 }
 
@@ -162,6 +165,6 @@
 
 .preview-range {
   display: flex;
-  align-items: flex-start;
+  align-items: flex-end;
   gap: var(--space-2);
 }

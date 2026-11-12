@@ -28074,7 +28074,7 @@
         "unexpected": "No pudimos completar la importación. Revisá el banco antes de volver a subir el archivo.",
         "tooLargeUnknown": "El archivo supera el tamaño admitido para esta importación. Elegí un archivo más pequeño.",
         "rowsEmpty": "No hay preguntas seleccionadas. Elegí al menos una pregunta válida.",
-        "rowsUnknown": "La selección contiene filas que no están en este archivo. Volvé a previsualizar el archivo y seleccioná las preguntas."
+        "rowsUnknown": "La selección tenía filas que no están en este archivo. Volvimos a previsualizarlo: revisá las preguntas seleccionadas y confirmá de nuevo."
       },
       "result": {
         "title": "Resultado",
@@ -28155,7 +28155,8 @@
           "mark": "Marcar"
         },
         "search": "Buscar por enunciado, tipo o categoría",
-        "clearSearch": "Borrar búsqueda"
+        "clearSearch": "Borrar búsqueda",
+        "searchLabel": "Buscar"
       },
       "formats": {
         "title": "Formatos y tipos de pregunta admitidos",

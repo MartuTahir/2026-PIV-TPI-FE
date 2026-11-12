@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   ActivatedRoute,
@@ -324,6 +325,8 @@ describe('QuestionImportPageComponent (HU108)', () => {
       expect(page.selectedFile()).toBe(file);
       expect(page.preview()).toBeDefined();
       expect(page.submitting()).toBe(false);
+      // rows.unknown: the selection no longer matches the file, so the preview is rebuilt by itself.
+      expect(previewFile).toHaveBeenCalledTimes(rule === 'unknown' ? 2 : 1);
     },
   );
 
@@ -589,6 +592,27 @@ describe('QuestionImportPageComponent (HU108)', () => {
     page.selectExportType('ORDERING');
     expect(page.exportType()).toBe('ALL');
 
+    page.downloadBank();
+    expect(exportFile).toHaveBeenCalledWith('course-1', 'gift', {
+      type: undefined,
+      categoryId: undefined,
+    });
+  });
+
+  it('never sends a type the format cannot write when the formats arrive after the choice', () => {
+    // A signal, like the real resource, so the page sees the late answer.
+    const known = signal(false);
+    formatsResource.mockReturnValue({
+      hasValue: (): boolean => known(),
+      value: () => [{ format: 'gift', extensions: ['gift'], types: ['MULTIPLE_CHOICE'] }],
+    });
+    exportFile.mockReturnValue(of(new Blob(['bank'])));
+    const page = render();
+    page.selectExportFormat('gift');
+    page.selectExportType('ORDERING');
+    expect(page.exportType()).toBe('ORDERING');
+
+    known.set(true);
     page.downloadBank();
     expect(exportFile).toHaveBeenCalledWith('course-1', 'gift', {
       type: undefined,

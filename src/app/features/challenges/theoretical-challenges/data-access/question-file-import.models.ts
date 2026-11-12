@@ -450,6 +450,8 @@ export function parseRowRanges(text: string): number[] | undefined {
     if (!match) return undefined;
     const from = Number(match[1]);
     const to = match[2] === undefined ? from : Number(match[2]);
+    // Past the safe integers `row++` stops moving, so the loop below would never end.
+    if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || from < 1) return undefined;
     if (to < from || to - from >= MAX_RANGE_ROWS) return undefined;
     for (let row = from; row <= to; row++) rows.add(row);
   }
