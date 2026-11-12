@@ -1,0 +1,218 @@
+/**
+ * Small code examples of what each automatic evaluation of the grading plan looks at: one snippet it
+ * flags and one it accepts, shown in the expanded row so a teacher sees the difference at a glance.
+ *
+ * The snippets are not translated. They use English identifiers and a language-neutral, Java-like
+ * syntax that reads fine in Java, C# and JavaScript. Where a criterion is about files or text (not
+ * code) the snippet is a file tree or a short rule. They illustrate the DEFAULT parameters of the
+ * catalog; a teacher who changes a parameter changes where the line is drawn.
+ *
+ * The map is keyed by the stable id of the evaluation: the dimension (`CORRECTNESS`) or the id of
+ * the catalog criterion (`short_functions`). AI criteria are free text written by the teacher and
+ * have no example. The catalog itself comes from the backend at runtime, so the spec of this file
+ * lists the ids of the known catalog to keep a new criterion from shipping without its example.
+ */
+
+/** A pair of snippets: what the evaluation flags and what it accepts. */
+export interface PlanExample {
+  /** Code the evaluation flags. */
+  readonly bad: string;
+  /** The same idea written so the evaluation accepts it. */
+  readonly good: string;
+}
+
+/** Joins the lines of a snippet; keeps the examples readable in this file. */
+const lines = (...rows: readonly string[]): string => rows.join('\n');
+
+/** Examples of the dimensions the plan can weigh and of the criteria of the catalog, by id. */
+export const PLAN_EXAMPLES: Readonly<Record<string, PlanExample>> = {
+  // Dimensions.
+  CORRECTNESS: {
+    bad: lines(
+      'int add(int a, int b) {',
+      '  return a * b;',
+      '}',
+      '',
+      'assertEquals(5, add(2, 3));   // fails: returns 6',
+    ),
+    good: lines(
+      'int add(int a, int b) {',
+      '  return a + b;',
+      '}',
+      '',
+      'assertEquals(5, add(2, 3));   // passes',
+    ),
+  },
+  COMPLEXITY: {
+    bad: lines(
+      'void pay(Order o) {',
+      '  if (o != null)',
+      '    for (Item i : o.items)',
+      '      if (i.stock > 0)',
+      '        while (i.stock > 0)   // 4 levels deep',
+      '          i.stock--;',
+      '}',
+    ),
+    good: lines(
+      'void pay(Order o) {',
+      '  if (o == null) return;',
+      '  for (Item i : o.items)',
+      '    restock(i);',
+      '}',
+    ),
+  },
+  STYLE: {
+    bad: lines('int tmp = price * qty;', 'String data = customer.getName();'),
+    good: lines('int total = price * qty;', 'String customerName = customer.getName();'),
+  },
+
+  // Catalog criteria.
+  short_functions: {
+    bad: lines(
+      'void ship(Order o, int a, int b, int c, int d) {   // 5 parameters',
+      '  if (o != null)',
+      '    for (Item i : o.items)',
+      '      if (i.stock > a)',
+      '        while (b > c)   // 4 levels deep',
+      '          b--;',
+      '}',
+    ),
+    good: lines(
+      'void ship(Order order, Rates rates) {',
+      '  if (order == null) return;',
+      '  for (Item item : order.items)',
+      '    send(item, rates);',
+      '}',
+    ),
+  },
+  single_responsibility: {
+    bad: lines(
+      'class OrderManager {',
+      '  void create() { ... }',
+      '  void sendEmail() { ... }',
+      '  void printInvoice() { ... }',
+      '  void saveToDatabase() { ... }',
+      '  // ... 12 more methods',
+      '}',
+    ),
+    good: lines(
+      'class OrderService { void create() { ... } }',
+      'class Mailer { void send() { ... } }',
+      'class InvoicePrinter { void print() { ... } }',
+      'class OrderRepository { void save() { ... } }',
+    ),
+  },
+  clear_naming: {
+    bad: lines(
+      'class customer_order {        // not PascalCase',
+      '  int d;                      // too short',
+      '  int Total_Price() { ... }   // not camelCase',
+      '}',
+    ),
+    good: lines('class CustomerOrder {', '  int days;', '  int totalPrice() { ... }', '}'),
+  },
+  no_dead_code: {
+    bad: lines(
+      'class Cart {',
+      '  private int discount;        // never read',
+      '  int total(int price, int qty) {   // qty is never used',
+      '    int unused = 0;            // never read',
+      '    return price * 10;',
+      '  }',
+      '}',
+    ),
+    good: lines(
+      'class Cart {',
+      '  int total(int price, int qty) {',
+      '    return price * qty;',
+      '  }',
+      '}',
+    ),
+  },
+  error_handling: {
+    bad: lines(
+      'try {',
+      '  save(order);',
+      '} catch (Exception e) {   // too generic',
+      '}                         // empty: hides the error',
+    ),
+    good: lines(
+      'try {',
+      '  save(order);',
+      '} catch (IOException e) {',
+      '  throw new SaveException("save failed", e);   // keeps the cause',
+      '}',
+    ),
+  },
+  no_debug_code: {
+    bad: lines(
+      'int total(int a, int b) {',
+      '  System.out.println("a=" + a);   // debug output',
+      '  return a + b;',
+      '}',
+    ),
+    good: lines('int total(int a, int b) {', '  return a + b;', '}'),
+  },
+  no_duplicated_code: {
+    bad: lines(
+      'int sumA() { int s = 0; for (int x : a) s += x * 2; return s; }',
+      'int sumB() { int s = 0; for (int x : b) s += x * 2; return s; }   // copied',
+    ),
+    good: lines('int sum(int[] xs) { int s = 0; for (int x : xs) s += x * 2; return s; }'),
+  },
+  inheritance_polymorphism: {
+    bad: lines(
+      'class Circle { double area() { ... } }',
+      'class Square { double area() { ... } }   // no shared type',
+    ),
+    good: lines(
+      'abstract class Shape { abstract double area(); }',
+      'class Circle extends Shape { double area() { ... } }',
+      'class Square extends Shape { double area() { ... } }',
+    ),
+  },
+  student_tests: {
+    bad: lines(
+      '@Test void addsTwoNumbers() {',
+      '  assertEquals(5, add(2, 3));',
+      '}',
+      '// 1 test written, 3 are expected',
+    ),
+    good: lines(
+      '@Test void addsTwoNumbers() { assertEquals(5, add(2, 3)); }',
+      '@Test void addsNegatives() { assertEquals(-1, add(2, -3)); }',
+      '@Test void addsZero() { assertEquals(7, add(7, 0)); }',
+    ),
+  },
+  text_count: {
+    bad: lines(
+      '// rule: count "TODO", at most 0',
+      '// TODO: fix this later',
+      'int total = compute();',
+    ),
+    good: lines('// rule: count "TODO", at most 0', 'int total = compute();'),
+  },
+  project_structure: {
+    bad: lines(
+      '// rule: README.md required, target/ forbidden',
+      'project/',
+      '  src/Main.java',
+      '  target/classes/',
+    ),
+    good: lines(
+      '// rule: README.md required, target/ forbidden',
+      'project/',
+      '  README.md',
+      '  src/Main.java',
+    ),
+  },
+};
+
+/**
+ * Example of an evaluation, or `undefined` when it has none (an AI criterion, or an id the table
+ * does not know). Callers render nothing for `undefined`.
+ * @param id dimension (`CORRECTNESS`) or catalog criterion (`short_functions`) id
+ * @returns the pair of snippets, when registered
+ */
+export const planExampleFor = (id: string): PlanExample | undefined =>
+  Object.prototype.hasOwnProperty.call(PLAN_EXAMPLES, id) ? PLAN_EXAMPLES[id] : undefined;
