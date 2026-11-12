@@ -79,6 +79,12 @@
   text-transform: uppercase;
 }
 
+.dialog-head {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
 .section-head {
   display: flex;
   flex-wrap: wrap;

@@ -101,12 +101,7 @@ const AI_IDEAS: readonly string[] = ['explains', 'classTools', 'comments'];
           : 'rubricAuthoring.gradingPlan.addSystem.title'
         ) | t
       "
-      [subtitle]="
-        (mode() === 'ai'
-          ? 'rubricAuthoring.gradingPlan.addAi.subtitle'
-          : 'rubricAuthoring.gradingPlan.addSystem.subtitle'
-        ) | t
-      "
+      [subtitle]="mode() === 'ai' ? ('rubricAuthoring.gradingPlan.addAi.subtitle' | t) : ''"
       [closeLabel]="'rubricAuthoring.style.dialog.close' | t"
     >
       <ng-template
@@ -138,6 +133,16 @@ const AI_IDEAS: readonly string[] = ['explains', 'classTools', 'comments'];
         }
 
         @if (mode() === 'system') {
+          <!--
+            The kit's drawer takes its title as plain text and has no slot for a marker, so the
+            explanation of the drawer sits in the body header, named after the drawer title.
+          -->
+          <div class="dialog-head">
+            <app-help-hint
+              [title]="'rubricAuthoring.gradingPlan.addSystem.title' | t"
+              [steps]="['rubricAuthoring.gradingPlan.addSystem.subtitle' | t]"
+            />
+          </div>
           <section class="group group-result">
             <div class="section-head">
               <h3 class="sub">
@@ -151,8 +156,11 @@ const AI_IDEAS: readonly string[] = ['explains', 'classTools', 'comments'];
                   ) | t: { count: dimensions().length }
                 }}
               </generic-badge>
+              <app-help-hint
+                [title]="'rubricAuthoring.gradingPlan.addSystem.independent.title' | t"
+                [steps]="['rubricAuthoring.gradingPlan.addSystem.independent.hint' | t]"
+              />
             </div>
-            <p class="hint">{{ 'rubricAuthoring.gradingPlan.addSystem.independent.hint' | t }}</p>
             <ul class="choices rows">
               @for (choice of dimensions(); track choice.value) {
                 <li class="choice choice-row">

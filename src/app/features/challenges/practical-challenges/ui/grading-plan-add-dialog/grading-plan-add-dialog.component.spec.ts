@@ -391,9 +391,6 @@ describe('GradingPlanAddDialogComponent', () => {
         'Evaluaciones independientes 3 evaluaciones',
         'Evaluación compuesta 1 evaluación · 3 revisiones',
       ]);
-      expect(document.body.textContent).toContain(
-        'Cada una vale por sí misma y tiene su propio peso',
-      );
       expect(document.body.textContent).not.toContain('Sobre el resultado');
       expect(document.body.textContent).not.toContain('Sobre la calidad del código');
     });
@@ -418,6 +415,82 @@ describe('GradingPlanAddDialogComponent', () => {
       const members = composite[0].querySelector('.members');
       expect(members?.querySelectorAll('generic-disclosure').length).toBe(2);
       expect(document.body.querySelectorAll('generic-disclosure').length).toBe(2);
+    });
+
+    describe('descriptions inside info markers', () => {
+      const subtitle = 'El sistema la mide con reglas fijas. Después ajustás cuánto vale.';
+      const sectionHint = 'Cada una vale por sí misma y tiene su propio peso';
+      const drawerMarker = (): HTMLButtonElement | null =>
+        document.body.querySelector<HTMLButtonElement>('.dialog-head app-help-hint button');
+      const sectionMarker = (): HTMLButtonElement | null =>
+        document.body.querySelector<HTMLButtonElement>(
+          'section.group-result .section-head app-help-hint button',
+        );
+      const visibleText = (): string =>
+        [...document.body.querySelectorAll('.dialog, generic-drawer header, generic-drawer .head')]
+          .map(element => element.textContent ?? '')
+          .join(' ');
+
+      it('does not show the drawer subtitle or the section hint as plain text', () => {
+        show(categories());
+
+        expect(document.body.textContent).not.toContain(subtitle);
+        expect(document.body.textContent).not.toContain(sectionHint);
+        expect(visibleText()).not.toContain(subtitle);
+        expect(visibleText()).not.toContain(sectionHint);
+        expect(document.body.querySelector('section.group-result p.hint')).toBeNull();
+      });
+
+      it('puts the drawer marker at the top of the body, before both sections, named after the title', () => {
+        show(categories());
+
+        const marker = drawerMarker();
+        expect(marker).not.toBeNull();
+        expect(marker?.getAttribute('aria-label')).toBe('Ayuda: Agregar una revisión automática');
+        expect(marker?.getAttribute('aria-haspopup')).toBe('dialog');
+        const head = document.body.querySelector('.dialog > .dialog-head');
+        expect(head?.nextElementSibling?.matches('section.group-result')).toBe(true);
+        expect(document.body.querySelector('section')?.contains(marker)).toBe(false);
+      });
+
+      it('gives the drawer subtitle as the content of its marker', () => {
+        show(categories());
+
+        drawerMarker()?.click();
+        fixture.detectChanges();
+
+        expect(document.body.textContent).toContain(subtitle);
+      });
+
+      it('puts the section marker in the header row after the title and the count', () => {
+        show(categories());
+
+        const head = document.body.querySelector('section.group-result .section-head');
+        const marker = sectionMarker();
+        expect(marker).not.toBeNull();
+        expect(marker?.getAttribute('aria-label')).toBe('Ayuda: Evaluaciones independientes');
+        expect(marker?.getAttribute('aria-haspopup')).toBe('dialog');
+        const kids = [...(head?.children ?? [])].map(child => child.tagName.toLowerCase());
+        expect(kids).toEqual(['h3', 'generic-badge', 'app-help-hint']);
+        expect(head?.querySelector('app-help-hint')?.closest('li')).toBeNull();
+      });
+
+      it('gives the section hint as the content of its marker', () => {
+        show(categories());
+
+        sectionMarker()?.click();
+        fixture.detectChanges();
+
+        expect(document.body.textContent).toContain(sectionHint);
+      });
+
+      it('leaves the composite hint visible', () => {
+        show(categories());
+
+        expect(document.body.querySelector('.composite p.hint')?.textContent).toContain(
+          'Una sola evaluación formada por varias revisiones',
+        );
+      });
     });
 
     describe('independent evaluations as single rows', () => {
