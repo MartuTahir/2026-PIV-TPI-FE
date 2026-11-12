@@ -2,9 +2,25 @@
   display: block;
 }
 
+/* Full width of the course shell, like the course header above it. */
 .import-page {
   display: block;
-  max-width: 64rem;
+}
+
+.import-help {
+  align-self: stretch;
+}
+
+.help-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.help-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }
 
 /* Two numbered steps: download the template, then pick and send the file. */
@@ -105,4 +121,57 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-2);
+}
+
+.preview-statement {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+
+.step > generic-disclosure {
+  align-self: stretch;
+  min-width: 0;
+}
+
+/*
+ * Search on the left; select-all, the counter and the range field on the right, all on one line.
+ * Both fields keep a visible label (a placeholder is not one), so the line aligns on its bottom edge.
+ */
+.preview-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3) var(--space-4);
+}
+
+.preview-search {
+  flex: 1 1 24rem;
+  max-width: 36rem;
+}
+
+/* The selection tools sit to the right of the search. */
+.preview-toolbar > generic-checkbox {
+  margin-left: auto;
+}
+
+.preview-count {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.preview-range {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+/* Reasons under the status badge: separated from it and quieter than the statement. */
+.row-reason {
+  margin: var(--space-1) 0 0;
+  font-size: var(--fs-small);
+  color: var(--text-secondary);
 }

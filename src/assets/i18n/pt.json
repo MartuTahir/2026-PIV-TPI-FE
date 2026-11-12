@@ -28049,8 +28049,8 @@
       "intro": "Importe perguntas de um arquivo ou exporte o banco do curso.",
       "template": {
         "title": "Para Excel ou CSV, baixe o modelo",
-        "body": "Possui uma coluna por dado e um exemplo de cada tipo: múltipla escolha, verdadeiro/falso, resposta curta, numérica e aberta.",
-        "jsonOnly": "Completar, ordenar, relacionar, calculadas e completar lacunas só são importadas por JSON: o template do Excel e o CSV não as incluem.",
+        "body": "Há uma coluna para cada dado e exemplos de múltipla escolha, verdadeiro/falso, resposta curta, numérica, aberta, relacionar e ordenar.",
+        "jsonOnly": "Completar, calculadas, arrastar e soltar e palavras ausentes requerem JSON. GIFT aceita relacionar, mas não ordenar.",
         "download": {
           "xlsx": "Baixar template do Excel",
           "csv": "Baixar em CSV"
@@ -28090,7 +28090,9 @@
         "coursesUnavailable": "Não foi possível verificar o curso. Tente novamente em alguns minutos.",
         "network": "Não há conexão com o servidor. Verifique sua conexão e tente novamente.",
         "unexpected": "Não foi possível concluir a importação. Confira o banco antes de enviar o arquivo novamente.",
-        "tooLargeUnknown": "O arquivo excede o tamanho permitido para esta importação. Escolha um arquivo menor."
+        "tooLargeUnknown": "O arquivo excede o tamanho permitido para esta importação. Escolha um arquivo menor.",
+        "rowsEmpty": "Nenhuma pergunta selecionada. Selecione pelo menos uma pergunta válida.",
+        "rowsUnknown": "A seleção tinha linhas ausentes neste arquivo. Visualizamos de novo: revise as perguntas selecionadas e confirme novamente."
       },
       "result": {
         "title": "Resultado",
@@ -28128,6 +28130,74 @@
           "errorsCaption": "Perguntas que não foram importadas, com seu número e seu nome no arquivo e o motivo de cada erro",
           "unknownReason": "A pergunta não pôde ser importada."
         }
+      },
+      "preview": {
+        "title": "Visualizar e selecionar perguntas",
+        "body": "Nenhuma pergunta foi criada ainda. Apenas perguntas válidas podem ser selecionadas; duplicadas e inválidas ficam de fora.",
+        "loading": "Preparando visualização…",
+        "retry": "Visualizar arquivo",
+        "selectAll": "Selecionar todas as válidas",
+        "selectPage": "Selecionar as válidas desta página",
+        "selectRow": "Selecionar pergunta {{ row }}",
+        "selected": "{{ count }} de {{ total }} selecionadas",
+        "empty": "O arquivo não contém perguntas. Escolha outro arquivo.",
+        "columns": {
+          "row": "Linha / posição",
+          "type": "Tipo",
+          "statement": "Enunciado",
+          "categories": "Categoria e subcategoria",
+          "status": "Estado"
+        },
+        "status": {
+          "VALID": "Válida",
+          "DUPLICATE": "Duplicada",
+          "INVALID": "Inválida"
+        },
+        "categoryStatus": {
+          "EXISTING": "Existente",
+          "NEW": "Nova"
+        },
+        "warnings": {
+          "title": "Algumas categorias novas ultrapassam o limite",
+          "body": "Estes avisos consideram a importação de todas as válidas. Selecione menos perguntas com categorias novas para que possam caber. Os avisos não impedem a seleção; o banco valida o arquivo novamente ao importar.",
+          "categoryLimit": "Aviso: ultrapassaria o limite de 100 categorias por curso.",
+          "subcategoryLimit": "Aviso: ultrapassaria o limite de 20 subcategorias por categoria.",
+          "unknown": "Aviso: esta pergunta pode falhar na importação. Revise sua categoria."
+        },
+        "cancel": "Cancelar importação",
+        "range": {
+          "label": "Marcar linhas",
+          "placeholder": "12-16 ou 2, 5, 8-10",
+          "invalid": "Digite linhas ou intervalos separados por vírgulas, como 12-16.",
+          "none": "Não há perguntas válidas nesse intervalo.",
+          "mark": "Marcar"
+        },
+        "search": "Buscar por enunciado, tipo ou categoria",
+        "clearSearch": "Limpar busca",
+        "searchLabel": "Buscar"
+      },
+      "formats": {
+        "title": "Formatos e tipos de pergunta aceitos",
+        "format": "Formato",
+        "extensions": "Extensões",
+        "types": "Tipos aceitos",
+        "both": "Cada formato aceita os mesmos tipos ao importar e ao exportar."
+      },
+      "categoriesHelp": {
+        "title": "Categorias ao importar",
+        "sheet": "Em CSV e XLSX, as colunas category e subcategory são opcionais. Subcategory precisa de uma category.",
+        "json": "Em JSON, use categories: uma lista de objetos com category e subcategory. Uma pergunta pode ter várias categorias.",
+        "moodle": "Moodle XML usa uma pergunta do tipo category; GIFT usa a linha $CATEGORY:. Elas se aplicam às perguntas seguintes.",
+        "created": "A categoria ou subcategoria que não existe é criada ao importar. A visualização não cria nada."
+      },
+      "help": {
+        "title": "Ajuda: formatos, tipos e categorias",
+        "summary": "Vale para importar e exportar",
+        "files": "Arquivos para importar",
+        "exportCategories": "Categorias ao exportar"
+      },
+      "setup": {
+        "title": "Arquivo, modelo e exportação"
       }
     },
     "export": {
@@ -28137,6 +28207,10 @@
       "cancel": "Cancelar",
       "downloading": "Baixando…",
       "failedTitle": "O banco não foi baixado",
+      "categoriesNote": {
+        "all": "O JSON guarda todas as categorias de cada pergunta.",
+        "first": "Este formato guarda apenas a primeira categoria de cada pergunta. Para manter todas, escolha JSON."
+      },
       "formats": {
         "json": "JSON (backup completo)",
         "xlsx": "Excel (.xlsx)",

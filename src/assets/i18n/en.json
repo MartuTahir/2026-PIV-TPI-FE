@@ -28049,8 +28049,8 @@
       "intro": "Import questions from a file or export this course's question bank.",
       "template": {
         "title": "For Excel or CSV, download the template",
-        "body": "It has one column per field and an example of each type: multiple choice, true/false, short answer, numeric and open answer.",
-        "jsonOnly": "Fill in the blank, ordering, matching, calculated and cloze questions are only imported as JSON: the Excel template and the CSV do not include them.",
+        "body": "There is a column for each value and examples of multiple choice, true/false, short answer, numeric, open answer, matching and ordering.",
+        "jsonOnly": "Cloze, calculated, drag and drop and missing word questions require JSON. GIFT supports matching but not ordering.",
         "download": {
           "xlsx": "Download Excel template",
           "csv": "Download as CSV"
@@ -28090,7 +28090,9 @@
         "coursesUnavailable": "We could not check the course. Try again in a few minutes.",
         "network": "There is no connection to the server. Check your connection and try again.",
         "unexpected": "We could not complete the import. Check the bank before uploading the file again.",
-        "tooLargeUnknown": "The file exceeds the size allowed for this import. Choose a smaller file."
+        "tooLargeUnknown": "The file exceeds the size allowed for this import. Choose a smaller file.",
+        "rowsEmpty": "No questions are selected. Select at least one valid question.",
+        "rowsUnknown": "The selection had rows absent from this file. We previewed it again: check the selected questions and confirm again."
       },
       "result": {
         "title": "Result",
@@ -28128,6 +28130,74 @@
           "errorsCaption": "Questions that were not imported, with their number and name in the file and the reason of each error",
           "unknownReason": "The question could not be imported."
         }
+      },
+      "preview": {
+        "title": "Preview and select questions",
+        "body": "No questions have been created yet. Only valid questions can be selected; duplicates and invalid questions are excluded.",
+        "loading": "Preparing preview…",
+        "retry": "Preview file",
+        "selectAll": "Select all valid questions",
+        "selectPage": "Select valid questions on this page",
+        "selectRow": "Select question {{ row }}",
+        "selected": "{{ count }} of {{ total }} selected",
+        "empty": "The file contains no questions. Choose another file.",
+        "columns": {
+          "row": "Row / position",
+          "type": "Type",
+          "statement": "Statement",
+          "categories": "Category and subcategory",
+          "status": "Status"
+        },
+        "status": {
+          "VALID": "Valid",
+          "DUPLICATE": "Duplicate",
+          "INVALID": "Invalid"
+        },
+        "categoryStatus": {
+          "EXISTING": "Existing",
+          "NEW": "New"
+        },
+        "warnings": {
+          "title": "Some new categories exceed the limit",
+          "body": "These warnings assume you import all valid questions. Select fewer questions with new categories so they may fit. Warnings do not prevent selection; the bank validates the file again when importing.",
+          "categoryLimit": "Warning: this would exceed 100 categories per course.",
+          "subcategoryLimit": "Warning: this would exceed 20 subcategories per category.",
+          "unknown": "Warning: this question may fail to import. Review its category."
+        },
+        "cancel": "Cancel import",
+        "range": {
+          "label": "Mark rows",
+          "placeholder": "12-16 or 2, 5, 8-10",
+          "invalid": "Type rows or ranges separated by commas, such as 12-16.",
+          "none": "There are no valid questions in that range.",
+          "mark": "Mark"
+        },
+        "search": "Search by statement, type or category",
+        "clearSearch": "Clear search",
+        "searchLabel": "Search"
+      },
+      "formats": {
+        "title": "Supported formats and question types",
+        "format": "Format",
+        "extensions": "Extensions",
+        "types": "Supported types",
+        "both": "Each format takes the same types when importing and exporting."
+      },
+      "categoriesHelp": {
+        "title": "Categories when importing",
+        "sheet": "In CSV and XLSX, category and subcategory columns are optional. A subcategory requires a category.",
+        "json": "In JSON, use categories: a list of objects with category and subcategory. A question may have several categories.",
+        "moodle": "Moodle XML uses a category question; GIFT uses a $CATEGORY: line. They apply to subsequent questions.",
+        "created": "A category or subcategory that does not exist is created when importing. Preview creates nothing."
+      },
+      "help": {
+        "title": "Help: formats, types and categories",
+        "summary": "Applies to importing and exporting",
+        "files": "Files to import",
+        "exportCategories": "Categories when exporting"
+      },
+      "setup": {
+        "title": "File, template and export"
       }
     },
     "export": {
@@ -28137,6 +28207,10 @@
       "cancel": "Cancel",
       "downloading": "Downloading…",
       "failedTitle": "The bank was not downloaded",
+      "categoriesNote": {
+        "all": "JSON keeps every category of each question.",
+        "first": "This format keeps only the first category of each question. To keep them all, choose JSON."
+      },
       "formats": {
         "json": "JSON (complete backup)",
         "xlsx": "Excel (.xlsx)",

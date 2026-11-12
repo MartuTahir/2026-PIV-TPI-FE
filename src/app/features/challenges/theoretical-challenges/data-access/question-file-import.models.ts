@@ -230,6 +230,8 @@ const FAILURE_KEY_OF_RULE: Readonly<Record<string, string>> = {
   'item_import.header.unknown': 'headerUnknown',
   'item_import.too_many_rows': 'tooManyRows',
   'item.course.not_teacher': 'notTeacher',
+  'item_import.rows.empty': 'rowsEmpty',
+  'item_import.rows.unknown': 'rowsUnknown',
 };
 
 const failure = (key: string, params: Record<string, string> = {}): ImportFailure => ({
@@ -309,7 +311,9 @@ export function importFailureOf(error: unknown): ImportFailure {
   const errors = errorBody(error)?.['errors'];
   if (Array.isArray(errors) && errors.length) {
     const entry = (errors as readonly Partial<ProblemFieldError>[]).find(
-      value => value?.field === 'file' && typeof value?.params?.['rule'] === 'string',
+      value =>
+        (value?.field === 'file' || value?.field === 'rows') &&
+        typeof value?.params?.['rule'] === 'string',
     );
     const params: Record<string, unknown> = entry?.params ?? {};
     const rule = typeof params['rule'] === 'string' ? params['rule'] : '';
@@ -365,4 +369,91 @@ export const UNKNOWN_ROW_REASON = 'theoryBankUi.import.result.unknownReason';
 export function rowReasonKey(rule: string, has: (key: string) => boolean): string {
   const key = `theoryBank.errors.${rule}`;
   return rule && has(key) ? key : UNKNOWN_ROW_REASON;
+}
+
+/** Category placement after the response case converter. */
+export interface QuestionImportPreviewCategory {
+  category: string | null;
+  subcategory: string | null;
+  categoryStatus: 'EXISTING' | 'NEW' | null;
+  subcategoryStatus: 'EXISTING' | 'NEW' | null;
+}
+
+/** A question inspected without creating bank data. */
+export interface QuestionImportPreviewRow {
+  rowNumber: number;
+  questionName: string | null;
+  status: 'VALID' | 'DUPLICATE' | 'INVALID';
+  type: string | null;
+  statement: string | null;
+  payload: unknown;
+  criterion: unknown;
+  categories: QuestionImportPreviewCategory[];
+  errors: QuestionImportRowError[];
+  warnings: QuestionImportRowError[];
+}
+
+/** Preview counters and file positions, reused in the selected import. */
+export interface QuestionImportPreview {
+  processedCount: number;
+  validCount: number;
+  duplicateCount: number;
+  invalidCount: number;
+  rows: QuestionImportPreviewRow[];
+}
+
+/** Row errors arrive with the rule inside params, just as in the final result. */
+export interface RawQuestionImportPreview extends Omit<QuestionImportPreview, 'rows'> {
+  rows: (Omit<QuestionImportPreviewRow, 'errors' | 'warnings'> & {
+    errors: RawQuestionImportResult['errors'];
+    warnings: RawQuestionImportResult['errors'];
+  })[];
+}
+
+/** Types accepted by one reader; extensions have no leading dot on the wire. */
+export interface QuestionImportFormat {
+  format: string;
+  extensions: string[];
+  types: string[];
+}
+
+/** Normalizes preview errors using the same rules as the final import result. */
+export function normalizeImportPreview(raw: RawQuestionImportPreview): QuestionImportPreview {
+  return {
+    ...raw,
+    rows: raw.rows.map(row => ({
+      ...row,
+      errors: normalizeImportResult({ errors: row.errors }).errors,
+      warnings: normalizeImportResult({ errors: row.warnings }).errors,
+    })),
+  };
+}
+
+/** Widest range the professor can type, so `1-999999` never builds a huge list. */
+const MAX_RANGE_ROWS = 1000;
+
+/**
+ * Reads the rows the professor types to mark several at once: numbers and ranges separated by commas,
+ * such as `12-16` or `2, 5, 8-10`.
+ * @param text what the professor typed
+ * @returns the row numbers, or undefined when the text has another shape
+ */
+export function parseRowRanges(text: string): number[] | undefined {
+  const parts = text
+    .split(',')
+    .map(part => part.trim())
+    .filter(Boolean);
+  if (parts.length === 0) return undefined;
+  const rows = new Set<number>();
+  for (const part of parts) {
+    const match = /^(\d+)\s*(?:-\s*(\d+))?$/.exec(part);
+    if (!match) return undefined;
+    const from = Number(match[1]);
+    const to = match[2] === undefined ? from : Number(match[2]);
+    // Past the safe integers `row++` stops moving, so the loop below would never end.
+    if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || from < 1) return undefined;
+    if (to < from || to - from >= MAX_RANGE_ROWS) return undefined;
+    for (let row = from; row <= to; row++) rows.add(row);
+  }
+  return [...rows];
 }
