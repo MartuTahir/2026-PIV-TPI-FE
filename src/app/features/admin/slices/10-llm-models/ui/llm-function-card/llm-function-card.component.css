@@ -256,18 +256,21 @@ section {
   padding: var(--space-4);
 }
 
+/* The end of the row is the "Ver historial" link; the room on the right is the drawer's X. */
 .drawer-head-custom {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  padding-inline-end: 3rem;
   padding-bottom: var(--space-2);
   border-bottom: 1px solid var(--tpi-border);
 }
 
 .drawer-title-row {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
 }
 
 .drawer-title {
@@ -578,13 +581,13 @@ generic-select {
   flex: 1 1 200px;
 }
 
+/* No padding of our own: the drawer's footer already pads it, and the two stacked. */
 .drawer-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
   align-items: center;
   justify-content: flex-end;
-  padding: var(--space-3) var(--space-4);
 }
 
 .cdk-drag-preview {
@@ -722,12 +725,6 @@ generic-select {
   opacity: 0.7;
 }
 
-/* One line in the drawer, under the title: mode, fallback and cap as they are saved. */
-.policy-status-line {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-}
-
 .history-btn {
   margin-inline-start: auto;
 }
@@ -742,4 +739,23 @@ generic-select {
   margin: 0;
   font-size: var(--fs-h3);
   color: var(--tpi-text);
+}
+
+/* The model in use, as the value of one select with its tests on the same row. */
+.model-field {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.model-field-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.model-select {
+  flex: 1 1 14rem;
+  min-width: 0;
 }

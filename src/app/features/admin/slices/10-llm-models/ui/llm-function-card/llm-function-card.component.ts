@@ -63,12 +63,7 @@ import {
 } from '../llm-chat-probe/llm-chat-probe.component';
 import { openFunctionPolicyImpactDialog } from '../function-policy-impact-dialog/function-policy-impact-dialog.component';
 import { LlmFunctionPolicyComponent, PolicyChangeDecision } from './llm-function-policy.component';
-import {
-  cardBadge,
-  drawerStatus,
-  PolicyBadge,
-  summarizePolicy,
-} from './llm-function-policy-summary';
+import { cardBadge, PolicyBadge, summarizePolicy } from './llm-function-policy-summary';
 
 const FUNCTION_HELP_KEY_MAP: Record<LlmFunction, keyof typeof LLM_MODELS_HELP_TOPICS> = {
   TUTOR: 'tutor',
@@ -322,8 +317,6 @@ export class LlmFunctionCardComponent {
   readonly policyBadge = computed<PolicyBadge>(() =>
     cardBadge(this.policySummary(), this.translate),
   );
-  /** The drawer's status line: "Organización · respaldo sí · sin tope". */
-  readonly policyLine = computed(() => drawerStatus(this.policySummary(), this.translate));
   /** The history button sits on the title, for whoever manages the policy and is not the Agent. */
   readonly showHistoryButton = computed(
     () => this.showPolicy() && this.key() !== 'AGENT' && !!this.policyForm()?.canManage(),
@@ -447,6 +440,24 @@ export class LlmFunctionCardComponent {
 
   readonly pickedRef = computed(() => this.draft().principal);
 
+  /**
+   * The platform evaluator keeps no draft of its own (picking one proposes a candidate), so its
+   * model in use is what the select shows until another one is picked.
+   */
+  private readonly inUseRef = computed(() =>
+    this.isEvaluator() && !this.isCourse() ? (this.evaluator()?.activeRef ?? null) : null,
+  );
+
+  /** What the model select shows: the pick, or the model in use; empty only with none assigned. */
+  readonly selectValue = computed(() => this.pickedRef() ?? this.inUseRef());
+
+  /** Shown only when there is no model to show: it says why, never a bare "pick a model". */
+  readonly selectPlaceholder = computed(() =>
+    this.inheritsFrom()
+      ? `${this.i18n.t('admin.llm.functions.inheritsTutor')} · ${this.activeModelLabel()}`
+      : this.i18n.t('admin.llm.functions.noModelPick'),
+  );
+
   readonly activeModelLabel = computed(() => {
     if (this.isCourse()) {
       const current = this.course()?.currentLabel;
@@ -557,7 +568,8 @@ export class LlmFunctionCardComponent {
    * @param ref picked model, or empty
    */
   pick(index: number, ref: string): void {
-    const value = ref || null;
+    // Picking the model that is already in use is not a candidate: the draft stays clean.
+    const value = ref && !(index === 0 && ref === this.inUseRef()) ? ref : null;
     this.draft.update(draft =>
       index === 0
         ? { ...draft, principal: value }

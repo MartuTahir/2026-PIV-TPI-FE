@@ -30,79 +30,71 @@
         </generic-callout>
       }
 
-      <generic-segmented
-        [label]="'admin.llm.policy.segment.label' | t"
-        [options]="segmentOptions()"
-        [value]="mode()"
-        (valueChange)="onMode($event)"
-      />
-      <p class="policy-help mode-line">{{ modeLine() }}</p>
-
-      @if (scheduledMode()) {
-        <div class="policy-block">
-          <generic-radio-group
-            [name]="'policy-effective-' + fn()"
-            [label]="'admin.llm.policy.effectiveAt.label' | t"
-            [options]="effectiveOptions()"
-            [value]="effectiveChoice()"
-            (valueChange)="onEffective($event)"
-          />
-          @if (effectiveChoice() === 'scheduled') {
-            <generic-date-time-field
-              [label]="'admin.llm.policy.effectiveAt.scheduled' | t"
-              [min]="minDateTime()"
-              [error]="submitted() ? errors().effectiveAt : ''"
-              [(value)]="scheduledAt"
-            />
-          }
-        </div>
-      }
-
-      @if (fallbackApplies()) {
-        <generic-switch
-          [label]="'admin.llm.policy.fallback.label' | t"
-          [checked]="fallbackYes()"
-          (checkedChange)="onFallback($event)"
+      <section class="policy-section">
+        <generic-radio-group
+          [name]="'policy-mode-' + fn()"
+          [label]="'admin.llm.policy.who.title' | t"
+          orientation="vertical"
+          [options]="modeOptions()"
+          [value]="mode()"
+          (valueChange)="onMode($event)"
         />
-        @if (fallbackYes()) {
-          <div class="cap-row">
-            <generic-input
-              type="number"
-              inputmode="decimal"
-              min="0"
-              unit="USD"
-              [label]="'admin.llm.policy.cap.amount' | t"
-              [placeholder]="'admin.llm.policy.cap.none' | t"
-              [hint]="'admin.llm.policy.cap.help' | t"
-              [error]="submitted() ? errors().cap : ''"
-              [(value)]="capAmount"
-            />
-            <span class="cap-by">{{ 'admin.llm.policy.cap.by' | t }}</span>
-            <generic-select
-              [label]="'admin.llm.policy.cap.period' | t"
-              [options]="periodOptions()"
-              [(value)]="capPeriod"
-            />
-          </div>
-        }
+      </section>
+
+      @if (fallbackEditable()) {
+        <section class="policy-section" [attr.aria-labelledby]="'policy-fallback-' + fn()">
+          <h3 class="policy-heading" [id]="'policy-fallback-' + fn()">
+            {{ 'admin.llm.policy.fallback.title' | t }}
+          </h3>
+          <generic-switch
+            [label]="'admin.llm.policy.fallback.label' | t"
+            [checked]="fallbackYes()"
+            (checkedChange)="onFallback($event)"
+          />
+          @if (fallbackYes()) {
+            <div class="cap-field" role="group" [attr.aria-labelledby]="'policy-cap-' + fn()">
+              <span class="cap-label" [id]="'policy-cap-' + fn()">
+                {{ 'admin.llm.policy.cap.row' | t }}
+              </span>
+              <div class="cap-row">
+                <generic-input
+                  class="cap-amount"
+                  type="number"
+                  inputmode="decimal"
+                  min="0"
+                  unit="USD"
+                  [ariaLabel]="'admin.llm.policy.cap.amount' | t"
+                  [placeholder]="'admin.llm.policy.cap.none' | t"
+                  [error]="submitted() ? errors().cap : ''"
+                  [(value)]="capAmount"
+                />
+                <generic-select
+                  [ariaLabel]="'admin.llm.policy.cap.period' | t"
+                  [options]="periodOptions()"
+                  [(value)]="capPeriod"
+                />
+              </div>
+              <p class="policy-help">{{ 'admin.llm.policy.cap.help' | t }}</p>
+            </div>
+          }
+        </section>
       }
 
-      <generic-disclosure
-        [title]="'admin.llm.policy.advanced' | t"
-        [open]="submitted() && holdInvalid()"
-      >
+      <div class="hold-row">
+        <span>{{ 'admin.llm.policy.hold.before' | t }}</span>
         <generic-input
+          class="hold-input"
           type="number"
           inputmode="numeric"
           min="1"
           unit="h"
           [max]="maxHold"
-          [label]="'admin.llm.policy.hold.label' | t"
-          [hint]="'admin.llm.policy.hold.help' | t"
+          [ariaLabel]="'admin.llm.policy.hold.label' | t"
           [error]="submitted() ? errors().hold : ''"
           [(value)]="holdHours"
         />
-      </generic-disclosure>
+        <span>{{ 'admin.llm.policy.hold.after' | t }}</span>
+      </div>
 
       @if (isEmbedding()) {
         <generic-callout tone="info" density="compact">
@@ -121,10 +113,28 @@
       }
 
       @if (dirty()) {
-        <div class="reason-block">
+        <section class="policy-section confirm-block">
+          @if (scheduledMode()) {
+            <generic-radio-group
+              [name]="'policy-effective-' + fn()"
+              [label]="'admin.llm.policy.effectiveAt.label' | t"
+              orientation="vertical"
+              [options]="effectiveOptions()"
+              [value]="effectiveChoice()"
+              (valueChange)="onEffective($event)"
+            />
+            @if (effectiveChoice() === 'scheduled') {
+              <generic-date-time-field
+                [label]="'admin.llm.policy.effectiveAt.scheduledField' | t"
+                [min]="minDateTime()"
+                [error]="submitted() ? errors().effectiveAt : ''"
+                [(value)]="scheduledAt"
+              />
+            }
+          }
           <generic-textarea
             [required]="true"
-            [rows]="3"
+            [rows]="2"
             [maxLength]="maxReason"
             [label]="'admin.llm.policy.reason.label' | t"
             [hint]="'admin.llm.policy.reason.help' | t"
@@ -132,7 +142,7 @@
             [(value)]="reason"
           />
           <p class="policy-help effective-line">{{ effectiveLine() }}</p>
-        </div>
+        </section>
       }
 
       @if (failure(); as message) {

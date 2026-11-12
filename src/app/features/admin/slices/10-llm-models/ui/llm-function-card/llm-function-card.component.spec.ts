@@ -422,8 +422,41 @@ describe('LlmFunctionCardComponent', () => {
     card.drawerOpen.set(true);
     fixture.detectChanges();
 
-    expect(text(host)).toContain('En uso');
-    expect(text(host)).toContain('ninguno');
+    // Nothing in use: the select says so instead of offering a bare placeholder.
+    expect(text(host)).toContain('Sin modelo asignado: elegí uno');
+    expect(text(host)).not.toContain('Elegí un modelo…');
+  });
+
+  it('platformEvaluatorSelectShowsTheModelInUse', () => {
+    const host = render('EVALUATOR', {
+      evaluator: {
+        activeLabel: 'claude-haiku-5-5 · Anthropic',
+        activeRef: 'p2|claude-haiku-5-5',
+        candidateId: null,
+        candidateLabel: null,
+      },
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+
+    expect(card.selectValue()).toBe('p2|claude-haiku-5-5');
+    expect(card.dirty()).toBe(false);
+    // Picking the model in use again is not a candidate.
+    card.pick(0, 'p2|claude-haiku-5-5');
+    expect(card.draft().principal).toBeNull();
+    card.pick(0, 'p1|meta-llama/llama-guard-4-12b');
+    expect(card.dirty()).toBe(true);
+    expect(host.querySelector('.model-block h3.block-title')).toBeNull();
+  });
+
+  it('anInheritingAgentSaysWhoseModelItUsesInsteadOfAPlaceholder', () => {
+    render('AGENT', { inheritsFrom: 'TUTOR', inheritedLabel: 'Groq · llama-3.3-70b-versatile' });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+
+    expect(card.selectPlaceholder()).toBe(
+      'Usa el modelo del Tutor · Groq · llama-3.3-70b-versatile',
+    );
   });
 
   it('platformEvaluatorWithoutCandidateSavesAsCandidate', () => {
@@ -555,7 +588,7 @@ describe('LlmFunctionCardComponent', () => {
     expect(text(host)).toContain('OK · 210 ms');
   });
 
-  it('aSingleModelFunctionLooksLikeTheTutorChain_withOneBoxAndItsProbarInside', () => {
+  it('aSingleModelFunctionIsOneLabelledSelect_withItsProbarOnTheSameRow', () => {
     const probar = (host: HTMLElement): number =>
       Array.from(host.querySelectorAll('generic-button.tier-test-btn')).filter(button =>
         button.textContent?.includes('Probar'),
@@ -566,11 +599,12 @@ describe('LlmFunctionCardComponent', () => {
     card.drawerOpen.set(true);
     fixture.detectChanges();
 
-    // The title stays outside the box; the box holds the selector and its tests.
-    const boxes = Array.from(document.querySelectorAll('.tier-card'));
-    expect(boxes.length).toBe(1);
-    expect(boxes[0].querySelector('.tier-label')).toBeNull();
-    expect(document.querySelector('.tier-title .tier-label')?.textContent).toContain('Modelo');
+    // One "Modelo" label with the select under it, no framed box and no repeated heading.
+    expect(document.querySelectorAll('.tier-card').length).toBe(0);
+    expect(document.querySelector('.block-title')).toBeNull();
+    expect(document.querySelector('.model-field generic-select label')?.textContent).toContain(
+      'Modelo',
+    );
     expect(document.querySelector('.active-card')).toBeNull();
     expect(probar(host)).toBe(1);
 
@@ -825,7 +859,7 @@ describe('LlmFunctionCardComponent', () => {
     it('showsThePolicySectionInTheDrawerWhenThePanelHandsOverThePolicy', () => {
       renderPolicy({ policy: POLICY });
 
-      expect(body()).toContain('Paga la organización.');
+      expect(body()).toContain('¿Quién paga el uso de IA?');
       expect(document.querySelector('app-llm-function-policy')).not.toBeNull();
     });
 
@@ -844,7 +878,7 @@ describe('LlmFunctionCardComponent', () => {
     it('hidesThePolicyWithoutManageAiModels', () => {
       renderPolicy({ policy: POLICY }, false);
 
-      expect(body()).not.toContain('Paga la organización.');
+      expect(body()).not.toContain('¿Quién paga el uso de IA?');
     });
 
     it('savingOpensTheImpactDialogAndSavesWithTheAcknowledgement', () => {
@@ -899,16 +933,13 @@ describe('LlmFunctionCardComponent', () => {
       expect(results).toEqual([{ confirmed: true, acknowledgeDependents: false }]);
     });
 
-    it('theDrawerReadsStatusThenModelThenWhoPays', () => {
+    it('theDrawerReadsModelThenWhoPaysWithNoStatusLine', () => {
       renderPolicy({ policy: POLICY });
-      const status = document.querySelector('.policy-status-line');
       const model = document.querySelector('.model-block');
       const policy = document.querySelector('app-llm-function-policy');
 
-      expect(status?.textContent?.trim()).toBe('Organización · respaldo sí · sin tope');
-      expect(
-        status && model && status.compareDocumentPosition(model) & Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy();
+      expect(document.querySelector('.policy-status-line')).toBeNull();
+      expect(document.body.textContent).not.toContain('respaldo sí');
       expect(
         model && policy && model.compareDocumentPosition(policy) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();

@@ -121,31 +121,3 @@ export function cardBadge(summary: PolicySummary, t: PolicyTranslate): PolicyBad
     pendingChip,
   };
 }
-
-/**
- * @param summary the saved policy
- * @param t the translate function
- * @returns the drawer status line: "Organización · respaldo sí · sin tope", plus the scheduled change
- */
-export function drawerStatus(summary: PolicySummary, t: PolicyTranslate): string {
-  const mode = t(`admin.llm.policy.short.${summary.mode}`);
-  const pending = summary.pending
-    ? ` · ${t('admin.llm.policy.status.pending', {
-        mode: t(`admin.llm.policy.short.${summary.pending.mode}`),
-        date: summary.pending.date,
-      })}`
-    : '';
-  if (summary.mode === 'OFF') {
-    return `${mode}${pending}`;
-  }
-  const fallback = t(
-    summary.fallback ? 'admin.llm.policy.status.fallbackYes' : 'admin.llm.policy.status.fallbackNo',
-  );
-  const cap = summary.cap
-    ? t('admin.llm.policy.status.cap', {
-        amount: summary.cap.amount,
-        period: t(`admin.llm.policy.periodShort.${summary.cap.period}`),
-      })
-    : t('admin.llm.policy.status.noCap');
-  return `${mode} · ${fallback} · ${cap}${pending}`;
-}

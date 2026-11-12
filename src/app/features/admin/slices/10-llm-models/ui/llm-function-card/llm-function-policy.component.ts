@@ -18,12 +18,10 @@ import {
   GenericCallout,
   GenericConfirmModal,
   GenericDateTimeField,
-  GenericDisclosure,
+  GenericIconName,
   GenericInput,
   GenericRadioGroup,
   GenericRadioOption,
-  GenericSegmented,
-  GenericSegmentedOption,
   GenericSelect,
   GenericSelectOption,
   GenericSwitch,
@@ -64,6 +62,12 @@ const MAX_HOLD_HOURS = 8760;
 const MAX_REASON_LENGTH = 500;
 type EffectiveChoice = 'default' | 'now' | 'scheduled';
 
+const MODE_ICONS: Record<FunctionMode, GenericIconName> = {
+  ORGANIZATION: 'users',
+  TEACHER_KEY_ONLY: 'key',
+  OFF: 'lock',
+};
+
 /** `yyyy-MM-ddTHH:mm` in local time, the format of `generic-date-time-field`. */
 function localInputValue(date: Date): string {
   const pad = (n: number): string => String(n).padStart(2, '0');
@@ -84,10 +88,8 @@ function localInputValue(date: Date): string {
     GenericCallout,
     GenericConfirmModal,
     GenericDateTimeField,
-    GenericDisclosure,
     GenericInput,
     GenericRadioGroup,
-    GenericSegmented,
     GenericSelect,
     GenericSwitch,
     GenericTextarea,
@@ -175,6 +177,8 @@ export class LlmFunctionPolicyComponent {
 
   readonly scheduledMode = computed(() => SCHEDULED_MODES.includes(this.mode()));
   readonly fallbackApplies = computed(() => this.mode() !== 'OFF');
+  /** The fallback and its cap are edited only in teacher-key mode; elsewhere they keep what is stored. */
+  readonly fallbackEditable = computed(() => this.mode() === 'TEACHER_KEY_ONLY');
   readonly fallbackYes = computed(() => this.fallback() === 'yes');
   readonly minDateTime = computed(() => localInputValue(new Date()));
 
@@ -195,24 +199,24 @@ export class LlmFunctionPolicyComponent {
     return policy?.pendingMode && policy.pendingEffectiveAt ? policy.pendingMode : null;
   });
 
-  readonly segmentOptions = computed<GenericSegmentedOption[]>(() =>
+  /** Who pays, one radio per mode: every explanation stays visible, not only the picked one. */
+  readonly modeOptions = computed<GenericRadioOption[]>(() =>
     FUNCTION_MODES.map(value => ({
       value,
-      label: this.i18n.t(`admin.llm.policy.segment.${value}`),
+      label: this.i18n.t(`admin.llm.policy.who.${value}.label`),
+      description: this.i18n.t(`admin.llm.policy.who.${value}.description`),
+      icon: MODE_ICONS[value],
     })),
   );
 
-  /** The one line that says what the picked mode means. */
-  readonly modeLine = computed(() => this.i18n.t(`admin.llm.policy.segment.line.${this.mode()}`));
-
   readonly effectiveOptions = computed<GenericRadioOption[]>(() => [
+    { value: 'now', label: this.i18n.t('admin.llm.policy.effectiveAt.now') },
     {
       value: 'default',
       label: this.i18n.t('admin.llm.policy.effectiveAt.default', {
         date: this.formatDate(this.defaultEffectiveAt()),
       }),
     },
-    { value: 'now', label: this.i18n.t('admin.llm.policy.effectiveAt.now') },
     { value: 'scheduled', label: this.i18n.t('admin.llm.policy.effectiveAt.scheduled') },
   ]);
 
@@ -253,7 +257,7 @@ export class LlmFunctionPolicyComponent {
     return {
       reason: this.reason().trim() ? '' : this.i18n.t('admin.llm.policy.reason.required'),
       cap:
-        this.fallbackApplies() &&
+        this.fallbackEditable() &&
         this.fallbackYes() &&
         amount &&
         !(Number.isFinite(Number(amount)) && Number(amount) > 0)
@@ -271,13 +275,12 @@ export class LlmFunctionPolicyComponent {
   });
 
   readonly invalid = computed(() => Object.values(this.errors()).some(Boolean));
-  readonly holdInvalid = computed(() => !!this.errors().hold);
   readonly maxReason = MAX_REASON_LENGTH;
   readonly maxHold = MAX_HOLD_HOURS;
 
   private lastSubmission: { readonly body: string; readonly key: string } | null = null;
 
-  /** @param value the mode the segmented control picked */
+  /** @param value the mode the radio group picked */
   onMode(value: string | undefined): void {
     if (FUNCTION_MODES.includes(value as FunctionMode)) {
       this.mode.set(value as FunctionMode);
@@ -342,7 +345,12 @@ export class LlmFunctionPolicyComponent {
 
   private body(decision: PolicyChangeDecision): FunctionPolicyChange {
     const amount = this.capAmount().trim();
-    const capped = this.fallbackApplies() && this.fallbackYes() && !!amount;
+    const capped =
+      this.fallbackApplies() &&
+      this.fallbackYes() &&
+      !!amount &&
+      Number.isFinite(Number(amount)) &&
+      Number(amount) > 0;
     let effectiveAt: string | undefined;
     if (this.scheduledMode()) {
       if (this.effectiveChoice() === 'now') {

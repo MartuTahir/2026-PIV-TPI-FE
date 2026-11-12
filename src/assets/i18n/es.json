@@ -14913,6 +14913,7 @@
         "model": "Modelo",
         "changeTo": "Cambiar a",
         "pickModel": "Elegí un modelo…",
+        "noModelPick": "Sin modelo asignado: elegí uno…",
         "limitReached": "(límite de 3 del proveedor)",
         "recommended": "Recomendado",
         "limitBody": "Ese proveedor ya tiene 3 modelos registrados. Quitá uno que no se use o elegí otro proveedor.",
@@ -15033,10 +15034,11 @@
           "current": "Modo actual: {{ mode }}"
         },
         "effectiveAt": {
-          "label": "Fecha efectiva",
+          "label": "Cuándo rige el cambio",
           "now": "Ahora",
-          "default": "En 7 días ({{ date }})",
-          "scheduled": "Programar para…",
+          "default": "En 7 días ({{ date }}) — recomendado, da tiempo a avisar a los docentes",
+          "scheduled": "Elegir fecha…",
+          "scheduledField": "Fecha y hora",
           "help": "Si no elegís fecha, el cambio rige a los 7 días. Los docentes lo ven en su panel y reciben un aviso.",
           "immediateOrganization": "Volver a «La organización» rige de inmediato.",
           "past": "La fecha tiene que ser futura."
@@ -15053,29 +15055,30 @@
           "none": "No hay un cambio programado para cancelar."
         },
         "fallback": {
-          "title": "Respaldo con la key de la organización",
+          "title": "Si la key del docente falla",
           "yes": "Sí, usar la key de la organización como respaldo",
           "no": "No, cortar la función si la key del docente falla",
           "help": "Rige en «La organización» y en «Solo con key del docente». Sin respaldo, si la key del docente falla la función se corta.",
-          "label": "Si la key del docente falla, usar la de la organización"
+          "label": "Usar la key de la organización como respaldo"
         },
         "cap": {
           "title": "Tope del respaldo",
-          "amount": "Tope por curso",
+          "row": "Tope de gasto del respaldo por curso",
+          "amount": "Monto máximo en USD",
           "period": "Período del tope",
           "none": "Sin tope",
-          "help": "Opcional. Al llegar al tope, el respaldo se corta hasta el próximo período.",
-          "invalid": "Ingresá un monto mayor a cero o dejá el tope vacío.",
-          "by": "por"
+          "help": "Vacío = sin tope. Solo cuenta lo que gasta el respaldo, no la key del docente.",
+          "invalid": "Ingresá un monto mayor a cero o dejá el tope vacío."
         },
         "period": {
-          "MONTH": "Mes",
-          "WEEK": "Semana",
-          "COURSE": "Todo el curso"
+          "MONTH": "por mes",
+          "WEEK": "por semana",
+          "COURSE": "por curso completo"
         },
         "hold": {
-          "label": "Correcciones en espera",
-          "help": "Pasado este plazo pasan a corrección manual (por defecto 72 h)",
+          "label": "Horas de espera antes de pasar a corrección manual",
+          "before": "Esperar",
+          "after": "antes de pasar a corrección manual",
           "invalid": "Ingresá un número entero de horas, mayor a cero."
         },
         "reason": {
@@ -15153,15 +15156,19 @@
           "loadError": "No se pudo cargar el informe de uso del respaldo.",
           "capReached": "Tope alcanzado"
         },
-        "segment": {
-          "label": "¿Quién paga?",
-          "ORGANIZATION": "Organización",
-          "TEACHER_KEY_ONLY": "Docente",
-          "OFF": "Apagada",
-          "line": {
-            "ORGANIZATION": "Paga la organización. Si un docente activa su key, se usa la suya.",
-            "TEACHER_KEY_ONLY": "Funciona solo en los cursos donde un docente activó su key.",
-            "OFF": "Nadie puede usarla, ni con key propia."
+        "who": {
+          "title": "¿Quién paga el uso de IA?",
+          "ORGANIZATION": {
+            "label": "La organización",
+            "description": "Se usa la key de la organización. Si un docente activa su propia key en su curso, se usa la de él."
+          },
+          "TEACHER_KEY_ONLY": {
+            "label": "El docente",
+            "description": "Solo funciona en los cursos donde un docente activó su propia key."
+          },
+          "OFF": {
+            "label": "Nadie (apagada)",
+            "description": "La función queda desactivada en todos los cursos, incluso con key propia."
           }
         },
         "short": {
@@ -15176,15 +15183,10 @@
         },
         "status": {
           "cap": "tope {{ amount }} USD/{{ period }}",
-          "noCap": "sin tope",
-          "fallbackYes": "respaldo sí",
-          "fallbackNo": "respaldo no",
-          "pending": "pasa a {{ mode }} el {{ date }}",
           "pendingChip": "Pasa a {{ mode }} el {{ date }}",
           "cardFallbackOrg": "respaldo org",
           "cardNoFallback": "sin respaldo"
         },
-        "advanced": "Avanzado",
         "effectiveLine": {
           "immediate": "Rige de inmediato.",
           "immediateNotice": "Rige de inmediato. Los docentes reciben un aviso.",

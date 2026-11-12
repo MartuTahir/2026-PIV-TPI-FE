@@ -75,31 +75,61 @@ describe('LlmFunctionPolicyComponent', () => {
     };
   });
 
-  it('offersTheThreeModesForAFunction', () => {
+  it('offersTheThreeModesAsARadioGroupWithEveryExplanationVisible', () => {
     const host = render('TUTOR');
 
-    expect(host.querySelector('generic-segmented')).not.toBeNull();
-    expect(text(host)).toContain('Paga la organización.');
-    expect(text(host)).toContain('Organización');
-    expect(text(host)).toContain('Docente');
-    expect(text(host)).toContain('Apagada');
+    expect(host.querySelector('generic-radio-group')).not.toBeNull();
+    expect(host.querySelector('generic-segmented')).toBeNull();
+    expect(text(host)).toContain('¿Quién paga el uso de IA?');
+    expect(text(host)).toContain('La organización');
+    expect(text(host)).toContain('Se usa la key de la organización.');
+    expect(text(host)).toContain('El docente');
+    expect(text(host)).toContain(
+      'Solo funciona en los cursos donde un docente activó su propia key.',
+    );
+    expect(text(host)).toContain('Nadie (apagada)');
+    expect(text(host)).toContain('La función queda desactivada en todos los cursos');
   });
 
-  it('theSegmentedControlChangesTheModeAndExplainsIt', () => {
-    const host = render('TUTOR');
+  it('theRadioGroupChangesTheMode', () => {
+    render('TUTOR');
 
     fixture.debugElement
-      .query(By.css('generic-segmented'))
+      .query(By.css('generic-radio-group'))
       .triggerEventHandler('valueChange', 'OFF');
     fixture.detectChanges();
 
     expect(cmp.mode()).toBe('OFF');
-    expect(text(host)).toContain('Nadie puede usarla, ni con key propia.');
   });
 
-  it('theFallbackSwitchShowsTheCapOnlyWhileItIsOn', () => {
+  it('theFallbackSubsectionAppearsOnlyInTeacherMode', () => {
     const host = render('TUTOR');
+    expect(text(host)).not.toContain('Si la key del docente falla');
+    expect(host.querySelector('generic-switch')).toBeNull();
+
+    cmp.onMode('TEACHER_KEY_ONLY');
+    fixture.detectChanges();
+    expect(text(host)).toContain('Si la key del docente falla');
+    expect(host.querySelector('generic-switch')).not.toBeNull();
+
+    cmp.onMode('OFF');
+    fixture.detectChanges();
+    expect(host.querySelector('generic-switch')).toBeNull();
+  });
+
+  it('theCapRowAppearsOnlyWithTheSwitchOn', () => {
+    const host = render('TUTOR');
+    cmp.onMode('TEACHER_KEY_ONLY');
+    fixture.detectChanges();
     expect(host.querySelector('.cap-row')).not.toBeNull();
+    expect(text(host)).toContain('Tope de gasto del respaldo por curso');
+    expect(text(host)).toContain('Vacío = sin tope. Solo cuenta lo que gasta el respaldo');
+    expect(host.querySelector('.cap-by')).toBeNull();
+    expect(cmp.periodOptions().map(option => option.label)).toEqual([
+      'por mes',
+      'por semana',
+      'por curso completo',
+    ]);
 
     fixture.debugElement
       .query(By.css('generic-switch'))
@@ -107,23 +137,35 @@ describe('LlmFunctionPolicyComponent', () => {
     fixture.detectChanges();
     expect(cmp.fallbackYes()).toBe(false);
     expect(host.querySelector('.cap-row')).toBeNull();
-
-    cmp.onMode('OFF');
-    fixture.detectChanges();
-    expect(host.querySelector('generic-switch')).toBeNull();
   });
 
-  it('theReasonAppearsOnlyWithAChange', () => {
+  it('theConfirmationBlockAppearsOnlyWithAChange', () => {
     const host = render('TUTOR');
-    expect(host.querySelector('.reason-block')).toBeNull();
+    expect(host.querySelector('.confirm-block')).toBeNull();
+    expect(text(host)).not.toContain('Cuándo rige el cambio');
 
     cmp.onMode('TEACHER_KEY_ONLY');
     fixture.detectChanges();
-    expect(host.querySelector('.reason-block')).not.toBeNull();
+    expect(host.querySelector('.confirm-block')).not.toBeNull();
+    expect(text(host)).toContain('Cuándo rige el cambio');
+    expect(text(host)).toContain('Motivo del cambio');
+    const labels = cmp.effectiveOptions().map(option => option.value);
+    expect(labels).toEqual(['now', 'default', 'scheduled']);
+    expect(cmp.effectiveOptions()[1].label).toContain('recomendado');
 
     cmp.onMode('ORGANIZATION');
     fixture.detectChanges();
-    expect(host.querySelector('.reason-block')).toBeNull();
+    expect(host.querySelector('.confirm-block')).toBeNull();
+  });
+
+  it('hasNoAdvancedDisclosureAndKeepsTheHoldHoursInline', () => {
+    const host = render('TUTOR');
+
+    expect(host.querySelector('generic-disclosure')).toBeNull();
+    expect(text(host)).not.toContain('Avanzado');
+    expect(host.querySelector('.hold-row')).not.toBeNull();
+    expect(text(host)).toContain('Esperar');
+    expect(text(host)).toContain('antes de pasar a corrección manual');
   });
 
   it('theCalibrationNoteOnlyAppearsForTheTeacherMode', () => {

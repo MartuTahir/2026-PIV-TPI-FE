@@ -212,10 +212,6 @@
       </div>
     </div>
 
-    @if (showPolicy()) {
-      <p class="policy-status-line">{{ policyLine() }}</p>
-    }
-
     @if (!isCourse() && overrides() > 0) {
       <p class="overrides">{{ 'admin.llm.functions.overrides' | t: { count: overrides() } }}</p>
     }
@@ -278,11 +274,11 @@
 
     <!-- The model comes first: the model in use and the one to switch to are one block. -->
     <div class="model-block">
-      @if (!isCourse() && !readOnly()) {
+      @if (isTutor() && !isCourse() && !readOnly()) {
         <h3 class="block-title">{{ 'admin.llm.functions.modelBlock' | t }}</h3>
       }
 
-      @if (isEvaluator() && !isCourse() && !readOnly()) {
+      @if (hasCandidate() && !isCourse() && !readOnly()) {
         <div class="pipeline-tiers single-tiers">
           <!-- The evaluator in use keeps evaluating until the candidate passes the calibration. -->
           <div class="tier-title">
@@ -617,57 +613,46 @@
               }
             </div>
           } @else {
-            <div class="pipeline-tiers single-tiers">
-              <div class="tier-title">
-                <span class="tier-label">{{ slots()[0].label }}</span>
-              </div>
-              <div class="tier-card tier-primary">
-                <div class="tier-card-body">
-                  <generic-select
-                    variant="listbox"
-                    [ariaLabel]="slots()[0].label"
-                    [placeholder]="'admin.llm.functions.pickModel' | t"
-                    [options]="slots()[0].options"
-                    [value]="pickedRef() ?? ''"
-                    (valueChange)="pick(0, $event)"
-                  />
-                </div>
-                @if (pickedRef(); as ref) {
-                  <div class="tier-card-foot" aria-live="polite">
-                    <div class="slot-actions">
-                      <generic-button
-                        class="tier-test-btn"
-                        [variant]="testButtonVariant(ref)"
-                        size="sm"
-                        [disabled]="testOf(ref)?.status === 'running'"
-                        [ariaLabel]="'admin.llm.functions.testSlot' | t: { slot: slots()[0].label }"
-                        (click)="testRequested.emit(ref)"
-                      >
-                        @if (testOf(ref); as result) {
-                          @if (result.status === 'running') {
-                            <span>{{ 'admin.llm.common.testing' | t }}</span>
-                          } @else if (result.status === 'ok') {
-                            <span>{{ testText(result) }}</span>
-                          } @else if (result.status === 'error') {
-                            <span>{{ testText(result) }}</span>
-                          }
-                        } @else {
-                          <span>{{ 'admin.llm.functions.test' | t }}</span>
+            <div class="model-field">
+              <div class="model-field-row">
+                <generic-select
+                  class="model-select"
+                  variant="listbox"
+                  [label]="'admin.llm.functions.model' | t"
+                  [placeholder]="selectPlaceholder()"
+                  [options]="slots()[0].options"
+                  [value]="selectValue() ?? ''"
+                  (valueChange)="pick(0, $event)"
+                />
+                @if (selectValue(); as ref) {
+                  <div class="slot-actions" aria-live="polite">
+                    <generic-button
+                      class="tier-test-btn"
+                      [variant]="testButtonVariant(ref)"
+                      size="sm"
+                      [disabled]="testOf(ref)?.status === 'running'"
+                      [ariaLabel]="'admin.llm.functions.testSlot' | t: { slot: slots()[0].label }"
+                      (click)="testRequested.emit(ref)"
+                    >
+                      @if (testOf(ref); as result) {
+                        @if (result.status === 'running') {
+                          <span>{{ 'admin.llm.common.testing' | t }}</span>
+                        } @else if (result.status === 'ok') {
+                          <span>{{ testText(result) }}</span>
+                        } @else if (result.status === 'error') {
+                          <span>{{ testText(result) }}</span>
                         }
-                      </generic-button>
-                      <ng-container
-                        [ngTemplateOutlet]="chatButton"
-                        [ngTemplateOutletContext]="{ ref: ref, label: slots()[0].label }"
-                      />
-                    </div>
+                      } @else {
+                        <span>{{ 'admin.llm.functions.test' | t }}</span>
+                      }
+                    </generic-button>
+                    <ng-container
+                      [ngTemplateOutlet]="chatButton"
+                      [ngTemplateOutletContext]="{ ref: ref, label: slots()[0].label }"
+                    />
                   </div>
                 }
               </div>
-              @if (inheritsFrom()) {
-                <p class="muted inherit-note">
-                  {{ 'admin.llm.functions.inheritsTutor' | t }} · {{ activeModelLabel() }}
-                </p>
-              }
 
               @if (isEmbedding() && dirty()) {
                 <generic-callout tone="info" [title]="'admin.llm.functions.reindexTitle' | t">

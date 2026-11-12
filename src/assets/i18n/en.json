@@ -14913,6 +14913,7 @@
         "model": "Model",
         "changeTo": "Change to",
         "pickModel": "Pick a model…",
+        "noModelPick": "No model assigned: pick one…",
         "limitReached": "(provider limit of 3)",
         "recommended": "Recommended",
         "limitBody": "That provider already has 3 registered models. Remove one that is not used or pick another provider.",
@@ -15033,10 +15034,11 @@
           "current": "Current mode: {{ mode }}"
         },
         "effectiveAt": {
-          "label": "Effective date",
+          "label": "When the change takes effect",
           "now": "Now",
-          "default": "In 7 days ({{ date }})",
-          "scheduled": "Schedule for…",
+          "default": "In 7 days ({{ date }}) — recommended, gives time to notify teachers",
+          "scheduled": "Pick a date…",
+          "scheduledField": "Date and time",
           "help": "If you pick no date, the change applies after 7 days. Teachers see it in their panel and get a notice.",
           "immediateOrganization": "Going back to \"Organization\" applies immediately.",
           "past": "The date must be in the future."
@@ -15053,29 +15055,30 @@
           "none": "There is no scheduled change to cancel."
         },
         "fallback": {
-          "title": "Backup with the organization key",
+          "title": "If the teacher key fails",
           "yes": "Yes, use the organization's key as a backup",
           "no": "No, stop the function if the teacher's key fails",
           "help": "It applies in \"Organization\" and in \"Teacher key only\". Without a backup, if the teacher key fails the function stops.",
-          "label": "If the teacher key fails, use the organization key"
+          "label": "Use the organization key as a backup"
         },
         "cap": {
           "title": "Backup cap",
-          "amount": "Cap per course",
+          "row": "Backup spending cap per course",
+          "amount": "Maximum amount in USD",
           "period": "Cap period",
           "none": "No cap",
-          "help": "Optional. When the cap is reached, the backup stops until the next period.",
-          "invalid": "Enter an amount greater than zero or leave the cap empty.",
-          "by": "per"
+          "help": "Empty = no cap. It only counts what the backup spends, not the teacher's key.",
+          "invalid": "Enter an amount greater than zero or leave the cap empty."
         },
         "period": {
-          "MONTH": "Month",
-          "WEEK": "Week",
-          "COURSE": "Whole course"
+          "MONTH": "per month",
+          "WEEK": "per week",
+          "COURSE": "per whole course"
         },
         "hold": {
-          "label": "Corrections on hold",
-          "help": "After this period they go to manual grading (72 h by default)",
+          "label": "Hours to wait before moving to manual grading",
+          "before": "Wait",
+          "after": "before moving to manual grading",
           "invalid": "Enter a whole number of hours, greater than zero."
         },
         "reason": {
@@ -15153,15 +15156,19 @@
           "loadError": "The backup usage report could not be loaded.",
           "capReached": "Cap reached"
         },
-        "segment": {
-          "label": "Who pays?",
-          "ORGANIZATION": "Organization",
-          "TEACHER_KEY_ONLY": "Teacher",
-          "OFF": "Off",
-          "line": {
-            "ORGANIZATION": "The organization pays. If a teacher activates their key, theirs is used.",
-            "TEACHER_KEY_ONLY": "It only works in the courses where a teacher activated their key.",
-            "OFF": "Nobody can use it, not even with their own key."
+        "who": {
+          "title": "Who pays for AI use?",
+          "ORGANIZATION": {
+            "label": "The organization",
+            "description": "The organization's key is used. If a teacher activates their own key in their course, theirs is used."
+          },
+          "TEACHER_KEY_ONLY": {
+            "label": "The teacher",
+            "description": "It only works in courses where a teacher activated their own key."
+          },
+          "OFF": {
+            "label": "Nobody (off)",
+            "description": "The function is disabled in every course, even with a personal key."
           }
         },
         "short": {
@@ -15176,15 +15183,10 @@
         },
         "status": {
           "cap": "cap {{ amount }} USD/{{ period }}",
-          "noCap": "no cap",
-          "fallbackYes": "fallback yes",
-          "fallbackNo": "fallback no",
-          "pending": "changes to {{ mode }} on {{ date }}",
           "pendingChip": "Changes to {{ mode }} on {{ date }}",
           "cardFallbackOrg": "organization fallback",
           "cardNoFallback": "no fallback"
         },
-        "advanced": "Advanced",
         "effectiveLine": {
           "immediate": "Takes effect immediately.",
           "immediateNotice": "Takes effect immediately. The teachers get a notice.",
