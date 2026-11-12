@@ -26,7 +26,6 @@ import {
   GenericConfirmModal,
   GenericDrawer,
   GenericIcon,
-  GenericMenuItem,
   GenericOptionCard,
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
@@ -610,17 +609,10 @@ export class GradingPlanTabComponent {
       this.draft() === null ||
       this.languageLocked(),
   );
-  /** Entries of the summary menu. */
-  readonly menuItems = computed<GenericMenuItem[]>(() => {
-    this.i18n.lang();
-    return [
-      {
-        id: 'manageTemplates',
-        label: this.i18n.t('rubricAuthoring.gradingPlan.templates.manage.title'),
-        disabled: this.templates.templates().length === 0 && !this.templates.loadFailed(),
-      },
-    ];
-  });
+  /** Nothing to manage while the professor has no templates (unless the list failed: retry). */
+  readonly templateManageDisabled = computed(
+    () => this.templates.templates().length === 0 && !this.templates.loadFailed(),
+  );
 
   readonly styleItem = computed(() =>
     this.draft()?.items.find(item => item.refType === 'DIMENSION' && item.refId === 'STYLE'),
@@ -1373,12 +1365,6 @@ export class GradingPlanTabComponent {
 
   private closeStartDialog(): void {
     if (this.templateDialogMode() === 'start') this.templateDialogOpen.set(false);
-  }
-
-  /** An entry of the summary menu. */
-  selectMenu(id: string): void {
-    if (id === 'saveTemplate') this.openTemplateDialog();
-    else if (id === 'manageTemplates') this.openManageTemplates();
   }
 
   openTemplateDialog(): void {

@@ -12,9 +12,7 @@ import { RouterLink } from '@angular/router';
 import {
   GenericButton,
   GenericButtonStyle,
-  GenericDropdown,
   GenericInput,
-  GenericMenuItem,
   GenericStatusIcon,
   GenericSwitch,
 } from '@2026-p4-fe/ui';
@@ -54,7 +52,6 @@ export interface SummaryIssue {
   imports: [
     GenericButton,
     GenericButtonStyle,
-    GenericDropdown,
     GenericInput,
     GenericStatusIcon,
     GenericSwitch,
@@ -69,17 +66,6 @@ export interface SummaryIssue {
       <section class="block">
         <div class="title">
           <h2>{{ 'rubricAuthoring.gradingPlan.summary.title' | t }}</h2>
-          <generic-dropdown
-            variant="quiet"
-            size="sm"
-            align="right"
-            iconOnlyIcon="more-vertical"
-            [iconOnly]="true"
-            [label]="'rubricAuthoring.gradingPlan.summary.menu' | t"
-            [menuLabel]="'rubricAuthoring.gradingPlan.summary.menu' | t"
-            [items]="menuItems()"
-            (itemSelect)="menuSelect.emit($event.id)"
-          />
         </div>
         <div class="pass">
           <div>
@@ -235,7 +221,6 @@ export class GradingPlanSummaryComponent {
   readonly promptAction = input(false);
   /** Route of the grade recalculation, when the teacher may use it. */
   readonly recalculationLink = input<string | null>(null);
-  readonly menuItems = input<GenericMenuItem[]>([]);
   /** Keep the total at 100 when a weight moves. */
   readonly autoBalance = model(true);
   /** Show the advanced options (priority) of every row. */
@@ -247,7 +232,6 @@ export class GradingPlanSummaryComponent {
   readonly adjust = output<void>();
   readonly simulate = output<void>();
   readonly openPrompt = output<void>();
-  readonly menuSelect = output<string>();
 
   protected readonly percentRule = PERCENT_FIELD;
   private readonly i18n = inject(I18nPort);

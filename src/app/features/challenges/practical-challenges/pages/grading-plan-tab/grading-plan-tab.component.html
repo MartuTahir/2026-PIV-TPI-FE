@@ -284,6 +284,14 @@
               {{ 'rubricAuthoring.gradingPlan.templates.invalidReason' | t }}
             </p>
           }
+          <generic-button
+            variant="ghost"
+            [block]="true"
+            [disabled]="templateManageDisabled()"
+            (click)="openManageTemplates()"
+          >
+            {{ 'rubricAuthoring.gradingPlan.templates.manage.title' | t }}
+          </generic-button>
         </div>
         <app-grading-plan-summary
           [threshold]="doc.passingThreshold"
@@ -299,7 +307,6 @@
           [canSimulate]="canSimulate()"
           [promptAction]="aiRows().length > 0"
           [recalculationLink]="recalculationLink()"
-          [menuItems]="menuItems()"
           [(autoBalance)]="autoBalance"
           [(advanced)]="advanced"
           (thresholdChange)="setThreshold($event)"
@@ -307,7 +314,6 @@
           (adjust)="adjustWeights()"
           (simulate)="openSimulation()"
           (openPrompt)="focusPromptReview()"
-          (menuSelect)="selectMenu($event)"
         />
       </div>
     </div>

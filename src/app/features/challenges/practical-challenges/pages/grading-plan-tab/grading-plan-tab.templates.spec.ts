@@ -109,11 +109,7 @@ describe('GradingPlanTabComponent professor templates', () => {
     it('offers no templates while the professor has none', () => {
       render([]);
       expect(optionValues()).toEqual([]);
-      expect(
-        tab()
-          .menuItems()
-          .find(entry => entry.id === 'manageTemplates')?.disabled,
-      ).toBe(true);
+      expect(tab().templateManageDisabled()).toBe(true);
     });
 
     it('offers the templates of the challenge language only, sorted by name', () => {
@@ -129,11 +125,7 @@ describe('GradingPlanTabComponent professor templates', () => {
           .map(entry => entry.name),
       ).toEqual(['Alpha', 'Zeta']);
       expect(optionValues()).not.toContain('template:t-3');
-      expect(
-        tab()
-          .menuItems()
-          .find(entry => entry.id === 'manageTemplates')?.disabled,
-      ).toBe(false);
+      expect(tab().templateManageDisabled()).toBe(false);
     });
 
     it('loads the whole document into the draft only, like a built-in level', () => {
@@ -446,15 +438,13 @@ describe('GradingPlanTabComponent professor templates', () => {
       found.click();
       fixture.detectChanges();
     };
-    /** Opens the summary menu and picks one of its entries. */
-    const menu = (label: string): void => {
-      const trigger = root().querySelector<HTMLButtonElement>(
-        'app-grading-plan-summary generic-dropdown button',
-      );
-      if (!trigger) throw new Error('no menu');
-      trigger.click();
-      fixture.detectChanges();
-      click(label);
+    /** The "Administrar mis plantillas" button, right below the save button. */
+    const manageButton = (): HTMLButtonElement => {
+      const found = [
+        ...root().querySelectorAll<HTMLButtonElement>('.plan-side .template-action button'),
+      ].find(candidate => candidate.textContent?.trim() === 'Administrar mis plantillas');
+      if (!found) throw new Error('no manage-templates button');
+      return found;
     };
     /** The visible "Guardar como plantilla" button, above the summary card in the side panel. */
     const summarySaveButton = (): HTMLButtonElement => {
@@ -491,24 +481,41 @@ describe('GradingPlanTabComponent professor templates', () => {
 
     afterEach(() => root().remove());
 
-    it('keeps "Guardar como plantilla" out of the menu, which still has "Administrar mis plantillas"', () => {
+    it('puts "Administrar mis plantillas" directly below the save button and leaves no kebab menu', () => {
       render([template('t-1', 'Alpha')]);
       attach();
 
-      expect(
-        tab()
-          .menuItems()
-          .map(entry => entry.id),
-      ).toEqual(['manageTemplates']);
-      const trigger = root().querySelector<HTMLButtonElement>(
-        'app-grading-plan-summary generic-dropdown button',
-      );
-      trigger?.click();
+      const save = summarySaveButton();
+      const manage = manageButton();
+      expect(manage.disabled).toBe(false);
+      const buttons = [
+        ...root().querySelectorAll<HTMLButtonElement>('.plan-side .template-action button'),
+      ];
+      expect(buttons.indexOf(manage)).toBe(buttons.indexOf(save) + 1);
+      expect(root().querySelector('app-grading-plan-summary generic-dropdown')).toBeNull();
+    });
+
+    it('opens the manage dialog from its button and gives the focus back to it', () => {
+      render([template('t-1', 'Alpha')]);
+      attach();
+
+      const manage = manageButton();
+      manage.focus();
+      manage.click();
       fixture.detectChanges();
-      const entries = [...document.querySelectorAll('[role="menuitem"]')].map(entry =>
-        entry.textContent?.trim(),
-      );
-      expect(entries).toEqual(['Administrar mis plantillas']);
+      expect(tab().templateDialogOpen()).toBe(true);
+      expect(tab().templateDialogMode()).toBe('manage');
+
+      tab().closeTemplateDialog();
+      fixture.detectChanges();
+      expect(tab().templateDialogOpen()).toBe(false);
+      expect(document.activeElement).toBe(manage);
+    });
+
+    it('disables the manage button while there are no templates', () => {
+      render([]);
+      attach();
+      expect(manageButton().disabled).toBe(true);
     });
 
     it('puts the button above the summary card, inside the side panel and outside the card', () => {
@@ -712,7 +719,8 @@ describe('GradingPlanTabComponent professor templates', () => {
       render([template('t-1', 'Alpha'), template('t-2', 'Beta')]);
       attach();
 
-      menu('Administrar mis plantillas');
+      manageButton().click();
+      fixture.detectChanges();
       const dialog = document.querySelector<HTMLElement>('app-grading-plan-template-dialog');
       if (!dialog) throw new Error('no dialog');
       const row = dialog.querySelector<HTMLElement>('.template-row');

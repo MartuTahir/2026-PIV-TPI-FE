@@ -54,12 +54,10 @@ describe('GradingPlanSummaryComponent', () => {
       expect(root().querySelector('#grading-plan-template-reason')).toBeNull();
     });
 
-    it('does not put the save entry in the kebab menu', () => {
-      fixture.componentRef.setInput('menuItems', [
-        { id: 'manageTemplates', label: 'Administrar mis plantillas' },
-      ]);
+    it('has no kebab menu: the template actions live in the host', () => {
       fixture.detectChanges();
-      expect(root().querySelector('.title')?.textContent).not.toContain('Guardar como plantilla');
+      expect(root().querySelector('.title generic-dropdown')).toBeNull();
+      expect(root().querySelector('.title button')).toBeNull();
     });
   });
 
