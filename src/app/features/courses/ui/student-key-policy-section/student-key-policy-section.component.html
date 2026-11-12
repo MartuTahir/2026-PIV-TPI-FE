@@ -1,0 +1,156 @@
+@if (visible()) {
+  <section class="policy" aria-labelledby="student-keys-title">
+    <header class="header">
+      <h2 id="student-keys-title" class="title">{{ 'courses.studentKeys.title' | t }}</h2>
+      <p class="intro">{{ 'courses.studentKeys.intro' | t }}</p>
+    </header>
+
+    @switch (facade.status()) {
+      @case ('loading') {
+        <div role="status" [attr.aria-label]="'courses.studentKeys.loading' | t">
+          <generic-skeleton variant="card" />
+        </div>
+      }
+      @case ('error') {
+        <generic-callout tone="danger" [title]="'courses.studentKeys.loadError' | t">
+          <generic-button action variant="ghost" size="sm" (click)="reload()">
+            {{ 'courses.studentKeys.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      }
+      @default {
+        <generic-card>
+          <form class="form" (submit)="$event.preventDefault(); save()">
+            @if (!facade.configured() && facade.mode() === 'SYSTEM_ONLY') {
+              <generic-callout tone="info" density="compact">
+                <p>{{ 'courses.studentKeys.enable.text' | t }}</p>
+                <generic-button action variant="secondary" size="sm" (click)="facade.enable()">
+                  {{ 'courses.studentKeys.enable.action' | t }}
+                </generic-button>
+              </generic-callout>
+            }
+
+            <generic-radio-group
+              name="student-key-practice-mode"
+              [label]="'courses.studentKeys.mode.label' | t"
+              [options]="modeOptions()"
+              [value]="facade.mode()"
+              (valueChange)="setMode($event)"
+            />
+
+            <dl class="assessment">
+              <dt>{{ 'courses.studentKeys.assessment.label' | t }}</dt>
+              <dd>{{ 'courses.studentKeys.assessment.value' | t }}</dd>
+            </dl>
+
+            <fieldset class="models">
+              <legend class="models-title">{{ 'courses.studentKeys.models.title' | t }}</legend>
+              @for (provider of facade.providers(); track provider) {
+                @if (modelOptions(provider); as options) {
+                  @if (options.length > 0) {
+                    <generic-select
+                      [label]="
+                        'courses.studentKeys.models.provider'
+                          | t: { provider: providerLabel(provider) }
+                      "
+                      [options]="options"
+                      [value]="facade.selection()[provider] ?? ''"
+                      [disabled]="facade.mode() === 'SYSTEM_ONLY'"
+                      (valueChange)="facade.selectModel(provider, $event)"
+                    />
+                  } @else {
+                    <p class="none">{{ 'courses.studentKeys.models.none' | t }}</p>
+                  }
+                }
+              }
+            </fieldset>
+
+            @if (facade.feedback(); as feedback) {
+              <generic-callout [tone]="feedback.tone" density="compact" [live]="true">
+                <p>{{ feedback.key | t }}</p>
+              </generic-callout>
+            }
+
+            <div class="actions">
+              @if (facade.configured()) {
+                <generic-button
+                  variant="ghost"
+                  [disabled]="facade.busy() !== null"
+                  (click)="resetOpen.set(true)"
+                >
+                  {{ 'courses.studentKeys.actions.reset' | t }}
+                </generic-button>
+              }
+              <generic-button variant="primary" [disabled]="!facade.canSave()" (click)="save()">
+                {{ 'courses.studentKeys.actions.save' | t }}
+              </generic-button>
+            </div>
+          </form>
+        </generic-card>
+
+        @if (facade.statusState() !== 'idle') {
+          <section class="status" aria-labelledby="student-keys-status-title">
+            <h3 id="student-keys-status-title" class="subtitle">
+              {{ 'courses.studentKeys.status.title' | t }}
+            </h3>
+            @switch (facade.statusState()) {
+              @case ('loading') {
+                <div role="status" [attr.aria-label]="'courses.studentKeys.status.loading' | t">
+                  <generic-skeleton variant="card" />
+                </div>
+              }
+              @case ('error') {
+                <generic-callout tone="danger" density="compact">
+                  <p>{{ 'courses.studentKeys.status.error' | t }}</p>
+                  <generic-button action variant="ghost" size="sm" (click)="reload()">
+                    {{ 'courses.studentKeys.retry' | t }}
+                  </generic-button>
+                </generic-callout>
+              }
+              @default {
+                <ul class="totals">
+                  <li>
+                    {{ 'courses.studentKeys.status.summary.total' | t }}:
+                    <strong class="tpi-num">{{ facade.totals().total }}</strong>
+                  </li>
+                  <li>
+                    {{ 'courses.studentKeys.status.summary.withoutKey' | t }}:
+                    <strong class="tpi-num">{{ facade.totals().withoutKey }}</strong>
+                  </li>
+                  <li>
+                    {{ 'courses.studentKeys.status.summary.failing' | t }}:
+                    <strong class="tpi-num">{{ facade.totals().failing }}</strong>
+                  </li>
+                </ul>
+                <generic-table
+                  rowKey="id"
+                  [caption]="'courses.studentKeys.status.caption' | t"
+                  [columns]="columns()"
+                  [rows]="tableRows()"
+                  [searchable]="false"
+                  [emptyMessage]="'courses.studentKeys.status.empty' | t"
+                >
+                  <ng-template genericTableCell="status" let-row>
+                    <generic-badge [tone]="tone(row['status'])" size="sm">
+                      {{ 'courses.studentKeys.status.values.' + row['status'] | t }}
+                    </generic-badge>
+                  </ng-template>
+                </generic-table>
+              }
+            }
+          </section>
+        }
+      }
+    }
+
+    <generic-confirm-modal
+      [(open)]="resetOpen"
+      [title]="'courses.studentKeys.resetConfirm.title' | t"
+      [message]="'courses.studentKeys.resetConfirm.text' | t"
+      [confirmLabel]="'courses.studentKeys.resetConfirm.confirm' | t"
+      [cancelLabel]="'courses.studentKeys.resetConfirm.cancel' | t"
+      destructive
+      (confirmed)="confirmReset()"
+    />
+  </section>
+}
