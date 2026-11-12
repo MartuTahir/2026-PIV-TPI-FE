@@ -520,7 +520,7 @@ export class AuthoringFlowPageComponent {
       if (step === 'criteria') return true;
       if (step === 'request') return this.mode() === 'external' && !this.store.block();
       // The test cases wait for every level and example, whichever way the levels were written.
-      return this.store.draftReady() && (step !== 'cases' || this.levelProblemCount() === 0);
+      return this.store.draftReady() && (step !== 'cases' || !this.levelsBlockCases());
     };
     return this.visibleSteps().map((step, index) => ({
       id: step,
@@ -930,6 +930,12 @@ export class AuthoringFlowPageComponent {
   readonly levelProblemCount = computed(
     () => this.store.problems().filter(problem => problem.step === 'levels').length,
   );
+
+  /**
+   * The test cases wait for the levels to be fixed. Not in the scores mode: its levels are
+   * read-only there, so the teacher could never fix them.
+   */
+  readonly levelsBlockCases = computed(() => !this.scoresMode() && this.levelProblemCount() > 0);
 
   goToProblem(problem: DraftProblem): void {
     if (problem.step === 'criteria') {

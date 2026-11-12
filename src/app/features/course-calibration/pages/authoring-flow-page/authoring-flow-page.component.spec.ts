@@ -871,7 +871,7 @@ describe('AuthoringFlowPageComponent (next version of a rubric)', () => {
   });
 
   it('keeps the test cases closed until every level has its behavior and example', () => {
-    const { fixture, page } = mount([goldenSet], baseCases, 'scores');
+    const { fixture, page } = mount([goldenSet], baseCases, 'manual');
     const casesStep = (): boolean | undefined =>
       page.steps().find(step => step.id === 'cases')?.locked;
     expect(page.levelProblemCount()).toBe(0);
@@ -899,7 +899,7 @@ describe('AuthoringFlowPageComponent (next version of a rubric)', () => {
   });
 
   it('also keeps the test cases closed when a level lacks its behavior', () => {
-    const { fixture, page } = mount([goldenSet], baseCases, 'scores');
+    const { fixture, page } = mount([goldenSet], baseCases, 'manual');
     page.store.step.set('levels');
     page.store.updateLevel(0, 0, { behavior: '' });
     fixture.detectChanges();
@@ -911,6 +911,17 @@ describe('AuthoringFlowPageComponent (next version of a rubric)', () => {
     fixture.detectChanges();
 
     expect(page.levelProblemCount()).toBe(0);
+    expect(page.steps().find(step => step.id === 'cases')?.locked).toBe(false);
+  });
+
+  it('does not lock the test cases in the scores mode, where the levels cannot be edited', () => {
+    const { fixture, page } = mount([goldenSet], baseCases, 'scores');
+    page.store.step.set('levels');
+    page.store.updateLevel(0, 1, { example: '' });
+    fixture.detectChanges();
+
+    expect(page.levelProblemCount()).toBeGreaterThan(0);
+    expect(page.levelsBlockCases()).toBe(false);
     expect(page.steps().find(step => step.id === 'cases')?.locked).toBe(false);
   });
 

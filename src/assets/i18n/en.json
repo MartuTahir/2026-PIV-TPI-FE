@@ -38369,7 +38369,7 @@
       "scoreExact": "Exact score of the {{ level }}",
       "notOrdered": "It must be higher than the previous level.",
       "toCases": "Next: test cases",
-      "toCasesBlocked": "Fill in the behavior and example of every level to continue."
+      "toCasesBlocked": "Fix the levels listed above to continue."
     },
     "score": {
       "of100": "of 100",

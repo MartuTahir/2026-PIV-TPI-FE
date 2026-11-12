@@ -185,14 +185,14 @@
                   }}
                 </span>
               }
-              @if (levelProblemCount() > 0) {
+              @if (levelsBlockCases()) {
                 <span class="more" data-test="levels-blocked">
                   {{ 'calibrationFlow.levels.toCasesBlocked' | t }}
                 </span>
               }
               <generic-button
                 variant="primary"
-                [disabled]="levelProblemCount() > 0"
+                [disabled]="levelsBlockCases()"
                 (click)="store.step.set('cases')"
               >
                 {{ 'calibrationFlow.levels.toCases' | t }}
