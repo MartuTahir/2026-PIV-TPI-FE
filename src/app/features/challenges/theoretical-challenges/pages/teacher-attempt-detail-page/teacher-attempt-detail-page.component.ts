@@ -483,7 +483,7 @@ interface QuestionSuggestion {
             </ol>
           </section>
 
-          @if (canEdit()) {
+          @if (canEdit() && (hasChanges() || previewLine())) {
             <section class="preview" aria-labelledby="teacher-preview">
               <generic-card padding="md">
                 <h2 id="teacher-preview" class="section-title">

@@ -140,10 +140,11 @@
                     </span>
                   </app-user-mini-profile>
                 </generic-tooltip>
-                <span class="student-detail">
-                  {{ 'submissionTracking.studentNumber' | t }}:
-                  {{ row.studentNumber ?? ('submissionTracking.unavailable' | t) }}
-                </span>
+                @if (row.studentNumber) {
+                  <span class="student-detail">
+                    {{ 'submissionTracking.studentNumber' | t }}: {{ row.studentNumber }}
+                  </span>
+                }
                 @if (!row.enrolled) {
                   <span class="student-detail">{{ 'submissionTracking.notEnrolled' | t }}</span>
                 }
