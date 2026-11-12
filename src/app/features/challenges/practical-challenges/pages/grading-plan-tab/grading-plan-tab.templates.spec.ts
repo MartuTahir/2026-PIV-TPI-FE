@@ -438,18 +438,18 @@ describe('GradingPlanTabComponent professor templates', () => {
       found.click();
       fixture.detectChanges();
     };
-    /** The "Administrar mis plantillas" button, right below the save button. */
+    /** The "Administrar mis plantillas" button, next to the save button in the action row. */
     const manageButton = (): HTMLButtonElement => {
       const found = [
-        ...root().querySelectorAll<HTMLButtonElement>('.plan-side .template-action button'),
+        ...root().querySelectorAll<HTMLButtonElement>('.template-actions button'),
       ].find(candidate => candidate.textContent?.trim() === 'Administrar mis plantillas');
       if (!found) throw new Error('no manage-templates button');
       return found;
     };
-    /** The visible "Guardar como plantilla" button, above the summary card in the side panel. */
+    /** The visible "Guardar como plantilla" button, in the action row of the main column. */
     const summarySaveButton = (): HTMLButtonElement => {
       const found = [
-        ...root().querySelectorAll<HTMLButtonElement>('.plan-side .template-action button'),
+        ...root().querySelectorAll<HTMLButtonElement>('.template-actions button'),
       ].find(candidate => candidate.textContent?.trim() === 'Guardar como plantilla');
       if (!found) throw new Error('no save-as-template button');
       return found;
@@ -481,16 +481,14 @@ describe('GradingPlanTabComponent professor templates', () => {
 
     afterEach(() => root().remove());
 
-    it('puts "Administrar mis plantillas" directly below the save button and leaves no kebab menu', () => {
+    it('puts "Administrar mis plantillas" right after the save button and leaves no kebab menu', () => {
       render([template('t-1', 'Alpha')]);
       attach();
 
       const save = summarySaveButton();
       const manage = manageButton();
       expect(manage.disabled).toBe(false);
-      const buttons = [
-        ...root().querySelectorAll<HTMLButtonElement>('.plan-side .template-action button'),
-      ];
+      const buttons = [...root().querySelectorAll<HTMLButtonElement>('.template-actions button')];
       expect(buttons.indexOf(manage)).toBe(buttons.indexOf(save) + 1);
       expect(root().querySelector('app-grading-plan-summary generic-dropdown')).toBeNull();
     });
@@ -518,19 +516,34 @@ describe('GradingPlanTabComponent professor templates', () => {
       expect(manageButton().disabled).toBe(true);
     });
 
-    it('puts the button above the summary card, inside the side panel and outside the card', () => {
-      render([]);
+    it('puts the action row in the main column, right after the start-point card and before the system group', () => {
+      render([template('t-1', 'Alpha')]);
+      tab().choosePreset('template:t-1');
+      fixture.detectChanges();
       attach();
 
-      const button = summarySaveButton();
-      const summary = root().querySelector('app-grading-plan-summary');
-      const side = root().querySelector('.plan-side');
-      expect(side?.contains(button)).toBe(true);
-      expect(summary?.contains(button)).toBe(false);
-      expect(
-        button.compareDocumentPosition(summary as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy();
-      expect(side?.firstElementChild?.contains(button)).toBe(true);
+      const row = root().querySelector('.template-actions')!;
+      const main = root().querySelector('.plan-main')!;
+      const start = root().querySelector('.start')!;
+      const group = root().querySelector('.group')!;
+      const summary = root().querySelector('app-grading-plan-summary')!;
+      expect(start.textContent).toContain('Cargaste la plantilla');
+      expect(main.contains(row)).toBe(true);
+      expect(root().querySelector('.plan-side')?.contains(row)).toBe(false);
+      expect(row.contains(summary)).toBe(false);
+      expect(start.nextElementSibling).toBe(row);
+      expect(row.nextElementSibling).toBe(group);
+      expect(root().querySelector('.plan-side .template-action')).toBeNull();
+      expect(root().querySelector('.plan-side')?.firstElementChild).toBe(summary);
+    });
+
+    it('keeps the action row on the first-run screen, where there is no start-point card', () => {
+      render([]);
+      attach();
+      expect(root().querySelector('app-grading-plan-first-run')).not.toBeNull();
+      expect(root().querySelector('.start')).toBeNull();
+      expect(root().querySelector('.plan-main .template-actions')).not.toBeNull();
+      expect(summarySaveButton().disabled).toBe(false);
     });
 
     it('opens the save dialog from the visible button and gives the focus back to it', () => {

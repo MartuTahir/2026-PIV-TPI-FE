@@ -189,5 +189,16 @@ test.describe('the summary panel of the rubric tab', () => {
     expect((await metrics(page)).pageOverflowX).toBe(false);
     await expect(page.locator('.plan-side')).toHaveCSS('position', 'static');
     await expect(page.locator('.plan-side')).toHaveCSS('max-height', 'none');
+    // The template actions wrap into one full-width line each, inside the viewport.
+    const actions = await page.locator('.plan-main .template-action').evaluateAll(nodes =>
+      nodes.map(node => {
+        const box = node.getBoundingClientRect();
+        return { top: box.top, left: box.left, right: box.right };
+      }),
+    );
+    expect(actions.length).toBe(2);
+    expect(actions[1].top).toBeGreaterThan(actions[0].top);
+    expect(actions[0].left).toBeGreaterThanOrEqual(0);
+    expect(actions[0].right).toBeLessThanOrEqual(390);
   });
 });

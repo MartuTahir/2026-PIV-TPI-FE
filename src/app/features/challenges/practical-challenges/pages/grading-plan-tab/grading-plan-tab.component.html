@@ -95,6 +95,7 @@
             (useTemplates)="openStartDialog('mine')"
             (startBlank)="startBlank()"
           />
+          <ng-container [ngTemplateOutlet]="templateActions" />
         } @else {
           <div class="start">
             <span class="start-icon" aria-hidden="true">
@@ -120,6 +121,8 @@
               {{ 'rubricAuthoring.gradingPlan.start.change' | t }}
             </generic-button>
           </div>
+
+          <ng-container [ngTemplateOutlet]="templateActions" />
 
           <section class="group" aria-labelledby="grading-plan-group-system">
             <div class="group-head">
@@ -268,31 +271,6 @@
       </div>
 
       <div class="plan-side">
-        <!-- First element of the sticky panel: stays pinned at the top of its scroller. -->
-        <div class="template-action">
-          <generic-button
-            variant="secondary"
-            [block]="true"
-            [disabled]="templateSaveDisabled()"
-            [ariaDescribedBy]="planValid() ? null : 'grading-plan-template-reason'"
-            (click)="openTemplateDialog()"
-          >
-            {{ 'rubricAuthoring.gradingPlan.templates.save' | t }}
-          </generic-button>
-          @if (!planValid()) {
-            <p class="template-reason" id="grading-plan-template-reason">
-              {{ 'rubricAuthoring.gradingPlan.templates.invalidReason' | t }}
-            </p>
-          }
-          <generic-button
-            variant="ghost"
-            [block]="true"
-            [disabled]="templateManageDisabled()"
-            (click)="openManageTemplates()"
-          >
-            {{ 'rubricAuthoring.gradingPlan.templates.manage.title' | t }}
-          </generic-button>
-        </div>
         <app-grading-plan-summary
           [threshold]="doc.passingThreshold"
           [thresholdError]="thresholdError()"
@@ -317,6 +295,40 @@
         />
       </div>
     </div>
+
+    <!-- Template actions: right under the start point (or the first-run cards), above the groups. -->
+    <ng-template #templateActions>
+      <div class="template-actions">
+        <div class="template-actions-row">
+          <div class="template-action">
+            <generic-button
+              variant="secondary"
+              [block]="true"
+              [disabled]="templateSaveDisabled()"
+              [ariaDescribedBy]="planValid() ? null : 'grading-plan-template-reason'"
+              (click)="openTemplateDialog()"
+            >
+              {{ 'rubricAuthoring.gradingPlan.templates.save' | t }}
+            </generic-button>
+          </div>
+          <div class="template-action">
+            <generic-button
+              variant="ghost"
+              [block]="true"
+              [disabled]="templateManageDisabled()"
+              (click)="openManageTemplates()"
+            >
+              {{ 'rubricAuthoring.gradingPlan.templates.manage.title' | t }}
+            </generic-button>
+          </div>
+        </div>
+        @if (!planValid()) {
+          <p class="template-reason" id="grading-plan-template-reason">
+            {{ 'rubricAuthoring.gradingPlan.templates.invalidReason' | t }}
+          </p>
+        }
+      </div>
+    </ng-template>
 
     <ng-template #itemRow let-row let-nested="nested">
       <app-grading-plan-row
