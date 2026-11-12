@@ -120,6 +120,10 @@ export class ChallengeDefinitionCardComponent {
     ];
   });
 
+  readonly difficultyLabel = computed(
+    () => this.difficultyOptions().find((option) => option.value === this.difficulty())?.label ?? '',
+  );
+
   constructor() {
     // The stack catalog is only paid for by the card that offers a stack: a challenge being
     // edited, or a theoretical one, never reads it.
