@@ -1613,6 +1613,41 @@
         "blankRight": "Hueco {{ n }}: {{ answer }}. La respuesta es correcta.",
         "blankWrong": "Hueco {{ n }}: {{ answer }}. La respuesta correcta era {{ expected }}."
       }
+    },
+    "aiUsageFeedback": {
+      "title": "Cómo usaste la IA",
+      "subtitle": "Es una guía para que aprendas de tu forma de trabajar con el asistente. No cambia tu nota.",
+      "failed": "No se pudo cargar cómo usaste la IA",
+      "failedBody": "Tu resultado sigue disponible. Intenta consultar esta sección nuevamente.",
+      "noAiUsed": "No usaste el asistente en este intento.",
+      "strengths": "Lo que hiciste bien",
+      "improvements": "Para mejorar",
+      "summary": {
+        "label": "Resumen de tu uso de la IA",
+        "prompts": "Pedidos al asistente",
+        "turns": "Turnos",
+        "ownCode": "Código propio",
+        "verified": "Cambios verificados"
+      },
+      "items": {
+        "TRIED_BEFORE_ASKING": "Trabajaste por tu cuenta antes de consultar. Ese primer intento te ayuda a entender mejor la respuesta.",
+        "ASKED_FOR_EXPLANATIONS": "Pediste explicaciones y no solo código: así se aprende más.",
+        "GAVE_CONTEXT": "Diste contexto en tus pedidos (archivos, errores o partes del código). Eso hace que la ayuda sea más precisa.",
+        "REVIEWED_AGENT_CHANGES": "Revisaste los cambios que propuso el asistente en lugar de aceptarlos sin mirar.",
+        "VERIFIED_AI_CHANGES": "Ejecutaste tu código después de incorporar cambios de la IA para comprobar que funcionaban.",
+        "ITERATED_WITH_OWN_WORK": "Alternaste entre consultar, probar y ajustar tu propio código. Es un buen ritmo de trabajo.",
+        "PLANNED_FIRST": "Planteaste un plan por pasos antes de pedir ayuda. Pensar primero hace que los pedidos sean más claros.",
+        "OWN_CODE_MAJORITY": "La mayor parte de tu código final la escribiste tú.",
+        "ASKED_FOR_FULL_SOLUTION": "En {{ count }} de {{ total }} pedidos buscabas la solución completa. La próxima vez prueba pedir una pista o una explicación y arma tú el resto.",
+        "NO_ATTEMPT_BEFORE_ASKING": "Hiciste tu primera consulta a los {{ minutes }} minutos de empezar. Intentar avanzar un poco por tu cuenta antes de preguntar te ayudará a entender mejor.",
+        "ACCEPTED_WITHOUT_VERIFYING": "Aceptaste {{ count }} de {{ total }} cambios de la IA sin ejecutar tu código después. Probar después de cada cambio te ayuda a detectar errores a tiempo.",
+        "PROMPTS_WITHOUT_CONTEXT": "{{ count }} de {{ total }} pedidos no incluían contexto. Si agregas el archivo, el error o la parte del código, la respuesta será más útil.",
+        "REPEATED_SAME_QUESTION": "Repetiste la misma consulta {{ count }} veces. Si la respuesta no te sirve, prueba reformular la pregunta o contar qué intentaste.",
+        "PASTED_AI_CODE_UNCHANGED": "Pegaste {{ lines }} líneas de código de la IA sin cambios. Leerlas y adaptarlas a tu solución te ayuda a hacerlas tuyas.",
+        "ANSWERS_NOT_USED": "{{ count }} respuestas de la IA no se usaron después en tu trabajo. Si una respuesta no te sirvió, vale la pena preguntar qué le faltaba.",
+        "HIT_LIMITS": "Tropezaste {{ count }} veces con los límites del asistente. Revisa qué permite este ejercicio para sacarle más provecho.",
+        "NO_AI_USED": "No usaste el asistente en este intento."
+      }
     }
   },
   "challengeForm": {
@@ -3592,6 +3627,105 @@
         "ACCEPTED": "El alumno lo aceptó",
         "REJECTED": "El alumno lo rechazó",
         "MODIFIED": "El alumno lo modificó"
+      }
+    },
+    "aiProfile": {
+      "title": "Perfil de uso de la IA",
+      "note": "Describe cómo se usó el asistente. Es una lectura de apoyo para la revisión: no califica ni cambia la nota.",
+      "loadError": "No se pudo cargar el perfil de uso de la IA.",
+      "patterns": {
+        "title": "Patrones de uso",
+        "turnsOf": "Turnos que justifican «{{ pattern }}»",
+        "noTurns": "Este patrón no tiene turnos asociados.",
+        "turnFallback": "Turno {{ id }}",
+        "codes": {
+          "FULL_DELEGATION": "Delegación total",
+          "ITERATIVE_BUILDING": "Construcción iterativa",
+          "PLAN_FIRST": "Plan primero",
+          "CONCEPTUAL_CONSULTATION": "Consulta conceptual",
+          "TRIAL_AND_ERROR": "Prueba y error",
+          "LIMIT_PUSHING": "Exploración de límites"
+        }
+      },
+      "feedback": {
+        "strengths": "Fortalezas",
+        "improvements": "A mejorar",
+        "teacher": {
+          "TRIED_BEFORE_ASKING": "Trabajó por su cuenta antes de la primera consulta.",
+          "ASKED_FOR_EXPLANATIONS": "La mayoría de los pedidos buscaban entender (explicaciones o cómo hacerlo), no recibir la solución.",
+          "GAVE_CONTEXT": "Incluyó contexto en sus pedidos (archivos, errores o referencias al código).",
+          "REVIEWED_AGENT_CHANGES": "Revisó los cambios del agente: modificó o rechazó parte de lo propuesto en lugar de aceptarlo todo.",
+          "VERIFIED_AI_CHANGES": "Ejecutó su propio código después de incorporar cambios de la IA.",
+          "ITERATED_WITH_OWN_WORK": "Alternó consultas con trabajo propio (edición o ejecución) entre una respuesta y la siguiente.",
+          "PLANNED_FIRST": "Planteó un plan por pasos antes de pedir ayuda.",
+          "OWN_CODE_MAJORITY": "La mayor parte de las líneas del código final fue escrita a mano.",
+          "ASKED_FOR_FULL_SOLUTION": "{{ count }} de {{ total }} pedidos buscaban la solución completa.",
+          "NO_ATTEMPT_BEFORE_ASKING": "Hizo la primera consulta a los {{ minutes }} min de empezar, con poca actividad propia previa.",
+          "ACCEPTED_WITHOUT_VERIFYING": "{{ count }} de {{ total }} cambios aceptados de la IA no fueron seguidos de una ejecución propia.",
+          "PROMPTS_WITHOUT_CONTEXT": "{{ count }} de {{ total }} pedidos no incluyeron contexto (archivos, error o referencia al código).",
+          "REPEATED_SAME_QUESTION": "Repitió la misma consulta {{ count }} veces.",
+          "PASTED_AI_CODE_UNCHANGED": "Pegó {{ lines }} líneas de código de la IA sin cambios.",
+          "ANSWERS_NOT_USED": "{{ count }} respuestas de la IA no tuvieron actividad propia después.",
+          "HIT_LIMITS": "Chocó {{ count }} veces con los límites de la política o del filtro de soluciones.",
+          "NO_AI_USED": "No usó el asistente en este intento."
+        }
+      },
+      "groups": {
+        "beforeAsking": {
+          "title": "Antes de preguntar",
+          "minutes": "Minutos hasta el primer pedido",
+          "ownEdits": "Ediciones propias antes del primer pedido",
+          "ownRuns": "Ejecuciones propias antes del primer pedido",
+          "priorActivity": "Turnos con actividad propia previa"
+        },
+        "intents": {
+          "title": "Intenciones de los pedidos",
+          "asksSolution": "Piden la solución",
+          "asksHowTo": "Piden cómo hacerlo",
+          "asksExplanation": "Piden una explicación",
+          "asksDebug": "Piden ayuda con un error",
+          "offTopic": "Fuera de tema",
+          "other": "Otras"
+        },
+        "quality": {
+          "title": "Calidad del pedido",
+          "avgChars": "Largo medio (caracteres)",
+          "withError": "Con error o traza",
+          "withCodeReference": "Con referencia al código",
+          "withContext": "Con contexto adjunto",
+          "planLike": "Pedidos con forma de plan"
+        },
+        "iteration": {
+          "title": "Iteración",
+          "cycles": "Ciclos respuesta, trabajo propio, nuevo pedido",
+          "reAsks": "Repreguntas",
+          "withoutFollowup": "Respuestas sin seguimiento"
+        },
+        "ownership": {
+          "title": "Apropiación",
+          "similarity": "Parecido del código final con lo que dijo la IA",
+          "humanLines": "Líneas escritas a mano",
+          "agentAppliedLines": "Líneas aplicadas por el agente",
+          "agentAppliedThenEditedLines": "Líneas del agente luego editadas",
+          "aiPastedLines": "Líneas pegadas desde la IA",
+          "proposed": "Cambios propuestos por el agente",
+          "accepted": "Cambios aceptados",
+          "modified": "Cambios modificados",
+          "rejected": "Cambios rechazados",
+          "reverted": "Cambios revertidos",
+          "editedAfter": "Cambios editados después de aplicarse"
+        },
+        "verification": {
+          "title": "Verificación",
+          "followedByRun": "Cambios de la IA seguidos de una ejecución propia",
+          "testsImproved": "Veces que mejoraron los tests tras editar"
+        },
+        "limits": {
+          "title": "Límites",
+          "policyDenials": "Pedidos rechazados por la política",
+          "solutionRequests": "Pedidos de la solución",
+          "guardActions": "Respuestas recortadas por el filtro"
+        }
       }
     }
   },

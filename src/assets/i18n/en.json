@@ -1613,6 +1613,41 @@
         "blankRight": "Blank {{ n }}: {{ answer }}. The answer is right.",
         "blankWrong": "Blank {{ n }}: {{ answer }}. The right answer was {{ expected }}."
       }
+    },
+    "aiUsageFeedback": {
+      "title": "How you used the AI",
+      "subtitle": "This is a guide to learn from how you worked with the assistant. It does not change your grade.",
+      "failed": "Could not load how you used the AI",
+      "failedBody": "Your result is still available. Try loading this section again.",
+      "noAiUsed": "You did not use the assistant in this attempt.",
+      "strengths": "What you did well",
+      "improvements": "To improve",
+      "summary": {
+        "label": "Summary of your AI use",
+        "prompts": "Requests to the assistant",
+        "turns": "Turns",
+        "ownCode": "Own code",
+        "verified": "Verified changes"
+      },
+      "items": {
+        "TRIED_BEFORE_ASKING": "You worked on your own before asking. That first try helps you understand the answer better.",
+        "ASKED_FOR_EXPLANATIONS": "You asked for explanations, not just code: that is how you learn more.",
+        "GAVE_CONTEXT": "You gave context in your requests (files, errors or parts of the code). That makes the help more precise.",
+        "REVIEWED_AGENT_CHANGES": "You reviewed the changes the assistant proposed instead of accepting them blindly.",
+        "VERIFIED_AI_CHANGES": "You ran your code after taking in AI changes to check that they worked.",
+        "ITERATED_WITH_OWN_WORK": "You alternated between asking, testing and adjusting your own code. That is a good working rhythm.",
+        "PLANNED_FIRST": "You laid out a step-by-step plan before asking for help. Thinking first makes your requests clearer.",
+        "OWN_CODE_MAJORITY": "You wrote most of your final code yourself.",
+        "ASKED_FOR_FULL_SOLUTION": "In {{ count }} of {{ total }} requests you were after the full solution. Next time, try asking for a hint or an explanation and build the rest yourself.",
+        "NO_ATTEMPT_BEFORE_ASKING": "You made your first request {{ minutes }} minutes after starting. Trying to get a bit further on your own before asking will help you understand better.",
+        "ACCEPTED_WITHOUT_VERIFYING": "You accepted {{ count }} of {{ total }} AI changes without running your code afterwards. Testing after each change helps you catch errors early.",
+        "PROMPTS_WITHOUT_CONTEXT": "{{ count }} of {{ total }} requests had no context. If you add the file, the error or the part of the code, the answer will be more useful.",
+        "REPEATED_SAME_QUESTION": "You repeated the same request {{ count }} times. If the answer does not help, try rewording the question or saying what you tried.",
+        "PASTED_AI_CODE_UNCHANGED": "You pasted {{ lines }} lines of AI code unchanged. Reading them and adapting them to your solution helps you make them your own.",
+        "ANSWERS_NOT_USED": "{{ count }} AI answers were not used in your work afterwards. If an answer did not help, it is worth asking what was missing.",
+        "HIT_LIMITS": "You ran into the assistant limits {{ count }} times. Check what this exercise allows to get more out of it.",
+        "NO_AI_USED": "You did not use the assistant in this attempt."
+      }
     }
   },
   "challengeForm": {
@@ -3592,6 +3627,105 @@
         "ACCEPTED": "The student accepted it",
         "REJECTED": "The student rejected it",
         "MODIFIED": "The student modified it"
+      }
+    },
+    "aiProfile": {
+      "title": "AI usage profile",
+      "note": "Describes how the assistant was used. It supports the review: it does not grade or change the grade.",
+      "loadError": "The AI usage profile could not be loaded.",
+      "patterns": {
+        "title": "Usage patterns",
+        "turnsOf": "Turns behind \"{{ pattern }}\"",
+        "noTurns": "This pattern has no associated turns.",
+        "turnFallback": "Turn {{ id }}",
+        "codes": {
+          "FULL_DELEGATION": "Full delegation",
+          "ITERATIVE_BUILDING": "Iterative building",
+          "PLAN_FIRST": "Plan first",
+          "CONCEPTUAL_CONSULTATION": "Conceptual consultation",
+          "TRIAL_AND_ERROR": "Trial and error",
+          "LIMIT_PUSHING": "Limit pushing"
+        }
+      },
+      "feedback": {
+        "strengths": "Strengths",
+        "improvements": "To improve",
+        "teacher": {
+          "TRIED_BEFORE_ASKING": "Worked on their own before the first request.",
+          "ASKED_FOR_EXPLANATIONS": "Most requests aimed at understanding (explanations or how-to), not at getting the solution.",
+          "GAVE_CONTEXT": "Included context in the requests (files, errors or references to the code).",
+          "REVIEWED_AGENT_CHANGES": "Reviewed the agent changes: modified or rejected part of what was proposed instead of accepting everything.",
+          "VERIFIED_AI_CHANGES": "Ran their own code after taking in AI changes.",
+          "ITERATED_WITH_OWN_WORK": "Alternated requests with own work (editing or running) between one answer and the next.",
+          "PLANNED_FIRST": "Laid out a step-by-step plan before asking for help.",
+          "OWN_CODE_MAJORITY": "Most lines of the final code were written by hand.",
+          "ASKED_FOR_FULL_SOLUTION": "{{ count }} of {{ total }} requests asked for the full solution.",
+          "NO_ATTEMPT_BEFORE_ASKING": "Made the first request {{ minutes }} min after starting, with little prior own activity.",
+          "ACCEPTED_WITHOUT_VERIFYING": "{{ count }} of {{ total }} accepted AI changes were not followed by an own run.",
+          "PROMPTS_WITHOUT_CONTEXT": "{{ count }} of {{ total }} requests had no context (files, error or code reference).",
+          "REPEATED_SAME_QUESTION": "Repeated the same request {{ count }} times.",
+          "PASTED_AI_CODE_UNCHANGED": "Pasted {{ lines }} lines of AI code unchanged.",
+          "ANSWERS_NOT_USED": "{{ count }} AI answers had no own activity afterwards.",
+          "HIT_LIMITS": "Hit the policy or solution-filter limits {{ count }} times.",
+          "NO_AI_USED": "Did not use the assistant in this attempt."
+        }
+      },
+      "groups": {
+        "beforeAsking": {
+          "title": "Before asking",
+          "minutes": "Minutes until the first request",
+          "ownEdits": "Own edits before the first request",
+          "ownRuns": "Own runs before the first request",
+          "priorActivity": "Turns with prior own activity"
+        },
+        "intents": {
+          "title": "Request intents",
+          "asksSolution": "Ask for the solution",
+          "asksHowTo": "Ask how to do it",
+          "asksExplanation": "Ask for an explanation",
+          "asksDebug": "Ask for help with an error",
+          "offTopic": "Off topic",
+          "other": "Other"
+        },
+        "quality": {
+          "title": "Request quality",
+          "avgChars": "Average length (characters)",
+          "withError": "With error or trace",
+          "withCodeReference": "With code reference",
+          "withContext": "With attached context",
+          "planLike": "Plan-like requests"
+        },
+        "iteration": {
+          "title": "Iteration",
+          "cycles": "Answer, own work, new request cycles",
+          "reAsks": "Re-asks",
+          "withoutFollowup": "Answers without follow-up"
+        },
+        "ownership": {
+          "title": "Ownership",
+          "similarity": "Similarity of the final code to what the AI said",
+          "humanLines": "Lines written by hand",
+          "agentAppliedLines": "Lines applied by the agent",
+          "agentAppliedThenEditedLines": "Agent lines edited afterwards",
+          "aiPastedLines": "Lines pasted from the AI",
+          "proposed": "Changes proposed by the agent",
+          "accepted": "Changes accepted",
+          "modified": "Changes modified",
+          "rejected": "Changes rejected",
+          "reverted": "Changes reverted",
+          "editedAfter": "Changes edited after being applied"
+        },
+        "verification": {
+          "title": "Verification",
+          "followedByRun": "AI changes followed by an own run",
+          "testsImproved": "Times the tests improved after editing"
+        },
+        "limits": {
+          "title": "Limits",
+          "policyDenials": "Requests denied by the policy",
+          "solutionRequests": "Solution requests",
+          "guardActions": "Answers trimmed by the filter"
+        }
       }
     }
   },
