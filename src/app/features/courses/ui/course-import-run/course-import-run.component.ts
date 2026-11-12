@@ -422,6 +422,7 @@ export class CourseImportRunComponent implements OnInit {
       .get(importId)
       .pipe(take(1), takeUntilDestroyed(this.destroyRef))
       .subscribe({
+        // error-toast-exempt: resume uses quiet API calls and emits failures as state rendered by run().
         next: () => this.run(this.orchestrator.resume(importId)),
         error: (error: unknown) => {
           if (errorStatus(error) === 404) {
