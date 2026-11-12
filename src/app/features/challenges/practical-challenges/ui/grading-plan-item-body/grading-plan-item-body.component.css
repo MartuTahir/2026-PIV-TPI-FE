@@ -4,6 +4,26 @@
   min-width: 0;
 }
 
+/*
+ * Two columns when the body is wide enough (each at least 20rem), one when it is not: left holds
+ * what the evaluation looks at, right what the teacher can set. No viewport breakpoint, so a
+ * narrow container collapses by itself and nothing scrolls sideways.
+ */
+.cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  align-items: start;
+  gap: 1rem 2rem;
+  min-width: 0;
+}
+
+.col {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  align-content: start;
+}
+
 .sec {
   display: grid;
   gap: 0.5rem;

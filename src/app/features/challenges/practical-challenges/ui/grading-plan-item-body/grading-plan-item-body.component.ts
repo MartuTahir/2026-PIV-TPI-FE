@@ -93,194 +93,205 @@ const FIELDS: readonly string[] = ['weight', 'minimum', 'priority', 'label', 'de
       <generic-callout tone="danger" density="compact" [live]="false" [title]="other" />
     }
 
-    <section class="sec">
-      <h4>{{ 'rubricAuthoring.plan.looksAt' | t }}</h4>
-      @if (dimensionArea(); as area) {
-        <!-- What the system measures in a dimension (Style too), in the professor's words. -->
-        <app-dimension-explanation [area]="area" />
-      }
-      @if (isAi()) {
-        <div class="fields fields-stack">
-          <generic-input
-            [label]="'rubricAuthoring.gradingPlan.row.aiLabel' | t"
-            [placeholder]="'llmGradingRubric.criteria.labelPlaceholder' | t"
-            [value]="item().configuration.label"
-            [disabled]="disabled()"
-            [required]="true"
-            [error]="firstIssue('label')"
-            (valueChange)="itemChange.emit({ label: $event })"
-          />
-          <generic-textarea
-            [label]="'rubricAuthoring.gradingPlan.row.aiDescription' | t"
-            [placeholder]="'llmGradingRubric.criteria.descriptionPlaceholder' | t"
-            [hint]="'rubricAuthoring.gradingPlan.row.aiDescriptionHint' | t"
-            [value]="item().configuration.description"
-            [rows]="3"
-            [disabled]="disabled()"
-            [required]="true"
-            [error]="firstIssue('description')"
-            (valueChange)="itemChange.emit({ description: $event })"
-          />
-        </div>
-      } @else if (isStyle()) {
-        <app-rubric-style-criteria
-          [selected]="styleShown()"
-          [available]="styleAvailable()"
-          [defaults]="styleDefaults()"
-          [styleWeight]="item().weight"
-          [disabled]="disabled()"
-          (selectedChange)="styleChange.emit($event)"
-        />
-      } @else if (criterion(); as catalog) {
-        <p class="line">{{ catalog.description }}</p>
-      }
-      @if (category() || support().applicability !== 'APPLICABLE') {
-        <p class="line badges">
-          @if (category()) {
-            <generic-badge size="sm" appearance="outline">{{ category() }}</generic-badge>
+    <div class="cols">
+      <div class="col col-info">
+        <section class="sec">
+          <h4>{{ 'rubricAuthoring.plan.looksAt' | t }}</h4>
+          @if (dimensionArea(); as area) {
+            <!-- What the system measures in a dimension (Style too), in the professor's words. -->
+            <app-dimension-explanation [area]="area" />
           }
-          @if (support().applicability !== 'APPLICABLE') {
-            <generic-badge
-              size="sm"
-              appearance="outline"
-              [tone]="support().applicability === 'PARTIAL' ? 'gold' : 'neutral'"
-            >
-              {{
-                (support().applicability === 'PARTIAL'
-                  ? 'rubricAuthoring.criterion.partial'
-                  : 'rubricAuthoring.criterion.notApplicable'
-                ) | t
-              }}
-            </generic-badge>
-          }
-          @if (support().reason) {
-            <span>{{ 'rubricAuthoring.criterion.reason' | t: { reason: support().reason } }}</span>
-          }
-        </p>
-      }
-    </section>
-
-    @if (criterion(); as catalog) {
-      <section class="sec">
-        <h4>{{ 'rubricAuthoring.gradingPlan.row.strictness' | t }}</h4>
-        <div class="fields">
-          @for (param of catalog.params; track param.id) {
-            <app-rubric-param-field
-              [param]="param"
-              [value]="paramValue(param.id)"
-              [error]="firstIssue('param:' + param.id)"
+          @if (isAi()) {
+            <div class="fields fields-stack">
+              <generic-input
+                [label]="'rubricAuthoring.gradingPlan.row.aiLabel' | t"
+                [placeholder]="'llmGradingRubric.criteria.labelPlaceholder' | t"
+                [value]="item().configuration.label"
+                [disabled]="disabled()"
+                [required]="true"
+                [error]="firstIssue('label')"
+                (valueChange)="itemChange.emit({ label: $event })"
+              />
+              <generic-textarea
+                [label]="'rubricAuthoring.gradingPlan.row.aiDescription' | t"
+                [placeholder]="'llmGradingRubric.criteria.descriptionPlaceholder' | t"
+                [hint]="'rubricAuthoring.gradingPlan.row.aiDescriptionHint' | t"
+                [value]="item().configuration.description"
+                [rows]="3"
+                [disabled]="disabled()"
+                [required]="true"
+                [error]="firstIssue('description')"
+                (valueChange)="itemChange.emit({ description: $event })"
+              />
+            </div>
+          } @else if (isStyle()) {
+            <app-rubric-style-criteria
+              [selected]="styleShown()"
+              [available]="styleAvailable()"
+              [defaults]="styleDefaults()"
+              [styleWeight]="item().weight"
               [disabled]="disabled()"
-              [clampOnBlur]="true"
-              (valueChange)="paramChange.emit({ id: param.id, value: $event })"
+              (selectedChange)="styleChange.emit($event)"
             />
-          } @empty {
-            <p class="line">{{ 'rubricAuthoring.gradingPlan.row.noParams' | t }}</p>
+          } @else if (criterion(); as catalog) {
+            <p class="line">{{ catalog.description }}</p>
           }
-        </div>
-      </section>
-    }
-
-    <section class="sec">
-      <h4>{{ 'rubricAuthoring.plan.whenTitle' | t }}</h4>
-      <p class="line">
-        {{
-          (support().applicability === 'PARTIAL'
-            ? 'rubricAuthoring.gradingPlan.when.partial'
-            : 'rubricAuthoring.gradingPlan.when.always'
-          ) | t
-        }}
-        @if (support().applicability === 'PARTIAL' && support().reason) {
-          {{ 'rubricAuthoring.criterion.reason' | t: { reason: support().reason } }}
-        }
-      </p>
-      <p class="line">{{ 'rubricAuthoring.gradingPlan.when.order' | t: { order: order() } }}</p>
-      @if (item().minimum !== null) {
-        <p class="line">
-          {{ 'rubricAuthoring.gradingPlan.when.minimum' | t: { value: minimumShown() } }}
-        </p>
-      }
-    </section>
-
-    <section class="sec">
-      <h4>{{ 'rubricAuthoring.gradingPlan.row.required' | t }}</h4>
-      <div class="minimum">
-        <generic-switch
-          [label]="'rubricAuthoring.gradingPlan.row.requireMinimum' | t"
-          [hint]="minimumHint()"
-          [disabled]="disabled()"
-          [checked]="minimumOn()"
-          (checkedChange)="toggleMinimum($event)"
-        />
-        @if (minimumOn()) {
-          <generic-input
-            class="number"
-            inputmode="decimal"
-            unit="%"
-            labelHidden
-            [label]="'rubricAuthoring.gradingPlan.item.minimum' | t"
-            [chars]="5"
-            [value]="minimumText()"
-            [disabled]="disabled()"
-            [error]="firstIssue('minimum')"
-            [appNumericField]="percentRule"
-            [appNumericFieldFallback]="item().minimum"
-            (numericCommit)="commitMinimum($event)"
-          />
-        }
+          @if (category() || support().applicability !== 'APPLICABLE') {
+            <p class="line badges">
+              @if (category()) {
+                <generic-badge size="sm" appearance="outline">{{ category() }}</generic-badge>
+              }
+              @if (support().applicability !== 'APPLICABLE') {
+                <generic-badge
+                  size="sm"
+                  appearance="outline"
+                  [tone]="support().applicability === 'PARTIAL' ? 'gold' : 'neutral'"
+                >
+                  {{
+                    (support().applicability === 'PARTIAL'
+                      ? 'rubricAuthoring.criterion.partial'
+                      : 'rubricAuthoring.criterion.notApplicable'
+                    ) | t
+                  }}
+                </generic-badge>
+              }
+              @if (support().reason) {
+                <span>
+                  {{ 'rubricAuthoring.criterion.reason' | t: { reason: support().reason } }}
+                </span>
+              }
+            </p>
+          }
+        </section>
       </div>
-    </section>
 
-    @if (showAdvanced()) {
-      <section class="sec">
-        <h4>{{ 'rubricAuthoring.gradingPlan.row.advanced' | t }}</h4>
-        <div class="fields">
-          <generic-input
-            inputmode="numeric"
-            [label]="'rubricAuthoring.gradingPlan.item.priority' | t"
-            [hint]="'rubricAuthoring.gradingPlan.item.priorityHint' | t"
-            [value]="'' + item().priority"
-            [disabled]="disabled()"
-            [error]="firstIssue('priority')"
-            [appNumericField]="priorityRule"
-            [appNumericFieldFallback]="item().priority"
-            (numericCommit)="commitPriority($event)"
-          />
-        </div>
-      </section>
-    }
+      <div class="col col-config">
+        @if (criterion(); as catalog) {
+          <section class="sec">
+            <h4>{{ 'rubricAuthoring.gradingPlan.row.strictness' | t }}</h4>
+            <div class="fields">
+              @for (param of catalog.params; track param.id) {
+                <app-rubric-param-field
+                  [param]="param"
+                  [value]="paramValue(param.id)"
+                  [error]="firstIssue('param:' + param.id)"
+                  [disabled]="disabled()"
+                  [clampOnBlur]="true"
+                  (valueChange)="paramChange.emit({ id: param.id, value: $event })"
+                />
+              } @empty {
+                <p class="line">{{ 'rubricAuthoring.gradingPlan.row.noParams' | t }}</p>
+              }
+            </div>
+          </section>
+        }
 
-    <footer class="foot">
-      @if (isAi() && promptState(); as state) {
-        <div class="prompt-state">
-          <generic-status-icon [tone]="state === 'approved' ? 'success' : 'warning'" [size]="16" />
-          <span>{{ 'rubricAuthoring.gradingPlan.row.promptNote.' + state | t }}</span>
-          <generic-button
-            size="sm"
-            [variant]="state === 'approved' ? 'ghost' : 'primary'"
-            (click)="openPrompt.emit()"
-          >
+        <section class="sec">
+          <h4>{{ 'rubricAuthoring.plan.whenTitle' | t }}</h4>
+          <p class="line">
             {{
-              (state === 'approved'
-                ? 'rubricAuthoring.gradingPlan.row.viewPrompt'
-                : 'rubricAuthoring.gradingPlan.row.reviewPrompt'
+              (support().applicability === 'PARTIAL'
+                ? 'rubricAuthoring.gradingPlan.when.partial'
+                : 'rubricAuthoring.gradingPlan.when.always'
               ) | t
             }}
+            @if (support().applicability === 'PARTIAL' && support().reason) {
+              {{ 'rubricAuthoring.criterion.reason' | t: { reason: support().reason } }}
+            }
+          </p>
+          <p class="line">{{ 'rubricAuthoring.gradingPlan.when.order' | t: { order: order() } }}</p>
+          @if (item().minimum !== null) {
+            <p class="line">
+              {{ 'rubricAuthoring.gradingPlan.when.minimum' | t: { value: minimumShown() } }}
+            </p>
+          }
+        </section>
+
+        <section class="sec">
+          <h4>{{ 'rubricAuthoring.gradingPlan.row.required' | t }}</h4>
+          <div class="minimum">
+            <generic-switch
+              [label]="'rubricAuthoring.gradingPlan.row.requireMinimum' | t"
+              [hint]="minimumHint()"
+              [disabled]="disabled()"
+              [checked]="minimumOn()"
+              (checkedChange)="toggleMinimum($event)"
+            />
+            @if (minimumOn()) {
+              <generic-input
+                class="number"
+                inputmode="decimal"
+                unit="%"
+                labelHidden
+                [label]="'rubricAuthoring.gradingPlan.item.minimum' | t"
+                [chars]="5"
+                [value]="minimumText()"
+                [disabled]="disabled()"
+                [error]="firstIssue('minimum')"
+                [appNumericField]="percentRule"
+                [appNumericFieldFallback]="item().minimum"
+                (numericCommit)="commitMinimum($event)"
+              />
+            }
+          </div>
+        </section>
+
+        @if (showAdvanced()) {
+          <section class="sec">
+            <h4>{{ 'rubricAuthoring.gradingPlan.row.advanced' | t }}</h4>
+            <div class="fields">
+              <generic-input
+                inputmode="numeric"
+                [label]="'rubricAuthoring.gradingPlan.item.priority' | t"
+                [hint]="'rubricAuthoring.gradingPlan.item.priorityHint' | t"
+                [value]="'' + item().priority"
+                [disabled]="disabled()"
+                [error]="firstIssue('priority')"
+                [appNumericField]="priorityRule"
+                [appNumericFieldFallback]="item().priority"
+                (numericCommit)="commitPriority($event)"
+              />
+            </div>
+          </section>
+        }
+
+        <footer class="foot">
+          @if (isAi() && promptState(); as state) {
+            <div class="prompt-state">
+              <generic-status-icon
+                [tone]="state === 'approved' ? 'success' : 'warning'"
+                [size]="16"
+              />
+              <span>{{ 'rubricAuthoring.gradingPlan.row.promptNote.' + state | t }}</span>
+              <generic-button
+                size="sm"
+                [variant]="state === 'approved' ? 'ghost' : 'primary'"
+                (click)="openPrompt.emit()"
+              >
+                {{
+                  (state === 'approved'
+                    ? 'rubricAuthoring.gradingPlan.row.viewPrompt'
+                    : 'rubricAuthoring.gradingPlan.row.reviewPrompt'
+                  ) | t
+                }}
+              </generic-button>
+            </div>
+          } @else {
+            <span></span>
+          }
+          <generic-button
+            variant="ghost"
+            size="sm"
+            icon="trash"
+            [destructive]="true"
+            [disabled]="disabled()"
+            (click)="remove.emit()"
+          >
+            {{ 'rubricAuthoring.gradingPlan.row.remove' | t }}
           </generic-button>
-        </div>
-      } @else {
-        <span></span>
-      }
-      <generic-button
-        variant="ghost"
-        size="sm"
-        icon="trash"
-        [destructive]="true"
-        [disabled]="disabled()"
-        (click)="remove.emit()"
-      >
-        {{ 'rubricAuthoring.gradingPlan.row.remove' | t }}
-      </generic-button>
-    </footer>
+        </footer>
+      </div>
+    </div>
   `,
   styleUrl: './grading-plan-item-body.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

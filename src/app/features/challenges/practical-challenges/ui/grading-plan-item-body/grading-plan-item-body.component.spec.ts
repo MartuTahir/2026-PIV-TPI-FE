@@ -32,6 +32,31 @@ describe('GradingPlanItemBodyComponent', () => {
     fixture.componentInstance.itemChange.subscribe(change => changes.push(change));
   });
 
+  it('puts what it looks at on the left and the settings and the remove action on the right', () => {
+    render(item({ minimum: 40 }));
+    const info = root().querySelector<HTMLElement>('.cols > .col-info');
+    const config = root().querySelector<HTMLElement>('.cols > .col-config');
+
+    expect(info).not.toBeNull();
+    expect(config).not.toBeNull();
+    expect(info?.querySelector('app-dimension-explanation')).not.toBeNull();
+    expect(info?.textContent).toContain('Qué mira');
+    expect(info?.querySelector('.minimum')).toBeNull();
+    expect(config?.textContent).toContain('Cuándo suma');
+    expect(config?.textContent).toContain('¿Es obligatoria?');
+    expect(config?.querySelector('.minimum generic-switch')).not.toBeNull();
+    expect(config?.querySelector('app-dimension-explanation')).toBeNull();
+    expect(config?.querySelector('.foot')?.textContent).toContain('Quitar');
+  });
+
+  it('keeps the advanced options in the right column', () => {
+    fixture.componentRef.setInput('advanced', true);
+    render(item());
+
+    expect(root().querySelector('.col-config')?.textContent).toContain('Prioridad');
+    expect(root().querySelector('.col-info')?.textContent).not.toContain('Prioridad');
+  });
+
   it('turns the minimum on without assuming a number, and off by clearing it', () => {
     render(item());
     expect(root().textContent).toContain('¿Es obligatoria?');
