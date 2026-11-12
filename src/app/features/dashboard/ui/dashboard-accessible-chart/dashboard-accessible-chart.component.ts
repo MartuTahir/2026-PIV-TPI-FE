@@ -32,6 +32,9 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
  * user, and the series must not rely on color alone.
  *
  * Supports switching between Donut, Vertical Bar, Horizontal Bar, and Accessible Table views.
+ *
+ * Content marked `headingEnd` is projected right after the heading (for example a help button),
+ * so it never competes with the view selector for the corner of the block.
  */
 export interface DashboardAccessibleChartTableData {
   readonly columns: GenericTableColumn[];
@@ -39,6 +42,15 @@ export interface DashboardAccessibleChartTableData {
 }
 
 export type DashboardChartView = 'donut' | 'bar' | 'bar-horizontal' | 'line' | 'table';
+
+/**
+ * Pixels the kit chart takes under its drawing for a caption of one line and its spacing. A
+ * caption that wraps takes a line more.
+ */
+const CHART_CAPTION_ROOM = 53;
+
+/** Least height of the drawing, so a small fixed height never leaves a chart nobody can read. */
+const MIN_DRAWING_HEIGHT = 120;
 
 @Component({
   selector: 'app-dashboard-accessible-chart',
@@ -78,11 +90,26 @@ export class DashboardAccessibleChartComponent {
   readonly height = input<number | undefined>(undefined);
 
   /**
+   * Fixed height in pixels of the whole view under the heading, whichever view is shown: the chart
+   * is drawn smaller to leave room for its caption, and the horizontal bars and the table keep to
+   * it and scroll inside it, so changing the view does not move what is under the chart. Without
+   * it the horizontal bars and the table are as tall as their content. A `height` given too still
+   * sets the drawing of the chart.
+   */
+  readonly viewHeight = input<number | undefined>(undefined);
+
+  /**
    * Draws a value axis with a few ticks, formatted like the values. Same default as the kit chart.
    * Use it on a line: the kit draws the value labels only on bars, so the axis is what shows the
    * values of a line.
    */
   readonly valueAxis = input(false, { transform: booleanAttribute });
+
+  /**
+   * How the labels under the points of a bar or a line are laid out, as in the kit chart: `auto`
+   * drops some when they do not fit, `all` keeps every one and `rotate` keeps every one tilted.
+   */
+  readonly labelMode = input<'auto' | 'all' | 'rotate'>('auto');
 
   /** Optional table alternative with matching columns and rows. */
   readonly tableData = input<DashboardAccessibleChartTableData | null>(null);
@@ -192,6 +219,25 @@ export class DashboardAccessibleChartComponent {
       label: point.label,
       value: format(point.value),
     }));
+  });
+
+  /**
+   * Height of the drawing of the kit chart: the `height` given, or the height of the view less
+   * the room its caption takes.
+   */
+  protected readonly drawingHeight = computed<number | undefined>(() => {
+    const height = this.height();
+    const view = this.viewHeight();
+    if (height !== undefined || view === undefined) {
+      return height;
+    }
+    return Math.max(view - CHART_CAPTION_ROOM, MIN_DRAWING_HEIGHT);
+  });
+
+  /** CSS max height of the table, empty when the view has no fixed height. */
+  protected readonly tableMaxHeight = computed<string>(() => {
+    const view = this.viewHeight();
+    return view === undefined ? '' : `${view}px`;
   });
 
   protected readonly effectivePageSize = computed<number>(() => {
