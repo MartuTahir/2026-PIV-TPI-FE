@@ -2075,8 +2075,9 @@ describe('AttemptPageComponent', () => {
     expect(pageText()).not.toContain('Nota del intento');
     expect(pageText()).not.toContain('theoretical.attempt.stepper.submit');
     expect(page.canAnswer()).toBe(false);
-    // The walkway still gets what was corrected and the open answer waiting, to end with its sign.
-    expect(page.outcomes()).toEqual({ 7: 'correct', 8: 'pending' });
+    // The walkway still gets its marks, to end with its sign, but all waiting: the corrected one
+    // does not tell how it went while the results may be hidden until the close (#2547).
+    expect(page.outcomes()).toEqual({ 7: 'pending', 8: 'pending' });
   });
 
   it('autosaves multipleAnswers question answers with selectedIndexes in the draft (HU70 #3473)', () => {
@@ -3323,6 +3324,64 @@ describe('AttemptPageComponent', () => {
         // The outcomes start the walkway's tour back, which ends in its sign.
         expect(page.walkwayOutcomes()).toEqual({ 7: 'pending' });
         expect(page.arcadeLifeWait()).toBe(false);
+      });
+
+      it('keeps every mark waiting while the attempt is under review, the corrected ones too (#2547)', async () => {
+        vi.spyOn(TestBed.inject(AttemptLifeOutcomeService), 'resolve').mockReturnValue(
+          of({ kind: 'timeout', retryable: true }),
+        );
+        service.view.mockReturnValue(
+          of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),
+        );
+        // The automatic question is already corrected (full points); the open one waits for the
+        // professor. Motor may hide the results until the challenge closes, so neither shows.
+        service.submit.mockReturnValue(
+          of({
+            ...open,
+            status: 'UNDER_REVIEW',
+            submitted: true,
+            correction: 'DEFERRED',
+            grade: null,
+            items: [
+              { itemVersionId: 7, pointsObtained: 100, pointsPossible: 100 },
+              { itemVersionId: 8, pointsObtained: null, pointsPossible: 100 },
+            ],
+          }),
+        );
+        const page = render();
+        await settleArt();
+        fixture.detectChanges();
+
+        fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('exit');
+        vi.advanceTimersByTime(ANIMATION_MS);
+        fixture.detectChanges();
+
+        // The ending still starts (#2519), with no mark that tells how a question went.
+        expect(page.walkwayOutcomes()).toEqual({ 7: 'pending', 8: 'pending' });
+      });
+
+      it('marks the questions as they went once the attempt is graded', async () => {
+        service.view.mockReturnValue(
+          of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),
+        );
+        service.submit.mockReturnValue(
+          of({
+            ...graded(50),
+            items: [
+              { itemVersionId: 7, pointsObtained: 100, pointsPossible: 100 },
+              { itemVersionId: 8, pointsObtained: 0, pointsPossible: 100 },
+            ],
+          }),
+        );
+        const page = render();
+        await settleArt();
+        fixture.detectChanges();
+
+        fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('exit');
+        vi.advanceTimersByTime(ANIMATION_MS);
+        fixture.detectChanges();
+
+        expect(page.walkwayOutcomes()).toEqual({ 7: 'correct', 8: 'incorrect' });
       });
 
       it('says over the scene that a grade waits for its lives, with the retry, when Motor does not confirm them', async () => {

@@ -37780,6 +37780,15 @@
     "rectify": {
       "title": "Corrigir a nota"
     },
+    "firstCorrection": {
+      "title": "Corrigir a tentativa",
+      "reasonHint": "Opcional. Se você alterar uma pontuação já registrada, a alteração fica no histórico de retificações."
+    },
+    "suggestion": {
+      "use": "Usar a sugestão ({{ points }})",
+      "useAll": "Usar as {{ count }} sugestões",
+      "useAllHint": "Preenche as pontuações que a IA sugeriu. Revise e salve com “Salvar alterações”."
+    },
     "totalLabel": "Nota total (de {{ max }})",
     "reasonLabel": "Motivo da alteração",
     "reasonHint": "Opcional. Fica no histórico de retificações.",

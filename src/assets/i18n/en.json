@@ -37780,6 +37780,15 @@
     "rectify": {
       "title": "Correct the grade"
     },
+    "firstCorrection": {
+      "title": "Grade the attempt",
+      "reasonHint": "Optional. If you change a score that was already settled, the change is kept in the rectification history."
+    },
+    "suggestion": {
+      "use": "Use the suggestion ({{ points }})",
+      "useAll": "Use the {{ count }} suggestions",
+      "useAllHint": "Fills in the scores the AI suggested. Check them and save them with “Save changes”."
+    },
     "totalLabel": "Total grade (out of {{ max }})",
     "reasonLabel": "Reason for the change",
     "reasonHint": "Optional. It is kept in the rectification history.",

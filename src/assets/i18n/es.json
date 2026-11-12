@@ -37780,6 +37780,15 @@
     "rectify": {
       "title": "Corregir la nota"
     },
+    "firstCorrection": {
+      "title": "Corregir el intento",
+      "reasonHint": "Opcional. Si cambiás un puntaje ya asentado, el cambio queda en el historial de rectificaciones."
+    },
+    "suggestion": {
+      "use": "Usar la sugerencia ({{ points }})",
+      "useAll": "Usar las {{ count }} sugerencias",
+      "useAllHint": "Completa los puntajes con lo que sugirió la IA. Revisalos y guardalos con «Guardar cambios»."
+    },
     "totalLabel": "Nota total (de {{ max }})",
     "reasonLabel": "Motivo del cambio",
     "reasonHint": "Opcional. Queda en el historial de rectificaciones.",
