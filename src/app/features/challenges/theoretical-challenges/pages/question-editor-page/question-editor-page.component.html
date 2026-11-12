@@ -69,9 +69,16 @@
 
   <ng-container ngProjectAs="[editorActions]">
     <div class="foot-start">
-      <generic-button variant="quiet" (click)="close()">
-        {{ 'theoryBankUi.editor.cancel' | t }}
-      </generic-button>
+      @if (savedInSession()) {
+        <!-- At least one question was created: leaving is no longer a cancellation. -->
+        <generic-button variant="quiet" (click)="done()">
+          {{ 'theoryBankUi.editor.done' | t }}
+        </generic-button>
+      } @else {
+        <generic-button variant="quiet" (click)="close()">
+          {{ 'theoryBankUi.editor.cancel' | t }}
+        </generic-button>
+      }
       @if (isEditMode()) {
         <generic-button
           class="delete-action"
@@ -99,15 +106,6 @@
           {{ 'theoryForm.steps.next' | t }}
         </generic-button>
       } @else {
-        @if (!isEditMode()) {
-          <generic-button
-            variant="secondary"
-            [disabled]="isSaving() || courseLoading()"
-            (click)="saveAndCreateAnother()"
-          >
-            {{ 'theoryBankUi.editor.createAndNew' | t }}
-          </generic-button>
-        }
         <generic-tooltip
           #saveTip
           [text]="'theoryBankUi.editor.saveShortcut' | t: { keys: shortcutKeys }"
@@ -125,7 +123,8 @@
               <!-- Saving makes the next version; the toast names it, the button just says it saves. -->
               {{ 'theoryBankUi.editor.saveChanges' | t }}
             } @else {
-              {{ 'theoryBankUi.editor.create' | t }}
+              <!-- Creating keeps the editor open for the next question: "Listo" leaves it. -->
+              {{ 'theoryBankUi.editor.createAndNew' | t }}
             }
           </generic-button>
         </generic-tooltip>
