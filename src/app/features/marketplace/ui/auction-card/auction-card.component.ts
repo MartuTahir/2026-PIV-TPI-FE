@@ -53,11 +53,14 @@ import { AuctionCountdownComponent } from '../auction-countdown/auction-countdow
           <div class="lot-text">
             @if (preview()) {
               <!-- The preview sits under its own "Vista previa" heading. -->
-              <h3 class="lot-name">{{ auction().name }}</h3>
+              <h3 class="lot-name is-preview">{{ auction().name }}</h3>
             } @else {
               <a class="lot-link" [routerLink]="detailLink()">
                 <h2 class="lot-name">{{ auction().name }}</h2>
               </a>
+            }
+            @if (auction().description; as desc) {
+              <p class="lot-desc" [attr.title]="desc">{{ desc }}</p>
             }
             <p class="lot-meta" [attr.title]="lotMetaTitle()">
               {{ auction().typeLabel }}
@@ -83,9 +86,6 @@ import { AuctionCountdownComponent } from '../auction-countdown/auction-countdow
 
         <div class="badges">
           <generic-badge size="sm" [tone]="status().tone" [appearance]="status().appearance">
-            @if (status().icon; as icon) {
-              <generic-icon [name]="icon" [size]="14" />
-            }
             {{ auction().statusLabel }}
           </generic-badge>
           <generic-badge size="sm" tone="neutral" appearance="outline">

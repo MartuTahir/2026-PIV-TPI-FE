@@ -133,7 +133,7 @@ export interface StudentRankingView extends RankingDataState {
   top3: RankingAnonRow[];
   bottom3: RankingAnonRow[];
   /** Zone thresholds, null if the cohort has < 10 enrolled (RF-RNK-09). */
-  cutoffs: { p90: RankingCutoff; p10: RankingCutoff } | null;
+  cutoffs: { p90: RankingCutoff | null; p10: RankingCutoff } | null;
   /**
    * Full cohort, scrollable: each entry anonymized except the own row, which
    * comes identified and is highlighted inside the same list (RF-RNK-03).

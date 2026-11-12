@@ -91,13 +91,13 @@
         @if (usesWeights()) {
           <!-- A weight typed on a correct option stays fixed; "Repartir" gives them all back. -->
           <div class="weight-input-wrapper">
-            <generic-input
+            <generic-select
+              class="weight-select"
               [ariaLabel]="'theoryForm.optionWeight' | t: { n: $index + 1 }"
-              placeholder="0"
+              [options]="weightOptions($index)"
               [value]="weight($index)"
               (valueChange)="weightChanged.emit({ index: $index, value: +$event })"
             />
-            <span aria-hidden="true">%</span>
           </div>
         }
         @if (options().length > 2) {
@@ -169,10 +169,10 @@
           invalidWeightRange()
             ? ('theoryForm.weightsRange' | t)
             : negativeWeightsSum() < 0
-              ? ('theoryForm.weightsBar' | t: { sum: positiveWeightsSum() }) +
+              ? ('theoryForm.weightsBar' | t: { sum: formatWeight(positiveWeightsSum()) }) +
                 ' · ' +
-                ('theoryForm.weightsBarNegative' | t: { sum: -negativeWeightsSum() })
-              : ('theoryForm.weightsBar' | t: { sum: positiveWeightsSum() })
+                ('theoryForm.weightsBarNegative' | t: { sum: formatWeight(-negativeWeightsSum()) })
+              : ('theoryForm.weightsBar' | t: { sum: formatWeight(positiveWeightsSum()) })
         "
         [valueText]="null"
       />

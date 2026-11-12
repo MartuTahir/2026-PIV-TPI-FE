@@ -12,9 +12,12 @@ import {
 
 import {
   GenericButtonStyle,
+  GenericCallout,
   GenericFilterChipOption,
   GenericFilterChips,
   GenericInput,
+  type GenericOptionCard,
+  GenericOptionCards,
   GenericSelect,
   type GenericSelectOption,
   GenericSwitch,
@@ -25,12 +28,14 @@ import { CourseAiPermission } from '../../utils/course-ai-permission';
 import { FieldHelpComponent } from '../field-help/field-help.component';
 import { NumberStepperComponent } from '../number-stepper/number-stepper.component';
 import {
+  ASSESSMENT_AI_CEILINGS,
   CHALLENGE_ITEM_EFFECTS,
   CHALLENGE_SETTINGS_DEFAULTS,
   ChallengeGradingMode,
   ChallengeScoreRounding,
   ChallengeSettings,
   ChallengeTimeLimitAction,
+  hidesResultsUntilClose,
 } from '../../types/challenge-settings';
 
 type ChallengeType = 'PRACTICAL' | 'THEORETICAL';
@@ -51,8 +56,10 @@ const TIME_LIMIT_ACTIONS: readonly ChallengeTimeLimitAction[] = ['SUBMIT', 'CLOS
   standalone: true,
   imports: [
     GenericButtonStyle,
+    GenericCallout,
     GenericFilterChips,
     GenericInput,
+    GenericOptionCards,
     GenericSelect,
     GenericSwitch,
     NumberStepperComponent,
@@ -67,6 +74,8 @@ export class ChallengeRulesCardComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly settings = model<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
+  /** Whether the loaded version still hides results until the due date; the next save changes that. */
+  readonly resultsVisibilityRetired = computed(() => hidesResultsUntilClose(this.settings()));
   readonly approvalThreshold = model('60');
   /**
    * `retries` is stored by the page as a string: the number of attempts that do not consume a
@@ -111,6 +120,12 @@ export class ChallengeRulesCardComponent {
   readonly generalFieldDisabled = () => this.disabled() || this.editableFields() !== null;
 
   constructor() {
+    // A theoretical challenge has no tutor: whatever the settings carried (a copy, a default)
+    // must not leave the tutor on, or the AI would be enabled for a tutor that does not exist.
+    effect(() => {
+      if (this.tutorAvailable() || this.disabled() || !this.settings().llmAllowed) return;
+      untracked(() => this.settings.update(current => ({ ...current, llmAllowed: false })));
+    });
     let wasSingle: boolean | null = null;
     effect(() => {
       const single = Number(this.retries()) <= 0;
@@ -193,10 +208,38 @@ export class ChallengeRulesCardComponent {
       errors['allowedItemEffects'] = t('challengeSettings.validation.effectsRequired');
     }
 
+    // The exam ceiling has no default: a challenge with the AI on must say how far it may go.
+    // Only where it is asked, though: with the AI block hidden there is nothing to choose.
+    if (this.asksCeiling() && !settings.assessmentAiCeiling) {
+      errors['assessmentAiCeiling'] = t('challengeCreate.rules.aiCeilingRequired');
+    }
+
     return errors;
   });
   /** Whether any setting would be rejected on save. */
   readonly hasErrors = computed(() => Object.keys(this.errors()).length > 0);
+
+  /** Whether the exam ceiling is asked: the challenge allows the AI and the block is shown. */
+  readonly asksCeiling = computed(() => !this.aiHidden() && this.settings().llmAllowed);
+
+  /** Cards of the exam ceiling choice, lowest first. */
+  readonly ceilingOptions = computed<GenericOptionCard[]>(() => {
+    this.i18n.lang();
+    const locked = this.fieldDisabled('ai') || this.aiLocked();
+    return ASSESSMENT_AI_CEILINGS.map(ceiling => ({
+      value: ceiling,
+      title: this.i18n.t(`challengeCreate.rules.aiCeiling.${ceiling}.label`),
+      description: this.i18n.t(`challengeCreate.rules.aiCeiling.${ceiling}.description`),
+      disabled: locked,
+    }));
+  });
+
+  /** Sets the exam ceiling; anything that is not one of the four values is ignored. */
+  setCeiling(value: string | undefined): void {
+    const ceiling = ASSESSMENT_AI_CEILINGS.find(candidate => candidate === value);
+    if (ceiling === undefined) return;
+    this.updateSettings({ assessmentAiCeiling: ceiling });
+  }
 
   updateGradingMode(value: string): void {
     if (this.gradingLocked() || !isOneOf(value, GRADING_MODES)) return;
@@ -301,6 +344,12 @@ export class ChallengeRulesCardComponent {
     );
   }
 
+  /**
+   * Whether the challenge has a tutor to turn on. A theoretical challenge has none: the AI only
+   * suggests the correction of its open answers, so only the evaluator is offered.
+   */
+  readonly tutorAvailable = computed(() => this.type() !== 'THEORETICAL');
+
   readonly aiDisabled = computed(
     () => this.disabled() || this.aiLocked() || this.aiPermission() !== 'allowed',
   );
@@ -343,17 +392,21 @@ export class ChallengeRulesCardComponent {
 
   /** Where the AI is used: the Tutor follows `llm_allowed`, the Evaluator travels on its own. */
   readonly aiUses = computed(() => [
-    ...(this.settings().llmAllowed ? ['tutor'] : []),
+    ...(this.tutorAvailable() && this.settings().llmAllowed ? ['tutor'] : []),
     ...(this.aiEvaluator() ? ['evaluator'] : []),
   ]);
   readonly aiUseOptions = computed<GenericFilterChipOption[]>(() => {
     this.i18n.lang();
     return [
-      {
-        value: 'tutor',
-        label: this.i18n.t('challengeCreate.rules.aiTutor'),
-        disabled: this.aiDisabled(),
-      },
+      ...(this.tutorAvailable()
+        ? [
+            {
+              value: 'tutor',
+              label: this.i18n.t('challengeCreate.rules.aiTutor'),
+              disabled: this.aiDisabled(),
+            },
+          ]
+        : []),
       {
         value: 'evaluator',
         label: this.i18n.t('challengeCreate.rules.aiEvaluator'),
@@ -363,7 +416,7 @@ export class ChallengeRulesCardComponent {
   });
 
   setAiUses(uses: string[]): void {
-    const tutor = uses.includes('tutor');
+    const tutor = this.tutorAvailable() && uses.includes('tutor');
     const evaluator = uses.includes('evaluator');
     if (!this.aiDisabled() && tutor !== this.settings().llmAllowed) {
       this.settings.update(current => ({ ...current, llmAllowed: tutor }));

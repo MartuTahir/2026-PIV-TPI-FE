@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { expect } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { elementOf, textOf } from '../../../../testing/dom.testing';
@@ -141,6 +142,42 @@ describe('AuctionFormComponent', () => {
     expect(fixture.componentInstance.value().usableInExams).toBe(false);
   });
 
+  it('lets the professor choose where a booster applies and whether it works in exams', () => {
+    const form = fixture.componentInstance;
+    form.patch({ templateId: 'boost_xp', itemType: 'BOOST_XP', usableInExams: false });
+    next();
+    fixture.detectChanges();
+
+    expect(text()).toContain('¿Se puede usar en exámenes?');
+    const toggle = elementOf(fixture).querySelector<HTMLInputElement>(
+      'generic-switch input[type="checkbox"]',
+    );
+    expect(toggle?.checked).toBe(false);
+    toggle?.click();
+    fixture.detectChanges();
+    expect(form.value().usableInExams).toBe(true);
+  });
+
+  it('starts a booster from the scope and exam eligibility of its template', () => {
+    fixture.componentRef.setInput('templates', [
+      {
+        ...TEMPLATES[1],
+        defaultApplicableChallenges: 'PRACTICAL_ONLY',
+        defaultUsableInExams: false,
+      },
+    ]);
+    fixture.detectChanges();
+
+    elementOf(fixture)
+      .querySelector<HTMLInputElement>('generic-option-cards input[type="radio"]')
+      ?.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.value().templateId).toBe('boost_xp');
+    expect(fixture.componentInstance.value().applies).toBe('PRACTICAL_ONLY');
+    expect(fixture.componentInstance.value().usableInExams).toBe(false);
+  });
+
   it('says in words what the asterisk of the required fields means', () => {
     const note = 'Los campos con * son obligatorios.';
     expect(text()).not.toContain(note);
@@ -187,6 +224,25 @@ describe('AuctionFormComponent', () => {
     expect(submitted.length).toBe(1);
     expect(submitted[0].launch).toBe('OPEN');
     expect(submitted[0].templateId).toBe('shield');
+  });
+
+  it('offers no lot icon until tpi-market stores it, and submits none', () => {
+    const form = fixture.componentInstance;
+    const pick = (id: string): void =>
+      (form as unknown as { pickTemplate(templateId: string): void }).pickTemplate(id);
+    pick('shield');
+    form.step.set(1);
+    fixture.detectChanges();
+    expect(elementOf(fixture).querySelector('app-item-icon-picker')).toBeNull();
+    form.patch({ launch: 'OPEN' });
+    form.step.set(3);
+    fixture.detectChanges();
+
+    button('Abrir subasta')?.click();
+
+    expect(submitted[0]).toEqual(expect.objectContaining({ iconShape: 1, iconVariant: 'default' }));
+    pick('boost_xp');
+    expect(form.value()).toEqual(expect.objectContaining({ iconShape: 1, iconVariant: 'default' }));
   });
 
   it('keeps the submit button busy while saving', () => {

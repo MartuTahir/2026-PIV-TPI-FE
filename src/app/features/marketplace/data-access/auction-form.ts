@@ -12,6 +12,7 @@ import {
   AuctionResponse,
 } from './auction-manage.models';
 import { toLocalDateTimeInput, toMarketDateTime } from './goal-closes-at';
+import { LOT_ICON_CHOICE_AVAILABLE, type ItemIconColor, itemIconOf } from './item-icon';
 import {
   isBoostMultiplierWithinCap,
   MAX_AUCTION_AMOUNT,
@@ -36,6 +37,10 @@ export interface AuctionFormValue {
   readonly itemType: ItemType | '';
   readonly name: string;
   readonly description: string;
+  /** Icon shape the professor picked for the lot (the kit `tier`). */
+  readonly iconShape: number;
+  /** Icon colour the professor picked for the lot. */
+  readonly iconVariant: ItemIconColor;
   readonly charges: string;
   readonly applies: ApplicableChallenges;
   readonly usableInExams: boolean;
@@ -67,6 +72,8 @@ export function emptyAuctionForm(): AuctionFormValue {
     itemType: '',
     name: '',
     description: '',
+    iconShape: 1,
+    iconVariant: 'default',
     charges: '1',
     applies: 'ALL',
     usableInExams: true,
@@ -200,29 +207,33 @@ export function auctionFormErrors(value: AuctionFormValue, step: number): Auctio
 function lotOf(value: AuctionFormValue): AuctionLaunchLot {
   const name = value.name.trim();
   const description = value.description.trim();
+  // Shields and boosts share where they apply and whether they work in exams.
+  const scope = { applicableChallenges: value.applies, usableInExams: value.usableInExams };
   const configuration =
     value.itemType === 'SHIELD'
-      ? {
-          charges: numberOf(value.charges) ?? 1,
-          applicableChallenges: value.applies,
-          usableInExams: value.usableInExams,
-        }
+      ? { charges: numberOf(value.charges) ?? 1, ...scope }
       : value.boostMode === 'TTL'
         ? {
             multiplier: numberOf(value.multiplier) ?? undefined,
             boostMode: 'TTL' as const,
             durationMinutes: numberOf(value.boostDuration) ?? undefined,
+            ...scope,
           }
         : {
             multiplier: numberOf(value.multiplier) ?? undefined,
             boostMode: 'PER_EXAM' as const,
             attempts: numberOf(value.attempts) ?? undefined,
             consumptionRule: value.consumption,
+            ...scope,
           };
   return {
     templateId: value.templateId,
     ...(name ? { name } : {}),
     ...(description ? { description } : {}),
+    // tpi-market rejects the lot icon fields until it stores them (LOT_ICON_CHOICE_AVAILABLE).
+    ...(LOT_ICON_CHOICE_AVAILABLE && (value.iconShape !== 1 || value.iconVariant !== 'default')
+      ? { iconShape: value.iconShape, iconVariant: value.iconVariant }
+      : {}),
     configuration,
   };
 }
@@ -292,12 +303,15 @@ export function formFromAuction(auction: AuctionResponse): AuctionFormValue {
   const config = auction.lot?.configuration;
   const start = toLocalDateTimeInput(auction.scheduledStartAt);
   const opening = start ? new Date(start).getTime() : Date.now();
+  const icon = itemIconOf(auction.lot?.itemType, auction.lot, config);
   return {
     ...empty,
     templateId: auction.lot?.templateId ?? '',
     itemType: auction.lot?.itemType ?? '',
     name: auction.lot?.name ?? '',
     description: auction.lot?.description ?? '',
+    iconShape: icon.shape,
+    iconVariant: icon.variant,
     charges: text(config?.charges, empty.charges),
     applies: config?.applicableChallenges ?? empty.applies,
     usableInExams: config?.usableInExams ?? empty.usableInExams,

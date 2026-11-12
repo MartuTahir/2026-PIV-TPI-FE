@@ -15,8 +15,6 @@ import {
 } from '@angular/core';
 
 import {
-  GenericButton,
-  GenericCallout,
   GenericCombobox,
   GenericConfirmModal,
   GenericInput,
@@ -42,12 +40,10 @@ import {
 } from '../../data-access/course-streaks.view';
 import { timezoneOptions } from '../../data-access/timezone-options';
 
-/** Presentational editor; emits the complete validated settings without performing HTTP calls. */
+/** Presentational editor; hands over the complete validated settings without performing HTTP calls. */
 @Component({
   selector: 'app-cohort-streak-settings-editor',
   imports: [
-    GenericButton,
-    GenericCallout,
     GenericCombobox,
     GenericConfirmModal,
     GenericInput,
@@ -66,15 +62,14 @@ export class CohortStreakSettingsEditorComponent {
   readonly settings = input.required<CohortStreakSettings>();
   readonly readOnly = input(false);
   readonly saving = input(false);
-  readonly mutationError = input('');
   readonly serverFields = input<ReadonlySet<string>>(new Set());
-  readonly save = output<CohortStreakSettings>();
   readonly changed = output<void>();
-  readonly invalidSubmitted = output<void>();
   readonly draft = linkedSignal(() => streakSettingsDraft(this.settings()));
   readonly dirty = computed(
     () => JSON.stringify(this.draft()) !== JSON.stringify(streakSettingsDraft(this.settings())),
   );
+  /** Whether the draft holds changes that cannot be saved as typed. */
+  readonly invalid = computed(() => this.dirty() && !this.payload());
   readonly errors = computed(() => streakSettingsErrors(this.draft()));
   readonly touched = linkedSignal(() => {
     this.settings();
@@ -150,17 +145,14 @@ export class CohortStreakSettingsEditorComponent {
     return this.submitted() || this.touched().has(path) ? (this.errors()[path] ?? '') : '';
   }
 
-  submit(): void {
-    if (this.locked() || !this.dirty()) return;
+  /** The complete settings ready to save, or null while the draft has invalid fields. */
+  payload(): CohortStreakSettings | null {
+    return streakSettingsPayload(this.draft());
+  }
+
+  /** Shows the error of every invalid field, even the ones not touched yet. */
+  showErrors(): void {
     this.submitted.set(true);
-    const payload = streakSettingsPayload(this.draft());
-    if (!payload) {
-      this.invalidSubmitted.emit();
-      // Disclosures render on the next change detection; focus then follows the visible error.
-      this.focusInvalidField();
-      return;
-    }
-    this.save.emit(payload);
   }
 
   discard(): void {

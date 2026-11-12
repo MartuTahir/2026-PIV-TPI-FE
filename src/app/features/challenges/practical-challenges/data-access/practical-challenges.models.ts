@@ -129,6 +129,10 @@ export interface PracticalChallengeDetail {
   readonly executionFunction?: string | null;
   /** Application persistence of a Java challenge (`H2`); absent for none. */
   readonly persistenceKind?: string | null;
+  /** Web stack the challenge was created with; absent when it names none. */
+  readonly stackId?: string | null;
+  /** Whether the provisioned project lives under its backend component root. */
+  readonly componentsLayout?: boolean | null;
 }
 
 /**

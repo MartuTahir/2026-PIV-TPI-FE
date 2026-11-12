@@ -108,6 +108,24 @@ describe('TheoryItemFormComponent', () => {
     });
   });
 
+  it('names empty options as empty, never as repeated, for a multiple choice and a missing word', () => {
+    const choice = render('MULTIPLE_CHOICE');
+    choice.component.statement.set('¿Cuál es la capital?');
+    expect(choice.component.validationError()).toBe('Las opciones no pueden estar vacías.');
+    choice.component.updateMcOption(0, 'Lima');
+    choice.component.updateMcOption(1, 'Quito');
+    expect(choice.component.validationError()).toBeNull();
+
+    const gap = render('MISSING_WORD');
+    gap.component.setMwText('La capital es ___.');
+    gap.component.updateMwGapOption(0, 0, 'Lima');
+    expect(gap.component.validationError()).toBe(
+      'Las opciones de cada espacio no pueden estar vacías.',
+    );
+    gap.component.updateMwGapOption(0, 1, 'Quito');
+    expect(gap.component.validationError()).toBeNull();
+  });
+
   it('does not let a numeric question go without its expected value, which would be sent as 0', () => {
     const { component } = render('NUMERIC');
     component.statement.set('¿Cuántos bits tiene un byte?');
@@ -170,7 +188,7 @@ describe('TheoryItemFormComponent', () => {
 
     component.setClozeText('Un texto con ___');
     expect(component.validationError()).toContain(
-      'El espacio 1 tiene que valer un número entero de puntos',
+      'El espacio 1 tiene que valer una cantidad de puntos mayor que 0',
     );
   });
 
@@ -535,7 +553,7 @@ describe('TheoryItemFormComponent', () => {
 
     it('splits what the fixed correct options leave among the automatic ones', () => {
       expect(rebalanceWeights([0, 0, 0, -20], [])).toEqual([0, 0, 0, -20]);
-      expect(rebalanceWeights([1, 1, 1, -20], [])).toEqual([34, 33, 33, -20]);
+      expect(rebalanceWeights([1, 1, 1, -20], [])).toEqual([33.33333, 33.33333, 33.33334, -20]);
       expect(rebalanceWeights([50, 1, 1, 0], [0])).toEqual([50, 25, 25, 0]);
       expect(rebalanceWeights([60, 1, 1, 0], [0])).toEqual([60, 20, 20, 0]);
       expect(rebalanceWeights([70, 30, 1, 0], [0, 1])).toEqual([70, 30, 1, 0]);
@@ -550,7 +568,7 @@ describe('TheoryItemFormComponent', () => {
       component.setMcKind('WEIGHTED');
       component.toggleMcCorrectOption(1);
       component.toggleMcCorrectOption(2);
-      expect(component.mcWeights().slice(0, 3)).toEqual([34, 33, 33]);
+      expect(component.mcWeights().slice(0, 3)).toEqual([33.33333, 33.33333, 33.33334]);
 
       component.updateMcWeight(0, 50);
 
@@ -598,7 +616,35 @@ describe('TheoryItemFormComponent', () => {
       expect(component.mcWeightLocks()).toEqual([]);
       component.toggleMcCorrectOption(2);
 
-      expect(component.mcWeights()).toEqual([34, 33, 33, 0]);
+      expect(component.mcWeights()).toEqual([33.33333, 33.33333, 33.33334, 0]);
+    });
+
+    it('accepts three even shares of 33,33333 as 100 and sends them as they are', () => {
+      const { component } = render(
+        'MULTIPLE_CHOICE',
+        weightedItem([33.33333, 33.33333, 33.33333, 0]),
+      );
+
+      expect(component.mcPositiveWeightsSum()).toBe(99.99999);
+      expect(component.mcWeightsValid()).toBe(true);
+      expect(component.validationError() ?? '').not.toContain('suman');
+      expect(component.buildRequest().criterion).toMatchObject({
+        weights: [33.33333, 33.33333, 33.33333, 0],
+      });
+    });
+
+    it('accepts three shares of 33,33 (99,99) as 100, within the 0,05 tolerance', () => {
+      const { component } = render('MULTIPLE_CHOICE', weightedItem([33.33, 33.33, 33.33, 0]));
+
+      expect(component.mcWeightsValid()).toBe(true);
+      expect(component.validationError() ?? '').not.toContain('suman');
+    });
+
+    it('rejects correct weights that add up to 99,9', () => {
+      const { component } = render('MULTIPLE_CHOICE', weightedItem([33.3, 33.3, 33.3, 0]));
+
+      expect(component.mcWeightsValid()).toBe(false);
+      expect(component.validationError()).toContain('Las opciones correctas suman 99,9 %');
     });
 
     it('HU122: shows each weight with its unit and no fixed or automatic toggle', () => {
@@ -611,7 +657,7 @@ describe('TheoryItemFormComponent', () => {
 
       const weights = Array.from(el.querySelectorAll('.weight-input-wrapper'));
       expect(weights).toHaveLength(2);
-      expect(weights.map(weight => weight.textContent?.trim())).toEqual(['%', '%']);
+      expect(el.querySelectorAll('.weight-input-wrapper generic-select')).toHaveLength(2);
       expect(el.querySelector('.weight-lock')).toBeNull();
     });
   });

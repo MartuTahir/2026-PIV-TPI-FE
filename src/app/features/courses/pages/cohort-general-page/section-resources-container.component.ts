@@ -58,6 +58,10 @@ import {
 import { OpenAttemptCommand } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.models';
 import { isHiddenFromStudent } from '../../../roadmap/domain/node-visibility';
 import {
+  challengeIntroQueryParams,
+  isChallengeNode,
+} from '../../data-access/challenge-intro-route';
+import {
   availabilityNoticeOf,
   effectiveAvailabilityWindowOf,
 } from '../../../roadmap/data-access/roadmap/unit-content';
@@ -267,13 +271,7 @@ export class SectionResourcesContainerComponent {
 
   /** Challenge nodes of the unit, in order: the student's direct entry to each one. */
   readonly challengeNodes = computed<readonly Activity[]>(() =>
-    this.viewerActivities().filter(
-      node =>
-        (node.type === 'theoretical-challenge' ||
-          node.type === 'practical-challenge' ||
-          node.type === 'boss') &&
-        !!node.challengeId,
-    ),
+    this.viewerActivities().filter(isChallengeNode),
   );
 
   /** Completed roadmap nodes do not open a new attempt until the student chooses to repeat them. */
@@ -688,19 +686,7 @@ export class SectionResourcesContainerComponent {
       ['/courses', this.courseCohortId(), 'challenges', challengeId, 'intro'],
       {
         queryParams: {
-          nodeId: node.id,
-          nodeType: node.type,
-          sectionId,
-          livesPolicy: node.livesPolicy ?? null,
-          // The node's own settings override the challenge for this course/node only. Zero is a
-          // real override: it means no free attempts and the only attempt stakes a life.
-          nodeAllowedRetries: node.allowedRetries ?? null,
-          nodeTimeLimitMinutes: node.timeLimitMinutes ?? null,
-          nodeUsesAi: node.usesAi ?? null,
-          nodeAiRoles: node.aiRoles === undefined ? null : node.aiRoles.join(','),
-          nodeDifficulty: node.difficulty ?? null,
-          // The node's item rules, so the intro's entry question marks what it leaves out.
-          ...(node.allowedItemEffects ? { itemEffects: node.allowedItemEffects.join(',') } : {}),
+          ...challengeIntroQueryParams(node, sectionId),
           // This page, with its unit and its fragment: the attempt and the introduction return
           // here and not to the 3D world, which they were not opened from.
           returnUrl: this.returnUrlOf(sectionId),

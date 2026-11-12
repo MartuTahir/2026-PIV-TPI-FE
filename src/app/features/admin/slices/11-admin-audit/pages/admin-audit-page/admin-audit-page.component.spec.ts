@@ -214,6 +214,39 @@ describe('AdminAuditPageComponent', () => {
     );
   }
 
+  it('sortNotApplied_showsAnInformationalNotice_andClearsItAfterASuccessfulSort', async () => {
+    await createFixture({
+      value: { items: [entry], total: 1, nextOffset: null, sortApplied: false },
+    });
+
+    const notice = element().querySelector('generic-callout[tone="info"]');
+    expect(notice?.textContent).toContain(
+      spanishI18n().t('admin.backoffice.audit.page.sortUnavailable'),
+    );
+    expect(element().querySelector('app-admin-audit-table')).not.toBeNull();
+
+    resource.setValue({ items: [entry], total: 1, nextOffset: null, sortApplied: true });
+    fixture.detectChanges();
+    expect(element().querySelector('generic-callout[tone="info"]')).toBeNull();
+  });
+
+  it('sortAppliedMissing_doesNotShowAFallbackNotice', async () => {
+    await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+
+    expect(element().querySelector('generic-callout[tone="info"]')).toBeNull();
+  });
+
+  it('sortNotApplied_englishActive_showsTheTranslatedNotice', async () => {
+    await createFixture(
+      { value: { items: [entry], total: 1, nextOffset: null, sortApplied: false } },
+      provideEnglishI18n(),
+    );
+
+    expect(element().querySelector('generic-callout[tone="info"]')?.textContent).toContain(
+      englishI18n().t('admin.backoffice.audit.page.sortUnavailable'),
+    );
+  });
+
   it('init_firstLoad_queriesTheFirstPageOfTheLast7DaysTheBarShows', async () => {
     // GIVEN / WHEN
     await createFixture({ isLoading: true });
@@ -864,10 +897,10 @@ describe('AdminAuditPageComponent', () => {
     fixture.componentInstance.goToPage(2);
 
     // WHEN
-    fixture.componentInstance.setPageSize(25);
+    fixture.componentInstance.setPageSize(50);
 
-    // THEN: the old offset meant 10-row pages, so it starts over
-    expect(capturedQuery?.()?.pageSize).toBe(25);
+    // THEN: the old offset meant 20-row pages, so it starts over
+    expect(capturedQuery?.()?.pageSize).toBe(50);
     expect(capturedQuery?.()?.offset).toBe(0);
     expect(fixture.componentInstance.pageIndex()).toBe(0);
   });
@@ -1190,11 +1223,19 @@ describe('AdminAuditPageComponent', () => {
     expect(fixture.componentInstance.exportFormats()).toEqual(['json', 'csv']);
   });
 
+  it('setPageSize_typedSizeLikeThirtyFive_isAccepted', async () => {
+    await createFixture({ value: { items: [entry], total: 120, nextOffset: 10 } });
+
+    fixture.componentInstance.setPageSize(35);
+
+    expect(fixture.componentInstance.pageSize()).toBe(35);
+  });
+
   it('setPageSize_valueOutsideTheOptions_isIgnored', async () => {
     // GIVEN
     await createFixture({ value: { items: [entry], total: 120, nextOffset: 10 } });
 
-    // WHEN: the backend accepts up to 100, but the screen offers only its options
+    // WHEN: the backend accepts up to 100
     fixture.componentInstance.setPageSize(500);
 
     // THEN

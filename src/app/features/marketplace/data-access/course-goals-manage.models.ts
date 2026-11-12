@@ -66,6 +66,9 @@ export type GoalRewardItemRequest =
       customName: string;
       customDescription: string;
       configuration: GoalRewardItemConfiguration;
+      /** Icon the professor picked for the template copy; an offer copy keeps the offer's. */
+      iconShape?: number;
+      iconVariant?: string;
     };
 
 /**

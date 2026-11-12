@@ -163,6 +163,10 @@ describe('component add wire', () => {
     expect(body.draft).toEqual({
       compositionJson: '{}',
       paths: [COMPOSITION_PATH, 'src/Main.java'],
+      files: [
+        { path: COMPOSITION_PATH, content: '{}' },
+        { path: 'src/Main.java', content: 'x' },
+      ],
     });
     expect(body.expectedRefs).toEqual([{ ref: 'refs/heads/main', sha: MAIN }]);
   });
@@ -222,18 +226,88 @@ describe('component add wire', () => {
     expect(outcome).toEqual({
       kind: 'proposed',
       files: [{ path: COMPOSITION_PATH, content: '{"a":1}' }],
+      deletedPaths: [],
+      warnings: [],
     });
   });
 
-  it('never turns an empty or deleting proposal into a success', () => {
+  it('keeps the warnings of a proposal with the component each one is about, never the message', () => {
+    const outcome = toScaffoldOutcome({
+      status: 'PROPOSED',
+      proposedFiles: [{ path: 'web/package.json', content: '{}' }],
+      warnings: [
+        { code: 'COMPONENT_NOT_SELECTED', componentId: 'web', message: 'raw backend text' },
+        { code: 'SOMETHING_NEW' },
+      ],
+    });
+    expect(outcome).toEqual({
+      kind: 'proposed',
+      files: [{ path: 'web/package.json', content: '{}' }],
+      deletedPaths: [],
+      warnings: [
+        { code: 'COMPONENT_NOT_SELECTED', componentId: 'web' },
+        { code: 'SOMETHING_NEW', componentId: null },
+      ],
+    });
+  });
+
+  it('never turns an empty proposal into a success', () => {
     expect(toScaffoldOutcome({ status: 'PROPOSED', proposedFiles: [] }).kind).toBe('rejected');
     expect(
-      toScaffoldOutcome({
-        status: 'PROPOSED',
-        proposedFiles: [{ path: 'a', content: '' }],
-        proposedDeletedPaths: ['b'],
-      }).kind,
+      toScaffoldOutcome({ status: 'PROPOSED', proposedFiles: [], proposedDeletedPaths: ['b'] })
+        .kind,
     ).toBe('rejected');
+  });
+
+  it('carries the paths a proposal moves out of the draft next to the moved files', () => {
+    const outcome = toScaffoldOutcome({
+      status: 'PROPOSED',
+      proposedFiles: [
+        { path: 'components/api/src/Main.java', content: 'x' },
+        { path: COMPOSITION_PATH, content: '{}' },
+      ],
+      proposedDeletedPaths: ['src/Main.java', 'tests/hidden/T.java'],
+    });
+    expect(outcome).toEqual({
+      kind: 'proposed',
+      files: [
+        { path: 'components/api/src/Main.java', content: 'x' },
+        { path: COMPOSITION_PATH, content: '{}' },
+      ],
+      deletedPaths: ['src/Main.java', 'tests/hidden/T.java'],
+      warnings: [],
+    });
+  });
+
+  it('sends the draft contents so a moved file keeps its unsaved edits', () => {
+    const files = [
+      { path: 'src/Main.java', content: 'edited' },
+      { path: 'tests/hidden/T.java', content: 'private' },
+    ];
+    expect(toInitialPreviewRequest([], files).draft.files).toEqual(files);
+    expect(
+      toScaffoldPreviewRequest(
+        { technologyId: 'angular', function: 'FRONTEND', name: 'web', rootPath: 'components/web' },
+        [],
+        files,
+      ).draft.files,
+    ).toEqual(files);
+  });
+
+  it('keeps the move diagnostics as codes the screen explains', () => {
+    const outcome = toScaffoldOutcome({
+      status: 'REJECTED',
+      diagnostics: [
+        { code: 'ROOT_MOVE_UNSAVED_FILES', repairable: true },
+        { code: 'ROOT_PATH_CONFLICT', repairable: true },
+      ],
+    });
+    expect(outcome).toEqual({
+      kind: 'rejected',
+      diagnostics: [],
+      codes: ['ROOT_MOVE_UNSAVED_FILES', 'ROOT_PATH_CONFLICT'],
+      repairable: true,
+    });
   });
 
   it('splits rejections into field-level ones and others, and keeps the repairable flag', () => {
@@ -307,6 +381,10 @@ describe('component add wire', () => {
       draft: {
         compositionJson: '{"components":[]}',
         paths: ['Main.java', COMPOSITION_PATH],
+        files: [
+          { path: 'Main.java', content: 'class Main {}' },
+          { path: COMPOSITION_PATH, content: '{"components":[]}' },
+        ],
       },
     });
     expect('intent' in body).toBe(false);
@@ -314,7 +392,10 @@ describe('component add wire', () => {
 
   it('omits the composition document when the draft holds none', () => {
     const body = toInitialPreviewRequest([], [{ path: 'Main.java', content: '' }]);
-    expect(body.draft).toEqual({ paths: ['Main.java'] });
+    expect(body.draft).toEqual({
+      paths: ['Main.java'],
+      files: [{ path: 'Main.java', content: '' }],
+    });
   });
 
   it('reads an initial preview refusal as codes the screen explains, never as field errors', () => {

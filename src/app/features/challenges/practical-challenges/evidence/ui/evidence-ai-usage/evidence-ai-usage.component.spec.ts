@@ -1,0 +1,174 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
+import { EvidenceAiUsageComponent } from './evidence-ai-usage.component';
+
+/** The example of contract 09, as the backend sends it (snake_case). */
+const USAGE = {
+  attempt_id: '3f2c1d7e-0000-4000-8000-000000000001',
+  ai_policy: 'ASSISTED',
+  attempt_mode: 'PRACTICE',
+  messages_by_profile: { tutor: 0, ask: 14, agent: 0 },
+  steps: 14,
+  prompt_tokens: 11200,
+  completion_tokens: 2300,
+  asks_solution_ratio: 0.21,
+  interleaving: {
+    requests_followed_by_edit: 9,
+    requests_followed_by_run: 6,
+    requests_without_activity: 3,
+  },
+  re_asks: 2,
+  policy_denials: 1,
+  code_origin_breakdown: {
+    human_lines: 140,
+    agent_applied_lines: 0,
+    agent_applied_then_edited_lines: 0,
+    ai_pasted_lines: 12,
+    unknown_lines: 3,
+  },
+  final_code_ai_similarity: 0.18,
+  turns: [{ turn_id: 'turn-1', started_at: '2026-11-09T12:00:00Z', steps: 3, reason: 'end' }],
+};
+
+const TURN = {
+  turn_id: 'turn-1',
+  started_at: '2026-11-09T12:00:00Z',
+  finished_at: '2026-11-09T12:01:01Z',
+  reason: 'end',
+  prompt_tokens: 9000,
+  completion_tokens: 1200,
+  steps: [
+    {
+      step_id: 'step_7c9e',
+      at: '2026-11-09T12:00:04Z',
+      intent_label: 'asks_how_to',
+      tool_calls: [
+        {
+          tool_call_id: 'call_1',
+          tool_name: 'apply_patch',
+          path: 'src/Main.java',
+          allowed: true,
+          lines_added: 4,
+          lines_removed: 1,
+          classification: 'AGENT_APPLIED_THEN_EDITED',
+        },
+      ],
+    },
+  ],
+};
+
+describe('EvidenceAiUsageComponent', () => {
+  let fixture: ComponentFixture<EvidenceAiUsageComponent>;
+  let http: HttpTestingController;
+  const usageUrl = '/api/practical-challenge/assessment/attempts/a1/evidence/ai-usage';
+  const turnUrl = '/api/practical-challenge/assessment/attempts/a1/evidence/ai-turns/turn-1';
+
+  const settle = async (): Promise<void> => {
+    for (let round = 0; round < 3; round++) {
+      TestBed.tick();
+      await new Promise<void>(resolve => setTimeout(resolve, 0));
+    }
+    fixture.detectChanges();
+  };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+        provideSpanishI18n(),
+      ],
+    });
+    fixture = TestBed.createComponent(EvidenceAiUsageComponent);
+    http = TestBed.inject(HttpTestingController);
+    fixture.componentRef.setInput('attemptId', 'a1');
+  });
+  afterEach(() => {
+    try {
+      http.verify({ ignoreCancelled: true });
+    } finally {
+      fixture.destroy();
+      TestBed.resetTestingModule();
+    }
+  });
+
+  const answer = async (body: object): Promise<HTMLElement> => {
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne(usageUrl).flush(body);
+    await settle();
+    return fixture.nativeElement as HTMLElement;
+  };
+
+  it('renders the contract 09 example: policy, mode, counts and indicators', async () => {
+    const root = await answer(USAGE);
+
+    expect(root.querySelector('[data-testid="ai-policy"]')?.textContent).toContain('Asistido');
+    expect(root.querySelector('[data-testid="attempt-mode"]')?.textContent).toContain('Práctica');
+    const text = root.textContent ?? '';
+    expect(text).toContain('Consulta 14');
+    expect(text).toContain('Entrada 11200');
+    expect(text).toContain('21 %');
+    expect(text).toContain('18 %');
+    expect(text).toContain('rechazó 1 pedidos');
+  });
+
+  it('draws the code origin as a stacked bar with the lines of each origin', async () => {
+    const root = await answer(USAGE);
+
+    expect(root.querySelector('generic-progress')).not.toBeNull();
+    const legend = Array.from(root.querySelectorAll('.usage__legend li'), li => li.textContent);
+    expect(legend.length).toBe(5);
+    expect(legend[0]).toContain('140 líneas (90 %)');
+    expect(legend[3]).toContain('12 líneas (8 %)');
+  });
+
+  it('shows a policy it does not know as the backend sent it', async () => {
+    const root = await answer({ ...USAGE, ai_policy: 'FUTURE_POLICY' });
+
+    expect(root.querySelector('[data-testid="ai-policy"]')?.textContent).toContain('FUTURE_POLICY');
+  });
+
+  it('says there was no AI activity when everything is empty or null', async () => {
+    const root = await answer({
+      attempt_id: 'a1',
+      ai_policy: 'NONE',
+      messages_by_profile: null,
+      turns: [],
+    });
+
+    expect(root.textContent).toContain('Sin actividad de IA');
+    expect(root.querySelector('generic-progress')).toBeNull();
+  });
+
+  it('opens the reconstruction of a turn from the list', async () => {
+    const root = await answer(USAGE);
+
+    root.querySelector<HTMLElement>('.usage__turns generic-button')?.click();
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne(turnUrl).flush(TURN);
+    await settle();
+
+    const turn = root.querySelector('app-evidence-ai-turn');
+    expect(turn?.textContent).toContain('apply_patch');
+    expect(turn?.textContent).toContain('src/Main.java');
+    expect(turn?.textContent).toContain('Aplicado y luego editado');
+    expect(turn?.textContent).toContain('asks_how_to');
+  });
+
+  it('offers a retry when the read fails', async () => {
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne(usageUrl).flush({}, { status: 500, statusText: 'Server Error' });
+    await settle();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'No se pudo cargar el uso de IA',
+    );
+  });
+});

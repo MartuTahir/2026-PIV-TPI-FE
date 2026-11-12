@@ -227,8 +227,10 @@
   }
 
   @if (pendingRemoval(); as row) {
-    @if (row.kind === 'node') {
-      <!-- Only a node other nodes require gets here: one without dependents is removed at once. -->
+    @let dependents = row.kind === 'node' ? dependentsOf(row.node.id) : [];
+    @if (row.kind === 'node' && dependents.length > 0) {
+      <!-- Only a node other nodes or units require gets here: one without dependents that keeps its
+           material is removed at once. -->
       <generic-modal
         [open]="true"
         [title]="'courseMap.deleteDependentsTitle' | t: { name: titleOf(row) }"
@@ -238,11 +240,16 @@
       >
         <p class="remove-confirm-lead">{{ 'courseMap.deleteDependentsLead' | t }}</p>
         <ul class="remove-dependents">
-          @for (dependent of dependentsOf(row.node.id); track dependent.id) {
+          @for (dependent of dependents; track dependent.owner + ':' + dependent.id) {
             <li>{{ dependent.name }}</li>
           }
         </ul>
         <p class="remove-confirm-lead">{{ 'courseMap.deleteDependentsAnywayNote' | t }}</p>
+        @if (shouldDeleteAttachedResource(row)) {
+          <p class="remove-confirm-lead">
+            {{ 'roadmapNodes.removeNodeWithResourceConfirmLead' | t }}
+          </p>
+        }
         <div class="modal-actions" footer>
           <generic-button variant="ghost" (click)="cancelRemoval()">
             {{ 'courses.common.cancel' | t }}

@@ -4,7 +4,7 @@
   [class.is-presenting]="!!presentation()"
   [attr.aria-label]="'ranking.podium3d.stageLabel' | t"
 >
-  <h2 class="visually-hidden">{{ 'ranking.page.topThree.title' | t }}</h2>
+  <h2 class="visually-hidden">{{ 'ranking.podium3d.stageLabel' | t }}</h2>
 
   <!-- The scene mounts here; it is decoration: the DOM below carries every datum. -->
   <div class="podium3d-stage" aria-hidden="true" [attr.data-state]="sceneState()" #stage></div>
@@ -188,7 +188,9 @@
           [disabled]="!step.label"
           (click)="open(step)"
         >
-          <span class="podium3d-medal" aria-hidden="true">{{ emoji[step.tier] }}</span>
+          @if (step.position && emoji[step.position]) {
+            <span class="podium3d-medal" aria-hidden="true">{{ emoji[step.position] }}</span>
+          }
           <generic-badge [tone]="tone[step.tier]" size="sm">
             @if (step.position) {
               {{

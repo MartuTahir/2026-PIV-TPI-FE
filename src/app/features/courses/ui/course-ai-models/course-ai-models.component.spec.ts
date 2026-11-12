@@ -160,7 +160,7 @@ describe('CourseAiModelsComponent', () => {
 
     expect(summary('TUTOR')).toEqual(['GLOBAL', 'gpt-oss-120b', 'Groq A', false]);
     expect(summary('EVALUATOR')).toEqual(['COURSE', 'claude-haiku-5-5', 'anthropic', true]);
-    expect(summary('MODERATOR')).toEqual(['GLOBAL', 'Modelo de la plataforma', null, false]);
+    expect(summary('MODERATOR')).toEqual(['GLOBAL', 'Modelo de la organización', null, false]);
   });
 
   it('aTutorWithATeachersPersonalKeySaysSo', () => {

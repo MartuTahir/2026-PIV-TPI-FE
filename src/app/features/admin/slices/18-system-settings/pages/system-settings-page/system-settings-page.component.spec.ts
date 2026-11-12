@@ -60,6 +60,7 @@ import {
   TrustedDevicesSettingsService,
 } from '../../data-access/trusted-devices-settings.service';
 import { SystemSettingsPageComponent, saveErrorKey } from './system-settings-page.component';
+import { persistDefaultViewMode } from '../../../../../../core/utils/persisted-view-mode.util';
 
 /** A collapsible group by its key. */
 const groupKey = (group: HTMLElement): string | null => group.dataset['settingsGroup'] ?? null;
@@ -113,6 +114,7 @@ describe('SystemSettingsPageComponent', () => {
   let canManageSystemSettings: ReturnType<typeof signal<boolean>>;
   let canManageOrganizationGit: ReturnType<typeof signal<boolean>>;
   let canManageParameters: ReturnType<typeof signal<boolean>>;
+  let canExportOrganizationSummary: ReturnType<typeof signal<boolean>>;
   let organizationScope: ReturnType<typeof signal<string>>;
 
   /** The organization Git installation and its flow. */
@@ -173,6 +175,7 @@ describe('SystemSettingsPageComponent', () => {
     canManageSystemSettings = signal(true);
     canManageOrganizationGit = signal(true);
     canManageParameters = signal(true);
+    canExportOrganizationSummary = signal(false);
     organizationScope = signal('tpi:o:org-a:u:ana:');
     organizationGitStored = signal<OrganizationGitIntegration | undefined>(organizationGit);
     organizationGitError = signal<unknown>(null);
@@ -187,6 +190,7 @@ describe('SystemSettingsPageComponent', () => {
     organizationSlug = signal<string | null>('org-a');
     sessionOrganizationId = signal<string | null>(ORG_A);
     queryParams = new Subject<ParamMap>();
+    persistDefaultViewMode('cards');
     // The platform has no default institution; these specs start from an organization with one.
     settings = createSystemSettingsStub({ institutionalDomains: ['institucion.edu'] });
     toast = { success: vi.fn(), warning: vi.fn(), error: vi.fn() };
@@ -221,6 +225,7 @@ describe('SystemSettingsPageComponent', () => {
               if (capability === 'manageParameters') return canManageParameters();
               if (capability === 'manageSystemSettings') return canManageSystemSettings();
               if (capability === 'manageOrganizationGit') return canManageOrganizationGit();
+              if (capability === 'exportOrganizationSummary') return canExportOrganizationSummary();
               return true;
             },
           },
@@ -350,7 +355,7 @@ describe('SystemSettingsPageComponent', () => {
       'trustedDevices',
       'region',
     ]);
-    expect(ids('.groups-wide > fieldset')).toEqual(['formats', 'reports']);
+    expect(ids('.groups-wide > fieldset')).toEqual(['formats', 'reports', 'viewMode']);
     expect(element.querySelector('.summary .preview-brand-name')?.textContent).toContain(
       'Plataforma',
     );
@@ -494,6 +499,7 @@ describe('SystemSettingsPageComponent', () => {
       'dd/MM/yyyy HH:mm',
       '24h',
       'es-AR',
+      'cards',
     ]);
     expect(domainBadges().map(b => b.textContent?.trim())).toContain('institucion.edu');
     expect(domainInput().placeholder).toBe('ej. frc.utn.edu.ar, gmail.com');
@@ -1646,7 +1652,7 @@ describe('SystemSettingsPageComponent', () => {
 
       expect(element.querySelector('input[role="switch"]')).toBeNull();
       expect(group().textContent).toContain('No se pudo cargar esta opción.');
-      expect(selects().length).toBe(5);
+      expect(selects().length).toBe(6);
       expect(preview()).toContain('Vinculación de repositorios — ');
 
       button('Reintentar').click();
@@ -1942,8 +1948,8 @@ describe('SystemSettingsPageComponent', () => {
       expect(group().textContent).toContain(
         'No se pudo cargar el máximo de dispositivos de confianza.',
       );
-      // Language, time zone, date format, number locale and time cycle: all still there.
-      expect(selects().length).toBe(5);
+      // Language, time zone, date format, number locale, time cycle and view mode: all still there.
+      expect(selects().length).toBe(6);
       expect(summary()).toMatch(/Dispositivos de confianza\s*—/);
 
       button('Reintentar').click();
@@ -1971,6 +1977,7 @@ describe('SystemSettingsPageComponent', () => {
         'Ayuda: Idioma y región',
         'Ayuda: Formatos',
         'Ayuda: Período de los reportes',
+        'Ayuda: Modo de visualización',
       ]);
     });
 
@@ -1991,6 +1998,7 @@ describe('SystemSettingsPageComponent', () => {
         'region',
         'formats',
         'reports',
+        'viewMode',
       ]);
 
       for (const group of groups) {
@@ -2023,6 +2031,7 @@ describe('SystemSettingsPageComponent', () => {
       'region',
       'formats',
       'reports',
+      'viewMode',
     ];
     const toggle = (key: string): HTMLButtonElement =>
       element.querySelector<HTMLButtonElement>(
@@ -2038,7 +2047,13 @@ describe('SystemSettingsPageComponent', () => {
       const expanded = keys.map(key => toggle(key).getAttribute('aria-expanded'));
 
       // THEN
-      expect(expanded).toEqual(['true', 'false', 'false', 'false', 'false', 'false']);
+      expect(expanded).toEqual(['true', 'false', 'false', 'false', 'false', 'false', 'false']);
+    });
+
+    it('tells the default view mode under its closed title', () => {
+      // THEN
+      expect(summaryOf('viewMode')).toBe('Tarjetas');
+      expect(toggle('viewMode').getAttribute('aria-expanded')).toBe('false');
     });
 
     it('tells the GitHub installation and the repository linking under their closed titles', () => {
@@ -2221,6 +2236,7 @@ describe('SystemSettingsPageComponent', () => {
       expect(preview()).toContain('25/10/2026 14:45');
       expect(preview()).toContain('1.234.567,89');
       expect(preview()).toContain('30 días (entre 7 y 180)');
+      expect(preview()).toContain('Tarjetas');
     });
 
     it('follows the draft as the admin changes it', () => {
@@ -2258,6 +2274,35 @@ describe('SystemSettingsPageComponent', () => {
       expect(summary.contains(button('Guardar cambios'))).toBe(true);
       expect(confirmation()).not.toBeNull();
       expect(summary.contains(confirmation())).toBe(false);
+    });
+  });
+
+  describe('default view mode setting', () => {
+    it('marks the form dirty when view mode changes and saves the new preference', async () => {
+      expect(selects()[5].value).toBe('cards');
+      expect(element.textContent).toContain('No hay cambios sin guardar.');
+
+      choose(selects()[5], 'list');
+      fixture.detectChanges();
+
+      expect(element.textContent).toContain('Sin guardar: Modo de visualización predeterminado.');
+      expect(button('Guardar cambios').disabled).toBe(false);
+
+      await submit();
+
+      expect(toast.success).toHaveBeenCalled();
+      expect(element.textContent).toContain('Guardado a las');
+    });
+
+    it('discards view mode changes back to current default mode', () => {
+      choose(selects()[5], 'list');
+      fixture.detectChanges();
+      expect(selects()[5].value).toBe('list');
+
+      discardChanges();
+
+      expect(selects()[5].value).toBe('cards');
+      expect(element.textContent).toContain('No hay cambios sin guardar.');
     });
   });
 
@@ -2686,6 +2731,32 @@ describe('SystemSettingsPageComponent', () => {
       fixture.detectChanges();
 
       expect(component.draft().language).toBe('en');
+    });
+  });
+
+  describe('period report of the organization', () => {
+    const section = (): HTMLElement | null =>
+      element.querySelector('app-organization-period-report-section');
+
+    it('does not offer the report without the organization report capability', () => {
+      expect(section()).toBeNull();
+    });
+
+    it('offers the report with the organization report capability', () => {
+      canExportOrganizationSummary.set(true);
+      fixture.detectChanges();
+
+      expect(section()).not.toBeNull();
+      expect(section()?.textContent).toContain('Informe del período de la organización');
+    });
+
+    it('takes the report away when the capability is lost', () => {
+      canExportOrganizationSummary.set(true);
+      fixture.detectChanges();
+      canExportOrganizationSummary.set(false);
+      fixture.detectChanges();
+
+      expect(section()).toBeNull();
     });
   });
 });

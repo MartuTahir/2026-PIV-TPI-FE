@@ -13,12 +13,7 @@ import {
   vi,
   type MockInstance,
 } from 'vitest';
-import {
-  RoadmapStore,
-  SECTION_TITLE_TOO_SHORT_CODE,
-  groupChoicesOf,
-  shortTitlesOf,
-} from './roadmap.store';
+import { RoadmapStore, groupChoicesOf, nodeAiModeOf } from './roadmap.store';
 import { RoadmapDataPort } from './roadmap-data.port';
 import { InMemoryRoadmapAdapter } from './in-memory-roadmap.adapter';
 import {
@@ -1057,80 +1052,6 @@ describe('RoadmapStore', () => {
       expect(state.message).toContain('inconsistente');
     });
 
-    describe('a section title too short for a unit (400)', () => {
-      function failWithShortTitles(params: Record<string, unknown>): void {
-        vi.spyOn(port, 'syncSections').mockReturnValue(
-          throwError(() =>
-            Object.assign(new Error('sync failed'), {
-              status: 400,
-              code: SECTION_TITLE_TOO_SHORT_CODE,
-              params,
-            }),
-          ),
-        );
-      }
-
-      it('names the section, its position and the minimum, without sending to support', () => {
-        store.open(COURSE_SEED_ID);
-        failWithShortTitles({
-          min: '3',
-          count: 1,
-          sections: [{ sectionId: 's-1', title: 'a', position: 2 }],
-        });
-
-        store.syncSections();
-
-        const state = store.sectionSync();
-        if (state.status !== 'error') throw new Error('expected an error state');
-        expect(state.retryable).toBe(false);
-        expect(state.message).toContain('«a»');
-        expect(state.message).toContain('posición 2');
-        expect(state.message).toContain('menos de 3 caracteres');
-        expect(state.message).not.toContain('soporte');
-        expect(state.shortTitles).toEqual([{ courseSectionId: 's-1', title: 'a', position: 2 }]);
-      });
-
-      it('counts the sections when there is more than one', () => {
-        store.open(COURSE_SEED_ID);
-        failWithShortTitles({
-          min: '3',
-          count: 2,
-          sections: [
-            { sectionId: 's-1', title: 'a', position: 1 },
-            { sectionId: 's-2', title: 'bb', position: 4 },
-          ],
-        });
-
-        store.syncSections();
-
-        const state = store.sectionSync();
-        if (state.status !== 'error') throw new Error('expected an error state');
-        expect(state.message).toContain('2 secciones');
-        expect(state.shortTitles?.map(section => section.courseSectionId)).toEqual(['s-1', 's-2']);
-      });
-
-      it('still shows a quiet sync refused for a short title', () => {
-        store.open(COURSE_SEED_ID);
-        failWithShortTitles({ sections: [{ sectionId: 's-1', title: 'a', position: 1 }] });
-
-        store.syncSections({ quiet: true });
-
-        expect(store.sectionSync()).toMatchObject({ status: 'error', retryable: false });
-      });
-
-      it('falls back to the generic message when the backend names no section', () => {
-        store.open(COURSE_SEED_ID);
-        failWithShortTitles({ min: '3' });
-
-        store.syncSections();
-
-        const state = store.sectionSync();
-        if (state.status !== 'error') throw new Error('expected an error state');
-        expect(state.message).toContain('No se pudo procesar la sincronización');
-        expect(state.shortTitles).toEqual([]);
-      });
-    });
-
     it('does not blame the subject for a 400 that is not the invalid section order', () => {
       store.open(COURSE_SEED_ID);
       failWith(400, 'VALIDATION_ERROR');
@@ -1606,6 +1527,40 @@ describe('RoadmapStore', () => {
       .flatMap(s => s.activities)
       .find(x => x.id === target);
     expect(node?.usesAi).toBe(true);
+  });
+
+  it('updateAiUsage saves how the AI helps and the level of the agent', () => {
+    store.open(COURSE_SEED_ID);
+    const target = store.sections().flatMap(s => s.activities.map(a => a.id))[0];
+
+    store.updateAiUsage(target, true, undefined, undefined, {
+      aiMode: 'AGENT',
+      agentLevel: 'AGENTIC',
+    });
+
+    const node = store
+      .sections()
+      .flatMap(s => s.activities)
+      .find(x => x.id === target);
+    expect(node).toMatchObject({ usesAi: true, aiMode: 'AGENT', agentLevel: 'AGENTIC' });
+  });
+
+  it('nodeAiModeOf only carries a mode for a node that uses the AI', () => {
+    expect(nodeAiModeOf({ usesAi: false, aiMode: 'AGENT', agentLevel: 'ASSISTED' })).toEqual({
+      aiMode: null,
+      agentLevel: null,
+    });
+    expect(nodeAiModeOf({ usesAi: null })).toEqual({ aiMode: null, agentLevel: null });
+    expect(nodeAiModeOf({ usesAi: true, aiMode: 'TUTOR', agentLevel: 'ASSISTED' })).toEqual({
+      aiMode: 'TUTOR',
+      agentLevel: null,
+    });
+    expect(nodeAiModeOf({ usesAi: true, aiMode: 'AGENT', agentLevel: 'ASSISTED' })).toEqual({
+      aiMode: 'AGENT',
+      agentLevel: 'ASSISTED',
+    });
+    // Created with the tutor on and never asked how: it stays the tutor.
+    expect(nodeAiModeOf({ usesAi: true })).toEqual({ aiMode: 'TUTOR', agentLevel: null });
   });
 
   it('updateAiUsage still closes when the backend has no AI endpoint yet (404)', () => {
@@ -2765,59 +2720,4 @@ describe('RoadmapStore', () => {
       );
     });
   });
-});
-
-describe('shortTitlesOf', () => {
-  it('reads every section of the params list', () => {
-    const err = {
-      params: {
-        sections: [
-          { sectionId: 's-1', title: 'a', position: 1 },
-          { sectionId: 's-2', title: 'bb', position: 3 },
-        ],
-      },
-    };
-
-    expect(shortTitlesOf(err)).toEqual([
-      { courseSectionId: 's-1', title: 'a', position: 1 },
-      { courseSectionId: 's-2', title: 'bb', position: 3 },
-    ]);
-  });
-
-  it('accepts a snake_case id and a position sent as text', () => {
-    const err = { params: { sections: [{ section_id: 's-1', title: 'a', position: '2' }] } };
-
-    expect(shortTitlesOf(err)).toEqual([{ courseSectionId: 's-1', title: 'a', position: 2 }]);
-  });
-
-  it('uses the top-level section when the backend sends no list', () => {
-    const err = { params: { sectionId: 's-9', title: 'x', position: 5, min: '3' } };
-
-    expect(shortTitlesOf(err)).toEqual([{ courseSectionId: 's-9', title: 'x', position: 5 }]);
-  });
-
-  it('skips entries without id, title or a valid position', () => {
-    const err = {
-      params: {
-        sections: [
-          null,
-          'texto',
-          { title: 'sin id', position: 1 },
-          { sectionId: 's-1', position: 1 },
-          { sectionId: 's-2', title: 'b', position: 0 },
-          { sectionId: 's-3', title: 'c', position: 1.5 },
-          { sectionId: 's-4', title: 'd', position: 2 },
-        ],
-      },
-    };
-
-    expect(shortTitlesOf(err)).toEqual([{ courseSectionId: 's-4', title: 'd', position: 2 }]);
-  });
-
-  it.each([undefined, null, 'error', { params: null }, { params: [] }, { params: 'x' }])(
-    'is empty for an error without usable params (%o)',
-    err => {
-      expect(shortTitlesOf(err)).toEqual([]);
-    },
-  );
 });

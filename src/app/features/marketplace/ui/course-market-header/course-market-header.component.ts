@@ -208,7 +208,10 @@ export class CourseMarketHeaderComponent {
     return this.regionalFormat.number(amount);
   }
   protected currentSection(): CourseMarketSection['path'] {
-    const path = this.currentUrl().split('?')[0].split('/')[4] ?? '';
+    // The segment after `market`, so it holds with or without the organization prefix (`/o/:org`).
+    const segments = this.currentUrl().split(/[?#]/)[0].split('/');
+    const market = segments.indexOf('market');
+    const path = market >= 0 ? (segments[market + 1] ?? '') : '';
     if (path === 'offers') return 'catalog';
     return this.sections.find(section => section.path === path)?.path ?? '';
   }

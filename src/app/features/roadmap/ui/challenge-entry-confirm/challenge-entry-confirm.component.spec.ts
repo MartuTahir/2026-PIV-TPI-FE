@@ -179,4 +179,61 @@ describe('ChallengeEntryConfirmComponent', () => {
     expect(dialog()?.querySelectorAll('ul.items')).toHaveLength(1);
     expect(dialog()?.querySelector('generic-badge')).toBeNull();
   });
+
+  describe('items equipped in another row (issue #2436)', () => {
+    function renderOtherRow(
+      items: readonly EntryItem[],
+      otherRow: readonly EntryItem[],
+      row: 'PRACTICAL' | 'THEORETICAL' | null = 'THEORETICAL',
+    ): void {
+      fixture.componentRef.setInput('otherRow', otherRow);
+      fixture.componentRef.setInput('row', row);
+      render(items);
+    }
+
+    it('says why the student enters without items and the row to move them to', () => {
+      renderOtherRow([], [shield]);
+
+      expect(text()).toContain('Tus ítems equipados están en otra fila de la mochila');
+      expect(text()).toContain('Escudo');
+      expect(text()).toContain('En otra fila');
+      expect(text()).toContain('movelo a la fila Teóricos en tu inventario');
+      expect(text()).not.toContain('No tenés ítems equipados que sirvan');
+      // The row note says what to do, so the generic hint to equip items is not repeated.
+      expect(text()).not.toContain('Si querés usar ítems');
+    });
+
+    it('lists them apart when other items do go in', () => {
+      renderOtherRow([booster], [shield], 'PRACTICAL');
+
+      expect(text()).toContain('¿Entrás con estos ítems?');
+      expect(dialog()?.querySelectorAll('ul.items')).toHaveLength(2);
+      expect(text()).toContain('movelo a la fila Prácticos');
+    });
+
+    it('opens the inventory on the row of the challenge, so an item equipped there goes in', () => {
+      renderOtherRow([], [shield]);
+
+      const link = dialog()?.querySelector<HTMLAnchorElement>('app-inventory-link a');
+      expect(link?.getAttribute('href')).toContain('row=THEORETICAL');
+    });
+
+    it('does not offer to move items when the challenge takes none', () => {
+      fixture.componentRef.setInput('otherRow', [shield]);
+      fixture.componentRef.setInput('row', 'THEORETICAL');
+      render([], [], false);
+
+      expect(text()).not.toContain('En otra fila');
+      expect(text()).not.toContain('movelo a la fila');
+    });
+
+    it('keeps the usual message when the row of the challenge is not known', () => {
+      renderOtherRow([], [shield], null);
+
+      expect(text()).toContain('No tenés ítems equipados que sirvan en este desafío');
+      expect(text()).not.toContain('En otra fila');
+      const link = dialog()?.querySelector<HTMLAnchorElement>('app-inventory-link a');
+      expect(link?.getAttribute('href')).not.toContain('row=');
+    });
+  });
 });

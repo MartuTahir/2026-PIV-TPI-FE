@@ -87,6 +87,8 @@ export interface ScaffoldPreviewWire {
   readonly proposedFiles?: readonly { readonly path: string; readonly content: string }[];
   readonly proposedDeletedPaths?: readonly string[];
   readonly diagnostics?: readonly ScaffoldDiagnosticWire[];
+  /** What the author should know about a proposal; never blocks it. */
+  readonly warnings?: readonly CompositionWarningWire[] | null;
 }
 
 /** Body of the scaffold preview, in the shape the interceptor serializes to the wire. */
@@ -102,6 +104,8 @@ export interface ScaffoldPreviewRequest {
     readonly compositionJson?: string;
     readonly evaluationJson?: string;
     readonly paths: readonly string[];
+    /** Current content of every draft file, public and private, so a moved file keeps its edits. */
+    readonly files: readonly { readonly path: string; readonly content: string }[];
   };
   /** Web stack of the new component (`stack_id` on the wire); absent when none was chosen. */
   readonly stackId?: string;
@@ -115,6 +119,8 @@ export interface InitialPreviewRequest {
   readonly draft: {
     readonly compositionJson?: string;
     readonly paths: readonly string[];
+    /** Current content of every draft file, public and private. */
+    readonly files: readonly { readonly path: string; readonly content: string }[];
   };
 }
 
@@ -253,6 +259,7 @@ export function toScaffoldPreviewRequest(
       ...(compositionJson !== undefined ? { compositionJson } : {}),
       ...(evaluationJson !== undefined ? { evaluationJson } : {}),
       paths: draftFiles.map(file => file.path),
+      files: toDraftFiles(draftFiles),
     },
     ...(intent.stackId ? { stackId: intent.stackId } : {}),
     ...(intent.includeExamples ? { includeExamples: true } : {}),
@@ -276,8 +283,15 @@ export function toInitialPreviewRequest(
     draft: {
       ...(compositionJson !== undefined ? { compositionJson } : {}),
       paths: draftFiles.map(file => file.path),
+      files: toDraftFiles(draftFiles),
     },
   };
+}
+
+function toDraftFiles(
+  draftFiles: readonly { readonly path: string; readonly content: string }[],
+): { path: string; content: string }[] {
+  return draftFiles.map(file => ({ path: file.path, content: file.content }));
 }
 
 const FIELD_OF: Readonly<Record<string, ComponentAddField>> = {
@@ -291,7 +305,17 @@ const FIELD_OF: Readonly<Record<string, ComponentAddField>> = {
 
 /** What the screen does with a scaffold answer. */
 export type ScaffoldOutcome =
-  | { readonly kind: 'proposed'; readonly files: readonly { path: string; content: string }[] }
+  | {
+      readonly kind: 'proposed';
+      readonly files: readonly { path: string; content: string }[];
+      /**
+       * Repository paths the proposal removes (the root project moved to its own folder); the
+       * moved files travel in {@link files}. Empty when the proposal only adds.
+       */
+      readonly deletedPaths: readonly string[];
+      /** Warnings of the proposal by code and component; the backend message is not kept. */
+      readonly warnings: readonly { readonly code: string; readonly componentId: string | null }[];
+    }
   | {
       readonly kind: 'rejected';
       /** Field-level rejections the dialog can show next to its inputs. */
@@ -324,15 +348,23 @@ export function toCompositionWarnings(
 }
 
 /**
- * Reads a scaffold answer. A proposal that deletes anything, or that has no file, is refused: the
- * preview must only add, and an empty proposal would be a fake success.
+ * Reads a scaffold answer. A proposal that has no file is refused: an empty proposal would be a
+ * fake success. A proposal may also remove paths (the root project moved to its own folder).
  * @param wire the answer of the preview
  * @returns a proposal to merge into the draft, or the rejections
  */
 export function toScaffoldOutcome(wire: ScaffoldPreviewWire): ScaffoldOutcome {
   const files = wire.proposedFiles ?? [];
-  if (wire.status === 'PROPOSED' && files.length > 0 && !(wire.proposedDeletedPaths ?? []).length) {
-    return { kind: 'proposed', files: files.map(file => ({ ...file })) };
+  if (wire.status === 'PROPOSED' && files.length > 0) {
+    return {
+      kind: 'proposed',
+      files: files.map(file => ({ ...file })),
+      deletedPaths: [...(wire.proposedDeletedPaths ?? [])],
+      warnings: (wire.warnings ?? []).map(warning => ({
+        code: warning.code,
+        componentId: warning.componentId ?? null,
+      })),
+    };
   }
   const diagnostics = wire.diagnostics ?? [];
   const fieldLevel = diagnostics.flatMap((item): ComponentAddDiagnostic[] => {

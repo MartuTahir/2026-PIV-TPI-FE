@@ -1,8 +1,24 @@
 import { describe, expect, it } from 'vitest';
 
-import { displayUrl, hostOf, platformHostOf } from './llm-provider-presets';
+import {
+  displayUrl,
+  hostOf,
+  OPENAI_COMPATIBLE_PRESETS,
+  platformHostOf,
+} from './llm-provider-presets';
 
 describe('llm-provider-presets', () => {
+  describe('OPENAI_COMPATIBLE_PRESETS', () => {
+    it('offersOpenCodeGoWithItsSessionHeaderBeforeCustom', () => {
+      const keys = OPENAI_COMPATIBLE_PRESETS.map(preset => preset.key);
+      const opencode = OPENAI_COMPATIBLE_PRESETS.find(preset => preset.key === 'opencode');
+
+      expect(opencode?.baseUrl).toBe('https://opencode.ai/inference/go/openai/v1');
+      expect(opencode?.sessionHeader).toBe('x-opencode-session');
+      expect(keys.indexOf('opencode')).toBeLessThan(keys.indexOf('custom'));
+    });
+  });
+
   describe('hostOf', () => {
     it.each([
       ['https://api.groq.com/openai/v1', 'api.groq.com'],

@@ -176,7 +176,9 @@ describe('toRankingView — student view', () => {
         SELF,
       ) as StudentRankingView;
 
-      const rows = [...view.top3, ...view.bottom3, view.cutoffs!.p90, view.cutoffs!.p10];
+      const rows = [...view.top3, ...view.bottom3, view.cutoffs!.p90, view.cutoffs!.p10].filter(
+        r => r !== null,
+      );
       expect(rows.every(r => !('name' in r) && !('studentId' in r))).toBe(true);
       expect(JSON.stringify(rows)).not.toMatch(/Mateo|Delgado|12345|mateo\.png/);
     });
@@ -249,6 +251,11 @@ describe('toRankingView — student view', () => {
       xpTotal: 990,
       avgScore: null,
     });
+    const withoutCandidate = toRankingView(
+      studentView({ cutoffs: { p90: null, p10: row(10, { zone: 'p10' }) } }),
+      SELF,
+    ) as StudentRankingView;
+    expect(withoutCandidate.cutoffs?.p90).toBeNull();
     expect((toRankingView(studentView(), SELF) as StudentRankingView).cutoffs).toBeNull();
   });
 
@@ -425,11 +432,11 @@ describe('toRankingView — staff view', () => {
 });
 
 describe('mapped rows against the ranking rules', () => {
-  it('a P90 row with all mandatory passed stays a promotion candidate while lost lives are unavailable', () => {
+  it('does not certify a P90 candidate while historical lost lives are unavailable', () => {
     const top = row(1, { zone: 'p90' });
     const view = toRankingView(studentView({ list: [top, own(2)] }), SELF) as StudentRankingView;
 
-    expect(isCandidatePromotion(view.list[0])).toBe(true);
+    expect(isCandidatePromotion(view.list[0])).toBe(false);
   });
 
   it('a P10 row with pending mandatory challenges is at risk', () => {
