@@ -1053,7 +1053,9 @@ describe('ChallengeAuthoringService', () => {
       it('reports the retry wait while it lasts and clears it when the save ends', async () => {
         const service = TestBed.inject(ChallengeAuthoringService);
         service.select('challenge-1');
-        vi.spyOn(httpStub, 'post').mockReturnValueOnce(unavailable()).mockReturnValueOnce(of(saved));
+        vi.spyOn(httpStub, 'post')
+          .mockReturnValueOnce(unavailable())
+          .mockReturnValueOnce(of(saved));
         expect(service.saveRetrying()).toBe(false);
         const result = firstValueFrom(service.syncTemplate([{ path: 'a', content: 'b' }], [], 'S'));
         await vi.advanceTimersByTimeAsync(500);
@@ -1104,7 +1106,9 @@ describe('ChallengeAuthoringService', () => {
           const exhaustedId = operationIds(post)[0];
           post.mockReset();
           post.mockReturnValue(of(saved));
-          await firstValueFrom(service.syncTemplate([{ path: 'a', content: 'changed' }], [], 'Save'));
+          await firstValueFrom(
+            service.syncTemplate([{ path: 'a', content: 'changed' }], [], 'Save'),
+          );
           expect(operationIds(post)[0]).not.toBe(exhaustedId);
         });
 

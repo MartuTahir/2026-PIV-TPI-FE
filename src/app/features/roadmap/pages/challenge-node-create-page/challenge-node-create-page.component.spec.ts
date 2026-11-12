@@ -112,7 +112,7 @@ type AddActivityAt = (
 ) => void;
 
 class RoadmapStoreStub {
-  readonly roadmapStatus = signal<'ready' | 'loading'>('ready');
+  readonly roadmapStatus = signal<'ready' | 'loading' | 'error'>('ready');
   readonly sections = signal<{ id: string; name: string; activities: Activity[] }[]>([
     { id: UNIT_ID, name: 'Unidad 1', activities: [] },
   ]);
@@ -1031,6 +1031,12 @@ describe('ChallengeNodeCreatePageComponent — change challenge', () => {
 });
 
 describe('ChallengeNodeCreatePageComponent — route context and authoring permission', () => {
+  it('opens the primary roadmap on entry so a reused store cannot leave stale node data', async () => {
+    await createPage();
+
+    expect(store.open).toHaveBeenCalledWith(COHORT_ID, null);
+  });
+
   it('offers only existing challenges without authoring permission', async () => {
     await createPage({ canAuthor: false });
     expect(page.source()).toBe('existing');
@@ -1380,6 +1386,9 @@ describe('ChallengeNodeCreatePageComponent', () => {
   });
 
   it('creates the challenge, then its node linked and not startable, then goes back to the course', async () => {
+    expect(page.hasWindow()).toBe(true);
+    expect(page.availableFrom()).toBe(page.openedAt());
+    expect(page.availableUntil() > page.availableFrom()).toBe(true);
     fillTheoretical();
     reachReview();
 
@@ -1410,9 +1419,9 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(dto.allowedRetries).toBeUndefined();
     expect(dto.timeLimitMinutes).toBeUndefined();
     expect(dto.allowedItemEffects).toBeUndefined();
-    // Without the dates switch on, the node is open from its creation: no window is sent.
-    expect(dto.availableFrom).toBeUndefined();
-    expect(dto.availableUntil).toBeUndefined();
+    // New challenge nodes share the editor's seven-day availability window by default.
+    expect(dto.availableFrom).toBeTruthy();
+    expect(dto.availableUntil).toBeTruthy();
     // The node is born not startable in the create itself: nothing turns it off afterwards.
     expect(store.updateAvailability).not.toHaveBeenCalled();
     // A theoretical challenge has its content in «Contenido»: no other editor opens. The course
@@ -1428,6 +1437,19 @@ describe('ChallengeNodeCreatePageComponent', () => {
         },
       },
     });
+  });
+
+  it('omits the availability window when the teacher turns it off', async () => {
+    fillTheoretical();
+    page.hasWindow.set(false);
+    reachReview();
+
+    page.submit();
+    await settle();
+
+    const [, dto] = store.addActivityAfterPrevious.mock.calls[0];
+    expect(dto.availableFrom).toBeUndefined();
+    expect(dto.availableUntil).toBeUndefined();
   });
 
   it('retries only the node when it failed, never creating the challenge twice', async () => {
@@ -1571,6 +1593,12 @@ describe('ChallengeNodeCreatePageComponent', () => {
     const [, dto, , , , rule] = store.addActivityAt.mock.calls[0];
     expect(dto).toMatchObject({ type: 'boss', timeLimitMinutes: 45 });
     expect(rule?.operands).toEqual([{ elementId: 'unit-b', elementType: 'SECTION' }]);
+  });
+
+  it('does not claim the unit is missing when the roadmap failed to load', () => {
+    store.roadmapStatus.set('error');
+
+    expect(page.unitMissing()).toBe(false);
   });
 
   it('holds an exam without time per attempt, and offers it only for a new challenge', () => {
@@ -1795,7 +1823,9 @@ describe('ChallengeNodeCreatePageComponent', () => {
     const labels = (): string[] => page.reviewNode().map(item => item.label);
 
     expect(labels()).toContain('Se desbloquea');
-    // Without dates it says it is always open; with them, from and until on their own.
+    // New challenge nodes start with the editor's seven-day window; it can be disabled explicitly.
+    expect(labels()).toEqual(expect.arrayContaining(['Desde', 'Hasta']));
+    page.hasWindow.set(false);
     expect(labels()).toContain('Disponible');
     page.hasWindow.set(true);
     expect(labels()).toEqual(expect.arrayContaining(['Desde', 'Hasta']));
@@ -1844,7 +1874,8 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.courseStepValid()).toBe(false);
   });
 
-  it('checks the dates only while they are switched on', () => {
+  it('checks the dates only while the availability window is on', () => {
+    page.hasWindow.set(false);
     page.availableFrom.set('2000-01-01T00:00');
 
     expect(page.courseStepValid()).toBe(true);
@@ -3522,5 +3553,40 @@ describe('ChallengeNodeCreatePageComponent — technology summary', () => {
       expect(rows()[index]).toContain(component.technology);
     });
     expect(page.technologySummaryState()).toBe('ready');
+  });
+});
+
+describe('ChallengeNodeCreatePageComponent first step (issue #2284)', () => {
+  beforeEach(async () => {
+    await createPage({ realTemplate: true });
+  });
+
+  afterEach(() => {
+    TestBed.inject(HttpTestingController)
+      .match(() => true)
+      .filter(request => !request.cancelled)
+      .forEach(request => request.flush({}));
+  });
+
+  const card = (): Element | null =>
+    (fixture.nativeElement as HTMLElement).querySelector('.cn-step app-challenge-definition-card');
+
+  it('asks for a new challenge, its difficulty included, on «Desafío»', () => {
+    expect(page.step()).toBe('challenge');
+    expect(page.source()).toBe('new');
+    expect(card()).not.toBeNull();
+  });
+
+  it('sends the difficulty picked on «Desafío» in the challenge it creates', () => {
+    page.form.difficulty.set('ADVANCED');
+
+    expect(page.form.createRequest(false).difficulty).toBe('ADVANCED');
+  });
+
+  it('leaves the card out when the node takes an existing challenge', () => {
+    page.setSource('existing');
+    fixture.detectChanges();
+
+    expect(card()).toBeNull();
   });
 });

@@ -912,6 +912,26 @@ describe('PermissionsService · resource-level rules', () => {
     expect(permissionsFor('ADMIN', 'error', []).can('manageTerms')).toBe(false);
   });
 
+  it('gives the platform period report only to a platform account holding its code', () => {
+    expect(
+      permissionsFor('STUDENT', 'ready', ['backoffice.platform-org-reports.read'], null).can(
+        'exportPlatformOrganizationSummary',
+      ),
+    ).toBe(true);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('ADMIN', 'ready', ['platform.organization.read'], null).can(
+        'exportPlatformOrganizationSummary',
+      ),
+    ).toBe(false);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('ADMIN', 'ready', ['backoffice.platform-org-reports.read']).can(
+        'exportPlatformOrganizationSummary',
+      ),
+    ).toBe(false);
+  });
+
   it('does not expose platform capabilities from an organization context', () => {
     expect(
       permissionsFor('ADMIN', 'ready', ['platform.account.read'], 'org-tup').can(

@@ -340,6 +340,7 @@ export class LlmProviderDrawerComponent {
       ...current,
       [NAME]: preset?.name ?? '',
       baseUrl: preset?.baseUrl ?? '',
+      sessionHeader: preset?.sessionHeader ?? '',
     }));
   }
 

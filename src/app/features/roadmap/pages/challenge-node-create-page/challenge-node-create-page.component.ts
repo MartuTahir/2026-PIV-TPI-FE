@@ -521,7 +521,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly nodeMissing = computed(
     () => !!this.nodeId() && !this.loading() && (!this.node() || !isEditableActivity(this.node()!)),
   );
-  readonly unitMissing = computed(() => !this.loading() && !this.unit() && !this.nodeId());
+  readonly roadmapStatus = this.store.roadmapStatus;
+  readonly unitMissing = computed(
+    () => !this.loading() && this.roadmapStatus() === 'ready' && !this.unit() && !this.nodeId(),
+  );
   readonly canWrite = computed(
     () =>
       this.facade.canWrite() ||
@@ -962,10 +965,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** When the page opened: the node cannot open before it, to the minute. */
   readonly openedAt = signal(dateTimeFieldValue());
   /**
-   * Off: the node is open from the moment it is created, with no dates. On: it opens and closes
-   * on the dates below. The dates stay on screen while off, dimmed and not editable.
+   * New nodes default to the same seven-day window as the roadmap node editor. Teachers can turn
+   * it off to leave the node available from creation with no expiry. Dates stay visible while off.
    */
-  readonly hasWindow = signal(false);
+  readonly hasWindow = signal(true);
   readonly availableFrom = signal(this.openedAt());
   readonly availableUntil = signal(dateTimeFieldValue(new Date(), 7));
   readonly nodeRetries = signal('');
@@ -1958,8 +1961,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       const roadmapId = this.roadmapId();
       const group = this.group();
       untracked(() => {
-        if (roadmapId) this.store.open(cohortId, roadmapId);
-        else this.store.ensureOpen(cohortId);
+        // This route must resolve its `nodeId` against the selected roadmap now. `ensureOpen`
+        // only checks the cohort, so a reused route injector can keep an old roadmap snapshot and
+        // incorrectly report that a node visible in the map is missing.
+        this.store.open(cohortId, roadmapId ?? null);
         if (group) this.store.selectGroup(group);
       });
     });

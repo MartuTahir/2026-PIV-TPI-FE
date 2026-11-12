@@ -1081,7 +1081,8 @@ describe('ComposeQuizPageComponent', () => {
 
       page.setSelectionPoints('bank-10', '12,25');
 
-      expect(points()).toEqual(['12,25', '43,88', '43,88']);
+      // 87,75 left for two: rounded shares never pass the full score, so the last gives a cent.
+      expect(points()).toEqual(['12,25', '43,88', '43,87']);
       expect(page.questionRows()[0].locked).toBe(true);
       expect(
         (page.pointsLimits().get('bank-10')?.options ?? []).map(option => option.value),
@@ -1114,9 +1115,9 @@ describe('ComposeQuizPageComponent', () => {
       page.setSelectionPoints('bank-10', '40,5');
       expect(points()).toEqual(['40,5', '19,83', '19,83', '19,83']);
 
-      // Editing the fixed score moves only the others; 35 + 3 x 21,67 is 100,01, inside the tolerance.
+      // Editing the fixed score distributes the remainder without letting the rounded shares exceed 100.
       page.setSelectionPoints('bank-10', '35');
-      expect(points()).toEqual(['35', '21,67', '21,67', '21,67']);
+      expect(points()).toEqual(['35', '21,67', '21,67', '21,66']);
 
       // Removing a question keeps the fixed score as well.
       page.removeSelection('bank-50');
@@ -1195,7 +1196,7 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.problem()?.position).toBe(1);
     });
 
-    it('lets the quiz be saved when the points pass the total by less than the tolerance', async () => {
+    it('rejects an overshoot even when it is within the rounding tolerance', async () => {
       await start();
       page.addItem(firstQuestion);
       page.addItem(secondQuestion);
@@ -1203,9 +1204,9 @@ describe('ComposeQuizPageComponent', () => {
       page.setSelectionPoints('bank-20', '50,00');
       fixture.detectChanges();
 
-      expect(page.totalLabel()).toBe('100,00');
-      expect(page.problem()).toBeNull();
-      expect(page.canSave()).toBe(true);
+      expect(page.totalLabel()).toBe('100,01');
+      expect(page.problem()?.text).toContain('supera el total');
+      expect(page.canSave()).toBe(false);
     });
 
     it('tells the footer why the quiz cannot be saved and where to look', async () => {
@@ -1919,6 +1920,31 @@ describe('ComposeQuizPageComponent', () => {
       );
     });
 
+    it('persists a 99,99 total as exact weights and rejects a 100,01 overshoot', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      page.addItem(secondQuestion);
+      page.addItem(thirdQuestion);
+      for (const key of page.selected().map(selection => selection.key)) {
+        page.setSelectionPoints(key, '33.33');
+      }
+
+      expect(page.contentProblem()).toBeNull();
+      page.save();
+
+      expect(compose.mock.calls[0][1]).toEqual([
+        { itemVersionId: 10, order: 1, points: 33.33 },
+        { itemVersionId: 20, order: 2, points: 33.33 },
+        { itemVersionId: 40, order: 3, points: 33.34 },
+      ]);
+
+      page.setSelectionPoints(page.selected()[2].key, '33.35');
+      expect(page.contentProblem()).not.toBeNull();
+      compose.mockClear();
+      page.save();
+      expect(compose).not.toHaveBeenCalled();
+    });
+
     it('reopens a new question with what the professor wrote', async () => {
       await start();
       await createOpenAnswer('HTTP no guarda estado.');
@@ -2340,11 +2366,15 @@ describe('ComposeQuizPageComponent', () => {
     it('embedded, a quiz without questions is not saved, whatever the challenge', async () => {
       fixture.componentRef.setInput('embedded', true);
       await start();
+      const saveFailed = vi.fn();
+      page.saveFailed.subscribe(saveFailed);
 
       expect(page.contentProblem()).not.toBeNull();
       page.save('33333333-3333-4333-8333-333333333333');
 
       expect(compose).not.toHaveBeenCalled();
+      expect(saveFailed).toHaveBeenCalledOnce();
+      expect(page.submitError()).toContain('pregunta');
     });
 
     it('without a course in the authoring context the composition carries no course', async () => {
@@ -3294,7 +3324,7 @@ describe('ComposeQuizPageComponent', () => {
         expect(body.content['items']).toEqual([
           { itemVersionId: 71, order: 1, points: 33.33 },
           { itemVersionId: 72, order: 2, points: 33.33 },
-          { itemVersionId: 73, order: 3, points: 33.33 },
+          { itemVersionId: 73, order: 3, points: 33.34 },
         ]);
       });
 
@@ -4081,8 +4111,8 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.step()).toBe('compose');
       expect(element.querySelector('app-ai-draft-review')).toBeNull();
       expect(page.selected().map(selection => selection.kind)).toEqual(['bank', 'bank', 'bank']);
-      // Each question gets the same share rounded to the cent, as the composer does: 3 x 33,33 is
-      // 99,99, a sum the backend accepts within its tolerance.
+      // Each question gets the same share rounded to the cent: 3 x 33,33 is 99,99; the save
+      // normalizes the final request to 100 without changing the balanced values shown here.
       expect(points()).toEqual(['33,33', '33,33', '33,33']);
       expect(page.totalLabel()).toBe('100,00');
       // Told by a toast that goes away on its own, not by a notice that stays over the quiz.

@@ -43,7 +43,12 @@ import { AuthSteps, InvitationStep } from '../../ui/auth-steps/auth-steps';
 import { InvitationPhotoComponent } from '../../ui/invitation-photo/invitation-photo.component';
 import { PasswordStrength } from '../../ui/password-strength/password-strength';
 import { ApiError } from '../../../../core/models/problem-details.model';
-import { NAMES_MAX_LENGTH, passwordFitsLimit } from '../../data-access/account-field-limits';
+import {
+  NAMES_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_PATTERN,
+  passwordFitsLimit,
+} from '../../data-access/account-field-limits';
 import { invitationErrorMessage } from '../../data-access/invitation-errors';
 import { isSameEmail } from '../../data-access/invitation-session';
 import { consumeInvitationToken } from '../../data-access/invitation-token';
@@ -169,6 +174,8 @@ export class StaffInvitationComponent {
   private registeredPhotoPreview: string | null = null;
   protected readonly codeLength = VERIFICATION_CODE_LENGTH;
   protected readonly namesMaxLength = NAMES_MAX_LENGTH;
+  /** Shortest password the service accepts, for the hint under the field. */
+  protected readonly passwordMinLength = PASSWORD_MIN_LENGTH;
   /** A lost verification response may arrive after the account was already activated. */
   protected readonly verificationUncertain = signal(false);
   /** The new code could not be asked for (no connection, server failure): not the generic answer. */
@@ -181,8 +188,8 @@ export class StaffInvitationComponent {
         '',
         [
           Validators.required,
-          Validators.minLength(12),
-          Validators.pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/),
+          Validators.minLength(PASSWORD_MIN_LENGTH),
+          Validators.pattern(PASSWORD_PATTERN),
           passwordFitsLimit,
         ],
       ],
@@ -302,7 +309,7 @@ export class StaffInvitationComponent {
     if (control === 'lastNames') return this.i18n.t('auth.staffInvitation.errors.lastNames');
     if (field.hasError('passwordTooLong'))
       return this.i18n.t('auth.invitationFlow.passwordTooLong');
-    return this.i18n.t('auth.staffInvitation.errors.password');
+    return this.i18n.t('auth.staffInvitation.errors.password', { min: PASSWORD_MIN_LENGTH });
   }
 
   protected confirmError(): string {

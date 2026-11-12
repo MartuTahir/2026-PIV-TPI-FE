@@ -12,7 +12,7 @@ import { Role } from '../../../../core/models/auth.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
-import { AgentChat } from '../../data-access/agent-chat.models';
+import { AgentChat, AgentChatSources } from '../../data-access/agent-chat.models';
 import { AgentChatService } from '../../data-access/agent-chat.service';
 import { COURSE_LAST_ACCESS_KEY, lastAccessedCourseId } from '../../data-access/course-access.util';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -121,8 +121,20 @@ describe('CohortLayoutPageComponent', () => {
     chat: (): HttpResourceRef<AgentChat | undefined> =>
       ({
         value: signal<AgentChat>({ available: true, remainingQuestions: 3, messages: [] }),
+        hasValue: (): boolean => true,
         reload: vi.fn<() => void>(),
       }) as unknown as HttpResourceRef<AgentChat | undefined>,
+    // The course material the agent answers from, already loaded.
+    sources: (): HttpResourceRef<AgentChatSources | undefined> =>
+      ({
+        value: signal<AgentChatSources>({
+          items: [{ id: 'doc-1', name: 'Apunte de la unidad 1', unit: 'Unidad 1' }],
+        }),
+        hasValue: (): boolean => true,
+        status: signal('resolved'),
+        error: signal(undefined),
+        reload: vi.fn<() => void>(),
+      }) as unknown as HttpResourceRef<AgentChatSources | undefined>,
     ask: vi.fn(),
   };
 

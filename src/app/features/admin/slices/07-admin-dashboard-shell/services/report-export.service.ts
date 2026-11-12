@@ -58,7 +58,12 @@ function isTransientStatusError(error: unknown): boolean {
   return status !== null && (status === 0 || status >= 500 || status === 408 || status === 429);
 }
 
-// The panel shows each failure in place: the global toast would repeat it.
+/**
+ * Options of a report export request: the panel shows each failure in place, and the global toast
+ * would repeat it.
+ *
+ * @returns the request options
+ */
 function quiet(): { context: HttpContext } {
   return { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
 }
@@ -71,8 +76,8 @@ function quiet(): { context: HttpContext } {
  */
 @Injectable({ providedIn: 'root' })
 export class ReportExportService {
-  private readonly http = inject(HttpGenericService);
-  private readonly i18n = inject(I18nPort);
+  protected readonly http = inject(HttpGenericService);
+  protected readonly i18n = inject(I18nPort);
 
   /**
    * Asks the backend for an export; it answers 202 with the job PENDING.
@@ -159,7 +164,16 @@ export class ReportExportService {
     return this.http.getBlob(`${this.jobUrl(jobId)}/download`, quiet());
   }
 
+  /**
+   * Where the jobs of these exports live; a subclass serves another route with the same contract.
+   *
+   * @returns the endpoint, without the job
+   */
+  protected endpoint(): string {
+    return REPORT_EXPORTS_ENDPOINT;
+  }
+
   private jobUrl(jobId: string): string {
-    return `${REPORT_EXPORTS_ENDPOINT}/${encodeURIComponent(jobId)}`;
+    return `${this.endpoint()}/${encodeURIComponent(jobId)}`;
   }
 }

@@ -174,19 +174,19 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       disabled: locked || this.executionTarget.targetOfKind(kind) === null,
     }));
   });
-  /** Name of the target jobs go to now, for the summary; null until the assignment is loaded. */
+  /**
+   * Name of the target jobs go to, for the summary: the one picked in the form while it is open,
+   * else the effective one; null until the assignment is loaded.
+   */
   readonly targetSummary = computed(() => {
-    this.i18n.lang();
     const effective = this.executionTarget.effectiveTarget();
     if (effective === null) {
       return null;
     }
-    const assigned = this.executionTarget.assignment()?.assignedTargetId != null;
-    return assigned
-      ? effective.name
-      : this.i18n.t('autoGrading.target.summaryDefault', {
-          name: effective.name,
-        });
+    const draft = this.draftTarget();
+    const picked =
+      draft === '' ? null : this.executionTarget.targetOfKind(draft as ExecutionTargetKind);
+    return (picked ?? effective).name;
   });
   readonly targetLockedReason = computed(() =>
     this.executionTarget.locked() ? this.i18n.t('autoGrading.target.locked') : '',
