@@ -169,6 +169,8 @@ Una **variante** es tu propia versión de un micro, levantada al lado de la esta
 
 **Lo más simple: la skill `levantar-segunda-instancia`** (repo `tpi-system-compose`), de cero hasta tu front local pegándole a tu versión del micro, pidiéndote las claves de Tailscale que hagan falta. Te propone el nombre ("Tu variante se llama X"), levanta tu micro y deja tu front local mandando solo tu variante: sin cookie, sin consola y sin editar `proxy.conf.json`. Si ya tenés el front local levantado, alcanza con `.tpi/platform/front-variant.sh <carpeta-del-front-local> on` (y `off` para sacarla). Para sumar otro micro a tu camino, su dueño lo levanta con el mismo nombre.
 
+**Front local contra el servidor, sin instalar Tailscale:** la carpeta [`front-local/`](./front-local/README.md) levanta tres contenedores (`mesh`, `webapp`, `edge`): el front entra al tailnet por un sidecar de Tailscale y `nginx` le pasa `/api/**` al borde de la plataforma. Se usa <http://localhost:3000> y no hay que tocar `proxy.conf.json`.
+
 **Front servido por el borde de la plataforma** (el del servidor, o uno local sin la skill): activá la variante por cookie desde la consola del navegador, en una página del mismo origen, una línea por vez:
 
 ```js

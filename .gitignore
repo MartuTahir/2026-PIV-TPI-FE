@@ -26,6 +26,8 @@ Thumbs.db
 
 # Docker
 docker-compose.yml
+# ...but the local-against-the-server stack is part of the repo
+!front-local/docker-compose.yml
 
 # Local AI tool outputs
 .impeccable/

@@ -13,3 +13,5 @@ templates/
 nginx/
 # Animation clips baked by the scripts next to them: data, kept compact on purpose.
 src/assets/ranking/animations/*.json
+# nginx config snippets of the local stack: prettier has no parser for them.
+front-local/nginx/
