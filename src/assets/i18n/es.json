@@ -4654,6 +4654,9 @@
       "pt": "Portugués"
     }
   },
+  "guards": {
+    "noAccessToScreen": "No tenés acceso a esa pantalla."
+  },
   "auth": {
     "activate": {
       "title": "Activar cuenta",

@@ -1,9 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { PartialMatchRouteSnapshot, provideRouter } from '@angular/router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { permissionGuard } from './permission.guard';
 import { PermissionsService } from '../services/permissions.service';
+import { I18nPort } from '../i18n';
+import { ToastService } from '../services/toast.service';
 import { TokenStoreService } from '../services/token-store.service';
 import { UserCapabilitiesService } from '../services/user-capabilities.service';
 
@@ -71,5 +73,41 @@ describe('permissionGuard para manageHelpManuals', () => {
       permissionGuard(GUARDED_CAPABILITY, '/platform/access-denied')({}, [], GUARDED_SNAPSHOT),
     );
     expect((result as { toString: () => string }).toString()).toBe('/platform/access-denied');
+  });
+});
+
+describe('permissionGuard: aviso al rechazar', () => {
+  beforeEach(() => TestBed.resetTestingModule());
+
+  function setupDenied(): { info: ReturnType<typeof vi.fn> } {
+    const info = vi.fn();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        {
+          provide: TokenStoreService,
+          useValue: { isAuthenticated: (): boolean => true, organizationId: (): string => 'org-1' },
+        },
+        {
+          provide: UserCapabilitiesService,
+          useValue: { state: (): string => 'ready', has: (): boolean => false },
+        },
+        { provide: PermissionsService, useValue: { can: (): boolean => false } },
+        { provide: ToastService, useValue: { info } },
+        {
+          provide: I18nPort,
+          useValue: { has: (): boolean => true, t: (key: string): string => key },
+        },
+      ],
+    });
+    return { info };
+  }
+
+  it('avisa que no hay acceso cuando manda a la pantalla de inicio', () => {
+    const { info } = setupDenied();
+    TestBed.runInInjectionContext(() =>
+      permissionGuard('authorChallenges')({}, [], GUARDED_SNAPSHOT),
+    );
+    expect(info).toHaveBeenCalledWith('guards.noAccessToScreen');
   });
 });
