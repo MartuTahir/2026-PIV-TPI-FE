@@ -714,6 +714,11 @@ generic-select {
   gap: var(--space-1);
 }
 
+/* In the grid the mode badge sits on the card's bottom edge, at the same height in every card. */
+.function:not(.is-row) .policy-line {
+  margin-top: auto;
+}
+
 .policy-badge {
   max-width: 100%;
 }
