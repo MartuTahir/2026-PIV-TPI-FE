@@ -302,6 +302,90 @@ describe('GradingPlanAddDialogComponent', () => {
     });
   });
 
+  describe('independent evaluations and the composite one', () => {
+    const criterion = (id: string, name: string): CatalogCriterion => ({
+      id,
+      name,
+      description: `${name} description`,
+      defaultImportance: 'HIGH',
+      params: [],
+    });
+    const choice = (id: string, name: string): CatalogChoice => ({
+      criterion: criterion(id, name),
+      blocked: null,
+      partial: false,
+      reason: '',
+    });
+    const dimensions = [
+      { value: 'CORRECTNESS', blocked: null },
+      { value: 'COMPLEXITY', blocked: null },
+      { value: 'STYLE', blocked: null },
+    ];
+    const show = (categories: CatalogChoiceCategory[]): void => {
+      fixture.componentRef.setInput('mode', 'system');
+      fixture.componentRef.setInput('dimensions', dimensions);
+      fixture.componentRef.setInput('catalog', categories);
+      fixture.detectChanges();
+    };
+    const categories = (): CatalogChoiceCategory[] => [
+      { id: 'functions', name: 'Funciones', criteria: [choice('fn', 'Largo')] },
+      {
+        id: 'sql',
+        name: 'SQL',
+        criteria: [choice('sql-1', 'Sin SELECT *'), choice('sql-2', 'Índices')],
+      },
+    ];
+    const heads = (): string[] =>
+      [...document.body.querySelectorAll('.section-head')].map(head =>
+        (head.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      );
+
+    it('titles the two zones and counts what each holds', () => {
+      show(categories());
+
+      expect(heads()).toEqual([
+        'Evaluaciones independientes 3 evaluaciones',
+        'Evaluación compuesta 1 evaluación · 3 revisiones',
+      ]);
+      expect(document.body.textContent).toContain(
+        'Cada una vale por sí misma y tiene su propio peso',
+      );
+      expect(document.body.textContent).not.toContain('Sobre el resultado');
+      expect(document.body.textContent).not.toContain('Sobre la calidad del código');
+    });
+
+    it('uses the singular for a single review', () => {
+      show([{ id: 'functions', name: 'Funciones', criteria: [choice('fn', 'Largo')] }]);
+
+      expect(heads()[1]).toBe('Evaluación compuesta 1 evaluación · 1 revisión');
+    });
+
+    it('holds the categories inside one container titled Calidad del código', () => {
+      show(categories());
+
+      const composite = document.body.querySelectorAll('.composite');
+      expect(composite.length).toBe(1);
+      expect(composite[0].querySelector('.composite-title')?.textContent).toContain(
+        'Calidad del código',
+      );
+      expect(composite[0].textContent).toContain(
+        'Una sola evaluación formada por varias revisiones. Elegís cuáles la componen y su peso es uno solo',
+      );
+      const members = composite[0].querySelector('.members');
+      expect(members?.querySelectorAll('generic-disclosure').length).toBe(2);
+      expect(document.body.querySelectorAll('generic-disclosure').length).toBe(2);
+    });
+
+    it('draws each independent evaluation as its own card outside the composite one', () => {
+      show(categories());
+
+      const cards = [...document.body.querySelectorAll('.choice-card')];
+      expect(cards.length).toBe(3);
+      for (const card of cards) expect(card.closest('.composite')).toBeNull();
+      expect(document.body.querySelector('.composite .choice-card')).toBeNull();
+    });
+  });
+
   it('marks the result and the quality sections as two different zones', () => {
     fixture.componentRef.setInput('mode', 'system');
     fixture.detectChanges();
@@ -320,6 +404,6 @@ describe('GradingPlanAddDialogComponent', () => {
     const drawer = document.body;
 
     expect(drawer.textContent).toContain('Ya está en el plan');
-    expect(drawer.textContent).toContain('Sobre el resultado');
+    expect(drawer.textContent).toContain('Evaluaciones independientes');
   });
 });

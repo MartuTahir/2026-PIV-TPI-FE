@@ -29137,8 +29137,18 @@
       "addSystem": {
         "title": "Adicionar uma revisão automática",
         "subtitle": "O sistema a mede com regras fixas. Depois você ajusta quanto vale.",
-        "result": "Sobre o resultado",
-        "quality": "Sobre a qualidade do código",
+        "independent": {
+          "title": "Avaliações independentes",
+          "hint": "Cada uma vale por si só e tem o seu próprio peso",
+          "count": "{{ count }} avaliações",
+          "countOne": "1 avaliação"
+        },
+        "composite": {
+          "title": "Avaliação composta",
+          "hint": "Uma única avaliação formada por várias revisões. Você escolhe quais a compõem e o peso dela é um só",
+          "count": "1 avaliação · {{ count }} revisões",
+          "countOne": "1 avaliação · 1 revisão"
+        },
         "done": "Pronto"
       },
       "addAi": {

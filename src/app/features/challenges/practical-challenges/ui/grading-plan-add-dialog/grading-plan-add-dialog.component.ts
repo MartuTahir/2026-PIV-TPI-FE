@@ -177,10 +177,23 @@ const AI_IDEAS: readonly string[] = ['explains', 'classTools', 'comments'];
 
         @if (mode() === 'system') {
           <section class="group group-result">
-            <h3 class="sub">{{ 'rubricAuthoring.gradingPlan.addSystem.result' | t }}</h3>
-            <ul class="choices">
+            <div class="section-head">
+              <h3 class="sub">
+                {{ 'rubricAuthoring.gradingPlan.addSystem.independent.title' | t }}
+              </h3>
+              <generic-badge size="sm" appearance="outline">
+                {{
+                  (dimensions().length === 1
+                    ? 'rubricAuthoring.gradingPlan.addSystem.independent.countOne'
+                    : 'rubricAuthoring.gradingPlan.addSystem.independent.count'
+                  ) | t: { count: dimensions().length }
+                }}
+              </generic-badge>
+            </div>
+            <p class="hint">{{ 'rubricAuthoring.gradingPlan.addSystem.independent.hint' | t }}</p>
+            <ul class="choices cards">
               @for (choice of dimensions(); track choice.value) {
-                <li class="choice">
+                <li class="choice choice-card">
                   <div class="choice-text">
                     <strong>
                       {{ 'rubricAuthoring.dimensions.' + choice.value.toLowerCase() | t }}
@@ -238,127 +251,152 @@ const AI_IDEAS: readonly string[] = ['explains', 'classTools', 'comments'];
           </section>
 
           <section class="group group-quality">
-            <h3 class="sub">{{ 'rubricAuthoring.gradingPlan.addSystem.quality' | t }}</h3>
-            @for (category of catalog(); track category.id) {
-              <generic-disclosure [title]="category.name" [count]="category.criteria.length">
-                <!-- A group with one rubric is added from its header; with several, from each row. -->
-                <!-- Each projected block has one root element so it lands in the header slot. -->
-                @if (loneChoice(category); as lone) {
-                  @if (lone.blocked === 'added') {
-                    <generic-badge disclosureActions size="sm" appearance="outline">
-                      {{ 'rubricAuthoring.gradingPlan.add.alreadyAdded' | t }}
-                    </generic-badge>
-                    <span disclosureActions class="header-remove">
-                      @if (isPending('h:' + lone.criterion.id)) {
-                        <ng-container
-                          [ngTemplateOutlet]="confirmControls"
-                          [ngTemplateOutletContext]="{
-                            key: 'h:' + lone.criterion.id,
-                            name: category.name,
-                          }"
-                        />
-                      } @else {
-                        <ng-container
-                          [ngTemplateOutlet]="removeButton"
-                          [ngTemplateOutletContext]="{
-                            key: 'h:' + lone.criterion.id,
-                            name: category.name,
-                            criterion: lone.criterion,
-                          }"
-                        />
-                      }
-                    </span>
-                  }
-                }
-                @if (loneOpenChoice(category); as only) {
-                  <generic-button
-                    disclosureActions
-                    type="button"
-                    class="quick-add"
-                    variant="secondary"
-                    size="sm"
-                    [ariaLabel]="
-                      'rubricAuthoring.gradingPlan.add.addNamed' | t: { name: category.name }
-                    "
-                    [attr.data-focus]="'h:' + only.criterion.id + ':add'"
-                    [disabled]="full() || only.blocked !== null"
-                    (click)="addCriterion.emit(only.criterion)"
+            <div class="section-head">
+              <h3 class="sub">{{ 'rubricAuthoring.gradingPlan.addSystem.composite.title' | t }}</h3>
+              @if (reviewCount() > 0) {
+                <generic-badge size="sm" appearance="outline">
+                  {{
+                    (reviewCount() === 1
+                      ? 'rubricAuthoring.gradingPlan.addSystem.composite.countOne'
+                      : 'rubricAuthoring.gradingPlan.addSystem.composite.count'
+                    ) | t: { count: reviewCount() }
+                  }}
+                </generic-badge>
+              }
+            </div>
+            <div class="composite">
+              <h4 class="composite-title">{{ 'rubricAuthoring.gradingPlan.quality.title' | t }}</h4>
+              <p class="hint">{{ 'rubricAuthoring.gradingPlan.addSystem.composite.hint' | t }}</p>
+              <div class="members">
+                @for (category of catalog(); track category.id) {
+                  <generic-disclosure
+                    [title]="category.name"
+                    [count]="category.criteria.length"
+                    density="compact"
+                    [flush]="true"
                   >
-                    {{ 'rubricAuthoring.gradingPlan.add.add' | t }}
-                  </generic-button>
-                }
-                <ul class="choices">
-                  @for (choice of category.criteria; track choice.criterion.id) {
-                    <li class="choice">
-                      <div class="choice-text">
-                        <strong>{{ choice.criterion.name }}</strong>
-                        <span class="hint">
-                          {{
-                            choice.blocked === 'notApplicable'
-                              ? ('rubricAuthoring.gradingPlan.add.criterionNotApplicable' | t)
-                              : choice.criterion.description
-                          }}
-                        </span>
-                        @if (choice.reason && choice.blocked !== 'added') {
-                          <span class="hint">
-                            {{ 'rubricAuthoring.criterion.reason' | t: { reason: choice.reason } }}
-                          </span>
-                        }
-                        @if (choice.partial) {
-                          <generic-badge size="sm" appearance="outline" tone="gold">
-                            {{ 'rubricAuthoring.criterion.partial' | t }}
-                          </generic-badge>
-                        }
-                      </div>
-                      @if (choice.blocked === 'added') {
-                        <span class="choice-actions">
-                          <generic-badge size="sm" appearance="outline">
-                            {{ 'rubricAuthoring.gradingPlan.add.alreadyAdded' | t }}
-                          </generic-badge>
-                          <ng-container
-                            [ngTemplateOutlet]="removeButton"
-                            [ngTemplateOutletContext]="{
-                              key: 'r:' + choice.criterion.id,
-                              name: choice.criterion.name,
-                              criterion: choice.criterion,
-                            }"
-                          />
-                        </span>
-                        @if (isPending('r:' + choice.criterion.id)) {
-                          <div class="confirm-strip">
-                            <p class="hint">{{ removeMessage() | t }}</p>
+                    <!-- A group with one rubric is added from its header; with several, from each row. -->
+                    <!-- Each projected block has one root element so it lands in the header slot. -->
+                    @if (loneChoice(category); as lone) {
+                      @if (lone.blocked === 'added') {
+                        <generic-badge disclosureActions size="sm" appearance="outline">
+                          {{ 'rubricAuthoring.gradingPlan.add.alreadyAdded' | t }}
+                        </generic-badge>
+                        <span disclosureActions class="header-remove">
+                          @if (isPending('h:' + lone.criterion.id)) {
                             <ng-container
                               [ngTemplateOutlet]="confirmControls"
                               [ngTemplateOutletContext]="{
-                                key: 'r:' + choice.criterion.id,
-                                name: choice.criterion.name,
+                                key: 'h:' + lone.criterion.id,
+                                name: category.name,
                               }"
                             />
-                          </div>
-                        }
-                      } @else {
-                        <generic-button
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          [attr.data-focus]="'r:' + choice.criterion.id + ':add'"
-                          [ariaLabel]="
-                            'rubricAuthoring.gradingPlan.add.addNamed'
-                              | t: { name: choice.criterion.name }
-                          "
-                          [disabled]="full() || choice.blocked !== null"
-                          (click)="addCriterion.emit(choice.criterion)"
-                        >
-                          {{ 'rubricAuthoring.gradingPlan.add.add' | t }}
-                        </generic-button>
+                          } @else {
+                            <ng-container
+                              [ngTemplateOutlet]="removeButton"
+                              [ngTemplateOutletContext]="{
+                                key: 'h:' + lone.criterion.id,
+                                name: category.name,
+                                criterion: lone.criterion,
+                              }"
+                            />
+                          }
+                        </span>
                       }
-                    </li>
-                  }
-                </ul>
-              </generic-disclosure>
-            } @empty {
-              <p class="hint">{{ 'rubricAuthoring.gradingPlan.add.noCatalog' | t }}</p>
-            }
+                    }
+                    @if (loneOpenChoice(category); as only) {
+                      <generic-button
+                        disclosureActions
+                        type="button"
+                        class="quick-add"
+                        variant="secondary"
+                        size="sm"
+                        [ariaLabel]="
+                          'rubricAuthoring.gradingPlan.add.addNamed' | t: { name: category.name }
+                        "
+                        [attr.data-focus]="'h:' + only.criterion.id + ':add'"
+                        [disabled]="full() || only.blocked !== null"
+                        (click)="addCriterion.emit(only.criterion)"
+                      >
+                        {{ 'rubricAuthoring.gradingPlan.add.add' | t }}
+                      </generic-button>
+                    }
+                    <ul class="choices">
+                      @for (choice of category.criteria; track choice.criterion.id) {
+                        <li class="choice">
+                          <div class="choice-text">
+                            <strong>{{ choice.criterion.name }}</strong>
+                            <span class="hint">
+                              {{
+                                choice.blocked === 'notApplicable'
+                                  ? ('rubricAuthoring.gradingPlan.add.criterionNotApplicable' | t)
+                                  : choice.criterion.description
+                              }}
+                            </span>
+                            @if (choice.reason && choice.blocked !== 'added') {
+                              <span class="hint">
+                                {{
+                                  'rubricAuthoring.criterion.reason' | t: { reason: choice.reason }
+                                }}
+                              </span>
+                            }
+                            @if (choice.partial) {
+                              <generic-badge size="sm" appearance="outline" tone="gold">
+                                {{ 'rubricAuthoring.criterion.partial' | t }}
+                              </generic-badge>
+                            }
+                          </div>
+                          @if (choice.blocked === 'added') {
+                            <span class="choice-actions">
+                              <generic-badge size="sm" appearance="outline">
+                                {{ 'rubricAuthoring.gradingPlan.add.alreadyAdded' | t }}
+                              </generic-badge>
+                              <ng-container
+                                [ngTemplateOutlet]="removeButton"
+                                [ngTemplateOutletContext]="{
+                                  key: 'r:' + choice.criterion.id,
+                                  name: choice.criterion.name,
+                                  criterion: choice.criterion,
+                                }"
+                              />
+                            </span>
+                            @if (isPending('r:' + choice.criterion.id)) {
+                              <div class="confirm-strip">
+                                <p class="hint">{{ removeMessage() | t }}</p>
+                                <ng-container
+                                  [ngTemplateOutlet]="confirmControls"
+                                  [ngTemplateOutletContext]="{
+                                    key: 'r:' + choice.criterion.id,
+                                    name: choice.criterion.name,
+                                  }"
+                                />
+                              </div>
+                            }
+                          } @else {
+                            <generic-button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              [attr.data-focus]="'r:' + choice.criterion.id + ':add'"
+                              [ariaLabel]="
+                                'rubricAuthoring.gradingPlan.add.addNamed'
+                                  | t: { name: choice.criterion.name }
+                              "
+                              [disabled]="full() || choice.blocked !== null"
+                              (click)="addCriterion.emit(choice.criterion)"
+                            >
+                              {{ 'rubricAuthoring.gradingPlan.add.add' | t }}
+                            </generic-button>
+                          }
+                        </li>
+                      }
+                    </ul>
+                  </generic-disclosure>
+                } @empty {
+                  <p class="hint">{{ 'rubricAuthoring.gradingPlan.add.noCatalog' | t }}</p>
+                }
+              </div>
+            </div>
           </section>
         } @else {
           <section class="group">
@@ -486,6 +524,11 @@ export class GradingPlanAddDialogComponent {
     this.aiLabel.set('');
     this.aiDescription.set('');
   }
+
+  /** How many reviews the composite evaluation can hold: every criterion of the catalog. */
+  protected readonly reviewCount = computed(() =>
+    this.catalog().reduce((total, category) => total + category.criteria.length, 0),
+  );
 
   /** The only criterion of a group, or null when the group has none or several. */
   protected loneChoice(category: CatalogChoiceCategory): CatalogChoice | null {

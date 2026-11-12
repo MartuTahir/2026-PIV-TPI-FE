@@ -84,32 +84,55 @@
   text-transform: uppercase;
 }
 
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+}
+
 /*
- * The two kinds of review read as two zones: single checks of the result sit on the bare drawer
- * behind a primary bar; groups of code-quality rubrics sit as cards on a tinted panel behind a
- * secondary bar. The bar is decoration: each zone is told by its heading too.
+ * Independent evaluations are separate cards, one each, each with its own weight. The composite
+ * evaluation is one container whose reviews sit inside it as indented members behind a guide line.
  */
-.group-result,
-.group-quality {
-  padding: var(--space-3, 0.75rem) var(--space-3, 0.75rem) var(--space-3, 0.75rem)
-    var(--space-4, 1rem);
-  border-left: 0.25rem solid var(--zone-color);
-  border-radius: var(--radius-card);
-}
-
-.group-result {
-  --zone-color: var(--tpi-primary);
-}
-
-.group-quality {
-  --zone-color: var(--tpi-secondary);
-
+.cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
   gap: var(--space-3, 0.75rem);
+}
+
+.choice-card {
+  align-content: start;
+  padding: var(--space-3, 0.75rem);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+}
+
+.composite {
+  display: grid;
+  gap: var(--space-2, 0.5rem);
+  min-width: 0;
+  padding: var(--space-3, 0.75rem);
+  border: 1px solid var(--tpi-border);
+  border-left: 0.25rem solid var(--tpi-secondary);
+  border-radius: var(--radius-card);
   background: color-mix(in srgb, var(--tpi-secondary) 9%, var(--tpi-surface));
 }
 
-.group-result .choice:last-child {
-  border-bottom: 0;
+.composite-title {
+  margin: 0;
+  color: var(--tpi-text);
+  font-size: var(--fs-body);
+  font-weight: 700;
+}
+
+.members {
+  display: grid;
+  gap: var(--space-1, 0.25rem);
+  min-width: 0;
+  margin-left: var(--space-2, 0.5rem);
+  padding-left: var(--space-3, 0.75rem);
+  border-left: 2px solid var(--tpi-border);
 }
 
 .ideas {

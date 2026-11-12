@@ -29137,8 +29137,18 @@
       "addSystem": {
         "title": "Add an automatic check",
         "subtitle": "The system measures it with fixed rules. Then you set how much it is worth.",
-        "result": "About the result",
-        "quality": "About the quality of the code",
+        "independent": {
+          "title": "Independent evaluations",
+          "hint": "Each one counts on its own and has its own weight",
+          "count": "{{ count }} evaluations",
+          "countOne": "1 evaluation"
+        },
+        "composite": {
+          "title": "Composite evaluation",
+          "hint": "A single evaluation made of several reviews. You choose which ones make it up and it has one weight",
+          "count": "1 evaluation · {{ count }} reviews",
+          "countOne": "1 evaluation · 1 review"
+        },
         "done": "Done"
       },
       "addAi": {
