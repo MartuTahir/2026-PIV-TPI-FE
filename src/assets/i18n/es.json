@@ -904,6 +904,12 @@
         "step2": "Muestra el puntaje original y las explicaciones por criterio; si hubo una revisión docente, su puntaje aparece por separado.",
         "step3": "No es la calidad técnica del código.",
         "staff": "Valoración del uso del tutor de IA en este intento (puntaje y explicaciones por criterio; la revisión docente va aparte). No es la calidad técnica del código."
+      },
+      "aiUsageFeedback": {
+        "title": "Cómo usaste la IA",
+        "step1": "Es una guía sobre tu forma de trabajar con el asistente de IA en este intento.",
+        "step2": "Muestra cuántos pedidos hiciste, cuánto del código final es tuyo y qué hiciste bien o podés mejorar.",
+        "step3": "Es formativa: no cambia tu nota."
       }
     },
     "title": "Revisión del intento",
@@ -1558,7 +1564,8 @@
       "adjustmentsLabel": "Ajustes aplicados a la experiencia",
       "noExperience": "Sin XP",
       "whenDone": "al terminar",
-      "coins": "+{{ value }} monedas",
+      "coinsLabel": "Monedas",
+      "coinsAmount": "+{{ value }}",
       "verdict": {
         "passed": "Aprobaste el desafío.",
         "passedOver": "Superaste los {{ value }} puntos y cumpliste todas las condiciones.",
@@ -1584,7 +1591,22 @@
       },
       "gateFlag": "{{ name }} bajo el mínimo",
       "barTotal": "Total {{ value }} de 100",
-      "xpBoostMarketLink": "Conseguir más en la tienda"
+      "xpBoostMarketLink": "Conseguir más en la tienda",
+      "aiUsage": {
+        "open": "Ver cómo usaste la IA",
+        "none": {
+          "label": "No usaste la IA en este intento",
+          "hint": "No hay recomendaciones sobre el asistente."
+        },
+        "good": {
+          "label": "Buen uso de la IA",
+          "hint": "Mirá lo que hiciste bien y qué podés seguir mejorando."
+        },
+        "improve": {
+          "label": "Uso de la IA a mejorar",
+          "hint": "Tenés consejos concretos para aprovechar mejor el asistente."
+        }
+      }
     },
     "inline": {
       "title": "Respuesta del alumno",

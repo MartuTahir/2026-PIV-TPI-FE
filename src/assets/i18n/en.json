@@ -904,6 +904,12 @@
         "step2": "It shows the original score and explanations for each criterion; if a teacher reviewed it, that score appears separately.",
         "step3": "It is not the technical quality of the code.",
         "staff": "Assessment of the AI tutor use in this attempt (score and per-criterion explanations; teacher review shown apart). Not the code's technical quality."
+      },
+      "aiUsageFeedback": {
+        "title": "How you used the AI",
+        "step1": "It is a guide about how you worked with the AI assistant in this attempt.",
+        "step2": "It shows how many requests you made, how much of the final code is yours and what you did well or can improve.",
+        "step3": "It is formative: it does not change your grade."
       }
     },
     "title": "Attempt review",
@@ -1558,7 +1564,8 @@
       "adjustmentsLabel": "Experience adjustments applied",
       "noExperience": "No XP",
       "whenDone": "when it ends",
-      "coins": "+{{ value }} coins",
+      "coinsLabel": "Coins",
+      "coinsAmount": "+{{ value }}",
       "verdict": {
         "passed": "You passed the challenge.",
         "passedOver": "You scored more than {{ value }} points and met every condition.",
@@ -1584,7 +1591,22 @@
       },
       "gateFlag": "{{ name }} below the minimum",
       "barTotal": "Total {{ value }} of 100",
-      "xpBoostMarketLink": "Get more in the shop"
+      "xpBoostMarketLink": "Get more in the shop",
+      "aiUsage": {
+        "open": "See how you used the AI",
+        "none": {
+          "label": "You did not use the AI in this attempt",
+          "hint": "There are no recommendations about the assistant."
+        },
+        "good": {
+          "label": "Good use of the AI",
+          "hint": "See what you did well and what you can keep improving."
+        },
+        "improve": {
+          "label": "AI use to improve",
+          "hint": "You have concrete tips to get more out of the assistant."
+        }
+      }
     },
     "inline": {
       "title": "Student answer",
