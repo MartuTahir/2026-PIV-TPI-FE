@@ -3205,7 +3205,9 @@
             "llmInteractionId": "Identificador del modelo",
             "model": "Modelo",
             "tokens": "Tokens",
-            "guardAction": "Acción de la guardia"
+            "guardAction": "Acción de la guardia",
+            "provider": "Proveedor",
+            "credential": "Credencial"
           },
           "tutorName": "Tutor IA"
         },
@@ -3318,6 +3320,11 @@
         "launcher": {
           "STUDENT": "El alumno",
           "AGENT": "El agente"
+        },
+        "credentialScope": {
+          "student": "Key del alumno",
+          "course": "Key del curso",
+          "system": "Key de la plataforma"
         }
       },
       "flagged": {
@@ -4634,7 +4641,8 @@
       "dark": "Oscuro",
       "light": "Claro",
       "equipment": "Mochila",
-      "gitCredentials": "Mis credenciales de Git"
+      "gitCredentials": "Mis credenciales de Git",
+      "assistantKey": "Mi key de IA"
     },
     "roles": {
       "STUDENT": "Alumno",
@@ -6096,6 +6104,75 @@
         "retryHint": "Reintentá en unos instantes.",
         "error": "No se pudo completar la acción. Revisá el mensaje e intentá de nuevo.",
         "saved": "Se guardaron los cambios."
+      }
+    },
+    "assistantKey": {
+      "title": "Mi key de IA",
+      "intro": "Podés usar tu propia key de OpenAI o Gemini en el asistente del IDE, cuando el curso lo habilite para las prácticas. La key solo se escribe: nunca se vuelve a mostrar.",
+      "loading": "Cargando tu key de IA",
+      "retry": "Reintentar",
+      "loadError": "No pudimos cargar tu key de IA.",
+      "unavailable": {
+        "title": "Esta función todavía no está disponible",
+        "text": "Tu organización no tiene habilitado el uso de keys propias en el asistente."
+      },
+      "card": {
+        "title": "Mi key de IA",
+        "lead": "Usá tu propia key de OpenAI o Gemini en el asistente del IDE cuando el curso lo permita.",
+        "action": "Administrar mi key"
+      },
+      "stored": {
+        "title": "Keys guardadas",
+        "empty": "Todavía no guardaste ninguna key.",
+        "mask": "Key",
+        "lastUsed": "Último uso",
+        "neverUsed": "Todavía no se usó"
+      },
+      "status": {
+        "ACTIVE": "Activa",
+        "FAILING": "Con fallas"
+      },
+      "failure": {
+        "STUDENT_KEY_INVALID": "Tu proveedor rechazó la key la última vez que se usó. Cargá una nueva.",
+        "STUDENT_KEY_QUOTA": "Tu proveedor informó que la key no tiene cuota o saldo. Revisá tu cuenta con el proveedor.",
+        "STUDENT_KEY_FAILED": "La última vez que se usó, el proveedor no pudo responder. Probá la conexión."
+      },
+      "form": {
+        "addTitle": "Agregar una key",
+        "rotateTitle": "Reemplazar la key",
+        "provider": "Proveedor",
+        "apiKey": "Key de API",
+        "apiKeyHint": "Se envía cifrada al guardarla y no se vuelve a mostrar completa."
+      },
+      "consent": {
+        "label": "Entiendo y acepto el uso de mi propia key",
+        "text": "Al usar tu propia key, el asistente envía a la cuenta de tu proveedor de IA: tu código, los archivos que lea el asistente, las salidas de compilación y tests, las instrucciones del sistema y el historial de la conversación. Vos respondés por el uso y el costo de tu key. La plataforma pide a tu proveedor que no guarde las respuestas, pero tu proveedor puede conservar datos por un tiempo según sus propias políticas (por ejemplo, para detectar abusos). La key se guarda cifrada en el servidor y nunca se muestra completa. En los parciales siempre se usa la key de la plataforma."
+      },
+      "actions": {
+        "test": "Probar conexión",
+        "save": "Guardar key",
+        "rotate": "Reemplazar key",
+        "delete": "Eliminar"
+      },
+      "deleteConfirm": {
+        "title": "Eliminar la key",
+        "text": "Vas a eliminar tu key de {{ provider }}. El asistente va a usar la key de la plataforma cuando el curso lo permita.",
+        "cancel": "Cancelar"
+      },
+      "feedback": {
+        "saved": "Guardamos tu key. Tu proveedor la aceptó.",
+        "rotated": "Reemplazamos tu key. Tu proveedor la aceptó.",
+        "tested": "Conexión correcta ({{ latency }} ms).",
+        "removed": "Eliminamos tu key.",
+        "errors": {
+          "STUDENT_KEY_CONSENT_REQUIRED": "Tenés que aceptar el uso de tu propia key para guardarla.",
+          "STUDENT_KEY_INVALID": "Tu proveedor rechazó la key. No se guardó nada.",
+          "STUDENT_KEY_QUOTA": "Tu proveedor informó que la key no tiene cuota o saldo. No se guardó nada.",
+          "STUDENT_KEY_FAILED": "No pudimos validar la key con tu proveedor. Probá de nuevo en unos minutos.",
+          "providerNotAdmitted": "Ese proveedor no está habilitado en tu organización.",
+          "network": "No pudimos conectarnos. Revisá tu conexión y probá de nuevo.",
+          "generic": "No pudimos completar la operación. Probá de nuevo."
+        }
       }
     }
   },
@@ -23598,6 +23675,78 @@
       "previewError": "No se pudo mostrar el archivo acá. Igual podés reemplazarlo.",
       "previewVideoCurrent": "Video actual",
       "previewVideoNew": "Vista previa del nuevo video"
+    },
+    "studentKeys": {
+      "title": "Keys propias de los alumnos",
+      "intro": "Definí si los alumnos pueden usar su propia key de IA en el asistente del IDE durante las prácticas.",
+      "loading": "Cargando la política de keys de los alumnos",
+      "loadError": "No pudimos cargar la política de keys de los alumnos.",
+      "retry": "Reintentar",
+      "enable": {
+        "text": "Hoy el curso usa solo la key de la plataforma.",
+        "action": "Habilitar keys de alumnos"
+      },
+      "mode": {
+        "label": "Práctica",
+        "SYSTEM_ONLY": {
+          "label": "Solo la key de la plataforma",
+          "description": "Los alumnos no pueden usar su propia key."
+        },
+        "STUDENT_THEN_SYSTEM": {
+          "label": "Key del alumno y, si falla o falta, la de la plataforma",
+          "description": "Recomendado: el alumno nunca se queda sin asistente."
+        },
+        "STUDENT_ONLY": {
+          "label": "Solo la key del alumno",
+          "description": "Sin key propia válida, el alumno no tiene asistente en las prácticas."
+        }
+      },
+      "assessment": {
+        "label": "Parciales",
+        "value": "Siempre se usa la key de la plataforma."
+      },
+      "models": {
+        "title": "Modelo por proveedor",
+        "provider": "Modelo de {{ provider }}",
+        "none": "No hay modelos disponibles para este proveedor."
+      },
+      "actions": {
+        "save": "Guardar política",
+        "reset": "Volver a la key de la plataforma"
+      },
+      "resetConfirm": {
+        "title": "Volver a la key de la plataforma",
+        "text": "Los alumnos van a dejar de usar su propia key en este curso. Sus keys guardadas no se borran.",
+        "confirm": "Volver a la plataforma",
+        "cancel": "Cancelar"
+      },
+      "feedback": {
+        "saved": "Guardamos la política de keys de los alumnos.",
+        "reset": "El curso volvió a usar la key de la plataforma.",
+        "error": "No pudimos guardar los cambios. Revisá los datos y probá de nuevo."
+      },
+      "status": {
+        "title": "Estado de las keys de los alumnos",
+        "loading": "Cargando el estado de las keys",
+        "error": "No pudimos cargar el estado de las keys de los alumnos.",
+        "empty": "El curso todavía no tiene alumnos.",
+        "caption": "Estado de la key propia de cada alumno",
+        "columns": {
+          "student": "Alumno",
+          "key": "Key propia"
+        },
+        "values": {
+          "CONFIGURED": "Configurada",
+          "FAILING": "Con fallas",
+          "MISSING": "Sin key"
+        },
+        "summary": {
+          "total": "Alumnos",
+          "withoutKey": "Sin key",
+          "failing": "Con fallas"
+        },
+        "unknownStudent": "Alumno sin nombre"
+      }
     }
   },
   "attemptLaunch": {

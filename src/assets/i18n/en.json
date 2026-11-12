@@ -3205,7 +3205,9 @@
             "llmInteractionId": "Model interaction id",
             "model": "Model",
             "tokens": "Tokens",
-            "guardAction": "Guard action"
+            "guardAction": "Guard action",
+            "provider": "Provider",
+            "credential": "Credential"
           },
           "tutorName": "AI tutor"
         },
@@ -3318,6 +3320,11 @@
         "launcher": {
           "STUDENT": "The student",
           "AGENT": "The agent"
+        },
+        "credentialScope": {
+          "student": "Student key",
+          "course": "Course key",
+          "system": "Platform key"
         }
       },
       "flagged": {
@@ -4634,7 +4641,8 @@
       "dark": "Dark",
       "light": "Light",
       "equipment": "Backpack",
-      "gitCredentials": "My Git credentials"
+      "gitCredentials": "My Git credentials",
+      "assistantKey": "My AI key"
     },
     "roles": {
       "STUDENT": "Student",
@@ -6096,6 +6104,75 @@
         "retryHint": "Try again in a moment.",
         "error": "The action could not be completed. Check the message and try again.",
         "saved": "Changes saved."
+      }
+    },
+    "assistantKey": {
+      "title": "My AI key",
+      "intro": "You can use your own OpenAI or Gemini key in the IDE assistant when the course enables it for practice. The key is write-only: it is never shown again.",
+      "loading": "Loading your AI key",
+      "retry": "Retry",
+      "loadError": "We could not load your AI key.",
+      "unavailable": {
+        "title": "This feature is not available yet",
+        "text": "Your organization has not enabled personal keys for the assistant."
+      },
+      "card": {
+        "title": "My AI key",
+        "lead": "Use your own OpenAI or Gemini key in the IDE assistant when the course allows it.",
+        "action": "Manage my key"
+      },
+      "stored": {
+        "title": "Stored keys",
+        "empty": "You have not stored any key yet.",
+        "mask": "Key",
+        "lastUsed": "Last used",
+        "neverUsed": "Not used yet"
+      },
+      "status": {
+        "ACTIVE": "Active",
+        "FAILING": "Failing"
+      },
+      "failure": {
+        "STUDENT_KEY_INVALID": "Your provider rejected the key the last time it was used. Enter a new one.",
+        "STUDENT_KEY_QUOTA": "Your provider reported that the key has no quota or balance. Check your account with the provider.",
+        "STUDENT_KEY_FAILED": "The last time it was used, the provider could not answer. Test the connection."
+      },
+      "form": {
+        "addTitle": "Add a key",
+        "rotateTitle": "Replace the key",
+        "provider": "Provider",
+        "apiKey": "API key",
+        "apiKeyHint": "It is sent encrypted when you save it and is never shown in full again."
+      },
+      "consent": {
+        "label": "I understand and accept the use of my own key",
+        "text": "When you use your own key, the assistant sends to your AI provider account: your code, the files the assistant reads, build and test output, the system instructions and the conversation history. You are responsible for the use and cost of your key. The platform asks your provider not to store the responses, but your provider may keep data for a while under its own policies (for example, to detect abuse). The key is stored encrypted on the server and is never shown in full. Exams always use the platform key."
+      },
+      "actions": {
+        "test": "Test connection",
+        "save": "Save key",
+        "rotate": "Replace key",
+        "delete": "Delete"
+      },
+      "deleteConfirm": {
+        "title": "Delete the key",
+        "text": "You are about to delete your {{ provider }} key. The assistant will use the platform key when the course allows it.",
+        "cancel": "Cancel"
+      },
+      "feedback": {
+        "saved": "Your key was saved. Your provider accepted it.",
+        "rotated": "Your key was replaced. Your provider accepted it.",
+        "tested": "Connection successful ({{ latency }} ms).",
+        "removed": "Your key was deleted.",
+        "errors": {
+          "STUDENT_KEY_CONSENT_REQUIRED": "You must accept the use of your own key to store it.",
+          "STUDENT_KEY_INVALID": "Your provider rejected the key. Nothing was stored.",
+          "STUDENT_KEY_QUOTA": "Your provider reported that the key has no quota or balance. Nothing was stored.",
+          "STUDENT_KEY_FAILED": "We could not validate the key with your provider. Try again in a few minutes.",
+          "providerNotAdmitted": "That provider is not enabled in your organization.",
+          "network": "We could not connect. Check your connection and try again.",
+          "generic": "We could not complete the operation. Try again."
+        }
       }
     }
   },
@@ -23598,6 +23675,78 @@
       "previewError": "The file could not be shown here. You can still replace it.",
       "previewVideoCurrent": "Current video",
       "previewVideoNew": "Preview of the new video"
+    },
+    "studentKeys": {
+      "title": "Students’ own keys",
+      "intro": "Choose whether students can use their own AI key in the IDE assistant during practice.",
+      "loading": "Loading the students’ key policy",
+      "loadError": "We could not load the students’ key policy.",
+      "retry": "Retry",
+      "enable": {
+        "text": "The course currently uses only the platform key.",
+        "action": "Enable student keys"
+      },
+      "mode": {
+        "label": "Practice",
+        "SYSTEM_ONLY": {
+          "label": "Platform key only",
+          "description": "Students cannot use their own key."
+        },
+        "STUDENT_THEN_SYSTEM": {
+          "label": "Student key and, if it fails or is missing, the platform key",
+          "description": "Recommended: the student never ends up without an assistant."
+        },
+        "STUDENT_ONLY": {
+          "label": "Student key only",
+          "description": "Without a valid own key, the student has no assistant in practice."
+        }
+      },
+      "assessment": {
+        "label": "Exams",
+        "value": "The platform key is always used."
+      },
+      "models": {
+        "title": "Model per provider",
+        "provider": "{{ provider }} model",
+        "none": "There are no models available for this provider."
+      },
+      "actions": {
+        "save": "Save policy",
+        "reset": "Back to the platform key"
+      },
+      "resetConfirm": {
+        "title": "Back to the platform key",
+        "text": "Students will stop using their own key in this course. Their stored keys are not deleted.",
+        "confirm": "Back to the platform",
+        "cancel": "Cancel"
+      },
+      "feedback": {
+        "saved": "The students’ key policy was saved.",
+        "reset": "The course went back to the platform key.",
+        "error": "We could not save the changes. Check the data and try again."
+      },
+      "status": {
+        "title": "Status of the students’ keys",
+        "loading": "Loading the keys status",
+        "error": "We could not load the status of the students’ keys.",
+        "empty": "The course has no students yet.",
+        "caption": "Status of each student’s own key",
+        "columns": {
+          "student": "Student",
+          "key": "Own key"
+        },
+        "values": {
+          "CONFIGURED": "Configured",
+          "FAILING": "Failing",
+          "MISSING": "No key"
+        },
+        "summary": {
+          "total": "Students",
+          "withoutKey": "No key",
+          "failing": "Failing"
+        },
+        "unknownStudent": "Unnamed student"
+      }
     }
   },
   "attemptLaunch": {
