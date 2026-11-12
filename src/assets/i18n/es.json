@@ -9696,9 +9696,21 @@
       "emptyPeople": "No hay personas en este curso.",
       "selectedSingular": "{{ count }} seleccionada",
       "selectedPlural": "{{ count }} seleccionadas",
+      "nameHint": "Hasta {{ max }} caracteres.",
+      "draftLabel": "Mensaje",
+      "draftCount": "Usaste {used} de {max} caracteres",
+      "tooMany": {
+        "title": "Son demasiadas personas",
+        "body": "Elegiste {{ count }} personas y una difusión llega a {{ max }} como máximo. Sacá {{ extra }} para poder enviar."
+      },
       "errors": {
         "title": "No se envió el mensaje",
         "validation": "Revisá el nombre, el mensaje y las personas elegidas.",
+        "recipientsInvalid": "Alguna de las personas elegidas ya no está en un curso tuyo que siga activo. Volvé a abrir la lista y elegí de nuevo.",
+        "recipientsCount": "Elegí entre 1 y {{ max }} personas para la difusión.",
+        "nameInvalid": "Revisá el nombre: es obligatorio y llega hasta {{ max }} caracteres.",
+        "bodyInvalid": "Revisá el mensaje: es obligatorio y llega hasta {{ max }} caracteres.",
+        "inProgress": "Tu difusión ya se está enviando. Esperá unos segundos y volvé a tocar Enviar: no se manda dos veces.",
         "forbidden": "Solo quien creó la difusión puede seguir escribiéndole. Creá una difusión nueva para esta audiencia.",
         "notFound": "Esta difusión ya no existe. Creá una nueva para seguir escribiendo.",
         "conflict": "La difusión cambió mientras la enviabas. Volvé a abrirla e intentá de nuevo.",
