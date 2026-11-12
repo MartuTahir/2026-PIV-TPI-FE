@@ -127,7 +127,11 @@ describe('EvidenceSimilarityComponent', () => {
       pairs: [],
     });
     expect(root.textContent).toContain('Qué compara realmente');
-    expect(root.textContent).toContain('la estructura');
+    // winnow-v2 (33c7185084): only long stretches in the same order count, not the structure.
+    expect(root.textContent).toContain(
+      'Solo cuentan los tramos largos que coinciden en el mismo orden',
+    );
+    expect(root.textContent).not.toContain('coeficiente de Dice');
   });
 
   it("says an empty result does not prove the work is the student's own", async () => {

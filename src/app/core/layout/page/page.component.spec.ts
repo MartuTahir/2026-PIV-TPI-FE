@@ -19,6 +19,8 @@ import { PageComponent } from './page.component';
       [focusTitle]="focusTitle()"
       [titleLevel]="titleLevel()"
       [backHidden]="backHidden()"
+      [backWaiting]="backWaiting()"
+      [titleHidden]="titleHidden()"
     >
       <div actions><button type="button" class="test-action">Crear</button></div>
       <span titleAside class="test-beside">i</span>
@@ -35,6 +37,8 @@ class TestHostComponent {
   readonly focusTitle = signal(false);
   readonly titleLevel = signal<1 | 2>(1);
   readonly backHidden = signal(false);
+  readonly backWaiting = signal(false);
+  readonly titleHidden = signal(false);
 }
 
 describe('PageComponent', () => {
@@ -202,5 +206,33 @@ describe('PageComponent', () => {
     const title = element.querySelector('generic-title');
     expect(title?.getAttribute('tabindex')).toBe('-1');
     expect(document.activeElement).toBe(title);
+  });
+
+  it('keeps the title only for screen readers when titleHidden is set', () => {
+    host.titleHidden.set(true);
+    fixture.detectChanges();
+
+    const title = element.querySelector('generic-title');
+    expect(title).not.toBeNull();
+    expect(title?.classList.contains('tpi-sr-only')).toBe(true);
+    // Heading remains accessible to assistive technology.
+    expect(title?.textContent?.trim()).toBe('Página de prueba');
+    expect(title?.querySelector('[role="heading"]')).not.toBeNull();
+  });
+
+  it('keeps the back link inert and hidden when backWaiting is set', () => {
+    host.backLink.set('/courses');
+    host.backWaiting.set(true);
+    fixture.detectChanges();
+
+    const link = element.querySelector('app-back-link');
+    expect(link).not.toBeNull();
+    expect(link?.classList.contains('waiting')).toBe(true);
+    expect(link?.hasAttribute('inert')).toBe(true);
+
+    host.backWaiting.set(false);
+    fixture.detectChanges();
+    expect(link?.classList.contains('waiting')).toBe(false);
+    expect(link?.hasAttribute('inert')).toBe(false);
   });
 });

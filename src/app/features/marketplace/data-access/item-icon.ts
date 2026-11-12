@@ -142,3 +142,11 @@ export function pickableIconVariants(itemType: ItemType): readonly ItemIconVaria
     variant => variant !== LOOKALIKE_VARIANT[itemType],
   );
 }
+
+/**
+ * Whether an auction lot and a goal's template reward can take an icon of their own.
+ * TODO(backend): off until tpi-market stores it. Today it rejects `icon_shape`/`icon_variant` in
+ * an auction lot (400) and ignores them in a goal reward, so the forms neither offer nor send
+ * them: the lot and the reward keep the icon tpi-market derives. Turn on with the backend change.
+ */
+export const LOT_ICON_CHOICE_AVAILABLE = false as boolean;

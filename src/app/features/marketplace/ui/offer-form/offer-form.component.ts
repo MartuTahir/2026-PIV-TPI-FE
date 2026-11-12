@@ -16,6 +16,7 @@ import {
   viewChild,
   WritableSignal,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 
 import {
   GenericButton,
@@ -213,6 +214,7 @@ let nextLegendGroup = 0;
   selector: 'app-offer-form',
   standalone: true,
   imports: [
+    NgTemplateOutlet,
     HelpHintComponent,
     TPipe,
     CodeFieldDirective,
@@ -260,35 +262,37 @@ let nextLegendGroup = 0;
 
           @case ('general') {
             <fieldset class="offer-pane has-aside" [attr.aria-labelledby]="legendId('2')">
-              <legend class="pane-title beside-aside">
+              <legend class="pane-title">
                 <span [id]="legendId('2')">{{ 'marketplace.offerForm.generalTitle' | t }}</span>
                 <app-help-hint [topic]="helpTopics.offerGeneral" />
               </legend>
-              <app-item-icon-picker
-                class="pane-aside"
-                [kind]="itemKind()"
-                [maxShape]="maxIconShape()"
-                [variants]="iconVariants()"
-                [allowTint]="true"
-                [shape]="iconShape()"
-                [variant]="iconVariant()"
-                (shapeSelect)="iconShape.set($event)"
-                (variantSelect)="iconVariant.set($event)"
-              />
               <!-- Always rendered so the notice is announced when it fills in. -->
               <p class="sr-only" role="status" aria-live="polite">{{ nameLimitNotice() }}</p>
               <div class="tpi-form-grid">
-                <generic-input
-                  class="tpi-full"
-                  [label]="'marketplace.offerForm.nameLabel' | t"
-                  [placeholder]="'marketplace.offerForm.namePlaceholder' | t"
-                  [required]="true"
-                  [maxlength]="maxNameLength"
-                  [value]="customName()"
-                  (valueChange)="onFieldChange('customName', customName, $event)"
-                  [error]="visibleError('customName', customNameRawError())"
-                  [hint]="nameLimitNotice()"
-                />
+                <div class="name-field-row tpi-full">
+                  <generic-input
+                    class="name-input"
+                    [label]="'marketplace.offerForm.nameLabel' | t"
+                    [placeholder]="'marketplace.offerForm.namePlaceholder' | t"
+                    [required]="true"
+                    [maxlength]="maxNameLength"
+                    [value]="customName()"
+                    (valueChange)="onFieldChange('customName', customName, $event)"
+                    [error]="visibleError('customName', customNameRawError())"
+                    [hint]="nameLimitNotice()"
+                  />
+                  <app-item-icon-picker
+                    class="name-icon"
+                    [kind]="itemKind()"
+                    [maxShape]="maxIconShape()"
+                    [variants]="iconVariants()"
+                    [allowTint]="true"
+                    [shape]="iconShape()"
+                    [variant]="iconVariant()"
+                    (shapeSelect)="iconShape.set($event)"
+                    (variantSelect)="iconVariant.set($event)"
+                  />
+                </div>
                 <generic-textarea
                   class="tpi-full"
                   [label]="'marketplace.offerForm.descriptionLabel' | t"
@@ -491,21 +495,7 @@ let nextLegendGroup = 0;
                         <dt>{{ 'marketplace.offerForm.chargesTerm' | t }}</dt>
                         <dd>{{ charges() }}</dd>
                       </div>
-                      <div>
-                        <dt>{{ 'marketplace.offerForm.whereTerm' | t }}</dt>
-                        <dd>{{ applicableChallengesDisplay() }}</dd>
-                      </div>
-                      <div>
-                        <dt>{{ 'marketplace.offerForm.usableInExamsTerm' | t }}</dt>
-                        <dd>
-                          {{
-                            (usableInExams()
-                              ? 'marketplace.effect.usableInExams.yes'
-                              : 'marketplace.effect.usableInExams.no'
-                            ) | t
-                          }}
-                        </dd>
-                      </div>
+                      <ng-container [ngTemplateOutlet]="challengeScopeSummary" />
                     }
                     @case ('BOOST_XP') {
                       <div>
@@ -516,6 +506,7 @@ let nextLegendGroup = 0;
                         <dt>{{ 'marketplace.offerForm.modeTerm' | t }}</dt>
                         <dd>{{ boostModeDisplay() }}</dd>
                       </div>
+                      <ng-container [ngTemplateOutlet]="challengeScopeSummary" />
                     }
                     @case ('BOOST_COINS') {
                       <div>
@@ -526,6 +517,7 @@ let nextLegendGroup = 0;
                         <dt>{{ 'marketplace.offerForm.modeTerm' | t }}</dt>
                         <dd>{{ boostModeDisplay() }}</dd>
                       </div>
+                      <ng-container [ngTemplateOutlet]="challengeScopeSummary" />
                     }
                     @case ('LIFE') {
                       <div>
@@ -558,33 +550,7 @@ let nextLegendGroup = 0;
                         (valueChange)="onIntFieldChange('charges', charges, $event)"
                         [error]="visibleError('charges', chargesRawError())"
                       />
-                      <div class="tip-field">
-                        <app-field-tip
-                          [label]="'marketplace.offerForm.whereTerm' | t"
-                          [tip]="'marketplace.offerForm.tips.where' | t"
-                          [required]="true"
-                        />
-                        <generic-select
-                          [label]="'marketplace.offerForm.whereTerm' | t"
-                          [labelHidden]="true"
-                          [placeholder]="'marketplace.offerForm.wherePlaceholder' | t"
-                          [required]="true"
-                          [options]="applicableChallengesOptions()"
-                          [value]="applicableChallenges()"
-                          (valueChange)="
-                            onFieldChange('applicableChallenges', applicableChallenges, $event)
-                          "
-                          [error]="
-                            visibleError('applicableChallenges', applicableChallengesRawError())
-                          "
-                        />
-                      </div>
-                      <generic-switch
-                        [label]="'marketplace.offerForm.usableInExamsTerm' | t"
-                        [hint]="'marketplace.offerForm.usableInExamsHint' | t"
-                        [checked]="usableInExams()"
-                        (checkedChange)="usableInExams.set($event)"
-                      />
+                      <ng-container [ngTemplateOutlet]="challengeScopeFields" />
                     }
                     @case ('LIFE') {
                       <generic-input
@@ -714,6 +680,7 @@ let nextLegendGroup = 0;
                           />
                         </div>
                       }
+                      <ng-container [ngTemplateOutlet]="challengeScopeFields" />
                     }
                   }
                 </div>
@@ -775,6 +742,51 @@ let nextLegendGroup = 0;
         }
       </app-offer-preview>
     </div>
+
+    <!-- Challenge scope and exam flag: shared by shields and XP/coin boosts. -->
+    <ng-template #challengeScopeFields>
+      <div class="tip-field">
+        <app-field-tip
+          [label]="'marketplace.offerForm.whereTerm' | t"
+          [tip]="'marketplace.offerForm.tips.where' | t"
+          [required]="true"
+        />
+        <generic-select
+          [label]="'marketplace.offerForm.whereTerm' | t"
+          [labelHidden]="true"
+          [placeholder]="'marketplace.offerForm.wherePlaceholder' | t"
+          [required]="true"
+          [options]="applicableChallengesOptions()"
+          [value]="applicableChallenges()"
+          (valueChange)="onFieldChange('applicableChallenges', applicableChallenges, $event)"
+          [error]="visibleError('applicableChallenges', applicableChallengesRawError())"
+        />
+      </div>
+      <generic-switch
+        [label]="'marketplace.offerForm.usableInExamsTerm' | t"
+        [hint]="'marketplace.offerForm.usableInExamsHint' | t"
+        [checked]="usableInExams()"
+        (checkedChange)="usableInExams.set($event)"
+      />
+    </ng-template>
+
+    <ng-template #challengeScopeSummary>
+      <div>
+        <dt>{{ 'marketplace.offerForm.whereTerm' | t }}</dt>
+        <dd>{{ applicableChallengesDisplay() }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'marketplace.offerForm.usableInExamsTerm' | t }}</dt>
+        <dd>
+          {{
+            (usableInExams()
+              ? 'marketplace.effect.usableInExams.yes'
+              : 'marketplace.effect.usableInExams.no'
+            ) | t
+          }}
+        </dd>
+      </div>
+    </ng-template>
   `,
   styleUrl: './offer-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -1447,7 +1459,7 @@ export class OfferFormComponent {
 
   readonly applicableChallengesRawError = computed(() => {
     this.i18n.lang();
-    if (this.isEdit() || this.itemType() !== 'SHIELD') return '';
+    if (this.isEdit() || (this.itemType() !== 'SHIELD' && !this.isBoost())) return '';
     return this.applicableChallenges()
       ? ''
       : this.i18n.t('marketplace.offerForm.error.whereRequired');
@@ -1987,6 +1999,9 @@ export class OfferFormComponent {
         this.durationMinutes.set(toFieldValue(config.durationMinutes));
         this.attempts.set(toFieldValue(config.attempts));
         this.consumptionRule.set(toFieldValue(config.consumptionRule));
+        // Templates published before the boost scope existed send no value: tpi-market's default.
+        this.applicableChallenges.set(toFieldValue(config.applicableChallenges ?? 'ALL'));
+        this.usableInExams.set(config.usableInExams ?? true);
         break;
     }
   }
@@ -2139,6 +2154,8 @@ export class OfferFormComponent {
       );
       this.attempts.set(config.attempts !== undefined ? String(config.attempts) : '');
       this.consumptionRule.set(config.consumptionRule ?? '');
+      this.applicableChallenges.set(config.applicableChallenges ?? 'ALL');
+      this.usableInExams.set(config.usableInExams ?? true);
     }
   }
 
@@ -2174,6 +2191,9 @@ export class OfferFormComponent {
             mode === 'PER_EXAM'
               ? (this.consumptionRule() as BoostConfiguration['consumptionRule'])
               : undefined,
+          applicableChallenges:
+            this.applicableChallenges() as BoostConfiguration['applicableChallenges'],
+          usableInExams: this.usableInExams(),
         };
       }
     }

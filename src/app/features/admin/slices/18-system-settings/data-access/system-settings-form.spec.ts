@@ -146,6 +146,8 @@ describe('system settings form', () => {
       reportLimits: limits('7', '30', '180'),
       institutionalDomains: [],
       institutionalDomain: '',
+      viewMode: 'cards',
+      pageSize: 10,
     });
   });
 

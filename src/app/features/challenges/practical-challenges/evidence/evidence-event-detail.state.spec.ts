@@ -195,6 +195,43 @@ describe('Event detail view model', () => {
     expect(withScalar.kind === 'run-finished' && withScalar.testSummary).toBe(undefined);
   });
 
+  it('maps the AI_REQUEST v2 fields of contract 08', () => {
+    expect(
+      toEventDetail('AI_REQUEST', {
+        interactionKey: 'key-1',
+        aiPolicy: 'ASSISTED',
+        attemptMode: 'PRACTICE',
+        hintStep: 2,
+        intentLabel: 'asks_how_to',
+        client: 'assistant',
+        initiator: 'STUDENT',
+        message: 'hola',
+        contextFiles: [{ path: 'src/Main.java', sha256: 'abc' }, 'README.md', 7],
+      }),
+    ).toEqual({
+      kind: 'ai-request',
+      interactionKey: 'key-1',
+      message: 'hola',
+      aiPolicy: 'ASSISTED',
+      attemptMode: 'PRACTICE',
+      hintStep: 2,
+      intentLabel: 'asks_how_to',
+      client: 'assistant',
+      initiator: 'STUDENT',
+      contextFiles: ['src/Main.java', 'README.md'],
+    });
+  });
+
+  it('maps who launched a run', () => {
+    expect(
+      toEventDetail('RUN_STARTED', { runId: 'r1', kind: 'TEST', launchedBy: 'AGENT' }),
+    ).toEqual({
+      kind: 'run-started',
+      runId: 'r1',
+      runKind: 'TEST',
+      launchedBy: 'AGENT',
+    });
+  });
   it('maps AI_REQUEST', () => {
     expect(
       toEventDetail('AI_REQUEST', {

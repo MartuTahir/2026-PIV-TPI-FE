@@ -97,6 +97,11 @@ h2 {
   font-size: var(--fs-small);
 }
 
+.report-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .details {
   display: grid;
   gap: var(--space-3);

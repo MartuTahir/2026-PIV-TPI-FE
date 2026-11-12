@@ -280,6 +280,44 @@ describe('ThreadModerationCoordinator', () => {
       expect(coordinator.editingAnswerId()).toBeNull();
     });
 
+    it('starts from the stored format of the answer, Markdown when it has none', () => {
+      coordinator.startEditAnswer({ ...sampleAnswer, contentFormat: 'HTML' }, false, false);
+      expect(coordinator.editAnswerFormat()).toBe('HTML');
+
+      coordinator.cancelEditAnswer();
+      coordinator.startEditAnswer({ ...sampleAnswer, contentFormat: null }, false, false);
+      expect(coordinator.editAnswerFormat()).toBe('MARKDOWN');
+    });
+
+    it('counts a changed format as an unsaved edit and sends it with the body', () => {
+      coordinator.startEditAnswer({ ...sampleAnswer, contentFormat: 'MARKDOWN' }, false, false);
+      expect(coordinator.isAnswerEditDirty({ ...sampleAnswer, contentFormat: 'MARKDOWN' })).toBe(
+        false,
+      );
+
+      coordinator.editAnswerFormat.set('HTML');
+      expect(coordinator.isAnswerEditDirty({ ...sampleAnswer, contentFormat: 'MARKDOWN' })).toBe(
+        true,
+      );
+
+      coordinator.submitEditAnswer('ans-1', false, vi.fn(), vi.fn());
+      expect(mockCommunityService.updateAnswer).toHaveBeenCalledWith(
+        'ans-1',
+        expect.objectContaining({ contentMarkdown: 'Original Answer', contentFormat: 'HTML' }),
+      );
+    });
+
+    it('keeps the sent format on the updated answer when the response does not echo it', () => {
+      mockCommunityService.updateAnswer.mockReturnValue(of({ contentMarkdown: 'Updated' }));
+      coordinator.startEditAnswer(sampleAnswer, false, false);
+      coordinator.editAnswerFormat.set('HTML');
+
+      const onSuccess = vi.fn();
+      coordinator.submitEditAnswer('ans-1', false, onSuccess, vi.fn());
+
+      expect(onSuccess).toHaveBeenCalledWith({ contentMarkdown: 'Updated', contentFormat: 'HTML' });
+    });
+
     it('allows transitioning between edits when the current answer edit is pristine (not dirty)', () => {
       const secondAnswer: ThreadAnswer = {
         ...sampleAnswer,

@@ -109,8 +109,10 @@ const EXPECTED: Record<Role, Capability[]> = {
     'listOwnCohorts',
     'pickTeacherPanelCourse',
     'readCohortById',
+    'useHelpChat',
   ],
   PROFESSOR: [
+    'useHelpChat',
     'editRoadmap',
     'sendStudentNotices',
     'readCourseContent',
@@ -169,6 +171,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'startCourseCalibration',
   ],
   GESTOR: [
+    'useHelpChat',
     'readTheoreticalBank',
     'editRoadmap',
     'readCourseContent',
@@ -205,6 +208,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readCohortPracticalSummary',
   ],
   ADMIN: [
+    'useHelpChat',
     'editRoadmap',
     'sendStudentNotices',
     'readUsers',
@@ -254,6 +258,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'viewTeacherPanel',
     'followSourcesFreshness',
     'viewPlatformTeacherPanel',
+    'exportOrganizationSummary',
     'openTeacherPanel',
     'readCohortCommunityStats',
     'readCohortRiskSummary',
@@ -907,6 +912,26 @@ describe('PermissionsService · resource-level rules', () => {
     expect(permissionsFor('ADMIN', 'error', []).can('manageTerms')).toBe(false);
   });
 
+  it('gives the platform period report only to a platform account holding its code', () => {
+    expect(
+      permissionsFor('STUDENT', 'ready', ['backoffice.platform-org-reports.read'], null).can(
+        'exportPlatformOrganizationSummary',
+      ),
+    ).toBe(true);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('ADMIN', 'ready', ['platform.organization.read'], null).can(
+        'exportPlatformOrganizationSummary',
+      ),
+    ).toBe(false);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('ADMIN', 'ready', ['backoffice.platform-org-reports.read']).can(
+        'exportPlatformOrganizationSummary',
+      ),
+    ).toBe(false);
+  });
+
   it('does not expose platform capabilities from an organization context', () => {
     expect(
       permissionsFor('ADMIN', 'ready', ['platform.account.read'], 'org-tup').can(
@@ -1086,6 +1111,8 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['editGlobalConfig', 'backoffice.org-reports.read'],
     // The panel of every course of the organization rides on the same organization-wide scope.
     ['viewPlatformTeacherPanel', 'backoffice.org-reports.read'],
+    // The period report of the organization is the same organization-wide scope.
+    ['exportOrganizationSummary', 'backoffice.org-reports.read'],
   ];
 
   it('keeps the panel of every course closed to a GESTOR that holds backoffice.org-reports.read', () => {

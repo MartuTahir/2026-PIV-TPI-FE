@@ -104,6 +104,10 @@ export interface BackendNodeResponse {
    * override: the decision goes back to the challenge and the cohort.
    */
   usesAi?: boolean | null;
+  /** How the AI helps when the node uses it (`ai_mode`): `TUTOR` or `AGENT`. */
+  aiMode?: string | null;
+  /** How far the agent goes (`agent_level`): `ASSISTED` or `AGENTIC`; only with `AGENT`. */
+  agentLevel?: string | null;
   /**
    * Assistants the node asks for (`ai_roles`): `TUTOR`, `CORRECTOR` or both. `null` means no
    * override (the challenge's own); an empty list means none.
@@ -158,6 +162,32 @@ export interface BackendRoadmapResponse {
     selectedGroupId: string | null;
   } | null;
   sections: BackendSectionResponse[];
+}
+
+/** State of the asynchronous unit sync (`roadmap_sync_job`). */
+export type BackendSyncJobStatus = 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED';
+
+/**
+ * Job of the asynchronous sync with Courses (T-37.2). The POST answers 202 with it and the client
+ * polls its state; when `DONE`, the roadmap is read again.
+ */
+export interface BackendSyncJobResponse {
+  id: string;
+  courseCohortId: string;
+  status: BackendSyncJobStatus;
+  requestedAt: string;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+  attempts: number;
+  lastErrorCode?: string | null;
+  lastErrorStatus?: number | null;
+  summary: {
+    created: number;
+    renamed: number;
+    reordered: number;
+    removed: number;
+    remote: number;
+  };
 }
 
 /** Body for `POST /courses/{courseId}/sections` and `PUT /sections/{sectionId}`. */
@@ -258,6 +288,10 @@ export interface BackendAvailabilityRequest {
  */
 export interface BackendAiUsageRequest {
   usesAi: boolean | null;
+  /** `TUTOR` or `AGENT`; required with `uses_ai: true`, `null` otherwise. */
+  aiMode: string | null;
+  /** `ASSISTED` or `AGENTIC`; required with `AGENT`, `null` otherwise. */
+  agentLevel: string | null;
 }
 
 /** Body for `PATCH /nodes/{nodeId}/content` (HU-04): null unlinks the material. */

@@ -7,6 +7,7 @@ import { Subject, of, throwError } from 'rxjs';
 import { Mock, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { MascotVisibilityService } from '../../../../../core/mascot/mascot-visibility.service';
 import type { MascotKind } from '../../../../../core/mascot/mascot.models';
 import { ApiError } from '../../../../../core/models/problem-details.model';
@@ -21,6 +22,7 @@ import {
   EMPTY_TYPE_PERCENT,
   DEFAULT_GENERATION_FORM,
   GenerationFormValue,
+  formatIsoDate,
 } from '../../data-access/question-generator.rules';
 import { QuestionGeneratorService } from '../../data-access/question-generator.service';
 import { GenerationRequestFormComponent } from '../../ui/generation-request-form/generation-request-form.component';
@@ -108,8 +110,13 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
   let followed: FakeResource<GenerationRequest>;
   let createRequest: ReturnType<typeof vi.fn>;
   const appMascot = signal<MascotKind>('ROBOT');
+  /** The course context the rest of the app reads: empty unless a test loads it. */
+  const courseContext = signal<{ id: string; courseBaseName: string; settings?: object } | null>(
+    null,
+  );
 
   beforeEach(() => {
+    courseContext.set(null);
     cohorts = fakeResource({
       content: [
         {
@@ -140,6 +147,7 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
         provideSpanishI18n(),
         provideRouter([]),
         { provide: MascotVisibilityService, useValue: { appMascot } },
+        { provide: CohortContextFacade, useValue: { cohort: courseContext } },
         {
           provide: QuestionGeneratorService,
           useValue: {
@@ -232,11 +240,25 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     const fixture = render();
 
     expect(host(fixture).querySelector('generic-title')?.textContent).toContain(
-      'Programación IV (desde 2026-03-01)',
+      'Programación IV (desde 01/03/2026)',
     );
     expect(host(fixture).querySelector('generic-select')).toBeNull();
     expect(host(fixture).querySelector('#cohort-heading')).toBeNull();
     expect(text(fixture)).not.toContain('Redes');
+  });
+
+  it('H-49 - names the course as the rest of the app when its context is loaded', () => {
+    courseContext.set({ id: 'c-1', courseBaseName: 'Programación IV', settings: {} });
+
+    const fixture = render();
+
+    expect(host(fixture).querySelector('generic-title')?.textContent).toContain('Programación IV');
+    expect(host(fixture).querySelector('generic-title')?.textContent).not.toContain('desde');
+  });
+
+  it('H-49 - writes the start date of the course as dd/mm/yyyy', () => {
+    expect(formatIsoDate('2026-10-29')).toBe('29/10/2026');
+    expect(formatIsoDate(undefined)).toBe('');
   });
 
   it('HU120 - is titled after the generator while it has no course', () => {

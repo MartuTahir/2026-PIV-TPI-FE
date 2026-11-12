@@ -1,12 +1,15 @@
-import type { CourseIntegrityRow } from './evidence-integrity';
+import type { CourseIntegrityRow, SimilarityLevel } from './evidence-integrity';
 
 /** How much attention an attempt asks for when the professor decides what to open first. */
 export type ReviewLevel = 'normal' | 'grave' | 'critical';
 
-/** From this similarity (0 to 1) with another submission of the course an attempt is worth a look. */
+/**
+ * Thresholds of a backend older than the calibrated levels, which sent only the score: from this similarity an
+ * attempt is worth a look. A current backend sends the level and these are not used.
+ */
 export const SIMILARITY_GRAVE = 0.6;
 
-/** From this similarity an attempt is the first to open. */
+/** Threshold of a backend older than the calibrated levels: from this similarity an attempt is opened first. */
 export const SIMILARITY_CRITICAL = 0.85;
 
 /** From this many signals to review an attempt is the first to open. */
@@ -16,23 +19,39 @@ export const SIGNALS_CRITICAL = 3;
 export const REVIEW_LEVELS: readonly ReviewLevel[] = ['normal', 'grave', 'critical'];
 
 /**
+ * The attention the highest similarity of an attempt asks for: the level the backend calibrated, or, from an
+ * older backend that sends only the score, the thresholds it used to share.
+ */
+export function similarityLevel(
+  row: Pick<CourseIntegrityRow, 'maxSimilarity' | 'similarityLevel'>,
+): SimilarityLevel {
+  if (row.similarityLevel) {
+    return row.similarityLevel;
+  }
+  if (row.maxSimilarity === null) {
+    return 'NONE';
+  }
+  if (row.maxSimilarity >= SIMILARITY_CRITICAL) {
+    return 'HIGH';
+  }
+  return row.maxSimilarity >= SIMILARITY_GRAVE ? 'MEDIUM' : 'LOW';
+}
+
+/**
  * The attention an attempt asks for, from its signals to review and its highest similarity. It orders the
  * attempts to open first and nothing else: it is not a verdict, it has no score and it never touches the
  * grade. A signal and a similar submission together ask for more than either alone.
  */
 export function reviewLevel(
-  row: Pick<CourseIntegrityRow, 'priorityCount' | 'maxSimilarity'>,
+  row: Pick<CourseIntegrityRow, 'priorityCount' | 'maxSimilarity' | 'similarityLevel'>,
 ): ReviewLevel {
   const signals = row.priorityCount;
-  const similarity = row.maxSimilarity ?? 0;
-  if (
-    signals >= SIGNALS_CRITICAL ||
-    similarity >= SIMILARITY_CRITICAL ||
-    (signals >= 1 && similarity >= SIMILARITY_GRAVE)
-  ) {
+  const similarity = similarityLevel(row);
+  const similar = similarity === 'MEDIUM' || similarity === 'HIGH';
+  if (signals >= SIGNALS_CRITICAL || similarity === 'HIGH' || (signals >= 1 && similar)) {
     return 'critical';
   }
-  return signals >= 1 || similarity >= SIMILARITY_GRAVE ? 'grave' : 'normal';
+  return signals >= 1 || similar ? 'grave' : 'normal';
 }
 
 /** The position of a level, 0 for normal, to sort by urgency. */

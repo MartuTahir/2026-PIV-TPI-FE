@@ -10,6 +10,7 @@ import {
 
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../../core/pagination';
 import { RetestCandidate } from '../../data-access/challenge-retest.models';
 import { RetestAttempt, RetestStudent } from '../../data-access/challenge-retest.view';
 
@@ -31,7 +32,9 @@ import { RetestAttempt, RetestStudent } from '../../data-access/challenge-retest
       [columns]="columns()"
       [rows]="rows()"
       rowKey="id"
-      [pageSize]="10"
+      [(pageSize)]="pageSize"
+      [pageSizeOptions]="pageSizeOptions"
+      allowCustomPageSize
       [caption]="'challengeRetest.candidates.caption' | t"
       [emptyMessage]="'challengeRetest.candidates.empty' | t"
       [selectable]="true"
@@ -94,6 +97,9 @@ import { RetestAttempt, RetestStudent } from '../../data-access/challenge-retest
   `,
 })
 export class RetestCandidatesComponent {
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
+
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
 

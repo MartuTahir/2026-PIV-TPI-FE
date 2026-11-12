@@ -15,30 +15,29 @@
   padding-block: var(--space-4);
 }
 
-.back {
-  align-self: flex-start;
-}
-
-.back-icon {
-  transform: rotate(180deg);
-}
-
 .loading {
   display: grid;
   gap: var(--space-4);
 }
 
-/* Info and clock above, ranking and bid panel below; stacked in the order of the screen reader. */
+/* Two independent columns: the lot and the ranking on the left, the clock and the bid panel on the
+   right. Each column stacks its own cards, so no card stretches to the height of the one beside it
+   and the ranking grows with the bids without moving the bid panel. */
 .detail {
   --sem: var(--good);
 
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(17.5rem, 22.5rem);
-  grid-template-areas:
-    'info clock'
-    'ranking bid';
   align-items: start;
   gap: var(--space-4);
+}
+
+.main-col,
+.side-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
 }
 
 .detail[data-stage='yellow'] {
@@ -57,23 +56,10 @@
   --sem: var(--text-muted);
 }
 
-/* Info and clock share the row height: both cards stretch and fill it. */
-.info-card {
-  grid-area: info;
-  align-self: stretch;
-}
-
-.clock-card {
-  grid-area: clock;
-  align-self: stretch;
-}
-
-.ranking-card {
-  grid-area: ranking;
-}
-
-.bid-card {
-  grid-area: bid;
+.benefit-header {
+  margin-bottom: var(--space-4);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--tpi-border);
 }
 
 .info-card,
@@ -90,6 +76,7 @@
   line-height: 1.35;
 }
 
+/* One column on narrow screens: the columns dissolve and the cards go clock, lot, bid, ranking. */
 @media (width <= 900px) {
   .detail {
     grid-template-columns: minmax(0, 1fr);
@@ -98,5 +85,26 @@
       'info'
       'bid'
       'ranking';
+  }
+
+  .main-col,
+  .side-col {
+    display: contents;
+  }
+
+  .info-card {
+    grid-area: info;
+  }
+
+  .clock-card {
+    grid-area: clock;
+  }
+
+  .ranking-card {
+    grid-area: ranking;
+  }
+
+  .bid-card {
+    grid-area: bid;
   }
 }

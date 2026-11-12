@@ -6,6 +6,7 @@ import {
   effect,
   inject,
   input,
+  model,
   linkedSignal,
   output,
   signal,
@@ -37,6 +38,10 @@ import {
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../../../core/utils/persisted-view-mode.util';
 
 import { indicatorName, valueWithUnit } from '../../data-access/alert-labels';
 import {
@@ -46,6 +51,10 @@ import {
   AlertIndicator,
   AlertPageQuery,
   AlertStatus,
+  CARDS_DEFAULT_PAGE_SIZE,
+  CARDS_PAGE_SIZE_OPTIONS,
+  DEFAULT_PAGE_SIZE,
+  DEFAULT_PAGE_SIZE_OPTIONS,
   NOT_NOTIFIED_SORT_VALUE,
   sortParam,
 } from '../../data-access/alerts.models';
@@ -67,17 +76,9 @@ export type AlertStatusFilter = typeof ALL_STATUSES | AlertStatus;
 /** Where the chosen view of this screen is remembered (`list-views` §1). */
 export const ALERTS_VIEW_KEY = 'tpi.view.admin.alerts';
 
-/** Alerts per page: cards are taller than rows, so a page of cards holds fewer. */
-export const CARDS_PAGE_SIZE = 6;
-export const LIST_PAGE_SIZE = 10;
-
 /** The view this screen was left in; cards by default, as HU23 CA1 asks for a grid of cards. */
 function savedView(): ViewMode {
-  try {
-    return localStorage.getItem(ALERTS_VIEW_KEY) === 'list' ? 'list' : 'cards';
-  } catch {
-    return 'cards';
-  }
+  return readPersistedViewMode(ALERTS_VIEW_KEY, 'cards');
 }
 
 /** Value of the indicator filter that shows every indicator. */
@@ -159,18 +160,26 @@ export class ActiveAlertsListComponent {
 
   /**
    * Order picked on a header, as the backend names it (`triggered_at,desc`); none by default. It
-   * starts over with the filters and the page size: those rebuild the table, which comes back
+   * starts over with the filters: those rebuild the table, which comes back
    * without its sorted header, so the query must not keep an order the screen does not show.
    */
   readonly sort = linkedSignal<unknown, string | undefined>({
-    source: () => ({ filters: this.filters(), size: this.pageSize() }),
+    source: () => this.filters(),
     computation: () => undefined,
   });
 
   /** Cards or table, remembered for this screen. */
   readonly mode = signal<ViewMode>(savedView());
 
-  readonly pageSize = computed(() => (this.mode() === 'cards' ? CARDS_PAGE_SIZE : LIST_PAGE_SIZE));
+  /** Alerts per page chosen in each view: cards are taller than rows, so each view keeps its own. */
+  readonly cardsPageSize = model<number>(CARDS_DEFAULT_PAGE_SIZE);
+  readonly listPageSize = model<number>(DEFAULT_PAGE_SIZE);
+  readonly pageSize = computed(() =>
+    this.mode() === 'cards' ? this.cardsPageSize() : this.listPageSize(),
+  );
+  readonly pageSizeOptions = computed(() =>
+    this.mode() === 'cards' ? [...CARDS_PAGE_SIZE_OPTIONS] : [...DEFAULT_PAGE_SIZE_OPTIONS],
+  );
 
   /** Platform filtering stays available even when the current page has no global row. */
   readonly platformOption = computed(() => {
@@ -382,14 +391,17 @@ export class ActiveAlertsListComponent {
       this.sort.set(undefined);
     }
     this.mode.set(mode);
-    try {
-      localStorage.setItem(ALERTS_VIEW_KEY, mode);
-    } catch {
-      // The preference is a convenience: without storage the default view is used.
-    }
+    persistViewMode(ALERTS_VIEW_KEY, mode);
   }
 
-  /** Return keyboard focus to the results after explicit pagination. */
+  /** Applies the rows per page picked in the pager to the current view; the page starts over. */
+  changePageSize(size: number): void {
+    if (this.mode() === 'cards') this.cardsPageSize.set(size);
+    else this.listPageSize.set(size);
+    this.page.set(0);
+    this.focusResults();
+  }
+
   changePage(page: number): void {
     this.page.set(page);
     this.focusResults();

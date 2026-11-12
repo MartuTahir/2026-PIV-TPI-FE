@@ -1,9 +1,7 @@
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  ElementRef,
   computed,
   effect,
   inject,
@@ -50,6 +48,7 @@ import {
   mapOffer,
 } from '../../data-access/catalog-manage.service';
 import { clampToLastPage, debouncedTerm, lastLoaded } from '../../data-access/catalog-paging';
+import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
 import { togglePayload } from '../../data-access/catalog-manage-update';
 import { CourseCatalogManageOffer, ItemType } from '../../data-access/catalog-manage.models';
 import { CatalogOfferComponent } from '../../ui/catalog-offer/catalog-offer.component';
@@ -64,17 +63,7 @@ import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
 const CLOCK_TICK_MS = 30_000;
-/** Rows of cards per page: a page fits on one screen. */
-const CARD_ROWS = 2;
-/** Rows per page in the list view. */
-const LIST_PAGE_SIZE = 10;
-/** Narrowest card track of the offers grid (18rem); the columns that fit set the page size. */
-const MIN_CARD_REM = 18;
-/** Columns assumed until the grid is measured (a wide window). */
-const DEFAULT_COLUMNS = 5;
 const VIEW_KEY = 'tpi.view.marketplace.store';
-
-const NO_PAGE_SIZE_CHOICES: number[] = [];
 
 const CATEGORY_IDS = ['all', 'SHIELD', 'BOOST_XP', 'BOOST_COINS', 'LIFE', 'AI_CREDITS'] as const;
 
@@ -292,14 +281,15 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
               </div>
             }
 
-            @if (total() > pageSize()) {
+            @if (total() > pageSizeOptions()[0]) {
               <div class="pager">
                 <generic-pagination
                   appAnnouncePagination
                   [noun]="'marketplace.manage.noun' | t"
                   [total]="total()"
                   [pageSize]="pageSize()"
-                  [pageSizeOptions]="noPageSizeChoices"
+                  [pageSizeOptions]="pageSizeOptions()"
+                  allowCustomPageSize
                   [page]="page()"
                   [showingLabel]="'common.pagination.showing' | t"
                   [ofLabel]="'common.pagination.of' | t"
@@ -309,6 +299,7 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
                   [pageLabel]="'common.pagination.page' | t"
                   [pageSizeLabel]="'common.pagination.pageSize' | t"
                   (pageChange)="requestedPage.set($event)"
+                  (pageSizeChange)="setPageSize($event)"
                 />
               </div>
             }
@@ -421,7 +412,6 @@ export class CatalogManagePageComponent {
   readonly now = signal(new Date());
 
   constructor() {
-    this.followColumns();
     clampToLastPage(
       this.requestedPage,
       () => (this.catalog.hasValue() ? this.catalog.value().page.totalElements : undefined),
@@ -481,13 +471,11 @@ export class CatalogManagePageComponent {
       label: this.i18n.t(`marketplace.professor.store.sort.${value}`),
     }));
   });
-  readonly noPageSizeChoices = NO_PAGE_SIZE_CHOICES;
-  /** Card columns that fit the page width, measured from the grid's minimum track. */
-  private readonly columns = signal(DEFAULT_COLUMNS);
-  /** Two rows of cards (as many as fit side by side) or ten list rows per page. */
-  readonly pageSize = computed(() =>
-    this.view() === 'list' ? LIST_PAGE_SIZE : this.columns() * CARD_ROWS,
+  /** The shared options of the active view; the size goes back to its default when the view changes. */
+  readonly pageSizeOptions = computed(() =>
+    this.view() === 'list' ? PAGE_SIZE_OPTIONS.list : PAGE_SIZE_OPTIONS.cards,
   );
+  readonly pageSize = persistedViewPageSize(() => this.view());
 
   /** One skeleton per offer of the first page, shaped like the view, while the catalog loads. */
   protected readonly loadingPlaceholders = computed(() =>
@@ -529,18 +517,13 @@ export class CatalogManagePageComponent {
   });
 
   /**
-   * Page the user asked for: the first one again whenever a filter, the search or the order
-   * changes. A new column count (the window was resized) keeps the first offer in view instead.
+   * Page the user asked for: the first one again whenever a filter, the search, the order, the
+   * view or the page size changes.
    */
-  readonly requestedPage = linkedSignal<{ key: string; size: number }, number>({
-    source: () => ({
-      key: `${this.courseId()}|${this.selectedCategory()}|${this.statusFilter()}|${this.appliedSearch()}|${this.sort()}|${this.view()}`,
-      size: this.pageSize(),
-    }),
-    computation: (source, previous) =>
-      previous?.source.key === source.key
-        ? Math.floor((previous.value * previous.source.size) / source.size)
-        : 0,
+  readonly requestedPage = linkedSignal<string, number>({
+    source: () =>
+      `${this.courseId()}|${this.selectedCategory()}|${this.statusFilter()}|${this.appliedSearch()}|${this.sort()}|${this.view()}|${this.pageSize()}`,
+    computation: () => 0,
   });
 
   /** The page shown; it is pulled back to the last one when the server reports fewer offers. */
@@ -574,6 +557,11 @@ export class CatalogManagePageComponent {
       return;
     }
     void this.router.navigate(this.link(this.courseId(), 'publish'));
+  }
+
+  setPageSize(size: number): void {
+    // The page goes back to the first one by itself: the size is part of its source.
+    this.pageSize.set(size);
   }
 
   onViewChange(mode: ViewMode): void {
@@ -678,37 +666,6 @@ export class CatalogManagePageComponent {
         next.delete(offerId);
       }
       return next;
-    });
-  }
-
-  /**
-   * Keeps the columns in step with the width of the page: as many 18rem tracks (plus the gap)
-   * as fit, as the offers grid lays them out. Without ResizeObserver (tests) the default stays.
-   */
-  private followColumns(): void {
-    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-    const destroyRef = inject(DestroyRef);
-    afterNextRender(() => {
-      if (typeof ResizeObserver === 'undefined') return;
-      const measure = (): void => {
-        const style = getComputedStyle(host);
-        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-        const gapValue = style.getPropertyValue('--space-3').trim();
-        const unit = gapValue.endsWith('rem')
-          ? rem
-          : gapValue.endsWith('em')
-            ? parseFloat(style.fontSize) || rem
-            : 1;
-        const parsedGap = parseFloat(gapValue) * unit;
-        const gap = Number.isFinite(parsedGap) ? parsedGap : 0.75 * rem;
-        const track = MIN_CARD_REM * rem;
-        const fit = Math.floor((host.clientWidth + gap) / (track + gap));
-        this.columns.set(Math.max(1, fit));
-      };
-      const observer = new ResizeObserver(measure);
-      observer.observe(host);
-      measure();
-      destroyRef.onDestroy(() => observer.disconnect());
     });
   }
 }

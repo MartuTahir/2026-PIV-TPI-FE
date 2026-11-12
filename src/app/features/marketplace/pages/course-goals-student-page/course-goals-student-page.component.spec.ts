@@ -81,11 +81,19 @@ describe('CourseGoalsStudentPageComponent', () => {
         provideMarketHeaderTesting(signal(undefined), vi.fn()),
         {
           provide: CourseGoalsStudentService,
-          useValue: { list, get: () => ({ hasValue: () => false }) },
+          useValue: {
+            list,
+            get: (): { hasValue: () => boolean } => ({ hasValue: (): boolean => false }),
+          },
         },
         {
           provide: MarketplaceService,
-          useValue: { allOffers: () => ({ value: () => [], error: () => undefined }) },
+          useValue: {
+            allOffers: (): { value: () => never[]; error: () => undefined } => ({
+              value: (): never[] => [],
+              error: (): undefined => undefined,
+            }),
+          },
         },
         {
           provide: CourseMarketContextService,
@@ -206,22 +214,40 @@ describe('CourseGoalsStudentPageComponent', () => {
   });
 
   it('uses server totals to navigate beyond one hundred goals without slicing the returned page', () => {
-    value.set(page([goal(1, 'OPEN'), goal(2, 'OPEN'), goal(3, 'OPEN')], 107));
+    value.set(page([goal(1, 'OPEN'), goal(2, 'OPEN'), goal(3, 'OPEN')], 507));
     fixture.detectChanges();
-    expect(native().textContent).toContain('107 metas');
+    expect(native().textContent).toContain('507 metas');
     expect(native().querySelector('generic-pagination')).not.toBeNull();
     fixture.componentInstance.onPageChange(35);
     loading.set(true);
     fixture.detectChanges();
     expect(fixture.componentInstance.page()).toBe(35);
     expect(fixture.componentInstance.query().page).toBe(35);
-    value.set(page([goal(106, 'OPEN'), goal(107, 'SETTLING')], 107, 35));
+    value.set(page([goal(106, 'OPEN'), goal(107, 'SETTLING')], 507, 35));
     loading.set(false);
     fixture.detectChanges();
     expect(native().querySelectorAll('app-goal-student-card')).toHaveLength(2);
     expect(native().textContent).toContain('Meta 107');
-    expect(fixture.componentInstance.pageAnnouncement()).toContain('106');
+    expect(fixture.componentInstance.pageAnnouncement()).toContain('421');
     expect(document.activeElement).toBe(native().querySelector('.results[tabindex="-1"]'));
+  });
+
+  it('asks for the size the student picks in each view, from the first page', () => {
+    value.set(page([goal(1, 'OPEN'), goal(2, 'OPEN'), goal(3, 'OPEN')], 107));
+    fixture.detectChanges();
+    const goals = fixture.componentInstance;
+    expect(goals.pageSizeOptions()).toEqual([12, 24, 48]);
+    goals.onPageChange(5);
+
+    goals.setPageSize(24);
+    expect(goals.query()).toMatchObject({ page: 0, size: 24 });
+
+    goals.onViewModeChange('list');
+    expect(goals.pageSizeOptions()).toEqual([10, 20, 50]);
+    expect(goals.query().size).toBe(10);
+    goals.onViewModeChange('cards');
+    expect(goals.query().size).toBe(12);
+    localStorage.removeItem('tpi.view.marketplace.studentGoals');
   });
 
   it('clamps the page only after a completed response reports fewer pages', () => {
@@ -252,7 +278,7 @@ describe('CourseGoalsStudentPageComponent', () => {
     vi.advanceTimersByTime(300);
     component.setSort('progress');
     expect(component.query()).toMatchObject({
-      size: 3,
+      size: 12,
       benefitType: 'EXTERNAL',
       contributionModes: ['FIXED'],
       search: 'escudo',

@@ -220,6 +220,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
   }
 
   beforeEach(async () => {
+    localStorage.clear();
     courseClosed.set(false);
     mockValue.set(undefined);
     mockIsLoading.set(false);
@@ -401,7 +402,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       const toggle = element().querySelector('generic-view-toggle')!;
       expect(toggle.textContent).toContain('Tarjetas');
       expect(toggle.textContent).toContain('Lista');
-      expect(text('.toolbar-card generic-dropdown button')).toContain('Ordenar: Destacados');
+      expect(text('.toolbar-card generic-dropdown button')).toContain('Ordenar: Más vendidas');
 
       component.sort.set('priceDesc');
       fixture.detectChanges();
@@ -744,16 +745,16 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(element().querySelector('app-shop-offer-card .is-row')).not.toBeNull();
     });
 
-    it('shows ten rewards per page, with a pager naming them', () => {
+    it('shows twelve rewards per page, with a pager naming them', () => {
       mockValue.set(manyOffers(14));
       fixture.detectChanges();
 
-      expect(cards().length).toBe(10);
+      expect(cards().length).toBe(12);
       expect(element().querySelector('generic-pagination')?.textContent).toContain('recompensas');
     });
 
-    it('needs no pager for ten rewards or fewer, but keeps its room', () => {
-      mockValue.set(manyOffers(10));
+    it('needs no pager for twelve rewards or fewer, but keeps its room', () => {
+      mockValue.set(manyOffers(12));
       fixture.detectChanges();
 
       expect(element().querySelector('generic-pagination')).toBeNull();
@@ -777,11 +778,11 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
 
       component.requestedPage.set(1);
       fixture.detectChanges();
-      expect(names()).toEqual(['Oferta 11', 'Oferta 12', 'Oferta 13', 'Oferta 14']);
+      expect(names()).toEqual(['Oferta 13', 'Oferta 14']);
 
       search('oferta');
       expect(component.page()).toBe(0);
-      expect(cards().length).toBe(10);
+      expect(cards().length).toBe(12);
     });
 
     it('goes back to the first page when the type changes', () => {
@@ -827,7 +828,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       };
     }
 
-    it('asks for the first page with no filter, ten offers long', () => {
+    it('asks for the first page with no filter, twelve offers long', () => {
       mockValue.set(manyOffers(3));
       fixture.detectChanges();
 
@@ -837,8 +838,32 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
         sort: 'featured',
         affordableUpTo: undefined,
         page: 0,
-        size: 10,
+        size: 12,
       });
+    });
+
+    it('asks for the size the student picks in each view, from the first page', () => {
+      mockValue.set(manyOffers(30));
+      fixture.detectChanges();
+      component.requestedPage.set(1);
+      fixture.detectChanges();
+
+      expect(component.pageSizeOptions()).toEqual([12, 24, 48]);
+      component.setPageSize(24);
+      fixture.detectChanges();
+      expect(asked()).toMatchObject({ page: 0, size: 24 });
+
+      component.view.set('list');
+      fixture.detectChanges();
+      expect(component.pageSizeOptions()).toEqual([10, 20, 50]);
+      expect(asked()['size']).toBe(10);
+      component.setPageSize(20);
+      fixture.detectChanges();
+      expect(asked()['size']).toBe(20);
+
+      component.view.set('cards');
+      fixture.detectChanges();
+      expect(asked()['size']).toBe(12);
     });
 
     it('sends the chosen type, order and price ceiling', () => {
@@ -864,7 +889,9 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(sortOf('priceAsc')).toBe('price_asc');
       expect(sortOf('priceDesc')).toBe('price_desc');
       expect(sortOf('name')).toBe('name');
-      expect(sortOf('featured')).toBe('featured');
+      // "Más vendidas" is sent as the server's `featured` order.
+      expect(sortOf('sold')).toBe('featured');
+      expect(sortOf('recent')).toBe('recent');
     });
 
     it('sends no ceiling while the balance is unknown, and a ceiling of zero coins', () => {
@@ -910,21 +937,21 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     });
 
     it('asks for the page the pager moves to', () => {
-      mockValue.set(manyOffers(24));
+      mockValue.set(manyOffers(28));
       fixture.detectChanges();
 
       component.changePage(2);
       fixture.detectChanges();
 
       expect(asked()['page']).toBe(2);
-      expect(names()).toEqual(['Oferta 21', 'Oferta 22', 'Oferta 23', 'Oferta 24']);
+      expect(names()).toEqual(['Oferta 25', 'Oferta 26', 'Oferta 27', 'Oferta 28']);
     });
 
     it('reads the pager and the count from the server total, not from the page', () => {
       mockValue.set(manyOffers(14));
       fixture.detectChanges();
 
-      expect(cards().length).toBe(10);
+      expect(cards().length).toBe(12);
       expect(text('.count')).toBe('14 objetos');
       expect(element().querySelector('generic-pagination')?.textContent).toContain('14');
     });
@@ -1004,10 +1031,10 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       fixture.detectChanges();
     }
 
-    it('pages the store cards five by two whatever the area measures', () => {
+    it('pages the store cards twelve at a time whatever the area measures', () => {
       renderIn({ width: 640, height: 600 });
 
-      expect(cards().length).toBe(10);
+      expect(cards().length).toBe(12);
       const style = element().querySelector('.offers')?.getAttribute('style');
       expect(style).toContain('--cols: 5');
       expect(style).toContain('--rows: 2');
@@ -1015,27 +1042,27 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       resizeArea({ width: 1600, height: 900 });
       fixture.detectChanges();
 
-      expect(cards().length).toBe(10);
+      expect(cards().length).toBe(12);
     });
 
-    it('pages the store list five rows long whatever the area measures', () => {
+    it('pages the store list ten rows long whatever the area measures', () => {
       // The natural-height page measures one row's height, which must not shrink the page to it.
       renderIn({ width: 1200, height: 150 });
       component = fixture.componentInstance;
       component.view.set('list');
       fixture.detectChanges();
-      expect(cards().length).toBe(5);
+      expect(cards().length).toBe(10);
 
       resizeArea({ width: 1200, height: 900 });
       fixture.detectChanges();
 
-      expect(cards().length).toBe(5);
+      expect(cards().length).toBe(10);
     });
 
-    it('shows eight in one column when the window is narrow', () => {
+    it('shows twelve cards when the window is narrow', () => {
       renderIn({ width: 640, height: 600 }, true);
 
-      expect(cards().length).toBe(8);
+      expect(cards().length).toBe(12);
     });
 
     it('shows only the showcase offers that fit at full size, never zooming the cards out', () => {
@@ -1549,6 +1576,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
   let toasts: Record<'success' | 'warning' | 'error', MockInstance<ToastService['success']>>;
 
   beforeEach(async () => {
+    localStorage.clear();
     orders = new OrdersServiceStub();
     logger = new LoggerServiceStub();
     generatedKeys = 0;

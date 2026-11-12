@@ -44,13 +44,15 @@
             } @empty {
               <p class="note">{{ t(students().length ? 'noMatches' : 'noStudents') }}</p>
             }
-            @if (matchCount() > matchPageSize) {
+            @if (matchCount() > pageSizeOptions[0]) {
               <generic-pagination
                 [page]="matchPage()"
                 (pageChange)="matchPage.set($event)"
                 [total]="matchCount()"
-                [pageSize]="matchPageSize"
-                [pageSizeOptions]="[]"
+                [(pageSize)]="matchPageSize"
+                (pageSizeChange)="matchPage.set(0)"
+                [pageSizeOptions]="pageSizeOptions"
+                allowCustomPageSize
                 [noun]="t('recipients')"
                 [showingLabel]="'common.pagination.showing' | t"
                 [ofLabel]="'common.pagination.of' | t"

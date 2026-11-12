@@ -1,9 +1,25 @@
 import { I18nPort } from '../../../core/i18n';
 import {
-  OfferItemType,
-  StorefrontOffer,
-  StorefrontOfferConfiguration,
-} from './offer-detail.models';
+  ApplicableChallenges,
+  BoostMode,
+  ConsumptionRule,
+  ItemType,
+} from './catalog-manage.models';
+import { OfferItemType, StorefrontOffer } from './offer-detail.models';
+
+/** Configuration parameters accepted by effect description. */
+export interface EffectConfigurationSource {
+  readonly charges?: number | null;
+  readonly applicableChallenges?: ApplicableChallenges | null;
+  readonly usableInExams?: boolean | null;
+  readonly multiplier?: number | null;
+  readonly boostMode?: BoostMode | null;
+  readonly durationMinutes?: number | null;
+  readonly attempts?: number | null;
+  readonly consumptionRule?: ConsumptionRule | null;
+  readonly livesGranted?: number | null;
+  readonly creditsQuantity?: number | null;
+}
 
 /** One labelled line of an offer effect, written in plain language for students. */
 export interface OfferEffectLine {
@@ -21,7 +37,7 @@ const numberFormat = (i18n: I18nPort): Intl.NumberFormat => new Intl.NumberForma
  * @param itemType the item type
  * @returns its name
  */
-export function describeItemType(i18n: I18nPort, itemType: OfferItemType): string {
+export function describeItemType(i18n: I18nPort, itemType: OfferItemType | ItemType): string {
   return i18n.t(`${KEY}.itemType.${itemType}`);
 }
 
@@ -45,9 +61,13 @@ export function describePrice(i18n: I18nPort, coinPrice: number): string {
  */
 export function describeOfferEffect(
   i18n: I18nPort,
-  offer: Pick<StorefrontOffer, 'itemType' | 'configuration'>,
+  offer: {
+    readonly itemType?: ItemType | OfferItemType | null;
+    readonly configuration?: EffectConfigurationSource | null;
+  },
 ): readonly OfferEffectLine[] {
   const config = offer.configuration;
+  if (!config || !offer.itemType) return [];
   switch (offer.itemType) {
     case 'SHIELD':
       return describeShield(i18n, config);
@@ -59,6 +79,8 @@ export function describeOfferEffect(
       return describeLife(i18n, config);
     case 'AI_CREDITS':
       return describeAiCredits(i18n, config);
+    default:
+      return [];
   }
 }
 
@@ -83,7 +105,7 @@ export function describeStock(i18n: I18nPort, offer: StorefrontOffer): string {
     : i18n.t(`${KEY}.remainingOf`, { remaining, total: offer.totalStock });
 }
 
-function describeShield(i18n: I18nPort, config: StorefrontOfferConfiguration): OfferEffectLine[] {
+function describeShield(i18n: I18nPort, config: EffectConfigurationSource): OfferEffectLine[] {
   const lines: OfferEffectLine[] = [];
   if (config.charges != null) {
     lines.push({
@@ -93,6 +115,16 @@ function describeShield(i18n: I18nPort, config: StorefrontOfferConfiguration): O
       }),
     });
   }
+  lines.push(...describeChallengeScope(i18n, config));
+  return lines;
+}
+
+/** Where a shield or boost works and whether it is allowed in exams, when the offer says so. */
+function describeChallengeScope(
+  i18n: I18nPort,
+  config: EffectConfigurationSource,
+): OfferEffectLine[] {
+  const lines: OfferEffectLine[] = [];
   if (config.applicableChallenges != null) {
     lines.push({
       label: i18n.t(`${KEY}.whereItWorks`),
@@ -110,7 +142,7 @@ function describeShield(i18n: I18nPort, config: StorefrontOfferConfiguration): O
 
 function describeBoost(
   i18n: I18nPort,
-  config: StorefrontOfferConfiguration,
+  config: EffectConfigurationSource,
   target: 'targetXp' | 'targetCoins',
 ): OfferEffectLine[] {
   const lines: OfferEffectLine[] = [];
@@ -146,6 +178,7 @@ function describeBoost(
       value: i18n.t(`${KEY}.consumption.${config.consumptionRule}`),
     });
   }
+  lines.push(...describeChallengeScope(i18n, config));
   return lines;
 }
 
@@ -153,10 +186,7 @@ function describeBoost(
  * The package an AI credits offer delivers. Credits are a budget for the AI tutor, not coins, and
  * LLM (not Mercado) adds them to the student's AI credits once the purchase is charged.
  */
-function describeAiCredits(
-  i18n: I18nPort,
-  config: StorefrontOfferConfiguration,
-): OfferEffectLine[] {
+function describeAiCredits(i18n: I18nPort, config: EffectConfigurationSource): OfferEffectLine[] {
   if (config.creditsQuantity == null) {
     return [];
   }
@@ -171,7 +201,7 @@ function describeAiCredits(
   ];
 }
 
-function describeLife(i18n: I18nPort, config: StorefrontOfferConfiguration): OfferEffectLine[] {
+function describeLife(i18n: I18nPort, config: EffectConfigurationSource): OfferEffectLine[] {
   if (config.livesGranted == null) {
     return [];
   }

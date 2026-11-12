@@ -416,7 +416,37 @@ function buildMarket(course, courseIndex) {
     contributorsCount,
     closesAt: at(closesInHours).slice(0, 19),
     remainingSeconds: Math.max(0, closesInHours * 3600),
+    // The list carries the reward too, as tpi-market's GoalSummaryDto does.
+    ...rewardOf(goalId, title, benefitType),
   });
+  // What each goal gives: an item (copied from the store) or an external benefit.
+  function rewardOf(goalId, title, benefitType) {
+    if (benefitType !== 'ITEM') {
+      return { externalBenefit: { title, description: 'Sábado 10 h, aula 12' } };
+    }
+    const xp = /XP/.test(title);
+    return {
+      rewardItem: xp
+        ? {
+            sourceOfferId: 2,
+            customName: 'Elixir del TP integrador',
+            customDescription: 'Duplica la XP del próximo intento',
+            itemType: 'BOOST_XP',
+            iconShape: 2,
+            iconVariant: '#7048e8',
+            configuration: { multiplier: 2, attempts: 1, consumptionRule: 'ALWAYS_CONSUME' },
+          }
+        : {
+            sourceOfferId: 1,
+            customName: 'Escudo de repaso',
+            customDescription: 'Protege una respuesta incorrecta',
+            itemType: 'SHIELD',
+            iconShape: 2,
+            iconVariant: 'emerald',
+            configuration: { charges: 2, applicableChallenges: 'ALL' },
+          },
+    };
+  }
   const goals = [
     goal(
       base + 1,
@@ -445,21 +475,11 @@ function buildMarket(course, courseIndex) {
     ),
   ];
   const goalDetail = row => {
-    const item = row.benefitType === 'ITEM';
     return {
       ...row,
       description:
         'Si juntamos las monedas entre todos, el equipo docente cumple el beneficio antes del cierre.',
-      rewardItem: item
-        ? {
-            sourceOfferId: offers[0].id,
-            customName: 'Escudo de repaso',
-            customDescription: 'Protege una respuesta incorrecta',
-            itemType: 'SHIELD',
-            configuration: { charges: 2, applicableChallenges: 'ALL' },
-          }
-        : undefined,
-      externalBenefit: item ? undefined : { title: row.title, description: 'Sábado 10 h, aula 12' },
+      ...rewardOf(row.goalId, row.title, row.benefitType),
       minContribution: row.contributionMode === 'FREE' ? 10 : null,
       maxPerStudent: row.contributionMode === 'FREE' ? 100 : null,
       fixedAmount: row.contributionMode === 'FIXED' ? 20 : null,

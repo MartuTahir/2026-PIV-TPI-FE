@@ -1,6 +1,10 @@
 import { Injectable, signal } from '@angular/core';
 
-import { clearBubbleHidden, isBubbleHidden, saveBubbleHidden } from './agent-chat-bubble';
+import {
+  clearBubbleHidden,
+  isBubbleHidden,
+  saveBubbleHidden,
+} from '../../../../core/ui/assistant-chat/bubble/agent-chat-bubble';
 
 /**
  * Whether the student hid the agent chat bubble in this browser session. Shared, because the bubble

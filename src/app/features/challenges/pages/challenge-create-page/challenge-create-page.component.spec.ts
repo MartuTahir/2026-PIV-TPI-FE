@@ -1004,6 +1004,98 @@ describe('ChallengeCreatePageComponent', () => {
     expect(serviceStub.callCount).toBe(0);
   });
 
+  describe('the Motor draft of a practical challenge', () => {
+    const unprocessable = (): WriteHttpError =>
+      new WriteHttpError(422, 'Unprocessable', {
+        code: 'PRACTICAL_COMPOSITION_REFUSED',
+        type: undefined,
+        title: undefined,
+        detail: undefined,
+        retryAfter: undefined,
+      });
+    let archive: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      archive = vi.fn(() => of(mockCreatedChallenge));
+      (serviceStub as unknown as { updateChallengeStatus: unknown }).updateChallengeStatus =
+        archive;
+    });
+
+    it('is not created when the final check of the combination refuses it', () => {
+      fillRequired('Algoritmos');
+      fakeSelection().revalidation = of(false);
+
+      component.onSubmit();
+
+      expect(fakeSelection().revalidations).toBe(1);
+      expect(serviceStub.callCount).toBe(0);
+      expect(ensureFromMotor).not.toHaveBeenCalled();
+      expect(component.submitting()).toBe(false);
+      expect(component.errorMessage()).toBe(spanishI18n().t('technologySelector.notResolved'));
+    });
+
+    it('is created after the final check accepts the combination', () => {
+      fillRequired('Algoritmos');
+
+      component.onSubmit();
+
+      expect(fakeSelection().revalidations).toBe(1);
+      expect(serviceStub.callCount).toBe(1);
+    });
+
+    it('is archived when Practical refuses the combination for good', () => {
+      fillRequired('Algoritmos');
+      ensureFromMotor.mockReturnValueOnce(throwError(() => unprocessable()));
+
+      component.onSubmit();
+
+      expect(archive).toHaveBeenCalledExactlyOnceWith(mockCreatedChallenge.id, 'ARCHIVED');
+      expect(component.createdChallenge()).toBeNull();
+    });
+
+    it('ignores a failure of the archive itself', () => {
+      fillRequired('Algoritmos');
+      archive.mockReturnValueOnce(throwError(() => new Error('down')));
+      ensureFromMotor.mockReturnValueOnce(throwError(() => unprocessable()));
+
+      expect(() => component.onSubmit()).not.toThrow();
+      expect(component.submitting()).toBe(false);
+    });
+
+    it('is kept for the retry on a 503, and archived only when the author abandons', () => {
+      fillRequired('Algoritmos');
+      ensureFromMotor.mockReturnValueOnce(
+        throwError(
+          () =>
+            new WriteHttpError(503, 'Service unavailable', {
+              code: undefined,
+              type: undefined,
+              title: undefined,
+              detail: undefined,
+              retryAfter: undefined,
+            }),
+        ),
+      );
+
+      component.onSubmit();
+      expect(archive).not.toHaveBeenCalled();
+      expect(component.createdChallenge()).not.toBeNull();
+
+      component.onCancel();
+      expect(archive).toHaveBeenCalledExactlyOnceWith(mockCreatedChallenge.id, 'ARCHIVED');
+    });
+
+    it('is not archived when the preparation succeeded', async () => {
+      fillRequired('Algoritmos');
+      component.onSubmit();
+      await fixture.whenStable();
+
+      component.onCancel();
+
+      expect(archive).not.toHaveBeenCalled();
+    });
+  });
+
   it('retries preparation with the same created id instead of creating another challenge', async () => {
     fillRequired();
     ensureFromMotor.mockReturnValueOnce(throwError(() => new Error('Offline')));
@@ -1529,7 +1621,13 @@ describe('ChallengeCreatePageComponent', () => {
       retries: 2,
       approvalThreshold: 70,
       // Rewards are not authorable: the engine resolves XP (PAR-01) and coins (PAR-03).
-      settings: { ...CHALLENGE_SETTINGS_DEFAULTS, coins: null, llmAllowed: false },
+      // The exam AI ceiling only exists with the AI on, so without it the request clears it.
+      settings: {
+        ...CHALLENGE_SETTINGS_DEFAULTS,
+        coins: null,
+        llmAllowed: false,
+        assessmentAiCeiling: null,
+      },
     });
     expect(navigate).toHaveBeenCalledWith(
       ['/challenges', 'practical', 'edit', mockCreatedChallenge.id],
@@ -2744,8 +2842,12 @@ describe('ChallengeCreatePageComponent', () => {
       expect(component.aiPermission()).toBe('allowed');
       expect(component.settings().llmAllowed).toBe(false);
 
-      // Activating AI setting
-      component.settings.update(s => ({ ...s, llmAllowed: true }));
+      // Activating AI setting: with the AI block shown, the exam ceiling must be chosen too.
+      component.settings.update(s => ({
+        ...s,
+        llmAllowed: true,
+        assessmentAiCeiling: 'SOCRATIC_TUTOR',
+      }));
       fixture.detectChanges();
       expect(submittedLlmAllowed()).toBe(true);
 
@@ -2981,7 +3083,12 @@ describe('ChallengeCreatePageComponent', () => {
         id: string,
         queryParams: Record<string, string>,
       ): Promise<HttpTestingController> => {
-        const editChallenge: Challenge = { ...mockCreatedChallenge, id };
+        // Saved with the AI on, so it carries the exam ceiling the docent chose then.
+        const editChallenge: Challenge = {
+          ...mockCreatedChallenge,
+          id,
+          settings: { ...CHALLENGE_SETTINGS_DEFAULTS, assessmentAiCeiling: 'SOCRATIC_TUTOR' },
+        };
         const { httpMock } = await setupAiTest(queryParams, id);
         // The edit always reads the practical challenge (its kind, and its course when the URL has none).
         httpMock
@@ -3138,16 +3245,27 @@ describe('ChallengeCreatePageComponent', () => {
         fixture.detectChanges();
         expect(component.settings().llmAllowed).toBe(true);
         expect(component.aiEvaluator()).toBe(true);
+        // With the AI on, the exam ceiling has no default: the docent chooses it.
+        component.settings.update(s => ({ ...s, assessmentAiCeiling: 'ASSISTED' }));
+        fixture.detectChanges();
 
         component.onSubmit();
         expect(serviceStub.updateChallenge.mock.calls[0][1]?.settings?.llmAllowed).toBe(true);
+        expect(serviceStub.updateChallenge.mock.calls[0][1]?.settings?.assessmentAiCeiling).toBe(
+          'ASSISTED',
+        );
       });
 
       it.each(['pending', 'error'] as const)(
         'does not send an evaluator choice when the saved plan is %s',
         async state => {
           const id = `challenge-plan-${state}`;
-          const edit: Challenge = { ...mockCreatedChallenge, id };
+          // Saved with the AI on, so it carries the exam ceiling the docent chose then.
+          const edit: Challenge = {
+            ...mockCreatedChallenge,
+            id,
+            settings: { ...CHALLENGE_SETTINGS_DEFAULTS, assessmentAiCeiling: 'SOCRATIC_TUTOR' },
+          };
           const { httpMock } = await setupAiTest(
             { origin: 'course', courseCohortId: COHORT_A, nodeUnitId: 'unit-1', usesAi: 'true' },
             id,

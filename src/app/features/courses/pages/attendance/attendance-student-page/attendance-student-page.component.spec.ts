@@ -164,8 +164,8 @@ describe('AttendanceStudentPageComponent', () => {
     expect(host().querySelector('tbody tr')?.textContent).toContain('13/10/2026 · Tarde');
   });
 
-  it('pages the classes ten at a time', () => {
-    const classes = Array.from({ length: 11 }, (_, index) => ({
+  it('pages the classes twenty at a time', () => {
+    const classes = Array.from({ length: 21 }, (_, index) => ({
       ...history.classes[0],
       id: `c${index}`,
       classDate: `2026-09-${String(index + 1).padStart(2, '0')}`,
@@ -173,7 +173,7 @@ describe('AttendanceStudentPageComponent', () => {
     value.set({ ...history, classes, statusByClass: {}, tagsByClass: {} });
     fixture.detectChanges();
 
-    expect(host().querySelectorAll('tbody tr').length).toBe(10);
+    expect(host().querySelectorAll('tbody tr').length).toBe(20);
     expect(host().querySelector('generic-pagination')).not.toBeNull();
   });
 

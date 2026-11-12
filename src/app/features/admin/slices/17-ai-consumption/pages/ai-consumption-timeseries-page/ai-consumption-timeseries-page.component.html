@@ -105,7 +105,9 @@
                   [page]="page()"
                   (pageChange)="goToPage($event)"
                   [pageSize]="perPage()"
-                  [pageSizeOptions]="[]"
+                  [pageSizeOptions]="pageSizeOptions()"
+                  allowCustomPageSize
+                  (pageSizeChange)="setPerPage($event)"
                   [total]="points().length"
                   [noun]="'admin.aiConsumption.timeseries.periodsNoun' | t"
                   [showingLabel]="'admin.aiConsumption.timeseries.pagination.showing' | t"

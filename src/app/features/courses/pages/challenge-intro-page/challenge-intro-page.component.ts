@@ -3,29 +3,36 @@ import {
   Component,
   DestroyRef,
   computed,
+  effect,
   inject,
   input,
   signal,
+  untracked,
 } from '@angular/core';
 
 import { rxResource } from '@angular/core/rxjs-interop';
-import { catchError, of } from 'rxjs';
+import { catchError, map, of } from 'rxjs';
 
 import {
   GenericBadge,
   GenericButtonStyle,
+  GenericCallout,
   GenericCard,
   GenericIcon,
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
-import { Router, RouterLink, UrlTree } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { PageComponent } from '../../../../core/layout/page/page.component';
+import { descriptionToPlain } from '../../../challenges/utils/challenge-html.util';
+import { rendersStatementAsMarkdown } from '../../../challenges/practical-challenges/data-access/statement-preview';
+import { withoutInternalSections } from '../../../challenges/practical-challenges/data-access/statement-internal-sections';
+import { MarkdownViewerComponent } from '../../../challenges/practical-challenges/ui/markdown-viewer/markdown-viewer.component';
 import { ChallengeDescriptionComponent } from '../../../challenges/ui/challenge-description/challenge-description.component';
 import {
   AttemptKind,
@@ -37,7 +44,12 @@ import {
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
 import { ChallengeEntryConfirmComponent } from '../../../roadmap/ui/challenge-entry-confirm/challenge-entry-confirm.component';
 import { LivesNoticeService } from '../../../roadmap/data-access/lives/lives-notice.service';
-import { LIVES_POLICIES, LivesPolicy } from '../../../roadmap/data-access/roadmap/roadmap.models';
+import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
+import {
+  LIVES_POLICIES,
+  LivesPolicy,
+  type Section,
+} from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { roadmapReturnTarget } from '../../../challenges/data-access/roadmap-return-context';
 import {
   attemptsLeftOf,
@@ -47,6 +59,9 @@ import {
   correctionBlocksNewAttempt,
   runningAttemptOf,
 } from '../../data-access/attempt-budget';
+import { challengeIntroQueryParams, introNodeOf } from '../../data-access/challenge-intro-route';
+import { PracticalChallengesService } from '../../../challenges/practical-challenges/data-access/practical-challenges.service';
+import { isKeyAuthoredType } from '../../../challenges/practical-challenges/data-access/inline-attempt.models';
 import { ChallengeIntroService } from '../../data-access/challenge-intro.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
@@ -71,6 +86,8 @@ interface IntroFact {
   imports: [
     PageComponent,
     ChallengeDescriptionComponent,
+    GenericCallout,
+    MarkdownViewerComponent,
     ChallengeEntryConfirmComponent,
     ErrorStateComponent,
     GenericBadge,
@@ -92,6 +109,8 @@ export class ChallengeIntroPageComponent {
   private readonly attempts = inject(ChallengeAttemptService);
   private readonly livesNotice = inject(LivesNoticeService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly roadmapData = inject(RoadmapDataPort);
 
   /**
    * Entry this page asked for. The question «enter with these items?» lives in a shared service,
@@ -124,6 +143,9 @@ export class ChallengeIntroPageComponent {
   readonly nodeTimeLimitMinutes = input<string>();
   readonly nodeUsesAi = input<string>();
   readonly nodeAiRoles = input<string>();
+  /** How the node's AI helps (`TUTOR` / `AGENT`) and, for an agent, its level; absent when unset. */
+  readonly nodeAiMode = input<string>();
+  readonly nodeAgentLevel = input<string>();
   readonly nodeDifficulty = input<string>();
   /** Item effects the node allows, comma-separated; absent when the node does not restrict them. */
   readonly itemEffects = input<string>();
@@ -139,6 +161,74 @@ export class ChallengeIntroPageComponent {
   private readonly history = inject(CohortGradesService).ownBreakdown(this.cohortId);
 
   readonly data = computed(() => (this.intro.hasValue() ? (this.intro.value() ?? null) : null));
+
+  /**
+   * The introduction does not say which kind of practical challenge it is, so it reads the
+   * challenge detail (the same read the attempt screens use) to know whether it is solved where
+   * there is no AI: an SQL query in the desktop app's native SQL workspace, or bug hunting and code
+   * completion in the browser's inline workbench. Idle for any other challenge kind.
+   */
+  private readonly practicalKindSource = inject(
+    PracticalChallengesService,
+  ).challengeContextResource(() =>
+    this.data()?.type === 'PRACTICAL' ? this.challengeId() : undefined,
+  );
+
+  /**
+   * Whether the challenge is solved against an answer key (SQL query, bug hunting, code
+   * completion): none of their attempt screens offers a tutor or an assistant.
+   */
+  private readonly offersNoAi = computed(
+    () =>
+      this.practicalKindSource.hasValue() &&
+      isKeyAuthoredType(this.practicalKindSource.value()?.type),
+  );
+
+  /** The Motor's description exactly as stored, or null when it is empty (`<p></p>` counts as empty). */
+  readonly motorStatement = computed<string | null>(() => {
+    const description = this.data()?.description ?? '';
+    return descriptionToPlain(description).trim().length > 0 ? description : null;
+  });
+
+  /**
+   * A practical challenge keeps its statement (the template README) in Practical, not in the
+   * Motor's `description`, which stays empty. The attempt screens read it from there, so the
+   * introduction asks for it too, and only when the Motor has no description to show.
+   */
+  private readonly practicalStatementSource = inject(
+    PracticalChallengesService,
+  ).challengeContextResource(() => {
+    const data = this.data();
+    return data?.type === 'PRACTICAL' && !this.motorStatement() ? this.challengeId() : undefined;
+  });
+
+  /**
+   * The statement Practical keeps, without the sections written for the template maintainers, and
+   * whether it is rendered as Markdown (the same decision as the attempt launch brief). Null when
+   * the Motor has a description, or when there is nothing left to show.
+   */
+  readonly practicalStatement = computed<{ text: string; markdown: boolean } | null>(() => {
+    if (this.motorStatement() || !this.practicalStatementSource.hasValue()) return null;
+    const detail = this.practicalStatementSource.value();
+    const text = withoutInternalSections(detail?.statement ?? '').trim();
+    return text.length > 0 ? { text, markdown: rendersStatementAsMarkdown(detail?.type) } : null;
+  });
+
+  /** Whether the practical statement is still being read, so the empty copy is not shown early. */
+  readonly statementLoading = computed(
+    () =>
+      !this.motorStatement() &&
+      !this.practicalStatement() &&
+      this.practicalStatementSource.isLoading(),
+  );
+
+  /** The practical statement could not be read: it may exist, so the page does not deny it. */
+  readonly statementFailed = computed(
+    () =>
+      !this.motorStatement() &&
+      !this.practicalStatementSource.isLoading() &&
+      !!this.practicalStatementSource.error(),
+  );
 
   readonly state = computed<'loading' | 'error' | 'ready'>(() => {
     if (this.intro.error()) return 'error';
@@ -286,6 +376,65 @@ export class ChallengeIntroPageComponent {
   readonly canStart = computed(() => !!this.nodeId() && this.attemptNodeType() !== null);
 
   /**
+   * Whether the address names the challenge but not its node (a bookmark, a shared or typed link):
+   * the page then looks the node up in the course map instead of only asking to open it from there.
+   */
+  private readonly missingNode = computed(
+    () => !this.nodeId() && !!this.cohortId() && !!this.challengeId(),
+  );
+
+  /**
+   * The course map, read only while the address names no node, so the node can be looked up in
+   * it. The page reads it on its own instead of opening the shared roadmap store, which the course
+   * screens drive. A read that fails (a group to pick first, an error, no map yet) ends the lookup
+   * with no units, so the page never keeps waiting: the student opens the challenge from the map.
+   */
+  private readonly courseMap = rxResource({
+    params: () => {
+      const courseId = this.cohortId();
+      return this.missingNode() && courseId ? { courseId } : undefined;
+    },
+    stream: ({ params }) =>
+      this.roadmapData.getRoadmap(params.courseId, undefined, { quiet: true }).pipe(
+        map(roadmap => roadmap.sections),
+        catchError(() => of<Section[]>([])),
+      ),
+  });
+
+  /** The page is looking the node up in the course map; the button waits and says so. */
+  readonly locatingNode = computed(() => this.missingNode() && this.courseMap.isLoading());
+
+  /**
+   * The only node of the course map that opens this challenge for the student, once the map is
+   * read. Null with no such node or with several: then the student opens it from the map.
+   */
+  private readonly nodeFromMap = computed(() => {
+    const challengeId = this.challengeId();
+    if (!this.missingNode() || !challengeId || !this.courseMap.hasValue()) return null;
+    return introNodeOf(this.courseMap.value(), challengeId);
+  });
+
+  /**
+   * Once the node is found, the address takes its parameters as if the student came from the
+   * course list: the gate is asked for that node, so a refusal (no free lives, attempts used up)
+   * is said in its own words, and the start opens the attempt like the node does.
+   */
+  private readonly adoptNodeFromMap = effect(() => {
+    const found = this.nodeFromMap();
+    if (!found) return;
+    untracked(() => {
+      // Merged into the address: its other parameters (the way back among them) stay, and the
+      // node's own ones replace whatever partial copy of them it carried.
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: challengeIntroQueryParams(found.node, found.sectionId),
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    });
+  });
+
+  /**
    * The gate's answer for this node, read when the page opens. The list the student came from may
    * hold an older copy of the roadmap (a professor can change a node's lives policy while the page
    * stays open), so the entry decision is asked to the Motor, never taken from the copy.
@@ -349,6 +498,22 @@ export class ChallengeIntroPageComponent {
     if (roles?.length === 0) return false;
     if (override === true) return true;
     return this.data()?.llmAllowed === true;
+  });
+
+  /**
+   * Dictionary key of the AI line the intro shows, or null when the attempt offers no AI. It names
+   * the level the node sets (tutor, assistant or agent) and falls back to the generic line when
+   * the node sets none. An SQL query, bug hunting and code completion have no tutor or assistant in
+   * their attempt, and the line also waits for the kind of challenge, so it never promises an AI
+   * that then disappears.
+   */
+  readonly llmHelperKey = computed<string | null>(() => {
+    if (!this.llmAllowed()) return null;
+    if (this.practicalKindSource.isLoading() || this.offersNoAi()) return null;
+    if (triState(this.nodeUsesAi()) !== true) return 'courses.challengeIntro.llmAllowed';
+    const prefix = 'courses.challengeIntro.llm';
+    if (this.nodeAiMode() !== 'AGENT') return prefix + 'Tutor';
+    return prefix + (this.nodeAgentLevel() === 'AGENTIC' ? 'Agentic' : 'Assisted');
   });
 
   /** Time limit the node overrides, or the challenge's own one. */
@@ -505,6 +670,11 @@ export class ChallengeIntroPageComponent {
 
   retry(): void {
     this.intro.reload();
+  }
+
+  /** Reads the practical statement again after it failed. */
+  retryStatement(): void {
+    this.practicalStatementSource.reload();
   }
 
   private formatDate(value: string): string {

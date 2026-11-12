@@ -65,9 +65,6 @@ export const NO_LEGAJO_LABEL = '—';
 /** Name shown for a student whose account the users directory does not know. */
 export const UNKNOWN_STUDENT_NAME = 'Alumno sin datos de cuenta';
 
-/** Students listed per page. */
-export const STUDENT_PAGE_SIZE = 10;
-
 /** Default zone used only by pure view helpers when no Angular formatter is supplied by a caller. */
 const DEFAULT_TIME_ZONE = 'America/Argentina/Cordoba';
 

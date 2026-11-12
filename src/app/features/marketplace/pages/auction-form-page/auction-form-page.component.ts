@@ -136,14 +136,6 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
             </generic-button>
           </generic-callout>
         } @else if (ready()) {
-          @if (saveError(); as message) {
-            <generic-callout
-              tone="danger"
-              [title]="'marketplace.professor.auctions.form.saveFailedTitle' | t"
-            >
-              <p>{{ message }}</p>
-            </generic-callout>
-          }
           <app-auction-form
             [templates]="templateOptions()"
             [initial]="initial()"
@@ -234,7 +226,6 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
    * draft instead of creating another one.
    */
   private readonly created = signal<AuctionResponse | null>(null);
-  readonly saveError = signal<string | null>(null);
 
   protected readonly sectionLink = computed(() => this.link(this.courseId(), 'auctions'));
 
@@ -259,6 +250,7 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
         itemType: template.itemType,
         name: template.name,
         description: template.description,
+        defaultApplicableChallenges: template.defaultConfiguration.applicableChallenges,
         defaultUsableInExams: template.defaultConfiguration.usableInExams,
       })),
   );
@@ -322,7 +314,6 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
   save(value: AuctionFormValue): void {
     if (this.saving() || !this.canMutate()) return;
     this.saving.set(true);
-    this.saveError.set(null);
     this.request(value).subscribe({
       next: () => {
         this.saving.set(false);
@@ -331,7 +322,9 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
       },
       error: (error: unknown) => {
         this.saving.set(false);
-        this.saveError.set(
+        // A toast, as every other market save: it goes away by itself and leaves the form in place.
+        this.toast.error(
+          this.i18n.t('marketplace.professor.auctions.form.saveFailedTitle'),
           marketErrorMessage(
             this.i18n,
             error,

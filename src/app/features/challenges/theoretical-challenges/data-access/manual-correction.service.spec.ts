@@ -76,6 +76,28 @@ describe('manual correction endpoints (HU36)', () => {
     expect(count()).toBeUndefined();
   });
 
+  it('reads only the queue of a course for a screen that needs its answers (#2428)', () => {
+    const resource = vi.fn(
+      (_request?: () => { url: string; context: HttpContext } | undefined) => ({ reload: vi.fn() }),
+    );
+    TestBed.configureTestingModule({
+      providers: [ManualCorrectionService, { provide: HttpGenericService, useValue: { resource } }],
+    });
+    const service = TestBed.inject(ManualCorrectionService);
+    const course = { id: 'cohort 7' as string | undefined };
+    const before = resource.mock.calls.length;
+
+    service.courseQueue(() => course.id);
+    const reads = resource.mock.calls.slice(before).map(call => call[0]!);
+
+    // One read, the queue with the graded answers and their suggestions; not the counts.
+    expect(reads).toHaveLength(1);
+    expect(reads[0]()!.url).toBe(`${QUEUE_WITH_GRADED_PATH}&cohortId=cohort%207`);
+    expect(reads[0]()!.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    course.id = undefined;
+    expect(reads[0]()).toBeUndefined();
+  });
+
   it('reads the queue and the counts from the professor-only paths', () => {
     expect(PENDING_CORRECTIONS_PATH).toBe('/theoretical-challenge/corrections/pending');
     expect(PENDING_BY_CONTENT_PATH).toBe('/theoretical-challenge/corrections/pending/count');

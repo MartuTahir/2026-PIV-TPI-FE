@@ -17,6 +17,7 @@ import {
   GenericCallout,
   GenericCard,
   GenericSpinner,
+  type GenericMarkupHeadingLevel,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
@@ -27,7 +28,6 @@ import {
   AgentNote,
   AgentNoteStatus,
 } from '../../data-access/community.models';
-import type { MarkdownHeadingLevel } from '../../data-access/markdown-renderer';
 import { CommunityMarkdownComponent } from '../community-markdown/community-markdown.component';
 
 /**
@@ -60,7 +60,7 @@ export class AgentNoteComponent {
   readonly timedOut = input(false);
 
   /** Level of a Markdown `#` in the answer: one below the heading the note sits under. */
-  readonly topHeadingLevel = input<MarkdownHeadingLevel>(2);
+  readonly topHeadingLevel = input<GenericMarkupHeadingLevel>(2);
 
   /** The person asked to keep waiting for a note that is taking longer. */
   readonly retry = output();

@@ -43,6 +43,7 @@ import { AppDateTimePipe } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { MASCOT_OPTIONS, MascotSettings } from '../../../../../../core/mascot/mascot.models';
 import { DEFAULT_FAVICON_SVG } from '../../../../../../core/services/favicon.service';
+import { MAX_PAGE_SIZE } from '../../../../../../core/pagination';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { environment } from '../../../../../../../environments/environment';
 import { MascotSettingsFieldsComponent } from '../../../../../organization/ui/mascot-settings-fields/mascot-settings-fields.component';
@@ -77,7 +78,9 @@ export interface SettingFieldChange {
     | 'timeZone'
     | 'dateTimeFormat'
     | 'numberLocale'
-    | 'institutionalDomain';
+    | 'institutionalDomain'
+    | 'viewMode'
+    | 'pageSize';
   value: string;
 }
 
@@ -99,6 +102,10 @@ export interface SettingsPreview {
   mascot: MascotSettings | null;
   /** Maximum of trusted devices per user (0 = off); null while it is not loaded or invalid. */
   trustedDevices: number | null;
+  /** Default view mode (cards vs list). */
+  viewMode: string;
+  /** Default page size limit. */
+  pageSize: string;
 }
 
 /**
@@ -134,6 +141,18 @@ export type TrustedDevicesField =
   | { status: 'loading' }
   | { status: 'failed' }
   | { status: 'ready'; value: string; error: string | null };
+
+/** Value of the page size select that opens the custom amount field. */
+export const PAGE_SIZE_CUSTOM_OPTION = 'custom';
+
+/**
+ * The custom amount of the default page size. `custom` is the typed text while the admin uses
+ * "Other..." (null otherwise) and `error` the translation key of its problem, if it has one.
+ */
+export interface PageSizeField {
+  custom: string | null;
+  error: string | null;
+}
 
 /** A change to one of the report limits. */
 export interface ReportLimitChange {
@@ -194,6 +213,9 @@ export class SystemSettingsFormComponent {
   readonly timeZoneOptions = input.required<GenericSelectOption[]>();
   readonly dateTimeFormatOptions = input.required<GenericSelectOption[]>();
   readonly numberLocaleOptions = input.required<GenericSelectOption[]>();
+  readonly viewModeOptions = input<GenericSelectOption[]>([]);
+  readonly pageSizeOptions = input<GenericSelectOption[]>([]);
+  readonly pageSize = input<PageSizeField>({ custom: null, error: null });
   /** How the drafted settings look; shown beside the form, with the actions. */
   readonly preview = input.required<SettingsPreview>();
   readonly dirty = input(false);
@@ -384,6 +406,8 @@ export class SystemSettingsFormComponent {
   /** The field lost focus: the page starts showing its problem from then on. */
   readonly trustedDevicesBlur = output<void>();
   readonly trustedDevicesRetry = output<void>();
+  /** Text typed in the custom page size field; the page validates it. */
+  readonly pageSizeCustomChange = output<string>();
   readonly limitChange = output<ReportLimitChange>();
   /** A limit lost focus: the page starts showing its problem from then on. */
   readonly limitBlur = output<ReportLimitField>();
@@ -442,6 +466,22 @@ export class SystemSettingsFormComponent {
   protected readonly regionOpen = this.openOnProblem(false, () =>
     anyProblem(this.errors().language, this.errors().timeZone),
   );
+  protected readonly viewModeOpen = this.openOnProblem(false, () => this.pageSize().error !== null);
+  protected readonly maxPageSize = MAX_PAGE_SIZE;
+
+  /** The select shows "Other..." while the admin types a custom amount. */
+  protected readonly pageSizeSelectValue = computed(() => {
+    const field = this.pageSize();
+    return field.custom === null ? String(this.draft().pageSize) : PAGE_SIZE_CUSTOM_OPTION;
+  });
+
+  protected onPageSizeSelectChange(value: string): void {
+    if (value === PAGE_SIZE_CUSTOM_OPTION) {
+      this.pageSizeCustomChange.emit(String(this.draft().pageSize));
+    } else {
+      this.fieldChange.emit({ field: 'pageSize', value });
+    }
+  }
   protected readonly formatsOpen = this.openOnProblem(false, () =>
     anyProblem(this.errors().dateTimeFormat, this.errors().numberLocale),
   );
@@ -497,6 +537,7 @@ export class SystemSettingsFormComponent {
             : this.i18n.t('admin.settings.preview.trustedDevicesValue', { count: trustedDevices }),
       ]),
       region: describe('region', [preview.language, preview.timeZone]),
+      viewMode: describe('viewMode', [preview.viewMode, preview.pageSize]),
       formats: describe('formats', [preview.date, preview.number]),
       reports: describe('reports', [
         preview.period ? this.i18n.t('admin.settings.preview.periodValue', preview.period) : null,

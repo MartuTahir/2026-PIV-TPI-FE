@@ -124,7 +124,9 @@
               [columns]="columns()"
               [rows]="tableRows()"
               [searchable]="false"
-              [pageSize]="20"
+              [(pageSize)]="pageSize"
+              [pageSizeOptions]="pageSizeOptions"
+              allowCustomPageSize
               [emptyMessage]="'submissionTracking.empty' | t"
             >
               <ng-template genericTableCell="student" let-value>
