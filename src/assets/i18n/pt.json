@@ -1557,7 +1557,8 @@
       "adjustmentsLabel": "Ajustes aplicados à experiência",
       "noExperience": "Sem XP",
       "whenDone": "ao terminar",
-      "coins": "+{{ value }} moedas",
+      "coinsLabel": "Moedas",
+      "coinsAmount": "+{{ value }}",
       "verdict": {
         "passed": "Você foi aprovado no desafio.",
         "passedOver": "Você superou os {{ value }} pontos e cumpriu todas as condições.",
@@ -1584,7 +1585,22 @@
       "gateFlag": "{{ name }} abaixo do mínimo",
       "barTotal": "Total {{ value }} de 100",
       "reward": "Recompensa",
-      "xpBoostMarketLink": "Obter mais na loja"
+      "xpBoostMarketLink": "Obter mais na loja",
+      "aiUsage": {
+        "open": "Ver como você usou a IA",
+        "none": {
+          "label": "Você não usou a IA nesta tentativa",
+          "hint": "Não há recomendações sobre o assistente."
+        },
+        "good": {
+          "label": "Bom uso da IA",
+          "hint": "Veja o que você fez bem e o que pode continuar melhorando."
+        },
+        "improve": {
+          "label": "Uso da IA a melhorar",
+          "hint": "Há dicas concretas para aproveitar melhor o assistente."
+        }
+      }
     },
     "inline": {
       "title": "Resposta do aluno",

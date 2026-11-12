@@ -1018,9 +1018,65 @@ describe('PracticalReviewPageComponent', () => {
         '[data-testid="ai-usage-feedback"]',
       );
       expect(section).not.toBeNull();
-      expect(section?.closest('generic-section-card')?.textContent).toContain('No cambia tu nota');
+      expect(section?.textContent).toContain('No cambia tu nota');
       expect(section?.querySelector('app-ai-usage-feedback')).not.toBeNull();
+      // Same heading pattern as the AI-use evaluation above it: a title with its help hint.
+      const title = section?.querySelector('generic-title#ai-usage-feedback-title');
+      expect(title?.textContent).toContain('Cómo usaste la IA');
+      // La ayuda de este tema queda fuera hasta que la persona apruebe el texto
+      expect(section?.querySelector('.title-row app-help-hint')).toBeNull();
+      expect(section?.classList.contains('subsection')).toBe(true);
       expect(section?.closest('section[aria-labelledby="ai-evaluation-title"]')).toBeNull();
+    });
+
+    it('tells the AI usage verdict in the result summary and hides it without feedback', async () => {
+      await openDetails();
+      http.expectOne(PRACTICAL('a1', 'ai-usage-feedback')).flush(feedbackBody());
+      await tick();
+
+      const verdict = (): HTMLElement | null =>
+        (fixture.nativeElement as HTMLElement).querySelector(
+          'app-result-summary [data-testid="result-ai-usage"]',
+        );
+      expect(verdict()?.dataset['verdict']).toBe('improve');
+
+      expect(fixture.componentInstance.aiUsageVerdict()).toBe('improve');
+    });
+
+    it('says good use when there are more strengths than improvements', async () => {
+      await openDetails();
+      http.expectOne(PRACTICAL('a1', 'ai-usage-feedback')).flush(
+        feedbackBody({
+          feedback: [
+            { code: 'GAVE_CONTEXT', kind: 'STRENGTH', params: {} },
+            { code: 'PLANNED_FIRST', kind: 'STRENGTH', params: {} },
+            { code: 'HIT_LIMITS', kind: 'IMPROVE', params: {} },
+          ],
+        }),
+      );
+      await tick();
+      expect(fixture.componentInstance.aiUsageVerdict()).toBe('good');
+    });
+
+    it('says none when the attempt had no AI', async () => {
+      await openDetails();
+      http
+        .expectOne(PRACTICAL('a1', 'ai-usage-feedback'))
+        .flush(feedbackBody({ feedback: [{ code: 'NO_AI_USED', kind: 'NOTE', params: {} }] }));
+      await tick();
+      expect(fixture.componentInstance.aiUsageVerdict()).toBe('none');
+    });
+
+    it('hides the verdict when Practical answers 404', async () => {
+      await openDetails();
+      http
+        .expectOne(PRACTICAL('a1', 'ai-usage-feedback'))
+        .flush({}, { status: 404, statusText: 'Not found' });
+      await tick();
+      expect(fixture.componentInstance.aiUsageVerdict()).toBeNull();
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[data-testid="result-ai-usage"]'),
+      ).toBeNull();
     });
 
     it('hides the section when Practical answers 404 (open attempt or not the owner)', async () => {
@@ -1342,7 +1398,9 @@ describe('PracticalReviewPageComponent', () => {
     });
     await tick();
     expect(text()).toContain('attemptResult.verdict.passed');
-    expect(text()).toContain('practicalReview.technical.failed');
+    // The student is told in the breakdown; the technical block is for the teacher.
+    expect(text()).toContain('practicalReview.breakdown.failed');
+    expect(text()).not.toContain('practicalReview.technical.failed');
     expect(text()).toContain('practicalReview.delivery.elapsed');
     http.expectNone(req => /\/submission\/(diff|files)$/.test(req.url));
   });
@@ -1410,7 +1468,7 @@ describe('PracticalReviewPageComponent', () => {
     expect(text()).not.toContain('practicalReview.technical.evaluatedAt');
   });
 
-  it('keeps the technical block when the correction has legacy text nobody else says', async () => {
+  it('keeps the legacy text of the correction out of the student view', async () => {
     await openReady(
       [],
       review(
@@ -1425,7 +1483,8 @@ describe('PracticalReviewPageComponent', () => {
 
     expect(fixture.componentInstance.breakdown()).not.toBeNull();
     expect(fixture.componentInstance.showTechnical()).toBe(true);
-    expect(text()).toContain('Texto legado.');
+    expect(text()).not.toContain('Texto legado.');
+    expect((fixture.nativeElement as HTMLElement).querySelector('#technical-title')).toBeNull();
   });
 
   it('never tells a run that only lacks hidden tests that it failed to compile', async () => {
@@ -1468,7 +1527,7 @@ describe('PracticalReviewPageComponent', () => {
     await answerDelivery();
 
     expect(fixture.componentInstance.technical()).toBe('notScored');
-    expect(text()).toContain('practicalReview.technical.notScored');
+    expect(text()).not.toContain('practicalReview.technical.notScored');
     expect(text()).toContain('practicalReview.resultBreakdown.components.state.doesNotScore');
     expect(text()).not.toContain('practicalReview.technical.noCompile');
     expect(text()).not.toContain('practicalReview.metrics.quality.noCompile');
@@ -1476,7 +1535,7 @@ describe('PracticalReviewPageComponent', () => {
   });
 
   for (const namedCriteria of [false, true]) {
-    it(`keeps residual findings visible with ${namedCriteria ? 'named criteria' : 'dimension rows'}`, async () => {
+    it(`keeps residual findings out of the student view with ${namedCriteria ? 'named criteria' : 'dimension rows'}`, async () => {
       const criteria = namedCriteria
         ? [{ criterion_id: 'design', label: 'Design', score: 80 }]
         : [];
@@ -1504,12 +1563,10 @@ describe('PracticalReviewPageComponent', () => {
         .flush({ attempt_id: 'a1', files_available: true });
       await tick();
       const host = fixture.nativeElement as HTMLElement;
-      const residual = host.querySelector('app-findings-list')?.textContent ?? '';
-      expect(residual).toContain('General diagnostic');
-      if (namedCriteria) {
-        expect(residual).toContain('Correctness diagnostic');
-      } else {
-        expect(residual).not.toContain('Correctness diagnostic');
+      // The findings list is not part of the student view any more.
+      expect(host.querySelector('app-findings-list')).toBeNull();
+      expect(host.textContent).not.toContain('General diagnostic');
+      if (!namedCriteria) {
         expect(host.querySelector('app-result-breakdown')?.textContent).toContain(
           'Correctness diagnostic',
         );
@@ -2612,7 +2669,7 @@ describe('PracticalReviewPageComponent', () => {
       expect(text()).not.toContain('practicalReview.technical.unavailable');
     });
 
-    it('keeps the notice of a missing correction for an attempt solved on the desktop', async () => {
+    it('does not show the student a technical notice for an attempt solved on the desktop', async () => {
       await openWithoutCorrection();
       http.expectOne('/api/practical-challenge/attempts/a1').flush({
         id: 'a1',
@@ -2621,7 +2678,7 @@ describe('PracticalReviewPageComponent', () => {
       });
       await tick();
 
-      expect(text()).toContain('practicalReview.technical.unavailable');
+      expect(text()).not.toContain('practicalReview.technical.unavailable');
       http.expectNone(PRACTICAL('a1', 'inline/result'));
     });
 
@@ -3195,7 +3252,8 @@ describe('PracticalReviewPageComponent', () => {
         .expectOne(PRACTICAL('a1', 'submission'))
         .flush({ attempt_id: 'a1', files_available: false });
       await tick();
-      expect(text()).toContain('practicalReview.technical.failed');
+      expect(text()).toContain('practicalReview.breakdown.failed');
+      expect(text()).not.toContain('practicalReview.technical.failed');
       fixture.componentInstance.reloadCorrection();
       await tick();
       http.expectOne(REVIEW('a1')).flush(review());
@@ -3203,12 +3261,12 @@ describe('PracticalReviewPageComponent', () => {
       const correctedRow = fixture.componentInstance.breakdown()?.rows[0];
       if (correctedRow) fixture.componentInstance.syncSelectedCriterion(correctedRow.id);
       await tick();
-      expect(text()).not.toContain('practicalReview.technical.failed');
+      expect(text()).not.toContain('practicalReview.breakdown.failed');
       expect(text()).toContain('practicalReview.resultBreakdown.found');
       await drain();
     });
 
-    it('says there is no technical feedback for an attempt without a correction reference', async () => {
+    it('shows no technical block to the student without a correction reference', async () => {
       await openReady(
         [],
         review({}, { feedback_state: 'NO_HISTORICAL_REFERENCE', correction: null }),
@@ -3224,7 +3282,7 @@ describe('PracticalReviewPageComponent', () => {
         resolution_mode: 'WORKSPACE',
       });
       await tick();
-      expect(text()).toContain('practicalReview.technical.unavailable');
+      expect(text()).not.toContain('practicalReview.technical.unavailable');
       expect(text()).not.toContain('practicalReview.technical.failed');
       expect(text()).toContain('attemptResult.verdict.passed');
     });

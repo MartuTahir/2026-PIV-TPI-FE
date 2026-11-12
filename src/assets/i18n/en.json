@@ -1558,7 +1558,8 @@
       "adjustmentsLabel": "Experience adjustments applied",
       "noExperience": "No XP",
       "whenDone": "when it ends",
-      "coins": "+{{ value }} coins",
+      "coinsLabel": "Coins",
+      "coinsAmount": "+{{ value }}",
       "verdict": {
         "passed": "You passed the challenge.",
         "passedOver": "You scored more than {{ value }} points and met every condition.",
@@ -1584,7 +1585,22 @@
       },
       "gateFlag": "{{ name }} below the minimum",
       "barTotal": "Total {{ value }} of 100",
-      "xpBoostMarketLink": "Get more in the shop"
+      "xpBoostMarketLink": "Get more in the shop",
+      "aiUsage": {
+        "open": "See how you used the AI",
+        "none": {
+          "label": "You did not use the AI in this attempt",
+          "hint": "There are no recommendations about the assistant."
+        },
+        "good": {
+          "label": "Good use of the AI",
+          "hint": "See what you did well and what you can keep improving."
+        },
+        "improve": {
+          "label": "AI use to improve",
+          "hint": "You have concrete tips to get more out of the assistant."
+        }
+      }
     },
     "inline": {
       "title": "Student answer",
