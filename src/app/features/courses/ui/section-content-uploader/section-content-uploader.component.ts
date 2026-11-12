@@ -192,7 +192,7 @@ export class SectionContentUploaderComponent {
       this.titleError.set(this.i18n.t('courses.sectionForm.errors.titleRequired'));
     } else if (title.length > this.titleMaxLength) {
       this.titleError.set(
-        this.i18n.t('courses.sectionForm.titleLength', { max: this.titleMaxLength }),
+        this.i18n.t('courses.sectionForm.errors.titleLength', { max: this.titleMaxLength }),
       );
     } else {
       this.titleError.set('');
