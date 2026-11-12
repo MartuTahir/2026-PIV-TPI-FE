@@ -7272,6 +7272,8 @@
       "published": "\"{{ name }}\" ya está en la vitrina{{ cohort }}.",
       "aiCreditsPausedTitle": "\"{{ name }}\" quedó guardada pero pausada",
       "aiCreditsPausedDetail": "El equipo de IA todavía no habilitó el cupo de créditos de este curso. Activala desde la tienda cuando esté listo.",
+      "aiCreditsMockTitle": "\"{{ name }}\" es una simulación: no se guardó",
+      "aiCreditsMockDetail": "Los créditos de IA todavía no están habilitados en el servidor, así que la oferta no aparece en la tienda.",
       "dismissError": "Cerrar",
       "editTitle": "Editar oferta",
       "editSubtitle": "Los cambios se ven en la tienda de {{ name }} apenas guardás.",

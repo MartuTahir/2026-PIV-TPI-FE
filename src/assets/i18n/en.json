@@ -7272,6 +7272,8 @@
       "published": "\"{{ name }}\" is now in the storefront{{ cohort }}.",
       "aiCreditsPausedTitle": "\"{{ name }}\" was saved but paused",
       "aiCreditsPausedDetail": "The AI team has not opened this course's credits pool yet. Turn the offer on from the store once it is ready.",
+      "aiCreditsMockTitle": "\"{{ name }}\" is a simulation: it was not saved",
+      "aiCreditsMockDetail": "AI credits are not enabled on the server yet, so the offer does not show in the store.",
       "dismissError": "Close",
       "editTitle": "Edit offer",
       "editSubtitle": "Changes show up in the shop of {{ name }} as soon as you save.",

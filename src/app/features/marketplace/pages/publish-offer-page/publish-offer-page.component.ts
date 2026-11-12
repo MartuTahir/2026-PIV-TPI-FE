@@ -28,6 +28,11 @@ import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { FormLeave } from '../../data-access/form-leave';
 import { AutoDismiss } from '../../data-access/auto-dismiss';
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
+import {
+  AI_CREDITS_MOCK_ENABLED,
+  AI_CREDITS_MOCK_TEMPLATE,
+  withAiCreditsMock,
+} from '../../data-access/ai-credits-mock.flag';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import {
   ApiFieldErrors,
@@ -137,7 +142,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
         } @else {
           <app-offer-form
             mode="create"
-            [templates]="templates.value() ?? []"
+            [templates]="formTemplates()"
             [serverErrors]="fieldErrors()"
             [saving]="isSubmitting()"
             [cohortEndDate]="cohortEndDate()"
@@ -214,6 +219,13 @@ export class PublishOfferPageComponent implements LeaveConfirmable {
 
   readonly templates = this.manageService.templatesResource(() => this.canEdit());
 
+  private readonly aiCreditsMockEnabled = inject(AI_CREDITS_MOCK_ENABLED);
+
+  /** Templates the form offers: the ones of tpi-market plus, in a review build, the AI credits mock. */
+  readonly formTemplates = computed(() =>
+    withAiCreditsMock(this.templates.value() ?? [], this.aiCreditsMockEnabled),
+  );
+
   /** Set when the publish submission itself comes back 403, not just the load. */
   private readonly submitForbidden = signal(false);
 
@@ -273,6 +285,20 @@ export class PublishOfferPageComponent implements LeaveConfirmable {
       return;
     }
     const request = payload as CatalogOfferPublishRequest;
+    if (
+      request.templateId === AI_CREDITS_MOCK_TEMPLATE.templateId &&
+      this.formTemplates().includes(AI_CREDITS_MOCK_TEMPLATE)
+    ) {
+      // shortcut: the mock offer is not saved and never shows in the catalog (tpi-market would answer
+      // 400); delete the mock when tpi-market turns market.ai-credits.enabled on.
+      this.toast.info(
+        this.i18n.t('marketplace.manage.aiCreditsMockTitle', { name: request.customName }),
+        this.i18n.t('marketplace.manage.aiCreditsMockDetail'),
+      );
+      this.form()?.markSaved();
+      this.leave.leaveAfterSave(this.link(this.courseId()));
+      return;
+    }
     this.lastPayload = request;
     this.sendPublish(request);
   }
