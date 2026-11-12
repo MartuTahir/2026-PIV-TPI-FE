@@ -14971,6 +14971,7 @@
           "openrouter": "One access to many models.",
           "deepseek": "DeepSeek models.",
           "mistral": "Mistral models.",
+          "opencode": "OpenCode Go. Fill in the base URL and the session header it requires.",
           "custom": "Ollama or another compatible server. You provide the base URL and key."
         },
         "card": {
