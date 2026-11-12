@@ -173,12 +173,10 @@
               }
             </div>
           }
-          <div class="confirm-group" role="group" [attr.aria-labelledby]="'policy-reason-' + fn()">
-            <h3 class="confirm-heading" [id]="'policy-reason-' + fn()">
-              <generic-icon name="chat" [size]="18" />
-              {{ 'admin.llm.policy.reason.label' | t }}
-            </h3>
+          <!-- The textarea's own label names it: a heading next to it would leave the field unnamed. -->
+          <div class="confirm-group">
             <generic-textarea
+              [label]="'admin.llm.policy.reason.label' | t"
               [required]="true"
               [rows]="2"
               [showCount]="true"
