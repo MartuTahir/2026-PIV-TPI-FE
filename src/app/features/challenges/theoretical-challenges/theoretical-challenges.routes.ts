@@ -1,26 +1,13 @@
 import { inject } from '@angular/core';
-import { ActivatedRouteSnapshot, Routes, Router, UrlTree } from '@angular/router';
+import { ActivatedRouteSnapshot, Routes } from '@angular/router';
 
 import { I18nPort } from '../../../core/i18n';
 import { unsavedChangesGuard } from '../../../core/guards/unsaved-changes.guard';
 import { GENERATOR_ENABLED } from './generator-flag';
-import { Role } from '../../../core/models/auth.model';
 import { permissionGuard } from '../../../core/guards/permission.guard';
-import { TokenStoreService } from '../../../core/services/token-store.service';
 
 import { cohortProfessorGuard } from '../../courses/data-access/cohort-professor.guard';
 import { COHORT_PARAM, GENERATOR_COURSE_PARAM, generatorUrl } from './data-access/course-bank';
-
-/**
- * Lets in only the given platform role. It reads the session claims
- * (`PROFESSOR`, `STUDENT`), not `AuthService.roles()`, which holds the legacy
- * names (`teacher`, `student`) and never matches.
- */
-export const localRoleGuard =
-  (requiredRole: Role): (() => true | UrlTree) =>
-  () =>
-    inject(TokenStoreService).hasAnyRole([requiredRole]) ||
-    inject(Router).createUrlTree(['/dashboard']);
 
 /**
  * The AI generator (HU85) and the review of its drafts (HU86/HU87) are mounted only
@@ -154,9 +141,10 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
   {
     // Grading (10.2/10.3b/10.6): the professor reviews the attempt and corrects its grades. With
     // unapplied changes, the page asks before leaving. It lives under `teacher/`, not `attempts/`,
-    // because the student view requires the STUDENT role.
+    // because the student view requires the STUDENT role. Correcting is `correctTheoreticalAnswers`
+    // (`correction.write` and the PROFESSOR role), the same capability the course queue reads.
     path: 'teacher/attempts/:attemptId',
-    canActivate: [localRoleGuard('PROFESSOR')],
+    canMatch: [permissionGuard('correctTheoreticalAnswers')],
     canDeactivate: [unsavedChangesGuard],
     title: () => inject(I18nPort).t('teacherAttempt.title'),
     loadComponent: () =>
@@ -182,8 +170,9 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
   },
   {
     // O-6 and HU53: the professor resolves grade recalculation conflicts without student data.
+    // The conflicts live under `/corrections`: deciding them is a correction (`correction.write`).
     path: 'recalculation-conflicts',
-    canActivate: [localRoleGuard('PROFESSOR')],
+    canMatch: [permissionGuard('correctTheoreticalAnswers')],
     title: () => inject(I18nPort).t('recalculationConflicts.title'),
     loadComponent: () =>
       import('./pages/recalculation-conflicts-page/recalculation-conflicts-page.component').then(

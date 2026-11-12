@@ -85,6 +85,7 @@ import {
 } from '../../data-access/movement-item';
 import { AccountingLoadErrorComponent } from '../../ui/accounting-load-error/accounting-load-error.component';
 import { EconomyInventoryComponent } from '../../ui/economy-inventory/economy-inventory.component';
+import { isBagRow, type BagRow } from '../../data-access/equip-layout';
 import { economyPath } from '../../../../core/layout/economy-nav/economy-nav.component';
 import { EconomyStatsComponent } from '../../ui/economy-stats/economy-stats.component';
 import { StudentWalletHeroComponent } from '../../ui/student-wallet-hero/student-wallet-hero.component';
@@ -407,6 +408,25 @@ export class AccountingPageComponent {
     { initialValue: null },
   );
   /**
+   * Row of the challenge the backpack was opened from (`?row=`). The entry question sends it next
+   * to `returnTo`, but it stands on its own: an address with only the row still places by it.
+   */
+  private readonly rowParam = toSignal(
+    this.route.queryParamMap.pipe(map(params => params.get('row'))),
+    { initialValue: null },
+  );
+  /**
+   * The row of the challenge the student left: an item equipped here goes first to a row that
+   * serves that challenge (`firstFreeSlot`). Only a row the backpack has, and only for the course
+   * it was opened for, like the way back.
+   */
+  protected readonly preferredRow = computed((): BagRow | null => {
+    const row = this.rowParam();
+    const asked = this.courseParam();
+    const sameCourse = !!asked && this.activeCourseId() === asked;
+    return sameCourse && isBagRow(row) ? row : null;
+  });
+  /**
    * The way back to the challenge the student left to equip items, in the inventory only. The
    * address travels in the URL, so only an internal path is followed (`safeReturnUrl`).
    */
@@ -419,12 +439,15 @@ export class AccountingPageComponent {
   });
 
   /**
-   * `returnTo` as it travels between the views of the page (wallet, movements, inventory), so a
-   * detour through the movements does not lose the way back; only an internal path goes on.
+   * The challenge the student came from, as it travels between the views of the page (wallet,
+   * movements, inventory), so a detour through the movements loses neither the way back nor the
+   * row its items go to. Each goes on by itself: only an internal path, and only a row the
+   * backpack has. Changing the course drops both (`onCourseChange`).
    */
-  private returnQuery(): { returnTo?: string } {
+  private returnQuery(): { returnTo?: string; row?: string } {
     const url = safeReturnUrl(this.returnParam());
-    return url ? { returnTo: url } : {};
+    const row = this.rowParam();
+    return { ...(url ? { returnTo: url } : {}), ...(isBagRow(row) ? { row } : {}) };
   }
 
   /**
@@ -803,7 +826,7 @@ export class AccountingPageComponent {
     void this.router.navigate([], {
       relativeTo: this.route,
       // Another course is no longer the one of the challenge the student came from.
-      queryParams: { course: courseId, returnTo: null },
+      queryParams: { course: courseId, returnTo: null, row: null },
       queryParamsHandling: 'merge',
     });
   }

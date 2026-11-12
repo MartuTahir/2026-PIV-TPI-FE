@@ -35,15 +35,26 @@
 </div>
 @if (!current.pointsHidden) {
   <div class="points" [class.is-locked]="current.locked">
-    <generic-input
+    <generic-select
       class="points-input"
-      type="text"
-      inputmode="decimal"
+      variant="listbox"
       [label]="'myQuiz.composer.pointsLabel' | t"
-      [value]="current.pointsInput"
+      [options]="selectOptions()"
+      [value]="selectedValue()"
       [error]="current.pointsError"
-      (valueChange)="pointsChange.emit($event)"
+      (valueChange)="onPointsPick($event)"
     />
+    @if (customOpen()) {
+      <div #customField class="points-custom" (focusout)="onCustomFocusOut()">
+        <generic-input
+          [label]="'myQuiz.composer.customPointsLabel' | t"
+          [(value)]="customDraft"
+          [error]="customError()"
+          (keydown.enter)="confirmCustom()"
+          (keydown.escape)="cancelCustom()"
+        />
+      </div>
+    }
     <!-- A lock: open (dim) while the points split themselves, closed (gold) once fixed. -->
     <generic-button
       class="lock-toggle"

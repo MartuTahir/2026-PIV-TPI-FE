@@ -38,6 +38,10 @@ describe('TheoryItemFormComponent row identity (#1528)', () => {
   const inputValues = (row: HTMLElement): string[] =>
     [...row.querySelectorAll<HTMLInputElement>('input')].map(input => input.value);
 
+  /** The points a cloze blank shows: its points control is a select, not an `<input>`. */
+  const pointsShown = (card: HTMLElement): string | null =>
+    card.querySelector<HTMLSelectElement>('.cloze-blank-points select')?.value ?? null;
+
   const flush = (): void => fixture.detectChanges();
 
   /** Whether any id, anywhere in the request that goes to the backend, is a client-only one. */
@@ -188,7 +192,8 @@ describe('TheoryItemFormComponent row identity (#1528)', () => {
       const after = rows('.row-list > .sub-card');
       expect(after).toHaveLength(2);
       expect(after[0]).toBe(second);
-      expect(inputValues(after[0])).toContain('40');
+      expect(pointsShown(after[0])).toBe('40');
+      expect(form.clozeBlanks()[0].points).toBe('40');
     });
 
     it('keeps the second option on its own row after deleting the first', () => {

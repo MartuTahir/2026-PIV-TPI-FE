@@ -35,6 +35,7 @@ describe('TemplateAuthoringV2PageComponent statement preview', () => {
     reload: vi.fn(),
   });
   const api = {
+    saveRetrying: signal(false),
     challenge: resource(),
     templateFiles: resource(),
     contentStatus: resource(),

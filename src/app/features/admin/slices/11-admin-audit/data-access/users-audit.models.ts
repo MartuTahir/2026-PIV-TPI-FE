@@ -1,5 +1,7 @@
-/** Page size of the users and access history: 10 rows, the default of every Backoffice table. */
-export const USERS_AUDIT_PAGE_SIZE = 10;
+import { PAGE_SIZE } from '../../../../../core/pagination';
+
+/** Page size of the users and access history: the dense-table default. */
+export const USERS_AUDIT_PAGE_SIZE: number = PAGE_SIZE.dense;
 
 /** Table column keys mapped to the users-service whole-history sort fields. */
 export const USERS_AUDIT_SORT_FIELDS: Readonly<Record<string, string>> = {

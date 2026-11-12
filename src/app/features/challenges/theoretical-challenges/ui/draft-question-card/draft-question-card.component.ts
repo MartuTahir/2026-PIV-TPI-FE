@@ -34,6 +34,7 @@ import { TheoryTranslate } from '../../data-access/theory-translate';
 
 import {
   DraftQuestionForm,
+  MAX_REGENERATIONS,
   choiceShapeOf,
   correctIndexesOf,
   canApproveQuestion,
@@ -362,6 +363,9 @@ export type DraftQuestionAction =
         @if ((!compact() || contained()) && q.source && sourceOpen()) {
           <blockquote class="source" [id]="'source-' + q.id">{{ q.source.text }}</blockquote>
         }
+        @if (!compact() && editable() && !editing() && attemptsText()) {
+          <p class="hint">{{ attemptsText() }}</p>
+        }
         @if (!compact() && editable() && !editing() && !regenerable()) {
           <p class="hint">{{ 'theoretical.draftQuestion.limit' | t }}</p>
         }
@@ -566,6 +570,14 @@ export class DraftQuestionCardComponent {
   protected readonly approvable = computed(() => canApproveQuestion(this.question()));
 
   protected readonly regenerable = computed(() => canRegenerate(this.question()));
+
+  /** How many regenerations the question has left, when llm-service says it; none otherwise (H-54). */
+  protected readonly attemptsText = computed(() => {
+    const left = this.question().regenerationsLeft;
+    return typeof left === 'number'
+      ? this.t('theoretical.draftQuestion.attemptsLeft', { left, max: MAX_REGENERATIONS })
+      : '';
+  });
 
   protected readonly regenerateLabel = computed(() => {
     if (this.busy()) {

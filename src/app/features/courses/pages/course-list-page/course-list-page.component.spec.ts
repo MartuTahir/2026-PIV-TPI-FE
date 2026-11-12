@@ -614,7 +614,7 @@ describe('CourseListPageComponent', () => {
       const facade = studentFixture.componentInstance.facade;
 
       expect(facade.selectedTab()).toBe('ACTIVE');
-      expect(facade.pageSize()).toBe(8);
+      expect(facade.pageSize()).toBe(12);
     });
 
     it('can navigate beyond the first hundred courses even when a search hides the page', () => {

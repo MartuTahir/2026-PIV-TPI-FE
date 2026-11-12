@@ -46,7 +46,6 @@ import {
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { StudentGoalTab } from '../../data-access/goal-student-display';
 import { marketErrorMessage } from '../../data-access/market-api-error';
-import { marketPageSizeOptions } from '../../data-access/market-page-size';
 import { FitToWindowDirective } from '../../ui/fit-to-window/fit-to-window.directive';
 import { GoalStudentCardComponent } from '../../ui/goal-student-card/goal-student-card.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
@@ -57,10 +56,8 @@ import {
 } from '../../../../core/utils/persisted-view-mode.util';
 import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
 
-const PAGE_SIZE = 3;
-/** Goals per page the student can choose from; the cards of a page fill one row of the grid. */
-const PAGE_SIZE_OPTIONS = marketPageSizeOptions(PAGE_SIZE);
 const VIEW_STORAGE_KEY = 'tpi.view.marketplace.studentGoals';
 const FILTERS = 'marketplace.goals.student.filters';
 /** Value of the benefit filter that keeps every goal. */
@@ -205,7 +202,7 @@ function perCourseState<T>(courseId: Signal<string>, initial: T): WritableSignal
           @if (loadingFirstTime()) {
             <div aria-busy="true">
               <div class="loading-grid" aria-hidden="true">
-                @for (item of loadingPlaceholders; track item) {
+                @for (item of loadingPlaceholders(); track item) {
                   <generic-skeleton variant="card" />
                 }
               </div>
@@ -251,7 +248,7 @@ function perCourseState<T>(courseId: Signal<string>, initial: T): WritableSignal
               }
             </ul>
 
-            @if (totalGoals() > pageSizeOptions[0]) {
+            @if (totalGoals() > pageSizeOptions()[0]) {
               <div class="pagination-wrapper">
                 <generic-pagination
                   appAnnouncePagination
@@ -262,7 +259,8 @@ function perCourseState<T>(courseId: Signal<string>, initial: T): WritableSignal
                   [previousLabel]="'marketplace.goals.manage.pager.previous' | t"
                   [nextLabel]="'marketplace.goals.manage.pager.next' | t"
                   [pageLabel]="'marketplace.goals.manage.pager.page' | t"
-                  [pageSizeOptions]="pageSizeOptions"
+                  [pageSizeOptions]="pageSizeOptions()"
+                  allowCustomPageSize
                   [total]="totalGoals()"
                   [pageSize]="pageSize()"
                   [page]="page()"
@@ -317,11 +315,12 @@ export class CourseGoalsStudentPageComponent {
 
   /** The single clock of the page: the countdown of every goal ticks from it, once a second. */
   readonly now = signal(Date.now());
-  /** The size picked in each view; the default until one is picked. */
-  private readonly pickedPageSize = signal<Partial<Record<ViewMode, number>>>({});
-  /** Goals on a page, as the student chose for the view: the server pages them. */
-  readonly pageSize = computed(() => this.pickedPageSize()[this.viewMode()] ?? PAGE_SIZE);
-  readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
+  /** The shared options of the active view. */
+  readonly pageSizeOptions = computed(() =>
+    this.viewMode() === 'list' ? PAGE_SIZE_OPTIONS.list : PAGE_SIZE_OPTIONS.cards,
+  );
+  /** Goals on a page, as the student chose for the view: the server pages them. Back to the default when the view changes. */
+  readonly pageSize = persistedViewPageSize(() => this.viewMode());
 
   /** The first page again whenever the course, the status, a filter, the search or the order change. */
   readonly page = linkedSignal<string, number>({
@@ -339,7 +338,9 @@ export class CourseGoalsStudentPageComponent {
   });
   private readonly results = viewChild<ElementRef<HTMLElement>>('results');
   /** One skeleton per goal of a page, so the page keeps its height when the goals arrive. */
-  readonly loadingPlaceholders = Array.from({ length: PAGE_SIZE }, (_, i) => i);
+  readonly loadingPlaceholders = computed(() =>
+    Array.from({ length: this.pageSize() }, (_, i) => i),
+  );
   readonly viewMode = signal<ViewMode>(this.readInitialView());
 
   readonly selectedStatuses = computed<readonly GoalStatus[]>(() => {
@@ -528,9 +529,7 @@ export class CourseGoalsStudentPageComponent {
 
   setPageSize(size: number): void {
     // The page goes back to the first one by itself: the page size is part of its source.
-    if (PAGE_SIZE_OPTIONS.includes(size)) {
-      this.pickedPageSize.update(picked => ({ ...picked, [this.viewMode()]: size }));
-    }
+    this.pageSize.set(size);
   }
 
   onPageChange(page: number): void {

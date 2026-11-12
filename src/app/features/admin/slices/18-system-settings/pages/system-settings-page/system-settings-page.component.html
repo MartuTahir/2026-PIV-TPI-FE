@@ -31,6 +31,8 @@
       [dateTimeFormatOptions]="dateTimeFormatOptions()"
       [numberLocaleOptions]="numberLocaleOptions()"
       [viewModeOptions]="viewModeOptions()"
+      [pageSizeOptions]="pageSizeOptions()"
+      [pageSize]="pageSizeField()"
       [preview]="preview()"
       [currentBrandName]="currentBrandName()"
       [currentLogoUrl]="currentLogoUrl()"
@@ -58,6 +60,7 @@
       (trustedDevicesChange)="onTrustedDevicesChange($event)"
       (trustedDevicesBlur)="onTrustedDevicesBlur()"
       (trustedDevicesRetry)="retryTrustedDevices()"
+      (pageSizeCustomChange)="onPageSizeCustomChange($event)"
       (limitChange)="onLimitChange($event)"
       (limitBlur)="onLimitBlur($event)"
       (domainBlur)="onDomainBlur()"
@@ -146,6 +149,10 @@
     >
       <p class="leave-pending">{{ pendingSummary() }}</p>
     </generic-confirm-modal>
+  }
+
+  @if (canExportOrganizationSummary()) {
+    <app-organization-period-report-section />
   }
 
   @if (canCreateParameters()) {

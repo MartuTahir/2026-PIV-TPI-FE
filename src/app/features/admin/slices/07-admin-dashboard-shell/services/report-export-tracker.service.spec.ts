@@ -298,6 +298,39 @@ describe('ReportExportTracker', () => {
       expect(tracker.jobs()).toEqual([]);
     });
 
+    describe('period report of the organization', () => {
+      const summary = {
+        exportType: 'ORGANIZATION_SUMMARY' as const,
+        format: 'PDF' as const,
+        organizationSummary: { from: '2026-10-01', to: '2026-10-28', courses: [] },
+      };
+
+      it('explains a 403 ORGANIZATION_MISMATCH as courses that are not the organization', () => {
+        tracker.request(summary);
+        requestSubject.error(backofficeError(403, 'ORGANIZATION_MISMATCH'));
+
+        expect(tracker.error()).toBe(
+          'La organización o los cursos elegidos no pertenecen a tu sesión. Actualizá la página y probá de nuevo.',
+        );
+      });
+
+      it('says there is nothing to export in the period (422 BACKOFFICE_EXPORT_NO_DATA)', () => {
+        tracker.request(summary);
+        requestSubject.error(backofficeError(422, 'BACKOFFICE_EXPORT_NO_DATA'));
+
+        expect(tracker.error()).toContain('No hay datos para exportar');
+      });
+
+      it('says the service is unavailable on a 503 instead of a generic failure', () => {
+        tracker.request(summary);
+        requestSubject.error(apiError(503));
+
+        expect(tracker.error()).not.toContain('Backend technical detail');
+        expect(tracker.error()).not.toBeNull();
+        expect(tracker.jobs()).toEqual([]);
+      });
+    });
+
     it('does not read the code of a refusal of the other reports', () => {
       tracker.request({ exportType: 'COHORT_SUMMARY', courseId: 'CURS-2W2' });
       requestSubject.error(backofficeError(422, 'BACKOFFICE_REPORT_PERIOD_TOO_LONG'));
@@ -490,6 +523,19 @@ describe('ReportExportTracker', () => {
       expect(toast.success).toHaveBeenCalledWith(
         'Tu CSV está listo',
         'Auditoría de parámetros (Toda la plataforma)',
+      );
+    });
+
+    it('announces the period report by its name, without a platform scope', () => {
+      startExport();
+
+      trackSubject.next(
+        job({ status: 'COMPLETED', exportType: 'ORGANIZATION_SUMMARY', courseId: null }),
+      );
+
+      expect(toast.success).toHaveBeenCalledWith(
+        'Tu CSV está listo',
+        'Informe del período de la organización',
       );
     });
 

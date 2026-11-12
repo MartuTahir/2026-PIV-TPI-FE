@@ -30,6 +30,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
+import { parsePageSize, persistedPageSize } from '../../../../../../core/pagination';
 import { MultiSelectDropdownComponent } from '../../../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
 import type { MultiSelectOption } from '../../../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.models';
 import { createLinkedDateRange, todayIsoDate } from '../../../../utils/date-range.util';
@@ -182,8 +183,11 @@ export class UsersAuditPanelComponent {
     persistViewMode(USERS_AUDIT_VIEW_KEY, mode);
   }
 
-  /** Rows per page the ADMIN picked; users-service pages by number, so changing it starts over. */
-  readonly pageSize = signal(USERS_AUDIT_PAGE_SIZE);
+  /**
+   * Rows per page the ADMIN picked, remembered across reloads; users-service pages by number, so
+   * changing it starts over.
+   */
+  readonly pageSize = persistedPageSize(USERS_AUDIT_PAGE_SIZE, 'admin.audit.users');
   readonly pageSizeOptions = AUDIT_PAGE_SIZE_OPTIONS;
   /** Modules chosen; none means every module. */
   readonly kinds = signal<string[]>([]);
@@ -559,7 +563,7 @@ export class UsersAuditPanelComponent {
 
   /** Changes the rows per page and goes back to the first page: the old page number has no meaning. */
   setPageSize(size: number): void {
-    if (!AUDIT_PAGE_SIZE_OPTIONS.includes(size) || size === this.pageSize()) {
+    if (parsePageSize(size, 0) === 0 || size === this.pageSize()) {
       return;
     }
     this.openRowId.set(null);

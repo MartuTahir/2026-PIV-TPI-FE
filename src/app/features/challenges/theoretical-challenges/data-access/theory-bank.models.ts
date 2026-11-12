@@ -1,5 +1,6 @@
 import { I18nParams, I18nPort } from '../../../../core/i18n';
 import { errorBody, errorCode } from '../../../../core/http';
+import { PAGE_SIZE } from '../../../../core/pagination';
 import { RubricRef } from './open-answer-rubric.models';
 import {
   ApiError,
@@ -105,7 +106,7 @@ export interface TheoryItem extends TheoryItemBase {
 export const BANK_PAGE_SIZE = 5;
 
 /** Initial questions per page before the bank measures its viewport. */
-export const BANK_LIST_PAGE_SIZE = 8;
+export const BANK_LIST_PAGE_SIZE: number = PAGE_SIZE.list;
 
 /** Largest page the service serves for the bank (`size` up to 50). */
 export const BANK_MAX_PAGE_SIZE = 50;

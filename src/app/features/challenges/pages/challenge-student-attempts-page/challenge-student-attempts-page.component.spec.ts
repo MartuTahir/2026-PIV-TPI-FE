@@ -1046,8 +1046,8 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     expect(switchingFixture.componentInstance.studentsMap()).toBe(currentDirectory);
   });
 
-  it('slices attempts into pages of at most 5 items and renders pagination when total > 5', () => {
-    const attempts: CourseAttempt[] = Array.from({ length: 8 }, (_, i) => ({
+  it('slices attempts into pages of at most 10 items and renders pagination when total > 10', () => {
+    const attempts: CourseAttempt[] = Array.from({ length: 13 }, (_, i) => ({
       attemptId: `att-${i + 1}`,
       studentId: `stud-${i + 1}`,
       courseId: 'course-1',
@@ -1067,10 +1067,10 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     mockAttempts.set(attempts);
     fixture.detectChanges();
 
-    expect(component.pageSize()).toBe(5);
-    expect(component.totalAttempts()).toBe(8);
-    expect(component.paginatedAttempts().length).toBe(5);
-    expect(component.tableRows().length).toBe(5);
+    expect(component.pageSize()).toBe(10);
+    expect(component.totalAttempts()).toBe(13);
+    expect(component.paginatedAttempts().length).toBe(10);
+    expect(component.tableRows().length).toBe(10);
 
     const pagerEl = (fixture.nativeElement as HTMLElement).querySelector('.pagination');
     expect(pagerEl).not.toBeNull();

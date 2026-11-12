@@ -58,7 +58,6 @@ import {
   BankPage,
   BankSort,
   theoryItemTypeLabel,
-  THEORY_ITEM_TYPES,
   TheoryItem,
   TheoryItemSummary,
   isTheoryItemType,
@@ -75,6 +74,7 @@ import {
 } from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { PAGE_SIZE_OPTIONS, parsePageSize } from '../../../../../core/pagination';
 import { CourseTabHeaderComponent } from '../../../../../shared/ui/course-tab-header/course-tab-header.component';
 import {
   bankUrl,
@@ -98,6 +98,7 @@ import {
 } from '../../ui/theory-bank-table/theory-bank-table.component';
 import { TheoryBankCardsComponent } from '../../ui/theory-bank-cards/theory-bank-cards.component';
 import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theory-question-view.component';
+import { EDITABLE_THEORY_ITEM_TYPES } from '../../ui/theory-item-form/theory-item-form.component';
 import { arrowPaging } from '../../ui/arrow-paging';
 import { windowFitHeight } from '../../ui/window-fit';
 import { foldText } from '../../../../../core/utils/fold-text';
@@ -119,9 +120,6 @@ export const CAPACITY_DELAY_MS = 200;
 
 /** How long a question just created or saved stays marked in the list if nothing is touched. */
 export const HIGHLIGHT_MS = 6000;
-
-/** Page sizes offered in the table view; cards keep their viewport-based capacity. */
-export const LIST_PAGE_SIZE_OPTIONS = [8, 10, 20] as const;
 
 /** UI preference: the view of the bank the professor chose last (`list-views` skill). */
 export const VIEW_KEY = 'tpi.view.challenges.questionBank';
@@ -166,19 +164,6 @@ export const ROW_ACTIONS = {
   categories: 'categories',
   discard: 'discard',
 } as const;
-
-/**
- * Orders offered to the professor, as `field,dir` values the backend
- * understands. The table does not sort by itself: it would only reorder the
- * current page, and by the text it shows (a date as dd/mm/yyyy, "v2 de 3").
- * Only one direction of each: the opposite of an order is rarely what is looked for.
- */
-export const SORT_OPTIONS: readonly { value: string; key: string }[] = [
-  { value: DEFAULT_SORT, key: 'newest' },
-  { value: 'updated_at,desc', key: 'recentlyEdited' },
-  { value: 'item_id,asc', key: 'oldest' },
-  { value: 'statement,asc', key: 'statementAsc' },
-];
 
 /** HU120: the options of the "Nueva pregunta" menu of a course with AI. */
 const NEW_QUESTION_BY_HAND = 'by-hand';
@@ -274,6 +259,18 @@ export const parseSortOption = (value: string): BankSort | undefined => {
             >
               {{ 'theoryBankUi.import.open' | t }}
             </a>
+            <!-- H-48: the generator is one click away too; the same route as the "Nueva pregunta" menu. -->
+            @if (offersGenerator()) {
+              <button
+                genericButton
+                variant="secondary"
+                size="sm"
+                type="button"
+                (click)="openGenerator()"
+              >
+                {{ 'theoryBankUi.generate' | t }}
+              </button>
+            }
             <!-- HU110: the categories are the course's; the bank without a course has none. -->
             <button
               genericButton
@@ -308,14 +305,6 @@ export const parseSortOption = (value: string): BankSort | undefined => {
             [options]="typeOptions()"
             [value]="selectedTypeValue()"
             (valueChange)="onTypeChange($event)"
-          />
-        </div>
-        <div class="bank-filter">
-          <generic-select
-            [label]="'theoryBankUi.sortLabel' | t"
-            [options]="sortOptions()"
-            [value]="selectedSortValue()"
-            (valueChange)="onSortChange($event)"
           />
         </div>
         <!-- The category filters go last; HU110: the bank without a course has no categories. -->
@@ -458,6 +447,8 @@ export const parseSortOption = (value: string): BankSort | undefined => {
                 [parentNames]="parentNames()"
                 [actions]="rowActions()"
                 [selectedId]="markedId()"
+                [sort]="service.sort()"
+                (sortChange)="onSortChange($event)"
                 (rowClick)="openPreview($event)"
                 (action)="onRowAction($event)"
               />
@@ -470,6 +461,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
                   [total]="totalItems()"
                   [pageSize]="pageSize()"
                   [pageSizeOptions]="viewMode() === 'list' ? listPageSizeOptions() : []"
+                  allowCustomPageSize
                   (pageSizeChange)="onListPageSizeChange($event)"
                   [noun]="'theoryBankUi.questionsNoun' | t"
                   [showingLabel]="'common.pagination.showing' | t"
@@ -695,10 +687,15 @@ export class TheoryBankPageComponent implements OnInit {
    */
   protected createQuestion(item: GenericMenuItem): void {
     if (item.id === NEW_QUESTION_WITH_AI) {
-      void this.router.navigateByUrl(generatorUrl(this.cohortId()));
+      this.openGenerator();
       return;
     }
     void this.router.navigate(this.newQuestionLink());
+  }
+
+  /** H-48: opens the generator of this course, the same place the "Nueva pregunta" menu leads to. */
+  protected openGenerator(): void {
+    void this.router.navigateByUrl(generatorUrl(this.cohortId()));
   }
 
   /**
@@ -731,7 +728,7 @@ export class TheoryBankPageComponent implements OnInit {
   readonly listPageSizeSelected = signal(false);
   /** Keep the auto-fit size available until the professor chooses a stable table size. */
   readonly listPageSizeOptions = computed(() =>
-    [...new Set([...LIST_PAGE_SIZE_OPTIONS, this.listPageSize()])].sort(
+    [...new Set([...PAGE_SIZE_OPTIONS.list, this.listPageSize()])].sort(
       (left, right) => left - right,
     ),
   );
@@ -888,21 +885,6 @@ export class TheoryBankPageComponent implements OnInit {
   /** Text typed in the search box, ahead of the search actually applied. */
   readonly searchInput = signal(this.service.search());
 
-  /** Orders offered in the "Ordenar por" select. */
-  readonly sortOptions = computed((): GenericSelectOption[] => {
-    this.i18n.lang();
-    return SORT_OPTIONS.map(({ value, key }) => ({
-      value,
-      label: this.i18n.t(`theoryBankUi.sort.${key}`),
-    }));
-  });
-
-  /** Value shown by the "Ordenar por" select. */
-  readonly selectedSortValue = computed(() => {
-    const sort = this.service.sort();
-    return sort ? `${sort.field},${sort.direction}` : DEFAULT_SORT;
-  });
-
   /** Reactive bank listing. */
   readonly items = this.service.items;
 
@@ -928,7 +910,7 @@ export class TheoryBankPageComponent implements OnInit {
     this.i18n.lang();
     return [
       { value: ALL_TYPES, label: this.i18n.t('theoryBankUi.allTypes') },
-      ...THEORY_ITEM_TYPES.map(type => ({
+      ...EDITABLE_THEORY_ITEM_TYPES.map(type => ({
         value: type,
         label: theoryItemTypeLabel(this.i18n, type),
       })),
@@ -981,11 +963,12 @@ export class TheoryBankPageComponent implements OnInit {
 
   /** Changes the table page size and returns to its first page. */
   onListPageSizeChange(size: number): void {
-    if (!this.listPageSizeOptions().includes(size)) return;
+    const valid = parsePageSize(size, this.listPageSize());
+    if (valid === this.listPageSize()) return;
     clearTimeout(this.capacityTimer);
-    this.listPageSize.set(size);
+    this.listPageSize.set(valid);
     this.listPageSizeSelected.set(true);
-    this.service.setPageSize(size);
+    this.service.setPageSize(valid);
     this.service.goToPage(0);
     this.results()?.nativeElement.focus();
   }
@@ -1394,11 +1377,11 @@ export class TheoryBankPageComponent implements OnInit {
   }
 
   /**
-   * Applies the order chosen in "Ordenar por".
-   * @param value the selected `field,dir` option value
+   * Applies the order a column header asked for; the server orders the whole bank.
+   * @param sort the order, in the server's terms
    */
-  onSortChange(value: string): void {
-    this.service.sortBy(parseSortOption(value));
+  onSortChange(sort: BankSort): void {
+    this.service.sortBy(sort);
   }
 
   /**

@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import {
   HttpClient,
   HttpContext,
+  HttpContextToken,
   HttpErrorResponse,
   provideHttpClient,
   withInterceptors,
@@ -1088,6 +1089,57 @@ describe('authInterceptor', () => {
   });
 
   describe('503 service-unavailable retry', () => {
+    it.each(['sequential', 'concurrent'] as const)(
+      'retries each request with shared options independently (%s)',
+      async scheduling => {
+        const customToken = new HttpContextToken<string>(() => 'default');
+        const context = skipErrorToast().set(customToken, 'wire-options');
+        const options = { context };
+        const results: string[] = [];
+        const errors: unknown[] = [];
+        const send = (id: string): void => {
+          httpClient.get<string>(`/api/data/${id}`, options).subscribe({
+            next: result => results.push(result),
+            error: error => errors.push(error),
+          });
+        };
+        const unavailable = (id: string): void => {
+          httpTestingController
+            .expectOne(`/api/data/${id}`)
+            .flush(
+              { type: 'https://api.example.com/errors/service-unavailable', status: 503 },
+              { status: 503, statusText: 'Service Unavailable', headers: { 'Retry-After': '0' } },
+            );
+        };
+        const completeRetry = (id: string): void => {
+          const retry = httpTestingController.expectOne(`/api/data/${id}`);
+          expect(retry.request.context).not.toBe(context);
+          expect(retry.request.context.get(customToken)).toBe('wire-options');
+          expect(retry.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+          retry.flush(id);
+        };
+
+        send('first');
+        if (scheduling === 'concurrent') send('second');
+        unavailable('first');
+        if (scheduling === 'concurrent') unavailable('second');
+        await new Promise(resolve => setTimeout(resolve, 10));
+        completeRetry('first');
+        if (scheduling === 'sequential') {
+          send('second');
+          unavailable('second');
+          await new Promise(resolve => setTimeout(resolve, 10));
+        }
+        completeRetry('second');
+
+        expect(results).toEqual(['first', 'second']);
+        expect(errors).toEqual([]);
+        expect(context.get(customToken)).toBe('wire-options');
+        expect(context.get(SKIP_ERROR_TOAST)).toBe(true);
+        expect(toastSpy.error).not.toHaveBeenCalled();
+      },
+    );
+
     it('waits the seconds the body asks for when there is no Retry-After header', async () => {
       vi.useFakeTimers();
       try {

@@ -262,7 +262,7 @@ describe('AttemptPageComponent', () => {
           },
         },
         provideFakeI18n(
-          spanishSubset('attemptResult', 'myAttempts', 'practicalReview.metrics.original'),
+          spanishSubset('attemptResult', 'myAttempts', 'practicalReview.metrics.attempt'),
         ),
         provideRouter([]),
       ],
@@ -1543,7 +1543,7 @@ describe('AttemptPageComponent', () => {
     expect(service.saveDraft).toHaveBeenCalledTimes(1);
     expect(service.submit).toHaveBeenCalledWith(ATTEMPT);
     expect(page.submitted()).toBe(true);
-    expect(pageText()).toContain('Nota original del intento: 100,00 / 100');
+    expect(pageText()).toContain('Nota del intento: 100,00 / 100');
     // The summary tells how many questions were right; the question by question detail is in the review page.
     expect(pageText()).toContain('1 de 1 pregunta correcta');
     expect((fixture.nativeElement as HTMLElement).querySelector('.result-row')).toBeNull();
@@ -2039,7 +2039,7 @@ describe('AttemptPageComponent', () => {
     expect(page.canAnswer()).toBe(false);
     // The notice of the state stays: the summary card only comes with a grade.
     expect(pageText()).toContain('En corrección por el profesor');
-    expect(pageText()).not.toContain('Nota original del intento');
+    expect(pageText()).not.toContain('Nota del intento');
   });
 
   it('explains a 403 as missing permission without asserting ownership', () => {
@@ -2072,11 +2072,12 @@ describe('AttemptPageComponent', () => {
     // Only the notice: the question by question detail stays in "Ver mis respuestas".
     expect(pageText()).not.toContain('Corrección parcial');
     expect(pageText()).not.toContain('25,00 / 25,00');
-    expect(pageText()).not.toContain('Nota original del intento');
+    expect(pageText()).not.toContain('Nota del intento');
     expect(pageText()).not.toContain('theoretical.attempt.stepper.submit');
     expect(page.canAnswer()).toBe(false);
-    // The walkway still gets what was corrected and the open answer waiting, to end with its sign.
-    expect(page.outcomes()).toEqual({ 7: 'correct', 8: 'pending' });
+    // The walkway still gets its marks, to end with its sign, but all waiting: the corrected one
+    // does not tell how it went while the results may be hidden until the close (#2547).
+    expect(page.outcomes()).toEqual({ 7: 'pending', 8: 'pending' });
   });
 
   it('autosaves multipleAnswers question answers with selectedIndexes in the draft (HU70 #3473)', () => {
@@ -2579,7 +2580,7 @@ describe('AttemptPageComponent', () => {
     render();
     fixture.detectChanges();
 
-    expect(pageText()).toContain('Nota original del intento: 8,76 / 10');
+    expect(pageText()).toContain('Nota del intento: 8,76 / 10');
   });
 
   describe('the classic view: one question at a time (HU74)', () => {
@@ -2826,6 +2827,35 @@ describe('AttemptPageComponent', () => {
       }
     });
 
+    it('warns that an attempt with no answer would go out empty, and still delivers when confirmed (H-59)', () => {
+      service.submit.mockReturnValue(of({ ...open, status: 'NO_ANSWERS', submitted: true }));
+      const page = render();
+      press(NEXT);
+      press(NEXT);
+
+      press(SUBMIT);
+
+      const text = dialogs().confirm?.textContent ?? '';
+      expect(text).toContain('theoretical.attempt.confirm.noneAnswered');
+      expect(text).not.toContain('theoretical.attempt.confirm.unansweredMany');
+      const labels = Array.from(dialogs().confirm!.querySelectorAll('button')).map(
+        candidate => candidate.textContent?.trim() ?? '',
+      );
+      expect(labels).toEqual([
+        'theoretical.attempt.confirm.keep',
+        'theoretical.attempt.confirm.confirmAnyway',
+      ]);
+      expect(service.submit).not.toHaveBeenCalled();
+
+      Array.from(dialogs().confirm!.querySelectorAll<HTMLButtonElement>('button'))
+        .find(candidate => candidate.textContent?.includes('confirmAnyway'))!
+        .click();
+      fixture.detectChanges();
+
+      expect(service.submit).toHaveBeenCalledWith(ATTEMPT);
+      expect(page.delivery()).toBe('sending');
+    });
+
     it('asks before delivering and counts the questions left unanswered', () => {
       const page = render();
       page.answer(7, { value: true });
@@ -2842,7 +2872,8 @@ describe('AttemptPageComponent', () => {
     });
 
     it('asks with the kit confirmation, destructive, with verb labels', () => {
-      render();
+      const page = render();
+      page.answer(7, { value: true });
       press(NEXT);
       press(NEXT);
 
@@ -3159,7 +3190,7 @@ describe('AttemptPageComponent', () => {
 
         expect(host().querySelector('.attempt-detail generic-card')).not.toBeNull();
         expect(pageText()).not.toContain('theoretical.attempt.result.showDetail');
-        expect(pageText()).toContain('Nota original del intento');
+        expect(pageText()).toContain('Nota del intento');
         expect(button('theoretical.attempt.result.viewAnswers')).toBeDefined();
       });
 
@@ -3293,6 +3324,64 @@ describe('AttemptPageComponent', () => {
         // The outcomes start the walkway's tour back, which ends in its sign.
         expect(page.walkwayOutcomes()).toEqual({ 7: 'pending' });
         expect(page.arcadeLifeWait()).toBe(false);
+      });
+
+      it('keeps every mark waiting while the attempt is under review, the corrected ones too (#2547)', async () => {
+        vi.spyOn(TestBed.inject(AttemptLifeOutcomeService), 'resolve').mockReturnValue(
+          of({ kind: 'timeout', retryable: true }),
+        );
+        service.view.mockReturnValue(
+          of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),
+        );
+        // The automatic question is already corrected (full points); the open one waits for the
+        // professor. Motor may hide the results until the challenge closes, so neither shows.
+        service.submit.mockReturnValue(
+          of({
+            ...open,
+            status: 'UNDER_REVIEW',
+            submitted: true,
+            correction: 'DEFERRED',
+            grade: null,
+            items: [
+              { itemVersionId: 7, pointsObtained: 100, pointsPossible: 100 },
+              { itemVersionId: 8, pointsObtained: null, pointsPossible: 100 },
+            ],
+          }),
+        );
+        const page = render();
+        await settleArt();
+        fixture.detectChanges();
+
+        fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('exit');
+        vi.advanceTimersByTime(ANIMATION_MS);
+        fixture.detectChanges();
+
+        // The ending still starts (#2519), with no mark that tells how a question went.
+        expect(page.walkwayOutcomes()).toEqual({ 7: 'pending', 8: 'pending' });
+      });
+
+      it('marks the questions as they went once the attempt is graded', async () => {
+        service.view.mockReturnValue(
+          of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),
+        );
+        service.submit.mockReturnValue(
+          of({
+            ...graded(50),
+            items: [
+              { itemVersionId: 7, pointsObtained: 100, pointsPossible: 100 },
+              { itemVersionId: 8, pointsObtained: 0, pointsPossible: 100 },
+            ],
+          }),
+        );
+        const page = render();
+        await settleArt();
+        fixture.detectChanges();
+
+        fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('exit');
+        vi.advanceTimersByTime(ANIMATION_MS);
+        fixture.detectChanges();
+
+        expect(page.walkwayOutcomes()).toEqual({ 7: 'correct', 8: 'incorrect' });
       });
 
       it('says over the scene that a grade waits for its lives, with the retry, when Motor does not confirm them', async () => {

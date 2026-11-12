@@ -26,6 +26,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { ToastService } from '../../../../core/services/toast.service';
 import { errorBody, invalidFieldsOf, userErrorMessage } from '../../data-access/http-error.utils';
 import { formatCreditDecimal } from '../../../../shared/ai-credits/data-access/ai-credit-format';
@@ -44,7 +45,6 @@ import {
 } from '../../data-access/course-credit-commands.service';
 
 /** Matches listed at once while searching a recipient; typing more narrows them. */
-const MAX_MATCHES = 8;
 /** Chosen students shown by name; the rest are counted. */
 const MAX_CHIPS = 12;
 
@@ -151,11 +151,15 @@ export class CourseCreditAdministrationComponent {
   });
   readonly matchPage = signal(0);
   readonly matchCount = computed(() => this.matches().length);
-  readonly matchPageSize = MAX_MATCHES;
+  readonly matchPageSize = persistedPageSize(PAGE_SIZE.list);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   /** Students one atomic operation can reach (contract limit). */
   readonly maxRecipients = CREDIT_COMMAND_LIMITS.recipients;
   readonly shownMatches = computed(() =>
-    this.matches().slice(this.matchPage() * MAX_MATCHES, (this.matchPage() + 1) * MAX_MATCHES),
+    this.matches().slice(
+      this.matchPage() * this.matchPageSize(),
+      (this.matchPage() + 1) * this.matchPageSize(),
+    ),
   );
   readonly allSelected = computed(
     () => this.studentIds().length > 0 && this.recipients().length === this.studentIds().length,

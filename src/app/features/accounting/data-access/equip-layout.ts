@@ -89,6 +89,11 @@ export function rowsOf(fit: ItemFit): readonly BagRow[] {
   return PLACEMENT_ORDER.filter(row => ADMITS[row](fit));
 }
 
+/** True when `value` names a row of the backpack, as a row read from an address may not. */
+export function isBagRow(value: string | null | undefined): value is BagRow {
+  return BAG_ROWS.some(row => row === value);
+}
+
 /** True when an item can go in `row`. */
 export function canEquipIn(fit: ItemFit, row: BagRow): boolean {
   return KNOWN_SCOPES.has(fit.scope) && (ADMITS[row]?.(fit) ?? false);
@@ -225,9 +230,22 @@ export function slotOf(layout: BagLayout, instanceId: string): BagSlot | null {
   return null;
 }
 
-/** First free slot an item fits in, in the order of its rows; `null` when there is none. */
-export function firstFreeSlot(layout: BagLayout, fit: ItemFit): BagSlot | null {
-  for (const row of rowsOf(fit)) {
+/**
+ * First free slot an item fits in, in the order of its rows; `null` when there is none.
+ * @param preferred the row of the challenge the student came from (issue #2436): the rows that
+ *   serve that challenge, Todos los desafíos and that row, are looked in before the others, so a
+ *   general item does not land in Prácticos before a theoretical challenge. A general item still
+ *   goes to Todos los desafíos first, where it also enters every other challenge.
+ */
+export function firstFreeSlot(
+  layout: BagLayout,
+  fit: ItemFit,
+  preferred: BagRow | null = null,
+): BagSlot | null {
+  const rows = rowsOf(fit);
+  const serves = (row: BagRow): boolean => row === preferred || row === 'ALL_CHALLENGES';
+  const ordered = preferred ? [...rows.filter(serves), ...rows.filter(row => !serves(row))] : rows;
+  for (const row of ordered) {
     const index = layout[row].indexOf(null);
     if (index >= 0) return { row, index };
   }

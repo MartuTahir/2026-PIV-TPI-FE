@@ -120,6 +120,12 @@ export class ChallengeRulesCardComponent {
   readonly generalFieldDisabled = () => this.disabled() || this.editableFields() !== null;
 
   constructor() {
+    // A theoretical challenge has no tutor: whatever the settings carried (a copy, a default)
+    // must not leave the tutor on, or the AI would be enabled for a tutor that does not exist.
+    effect(() => {
+      if (this.tutorAvailable() || this.disabled() || !this.settings().llmAllowed) return;
+      untracked(() => this.settings.update(current => ({ ...current, llmAllowed: false })));
+    });
     let wasSingle: boolean | null = null;
     effect(() => {
       const single = Number(this.retries()) <= 0;
@@ -203,7 +209,8 @@ export class ChallengeRulesCardComponent {
     }
 
     // The exam ceiling has no default: a challenge with the AI on must say how far it may go.
-    if (settings.llmAllowed && !settings.assessmentAiCeiling) {
+    // Only where it is asked, though: with the AI block hidden there is nothing to choose.
+    if (this.asksCeiling() && !settings.assessmentAiCeiling) {
       errors['assessmentAiCeiling'] = t('challengeCreate.rules.aiCeilingRequired');
     }
 
@@ -337,6 +344,12 @@ export class ChallengeRulesCardComponent {
     );
   }
 
+  /**
+   * Whether the challenge has a tutor to turn on. A theoretical challenge has none: the AI only
+   * suggests the correction of its open answers, so only the evaluator is offered.
+   */
+  readonly tutorAvailable = computed(() => this.type() !== 'THEORETICAL');
+
   readonly aiDisabled = computed(
     () => this.disabled() || this.aiLocked() || this.aiPermission() !== 'allowed',
   );
@@ -379,17 +392,21 @@ export class ChallengeRulesCardComponent {
 
   /** Where the AI is used: the Tutor follows `llm_allowed`, the Evaluator travels on its own. */
   readonly aiUses = computed(() => [
-    ...(this.settings().llmAllowed ? ['tutor'] : []),
+    ...(this.tutorAvailable() && this.settings().llmAllowed ? ['tutor'] : []),
     ...(this.aiEvaluator() ? ['evaluator'] : []),
   ]);
   readonly aiUseOptions = computed<GenericFilterChipOption[]>(() => {
     this.i18n.lang();
     return [
-      {
-        value: 'tutor',
-        label: this.i18n.t('challengeCreate.rules.aiTutor'),
-        disabled: this.aiDisabled(),
-      },
+      ...(this.tutorAvailable()
+        ? [
+            {
+              value: 'tutor',
+              label: this.i18n.t('challengeCreate.rules.aiTutor'),
+              disabled: this.aiDisabled(),
+            },
+          ]
+        : []),
       {
         value: 'evaluator',
         label: this.i18n.t('challengeCreate.rules.aiEvaluator'),
@@ -399,7 +416,7 @@ export class ChallengeRulesCardComponent {
   });
 
   setAiUses(uses: string[]): void {
-    const tutor = uses.includes('tutor');
+    const tutor = this.tutorAvailable() && uses.includes('tutor');
     const evaluator = uses.includes('evaluator');
     if (!this.aiDisabled() && tutor !== this.settings().llmAllowed) {
       this.settings.update(current => ({ ...current, llmAllowed: tutor }));

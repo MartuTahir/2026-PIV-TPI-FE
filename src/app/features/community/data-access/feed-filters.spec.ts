@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { activeFilters, feedContextParams, isDiscoveryState, statusOfQuery } from './feed-filters';
 import { FeedQuery } from './feed-view';
 
-const DEFAULTS: FeedQuery = { tab: 'recent', q: '', tags: [], page: 0, size: 12 };
+const DEFAULTS: FeedQuery = { tab: 'recent', q: '', tags: [], page: 0, size: 10 };
 
 describe('statusOfQuery', () => {
   it('reads both sorts as «all» and every other tab as its own status', () => {

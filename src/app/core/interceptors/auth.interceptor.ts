@@ -1,4 +1,5 @@
 import {
+  HttpContext,
   HttpContextToken,
   HttpErrorResponse,
   HttpEvent,
@@ -491,7 +492,13 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
             ? Math.max(0, headerRetry)
             : 1;
         const retryAfterSeconds = Math.min(asked, MAX_RETRY_AFTER_SECONDS);
-        const retryReq = currentReq.clone({ context: currentReq.context.set(RETRIED_503, true) });
+        // Options may share a context across calls. Keep the retry marker on this retry only.
+        const retryContext = new HttpContext();
+        for (const token of currentReq.context.keys()) {
+          retryContext.set(token, currentReq.context.get(token));
+        }
+        retryContext.set(RETRIED_503, true);
+        const retryReq = currentReq.clone({ context: retryContext });
         return timer(retryAfterSeconds * 1000).pipe(
           switchMap(() =>
             next(retryReq).pipe(

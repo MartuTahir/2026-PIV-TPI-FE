@@ -214,7 +214,7 @@ describe('TheoryChoiceEditorComponent', () => {
     expect(options).toEqual(
       expect.arrayContaining([expect.objectContaining({ value: '-25', label: '-25 %' })]),
     );
-    expect(options.find(option => option.value === '0')?.label).toBe('0 %');
+    expect(options.find(option => option.value === '0')?.label).toBe('Ninguno');
     expect(component.weight(2)).toBe('33.34');
     expect(component.weightOptions(2)).toEqual(
       expect.arrayContaining([expect.objectContaining({ value: '33.34', label: '33,34 %' })]),

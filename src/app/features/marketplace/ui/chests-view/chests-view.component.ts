@@ -6,7 +6,6 @@ import {
   input,
   linkedSignal,
   output,
-  signal,
 } from '@angular/core';
 import { GenericBadge, GenericButton, GenericIcon, GenericPagination } from '@2026-p4-fe/ui';
 
@@ -20,7 +19,12 @@ import {
   isCoinsPrize,
 } from '../../data-access/chest.models';
 import { itemIconColorOf } from '../../data-access/item-icon';
-import { marketPageSizeOptions } from '../../data-access/market-page-size';
+import {
+  PAGE_SIZE,
+  PAGE_SIZE_OPTIONS,
+  parsePageSize,
+  persistedPageSize,
+} from '../../../../core/pagination';
 import { chestIconOf } from '../../data-access/chest-icon';
 import { chestPrizeKind, chestPrizeLabel } from '../../data-access/chest-prize-display';
 import { ChestCardComponent } from '../chest-card/chest-card.component';
@@ -32,9 +36,6 @@ import {
   chestRarityTone,
 } from '../chest-rarity/chest-rarity';
 import { ChestRouletteComponent, ChestSpinRound } from '../chest-roulette/chest-roulette.component';
-
-/** Prizes listed per page next to the roulette, so the panel never needs the page to scroll. */
-export const CHESTS_VIEW_PRIZES_PER_PAGE = 6;
 
 import { ItemArtComponent } from '../item-art/item-art.component';
 
@@ -62,14 +63,8 @@ import { ItemArtComponent } from '../item-art/item-art.component';
     <div class="sr-only" role="status" aria-live="polite">{{ announcement() }}</div>
 
     @if (selected(); as chest) {
+      <!-- The way back is the page's own back link above the view, so the open chest has none. -->
       <section class="open-view" [attr.aria-label]="chest.name">
-        <div class="open-head">
-          <generic-button variant="secondary" size="sm" [disabled]="busy()" (click)="closed.emit()">
-            <generic-icon name="chevron" [size]="16" />
-            {{ 'marketplace.chests.student.back' | t }}
-          </generic-button>
-        </div>
-
         <div class="open-layout">
           <div class="open-panel">
             <generic-badge
@@ -231,6 +226,7 @@ import { ItemArtComponent } from '../item-art/item-art.component';
                 [page]="prizePageIndex()"
                 [pageSize]="prizesPerPage()"
                 [pageSizeOptions]="prizePageSizeOptions"
+                allowCustomPageSize
                 [total]="sortedPrizes().length"
                 [noun]="'marketplace.chests.student.prizesNoun' | t"
                 [showingLabel]="'common.pagination.showing' | t"
@@ -294,9 +290,10 @@ export class ChestsViewComponent {
   readonly prizeRetried = output<void>();
   readonly stopped = output<OrderChestReward | ChestStudentPrize>();
 
-  protected readonly prizePageSizeOptions = marketPageSizeOptions(CHESTS_VIEW_PRIZES_PER_PAGE);
+  /** The prizes are stacked rows: the shared list options. */
+  protected readonly prizePageSizeOptions = PAGE_SIZE_OPTIONS.list;
   /** Prizes per page, as the student chose it; it stays while other chests are opened. */
-  protected readonly prizesPerPage = signal(CHESTS_VIEW_PRIZES_PER_PAGE);
+  protected readonly prizesPerPage = persistedPageSize(PAGE_SIZE.list);
 
   /** Page of the prize list; back to the first one whenever another chest is opened or the size changes. */
   protected readonly prizePage = linkedSignal<string, number>({
@@ -327,7 +324,7 @@ export class ChestsViewComponent {
   });
 
   protected setPrizesPerPage(size: number): void {
-    if (this.prizePageSizeOptions.includes(size)) this.prizesPerPage.set(size);
+    this.prizesPerPage.set(parsePageSize(size, this.prizesPerPage()));
   }
 
   protected readonly isLimitReached = computed(() => {

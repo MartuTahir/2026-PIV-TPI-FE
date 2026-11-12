@@ -1,3 +1,4 @@
+import { PAGE_SIZE } from '../../../../../core/pagination';
 import { IngestedEvent } from './ingestion-event.model';
 
 /**
@@ -152,10 +153,7 @@ export const DEFAULT_INGESTION_PERIOD: IngestionPeriodKey = 'all';
 export const ALL_HISTORY_FROM = '1970-01-01T00:00:00.000Z';
 
 /** Rows of a page of the failures and the history when the admin chose none. */
-export const INGESTION_PAGE_SIZE = 20;
-
-/** Rows per page the admin can choose; the backend accepts up to 100. */
-export const INGESTION_PAGE_SIZES: readonly number[] = [10, 20, 50, 100];
+export const INGESTION_PAGE_SIZE: number = PAGE_SIZE.dense;
 
 /**
  * What the admin searched, resolved to codes: the text itself goes as `q` (the backend looks for it

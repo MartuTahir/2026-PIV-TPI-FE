@@ -39,6 +39,7 @@ import type {
   BackendXpMovement,
   XpHistoryQuery,
 } from '../../data-access/roadmap-http/roadmap-xp-api.service';
+import { EconomyInventoryComponent } from '../../ui/economy-inventory/economy-inventory.component';
 import { AccountingPageComponent } from './accounting-page.component';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { todayDateValue } from '../../../../core/format';
@@ -1021,6 +1022,50 @@ describe('AccountingPageComponent', () => {
       // The way back to the wallet, and from it to the inventory, carries the challenge along.
       const toWallet = host.querySelector<HTMLAnchorElement>('app-back-link a');
       expect(toWallet?.getAttribute('href')).toContain(`returnTo=${back}`);
+    });
+
+    describe('row of the challenge (issue #2436)', () => {
+      const back = encodeURIComponent('/o/tup/roadmap/play/c-1');
+      const preferredRow = (harness: RouterTestingHarness): string | null =>
+        (
+          harness.fixture.debugElement.query(By.directive(EconomyInventoryComponent))
+            .componentInstance as EconomyInventoryComponent
+        ).preferredRow();
+
+      it('opens the backpack on the row of the challenge the student came from', async () => {
+        const { harness } = await open(
+          `/accounting/inventory?course=${first.courseId}&returnTo=${back}&row=THEORETICAL`,
+        );
+
+        expect(preferredRow(harness)).toBe('THEORETICAL');
+      });
+
+      it('ignores a row the backpack does not have, and one for another course', async () => {
+        const { harness } = await open(`/accounting/inventory?course=${first.courseId}&row=NOPE`);
+        expect(preferredRow(harness)).toBeNull();
+
+        await harness.navigateByUrl(`/accounting/inventory?course=unknown-course&row=THEORETICAL`);
+        expect(preferredRow(harness)).toBeNull();
+      });
+
+      it('keeps the row with the way back through a detour to the movements', async () => {
+        const { host } = await open(
+          `/accounting/movements?course=${first.courseId}&returnTo=${back}&row=THEORETICAL`,
+        );
+
+        const toWallet = host.querySelector<HTMLAnchorElement>('app-back-link a');
+        expect(toWallet?.getAttribute('href')).toContain('row=THEORETICAL');
+      });
+
+      it('keeps the row through the detour even without a way back', async () => {
+        const { host } = await open(
+          `/accounting/movements?course=${first.courseId}&row=THEORETICAL`,
+        );
+
+        const toWallet = host.querySelector<HTMLAnchorElement>('app-back-link a');
+        expect(toWallet?.getAttribute('href')).toContain('row=THEORETICAL');
+        expect(toWallet?.getAttribute('href')).not.toContain('returnTo=');
+      });
     });
 
     it('offers no way back when the backpack opened another course than the challenge', async () => {

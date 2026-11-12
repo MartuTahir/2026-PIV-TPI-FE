@@ -31,6 +31,7 @@ import {
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { parsePageSize, persistedPageSize } from '../../../../../../core/pagination';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error-state.component';
@@ -286,8 +287,11 @@ export class AdminAuditPageComponent {
     this.view.set(mode);
     persistViewMode(AUDIT_VIEW_KEY, mode);
   }
-  /** Rows per page the ADMIN picked; the backend pages by offset, so changing it starts over. */
-  readonly pageSize = signal(AUDIT_PAGE_SIZE);
+  /**
+   * Rows per page the ADMIN picked, remembered across reloads; the backend pages by offset, so
+   * changing it starts over.
+   */
+  readonly pageSize = persistedPageSize(AUDIT_PAGE_SIZE, 'admin.audit');
   readonly pageSizeOptions = AUDIT_PAGE_SIZE_OPTIONS;
 
   /** What the page asks for; nothing in a platform session or before the filters are known. */
@@ -618,7 +622,7 @@ export class AdminAuditPageComponent {
 
   /** Changes the rows per page and goes back to the first page: the old offset has no meaning. */
   setPageSize(size: number): void {
-    if (!AUDIT_PAGE_SIZE_OPTIONS.includes(size) || size === this.pageSize()) {
+    if (parsePageSize(size, 0) === 0 || size === this.pageSize()) {
       return;
     }
     this.closeChange();
