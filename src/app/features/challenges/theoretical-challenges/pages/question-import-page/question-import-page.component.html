@@ -356,13 +356,6 @@
           {{ 'theoryBankUi.import.preview.cancel' | t }}
         </generic-button>
         <generic-button
-          variant="secondary"
-          [disabled]="submitting() || exporting()"
-          (click)="previewSelected()"
-        >
-          {{ 'theoryBankUi.import.preview.retry' | t }}
-        </generic-button>
-        <generic-button
           variant="primary"
           [disabled]="submitting() || exporting() || selectedRows().length === 0"
           (click)="submit()"

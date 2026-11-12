@@ -415,7 +415,10 @@ describe('QuestionImportPageComponent (HU108)', () => {
           provide: ItemCategoryService,
           useValue: {
             useCourse: vi.fn(),
-            categories: { hasValue: () => true, value: () => categories },
+            categories: {
+              hasValue: (): boolean => true,
+              value: (): typeof categories => categories,
+            },
           },
         },
         { provide: ActivatedRoute, useValue: courseRoute('course-1') },
