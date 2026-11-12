@@ -8625,6 +8625,7 @@
           "finalPhaseHint": "Obrigatória no lance visível e menor que a duração.",
           "reservedTitle": "Moedas reservadas",
           "reservedBody": "Quando um aluno dá um lance, as moedas ficam reservadas. Se outro lance o superar ou o leilão for cancelado, as moedas voltam ao saldo disponível dele.",
+          "rebidAfterWithdrawalTerm": "Permitir ofertar novamente após retirar",
           "launchTitle": "Quando abre",
           "launchHint": "Você pode deixá-la como rascunho, programar a abertura ou abrir agora.",
           "launchLabel": "Abertura",
@@ -9276,6 +9277,11 @@
       "auctionRules": {
         "title": "Como dar lances",
         "step1": "A modalidade define o que os alunos veem enquanto o leilão estiver aberto."
+      },
+      "auctionRebid": {
+        "title": "Ofertar novamente",
+        "step1": "Se um aluno retirar sua oferta, poderá ofertar de novo quando suas moedas forem liberadas.",
+        "step2": "Se você desativar, a retirada é definitiva."
       },
       "auctionLaunch": {
         "title": "Quando abre",

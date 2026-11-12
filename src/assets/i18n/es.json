@@ -8625,6 +8625,7 @@
           "finalPhaseHint": "Obligatoria en la puja visible y menor que la duración.",
           "reservedTitle": "Monedas reservadas",
           "reservedBody": "Cuando un alumno oferta se le reservan las monedas. Si otra oferta lo supera o la subasta se cancela, las monedas vuelven a sus disponibles.",
+          "rebidAfterWithdrawalTerm": "Permitir volver a ofertar tras retirar",
           "launchTitle": "Cuándo se abre",
           "launchHint": "Podés dejarla como borrador, programar la apertura o abrirla ahora.",
           "launchLabel": "Apertura",
@@ -9276,6 +9277,11 @@
       "auctionRules": {
         "title": "Cómo se puja",
         "step1": "La modalidad define qué ven los alumnos mientras la subasta está abierta."
+      },
+      "auctionRebid": {
+        "title": "Volver a ofertar",
+        "step1": "Si un alumno retira su oferta, podrá ofertar de nuevo una vez liberadas sus monedas.",
+        "step2": "Si lo desactivás, el retiro es definitivo."
       },
       "auctionLaunch": {
         "title": "Cuándo se abre",

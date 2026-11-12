@@ -8625,6 +8625,7 @@
           "finalPhaseHint": "Required for visible bidding and shorter than the duration.",
           "reservedTitle": "Reserved coins",
           "reservedBody": "When a student bids, their coins are reserved. If another bid beats it or the auction is cancelled, the coins return to their balance.",
+          "rebidAfterWithdrawalTerm": "Allow bidding again after withdrawing",
           "launchTitle": "When it opens",
           "launchHint": "You can keep it as a draft, schedule the opening or open it now.",
           "launchLabel": "Opening",
@@ -9276,6 +9277,11 @@
       "auctionRules": {
         "title": "Bidding rules",
         "step1": "The modality defines what students see while the auction is running."
+      },
+      "auctionRebid": {
+        "title": "Bidding again",
+        "step1": "If a student withdraws their bid, they can bid again once their coins are released.",
+        "step2": "If you turn it off, the withdrawal is final."
       },
       "auctionLaunch": {
         "title": "Opening schedule",

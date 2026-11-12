@@ -409,6 +409,16 @@ let nextLegendGroup = 0;
                       </div>
                     }
                   </div>
+                  @if (value().mode === 'BLIND') {
+                    <div class="switch-help">
+                      <generic-switch
+                        [label]="t('rebidAfterWithdrawalTerm')"
+                        [checked]="value().allowRebidAfterWithdrawal"
+                        (checkedChange)="patch({ allowRebidAfterWithdrawal: $event })"
+                      />
+                      <app-help-hint [topic]="helpTopics.auctionRebid" />
+                    </div>
+                  }
                   <generic-callout tone="info" [title]="t('reservedTitle')" [live]="false">
                     <p>{{ t('reservedBody') }}</p>
                   </generic-callout>
