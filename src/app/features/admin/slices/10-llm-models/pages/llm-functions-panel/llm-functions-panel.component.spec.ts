@@ -1211,6 +1211,23 @@ describe('LlmFunctionsPanelComponent', () => {
       expect(panel.slotRace()).toBe(false);
     });
 
+    it('whileThePlacesAreFirstRead_showsNoBlock_insteadOfAnEmptyZeroOfThree', () => {
+      render();
+      resources['places'].value.set(undefined);
+
+      expect(panel.evaluatorSlots()).toBeNull();
+      expect(panel.evaluatorPlacesFull()).toBe(false);
+
+      resources['places'].value.set([]);
+      resources['active'].value.set(undefined);
+
+      expect(panel.evaluatorSlots()).toBeNull();
+
+      resources['active'].value.set(null);
+
+      expect(panel.evaluatorSlots()).toEqual([]);
+    });
+
     it('aFailedReadOfThePlaces_showsNoBlock_andNeverBlocksSaving', () => {
       render();
       resources['places'].error.set(new HttpErrorResponse({ status: 503 }));

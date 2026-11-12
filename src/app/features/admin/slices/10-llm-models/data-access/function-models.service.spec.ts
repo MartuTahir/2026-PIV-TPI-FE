@@ -117,7 +117,7 @@ describe('FunctionModelsService', () => {
     });
     await TestBed.inject(ApplicationRef).whenStable();
 
-    expect(places.value().map(item => [item.id, item.candidateSlot])).toEqual([
+    expect(places.value()?.map(item => [item.id, item.candidateSlot])).toEqual([
       ['d1', 1],
       ['d2', 2],
     ]);

@@ -102,6 +102,18 @@ describe('evaluator slots (teacher, read only)', () => {
     expect(placesTaken(slots)).toBe(1);
   });
 
+  it('never shows the course model as a waiting candidate when it also holds a place', () => {
+    const slots = courseSlotsOf([
+      { id: 'own', model_id: 'm9', candidate_slot: 1, source: 'COURSE_ASSIGNED' },
+      { id: 'b', model_id: 'm2', candidate_slot: 2, source: 'CANDIDATE' },
+    ]);
+    expect(slots.map(slot => [slot.id, slot.role])).toEqual([
+      ['b', 'candidate'],
+      ['own', 'course'],
+    ]);
+    expect(placesTaken(slots)).toBe(2);
+  });
+
   it('marks no principal when an older back sends no source', () => {
     const slots = courseSlotsOf([
       { id: 'a', model_id: 'm1', candidate_slot: 1 },

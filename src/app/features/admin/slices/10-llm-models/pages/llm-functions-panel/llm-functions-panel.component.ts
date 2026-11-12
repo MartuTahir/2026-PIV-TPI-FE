@@ -342,12 +342,14 @@ export class LlmFunctionsPanelComponent {
     if (this.isCourse() || this.evaluatorPlaces.error() || this.activeEvaluator.error()) {
       return null;
     }
+    // First read still running: an empty list would flash "0 de 3" and leave "Guardar" enabled.
+    // A reload (after a discard) keeps the last rows, since an httpResource holds its last value.
+    const places = this.evaluatorPlaces.value();
+    if (places === undefined || this.activeEvaluator.value() === undefined) {
+      return null;
+    }
     const chosen = this.evaluatorCandidate.error() ? null : this.evaluatorCandidate.value();
-    return evaluatorSlotsOf(
-      this.evaluatorPlaces.value() ?? [],
-      this.activeEvaluator.value() ?? null,
-      chosen?.id ?? null,
-    );
+    return evaluatorSlotsOf(places, this.activeEvaluator.value() ?? null, chosen?.id ?? null);
   });
   /** The three places are taken: no model can be proposed until a candidate is discarded. */
   readonly evaluatorPlacesFull = computed(() => placesFull(this.evaluatorSlots() ?? []));

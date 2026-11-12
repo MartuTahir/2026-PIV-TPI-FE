@@ -91,13 +91,16 @@ export function courseSlotsOf(items: readonly CourseModelItem[]): EvaluatorSlot[
   const rows: EvaluatorSlot[] = [];
   for (const item of items) {
     const slot = item.candidate_slot ?? null;
+    // The back lists a model once, under the first source that claims it (course, then in use, then
+    // candidate). A model assigned to the course that also holds a place may be the one in use, and
+    // the wire cannot tell: it is shown as the course's, never as a candidate waiting for a calibration.
     const role: EvaluatorSlotRole | null =
       item.source === 'PLATFORM_ACTIVE'
         ? 'inUse'
-        : slot !== null
-          ? 'candidate'
-          : item.source === 'COURSE_ASSIGNED'
-            ? 'course'
+        : item.source === 'COURSE_ASSIGNED'
+          ? 'course'
+          : slot !== null
+            ? 'candidate'
             : null;
     if (role) {
       const name = [item.provider_key, item.credential_name].find(part => !!part);

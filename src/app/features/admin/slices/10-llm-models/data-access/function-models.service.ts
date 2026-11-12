@@ -176,16 +176,15 @@ export class FunctionModelsService {
    * shows a failure as its load error, so it raises no toast.
    *
    * @param when whether to fetch
-   * @returns the evaluator models that hold a candidate place
+   * @returns the evaluator models that hold a candidate place; `undefined` until the first read
    */
-  evaluatorPlacesResource(when: () => boolean): HttpResourceRef<readonly EvaluatorDeployment[]> {
+  evaluatorPlacesResource(
+    when: () => boolean,
+  ): HttpResourceRef<readonly EvaluatorDeployment[] | undefined> {
     return this.http.resource<readonly EvaluatorDeployment[]>(
       () => (when() ? { url: EVALUATOR_MODELS_BASE, context: quiet() } : undefined),
-      {
-        defaultValue: [],
-        parse: itemsOf<EvaluatorDeployment>,
-      },
-    ) as HttpResourceRef<readonly EvaluatorDeployment[]>;
+      { parse: itemsOf<EvaluatorDeployment> },
+    );
   }
 
   /**
