@@ -173,6 +173,13 @@ export class EconomyInventoryComponent {
   readonly saving = input(false);
   /** Key of the message about the last save, when it did not go through. */
   readonly saveError = input<string | null>(null);
+  /**
+   * Row of the challenge the student came from to equip items (`?row=`): with no slot chosen, an
+   * item goes first to a row that serves that challenge (Todos los desafíos, then that row), so a
+   * general item equipped before a theoretical challenge does not land in Prácticos, where that
+   * challenge does not take it (issue #2436).
+   */
+  readonly preferredRow = input<BagRow | null>(null);
 
   /** Item movements of the ledger beside the list; the map menu does not show it. */
   readonly ledgerEntries = input<readonly ItemLedgerEntry[]>([]);
@@ -878,10 +885,10 @@ export class EconomyInventoryComponent {
   }
 
   /** Where an item goes now: the chosen slot (or the next free one of its row) when there is one,
-   * else the first free slot it fits; `null` when it does not fit. */
+   * else the first free slot it fits, in the preferred row first; `null` when it does not fit. */
   private slotFor(item: ItemFit): BagSlot | null {
     const target = this.targetInfo();
-    if (!target) return firstFreeSlot(this.layout(), item);
+    if (!target) return firstFreeSlot(this.layout(), item, this.preferredRow());
     return canEquipIn(item, target.row) ? freeSlotFrom(this.layout(), target) : null;
   }
 

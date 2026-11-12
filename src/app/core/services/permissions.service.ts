@@ -438,6 +438,11 @@ const RULES = {
   manageUserRoles: ['ADMIN', 'GESTOR'],
   managePlatformOrganizations: ['ADMIN'],
   readPlatformOrganizations: ['ADMIN'],
+  /**
+   * The period report of any organization from its platform detail (T12
+   * `POST /platform/organizations/{id}/summary-exports`, `backoffice.platform-org-reports.read`).
+   */
+  exportPlatformOrganizationSummary: ['ADMIN'],
   createPlatformOrganization: ['ADMIN'],
   suspendPlatformOrganization: ['ADMIN'],
   /** The pack, access and email-domain codes below are held by the ADMIN pack only. */
@@ -485,6 +490,7 @@ export type Capability = keyof typeof RULES;
 const PLATFORM_CAPABILITIES: readonly Capability[] = [
   'managePlatformOrganizations',
   'readPlatformOrganizations',
+  'exportPlatformOrganizationSummary',
   'createPlatformOrganization',
   'suspendPlatformOrganization',
   'readPlatformAccounts',
@@ -597,6 +603,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
     'platform.organization.suspend',
   ],
   readPlatformOrganizations: ['platform.organization.read'],
+  exportPlatformOrganizationSummary: ['backoffice.platform-org-reports.read'],
   createPlatformOrganization: ['platform.organization.write'],
   suspendPlatformOrganization: ['platform.organization.suspend'],
   readOrganizationPacks: ['users.pack.read'],

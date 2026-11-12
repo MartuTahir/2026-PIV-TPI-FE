@@ -1,0 +1,13 @@
+change: global-preference-adoption
+status: implemented
+phases:
+  proposal: done
+  specs: done
+  design: done
+  tasks: done
+  apply: done
+  verify: done
+  archive: pending
+mode: auto
+delivery_strategy: single-pr
+size_exception: true

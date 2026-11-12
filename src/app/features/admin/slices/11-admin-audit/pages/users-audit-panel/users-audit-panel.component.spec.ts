@@ -90,6 +90,7 @@ describe('UsersAuditPanelComponent', () => {
   };
 
   beforeEach(() => {
+    localStorage.clear();
     lookup = { users: signal(new Map()), request: vi.fn() };
     exportService = { exportToCsv: vi.fn(), exportToJson: vi.fn() };
     TestBed.configureTestingModule({
@@ -117,6 +118,7 @@ describe('UsersAuditPanelComponent', () => {
   });
 
   afterEach(() => {
+    localStorage.clear();
     vi.useRealTimers();
     answerDirectory();
     http.verify();
@@ -157,9 +159,10 @@ describe('UsersAuditPanelComponent', () => {
     fixture.componentInstance.setPageSize(50);
     const params = await answer({ items: [ROLE_CHANGE_WIRE], total: 40 });
 
-    // THEN
+    // THEN: and the choice survives a reload
     expect(params.get('size')).toBe('50');
     expect(params.get('page')).toBe('0');
+    expect(localStorage.getItem('tpi.pageSize.admin.audit.users')).toBe('50');
   });
 
   it('sortHeader_resetsThePageAndKeepsTheHeaderForDescendingAndExports', async () => {

@@ -1785,7 +1785,10 @@ export class AttemptPageComponent {
 
   /**
    * How each question went, once graded: the marks of the walkway's characters. An attempt under
-   * review has them too: what was corrected shows its mark and the open answers wait with `…`.
+   * review gets them too, so the arcade's ending starts (#2519), but every one waits with `…`, the
+   * questions already corrected included: whether the challenge shows its results before it
+   * closes is Motor's rule, and Motor answers nothing until the professor grades. The walkway must
+   * not tell what the classic view and the review keep hidden (#2547).
    */
   readonly outcomes = computed<Record<number, QuestionOutcome> | null>(() => {
     const result = this.result();
@@ -1795,9 +1798,10 @@ export class AttemptPageComponent {
     ) {
       return null;
     }
+    const underReview = result.status === 'UNDER_REVIEW';
     const outcomes: Record<number, QuestionOutcome> = {};
     for (const item of result.items) {
-      outcomes[item.itemVersionId] = reviewOutcomeOf(item);
+      outcomes[item.itemVersionId] = underReview ? 'pending' : reviewOutcomeOf(item);
     }
     return outcomes;
   });

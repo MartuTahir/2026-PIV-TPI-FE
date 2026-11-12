@@ -13,11 +13,33 @@ import type { OrganizationSummaryCourse } from '../../admin/slices/07-admin-dash
 /** Longest period the summary covers, both ends included. Matches the backend. */
 export const ORGANIZATION_SUMMARY_MAX_DAYS = 366;
 
+/** Most courses one summary request may carry. Matches the backend. */
+export const ORGANIZATION_SUMMARY_MAX_COURSES = 200;
+
 /** Cohorts asked per page of the courses list. */
 const COURSES_PAGE_SIZE = 100;
 
 /** Why a period cannot be generated, or null when it can. */
 export type SummaryPeriodProblem = 'required' | 'inverted' | 'tooLong' | 'future' | null;
+
+/** i18n key of the message for each problem with the chosen period. */
+export const SUMMARY_PERIOD_PROBLEM_KEYS: Record<Exclude<SummaryPeriodProblem, null>, string> = {
+  required: 'admin.settings.periodReport.errors.required',
+  inverted: 'admin.settings.periodReport.errors.inverted',
+  tooLong: 'admin.settings.periodReport.errors.tooLong',
+  future: 'admin.settings.periodReport.errors.future',
+};
+
+/**
+ * A day of the period as the closed summary shows it.
+ *
+ * @param value a day as YYYY-MM-DD
+ * @returns the day as dd/MM/yyyy, or a dash for anything else (an empty input)
+ */
+export function displaySummaryDate(value: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : '—';
+}
 
 /** Period of a summary: two days, YYYY-MM-DD, both included. */
 export interface SummaryPeriod {
@@ -70,6 +92,24 @@ export function summaryPeriodProblem(period: SummaryPeriod, today: Date): Summar
     (Date.UTC(...dateParts(period.to)) - Date.UTC(...dateParts(period.from))) / 86_400_000,
   );
   return days + 1 > ORGANIZATION_SUMMARY_MAX_DAYS ? 'tooLong' : null;
+}
+
+/**
+ * The courses the summary prints: those that start or end inside the period, the same rule the
+ * Backoffice applies. Only these are sent, so an organization with many courses stays under the
+ * limit of a request.
+ *
+ * @param courses every course of the session
+ * @param period the period, both days included
+ * @returns the courses of the period, in their order
+ */
+export function coursesInPeriod(
+  courses: readonly OrganizationSummaryCourse[],
+  period: SummaryPeriod,
+): OrganizationSummaryCourse[] {
+  const inPeriod = (day?: string): boolean =>
+    day !== undefined && day !== '' && day >= period.from && day <= period.to;
+  return courses.filter(course => inPeriod(course.startDate) || inPeriod(course.endDate));
 }
 
 /**

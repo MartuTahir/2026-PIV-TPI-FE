@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
-import type { Observable } from 'rxjs';
+import { map, of, switchMap, throwError, type Observable } from 'rxjs';
 
 import { HttpGenericService, skipErrorToast } from '../../../../core/http';
+import { pollUntil } from '../../../../core/http/polling';
 import type { Challenge } from '../../../challenges/types/challenge-response';
 import { challengeListEndpoint } from '../../../challenges/practical-challenges/data-access/challenge-authoring.service';
 import { CONTENTS_PATH } from '../../../challenges/theoretical-challenges/data-access/content-catalog.service';
@@ -18,6 +19,7 @@ import { ITEMS_PATH } from '../../../challenges/theoretical-challenges/data-acce
 import type {
   BackendNodeResponse,
   BackendRoadmapResponse,
+  BackendSyncJobResponse,
 } from '../../../roadmap/data-access/roadmap-http/backend-roadmap.dto';
 import type { CourseContentCreated, CreateCourseContentRequest } from '../course-content.models';
 
@@ -37,9 +39,19 @@ const COURSE_IMPORT_MATERIAL_REF_HEADER = 'X-Course-Import-Material-Ref';
 /** Roadmap endpoints are served under this prefix; the same one the Roadmap adapter uses. */
 const ROADMAP_PATH = '/roadmap';
 
+/** Polling of the asynchronous sync job: one second, up to five minutes. */
+const SYNC_POLL_MS = 1000;
+const SYNC_MAX_POLLS = 300;
+const SYNC_TIMEOUT_MS = 300_000;
+
 /** Envelope of the Roadmap responses: the payload sits under `data`. */
 export interface CourseImportRoadmapEnvelope {
   readonly data: BackendRoadmapResponse;
+}
+
+/** Envelope of the asynchronous sync job. */
+export interface CourseImportSyncJobEnvelope {
+  readonly data: BackendSyncJobResponse;
 }
 
 /** Envelope of a created roadmap node: the payload sits under `data`. */
@@ -93,11 +105,64 @@ export class CourseImportStepsClient {
    * @param key the Idempotency-Key of the call
    */
   syncRoadmap(cohortId: string, key: string): Observable<CourseImportRoadmapEnvelope> {
-    return this.httpService.post<CourseImportRoadmapEnvelope, Record<string, never>>(
-      `${ROADMAP_PATH}/courses/${encodeURIComponent(cohortId)}/sections/sync`,
-      {},
-      this.keyed(key),
+    // The sync is queued: poll the job and, when it finishes, read the reconciled roadmap.
+    return this.httpService
+      .post<CourseImportSyncJobEnvelope, Record<string, never>>(
+        `${ROADMAP_PATH}/courses/${encodeURIComponent(cohortId)}/sections/sync`,
+        {},
+        this.keyed(key),
+      )
+      .pipe(
+        map(envelope => envelope.data),
+        switchMap(job => this.awaitRoadmapSync(cohortId, job)),
+        switchMap(() =>
+          this.httpService.get<CourseImportRoadmapEnvelope>(
+            `${ROADMAP_PATH}/courses/${encodeURIComponent(cohortId)}`,
+            { context: skipErrorToast() },
+          ),
+        ),
+      );
+  }
+
+  /** Waits for the sync job; a failed job becomes an error with its status and code. */
+  private awaitRoadmapSync(
+    cohortId: string,
+    job: BackendSyncJobResponse,
+  ): Observable<BackendSyncJobResponse> {
+    if (job.status === 'FAILED') return this.failedSyncJob(job);
+    if (job.status === 'DONE') return of(job);
+    return pollUntil(
+      () =>
+        this.httpService
+          .get<CourseImportSyncJobEnvelope>(
+            `${ROADMAP_PATH}/courses/${encodeURIComponent(cohortId)}/sections/sync/${job.id}`,
+            { context: skipErrorToast() },
+          )
+          .pipe(map(envelope => envelope.data)),
+      current => current.status === 'QUEUED' || current.status === 'RUNNING',
+      {
+        intervalMs: SYNC_POLL_MS,
+        maxPolls: SYNC_MAX_POLLS,
+        timeoutMs: SYNC_TIMEOUT_MS,
+        timeoutValue: () => job,
+      },
+    ).pipe(
+      switchMap(current =>
+        current.status === 'DONE' ? of(current) : this.failedSyncJob(current, true),
+      ),
     );
+  }
+
+  /** Failed job as an error the orchestrator can report with its code. */
+  private failedSyncJob(
+    job: BackendSyncJobResponse,
+    timedOut = false,
+  ): Observable<BackendSyncJobResponse> {
+    const status = timedOut ? (job.lastErrorStatus ?? 504) : (job.lastErrorStatus ?? 500);
+    const code = timedOut
+      ? (job.lastErrorCode ?? 'SYNC_TIMEOUT')
+      : (job.lastErrorCode ?? 'INTERNAL_ERROR');
+    return throwError(() => Object.assign(new Error('Roadmap sync failed'), { status, code }));
   }
 
   /**

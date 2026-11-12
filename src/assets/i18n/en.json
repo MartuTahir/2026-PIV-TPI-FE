@@ -555,7 +555,7 @@
       "COURSE_IMPORT_PROFESSOR_GIT_MISSING": "The practical challenge could not be created because your GitHub account is not linked, or it is missing your author username or email. Link it from your profile and retry the import.",
       "COURSE_IMPORT_INVALID": "The document is not valid to create the course. Check the data and try again.",
       "COURSE_IMPORT_FORBIDDEN_FIELD": "The file includes data that cannot be sent, such as a credential. Remove it and import the file again.",
-      "COURSE_IMPORT_LIMIT_EXCEEDED": "The document goes over one of the allowed limits (units, sections, materials, challenges or questions). Reduce it and try again.",
+      "COURSE_IMPORT_LIMIT_EXCEEDED": "The document is too large or nested too deeply. Split it into parts and try again.",
       "COURSE_IMPORT_INVALID_REF": "A reference (ref) has a format that is not allowed. Use only letters, numbers, hyphens and underscores, up to 32 characters.",
       "COURSE_IMPORT_DUPLICATE_REF": "Two elements of the document use the same reference (ref). Make each one unique.",
       "COURSE_IMPORT_INVALID_URL": "A URL is not valid. It must start with https:// or http:// and, for repositories, point to github.com.",
@@ -3414,15 +3414,20 @@
           "noText": "The text of this fragment is not available.",
           "lines": "{{ file }}, lines {{ from }} to {{ to }}",
           "otherStudent": "Another student of the course",
-          "matched": "What matches for the comparison (names, texts and numbers count the same):"
+          "matched": "What matches for the comparison (in code, names, texts and numbers count the same; in HTML and CSS, only the exact text):",
+          "level": {
+            "MEDIUM": "Worth a look",
+            "HIGH": "Open first"
+          }
         },
         "how": {
           "title": "What it really compares",
-          "normalized": "Before comparing, the code is normalized: variable names, strings and numbers count as the same, and comments and formatting are ignored.",
-          "structure": "What is left is the structure: keywords and symbols such as braces, colons and semicolons. That is why two blocks can look alike even when the text differs, for example two lists of CSS variables.",
-          "starter": "What came in the starter code of the challenge is dropped, because everyone received it.",
-          "score": "The percentage is the share of fingerprints of that structure that the two submissions have in common (Dice coefficient). Each fragment is a place where they coincide.",
-          "limit": "HTML and CSS areas often coincide by shape and not by copying: read the fragment before giving it weight. It does not prove who copied from whom."
+          "normalized": "Before comparing, the code is normalized: variable names, strings and numbers count as the same, and comments, formatting and imports are ignored. HTML and CSS are not normalized: there only the exact text counts.",
+          "structure": "Only long stretches that match in the same order count, about three lines or more. Short coincidences appear between any two solutions of the same exercise and are not counted.",
+          "starter": "What came in the starter code the student received is dropped, and so are the files a tool writes, such as the sample tests of a generator or migrations.",
+          "common": "What much of the course wrote is ignored too: when many students have the same stretch, it is what the exercise asks for, not a copy.",
+          "score": "The percentage is the share of the smaller submission's own code that appears in the other. From 50% it is worth a look and from 80% it should be opened first. Each fragment is a place where they coincide.",
+          "limit": "It does not prove who copied from whom: both submissions may come from a common source, such as an example from the course. Read the fragments before giving it weight."
         }
       },
       "provenance": {
@@ -4826,7 +4831,7 @@
       "expires": "The link expires on {{ date }}.",
       "emailLabel": "Institutional email",
       "emailHint": "This is the email address that received the invitation and cannot be changed.",
-      "passwordHint": "At least 12 characters, with an uppercase letter, a lowercase letter, and a number.",
+      "passwordHint": "At least {{ min }} characters, with an uppercase letter, a lowercase letter, and a number.",
       "photoLegend": "Profile photo (optional)",
       "choosePhoto": "Choose photo",
       "uploadingPhoto": "Uploading…",
@@ -4860,7 +4865,7 @@
         "firstNames": "Enter your first name.",
         "lastNames": "Enter your last name.",
         "namesTooLong": "Use up to {{ max }} characters.",
-        "password": "Use at least 12 characters with uppercase, lowercase, and a number.",
+        "password": "Use at least {{ min }} characters with uppercase, lowercase, and a number.",
         "confirmPassword": "Repeat the password.",
         "passwordMismatch": "The passwords do not match.",
         "acceptTerms": "You must accept the terms.",
@@ -4986,7 +4991,7 @@
       "title": "New password",
       "newPassword": "New password",
       "passwordRequirements": "The password does not meet the specified requirements.",
-      "passwordHint": "Minimum 12 characters, with uppercase, lowercase, and number.",
+      "passwordHint": "Minimum {{ min }} characters, with uppercase, lowercase, and number.",
       "confirmPassword": "Confirm password",
       "passwordMismatch": "Passwords do not match.",
       "successTitle": "Password updated",
@@ -5015,7 +5020,7 @@
       "currentPasswordRequired": "Enter your current password.",
       "newPassword": "New password",
       "passwordRequirements": "The password does not meet the specified requirements.",
-      "passwordHint": "Minimum 12 characters, with uppercase, lowercase, and number.",
+      "passwordHint": "Minimum {{ min }} characters, with uppercase, lowercase, and number.",
       "confirmPassword": "Confirm new password",
       "passwordMismatch": "Passwords do not match.",
       "passwordSameAsCurrent": "The new password must be different from the current one.",
@@ -15043,6 +15048,7 @@
           "openrouter": "One access to many models.",
           "deepseek": "DeepSeek models.",
           "mistral": "Mistral models.",
+          "opencode": "OpenCode Go. Fill in the base URL and the session header it requires.",
           "custom": "Ollama or another compatible server. You provide the base URL and key."
         },
         "card": {
@@ -15853,7 +15859,8 @@
           "inverted": "“To” cannot be earlier than “From”.",
           "tooLong": "The period cannot exceed 366 days.",
           "future": "No date can be in the future.",
-          "courses": "We could not read the courses. Check your connection and try again."
+          "courses": "We could not read the courses. Check your connection and try again.",
+          "tooManyCourses": "The period has more than 200 courses and the report cannot include them all. Choose a shorter period."
         }
       },
       "load": {
@@ -15959,6 +15966,13 @@
         "viewMode": {
           "label": "Default view mode",
           "hint": "Sets whether platform lists and catalogs initially display as cards or as a table."
+        },
+        "pageSize": {
+          "label": "Default page size limit",
+          "hint": "Number of items per page that lists start with in this browser. Large data tables and card views keep their own size.",
+          "other": "Other...",
+          "customLabel": "Custom number of items",
+          "customHint": "Enter an integer between 1 and {{ max }}."
         }
       },
       "viewMode": {
@@ -15996,6 +16010,8 @@
         "language": "Default language",
         "timeZone": "Official time zone",
         "viewMode": "Default view mode",
+        "pageSize": "Default page size limit (in this browser)",
+        "pageSizeValue": "{{ size }} per page",
         "date": "Date and time",
         "number": "Numbers",
         "period": "Default report period",
@@ -16052,6 +16068,7 @@
         "maxBelowDefault": "The maximum cannot be shorter than the default period.",
         "minAboveMax": "The minimum cannot be longer than the maximum.",
         "maxBelowMin": "The maximum cannot be shorter than the minimum.",
+        "customPageSize": "Enter an integer between 1 and {{ max }}.",
         "trustedDevices": "Enter a whole number of devices between 0 and {{ max }}.",
         "trustedDevicesLoad": "The maximum of trusted devices could not be loaded. The other settings can still be saved.",
         "rejected": "The server did not accept this value. Choose another one and try again.",
@@ -17049,7 +17066,7 @@
       "studentNumberRequired": "Enter your student number.",
       "password": "Password",
       "passwordRequirements": "The password does not meet the requirements below.",
-      "passwordHint": "At least 12 characters, with an uppercase letter, a lowercase letter, and a number.",
+      "passwordHint": "At least {{ min }} characters, with an uppercase letter, a lowercase letter, and a number.",
       "confirmPassword": "Confirm password",
       "passwordMismatch": "The passwords do not match.",
       "photoLegend": "Profile photo (optional)",
@@ -18231,7 +18248,7 @@
       "errors": {
         "INVALID_JSON": "The text is not valid JSON. Check commas, quotes and braces.",
         "INVALID_JSON_AT": "The text is not valid JSON at line {{ line }}, column {{ column }}. Check commas, quotes and braces.",
-        "DOCUMENT_TOO_LARGE": "The document exceeds the maximum size of 512 KB.",
+        "DOCUMENT_TOO_LARGE": "The document exceeds the maximum size of 1 MB.",
         "TOO_DEEP": "The document is nested too deeply.",
         "UNSUPPORTED_FORMAT": "The document format is not supported. Use \"format\": \"tpi.course-create/v1\".",
         "DUPLICATE_KEY": "The key \"{{ key }}\" appears more than once in the same object. Keep only one.",
@@ -18627,7 +18644,7 @@
       },
       "conditions": {
         "title": "Conditions",
-        "step1": "Each condition is a date, a group or a previous section, and you can add up to 10.",
+        "step1": "Each condition is a date, a group or a previous section, and you can add up to {{ max }}.",
         "step2": "With a date, the section opens within that range; with a group, only the students in that group can enter.",
         "step3": "With a previous section, the student must have completed that other section first.",
         "staff": "Each condition is a date, a group or a previous section (up to 10). A date opens it within that range; a group lets only its students in."
@@ -23335,6 +23352,7 @@
       "exhausted": "You have used every attempt of this challenge.",
       "risksLife": "Your next attempt risks a life.",
       "awaitingCorrection": "Your submission is pending correction. You will be able to try again once the correction finishes.",
+      "locatingNode": "Finding this challenge on the course map…",
       "openFromMap": "Open the challenge from the course map to start it.",
       "goToMap": "Go to the course map",
       "errorTitle": "We could not load the challenge",
@@ -26487,10 +26505,6 @@
     "loadErrorBody": "The nodes of each section cannot be shown or edited until it is read. Check your connection and select Retry.",
     "syncErrorTitle": "The units were not updated from Subjects",
     "retry": "Retry",
-    "shortTitlesLabel": "Sections to rename",
-    "shortTitleItem": "“{{ title }}” · position {{ position }}",
-    "renameSection": "Rename",
-    "renameSectionAria": "Rename the section “{{ title }}”",
     "retiredTitle": "Units retired in Subjects",
     "retiredBody": "They no longer show in the path, along with their nodes. Students keep the progress they had in them, and if the unit is reactivated in Subjects it comes back with its nodes.",
     "nodeOne": "1 node",
@@ -26959,8 +26973,6 @@
     "syncDown": "The course contents are not answering right now, so the units were left as they were. Try again later.",
     "syncInconsistent": "This course's sections have inconsistent data, so its units could not be updated. Retrying will not fix it: ask whoever manages the course to review its sections.",
     "syncRejected": "The unit sync could not be processed. Retrying will not fix it: if the problem continues, contact support.",
-    "syncTitleTooShortOne": "The section “{{ title }}” (position {{ position }}) has a title shorter than {{ min }} characters, so no unit could be updated. Rename it with at least {{ min }} characters and it syncs on its own.",
-    "syncTitleTooShortMany": "{{ count }} sections have a title shorter than {{ min }} characters, so no unit could be updated. Rename them with at least {{ min }} characters and they sync on their own.",
     "syncFailed": "We could not sync the units with the course sections. Try again in a few minutes.",
     "progressFailed": "We could not save your progress. Check your connection and try again.",
     "progressLoadFailed": "We could not load your progress. Check your connection and tap Retry.",
@@ -27494,6 +27506,12 @@
       "listLabel": "Items blocked by the challenge",
       "badge": "Blocked by the challenge",
       "note": "The challenge does not allow these items: they stay equipped and are not spent."
+    },
+    "otherRow": {
+      "message": "Your equipped items are in another row of the backpack, so you enter without items.",
+      "listLabel": "Items equipped in another row",
+      "badge": "In another row",
+      "note": "Each item is used only in the challenges of the row you equip it in. To use it in this challenge, move it to the {{ row }} row in your inventory."
     },
     "unknown": {
       "message": "We could not see your equipped items. If one works in this challenge, it is reserved only when the attempt starts; when it starts we check it is still available."
@@ -31722,7 +31740,6 @@
     },
     "target": {
       "label": "Execution target",
-      "summaryDefault": "Default: {{ name }}",
       "kind": {
         "JENKINS": "Jenkins",
         "GITHUB_ACTIONS": "GitHub Actions"
@@ -37915,6 +37932,15 @@
     },
     "rectify": {
       "title": "Correct the grade"
+    },
+    "firstCorrection": {
+      "title": "Grade the attempt",
+      "reasonHint": "Optional. If you change a score that was already settled, the change is kept in the rectification history."
+    },
+    "suggestion": {
+      "use": "Use the suggestion ({{ points }})",
+      "useAll": "Use the {{ count }} suggestions",
+      "useAllHint": "Fills in the scores the AI suggested. Check them and save them with “Save changes”."
     },
     "totalLabel": "Total grade (out of {{ max }})",
     "reasonLabel": "Reason for the change",
