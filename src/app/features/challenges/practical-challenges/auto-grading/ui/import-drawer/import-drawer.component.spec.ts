@@ -73,6 +73,30 @@ describe('ImportDrawerComponent', () => {
     component = fixture.componentInstance;
   });
 
+  it('opens as a large drawer, narrower than the extra-large detail panel', () => {
+    setup();
+
+    expect(host().querySelector('.panel.size-lg')).not.toBeNull();
+    expect(host().querySelector('.panel.size-xl')).toBeNull();
+  });
+
+  it('tells which file types can be chosen, next to the choose button', () => {
+    setup();
+
+    const dropzone = host().querySelector('[data-testid="import-dropzone"]');
+    expect(dropzone?.textContent).toContain('Formatos aceptados: .json o .csv');
+  });
+
+  it('keeps the choose button limited to json and csv files', () => {
+    setup();
+
+    const input = host().querySelector<HTMLInputElement>(
+      '[data-testid="import-dropzone"] input[type="file"]',
+    );
+    expect(input?.accept).toContain('.json');
+    expect(input?.accept).toContain('.csv');
+  });
+
   it('opens with the explanation, the two templates and a disabled import button', () => {
     setup();
 

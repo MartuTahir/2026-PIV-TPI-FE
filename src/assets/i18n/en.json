@@ -31665,6 +31665,7 @@
         "downloadJson": "Download JSON template",
         "downloadCsv": "Download CSV template",
         "dropzonePrompt": "Drag a file here or browse from your computer",
+        "acceptedFormats": "Accepted formats: .json or .csv",
         "replaceWarning": "Data will be replaced for {{ count }} {{ testLabel }} (name, methods, points, mode and visibility). You can undo this afterwards.",
         "existingSingular": "existing test",
         "existingPlural": "existing tests",

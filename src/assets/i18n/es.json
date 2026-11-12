@@ -31665,6 +31665,7 @@
         "downloadJson": "Descargar plantilla JSON",
         "downloadCsv": "Descargar plantilla CSV",
         "dropzonePrompt": "Arrastrá un archivo acá o elegilo desde tu equipo",
+        "acceptedFormats": "Formatos aceptados: .json o .csv",
         "replaceWarning": "Se van a reemplazar los datos de {{ count }} {{ testLabel }} (nombre, métodos, puntos, modo y visibilidad). Podés deshacerlo después.",
         "existingSingular": "prueba existente",
         "existingPlural": "pruebas existentes",

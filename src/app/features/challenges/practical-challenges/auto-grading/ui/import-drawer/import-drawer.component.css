@@ -5,6 +5,7 @@
 }
 
 .import-help,
+.import-formats,
 .import-summary {
   margin: 0;
   font-size: var(--fs-small);
