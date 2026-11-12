@@ -1,0 +1,15 @@
+<section class="course-insights" [attr.aria-label]="'admin.teacherPanel.insights.title' | t">
+  <div class="insights-grid">
+    <app-teacher-panel-weekly-participation
+      [status]="weeklyStatus()"
+      [weeks]="weekRows()"
+      [totalStudents]="totalStudents()"
+      (retry)="retryWeekly()"
+    />
+    <app-teacher-panel-hardest-challenges
+      [status]="challengesStatus()"
+      [rows]="challengeRows()"
+      (retry)="retryChallenges()"
+    />
+  </div>
+</section>

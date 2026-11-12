@@ -1,31 +1,37 @@
+<!-- What the centre of the donut counts, then every level by its name with what puts a student in
+     it: the help of the donut. -->
+<ng-template #riskHelpLines>
+  <span class="risk-help">
+    <span class="risk-help-entry">{{ studentsHelp() }}</span>
+    @for (entry of riskHelp(); track entry.level) {
+      <span class="risk-help-entry">
+        <strong class="risk-help-name">{{ entry.name }}</strong>
+        {{ entry.text }}
+      </span>
+    }
+  </span>
+</ng-template>
+
+<!-- Neither the chart nor the stat has a slot for a help, so it sits in the top corner of the donut
+     and of each card. -->
 <ul class="summary" [attr.aria-label]="'admin.teacherPanel.summary.label' | t">
-  <li>
-    <generic-stat [label]="'admin.teacherPanel.summary.students' | t" [value]="total()" />
+  <li class="risk">
+    <generic-chart
+      type="donut"
+      [data]="riskSlices()"
+      [caption]="riskChartCaption()"
+      [height]="chartHeight"
+    />
+    <app-teacher-panel-figure-help
+      class="help"
+      [label]="riskHelpLabel()"
+      [content]="riskHelpLines"
+    />
   </li>
-  @for (card of levels(); track card.level) {
+  @for (card of cards(); track card.key) {
     <li>
-      <generic-stat [label]="card.words" [value]="card.count" [tone]="card.tone" />
+      <generic-stat [label]="card.label" [value]="card.value" [tone]="card.tone" />
+      <app-teacher-panel-figure-help class="help" [label]="card.helpLabel" [text]="card.help" />
     </li>
   }
-  <li>
-    <generic-stat
-      [label]="'admin.teacherPanel.summary.approvalRate' | t"
-      [value]="approvalText()"
-      tone="primary"
-    />
-  </li>
-  <li>
-    <generic-stat
-      [label]="'admin.teacherPanel.summary.worsened' | t"
-      [value]="worsened()"
-      tone="danger"
-    />
-  </li>
-  <li>
-    <generic-stat
-      [label]="'admin.teacherPanel.summary.improved' | t"
-      [value]="improved()"
-      tone="success"
-    />
-  </li>
 </ul>

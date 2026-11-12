@@ -1,0 +1,14 @@
+<app-teacher-panel-insight-block
+  [heading]="'admin.teacherPanel.insights.challenges.title' | t"
+  [note]="'admin.teacherPanel.insights.challenges.note' | t"
+  [status]="status()"
+  (retry)="retry.emit()"
+>
+  <generic-table
+    [columns]="columns()"
+    [rows]="rows()"
+    [pageSize]="pageSize"
+    [searchable]="false"
+    [caption]="'admin.teacherPanel.insights.challenges.caption' | t"
+  />
+</app-teacher-panel-insight-block>

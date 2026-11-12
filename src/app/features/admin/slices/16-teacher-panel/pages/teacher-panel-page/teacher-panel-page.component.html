@@ -64,7 +64,7 @@
   } @else if (failure(); as problem) {
     <!-- Red callouts use an empty kit title: its default "Error" fails WCAG AA contrast on the
          dark theme, so the message carries its own bold heading instead. -->
-    <generic-callout tone="danger" [title]="''">
+    <generic-callout tone="danger" [title]="''" [live]="false">
       <p role="alert">
         <strong>{{ problem.title }}.</strong>
         {{ problem.message }}
@@ -92,14 +92,6 @@
         }
       </generic-callout>
     }
-
-    <app-teacher-panel-risk-summary
-      [distribution]="data.riskDistribution"
-      [total]="data.students.length"
-      [approvalRate]="data.courseApprovalRate"
-      [worsened]="trendCounts().WORSENED"
-      [improved]="trendCounts().IMPROVED"
-    />
 
     @if (directoryUnavailable()) {
       <generic-callout
@@ -229,7 +221,9 @@
 
           <ng-template genericTableCell="student" let-row>{{ row['studentText'] }}</ng-template>
 
-          <ng-template genericTableCell="challenges" let-row>
+          <!-- The attempts are three columns: all of them (a plain number), the passed ones as a
+               share of all, and the failed ones (a plain number). -->
+          <ng-template genericTableCell="passed" let-row>
             @if (studentRow(row); as student) {
               <div class="table-challenges-cell">
                 <generic-progress
@@ -289,6 +283,31 @@
           </ng-template>
         </generic-table>
       }
+
+      <!-- Who to look at first and why, under the whole list. A row opens the same detail. -->
+      <app-teacher-panel-attention-list
+        [rows]="attentionRows()"
+        [total]="attentionTotal()"
+        (opened)="openDetail($event)"
+      />
+    }
+
+    <!-- Course aggregates under the list of students: first who to look at, then the whole picture. -->
+    <app-teacher-panel-risk-summary
+      [distribution]="data.riskDistribution"
+      [total]="data.students.length"
+      [approvalRate]="data.courseApprovalRate"
+      [worsened]="trendCounts().WORSENED"
+      [improved]="trendCounts().IMPROVED"
+    />
+
+    <!-- The blocks of the report engine read on their own: a failure there never reaches the
+         table. They are about one course, so the panel of the whole platform has none. -->
+    @if (course(); as courseOnScreen) {
+      <app-teacher-panel-course-insights
+        [courseId]="courseOnScreen"
+        [totalStudents]="data.students.length"
+      />
     }
   }
 

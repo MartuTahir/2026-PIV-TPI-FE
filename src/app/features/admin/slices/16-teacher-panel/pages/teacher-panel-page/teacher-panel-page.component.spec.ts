@@ -46,6 +46,7 @@ import { KpiDashboardService } from '../../../15-kpi-dashboard/data-access/kpi-d
 import { SourceIngestionStats } from '../../../06-ingestion-monitor/data-access/ingestion-event.model';
 import { TeacherPanel } from '../../data-access/teacher-panel.models';
 import { StudentRowView } from '../../data-access/teacher-panel.view';
+import { withoutCourseInsights } from '../course-insights/course-insights.testing';
 import {
   FRESHNESS_REFRESH_MS,
   PANEL_REFRESH_MS,
@@ -171,8 +172,11 @@ describe('TeacherPanelPageComponent', () => {
   const dashboardKpis = signal<CsatKpi[]>([]);
 
   beforeEach(async () => {
-    // Only the timer of the refresh is faked: requests and rendering keep their real clock.
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    // Only the timer of the refresh is faked: requests and rendering keep their real timers. The
+    // date is fixed too, so who needs attention (days without activity) never depends on the day
+    // the suite runs.
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    vi.setSystemTime(new Date('2026-11-10T12:00:00-03:00'));
     navigate = vi.fn();
     routerUrl = '/admin/reports/teacher';
     lookups = [];
@@ -180,7 +184,7 @@ describe('TeacherPanelPageComponent', () => {
     freshness = [];
     dashboardAlerts.set([]);
     dashboardKpis.set([]);
-    await TestBed.configureTestingModule({
+    TestBed.configureTestingModule({
       imports: [TeacherPanelPageComponent],
       providers: [
         provideHttpClient(),
@@ -212,7 +216,10 @@ describe('TeacherPanelPageComponent', () => {
         { provide: BackofficeStatusService, useValue: { alerts: dashboardAlerts } },
         { provide: KpiDashboardService, useValue: { courseKpis: dashboardKpis } },
       ],
-    }).compileComponents();
+    });
+    // These tests are about the students: the report engine blocks have their own specs.
+    withoutCourseInsights();
+    await TestBed.compileComponents();
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(TeacherPanelPageComponent);
     // Most scenarios below are built around ten rows per page; the default has its own test.
@@ -223,13 +230,17 @@ describe('TeacherPanelPageComponent', () => {
     // The courses of the picker are not what these tests are about: a test that never settles
     // leaves that request open, and only the panel requests must be accounted for. The same goes
     // for the lookups of a page nobody answered: the tests about them read `lookups` instead.
-    answerMyCourses();
-    answerCohort();
-    answerLookups();
-    answerFreshness();
-    http.verify();
-    vi.restoreAllMocks();
-    vi.useRealTimers();
+    try {
+      answerMyCourses();
+      answerCohort();
+      answerLookups();
+      answerFreshness();
+      http.verify();
+    } finally {
+      // Also when a request was left open: the next spec must not inherit the fake timers.
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    }
   });
 
   function element(): HTMLElement {
@@ -480,6 +491,12 @@ describe('TeacherPanelPageComponent', () => {
         element().querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'),
       );
 
+    /** Names of the help buttons of the summary, in the order they are on screen. */
+    const summaryHelpNames = (): (string | null)[] =>
+      Array.from(
+        element().querySelectorAll<HTMLButtonElement>('app-teacher-panel-risk-summary li button'),
+      ).map(button => button.getAttribute('aria-label'));
+
     it('should explain the page with one help beside its heading, never inside it', async () => {
       await settle();
 
@@ -495,6 +512,20 @@ describe('TeacherPanelPageComponent', () => {
       await answer(panel());
 
       expect(helpButtons().length).toBe(1);
+    });
+
+    it('summary_courseOpen_theDonutAndEachCardHaveTheirOwnHelp', async () => {
+      // GIVEN / WHEN
+      openCourse();
+      await answer(panel());
+
+      // THEN
+      expect(summaryHelpNames()).toEqual([
+        'Qué significa cada nivel de riesgo',
+        'Qué muestra la tarjeta Tasa de aprobación',
+        'Qué muestra la tarjeta Empeoraron',
+        'Qué muestra la tarjeta Mejoraron',
+      ]);
     });
 
     it('should open the help and read its three steps, the last one closing it', async () => {
@@ -1025,9 +1056,7 @@ describe('TeacherPanelPageComponent', () => {
     const summary = element().querySelector('app-teacher-panel-risk-summary')?.textContent ?? '';
     expect(summary).toContain('Empeoraron');
     expect(summary).toContain('Mejoraron');
-    const values = Array.from(element().querySelectorAll('app-teacher-panel-risk-summary li')).map(
-      item => item.textContent?.replace(/\s+/g, ' ').trim(),
-    );
+    const values = summaryCards();
     expect(values).toContain('Empeoraron 1');
     expect(values).toContain('Mejoraron 0');
   });
@@ -1246,12 +1275,15 @@ describe('TeacherPanelPageComponent', () => {
       await settle();
 
       // THEN: it is on the first page and the student who passed all 99 attempts leads it
-      const challenges = columnIndex('challenges');
-      const firstRow = element().querySelector(
-        `generic-table tbody tr td:nth-child(${challenges})`,
+      const attempts = element().querySelector(
+        `generic-table tbody tr td:nth-child(${columnIndex('challenges')})`,
+      );
+      const passed = element().querySelector(
+        `generic-table tbody tr td:nth-child(${columnIndex('passed')})`,
       );
       expect(pageStatus()).toBe('1 / 3');
-      expect(firstRow?.textContent).toContain('100%');
+      expect(attempts?.textContent?.trim()).toBe('99');
+      expect(passed?.textContent).toContain('100%');
     });
 
     it('should look up every student when sorting by the name', async () => {
@@ -1373,6 +1405,8 @@ describe('TeacherPanelPageComponent', () => {
         'student',
         'email',
         'challenges',
+        'passed',
+        'failed',
         'status',
         'gamification',
       ]);
@@ -1403,6 +1437,8 @@ describe('TeacherPanelPageComponent', () => {
         'student',
         'email',
         'challenges',
+        'passed',
+        'failed',
         'status',
         'gamification',
       ]);
@@ -2398,9 +2434,21 @@ describe('TeacherPanelPageComponent', () => {
 
   /** Every card of the summary as one line of text: its label and its value. */
   const summaryCards = (): string[] =>
-    Array.from(element().querySelectorAll('app-teacher-panel-risk-summary li')).map(item =>
-      (item.textContent ?? '').replace(/\s+/g, ' ').trim(),
+    Array.from(element().querySelectorAll('app-teacher-panel-risk-summary li generic-stat')).map(
+      stat => (stat.textContent ?? '').replace(/\s+/g, ' ').trim(),
     );
+
+  /** The donut of the summary as it is announced: every level with its count, most severe first. */
+  const riskChartName = (): string =>
+    element()
+      .querySelector('app-teacher-panel-risk-summary generic-chart svg[role="img"]')
+      ?.getAttribute('aria-label') ?? '';
+
+  /** The number in the centre of the donut. */
+  const riskChartTotal = (): string =>
+    element()
+      .querySelector('app-teacher-panel-risk-summary .tpi-chart-total')
+      ?.textContent?.trim() ?? '';
 
   /** Academic status shown in the table, in order. */
   const listedStatuses = (): string[] => {
@@ -2688,16 +2736,18 @@ describe('TeacherPanelPageComponent', () => {
   });
 
   it('should show in the summary the counts of the backend aggregate and the students listed', async () => {
+    // GIVEN: three students listed, of which the aggregate puts two in a level
     openCourse();
 
-    await answer(panel({ riskDistribution: { RED: 7, YELLOW: 2 } }));
+    // WHEN
+    await answer(panel({ riskDistribution: { RED: 1, YELLOW: 1 } }));
 
-    expect(summaryCards().slice(0, 4)).toEqual([
-      'Alumnos 3',
-      'Riesgo alto 7',
-      'Riesgo medio 2',
-      'Riesgo bajo 0',
-    ]);
+    // THEN: the levels are the ones of the aggregate, not a recount of the rows, and the centre
+    // is the students listed
+    expect(riskChartName()).toBe('Riesgo alto 1, Riesgo medio 1, Riesgo bajo 0, Sin calcular 1');
+    expect(riskChartTotal()).toBe('3');
+    // The levels are read from the donut only: the cards are the approval and the evolution.
+    expect(summaryCards().length).toBe(3);
   });
 
   it('should list a student without a computed risk last, and only under everyone', async () => {
@@ -4411,7 +4461,8 @@ describe('TeacherPanelPageComponent', () => {
       expect(headers).toContain('Student');
       expect(headers).toContain('Attempts');
       expect(headers).toContain('Academic status');
-      expect(headers).toContain('Gamification');
+      // No student has gamification data, so its column is left out instead of showing dashes.
+      expect(headers).not.toContain('Gamification');
 
       const progress = fixture.debugElement.query(By.directive(GenericProgress))
         .componentInstance as GenericProgress;

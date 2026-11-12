@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
-import { GenericStat } from '@2026-p4-fe/ui';
+import { GenericChart, GenericStat, GenericTooltip } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../../../core/i18n';
 import {
@@ -10,6 +10,20 @@ import {
 } from '../../../../../../core/i18n/i18n-testing';
 import { RiskLevel } from '../../../../data-access/reports.models';
 import { TeacherPanelRiskSummaryComponent } from './risk-summary.component';
+
+/** One line of text as it is read: its words with single spaces. */
+const oneLine = (node: Element | null | undefined): string =>
+  (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+/** Moves the keyboard focus into a help button, which is what opens its tooltip. */
+function focusHelp(button: HTMLButtonElement, fixture: ComponentFixture<unknown>): void {
+  button.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+  fixture.detectChanges();
+}
+
+/** Entries of the open help of the donut, one per line of its tooltip. */
+const openRiskHelp = (): string[] =>
+  Array.from(document.querySelectorAll('[role="tooltip"] .risk-help-entry')).map(oneLine);
 
 describe('TeacherPanelRiskSummaryComponent', () => {
   let fixture: ComponentFixture<TeacherPanelRiskSummaryComponent>;
@@ -48,97 +62,282 @@ describe('TeacherPanelRiskSummaryComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  const cards = (): HTMLElement[] => Array.from(element().querySelectorAll<HTMLElement>('li'));
+  /** The items of the summary: the donut first, then the three cards. */
+  const items = (): HTMLElement[] => Array.from(element().querySelectorAll<HTMLElement>('li'));
 
-  /** Value of a stat, as the kit renders it (`.tpi-v` is the value line of GenericStat). */
-  const valueOf = (position: number): string =>
-    cards()[position].querySelector('.tpi-v')?.textContent?.trim() ?? '';
+  /** The cards beside the donut, in the order they are on screen. */
+  const cards = (): HTMLElement[] => items().slice(1);
 
-  /** Every stat as one line of text, as it is read: its label and its value. */
-  const cardTexts = (): string[] =>
-    cards().map(card => (card.textContent ?? '').replace(/\s+/g, ' ').trim());
+  const chart = (): GenericChart =>
+    fixture.debugElement.query(By.directive(GenericChart)).componentInstance as GenericChart;
 
-  /** Tone each stat of the kit was given, in the order they are on screen. */
-  const cardTones = (): string[] =>
+  /** The donut as a screen reader announces it: every slice with its count. */
+  const chartName = (): string =>
+    element().querySelector('generic-chart svg[role="img"]')?.getAttribute('aria-label') ?? '';
+
+  /** The number in the centre of the donut (`.tpi-chart-total` of GenericChart). */
+  const chartTotal = (): string => oneLine(element().querySelector('.tpi-chart-total'));
+
+  /** The legend of the donut (`.tpi-chart-label` of GenericChart), in the order it is drawn. */
+  const chartLegend = (): string[] =>
+    Array.from(element().querySelectorAll('generic-chart .tpi-chart-label')).map(oneLine);
+
+  /** The stats of the kit, in the order the cards are on screen. */
+  const stats = (): GenericStat[] =>
     fixture.debugElement
       .queryAll(By.directive(GenericStat))
-      .map(stat => (stat.componentInstance as GenericStat).tone());
+      .map(stat => stat.componentInstance as GenericStat);
 
-  it('should be a named list, so a screen reader announces what the numbers are about', () => {
+  /** Every card as one line of text, as it is read: its label and its value. */
+  const cardTexts = (): string[] =>
+    cards().map(card => oneLine(card.querySelector('generic-stat')));
+
+  /** Value of a card (`.tpi-v` is the value line of GenericStat); 0 is the approval rate. */
+  const valueOf = (position: number): string => oneLine(cards()[position].querySelector('.tpi-v'));
+
+  /** The help button of the donut and of each card, in the order they are on screen. */
+  const helpButtons = (): HTMLButtonElement[][] =>
+    items().map(item => Array.from(item.querySelectorAll<HTMLButtonElement>('button')));
+
+  /** The tooltip of each help, as the kit was given it, in the order they are on screen. */
+  const helpTooltips = (): GenericTooltip[] =>
+    fixture.debugElement
+      .queryAll(By.directive(GenericTooltip))
+      .map(tooltip => tooltip.componentInstance as GenericTooltip);
+
+  it('should be a named list of the donut and three cards, so a screen reader announces what the figures are about', () => {
     show();
 
     const list = element().querySelector('ul');
     expect(list?.getAttribute('aria-label')).toBe('Resumen del curso');
-    expect(cards().length).toBe(7);
+    expect(items().length).toBe(4);
+    expect(items()[0].querySelector('generic-chart')).not.toBeNull();
+    expect(cards().every(card => card.querySelector('generic-stat') !== null)).toBe(true);
   });
 
-  it('should list the total, the levels from the most severe, the approval and the evolution', () => {
+  it('should draw the levels in a donut, from the most severe, with the students in its centre', () => {
+    show();
+
+    expect(chart().type()).toBe('donut');
+    expect(chartName()).toBe('Riesgo alto 4, Riesgo medio 8, Riesgo bajo 20');
+    expect(chartTotal()).toBe('32');
+    expect(oneLine(element().querySelector('generic-chart figcaption'))).toBe(
+      'Alumnos por nivel de riesgo.',
+    );
+  });
+
+  it('riskChart_everyLevel_isNamedInWordsInTheLegendSoColorIsNotTheOnlyChannel', () => {
+    // GIVEN / WHEN
+    show();
+
+    // THEN
+    expect(chartLegend()).toEqual(['Riesgo alto · 4', 'Riesgo medio · 8', 'Riesgo bajo · 20']);
+  });
+
+  it('should give each level the tone of its severity, danger to who got worse and success to who got better', () => {
+    show();
+
+    expect(
+      chart()
+        .data()
+        .map(slice => slice.color),
+    ).toEqual(['var(--accent-danger)', 'var(--accent-gold)', 'var(--accent-success)']);
+    expect(stats().map(stat => stat.tone())).toEqual(['primary', 'danger', 'success']);
+  });
+
+  it('should list beside the donut the approval and the evolution, and no card per level', () => {
     show({ worsened: 3, improved: 5 });
 
-    expect(cardTexts()).toEqual([
-      'Alumnos 32',
-      'Riesgo alto 4',
-      'Riesgo medio 8',
-      'Riesgo bajo 20',
-      'Tasa de aprobación 46,67 %',
-      'Empeoraron 3',
-      'Mejoraron 5',
-    ]);
+    expect(cardTexts()).toEqual(['Tasa de aprobación 46,67 %', 'Empeoraron 3', 'Mejoraron 5']);
+  });
+
+  it('should count nobody as worse or better when it is not told', () => {
+    show();
+
+    expect(valueOf(1)).toBe('0');
+    expect(valueOf(2)).toBe('0');
   });
 
   it('should count as zero a level the backend aggregate does not carry', () => {
     show({ distribution: { YELLOW: 2 }, total: 2 });
 
-    expect(valueOf(1)).toBe('0');
-    expect(valueOf(2)).toBe('2');
-    expect(valueOf(3)).toBe('0');
+    expect(chartName()).toBe('Riesgo alto 0, Riesgo medio 2, Riesgo bajo 0');
+    expect(chartLegend()).toEqual(['Riesgo alto · 0', 'Riesgo medio · 2', 'Riesgo bajo · 0']);
+    expect(chartTotal()).toBe('2');
   });
 
   it('should show every level at zero for a course without students', () => {
     show({ distribution: {}, total: 0, approvalRate: null });
 
-    expect(cardTexts().slice(0, 5)).toEqual([
-      'Alumnos 0',
-      'Riesgo alto 0',
-      'Riesgo medio 0',
-      'Riesgo bajo 0',
-      'Tasa de aprobación Sin datos',
-    ]);
+    expect(chartName()).toBe('Riesgo alto 0, Riesgo medio 0, Riesgo bajo 0');
+    expect(chartLegend()).toEqual(['Riesgo alto · 0', 'Riesgo medio · 0', 'Riesgo bajo · 0']);
+    expect(chartTotal()).toBe('0');
+    expect(cardTexts()).toEqual(['Tasa de aprobación Sin datos', 'Empeoraron 0', 'Mejoraron 0']);
+    expect(helpButtons().map(buttons => buttons.length)).toEqual([1, 1, 1, 1]);
   });
 
   it('should show the total it is given, not the sum of the levels', () => {
     // GIVEN: a student whose risk is not computed yet is in the course but in no level
     show({ distribution: { RED: 1, GREEN: 1 }, total: 3 });
 
+    // THEN: that student has a slice of its own, named in words and in no tone of severity
+    expect(chartTotal()).toBe('3');
+    expect(chartName()).toBe('Riesgo alto 1, Riesgo medio 0, Riesgo bajo 1, Sin calcular 1');
+    expect(chartLegend()[3]).toBe('Sin calcular · 1');
+    expect(chart().data()[3].color).toBe('var(--text-muted)');
+  });
+
+  it('riskChart_everyStudentHasALevel_hasNoSliceForTheNotComputed', () => {
+    // GIVEN / WHEN
+    show({ distribution: { RED: 2, GREEN: 1 }, total: 3 });
+
     // THEN
-    expect(valueOf(0)).toBe('3');
+    expect(chartName()).toBe('Riesgo alto 2, Riesgo medio 0, Riesgo bajo 1');
+    expect(chart().data().length).toBe(3);
   });
 
-  it('should give each level the tone of its severity, danger to who got worse and success to who got better', () => {
-    show();
+  it('riskChart_aggregateAboveTheStudentsListed_neverDrawsANegativeSlice', () => {
+    // GIVEN: an aggregate that counts more students than the list carries
+    show({ distribution: { RED: 7, YELLOW: 2 }, total: 3 });
 
-    const tones = cardTones();
-    expect(tones.slice(1, 4)).toEqual(['danger', 'gold', 'success']);
-    expect(tones.slice(5)).toEqual(['danger', 'success']);
+    // THEN: the levels stay as the backend aggregated them
+    expect(chartName()).toBe('Riesgo alto 7, Riesgo medio 2, Riesgo bajo 0');
+    expect(
+      chart()
+        .data()
+        .every(slice => slice.value >= 0),
+    ).toBe(true);
   });
 
-  it('should count nobody as worse or better when it is not told', () => {
+  it('summary_theDonutAndEachCard_haveOneHelpButtonThatSaysWhatItExplains', () => {
+    // GIVEN / WHEN
     show();
 
-    expect(valueOf(5)).toBe('0');
-    expect(valueOf(6)).toBe('0');
+    // THEN
+    const names = helpButtons().map(buttons =>
+      buttons.map(button => button.getAttribute('aria-label')),
+    );
+    expect(names).toEqual([
+      ['Qué significa cada nivel de riesgo'],
+      ['Qué muestra la tarjeta Tasa de aprobación'],
+      ['Qué muestra la tarjeta Empeoraron'],
+      ['Qué muestra la tarjeta Mejoraron'],
+    ]);
+    expect(helpButtons().every(([button]) => button.type === 'button')).toBe(true);
+  });
+
+  it('summary_everyHelp_drawsTheSameIconAsTheTableHeadersHiddenFromScreenReaders', () => {
+    // GIVEN / WHEN
+    show();
+
+    // THEN
+    for (const [button] of helpButtons()) {
+      const icon = button.querySelector('svg');
+      expect(icon?.getAttribute('aria-hidden')).toBe('true');
+      expect(icon?.getAttribute('viewBox')).toBe('0 0 24 24');
+      expect(icon?.querySelector('circle')?.getAttribute('r')).toBe('9');
+      expect(oneLine(button)).toBe('');
+    }
+  });
+
+  it('summary_everyHelp_sitsBesideWhatItExplainsNeverInsideIt', () => {
+    // GIVEN / WHEN
+    show();
+
+    // THEN: the chart and the stats keep their own name; the help is their sibling in the item
+    for (const [button] of helpButtons()) {
+      expect(button.closest('generic-stat, generic-chart')).toBeNull();
+      expect(button.closest('li')?.querySelector('generic-stat, generic-chart')).not.toBeNull();
+    }
+  });
+
+  it('summary_everyHelp_opensAboveItsButton', () => {
+    // GIVEN / WHEN
+    show();
+
+    // THEN
+    expect(helpTooltips().map(tooltip => tooltip.position())).toEqual(['top', 'top', 'top', 'top']);
+  });
+
+  it('cardHelp_tooltips_sayWhatEachFigureMeansInOneSentence', () => {
+    // GIVEN / WHEN
+    show();
+
+    // THEN
+    expect(
+      helpTooltips()
+        .slice(1)
+        .map(tooltip => tooltip.text()),
+    ).toEqual([
+      'Desafíos aprobados sobre los que el curso ya resolvió.',
+      'Alumnos cuyo riesgo subió desde la medición anterior.',
+      'Alumnos cuyo riesgo bajó desde la medición anterior.',
+    ]);
+  });
+
+  it('riskHelp_focused_saysWhatTheCentreCountsAndWhatEachLevelMeansByItsName', () => {
+    // GIVEN
+    show();
+    const [button] = helpButtons()[0];
+
+    // WHEN
+    focusHelp(button, fixture);
+
+    // THEN: nothing the level cards used to explain is lost, and the days and rates of the risk
+    // rules are named as defaults
+    expect(openRiskHelp()).toEqual([
+      'Alumnos listados en este panel.',
+      'Riesgo alto Por defecto: más de 10 días sin actividad o más del 60 % de desafíos reprobados.',
+      'Riesgo medio Por defecto: entre 5 y 10 días sin actividad o entre 40 % y 60 % de desafíos reprobados.',
+      'Riesgo bajo Alumnos sin señales de riesgo en la última medición.',
+    ]);
+    expect(
+      Array.from(document.querySelectorAll('[role="tooltip"] .risk-help-name')).map(oneLine),
+    ).toEqual(['Riesgo alto', 'Riesgo medio', 'Riesgo bajo']);
+  });
+
+  it('riskHelp_focused_describesItsButtonForAScreenReader', () => {
+    // GIVEN
+    show();
+    const [button] = helpButtons()[0];
+
+    // WHEN
+    focusHelp(button, fixture);
+
+    // THEN
+    const tooltipId = document.querySelector('[role="tooltip"]')?.id ?? null;
+    expect(tooltipId).toBeTruthy();
+    expect(button.getAttribute('aria-describedby')).toBe(tooltipId);
+  });
+
+  it('riskHelp_notFocused_keepsItsTextOutOfThePage', () => {
+    // GIVEN / WHEN
+    show();
+
+    // THEN: the explanations take no room until they are asked for
+    expect(document.querySelector('[role="tooltip"]')).toBeNull();
+    expect(element().textContent).not.toContain('Por defecto');
+  });
+
+  it('summary_noCard_showsAFixedHintLineUnderItsFigure', () => {
+    // GIVEN / WHEN
+    show();
+
+    // THEN: what a figure means is in its help, so every card is as short as the others
+    expect(stats().map(stat => stat.hint())).toEqual(['', '', '']);
+    expect(element().querySelector('.tpi-sub')).toBeNull();
   });
 
   it('should say there is no approval data when the rate cannot be computed', () => {
     show({ approvalRate: null });
 
-    expect(valueOf(4)).toBe('Sin datos');
+    expect(valueOf(0)).toBe('Sin datos');
   });
 
   it('should show an approval rate of zero as a rate, not as missing data', () => {
     show({ approvalRate: 0 });
 
-    expect(valueOf(4)).toBe('0 %');
+    expect(valueOf(0)).toBe('0 %');
   });
 
   it('should follow the panel when it is read again', () => {
@@ -146,31 +345,31 @@ describe('TeacherPanelRiskSummaryComponent', () => {
 
     show({ distribution: { RED: 9 }, total: 9, approvalRate: 100, worsened: 2, improved: 1 });
 
-    expect(cardTexts()).toEqual([
-      'Alumnos 9',
-      'Riesgo alto 9',
-      'Riesgo medio 0',
-      'Riesgo bajo 0',
-      'Tasa de aprobación 100 %',
-      'Empeoraron 2',
-      'Mejoraron 1',
-    ]);
+    expect(chartName()).toBe('Riesgo alto 9, Riesgo medio 0, Riesgo bajo 0');
+    expect(chartTotal()).toBe('9');
+    expect(cardTexts()).toEqual(['Tasa de aprobación 100 %', 'Empeoraron 2', 'Mejoraron 1']);
   });
 });
 
 describe('TeacherPanelRiskSummaryComponent language formatting', () => {
-  it('approvalRate_languageChanges_updatesTheRenderedDecimalSeparator', async () => {
-    // GIVEN
+  let fixture: ComponentFixture<TeacherPanelRiskSummaryComponent>;
+  let host: HTMLElement;
+
+  beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [TeacherPanelRiskSummaryComponent],
       providers: [provideSwitchableI18n()],
     }).compileComponents();
-    const fixture = TestBed.createComponent(TeacherPanelRiskSummaryComponent);
+    fixture = TestBed.createComponent(TeacherPanelRiskSummaryComponent);
     fixture.componentRef.setInput('distribution', { GREEN: 58 });
     fixture.componentRef.setInput('total', 80);
     fixture.componentRef.setInput('approvalRate', 72.5);
     fixture.detectChanges();
-    const host = fixture.nativeElement as HTMLElement;
+    host = fixture.nativeElement as HTMLElement;
+  });
+
+  it('approvalRate_languageChanges_updatesTheRenderedDecimalSeparator', async () => {
+    // GIVEN
     expect(host.textContent).toContain('72,5 %');
 
     // WHEN
@@ -181,5 +380,42 @@ describe('TeacherPanelRiskSummaryComponent language formatting', () => {
     expect(host.textContent).toContain('72.5 %');
     expect(host.textContent).not.toContain('72,5 %');
     expect(fixture.componentInstance.approvalText()).toBe('72.5 %');
+  });
+
+  it('help_languageChanges_namesAndExplainsTheDonutAndTheCardsInTheNewLanguage', async () => {
+    // GIVEN
+    const buttons = (): HTMLButtonElement[] => Array.from(host.querySelectorAll('button'));
+    const approvalHelp = (): string =>
+      (
+        fixture.debugElement.queryAll(By.directive(GenericTooltip))[1]
+          .componentInstance as GenericTooltip
+      ).text();
+    expect(buttons().map(button => button.getAttribute('aria-label'))).toEqual([
+      'Qué significa cada nivel de riesgo',
+      'Qué muestra la tarjeta Tasa de aprobación',
+      'Qué muestra la tarjeta Empeoraron',
+      'Qué muestra la tarjeta Mejoraron',
+    ]);
+
+    // WHEN
+    await TestBed.inject(I18nPort).setLang('en');
+    fixture.detectChanges();
+    focusHelp(buttons()[0], fixture);
+
+    // THEN
+    expect(buttons().map(button => button.getAttribute('aria-label'))).toEqual([
+      'What each risk level means',
+      'What the Pass rate card shows',
+      'What the Got worse card shows',
+      'What the Improved card shows',
+    ]);
+    expect(approvalHelp()).toBe('Challenges passed out of those the course has already settled.');
+    expect(openRiskHelp()[0]).toBe('Students listed in this panel.');
+    expect(openRiskHelp()[1]).toContain(
+      'By default: more than 10 days without activity or more than 60% of challenges failed.',
+    );
+    expect(host.querySelector('generic-chart figcaption')?.textContent?.trim()).toBe(
+      'Students by risk level.',
+    );
   });
 });

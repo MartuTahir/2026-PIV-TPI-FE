@@ -66,6 +66,7 @@ import {
   toFreshnessStats,
   toIdentityMap,
 } from '../../data-access/teacher-panel.models';
+import { createAttentionState } from '../../data-access/teacher-panel.attention-state';
 import { TeacherPanelService } from '../../data-access/teacher-panel.service';
 import { MANUAL_ALERT_MAX_SELECTED_STUDENTS } from '../../../14-alerts/data-access/alerts.models';
 import { TEACHER_PANEL_HELP_TOPICS } from '../../help-topics';
@@ -76,6 +77,7 @@ import {
   StudentRowView,
   buildStudentTableColumns,
   describePanelFailure,
+  hasGamificationData,
   isAccessDenied,
   livesSourceNoteKey,
   platformRowKey,
@@ -89,6 +91,7 @@ import {
   toTrendFilter,
   trendFilterItems,
 } from '../../data-access/teacher-panel.view';
+import { TeacherPanelAttentionListComponent } from '../../ui/attention-list/attention-list.component';
 import { TeacherPanelCourseFormComponent } from '../../ui/course-form/course-form.component';
 import { TeacherPanelFilterMenuComponent } from '../../ui/filter-menu/filter-menu.component';
 import { TeacherPanelLivesHeartsComponent } from '../../ui/lives-hearts/lives-hearts.component';
@@ -96,6 +99,7 @@ import { ManualNoticeDrawerComponent } from '../../ui/manual-notice-drawer/manua
 import { TeacherPanelRiskSummaryComponent } from '../../ui/risk-summary/risk-summary.component';
 import { TeacherPanelStudentComparatorComponent } from '../../ui/student-comparator/student-comparator.component';
 import { TeacherPanelStudentDetailComponent } from '../../ui/student-detail/student-detail.component';
+import { TeacherPanelCourseInsightsComponent } from '../course-insights/course-insights.component';
 
 /** How often the panel is read again while a course stays on screen. */
 export const PANEL_REFRESH_MS = 60_000;
@@ -125,6 +129,10 @@ const PLATFORM_SCOPE = '*platform*';
  * no data. There is no refresh button: the panel is read again by itself every minute, in silence,
  * and a read that fails keeps the last data on screen with a note. The freshness badge follows the
  * sources every five seconds with a light read of its own.
+ *
+ * Under the table it lists the students who need attention first, with the reason in words, then
+ * the summary of the course and its insights (`TeacherPanelCourseInsightsComponent`), which read
+ * the report engine on their own: whatever happens to them, the table stays.
  */
 @Component({
   selector: 'app-teacher-panel-page',
@@ -146,7 +154,9 @@ const PLATFORM_SCOPE = '*platform*';
     GenericTitle,
     HelpHintComponent,
     ManualNoticeDrawerComponent,
+    TeacherPanelAttentionListComponent,
     TeacherPanelCourseFormComponent,
+    TeacherPanelCourseInsightsComponent,
     TeacherPanelFilterMenuComponent,
     TeacherPanelLivesHeartsComponent,
     TeacherPanelRiskSummaryComponent,
@@ -421,6 +431,26 @@ export class TeacherPanelPageComponent {
 
   private readonly students = computed(() => this.panel()?.students ?? []);
 
+  /**
+   * Who needs attention (rule in `teacher-panel.attention.ts`, state in
+   * `teacher-panel.attention-state.ts`). The days without activity are counted from `Date.now()`
+   * each time the panel is read and the list is worked out again; it does not follow the clock in
+   * between.
+   */
+  private readonly attention = createAttentionState({
+    students: () => this.students(),
+    identities: () => this.identities(),
+    visibleStudentIds: () => this.visibleStudentIds(),
+    rowIdOf: student => this.rowIdOf(student),
+    i18n: this.i18n,
+  });
+
+  /** How many students need attention, listed in the block or not. */
+  readonly attentionTotal = this.attention.total;
+
+  /** Rows of the attention block, with the name of each student once users-service answered. */
+  readonly attentionRows = this.attention.rows;
+
   /** The students whose name matches the search, all of them without one. */
   private readonly searched = computed(() =>
     filterByName(this.students(), this.identities(), this.searching() ? this.search() : ''),
@@ -615,8 +645,17 @@ export class TeacherPanelPageComponent {
       this.i18n,
       this.isPlatform(),
       this.canSeePlatform() || onOneCourse,
+      this.hasGamification(),
     );
   });
+
+  /**
+   * Whether any student of the panel (not only the ones a filter leaves) has gamification data.
+   * Without it the column is left out: a column of dashes tells the teacher nothing.
+   */
+  private readonly hasGamification = computed(() =>
+    hasGamificationData(this.students(), this.panel()?.livesConfig),
+  );
 
   /** A sort on a column that is no longer offered (e.g. the email after losing the role) is dropped. */
   private readonly dropTheSortOfAMissingColumn = effect(() => {
@@ -790,6 +829,17 @@ export class TeacherPanelPageComponent {
    */
   private readonly lookUpVisibleStudents = effect(() => {
     this.userLookup.request(this.visibleStudentIds());
+  });
+
+  /**
+   * The attention block names its students, and some may not be on the page of the table on
+   * screen, so their accounts are asked for too (eight at most). Ones already asked for are skipped.
+   */
+  private readonly lookUpStudentsNeedingAttention = effect(() => {
+    const ids = this.attention.idsOffThePage();
+    if (ids.length > 0) {
+      this.userLookup.request(ids);
+    }
   });
 
   /**

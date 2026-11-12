@@ -1,0 +1,104 @@
+import { signal } from '@angular/core';
+
+import { spanishI18n } from '../../../../../core/i18n/i18n-testing';
+
+import { StudentActivitySummary } from '../../../data-access/reports.models';
+
+import { ATTENTION_LIST_SIZE } from './teacher-panel.attention';
+import { AttentionState, createAttentionState } from './teacher-panel.attention-state';
+import { StudentIdentity } from './teacher-panel.models';
+
+/** The instant every test counts the days from. */
+const NOW = Date.parse('2026-11-10T12:00:00Z');
+
+const student = (overrides: Partial<StudentActivitySummary> = {}): StudentActivitySummary => ({
+  courseId: 'CURS-1',
+  studentId: 'stu-1',
+  lastActivityAt: new Date(NOW - 86_400_000).toISOString(),
+  attempts: 10,
+  passed: 8,
+  failed: 2,
+  livesExhausted: 0,
+  riskLevel: 'GREEN',
+  riskFactors: null,
+  riskComputedAt: null,
+  previousRiskLevel: null,
+  ...overrides,
+});
+
+/** Students out of lives: every one of them needs attention, with the same urgency. */
+const needing = (count: number): StudentActivitySummary[] =>
+  Array.from({ length: count }, (_, index) =>
+    student({ studentId: `need-${index}`, currentLives: 0 }),
+  );
+
+describe('createAttentionState', () => {
+  const students = signal<StudentActivitySummary[]>([]);
+  const identities = signal<ReadonlyMap<string, StudentIdentity>>(new Map());
+  const visible = signal<string[]>([]);
+
+  const build = (): AttentionState =>
+    createAttentionState({
+      students,
+      identities,
+      visibleStudentIds: visible,
+      rowIdOf: candidate => candidate.studentId,
+      i18n: spanishI18n(),
+      now: () => NOW,
+    });
+
+  beforeEach(() => {
+    students.set([]);
+    identities.set(new Map());
+    visible.set([]);
+  });
+
+  it('attentionState_moreStudentsThanTheBlockLists_cutsTheRowsAndKeepsTheTotal', () => {
+    // GIVEN
+    students.set([...needing(12), student({ studentId: 'fine' })]);
+
+    // WHEN
+    const state = build();
+
+    // THEN
+    expect(state.total()).toBe(12);
+    expect(state.rows().length).toBe(ATTENTION_LIST_SIZE);
+    expect(state.rows()[0].id).toBe('need-0');
+  });
+
+  it('attentionState_namesArrive_theRowsTakeThem', () => {
+    // GIVEN
+    students.set(needing(1));
+    const state = build();
+    expect(state.rows()[0].name).toBe('Alumno sin datos de cuenta');
+
+    // WHEN
+    identities.set(new Map([['need-0', { name: 'Rosa Rojo', email: null, legajo: null }]]));
+
+    // THEN
+    expect(state.rows()[0].name).toBe('Rosa Rojo');
+  });
+
+  it('attentionState_tableNotDrawnYet_asksForNoNameOnItsOwn', () => {
+    // GIVEN: the page of the table is unknown, and most of the time it holds the same students
+    students.set(needing(3));
+
+    // WHEN
+    const state = build();
+
+    // THEN
+    expect(state.idsOffThePage()).toEqual([]);
+  });
+
+  it('attentionState_studentsOfTheBlockOffThePageOnScreen_areTheOnesToLookUp', () => {
+    // GIVEN
+    students.set(needing(4));
+    const state = build();
+
+    // WHEN: the page of the table holds two of the four
+    visible.set(['need-0', 'need-2', 'someone-else']);
+
+    // THEN
+    expect(state.idsOffThePage()).toEqual(['need-1', 'need-3']);
+  });
+});
