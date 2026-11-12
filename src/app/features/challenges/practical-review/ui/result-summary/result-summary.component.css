@@ -196,7 +196,7 @@
 }
 
 .result:not(.compact) .metric:last-child {
-  min-width: min(20rem, 100%);
+  min-width: min(16rem, 100%);
 }
 
 /* Verdict on how the AI was used: a badge with its meaning, a short hint and a link to the section. */

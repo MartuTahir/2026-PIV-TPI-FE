@@ -1483,7 +1483,7 @@ describe('PracticalReviewPageComponent', () => {
     expect(fixture.componentInstance.breakdown()).not.toBeNull();
     expect(fixture.componentInstance.showTechnical()).toBe(true);
     expect(text()).not.toContain('Texto legado.');
-    expect(fixture.nativeElement.querySelector('#technical-title')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('#technical-title')).toBeNull();
   });
 
   it('never tells a run that only lacks hidden tests that it failed to compile', async () => {
