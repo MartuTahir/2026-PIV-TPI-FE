@@ -14449,7 +14449,20 @@
           "exporting": "Exporting…",
           "groupLabel": "Export the filtered audit; JSON and CSV up to {{ max }} records",
           "pdfFailed": "The audit PDF could not be generated. Try again in a few minutes.",
-          "pdfTimeout": "The PDF is taking longer than expected. Try again in a few minutes."
+          "pdfTimeout": "The PDF is taking longer than expected. Try again in a few minutes.",
+          "columns": {
+            "occurredAt": "Date",
+            "actor": "Actor",
+            "role": "Role",
+            "action": "Action",
+            "resource": "Resource",
+            "source": "Source",
+            "entityType": "Entity type",
+            "reason": "Reason",
+            "before": "Before",
+            "after": "After",
+            "detail": "Detail"
+          }
         },
         "table": {
           "caption": "Administrative audit history",

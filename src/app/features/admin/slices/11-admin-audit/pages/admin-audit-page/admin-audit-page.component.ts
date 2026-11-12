@@ -693,7 +693,7 @@ export class AdminAuditPageComponent {
    * reads every record that matches, so the PDF has no {@link MAX_EXPORT_ROWS} cap.
    */
   private exportPdf(): void {
-    const filters = toExportFilters(this.appliedFilters() ?? EMPTY_AUDIT_FILTERS);
+    const filters = toExportFilters(this.appliedFilters() ?? EMPTY_AUDIT_FILTERS, this.sort());
     this.reportExports
       .request({ exportType: 'PARAMETERS_AUDIT', format: 'PDF', filters })
       .pipe(
@@ -775,6 +775,10 @@ export class AdminAuditPageComponent {
     const rows = result.entries.map(entry =>
       toAuditExportRow(entry, this.locale, naming, timeZone),
     );
-    this.exportService.exportToCsv(rows, fileName, AUDIT_CSV_COLUMNS);
+    this.exportService.exportToCsv(
+      rows,
+      fileName,
+      AUDIT_CSV_COLUMNS.map(column => ({ ...column, header: this.i18n.t(column.header) })),
+    );
   }
 }

@@ -79,6 +79,8 @@ export type AuditExportRow = Record<string, unknown> & {
   action: string;
   resource: string;
   source: string;
+  reason: string;
+  entityType: string;
   /** Value before the change, as stored (JSON in the cell); null for a creation. */
   before: unknown;
   /** Value after the change, as stored. */
@@ -87,21 +89,23 @@ export type AuditExportRow = Record<string, unknown> & {
 };
 
 /**
- * Columns of the audit CSV, with the headers the ADMIN reads. "Recurso" holds the stable key
+ * Columns of the audit CSV, with i18n keys for the headers. The resource holds the stable key
  * (`entityKey`, e.g. `PAR-12`): the file is for filtering and joining, and a key does not change
- * when the parameter is renamed. The table on screen shows the current name (`summaryLabel`)
+ * when the parameter is renamed. The table on screen shows the stored name (`summaryLabel`)
  * followed by that same key, so a row of the file can be found on screen.
  */
 export const AUDIT_CSV_COLUMNS: CsvColumn<AuditExportRow>[] = [
-  { key: 'occurredAt', header: 'Fecha' },
-  { key: 'actor', header: 'Actor' },
-  { key: 'role', header: 'Rol' },
-  { key: 'action', header: 'Acción' },
-  { key: 'resource', header: 'Recurso' },
-  { key: 'source', header: 'Origen' },
-  { key: 'before', header: 'Antes' },
-  { key: 'after', header: 'Después' },
-  { key: 'detail', header: 'Detalle' },
+  { key: 'occurredAt', header: 'admin.backoffice.audit.export.columns.occurredAt' },
+  { key: 'actor', header: 'admin.backoffice.audit.export.columns.actor' },
+  { key: 'role', header: 'admin.backoffice.audit.export.columns.role' },
+  { key: 'action', header: 'admin.backoffice.audit.export.columns.action' },
+  { key: 'resource', header: 'admin.backoffice.audit.export.columns.resource' },
+  { key: 'source', header: 'admin.backoffice.audit.export.columns.source' },
+  { key: 'entityType', header: 'admin.backoffice.audit.export.columns.entityType' },
+  { key: 'reason', header: 'admin.backoffice.audit.export.columns.reason' },
+  { key: 'before', header: 'admin.backoffice.audit.export.columns.before' },
+  { key: 'after', header: 'admin.backoffice.audit.export.columns.after' },
+  { key: 'detail', header: 'admin.backoffice.audit.export.columns.detail' },
 ];
 
 /** A cell a spreadsheet would run as a formula (`=`, `+`, `-`, `@`, tab or carriage return). */
@@ -194,13 +198,20 @@ export function toAuditExportRow(
   timeZone?: string,
 ): AuditExportRow {
   const person = { unnamed: naming.unnamed, resolving: false };
+  const actorName = entry.actorName?.trim();
+  let actor = personLabel(entry.actorId, naming.names, person);
+  if (actorName !== undefined && actorName.length > 0) {
+    actor = actorName;
+  }
   return {
     occurredAt: formatAuditTimestamp(entry.occurredAt, locale, timeZone),
-    actor: csvSafe(personLabel(entry.actorId, naming.names, person)) as string,
+    actor: csvSafe(actor) as string,
     role: csvSafe(entry.role ?? MISSING_VALUE) as string,
     action: csvSafe(entry.eventType) as string,
     resource: csvSafe(personLabel(resourceOf(entry), naming.names, person)) as string,
     source: csvSafe(entry.source ?? MISSING_VALUE) as string,
+    reason: csvSafe(entry.reason ?? MISSING_VALUE) as string,
+    entityType: csvSafe(entry.entityType ?? MISSING_VALUE) as string,
     before: csvSafe(entry.oldValue ?? null),
     after: csvSafe(entry.newValue ?? null),
     detail: entry.payload ?? null,

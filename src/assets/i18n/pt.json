@@ -14449,7 +14449,20 @@
           "exporting": "Exportando…",
           "groupLabel": "Exportar a auditoria filtrada; JSON e CSV até {{ max }} registros",
           "pdfFailed": "Não foi possível gerar o PDF da auditoria. Tente novamente em alguns minutos.",
-          "pdfTimeout": "O PDF está demorando mais que o esperado. Tente novamente em alguns minutos."
+          "pdfTimeout": "O PDF está demorando mais que o esperado. Tente novamente em alguns minutos.",
+          "columns": {
+            "occurredAt": "Data",
+            "actor": "Autor",
+            "role": "Papel",
+            "action": "Ação",
+            "resource": "Recurso",
+            "source": "Origem",
+            "entityType": "Tipo de entidade",
+            "reason": "Motivo",
+            "before": "Antes",
+            "after": "Depois",
+            "detail": "Detalhe"
+          }
         },
         "table": {
           "caption": "Histórico de auditoria administrativa",
