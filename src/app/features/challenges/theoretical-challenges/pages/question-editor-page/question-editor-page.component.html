@@ -71,7 +71,7 @@
     <div class="foot-start">
       @if (savedInSession()) {
         <!-- At least one question was created: leaving is no longer a cancellation. -->
-        <generic-button variant="quiet" (click)="done()">
+        <generic-button variant="quiet" [disabled]="isSaving()" (click)="done()">
           {{ 'theoryBankUi.editor.done' | t }}
         </generic-button>
       } @else {

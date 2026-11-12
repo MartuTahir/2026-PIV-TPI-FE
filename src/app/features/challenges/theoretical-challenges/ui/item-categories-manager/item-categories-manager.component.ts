@@ -3,6 +3,8 @@ import {
   Component,
   computed,
   ElementRef,
+  Injector,
+  afterNextRender,
   inject,
   input,
   linkedSignal,
@@ -188,9 +190,10 @@ export interface SubcategoryCreate {
                   <!-- The menu is a CDK overlay: the scroll area of the drawer cannot clip it. -->
                   <generic-dropdown
                     iconOnly
+                    iconOnlyTouchTarget
                     align="right"
                     [label]="actionsLabel(category)"
-                    [items]="menuFor(row)"
+                    [items]="menus().get(row.category.id) ?? []"
                     [ariaDescribedBy]="describedBy(row)"
                     (itemSelect)="onMenu(category, $event)"
                   />
@@ -256,6 +259,7 @@ export interface SubcategoryCreate {
 })
 export class ItemCategoriesManagerComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly injector = inject(Injector);
   private readonly uid = nextId++;
   protected readonly hintId = `category-name-hint-${this.uid}`;
   protected readonly headingId = `category-list-heading-${this.uid}`;
@@ -409,32 +413,33 @@ export class ItemCategoriesManagerComponent {
    */
   protected actionsLabel(category: ItemCategory): string {
     this.i18n.lang();
-    return this.i18n.t('community.moderators.table.actionsFor', { name: category.name });
+    return this.i18n.t('theoryBankUi.categories.actionsFor', { name: category.name });
   }
 
-  /**
-   * Entries of the menu of a row: add a subcategory (first level only), rename and delete.
-   * @param row a row of the list
-   * @returns the entries, in the order the menu shows them
-   */
-  protected menuFor(row: CategoryRow): GenericMenuItem[] {
+  /** The menu of each row of the page, by category id: built once per change, not on every render. */
+  protected readonly menus = computed(() => {
     this.i18n.lang();
     const label = (key: string): string => this.i18n.t(`theoryBankUi.categories.${key}`);
     const busy = this.busy();
-    return [
-      ...(row.depth === 0
-        ? [
-            {
-              id: MENU.addSub,
-              label: label('addSub'),
-              disabled: busy || this.atSubcategoryLimit(row.category),
-            },
-          ]
-        : []),
-      { id: MENU.rename, label: label('rename'), disabled: busy },
-      { id: MENU.delete, label: label('delete'), disabled: busy, danger: true },
-    ];
-  }
+    return new Map(
+      this.pageRows().map((row): [number, GenericMenuItem[]] => [
+        row.category.id,
+        [
+          ...(row.depth === 0
+            ? [
+                {
+                  id: MENU.addSub,
+                  label: label('addSub'),
+                  disabled: busy || this.atSubcategoryLimit(row.category),
+                },
+              ]
+            : []),
+          { id: MENU.rename, label: label('rename'), disabled: busy },
+          { id: MENU.delete, label: label('delete'), disabled: busy, danger: true },
+        ],
+      ]),
+    );
+  });
 
   /**
    * Runs the entry picked in the menu of a row, as its button did.
@@ -450,6 +455,20 @@ export class ItemCategoriesManagerComponent {
   protected startAddSub(category: ItemCategory): void {
     this.childName.set('');
     this.addingToId.set(category.id);
+    this.focusField('.sub-form');
+  }
+
+  /**
+   * Puts the focus on a form field once it is drawn. The menu of the row hands the focus back to
+   * its trigger right after the entry is picked (and a renamed row loses its menu), so the field
+   * takes it after the next render, not before.
+   * @param form selector of the form inside the list
+   */
+  private focusField(form: string): void {
+    afterNextRender(
+      () => this.host.nativeElement.querySelector<HTMLElement>(`${form} input`)?.focus(),
+      { injector: this.injector },
+    );
   }
 
   protected submitSub(category: ItemCategory): void {
@@ -462,6 +481,7 @@ export class ItemCategoriesManagerComponent {
   protected startRename(category: ItemCategory): void {
     this.editName.set(category.name);
     this.editingId.set(category.id);
+    this.focusField('.rename-form:not(.sub-form)');
   }
 
   protected submitRename(category: ItemCategory): void {

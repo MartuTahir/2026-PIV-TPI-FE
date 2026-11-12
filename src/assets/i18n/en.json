@@ -27977,6 +27977,7 @@
       "countOne": "1 question",
       "countMany": "{{ n }} questions",
       "rename": "Rename",
+      "actionsFor": "Actions for {{ name }}",
       "renameLabel": "New name of {{ name }}",
       "delete": "Delete",
       "save": "Save",

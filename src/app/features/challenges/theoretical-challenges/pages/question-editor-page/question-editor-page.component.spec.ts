@@ -681,6 +681,25 @@ describe('QuestionEditorPageComponent', () => {
       expect(localStorage.getItem(LAST_TYPE_KEY)).toBe('TRUE_FALSE');
     });
 
+    it('ignores "Listo" and every close path while a save is running', () => {
+      const page = render();
+      writeClaim();
+      clickButton('Guardar y crear otra');
+      createItem.mockReturnValue(new Subject<TheoryItem>());
+      writeClaim('Another claim');
+      clickButton('Guardar y crear otra');
+      navigateSpy.mockClear();
+
+      const done = buttonsWithText('Listo', query('.editor-foot'))[0];
+      expect(page.isSaving()).toBe(true);
+      expect(done.disabled).toBe(true);
+
+      page.done();
+      page.close();
+
+      expect(navigateSpy).not.toHaveBeenCalled();
+    });
+
     it('submits with the footer button through the same save-and-another path', () => {
       render();
       writeClaim();

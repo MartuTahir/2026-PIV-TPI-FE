@@ -120,6 +120,34 @@ describe('ItemCategoriesManagerComponent', () => {
     expect(buttons[1].querySelector('button')?.classList.contains('tpi-btn-primary')).toBe(true);
   });
 
+  it('names each menu trigger with the category it acts on, with a touch target', () => {
+    render();
+    const trigger = rows()[0].querySelector('generic-dropdown button')!;
+
+    expect(trigger.getAttribute('aria-label')).toBe('Acciones para Álgebra');
+    expect(trigger.classList.contains('tpi-btn-icon-touch')).toBe(true);
+  });
+
+  it('focuses the rename field after choosing "Renombrar", once the menu has closed', async () => {
+    render();
+
+    pick(rows()[0], 'Renombrar');
+    await fixture.whenStable();
+
+    const input = host.querySelector<HTMLInputElement>('.rename-form input')!;
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('focuses the subcategory field after choosing "Agregar subcategoría"', async () => {
+    render(TREE);
+
+    pick(rows()[0], 'Agregar subcategoría');
+    await fixture.whenStable();
+
+    const input = host.querySelector<HTMLInputElement>('.sub-form input')!;
+    expect(document.activeElement).toBe(input);
+  });
+
   it('asks to delete from the menu of either level', () => {
     render(TREE);
     const removed: ItemCategory[] = [];

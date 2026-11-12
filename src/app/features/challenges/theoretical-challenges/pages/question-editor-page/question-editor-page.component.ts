@@ -526,6 +526,8 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
 
   /** "Listo": back to the bank, marking the last question created (the guard asks about unsaved edits). */
   done(): void {
+    // A late answer of the running save would find the page gone: wait for it.
+    if (this.isSaving()) return;
     void this.router.navigate(this.bankLink(), {
       queryParams: { created: this.lastCreatedId() },
     });
@@ -727,6 +729,7 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
 
   /** The panel's close button, Esc, its backdrop or "Cancelar": back to the bank (the guard asks first). */
   close(): void {
+    if (this.isSaving()) return;
     // After "Guardar y crear otra", leaving by any way still marks the last question created.
     if (this.savedInSession()) {
       this.done();
