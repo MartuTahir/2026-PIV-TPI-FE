@@ -17,11 +17,17 @@
   min-width: 0;
 }
 
+/*
+ * Sticky inside the scroller of the tab. When the editor fills the viewport that scroller is a size
+ * container below the page header, so the panel takes the height it can really show (cqh). In the
+ * other layouts there is no container (cqh falls back to the viewport) and the page scrolls under the
+ * sticky shell header, which the second block below subtracts.
+ */
 .plan-side {
   position: sticky;
   top: var(--space-4, 1rem);
   min-width: 0;
-  max-height: calc(100dvh - 2 * var(--space-4, 1rem));
+  max-height: calc(100cqh - 2 * var(--space-4, 1rem));
   overflow-y: auto;
 
   /* Room under the last action for the floating help button of the shell. */
@@ -145,6 +151,13 @@
 .drawer-note {
   margin: 0;
   color: var(--tpi-text-secondary);
+}
+
+@media (width <= 70rem), (height <= 44rem) {
+  .plan-side {
+    top: calc(var(--shell-header-height, 0px) + var(--space-4, 1rem));
+    max-height: calc(100dvh - var(--shell-header-height, 0px) - 2 * var(--space-4, 1rem));
+  }
 }
 
 @media (width <= 62.5rem) {
