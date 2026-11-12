@@ -6333,7 +6333,7 @@
           "title": "Clássico"
         }
       },
-      "splitEvenlyTitle": "Redistribui o total em partes iguais e remove as pontuações fixas",
+      "splitEvenlyTitle": "Distribui o total em partes iguais e libera as pontuações fixas.",
       "automaticHint": "Pontuação automática: é distribuída sozinha. Toque para fixá-la",
       "fixedHint": "Pontuação fixa. Toque para devolvê-la à distribuição automática",
       "steps": {
@@ -6541,14 +6541,14 @@
       "missingPoints": "Falta a pontuação das perguntas {{ positions }}.",
       "invalidPoints": "A pontuação das perguntas {{ positions }} é inválida. Use até 3 algarismos inteiros e 2 casas decimais.",
       "positivePoints": "A pontuação das questões {{ positions }} deve ser maior que 0.",
-      "pointsMissing": "Faltam {{ amount }} pontos para atingir {{ total }}.",
-      "pointsOver": "A pontuação excede o total em {{ amount }} pontos; deve ser exatamente {{ total }}."
+      "pointsMissing": "Faltam {{ amount }} pontos para atingir {{ total }}; a diferença ultrapassa a tolerância de arredondamento permitida.",
+      "pointsOver": "A pontuação excede o total em {{ amount }} pontos. Reduza-a para salvar."
     },
     "save": {
       "errorTitle": "Não foi possível salvar",
       "genericError": "Não foi possível salvar o questionário. Tente novamente.",
       "needsCourse": "As perguntas novas são criadas no banco de um curso: abra o desafio a partir do curso para salvá-las.",
-      "totalMismatch": "As pontuações devem somar exatamente {{ total }}.",
+      "totalMismatch": "As pontuações devem somar {{ total }}. Uma pequena falta por arredondamento é ajustada ao salvar; não é permitido exceder o total.",
       "backendMissing": "As pontuações somam {{ sum }} de {{ total }}: faltam {{ amount }}.",
       "backendOver": "As pontuações somam {{ sum }} de {{ total }}: sobram {{ amount }}.",
       "wizardArcade": "O questionário do mago exige o modo clássico. Escolha esse modo para continuar.",
@@ -6611,7 +6611,7 @@
     },
     "points": {
       "title": "Pontuação por pergunta",
-      "description": "Atribua a pontuação para cada pergunta. A soma deve atingir exatamente o total da escala.",
+      "description": "Atribua a pontuação de cada pergunta. Uma pequena falta por arredondamento é ajustada ao salvar; a soma não pode exceder o total.",
       "fieldLabel": "Pontuação da pergunta {{ position }}"
     },
     "review": {
@@ -6652,8 +6652,8 @@
         "title": "Criação do questionário",
         "step1": "É a avaliação teórica associada ao desafio deste nó.",
         "step2": "Você pode adicionar perguntas existentes do banco, redigir novas ou gerá-las com IA.",
-        "step3": "Cada pergunta tem uma pontuação e o total deve somar exatamente 100 pontos para salvar.",
-        "staff": "A avaliação teórica do desafio deste nó: adicione perguntas do banco, redija novas ou gere-as com IA. Cada uma tem pontuação e o total deve somar 100."
+        "step3": "Cada pergunta tem uma pontuação. Uma pequena falta por arredondamento é ajustada ao salvar (por exemplo, 99,99 de 100); não é permitido exceder 100.",
+        "staff": "A avaliação teórica do desafio deste nó: adicione perguntas do banco, redija novas ou gere-as com IA. Uma pequena falta por arredondamento é ajustada ao salvar; não é permitido exceder o total."
       },
       "quizBankPicker": {
         "title": "Banco de perguntas",
@@ -6679,8 +6679,8 @@
       "quizSplitPoints": {
         "title": "Distribuir pontos",
         "step1": "Divide automaticamente os 100 pontos totais em partes iguais entre as perguntas do questionário.",
-        "step2": "Libera as pontuações fixadas manualmente e ajusta decimais para completar o total.",
-        "staff": "Divide os 100 pontos em partes iguais entre as perguntas, liberando as pontuações fixadas à mão e ajustando decimais para completar o total."
+        "step2": "Libera as pontuações fixas e arredonda cada parte. Se necessário, distribui os centavos restantes para somar 100.",
+        "staff": "Distribui os 100 pontos igualmente entre as perguntas, libera as pontuações fixas e distribui os centavos restantes para somar 100."
       }
     }
   },
@@ -25768,9 +25768,9 @@
     "factVisited": "Visitados",
     "deleteBlockedTitle": "Não é possível excluir este nó",
     "deleteBlockedBody": "Deixaria sem caminho desde o início: {{ names }}. Conecte esse conteúdo ao resto do percurso e tente novamente.",
-    "deleteDependentsTitle": "«{{ name }}» é pré-requisito de outros nós",
-    "deleteDependentsLead": "Estes nós precisam dele para abrir:",
-    "deleteDependentsAnywayNote": "Você pode editar as regras deles primeiro: levamos você a cada uma e depois de volta aqui. Ou excluí-lo mesmo assim: ele sai dos pré-requisitos simples desses nós; se algum o usa dentro de um grupo de regras, ali não é removido.",
+    "deleteDependentsTitle": "«{{ name }}» é pré-requisito de outros nós ou unidades",
+    "deleteDependentsLead": "Estes nós ou unidades precisam dele para abrir:",
+    "deleteDependentsAnywayNote": "Você pode editar as regras deles primeiro: levamos você a cada uma e depois de volta aqui. Ou excluí-lo mesmo assim: ele sai dos pré-requisitos simples desses nós; se algum o usa dentro de uma regra de nó ou unidade, ali não é removido.",
     "deleteAnyway": "Excluir mesmo assim",
     "editDependents": "Editar dependentes",
     "deleteChangePrerequisites": "Alterar pré-requisitos",

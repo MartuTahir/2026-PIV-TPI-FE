@@ -6333,7 +6333,7 @@
           "title": "Classic"
         }
       },
-      "splitEvenlyTitle": "Splits the total evenly again and drops the fixed scores",
+      "splitEvenlyTitle": "Splits the total evenly and drops the fixed scores",
       "automaticHint": "Automatic score: it splits itself. Click to fix it",
       "fixedHint": "Fixed score. Click to return it to the automatic split",
       "steps": {
@@ -6541,14 +6541,14 @@
       "missingPoints": "Questions {{positions}} are missing their scores.",
       "invalidPoints": "The points for questions {{ positions }} are invalid. Use up to 3 integer digits and 2 decimal places.",
       "positivePoints": "Questions {{positions}} must have a score greater than 0.",
-      "pointsMissing": "{{amount}} points are missing to reach {{total}}.",
-      "pointsOver": "The score exceeds the total by {{amount}} points; it must be exactly {{total}}."
+      "pointsMissing": "{{amount}} points are missing to reach {{total}}; the difference is outside the allowed rounding tolerance.",
+      "pointsOver": "The score exceeds the total by {{amount}} points. Reduce it to save."
     },
     "save": {
       "errorTitle": "Couldn't save",
       "genericError": "We could not save the quiz. Try again.",
       "needsCourse": "New questions are created in the bank of a course: open the challenge from its course to save them.",
-      "totalMismatch": "Scores must add up to exactly {{total}}.",
+      "totalMismatch": "Scores must add up to {{total}}. A small rounding shortfall is adjusted on save; exceeding the total is not allowed.",
       "backendMissing": "Scores add up to {{sum}} of {{total}}: {{amount}} are missing.",
       "wizardArcade": "The wizard quiz requires classic mode. Select that mode to continue.",
       "backendOver": "Scores add up to {{sum}} of {{total}}: {{amount}} are over.",
@@ -6611,7 +6611,7 @@
     },
     "points": {
       "title": "Score per question",
-      "description": "Assign the score of each question. The sum must match the full score of the scale exactly.",
+      "description": "Assign each question's score. A small rounding shortfall is adjusted on save; the sum cannot exceed the total.",
       "fieldLabel": "Score of question {{position}}"
     },
     "review": {
@@ -6652,8 +6652,8 @@
         "title": "Quiz builder",
         "step1": "This is the theoretical assessment linked to this node's challenge.",
         "step2": "You can add existing questions from the bank, write new ones, or generate them with AI.",
-        "step3": "Each question has a point value and the total must equal 100 points to save.",
-        "staff": "The theoretical assessment of this node's challenge: add bank questions, write new ones or generate them with AI. Each has points and the total must be 100."
+        "step3": "Each question has a point value. A small rounding shortfall is adjusted on save (for example, 99.99 of 100); exceeding 100 is not allowed.",
+        "staff": "The theoretical assessment of this node's challenge: add bank questions, write new ones or generate them with AI. A small rounding shortfall is adjusted on save; exceeding the total is not allowed."
       },
       "quizBankPicker": {
         "title": "Question bank",
@@ -6679,8 +6679,8 @@
       "quizSplitPoints": {
         "title": "Distribute points",
         "step1": "Automatically splits the 100 total points equally among all questions in the quiz.",
-        "step2": "Releases any manually locked scores and rounds decimals to complete the total.",
-        "staff": "Splits the 100 points equally among the questions, releasing manually set scores and adjusting decimals to complete the total."
+        "step2": "Releases locked scores and rounds each share. If needed, it distributes leftover cents so the scores add up to 100.",
+        "staff": "Splits the 100 points equally among the questions, releases manually set scores, and distributes leftover cents so the scores add up to 100."
       }
     }
   },
@@ -25768,9 +25768,9 @@
     "factVisited": "Visited",
     "deleteBlockedTitle": "This node cannot be deleted",
     "deleteBlockedBody": "It would leave these without a path from the start: {{ names }}. Connect that content to the rest of the path and try again.",
-    "deleteDependentsTitle": "«{{ name }}» is a prerequisite of other nodes",
-    "deleteDependentsLead": "These nodes need it to open:",
-    "deleteDependentsAnywayNote": "You can edit their rules first: we take you to each one and then back here. Or remove it anyway: it leaves the plain prerequisites of those nodes; if one uses it inside a rule group, it is not removed from there.",
+    "deleteDependentsTitle": "«{{ name }}» is a prerequisite of other nodes or units",
+    "deleteDependentsLead": "These nodes or units need it to open:",
+    "deleteDependentsAnywayNote": "You can edit their rules first: we take you to each one and then back here. Or remove it anyway: it leaves the plain prerequisites of those nodes; if one uses it inside a node or unit rule, it is not removed from there.",
     "deleteAnyway": "Remove anyway",
     "editDependents": "Edit dependents",
     "deleteChangePrerequisites": "Change prerequisites",
