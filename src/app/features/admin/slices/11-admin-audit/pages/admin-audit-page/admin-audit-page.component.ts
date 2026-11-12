@@ -267,8 +267,9 @@ export class AdminAuditPageComponent {
     'admin.backoffice.audit.table.columns.user',
     'admin.backoffice.audit.table.columns.event',
     'admin.backoffice.audit.table.columns.resource',
-    'admin.backoffice.audit.table.columns.resourceKey',
     'admin.backoffice.audit.table.columns.change',
+    'admin.backoffice.audit.table.columns.kind',
+    'admin.backoffice.audit.table.columns.reason',
   ];
   /**
    * Filters of the query, as the filter bar emits them. Null until its first emission, which
@@ -500,13 +501,14 @@ export class AdminAuditPageComponent {
   readonly openChangeActor = computed(() => {
     this.i18n.lang();
     const actorId = this.openChange()?.actorId?.trim() ?? '';
-    if (actorId === '') {
-      return '';
-    }
+
     const systemKey = auditActorLabelKey(actorId);
     if (systemKey) {
       return this.i18n.t(systemKey);
     }
+    const historicName = this.openChange()?.actorName?.trim();
+    if (historicName) return historicName;
+    if (actorId === '') return '';
     return personLabel(actorId, this.personNames(), {
       unnamed: this.i18n.t('admin.backoffice.audit.table.unnamedPerson'),
       resolving: this.userLookup.pending(),

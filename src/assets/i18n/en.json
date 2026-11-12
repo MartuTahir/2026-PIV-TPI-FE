@@ -14465,7 +14465,9 @@
             "resource": "Affected record",
             "resourceKey": "Key",
             "change": "Change",
-            "actions": "Actions"
+            "actions": "Actions",
+            "kind": "Type",
+            "reason": "Reason"
           },
           "emptyTitle": "No audit records",
           "emptyDescription": "There are no administrative actions for the chosen filters.",
@@ -14482,7 +14484,12 @@
           "removedFields": "Removed fields: {{ count }}",
           "createdValue": "New: {{ value }}",
           "removedValue": "Removed: {{ value }}",
-          "rangeSingle": "Showing 1 of 1 record"
+          "rangeSingle": "Showing 1 of 1 record",
+          "kinds": {
+            "GLOBAL_PARAMETER": "Global parameter",
+            "PARAMETER_DEFINITION": "Parameter definition",
+            "SYSTEM_SETTING": "System setting"
+          }
         },
         "tabs": {
           "label": "Audit sources",
@@ -14614,7 +14621,6 @@
             "changed": "{{ actor }} updated “{{ name }}”.",
             "changedNoActor": "“{{ name }}” was updated."
           },
-          "currentNameNote": "This is the current name: it may have been different when the change was recorded.",
           "heading": "Before and after",
           "caption": "Before and after comparison",
           "captionOf": "Before and after comparison of {{ name }}",
@@ -14691,7 +14697,8 @@
           "reasons": {
             "initialDefinition": "Initial creation of the dynamic parameter"
           },
-          "close": "Close"
+          "close": "Close",
+          "historicActorNameNote": "The author's name at the time of the event."
         },
         "filters": {
           "label": "Audit filters",

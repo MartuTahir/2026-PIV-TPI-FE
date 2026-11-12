@@ -22,7 +22,7 @@ import {
   isPlainObject,
 } from '../../data-access/audit-diff.view';
 import { resourceKeyOf } from '../../data-access/audit-entry.view';
-import { eventLabelKey, eventTone } from '../../data-access/audit-event-types';
+import { auditActorLabelKey, eventLabelKey, eventTone } from '../../data-access/audit-event-types';
 import { ADMIN_AUDIT_HELP_TOPICS } from '../../help-topics';
 import { AuditDiffComponent } from '../audit-diff/audit-diff.component';
 
@@ -89,9 +89,8 @@ const DIFF_KEYS = 'admin.backoffice.audit.diff';
           <generic-card padding="sm">
             <generic-data-list class="context" [items]="context()" [columns]="3" />
           </generic-card>
-          @if (namedByCurrentName()) {
-            <!-- The backend sends today's name, not necessarily its historical name. -->
-            <p class="name-note">{{ 'admin.backoffice.audit.diff.currentNameNote' | t }}</p>
+          @if (showsHistoricActor()) {
+            <p class="name-note">{{ 'admin.backoffice.audit.diff.historicActorNameNote' | t }}</p>
           }
         </section>
         @if (showsChange()) {
@@ -166,8 +165,22 @@ export class AuditChangeDrawerComponent {
     return entry !== null && hasChange(entry);
   });
 
-  /** Whether the drawer is titled by the entity's current name, which may not be the one it had. */
-  readonly namedByCurrentName = computed(() => (this.entry()?.summaryLabel?.trim() ?? '') !== '');
+  /** The stored actor name describes the person at the time, not their current profile. */
+  readonly showsHistoricActor = computed(() => {
+    const entry = this.entry();
+    return !!entry?.actorName?.trim() && auditActorLabelKey(entry.actorId) === null;
+  });
+
+  /** Historic names take precedence; platform actors keep their system label. */
+  readonly displayedActor = computed(() => {
+    this.i18n.lang();
+    const entry = this.entry();
+    const systemKey = auditActorLabelKey(entry?.actorId);
+    const historicName = entry?.actorName?.trim();
+    if (systemKey) return this.i18n.t(systemKey);
+    if (historicName) return historicName;
+    return this.actor().trim();
+  });
 
   /**
    * One sentence with who did what: "Ana Pérez cambió «Intentos» de 3 a 5.", "… creó el parámetro
@@ -180,7 +193,7 @@ export class AuditChangeDrawerComponent {
     if (entry === null) {
       return '';
     }
-    const actor = this.actor().trim();
+    const actor = this.displayedActor();
     const params = { actor, name: this.heading() };
     const key = (sentence: string): string =>
       `${DIFF_KEYS}.summary.${sentence}${actor === '' ? 'NoActor' : ''}`;
@@ -204,7 +217,7 @@ export class AuditChangeDrawerComponent {
   /** Who acted and why, saying so when either was not recorded instead of hiding the line. */
   readonly context = computed<GenericDataItem[]>(() => {
     this.i18n.lang();
-    const actor = this.actor().trim();
+    const actor = this.displayedActor();
     const entry = this.entry();
     const key = entry ? resourceKeyOf(entry) : '';
     return [
@@ -235,7 +248,8 @@ export class AuditChangeDrawerComponent {
    */
   readonly reason = computed(() => {
     this.i18n.lang();
-    const reason = this.entry()?.payload?.['reason'];
+    const entry = this.entry();
+    const reason = entry?.reason ?? entry?.payload?.['reason'];
     return typeof reason === 'string' && reason.trim() !== ''
       ? auditReasonLabel(this.i18n, reason.trim())
       : null;

@@ -222,6 +222,14 @@ describe('AdminAuditPageComponent', () => {
     );
   }
 
+  it('openChangeActor_historicName_winsOverCurrentLookup', async () => {
+    const historicEntry = { ...entry, actorName: 'Historic name' };
+    await createFixture({ value: { items: [historicEntry], total: 1, nextOffset: null } });
+    fixture.componentInstance.showChange(entry.eventId);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.openChangeActor()).toBe('Historic name');
+  });
+
   it('sortNotApplied_showsAnInformationalNotice_andClearsItAfterASuccessfulSort', async () => {
     await createFixture({
       value: { items: [entry], total: 1, nextOffset: null, sortApplied: false },
@@ -335,8 +343,9 @@ describe('AdminAuditPageComponent', () => {
       'Responsable',
       'Tipo de evento',
       'Registro afectado',
-      'Clave',
       'Cambio',
+      'Tipo',
+      'Motivo',
     ]);
     expect(element().querySelector('table')).toBeNull();
     expect(element().querySelector('[role="status"]')?.textContent?.trim()).toBe(

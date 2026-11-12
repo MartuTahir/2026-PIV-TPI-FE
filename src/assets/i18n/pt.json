@@ -14465,7 +14465,9 @@
             "resource": "Registro afetado",
             "resourceKey": "Chave",
             "change": "Alteração",
-            "actions": "Ações"
+            "actions": "Ações",
+            "kind": "Tipo",
+            "reason": "Motivo"
           },
           "emptyTitle": "Sem registros de auditoria",
           "emptyDescription": "Não há ações administrativas para os filtros escolhidos.",
@@ -14482,7 +14484,12 @@
           "removedFields": "Campos removidos: {{ count }}",
           "createdValue": "Novo: {{ value }}",
           "removedValue": "Removido: {{ value }}",
-          "rangeSingle": "Mostrando 1 de 1 registro"
+          "rangeSingle": "Mostrando 1 de 1 registro",
+          "kinds": {
+            "GLOBAL_PARAMETER": "Parâmetro global",
+            "PARAMETER_DEFINITION": "Definição de parâmetro",
+            "SYSTEM_SETTING": "Configuração do sistema"
+          }
         },
         "tabs": {
           "label": "Fontes de auditoria",
@@ -14614,7 +14621,6 @@
             "changed": "{{ actor }} atualizou «{{ name }}».",
             "changedNoActor": "«{{ name }}» foi atualizado."
           },
-          "currentNameNote": "É o nome atual: pode ter sido outro quando a alteração foi registrada.",
           "heading": "Antes e depois",
           "caption": "Comparação antes e depois",
           "captionOf": "Comparação antes e depois de {{ name }}",
@@ -14691,7 +14697,8 @@
           "reasons": {
             "initialDefinition": "Criação inicial do parâmetro dinâmico"
           },
-          "close": "Fechar"
+          "close": "Fechar",
+          "historicActorNameNote": "Nome do responsável no momento do evento."
         },
         "filters": {
           "label": "Filtros de auditoria",

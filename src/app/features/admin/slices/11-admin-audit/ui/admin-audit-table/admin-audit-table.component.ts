@@ -15,6 +15,7 @@ import {
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { RoleLabelPipe } from '../../../../../../core/utils/role-label.pipe';
+import { auditReasonLabel } from '../../data-access/audit-diff.labels';
 import { AUDIT_SORT_FIELDS, AuditEntry } from '../../data-access/admin-audit.models';
 import {
   changeSummary,
@@ -54,6 +55,8 @@ interface AuditRowView {
   actionCode: string;
   resource: string;
   resourceKey: string;
+  kind: string;
+  reason: string;
   change: string;
   hasChange: boolean;
 }
@@ -109,6 +112,12 @@ const TABLE_KEYS = 'admin.backoffice.audit.table';
                 · {{ row.role }}
               }
             </span>
+            <span class="card-line">
+              {{ 'admin.backoffice.audit.table.columns.kind' | t }}: {{ row.kind }}
+            </span>
+            <span class="card-line reason">
+              {{ 'admin.backoffice.audit.table.columns.reason' | t }}: {{ row.reason }}
+            </span>
             @if (row.change) {
               <span class="card-line change">{{ row.change }}</span>
             }
@@ -158,6 +167,9 @@ const TABLE_KEYS = 'admin.backoffice.audit.table';
         </ng-template>
         <ng-template genericTableCell="change" let-row>
           <span class="change">{{ row.change }}</span>
+        </ng-template>
+        <ng-template genericTableCell="reason" let-row>
+          <span class="reason">{{ row.reason }}</span>
         </ng-template>
         <!-- TODO(ui-kit#K3): GenericDropdown keeps the independent end pin; the built-in row menu cannot. -->
         <ng-template genericTableCell="actions" let-row>
@@ -236,6 +248,8 @@ export class AdminAuditTableComponent {
       { key: 'resource', header: header('resource'), sortable: true },
       // The change has its own column, so the name stays readable at a glance.
       { key: 'change', header: header('change'), width: '12rem' },
+      { key: 'kind', header: header('kind'), sortable: true },
+      { key: 'reason', header: header('reason'), width: '14rem' },
       // The detail menu remains reachable while the table scrolls horizontally.
       { key: 'actions', header: header('actions'), align: 'right', sticky: 'end', width: '5rem' },
     ];
@@ -266,18 +280,31 @@ export class AdminAuditTableComponent {
         formatAuditTimestamp(entry.occurredAt, numberLocale, timeZone) || MISSING_VALUE,
       actor: auditActorLabelKey(entry.actorId)
         ? this.named(auditActorLabelKey(entry.actorId), entry.actorId)
-        : personLabel(entry.actorId, names, naming),
+        : entry.actorName?.trim()
+          ? entry.actorName.trim()
+          : personLabel(entry.actorId, names, naming),
       role: this.roleName(entry.role),
       action: this.named(eventLabelKey(entry.eventType), entry.eventType),
       actionCode: entry.eventType,
       resource: this.resourceName(entry, names, naming),
       resourceKey: resourceKeyOf(entry),
+      kind: this.kindName(entry.entityType),
+      reason: entry.reason?.trim()
+        ? auditReasonLabel(this.i18n, entry.reason.trim())
+        : this.i18n.t('admin.backoffice.audit.diff.noReason'),
       change: this.changeText(entry),
       hasChange: hasChange(entry),
     }));
   });
 
   readonly rows = computed<GenericTableRow[]>(() => this.views().map(view => ({ ...view })));
+
+  /** Known entity kinds are translated; unknown kinds remain distinct for traceability. */
+  private kindName(kind: string | null | undefined): string {
+    const value = kind?.trim() ?? '';
+    const key = `admin.backoffice.audit.table.kinds.${value}`;
+    return value ? (this.i18n.has(key) ? this.i18n.t(key) : value) : MISSING_VALUE;
+  }
 
   /** Current name of the entity when the backend sends one, else the resource as a person or code. */
   private resourceName(

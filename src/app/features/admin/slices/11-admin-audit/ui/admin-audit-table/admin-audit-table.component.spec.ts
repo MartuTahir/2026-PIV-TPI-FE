@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
+import { beforeEach, describe, expect, it } from 'vitest';
+
 import { GenericTable, GenericDropdown } from '@2026-p4-fe/ui';
 
 import en from '../../../../../../../assets/i18n/en.json';
@@ -84,6 +86,71 @@ describe('AdminAuditTableComponent', () => {
     component = fixture.componentInstance;
   });
 
+  it.each(['list', 'cards'])('kindAndReason_%sView_showsBothValues', view => {
+    fixture.componentRef.setInput('view', view);
+    fixture.componentRef.setInput('entries', [
+      { ...entry, entityType: 'GLOBAL_PARAMETER', reason: 'Recorded reason' },
+    ]);
+    fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).textContent;
+    expect(text).toContain('Parámetro global');
+    expect(text).toContain('Recorded reason');
+  });
+
+  it.each(['list', 'cards'])(
+    'actor_historicName_%sView_winsOverTheCurrentNameEvenWhileResolving',
+    view => {
+      fixture.componentRef.setInput('view', view);
+      const actorId = '0b6f6a1e-6d1c-4c52-9a52-6f2f7f4d1c11';
+      fixture.componentRef.setInput('entries', [{ ...entry, actorId, actorName: 'Historic name' }]);
+      fixture.componentRef.setInput('names', new Map([[actorId, 'Current name']]));
+      fixture.componentRef.setInput('resolving', true);
+      fixture.detectChanges();
+      expect(component.rows()[0]['actor']).toBe('Historic name');
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Historic name');
+    },
+  );
+
+  it('actor_blankHistoricName_usesCurrentLookup', () => {
+    const actorId = '0b6f6a1e-6d1c-4c52-9a52-6f2f7f4d1c11';
+    fixture.componentRef.setInput('entries', [{ ...entry, actorId, actorName: '  ' }]);
+    fixture.componentRef.setInput('names', new Map([[actorId, 'Current name']]));
+    fixture.detectChanges();
+    expect(component.rows()[0]['actor']).toBe('Current name');
+  });
+
+  it('actor_systemWithHistoricName_keepsTheSystemLabel', () => {
+    fixture.componentRef.setInput('entries', [
+      { ...entry, actorId: 'SYSTEM', actorName: 'Historic name' },
+    ]);
+    fixture.detectChanges();
+    expect(component.rows()[0]['actor']).toBe('Sistema');
+  });
+
+  it('reason_blank_showsTheNeutralText', () => {
+    fixture.componentRef.setInput('entries', [{ ...entry, reason: '  ' }]);
+    fixture.detectChanges();
+    expect(component.rows()[0]['reason']).toBe('Sin motivo registrado');
+  });
+
+  it('kindHeader_nativeButton_emitsBothWireSortDirections', () => {
+    fixture.componentRef.setInput('entries', [entry]);
+    fixture.detectChanges();
+    const requested: string[] = [];
+    component.sortRequested.subscribe(sort => requested.push(sort));
+    const header = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('thead th'),
+    ).find(th => th.textContent?.trim().startsWith('Tipo') && !th.textContent?.includes('evento'));
+    const button = header?.querySelector('button');
+    expect(button).toBeTruthy();
+    button?.focus();
+    expect(document.activeElement).toBe(button);
+    button?.click();
+    fixture.detectChanges();
+    button?.click();
+    expect(requested).toEqual(['entity_type,asc', 'entity_type,desc']);
+  });
+
   it('rowMenu_usesTheKitGhostSmallIconTrigger', () => {
     fixture.componentRef.setInput('entries', [entry]);
     fixture.detectChanges();
@@ -123,6 +190,8 @@ describe('AdminAuditTableComponent', () => {
         actionCode: 'PARAMETER_CHANGED',
         resource: 'PAR-13',
         resourceKey: '',
+        kind: MISSING_VALUE,
+        reason: 'Sin motivo registrado',
         change: '',
         hasChange: false,
       },
@@ -217,7 +286,9 @@ describe('AdminAuditTableComponent', () => {
 
     // THEN
     expect(subLines(fixture)).toEqual([]);
-    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(MISSING_VALUE);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.cell-line')?.textContent,
+    ).not.toContain(MISSING_VALUE);
   });
 
   it('template_entryWithoutChange_neverShowsTheReportingService', () => {
@@ -300,6 +371,8 @@ describe('AdminAuditTableComponent', () => {
       'Tipo de evento',
       'Registro afectado',
       'Cambio',
+      'Tipo',
+      'Motivo',
       'Acciones',
     ]);
     expect(component.columns().map(column => column.key)).toEqual([
@@ -308,6 +381,8 @@ describe('AdminAuditTableComponent', () => {
       'action',
       'resource',
       'change',
+      'kind',
+      'reason',
       'actions',
     ]);
   });
@@ -321,7 +396,7 @@ describe('AdminAuditTableComponent', () => {
       .columns()
       .filter(column => column.sortable)
       .map(column => column.key);
-    expect(sortable).toEqual(['occurredAt', 'actor', 'action', 'resource']);
+    expect(sortable).toEqual(['occurredAt', 'actor', 'action', 'resource', 'kind']);
     expect(component.columns().find(column => column.key === 'change')?.sortable).toBeFalsy();
   });
 
@@ -337,7 +412,7 @@ describe('AdminAuditTableComponent', () => {
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('thead th'),
     );
     const sortableHeaders = headers.filter(th => th.querySelector('button') !== null);
-    expect(sortableHeaders.length).toBe(4);
+    expect(sortableHeaders.length).toBe(5);
     const expectedHeaders = component.columns().filter(column => column.sortable);
     sortableHeaders.forEach((header, index) => {
       expect(header.textContent).toContain(expectedHeaders[index].header);
@@ -730,6 +805,8 @@ describe('AdminAuditTableComponent in English', () => {
       'Event type',
       'Affected record',
       'Change',
+      'Type',
+      'Reason',
       'Actions',
     ]);
     const [row] = component.rows();
