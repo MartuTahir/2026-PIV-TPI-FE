@@ -1,10 +1,16 @@
-import { HttpContext, HttpResourceRequest, provideHttpClient } from '@angular/common/http';
+import {
+  HttpContext,
+  HttpResourceRequest,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom, of } from 'rxjs';
 import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 
 import { HttpGenericService, SKIP_ERROR_TOAST } from '../../../../core/http';
+import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 
 import { EditImpactPreview, isTheoryItemType, TheoryItemRequest } from './theory-bank.models';
 import {
@@ -270,6 +276,66 @@ describe('TheoryBankService', () => {
     expect(service.search()).toBe('');
     expect(service.sort()).toBeUndefined();
   });
+});
+
+describe('TheoryBankService saved AI correction (HTTP wire contract)', () => {
+  let controller: HttpTestingController;
+  let service: TheoryBankService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    controller = TestBed.inject(HttpTestingController);
+    service = TestBed.inject(TheoryBankService);
+  });
+
+  afterEach(() => controller.verify());
+
+  for (const savedAiCorrection of [true, false]) {
+    it(`reads and saves ai_correction=${savedAiCorrection} independently of the rubric`, async () => {
+      const wireItem = {
+        item_id: 42,
+        version_number: 2,
+        total_versions: 2,
+        type: 'OPEN_ANSWER',
+        statement: 'Explain inheritance',
+        author_id: 'prof-1',
+        created_at: '2026-09-01T10:00:00Z',
+        payload: {},
+        criterion: {
+          criteria: [{ key: 'concept', name: 'Concept', description: 'Explains it', weight: 100 }],
+        },
+        ai_correction: savedAiCorrection,
+      };
+      const loaded = firstValueFrom(service.getItem(42));
+      controller.expectOne('/api/theoretical-challenge/items/42').flush(wireItem);
+      const item = await loaded;
+      expect(item.aiCorrection).toBe(savedAiCorrection);
+
+      service
+        .updateItem(42, {
+          statement: item.statement,
+          type: item.type,
+          payload: item.payload,
+          criterion: item.criterion,
+          aiCorrection: item.aiCorrection,
+        })
+        .subscribe();
+      const updated = controller.expectOne('/api/theoretical-challenge/items/42');
+      expect(updated.request.method).toBe('PUT');
+      const body = updated.request.body as {
+        ai_correction: boolean;
+        criterion: typeof wireItem.criterion;
+      };
+      expect(body.ai_correction).toBe(savedAiCorrection);
+      expect(body.criterion).toEqual(wireItem.criterion);
+      updated.flush(wireItem);
+    });
+  }
 });
 
 describe('TheoryBankService.previewEditsImpact (HttpTestingController)', () => {
