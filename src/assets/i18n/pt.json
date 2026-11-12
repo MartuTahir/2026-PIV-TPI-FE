@@ -28153,7 +28153,9 @@
           "placeholder": "12-16 ou 2, 5, 8-10",
           "invalid": "Digite linhas ou intervalos separados por vírgulas, como 12-16.",
           "mark": "Marcar"
-        }
+        },
+        "search": "Buscar por enunciado, tipo ou categoria",
+        "clearSearch": "Limpar busca"
       },
       "formats": {
         "title": "Formatos e tipos de pergunta aceitos",

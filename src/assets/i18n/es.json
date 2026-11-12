@@ -28153,7 +28153,9 @@
           "placeholder": "12-16 o 2, 5, 8-10",
           "invalid": "Escribí filas o rangos separados por comas, como 12-16.",
           "mark": "Marcar"
-        }
+        },
+        "search": "Buscar por enunciado, tipo o categoría",
+        "clearSearch": "Borrar búsqueda"
       },
       "formats": {
         "title": "Formatos y tipos de pregunta admitidos",

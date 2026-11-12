@@ -262,6 +262,15 @@
       </h2>
       <p class="hint">{{ 'theoryBankUi.import.preview.body' | t }}</p>
       <div class="preview-toolbar">
+        <generic-search-field
+          class="preview-search"
+          size="md"
+          [label]="'theoryBankUi.import.preview.search' | t"
+          [placeholder]="'theoryBankUi.import.preview.search' | t"
+          [clearLabel]="'theoryBankUi.import.preview.clearSearch' | t"
+          [value]="previewQuery()"
+          (valueChange)="previewQuery.set($event)"
+        />
         <generic-checkbox
           [label]="'theoryBankUi.import.preview.selectAll' | t"
           [checked]="allValidSelected()"
@@ -276,7 +285,7 @@
         </p>
         <form class="preview-range" (submit)="$event.preventDefault(); markRange()">
           <generic-input
-            [label]="'theoryBankUi.import.preview.range.label' | t"
+            [ariaLabel]="'theoryBankUi.import.preview.range.label' | t"
             [placeholder]="'theoryBankUi.import.preview.range.placeholder' | t"
             [value]="rangeText()"
             [disabled]="submitting()"
@@ -306,7 +315,8 @@
         selectable
         [caption]="'theoryBankUi.import.preview.title' | t"
         [columns]="previewColumns()"
-        [rows]="previewRows()"
+        [rows]="visiblePreviewRows()"
+        [searchable]="false"
         [(pageSize)]="previewPageSize"
         [pageSizeOptions]="pageSizeOptions"
         [selectedRowKeys]="selectedRows()"

@@ -28153,7 +28153,9 @@
           "placeholder": "12-16 or 2, 5, 8-10",
           "invalid": "Type rows or ranges separated by commas, such as 12-16.",
           "mark": "Mark"
-        }
+        },
+        "search": "Search by statement, type or category",
+        "clearSearch": "Clear search"
       },
       "formats": {
         "title": "Supported formats and question types",

@@ -541,6 +541,11 @@ describe('QuestionImportPageComponent (HU108)', () => {
     expect(page.selectedRows()).toEqual(['3']);
     expect(page.rangeText()).toBe('');
 
+    page.previewQuery.set('question 3');
+    expect(page.visiblePreviewRows().map(row => row['key'])).toEqual(['3']);
+    page.previewQuery.set('');
+    expect(page.visiblePreviewRows()).toHaveLength(4);
+
     page.typeRange('x-2');
     page.markRange();
     expect(page.rangeInvalid()).toBe(true);

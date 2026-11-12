@@ -29,6 +29,7 @@ import {
   GenericImportButton,
   GenericIcon,
   GenericInput,
+  GenericSearchField,
   GenericSelect,
   GenericSelectOption,
   GenericStat,
@@ -118,6 +119,7 @@ const ANY_VALUE = 'ALL';
     GenericImportButton,
     GenericIcon,
     GenericInput,
+    GenericSearchField,
     GenericSelect,
     GenericStat,
     GenericTable,
@@ -236,6 +238,8 @@ export class QuestionImportPageComponent {
   /** Rows the professor typed to mark at once (`12-16`), and whether the text could be read. */
   readonly rangeText = signal('');
   readonly rangeInvalid = signal(false);
+  /** What the professor searches in the preview; the toolbar holds it, not the table. */
+  readonly previewQuery = signal('');
   readonly previewColumns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     return ['row', 'type', 'statement', 'categories', 'status'].map(key => ({
@@ -279,6 +283,18 @@ export class QuestionImportPageComponent {
         .map(error => this.i18n.t(rowReasonKey(error.rule, key => this.i18n.has(key))))
         .join(' '),
     }));
+  });
+  /** Preview rows that contain the search, in any column, ignoring case. */
+  readonly visiblePreviewRows = computed<GenericTableRow[]>(() => {
+    const query = this.previewQuery().trim().toLowerCase();
+    if (!query) return this.previewRows();
+    return this.previewRows().filter(row =>
+      ['row', 'type', 'statement', 'categories', 'status'].some(key =>
+        String(row[key] ?? '')
+          .toLowerCase()
+          .includes(query),
+      ),
+    );
   });
   readonly selectionDisabled = (row: GenericTableRow): boolean =>
     this.submitting() || row['statusCode'] !== 'VALID';
