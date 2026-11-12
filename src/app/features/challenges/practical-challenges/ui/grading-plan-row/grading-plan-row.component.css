@@ -127,6 +127,29 @@
   display: flex;
 }
 
+/*
+ * The kit button renders its icon inside its own view and offers no rotation input, so the chevron
+ * glyph is reached through ::ng-deep, scoped to this row's button. It points right when closed and
+ * turns down when open. The glyph host is inline by default, which ignores transforms.
+ */
+.row-more ::ng-deep .tpi-btn-glyph {
+  display: inline-flex;
+  transform: rotate(0deg);
+  transform-origin: center;
+  transition: transform 0.18s ease;
+}
+
+.row.is-open .row-more ::ng-deep .tpi-btn-glyph {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row,
+  .row-more ::ng-deep .tpi-btn-glyph {
+    transition: none;
+  }
+}
+
 .row-body {
   display: grid;
   gap: 1rem;

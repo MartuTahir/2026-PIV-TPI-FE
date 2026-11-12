@@ -80,6 +80,13 @@ describe('GradingPlanRowComponent', () => {
     expect(fixture.componentInstance.expanded()).toBe(true);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     expect(body.hidden).toBe(false);
+    expect(root().querySelector('.row')!.classList).toContain('is-open');
+
+    toggle.click();
+    fixture.detectChanges();
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(root().querySelector('.row')!.classList).not.toContain('is-open');
   });
 
   describe('click on the header', () => {
