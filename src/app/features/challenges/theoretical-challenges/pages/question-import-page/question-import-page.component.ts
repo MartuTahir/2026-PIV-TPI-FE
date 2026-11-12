@@ -326,17 +326,37 @@ export class QuestionImportPageComponent {
   readonly exportType = this._exportType.asReadonly();
   readonly exportCategory = this._exportCategory.asReadonly();
 
-  /** Type filter of the export: every type, then the 12 types the editor offers (H-46). */
+  /**
+   * Types the selected export format can write (`GET /items/imports/formats`). Without that answer every type
+   * the editor offers stays, and the backend still rejects a lossy one with its 422.
+   */
+  private readonly exportableTypes = computed<readonly string[]>(() => {
+    const format = (this.formats.hasValue() ? (this.formats.value() ?? []) : []).find(
+      candidate => candidate.format === this.exportFormat(),
+    );
+    return format
+      ? EDITABLE_THEORY_ITEM_TYPES.filter(type => format.types.includes(type))
+      : EDITABLE_THEORY_ITEM_TYPES;
+  });
+
+  /** Type filter of the export: every type, then the editor's types the format can write (H-46). */
   readonly exportTypeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return [
       { value: ANY_VALUE, label: this.i18n.t('theoryBankUi.allTypes') },
-      ...EDITABLE_THEORY_ITEM_TYPES.map(type => ({
+      ...this.exportableTypes().map(type => ({
         value: type,
         label: theoryItemTypeLabel(this.i18n, type),
       })),
     ];
   });
+
+  /** JSON keeps every category of a question; the other formats write only the first one. */
+  readonly exportCategoriesNote = computed(() =>
+    this.exportFormat() === 'json'
+      ? 'theoryBankUi.export.categoriesNote.all'
+      : 'theoryBankUi.export.categoriesNote.first',
+  );
 
   /** Category filter of the export: the course's first-level categories, like the bank's. */
   readonly exportCategoryOptions = computed<GenericSelectOption[]>(() => {
@@ -383,13 +403,16 @@ export class QuestionImportPageComponent {
   selectExportFormat(value: string): void {
     if (this.exporting()) return;
     const format = QUESTION_EXPORT_FORMATS.find(candidate => candidate === value);
-    if (format) this._exportFormat.set(format);
+    if (!format) return;
+    this._exportFormat.set(format);
+    // A type the new format cannot write would only end in the backend's 422.
+    if (!this.exportableTypes().includes(this.exportType())) this._exportType.set(ANY_VALUE);
   }
 
-  /** Keeps the type filter of the export: a type the editor offers, or every type. */
+  /** Keeps the type filter of the export: a type the format can write, or every type. */
   selectExportType(value: string): void {
     if (this.exporting()) return;
-    if (value === ANY_VALUE || EDITABLE_THEORY_ITEM_TYPES.some(type => type === value)) {
+    if (value === ANY_VALUE || this.exportableTypes().includes(value)) {
       this._exportType.set(value);
     }
   }

@@ -104,6 +104,7 @@
               (valueChange)="selectExportFormat($event)"
               (keydown.escape)="closeExport($event)"
             />
+            <p class="hint">{{ exportCategoriesNote() | t }}</p>
             <generic-select
               [label]="'theoryBankUi.typeLabel' | t"
               [options]="exportTypeOptions()"

@@ -28169,6 +28169,10 @@
       "cancel": "Cancelar",
       "downloading": "Baixando…",
       "failedTitle": "O banco não foi baixado",
+      "categoriesNote": {
+        "all": "O JSON guarda todas as categorias de cada pergunta.",
+        "first": "Este formato guarda apenas a primeira categoria de cada pergunta. Para manter todas, escolha JSON."
+      },
       "formats": {
         "json": "JSON (backup completo)",
         "xlsx": "Excel (.xlsx)",

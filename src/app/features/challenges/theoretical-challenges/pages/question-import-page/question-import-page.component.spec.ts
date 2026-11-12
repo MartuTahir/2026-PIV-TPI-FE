@@ -530,6 +530,37 @@ describe('QuestionImportPageComponent (HU108)', () => {
     });
   });
 
+  it('offers only the types the export format can write and says which categories it keeps', () => {
+    formatsResource.mockReturnValue({
+      hasValue: (): boolean => true,
+      value: () => [
+        { format: 'json', extensions: ['json'], types: ['MULTIPLE_CHOICE', 'ORDERING', 'CLOZE'] },
+        { format: 'gift', extensions: ['gift', 'txt'], types: ['MULTIPLE_CHOICE', 'MATCHING'] },
+      ],
+    });
+    exportFile.mockReturnValue(of(new Blob(['bank'])));
+    const page = render();
+    const typesOf = (): string[] => page.exportTypeOptions().map(option => option.value);
+
+    expect(typesOf()).toEqual(['ALL', 'MULTIPLE_CHOICE', 'ORDERING', 'CLOZE']);
+    expect(page.exportCategoriesNote()).toBe('theoryBankUi.export.categoriesNote.all');
+    page.selectExportType('ORDERING');
+    expect(page.exportType()).toBe('ORDERING');
+
+    page.selectExportFormat('gift');
+    expect(typesOf()).toEqual(['ALL', 'MULTIPLE_CHOICE', 'MATCHING']);
+    expect(page.exportType()).toBe('ALL');
+    expect(page.exportCategoriesNote()).toBe('theoryBankUi.export.categoriesNote.first');
+    page.selectExportType('ORDERING');
+    expect(page.exportType()).toBe('ALL');
+
+    page.downloadBank();
+    expect(exportFile).toHaveBeenCalledWith('course-1', 'gift', {
+      type: undefined,
+      categoryId: undefined,
+    });
+  });
+
   it('puts the ghost cancel before the primary download in the export options', () => {
     render();
     const root = fixture.nativeElement as HTMLElement;

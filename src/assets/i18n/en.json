@@ -28169,6 +28169,10 @@
       "cancel": "Cancel",
       "downloading": "Downloading…",
       "failedTitle": "The bank was not downloaded",
+      "categoriesNote": {
+        "all": "JSON keeps every category of each question.",
+        "first": "This format keeps only the first category of each question. To keep them all, choose JSON."
+      },
       "formats": {
         "json": "JSON (complete backup)",
         "xlsx": "Excel (.xlsx)",
