@@ -3573,9 +3573,13 @@
         "withoutActivity": "Requests with no activity after",
         "finalSimilarity": "Similarity of the final code to the AI output"
       },
+      "bar": {
+        "tip": "{{ label }}: {{ value }} ({{ percent }} %)"
+      },
       "origin": {
         "title": "Origin of the lines of the final code",
         "lines": "{{ lines }} lines ({{ percent }} %)",
+        "linesCount": "{{ lines }} lines",
         "note": "This is an estimate by time of appearance: it says how each line appeared, not who wrote it.",
         "keys": {
           "human": "Written by hand",

@@ -124,11 +124,34 @@ describe('EvidenceAiUsageComponent', () => {
   it('draws the code origin as a stacked bar with the lines of each origin', async () => {
     const root = await answer(USAGE);
 
-    expect(root.querySelector('generic-progress')).not.toBeNull();
+    expect(root.querySelector('app-evidence-stacked-bar')).not.toBeNull();
     const legend = Array.from(root.querySelectorAll('.usage__legend li'), li => li.textContent);
     expect(legend.length).toBe(3);
     expect(legend[0]).toContain('140 líneas (90 %)');
     expect(legend[1]).toContain('12 líneas (8 %)');
+  });
+
+  it('gives each origin segment a focusable tooltip text and its legend a colour swatch', async () => {
+    const root = await answer(USAGE);
+
+    const tips = Array.from(root.querySelectorAll('.usage__origin .segment'), el => ({
+      tip: el.getAttribute('aria-label'),
+      tabindex: el.getAttribute('tabindex'),
+    }));
+    expect(tips).toEqual([
+      { tip: 'Escritas a mano: 140 líneas (90 %)', tabindex: '0' },
+      { tip: 'Pegadas desde la IA: 12 líneas (8 %)', tabindex: '0' },
+      { tip: 'Sin determinar: 3 líneas (2 %)', tabindex: '0' },
+    ]);
+    const swatchTones = Array.from(
+      root.querySelectorAll('.usage__legend app-evidence-swatch'),
+      el => Array.from(el.classList).find(name => name.startsWith('tone-')),
+    );
+    expect(swatchTones).toEqual(['tone-success', 'tone-secondary', 'tone-neutral']);
+    const segmentTones = Array.from(root.querySelectorAll('.usage__origin .segment'), el =>
+      Array.from(el.classList).find(name => name.startsWith('tone-')),
+    );
+    expect(segmentTones).toEqual(swatchTones);
   });
 
   it('puts the legend before the bar and leaves out the origins without lines', async () => {
@@ -136,7 +159,7 @@ describe('EvidenceAiUsageComponent', () => {
 
     const section = root.querySelector('.usage__origin')!;
     const legend = section.querySelector('.usage__legend')!;
-    const bar = section.querySelector('generic-progress')!;
+    const bar = section.querySelector('app-evidence-stacked-bar')!;
     expect(legend.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(section.querySelector('[data-origin="agentApplied"]')).toBeNull();
     expect(section.querySelector('[data-origin="agentAppliedThenEdited"]')).toBeNull();
@@ -167,7 +190,7 @@ describe('EvidenceAiUsageComponent', () => {
     });
 
     expect(root.textContent).toContain('Sin actividad de IA');
-    expect(root.querySelector('generic-progress')).toBeNull();
+    expect(root.querySelector('app-evidence-stacked-bar')).toBeNull();
   });
 
   it('opens the reconstruction of a turn from the list', async () => {

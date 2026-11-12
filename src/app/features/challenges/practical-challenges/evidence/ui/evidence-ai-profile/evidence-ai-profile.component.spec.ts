@@ -190,6 +190,24 @@ describe('EvidenceAiProfileComponent', () => {
     expect(bars[0].querySelector('[role="img"]')).not.toBeNull();
   });
 
+  it('gives every segment of both bars a focusable tooltip text and a legend swatch', async () => {
+    await answer(PROFILE);
+
+    const bars = root().querySelectorAll('[data-testid="ai-breakdowns"] app-evidence-ai-breakdown');
+    const tips = (bar: Element): (string | null)[] =>
+      Array.from(bar.querySelectorAll('.segment'), el => el.getAttribute('aria-label'));
+    expect(tips(bars[0])).toEqual([
+      'Solución: 4 (67 %)',
+      'Cómo hacerlo: 1 (17 %)',
+      'Explicación: 1 (17 %)',
+    ]);
+    expect(tips(bars[1])).toEqual(['Aceptados: 6 (86 %)', 'Modificados: 1 (14 %)']);
+    expect(bars[0].querySelector('.segment')?.getAttribute('tabindex')).toBe('0');
+    const swatch = bars[0].querySelector('[data-part="asksSolution"] app-evidence-swatch');
+    expect(swatch?.classList.contains('tone-danger')).toBe(true);
+    expect(bars[1].querySelectorAll('app-evidence-swatch').length).toBe(2);
+  });
+
   it('hides the agent changes bar when the agent proposed nothing', async () => {
     const indicators = PROFILE.indicators;
     await answer({

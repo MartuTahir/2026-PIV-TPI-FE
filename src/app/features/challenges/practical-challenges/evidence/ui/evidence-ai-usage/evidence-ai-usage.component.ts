@@ -8,10 +8,9 @@ import {
   GenericDataList,
   type GenericDataItem,
   GenericEmptyState,
-  GenericProgress,
-  type GenericProgressStackItem,
   GenericSkeleton,
   GenericStat,
+  type Tone,
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../../../core/format';
@@ -30,9 +29,14 @@ import {
 import { formatEvidenceTimestamp } from '../../evidence-timestamps';
 import { EvidenceAiProfileComponent } from '../evidence-ai-profile/evidence-ai-profile.component';
 import { EvidenceAiTurnComponent } from '../evidence-ai-turn/evidence-ai-turn.component';
+import {
+  EvidenceStackedBarComponent,
+  EvidenceSwatchComponent,
+  type StackedBarSegment,
+} from '../evidence-stacked-bar/evidence-stacked-bar.component';
 
 /** Tone of each way a line of the final code appeared; the human line carries none. */
-const ORIGIN_TONES: Readonly<Record<CodeOriginKey, GenericProgressStackItem['tone']>> = {
+const ORIGIN_TONES: Readonly<Record<CodeOriginKey, Tone>> = {
   human: 'success',
   agentApplied: 'danger',
   agentAppliedThenEdited: 'gold',
@@ -51,12 +55,13 @@ const ORIGIN_TONES: Readonly<Record<CodeOriginKey, GenericProgressStackItem['ton
   imports: [
     EvidenceAiProfileComponent,
     EvidenceAiTurnComponent,
+    EvidenceStackedBarComponent,
+    EvidenceSwatchComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,
     GenericDataList,
     GenericEmptyState,
-    GenericProgress,
     GenericSkeleton,
     GenericStat,
     TPipe,
@@ -123,6 +128,7 @@ const ORIGIN_TONES: Readonly<Record<CodeOriginKey, GenericProgressStackItem['ton
             <ul class="usage__legend">
               @for (share of visibleOrigin(); track share.key) {
                 <li [attr.data-origin]="share.key">
+                  <app-evidence-swatch [tone]="originTone(share.key)" />
                   <strong>{{ originLabel(share.key) }}</strong>
                   <span>
                     {{
@@ -133,8 +139,8 @@ const ORIGIN_TONES: Readonly<Record<CodeOriginKey, GenericProgressStackItem['ton
                 </li>
               }
             </ul>
-            <generic-progress
-              [stack]="originStack()"
+            <app-evidence-stacked-bar
+              [segments]="originStack()"
               [ariaLabel]="'evidencePanel.aiUsage.origin.title' | t"
             />
             <p class="usage__note">{{ 'evidencePanel.aiUsage.origin.note' | t }}</p>
@@ -213,6 +219,7 @@ const ORIGIN_TONES: Readonly<Record<CodeOriginKey, GenericProgressStackItem['ton
     .usage__legend li {
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       gap: var(--space-2);
     }
     .usage__note {
@@ -300,14 +307,21 @@ export class EvidenceAiUsageComponent {
   });
 
   /** One segment per origin, in the order of the legend. */
-  readonly originStack = computed<GenericProgressStackItem[]>(() => {
+  readonly originStack = computed<StackedBarSegment[]>(() => {
     this.i18n.lang();
     return this.visibleOrigin().map(share => ({
+      key: share.key,
       value: share.lines,
+      valueText: this.i18n.t('evidencePanel.aiUsage.origin.linesCount', { lines: share.lines }),
       tone: ORIGIN_TONES[share.key],
       label: this.originLabel(share.key),
     }));
   });
+
+  /** Tone of an origin: the colour of its segment and of its legend swatch. */
+  originTone(key: CodeOriginKey): Tone {
+    return ORIGIN_TONES[key];
+  }
 
   /** The start of a turn in the regional format; a dash when the backend sent none. */
   turnTime(startedAt: string | null | undefined): string {

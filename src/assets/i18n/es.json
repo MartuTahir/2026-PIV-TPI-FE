@@ -3573,9 +3573,13 @@
         "withoutActivity": "Consultas sin actividad después",
         "finalSimilarity": "Parecido del código final con lo que dijo la IA"
       },
+      "bar": {
+        "tip": "{{ label }}: {{ value }} ({{ percent }} %)"
+      },
       "origin": {
         "title": "Origen de las líneas del código final",
         "lines": "{{ lines }} líneas ({{ percent }} %)",
+        "linesCount": "{{ lines }} líneas",
         "note": "Es una estimación por momento de aparición: dice cómo apareció cada línea, no quién la escribió.",
         "keys": {
           "human": "Escritas a mano",
