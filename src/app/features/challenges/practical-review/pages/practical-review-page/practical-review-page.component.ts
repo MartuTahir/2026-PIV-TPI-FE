@@ -50,6 +50,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
+import { aiUsageVerdictOf } from '../../data-access/ai-usage-feedback.rules';
 import { AccountingApiService } from '../../../../accounting/data-access/accounting-http/accounting-api.service';
 import { itemArt } from '../../../../accounting/data-access/item-art';
 import { AttemptLifeComponent } from '../../../../accounting/pages/attempt-life/attempt-life.component';
@@ -450,6 +451,16 @@ export class PracticalReviewPageComponent {
     if (!this.panels().some(panel => panel.id === 'review')) return;
     this.selectedCriterionId.update(selected => (selected === id ? null : id));
     if (this.activeTab() !== 'review') this.selectTab('review');
+  }
+
+  /** Scrolls to the AI usage section and moves focus to its heading. */
+  scrollToAiUsage(): void {
+    const root = this.host.nativeElement;
+    const section = root.querySelector<HTMLElement>('#ai-usage-feedback-section');
+    if (!section) return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    section.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+    root.querySelector<HTMLElement>('#ai-usage-feedback-title')?.focus({ preventScroll: true });
   }
 
   navigateToReview(): void {
@@ -991,6 +1002,9 @@ export class PracticalReviewPageComponent {
     const noAiUsed = (value?.feedback ?? []).some(item => item.code === 'NO_AI_USED');
     return value?.available === false && !noAiUsed ? null : (value ?? null);
   });
+  /** One-word verdict for the result summary; null while the feedback is missing or unavailable. */
+  readonly aiUsageVerdict = computed(() => aiUsageVerdictOf(this.aiUsageFeedbackData()));
+
   readonly aiUsageFeedbackFailure = computed(() => {
     const error = this.aiUsageFeedback.error();
     return error ? readFailure(error) : null;
