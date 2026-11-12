@@ -15,6 +15,10 @@ import { courseMarketContextDouble } from '../../../../testing/course-market-con
 import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
 import {
+  AI_CREDITS_MOCK_ENABLED,
+  AI_CREDITS_MOCK_TEMPLATE,
+} from '../../data-access/ai-credits-mock.flag';
+import {
   AuctionFormValue,
   emptyAuctionForm,
   localDateTimeValue,
@@ -43,6 +47,14 @@ const TEMPLATES = [
     parameters: [],
     default_configuration: {},
   },
+  {
+    template_id: 'tpl-ai-credits',
+    item_type: 'AI_CREDITS',
+    name: 'Paquete de Créditos de IA',
+    default_coin_price: 250,
+    parameters: [],
+    default_configuration: { credits_quantity: 50 },
+  },
 ];
 
 const FORM: AuctionFormValue = {
@@ -64,6 +76,7 @@ describe('AuctionFormPageComponent', () => {
   const contextFailed = signal(false);
   const contextResolved = signal(true);
   const retryCourse = vi.fn();
+  let aiCreditsMock = false;
 
   async function render(auctionId?: string, flushTemplates = true): Promise<void> {
     await TestBed.configureTestingModule({
@@ -71,6 +84,7 @@ describe('AuctionFormPageComponent', () => {
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
+        { provide: AI_CREDITS_MOCK_ENABLED, useValue: aiCreditsMock },
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
         courseMarketContextDouble(signal(false), {
@@ -108,6 +122,7 @@ describe('AuctionFormPageComponent', () => {
     contextFailed.set(false);
     contextResolved.set(true);
     retryCourse.mockClear();
+    aiCreditsMock = false;
   });
 
   afterEach(() => {
@@ -142,7 +157,7 @@ describe('AuctionFormPageComponent', () => {
     expect(retryCourse).toHaveBeenCalledTimes(1);
   });
 
-  it('heads the form with a way back to Subastas and offers no life template', async () => {
+  it('heads the form with a way back to Subastas and offers no life or AI credits template', async () => {
     await render();
     await settle();
 
@@ -154,6 +169,44 @@ describe('AuctionFormPageComponent', () => {
         .templates()
         .map(template => template.templateId),
     ).toEqual(['shield']);
+  });
+
+  describe('with the AI credits mock on', () => {
+    beforeEach(() => {
+      aiCreditsMock = true;
+    });
+
+    it('offers the mock AI credits template with its package', async () => {
+      await render();
+      await settle();
+
+      const templates = form().templates();
+      expect(templates.map(template => template.templateId)).toEqual(['shield', 'tpl-ai-credits']);
+      expect(templates[1].defaultCreditsQuantity).toBe(
+        AI_CREDITS_MOCK_TEMPLATE.defaultConfiguration.creditsQuantity,
+      );
+    });
+
+    it('simulates the save of an AI credits lot: no request, a toast and back to the list', async () => {
+      await render();
+      await settle();
+      const info = vi.spyOn(TestBed.inject(ToastService), 'info');
+
+      form().submitted.emit({
+        ...FORM,
+        templateId: 'tpl-ai-credits',
+        itemType: 'AI_CREDITS',
+        credits: '50',
+        launch: 'SCHEDULED',
+      });
+
+      http.expectNone(() => true);
+      expect(info).toHaveBeenCalledWith(
+        'La subasta es una simulación: no se guardó',
+        'Los créditos de IA todavía no están habilitados en el servidor, así que la subasta no aparece en la lista.',
+      );
+      expect(navigate).toHaveBeenCalledWith(['/courses', 'C1', 'market', 'auctions']);
+    });
   });
 
   it('keeps a single page heading while the templates load', async () => {

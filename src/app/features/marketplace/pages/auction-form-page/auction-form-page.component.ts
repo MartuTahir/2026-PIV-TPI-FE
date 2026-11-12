@@ -33,6 +33,11 @@ import {
   toLaunchRequest,
   toAuctionStart,
 } from '../../data-access/auction-form';
+import {
+  AI_CREDITS_MOCK_ENABLED,
+  AI_CREDITS_MOCK_TEMPLATE,
+  withAiCreditsMock,
+} from '../../data-access/ai-credits-mock.flag';
 import { AuctionResponse } from '../../data-access/auction-manage.models';
 import { AuctionManageService } from '../../data-access/auction-manage.service';
 import { formatAuctionDateTime } from '../../data-access/auction-manage-view';
@@ -238,22 +243,27 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
         });
   });
 
+  private readonly aiCreditsMockEnabled = inject(AI_CREDITS_MOCK_ENABLED);
+
   /**
    * Lives cannot be auctioned (tpi-market rejects them), so they are not offered. AI credits lots
-   * wait for `market.ai-credits.auctions.enabled`, a later phase of B8 that the front does not see.
+   * wait for `market.ai-credits.auctions.enabled`, a later phase of B8 that the front does not see;
+   * with the mock on, only the mock template is offered for them.
    */
-  readonly templateOptions = computed((): AuctionTemplateOption[] =>
-    (this.templates.error() ? [] : (this.templates.value() ?? []))
-      .filter(template => template.itemType !== 'LIFE' && template.itemType !== 'AI_CREDITS')
-      .map(template => ({
-        templateId: template.templateId,
-        itemType: template.itemType,
-        name: template.name,
-        description: template.description,
-        defaultApplicableChallenges: template.defaultConfiguration.applicableChallenges,
-        defaultUsableInExams: template.defaultConfiguration.usableInExams,
-      })),
-  );
+  readonly templateOptions = computed((): AuctionTemplateOption[] => {
+    const listed = (this.templates.error() ? [] : (this.templates.value() ?? [])).filter(
+      template => template.itemType !== 'LIFE' && template.itemType !== 'AI_CREDITS',
+    );
+    return withAiCreditsMock(listed, this.aiCreditsMockEnabled).map(template => ({
+      templateId: template.templateId,
+      itemType: template.itemType,
+      name: template.name,
+      description: template.description,
+      defaultApplicableChallenges: template.defaultConfiguration.applicableChallenges,
+      defaultUsableInExams: template.defaultConfiguration.usableInExams,
+      defaultCreditsQuantity: template.defaultConfiguration.creditsQuantity,
+    }));
+  });
 
   private readonly auction = computed((): AuctionResponse | undefined =>
     this.saved.error() ? undefined : this.saved.value(),
@@ -313,6 +323,17 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
 
   save(value: AuctionFormValue): void {
     if (this.saving() || !this.canMutate()) return;
+    if (this.aiCreditsMockEnabled && value.templateId === AI_CREDITS_MOCK_TEMPLATE.templateId) {
+      // shortcut: the mock AI credits auction is not saved and never shows in the list (tpi-market
+      // would reject the lot); delete the mock when tpi-market turns market.ai-credits.enabled and
+      // market.ai-credits.auctions.enabled on.
+      this.toast.info(
+        this.i18n.t('marketplace.professor.auctions.form.aiCreditsMockTitle'),
+        this.i18n.t('marketplace.professor.auctions.form.aiCreditsMockDetail'),
+      );
+      this.leave.leaveAfterSave(this.sectionLink());
+      return;
+    }
     this.saving.set(true);
     this.request(value).subscribe({
       next: () => {

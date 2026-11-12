@@ -47,6 +47,8 @@ export interface AuctionLotConfiguration {
   readonly durationMinutes?: number | null;
   readonly consumptionRule?: ConsumptionRule | null;
   readonly livesGranted?: number | null;
+  /** AI credits in the package of an `AI_CREDITS` lot. */
+  readonly creditsQuantity?: number | null;
 }
 
 /** Swagger `Lot`: the unit lot auctioned, frozen from a base template. */
@@ -159,6 +161,14 @@ export interface AuctionBoostPerExamConfiguration {
   readonly usableInExams?: boolean;
 }
 
+/**
+ * Package of an AI credits lot. Only the mock builds it: tpi-market takes no AI credits lot
+ * until `market.ai-credits.auctions.enabled` is on.
+ */
+export interface AuctionAiCreditsConfiguration {
+  readonly creditsQuantity?: number;
+}
+
 /** Swagger `AuctionLaunchLot`: base template plus a strict override for this auction only. */
 export interface AuctionLaunchLot {
   readonly templateId: string;
@@ -170,7 +180,10 @@ export interface AuctionLaunchLot {
   readonly iconShape?: number;
   readonly iconVariant?: string;
   readonly configuration?:
-    AuctionShieldConfiguration | AuctionBoostTtlConfiguration | AuctionBoostPerExamConfiguration;
+    | AuctionShieldConfiguration
+    | AuctionBoostTtlConfiguration
+    | AuctionBoostPerExamConfiguration
+    | AuctionAiCreditsConfiguration;
 }
 
 /**

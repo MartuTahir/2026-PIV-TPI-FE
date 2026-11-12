@@ -8461,6 +8461,7 @@
           "charges": "Cargas: {{ n }}",
           "byTime": "Por tempo: {{ minutes }} min",
           "perExam": "Por tentativa: {{ n }}",
+          "aiCredits": "{{ n }} créditos de IA para consultar os tutores",
           "onPassOnly": "Só se você aprovar",
           "applies": {
             "ALL": "Todos os desafios",
@@ -8648,6 +8649,8 @@
           "templatesLoading": "Carregando modelos...",
           "templatesFailed": "Não conseguimos carregar os templates base.",
           "saveFailedTitle": "Não foi possível salvar o leilão",
+          "aiCreditsMockTitle": "O leilão é uma simulação: não foi salvo",
+          "aiCreditsMockDetail": "Os créditos de IA ainda não estão habilitados no servidor, então o leilão não aparece na lista.",
           "saveFallback": "Verifique os dados e tente novamente.",
           "notEditable": "Só podem ser editados os rascunhos e os leilões programados.",
           "errors": {

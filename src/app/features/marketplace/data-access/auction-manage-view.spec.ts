@@ -128,6 +128,13 @@ describe('auction-manage-view', () => {
       ).toBe('Cargas: 2 · Solo teóricos · No se permite en exámenes');
     });
 
+    it('says how many AI credits the package gives and what they are for', () => {
+      expect(
+        auctionLotSummary(i18n, { itemType: 'AI_CREDITS', configuration: { creditsQuantity: 50 } }),
+      ).toBe('50 créditos de IA para consultar a los tutores');
+      expect(auctionLotSummary(i18n, { itemType: 'AI_CREDITS', configuration: {} })).toBe('');
+    });
+
     it('does not claim exam eligibility when the shield carries no flag', () => {
       expect(
         auctionLotSummary(i18n, {

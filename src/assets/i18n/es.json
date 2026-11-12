@@ -8461,6 +8461,7 @@
           "charges": "Cargas: {{ n }}",
           "byTime": "Por tiempo: {{ minutes }} min",
           "perExam": "Por intento: {{ n }}",
+          "aiCredits": "{{ n }} créditos de IA para consultar a los tutores",
           "onPassOnly": "Solo si aprueba",
           "applies": {
             "ALL": "Todos los desafíos",
@@ -8648,6 +8649,8 @@
           "templatesLoading": "Cargando plantillas...",
           "templatesFailed": "No pudimos cargar las plantillas base.",
           "saveFailedTitle": "No pudimos guardar la subasta",
+          "aiCreditsMockTitle": "La subasta es una simulación: no se guardó",
+          "aiCreditsMockDetail": "Los créditos de IA todavía no están habilitados en el servidor, así que la subasta no aparece en la lista.",
           "saveFallback": "Revisá los datos e intentá de nuevo.",
           "notEditable": "Solo se pueden editar los borradores y las subastas programadas.",
           "errors": {
