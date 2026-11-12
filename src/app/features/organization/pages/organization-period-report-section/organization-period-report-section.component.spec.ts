@@ -10,10 +10,26 @@ import type {
   ReportExportJob,
   ReportExportRequest,
 } from '../../../admin/slices/07-admin-dashboard-shell/services/report-export.models';
-import { OrganizationSummaryCoursesService } from '../../data-access/organization-summary-report';
+import {
+  OrganizationSummaryCoursesService,
+  isoDay,
+} from '../../data-access/organization-summary-report';
 import { OrganizationPeriodReportSectionComponent } from './organization-period-report-section.component';
 
-const COURSE: OrganizationSummaryCourse = { id: 'cohort-1', name: 'Programación IV' };
+/** A course that starts today, inside the default period (the last thirty days). */
+const COURSE: OrganizationSummaryCourse = {
+  id: 'cohort-1',
+  name: 'Programación IV',
+  startDate: isoDay(new Date()),
+};
+
+/** A course that ended long before the default period. */
+const OLD_COURSE: OrganizationSummaryCourse = {
+  id: 'cohort-0',
+  name: 'Programación I',
+  startDate: '2020-03-01',
+  endDate: '2020-07-31',
+};
 
 function job(overrides: Partial<ReportExportJob> = {}): ReportExportJob {
   return {
@@ -96,6 +112,24 @@ describe('OrganizationPeriodReportSectionComponent', () => {
     expect(request.organizationSummary?.courses).toEqual([COURSE]);
     expect(request.organizationSummary?.from).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(request).not.toHaveProperty('organizationId');
+  });
+
+  it('sends only the courses of the period', () => {
+    readCourses.mockReturnValue(of([OLD_COURSE, COURSE]));
+
+    generate();
+
+    expect(tracker.request.mock.calls[0][0].organizationSummary?.courses).toEqual([COURSE]);
+  });
+
+  it('asks for a shorter period when it has more courses than one report can carry', () => {
+    const many = Array.from({ length: 201 }, (_, index) => ({ ...COURSE, id: `cohort-${index}` }));
+    readCourses.mockReturnValue(of(many));
+
+    generate();
+
+    expect(element.querySelector('generic-callout')?.textContent).toContain('más de 200 cursos');
+    expect(tracker.request).not.toHaveBeenCalled();
   });
 
   it('does not request anything when the period is not valid', () => {

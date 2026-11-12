@@ -15782,7 +15782,8 @@
           "inverted": "“To” cannot be earlier than “From”.",
           "tooLong": "The period cannot exceed 366 days.",
           "future": "No date can be in the future.",
-          "courses": "We could not read the courses. Check your connection and try again."
+          "courses": "We could not read the courses. Check your connection and try again.",
+          "tooManyCourses": "The period has more than 200 courses and the report cannot include them all. Choose a shorter period."
         }
       },
       "load": {
