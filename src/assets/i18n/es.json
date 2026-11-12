@@ -27648,6 +27648,9 @@
         "correct_option": {
           "invalid": "La opción correcta tiene que ser un número"
         },
+        "ai_correction": {
+          "invalid": "La marca de IA tiene que ser true o false"
+        },
         "correct_value": {
           "invalid": "Tiene que ser true o false"
         },
@@ -28048,12 +28051,17 @@
       "title": "Importar/Exportar preguntas",
       "intro": "Importá preguntas desde un archivo o exportá el banco del curso.",
       "template": {
-        "title": "Si usás Excel o CSV, descargá la plantilla",
+        "title": "Descargá la plantilla en el formato que vas a usar",
         "body": "Tiene una columna por dato y ejemplos de opción múltiple, verdadero/falso, respuesta corta, numérica, abierta, relacionar y ordenar.",
         "jsonOnly": "Completar, calculadas, arrastrar y soltar y completar huecos requieren JSON. GIFT permite relacionar, pero no ordenar.",
-        "download": {
-          "xlsx": "Descargar plantilla de Excel",
-          "csv": "Descargar en CSV"
+        "format": "Formato de la plantilla",
+        "download": "Descargar plantilla",
+        "formats": {
+          "xlsx": "Excel (.xlsx)",
+          "csv": "CSV (.csv)",
+          "json": "JSON (.json)",
+          "xml": "Moodle XML (.xml)",
+          "gift": "GIFT (.gift)"
         },
         "excel": "Completala en Excel y subila tal cual. Si preferís el CSV, guardalo como «CSV UTF-8 (delimitado por comas)»: el CSV común rompe las tildes y el archivo se rechaza.",
         "downloading": "Descargando…",
@@ -28206,6 +28214,13 @@
       "download": "Descargar",
       "cancel": "Cancelar",
       "downloading": "Descargando…",
+      "checking": "Revisando…",
+      "downloadSome": "Descargar las {{ count }} que entran",
+      "omitted": {
+        "title": "{{ count }} preguntas no entran en este formato",
+        "body": "Se van a descargar las otras {{ count }}. Para llevarlas todas, elegí JSON.",
+        "none": "Ninguna pregunta entra en este formato. Elegí JSON o cambiá los filtros."
+      },
       "failedTitle": "No se descargó el banco",
       "categoriesNote": {
         "all": "JSON guarda todas las categorías de cada pregunta.",

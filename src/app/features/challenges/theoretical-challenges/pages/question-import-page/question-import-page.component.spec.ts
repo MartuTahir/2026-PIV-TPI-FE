@@ -28,11 +28,13 @@ import {
   QuestionImportResult,
   QuestionImportPreview,
   QuestionImportTemplateFormat,
+  QUESTION_IMPORT_TEMPLATE_FORMATS,
 } from '../../data-access/question-file-import.models';
 import { QuestionFileImportService } from '../../data-access/question-file-import.service';
 import {
   QuestionFileExportService,
   QuestionExportFormat,
+  QuestionExportCheck,
 } from '../../data-access/question-file-export.service';
 import { ItemCategoryService } from '../../data-access/item-category.service';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
@@ -51,6 +53,14 @@ describe('QuestionImportPageComponent (HU108)', () => {
   const previewFile = vi.fn<(cohortId: string, file: File) => Observable<QuestionImportPreview>>();
   const formatsResource = vi.fn();
   const downloadTemplate = vi.fn<(format: QuestionImportTemplateFormat) => Observable<Blob>>();
+  const checkExport =
+    vi.fn<
+      (
+        cohortId: string,
+        format: QuestionExportFormat,
+        filters?: { type?: string; categoryId?: number },
+      ) => Observable<QuestionExportCheck>
+    >();
   const exportFile =
     vi.fn<
       (
@@ -401,6 +411,11 @@ describe('QuestionImportPageComponent (HU108)', () => {
     });
     downloadTemplate.mockReset();
     exportFile.mockReset();
+    checkExport.mockReset();
+    // By default every question fits the format, so the download starts at once.
+    checkExport.mockImplementation((_cohortId, format) =>
+      of({ format, exportableCount: 1, omitted: [] }),
+    );
     saveBlob.mockReset();
     reload.mockReset();
     TestBed.configureTestingModule({
@@ -411,7 +426,7 @@ describe('QuestionImportPageComponent (HU108)', () => {
           provide: QuestionFileImportService,
           useValue: { importFile, previewFile, formatsResource, downloadTemplate },
         },
-        { provide: QuestionFileExportService, useValue: { exportFile } },
+        { provide: QuestionFileExportService, useValue: { exportFile, checkExport } },
         { provide: ExportService, useValue: { saveBlob } },
         { provide: TheoryBankService, useValue: { reload } },
         {
@@ -843,9 +858,7 @@ describe('QuestionImportPageComponent (HU108)', () => {
       const buttons = Array.from(root.querySelectorAll('button'));
       const trigger = buttons.find(button => button.textContent?.trim() === 'Exportar')!;
       const download = buttons.find(button => button.textContent?.trim() === 'Descargar')!;
-      const other = buttons.find(
-        button => button.textContent?.trim() === 'Descargar plantilla de Excel',
-      )!;
+      const other = buttons.find(button => button.textContent?.trim() === 'Descargar plantilla')!;
       download.focus();
       download.click();
       refresh();
@@ -886,15 +899,95 @@ describe('QuestionImportPageComponent (HU108)', () => {
     expect(root.querySelector('.status')?.getAttribute('aria-live')).toBe('polite');
   });
 
-  it('offers the Excel template first and the CSV second, both from the backend', () => {
-    render();
+  it('offers the template in every format the import reads in one select, Excel first, with one button', () => {
+    downloadTemplate.mockReturnValue(of(new Blob(['plantilla'])));
+    const page = render();
 
-    expect(templateButtons().map(button => button.dataset['format'])).toEqual(['xlsx', 'csv']);
-    expect(templateButtons().map(button => button.textContent?.trim())).toEqual([
-      'Descargar plantilla de Excel',
-      'Descargar en CSV',
+    expect(page.templateFormatOptions().map(option => option.value)).toEqual([
+      'xlsx',
+      'csv',
+      'json',
+      'xml',
+      'gift',
     ]);
+    expect(page.templateFormatOptions().map(option => option.label)).toEqual([
+      'Excel (.xlsx)',
+      'CSV (.csv)',
+      'JSON (.json)',
+      'Moodle XML (.xml)',
+      'GIFT (.gift)',
+    ]);
+    expect(templateButtons()).toHaveLength(1);
+    expect(templateButtons()[0].dataset['format']).toBe('xlsx');
+    expect(templateButtons()[0].textContent?.trim()).toBe('Descargar plantilla');
     expect(pageText()).toContain('CSV UTF-8 (delimitado por comas)');
+
+    page.selectTemplateFormat('json');
+    page.selectTemplateFormat('pdf');
+    refresh();
+    templateButtons()[0].click();
+
+    expect(downloadTemplate).toHaveBeenCalledWith('json');
+    expect(saveBlob).toHaveBeenCalledWith(expect.any(Blob), 'plantilla-importacion-preguntas.json');
+  });
+
+  it('lists the questions the format cannot write and downloads the rest on the second click', () => {
+    checkExport.mockReturnValue(
+      of({
+        format: 'gift',
+        exportableCount: 3,
+        omitted: [
+          { itemId: 9, statement: 'Ordená las fases', reason: 'tipo no admitido por GIFT' },
+        ],
+      }),
+    );
+    exportFile.mockReturnValue(of(new Blob(['bank'])));
+    const page = render();
+    page.toggleExport();
+    page.selectExportFormat('gift');
+
+    page.downloadBank();
+    refresh();
+
+    expect(exportFile).not.toHaveBeenCalled();
+    expect(page.exporting()).toBe(false);
+    expect(pageText()).toContain('1 preguntas no entran en este formato');
+    expect(pageText()).toContain('Ordená las fases');
+    expect(pageText()).toContain('tipo no admitido por GIFT');
+    expect(pageText()).toContain('Descargar las 3 que entran');
+
+    page.downloadBank();
+
+    expect(checkExport).toHaveBeenCalledTimes(1);
+    expect(exportFile).toHaveBeenCalledWith('course-1', 'gift', {
+      type: undefined,
+      categoryId: undefined,
+    });
+    expect(saveBlob).toHaveBeenCalled();
+
+    // Another format is another download: it is checked again.
+    page.selectExportFormat('json');
+    expect(page.exportCheck()).toBeUndefined();
+  });
+
+  it('does not download when no question fits the format', () => {
+    checkExport.mockReturnValue(
+      of({
+        format: 'csv',
+        exportableCount: 0,
+        omitted: [{ itemId: 4, statement: 'Huecos', reason: 'tipo no admitido por este formato' }],
+      }),
+    );
+    const page = render();
+    page.toggleExport();
+    page.selectExportFormat('csv');
+
+    page.downloadBank();
+    refresh();
+    page.downloadBank();
+
+    expect(exportFile).not.toHaveBeenCalled();
+    expect(pageText()).toContain('Ninguna pregunta entra en este formato');
   });
 
   it('says that the types only JSON imports are not in the template (H-47)', () => {
@@ -905,7 +998,7 @@ describe('QuestionImportPageComponent (HU108)', () => {
     );
   });
 
-  it.each(['xlsx', 'csv'] as const)(
+  it.each(QUESTION_IMPORT_TEMPLATE_FORMATS)(
     'downloads the %s template and saves it with the name of the backend',
     format => {
       const file = new Blob(['plantilla']);

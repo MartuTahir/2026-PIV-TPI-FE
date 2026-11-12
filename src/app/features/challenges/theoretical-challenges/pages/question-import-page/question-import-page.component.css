@@ -64,6 +64,35 @@
   gap: var(--space-2);
 }
 
+/* The select and its button share the bottom edge, like the search toolbar of the preview. */
+.template-actions {
+  align-items: flex-end;
+}
+
+/* A width, not a flex-basis: the step shrinks to its content, and a basis wider than the select's own
+   content made the button wrap below it. */
+.template-format {
+  width: 16rem;
+  max-width: 100%;
+}
+
+.omitted-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-5);
+}
+
+.omitted-list li {
+  display: flex;
+  flex-direction: column;
+}
+
+.omitted-statement {
+  overflow-wrap: anywhere;
+}
+
 .export-options {
   display: flex;
   flex-direction: column;
