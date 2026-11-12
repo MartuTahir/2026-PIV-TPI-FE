@@ -97,7 +97,11 @@
             </generic-popover>
           </div>
           @if (fallbackYes()) {
-            <div class="setting-row" role="group" [attr.aria-labelledby]="'policy-cap-' + fn()">
+            <div
+              class="setting-row setting-row-stacked"
+              role="group"
+              [attr.aria-labelledby]="'policy-cap-' + fn()"
+            >
               <generic-icon class="setting-icon" name="coin" [size]="20" />
               <div class="setting-text">
                 <span class="setting-title" [id]="'policy-cap-' + fn()">

@@ -31,21 +31,28 @@
   color: var(--tpi-text-secondary);
 }
 
-/* A settings row: icon left, title plus one-line subtitle, compact control right; it wraps on narrow widths. */
+/* A settings row: icon, then title over a one-line subtitle, then a compact control on the right. */
 .setting-row,
 .switch-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
   padding: var(--space-3);
   background: var(--tpi-surface);
   border: 1px solid var(--tpi-border);
   border-radius: var(--radius-md, 0.5rem);
 }
 
+.setting-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+}
+
 .switch-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
+  gap: var(--space-3);
 }
 
 .setting-icon {
@@ -55,9 +62,12 @@
 
 .setting-text {
   display: grid;
-  flex: 1 1 14rem;
   gap: var(--space-1);
   min-width: 0;
+}
+
+.setting-text .policy-help {
+  font-size: var(--fs-small);
 }
 
 .setting-title {
@@ -70,7 +80,11 @@
   flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--space-2);
-  margin-inline-start: auto;
+}
+
+/* Two controls do not fit beside the text: they go on their own line, under the text. */
+.setting-row-stacked .setting-control {
+  grid-column: 2 / -1;
 }
 
 .cap-row generic-select {
