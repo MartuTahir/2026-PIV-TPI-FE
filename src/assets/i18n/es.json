@@ -37683,7 +37683,7 @@
   },
   "recalculationConflicts": {
     "title": "Conflictos de recálculo",
-    "subtitle": "Cuando un cambio en las preguntas recalcula notas, puede chocar con una nota que pusiste a mano o con un puntaje manual. Resolvelos acá. El alumno no aparece en esta pantalla.",
+    "subtitle": "Un recálculo choca con una nota o un puntaje que pusiste a mano. Resolvelo acá.",
     "emptyTitle": "No hay conflictos pendientes",
     "emptyDescription": "Cuando un recálculo choque con una nota o un puntaje tuyo, lo vas a ver acá.",
     "loading": "Buscando conflictos de recálculo…",
@@ -37769,7 +37769,7 @@
     "answerKey": "Respuesta correcta",
     "points": "{{ obtained }} de {{ possible }}",
     "pointsPending": "Sin puntaje de {{ possible }}",
-    "noCorrection": "Esta pregunta no tiene una corrección que se pueda cambiar desde acá.",
+    "noCorrection": "Se corrige sola: no hay nada para cambiar.",
     "feedback": "Devolución al alumno",
     "pointsLabel": "Puntaje (máximo {{ max }})",
     "preview": {

@@ -79,7 +79,7 @@ app-back-link.waiting {
   }
 }
 
+/* The title takes the focus by script only (to start reading at it): it is not a control, so no ring. */
 generic-title:focus-visible {
-  outline: 2px solid var(--tpi-primary);
-  outline-offset: 4px;
+  outline: none;
 }

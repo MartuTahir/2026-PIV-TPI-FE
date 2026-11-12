@@ -37683,7 +37683,7 @@
   },
   "recalculationConflicts": {
     "title": "Recalculation conflicts",
-    "subtitle": "When a change to the questions recalculates grades, it can clash with a grade you set by hand or with a manual score. Resolve them here. The student does not appear on this screen.",
+    "subtitle": "A recalculation clashes with a grade or score you set by hand. Resolve it here.",
     "emptyTitle": "No pending conflicts",
     "emptyDescription": "When a recalculation clashes with a grade or score of yours, you will see it here.",
     "loading": "Looking for recalculation conflicts…",
@@ -37769,7 +37769,7 @@
     "answerKey": "Correct answer",
     "points": "{{ obtained }} of {{ possible }}",
     "pointsPending": "No points out of {{ possible }}",
-    "noCorrection": "This question has no correction that can be changed from here.",
+    "noCorrection": "Graded automatically: nothing to change.",
     "feedback": "Feedback to the student",
     "pointsLabel": "Points (maximum {{ max }})",
     "preview": {

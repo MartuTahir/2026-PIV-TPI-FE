@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { filter, map, startWith } from 'rxjs';
 import { GenericNavTabItem, GenericNavTabLink, GenericNavTabs } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
@@ -12,7 +14,12 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
   selector: 'app-theory-nav',
   imports: [GenericNavTabLink, GenericNavTabs, RouterLink, RouterLinkActive, TPipe],
   template: `
-    <generic-nav-tabs class="theory-nav" [items]="items()" [navLabel]="'theoryNav.aria' | t">
+    <generic-nav-tabs
+      class="theory-nav"
+      [items]="items()"
+      [activeId]="activeId()"
+      [navLabel]="'theoryNav.aria' | t"
+    >
       <ng-template genericNavTabLink let-item>
         <a
           class="tpi-tab"
@@ -31,6 +38,22 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 })
 export class TheoryNavComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly router = inject(Router);
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter(event => event instanceof NavigationEnd),
+      map(() => this.router.url),
+      startWith(this.router.url),
+    ),
+    { initialValue: this.router.url },
+  );
+
+  /** The tab of the page that is open, so the kit marks it (the link alone only sets aria-current). */
+  readonly activeId = computed(() => {
+    const url = this.url();
+    if (url.includes('/integrity')) return 'integrity';
+    return url.includes('/recalculation-conflicts') ? 'recalculation' : '';
+  });
 
   /**
    * The entry points, in the order the professor walks them. The AI generator is not one of them
