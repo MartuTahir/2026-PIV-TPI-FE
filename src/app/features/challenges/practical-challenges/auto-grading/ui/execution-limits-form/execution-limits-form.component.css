@@ -11,6 +11,7 @@
 .execution-limits-form > generic-select {
   flex: 1 1 12rem;
   min-width: 10rem;
+  max-width: 24rem;
 }
 
 .execution-limits-form-field {

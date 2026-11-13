@@ -135,6 +135,14 @@ describe('AdminAuditPageComponent', () => {
     request: ReturnType<typeof vi.fn>;
   };
 
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+  });
+
   async function createFixture(
     state: FakeResourceState<AuditPage>,
     i18n: Provider = provideSpanishI18n(),
@@ -897,10 +905,10 @@ describe('AdminAuditPageComponent', () => {
     fixture.componentInstance.goToPage(2);
 
     // WHEN
-    fixture.componentInstance.setPageSize(25);
+    fixture.componentInstance.setPageSize(50);
 
-    // THEN: the old offset meant 10-row pages, so it starts over
-    expect(capturedQuery?.()?.pageSize).toBe(25);
+    // THEN: the old offset meant 20-row pages, so it starts over
+    expect(capturedQuery?.()?.pageSize).toBe(50);
     expect(capturedQuery?.()?.offset).toBe(0);
     expect(fixture.componentInstance.pageIndex()).toBe(0);
   });
@@ -1223,15 +1231,57 @@ describe('AdminAuditPageComponent', () => {
     expect(fixture.componentInstance.exportFormats()).toEqual(['json', 'csv']);
   });
 
+  it('setPageSize_typedSizeLikeThirtyFive_isAccepted', async () => {
+    await createFixture({ value: { items: [entry], total: 120, nextOffset: 10 } });
+
+    fixture.componentInstance.setPageSize(35);
+
+    expect(fixture.componentInstance.pageSize()).toBe(35);
+  });
+
   it('setPageSize_valueOutsideTheOptions_isIgnored', async () => {
     // GIVEN
     await createFixture({ value: { items: [entry], total: 120, nextOffset: 10 } });
 
-    // WHEN: the backend accepts up to 100, but the screen offers only its options
+    // WHEN: the backend accepts up to 100
     fixture.componentInstance.setPageSize(500);
 
     // THEN
     expect(fixture.componentInstance.pageSize()).toBe(AUDIT_PAGE_SIZE);
+  });
+
+  it('pageSize_listDefaultConfigured_keepsTheDenseSizeOfTheAudit', async () => {
+    // GIVEN: a default of 30 for lists in /admin/settings; 30 is not an audit pager option
+    localStorage.setItem('tpi.pagination.defaultPageSize', '30');
+
+    // WHEN
+    await createFixture({ value: { items: [entry], total: 120, nextOffset: 20 } });
+
+    // THEN
+    expect(fixture.componentInstance.pageSize()).toBe(AUDIT_PAGE_SIZE);
+  });
+
+  it('pageSize_rememberedForTheScreen_startsWithIt', async () => {
+    // GIVEN: the ADMIN picked 50 rows in a previous visit
+    localStorage.setItem('tpi.pageSize.admin.audit', '50');
+
+    // WHEN
+    await createFixture({ value: { items: [entry], total: 120, nextOffset: 50 } });
+
+    // THEN
+    expect(fixture.componentInstance.pageSize()).toBe(50);
+  });
+
+  it('setPageSize_remembersTheChoiceAcrossReloads', async () => {
+    // GIVEN
+    await createFixture({ value: { items: [entry], total: 120, nextOffset: 20 } });
+
+    // WHEN
+    fixture.componentInstance.setPageSize(50);
+
+    // THEN
+    expect(fixture.componentInstance.pageSize()).toBe(50);
+    expect(localStorage.getItem('tpi.pageSize.admin.audit')).toBe('50');
   });
 
   it('pager_fewRecords_stillShowsTheRowsPerPageSelect', async () => {

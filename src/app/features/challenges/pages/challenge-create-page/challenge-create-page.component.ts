@@ -834,7 +834,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       this.loadedDueDate.set(challenge.dueDate);
       this.loadedOpensAt.set(challenge.opensAt);
       this.baseVersion.set(challenge.currentVersion);
-      this.settings.set(challenge.settings);
+      this.form.loadSettings(challenge.settings);
       this.loadedChallengeId.set(id);
       this.isFormInitialized.set(true);
       this.loadedSnapshot.set(this.formSnapshot());

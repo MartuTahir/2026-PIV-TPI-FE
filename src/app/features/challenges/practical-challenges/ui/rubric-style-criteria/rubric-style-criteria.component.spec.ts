@@ -27,6 +27,15 @@ describe('RubricStyleCriteriaComponent', () => {
     TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
   });
 
+  it('keeps its default layout and opts in to the wide one only when asked', () => {
+    render();
+    expect(view().classList).not.toContain('wide');
+
+    render(COMMON, { layout: 'wide' });
+    expect(view().classList).toContain('wide');
+    expect(view().querySelectorAll('.criterion').length).toBe(RUBRIC_STYLE_CHECKS.length);
+  });
+
   it('is listed in place, with no drawer around it', () => {
     render();
     expect(view().querySelector('generic-drawer')).toBeNull();
@@ -60,7 +69,26 @@ describe('RubricStyleCriteriaComponent', () => {
       );
       expect(item.querySelector('.penalty')?.textContent).toContain('puntos por hallazgo');
       expect(item.querySelectorAll('generic-code-block').length).toBe(2);
-      expect(item.querySelector('.example-caption')?.textContent).toContain('Evitar');
+    });
+  });
+
+  it('frames every EVITAR block as "bad" and every PREFERIR block as "good"', () => {
+    render();
+    const items = [...view().querySelectorAll('.criterion')];
+
+    expect(items.length).toBe(RUBRIC_STYLE_CHECKS.length);
+    items.forEach(item => {
+      const bad = item.querySelectorAll('app-code-verdict[data-verdict="bad"]');
+      const good = item.querySelectorAll('app-code-verdict[data-verdict="good"]');
+
+      expect(bad.length).toBe(1);
+      expect(good.length).toBe(1);
+      expect(bad[0].querySelectorAll('generic-code-block').length).toBe(1);
+      expect(good[0].querySelectorAll('generic-code-block').length).toBe(1);
+      expect(bad[0].textContent).toContain('Evitar');
+      expect(good[0].textContent).toContain('Preferir');
+      expect(bad[0].getAttribute('aria-label')).toBe('Ejemplo que no cumple');
+      expect(good[0].getAttribute('aria-label')).toBe('Ejemplo que cumple');
     });
   });
 

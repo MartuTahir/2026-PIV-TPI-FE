@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { GenericBadge, GenericDropdown, GenericMenuItem, GenericPagination } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { RegionalFormatService } from '../../../../../../core/format';
@@ -146,15 +147,17 @@ export interface KeyFundsRow {
       </div>
     </div>
 
-    @if (total() > pageSize()) {
+    @if (total() > pageSizeOptions[0]) {
       <div class="pagination-row">
         <generic-pagination
           appAnnouncePagination
           [noun]="'admin.aiConsumption.keys.pagination.noun' | t"
           [page]="page()"
           [pageSize]="pageSize()"
-          [pageSizeOptions]="[10, 12, 20]"
+          [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
           [total]="total()"
+          [pageSizeLabel]="'common.pagination.pageSize' | t"
           [navLabel]="'admin.aiConsumption.keys.pagination.nav' | t"
           [previousLabel]="'admin.aiConsumption.keys.pagination.previous' | t"
           [nextLabel]="'admin.aiConsumption.keys.pagination.next' | t"
@@ -176,7 +179,8 @@ export class KeyFundsTableComponent {
   readonly items = input.required<readonly CredentialFunds[]>();
   readonly total = input(0);
   readonly page = input(0);
-  readonly pageSize = input(10);
+  readonly pageSize = input<number>(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   readonly sort = input('key-asc');
   readonly query = input('');
   /** Whether whoever looks may load or correct the balances; otherwise the table only reads. */

@@ -145,20 +145,20 @@ describe('CommunityFeedStore', () => {
       expect(params.get('forum_id')).toBe(FORUM);
       expect(params.get('tab')).toBe('recent');
       expect(params.get('page')).toBe('0');
-      expect(params.get('size')).toBe('12');
+      expect(params.get('size')).toBe('10');
       expect(params.has('q')).toBe(false);
       expect(params.has('tag')).toBe(false);
     });
 
     it('opens a shared link as it was: tab, search, tag, page and size come from the URL', async () => {
-      await createStore('/?tab=popular&q=jpa&tag=spring&page=3&size=12');
+      await createStore('/?tab=popular&q=jpa&tag=spring&page=3&size=20');
 
       const params = feedRequest().request.params;
       expect(params.get('tab')).toBe('popular');
       expect(params.get('q')).toBe('jpa');
       expect(params.get('tag')).toBe('spring');
       expect(params.get('page')).toBe('2');
-      expect(params.get('size')).toBe('12');
+      expect(params.get('size')).toBe('20');
     });
 
     it('turns the page into cards and keeps the total of every match', async () => {
@@ -224,11 +224,11 @@ describe('CommunityFeedStore', () => {
       const store = await createStore('/?page=4');
       feedRequest().flush(page());
 
-      store.setPageSize(10);
-      await vi.waitFor(() => expect(urlParams().get('size')).toBe('10'));
+      store.setPageSize(20);
+      await vi.waitFor(() => expect(urlParams().get('size')).toBe('20'));
 
       expect(urlParams().has('page')).toBe(false);
-      await nextRequest('size', '10');
+      await nextRequest('size', '20');
     });
 
     it('touching a tag filters by it from the first page, and clearing it removes it', async () => {

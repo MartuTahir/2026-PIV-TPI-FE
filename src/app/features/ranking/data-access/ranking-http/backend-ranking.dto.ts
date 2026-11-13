@@ -51,6 +51,14 @@ export interface BackendRankingRow {
   stats: BackendRankingStats;
 }
 
+/** A zone threshold can arrive as a legacy row or as the threshold-only payload. */
+export interface BackendRankingCutoff {
+  position: number;
+  zone: BackendZone;
+  xpTotal?: number | null;
+  stats?: Pick<BackendRankingStats, 'avgScore'> | null;
+}
+
 /** `data_status` and `generated_at` of the view (T-45.7); missing on older backends. */
 interface BackendDataState {
   dataStatus?: 'FRESH' | 'DEGRADED' | 'STALE';
@@ -69,7 +77,7 @@ export interface BackendStudentRankingView extends BackendDataState {
   me: BackendRankingRow | null;
   top3: BackendRankingRow[];
   bottom3: BackendRankingRow[];
-  cutoffs: { p90: BackendRankingRow | null; p10: BackendRankingRow } | null;
+  cutoffs: { p90: BackendRankingCutoff | null; p10: BackendRankingCutoff } | null;
   list: BackendRankingRow[];
   totalEnrolled: number;
 }

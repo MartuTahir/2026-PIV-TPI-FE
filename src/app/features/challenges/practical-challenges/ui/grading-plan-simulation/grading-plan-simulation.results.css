@@ -108,7 +108,7 @@
 
 .result-cards {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   gap: 0.75rem;
 }
 
@@ -141,15 +141,33 @@
   display: flex;
   align-items: stretch;
   height: 2.5rem;
+
+  /* Room above the bar for the threshold label, so it never covers the cards above it. */
+  margin-top: 2rem;
   overflow: visible;
   border: 1px solid var(--tpi-border);
   border-radius: var(--radius-control, 0.5rem);
   background: var(--tpi-bg);
 }
 
+.contribution-total {
+  margin: 0.35rem 0 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small, 0.875rem);
+  text-align: right;
+}
+
+.contribution-total-value {
+  color: var(--tpi-text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Inline width is a % of the track, the same 0-100 scale as the threshold marker. */
 .contribution-segment {
   position: relative;
   display: grid;
+  flex: 0 0 auto;
+  box-sizing: border-box;
   min-width: 0;
   height: 100%;
   place-items: center;

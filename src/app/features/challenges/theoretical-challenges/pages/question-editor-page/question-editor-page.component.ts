@@ -245,6 +245,19 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
     this.forms().find(candidate => candidate.type() === this.selectedType()),
   );
 
+  /** The banner shows a problem the form found before sending (not one the backend sent). */
+  private readonly localProblemShown = signal(false);
+
+  /** H-02: the banner of a problem found before sending goes as soon as the question is valid again. */
+  private readonly clearLocalProblem = effect(() => {
+    const form = this.form();
+    if (!this.localProblemShown() || !form) return;
+    if (form.isComplete() && form.validationError() === null) {
+      this.localProblemShown.set(false);
+      this.generalError.set(null);
+    }
+  });
+
   /** Where the steps of each type's form stand, as each form tells it. */
   private readonly stepsByType = signal<Partial<Record<TheoryItemType, FormSteps>>>({});
 
@@ -350,7 +363,15 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
     () => !this.isLoading() && !this.loadFailed() && !this.dialogOpen(),
   );
 
+  /** At least one question was created since the editor was opened: its exit says "Listo". */
+  readonly savedInSession = signal(false);
+
+  /** The question created last in this session, which the bank marks when the professor leaves. */
+  readonly lastCreatedId = signal<number | null>(null);
+
   ngOnInit(): void {
+    this.savedInSession.set(false);
+    this.lastCreatedId.set(null);
     const id = this.itemId();
     const from = Number(this.from());
     if (id) {
@@ -414,15 +435,15 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   // --- Save / Submit ---
 
   /**
-   * Saves the question of the type being written and goes back to the bank; or, for a new one
-   * saved with "create another", stays to write the next.
-   * @param andNew a new question was saved to start the next one, without leaving the page
+   * Saves the question of the type being written. An edit goes back to the bank; a new one
+   * stays on the page with a blank form to write the next, until the professor says "Listo".
    */
-  saveQuestion(andNew = false): void {
+  saveQuestion(): void {
     // The button is disabled while saving; the shortcut is not, so it asks here.
     if (this.isSaving()) return;
     this.fieldErrors.set({});
     this.generalError.set(null);
+    this.localProblemShown.set(false);
 
     const form = this.form();
     if (!form || this.isDeleting() || this.courseLoading()) return;
@@ -430,6 +451,7 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
     if (!form.onLastStep()) return;
     const validationError = form.validationError();
     if (validationError) {
+      this.localProblemShown.set(true);
       this.showError(validationError);
       return;
     }
@@ -493,27 +515,22 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
           rememberType(dto.type);
           this.categoryService.reload();
           this.toast.success(this.i18n.t('theoryBankUi.created'));
-          if (andNew) {
-            this.startNext();
-            return;
-          }
-          // Saved: the professor leaves with nothing to lose, so the guard does not ask.
-          void this.leave.runUnguarded(() =>
-            this.router.navigate(this.bankLink(), {
-              queryParams: { created: response.itemId },
-            }),
-          );
+          this.savedInSession.set(true);
+          this.lastCreatedId.set(response.itemId);
+          this.startNext();
         },
         error: err => this.showSaveError(err),
       });
     }
   }
 
-  /** Saves a new question and keeps the panel open for the next one, of the same type and categories. */
-  saveAndCreateAnother(): void {
-    if (!this.isEditMode()) {
-      this.saveQuestion(true);
-    }
+  /** "Listo": back to the bank, marking the last question created (the guard asks about unsaved edits). */
+  done(): void {
+    // A late answer of the running save would find the page gone: wait for it.
+    if (this.isSaving()) return;
+    void this.router.navigate(this.bankLink(), {
+      queryParams: { created: this.lastCreatedId() },
+    });
   }
 
   /**
@@ -712,6 +729,12 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
 
   /** The panel's close button, Esc, its backdrop or "Cancelar": back to the bank (the guard asks first). */
   close(): void {
+    if (this.isSaving()) return;
+    // After "Guardar y crear otra", leaving by any way still marks the last question created.
+    if (this.savedInSession()) {
+      this.done();
+      return;
+    }
     void this.router.navigate(this.bankLink());
   }
 

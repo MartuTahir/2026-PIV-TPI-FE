@@ -112,7 +112,7 @@ type AddActivityAt = (
 ) => void;
 
 class RoadmapStoreStub {
-  readonly roadmapStatus = signal<'ready' | 'loading'>('ready');
+  readonly roadmapStatus = signal<'ready' | 'loading' | 'error'>('ready');
   readonly sections = signal<{ id: string; name: string; activities: Activity[] }[]>([
     { id: UNIT_ID, name: 'Unidad 1', activities: [] },
   ]);
@@ -521,6 +521,31 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     ).not.toBeNull();
   });
 
+  it('offers the exam AI level with the rules of the challenge, never with those of a single node', () => {
+    // The card is not mounted here (NO_ERRORS_SCHEMA): this reads the value bound to its
+    // `aiLevelField` input, which stays at the card's default (shown) when the page binds nothing.
+    const levelField = (): boolean | undefined =>
+      (fixture.nativeElement as HTMLElement).querySelector<
+        HTMLElement & { aiLevelField?: boolean }
+      >('app-challenge-rules-card')?.aiLevelField;
+
+    // The rules of this node: the level is not saved there, so the card leaves it out.
+    page.setSource('existing');
+    page.step.set('rules');
+    fixture.detectChanges();
+    expect(page.ruleScope()).toBe('node');
+    expect(levelField()).toBe(false);
+
+    // The rules of the challenge itself: nothing is bound, the card shows the level.
+    page.setRuleScope('challenge');
+    fixture.detectChanges();
+    expect(page.ruleScope()).toBe('challenge');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-challenge-rules-card'),
+    ).not.toBeNull();
+    expect(levelField()).toBeUndefined();
+  });
+
   it('prefills null as active without an override, an empty list as inactive, and a list as selected', () => {
     expect(page.nodeEffects()).toEqual([ITEM_EFFECTS[0]]);
     const nullNode = { ...node, id: 'node-null', allowedItemEffects: null };
@@ -862,6 +887,28 @@ describe('ChallengeNodeCreatePageComponent — how the AI helps on an edited nod
     expect(sentChanges()).toMatchObject({ usesAi: true, aiMode: 'TUTOR', agentLevel: null });
   });
 
+  it('turns on only the corrector of a theoretical node, never the tutor', async () => {
+    await edit({ ...base, type: 'theoretical-challenge', usesAi: true, aiRoles: ['TUTOR'] });
+
+    page.setNodeEvaluator(true);
+
+    expect(page.nodeAiRoles()).toEqual(['CORRECTOR']);
+    page.submit();
+    await settle();
+    expect(sentChanges()['aiRoles']).toEqual(['CORRECTOR']);
+  });
+
+  it('sends no tutor mode for a theoretical node, even one saved with it', async () => {
+    await edit({ ...base, type: 'theoretical-challenge', usesAi: true, aiMode: 'TUTOR' });
+
+    page.submit();
+    await settle();
+
+    expect(sentChanges()['usesAi']).toBe(true);
+    expect('aiMode' in sentChanges()).toBe(false);
+    expect('agentLevel' in sentChanges()).toBe(false);
+  });
+
   it('holds the save on «Reglas» while the AI is on and no mode is chosen', async () => {
     await edit({ ...base, usesAi: false });
     expect(page.asksAiMode()).toBe(false);
@@ -1009,6 +1056,12 @@ describe('ChallengeNodeCreatePageComponent — change challenge', () => {
 });
 
 describe('ChallengeNodeCreatePageComponent — route context and authoring permission', () => {
+  it('opens the primary roadmap on entry so a reused store cannot leave stale node data', async () => {
+    await createPage();
+
+    expect(store.open).toHaveBeenCalledWith(COHORT_ID, null);
+  });
+
   it('offers only existing challenges without authoring permission', async () => {
     await createPage({ canAuthor: false });
     expect(page.source()).toBe('existing');
@@ -1129,10 +1182,6 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     expect(page.step()).toBe('content');
     expect(page.contentError()).not.toBe('');
-
-    page.setContentTiming('later');
-    page.next();
-    expect(page.step()).toBe('review');
   });
 
   it('generates the practical challenge: saves it, prepares its workspace and opens its editor', async () => {
@@ -1213,7 +1262,6 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     expect(page.step()).toBe('content');
     expect(page.contentError()).toContain('editor');
-    expect(page.contentTiming()).toBe('now');
   });
 
   it('resumes a saved practical challenge when the browser back dropped the hand-back state', () => {
@@ -1363,6 +1411,9 @@ describe('ChallengeNodeCreatePageComponent', () => {
   });
 
   it('creates the challenge, then its node linked and not startable, then goes back to the course', async () => {
+    expect(page.hasWindow()).toBe(true);
+    expect(page.availableFrom()).toBe(page.openedAt());
+    expect(page.availableUntil() > page.availableFrom()).toBe(true);
     fillTheoretical();
     reachReview();
 
@@ -1393,9 +1444,9 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(dto.allowedRetries).toBeUndefined();
     expect(dto.timeLimitMinutes).toBeUndefined();
     expect(dto.allowedItemEffects).toBeUndefined();
-    // Without the dates switch on, the node is open from its creation: no window is sent.
-    expect(dto.availableFrom).toBeUndefined();
-    expect(dto.availableUntil).toBeUndefined();
+    // New challenge nodes share the editor's seven-day availability window by default.
+    expect(dto.availableFrom).toBeTruthy();
+    expect(dto.availableUntil).toBeTruthy();
     // The node is born not startable in the create itself: nothing turns it off afterwards.
     expect(store.updateAvailability).not.toHaveBeenCalled();
     // A theoretical challenge has its content in «Contenido»: no other editor opens. The course
@@ -1411,6 +1462,19 @@ describe('ChallengeNodeCreatePageComponent', () => {
         },
       },
     });
+  });
+
+  it('omits the availability window when the teacher turns it off', async () => {
+    fillTheoretical();
+    page.hasWindow.set(false);
+    reachReview();
+
+    page.submit();
+    await settle();
+
+    const [, dto] = store.addActivityAfterPrevious.mock.calls[0];
+    expect(dto.availableFrom).toBeUndefined();
+    expect(dto.availableUntil).toBeUndefined();
   });
 
   it('retries only the node when it failed, never creating the challenge twice', async () => {
@@ -1554,6 +1618,12 @@ describe('ChallengeNodeCreatePageComponent', () => {
     const [, dto, , , , rule] = store.addActivityAt.mock.calls[0];
     expect(dto).toMatchObject({ type: 'boss', timeLimitMinutes: 45 });
     expect(rule?.operands).toEqual([{ elementId: 'unit-b', elementType: 'SECTION' }]);
+  });
+
+  it('does not claim the unit is missing when the roadmap failed to load', () => {
+    store.roadmapStatus.set('error');
+
+    expect(page.unitMissing()).toBe(false);
   });
 
   it('holds an exam without time per attempt, and offers it only for a new challenge', () => {
@@ -1778,7 +1848,9 @@ describe('ChallengeNodeCreatePageComponent', () => {
     const labels = (): string[] => page.reviewNode().map(item => item.label);
 
     expect(labels()).toContain('Se desbloquea');
-    // Without dates it says it is always open; with them, from and until on their own.
+    // New challenge nodes start with the editor's seven-day window; it can be disabled explicitly.
+    expect(labels()).toEqual(expect.arrayContaining(['Desde', 'Hasta']));
+    page.hasWindow.set(false);
     expect(labels()).toContain('Disponible');
     page.hasWindow.set(true);
     expect(labels()).toEqual(expect.arrayContaining(['Desde', 'Hasta']));
@@ -1827,7 +1899,8 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.courseStepValid()).toBe(false);
   });
 
-  it('checks the dates only while they are switched on', () => {
+  it('checks the dates only while the availability window is on', () => {
+    page.hasWindow.set(false);
     page.availableFrom.set('2000-01-01T00:00');
 
     expect(page.courseStepValid()).toBe(true);
@@ -1917,19 +1990,6 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.step()).toBe('course');
   });
 
-  it('leaves the content for later: no quiz is saved and the course gets the challenge', async () => {
-    fillTheoretical();
-    page.setContentTiming('later');
-    reachReview();
-    expect(page.contentState()).toBe('later');
-
-    page.submit();
-    await settle();
-
-    expect(navigate).not.toHaveBeenCalled();
-    expect(navigateByUrl).toHaveBeenCalledWith(`${RETURN_URL}?select=node-1`, expect.anything());
-  });
-
   it('saves the quiz written in «Contenido» after the node, and retries only it when it failed', async () => {
     fillTheoretical();
     let fails = true;
@@ -1984,6 +2044,30 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
       page.next();
 
+      expect(page.step()).toBe('content');
+    });
+
+    it('lets an empty quiz go on when the challenge is not published, and stops it once it is', () => {
+      fillTheoretical();
+      page.setPublishVisible(false);
+      page.next();
+      page.next();
+      page.next();
+
+      expect(page.step()).toBe('content');
+      expect(page.contentState()).toBe('empty');
+      expect(page.mustPublish()).toBe(false);
+      expect(page.contentStepValid()).toBe(true);
+
+      page.next();
+      expect(page.step()).toBe('review');
+
+      page.back();
+      page.setPublishVisible(true);
+
+      expect(page.mustPublish()).toBe(true);
+      expect(page.contentStepValid()).toBe(false);
+      page.next();
       expect(page.step()).toBe('content');
     });
 
@@ -2318,6 +2402,14 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
+  it('does not ask for a page whose steps were only walked through', () => {
+    // The furthest step reached is progress through the wizard, not an edit.
+    // eslint-disable-next-line @typescript-eslint/dot-notation -- `reached` es private: TS no deja acceder por punto
+    page['reached'].set(3);
+
+    expect(page.canLeave('/elsewhere')).toBe(true);
+  });
+
   it('asks before leaving once something was typed', () => {
     expect(page.canLeave('/elsewhere')).toBe(true);
 
@@ -2354,7 +2446,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
       expect('usesAi' in sentDto()).toBe(false);
     });
 
-    it('sends true for a new challenge with the tutor on', async () => {
+    it('sends true but no tutor mode for a new theoretical challenge with the tutor on', async () => {
       await answerCohort(true);
       fillTheoretical();
       page.form.settings.update(settings => ({ ...settings, llmAllowed: true }));
@@ -2365,7 +2457,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
       await settle();
 
       expect(sentDto()['usesAi']).toBe(true);
-      expect(sentDto()['aiMode']).toBe('TUTOR');
+      expect('aiMode' in sentDto()).toBe(false);
       expect('agentLevel' in sentDto()).toBe(false);
     });
 
@@ -2450,6 +2542,33 @@ describe('ChallengeNodeCreatePageComponent', () => {
       expect(page.aiMode()).toBe('AGENT');
       expect(page.agentLevel()).toBe('AGENTIC');
       expect(page.aiChoiceIncomplete()).toBe(false);
+    });
+
+    it('drops the tutor role of a theoretical node draft before the corrector is turned on', async () => {
+      TestBed.inject(NodeDraftStorage).save({
+        unitId: UNIT_ID,
+        courseSectionId: SECTION_ID,
+        intent: 'challenge',
+        knownIds: [],
+        savedAt: Date.now(),
+        form: {
+          title: 'Recursión',
+          description: '',
+          url: '',
+          isMandatory: true,
+          heading: '',
+          nodeType: 'theoretical-challenge',
+          usesAi: true,
+          aiRoles: ['TUTOR'],
+        },
+      });
+
+      fixture.componentRef.setInput('resumeNodeDraft', '1');
+      fixture.detectChanges();
+      await answerCohort(true);
+      page.setNodeEvaluator(true);
+
+      expect(page.nodeAiRoles()).toEqual(['CORRECTOR']);
     });
 
     it('sends true for a new challenge with only the evaluator on', async () => {
@@ -2758,15 +2877,6 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
     expect(stackSelectors()).toHaveLength(0);
   });
 
-  it('keeps the stacks out of «Contenido» when the practical challenge is left for later', () => {
-    reachPracticalContent();
-    selection().stackOptions.set([SPRING]);
-    page.setContentTiming('later');
-    fixture.detectChanges();
-
-    expect(stackSelectors()).toHaveLength(0);
-  });
-
   it('creates the challenge with the stack the professor picked in «Contenido»', async () => {
     reachPracticalContent();
     selection().stackOptions.set([SPRING]);
@@ -2870,9 +2980,36 @@ describe('ChallengeNodeCreatePageComponent — the technologies of «Contenido»
     return fixture.nativeElement as HTMLElement;
   }
 
+  /** TypeScript as the catalog publishes it: either function, like JavaScript. */
+  const TYPESCRIPT: TechnologyOption = {
+    id: 'typescript',
+    name: 'TypeScript',
+    language: 'TYPESCRIPT',
+    framework: null,
+    kind: 'dual',
+    available: true,
+    reason: null,
+    combinations: [],
+  };
+
   it('draws the function control only on the standalone language that is picked', () => {
     publishCatalog([JAVA, JAVASCRIPT]);
     selection().selection.set(['javascript']);
+    // The backend asks a lone JavaScript pick which function it runs as.
+    selection().result.set(
+      resolvedSelection(['javascript'], {
+        status: 'NEEDS_CLARIFICATION',
+        language: null,
+        questions: [
+          {
+            id: 'execution_function',
+            technologies: ['javascript'],
+            options: ['BACKEND', 'FRONTEND'],
+            reason: '',
+          },
+        ],
+      }),
+    );
 
     const picked = draw().querySelectorAll('.cn-tech-row.is-picked generic-segmented');
     const others = draw().querySelectorAll('.cn-tech-row:not(.is-picked) generic-segmented');
@@ -2881,12 +3018,79 @@ describe('ChallengeNodeCreatePageComponent — the technologies of «Contenido»
     expect(others.length).toBe(0);
   });
 
+  it('keeps the badge on a lone TypeScript pick, which the backend never asks a function of', () => {
+    publishCatalog([JAVA, TYPESCRIPT]);
+    selection().selection.set(['typescript']);
+
+    expect(draw().querySelectorAll('.cn-tech-row generic-segmented').length).toBe(0);
+    expect(draw().querySelectorAll('.cn-tech-row.is-picked generic-badge').length).toBe(1);
+  });
+
   it('leaves the control out when the pick already fills both halves', () => {
     publishCatalog([JAVA, JAVASCRIPT]);
     selection().selection.set(['javascript']);
     selection().functionBlocks.set(['BACKEND', 'FRONTEND']);
 
     expect(draw().querySelectorAll('.cn-tech-row generic-segmented').length).toBe(0);
+  });
+
+  describe('function control of a lone JavaScript pick while the backend judges the answer', () => {
+    const pickedControl = (): Element | null =>
+      draw().querySelector('.cn-tech-row.is-picked generic-segmented');
+
+    /** The backend asks the lone JavaScript pick which function it runs as, and the control is drawn. */
+    function drawAskedControl(): Element {
+      publishCatalog([JAVA, JAVASCRIPT]);
+      selection().selection.set(['javascript']);
+      selection().result.set(
+        resolvedSelection(['javascript'], {
+          status: 'NEEDS_CLARIFICATION',
+          language: null,
+          questions: [
+            {
+              id: 'execution_function',
+              technologies: ['javascript'],
+              options: ['BACKEND', 'FRONTEND'],
+              reason: '',
+            },
+          ],
+        }),
+      );
+      const control = pickedControl();
+      expect(control).not.toBeNull();
+      return control!;
+    }
+
+    it('keeps the very same control while the answer is in flight, so it keeps its focus', () => {
+      const asked = drawAskedControl();
+
+      // Choosing a function changes the request: the store drops the previous resolution until the reply.
+      selection().chosenFunction.set('BACKEND');
+      selection().result.set(undefined);
+      selection().state.set('loading');
+
+      expect(pickedControl()).toBe(asked);
+    });
+
+    it('keeps the control when the request for the chosen function fails, so it can be answered again', () => {
+      const asked = drawAskedControl();
+
+      selection().chosenFunction.set('FRONTEND');
+      selection().result.set(undefined);
+      selection().state.set('error');
+
+      expect(pickedControl()).toBe(asked);
+    });
+
+    it('does not draw it before the backend asks while the first request is in flight', () => {
+      publishCatalog([JAVA, JAVASCRIPT]);
+      selection().selection.set(['javascript']);
+      selection().result.set(undefined);
+      selection().state.set('loading');
+
+      expect(pickedControl()).toBeNull();
+      expect(draw().querySelectorAll('.cn-tech-row.is-picked generic-badge').length).toBe(1);
+    });
   });
 
   beforeEach(async () => {
@@ -3101,55 +3305,6 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
     TestBed.inject(HttpTestingController)
       .match(() => true)
       .forEach(request => request.flush({}));
-  });
-
-  it('puts now-or-later at the start of the questions head instead of a line of its own', () => {
-    page.publishVisible.set(false);
-    reachQuizContent();
-
-    expect(
-      host().querySelector('app-compose-quiz-page [quizHeadStart] generic-segmented'),
-    ).not.toBeNull();
-    expect(host().querySelector('.cn-content-head')).toBeNull();
-
-    // Left for later the composer hides, so the choice goes back above, with what it means.
-    page.setContentTiming('later');
-    fixture.detectChanges();
-
-    expect(host().querySelector('.cn-content-head generic-segmented')).not.toBeNull();
-    expect(host().querySelector('[quizHeadStart]')).toBeNull();
-  });
-
-  it('keeps the focus on the choice when it moves from the questions head to the step', () => {
-    page.publishVisible.set(false);
-    reachQuizContent();
-    const projected = host().querySelectorAll<HTMLButtonElement>(
-      '[quizHeadStart] generic-segmented button',
-    );
-    projected[1].focus();
-
-    projected[1].click();
-    fixture.detectChanges();
-    TestBed.tick();
-
-    const pressed = host().querySelector(
-      '.cn-content-head generic-segmented [aria-pressed="true"]',
-    );
-    expect(pressed?.textContent).toContain('Más tarde');
-    expect(document.activeElement).toBe(pressed);
-  });
-
-  it('keeps now-or-later while the challenge will be published, with «Más tarde» off: it cannot wait', () => {
-    page.setPublishVisible(true);
-    reachQuizContent();
-
-    const buttons = [
-      ...host().querySelectorAll<HTMLButtonElement>('[quizHeadStart] generic-segmented button'),
-    ];
-    expect(buttons.map(button => button.textContent?.trim())).toEqual(['Armar ahora', 'Más tarde']);
-    expect(buttons[0].disabled).toBe(false);
-    expect(buttons[1].disabled).toBe(true);
-    expect(host().querySelector('.cn-content-head')).toBeNull();
   });
 
   it('says in a passing notice, not a fixed one, that a challenge to publish needs its quiz', () => {
@@ -3423,5 +3578,40 @@ describe('ChallengeNodeCreatePageComponent — technology summary', () => {
       expect(rows()[index]).toContain(component.technology);
     });
     expect(page.technologySummaryState()).toBe('ready');
+  });
+});
+
+describe('ChallengeNodeCreatePageComponent first step (issue #2284)', () => {
+  beforeEach(async () => {
+    await createPage({ realTemplate: true });
+  });
+
+  afterEach(() => {
+    TestBed.inject(HttpTestingController)
+      .match(() => true)
+      .filter(request => !request.cancelled)
+      .forEach(request => request.flush({}));
+  });
+
+  const card = (): Element | null =>
+    (fixture.nativeElement as HTMLElement).querySelector('.cn-step app-challenge-definition-card');
+
+  it('asks for a new challenge, its difficulty included, on «Desafío»', () => {
+    expect(page.step()).toBe('challenge');
+    expect(page.source()).toBe('new');
+    expect(card()).not.toBeNull();
+  });
+
+  it('sends the difficulty picked on «Desafío» in the challenge it creates', () => {
+    page.form.difficulty.set('ADVANCED');
+
+    expect(page.form.createRequest(false).difficulty).toBe('ADVANCED');
+  });
+
+  it('leaves the card out when the node takes an existing challenge', () => {
+    page.setSource('existing');
+    fixture.detectChanges();
+
+    expect(card()).toBeNull();
   });
 });

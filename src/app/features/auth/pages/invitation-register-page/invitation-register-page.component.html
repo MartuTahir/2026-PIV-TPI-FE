@@ -112,7 +112,7 @@
         [password]="form.controls.password.value"
         [userInputs]="[form.controls.firstNames.value, form.controls.lastNames.value, email()]"
       />
-      <p class="hint">{{ 'invitation.register.passwordHint' | t }}</p>
+      <p class="hint">{{ 'invitation.register.passwordHint' | t: { min: passwordMinLength } }}</p>
     </div>
 
     <app-terms-acceptance

@@ -726,6 +726,35 @@
                 [disabled]="saving()"
                 (valueChange)="fieldChange.emit({ field: 'viewMode', value: $event })"
               />
+
+              <generic-select
+                [label]="'admin.settings.fields.pageSize.label' | t"
+                [hint]="'admin.settings.fields.pageSize.hint' | t"
+                [options]="pageSizeOptions()"
+                [value]="pageSizeSelectValue()"
+                [disabled]="saving()"
+                (valueChange)="onPageSizeSelectChange($event)"
+              />
+
+              @if (pageSize().custom !== null) {
+                <generic-input
+                  type="number"
+                  inputmode="numeric"
+                  [min]="1"
+                  [max]="maxPageSize"
+                  [step]="1"
+                  [label]="'admin.settings.fields.pageSize.customLabel' | t"
+                  [hint]="
+                    pageSize().error
+                      ? ''
+                      : ('admin.settings.fields.pageSize.customHint' | t: { max: maxPageSize })
+                  "
+                  [error]="pageSize().error ? (pageSize().error! | t: { max: maxPageSize }) : ''"
+                  [value]="pageSize().custom ?? ''"
+                  [disabled]="saving()"
+                  (valueChange)="pageSizeCustomChange.emit($event)"
+                />
+              }
             </div>
           </div>
         </generic-disclosure>
@@ -875,6 +904,10 @@
               <div class="preview-row">
                 <dt>{{ 'admin.settings.preview.viewMode' | t }}</dt>
                 <dd>{{ preview().viewMode }}</dd>
+              </div>
+              <div class="preview-row">
+                <dt>{{ 'admin.settings.preview.pageSize' | t }}</dt>
+                <dd>{{ preview().pageSize }}</dd>
               </div>
               <div class="preview-row">
                 <dt>{{ 'admin.settings.preview.date' | t }}</dt>

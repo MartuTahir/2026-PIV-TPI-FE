@@ -1,7 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
 import es from '../../../../../assets/i18n/es.json';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { provideFakeAuthoringParameters } from '../../data-access/authoring-parameters.testing';
 import { CHALLENGE_SETTINGS_DEFAULTS, ChallengeSettings } from '../../types/challenge-settings';
 import { ChallengeRulesCardComponent } from './challenge-rules-card.component';
@@ -233,6 +235,45 @@ describe('ChallengeRulesCardComponent', () => {
     });
   });
 
+  describe('time-limit action hint', () => {
+    const hintText = es.challengeCreate.rules.timeLimitActionHint;
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const markerSteps = (): readonly string[] =>
+      (
+        fixture.debugElement.query(By.css('.field-time-action app-help-hint'))
+          .componentInstance as HelpHintComponent
+      ).steps();
+
+    it('lives inside the info marker of the label, not as plain text under the select', () => {
+      expect(component.timeLimit()).toBeNull();
+      expect(root().querySelector('.field-time-action .lbl app-field-help button')).not.toBeNull();
+      expect(markerSteps()).toContain(hintText);
+      expect(root().querySelector('.field-time-action .tpi-hint')).toBeNull();
+      expect(root().querySelector('.field-time-action generic-select')?.textContent).not.toContain(
+        hintText,
+      );
+    });
+
+    it('opens the marker and reads the hint as its last step', async () => {
+      root().querySelector<HTMLButtonElement>('.field-time-action app-field-help button')!.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+      const total = markerSteps().length;
+      expect(dialog.textContent).toContain(`Paso 1 de ${total}`);
+      expect(markerSteps()[total - 1]).toBe(hintText);
+    });
+
+    it('drops the hint from the marker once there is a time limit, keeping the marker', () => {
+      fixture.componentRef.setInput('settings', settings({ timeLimitMinutes: 30 }));
+      fixture.detectChanges();
+
+      expect(root().querySelector('.field-time-action .lbl app-field-help button')).not.toBeNull();
+      expect(markerSteps()).not.toContain(hintText);
+    });
+  });
+
   it('says how the approval threshold approves, strict by default and inclusive when the setting is on', () => {
     const root = fixture.nativeElement as HTMLElement;
 
@@ -278,6 +319,51 @@ describe('ChallengeRulesCardComponent', () => {
     expect(component.settings().gradingMode).toBe('AUTOMATIC');
   });
 
+  describe('AI tutor in a theoretical challenge', () => {
+    const open = (): HTMLElement => {
+      fixture.componentRef.setInput('type', 'THEORETICAL');
+      fixture.componentRef.setInput('aiSwitches', true);
+      fixture.componentRef.setInput('aiPermission', 'allowed');
+      fixture.componentRef.setInput('evaluatorAvailable', true);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    it('offers only the evaluator, because the challenge has no tutor to turn on', () => {
+      const host = open();
+
+      expect(host.querySelectorAll('.ai-switches generic-switch').length).toBe(1);
+      expect(host.textContent).not.toContain('Tutor');
+    });
+
+    it('never keeps the tutor on, even if the settings arrive with it', () => {
+      fixture.componentRef.setInput('settings', settings({ llmAllowed: true }));
+      open();
+      TestBed.tick();
+
+      expect(component.settings().llmAllowed).toBe(false);
+      expect(component.aiUses()).not.toContain('tutor');
+    });
+
+    it('ignores a request to turn the tutor on, and still lets the evaluator through', () => {
+      open();
+      component.setAiUses(['tutor', 'evaluator']);
+
+      expect(component.settings().llmAllowed).toBe(false);
+      expect(component.aiEvaluator()).toBe(true);
+    });
+
+    it('keeps the tutor for a practical challenge', () => {
+      fixture.componentRef.setInput('aiSwitches', true);
+      fixture.componentRef.setInput('aiPermission', 'allowed');
+      fixture.detectChanges();
+
+      expect(component.tutorAvailable()).toBe(true);
+      component.setAiUse('tutor', true);
+      expect(component.settings().llmAllowed).toBe(true);
+    });
+  });
+
   it('allows empty settings without reporting an error', () => {
     fixture.componentRef.setInput(
       'settings',
@@ -288,55 +374,184 @@ describe('ChallengeRulesCardComponent', () => {
     expect(component.hasErrors()).toBe(false);
   });
 
-  describe('exam AI ceiling', () => {
-    const cards = (): HTMLElement | null =>
-      (fixture.nativeElement as HTMLElement).querySelector('generic-option-cards');
-
-    it('asks for the ceiling, with none chosen, once the challenge allows the AI', () => {
-      fixture.componentRef.setInput('settings', settings({ llmAllowed: true }));
+  describe('exam AI level', () => {
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const slot = (): HTMLElement | null => root().querySelector('.ai-level');
+    const levelButtons = (): HTMLButtonElement[] =>
+      Array.from(root().querySelectorAll<HTMLButtonElement>('.ai-level generic-segmented button'));
+    const open = (overrides: Partial<ChallengeSettings> = {}): void => {
+      fixture.componentRef.setInput('settings', settings(overrides));
+      fixture.componentRef.setInput('aiSwitches', true);
       fixture.componentRef.setInput('aiPermission', 'allowed');
+      fixture.componentRef.setInput('evaluatorAvailable', true);
       fixture.detectChanges();
+    };
 
-      expect(cards()).not.toBeNull();
+    it('offers exactly three levels, never "no AI", between the Tutor and the Evaluator', () => {
+      open({ llmAllowed: true });
+
+      expect(levelButtons().map(button => button.textContent?.trim())).toEqual([
+        'Tutor socrático',
+        'Asistido',
+        'Agéntico',
+      ]);
       expect(component.ceilingOptions().map(option => option.value)).toEqual([
-        'NONE',
         'SOCRATIC_TUTOR',
         'ASSISTED',
         'AGENT',
       ]);
-      expect(cards()?.querySelector('input:checked')).toBeNull();
-      expect(component.errors()['assessmentAiCeiling']).toBe(
-        es.challengeCreate.rules.aiCeilingRequired,
-      );
-      expect(component.hasErrors()).toBe(true);
+      const row = Array.from(root().querySelector('.ai-switches')!.children);
+      expect(row.map(child => child.tagName.toLowerCase())).toEqual([
+        'generic-switch',
+        'div',
+        'generic-switch',
+      ]);
+      expect(row[1].classList.contains('ai-level')).toBe(true);
     });
 
-    it('is valid once a ceiling is chosen and writes it into the settings', () => {
-      fixture.componentRef.setInput('settings', settings({ llmAllowed: true }));
+    it('names the selector "Nivel máximo de IA en un examen", on screen and for a screen reader', () => {
+      open({ llmAllowed: true });
+
+      expect(es.challengeCreate.rules.aiCeilingLabel).toBe('Nivel máximo de IA en un examen');
+      expect(slot()?.querySelector('.ai-level-cap')?.textContent?.trim()).toBe(
+        es.challengeCreate.rules.aiCeilingLabel,
+      );
+      expect(slot()?.querySelector('[role="group"]')?.getAttribute('aria-label')).toBe(
+        es.challengeCreate.rules.aiCeilingLabel,
+      );
+    });
+
+    it('starts on Socratic tutor when the Tutor is turned on and writes it in the settings', () => {
+      open({ llmAllowed: false });
+
+      component.setAiUse('tutor', true);
       fixture.detectChanges();
 
-      component.setCeiling('ASSISTED');
+      expect(component.settings().llmAllowed).toBe(true);
+      expect(component.settings().assessmentAiCeiling).toBe('SOCRATIC_TUTOR');
+      expect(levelButtons().map(button => button.getAttribute('aria-pressed'))).toEqual([
+        'true',
+        'false',
+        'false',
+      ]);
+    });
+
+    it('goes back to Socratic tutor when the Tutor is turned off and on again', () => {
+      open({ llmAllowed: true, assessmentAiCeiling: 'AGENT' });
+
+      component.setAiUse('tutor', false);
+      expect(component.settings().llmAllowed).toBe(false);
+      expect(component.settings().assessmentAiCeiling).toBeNull();
+
+      component.setAiUse('tutor', true);
+      expect(component.settings().assessmentAiCeiling).toBe('SOCRATIC_TUTOR');
+    });
+
+    it('writes the level the docent picks into the settings', () => {
+      open({ llmAllowed: true });
+
+      levelButtons()[1].click();
+      fixture.detectChanges();
 
       expect(component.settings().assessmentAiCeiling).toBe('ASSISTED');
-      expect(component.errors()['assessmentAiCeiling']).toBeUndefined();
+      expect(component.ceilingValue()).toBe('ASSISTED');
       expect(component.hasErrors()).toBe(false);
     });
 
-    it('ignores a value that is not one of the four ceilings', () => {
-      fixture.componentRef.setInput('settings', settings({ llmAllowed: true }));
+    it('keeps its room, hidden and out of reach, while the Tutor is off', () => {
+      open({ llmAllowed: false });
 
+      expect(component.levelShown()).toBe(false);
+      expect(slot()?.classList.contains('is-off')).toBe(true);
+      expect(slot()?.hasAttribute('inert')).toBe(true);
+      expect(slot()?.getAttribute('aria-hidden')).toBe('true');
+
+      component.setAiUse('tutor', true);
+      fixture.detectChanges();
+
+      expect(slot()?.classList.contains('is-off')).toBe(false);
+      expect(slot()?.hasAttribute('inert')).toBe(false);
+      expect(slot()?.hasAttribute('aria-hidden')).toBe(false);
+    });
+
+    it('asks for nothing: no required error and no text under the selector', () => {
+      open({ llmAllowed: true });
+
+      expect(component.errors()).toEqual({});
+      expect(component.hasErrors()).toBe(false);
+      expect(root().querySelector('.field-ai p')).toBeNull();
+      expect(root().querySelectorAll('.field-ai app-field-help').length).toBe(1);
+    });
+
+    it('ignores a value that is not one of the three levels', () => {
+      open({ llmAllowed: true });
+
+      component.setCeiling('NONE');
       component.setCeiling('FULL');
       component.setCeiling(undefined);
 
       expect(component.settings().assessmentAiCeiling).toBeUndefined();
     });
 
-    it('does not ask for it while the challenge does not allow the AI', () => {
-      fixture.componentRef.setInput('settings', settings({ llmAllowed: false }));
+    it('cannot be changed while the AI use is locked', () => {
+      open({ llmAllowed: true, assessmentAiCeiling: 'ASSISTED' });
+      fixture.componentRef.setInput('aiLocked', true);
       fixture.detectChanges();
 
-      expect(cards()).toBeNull();
-      expect(component.errors()['assessmentAiCeiling']).toBeUndefined();
+      expect(levelButtons().every(button => button.disabled)).toBe(true);
+    });
+
+    it('follows the chips where the uses are chips', () => {
+      fixture.componentRef.setInput('settings', settings({ llmAllowed: true }));
+      fixture.componentRef.setInput('aiPermission', 'allowed');
+      fixture.detectChanges();
+
+      expect(root().querySelector('.ai-chips-row .ai-ctl + .ai-level')).not.toBeNull();
+      expect(levelButtons().length).toBe(3);
+    });
+
+    it('has no place in a theoretical challenge, which has no tutor', () => {
+      open({ llmAllowed: false });
+      fixture.componentRef.setInput('type', 'THEORETICAL');
+      fixture.detectChanges();
+
+      expect(slot()).toBeNull();
+    });
+
+    describe('in the rules of a single node', () => {
+      const openNode = (overrides: Partial<ChallengeSettings>): void => {
+        open(overrides);
+        fixture.componentRef.setInput('aiLevelField', false);
+        fixture.detectChanges();
+      };
+
+      it('is not rendered at all: the level belongs to the challenge', () => {
+        openNode({ llmAllowed: true, assessmentAiCeiling: 'ASSISTED' });
+
+        expect(slot()).toBeNull();
+        expect(root().querySelector('generic-segmented')).toBeNull();
+        expect(root().querySelectorAll('.ai-switches generic-switch').length).toBe(2);
+        expect(component.hasErrors()).toBe(false);
+      });
+
+      it('switches the Tutor without touching the level of the challenge', () => {
+        openNode({ llmAllowed: true, assessmentAiCeiling: 'ASSISTED' });
+
+        component.setAiUse('tutor', false);
+        expect(component.settings().llmAllowed).toBe(false);
+        expect(component.settings().assessmentAiCeiling).toBe('ASSISTED');
+
+        component.setAiUse('tutor', true);
+        expect(component.settings().assessmentAiCeiling).toBe('ASSISTED');
+      });
+
+      it('explains the block without the level it does not show', () => {
+        openNode({ llmAllowed: true });
+
+        expect(component.aiHelpField()).toBe('llmAllowedNode');
+        fixture.componentRef.setInput('aiLevelField', true);
+        expect(component.aiHelpField()).toBe('llmAllowed');
+      });
     });
   });
 

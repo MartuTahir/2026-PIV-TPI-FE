@@ -3,6 +3,7 @@
  * camelCase: the case-converter interceptor maps the snake_case body.
  */
 
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../core/pagination';
 import { UserVote } from './community.models';
 
 /** Feed tabs, in the order the screen shows them. `recent` is the backend default. */
@@ -22,10 +23,10 @@ export type FeedAuthorScope = 'students';
 
 export const DEFAULT_FEED_TAB: FeedTab = 'recent';
 
-/** Cards view pagination standard: 12 cards per page without page size selector. */
-export const FEED_PAGE_SIZES = [10, 12, 20] as const;
+/** Page sizes the feed accepts from the URL and offers in its pager (list profile). */
+export const FEED_PAGE_SIZES: readonly number[] = PAGE_SIZE_OPTIONS.list;
 
-export const DEFAULT_FEED_PAGE_SIZE = 12;
+export const DEFAULT_FEED_PAGE_SIZE = PAGE_SIZE.list;
 
 export type PostType = 'QUESTION' | 'CHALLENGE_RESOLUTION';
 

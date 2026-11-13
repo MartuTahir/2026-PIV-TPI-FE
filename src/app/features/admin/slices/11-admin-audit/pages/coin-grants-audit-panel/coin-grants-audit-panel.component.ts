@@ -38,6 +38,7 @@ import {
   SystemSettingsService,
 } from '../../../../../../core/config/system-settings';
 import { RegionalFormatService } from '../../../../../../core/format';
+import { persistedPageSize } from '../../../../../../core/pagination';
 import {
   persistViewMode,
   readPersistedViewMode,
@@ -189,7 +190,8 @@ export class CoinGrantsAuditPanelComponent {
     this.view.set(mode);
     persistViewMode(COIN_GRANTS_AUDIT_VIEW_KEY, mode);
   }
-  readonly pageSize = signal(COIN_GRANTS_AUDIT_PAGE_SIZE);
+  /** Rows per page the ADMIN picked, remembered across reloads. */
+  readonly pageSize = persistedPageSize(COIN_GRANTS_AUDIT_PAGE_SIZE, 'admin.audit.coinGrants');
   readonly pageSizeOptions = AUDIT_PAGE_SIZE_OPTIONS;
   readonly courseId = linkedSignal({ source: this.scope, computation: () => '' });
   readonly responsibleId = linkedSignal({ source: this.scope, computation: () => '' });

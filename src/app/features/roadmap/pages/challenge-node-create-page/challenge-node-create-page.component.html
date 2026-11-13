@@ -51,6 +51,12 @@
       <generic-callout tone="info" [title]="'challengeNodeCreate.readOnlyTitle' | t">
         <p>{{ 'challengeNodeCreate.readOnly' | t }}</p>
       </generic-callout>
+    } @else if (roadmapStatus() === 'error') {
+      <app-error-state
+        [description]="'courseEditor.loadErrorBody' | t"
+        [retryLabel]="'courseEditor.retry' | t"
+        (retry)="store.reload()"
+      />
     } @else if (nodeMissing()) {
       <app-error-state [description]="'challengeNodeCreate.errors.unitMissing' | t">
         <generic-button stateAction variant="ghost" (click)="cancel()">
@@ -412,6 +418,7 @@
                           [timeLimitMax]="timeLimitMax"
                           [editableFields]="nodeEditableFields"
                           [itemsField]="false"
+                          [aiLevelField]="false"
                           [aiSwitches]="true"
                           [type]="form.type()"
                           [disabled]="saving()"
@@ -661,25 +668,12 @@
             }
 
             @case ('content') {
-              <!-- Now or later; a theoretical quiz is written right below (the composer after the
-                   steps), a practical one in its editor once saved. While the quiz is written now,
-                   the choice sits in the head of its questions instead (see the composer below).
-                   A challenge that will be published cannot wait: «Más tarde» shows switched off;
-                   trying to go on without its content says so in a passing notice. -->
-              @if (!quizNow()) {
+              <!-- A theoretical quiz is written right below (the composer after the steps); a practical
+                   one in its editor once saved. -->
+              @if (!composesQuiz()) {
                 <div class="cn-content-head">
-                  @if (offersTiming()) {
-                    <div class="create-page cn-cards cn-source cn-timing">
-                      <ng-container [ngTemplateOutlet]="contentTimingChoice" />
-                    </div>
-                  }
                   <p class="cn-content-hint">
-                    {{
-                      (contentTiming() === 'later'
-                        ? 'challengeNodeCreate.content.laterHint'
-                        : 'challengeNodeCreate.content.practicalHint'
-                      ) | t
-                    }}
+                    {{ 'challengeNodeCreate.content.practicalHint' | t }}
                   </p>
                 </div>
               }
@@ -691,12 +685,6 @@
                 >
                   {{ 'challengeNodeCreate.content.practical.openEditor' | t }}
                 </generic-button>
-              } @else if (contentTiming() === 'later') {
-                <generic-section-card
-                  [title]="'challengeNodeCreate.content.laterTitle' | t"
-                  [description]="'challengeNodeCreate.content.laterDescription' | t"
-                  [headingLevel]="3"
-                />
               } @else if (!composesQuiz()) {
                 <!-- A practical challenge: how it is built on the left, generating it on the right. -->
                 <div class="cn-grid cn-grid-practical">
@@ -859,8 +847,9 @@
                       }
                     </div>
 
-                    <!-- One technology: the pick, what it runs as (JavaScript: its choice, always on
-                         screen and enabled once picked), and what it is for. -->
+                    <!-- One technology: the pick, what it runs as (JavaScript: its choice, enabled once
+                         picked; picked alone it appears when the backend asks for it, and next to
+                         another technology it is always there), and what it is for. -->
                     <ng-template #technologyRow let-row>
                       <div class="cn-tech-row" [class.is-picked]="row.picked">
                         <div class="cn-tech-pick">
@@ -1325,10 +1314,7 @@
           <!-- The quiz of a new theoretical challenge: on the page from the first step, shown only
                in «Contenido», so its questions survive going back and forth. Saved last. -->
           @if (composesQuiz()) {
-            <div
-              class="cn-quiz"
-              [class.is-hidden]="step() !== 'content' || contentTiming() === 'later'"
-            >
+            <div class="cn-quiz" [class.is-hidden]="step() !== 'content'">
               <app-compose-quiz-page
                 [embedded]="true"
                 [challengeId]="nodeId() ? existingId() : undefined"
@@ -1337,29 +1323,10 @@
                 [hostChallenge]="quizChallenge()"
                 (saved)="onContentSaved()"
                 (saveFailed)="onContentFailed()"
-              >
-                @if (quizNow() && offersTiming()) {
-                  <div quizHeadStart class="cn-timing">
-                    <ng-container [ngTemplateOutlet]="contentTimingChoice" />
-                  </div>
-                }
-              </app-compose-quiz-page>
+              />
             </div>
           }
         </section>
-
-        <!-- One choice, two places: above the step, or in the head of the questions while the
-             quiz is written now. Only one of them is on the page at a time. -->
-        <ng-template #contentTimingChoice>
-          <generic-segmented
-            class="type-seg"
-            size="sm"
-            [label]="'challengeNodeCreate.content.timingLabel' | t"
-            [options]="contentTimingOptions()"
-            [value]="contentTiming()"
-            (valueChange)="setContentTiming($event)"
-          />
-        </ng-template>
 
         <footer class="cn-actions">
           <!-- Back on the far left (from the second step); cancel and go on on the right. -->

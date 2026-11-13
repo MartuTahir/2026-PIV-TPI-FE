@@ -85,6 +85,7 @@
         [caption]="'admin.backoffice.parameters.catalog.caption' | t"
         [columns]="columns()"
         [rows]="pagedRows()"
+        [pageSize]="pagedRows().length || 1"
         [searchable]="false"
         [emptyMessage]="'admin.backoffice.parameters.catalog.noMatch' | t"
       >
@@ -150,6 +151,7 @@
       <div class="pager-row">
         <generic-pagination
           appAnnouncePagination
+          allowCustomPageSize
           [page]="page()"
           [pageSize]="pageSize()"
           [pageSizeOptions]="pageSizeOptions"

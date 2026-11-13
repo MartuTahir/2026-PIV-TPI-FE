@@ -37,6 +37,7 @@ import { userErrorMessage } from '../../../../core/http';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { pollEvery } from '../../../../core/utils/poll-every';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -48,7 +49,6 @@ import {
   CourseGradeBreakdown,
   CourseGradeStatus,
   GRADEBOOK_CSV_BATCH_SIZE,
-  GRADEBOOK_PAGE_SIZE,
   GradeBreakdownContext,
   GradeCellState,
   GradebookPage,
@@ -192,7 +192,8 @@ export class CohortGradesPageComponent {
   });
 
   readonly viewMode = signal<ViewMode>(readGradesView());
-  readonly pageSize = GRADEBOOK_PAGE_SIZE;
+  readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   readonly search = signal('');
   readonly debouncedSearch = signal('');
@@ -225,7 +226,7 @@ export class CohortGradesPageComponent {
     return {
       cohortId,
       page: this.page(),
-      size: this.pageSize,
+      size: this.pageSize(),
       search: search || undefined,
       groupId: groupId || undefined,
       focusUserId: focusUserId ?? undefined,
@@ -442,8 +443,9 @@ export class CohortGradesPageComponent {
   readonly globalIndex = computed<number>(() => {
     const index = this.selectedStudentIndex();
     if (index < 0) return -1;
-    const displayedPage = this.response()?.pagination.page ?? this.page();
-    return displayedPage * this.pageSize + index;
+    // Use the size of the response being shown: right after a size change it can still be the old one.
+    const pagination = this.response()?.pagination;
+    return (pagination?.page ?? this.page()) * (pagination?.size ?? this.pageSize()) + index;
   });
 
   readonly hasPreviousStudent = computed(
@@ -650,7 +652,7 @@ export class CohortGradesPageComponent {
           .prefetchGradebookPage({
             cohortId: cId,
             page: p + 1,
-            size: this.pageSize,
+            size: this.pageSize(),
             search: untracked(this.debouncedSearch).trim() || undefined,
             groupId: untracked(this.groupId).trim() || undefined,
           })
@@ -890,6 +892,15 @@ export class CohortGradesPageComponent {
     this.selectedStudentId.set(null);
     this.lastSelectedStudent.set(null);
     this.page.set(newPage);
+    this.shouldFocusResultsAfterLoad.set(true);
+  }
+
+  onPageSizeChange(newSize: number): void {
+    this.pendingDrawerSelection.set(null);
+    this.selectedStudentId.set(null);
+    this.lastSelectedStudent.set(null);
+    this.pageSize.set(newSize);
+    this.page.set(0);
     this.shouldFocusResultsAfterLoad.set(true);
   }
 

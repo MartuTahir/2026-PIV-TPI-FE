@@ -11,6 +11,7 @@ import {
   of,
   switchMap,
   take,
+  finalize,
   tap,
   throwError,
   timeout,
@@ -43,6 +44,12 @@ import {
   WorkspaceFileDto,
   WorkspaceSyncResult,
 } from './practical-challenges.models';
+import {
+  TEMPLATE_SYNC_RETRY_BUDGET_MS,
+  isRepeatableSaveFailure,
+  repeatSameSave,
+} from './template-sync-retry';
+import { generateUuidV4 } from '../../../../core/utils/secure-random-uuid';
 import { PRACTICAL_CHALLENGE_API_PATH, challengeEndpoint } from './practical-challenges.service';
 import { ChallengeComposition } from './technology-selection.models';
 import {
@@ -161,6 +168,13 @@ export class ChallengeAuthoringService {
    * old files, and a save with the new sha over the old content would overwrite another writer.
    */
   private baselineRefs: readonly TemplateRefExpectation[] | undefined;
+  /**
+   * Save whose retry budget ran out without a final answer: a manual save of the very same
+   * payload reuses its operation id so the backend replays it instead of committing again.
+   */
+  /** True while a save waits to send the same request again. */
+  readonly saveRetrying = signal(false);
+  private unresolvedSave: { fingerprint: string; operationId: string } | undefined;
   private readonly refactoringPreviewId = signal<string | undefined>(undefined);
   private readonly refactoringPreviewSignatureState = signal<string | null>(null);
   /** Whether an editor preview is the one currently shown for the selected challenge. */
@@ -655,7 +669,7 @@ export class ChallengeAuthoringService {
     }
     // The body is the snapshot of this save: a caller that keeps editing the same arrays while the
     // fresh validation runs cannot change what the continuation sends.
-    const body: TemplateSyncRequest = {
+    const content = {
       files: files.map(file => ({ ...file })),
       deletedPaths: [...deletedPaths],
       expectedRefs: (this.baselineRefs ?? templateRefsFromHeaders(undefined)).map(ref => ({
@@ -663,18 +677,29 @@ export class ChallengeAuthoringService {
       })),
       commitMessage,
     };
+    const fingerprint = JSON.stringify(content);
+    // One id per save: every repeat of this request carries it, so the backend answers the
+    // stored result instead of committing twice. A new save is a new id, except a manual repeat
+    // of a save whose retries ran out with an identical payload.
+    const operationId =
+      this.unresolvedSave?.fingerprint === fingerprint
+        ? this.unresolvedSave.operationId
+        : generateUuidV4();
+    this.unresolvedSave = { fingerprint, operationId };
+    const body: TemplateSyncRequest = { ...content, operationId };
     const path = templateSyncEndpoint(id);
     const quiet = (): RequestOptions => ({
       context: new HttpContext().set(SKIP_ERROR_TOAST, true),
     });
-    return this.writeJson<WorkspaceSyncResult | TemplateSavePending>(
-      'POST',
-      path,
-      body,
-      quiet(),
+    const markRetrying = (): void => this.saveRetrying.set(true);
+    return repeatSameSave(
+      () => this.writeJson<WorkspaceSyncResult | TemplateSavePending>('POST', path, body, quiet()),
+      TEMPLATE_SYNC_RETRY_BUDGET_MS,
+      markRetrying,
     ).pipe(
       switchMap(result => {
         if (!('validationId' in result)) return of(result);
+        this.unresolvedSave = { fingerprint, operationId: result.operationId };
         const validationEndpoint =
           this.challenge.value()?.type === ChallengeType.Refactoring
             ? refactoringPreviewEndpoint(id, result.validationId)
@@ -685,11 +710,16 @@ export class ChallengeAuthoringService {
           take(1),
           timeout({ first: 330_000 }),
           switchMap(() =>
-            this.writeJson<WorkspaceSyncResult>(
-              'POST',
-              path,
-              { ...body, operationId: result.operationId },
-              quiet(),
+            repeatSameSave(
+              () =>
+                this.writeJson<WorkspaceSyncResult>(
+                  'POST',
+                  path,
+                  { ...body, operationId: result.operationId },
+                  quiet(),
+                ),
+              TEMPLATE_SYNC_RETRY_BUDGET_MS,
+              markRetrying,
             ),
           ),
           catchError((failure: unknown) => {
@@ -712,6 +742,14 @@ export class ChallengeAuthoringService {
             );
           }),
         );
+      }),
+      finalize(() => this.saveRetrying.set(false)),
+      tap({
+        next: () => (this.unresolvedSave = undefined),
+        error: (failure: unknown) => {
+          // Only an answer that says nothing about whether the save landed keeps its id.
+          if (!isRepeatableSaveFailure(failure)) this.unresolvedSave = undefined;
+        },
       }),
     );
   }

@@ -270,3 +270,10 @@
   align-content: start;
   min-width: 0;
 }
+
+/* A switch with its explanation behind the info button, like the pane titles. */
+.switch-help {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}

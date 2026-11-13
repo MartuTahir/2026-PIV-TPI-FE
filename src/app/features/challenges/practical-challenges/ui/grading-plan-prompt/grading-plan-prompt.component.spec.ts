@@ -131,7 +131,7 @@ describe('GradingPlanPromptComponent', () => {
       expect(shown).toContain('Cada criterio se corrige por separado');
     });
 
-    it('approves only the prompts that wait, all at once, after the confirmation', () => {
+    it('approves only the prompts that wait, all at once, after the confirmation', async () => {
       const [names, tone] = pair();
       const done = { ...names, prompt: { ...names.prompt, approvalStatus: 'APPROVED' } };
       render([done, tone]);
@@ -142,8 +142,23 @@ describe('GradingPlanPromptComponent', () => {
       // Nothing is approved by the click alone: the teacher confirms first.
       expect(approved).toEqual([]);
       expect(fixture.componentInstance.confirmOpen()).toBe(true);
+      fixture.detectChanges();
+      // The confirmation is inline, inside the prompt: no second overlay opens on top of the drawer.
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector(
+          '[data-testid="prompt-approve-confirm"]',
+        ),
+      ).not.toBeNull();
+      expect(document.querySelector('generic-confirm-modal')).toBeNull();
 
-      fixture.componentInstance.approveNow();
+      // The safe answer takes the focus.
+      document.body.appendChild(root());
+      fixture.componentInstance.askApprove();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(button('prompt-approve-cancel'));
+      root().remove();
+      button('prompt-approve-yes').click();
       expect(approved).toEqual([[tone]]);
       expect(fixture.componentInstance.confirmOpen()).toBe(false);
       expect(fixture.componentInstance.approved()).toBe(false);

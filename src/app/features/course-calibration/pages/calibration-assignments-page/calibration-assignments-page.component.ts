@@ -18,11 +18,13 @@ import {
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
+  GenericTablePaginationLabels,
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { CourseEvaluationStatusService } from '../../data-access/course-calibration-api';
 
@@ -56,6 +58,31 @@ const DAY_MS = 24 * HOUR_MS;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CalibrationAssignmentsPageComponent {
+  protected readonly assignmentsPageSize = persistedPageSize(
+    PAGE_SIZE.list,
+    'courses.calibration.assignments.assigned',
+  );
+  protected readonly pendingPageSize = persistedPageSize(
+    PAGE_SIZE.list,
+    'courses.calibration.assignments.pending',
+  );
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
+
+  /** Texts of the built-in pager in the active language. */
+  protected readonly paginationLabels = computed<GenericTablePaginationLabels>(() => {
+    this.i18n.lang();
+    const t = (key: string): string => this.i18n.t(`common.pagination.${key}`);
+    return {
+      showingLabel: t('showing'),
+      ofLabel: t('of'),
+      pageSizeLabel: t('pageSize'),
+      navLabel: t('nav'),
+      previousLabel: t('previous'),
+      nextLabel: t('next'),
+      pageLabel: t('page'),
+    };
+  });
+
   private readonly facade = inject(CohortContextFacade);
   private readonly status = inject(CourseEvaluationStatusService);
   private readonly i18n = inject(I18nPort);

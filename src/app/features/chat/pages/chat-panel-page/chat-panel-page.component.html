@@ -333,7 +333,7 @@
               (selectionChange)="setDifusionCourses($event)"
             />
             <header class="difusion-people-head">
-              <p class="difusion-card-meta">
+              <p class="difusion-card-meta" role="status">
                 @if (difusionSelectedRecipients().size === 1) {
                   {{ 'chat.difusion.selectedSingular' | t: { count: 1 } }}
                 } @else {
@@ -360,7 +360,7 @@
               @if (difusionFilteredPeople().length === 0) {
                 <li class="difusion-empty">{{ 'chat.difusion.emptyPeople' | t }}</li>
               }
-              @for (person of difusionFilteredPeople(); track person.userId + person.courseId) {
+              @for (person of difusionFilteredPeople(); track person.userId) {
                 <li>
                   <div class="difusion-person">
                     <generic-checkbox
@@ -389,13 +389,15 @@
                               ? ('chat.panel.role.professor' | t)
                               : ('chat.panel.role.student' | t)
                           }}
-                          @if (person.courseName) {
-                            · {{ person.courseName }}
+                          @for (course of person.courses; track course.id; let first = $first) {
+                            {{ first ? '·' : ',' }} {{ course.name }}
                           }
                         </span>
                       </span>
-                      @if (person.courseTag) {
-                        <span class="difusion-tag">{{ person.courseTag }}</span>
+                      @for (course of person.courses; track course.id) {
+                        @if (course.tag) {
+                          <span class="difusion-tag">{{ course.tag }}</span>
+                        }
                       }
                     </button>
                   </div>
@@ -471,6 +473,8 @@
                 [label]="'chat.difusion.namePlaceholder' | t"
                 [placeholder]="'chat.difusion.namePlaceholder' | t"
                 [ariaLabel]="'chat.difusion.namePlaceholder' | t"
+                [hint]="'chat.difusion.nameHint' | t: { max: difusionNameMaxLength }"
+                [maxlength]="difusionNameMaxLength"
                 [value]="difusionName()"
                 (valueChange)="difusionName.set($event)"
               />
@@ -482,16 +486,19 @@
             </h3>
             <div class="difusion-compose">
               <generic-textarea
-                label=""
+                [label]="'chat.difusion.draftLabel' | t"
                 [placeholder]="'chat.difusion.draftPlaceholder' | t"
                 [rows]="6"
+                [maxLength]="difusionBodyMaxLength"
+                [showCount]="true"
+                [countLabel]="'chat.difusion.draftCount' | t"
                 [value]="difusionDraft()"
                 (valueChange)="difusionDraft.set($event)"
                 (keydown)="onDifusionDraftKeydown($event)"
               />
             </div>
             <footer class="difusion-sendbar">
-              <p class="difusion-count">
+              <p class="difusion-count" role="status">
                 {{ 'chat.difusion.recipients' | t: { count: difusionRecipientCount() } }}
               </p>
               <button
@@ -504,6 +511,21 @@
                 {{ (difusionSending() ? 'chat.difusion.sending' : 'chat.difusion.send') | t }}
               </button>
             </footer>
+            @if (difusionExtraRecipients() > 0) {
+              <generic-callout tone="warning" [title]="'chat.difusion.tooMany.title' | t">
+                <p>
+                  {{
+                    'chat.difusion.tooMany.body'
+                      | t
+                        : {
+                            count: difusionRecipientCount(),
+                            max: difusionMaxRecipients,
+                            extra: difusionExtraRecipients(),
+                          }
+                  }}
+                </p>
+              </generic-callout>
+            }
             @if (difusionError(); as message) {
               <generic-callout tone="danger" [title]="'chat.difusion.errors.title' | t">
                 <p>{{ message }}</p>

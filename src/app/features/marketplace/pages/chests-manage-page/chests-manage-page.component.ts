@@ -42,7 +42,7 @@ import {
   readPersistedViewMode,
 } from '../../../../core/utils/persisted-view-mode.util';
 import { SEARCH_DEBOUNCE_MS, lastLoaded } from '../../data-access/catalog-paging';
-import { MarketGridTrack, injectMarketPageSizing } from '../../data-access/market-page-sizing';
+import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { ChestManageService } from '../../data-access/chest-manage.service';
 import { chestCountText } from '../../data-access/chest-count.text';
@@ -59,10 +59,6 @@ import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav
 import { ChestManageCardComponent } from '../../ui/chest-manage-card/chest-manage-card.component';
 import { ChestManageRowComponent } from '../../ui/chest-manage-row/chest-manage-row.component';
 
-/** Rows per page in the list view. */
-const LIST_PAGE_SIZE = 8;
-/** The chests grid: 20rem tracks; the columns that fit set the page size (3 until measured). */
-const CHESTS_GRID: MarketGridTrack = { minTrackRem: 20, gap: '--space-4', columns: 3 };
 const VIEW_STORAGE_KEY = 'tpi.view.marketplace.chests';
 const STATUS_OPTIONS: (ChestStatus | 'ALL')[] = ['ALL', 'DRAFT', 'PUBLISHED', 'DEACTIVATED'];
 
@@ -162,14 +158,11 @@ export class ChestsManagePageComponent {
   });
   readonly viewMode = signal<ViewMode>(readPersistedViewMode(VIEW_STORAGE_KEY, 'cards'));
 
-  /** The cards page whole rows of the grid, the list eight rows; the pick survives a resize. */
-  private readonly sizing = injectMarketPageSizing(
-    () => this.viewMode(),
-    LIST_PAGE_SIZE,
-    CHESTS_GRID,
+  /** The shared options of the active view; the size goes back to its default when the view changes. */
+  protected readonly pageSizeOptions = computed(() =>
+    this.viewMode() === 'list' ? PAGE_SIZE_OPTIONS.list : PAGE_SIZE_OPTIONS.cards,
   );
-  protected readonly pageSizeOptions = this.sizing.options;
-  protected readonly pageSize = this.sizing.size;
+  protected readonly pageSize = persistedViewPageSize(() => this.viewMode());
 
   // Chests resource
   readonly chestsResource = this.chestService.chests(() => this.courseId(), {
@@ -292,7 +285,7 @@ export class ChestsManagePageComponent {
 
   protected setPageSize(size: number): void {
     // The page goes back to the first one by itself: the page size is part of its source.
-    this.sizing.pick(size);
+    this.pageSize.set(size);
   }
 
   protected onPageChange(newPage: number): void {

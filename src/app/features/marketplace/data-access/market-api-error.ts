@@ -281,6 +281,7 @@ export const CHEST_ERROR_MAP: Record<string, string> = {
 /** Known error codes for auctions in tpi-market (MarketErrorCode). */
 export const AUCTION_ERROR_CODES = {
   STUDENT_EXCLUDED: 'MARKET_AUCTION_BID_STUDENT_EXCLUDED',
+  ATTEMPT_IN_PROGRESS: 'MARKET_AUCTION_BID_ATTEMPT_IN_PROGRESS',
 } as const;
 
 export const AUCTION_BID_STUDENT_EXCLUDED_CODE = AUCTION_ERROR_CODES.STUDENT_EXCLUDED;
@@ -295,6 +296,19 @@ export function isStudentExcludedError(error: unknown): boolean {
   }
   const status = httpStatusOf(error);
   return status === null || status === 403;
+}
+
+/**
+ * True when tpi-market refused a bid because an earlier attempt of the student is still being
+ * processed: a normal in-flight bid, or the hold release of a withdrawn bid that is not done yet.
+ * Matches the code (MARKET_AUCTION_BID_ATTEMPT_IN_PROGRESS) under a 409 response.
+ */
+export function isBidAttemptInProgressError(error: unknown): boolean {
+  if (extractMarketCode(error) !== AUCTION_ERROR_CODES.ATTEMPT_IN_PROGRESS) {
+    return false;
+  }
+  const status = httpStatusOf(error);
+  return status === null || status === 409;
 }
 
 /**

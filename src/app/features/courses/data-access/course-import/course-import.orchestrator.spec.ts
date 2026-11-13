@@ -219,6 +219,21 @@ const ROADMAP = {
   },
 };
 
+/** Id of the asynchronous sync job the roadmap answers with. */
+const SYNC_JOB_ID = 'job-1';
+
+/** The job as the roadmap contract answers the queue and its status read. */
+const syncJob = (status: 'QUEUED' | 'DONE'): Record<string, unknown> => ({
+  data: {
+    id: SYNC_JOB_ID,
+    courseCohortId: COHORT_ID,
+    status,
+    requestedAt: '2026-11-10T00:00:00Z',
+    attempts: status === 'DONE' ? 1 : 0,
+    summary: { created: 1, renamed: 0, reordered: 0, removed: 0, remote: 1 },
+  },
+});
+
 /** The default answers of every endpoint of a run that goes well. */
 function happyRoute(request: HttpRequest<unknown>): Reply {
   const path = pathOf(request);
@@ -235,6 +250,15 @@ function happyRoute(request: HttpRequest<unknown>): Reply {
     return { status: 201, body: { content: { id: 'content-g1' } } };
   }
   if (request.method === 'POST' && path === `/roadmap/courses/${COHORT_ID}/sections/sync`) {
+    return { status: 202, body: syncJob('QUEUED') };
+  }
+  if (
+    request.method === 'GET' &&
+    path === `/roadmap/courses/${COHORT_ID}/sections/sync/${SYNC_JOB_ID}`
+  ) {
+    return ok(syncJob('DONE'));
+  }
+  if (request.method === 'GET' && path === `/roadmap/courses/${COHORT_ID}`) {
     return ok(ROADMAP);
   }
   if (request.method === 'POST' && path === '/engine-challenge/challenges') {
@@ -264,6 +288,7 @@ describe('CourseImportOrchestrator', () => {
   let log: LogEntry[];
 
   beforeEach(() => {
+    vi.useFakeTimers();
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -276,13 +301,20 @@ describe('CourseImportOrchestrator', () => {
     log = [];
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    vi.useRealTimers();
+  });
 
   /** Answers every open request with the route, until none is open; every request is logged. */
-  function serve(route: Route = happyRoute): void {
-    for (let round = 0; round < 200; round++) {
+  function serve(route: Route = happyRoute, advanceTimers = true): void {
+    for (let round = 0; round < 400; round++) {
       const open = http.match(() => true);
-      if (open.length === 0) return;
+      if (open.length === 0) {
+        if (!advanceTimers || !vi.isFakeTimers() || vi.getTimerCount() === 0) return;
+        vi.advanceTimersByTime(1000);
+        continue;
+      }
       for (const testRequest of open) {
         const request = testRequest.request;
         log.push({ line: lineOf(request), body: request.body, headers: request.headers });
@@ -345,6 +377,8 @@ describe('CourseImportOrchestrator', () => {
       'POST /course/course-imports',
       `POST /course/course-cohorts/${COHORT_ID}/contents`,
       `POST /roadmap/courses/${COHORT_ID}/sections/sync [imp-${IMPORT_ID}-roadmap-sync]`,
+      `GET /roadmap/courses/${COHORT_ID}/sections/sync/${SYNC_JOB_ID}`,
+      `GET /roadmap/courses/${COHORT_ID}`,
       `POST /engine-challenge/challenges [imp-${IMPORT_ID}-d1]`,
       `PUT ${stepPath('challenge:d1')}`,
       `POST /theoretical-challenge/items?cohortId=${COHORT_ID} [imp-${IMPORT_ID}-q1]`,
@@ -473,6 +507,8 @@ describe('CourseImportOrchestrator', () => {
       'POST /course/course-imports',
       `POST /course/course-cohorts/${COHORT_ID}/contents`,
       `POST /roadmap/courses/${COHORT_ID}/sections/sync [imp-${IMPORT_ID}-roadmap-sync]`,
+      `GET /roadmap/courses/${COHORT_ID}/sections/sync/${SYNC_JOB_ID}`,
+      `GET /roadmap/courses/${COHORT_ID}`,
       `POST ${PREFIX}/complete`,
     ]);
     const last = lastOf(states);
@@ -865,14 +901,14 @@ describe('CourseImportOrchestrator', () => {
         request.method === 'POST' && pathOf(request).endsWith('/contents')
           ? limited
           : happyRoute(request);
-      serve(route);
+      serve(route, false);
       expect(contentsCalls()).toBe(1);
       for (let retry = 2; retry <= 3; retry++) {
         vi.advanceTimersByTime(waitMs - 1);
-        serve(route);
+        serve(route, false);
         expect(contentsCalls()).toBe(retry - 1);
         vi.advanceTimersByTime(1);
-        serve(route);
+        serve(route, false);
         expect(contentsCalls()).toBe(retry);
       }
       return lastOf(states);
@@ -959,6 +995,8 @@ describe('CourseImportOrchestrator', () => {
     expect(log.map(entry => entry.line)).toEqual([
       `GET ${PREFIX}`,
       `POST /roadmap/courses/${COHORT_ID}/sections/sync [imp-${IMPORT_ID}-roadmap-sync]`,
+      `GET /roadmap/courses/${COHORT_ID}/sections/sync/${SYNC_JOB_ID}`,
+      `GET /roadmap/courses/${COHORT_ID}`,
       `POST ${PREFIX}/complete`,
     ]);
     const last = lastOf(resumed);

@@ -48,7 +48,12 @@ import {
 import { readAttemptItems, saveAttemptItems } from '../../../accounting/data-access/attempt-items';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import type { CourseBalance } from '../../../accounting/data-access/accounting.models';
-import { ChallengeEntryItemsService, EntryItem } from './challenge-entry-items.service';
+import {
+  ChallengeEntryItemsService,
+  EntryItem,
+  EntryRow,
+  entryRowOf,
+} from './challenge-entry-items.service';
 
 /** An attempt waiting for the student to confirm entering with the items it would reserve. */
 export interface EntryConfirmation {
@@ -57,6 +62,10 @@ export interface EntryConfirmation {
   items: EntryItem[] | null;
   /** Equipped items the challenge's rules leave out: they stay equipped and are not spent. */
   blocked: EntryItem[];
+  /** Equipped items in a row the challenge does not use, which would go in from its row. */
+  otherRow?: EntryItem[];
+  /** Row of the backpack the challenge takes items from, where the inventory places new ones. */
+  row?: EntryRow;
   /** Whether the challenge takes some item at all; absent or true when it cannot be told. */
   acceptsItems?: boolean;
   /** Whether the lists follow the Motor item policy exactly; absent or false when approximated. */
@@ -386,6 +395,8 @@ export class ChallengeAttemptService {
             command,
             items: entry?.items ?? null,
             blocked: entry?.blocked ?? [],
+            otherRow: entry?.otherRow ?? [],
+            row: entryRowOf(command.nodeType),
             acceptsItems: entry?.acceptsItems ?? true,
             exact: entry?.exact ?? false,
           });

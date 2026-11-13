@@ -73,6 +73,19 @@ describe('AuctionDetailStudentPageComponent', () => {
       minIncrement: null,
       lot: { templateId: 'boost-xp', itemType: 'BOOST_XP', name: 'Potenciador XP' },
     },
+    {
+      id: 'auc-3',
+      status: 'OPEN',
+      mode: 'BLIND',
+      startsAt: new Date(Date.now() - HOUR).toISOString(),
+      endsAt: new Date(Date.now() + 48 * HOUR).toISOString(),
+      bestBid: null,
+      inFinalPhase: null,
+      baseAmount: 20,
+      minIncrement: null,
+      allowRebidAfterWithdrawal: true,
+      lot: { templateId: 'boost-xp', itemType: 'BOOST_XP', name: 'Potenciador con reoferta' },
+    },
   ];
 
   // Throws on value() while in error, like the real httpResource.
@@ -121,6 +134,7 @@ describe('AuctionDetailStudentPageComponent', () => {
     success: vi.fn((): string => 'id-1'),
     info: vi.fn((): string => 'id-2'),
     error: vi.fn((): string => 'id-3'),
+    warning: vi.fn((): string => 'id-4'),
   };
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
@@ -182,17 +196,23 @@ describe('AuctionDetailStudentPageComponent', () => {
     );
   });
 
-  it('links back to the auctions of the course', async () => {
+  it('links back to the auctions saying so, with no visible title over the lot card', async () => {
     await open('auc-1');
-    const back = host().querySelector<HTMLAnchorElement>('a.back');
+
+    // The back link of the professor market screens: "Volver a …", the lot card names the lot.
+    const back = host().querySelector<HTMLAnchorElement>('app-page app-back-link a');
     expect(back?.getAttribute('href')).toBe('/courses/course-prog4/market/auctions');
     expect(back?.textContent).toContain('marketplace.studentAuctions.detail.back');
+    expect(host().querySelector('app-page')).not.toBeNull();
+    expect(host().querySelector('generic-title.tpi-sr-only')?.textContent).toContain(
+      'Escudo Dorado',
+    );
   });
 
   it('shows the rules, the clock, the ranking and the bid panel of the auction in the URL', async () => {
     await open('auc-1');
 
-    expect(host().querySelector('h2')?.textContent).toContain('Escudo Dorado');
+    expect(host().querySelector('generic-title')?.textContent).toContain('Escudo Dorado');
     expect(host().querySelector('.info-card app-auction-rules')).toBeTruthy();
     expect(host().querySelector('.clock-card app-countdown')).toBeTruthy();
     expect(host().querySelector('.clock-card .span')?.textContent).toContain(
@@ -202,6 +222,18 @@ describe('AuctionDetailStudentPageComponent', () => {
     expect(panel().auction().id).toBe('auc-1');
     expect(panel().myBid()).toBe(45);
     expect(panel().balance()).toBe(200);
+  });
+
+  it('stacks the lot and the ranking in one column and the clock and the bid panel in the other', async () => {
+    await open('auc-1');
+
+    // Each column stacks its own cards, so no card stretches to match the one beside it.
+    const classesOf = (column: string): string[] =>
+      Array.from(host().querySelectorAll(`.detail > .${column} > generic-card`)).map(
+        card => card.className.split(' ').find(c => c.endsWith('-card')) ?? '',
+      );
+    expect(classesOf('main-col')).toEqual(['info-card', 'ranking-card']);
+    expect(classesOf('side-col')).toEqual(['clock-card', 'bid-card']);
   });
 
   it('keeps the balance unknown, not 0, while the wallet loads', async () => {
@@ -574,6 +606,142 @@ describe('AuctionDetailStudentPageComponent', () => {
 
       expect(mockToast.error).not.toHaveBeenCalled();
       expect(host().querySelector('app-error-state')).toBeNull();
+    });
+
+    describe('when the auction allows a re-bid after withdrawing', () => {
+      const withdrawn = (refundPending: boolean): AuctionBidWithdrawalResponse => ({
+        bidId: 1,
+        auctionId: 'auc-3',
+        status: 'WITHDRAWN' as const,
+        amount: 45,
+        refundPending,
+        withdrawnAt: '2026-10-24T12:00:00Z',
+      });
+      const withdrawNow = (): void => {
+        fixture.debugElement
+          .query(By.directive(AuctionBidPanelComponent))
+          .triggerEventHandler('withdraw', undefined);
+        fixture.detectChanges();
+        fixture.debugElement
+          .query(By.directive(GenericConfirmModal))
+          .triggerEventHandler('confirmed', undefined);
+        fixture.detectChanges();
+      };
+      const modalMessage = (): string =>
+        (
+          fixture.debugElement.query(By.directive(GenericConfirmModal))
+            .componentInstance as GenericConfirmModal
+        ).message();
+
+      it('keeps the student out of the excluded state and tells that they can bid again', async () => {
+        vi.spyOn(mockAuctionService, 'withdrawBid').mockReturnValue(of(withdrawn(false)));
+        await open('auc-3');
+
+        withdrawNow();
+
+        expect(panel().isExcluded()).toBe(false);
+        expect(panel().myBid()).toBeUndefined();
+        expect(
+          host().querySelector('app-auction-bid-panel generic-callout')?.textContent,
+        ).not.toContain('marketplace.studentAuctions.bidPanel.excludedNotice');
+        expect(mockToast.success).toHaveBeenCalledWith(
+          'marketplace.studentAuctions.withdrawSuccessTitle',
+          'marketplace.studentAuctions.withdrawSuccessRebidDetail',
+        );
+        expect(mockToast.error).not.toHaveBeenCalled();
+      });
+
+      it('keeps the refund-pending distinction in the toast', async () => {
+        vi.spyOn(mockAuctionService, 'withdrawBid').mockReturnValue(of(withdrawn(true)));
+        await open('auc-3');
+
+        withdrawNow();
+
+        expect(panel().isExcluded()).toBe(false);
+        expect(mockToast.success).toHaveBeenCalledWith(
+          'marketplace.studentAuctions.withdrawSuccessTitle',
+          'marketplace.studentAuctions.withdrawSuccessRebidRefundPendingDetail',
+        );
+      });
+
+      it('lets the student place a new bid right after withdrawing', async () => {
+        vi.spyOn(mockAuctionService, 'withdrawBid').mockReturnValue(of(withdrawn(false)));
+        const placeBid = vi
+          .spyOn(mockAuctionService, 'placeBid')
+          .mockReturnValue(of({ attemptId: 12, status: 'REJECTED' as const }));
+        await open('auc-3');
+        withdrawNow();
+
+        fixture.debugElement
+          .query(By.directive(AuctionBidPanelComponent))
+          .triggerEventHandler('bid', 30);
+
+        expect(placeBid).toHaveBeenCalledTimes(1);
+      });
+
+      it('asks for the withdrawal with the re-bid message, and the final one otherwise', async () => {
+        await open('auc-3');
+        fixture.debugElement
+          .query(By.directive(AuctionBidPanelComponent))
+          .triggerEventHandler('withdraw', undefined);
+        fixture.detectChanges();
+        expect(modalMessage()).toBe('marketplace.studentAuctions.withdrawConfirm.messageRebid');
+
+        await open('auc-1');
+        fixture.debugElement
+          .query(By.directive(AuctionBidPanelComponent))
+          .triggerEventHandler('withdraw', undefined);
+        fixture.detectChanges();
+        expect(modalMessage()).toBe('marketplace.studentAuctions.withdrawConfirm.message');
+      });
+    });
+
+    describe('a bid refused while another operation is in progress (409)', () => {
+      const inProgress = (): HttpErrorResponse =>
+        new HttpErrorResponse({
+          status: 409,
+          error: { status: 409, code: 'MARKET_AUCTION_BID_ATTEMPT_IN_PROGRESS' },
+        });
+
+      it('tells it with its own message instead of the generic bid error', async () => {
+        vi.spyOn(mockAuctionService, 'placeBid').mockReturnValue(throwError(inProgress));
+        await open('auc-1');
+
+        fixture.debugElement
+          .query(By.directive(AuctionBidPanelComponent))
+          .triggerEventHandler('bid', 55);
+        fixture.detectChanges();
+
+        expect(mockToast.error).not.toHaveBeenCalled();
+        expect(mockToast.warning).toHaveBeenCalledTimes(1);
+        expect(mockToast.warning).toHaveBeenCalledWith(
+          'marketplace.studentAuctions.bidInProgressTitle',
+          'marketplace.studentAuctions.bidInProgressDetail',
+        );
+        expect(panel().isExcluded()).toBe(false);
+      });
+
+      it('sends a fresh idempotency key on the retry', async () => {
+        const placeBid = vi
+          .spyOn(mockAuctionService, 'placeBid')
+          .mockReturnValueOnce(throwError(inProgress))
+          .mockReturnValueOnce(of({ attemptId: 13, status: 'REJECTED' as const }));
+        await open('auc-1');
+        const bid = (): void =>
+          fixture.debugElement
+            .query(By.directive(AuctionBidPanelComponent))
+            .triggerEventHandler('bid', 55);
+
+        bid();
+        fixture.detectChanges();
+        bid();
+
+        expect(placeBid).toHaveBeenCalledTimes(2);
+        const keys = placeBid.mock.calls.map(
+          call => ((call as unknown[])[2] as { idempotencyKey: string }).idempotencyKey,
+        );
+        expect(keys[0]).not.toBe(keys[1]);
+      });
     });
 
     it('still renders other 403 on bids/mine as an error', async () => {

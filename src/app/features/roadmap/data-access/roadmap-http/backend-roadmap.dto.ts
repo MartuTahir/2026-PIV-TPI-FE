@@ -164,6 +164,32 @@ export interface BackendRoadmapResponse {
   sections: BackendSectionResponse[];
 }
 
+/** State of the asynchronous unit sync (`roadmap_sync_job`). */
+export type BackendSyncJobStatus = 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED';
+
+/**
+ * Job of the asynchronous sync with Courses (T-37.2). The POST answers 202 with it and the client
+ * polls its state; when `DONE`, the roadmap is read again.
+ */
+export interface BackendSyncJobResponse {
+  id: string;
+  courseCohortId: string;
+  status: BackendSyncJobStatus;
+  requestedAt: string;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+  attempts: number;
+  lastErrorCode?: string | null;
+  lastErrorStatus?: number | null;
+  summary: {
+    created: number;
+    renamed: number;
+    reordered: number;
+    removed: number;
+    remote: number;
+  };
+}
+
 /** Body for `POST /courses/{courseId}/sections` and `PUT /sections/{sectionId}`. */
 export interface BackendSectionRequest {
   name: string;

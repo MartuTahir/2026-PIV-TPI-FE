@@ -1251,7 +1251,12 @@
             </div>
             <div class="group-body single">
               <div class="group-field">
-                <app-allowed-items-picker [offers]="itemOffers()" [(selected)]="itemEffects" />
+                <app-allowed-items-picker
+                  [offers]="itemOffers()"
+                  [availableEffects]="availableItemEffects()"
+                  [selected]="shownItemEffects()"
+                  (selectedChange)="setItemEffects($event)"
+                />
                 @if (isGroupOwn('items')) {
                   <div class="group-reset">
                     <generic-button variant="ghost" size="sm" (click)="resetGroup('items')">
