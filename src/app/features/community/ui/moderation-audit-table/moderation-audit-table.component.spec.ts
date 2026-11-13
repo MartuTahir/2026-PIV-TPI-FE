@@ -1,7 +1,9 @@
 import { type Provider } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { NEVER, Observable, of } from 'rxjs';
+import { GenericPagination } from '@2026-p4-fe/ui';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -287,22 +289,18 @@ describe('ModerationAuditTableComponent', () => {
       fixture.detectChanges();
     }
 
-    function sizeSelect(): HTMLSelectElement {
-      const select = host.querySelector<HTMLSelectElement>('generic-pagination select');
-      if (!select) throw new Error('Page size select not rendered');
-      return select;
+    // The page-size picker is a generic-select since kit 0.19: use the pager's own contract.
+    function pager(): GenericPagination {
+      return fixture.debugElement.query(By.directive(GenericPagination))
+        .componentInstance as GenericPagination;
     }
 
     it('offers the dense page sizes (20, 50, 100 and custom), with the current size selected', () => {
       renderPager(0);
 
-      expect([...sizeSelect().options].map(option => option.value)).toEqual([
-        '20',
-        '50',
-        '100',
-        'custom',
-      ]);
-      expect(sizeSelect().value).toBe('20');
+      expect(pager().pageSizeOptions()).toEqual([20, 50, 100]);
+      expect(pager().allowCustomPageSize()).toBe(true);
+      expect(pager().pageSize()).toBe(20);
     });
 
     it('emits pageSizeChange with the size picked in the select', () => {
@@ -310,8 +308,9 @@ describe('ModerationAuditTableComponent', () => {
       const sizes: number[] = [];
       component.pageSizeChange.subscribe(size => sizes.push(size));
 
-      sizeSelect().value = '50';
-      sizeSelect().dispatchEvent(new Event('change'));
+      fixture.debugElement
+        .query(By.directive(GenericPagination))
+        .triggerEventHandler('pageSizeChange', 50);
 
       expect(sizes).toEqual([50]);
     });

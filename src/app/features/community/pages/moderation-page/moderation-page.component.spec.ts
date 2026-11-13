@@ -5,6 +5,7 @@ import { By, Title } from '@angular/platform-browser';
 import { provideRouter, Router, TitleStrategy } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { NEVER, Observable } from 'rxjs';
+import { GenericPagination } from '@2026-p4-fe/ui';
 
 import { expect, vi } from 'vitest';
 
@@ -656,17 +657,14 @@ describe('ModerationPageComponent', () => {
       .find(button => button.getAttribute('aria-label') === 'Página siguiente')
       ?.click();
     fixture.detectChanges();
-    const select = host.querySelector<HTMLSelectElement>('generic-pagination select');
+    const pagerDebug = fixture.debugElement.query(By.directive(GenericPagination));
+    const pager = pagerDebug.componentInstance as GenericPagination;
 
-    expect([...(select?.options ?? [])].map(option => option.value)).toEqual([
-      '20',
-      '50',
-      '100',
-      'custom',
-    ]);
-    expect(select?.value).toBe('20');
-    select!.value = '50';
-    select!.dispatchEvent(new Event('change'));
+    // The page-size picker is a generic-select since kit 0.19: use the pager's own contract.
+    expect(pager.pageSizeOptions()).toEqual([20, 50, 100]);
+    expect(pager.allowCustomPageSize()).toBe(true);
+    expect(pager.pageSize()).toBe(20);
+    pagerDebug.triggerEventHandler('pageSizeChange', 50);
     fixture.detectChanges();
 
     expect(pageQuery()?.page).toBe(0);

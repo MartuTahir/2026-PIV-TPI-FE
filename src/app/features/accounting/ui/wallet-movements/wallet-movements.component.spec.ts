@@ -421,7 +421,8 @@ describe('WalletMovementsComponent', () => {
 
       expect(pagerHost.textContent).toContain('Mostrando');
       expect(pagerHost.textContent).toContain('25');
-      expect(pagerHost.querySelector('select')).not.toBeNull();
+      // The page-size picker is a generic-select since kit 0.19, not a native <select>.
+      expect(pagerHost.querySelector('generic-select')).not.toBeNull();
     });
 
     it('pages with the size the student picked', () => {
