@@ -129,8 +129,15 @@ export class ChallengeAudiencePickerComponent implements OnInit {
       const found = this.students().find(participant => participant.userId === id);
       return {
         id,
+        // Until the roster is read, a saved student is not known yet: do not claim they left the cohort.
         // A saved student who left the cohort is not in the roster: say so, and let the picker remove them.
-        label: found ? studentLabel(found) : this.i18n.t('challengeAudience.unknownStudent'),
+        label: found
+          ? studentLabel(found)
+          : this.i18n.t(
+              this.roster.loading()
+                ? 'challengeAudience.loadingStudent'
+                : 'challengeAudience.unknownStudent',
+            ),
       };
     }),
   );

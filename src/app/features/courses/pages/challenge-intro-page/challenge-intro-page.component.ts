@@ -159,8 +159,6 @@ export class ChallengeIntroPageComponent {
   readonly cohortId = computed(() => this.facade.cohort()?.id);
   readonly intro = inject(ChallengeIntroService).intro(this.cohortId, this.challengeId);
   private readonly audience = inject(ChallengeAudienceService);
-  /** A refusal left by an earlier visit would disable the start button of this one. */
-  private readonly forgetRefusal = this.attempts.clearNotAvailable();
   /** Read for theoretical challenges only: the audience of the Motor applies to them. A failed read blocks nothing. */
   readonly eligibility = this.audience.getEligibility(() =>
     this.data()?.type === 'THEORETICAL' ? this.challengeId() : undefined,
@@ -594,6 +592,11 @@ export class ChallengeIntroPageComponent {
     }
     return facts;
   });
+
+  constructor() {
+    // A refusal left by an earlier visit would disable the start button of this one.
+    this.attempts.clearNotAvailable();
+  }
 
   /** Opens (or resumes) the attempt with the same command the roadmap node used to send. */
   start(): void {
