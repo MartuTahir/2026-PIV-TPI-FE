@@ -15200,6 +15200,7 @@
         "CODE_AGENT": {
           "name": "Code agent",
           "description": "Assists the student in practical challenges (Assisted and Agent levels), with its own budget. Without an assigned model, the code agent is disabled.",
+          "disabled": "The code agent is disabled even though it has a model. Saving changes the models but keeps it disabled.",
           "unassigned": "No model assigned: the code agent is disabled"
         },
         "OPEN_ANSWER_GRADER": {

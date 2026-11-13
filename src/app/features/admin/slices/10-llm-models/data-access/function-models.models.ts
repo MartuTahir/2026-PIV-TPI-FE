@@ -306,6 +306,7 @@ export interface BackupEntry {
 
 /** `GET /llm/model-assignments/tutor/candidates`. */
 export interface TutorChain {
+  readonly enabled?: boolean;
   readonly principalModelDeploymentId: string;
   readonly backups: readonly BackupEntry[];
 }

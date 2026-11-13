@@ -586,6 +586,41 @@ describe('LlmFunctionsPanelComponent', () => {
       expect(resources['code_agent'].reload).toHaveBeenCalled();
     });
 
+    it('shows a disabled chain and its models without changing enabled on save', () => {
+      const host = render();
+      resources['code_agent'].value.set({
+        enabled: false,
+        principalModelDeploymentId: 'd1',
+        backups: [{ modelDeploymentId: 'd3', priority: 1 }],
+      });
+      fixture.detectChanges();
+      const card = host.querySelector('#function-CODE_AGENT')?.closest('app-llm-function-card');
+      expect(card?.textContent).toContain('llama-3.3-70b-versatile');
+      expect(card?.textContent).toContain('1 respaldo');
+      expect(card?.textContent).toContain(
+        'Guardar cambia los modelos, pero lo mantiene deshabilitado',
+      );
+      panel.save('CODE_AGENT', {
+        principal: 'p1|llama-3.3-70b-versatile',
+        backups: ['p2|claude-haiku-5-5'],
+      });
+      expect(models['saveChain']).toHaveBeenCalledWith(
+        'CODE_AGENT',
+        'd1',
+        ['d3'],
+        expect.any(String),
+      );
+      resources['code_agent'].value.set({
+        enabled: true,
+        principalModelDeploymentId: 'd1',
+        backups: [],
+      });
+      fixture.detectChanges();
+      expect(card?.textContent).not.toContain(
+        'Guardar cambia los modelos, pero lo mantiene deshabilitado',
+      );
+    });
+
     it('withAChain_showsThePrincipalAndTheBackups', () => {
       render();
 

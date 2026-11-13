@@ -88,6 +88,12 @@
             [fullProviders]="fullProviders()"
             [saved]="savedDrafts()[fn.key]"
             [busy]="busy()[fn.key] ?? false"
+            [chainDisabled]="
+              fn.key === 'CODE_AGENT' &&
+              isGlobal() &&
+              !codeAgent.error() &&
+              codeAgent.value()?.enabled === false
+            "
             [loading]="fn.key === 'CODE_AGENT' && !isCourse() && codeAgent.isLoading()"
             [tests]="tests()"
             [overrides]="overridesOf(fn.key)"
