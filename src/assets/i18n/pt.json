@@ -26026,30 +26026,6 @@
         "openRubric": "Ir para a rubrica do desafio",
         "keepEditing": "Continuar editando",
         "recheck": "Verificar novamente"
-      },
-      "modeLabel": "Como a IA ajuda? (obrigatório)",
-      "levelLabel": "Até onde vai o agente? (obrigatório)",
-      "modeRequired": "Escolha como a IA ajuda para salvar o nó.",
-      "levelRequired": "Escolha o nível do agente para salvar o nó.",
-      "mode": {
-        "TUTOR": {
-          "label": "Tutor",
-          "description": "Guia o aluno com perguntas e dicas, sem entregar o código resolvido."
-        },
-        "AGENT": {
-          "label": "Agente",
-          "description": "Um assistente de programação dentro do IDE, no nível que você escolher."
-        }
-      },
-      "level": {
-        "ASSISTED": {
-          "label": "Assistido",
-          "description": "Responde dúvidas e pode mostrar código, mas não altera os arquivos."
-        },
-        "AGENTIC": {
-          "label": "Agêntico",
-          "description": "Também edita os arquivos do aluno por conta própria durante a tentativa."
-        }
       }
     },
     "prerequisites": {

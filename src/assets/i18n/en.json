@@ -26017,30 +26017,6 @@
       "windowUntil": "Until {{ until }}"
     },
     "ai": {
-      "modeLabel": "How does the AI help? (required)",
-      "levelLabel": "How far does the agent go? (required)",
-      "modeRequired": "Choose how the AI helps to save the node.",
-      "levelRequired": "Choose the agent level to save the node.",
-      "mode": {
-        "TUTOR": {
-          "label": "Tutor",
-          "description": "Guides the student with questions and hints, without handing over solved code."
-        },
-        "AGENT": {
-          "label": "Agent",
-          "description": "A coding assistant inside the IDE, at the level you choose."
-        }
-      },
-      "level": {
-        "ASSISTED": {
-          "label": "Assisted",
-          "description": "Answers questions and can show code, but does not change the files."
-        },
-        "AGENTIC": {
-          "label": "Agentic",
-          "description": "Also edits the student's files on its own during the attempt."
-        }
-      },
       "rolesLabel": "Assistants this node may use",
       "roles": {
         "TUTOR": {

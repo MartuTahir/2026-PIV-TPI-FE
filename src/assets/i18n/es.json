@@ -26017,30 +26017,6 @@
       "windowUntil": "Hasta {{ until }}"
     },
     "ai": {
-      "modeLabel": "¿Cómo ayuda la IA? (obligatorio)",
-      "levelLabel": "¿Hasta dónde llega el agente? (obligatorio)",
-      "modeRequired": "Elegí cómo ayuda la IA para poder guardar el nodo.",
-      "levelRequired": "Elegí el nivel del agente para poder guardar el nodo.",
-      "mode": {
-        "TUTOR": {
-          "label": "Tutor",
-          "description": "Guía al alumno con preguntas y pistas, sin darle el código resuelto."
-        },
-        "AGENT": {
-          "label": "Agente",
-          "description": "Un asistente de programación dentro del IDE, con el nivel que elijas."
-        }
-      },
-      "level": {
-        "ASSISTED": {
-          "label": "Asistido",
-          "description": "Responde consultas y puede mostrar código, pero no modifica los archivos."
-        },
-        "AGENTIC": {
-          "label": "Agéntico",
-          "description": "Además edita los archivos del alumno por su cuenta dentro del intento."
-        }
-      },
       "rolesLabel": "Asistentes que puede usar el nodo",
       "roles": {
         "TUTOR": {
