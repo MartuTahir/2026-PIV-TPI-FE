@@ -580,10 +580,9 @@
       "LLM_FUNCTION_POLICY_INVALID": "The configuration of this function is not valid. Check the data and try again.",
       "LLM_FUNCTION_POLICY_DEPENDENTS_UNACKNOWLEDGED": "Other functions depend on this one. Confirm you know it to save the change.",
       "LLM_DEPLOYMENT_FOREIGN_SCOPE": "That key or model belongs to another organization and cannot be used here.",
-      "LLM_FUNCTION_POLICY_FALLBACK_WITHOUT_MODEL": "This course has no model of its own and the organization has no model to back up this function. Choose another mode or configure a model.",
-      "LLM_FUNCTION_POLICY_MODE_UNSUPPORTED": "This function does not support Teacher key only mode. Choose another mode.",
-      "LLM_COURSE_COHORT_NOT_FOUND": "We could not find this course or it is unavailable to your organization. Refresh the list and try again.",
-      "CONFLICT": "Someone else changed this exception. Refresh the list and try again."
+      "LLM_FUNCTION_POLICY_FALLBACK_WITHOUT_MODEL": "No model is enabled to back up this function. Assign one before enabling fallback.",
+      "LLM_FUNCTION_POLICY_MODE_UNSUPPORTED": "This function does not support the teacher key. Choose The organization or Off.",
+      "LLM_COURSE_COHORT_NOT_FOUND": "We could not find that course or it does not belong to your organization."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -15206,7 +15205,11 @@
           "title": "Course exceptions",
           "empty": "There are no course exceptions yet.",
           "loadError": "Course exceptions could not be loaded.",
-          "count": "{{ count }} courses with a different mode",
+          "countOne": "1 course with a different mode",
+          "countMany": "{{ count }} courses with a different mode",
+          "errors": {
+            "conflict": "Someone else changed this exception. Refresh the list and try again."
+          },
           "course": "Course",
           "add": "Add exception",
           "save": "Save exception",

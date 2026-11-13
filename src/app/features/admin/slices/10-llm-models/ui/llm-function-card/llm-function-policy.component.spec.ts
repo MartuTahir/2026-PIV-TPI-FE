@@ -133,6 +133,21 @@ describe('LlmFunctionPolicyComponent', () => {
     expect(models.savePolicy).not.toHaveBeenCalled();
   });
 
+  it('showsTheCourseExceptionConflictTextForA409', () => {
+    models.saveCoursePolicy.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 409 })),
+    );
+    const host = render('TUTOR', null);
+    fixture.componentRef.setInput('courseId', 'course-1');
+    fixture.detectChanges();
+    cmp.reason.set('Actualizar excepción');
+
+    cmp.save();
+    fixture.detectChanges();
+
+    expect(text(host)).toContain('Otra persona cambió esta excepción');
+  });
+
   it('theFallbackSubsectionAppearsOnlyInTeacherMode', () => {
     const host = render('TUTOR');
     expect(text(host)).not.toContain('Si la key del docente falla');

@@ -580,10 +580,9 @@
       "LLM_FUNCTION_POLICY_INVALID": "La configuración de esta función no es válida. Revisá los datos e intentá de nuevo.",
       "LLM_FUNCTION_POLICY_DEPENDENTS_UNACKNOWLEDGED": "Esta función tiene otras que dependen de ella. Confirmá que lo sabés para guardar el cambio.",
       "LLM_DEPLOYMENT_FOREIGN_SCOPE": "Esa key o ese modelo pertenece a otra organización y no se puede usar acá.",
-      "LLM_FUNCTION_POLICY_FALLBACK_WITHOUT_MODEL": "El curso no tiene un modelo propio ni la organización tiene uno para respaldar esta función. Elegí otro modo o configurá un modelo.",
-      "LLM_FUNCTION_POLICY_MODE_UNSUPPORTED": "Esta función no admite el modo «Solo con key del docente». Elegí otro modo.",
-      "LLM_COURSE_COHORT_NOT_FOUND": "No encontramos ese curso o no está disponible para tu organización. Actualizá la lista y volvé a intentar.",
-      "CONFLICT": "Otra persona cambió esta excepción. Actualizá la lista y volvé a intentar."
+      "LLM_FUNCTION_POLICY_FALLBACK_WITHOUT_MODEL": "No hay un modelo habilitado para respaldar esta función. Asigná uno antes de activar el respaldo.",
+      "LLM_FUNCTION_POLICY_MODE_UNSUPPORTED": "Esta función no admite la key del docente. Elegí La organización o Apagada.",
+      "LLM_COURSE_COHORT_NOT_FOUND": "No encontramos ese curso o no pertenece a tu organización."
     },
     "byStatus": {
       "400": "No pudimos procesar lo que enviaste. Revisá los datos e intentá de nuevo.",
@@ -15206,7 +15205,11 @@
           "title": "Excepciones por curso",
           "empty": "Todavía no hay excepciones por curso.",
           "loadError": "No se pudieron cargar las excepciones por curso.",
-          "count": "{{ count }} cursos con otro modo",
+          "countOne": "1 curso con otro modo",
+          "countMany": "{{ count }} cursos con otro modo",
+          "errors": {
+            "conflict": "Otra persona cambió esta excepción. Actualizá la lista y volvé a intentar."
+          },
           "course": "Curso",
           "add": "Agregar excepción",
           "save": "Guardar excepción",

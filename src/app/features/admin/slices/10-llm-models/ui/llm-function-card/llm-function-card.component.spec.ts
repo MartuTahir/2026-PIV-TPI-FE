@@ -150,6 +150,19 @@ describe('LlmFunctionCardComponent', () => {
       version: 1,
       updatedAt: '2026-11-13T12:00:00Z',
       isDefault: false,
+      courseExceptions: 1,
+    });
+    fixture.detectChanges();
+    expect(text(host)).toContain('1 curso con otro modo');
+
+    fixture.componentRef.setInput('policy', {
+      function: 'TUTOR',
+      mode: 'ORGANIZATION',
+      fallbackToOrganization: true,
+      aiHoldHours: 72,
+      version: 1,
+      updatedAt: '2026-11-13T12:00:00Z',
+      isDefault: false,
       courseExceptions: 0,
     });
     fixture.detectChanges();

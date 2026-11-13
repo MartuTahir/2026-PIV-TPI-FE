@@ -36,7 +36,11 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
-import { errorCodeMessage, userErrorMessage } from '../../../../../../core/http/user-error-message';
+import {
+  errorCodeMessage,
+  errorStatus,
+  userErrorMessage,
+} from '../../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import {
@@ -527,6 +531,9 @@ export class LlmFunctionPolicyComponent {
   }
 
   private failureText(error: unknown): string {
+    if (this.courseId() && errorStatus(error) === 409) {
+      return this.i18n.t('admin.llm.policy.courseExceptions.errors.conflict');
+    }
     return (
       errorCodeMessage(error, this.i18n) ??
       userErrorMessage(error, this.i18n, this.i18n.t('admin.llm.policy.saveError'))

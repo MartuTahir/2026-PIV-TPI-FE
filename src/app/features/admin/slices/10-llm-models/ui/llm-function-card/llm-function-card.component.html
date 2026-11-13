@@ -143,8 +143,10 @@
         @if ((policy()?.courseExceptions ?? 0) > 0) {
           <p class="course-exception-count">
             {{
-              'admin.llm.policy.courseExceptions.count'
-                | t: { count: policy()?.courseExceptions ?? 0 }
+              ((policy()?.courseExceptions ?? 0) === 1
+                ? 'admin.llm.policy.courseExceptions.countOne'
+                : 'admin.llm.policy.courseExceptions.countMany'
+              ) | t: { count: policy()?.courseExceptions ?? 0 }
             }}
           </p>
         }
