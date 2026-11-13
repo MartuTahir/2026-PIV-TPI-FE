@@ -76,6 +76,41 @@ export interface CorrectionSuggestion {
   readonly criteriaScores?: readonly CriterionScore[] | null;
 }
 
+/** Where the last new AI analysis the professor asked for stands. */
+export type ReanalysisStatus = 'REQUESTED' | 'COMPLETED' | 'FAILED';
+
+/** Why a new AI analysis cannot be asked for now; only `LIMIT_REACHED` is shown as text. */
+export type ReanalysisUnavailableReason =
+  | 'GRADED'
+  | 'DEADLINE_PASSED'
+  | 'HANDED_TO_AI'
+  | 'NO_SUGGESTION'
+  | 'NO_AI_CORRECTION'
+  | 'NO_AI_RESULT'
+  | 'IN_PROGRESS'
+  | 'LIMIT_REACHED';
+
+/**
+ * The new AI analyses of one answer's suggestion. While one runs the previous suggestion stays;
+ * only a successful one replaces it.
+ */
+export interface Reanalysis {
+  /** Null when none was ever asked for. */
+  readonly status: ReanalysisStatus | null;
+  /** How many count against the limit. It can go down: one the AI did not apply gives its place back. */
+  readonly count: number;
+  readonly max: number;
+  /** Whether one can be asked for now: the only thing that shows the action. */
+  readonly available: boolean;
+  readonly unavailableReason: ReanalysisUnavailableReason | (string & {}) | null;
+}
+
+/** The body of `POST /corrections/{id}/reanalyze`. Without a context the AI gets none. */
+export interface ReanalyzeRequest {
+  /** What the AI should keep in mind, up to 1,000 characters. Never reaches the student. */
+  readonly teacherContext?: string;
+}
+
 /** Datos de una respuesta anónima, compartidos por corrección y rectificación. */
 export interface CorrectionAnswer {
   readonly correctionId: string;
@@ -123,6 +158,8 @@ export interface PendingCorrection extends CorrectionAnswer {
    * none of it, and the service does not say which answers share one (HU56).
    */
   readonly suggestionSettleable?: boolean;
+  /** The new AI analyses of its suggestion; absent from a service that does not offer them. */
+  readonly reanalysis?: Reanalysis | null;
 }
 
 /** How many answers wait for a grade in one content (HU36 extra). */

@@ -13,6 +13,8 @@ import {
   CorrectionHistoryEntry,
   PendingByContent,
   PendingCorrection,
+  Reanalysis,
+  ReanalyzeRequest,
   SettleCorrectionRequest,
   SettledCorrection,
 } from './manual-correction.models';
@@ -47,6 +49,20 @@ export const settleCorrectionEndpoint = (correctionId: string): string =>
  */
 export const acceptSuggestionEndpoint = (correctionId: string): string =>
   `${CORRECTIONS_PATH}/${correctionId}/accept-suggestion`;
+
+/**
+ * Builds the endpoint that asks the AI for a new analysis of an answer's suggestion.
+ * @param correctionId the answer, as the queue returned it
+ * @returns the `POST /corrections/{id}/reanalyze` endpoint
+ */
+export const reanalyzeEndpoint = (correctionId: string): string =>
+  `${CORRECTIONS_PATH}/${correctionId}/reanalyze`;
+
+/**
+ * The longest context for the AI the screen accepts: the limit of its field. The backend rejects a
+ * longer one; this service only trims it.
+ */
+export const MAX_REANALYSIS_CONTEXT_LENGTH = 1000;
 
 /**
  * The feedback as it travels: trimmed, and left out when blank.
@@ -211,6 +227,23 @@ export class ManualCorrectionService {
     return this.httpService.post<SettledCorrection, AcceptSuggestionRequest>(
       acceptSuggestionEndpoint(correctionId),
       feedbackOf(teacherFeedback),
+      { context: skipErrorToast() },
+    );
+  }
+
+  /**
+   * Asks the AI for a new analysis of an answer's suggestion. The service only registers it (202)
+   * and a sweep runs it, so the queue says when it ends. Like {@link settle}, the page shows its
+   * own error, so the global toast stays quiet.
+   * @param correctionId the answer
+   * @param teacherContext what the AI should keep in mind; trimmed, and left out when blank
+   * @returns the new analysis, already `REQUESTED`
+   */
+  reanalyze(correctionId: string, teacherContext?: string | null): Observable<Reanalysis> {
+    const context = teacherContext?.trim();
+    return this.httpService.post<Reanalysis, ReanalyzeRequest>(
+      reanalyzeEndpoint(correctionId),
+      context ? { teacherContext: context } : {},
       { context: skipErrorToast() },
     );
   }

@@ -506,6 +506,9 @@
       "COURSE_BASE_HAS_COHORTS": "Esta materia tiene cursos, incluso archivados, y no se puede dar de baja. Solo se puede dar de baja una materia sin cursos.",
       "THEORY_CORRECTION_DEADLINE_PASSED": "Venció el plazo de corrección. Esta respuesta ya no admite cambios de nota.",
       "THEORY_CORRECTION_BULK_TOO_LARGE": "El pedido supera el máximo de {{ max }} respuestas por lote.",
+      "THEORY_REANALYSIS_NOT_AVAILABLE": "Esta respuesta ya no admite un nuevo análisis de la IA. Actualizamos su estado.",
+      "THEORY_REANALYSIS_IN_PROGRESS": "Ya hay un nuevo análisis en curso para esta respuesta. Esperá a que termine.",
+      "THEORY_REANALYSIS_LIMIT_REACHED": "Ya se pidieron los {{ max }} nuevos análisis permitidos para esta respuesta.",
       "THEORY_INTEGRITY_FLAG_RESOLVED": "Esta alerta ya fue descartada o confirmada y no admite esta acción.",
       "THEORY_ATTEMPT_ANSWER_LOCKED": "Esta respuesta está bloqueada y no admite cambios.",
       "THEORY_ATTEMPT_SEQUENTIAL_ONLY": "Este intento requiere avanzar en el orden de las preguntas.",
@@ -24974,6 +24977,7 @@
       "weightMany": "Los pesos de las opciones {{ positions }} tienen que ser números entre -100 y 100 %, con hasta 5 decimales.",
       "weightSum": "Las opciones correctas suman {{ sum }} % y tienen que sumar 100 %.",
       "criteriaSum": "Los pesos de los criterios suman {{ sum }} y tienen que sumar 100. Corregilos para guardar la pregunta.",
+      "criteriaHidden": "Los criterios de la corrección con IA tienen errores. Activá «Corregir con IA» para revisarlos antes de guardar la pregunta.",
       "criteriaIncomplete": "Al criterio {{ n }} le falta el nombre o lo que se espera.",
       "criteriaWeight": "El peso del criterio {{ n }} tiene que ser mayor que 0 y como máximo 100, con hasta dos decimales."
     },
@@ -25455,6 +25459,29 @@
       "review": "La IA no pudo decidir: revisala vos.",
       "suspectTitle": "Respuesta sospechosa",
       "suspectBody": "Parece traer instrucciones dirigidas a una IA. Leela con atención antes de corregirla."
+    },
+    "reanalysis": {
+      "request": "Pedir nuevo análisis",
+      "contextLabel": "Contexto para la IA (opcional)",
+      "contextHint": "Opcional: contale a la IA qué tener en cuenta. El alumno no lo ve.",
+      "contextPlaceholder": "Por ejemplo: el enunciado pedía solo dos ejemplos.",
+      "contextCount": "{used} de {max} caracteres",
+      "submit": "Re-analizar",
+      "sending": "Enviando…",
+      "cancel": "Cancelar",
+      "requestedTitle": "Re-analizando con IA…",
+      "stalled": "Está tardando más de lo esperado. Podés corregirla a mano o actualizar el estado más tarde.",
+      "refresh": "Actualizar estado",
+      "requestedBody": "Mostramos la sugerencia anterior hasta que llegue la nueva. Mientras tanto no se puede aceptar.",
+      "failed": "No se pudo hacer el nuevo análisis. Se mantiene la sugerencia anterior.",
+      "completed": "Sugerencia re-analizada ({{ count }}/{{ max }})",
+      "limitReached": "Ya se usaron los {{ max }} nuevos análisis de esta respuesta.",
+      "sent": "Pedimos un nuevo análisis a la IA. La sugerencia se actualiza sola cuando llegue.",
+      "errors": {
+        "conflict": "Esta respuesta ya no admite un nuevo análisis: puede que ya tenga nota. Actualizamos su estado.",
+        "tooLong": "El contexto puede tener hasta {{ max }} caracteres. Acortalo y volvé a enviarlo.",
+        "failed": "No se pudo pedir el nuevo análisis. Lo escrito se conserva; volvé a intentarlo en un momento."
+      }
     },
     "handoff": {
       "badge": "En manos de la IA",
