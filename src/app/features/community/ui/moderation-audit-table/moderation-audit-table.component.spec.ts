@@ -298,21 +298,25 @@ describe('ModerationAuditTableComponent', () => {
     it('offers the dense page sizes (20, 50, 100 and custom), with the current size selected', () => {
       renderPager(0);
 
-      expect(pager().pageSizeOptions()).toEqual([20, 50, 100]);
-      expect(pager().allowCustomPageSize()).toBe(true);
+      expect(
+        pager()
+          .sizeOptions()
+          .map(option => option.value),
+      ).toEqual(['20', '50', '100', 'custom']);
       expect(pager().pageSize()).toBe(20);
     });
 
     it('emits pageSizeChange with the size picked in the select', () => {
       renderPager(1);
       const sizes: number[] = [];
+      const pages: number[] = [];
       component.pageSizeChange.subscribe(size => sizes.push(size));
+      component.pageChange.subscribe(page => pages.push(page));
 
-      fixture.debugElement
-        .query(By.directive(GenericPagination))
-        .triggerEventHandler('pageSizeChange', 50);
+      pager().pickPageSize('50');
 
       expect(sizes).toEqual([50]);
+      expect(pages).toEqual([0]);
     });
 
     it('still emits pageChange when the moderator moves to another page', () => {

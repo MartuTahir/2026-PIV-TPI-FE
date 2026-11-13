@@ -135,7 +135,7 @@ describe('IngestionFailuresPanelComponent', () => {
     const pager = fixture.debugElement.query(By.directive(GenericPagination))
       .componentInstance as GenericPagination;
     expect(pager.pageSizeLabel()).toBe('Filas por página');
-    expect(pager.pageSizeOptions()).toEqual([20, 50, 100]);
+    expect(pager.sizeOptions().map(option => option.value)).toEqual(['20', '50', '100', 'custom']);
   });
 
   it('headerArrow_sortsTheWholeListOnTheBackendAndStartsOver', async () => {

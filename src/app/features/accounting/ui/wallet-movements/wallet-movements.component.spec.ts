@@ -427,9 +427,10 @@ describe('WalletMovementsComponent', () => {
 
     it('pages with the size the student picked', () => {
       show(many(25));
-      fixture.debugElement
-        .query(By.directive(GenericPagination))
-        .triggerEventHandler('pageSizeChange', 10);
+      (
+        fixture.debugElement.query(By.directive(GenericPagination))
+          .componentInstance as GenericPagination
+      ).pickPageSize('10');
       fixture.detectChanges();
 
       expect(rows()).toBe(10);

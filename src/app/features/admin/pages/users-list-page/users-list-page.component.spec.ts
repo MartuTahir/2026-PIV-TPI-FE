@@ -351,9 +351,8 @@ describe('UsersListPageComponent', () => {
       fixture.debugElement.query(By.directive(GenericPagination))
         .componentInstance as GenericPagination;
     const pick = async (size: string): Promise<void> => {
-      fixture.debugElement
-        .query(By.directive(GenericPagination))
-        .triggerEventHandler('pageSizeChange', Number(size));
+      // The real pager sequence: the picked option goes through pickPageSize.
+      pager().pickPageSize(size);
       await fixture.whenStable();
       fixture.detectChanges();
     };
@@ -362,7 +361,11 @@ describe('UsersListPageComponent', () => {
 
     it('offers 10, 20 and 50 rows with 10 selected', async () => {
       await load(buildUsers(25));
-      expect(pager().pageSizeOptions()).toEqual([10, 20, 50]);
+      expect(
+        pager()
+          .sizeOptions()
+          .map(option => option.value),
+      ).toEqual(['10', '20', '50', 'custom']);
       expect(pager().pageSize()).toBe(10);
     });
 

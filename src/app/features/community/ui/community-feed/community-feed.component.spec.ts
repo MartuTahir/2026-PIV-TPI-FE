@@ -374,10 +374,15 @@ describe('CommunityFeedComponent', () => {
       expect(pagination.page()).toBe(1);
       expect(pagination.pageSize()).toBe(10);
       expect(pagination.pageSizeOptions()).toEqual(PAGE_SIZE_OPTIONS.list);
+      expect(pagination.sizeOptions().map(option => option.value)).toEqual([
+        '10',
+        '20',
+        '50',
+        'custom',
+      ]);
       expect(pagination.navLabel()).toBe('common.pagination.nav');
       // The picker is a generic-select since kit 0.19, so assert on the pager's own contract.
       expect(pagination.pageSizeLabel()).toBe('common.pagination.pageSize');
-      expect(pagination.allowCustomPageSize()).toBe(true);
     });
 
     it('emits the size picked in the selector, back on the first page', () => {
@@ -385,10 +390,8 @@ describe('CommunityFeedComponent', () => {
       const pages = emitted<number>(next => feed.pageChange.subscribe(next));
       const sizes = emitted<number>(next => feed.pageSizeChange.subscribe(next));
 
-      // The kit pager goes back to page 0 and emits the new size when a size is picked.
-      const pagination = kit(GenericPagination);
-      pagination.page.set(0);
-      pagination.pageSize.set(20);
+      // The real pager sequence: picking a size goes through pickPageSize, which resets the page.
+      kit(GenericPagination).pickPageSize('20');
 
       expect(pages).toEqual([0]);
       expect(sizes).toEqual([20]);

@@ -103,7 +103,7 @@ describe('AlertThresholdTableComponent', () => {
     expect(table).not.toBeNull();
     const pager = fixture.debugElement.query(By.directive(GenericPagination))
       .componentInstance as GenericPagination;
-    expect(pager.pageSizeOptions()).toEqual([10, 20, 50]);
+    expect(pager.sizeOptions().map(option => option.value)).toEqual(['10', '20', '50', 'custom']);
 
     // Summary announcement uses translated noun
     const summary = root.querySelector('.tpi-pager-summary');

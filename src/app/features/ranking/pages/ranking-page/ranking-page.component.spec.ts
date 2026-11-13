@@ -110,7 +110,7 @@ function pagerOf(fixture: ComponentFixture<RankingPageComponent>): {
   const debug = fixture.debugElement.query(By.directive(GenericPagination));
   return {
     pager: debug.componentInstance as GenericPagination,
-    pick: size => debug.triggerEventHandler('pageSizeChange', size),
+    pick: size => (debug.componentInstance as GenericPagination).pickPageSize(String(size)),
   };
 }
 beforeEach(() => (signedInRole = null));
@@ -712,7 +712,11 @@ describe('RankingPageComponent', () => {
 
       expect(pager).not.toBeNull();
       expect(pager?.querySelector('generic-select')).not.toBeNull();
-      expect(pagerOf(studentFixture).pager.pageSizeOptions()).toEqual([20, 50, 100]);
+      expect(
+        pagerOf(studentFixture)
+          .pager.sizeOptions()
+          .map(option => option.value),
+      ).toEqual(['20', '50', '100', 'custom']);
       expect(pagerOf(studentFixture).pager.pageSize()).toBe(20);
     });
 
@@ -2247,7 +2251,11 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
     expect(rows()).toHaveLength(20);
     expect(cellText(rows()[0].querySelector('td'))).toBe('1');
     expect(el.querySelector('generic-table.staff-table generic-pagination')).toBeNull();
-    expect(pagerOf(fixture).pager.pageSizeOptions()).toEqual([20, 50, 100]);
+    expect(
+      pagerOf(fixture)
+        .pager.sizeOptions()
+        .map(option => option.value),
+    ).toEqual(['20', '50', '100', 'custom']);
 
     internals(fixture.componentInstance).page.set(1);
     fixture.detectChanges();
