@@ -14315,8 +14315,7 @@
           "title": "Latest changes",
           "link": "View audit",
           "empty": "No changes recorded yet.",
-          "parameterChanged": "Parameter {{ key }} updated",
-          "parameterConfirmed": "Parameter {{ key }} confirmed"
+          "parameterChanged": "Parameter {{ key }} updated"
         },
         "riskChart": {
           "title": "Students’ academic risk",

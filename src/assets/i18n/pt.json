@@ -14315,8 +14315,7 @@
           "title": "Últimas alterações",
           "link": "Ver auditoria",
           "empty": "Ainda não há alterações registradas.",
-          "parameterChanged": "Atualização do parâmetro {{ key }}",
-          "parameterConfirmed": "Parâmetro {{ key }} confirmado"
+          "parameterChanged": "Atualização do parâmetro {{ key }}"
         },
         "riskChart": {
           "title": "Risco acadêmico dos alunos",
