@@ -15,7 +15,12 @@ import { ArcadeSpaceFrameComponent } from './arcade-space-frame.component';
 import { ArcadeMeadowFrameComponent } from './arcade-meadow-frame.component';
 import { ArcadePirateFrameComponent } from './arcade-pirate-frame.component';
 import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
-import { AttemptItemsView, lifeOutcomeWithItems } from '../../data-access/attempt-summary';
+import {
+  AttemptItemsView,
+  itemsPendingNoteKey,
+  itemsWaitExpired,
+  lifeOutcomeWithItems,
+} from '../../data-access/attempt-summary';
 import { itemRowsOf } from '../../data-access/item-rows';
 
 /** How long the amount of coins takes to count up from 0 to the prize. */
@@ -78,6 +83,14 @@ export class ArcadeFinishSignComponent {
     const kind = this.reward()?.kind;
     return kind === 'correcting' || kind === 'settling';
   });
+
+  /** The wait for the items ran out: the note stops saying they are being confirmed. */
+  private readonly waitExpired = itemsWaitExpired(this.calculating);
+
+  /** The note under the items: "still confirming" only while the attempt has no final result. */
+  protected readonly pendingNote = computed(() =>
+    itemsPendingNoteKey(this.items()?.pending === true, this.calculating(), this.waitExpired()),
+  );
 
   /** The coins won; 0 unless the attempt passed, so a failed or unknown verdict shows none. */
   protected readonly coinsWon = computed(() => {

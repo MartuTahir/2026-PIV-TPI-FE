@@ -76,12 +76,7 @@
         <span class="items-status">{{ 'attemptResult.reward.items.unavailable' | t }}</span>
       } @else if (itemRows().length === 0) {
         <span class="items-status">
-          {{
-            (items()?.pending
-              ? 'attemptResult.reward.items.pending'
-              : 'attemptResult.reward.items.none'
-            ) | t
-          }}
+          {{ pendingNote() ?? 'attemptResult.reward.items.none' | t }}
         </span>
       } @else {
         @for (row of itemRows(); track row.item.id) {
@@ -101,8 +96,8 @@
             </span>
           </span>
         }
-        @if (items()?.pending) {
-          <span class="items-status">{{ 'attemptResult.reward.items.pending' | t }}</span>
+        @if (pendingNote(); as note) {
+          <span class="items-status">{{ note | t }}</span>
         }
       }
     </div>
