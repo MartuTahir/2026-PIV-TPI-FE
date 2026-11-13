@@ -449,25 +449,39 @@
       />
     } @else {
       <!-- Step 2: everything the student gets, at a glance, and the only save. -->
-      <app-quiz-review-step
-        [rows]="questionRows()"
-        [navigationLabel]="navigationLabel()"
-        [randomOrderLabel]="randomOrderLabel()"
-        [showCorrectionLabel]="showCorrectionLabel()"
-        [scoreLabel]="
-          'myQuiz.composer.scoreValue' | t: { sum: totalLabel(), total: fullScoreLabel() }
-        "
-        [details]="reviewDetails()"
-        [openDetails]="openDetails()"
-        [gradeScale]="gradeScale()"
-        [canSave]="canSave()"
-        [submitting]="submitting()"
-        [submitError]="submitError()"
-        (toggleDetail)="toggleDetail($event)"
-        (retryDetail)="retryPreview($event)"
-        (back)="goToStep(0)"
-        (save)="save()"
-      />
+      @if (audienceSaveFailed()) {
+        <generic-callout tone="danger" [title]="'challengeAudience.saveFailed' | t">
+          <generic-button variant="primary" (click)="continueAfterAudienceFailure()">
+            {{ 'challengeAudience.continue' | t }}
+          </generic-button>
+        </generic-callout>
+      } @else {
+        @if (audienceCohortId(); as cohortId) {
+          <app-challenge-audience-picker
+            [courseCohortId]="cohortId"
+            (changed)="onAudienceChange($event)"
+          />
+        }
+        <app-quiz-review-step
+          [rows]="questionRows()"
+          [navigationLabel]="navigationLabel()"
+          [randomOrderLabel]="randomOrderLabel()"
+          [showCorrectionLabel]="showCorrectionLabel()"
+          [scoreLabel]="
+            'myQuiz.composer.scoreValue' | t: { sum: totalLabel(), total: fullScoreLabel() }
+          "
+          [details]="reviewDetails()"
+          [openDetails]="openDetails()"
+          [gradeScale]="gradeScale()"
+          [canSave]="canSave()"
+          [submitting]="submitting()"
+          [submitError]="submitError()"
+          (toggleDetail)="toggleDetail($event)"
+          (retryDetail)="retryPreview($event)"
+          (back)="goToStep(0)"
+          (save)="save()"
+        />
+      }
     }
   }
 </section>

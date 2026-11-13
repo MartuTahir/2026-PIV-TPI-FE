@@ -6216,7 +6216,8 @@
     "modifiedBy": "Modified by {name} on {date}",
     "modifiedNobody": "Unchanged since it was created",
     "drawerTitle": "Who can take it",
-    "drawerDescription": "Pick the groups and students who can start this challenge. If you pick nobody, everyone can."
+    "drawerDescription": "Pick the groups and students who can start this challenge. If you pick nobody, everyone can.",
+    "continue": "Continue"
   },
   "myQuiz": {
     "readOnly": {
