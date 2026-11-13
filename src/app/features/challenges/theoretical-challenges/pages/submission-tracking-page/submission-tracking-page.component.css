@@ -181,3 +181,112 @@ generic-table {
     align-items: stretch;
   }
 }
+
+.not-started-switch {
+  display: block;
+  margin-block-end: var(--space-2);
+}
+
+.audience-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.audience-meta {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+.audience-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.reopenings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.reopenings-title {
+  margin: 0;
+  font-size: var(--fs-h3);
+}
+
+.reopenings-note {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+.reopenings-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reopening {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-md, 8px);
+}
+
+.reopening-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.reopening-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* In the flow of the page, above the table: it never covers the rows. */
+.batch-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.batch-group {
+  min-width: 220px;
+}
+
+.batch-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.batch-count {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.batch-check {
+  display: inline-block;
+  margin-inline-end: var(--space-2);
+  vertical-align: middle;
+}
+
+.batch-failures {
+  margin: var(--space-2) 0 0;
+  padding-inline-start: var(--space-4);
+}

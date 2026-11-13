@@ -1124,10 +1124,3 @@ app-challenge-node-create-page .cn-scope-challenge {
   align-items: center;
   gap: var(--space-3);
 }
-
-/* The same notice the node editor shows while the AI choice is half done. */
-app-challenge-node-create-page .cn-ai-choice-required {
-  margin: 0;
-  color: var(--tpi-danger);
-  font-size: var(--fs-small);
-}

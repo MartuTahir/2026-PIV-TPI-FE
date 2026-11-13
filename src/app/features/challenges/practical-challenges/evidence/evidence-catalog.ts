@@ -1,7 +1,7 @@
 import { I18nPort } from '../../../../core/i18n/i18n.port';
 import es from '../../../../../assets/i18n/es.json';
 
-import { TimelineItem } from './evidence-panel.models';
+import { EvidenceSkippedKey, EvidenceTokenCap, TimelineItem } from './evidence-panel.models';
 
 /** Shared with the telemetry API; wire and signed codes never change. */
 export const EVIDENCE_CATALOG_VERSION = '1';
@@ -162,6 +162,9 @@ const PREVIEW_DETAIL_KEYS: Readonly<Record<string, string>> = {
   BUILD: 'values.runKind.build',
   RUN: 'values.runKind.run',
   TEST: 'values.runKind.test',
+  TOKEN_CAP: 'values.blockReason.tokenCap',
+  ASSISTANT_CLASSIFIER_UNAVAILABLE: 'values.blockReason.classifierUnavailable',
+  TURN_CAP: 'values.blockReason.turnCap',
 };
 
 export function evidencePreviewDetailText(i18n: I18nPort, code: string): string {
@@ -169,6 +172,82 @@ export function evidencePreviewDetailText(i18n: I18nPort, code: string): string 
   const suffix = Object.hasOwn(PREVIEW_DETAIL_KEYS, code) ? PREVIEW_DETAIL_KEYS[code] : undefined;
   const key = suffix === undefined ? '' : `evidencePanel.detail.${suffix}`;
   return key !== '' && i18n.has(key) ? i18n.t(key) : code;
+}
+
+const CREDENTIAL_SCOPE_KEYS: Readonly<Record<string, string>> = {
+  STUDENT: 'student',
+  COURSE: 'course',
+  SYSTEM: 'system',
+};
+
+/**
+ * Whose key paid for an AI answer, in words (student, course or platform key). A code the catalog
+ * does not know yields `null`, so the screens show nothing instead of a raw wire value.
+ */
+export function evidenceCredentialScopeText(i18n: I18nPort, scope: string): string | null {
+  i18n.lang();
+  const suffix = Object.hasOwn(CREDENTIAL_SCOPE_KEYS, scope)
+    ? CREDENTIAL_SCOPE_KEYS[scope]
+    : undefined;
+  const key = suffix === undefined ? '' : `evidencePanel.detail.values.credentialScope.${suffix}`;
+  return key !== '' && i18n.has(key) ? i18n.t(key) : null;
+}
+
+const SKIPPED_KEY_REASONS: ReadonlySet<string> = new Set([
+  'provider_not_admitted',
+  'no_model_for_function',
+  'suspended',
+  'failing',
+  'quota_cooldown',
+]);
+
+/**
+ * One skipped student key in words ("The Gemini key was skipped: the course does not admit that
+ * provider"). A reason the catalog does not know leaves the sentence without it. It only ever
+ * reads the provider and the reason: never the key nor its mask.
+ */
+export function evidenceSkippedKeyText(i18n: I18nPort, skipped: EvidenceSkippedKey): string {
+  i18n.lang();
+  const provider = skipped.provider.charAt(0).toUpperCase() + skipped.provider.slice(1);
+  const reasonKey = `evidencePanel.detail.values.skippedKeyReason.${skipped.reason}`;
+  return SKIPPED_KEY_REASONS.has(skipped.reason) && i18n.has(reasonKey)
+    ? i18n.t('evidencePanel.timeline.preview.skippedKey', {
+        provider,
+        reason: i18n.t(reasonKey),
+      })
+    : i18n.t('evidencePanel.timeline.preview.skippedKeyNoReason', { provider });
+}
+
+/**
+ * How the intent classifier went, in words, only when it did not go well: UNAVAILABLE ("not
+ * classified") and UNREADABLE ("intent unreadable, the filter was applied"). OK, absent or an
+ * unknown status yield `null`.
+ */
+export function evidenceClassifierStatusText(i18n: I18nPort, status: string): string | null {
+  i18n.lang();
+  const key = `evidencePanel.detail.values.classifierStatus.${status}`;
+  return (status === 'UNAVAILABLE' || status === 'UNREADABLE') && i18n.has(key)
+    ? i18n.t(key)
+    : null;
+}
+
+/** The assistance level of a step in words, or the code as the backend sent it when unknown. */
+export function evidenceAssistanceText(i18n: I18nPort, assistance: string): string {
+  i18n.lang();
+  const key = `evidencePanel.detail.values.assistance.${assistance}`;
+  return ['SOCRATIC_TUTOR', 'ASSISTED', 'AGENT'].includes(assistance) && i18n.has(key)
+    ? i18n.t(key)
+    : assistance;
+}
+
+/** A token cap block in one line: what was used, the cap and the assistance level. */
+export function evidenceTokenCapText(i18n: I18nPort, cap: EvidenceTokenCap): string {
+  i18n.lang();
+  return i18n.t('evidencePanel.timeline.preview.tokenCap', {
+    used: cap.usedTokens,
+    cap: cap.capTokens,
+    level: evidenceAssistanceText(i18n, cap.assistance),
+  });
 }
 
 const VALUE_KEYS: Readonly<Record<string, Readonly<Record<string, string>>>> = {

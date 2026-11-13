@@ -94,6 +94,13 @@ import { ToastService } from '../../../../../core/services/toast.service';
 import { CourseCohortDetail } from '../../../../courses/data-access/cohort-detail.models';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { ChallengesService } from '../../../data-access/challenges.service';
+import { ChallengeAudienceService } from '../../data-access/challenge-audience.service';
+import {
+  ChallengeAudienceSelection,
+  EVERYONE_AUDIENCE,
+  isRestricted,
+} from '../../data-access/challenge-audience.models';
+import { ChallengeAudiencePickerComponent } from '../../ui/challenge-audience-picker/challenge-audience-picker.component';
 import { courseAiPermission } from '../../../utils/course-ai-permission';
 import { descriptionToPlain, htmlToPlain } from '../../../utils/challenge-html.util';
 import { readChallengeFromState } from '../../../utils/challenge-navigation.util';
@@ -388,6 +395,7 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     QuizBankPanelComponent,
     QuizQuestionRowComponent,
     QuizReviewStepComponent,
+    ChallengeAudiencePickerComponent,
     QuizScoreFooterComponent,
     TheoryItemFormComponent,
     QuestionWorkspaceComponent,
@@ -404,6 +412,7 @@ export class ComposeQuizPageComponent {
   private readonly contentCatalog = inject(ContentCatalogService);
   private readonly corrections = inject(ManualCorrectionService);
   private readonly challenges = inject(ChallengesService);
+  private readonly audienceService = inject(ChallengeAudienceService);
   private readonly auth = inject(AuthService);
   private readonly permissions = inject(PermissionsService);
   private readonly cohortContext = inject(CohortContextFacade);
@@ -880,6 +889,19 @@ export class ComposeQuizPageComponent {
   readonly previousStepLabel = computed(
     () => this.stepperSteps()[this.stepIndex() - 1]?.label ?? null,
   );
+
+  /**
+   * Who may start a new challenge, picked on the review and written once the quiz is saved. The
+   * picker is offered only for a new challenge of a cohort: an edit changes it from the detail page.
+   */
+  readonly audienceSelection = signal<ChallengeAudienceSelection>(EVERYONE_AUDIENCE);
+  /** The audience write failed after the quiz was saved: the page stays and says so. */
+  readonly audienceSaveFailed = signal(false);
+  readonly audienceCohortId = computed(() =>
+    !this.isEditing() && !this.embedded() && this.challengeId() ? this.courseCohortId() : null,
+  );
+  /** Where the professor goes on once the audience is settled (kept while it is written). */
+  private pendingLeave: { id: string; context: ChallengeAuthoringContext } | null = null;
 
   /** Moves to a step of the stepper; the review only when the quiz can be saved. */
   goToStep(index: number): void {
@@ -2748,6 +2770,11 @@ export class ComposeQuizPageComponent {
           }
           // Only the composition that was saved may take the professor to the list.
           if (this.challengeId()?.trim() !== id) return;
+          // A new challenge with a restricted audience: the audience is written before leaving.
+          if (this.audienceCohortId() && isRestricted(this.audienceSelection())) {
+            this.saveAudienceThenLeave(id, context);
+            return;
+          }
           // Opened from a roadmap node editor: back to the course, which links it to the node.
           const handBack = nodeHandBackState(context, id);
           if (edit && context.returnUrl && !handBack) {
@@ -3036,6 +3063,60 @@ export class ComposeQuizPageComponent {
   }
 
   /** Lets one navigation through the leave guard, whatever its outcome. */
+  /**
+   * Keeps the picker's value until the quiz is saved.
+   * @param selection the groups and students the professor picked
+   */
+  onAudienceChange(selection: ChallengeAudienceSelection): void {
+    this.audienceSelection.set(selection);
+  }
+
+  /**
+   * Writes the audience of the quiz just saved, then leaves. The quiz is not sent again: a failed
+   * audience keeps the page with a way on (see continueAfterAudienceFailure).
+   * @param id the challenge whose quiz was saved
+   * @param context the authoring context of the save
+   */
+  private saveAudienceThenLeave(id: string, context: ChallengeAuthoringContext): void {
+    this.pendingLeave = { id, context };
+    this.submitting.set(true);
+    this.audienceService
+      .saveAudience(id, this.audienceSelection(), true)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.submitting.set(false);
+          this.pendingLeave = null;
+          this.leaveAfterSave(id, context);
+        },
+        error: () => {
+          this.submitting.set(false);
+          this.audienceSaveFailed.set(true);
+        },
+      });
+  }
+
+  /** Goes on after a failed audience write, without saving the quiz again. */
+  continueAfterAudienceFailure(): void {
+    const pending = this.pendingLeave;
+    this.pendingLeave = null;
+    if (pending) this.leaveAfterSave(pending.id, pending.context);
+  }
+
+  /**
+   * Where a saved new quiz takes the professor: back to the node it came from, or to the quiz list.
+   * @param id the challenge saved
+   * @param context the authoring context of the save
+   */
+  private leaveAfterSave(id: string, context: ChallengeAuthoringContext): void {
+    const handBack = nodeHandBackState(context, id);
+    this.leaveWith(
+      handBack && context.returnUrl
+        ? this.router.navigateByUrl(context.returnUrl, { state: handBack })
+        : this.router.navigate(['/challenges/theoretical/quizzes']),
+    );
+  }
+
   private leaveWith(navigation: Promise<boolean>): void {
     this.leaveConfirmed = true;
     void navigation.finally(() => (this.leaveConfirmed = false));

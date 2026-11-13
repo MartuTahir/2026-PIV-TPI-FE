@@ -31,6 +31,7 @@ describe('LLM_MODELS_HELP_TOPICS', () => {
       'agent',
       'authoring',
       'chatModeration',
+      'codeAgent',
       'embedding',
       'evaluator',
       'generator',

@@ -486,7 +486,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
 
     mockAttemptsError.set(new HttpErrorResponse({ status: 503 }));
     fixture.detectChanges();
-    expect(component.errorMessage()).toContain('Volvé a intentarlo en unos momentos');
+    expect(component.errorMessage()).toContain('Volvé a intentarlo en unos minutos');
   });
 
   it('shows the English texts for 403 and 503 when the language is English', async () => {
@@ -503,9 +503,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
 
     mockAttemptsError.set(new HttpErrorResponse({ status: 503 }));
     englishFixture.detectChanges();
-    expect(englishFixture.componentInstance.errorMessage()).toBe(
-      "We could not load the students' attempts right now. Try again in a few moments.",
-    );
+    expect(englishFixture.componentInstance.errorMessage()).toBe('Try again in a few minutes.');
     englishFixture.destroy();
   });
 
@@ -553,7 +551,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     const failedFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
     failedFixture.detectChanges();
     expect(failedFixture.componentInstance.errorMessage()).toContain(
-      'Volvé a intentarlo en unos momentos',
+      'Volvé a intentarlo en unos minutos',
     );
     assignedCourses$ = of([{ courseId: 'course-1', courseName: 'Algorithms' }]);
     failedFixture.componentInstance.retryLoad();

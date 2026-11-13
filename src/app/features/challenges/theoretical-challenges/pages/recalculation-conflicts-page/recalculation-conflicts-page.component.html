@@ -34,10 +34,7 @@
       (retry)="service.reload()"
     />
   } @else if (nothingPending()) {
-    <generic-empty-state
-      [title]="'recalculationConflicts.emptyTitle' | t"
-      [description]="'recalculationConflicts.emptyDescription' | t"
-    />
+    <generic-empty-state [title]="'recalculationConflicts.emptyTitle' | t" />
   } @else {
     @if (totals.error() || (totals.value()?.length ?? 0) > 0) {
       <section class="conflict-section" aria-labelledby="total-grades-title">

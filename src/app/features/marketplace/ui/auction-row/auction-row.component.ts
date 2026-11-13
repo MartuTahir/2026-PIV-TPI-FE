@@ -102,6 +102,9 @@ import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
           @if (auction().incrementText) {
             · {{ auction().incrementText }}
           }
+          @if (auction().rebidText) {
+            · {{ auction().rebidText }}
+          }
         </div>
         @if (auction().endsAt; as endsAt) {
           <div class="when">

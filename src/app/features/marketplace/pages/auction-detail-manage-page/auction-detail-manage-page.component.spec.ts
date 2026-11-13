@@ -268,6 +268,29 @@ describe('AuctionDetailManagePageComponent', () => {
     expect(textOf(elementOf(fixture).querySelector('dl.stats > div')!)).toContain('Oculta');
   });
 
+  for (const [allowRebid, stat] of [
+    [true, 'Retiro de la oferta Permite volver a ofertar'],
+    [false, 'Retiro de la oferta Definitivo'],
+  ] as const) {
+    it(`tells the withdrawal rule of a blind auction (re-bid allowed: ${allowRebid})`, async () => {
+      await render();
+      http.expectOne(DETAIL_URL).flush({
+        ...OPEN_DETAIL,
+        mode: 'BLIND',
+        min_increment: null,
+        final_phase_minutes: null,
+        allow_rebid_after_withdrawal: allowRebid,
+      });
+      await settle();
+
+      const stats = Array.from(elementOf(fixture).querySelectorAll('dl.stats > div')).map(
+        row =>
+          `${textOf(row.querySelector('dt')!).trim()} ${textOf(row.querySelector('dd')!).trim()}`,
+      );
+      expect(stats.at(-1)).toBe(stat);
+    });
+  }
+
   it('shows the winning bid of a blind auction once it has ended', async () => {
     await render();
     http.expectOne(DETAIL_URL).flush({

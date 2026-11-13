@@ -3,8 +3,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
-import { Observable, of, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Observable, Subject, of, throwError } from 'rxjs';
+import { MockInstance, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { I18nPort } from '../../../../core/i18n';
 import { FakeI18nPort } from '../../../../core/i18n/i18n-testing';
@@ -114,7 +114,7 @@ describe('AuctionDetailStudentPageComponent', () => {
     canSeeOwnInventory: signal(true),
   };
 
-  let wallet: { available: number; reserved: number } | undefined;
+  const wallet = signal<{ available: number; reserved: number } | undefined>(undefined);
   const mockHeaderData = {
     accountErrorOf: (): boolean => false,
     accountOf: (): undefined => undefined,
@@ -123,7 +123,7 @@ describe('AuctionDetailStudentPageComponent', () => {
     openAccount: (): void => {
       /* noop */
     },
-    walletOf: (): { available: number; reserved: number } | undefined => wallet,
+    walletOf: (): { available: number; reserved: number } | undefined => wallet(),
     reloadAccount: vi.fn(),
     courses: signal([]),
     assigned: { isLoading: signal(false) },
@@ -150,15 +150,28 @@ describe('AuctionDetailStudentPageComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
   };
+  /** Asks to withdraw from the bid panel and confirms it in the modal. */
+  const withdrawNow = (): void => {
+    fixture.debugElement
+      .query(By.directive(AuctionBidPanelComponent))
+      .triggerEventHandler('withdraw', undefined);
+    fixture.detectChanges();
+    fixture.debugElement
+      .query(By.directive(GenericConfirmModal))
+      .triggerEventHandler('confirmed', undefined);
+    fixture.detectChanges();
+  };
 
   beforeEach(async () => {
     mockToast.success.mockClear();
     mockToast.info.mockClear();
     mockToast.error.mockClear();
+    mockToast.warning.mockClear();
     mockHeaderData.reloadAccount.mockClear();
+    mockHeaderData.refreshOpenAccount.mockClear();
     auctionResource.reload.mockClear();
     rankingResource.reload.mockClear();
-    wallet = { available: 200, reserved: 45 };
+    wallet.set({ available: 200, reserved: 45 });
     auctionResource.value.set(auctions[0]);
     auctionResource.isLoading.set(false);
     auctionResource.error.set(undefined);
@@ -237,7 +250,7 @@ describe('AuctionDetailStudentPageComponent', () => {
   });
 
   it('keeps the balance unknown, not 0, while the wallet loads', async () => {
-    wallet = undefined;
+    wallet.set(undefined);
     await open('auc-1');
     expect(panel().balance()).toBeNull();
   });
@@ -513,6 +526,7 @@ describe('AuctionDetailStudentPageComponent', () => {
 
       // Excluded state:
       expect(panel().isExcluded()).toBe(true);
+      expect(panel().isRefundPending()).toBe(false);
       expect(panel().myBid()).toBeUndefined();
 
       // Bid button disabled
@@ -617,16 +631,6 @@ describe('AuctionDetailStudentPageComponent', () => {
         refundPending,
         withdrawnAt: '2026-10-24T12:00:00Z',
       });
-      const withdrawNow = (): void => {
-        fixture.debugElement
-          .query(By.directive(AuctionBidPanelComponent))
-          .triggerEventHandler('withdraw', undefined);
-        fixture.detectChanges();
-        fixture.debugElement
-          .query(By.directive(GenericConfirmModal))
-          .triggerEventHandler('confirmed', undefined);
-        fixture.detectChanges();
-      };
       const modalMessage = (): string =>
         (
           fixture.debugElement.query(By.directive(GenericConfirmModal))
@@ -677,6 +681,159 @@ describe('AuctionDetailStudentPageComponent', () => {
           .triggerEventHandler('bid', 30);
 
         expect(placeBid).toHaveBeenCalledTimes(1);
+      });
+
+      describe('while the refund of the withdrawn bid is pending', () => {
+        const submit = (): HTMLButtonElement | null =>
+          host().querySelector<HTMLButtonElement>(
+            'app-auction-bid-panel button[genericButton][block]:not([destructive])',
+          );
+        const callouts = (): string =>
+          Array.from(host().querySelectorAll('app-auction-bid-panel generic-callout'))
+            .map(callout => callout.textContent ?? '')
+            .join(' ');
+
+        it('holds the bid panel, with a hint, until the wallet shows the coins back', async () => {
+          vi.spyOn(mockAuctionService, 'withdrawBid').mockReturnValue(of(withdrawn(true)));
+          await open('auc-3');
+          vi.useFakeTimers();
+          try {
+            withdrawNow();
+
+            expect(panel().isExcluded()).toBe(false);
+            expect(panel().isRefundPending()).toBe(true);
+            expect(submit()?.disabled).toBe(true);
+            expect(callouts()).toContain(
+              'marketplace.studentAuctions.bidPanel.refundPendingNotice',
+            );
+
+            // A wallet read that still holds the coins keeps the panel on hold.
+            vi.advanceTimersByTime(800);
+            wallet.set({ available: 200, reserved: 45 });
+            fixture.detectChanges();
+            expect(panel().isRefundPending()).toBe(true);
+
+            // The 45 coins are back: the student can bid again.
+            wallet.set({ available: 245, reserved: 0 });
+            fixture.detectChanges();
+            expect(panel().isRefundPending()).toBe(false);
+            expect(callouts()).not.toContain(
+              'marketplace.studentAuctions.bidPanel.refundPendingNotice',
+            );
+          } finally {
+            vi.useRealTimers();
+          }
+        });
+
+        it('reads the wallet again with a backoff and lets the student bid once it ends', async () => {
+          vi.spyOn(mockAuctionService, 'withdrawBid').mockReturnValue(of(withdrawn(true)));
+          await open('auc-3');
+          vi.useFakeTimers();
+          try {
+            withdrawNow();
+            expect(mockHeaderData.refreshOpenAccount).not.toHaveBeenCalled();
+
+            vi.advanceTimersByTime(800);
+            expect(mockHeaderData.refreshOpenAccount).toHaveBeenCalledTimes(1);
+
+            vi.advanceTimersByTime(30_000);
+            fixture.detectChanges();
+            // The initial read and the 9 retries, each only of the course account.
+            expect(mockHeaderData.refreshOpenAccount).toHaveBeenCalledTimes(10);
+            expect(panel().isRefundPending()).toBe(false);
+            // The full reloads happen once, for the withdrawal itself, never per tick.
+            expect(mockHeaderData.reloadAccount).toHaveBeenCalledTimes(1);
+            expect(auctionResource.reload).toHaveBeenCalledTimes(1);
+            expect(rankingResource.reload).toHaveBeenCalledTimes(1);
+
+            vi.advanceTimersByTime(30_000);
+            expect(mockHeaderData.refreshOpenAccount).toHaveBeenCalledTimes(10);
+          } finally {
+            vi.useRealTimers();
+          }
+        });
+
+        it('ignores a bid sent while the panel is on hold', async () => {
+          vi.spyOn(mockAuctionService, 'withdrawBid').mockReturnValue(of(withdrawn(true)));
+          const placeBid = vi.spyOn(mockAuctionService, 'placeBid');
+          await open('auc-3');
+          vi.useFakeTimers();
+          try {
+            withdrawNow();
+            fixture.debugElement
+              .query(By.directive(AuctionBidPanelComponent))
+              .triggerEventHandler('bid', 30);
+
+            expect(placeBid).not.toHaveBeenCalled();
+          } finally {
+            vi.useRealTimers();
+          }
+        });
+
+        it('stops reading the wallet when the page is destroyed', async () => {
+          vi.spyOn(mockAuctionService, 'withdrawBid').mockReturnValue(of(withdrawn(true)));
+          await open('auc-3');
+          vi.useFakeTimers();
+          try {
+            withdrawNow();
+            fixture.destroy();
+            vi.advanceTimersByTime(30_000);
+
+            expect(mockHeaderData.refreshOpenAccount).not.toHaveBeenCalled();
+            expect(mockHeaderData.reloadAccount).toHaveBeenCalledTimes(1);
+          } finally {
+            vi.useRealTimers();
+          }
+        });
+
+        it('releases the hold and stops reading the wallet when another auction opens', async () => {
+          vi.spyOn(mockAuctionService, 'withdrawBid').mockReturnValue(of(withdrawn(true)));
+          await open('auc-3');
+          vi.useFakeTimers();
+          try {
+            withdrawNow();
+            auctionResource.value.set(auctions[1]);
+            fixture.componentRef.setInput('auctionId', 'auc-2');
+            fixture.detectChanges();
+            vi.advanceTimersByTime(30_000);
+
+            expect(panel().isRefundPending()).toBe(false);
+            expect(mockHeaderData.refreshOpenAccount).not.toHaveBeenCalled();
+          } finally {
+            vi.useRealTimers();
+          }
+        });
+
+        it('waits for a first wallet read when the wallet was unknown at the withdrawal', async () => {
+          vi.spyOn(mockAuctionService, 'withdrawBid').mockReturnValue(of(withdrawn(true)));
+          await open('auc-3');
+          vi.useFakeTimers();
+          try {
+            wallet.set(undefined);
+            withdrawNow();
+            expect(panel().isRefundPending()).toBe(true);
+
+            // The first read still holds the coins: it only tells how many must come back.
+            wallet.set({ available: 200, reserved: 45 });
+            fixture.detectChanges();
+            expect(panel().isRefundPending()).toBe(true);
+
+            wallet.set({ available: 245, reserved: 0 });
+            fixture.detectChanges();
+            expect(panel().isRefundPending()).toBe(false);
+          } finally {
+            vi.useRealTimers();
+          }
+        });
+
+        it('does not hold the panel when the coins were already released', async () => {
+          vi.spyOn(mockAuctionService, 'withdrawBid').mockReturnValue(of(withdrawn(false)));
+          await open('auc-3');
+
+          withdrawNow();
+
+          expect(panel().isRefundPending()).toBe(false);
+        });
       });
 
       it('asks for the withdrawal with the re-bid message, and the final one otherwise', async () => {
@@ -741,6 +898,101 @@ describe('AuctionDetailStudentPageComponent', () => {
           call => ((call as unknown[])[2] as { idempotencyKey: string }).idempotencyKey,
         );
         expect(keys[0]).not.toBe(keys[1]);
+      });
+
+      it('reads the own bid, the wallet and the ranking again', async () => {
+        vi.spyOn(mockAuctionService, 'placeBid').mockReturnValue(throwError(inProgress));
+        await open('auc-1');
+        const getOwnBid = vi.spyOn(mockAuctionService, 'getOwnBid');
+        getOwnBid.mockClear();
+        mockHeaderData.reloadAccount.mockClear();
+        auctionResource.reload.mockClear();
+        rankingResource.reload.mockClear();
+
+        fixture.debugElement
+          .query(By.directive(AuctionBidPanelComponent))
+          .triggerEventHandler('bid', 55);
+
+        expect(getOwnBid).toHaveBeenCalledTimes(1);
+        expect(mockHeaderData.reloadAccount).toHaveBeenCalledTimes(1);
+        expect(auctionResource.reload).toHaveBeenCalledTimes(1);
+        expect(rankingResource.reload).toHaveBeenCalledTimes(1);
+      });
+
+      describe('on a withdrawal', () => {
+        it('warns with the in-progress message and reads the bid state again', async () => {
+          vi.spyOn(mockAuctionService, 'withdrawBid').mockReturnValue(throwError(inProgress));
+          await open('auc-3');
+          const getOwnBid = vi.spyOn(mockAuctionService, 'getOwnBid');
+          getOwnBid.mockClear();
+          mockHeaderData.reloadAccount.mockClear();
+
+          withdrawNow();
+
+          expect(mockToast.error).not.toHaveBeenCalled();
+          expect(mockToast.warning).toHaveBeenCalledWith(
+            'marketplace.studentAuctions.bidInProgressTitle',
+            'marketplace.studentAuctions.bidInProgressDetail',
+          );
+          expect(getOwnBid).toHaveBeenCalledTimes(1);
+          expect(mockHeaderData.reloadAccount).toHaveBeenCalledTimes(1);
+          expect(panel().isExcluded()).toBe(false);
+          expect(panel().isSubmitting()).toBe(false);
+        });
+
+        it('keeps the generic error for any other failure', async () => {
+          vi.spyOn(mockAuctionService, 'withdrawBid').mockReturnValue(
+            throwError(() => new HttpErrorResponse({ status: 500 })),
+          );
+          await open('auc-3');
+
+          withdrawNow();
+
+          expect(mockToast.warning).not.toHaveBeenCalled();
+          expect(mockToast.error).toHaveBeenCalledWith(
+            'marketplace.studentAuctions.withdrawErrorTitle',
+            'marketplace.studentAuctions.withdrawErrorDetail',
+          );
+        });
+
+        describe('answered after the page is gone', () => {
+          let answer: Subject<AuctionBidWithdrawalResponse>;
+          let getOwnBid: MockInstance<typeof mockAuctionService.getOwnBid>;
+
+          beforeEach(async () => {
+            answer = new Subject<AuctionBidWithdrawalResponse>();
+            vi.spyOn(mockAuctionService, 'withdrawBid').mockReturnValue(answer);
+            await open('auc-3');
+            withdrawNow();
+            getOwnBid = vi.spyOn(mockAuctionService, 'getOwnBid');
+            getOwnBid.mockClear();
+            mockHeaderData.reloadAccount.mockClear();
+            fixture.destroy();
+          });
+
+          it('neither tells the success nor reads anything again', () => {
+            answer.next({
+              bidId: 1,
+              auctionId: 'auc-3',
+              status: 'WITHDRAWN',
+              amount: 45,
+              refundPending: true,
+              withdrawnAt: '2026-10-24T12:00:00Z',
+            });
+
+            expect(mockToast.success).not.toHaveBeenCalled();
+            expect(mockHeaderData.reloadAccount).not.toHaveBeenCalled();
+          });
+
+          it('neither warns nor resyncs on a 409', () => {
+            answer.error(inProgress());
+
+            expect(mockToast.warning).not.toHaveBeenCalled();
+            expect(mockToast.error).not.toHaveBeenCalled();
+            expect(getOwnBid).not.toHaveBeenCalled();
+            expect(mockHeaderData.reloadAccount).not.toHaveBeenCalled();
+          });
+        });
       });
     });
 

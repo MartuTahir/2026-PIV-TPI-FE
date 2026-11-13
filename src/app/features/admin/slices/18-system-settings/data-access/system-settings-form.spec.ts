@@ -8,17 +8,20 @@ import {
   DEFAULT_SYSTEM_SETTINGS,
   MAX_ORGANIZATION_FAVICON_BYTES,
   MAX_ORGANIZATION_LOGO_BYTES,
+  SUPPORTED_CHART_TYPES,
   SUPPORTED_NUMBER_LOCALES,
   SystemSettings,
   toSystemSettings,
 } from '../../../../../core/config/system-settings';
 
 import {
+  CHART_TYPE_OPTION_KEYS,
   DATE_TIME_FORMATS,
   MAX_TRUSTED_DEVICES,
   NUMBER_LOCALES,
   NUMBER_LOCALE_NAME_KEYS,
   ReportLimitsDraft,
+  SystemSettingsDraft,
   applyTimeCycle,
   changedSettings,
   dirtyFields,
@@ -60,6 +63,10 @@ describe('system settings form', () => {
   it('offers only the number locales the front can format, each with a name', () => {
     expect(NUMBER_LOCALES).toEqual(SUPPORTED_NUMBER_LOCALES);
     expect(Object.keys(NUMBER_LOCALE_NAME_KEYS).sort()).toEqual([...NUMBER_LOCALES].sort());
+  });
+
+  it('maps every supported chart type to a translation key', () => {
+    expect(Object.keys(CHART_TYPE_OPTION_KEYS)).toEqual([...SUPPORTED_CHART_TYPES]);
   });
 
   it('offers only date formats the front keeps once saved', () => {
@@ -148,6 +155,7 @@ describe('system settings form', () => {
       institutionalDomain: '',
       viewMode: 'cards',
       pageSize: 10,
+      defaultChartType: 'donut',
     });
   });
 
@@ -259,7 +267,11 @@ describe('system settings form', () => {
   });
 
   it('carries only the edited fields over to newly saved settings', () => {
-    const draft = { ...toDraft(DEFAULT_SYSTEM_SETTINGS), dateTimeFormat: 'yyyy-MM-dd HH:mm' };
+    const draft: SystemSettingsDraft = {
+      ...toDraft(DEFAULT_SYSTEM_SETTINGS),
+      dateTimeFormat: 'yyyy-MM-dd HH:mm',
+      defaultChartType: 'bar',
+    };
     const next: SystemSettings = {
       ...DEFAULT_SYSTEM_SETTINGS,
       numberLocale: 'en-US',
@@ -269,10 +281,23 @@ describe('system settings form', () => {
     expect(rebaseDraft(draft, DEFAULT_SYSTEM_SETTINGS, next)).toEqual({
       ...toDraft(next),
       dateTimeFormat: 'yyyy-MM-dd HH:mm',
+      defaultChartType: 'bar',
     });
     expect(rebaseDraft(toDraft(DEFAULT_SYSTEM_SETTINGS), DEFAULT_SYSTEM_SETTINGS, next)).toEqual(
       toDraft(next),
     );
+  });
+
+  it('tracks defaultChartType in dirtyFields and changedSettings as SYS-09', () => {
+    const draft: SystemSettingsDraft = {
+      ...toDraft(DEFAULT_SYSTEM_SETTINGS),
+      defaultChartType: 'bar-horizontal',
+    };
+
+    expect(dirtyFields(draft, DEFAULT_SYSTEM_SETTINGS)).toEqual(['defaultChartType']);
+    expect(changedSettings(draft, DEFAULT_SYSTEM_SETTINGS)).toEqual([
+      { key: 'SYS-09', field: 'defaultChartType', value: 'bar-horizontal' },
+    ]);
   });
 
   it('reads a limit typed as "07" or " 30 " as the saved number, as the save does', () => {

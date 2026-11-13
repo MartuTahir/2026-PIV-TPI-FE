@@ -63,6 +63,43 @@ describe('streak settings mapper and validation', () => {
       'challengeStreak.boostEveryChallenges',
     ]);
   });
+
+  it('caps every positive streak count at the supported maximum', () => {
+    const draft = streakSettingsDraft(streakSettingsFixture());
+    for (const group of STREAK_GROUPS) draft.groups[group].enabled = true;
+    draft.groups.dailyGoal.values.targetChallenges = '101';
+    draft.groups.dailyStreak.values.minDays = '101';
+    draft.groups.dailyStreak.values.boostEveryDays = '101';
+    draft.groups.challengeStreak.values.minChallenges = '101';
+    draft.groups.challengeStreak.values.boostEveryChallenges = '101';
+    expect(Object.keys(streakSettingsErrors(draft))).toEqual([
+      'dailyGoal.targetChallenges',
+      'dailyStreak.minDays',
+      'dailyStreak.boostEveryDays',
+      'challengeStreak.minChallenges',
+      'challengeStreak.boostEveryChallenges',
+    ]);
+    for (const group of STREAK_GROUPS)
+      for (const field of STREAK_FIELDS[group]) {
+        if (draft.groups[group].values[field] === '101') {
+          draft.groups[group].values[field] = '100';
+        }
+      }
+    expect(streakSettingsErrors(draft)).toEqual({});
+  });
+
+  it('does not apply the editable maximum to values in a disabled group', () => {
+    const draft = streakSettingsDraft(streakSettingsFixture());
+    draft.groups.dailyStreak.enabled = false;
+    draft.groups.dailyStreak.values.minDays = '150';
+    draft.groups.dailyStreak.values.boostEveryDays = '120';
+
+    expect(streakSettingsErrors(draft)).toEqual({});
+    const dailyStreak = streakSettingsPayload(draft)?.dailyStreak;
+    expect(dailyStreak?.enabled).toBe(false);
+    expect(dailyStreak?.minDays).toBe(150);
+    expect(dailyStreak?.boostEveryDays).toBe(120);
+  });
 });
 
 describe('courseStreakBlocks', () => {
@@ -131,5 +168,19 @@ describe('courseStreakBlocks', () => {
       null,
       null,
     ]);
+  });
+
+  it('keeps streak counts, targets and boost milestones above 100', () => {
+    const progress = streakProgressFixture();
+    progress.daily.days = 150;
+    progress.daily.minDays = 120;
+    progress.daily.nextBoostAtDays = 120;
+    progress.challenges.count = 150;
+    progress.challenges.minChallenges = 120;
+    progress.challenges.nextBoostAtCount = 120;
+
+    const blocks = courseStreakBlocks(progress);
+    expect([blocks[1].count, blocks[1].target, blocks[1].nextBoostAt]).toEqual([150, 120, 120]);
+    expect([blocks[2].count, blocks[2].target, blocks[2].nextBoostAt]).toEqual([150, 120, 120]);
   });
 });

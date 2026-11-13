@@ -18,7 +18,7 @@ describe('ingestion-labels', () => {
     expect(eventLabel('CHALLENGE_COMPLETED')).toBe('Desafío completado');
     expect(eventLabel('COURSE_MATERIAL_PUBLISHED')).toBe('Material de curso publicado');
     expect(eventLabel('COURSE_MATERIAL_RETIRED')).toBe('Material de curso retirado');
-    expect(eventLabel('COHORT_INVITATIONS_REQUESTED')).toBe('Invitaciones a cohorte solicitadas');
+    expect(eventLabel('COHORT_INVITATIONS_REQUESTED')).toBe('Invitaciones a curso solicitadas');
     expect(eventLabel('STUDENT_ENROLLED')).toBe('Alumno inscripto');
     expect(eventLabel('ATTEMPT_EXPIRED')).toBe('Intento expirado');
     expect(eventLabel('PROFESSOR_ASSIGNED')).toBe('Profesor asignado');

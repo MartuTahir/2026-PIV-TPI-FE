@@ -419,12 +419,6 @@ export class ResultBreakdownComponent {
         facts.push({ label: this.t('facts.measuredBy'), value: this.i18n.t(key) });
       }
     }
-    const description =
-      row.description ??
-      (row.dimension ? this.i18n.t(`${KEY}.description.${row.dimension}`) : null);
-    if (description) {
-      facts.push({ label: this.t('facts.criterion'), value: description, wide: true });
-    }
     if (row.minimum !== null) {
       facts.push({
         label: this.t('facts.minimum'),
@@ -442,6 +436,16 @@ export class ResultBreakdownComponent {
         value: this.t('percent', { value: this.regional.number(row.configuredWeight, '1.0-1') }),
       });
     }
+    // The short facts go side by side in one row; the long texts take a full row below them.
+    if (this.variant() === 'result' || row.contribution !== null) {
+      facts.push({ label: this.t('facts.contribution'), value: this.accountOf(row) });
+    }
+    const description =
+      row.description ??
+      (row.dimension ? this.i18n.t(`${KEY}.description.${row.dimension}`) : null);
+    if (description) {
+      facts.push({ label: this.t('facts.criterion'), value: description, wide: true });
+    }
     if (row.styleChecks !== null) {
       facts.push({
         label: this.t('facts.styleChecks'),
@@ -451,9 +455,6 @@ export class ResultBreakdownComponent {
             : row.styleChecks.map(check => this.styleCheckLabel(check)).join(', '),
         wide: true,
       });
-    }
-    if (this.variant() === 'result' || row.contribution !== null) {
-      facts.push({ label: this.t('facts.contribution'), value: this.accountOf(row), wide: true });
     }
     return facts;
   }
