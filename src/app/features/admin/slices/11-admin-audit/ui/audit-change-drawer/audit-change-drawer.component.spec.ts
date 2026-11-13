@@ -126,6 +126,40 @@ describe('AuditChangeDrawerComponent (S3-15)', () => {
     expect(summary(page)).toBe('Ana Pérez actualizó «Intentos por desafío» de 3 a 5.');
   });
 
+  it('modelActivation_rendersHistoricSummaryAndLocalizedDiff', () => {
+    const page = render(
+      {
+        ...CHANGE,
+        eventType: 'LLM_MODEL_ACTIVATED',
+        actorName: 'Ana Pérez',
+        summaryLabel: 'gpt-x v2 (OpenAI)',
+        oldValue: { status: 'INACTIVE', max_tokens: 1000 },
+        newValue: { status: 'ACTIVE', max_tokens: 2000 },
+      },
+      'Current actor',
+    );
+    expect(summary(page)).toBe('Ana Pérez activó el modelo «gpt-x v2 (OpenAI)».');
+    expect(page.querySelector('app-audit-diff')?.textContent).toContain('Máximo de tokens');
+    expect(page.querySelector('app-audit-diff')?.textContent).toContain('1000');
+    expect(page.querySelector('app-audit-diff')?.textContent).toContain('2000');
+    expect(page.textContent).not.toContain('Es el nombre actual');
+  });
+
+  it('credentialCreation_usesTheAliasInsteadOfItsUuidWithoutDroppingTheRow', () => {
+    const id = '550e8400-e29b-41d4-a716-446655440000';
+    const page = render({
+      ...CHANGE,
+      eventType: 'LLM_CREDENTIAL_CREATED',
+      summaryLabel: 'Primary key',
+      oldValue: null,
+      newValue: { credential_id: id, display_name: 'Primary key', credentials_provided: true },
+    });
+    expect(summary(page)).toBe('Se creó la credencial «Primary key».');
+    expect(page.textContent).toContain('Identificador de credencial');
+    expect(page.textContent).not.toContain(id);
+    expect(page.querySelector('app-audit-diff')?.textContent).toContain('Sí');
+  });
+
   it('creation_summarizesWhoCreatedTheParameter', () => {
     // GIVEN
     const creation: AuditEntry = {
