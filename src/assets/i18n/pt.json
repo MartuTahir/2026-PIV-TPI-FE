@@ -18342,10 +18342,23 @@
           "title": "Importar curso a partir de JSON",
           "subtitle": "Preenche o formulário com o conteúdo do arquivo. Nada é criado até você confirmar o curso."
         },
-        "tabs": {
-          "load": "Carregar JSON",
-          "template": "Modelo",
-          "ai": "Com IA"
+        "steps": {
+          "prompt": "1. Prompt",
+          "template": "2. Modelo",
+          "load": "3. Carregar JSON",
+          "previous": "Voltar",
+          "next": "Próximo",
+          "finish": "Concluir importação"
+        },
+        "prompt": {
+          "description": "Um assistente de IA pode converter seu programa para o formato do curso. Copie este prompt e cole-o no assistente (ChatGPT, Claude, Gemini…), junto com o seu programa.",
+          "editTitle": "Tem certeza de que deseja modificar o prompt?",
+          "editWarning": "Modificar o prompt pode fazer a IA devolver um resultado errado ou um JSON que a plataforma rejeita. Você pode restaurar o original a qualquer momento."
+        },
+        "template": {
+          "description": "Baixe ou copie o modelo e entregue-o ao assistente como referência, ou preencha à mão. Depois siga para o passo 3 para carregar o JSON resultante.",
+          "editTitle": "Tem certeza de que deseja modificar o modelo?",
+          "editWarning": "Modificar o modelo pode fazer a IA devolver um resultado errado ou um JSON que a plataforma rejeita. Você pode restaurar o original a qualquer momento."
         },
         "load": {
           "description": "Cole o conteúdo de um arquivo JSON ou escolha o arquivo. Revise antes de aplicar: ainda nada é criado.",
@@ -18357,8 +18370,9 @@
           "review": "Revisar",
           "unreadableTitle": "Não foi possível ler o arquivo",
           "unreadableFile": "O navegador não permitiu ler o arquivo. Tente de novo ou cole o conteúdo.",
-          "rootPath": "Documento completo",
           "pastedText": "Texto colado",
+          "cursor": "Linha {{ line }}, coluna {{ column }}",
+          "goToLine": "Ir para a linha {{ line }}",
           "apply": "Aplicar ao formulário"
         },
         "report": {
@@ -18370,14 +18384,11 @@
           "moreIssues": "e mais {{ count }}"
         },
         "ai": {
-          "description": "Um assistente de IA pode converter seu programa para o formato do curso. Siga estes passos:",
-          "stepOne": "Copie o prompt e cole-o no assistente, junto com o seu programa.",
-          "stepTwo": "Baixe ou copie o modelo para que o assistente o use como referência.",
-          "stepThree": "Cole ou carregue aqui o JSON que ele devolver, na aba Carregar JSON.",
           "copyPrompt": "Copiar prompt para IA",
-          "promptPreviewLabel": "Pré-visualização do prompt (somente leitura)",
-          "templateDescription": "Preencha este modelo à mão ou com um assistente de IA e depois carregue-o na aba Carregar JSON.",
-          "templatePreviewLabel": "Pré-visualização do modelo (somente leitura)",
+          "promptViewerLabel": "Prompt para a IA",
+          "restore": "Restaurar original",
+          "editContinue": "Continuar mesmo assim",
+          "templateViewerLabel": "Modelo do curso",
           "downloadTemplate": "Baixar modelo",
           "copyTemplate": "Copiar modelo",
           "fallbackHint": "Se o navegador bloquear o download, use Copiar modelo.",

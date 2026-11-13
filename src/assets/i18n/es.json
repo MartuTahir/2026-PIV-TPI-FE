@@ -18342,10 +18342,23 @@
           "title": "Importar curso desde JSON",
           "subtitle": "Completa el formulario con el contenido del archivo. Nada se crea hasta que confirmes el curso."
         },
-        "tabs": {
-          "load": "Cargar JSON",
-          "template": "Plantilla",
-          "ai": "Con IA"
+        "steps": {
+          "prompt": "1. Prompt",
+          "template": "2. Plantilla",
+          "load": "3. Cargar JSON",
+          "previous": "Atrás",
+          "next": "Siguiente",
+          "finish": "Finalizar importación"
+        },
+        "prompt": {
+          "description": "Un asistente de IA puede convertir tu programa al formato del curso. Copiá este prompt y pegalo en el asistente (ChatGPT, Claude, Gemini…), junto con tu programa.",
+          "editTitle": "¿Está seguro de que desea modificar el prompt?",
+          "editWarning": "Modificar el prompt puede provocar que la IA devuelva un resultado erróneo o un JSON que la plataforma no acepte. Podrá restaurar el original en cualquier momento."
+        },
+        "template": {
+          "description": "Descargá o copiá la plantilla y dásela al asistente como modelo, o completala a mano. Después seguí al paso 3 para cargar el JSON resultante.",
+          "editTitle": "¿Está seguro de que desea modificar la plantilla?",
+          "editWarning": "Modificar la plantilla puede provocar que la IA devuelva un resultado erróneo o un JSON que la plataforma no acepte. Podrá restaurar el original en cualquier momento."
         },
         "load": {
           "description": "Pega el contenido de un archivo JSON o elige el archivo. Revisalo antes de aplicarlo: aún no se crea nada.",
@@ -18357,8 +18370,9 @@
           "review": "Revisar",
           "unreadableTitle": "No se pudo leer el archivo",
           "unreadableFile": "El navegador no permitió leer el archivo. Probá de nuevo o pega el contenido.",
-          "rootPath": "Documento completo",
           "pastedText": "Texto pegado",
+          "cursor": "Línea {{ line }}, columna {{ column }}",
+          "goToLine": "Ir a la línea {{ line }}",
           "apply": "Aplicar al formulario"
         },
         "report": {
@@ -18370,14 +18384,11 @@
           "moreIssues": "y {{ count }} más"
         },
         "ai": {
-          "description": "Un asistente de IA puede convertir tu programa al formato del curso. Seguí estos pasos:",
-          "stepOne": "Copiá el prompt y pegalo en el asistente, junto con tu programa.",
-          "stepTwo": "Descargá o copiá la plantilla para que el asistente la use como modelo.",
-          "stepThree": "Pegá o cargá aquí el JSON que te devuelva, en la pestaña Cargar JSON.",
           "copyPrompt": "Copiar prompt para IA",
-          "promptPreviewLabel": "Vista previa del prompt (solo lectura)",
-          "templateDescription": "Completá esta plantilla a mano o con un asistente de IA, y después cargala en la pestaña Cargar JSON.",
-          "templatePreviewLabel": "Vista previa de la plantilla (solo lectura)",
+          "promptViewerLabel": "Prompt para la IA",
+          "restore": "Restaurar original",
+          "editContinue": "Continuar de todas formas",
+          "templateViewerLabel": "Plantilla del curso",
           "downloadTemplate": "Descargar plantilla",
           "copyTemplate": "Copiar plantilla",
           "fallbackHint": "Si el navegador bloquea la descarga, usá Copiar plantilla.",
