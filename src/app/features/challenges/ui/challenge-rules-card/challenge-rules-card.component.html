@@ -59,6 +59,7 @@
       </div>
       <generic-input
         type="number"
+        [stepper]="false"
         name="threshold"
         [value]="approvalThreshold()"
         [min]="0"
@@ -129,6 +130,7 @@
         <div class="time-parts" [class.is-off]="timeLimit() === null">
           <generic-input
             type="number"
+            [stepper]="false"
             name="timeHours"
             [value]="'' + timeHours()"
             [min]="0"
@@ -141,6 +143,7 @@
           />
           <generic-input
             type="number"
+            [stepper]="false"
             name="timeMinutes"
             [value]="'' + timeMinutes()"
             [min]="0"

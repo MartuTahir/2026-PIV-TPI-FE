@@ -28179,7 +28179,12 @@
         "unexpected": "No pudimos completar la importación. Revisá el banco antes de volver a subir el archivo.",
         "tooLargeUnknown": "El archivo supera el tamaño admitido para esta importación. Elegí un archivo más pequeño.",
         "rowsEmpty": "No hay preguntas seleccionadas. Elegí al menos una pregunta válida.",
-        "rowsUnknown": "La selección tenía filas que no están en este archivo. Volvimos a previsualizarlo: revisá las preguntas seleccionadas y confirmá de nuevo."
+        "rowsUnknown": "La selección tenía filas que no están en este archivo. Volvimos a previsualizarlo: revisá las preguntas seleccionadas y confirmá de nuevo.",
+        "previewTitle": "No pudimos previsualizar el archivo",
+        "malformedCsvRow": "No pudimos leer la fila {{ row }} del archivo. Revisala: una celda con comas, saltos de línea o comillas tiene que ir entre comillas, y cada comilla de adentro se escribe dos veces: \"Hola \"\"Mundo\"\"\".",
+        "malformedSheet": "El archivo no respeta la plantilla. Descargala de nuevo y copiá las preguntas en sus columnas.",
+        "malformedJson": "El JSON no se puede leer. Usá una copia exportada por el banco, sin editarla a mano.",
+        "malformedMoodle": "El archivo de Moodle no se puede leer. Exportalo de nuevo desde Moodle en formato XML o GIFT."
       },
       "result": {
         "title": "Resultado",

@@ -217,6 +217,8 @@ export interface ImportFailure {
   key: string;
   /** Values the text interpolates. */
   params: Record<string, string>;
+  /** Key of the callout title; the import one (`theoryBankUi.import.failure.title`) when absent. */
+  title?: string;
 }
 
 /** Each rule of a whole-file rejection and the text that explains it. */
@@ -290,7 +292,7 @@ function parseRuleMessage(
  * @param error what the upload failed with
  * @returns the text key and its parameters
  */
-export function importFailureOf(error: unknown): ImportFailure {
+function failureOf(error: unknown): ImportFailure {
   const status = httpStatusOf(error);
   if (status === 413) {
     return failure('tooLargeUnknown');
@@ -333,6 +335,7 @@ export function importFailureOf(error: unknown): ImportFailure {
       max: validMaxBytes ? maxSizeOf(String(maxBytes)) : textOf(params['max']),
       columns: textOf(params['columns']),
       allowed: textOf(params['allowed']),
+      row: textOf(params['row']),
     });
   }
   const body = errorBody(error);
@@ -353,7 +356,33 @@ export function importFailureOf(error: unknown): ImportFailure {
     max: details['max_bytes'] ? maxSizeOf(details['max_bytes']) : (details['max'] ?? ''),
     columns: details['columns'] ?? '',
     allowed: details['allowed'] ?? '',
+    row: details['row'] ?? '',
   });
+}
+
+/** The text of an unreadable file for each extension, so the hint speaks only of the chosen format. */
+const MALFORMED_KEY_OF_EXTENSION: Readonly<Record<string, string>> = {
+  csv: 'malformedSheet',
+  xlsx: 'malformedSheet',
+  json: 'malformedJson',
+  xml: 'malformedMoodle',
+  gift: 'malformedMoodle',
+  txt: 'malformedMoodle',
+};
+
+/**
+ * Explains why the backend rejected the whole file, in the words of the chosen file's format.
+ * @param error what the upload failed with
+ * @param fileName the name of the uploaded file; without it, an unreadable file gets the text of every format
+ * @returns the text key and its parameters
+ */
+export function importFailureOf(error: unknown, fileName = ''): ImportFailure {
+  const found = failureOf(error);
+  if (found.key !== failure('malformed').key) return found;
+  const extension = fileName.slice(fileName.lastIndexOf('.') + 1).toLowerCase();
+  if (extension === 'csv' && found.params['row']) return failure('malformedCsvRow', found.params);
+  const key = fileName.includes('.') ? MALFORMED_KEY_OF_EXTENSION[extension] : undefined;
+  return key ? failure(key, found.params) : found;
 }
 
 /** The reason of a row whose rule has no text. */
