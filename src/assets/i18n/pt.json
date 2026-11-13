@@ -30365,6 +30365,19 @@
         "generic": "Não foi possível adicionar o componente com estes valores. Revise-os e tente novamente."
       },
       "open": "Adicionar componente",
+      "undo": {
+        "label": "Desfazer: adicionar componente “{{ name }}” ({{ shortcut }})",
+        "none": "Desfazer adicionar componente (nada para desfazer)",
+        "confirmTitle": "Desfazer a adição do componente",
+        "confirmBody": "Você editou o rascunho depois de adicionar “{{ name }}”. Se desfizer, essas edições também serão perdidas e o rascunho voltará ao estado anterior à adição.",
+        "confirm": "Desfazer"
+      },
+      "starterOnly": {
+        "title": "Salvar com testes iniciais?",
+        "messageOne": "O componente “{{ name }}” vai pontuar só com seu teste inicial, que sempre passa. Substitua-o por testes reais para que corrija algo. Salvar mesmo assim?",
+        "messageMany": "Os componentes {{ names }} vão pontuar só com seus testes iniciais, que sempre passam. Substitua-os por testes reais para que corrijam algo. Salvar mesmo assim?",
+        "confirm": "Salvar mesmo assim"
+      },
       "unavailable": {
         "loading": "Lendo as tecnologias e a composição deste desafio…",
         "loadFailed": "Não foi possível ler a composição. Feche este diálogo e abra novamente para tentar de novo; seu rascunho não foi alterado.",
@@ -30393,17 +30406,23 @@
         "compositionRejected": "Adicionar este componente deixaria a composição inválida. Seu rascunho não foi alterado; confira os valores e tente de novo.",
         "draftChanged": "Seu rascunho mudou enquanto o componente era preparado, então a proposta foi descartada. Nada foi alterado: adicione o componente de novo.",
         "generic": "Não foi possível adicionar o componente. Seu rascunho não foi alterado; confira os valores e tente de novo.",
-        "requestFailed": "A solicitação falhou. Seu rascunho e os valores digitados foram mantidos; tente novamente."
+        "requestFailed": "A solicitação falhou. Seu rascunho e os valores digitados foram mantidos; tente novamente.",
+        "testSourceMisplaced": "O componente não foi adicionado: um arquivo de teste ficaria fora das pastas de testes visíveis e o salvamento o rejeitaria. Seu rascunho não foi alterado; confira onde esse componente guarda os testes e tente de novo.",
+        "pathInvalid": "O componente não foi adicionado: algum dos seus arquivos teria um caminho que o repositório não aceita. Seu rascunho não foi alterado; confira a pasta raiz do componente e tente de novo.",
+        "contentIncomplete": "O componente não foi adicionado: o modelo desta tecnologia está incompleto e o salvamento o rejeitaria. Seu rascunho não foi alterado; tente outra tecnologia ou volte mais tarde.",
+        "undone": "A adição do componente “{{ name }}” foi desfeita. Seu rascunho voltou ao estado anterior."
       },
       "warnings": {
         "componentNotSelected": "O componente “{{ component }}” foi adicionado, mas não está selecionado para avaliação, então não pontua. Você pode salvar mesmo assim.",
         "rootMoveBinaryLeft": "Alguns arquivos binários do projeto original não foram movidos e ficaram no lugar. Revise-os antes de salvar.",
+        "componentStarterOnly": "O componente “{{ component }}” foi adicionado com um teste inicial que sempre passa: por enquanto pontua só com esse teste. Substitua-o por testes reais para que corrija algo.",
         "generic": "O componente “{{ component }}” foi adicionado com um aviso. Você pode salvar mesmo assim."
       }
     },
     "compositionWarnings": {
       "title": "Alguns componentes não pontuam",
-      "componentNotScored": "O componente “{{ component }}” está selecionado para avaliação, mas não tem testes ocultos (apenas visíveis ou nenhum), então não pontua. Você pode salvar mesmo assim.",
+      "componentNotScored": "O componente “{{ component }}” está selecionado para avaliação, mas não tem nenhuma suíte de tests/grading.yml atribuída, então ainda não pontua. Atribua uma suíte a ele (ou edite tests/grading.yml) para que pontue. Você pode salvar mesmo assim.",
+      "componentStarterOnly": "O componente “{{ component }}” pontua só com seu teste inicial, que sempre passa. Substitua-o por testes reais para que corrija algo. Você pode salvar mesmo assim.",
       "unknownComponent": "um componente selecionado"
     },
     "validatingSave": "Validando e salvando…",

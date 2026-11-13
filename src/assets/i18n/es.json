@@ -30228,6 +30228,19 @@
         "generic": "No se pudo agregar el componente con estos datos. Revisalos e intentá de nuevo."
       },
       "open": "Agregar componente",
+      "undo": {
+        "label": "Deshacer: agregar componente “{{ name }}” ({{ shortcut }})",
+        "none": "Deshacer agregar componente (no hay nada para deshacer)",
+        "confirmTitle": "Deshacer el agregado del componente",
+        "confirmBody": "Editaste el borrador después de agregar “{{ name }}”. Si lo deshaces, esas ediciones también se pierden y el borrador vuelve al estado anterior al agregado.",
+        "confirm": "Deshacer"
+      },
+      "starterOnly": {
+        "title": "¿Guardar con tests de inicio?",
+        "messageOne": "El componente “{{ name }}” va a puntuar solo con su test de inicio, que siempre pasa. Reemplázalo por tests reales para que corrija algo. ¿Guardar igual?",
+        "messageMany": "Los componentes {{ names }} van a puntuar solo con su test de inicio, que siempre pasa. Reemplázalos por tests reales para que corrijan algo. ¿Guardar igual?",
+        "confirm": "Guardar igual"
+      },
       "unavailable": {
         "loading": "Leyendo las tecnologías y la composición de este desafío…",
         "loadFailed": "No se pudo leer la composición. Cerrá este diálogo y abrilo de nuevo para reintentar; tu borrador no se modificó.",
@@ -30256,17 +30269,23 @@
         "compositionRejected": "Agregar este componente dejaría inválida la composición. Tu borrador no cambió; revisá los valores y probá de nuevo.",
         "draftChanged": "Tu borrador cambió mientras se preparaba el componente, así que se descartó la propuesta. No se cambió nada: agregá el componente de nuevo.",
         "generic": "No se pudo agregar el componente. Tu borrador no cambió; revisá los valores y probá de nuevo.",
-        "requestFailed": "La solicitud falló. Se conservaron tu borrador y los valores ingresados; probá de nuevo."
+        "requestFailed": "La solicitud falló. Se conservaron tu borrador y los valores ingresados; probá de nuevo.",
+        "testSourceMisplaced": "El componente no se agregó: un archivo de test quedaría fuera de las carpetas de tests visibles y el guardado lo rechazaría. Tu borrador no cambió; revisa dónde van los tests de ese componente y vuelve a intentar.",
+        "pathInvalid": "El componente no se agregó: alguno de sus archivos tendría una ruta que el repositorio no admite. Tu borrador no cambió; revisa la carpeta raíz del componente y vuelve a intentar.",
+        "contentIncomplete": "El componente no se agregó: la plantilla de esta tecnología está incompleta y el guardado la rechazaría. Tu borrador no cambió; prueba con otra tecnología o vuelve más tarde.",
+        "undone": "Se deshizo el agregado del componente “{{ name }}”. Tu borrador volvió al estado anterior."
       },
       "warnings": {
         "componentNotSelected": "El componente “{{ component }}” se agregó, pero no está seleccionado para evaluación: no se puntúa. Podés guardar igual.",
         "rootMoveBinaryLeft": "Algunos archivos binarios del proyecto original no se movieron y quedaron en su lugar. Revisalos antes de guardar.",
+        "componentStarterOnly": "El componente “{{ component }}” se agregó con un test de inicio que siempre pasa: por ahora puntúa solo con ese test. Reemplázalo por tests reales para que corrija algo.",
         "generic": "Se agregó el componente “{{ component }}” con una advertencia. Podés guardar igual."
       }
     },
     "compositionWarnings": {
       "title": "Hay componentes que no puntúan",
-      "componentNotScored": "El componente “{{ component }}” está seleccionado para evaluación pero no tiene tests ocultos (solo visibles o ninguno), así que no puntúa. Podés guardar igual.",
+      "componentNotScored": "El componente “{{ component }}” está seleccionado para evaluación, pero no tiene asignada ninguna suite de tests/grading.yml, así que todavía no puntúa. Asígnale una suite (o edita tests/grading.yml) para que puntúe. Puedes guardar igual.",
+      "componentStarterOnly": "El componente “{{ component }}” puntúa solo con su test de inicio, que siempre pasa. Reemplázalo por tests reales para que corrija algo. Puedes guardar igual.",
       "unknownComponent": "un componente seleccionado"
     },
     "validatingSave": "Validando y guardando…",

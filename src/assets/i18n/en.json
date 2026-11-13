@@ -30228,6 +30228,19 @@
         "generic": "The component could not be added with these values. Check them and try again."
       },
       "open": "Add component",
+      "undo": {
+        "label": "Undo: add component “{{ name }}” ({{ shortcut }})",
+        "none": "Undo add component (nothing to undo)",
+        "confirmTitle": "Undo adding the component",
+        "confirmBody": "You edited the draft after adding “{{ name }}”. If you undo it, those edits are lost too and the draft returns to how it was before the component was added.",
+        "confirm": "Undo"
+      },
+      "starterOnly": {
+        "title": "Save with starter tests?",
+        "messageOne": "Component “{{ name }}” will score only with its starter test, which always passes. Replace it with real tests so it grades something. Save anyway?",
+        "messageMany": "Components {{ names }} will score only with their starter tests, which always pass. Replace them with real tests so they grade something. Save anyway?",
+        "confirm": "Save anyway"
+      },
       "unavailable": {
         "loading": "Reading the technologies and the composition of this challenge…",
         "loadFailed": "The composition could not be read. Close this dialog and open it again to retry; your draft is untouched.",
@@ -30256,17 +30269,23 @@
         "compositionRejected": "Adding this component would leave the composition invalid. Your draft was not changed; check the values and try again.",
         "draftChanged": "Your draft changed while the component was being prepared, so the proposal was discarded. Nothing was changed; add the component again.",
         "generic": "The component could not be added. Your draft was not changed; check the values and try again.",
-        "requestFailed": "The request failed. Your draft and the values you entered were kept; try again."
+        "requestFailed": "The request failed. Your draft and the values you entered were kept; try again.",
+        "testSourceMisplaced": "The component was not added: a test file would sit outside the visible tests folders and saving would reject it. Your draft was not changed; check where that component keeps its tests and try again.",
+        "pathInvalid": "The component was not added: one of its files would have a path the repository does not accept. Your draft was not changed; check the root folder of the component and try again.",
+        "contentIncomplete": "The component was not added: the template for this technology is incomplete and saving would reject it. Your draft was not changed; try another technology or come back later.",
+        "undone": "Adding the component “{{ name }}” was undone. Your draft is back to how it was."
       },
       "warnings": {
         "componentNotSelected": "Component “{{ component }}” was added, but it is not selected for evaluation, so it does not score. You can still save.",
         "rootMoveBinaryLeft": "Some binary files of the original project were not moved and stayed in place. Review them before saving.",
+        "componentStarterOnly": "Component “{{ component }}” was added with a starter test that always passes: for now it scores only with that test. Replace it with real tests so it grades something.",
         "generic": "Component “{{ component }}” was added with a warning. You can still save."
       }
     },
     "compositionWarnings": {
       "title": "Some components do not score",
-      "componentNotScored": "Component “{{ component }}” is selected for evaluation but has no hidden tests (only visible ones, or none), so it does not score. You can still save.",
+      "componentNotScored": "Component “{{ component }}” is selected for evaluation, but no suite in tests/grading.yml is assigned to it, so it does not score yet. Assign it a suite (or edit tests/grading.yml) so it scores. You can still save.",
+      "componentStarterOnly": "Component “{{ component }}” scores only with its starter test, which always passes. Replace it with real tests so it grades something. You can still save.",
       "unknownComponent": "a selected component"
     },
     "validatingSave": "Validating and saving…",
