@@ -16,6 +16,7 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericConfirmModal,
   GenericDrawer,
   GenericEmptyState,
   GenericIcon,
@@ -39,12 +40,21 @@ import {
   audienceToSelection,
 } from '../../data-access/challenge-audience.models';
 import { ChallengeAudiencePickerComponent } from '../../ui/challenge-audience-picker/challenge-audience-picker.component';
+import { StudentExceptionDrawerComponent } from '../../ui/student-exception-drawer/student-exception-drawer.component';
+import { httpStatusOf } from '../../../../../core/models/problem-details.model';
+import {
+  StudentException,
+  StudentExceptionFailure,
+  StudentExceptionRequest,
+} from '../../../../roadmap/data-access/student-exceptions/student-exception.models';
+import { StudentExceptionsService } from '../../../../roadmap/data-access/student-exceptions/student-exceptions.service';
 import { EvidenceEntryLinkComponent } from '../../../practical-challenges/evidence/ui/evidence-entry-link/evidence-entry-link.component';
 import { UserMiniProfileComponent } from '../../../../../shared/ui/user-mini-profile/user-mini-profile.component';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { MiniProfileService, sameIds } from '../../../../../core/services/mini-profile.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
+import { ToastService } from '../../../../../core/services/toast.service';
 import { pollEvery } from '../../../../../core/utils/poll-every';
 
 import { ChallengesService } from '../../../data-access/challenges.service';
@@ -62,6 +72,26 @@ import { injectTheoreticalContentResources } from '../../data-access/theoretical
 /** A user id in the canonical UUID form, as the backend sends it in `updatedBy`. */
 const USER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/**
+ * Why the backend refused a student exception, from the HTTP status: a refused value (400), a role
+ * the backend does not give (403) or a student who is not in the cohort (422). Anything else is
+ * shown as an unknown failure.
+ * @param status the HTTP status of the failed request, or null when unknown
+ * @returns the drawer's failure key
+ */
+function reopenFailureOf(status: number | null): StudentExceptionFailure {
+  switch (status) {
+    case 400:
+      return 'badRequest';
+    case 403:
+      return 'forbidden';
+    case 422:
+      return 'notEnrolled';
+    default:
+      return 'unknown';
+  }
+}
+
 /** Own view: keeps the reads and actions of the shared tracking and adds the theoretical metrics. */
 @Component({
   selector: 'app-theoretical-submission-tracking-page',
@@ -69,6 +99,8 @@ const USER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-
     PageComponent,
     OverlayFocusDirective,
     ChallengeAudiencePickerComponent,
+    StudentExceptionDrawerComponent,
+    GenericConfirmModal,
     GenericDrawer,
     TPipe,
     GenericBadge,
@@ -105,6 +137,8 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
   private readonly audienceFormat = inject(RegionalFormatService);
   private readonly audienceI18n = inject(I18nPort);
   private readonly audienceDestroy = inject(DestroyRef);
+  private readonly exceptionsService = inject(StudentExceptionsService);
+  private readonly toastService = inject(ToastService);
 
   /**
    * The roster only names the students it matches by legajo, and attempts are tied to the account,
@@ -427,6 +461,153 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
           this.audienceSaving.set(false);
           this.audienceSaveFailed.set(true);
         },
+      });
+  }
+
+  /**
+   * Reopening for one student is the roadmap's write (`roadmap.graph.write`, the same code the
+   * node editor needs). The screen offers it only where the backend lets the role write.
+   */
+  readonly canEditReopenings = computed(
+    () => this.sessionPermissions.can('editRoadmap') && !!this.challengeId(),
+  );
+
+  /** The roadmap nodes that hold this challenge in the course, read once per challenge. */
+  readonly challengeNodes = rxResource({
+    params: computed(() => {
+      const cohortId = this.audienceCohortId();
+      const challengeId = this.challengeId();
+      return this.canEditReopenings() && cohortId && challengeId
+        ? { cohortId, challengeId }
+        : undefined;
+    }),
+    stream: ({ params }) =>
+      this.exceptionsService.nodesOfChallenge(params.cohortId, params.challengeId),
+  });
+
+  /** The node the exceptions are read and written by: only a challenge placed once has one. */
+  readonly reopenNodeId = computed(() => {
+    const nodes = this.challengeNodes.value() ?? [];
+    return nodes.length === 1 ? nodes[0] : null;
+  });
+
+  /** A challenge on more than one node cannot be reopened per student yet: the screen says so. */
+  readonly multipleNodes = computed(() => (this.challengeNodes.value()?.length ?? 0) > 1);
+
+  readonly reopenings = rxResource({
+    params: computed(() =>
+      this.canEditReopenings() ? (this.reopenNodeId() ?? undefined) : undefined,
+    ),
+    stream: ({ params }) => this.exceptionsService.listStudentExceptions(params),
+  });
+
+  /** The exception of each student on this node, by student id. */
+  readonly reopeningByStudent = computed(
+    () =>
+      new Map<string, StudentException>(
+        (this.reopenings.value() ?? []).map(item => [item.studentId, item]),
+      ),
+  );
+
+  /** The live exceptions with the name of their student, for the list. */
+  readonly reopeningRows = computed(() =>
+    (this.reopenings.value() ?? []).map(item => ({
+      item,
+      name: this.reopeningStudentName(item.studentId),
+    })),
+  );
+
+  /** The student whose exception the drawer edits, or null while it is closed. */
+  readonly reopenTarget = signal<{ studentId: string; name: string } | null>(null);
+  readonly reopenSaving = signal(false);
+  readonly reopenFailure = signal<StudentExceptionFailure | null>(null);
+  /** The student whose exception the professor is about to remove, or null. */
+  readonly removalTarget = signal<{ studentId: string; name: string } | null>(null);
+  readonly removalFailed = signal(false);
+
+  /** The name of a student of the table, or the neutral text when they left the course. */
+  private reopeningStudentName(studentId: string): string {
+    const row = this.rows().find(candidate => candidate.studentId === studentId);
+    return (row && this.nameOf(row)) ?? this.i18n.t('studentException.unknownStudent');
+  }
+
+  /** A date of the list, in the regional format of the session. */
+  dateOf(instant: string): string {
+    return this.audienceFormat.dateTime(instant);
+  }
+
+  openReopen(row: TrackingRow): void {
+    this.reopenFailure.set(null);
+    this.reopenTarget.set({ studentId: row.studentId, name: this.studentLabel(row) });
+  }
+
+  openReopenFromList(studentId: string): void {
+    this.reopenFailure.set(null);
+    this.reopenTarget.set({ studentId, name: this.reopeningStudentName(studentId) });
+  }
+
+  closeReopen(): void {
+    this.reopenTarget.set(null);
+  }
+
+  /** Writes the exception of the student the drawer is for. */
+  saveReopen(request: StudentExceptionRequest): void {
+    const target = this.reopenTarget();
+    const nodeId = this.reopenNodeId();
+    if (!target || !nodeId) return;
+    this.reopenSaving.set(true);
+    this.reopenFailure.set(null);
+    this.exceptionsService
+      .putStudentException(nodeId, target.studentId, request)
+      .pipe(takeUntilDestroyed(this.audienceDestroy))
+      .subscribe({
+        next: () => {
+          this.reopenSaving.set(false);
+          this.reopenTarget.set(null);
+          this.reopenings.reload();
+          this.toastService.success(this.i18n.t('studentException.saved', { name: target.name }));
+        },
+        error: (error: unknown) => {
+          this.reopenSaving.set(false);
+          this.reopenFailure.set(reopenFailureOf(httpStatusOf(error)));
+        },
+      });
+  }
+
+  /** Asks to remove the exception the drawer is editing; the professor confirms it next. */
+  askRemoval(): void {
+    const target = this.reopenTarget();
+    if (!target) return;
+    this.reopenTarget.set(null);
+    this.removalFailed.set(false);
+    this.removalTarget.set(target);
+  }
+
+  askRemovalFromList(studentId: string): void {
+    this.removalFailed.set(false);
+    this.removalTarget.set({ studentId, name: this.reopeningStudentName(studentId) });
+  }
+
+  cancelRemoval(): void {
+    this.removalTarget.set(null);
+  }
+
+  /** Removes the exception of the student asked for, after the professor confirmed it. */
+  confirmRemoval(): void {
+    const target = this.removalTarget();
+    const nodeId = this.reopenNodeId();
+    if (!target || !nodeId) return;
+    this.removalFailed.set(false);
+    this.exceptionsService
+      .deleteStudentException(nodeId, target.studentId)
+      .pipe(takeUntilDestroyed(this.audienceDestroy))
+      .subscribe({
+        next: () => {
+          this.removalTarget.set(null);
+          this.reopenings.reload();
+          this.toastService.success(this.i18n.t('studentException.removed'));
+        },
+        error: () => this.removalFailed.set(true),
       });
   }
 

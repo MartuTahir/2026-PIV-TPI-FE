@@ -6221,6 +6221,60 @@
     "continue": "Continue",
     "cancel": "Cancel"
   },
+  "studentException": {
+    "action": "Reopen for this student",
+    "actionEdit": "Edit reopening",
+    "actionFor": "Reopen for {{ name }}",
+    "removeFor": "Remove the reopening of {{ name }}",
+    "title": "Reopen for {{ name }}",
+    "subtitle": "Only changes for this student. Nothing changes for the rest of the course.",
+    "until": "Own closing time",
+    "untilDate": "Closing date",
+    "untilHint": "Optional. After this moment the student can no longer start the challenge.",
+    "retries": "Extra attempts",
+    "retriesHint": "Additional attempts for this student. Empty: the challenge's own.",
+    "note": "Reason",
+    "notePlaceholder": "Why you reopen it (it is recorded)",
+    "save": "Save reopening",
+    "saving": "Saving…",
+    "remove": "Remove reopening",
+    "cancel": "Cancel",
+    "validation": {
+      "empty": "Set a closing date, extra attempts or both.",
+      "pastDate": "The closing time must be a future date and time.",
+      "negativeRetries": "Extra attempts must be a whole number, 0 or more.",
+      "note": "The reason cannot be longer than 500 characters."
+    },
+    "failure": {
+      "badRequest": "Check the date and the attempts: the system did not accept them.",
+      "forbidden": "You are not allowed to reopen this challenge.",
+      "notEnrolled": "The student is not enrolled in this cohort, so the challenge cannot be reopened for them.",
+      "unknown": "We could not save the reopening. Try again in a moment."
+    },
+    "removeConfirm": {
+      "title": "Remove the reopening of {{ name }}?",
+      "message": "The student goes back to the challenge's dates and attempts.",
+      "confirm": "Remove",
+      "cancel": "Cancel"
+    },
+    "removeFailed": "We could not remove the reopening. Try again.",
+    "saved": "Reopening saved for {{ name }}.",
+    "removed": "Reopening removed.",
+    "listTitle": "Current reopenings",
+    "listEmpty": "No student has a reopening of this challenge.",
+    "listLoadFailed": "We could not load the reopenings.",
+    "listUntil": "Closes on {{ date }}",
+    "noUntil": "No own closing time",
+    "listRetries": "{{ count }} extra attempts",
+    "noRetries": "No extra attempts",
+    "listNote": "Reason: {{ note }}",
+    "listUpdated": "Changed on {{ date }}",
+    "edit": "Edit",
+    "nodeLoadFailed": "We could not find the challenge on the course map.",
+    "nodeMissing": "This challenge is not on the course map: it cannot be reopened per student.",
+    "multipleNodes": "This challenge is on more than one node of the map. Reopening it per student is not available yet.",
+    "unknownStudent": "Student (no longer in the cohort)"
+  },
   "myQuiz": {
     "readOnly": {
       "title": "Read-only quiz",

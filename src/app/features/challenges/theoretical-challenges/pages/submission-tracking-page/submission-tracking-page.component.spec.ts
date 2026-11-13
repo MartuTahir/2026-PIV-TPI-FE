@@ -16,6 +16,8 @@ import { SubmissionTrackingService } from '../../../data-access/submission-track
 import { AppealsCountService } from '../../data-access/appeals-count.service';
 import { PendingCorrection, SuggestionStatus } from '../../data-access/manual-correction.models';
 import { ManualCorrectionService } from '../../data-access/manual-correction.service';
+import { StudentException } from '../../../../roadmap/data-access/student-exceptions/student-exception.models';
+import { StudentExceptionsService } from '../../../../roadmap/data-access/student-exceptions/student-exceptions.service';
 import { TheoreticalSubmissionTrackingPageComponent } from './submission-tracking-page.component';
 
 const data: TrackingSnapshot = {
@@ -90,6 +92,16 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
   let isProfessor = true;
   let canCorrectTheory = true;
   let canAuthorAudience = true;
+  let canEditRoadmap = true;
+  /** The nodes the challenge sits on in the course, read by the exceptions service. */
+  const reopenNodes = vi.fn(() => of<string[]>(['node-1']));
+  const reopenList = vi.fn(() => of<StudentException[]>([]));
+  const exceptionsServiceMock = {
+    nodesOfChallenge: reopenNodes,
+    listStudentExceptions: reopenList,
+    putStudentException: vi.fn(),
+    deleteStudentException: vi.fn(),
+  };
   const pendingGroups = signal<
     { contentId: string; challengeId?: string | null; pending: number }[] | undefined
   >(undefined);
@@ -204,6 +216,11 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     error.set(undefined);
     reload.mockReset();
     annul.mockReset();
+    canEditRoadmap = true;
+    reopenNodes.mockReset();
+    reopenNodes.mockImplementation(() => of<string[]>(['node-1']));
+    reopenList.mockReset();
+    reopenList.mockImplementation(() => of<StudentException[]>([]));
     success.mockReset();
 
     catalogValue.set({ id: 'challenge-1', type: 'THEORETICAL', currentVersion: 2 });
@@ -247,6 +264,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
         { provide: AppealsCountService, useValue: appealsServiceMock },
         { provide: ManualCorrectionService, useValue: manualCorrectionMock },
         { provide: ToastService, useValue: { success } },
+        { provide: StudentExceptionsService, useValue: exceptionsServiceMock },
         { provide: MiniProfileService, useValue: { names: namesOf } },
         {
           provide: PermissionsService,
@@ -254,7 +272,8 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
             can: (capability: string): boolean =>
               (capability === 'viewAttemptEvidence' && hasEvidenceCapability) ||
               (capability === 'correctTheoreticalAnswers' && canCorrectTheory) ||
-              (capability === 'authorChallenges' && canAuthorAudience),
+              (capability === 'authorChallenges' && canAuthorAudience) ||
+              (capability === 'editRoadmap' && canEditRoadmap),
           },
         },
       ],
@@ -387,6 +406,53 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     );
     expect(button).toBeDefined();
     expect(button?.getAttribute('variant')).toBe('primary');
+  });
+
+  it('ofrece Reabrir para este alumno en cada fila a quien puede editar el mapa y el desafío está en un nodo', () => {
+    const host = render().nativeElement as HTMLElement;
+    const actions = Array.from(host.querySelectorAll('generic-button')).filter(candidate =>
+      candidate.textContent?.includes('Reabrir para este alumno'),
+    );
+    expect(actions.length).toBe(1);
+    expect(reopenNodes).toHaveBeenCalledWith('cohort-1', 'challenge-1');
+  });
+
+  it('no ofrece ni lee reaperturas a quien no puede editar el mapa', () => {
+    canEditRoadmap = false;
+    const host = render().nativeElement as HTMLElement;
+    expect(host.textContent).not.toContain('Reabrir para este alumno');
+    expect(host.textContent).not.toContain('Reaperturas vigentes');
+    expect(reopenNodes).not.toHaveBeenCalled();
+  });
+
+  it('no ofrece reabrir cuando el desafío no está en el mapa del curso', () => {
+    reopenNodes.mockImplementation(() => of<string[]>([]));
+    const host = render().nativeElement as HTMLElement;
+    expect(host.textContent).not.toContain('Reabrir para este alumno');
+    expect(host.textContent).toContain('no está en el mapa de la cohorte');
+  });
+
+  it('lista las reaperturas vigentes con el nombre del alumno y su cierre', () => {
+    reopenList.mockImplementation(() =>
+      of<StudentException[]>([
+        {
+          studentId: 's1',
+          availableUntil: '2026-11-20T23:59:00Z',
+          allowedRetries: null,
+          note: 'Viaje',
+          createdBy: 'prof-1',
+          createdAt: '2026-11-13T10:00:00Z',
+          updatedBy: 'prof-1',
+          updatedAt: '2026-11-13T10:00:00Z',
+        },
+      ]),
+    );
+    const host = render().nativeElement as HTMLElement;
+    const item = host.querySelector('.reopening');
+    expect(item?.textContent).toContain('Test Student');
+    expect(item?.textContent).toContain('Motivo: Viaje');
+    expect(item?.textContent).toContain('Editar');
+    expect(item?.textContent).toContain('Quitar');
   });
 
   it('ofrece Audiencia en el resumen a quien puede escribir el desafío', () => {

@@ -6221,6 +6221,60 @@
     "continue": "Continuar",
     "cancel": "Cancelar"
   },
+  "studentException": {
+    "action": "Reabrir para este alumno",
+    "actionEdit": "Editar reapertura",
+    "actionFor": "Reabrir para {{ name }}",
+    "removeFor": "Quitar la reapertura de {{ name }}",
+    "title": "Reabrir para {{ name }}",
+    "subtitle": "Solo cambia para este alumno. Al resto del curso no le cambia nada.",
+    "until": "Cierre propio",
+    "untilDate": "Fecha de cierre",
+    "untilHint": "Opcional. Pasado este momento, el alumno ya no puede empezar el desafío.",
+    "retries": "Intentos extra",
+    "retriesHint": "Intentos adicionales para este alumno. Vacío: los del desafío.",
+    "note": "Motivo",
+    "notePlaceholder": "Por qué lo reabrís (queda registrado)",
+    "save": "Guardar reapertura",
+    "saving": "Guardando…",
+    "remove": "Quitar reapertura",
+    "cancel": "Cancelar",
+    "validation": {
+      "empty": "Indicá una fecha de cierre, intentos extra o las dos cosas.",
+      "pastDate": "El cierre tiene que ser una fecha y hora futuras.",
+      "negativeRetries": "Los intentos extra tienen que ser un número entero de 0 o más.",
+      "note": "El motivo no puede tener más de 500 caracteres."
+    },
+    "failure": {
+      "badRequest": "Revisá la fecha y los intentos: el sistema no los aceptó.",
+      "forbidden": "No tenés permiso para reabrir este desafío.",
+      "notEnrolled": "El alumno no está inscripto en esta cohorte, así que no se le puede reabrir el desafío.",
+      "unknown": "No pudimos guardar la reapertura. Reintentá en un momento."
+    },
+    "removeConfirm": {
+      "title": "¿Quitar la reapertura de {{ name }}?",
+      "message": "El alumno vuelve a tener las fechas y los intentos del desafío.",
+      "confirm": "Quitar",
+      "cancel": "Cancelar"
+    },
+    "removeFailed": "No pudimos quitar la reapertura. Reintentá.",
+    "saved": "Reapertura guardada para {{ name }}.",
+    "removed": "Reapertura quitada.",
+    "listTitle": "Reaperturas vigentes",
+    "listEmpty": "Ningún alumno tiene una reapertura de este desafío.",
+    "listLoadFailed": "No pudimos cargar las reaperturas.",
+    "listUntil": "Cierra el {{ date }}",
+    "noUntil": "Sin cierre propio",
+    "listRetries": "{{ count }} intentos extra",
+    "noRetries": "Sin intentos extra",
+    "listNote": "Motivo: {{ note }}",
+    "listUpdated": "Modificada el {{ date }}",
+    "edit": "Editar",
+    "nodeLoadFailed": "No pudimos ubicar el desafío en el mapa de la cohorte.",
+    "nodeMissing": "Este desafío no está en el mapa de la cohorte: no se puede reabrir por alumno.",
+    "multipleNodes": "Este desafío está en más de un nodo del mapa. Reabrirlo por alumno todavía no está disponible.",
+    "unknownStudent": "Alumno (ya no está en la cohorte)"
+  },
   "myQuiz": {
     "readOnly": {
       "title": "Cuestionario de solo lectura",
