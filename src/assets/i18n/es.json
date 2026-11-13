@@ -28287,7 +28287,6 @@
       "open": "Exportar",
       "format": "Formato",
       "download": "Descargar",
-      "cancel": "Cancelar",
       "downloading": "Descargando…",
       "checking": "Revisando…",
       "downloadSome": "Descargar las {{ count }} que entran",
@@ -28302,11 +28301,11 @@
         "first": "Este formato guarda solo la primera categoría de cada pregunta. Para conservarlas todas, elegí JSON."
       },
       "formats": {
-        "json": "JSON (respaldo completo)",
+        "json": "JSON (.json)",
         "xlsx": "Excel (.xlsx)",
-        "csv": "CSV",
-        "gift": "Moodle GIFT",
-        "xml": "Moodle XML"
+        "csv": "CSV (.csv)",
+        "gift": "GIFT (.gift)",
+        "xml": "Moodle XML (.xml)"
       }
     }
   },
