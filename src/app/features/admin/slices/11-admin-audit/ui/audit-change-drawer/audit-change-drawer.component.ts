@@ -168,14 +168,16 @@ export class AuditChangeDrawerComponent {
   /** The stored actor name describes the person at the time, not their current profile. */
   readonly showsHistoricActor = computed(() => {
     const entry = this.entry();
-    return !!entry?.actorName?.trim() && auditActorLabelKey(entry.actorId) === null;
+    return (
+      !!entry?.actorName?.trim() && auditActorLabelKey(entry.actorId, entry.actorKind) === null
+    );
   });
 
   /** Historic names take precedence; platform actors keep their system label. */
   readonly displayedActor = computed(() => {
     this.i18n.lang();
     const entry = this.entry();
-    const systemKey = auditActorLabelKey(entry?.actorId);
+    const systemKey = auditActorLabelKey(entry?.actorId, entry?.actorKind);
     const historicName = entry?.actorName?.trim();
     if (systemKey) return this.i18n.t(systemKey);
     if (historicName) return historicName;

@@ -14384,23 +14384,31 @@
           "parameterChanged": "Actualización de parámetro",
           "parameterDefinitionCreated": "Creación de parámetro",
           "systemSettingChanged": "Cambio de configuración del sistema",
-          "parameterDeleted": "Eliminación de parámetro"
+          "parameterDeleted": "Eliminación de parámetro",
+          "courseCohortActivated": "Comisión activada",
+          "courseCohortArchived": "Comisión archivada",
+          "professorAssigned": "Docente asignado",
+          "professorUnassigned": "Docente desasignado",
+          "courseCohortAiToggled": "Configuración de IA de la comisión"
         },
         "eventGroups": {
           "parameters": "Parámetros",
           "security": "Seguridad y accesos",
           "credentials": "Credenciales",
-          "system": "Sistema"
+          "system": "Sistema",
+          "courses": "Cursos"
         },
         "roles": {
           "service": "Servicio"
         },
         "sources": {
           "backoffice": "Backoffice",
-          "users": "Usuarios"
+          "users": "Usuarios",
+          "courses": "Cursos"
         },
         "actor": {
-          "system": "Sistema"
+          "system": "Sistema",
+          "noAuthor": "Sin autor informado"
         },
         "help": {
           "overview": {
@@ -14672,12 +14680,18 @@
             "defaultValue": "Valor inicial",
             "status": "Estado",
             "initialLives": "Vidas iniciales",
-            "maxLives": "Vidas máximas"
+            "maxLives": "Vidas máximas",
+            "professorId": "Docente",
+            "professorName": "Docente",
+            "aiEnabled": "Inteligencia artificial",
+            "startDate": "Fecha de inicio",
+            "endDate": "Fecha de fin"
           },
           "statuses": {
             "active": "Activo",
             "inactive": "Inactivo",
-            "deprecated": "En desuso"
+            "deprecated": "En desuso",
+            "archived": "Archivado"
           },
           "rules": {
             "min": "Mínimo",
@@ -14693,7 +14707,17 @@
             "initialDefinition": "Alta inicial del parámetro dinámico"
           },
           "close": "Cerrar",
-          "historicActorNameNote": "Nombre del responsable al momento del evento."
+          "historicActorNameNote": "Nombre del responsable al momento del evento.",
+          "roles": {
+            "manager": "Gestor",
+            "professor": "Profesor",
+            "professorReadOnly": "Profesor de solo lectura"
+          },
+          "ai": {
+            "enabled": "Activada",
+            "disabled": "Desactivada"
+          },
+          "professorNameMissing": "Docente desconocido"
         },
         "filters": {
           "label": "Filtros de la auditoría",
@@ -14834,7 +14858,8 @@
         "entityTypes": {
           "globalParameter": "Parámetro global",
           "parameterDefinition": "Definición de parámetro",
-          "systemSetting": "Configuración del sistema"
+          "systemSetting": "Configuración del sistema",
+          "courseCohort": "Comisión de curso"
         }
       },
       "notifications": {

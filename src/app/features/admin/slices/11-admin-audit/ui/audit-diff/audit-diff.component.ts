@@ -12,7 +12,7 @@ import {
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { auditFieldLabel, auditValueLabel } from '../../data-access/audit-diff.labels';
 import { changeStatusKey, diffRows, isPlainObject } from '../../data-access/audit-diff.view';
-import { MISSING_VALUE } from '../../data-access/audit-entry.view';
+import { isUuid, MISSING_VALUE } from '../../data-access/audit-entry.view';
 
 /** i18n prefix of the comparison texts. */
 const DIFF_KEYS = 'admin.backoffice.audit.diff';
@@ -90,7 +90,21 @@ export class AuditDiffComponent {
   /** Name of what changed, for the table caption (e.g. "Vidas iniciales"). */
   readonly subject = input('');
 
-  private readonly lines = computed(() => diffRows(this.oldValue(), this.newValue()));
+  private readonly lines = computed(() => {
+    const before = this.oldValue();
+    const after = this.newValue();
+    const hasProfessorName = [before, after].some(
+      value =>
+        isPlainObject(value) &&
+        typeof value['professor_name'] === 'string' &&
+        value['professor_name'].trim() !== '' &&
+        !isUuid(value['professor_name']),
+    );
+    // The stored name identifies the professor; the account id adds no readable information.
+    return diffRows(before, after).filter(
+      line => line.field !== 'professor_id' || !hasProfessorName,
+    );
+  });
 
   /** Whether nothing existed before: no line has a previous value, so there is nothing to compare. */
   readonly isCreation = computed(() => this.oldValue() === null || this.oldValue() === undefined);
@@ -149,8 +163,15 @@ export class AuditDiffComponent {
       const noPrevious = beforeText === null && !hadPreviousField;
       const added = field !== null && !hadPreviousField;
       const removedLine = (field !== null && !hasAfterField) || (field === null && after == null);
-      // Keep the stored representations when readable labels hide a real difference.
-      const labelsHideChange = line.changed && beforeText !== null && beforeText === afterText;
+      // Preserve distinct codes, but never undo the privacy label of a professor's identity.
+      const isProfessorField = [
+        'professor_id',
+        'professorId',
+        'professor_name',
+        'professorName',
+      ].includes(field ?? '');
+      const labelsHideChange =
+        !isProfessorField && line.changed && beforeText !== null && beforeText === afterText;
       return {
         field: readableField,
         // The stored name, kept as a tooltip for support when the dictionary renamed it.

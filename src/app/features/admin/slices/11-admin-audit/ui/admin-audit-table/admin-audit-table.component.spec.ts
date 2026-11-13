@@ -74,6 +74,26 @@ function openDetailMenu(
 }
 
 describe('AdminAuditTableComponent', () => {
+  it.each(['list', 'cards'])('courseWithoutAuthor_%sView_isNamedAndNeverEmpty', view => {
+    fixture.componentRef.setInput('view', view);
+    fixture.componentRef.setInput('entries', [
+      {
+        ...entry,
+        eventType: 'COURSE_COHORT_AI_TOGGLED',
+        actorId: null,
+        actorName: null,
+        actorKind: 'SYSTEM',
+        entityType: 'COURSE_COHORT',
+        entityKey: 'COH-1A2B3C4D',
+        summaryLabel: 'Programming IV',
+        newValue: { ai_enabled: true },
+      },
+    ]);
+    fixture.detectChanges();
+    expect(component.rows()[0]['actor']).toBe('Sin autor informado');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Sin autor informado');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Programming IV');
+  });
   let fixture: ComponentFixture<AdminAuditTableComponent>;
   let component: AdminAuditTableComponent;
 

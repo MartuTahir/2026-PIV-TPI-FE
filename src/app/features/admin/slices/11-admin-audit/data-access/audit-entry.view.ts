@@ -1,9 +1,14 @@
 import { formatDate } from '@angular/common';
 
+import en from '../../../../../../assets/i18n/en.json';
+import es from '../../../../../../assets/i18n/es.json';
+import pt from '../../../../../../assets/i18n/pt.json';
+
 import { formatInstant } from '../../../../../core/format';
 import { CsvColumn } from '../../../../../core/services/export.service';
 
 import { AuditEntry } from './admin-audit.models';
+import { auditActorLabelKey } from './audit-event-types';
 
 /** Local-time format of the audit timestamps; largest unit first, so text sort is chronological. */
 export const AUDIT_TIMESTAMP_FORMAT = 'yyyy-MM-dd HH:mm:ss';
@@ -191,7 +196,7 @@ export function csvSafe(value: unknown): unknown {
 export function toAuditExportRow(
   entry: AuditEntry,
   locale: string,
-  naming: { names: ReadonlyMap<string, string>; unnamed: string } = {
+  naming: { names: ReadonlyMap<string, string>; unnamed: string; noAuthor?: string } = {
     names: new Map(),
     unnamed: UNNAMED_PERSON,
   },
@@ -202,6 +207,13 @@ export function toAuditExportRow(
   let actor = personLabel(entry.actorId, naming.names, person);
   if (actorName !== undefined && actorName.length > 0) {
     actor = actorName;
+  }
+  if (
+    auditActorLabelKey(entry.actorId, entry.actorKind) === 'admin.backoffice.audit.actor.noAuthor'
+  ) {
+    // This pure export mapper has no injected port: read the same dictionary key by export locale.
+    const labels = locale.startsWith('pt') ? pt : locale.startsWith('en') ? en : es;
+    actor = naming.noAuthor ?? labels.admin.backoffice.audit.actor.noAuthor;
   }
   return {
     occurredAt: formatAuditTimestamp(entry.occurredAt, locale, timeZone),

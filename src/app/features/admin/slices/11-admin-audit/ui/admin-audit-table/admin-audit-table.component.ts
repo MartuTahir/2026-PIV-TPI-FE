@@ -279,8 +279,8 @@ export class AdminAuditTableComponent {
       // The audit trail has one fixed format (24h, same as the exports), not the SYS-03 pattern.
       occurredAtText:
         formatAuditTimestamp(entry.occurredAt, numberLocale, timeZone) || MISSING_VALUE,
-      actor: auditActorLabelKey(entry.actorId)
-        ? this.named(auditActorLabelKey(entry.actorId), entry.actorId)
+      actor: auditActorLabelKey(entry.actorId, entry.actorKind)
+        ? this.named(auditActorLabelKey(entry.actorId, entry.actorKind), entry.actorId)
         : entry.actorName?.trim()
           ? entry.actorName.trim()
           : personLabel(entry.actorId, names, naming),

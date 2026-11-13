@@ -718,7 +718,7 @@ describe('AdminAuditFiltersComponent', () => {
     const labels = comp.entityOptions().map(option => option.label);
 
     // THEN
-    expect(labels).toEqual(['Todos los temas', 'Parámetros', 'Sistema']);
+    expect(labels).toEqual(['Todos los temas', 'Parámetros', 'Sistema', 'Cursos']);
   });
 
   it('entity_selectParameters_filtersVisibleCategoriesAndEmitsEntityAndEvents', () => {

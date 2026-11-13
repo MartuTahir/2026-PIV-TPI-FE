@@ -20,6 +20,20 @@ const CHANGE: AuditEntry = {
 };
 
 describe('AuditChangeDrawerComponent (S3-15)', () => {
+  it('courseWithoutAuthor_drawerUsesNoAuthorRatherThanSystemOrEmptyText', () => {
+    const page = render({
+      ...CHANGE,
+      eventType: 'COURSE_COHORT_AI_TOGGLED',
+      actorId: null,
+      actorName: null,
+      actorKind: 'SYSTEM',
+      oldValue: null,
+      newValue: { ai_enabled: true },
+    });
+    expect(fixture.componentInstance.displayedActor()).toBe('Sin autor informado');
+    expect(context(page)).toContain('Sin autor informado');
+    expect(page.textContent).toContain('Activada');
+  });
   let fixture: ComponentFixture<AuditChangeDrawerComponent>;
 
   const render = (entry: AuditEntry | null, actor = ''): HTMLElement => {
