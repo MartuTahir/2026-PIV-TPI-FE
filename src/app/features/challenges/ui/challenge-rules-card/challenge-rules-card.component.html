@@ -223,7 +223,7 @@
       <div class="field field-ai">
         <div class="lbl">
           {{ 'challengeCreate.rules.aiLabel' | t }}
-          <app-field-help placement="right" [field]="aiHelpField()" />
+          <app-field-help placement="right" field="llmAllowed" />
         </div>
         <!-- The exam level sits beside the Tutor. Tutor off: hidden but in place, so nothing moves. -->
         <ng-template #aiLevel>
@@ -244,6 +244,9 @@
               [value]="ceilingValue()"
               (valueChange)="setCeiling($event)"
             />
+            @if (inheritedLevelText()) {
+              <span class="ai-level-note" id="aiLevelInherited">{{ inheritedLevelText() }}</span>
+            }
           </div>
         </ng-template>
         @if (aiSwitches()) {
@@ -308,6 +311,11 @@
                   {{ 'challengeCreate.rules.aiRetry' | t }}
                 </button>
               }
+            </div>
+          }
+          @if (ceilingWarningText(); as warning) {
+            <div class="hint hint-notice" id="aiLevelExceeds" data-ai-level-exceeds>
+              {{ warning }}
             </div>
           }
         </div>

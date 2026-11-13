@@ -4047,7 +4047,6 @@
     "allowedItemEffects": "O que faz: limita quais efeitos de itens valem: Escudo (absorve uma falha), Potenciador de XP (×1,5) e Potenciador de moedas (×2). Quando: permita só os que não distorçam a avaliação. Atenção: sem marcar nenhum, TODOS são permitidos.",
     "maxItemsPerAttempt": "O que faz: quantos itens o aluno pode reservar por tentativa (0 a 3). Quando: para limitar o impacto dos itens. Vazio = sem limite próprio. Atenção: 0 equivale, na prática, a não permitir itens.",
     "llmAllowed": "Tutor: a IA acompanha o aluno durante a tentativa. Desligado, não há IA em lugar nenhum: nem na prática nem em exame.\nNível máximo de IA em um exame: na prática quem decide é o nó (sem nível próprio, é Tutor socrático); em um exame vale o menor entre o nível do nó e este.\nTutor socrático: apenas perguntas e dicas, nunca código resolvido.\nAssistido: responde dúvidas e mostra código, sem tocar em arquivos.\nAgêntico: além disso edita os arquivos do aluno, somente se o nó habilitar.\nAvaliador: a IA monta o plano de correção assistida do prático.",
-    "llmAllowedNode": "Tutor: a IA acompanha o aluno durante a tentativa. Desligado, neste nó não há IA.\nAvaliador: a IA monta o plano de correção assistida do prático.\nO nível máximo de IA em um exame é definido nas regras do desafio, não no nó.",
     "resultsVisibility": "O que faz: os alunos veem a nota e o veredicto assim que a tentativa é corrigida (Ao corrigir). Quando: sempre; é a única opção que o motor aceita. Atenção: um desafio salvo com “Depois da data limite” mostra um aviso e passa para “Ao corrigir” no próximo salvamento."
   },
   "challengeSettings": {
@@ -35803,7 +35802,7 @@
       "aiUnknown": "Não foi possível verificar se o curso permite IA.",
       "aiRetry": "Tentar novamente",
       "aiNoCourse": "O uso de IA é habilitado ao criar o desafio a partir de um curso.",
-      "aiEditLocked": "O uso de IA não pode ser alterado durante a edição.",
+      "aiEditLocked": "Um estudante já iniciou uma tentativa, então as opções de IA não podem mais ser alteradas.",
       "aiTutor": "Tutor",
       "aiEvaluator": "Avaliador",
       "aiEvaluatorReason": {
@@ -35833,6 +35832,9 @@
       "thresholdOver": "Aprova com mais de {{ value }}.",
       "timeLimitActionHint": "Defina o limite de tempo para escolher o que fazer quando ele terminar.",
       "aiCeilingLabel": "Nível máximo de IA em um exame",
+      "aiCeilingInherit": "Herdar do desafio",
+      "aiCeilingInheritedNote": "Usa o nível do desafio: {{ level }}.",
+      "aiCeilingExceeds": "O nível escolhido ({{ level }}) vai além do que o desafio permite ({{ limit }}). Você pode salvar mesmo assim, mas confira se é isso que você quer.",
       "aiCeiling": {
         "SOCRATIC_TUTOR": "Tutor socrático",
         "ASSISTED": "Assistido",

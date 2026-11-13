@@ -1,9 +1,5 @@
-import {
-  ceilingForNodeAi,
-  exceedsCeiling,
-  isNodeAiCeiling,
-  nodeAiForCeiling,
-} from './node-ai-ceiling';
+import { exceedsCeiling, isSelectableCeiling } from '../../../challenges/types/challenge-settings';
+import { ceilingForNodeAi, nodeAiForCeiling } from './node-ai-ceiling';
 
 describe('node AI ceiling mapping', () => {
   it('writes each level as the node fields the backend expects', () => {
@@ -36,8 +32,8 @@ describe('node AI ceiling mapping', () => {
     expect(exceedsCeiling('ASSISTED', 'SOCRATIC_TUTOR')).toBe(true);
     expect(exceedsCeiling('ASSISTED', 'ASSISTED')).toBe(false);
     expect(exceedsCeiling('SOCRATIC_TUTOR', 'AGENT')).toBe(false);
-    expect(isNodeAiCeiling('NONE')).toBe(false);
-    expect(isNodeAiCeiling(null)).toBe(false);
-    expect(isNodeAiCeiling('AGENT')).toBe(true);
+    expect(isSelectableCeiling('NONE')).toBe(false);
+    expect(isSelectableCeiling(null)).toBe(false);
+    expect(isSelectableCeiling('AGENT')).toBe(true);
   });
 });

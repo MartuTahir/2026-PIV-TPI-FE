@@ -83,6 +83,12 @@
   white-space: nowrap;
 }
 
+.ai-level-note {
+  font-size: var(--fs-small);
+  line-height: 1.2;
+  color: var(--tpi-text-secondary);
+}
+
 /* The time switch is the field's label; hours and minutes share the control's row. */
 :host .field-time .lbl generic-switch {
   width: auto;

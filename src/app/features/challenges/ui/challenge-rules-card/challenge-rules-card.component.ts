@@ -25,12 +25,12 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
-import type { HelpField } from '../../data-access/field-help.service';
 import { CourseAiPermission } from '../../utils/course-ai-permission';
 import { FieldHelpComponent } from '../field-help/field-help.component';
 import { NumberStepperComponent } from '../number-stepper/number-stepper.component';
 import {
   DEFAULT_ASSESSMENT_AI_CEILING,
+  AssessmentAiCeiling,
   CHALLENGE_ITEM_EFFECTS,
   CHALLENGE_SETTINGS_DEFAULTS,
   ChallengeGradingMode,
@@ -38,11 +38,16 @@ import {
   ChallengeSettings,
   ChallengeTimeLimitAction,
   SELECTABLE_AI_CEILINGS,
+  exceedsCeiling,
   hidesResultsUntilClose,
+  isSelectableCeiling,
 } from '../../types/challenge-settings';
 
 type ChallengeType = 'PRACTICAL' | 'THEORETICAL';
 type IntegerField = 'timeLimitMinutes';
+
+/** Value of the extra pill option that takes the level of the challenge (a node only). */
+export const INHERIT_CEILING = 'INHERIT';
 
 const INTEGER_RANGES: Record<IntegerField, { min: number; max: number }> = {
   timeLimitMinutes: { min: 1, max: 10080 },
@@ -118,10 +123,17 @@ export class ChallengeRulesCardComponent {
   /** Shows the store-items switch; a page that puts it on top of its item list hides it here. */
   readonly itemsField = input(true);
   /**
-   * Offers the exam AI level beside the Tutor. It belongs to the challenge, so a page that edits
-   * the rules of a single node, where it is not saved, leaves it out.
+   * Adds «inherit from the challenge» to the exam level, for a page that edits a node: the node
+   * either takes the level of its challenge or sets its own.
    */
-  readonly aiLevelField = input(true);
+  readonly aiLevelInheritable = input(false);
+  /** Whether the node takes the level of its challenge; only read when it is inheritable. */
+  readonly aiLevelInherited = model(false);
+  /**
+   * The level the challenge allows. A node that picks a higher one is warned, never blocked:
+   * a teacher may knowingly go further than the challenge.
+   */
+  readonly aiCeilingLimit = input<AssessmentAiCeiling | null>(null);
   /** Limits editing to selected rule groups; null preserves the card's usual behavior. */
   readonly editableFields = input<ReadonlySet<'retries' | 'timeLimit' | 'ai'> | null>(null);
   readonly fieldDisabled = (field: 'retries' | 'timeLimit' | 'ai') =>
@@ -222,10 +234,8 @@ export class ChallengeRulesCardComponent {
   /** Whether any setting would be rejected on save. */
   readonly hasErrors = computed(() => Object.keys(this.errors()).length > 0);
 
-  /** Whether the exam level has a place in the AI row: there is a Tutor and the page offers it. */
-  readonly levelOffered = computed(
-    () => this.aiLevelField() && !this.aiHidden() && this.tutorAvailable(),
-  );
+  /** Whether the exam level has a place in the AI row: there is a Tutor and the course allows AI. */
+  readonly levelOffered = computed(() => !this.aiHidden() && this.tutorAvailable());
 
   /**
    * Whether the exam level is shown. With the Tutor off it keeps its room in the row, hidden, so
@@ -233,34 +243,94 @@ export class ChallengeRulesCardComponent {
    */
   readonly levelShown = computed(() => this.levelOffered() && this.settings().llmAllowed);
 
+  /** Whether the node takes the level of its challenge, which the pill then shows as chosen. */
+  readonly levelInherited = computed(() => this.aiLevelInheritable() && this.aiLevelInherited());
+
   /** The level shown as chosen: the docent's, or the one the engine applies when none is sent. */
   readonly ceilingValue = computed(() => {
+    if (this.levelInherited()) return INHERIT_CEILING;
+    return this.ownCeiling();
+  });
+
+  /** The level the settings carry, or the one the engine applies when none is sent. */
+  private readonly ownCeiling = computed<AssessmentAiCeiling>(() => {
     const chosen = this.settings().assessmentAiCeiling;
     return chosen && SELECTABLE_AI_CEILINGS.includes(chosen)
       ? chosen
       : DEFAULT_ASSESSMENT_AI_CEILING;
   });
 
-  /** The three exam levels, lowest first. No AI at all is the Tutor switched off, not a level. */
+  /**
+   * The three exam levels, lowest first, preceded by «inherit» on a node. No AI at all is the
+   * Tutor switched off, not a level.
+   */
   readonly ceilingOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
     const locked = this.aiDisabled() || this.fieldDisabled('ai');
-    return SELECTABLE_AI_CEILINGS.map(ceiling => ({
+    const levels = SELECTABLE_AI_CEILINGS.map(ceiling => ({
       value: ceiling,
       label: this.i18n.t(`challengeCreate.rules.aiCeiling.${ceiling}`),
       disabled: locked,
     }));
+    return this.aiLevelInheritable()
+      ? [
+          {
+            value: INHERIT_CEILING,
+            label: this.i18n.t('challengeCreate.rules.aiCeilingInherit'),
+            disabled: locked,
+          },
+          ...levels,
+        ]
+      : levels;
   });
 
-  /** Help of the AI block: without the level, it does not explain a control that is not there. */
-  readonly aiHelpField = computed<HelpField>(() =>
-    this.aiLevelField() ? 'llmAllowed' : 'llmAllowedNode',
-  );
+  /** What «inherit» resolves to, so the teacher sees the level the node would take. */
+  readonly inheritedLevelText = computed(() => {
+    this.i18n.lang();
+    const limit = this.aiCeilingLimit();
+    if (!this.levelInherited() || !limit || !isSelectableCeiling(limit)) return '';
+    return this.i18n.t('challengeCreate.rules.aiCeilingInheritedNote', {
+      level: this.i18n.t(`challengeCreate.rules.aiCeiling.${limit}`),
+    });
+  });
+
+  /** The node picked a level above the challenge's: shown as a warning, never as an error. */
+  readonly ceilingExceedsLimit = computed(() => {
+    const limit = this.aiCeilingLimit();
+    const own = this.ownCeiling();
+    return (
+      this.aiLevelInheritable() &&
+      !this.levelInherited() &&
+      this.levelShown() &&
+      limit !== null &&
+      isSelectableCeiling(limit) &&
+      isSelectableCeiling(own) &&
+      exceedsCeiling(own, limit)
+    );
+  });
+
+  readonly ceilingWarningText = computed(() => {
+    this.i18n.lang();
+    const limit = this.aiCeilingLimit();
+    if (!this.ceilingExceedsLimit() || !limit) return '';
+    return this.i18n.t('challengeCreate.rules.aiCeilingExceeds', {
+      level: this.i18n.t(`challengeCreate.rules.aiCeiling.${this.ownCeiling()}`),
+      limit: this.i18n.t(`challengeCreate.rules.aiCeiling.${limit}`),
+    });
+  });
 
   /** Sets the exam level; anything that is not one of the three levels is ignored. */
   setCeiling(value: string | undefined): void {
+    if (!this.levelShown()) return;
+    if (value === INHERIT_CEILING) {
+      if (this.aiLevelInheritable()) this.aiLevelInherited.set(true);
+      return;
+    }
     const ceiling = SELECTABLE_AI_CEILINGS.find(candidate => candidate === value);
-    if (ceiling === undefined || !this.levelShown()) return;
+    if (ceiling === undefined) return;
+    // Own level first, so a page that listens to both sees the node leave «inherit» before it
+    // reads the level.
+    if (this.aiLevelInheritable()) this.aiLevelInherited.set(false);
     this.updateSettings({ assessmentAiCeiling: ceiling });
   }
 
@@ -445,7 +515,8 @@ export class ChallengeRulesCardComponent {
       this.updateSettings({
         llmAllowed: tutor,
         // The level travels with the Tutor: on starts at the engine's own default, off has none.
-        ...(this.aiLevelField()
+        // A node keeps its level choice apart: the Tutor switch only says whether it is on.
+        ...(!this.aiLevelInheritable()
           ? { assessmentAiCeiling: tutor ? DEFAULT_ASSESSMENT_AI_CEILING : null }
           : {}),
       });

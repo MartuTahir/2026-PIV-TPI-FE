@@ -61,6 +61,19 @@ export const SELECTABLE_AI_CEILINGS: readonly AssessmentAiCeiling[] = [
   'AGENT',
 ];
 
+/** A level a docent can pick: anything but the retired `NONE`. */
+export type SelectableAiCeiling = Exclude<AssessmentAiCeiling, 'NONE'>;
+
+/** Narrows an untrusted value to a pickable {@link SelectableAiCeiling}. */
+export function isSelectableCeiling(value: unknown): value is SelectableAiCeiling {
+  return SELECTABLE_AI_CEILINGS.some(ceiling => ceiling === value);
+}
+
+/** Whether `level` allows more AI help than `limit` does. */
+export function exceedsCeiling(level: SelectableAiCeiling, limit: SelectableAiCeiling): boolean {
+  return SELECTABLE_AI_CEILINGS.indexOf(level) > SELECTABLE_AI_CEILINGS.indexOf(limit);
+}
+
 export interface ChallengeSettings {
   latePolicy: ChallengeLatePolicy;
   /** 1 to 100; only with ACCEPT_WITH_PENALTY. */

@@ -4047,7 +4047,6 @@
     "allowedItemEffects": "What it does: limits which item effects apply: Shield (absorbs a failure), XP booster (×1.5) and Coin booster (×2). When: allow only those that do not distort the assessment. Watch out: with none ticked, ALL are allowed.",
     "maxItemsPerAttempt": "What it does: how many items a student may reserve per attempt (0 to 3). When: to bound the impact of items. Empty = no cap of its own. Watch out: 0 amounts to not allowing items.",
     "llmAllowed": "Tutor: the AI accompanies the student during the attempt. Off, there is no AI anywhere: neither in practice nor in an exam.\nMaximum AI level in an exam: in practice the node decides (without its own level, it is Socratic tutor); in an exam the lower of the node's level and this one applies.\nSocratic tutor: only questions and hints, never solved code.\nAssisted: answers questions and shows code, without touching files.\nAgentic: also edits the student's files, only if the node enables it.\nEvaluator: the AI builds the assisted correction plan of the practical.",
-    "llmAllowedNode": "Tutor: the AI accompanies the student during the attempt. Off, there is no AI in this node.\nEvaluator: the AI builds the assisted correction plan of the practical.\nThe maximum AI level in an exam is set in the challenge rules, not in the node.",
     "resultsVisibility": "What it does: students see their score and verdict as soon as the attempt is corrected (On correction). When: always; it is the only option the engine accepts. Watch out: a challenge saved with “After the due date” shows a notice and switches to “On correction” on the next save."
   },
   "challengeSettings": {
@@ -35666,10 +35665,13 @@
       "aiUnknown": "Could not verify whether the course allows AI.",
       "aiRetry": "Retry",
       "aiNoCourse": "AI use is enabled when creating the challenge from a course.",
-      "aiEditLocked": "AI use cannot be changed when editing.",
+      "aiEditLocked": "A student has already started an attempt, so the AI options can no longer be changed.",
       "aiTutor": "Tutor",
       "aiEvaluator": "Evaluator",
       "aiCeilingLabel": "Maximum AI level in an exam",
+      "aiCeilingInherit": "Inherit from challenge",
+      "aiCeilingInheritedNote": "Takes the challenge's level: {{ level }}.",
+      "aiCeilingExceeds": "The chosen level ({{ level }}) goes further than the challenge allows ({{ limit }}). You can still save it, but check it is what you want.",
       "aiCeiling": {
         "SOCRATIC_TUTOR": "Socratic tutor",
         "ASSISTED": "Assisted",
