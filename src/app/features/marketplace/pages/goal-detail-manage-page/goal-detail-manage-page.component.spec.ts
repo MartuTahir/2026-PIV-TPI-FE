@@ -459,7 +459,10 @@ describe('GoalDetailManagePageComponent', () => {
       vi.setSystemTime(FIVE_DAYS_BEFORE);
     });
 
-    afterEach(() => vi.useRealTimers());
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    });
 
     function remainingText(): string | undefined {
       const root = fixture.nativeElement as HTMLElement;
@@ -510,12 +513,32 @@ describe('GoalDetailManagePageComponent', () => {
     });
 
     it('stops its clock when the page is destroyed', async () => {
+      // Other widgets on the page (the 3D item preview) keep jsdom's frame loop, itself a
+      // setInterval, so the global timer count says nothing about this page's own clock.
+      const clockHandles: unknown[] = [];
+      const cleared: unknown[] = [];
+      const realSet = globalThis.setInterval;
+      const realClear = globalThis.clearInterval;
+      vi.spyOn(globalThis, 'setInterval').mockImplementation(((
+        handler: TimerHandler,
+        delay?: number,
+      ) => {
+        const handle = realSet(handler as () => void, delay);
+        if (delay === 30_000) clockHandles.push(handle);
+        return handle;
+      }) as typeof setInterval);
+      vi.spyOn(globalThis, 'clearInterval').mockImplementation(((handle?: number) => {
+        cleared.push(handle);
+        return realClear(handle);
+      }) as typeof clearInterval);
+
       await showGoal();
-      expect(vi.getTimerCount()).toBe(1);
+      expect(clockHandles.length).toBe(1);
+      expect(cleared).not.toContain(clockHandles[0]);
 
       fixture.destroy();
 
-      expect(vi.getTimerCount()).toBe(0);
+      expect(cleared).toContain(clockHandles[0]);
     });
   });
 
