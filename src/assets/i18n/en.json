@@ -116,7 +116,21 @@
       "description": "Check the link or go back to the start.",
       "action": "Back to start"
     },
+    "byReason": {
+      "STUDENT_KEY_REQUIRED": "Add a key to continue.",
+      "STUDENT_KEY_CONSENT_REQUIRED": "Accept the use of your key to continue.",
+      "STUDENT_KEY_INVALID": "The key is invalid. Check it or add another.",
+      "STUDENT_KEY_QUOTA": "The key has no available balance. Check your account or add another.",
+      "STUDENT_KEY_FAILED": "The key could not be used. Try again or add another.",
+      "STUDENT_KEY_CHANGED": "The key changed during the turn. Start another turn.",
+      "STUDENT_KEY_SUSPENDED": "The key is suspended. Check it or add another."
+    },
     "byCode": {
+      "LLM_STUDENT_KEY_RATE_LIMITED": "You reached the test limit. Wait before trying again.",
+      "LLM_ASSISTANT_TOKEN_CAP_REACHED": "You reached the challenge assistance limit. Contact your teacher.",
+      "LLM_FUNCTION_DISABLED": "This function is disabled. Contact your teacher.",
+      "LLM_FUNCTION_TEACHER_KEY_ONLY": "This function requires a teacher key. Contact your teacher.",
+      "LLM_FUNCTION_MODERATOR_UNAVAILABLE": "This function is unavailable due to a service problem. Try again later.",
       "PRACTICAL_TEMPLATE_OPERATION_IN_FLIGHT": "The save is still in progress. Wait a few seconds and try again.",
       "PRACTICAL_TEMPLATE_OPERATION_PAYLOAD_MISMATCH": "That save operation was already sent with different content. Reload the template and save again.",
       "PRACTICAL_TEMPLATE_OPERATION_NOT_COMPLETED": "A previous save with this operation did not finish successfully. Reload the template and save again.",
@@ -3044,7 +3058,10 @@
         "linesOne": "{{ count }} copied line",
         "linesMany": "{{ count }} copied lines",
         "bytes": "{{ count }} B",
-        "applied": "applied in the editor"
+        "applied": "applied in the editor",
+        "skippedKey": "The {{ provider }} key was skipped: {{ reason }}",
+        "skippedKeyNoReason": "The {{ provider }} key was skipped",
+        "tokenCap": "Token cap: used {{ used }} of {{ cap }} · level {{ level }}"
       },
       "paging": {
         "failedTitle": "Could not load more",
@@ -3207,9 +3224,22 @@
             "llmInteractionId": "Model interaction id",
             "model": "Model",
             "tokens": "Tokens",
-            "guardAction": "Guard action"
+            "guardAction": "Guard action",
+            "provider": "Provider",
+            "credential": "Credential"
           },
-          "tutorName": "AI tutor"
+          "tutorName": "AI tutor",
+          "skippedKeys": "Skipped keys",
+          "classifier": "Intent classifier",
+          "denied": {
+            "reason": "Block reason",
+            "policy": "AI policy",
+            "level": "Assistance level",
+            "used": "Tokens used",
+            "cap": "Token cap",
+            "client": "Client",
+            "tool": "Tool"
+          }
         },
         "push": {
           "ref": "Ref",
@@ -3320,6 +3350,32 @@
         "launcher": {
           "STUDENT": "The student",
           "AGENT": "The agent"
+        },
+        "credentialScope": {
+          "student": "Student key",
+          "course": "Course key",
+          "system": "Platform key"
+        },
+        "skippedKeyReason": {
+          "provider_not_admitted": "the course does not admit that provider",
+          "no_model_for_function": "no model is assigned for this function",
+          "suspended": "the key is suspended",
+          "failing": "the key keeps failing",
+          "quota_cooldown": "the key is cooling down after its quota ran out"
+        },
+        "classifierStatus": {
+          "UNAVAILABLE": "not classified",
+          "UNREADABLE": "intent unreadable, the filter was applied"
+        },
+        "blockReason": {
+          "tokenCap": "Token cap reached",
+          "classifierUnavailable": "Intent classifier unavailable",
+          "turnCap": "Turn cap reached"
+        },
+        "assistance": {
+          "SOCRATIC_TUTOR": "Socratic tutor",
+          "ASSISTED": "Assisted",
+          "AGENT": "Agent"
         }
       },
       "flagged": {
@@ -4639,7 +4695,8 @@
       "dark": "Dark",
       "light": "Light",
       "equipment": "Backpack",
-      "gitCredentials": "My Git credentials"
+      "gitCredentials": "My Git credentials",
+      "assistantKey": "My AI key"
     },
     "roles": {
       "STUDENT": "Student",
@@ -6101,6 +6158,160 @@
         "retryHint": "Try again in a moment.",
         "error": "The action could not be completed. Check the message and try again.",
         "saved": "Changes saved."
+      }
+    },
+    "assistantKey": {
+      "title": "My AI key",
+      "intro": "You can use your own OpenAI or Gemini key in the IDE assistant when the course enables it for practice. The key is write-only: it is never shown again.",
+      "loading": "Loading your AI key",
+      "retry": "Retry",
+      "loadError": "We could not load your AI key.",
+      "refreshError": "We could not refresh your keys.",
+      "unavailable": {
+        "title": "This feature is not available yet",
+        "text": "Your organization has not enabled personal keys for the assistant."
+      },
+      "card": {
+        "title": "My AI key",
+        "lead": "Use your own OpenAI or Gemini key in the IDE assistant when the course allows it.",
+        "action": "Manage my key"
+      },
+      "stored": {
+        "title": "Stored keys",
+        "empty": "You have not stored any key yet.",
+        "mask": "Key",
+        "lastUsed": "Last used",
+        "neverUsed": "Not used yet"
+      },
+      "status": {
+        "ACTIVE": "Active",
+        "FAILING": "Failing",
+        "SUSPENDED": "Suspended"
+      },
+      "failure": {
+        "STUDENT_KEY_INVALID": "Your provider rejected the key the last time it was used. Enter a new one.",
+        "STUDENT_KEY_QUOTA": "Your provider reported that the key has no quota or balance. Check your account with the provider.",
+        "STUDENT_KEY_FAILED": "The last time it was used, the provider could not answer. Test the connection."
+      },
+      "form": {
+        "addTitle": "Add a key",
+        "rotateTitle": "Replace the key",
+        "provider": "Provider",
+        "apiKey": "API key",
+        "apiKeyHint": "It is sent encrypted when you save it and is never shown in full again.",
+        "noneOffered": "None of your courses admits own keys from a provider, so a key cannot be added for now."
+      },
+      "consent": {
+        "label": "I understand and accept the use of my own key",
+        "text": "When you use your own key, the assistant sends to your AI provider account: your code, the files the assistant reads, build and test output, the system instructions and the conversation history. You are responsible for the use and cost of your key. The platform asks your provider not to store the responses, but your provider may keep data for a while under its own policies (for example, to detect abuse). The key is stored encrypted on the server and is never shown in full. Exams always use the platform key."
+      },
+      "actions": {
+        "test": "Test connection",
+        "save": "Save key",
+        "rotate": "Replace key",
+        "delete": "Delete",
+        "makePrimary": "Make primary"
+      },
+      "deleteConfirm": {
+        "title": "Delete the key",
+        "text": "You are about to delete your {{ provider }} key. The assistant will use the platform key when the course allows it.",
+        "cancel": "Cancel",
+        "body": "If it was your primary key, the backup becomes the primary. This cannot be undone."
+      },
+      "feedback": {
+        "saved": "Your key was saved. Your provider accepted it.",
+        "rotated": "Your key was replaced. Your provider accepted it.",
+        "tested": "Connection successful ({{ latency }} ms).",
+        "removed": "Your key was deleted.",
+        "errors": {
+          "STUDENT_KEY_CONSENT_REQUIRED": "You must accept the use of your own key to store it.",
+          "STUDENT_KEY_INVALID": "Your provider rejected the key. Nothing was stored.",
+          "STUDENT_KEY_QUOTA": "Your provider reported that the key has no quota or balance. Nothing was stored.",
+          "STUDENT_KEY_FAILED": "We could not validate the key with your provider. Try again in a few minutes.",
+          "providerNotAdmitted": "That provider is not enabled in your organization.",
+          "network": "We could not connect. Check your connection and try again.",
+          "generic": "We could not complete the operation. Try again.",
+          "STUDENT_KEY_FORMAT": "The key does not have the format of that provider. Check that you copied all of it and picked the right provider.",
+          "STUDENT_KEY_LENGTH": "The key has an invalid length (20 to 256 characters, no spaces). Copy it again from your provider.",
+          "unprocessable": {
+            "save": "We could not save that key. Check the data and try again.",
+            "test": "We could not test that key. Check the data and try again.",
+            "remove": "We could not delete the key. Refresh the screen and try again.",
+            "reorder": "The order does not match your stored keys. We refreshed the list: order them again."
+          },
+          "notFound": {
+            "save": "That provider is no longer available to you. Pick another one from the list or refresh the screen.",
+            "test": "We could not find that key or provider. Refresh the screen and try again.",
+            "remove": "That key no longer exists. We refreshed the list.",
+            "reorder": "One of your keys no longer exists. We refreshed the list: order them again."
+          },
+          "rateLimited": {
+            "save": {
+              "seconds": "You tried to save a key too many times. Try again in {{ count }} s.",
+              "minutes": "You tried to save a key too many times. Try again in {{ count }} min.",
+              "unknown": "You tried to save a key too many times. Wait a few minutes and try again."
+            },
+            "test": {
+              "seconds": "You ran too many connection tests. Try again in {{ count }} s.",
+              "minutes": "You ran too many connection tests. Try again in {{ count }} min.",
+              "unknown": "You ran too many connection tests. Wait a few minutes and try again."
+            }
+          }
+        },
+        "reordered": "We saved the new order of your keys."
+      },
+      "suspended": "Your key is suspended after repeated failures. Test the connection or add a new one to reactivate it.",
+      "priority": {
+        "1": "Primary",
+        "2": "Backup"
+      },
+      "item": {
+        "kind": "Own key",
+        "usage": {
+          "none": "No course uses it right now",
+          "one": "{{ count }} course uses it",
+          "many": "{{ count }} courses use it"
+        },
+        "notOffered": "No course admits this provider: the key is kept and you can delete it."
+      },
+      "order": {
+        "hint": "The primary is used first and, if it fails, the backup is used. Drag a key or use the arrow keys to change the order.",
+        "singleProvider": "Your courses only admit {{ provider }}. A backup key needs a second provider that one of your courses admits."
+      },
+      "courses": {
+        "title": "In your courses",
+        "lead": "Which key the assistant will use in each course, based on the order of your keys and what each course admits.",
+        "empty": "You are not enrolled in any active course.",
+        "loadError": "We could not load which key is used in your courses.",
+        "unnamed": "Unnamed course",
+        "levels": {
+          "SOCRATIC_TUTOR": "Socratic tutor",
+          "ASSISTED": "Assisted",
+          "AGENT": "Agent"
+        },
+        "used": {
+          "primary": "Your primary {{ provider }} key is used.",
+          "backup": "Your backup {{ provider }} key is used."
+        },
+        "system": {
+          "systemOnly": "None of your keys is used: this course only uses the platform key.",
+          "skipped": "None of your keys is used; the platform key is used.",
+          "noKey": "None of your keys is used because you have not added one from a provider this course admits ({{ providers }})."
+        },
+        "none": {
+          "FUNCTION_DISABLED": "The assistant is not available at this level: the function is turned off.",
+          "FUNCTION_TEACHER_KEY_ONLY": "None of your keys is used: this level only works with the teacher's key.",
+          "MODERATOR_UNAVAILABLE": "The assistant is not available at this level: the moderator is missing.",
+          "NO_MODEL_ASSIGNED": "The assistant is not available at this level: the function has no model assigned.",
+          "UNKNOWN": "There is no information about this level yet."
+        },
+        "skipped": {
+          "provider_not_admitted": "{{ provider }}: the course does not admit this provider.",
+          "no_model_for_function": "{{ provider }}: the course has no model from this provider for this function.",
+          "suspended": "{{ provider }}: your key is suspended. Test the connection to reactivate it.",
+          "failing": "{{ provider }}: your key failed the last time it was used.",
+          "quota_cooldown": "{{ provider }}: your key is out of quota right now; it will be tried again later."
+        }
       }
     }
   },
@@ -15231,6 +15442,28 @@
         "model": "Model",
         "changeTo": "Change to",
         "pickModel": "Pick a model…",
+        "mode": {
+          "label": "Mode of {{ name }}",
+          "ORGANIZATION": "With the organization AI",
+          "TEACHER_KEY_ONLY": "Teacher key only",
+          "OFF": "Off",
+          "saved": "Mode saved",
+          "saveFailed": "We could not save the mode. Try again.",
+          "loading": "Loading the modes…",
+          "loadError": "We could not load the function modes",
+          "loadErrorBody": "The mode selectors are not available. Retry to see them.",
+          "retry": "Retry"
+        },
+        "byok": {
+          "title": "Models enabled for student keys",
+          "lede": "Mark, per model, which function a student may use it for with their own key.",
+          "tutor": "Socratic tutor",
+          "codeAgent": "Ask/Agent",
+          "save": "Save models",
+          "saved": "Models saved",
+          "saveFailed": "We could not save the models. Try again.",
+          "loadError": "We could not load the enabled models."
+        },
         "limitReached": "(provider limit of 3)",
         "recommended": "Recommended",
         "limitBody": "That provider already has 3 registered models. Remove one that is not used or pick another provider.",
@@ -23725,6 +23958,117 @@
       "previewError": "The file could not be shown here. You can still replace it.",
       "previewVideoCurrent": "Current video",
       "previewVideoNew": "Preview of the new video"
+    },
+    "studentKeys": {
+      "title": "Students’ own keys",
+      "intro": "Choose whether students can use their own AI key in the IDE assistant during practice.",
+      "loading": "Loading the students’ key policy",
+      "loadError": "We could not load the students’ key policy.",
+      "retry": "Retry",
+      "enable": {
+        "text": "The course currently uses only the platform key.",
+        "action": "Enable student keys"
+      },
+      "effective": {
+        "title": "Function status",
+        "empty": "There is no function status information yet.",
+        "levels": {
+          "SOCRATIC_TUTOR": "Socratic tutor",
+          "ASSISTED": "Ask",
+          "AGENT": "Agent"
+        },
+        "available": "Responding",
+        "unavailable": "Not responding",
+        "reasons": {
+          "FUNCTION_DISABLED": "The function is turned off for the organization.",
+          "FUNCTION_TEACHER_KEY_ONLY": "The function only uses the teacher’s key: the student’s key is not used.",
+          "MODERATOR_UNAVAILABLE": "The moderator is not responding, so the function is stopped.",
+          "NO_MODEL_ASSIGNED": "The course has no model pinned for this function."
+        },
+        "notUsed": "While a level is not responding, the student’s key is not used at that level, even if the policy is enabled."
+      },
+      "mode": {
+        "label": "Practice",
+        "SYSTEM_ONLY": {
+          "label": "Platform key only",
+          "description": "Students cannot use their own key."
+        },
+        "STUDENT_THEN_SYSTEM": {
+          "label": "Student key and, if it fails or is missing, the platform key",
+          "description": "Recommended: the student never ends up without an assistant."
+        },
+        "STUDENT_ONLY": {
+          "label": "Student key only",
+          "description": "Without a valid own key, the student has no assistant in practice."
+        }
+      },
+      "assessment": {
+        "label": "Exams",
+        "value": "The platform key is always used."
+      },
+      "models": {
+        "title": "Model per provider",
+        "tutor": "Socratic tutor model",
+        "codeAgent": "Ask and Agent model",
+        "placeholder": "No model",
+        "empty": "The admin has not enabled models for this function yet.",
+        "invalid": "This model is no longer available. Pick another or leave the function without a model.",
+        "invalidBlocked": "Some pinned models are no longer available. Pick another model or remove it to be able to save."
+      },
+      "actions": {
+        "save": "Save policy",
+        "reset": "Back to the platform key"
+      },
+      "resetConfirm": {
+        "title": "Back to the platform key",
+        "text": "Students will stop using their own key in this course. Their stored keys are not deleted.",
+        "confirm": "Back to the platform",
+        "cancel": "Cancel"
+      },
+      "removeConfirm": {
+        "title": "Remove provider from the policy",
+        "text": "These students have a key from a provider you are about to remove. Their keys are not deleted, but this course stops using them.",
+        "impact": "{{ provider }}: {{ primary }} as primary key and {{ backup }} as backup.",
+        "confirm": "Remove and save",
+        "cancel": "Cancel"
+      },
+      "feedback": {
+        "saved": "The students’ key policy was saved.",
+        "reset": "The course went back to the platform key.",
+        "error": "We could not save the changes. Check the data and try again.",
+        "notFound": {
+          "save": "We could not find this course’s policy, or you no longer have access. Reload the page and try again.",
+          "reset": "We could not find this course’s policy; it may already be back on the platform key. Reload the page to see the current state."
+        },
+        "invalid": {
+          "save": "The server does not accept some of the policy data. Check the mode and the chosen models and try again.",
+          "reset": "We could not go back to the platform key with the current data. Reload the page and try again.",
+          "modelNotEnabled": "One of the chosen models is no longer enabled by the admin. Pick another model or remove it, then save again."
+        },
+        "impactError": "We could not work out how many students use the provider you want to remove. Nothing was saved: try again."
+      },
+      "status": {
+        "title": "Status of the students’ keys",
+        "loading": "Loading the keys status",
+        "error": "We could not load the status of the students’ keys.",
+        "empty": "The course has no students yet.",
+        "caption": "Status of each student’s own key",
+        "columns": {
+          "student": "Student",
+          "key": "Own key"
+        },
+        "values": {
+          "CONFIGURED": "Configured",
+          "FAILING": "Failing",
+          "MISSING": "No key"
+        },
+        "summary": {
+          "total": "Students",
+          "withoutKey": "No key",
+          "failing": "Failing"
+        },
+        "unknownStudent": "Unnamed student"
+      }
     }
   },
   "attemptLaunch": {
@@ -34217,6 +34561,33 @@
     "routeTitle": "Practical challenge",
     "backToRoadmap": "Back to roadmap",
     "backToCourse": "Back to course"
+  },
+  "assistantTokenCaps": {
+    "title": "Assistant token cap",
+    "intro": "How many tokens the AI assistant can spend on each attempt of this challenge, per assistance level. Leave a field empty for no cap. Attempts that are already open keep the cap they started with.",
+    "socraticNotice": "The Socratic tutor cap does not stop the IDE tutor yet: it is saved, but it does not apply until that tutor is enabled.",
+    "levels": {
+      "socraticTutor": "Socratic tutor",
+      "assisted": "Assisted",
+      "agent": "Agent"
+    },
+    "hint": "Whole number between 1 and 100,000,000, or empty for no cap.",
+    "placeholder": "No cap",
+    "unit": "tokens",
+    "save": "Save caps",
+    "saving": "Saving…",
+    "retry": "Retry",
+    "saved": "Assistant caps saved. They apply to new attempts.",
+    "errors": {
+      "notInteger": "Enter a whole number of tokens.",
+      "tooSmall": "The minimum cap is 1 token.",
+      "tooLarge": "The maximum cap is 100,000,000 tokens.",
+      "load": "We could not read the assistant caps",
+      "loadBody": "Try again in a few seconds.",
+      "save": "We could not save the assistant caps.",
+      "forbidden": "You do not have permission to change the caps of this challenge.",
+      "notFound": "We could not find this challenge."
+    }
   },
   "challengeRubricPage": {
     "title": "Corrector rubric",

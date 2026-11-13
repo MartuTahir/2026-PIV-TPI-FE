@@ -116,7 +116,21 @@
       "description": "Verifique o link ou volte ao início.",
       "action": "Voltar ao início"
     },
+    "byReason": {
+      "STUDENT_KEY_REQUIRED": "Adicione uma chave para continuar.",
+      "STUDENT_KEY_CONSENT_REQUIRED": "Aceite o uso da sua chave para continuar.",
+      "STUDENT_KEY_INVALID": "A chave é inválida. Confira ou adicione outra.",
+      "STUDENT_KEY_QUOTA": "A chave não tem saldo disponível. Confira sua conta ou adicione outra.",
+      "STUDENT_KEY_FAILED": "Não foi possível usar a chave. Tente novamente ou adicione outra.",
+      "STUDENT_KEY_CHANGED": "A chave mudou durante o turno. Inicie outro turno.",
+      "STUDENT_KEY_SUSPENDED": "A chave está suspensa. Confira ou adicione outra."
+    },
     "byCode": {
+      "LLM_STUDENT_KEY_RATE_LIMITED": "Você atingiu o limite de testes. Aguarde antes de tentar novamente.",
+      "LLM_ASSISTANT_TOKEN_CAP_REACHED": "Você atingiu o limite de assistência do desafio. Consulte seu professor.",
+      "LLM_FUNCTION_DISABLED": "Esta função está desativada. Consulte seu professor.",
+      "LLM_FUNCTION_TEACHER_KEY_ONLY": "Esta função exige uma chave do professor. Consulte seu professor.",
+      "LLM_FUNCTION_MODERATOR_UNAVAILABLE": "Esta função está indisponível por um problema no serviço. Tente mais tarde.",
       "PRACTICAL_TEMPLATE_OPERATION_IN_FLIGHT": "O salvamento ainda está em andamento. Aguarde alguns segundos e tente novamente.",
       "PRACTICAL_TEMPLATE_OPERATION_PAYLOAD_MISMATCH": "Essa operação de salvamento já foi enviada com outro conteúdo. Recarregue o modelo e salve de novo.",
       "PRACTICAL_TEMPLATE_OPERATION_NOT_COMPLETED": "Um salvamento anterior com esta operação não terminou com sucesso. Recarregue o modelo e salve de novo.",
@@ -3044,7 +3058,10 @@
         "linesOne": "{{ count }} linha copiada",
         "linesMany": "{{ count }} linhas copiadas",
         "bytes": "{{ count }}B",
-        "applied": "aplicado no editor"
+        "applied": "aplicado no editor",
+        "skippedKey": "A key de {{ provider }} foi pulada: {{ reason }}",
+        "skippedKeyNoReason": "A key de {{ provider }} foi pulada",
+        "tokenCap": "Limite de tokens: usou {{ used }} de {{ cap }} · nível {{ level }}"
       },
       "paging": {
         "failedTitle": "Não foi possível carregar mais",
@@ -3207,9 +3224,22 @@
             "llmInteractionId": "Identificador do modelo",
             "model": "Modelo",
             "tokens": "Tokens",
-            "guardAction": "Ação de guarda"
+            "guardAction": "Ação de guarda",
+            "provider": "Provedor",
+            "credential": "Credencial"
           },
-          "tutorName": "Tutor de IA"
+          "tutorName": "Tutor de IA",
+          "skippedKeys": "Keys puladas",
+          "classifier": "Classificador de intenção",
+          "denied": {
+            "reason": "Motivo do bloqueio",
+            "policy": "Política de IA",
+            "level": "Nível de assistência",
+            "used": "Tokens usados",
+            "cap": "Limite de tokens",
+            "client": "Cliente",
+            "tool": "Ferramenta"
+          }
         },
         "push": {
           "ref": "Referência",
@@ -3320,6 +3350,32 @@
         "launcher": {
           "STUDENT": "O aluno",
           "AGENT": "O agente"
+        },
+        "credentialScope": {
+          "student": "Key do aluno",
+          "course": "Key do curso",
+          "system": "Key da plataforma"
+        },
+        "skippedKeyReason": {
+          "provider_not_admitted": "o curso não admite esse provedor",
+          "no_model_for_function": "não há modelo atribuído para esta função",
+          "suspended": "a key está suspensa",
+          "failing": "a key vem falhando",
+          "quota_cooldown": "a key está em espera por cota"
+        },
+        "classifierStatus": {
+          "UNAVAILABLE": "sem classificar",
+          "UNREADABLE": "intenção ilegível, o filtro foi aplicado"
+        },
+        "blockReason": {
+          "tokenCap": "Limite de tokens atingido",
+          "classifierUnavailable": "Classificador de intenção indisponível",
+          "turnCap": "Limite de turnos atingido"
+        },
+        "assistance": {
+          "SOCRATIC_TUTOR": "Tutor socrático",
+          "ASSISTED": "Assistido",
+          "AGENT": "Agente"
         }
       },
       "flagged": {
@@ -4639,7 +4695,8 @@
       "signOutConfirmText": "Tem certeza de que deseja sair?",
       "aiKeys": "Minhas keys de IA",
       "wallet": "Carteira",
-      "gitCredentials": "Minhas credenciais de Git"
+      "gitCredentials": "Minhas credenciais de Git",
+      "assistantKey": "Minha key de IA"
     },
     "roles": {
       "STUDENT": "Aluno",
@@ -6101,6 +6158,160 @@
         "retryHint": "Tente novamente em instantes.",
         "error": "Não foi possível concluir a ação. Verifique a mensagem e tente novamente.",
         "saved": "Alterações salvas."
+      }
+    },
+    "assistantKey": {
+      "title": "Minha key de IA",
+      "intro": "Você pode usar sua própria key da OpenAI ou do Gemini no assistente do IDE, quando o curso permitir nas práticas. A key só é escrita: nunca é exibida de novo.",
+      "loading": "Carregando sua key de IA",
+      "retry": "Tentar de novo",
+      "loadError": "Não conseguimos carregar sua key de IA.",
+      "refreshError": "Não conseguimos atualizar o estado das suas keys.",
+      "unavailable": {
+        "title": "Este recurso ainda não está disponível",
+        "text": "Sua organização não habilitou o uso de keys próprias no assistente."
+      },
+      "card": {
+        "title": "Minha key de IA",
+        "lead": "Use sua própria key da OpenAI ou do Gemini no assistente do IDE quando o curso permitir.",
+        "action": "Gerenciar minha key"
+      },
+      "stored": {
+        "title": "Keys salvas",
+        "empty": "Você ainda não salvou nenhuma key.",
+        "mask": "Key",
+        "lastUsed": "Último uso",
+        "neverUsed": "Ainda não foi usada"
+      },
+      "status": {
+        "ACTIVE": "Ativa",
+        "FAILING": "Com falhas",
+        "SUSPENDED": "Suspensa"
+      },
+      "failure": {
+        "STUDENT_KEY_INVALID": "Seu provedor rejeitou a key na última vez que foi usada. Informe uma nova.",
+        "STUDENT_KEY_QUOTA": "Seu provedor informou que a key não tem cota ou saldo. Verifique sua conta no provedor.",
+        "STUDENT_KEY_FAILED": "Na última vez que foi usada, o provedor não conseguiu responder. Teste a conexão."
+      },
+      "form": {
+        "addTitle": "Adicionar uma key",
+        "rotateTitle": "Substituir a key",
+        "provider": "Provedor",
+        "apiKey": "Key de API",
+        "apiKeyHint": "Ela é enviada criptografada ao salvar e não é exibida por completo de novo.",
+        "noneOffered": "Nenhum dos seus cursos admite keys próprias de um provedor, então não é possível cadastrar uma key por enquanto."
+      },
+      "consent": {
+        "label": "Entendo e aceito o uso da minha própria key",
+        "text": "Ao usar sua própria key, o assistente envia para a conta do seu provedor de IA: seu código, os arquivos que o assistente ler, as saídas de compilação e testes, as instruções do sistema e o histórico da conversa. Você responde pelo uso e pelo custo da sua key. A plataforma pede ao seu provedor que não guarde as respostas, mas o provedor pode reter dados por um tempo conforme as próprias políticas (por exemplo, para detectar abusos). A key é guardada criptografada no servidor e nunca é exibida por completo. Nas provas sempre se usa a key da plataforma."
+      },
+      "actions": {
+        "test": "Testar conexão",
+        "save": "Salvar key",
+        "rotate": "Substituir key",
+        "delete": "Excluir",
+        "makePrimary": "Tornar principal"
+      },
+      "deleteConfirm": {
+        "title": "Excluir a key",
+        "text": "Você vai excluir sua key de {{ provider }}. O assistente passará a usar a key da plataforma quando o curso permitir.",
+        "cancel": "Cancelar",
+        "body": "Se era sua key principal, a reserva passa a ser a principal. Não é possível desfazer."
+      },
+      "feedback": {
+        "saved": "Salvamos sua key. Seu provedor a aceitou.",
+        "rotated": "Substituímos sua key. Seu provedor a aceitou.",
+        "tested": "Conexão correta ({{ latency }} ms).",
+        "removed": "Excluímos sua key.",
+        "errors": {
+          "STUDENT_KEY_CONSENT_REQUIRED": "Você precisa aceitar o uso da sua própria key para salvá-la.",
+          "STUDENT_KEY_INVALID": "Seu provedor rejeitou a key. Nada foi salvo.",
+          "STUDENT_KEY_QUOTA": "Seu provedor informou que a key não tem cota ou saldo. Nada foi salvo.",
+          "STUDENT_KEY_FAILED": "Não conseguimos validar a key com seu provedor. Tente de novo em alguns minutos.",
+          "providerNotAdmitted": "Esse provedor não está habilitado na sua organização.",
+          "network": "Não conseguimos nos conectar. Verifique sua conexão e tente de novo.",
+          "generic": "Não conseguimos concluir a operação. Tente de novo.",
+          "STUDENT_KEY_FORMAT": "A key não tem o formato desse provedor. Confira se copiou tudo e se escolheu o provedor certo.",
+          "STUDENT_KEY_LENGTH": "A key tem um tamanho inválido (de 20 a 256 caracteres, sem espaços). Copie-a de novo do seu provedor.",
+          "unprocessable": {
+            "save": "Não conseguimos salvar essa key. Confira os dados e tente de novo.",
+            "test": "Não conseguimos testar essa key. Confira os dados e tente de novo.",
+            "remove": "Não conseguimos excluir a key. Atualize a tela e tente de novo.",
+            "reorder": "A ordem não coincide com suas keys salvas. Atualizamos a lista: ordene-as de novo."
+          },
+          "notFound": {
+            "save": "Esse provedor não está mais disponível para você. Escolha outro da lista ou atualize a tela.",
+            "test": "Não encontramos essa key nem esse provedor. Atualize a tela e tente de novo.",
+            "remove": "Essa key não existe mais. Atualizamos a lista.",
+            "reorder": "Alguma das suas keys não existe mais. Atualizamos a lista: ordene-as de novo."
+          },
+          "rateLimited": {
+            "save": {
+              "seconds": "Você tentou salvar uma key vezes demais. Tente de novo em {{ count }} s.",
+              "minutes": "Você tentou salvar uma key vezes demais. Tente de novo em {{ count }} min.",
+              "unknown": "Você tentou salvar uma key vezes demais. Aguarde alguns minutos e tente de novo."
+            },
+            "test": {
+              "seconds": "Você fez testes de conexão demais. Tente de novo em {{ count }} s.",
+              "minutes": "Você fez testes de conexão demais. Tente de novo em {{ count }} min.",
+              "unknown": "Você fez testes de conexão demais. Aguarde alguns minutos e tente de novo."
+            }
+          }
+        },
+        "reordered": "Salvamos a nova ordem das suas keys."
+      },
+      "suspended": "Sua key está suspensa por falhas repetidas. Teste a conexão ou cadastre uma nova para reativá-la.",
+      "priority": {
+        "1": "Principal",
+        "2": "Reserva"
+      },
+      "item": {
+        "kind": "Key própria",
+        "usage": {
+          "none": "Nenhum curso a usa agora",
+          "one": "{{ count }} curso a usa",
+          "many": "{{ count }} cursos a usam"
+        },
+        "notOffered": "Nenhum curso admite este provedor: a key é mantida e você pode excluí-la."
+      },
+      "order": {
+        "hint": "A principal é usada primeiro e, se falhar, a reserva é usada. Arraste uma key ou use as setas para mudar a ordem.",
+        "singleProvider": "Seus cursos só admitem {{ provider }}. Para ter uma key de reserva você precisa de um segundo provedor que algum dos seus cursos admita."
+      },
+      "courses": {
+        "title": "Nos seus cursos",
+        "lead": "Qual key o assistente vai usar em cada curso, conforme a ordem das suas keys e o que cada curso admite.",
+        "empty": "Você não está matriculado em nenhum curso ativo.",
+        "loadError": "Não conseguimos carregar qual key é usada nos seus cursos.",
+        "unnamed": "Curso sem nome",
+        "levels": {
+          "SOCRATIC_TUTOR": "Tutor socrático",
+          "ASSISTED": "Assistido",
+          "AGENT": "Agente"
+        },
+        "used": {
+          "primary": "Sua key principal de {{ provider }} é usada.",
+          "backup": "Sua key de reserva de {{ provider }} é usada."
+        },
+        "system": {
+          "systemOnly": "Nenhuma das suas keys é usada: este curso usa apenas a key da plataforma.",
+          "skipped": "Nenhuma das suas keys é usada; a da plataforma é usada.",
+          "noKey": "Nenhuma das suas keys é usada porque você não cadastrou uma de um provedor que este curso admita ({{ providers }})."
+        },
+        "none": {
+          "FUNCTION_DISABLED": "O assistente não está disponível neste nível: a função está desativada.",
+          "FUNCTION_TEACHER_KEY_ONLY": "Nenhuma das suas keys é usada: este nível só funciona com a key do docente.",
+          "MODERATOR_UNAVAILABLE": "O assistente não está disponível neste nível: falta o moderador.",
+          "NO_MODEL_ASSIGNED": "O assistente não está disponível neste nível: a função não tem modelo atribuído.",
+          "UNKNOWN": "Ainda não há informação sobre este nível."
+        },
+        "skipped": {
+          "provider_not_admitted": "{{ provider }}: o curso não admite este provedor.",
+          "no_model_for_function": "{{ provider }}: o curso não tem um modelo deste provedor para esta função.",
+          "suspended": "{{ provider }}: sua key está suspensa. Teste a conexão para reativá-la.",
+          "failing": "{{ provider }}: sua key falhou na última vez que foi usada.",
+          "quota_cooldown": "{{ provider }}: sua key está sem cota agora; será tentada de novo mais tarde."
+        }
       }
     }
   },
@@ -15231,6 +15442,28 @@
         "model": "Modelo",
         "changeTo": "Mudar para",
         "pickModel": "Escolha um modelo…",
+        "mode": {
+          "label": "Modo de {{ name }}",
+          "ORGANIZATION": "Com a IA da organização",
+          "TEACHER_KEY_ONLY": "Somente com a key do docente",
+          "OFF": "Desligada",
+          "saved": "Modo salvo",
+          "saveFailed": "Não conseguimos salvar o modo. Tente de novo.",
+          "loading": "Carregando os modos…",
+          "loadError": "Não conseguimos carregar os modos das funções",
+          "loadErrorBody": "Os seletores de modo não estão disponíveis. Tente de novo para vê-los.",
+          "retry": "Tentar de novo"
+        },
+        "byok": {
+          "title": "Modelos habilitados para keys de alunos",
+          "lede": "Marque, por modelo, para qual função um aluno pode usá-lo com a própria key.",
+          "tutor": "Tutor socrático",
+          "codeAgent": "Ask/Agent",
+          "save": "Salvar modelos",
+          "saved": "Modelos salvos",
+          "saveFailed": "Não conseguimos salvar os modelos. Tente de novo.",
+          "loadError": "Não conseguimos carregar os modelos habilitados."
+        },
         "limitReached": "(limite de 3 do provedor)",
         "recommended": "Recomendado",
         "limitBody": "Esse provedor já tem 3 modelos cadastrados. Remova um que não seja usado ou escolha outro provedor.",
@@ -23725,6 +23958,117 @@
       "previewError": "Não foi possível mostrar o arquivo aqui. Você ainda pode substituí-lo.",
       "previewVideoCurrent": "Vídeo atual",
       "previewVideoNew": "Pré-visualização do novo vídeo"
+    },
+    "studentKeys": {
+      "title": "Keys próprias dos alunos",
+      "intro": "Defina se os alunos podem usar a própria key de IA no assistente do IDE durante as práticas.",
+      "loading": "Carregando a política de keys dos alunos",
+      "loadError": "Não conseguimos carregar a política de keys dos alunos.",
+      "retry": "Tentar de novo",
+      "enable": {
+        "text": "Hoje o curso usa apenas a key da plataforma.",
+        "action": "Habilitar keys dos alunos"
+      },
+      "effective": {
+        "title": "Estado das funções",
+        "empty": "Ainda não há informação do estado das funções.",
+        "levels": {
+          "SOCRATIC_TUTOR": "Tutor socrático",
+          "ASSISTED": "Ask",
+          "AGENT": "Agent"
+        },
+        "available": "Responde",
+        "unavailable": "Não responde",
+        "reasons": {
+          "FUNCTION_DISABLED": "A função está desligada para a organização.",
+          "FUNCTION_TEACHER_KEY_ONLY": "A função usa só a key do docente: a key do aluno não é usada.",
+          "MODERATOR_UNAVAILABLE": "O moderador não responde, então a função fica parada.",
+          "NO_MODEL_ASSIGNED": "O curso não tem um modelo fixado para esta função."
+        },
+        "notUsed": "Enquanto um nível não responde, a key do aluno não é usada nesse nível, mesmo com a política habilitada."
+      },
+      "mode": {
+        "label": "Prática",
+        "SYSTEM_ONLY": {
+          "label": "Somente a key da plataforma",
+          "description": "Os alunos não podem usar a própria key."
+        },
+        "STUDENT_THEN_SYSTEM": {
+          "label": "Key do aluno e, se falhar ou faltar, a da plataforma",
+          "description": "Recomendado: o aluno nunca fica sem assistente."
+        },
+        "STUDENT_ONLY": {
+          "label": "Somente a key do aluno",
+          "description": "Sem uma key própria válida, o aluno não tem assistente nas práticas."
+        }
+      },
+      "assessment": {
+        "label": "Provas",
+        "value": "Sempre se usa a key da plataforma."
+      },
+      "models": {
+        "title": "Modelo por provedor",
+        "tutor": "Modelo do tutor socrático",
+        "codeAgent": "Modelo do Ask e do Agent",
+        "placeholder": "Sem modelo",
+        "empty": "O administrador ainda não habilitou modelos para esta função.",
+        "invalid": "Este modelo não está mais disponível. Escolha outro ou deixe a função sem modelo.",
+        "invalidBlocked": "Há modelos fixados que não estão mais disponíveis. Escolha outro modelo ou remova-o para poder salvar."
+      },
+      "actions": {
+        "save": "Salvar política",
+        "reset": "Voltar à key da plataforma"
+      },
+      "resetConfirm": {
+        "title": "Voltar à key da plataforma",
+        "text": "Os alunos deixarão de usar a própria key neste curso. As keys salvas deles não são apagadas.",
+        "confirm": "Voltar à plataforma",
+        "cancel": "Cancelar"
+      },
+      "removeConfirm": {
+        "title": "Remover provedor da política",
+        "text": "Estes alunos têm uma key de um provedor que você vai remover. As keys não são apagadas, mas este curso deixa de usá-las.",
+        "impact": "{{ provider }}: {{ primary }} como key principal e {{ backup }} como reserva.",
+        "confirm": "Remover e salvar",
+        "cancel": "Cancelar"
+      },
+      "feedback": {
+        "saved": "Salvamos a política de keys dos alunos.",
+        "reset": "O curso voltou a usar a key da plataforma.",
+        "error": "Não conseguimos salvar as alterações. Verifique os dados e tente de novo.",
+        "notFound": {
+          "save": "Não encontramos a política deste curso ou você não tem mais acesso. Recarregue a página e tente de novo.",
+          "reset": "Não encontramos a política deste curso; talvez ela já tenha voltado à key da plataforma. Recarregue a página para ver o estado atual."
+        },
+        "invalid": {
+          "save": "O servidor não aceita alguns dados da política. Verifique o modo e os modelos escolhidos e tente de novo.",
+          "reset": "Não conseguimos voltar à key da plataforma com os dados atuais. Recarregue a página e tente de novo.",
+          "modelNotEnabled": "Um dos modelos escolhidos não está mais habilitado pelo administrador. Escolha outro modelo ou remova-o e salve de novo."
+        },
+        "impactError": "Não conseguimos calcular quantos alunos usam o provedor que você quer remover. Nada foi salvo: tente de novo."
+      },
+      "status": {
+        "title": "Estado das keys dos alunos",
+        "loading": "Carregando o estado das keys",
+        "error": "Não conseguimos carregar o estado das keys dos alunos.",
+        "empty": "O curso ainda não tem alunos.",
+        "caption": "Estado da key própria de cada aluno",
+        "columns": {
+          "student": "Aluno",
+          "key": "Key própria"
+        },
+        "values": {
+          "CONFIGURED": "Configurada",
+          "FAILING": "Com falhas",
+          "MISSING": "Sem key"
+        },
+        "summary": {
+          "total": "Alunos",
+          "withoutKey": "Sem key",
+          "failing": "Com falhas"
+        },
+        "unknownStudent": "Aluno sem nome"
+      }
     }
   },
   "attemptLaunch": {
@@ -34354,6 +34698,33 @@
     "routeTitle": "Desafio prático",
     "backToRoadmap": "Voltar ao roteiro",
     "backToCourse": "Voltar ao curso"
+  },
+  "assistantTokenCaps": {
+    "title": "Limite de tokens do assistente",
+    "intro": "Quantos tokens o assistente de IA pode gastar em cada tentativa deste desafio, por nível de ajuda. Deixe um campo vazio para não definir limite. As tentativas que já estão abertas mantêm o limite com que começaram.",
+    "socraticNotice": "O limite do tutor socrático ainda não corta o tutor da IDE: ele é salvo, mas não se aplica até esse tutor ser habilitado.",
+    "levels": {
+      "socraticTutor": "Tutor socrático",
+      "assisted": "Assistido",
+      "agent": "Agente"
+    },
+    "hint": "Número inteiro entre 1 e 100.000.000, ou vazio para não definir limite.",
+    "placeholder": "Sem limite",
+    "unit": "tokens",
+    "save": "Salvar limites",
+    "saving": "Salvando…",
+    "retry": "Tentar novamente",
+    "saved": "Limites do assistente salvos. Valem para as tentativas novas.",
+    "errors": {
+      "notInteger": "Informe um número inteiro de tokens.",
+      "tooSmall": "O limite mínimo é 1 token.",
+      "tooLarge": "O limite máximo é 100.000.000 de tokens.",
+      "load": "Não conseguimos ler os limites do assistente",
+      "loadBody": "Tente novamente em alguns segundos.",
+      "save": "Não conseguimos salvar os limites do assistente.",
+      "forbidden": "Você não tem permissão para alterar os limites deste desafio.",
+      "notFound": "Não encontramos este desafio."
+    }
   },
   "challengeRubricPage": {
     "title": "Rúbrica do corretor",

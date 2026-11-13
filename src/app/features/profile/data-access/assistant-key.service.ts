@@ -1,0 +1,111 @@
+import { Injectable, inject } from '@angular/core';
+import { Observable, forkJoin, map, of } from 'rxjs';
+
+import { HttpGenericService, skipErrorToast } from '../../../core/http';
+import {
+  AssistantKeyConnectionTest,
+  AssistantKeyCourseView,
+  AssistantKeyItem,
+  AssistantKeyOverview,
+} from './assistant-key.models';
+
+/** Base path of the student's own assistant key in llm-service. */
+export const ASSISTANT_KEY_BASE = '/llm/me/assistant-key';
+
+/** The server answers the per-course view for up to this many course ids at a time. */
+export const ASSISTANT_KEY_COURSES_CHUNK = 30;
+
+/**
+ * llm-service API of the student's own AI key. The key is write-only: it only travels in the body
+ * of a PUT or a connection test, and this service never keeps it. The screen tells every failure,
+ * so the requests skip the global toast. Case conversion (snake_case on the wire) is done by the
+ * interceptor.
+ */
+@Injectable({ providedIn: 'root' })
+export class AssistantKeyService {
+  private readonly http = inject(HttpGenericService);
+
+  /** @returns the admitted providers, the consent version and the stored keys (masked). */
+  load(): Observable<AssistantKeyOverview> {
+    return this.http.get<AssistantKeyOverview>(ASSISTANT_KEY_BASE, { context: skipErrorToast() });
+  }
+
+  /**
+   * Stores or rotates the key of a provider. The provider validates it first: when it rejects it
+   * (424) nothing is stored.
+   *
+   * @param provider provider id
+   * @param apiKey the key typed by the student
+   * @param consentVersion version of the consent shown by the GET
+   * @returns the stored key, masked
+   */
+  save(provider: string, apiKey: string, consentVersion: string): Observable<AssistantKeyItem> {
+    return this.http.put<AssistantKeyItem>(
+      `${ASSISTANT_KEY_BASE}/${encodeURIComponent(provider)}`,
+      { apiKey, consentVersion, consentAccepted: true },
+      { context: skipErrorToast() },
+    );
+  }
+
+  /** @param provider provider whose stored key is deleted */
+  remove(provider: string): Observable<void> {
+    return this.http.delete<void>(`${ASSISTANT_KEY_BASE}/${encodeURIComponent(provider)}`, {
+      context: skipErrorToast(),
+    });
+  }
+
+  /**
+   * @param provider provider to test
+   * @param apiKey the typed key, or `undefined` to test the stored one
+   * @returns latency when the provider accepts the key
+   */
+  test(provider: string, apiKey?: string): Observable<AssistantKeyConnectionTest> {
+    return this.http.post<AssistantKeyConnectionTest>(
+      `${ASSISTANT_KEY_BASE}/${encodeURIComponent(provider)}/connection-test`,
+      apiKey ? { apiKey } : {},
+      { context: skipErrorToast() },
+    );
+  }
+
+  /**
+   * Sets which stored key is the primary and which the backup.
+   *
+   * @param providers the providers of the stored keys, primary first, without repeats
+   * @returns the overview, with the keys in the new order
+   */
+  reorder(providers: readonly string[]): Observable<AssistantKeyOverview> {
+    return this.http.put<AssistantKeyOverview>(
+      `${ASSISTANT_KEY_BASE}/order`,
+      { providers },
+      { context: skipErrorToast() },
+    );
+  }
+
+  /**
+   * Which key each of the student's courses would use. The server takes up to 30 ids, so a longer
+   * list is split and the answers are merged.
+   *
+   * @param courseIds ids of the courses the student is enrolled in
+   * @returns the providers some course admits and the view of each course
+   */
+  courses(courseIds: readonly string[]): Observable<AssistantKeyCourseView> {
+    if (courseIds.length === 0) return of({ offeredProviders: [], courses: [] });
+    const chunks: string[][] = [];
+    for (let at = 0; at < courseIds.length; at += ASSISTANT_KEY_COURSES_CHUNK) {
+      chunks.push(courseIds.slice(at, at + ASSISTANT_KEY_COURSES_CHUNK));
+    }
+    return forkJoin(
+      chunks.map(chunk =>
+        this.http.get<AssistantKeyCourseView>(`${ASSISTANT_KEY_BASE}/courses`, {
+          params: { course_ids: chunk.join(',') },
+          context: skipErrorToast(),
+        }),
+      ),
+    ).pipe(
+      map(views => ({
+        offeredProviders: [...new Set(views.flatMap(view => view.offeredProviders))],
+        courses: views.flatMap(view => view.courses),
+      })),
+    );
+  }
+}

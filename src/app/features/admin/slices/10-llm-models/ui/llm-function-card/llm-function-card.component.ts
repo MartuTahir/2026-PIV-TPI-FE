@@ -52,6 +52,7 @@ import {
   sameDraft,
   tutorProblem,
 } from '../../data-access/function-models.models';
+import { FunctionMode, FunctionModeValue, modesFor } from '../../data-access/function-modes.models';
 import { EvaluatorCandidatesComponent } from '../evaluator-candidates/evaluator-candidates.component';
 import {
   FunctionChatState,
@@ -179,7 +180,14 @@ export class LlmFunctionCardComponent {
   readonly layout = input<'card' | 'row'>('card');
   /** Whether the card shows its drag handle (the panel lets the person reorder the cards). */
   readonly sortable = input(false);
+  /** The platform mode of this function; without it the card shows no mode selector. */
+  readonly mode = input<FunctionMode | null>(null);
+  /** The mode read is in flight: the card says so instead of showing no selector. */
+  readonly modeLoading = input(false);
+  /** The mode is being saved. */
+  readonly modeBusy = input(false);
   /** The handle was used with the keyboard: the panel moves the card one place. */
+  readonly modeChange = output<FunctionModeValue>();
   readonly moveRequested = output<-1 | 1>();
 
   readonly saveRequested = output<FunctionDraft>();
@@ -301,6 +309,24 @@ export class LlmFunctionCardComponent {
     }
     const choice = this.choices().find(c => c.ref === ref);
     return choice ? this.label(choice) : ref;
+  }
+
+  /** The modes the function offers (the moderator has no TEACHER_KEY_ONLY). */
+  readonly modeOptions = computed<GenericSelectOption[]>(() => {
+    const current = this.mode();
+    return current
+      ? modesFor(current.function).map(value => ({
+          value,
+          label: this.i18n.t(`admin.llm.functions.mode.${value}`),
+        }))
+      : [];
+  });
+
+  onModePick(value: string): void {
+    const current = this.mode();
+    if (current && value !== current.mode && modesFor(current.function).some(m => m === value)) {
+      this.modeChange.emit(value as FunctionModeValue);
+    }
   }
 
   readonly options = computed<GenericSelectOption[]>(() => {
