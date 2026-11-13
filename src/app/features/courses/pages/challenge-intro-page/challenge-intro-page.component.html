@@ -110,7 +110,11 @@
               </generic-card>
 
               <div class="actions">
-                @if (gateRefusal(); as refusal) {
+                @if (notEnabled()) {
+                  <p class="notice" role="status" data-testid="not-enabled">
+                    {{ 'challengeAudience.notEnabled' | t }}
+                  </p>
+                } @else if (gateRefusal(); as refusal) {
                   <!-- The Motor refuses the entry: the page says why instead of letting the
                        student press «Comenzar» for an attempt that cannot open. -->
                   <p class="notice" role="alert">{{ refusal }}</p>
@@ -146,6 +150,7 @@
                   variant="primary"
                   class="start"
                   [disabled]="
+                    notEnabled() ||
                     !!gateRefusal() ||
                     exhausted() ||
                     correctionBlocksStart() ||

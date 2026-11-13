@@ -1,23 +1,30 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   effect,
   inject,
   signal,
   untracked,
 } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
+import { catchError, from, map, mergeMap, of, toArray } from 'rxjs';
 
 import {
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericCheckbox,
+  GenericConfirmModal,
+  GenericDrawer,
   GenericEmptyState,
   GenericIcon,
   GenericModal,
+  GenericSelect,
+  GenericSelectOption,
   GenericSkeleton,
   GenericSpinner,
   GenericStat,
@@ -29,12 +36,31 @@ import {
 
 import { TPipe } from '../../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { RegionalFormatService } from '../../../../../core/format/regional-format.service';
+import { I18nPort } from '../../../../../core/i18n';
+import { ChallengeAudienceService } from '../../data-access/challenge-audience.service';
+import {
+  ChallengeAudienceSelection,
+  audienceToSelection,
+} from '../../data-access/challenge-audience.models';
+import { ChallengeAudiencePickerComponent } from '../../ui/challenge-audience-picker/challenge-audience-picker.component';
+import { StudentExceptionDrawerComponent } from '../../ui/student-exception-drawer/student-exception-drawer.component';
+import { httpStatusOf } from '../../../../../core/models/problem-details.model';
+import { participantBelongsToGroup } from '../../../../courses/data-access/cohort-groups.models';
+import { CohortGroupsService } from '../../../../courses/data-access/cohort-groups.service';
+import {
+  StudentException,
+  StudentExceptionFailure,
+  StudentExceptionRequest,
+} from '../../../../roadmap/data-access/student-exceptions/student-exception.models';
+import { StudentExceptionsService } from '../../../../roadmap/data-access/student-exceptions/student-exceptions.service';
 import { EvidenceEntryLinkComponent } from '../../../practical-challenges/evidence/ui/evidence-entry-link/evidence-entry-link.component';
 import { UserMiniProfileComponent } from '../../../../../shared/ui/user-mini-profile/user-mini-profile.component';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { MiniProfileService, sameIds } from '../../../../../core/services/mini-profile.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
+import { ToastService } from '../../../../../core/services/toast.service';
 import { pollEvery } from '../../../../../core/utils/poll-every';
 
 import { ChallengesService } from '../../../data-access/challenges.service';
@@ -49,12 +75,55 @@ import {
 import { ManualCorrectionService } from '../../data-access/manual-correction.service';
 import { injectTheoreticalContentResources } from '../../data-access/theoretical-content';
 
+/** A user id in the canonical UUID form, as the backend sends it in `updatedBy`. */
+const USER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Why the backend refused a student exception, from the HTTP status: a refused value (400), a role
+ * the backend does not give (403) or a student who is not in the cohort (422). Anything else is
+ * shown as an unknown failure.
+ * @param status the HTTP status of the failed request, or null when unknown
+ * @returns the drawer's failure key
+ */
+function reopenFailureOf(status: number | null): StudentExceptionFailure {
+  switch (status) {
+    case 400:
+      return 'badRequest';
+    case 403:
+      return 'forbidden';
+    case 422:
+      return 'notEnrolled';
+    default:
+      return 'unknown';
+  }
+}
+
+/** Reopenings written at the same time: a few at a time, so the backend is not flooded. */
+const REOPEN_BATCH_CONCURRENCY = 5;
+
+/** A student of a batch reopening the backend refused, with the reason the drawer would show. */
+interface BatchReopenFailure {
+  studentId: string;
+  name: string;
+  reason: StudentExceptionFailure;
+}
+
+/** Outcome of a batch reopening: how many students got their exception and who did not. */
+interface BatchReopenSummary {
+  created: number;
+  failed: BatchReopenFailure[];
+}
+
 /** Own view: keeps the reads and actions of the shared tracking and adds the theoretical metrics. */
 @Component({
   selector: 'app-theoretical-submission-tracking-page',
   imports: [
     PageComponent,
     OverlayFocusDirective,
+    ChallengeAudiencePickerComponent,
+    StudentExceptionDrawerComponent,
+    GenericConfirmModal,
+    GenericDrawer,
     TPipe,
     GenericBadge,
     GenericButton,
@@ -63,6 +132,8 @@ import { injectTheoreticalContentResources } from '../../data-access/theoretical
     GenericEmptyState,
     GenericIcon,
     GenericModal,
+    GenericCheckbox,
+    GenericSelect,
     RouterLink,
     GenericSkeleton,
     GenericSpinner,
@@ -86,6 +157,13 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
   private readonly studentNames = inject(MiniProfileService);
   private readonly correctionService = inject(ManualCorrectionService);
   private readonly sessionPermissions = inject(PermissionsService);
+  private readonly audienceService = inject(ChallengeAudienceService);
+  private readonly audienceFormat = inject(RegionalFormatService);
+  private readonly audienceI18n = inject(I18nPort);
+  private readonly audienceDestroy = inject(DestroyRef);
+  private readonly exceptionsService = inject(StudentExceptionsService);
+  private readonly toastService = inject(ToastService);
+  private readonly cohortGroups = inject(CohortGroupsService);
 
   /**
    * The roster only names the students it matches by legajo, and attempts are tied to the account,
@@ -118,6 +196,33 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
   }
 
   readonly challengeId = computed(() => this.context()?.challengeId);
+  /** Who may start the challenge is the professor's to edit: the authoring write of the challenge. */
+  readonly canEditAudience = computed(
+    () => this.sessionPermissions.can('authorChallenges') && !!this.challengeId(),
+  );
+  readonly audienceCohortId = computed(() => this.context()?.cohortId ?? null);
+  readonly audienceToSelection = audienceToSelection;
+  readonly audienceOpen = signal(false);
+  readonly audienceSaving = signal(false);
+  readonly audienceSaveFailed = signal(false);
+  /** The picker's last change; null means the audience as it was read. */
+  readonly audiencePick = signal<ChallengeAudienceSelection | null>(null);
+  /** Read only while the drawer is open, so the audience is the one stored now. */
+  readonly audience = this.audienceService.audienceResource(() =>
+    this.audienceOpen() ? this.challengeId() : undefined,
+  );
+  readonly audienceModifiedLabel = computed(() => {
+    this.audienceI18n.lang();
+    const current = this.audience.value();
+    if (!current) return '';
+    if (!current.updatedAt) return this.audienceI18n.t('challengeAudience.modifiedNobody');
+    const date = this.audienceFormat.dateTime(current.updatedAt);
+    // The backend sends the id of who changed it, not a name it can resolve: only a name is shown.
+    if (!current.updatedBy || USER_ID_PATTERN.test(current.updatedBy)) {
+      return this.audienceI18n.t('challengeAudience.modifiedAt', { date });
+    }
+    return this.audienceI18n.t('challengeAudience.modifiedBy', { name: current.updatedBy, date });
+  });
   private readonly contentResources = injectTheoreticalContentResources(
     this.challenges,
     this.challengeId,
@@ -346,6 +451,344 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
   }
 
   /** The integrity alerts of this challenge in this course: the review reads both from its URL. */
+  openAudience(): void {
+    this.audiencePick.set(null);
+    this.audienceSaveFailed.set(false);
+    this.audienceOpen.set(true);
+  }
+
+  closeAudience(): void {
+    this.audienceOpen.set(false);
+  }
+
+  /** @param selection the groups and students the professor picked */
+  onAudiencePicked(selection: ChallengeAudienceSelection): void {
+    this.audiencePick.set(selection);
+  }
+
+  /** Writes the audience read when the drawer opened, or the picks made since. */
+  saveAudience(): void {
+    const id = this.challengeId();
+    const current = this.audience.value();
+    if (!id || !current) return;
+    const selection = this.audiencePick() ?? audienceToSelection(current);
+    this.audienceSaving.set(true);
+    this.audienceSaveFailed.set(false);
+    this.audienceService
+      .saveAudience(id, selection, true)
+      .pipe(takeUntilDestroyed(this.audienceDestroy))
+      .subscribe({
+        next: () => {
+          this.audienceSaving.set(false);
+          this.audienceOpen.set(false);
+        },
+        error: () => {
+          this.audienceSaving.set(false);
+          this.audienceSaveFailed.set(true);
+        },
+      });
+  }
+
+  /**
+   * Reopening for one student is the roadmap's write (`roadmap.graph.write`, the same code the
+   * node editor needs). The screen offers it only where the backend lets the role write.
+   */
+  readonly canEditReopenings = computed(
+    () => this.sessionPermissions.can('editRoadmap') && !!this.challengeId(),
+  );
+
+  /** The roadmap nodes that hold this challenge in the course, read once per challenge. */
+  readonly challengeNodes = rxResource({
+    params: computed(() => {
+      const cohortId = this.audienceCohortId();
+      const challengeId = this.challengeId();
+      return this.canEditReopenings() && cohortId && challengeId
+        ? { cohortId, challengeId }
+        : undefined;
+    }),
+    stream: ({ params }) =>
+      this.exceptionsService.nodesOfChallenge(params.cohortId, params.challengeId),
+  });
+
+  /** The node the exceptions are read and written by: only a challenge placed once has one. */
+  readonly reopenNodeId = computed(() => {
+    const nodes = this.challengeNodes.value() ?? [];
+    return nodes.length === 1 ? nodes[0] : null;
+  });
+
+  /** A challenge on more than one node cannot be reopened per student yet: the screen says so. */
+  readonly multipleNodes = computed(() => (this.challengeNodes.value()?.length ?? 0) > 1);
+
+  readonly reopenings = rxResource({
+    params: computed(() =>
+      this.canEditReopenings() ? (this.reopenNodeId() ?? undefined) : undefined,
+    ),
+    stream: ({ params }) => this.exceptionsService.listStudentExceptions(params),
+  });
+
+  /** The exception of each student on this node, by student id. */
+  readonly reopeningByStudent = computed(
+    () =>
+      new Map<string, StudentException>(
+        (this.reopenings.value() ?? []).map(item => [item.studentId, item]),
+      ),
+  );
+
+  /** The live exceptions with the name of their student, for the list. */
+  readonly reopeningRows = computed(() =>
+    (this.reopenings.value() ?? []).map(item => ({
+      item,
+      name: this.reopeningStudentName(item.studentId),
+    })),
+  );
+
+  /** The student whose exception the drawer edits, or null while it is closed. */
+  readonly reopenTarget = signal<{ studentId: string; name: string } | null>(null);
+  readonly reopenSaving = signal(false);
+  readonly reopenFailure = signal<StudentExceptionFailure | null>(null);
+  /** The student whose exception the professor is about to remove, or null. */
+  readonly removalTarget = signal<{ studentId: string; name: string } | null>(null);
+  readonly removalFailed = signal(false);
+
+  /** The cohort of the reopenings, read only for who may edit the map; the batch picks from it. */
+  private readonly reopenCohortId = (): string | undefined =>
+    this.canEditReopenings() ? (this.audienceCohortId() ?? undefined) : undefined;
+  readonly groups = this.cohortGroups.listGroups(() => this.reopenCohortId(), { quiet: true });
+  /** The whole roster of students, every page of it, as the audience picker reads it. */
+  readonly roster = this.cohortGroups.listAllStudents(() => this.reopenCohortId(), {
+    quiet: true,
+  });
+  /** A group is picked only from the complete roster: a partial one would tick part of it. */
+  readonly rosterReady = computed(() => !this.roster.loading() && !this.roster.error());
+  readonly groupOptions = computed<GenericSelectOption[]>(() =>
+    (this.groups.value() ?? []).map(group => ({ value: group.id, label: group.name })),
+  );
+  /** The students picked for a batch reopening, by student id. */
+  readonly batchPicked = signal<ReadonlySet<string>>(new Set());
+  readonly batchCount = computed(() => this.batchPicked().size);
+  /** The batch is offered where a single reopening is: who may edit the map, one node. */
+  readonly canReopenBatch = computed(() => this.canEditReopenings() && !!this.reopenNodeId());
+  /** The batch counts the reopenings it would replace from the list: it waits until the list is read. */
+  readonly batchReady = computed(
+    () => this.reopenings.hasValue() && !this.reopenings.isLoading() && !this.reopenings.error(),
+  );
+  /** The students the batch drawer reopens, or null while it is closed. */
+  readonly batchTargets = signal<{ studentId: string; name: string }[] | null>(null);
+  readonly batchTargetNames = computed(() =>
+    (this.batchTargets() ?? []).map(target => target.name),
+  );
+  readonly batchSaving = signal(false);
+  readonly batchSummary = signal<BatchReopenSummary | null>(null);
+  /** The group of the selector; it is cleared after each pick so the same group can be chosen again. */
+  readonly groupPick = signal('');
+
+  /** The name of a student of the table, or the neutral text when they left the course. */
+  private reopeningStudentName(studentId: string): string {
+    const row = this.rows().find(candidate => candidate.studentId === studentId);
+    return (row && this.nameOf(row)) ?? this.i18n.t('studentException.unknownStudent');
+  }
+
+  /** A date of the list, in the regional format of the session. */
+  dateOf(instant: string): string {
+    return this.audienceFormat.dateTime(instant);
+  }
+
+  openReopen(row: TrackingRow): void {
+    this.reopenFailure.set(null);
+    this.reopenTarget.set({ studentId: row.studentId, name: this.studentLabel(row) });
+  }
+
+  openReopenFromList(studentId: string): void {
+    this.reopenFailure.set(null);
+    this.reopenTarget.set({ studentId, name: this.reopeningStudentName(studentId) });
+  }
+
+  closeReopen(): void {
+    this.reopenTarget.set(null);
+  }
+
+  /** Writes the exception of the student the drawer is for. */
+  saveReopen(request: StudentExceptionRequest): void {
+    const target = this.reopenTarget();
+    const nodeId = this.reopenNodeId();
+    if (!target || !nodeId) return;
+    this.reopenSaving.set(true);
+    this.reopenFailure.set(null);
+    this.exceptionsService
+      .putStudentException(nodeId, target.studentId, request)
+      .pipe(takeUntilDestroyed(this.audienceDestroy))
+      .subscribe({
+        next: () => {
+          this.reopenSaving.set(false);
+          this.reopenTarget.set(null);
+          this.reopenings.reload();
+          this.toastService.success(this.i18n.t('studentException.saved', { name: target.name }));
+        },
+        error: (error: unknown) => {
+          this.reopenSaving.set(false);
+          this.reopenFailure.set(reopenFailureOf(httpStatusOf(error)));
+        },
+      });
+  }
+
+  /** Asks to remove the exception the drawer is editing; the professor confirms it next. */
+  askRemoval(): void {
+    const target = this.reopenTarget();
+    if (!target) return;
+    this.reopenTarget.set(null);
+    this.removalFailed.set(false);
+    this.removalTarget.set(target);
+  }
+
+  askRemovalFromList(studentId: string): void {
+    this.removalFailed.set(false);
+    this.removalTarget.set({ studentId, name: this.reopeningStudentName(studentId) });
+  }
+
+  cancelRemoval(): void {
+    this.removalTarget.set(null);
+  }
+
+  /** Removes the exception of the student asked for, after the professor confirmed it. */
+  confirmRemoval(): void {
+    const target = this.removalTarget();
+    const nodeId = this.reopenNodeId();
+    if (!target || !nodeId) return;
+    this.removalFailed.set(false);
+    // The modal closes itself when confirmed: forget the target now, so the next ask opens a new
+    // one even after a failure (the flag of the page says what went wrong).
+    this.removalTarget.set(null);
+    this.exceptionsService
+      .deleteStudentException(nodeId, target.studentId)
+      .pipe(takeUntilDestroyed(this.audienceDestroy))
+      .subscribe({
+        next: () => {
+          this.reopenings.reload();
+          this.toastService.success(this.i18n.t('studentException.removed'));
+        },
+        error: () => this.removalFailed.set(true),
+      });
+  }
+
+  /** Whether the checkbox of a student of the table is ticked for the batch. */
+  isBatchPicked(studentId: string): boolean {
+    return this.batchPicked().has(studentId);
+  }
+
+  /** Ticks or unticks one student of the table for the batch. */
+  toggleBatchStudent(studentId: string, picked: boolean): void {
+    const next = new Set(this.batchPicked());
+    if (picked) next.add(studentId);
+    else next.delete(studentId);
+    this.batchPicked.set(next);
+  }
+
+  /**
+   * Ticks the students of the table who belong to the group chosen. It adds to the pick, so a group
+   * can be added to students already picked.
+   * @param groupId the group of the selector, or an empty value
+   */
+  pickGroup(groupId: string): void {
+    this.groupPick.set('');
+    if (!groupId || !this.rosterReady()) return;
+    const members = new Set(
+      this.roster
+        .students()
+        .filter(participant => participantBelongsToGroup(participant, groupId))
+        .map(participant => participant.userId)
+        .filter((id): id is string => !!id),
+    );
+    const next = new Set(this.batchPicked());
+    for (const row of this.rows()) {
+      if (members.has(row.studentId)) next.add(row.studentId);
+    }
+    this.batchPicked.set(next);
+  }
+
+  /** Opens the drawer for the students ticked that are in the table. */
+  openBatch(): void {
+    const picked = this.rows().filter(row => this.batchPicked().has(row.studentId));
+    if (!picked.length || !this.batchReady()) return;
+    this.batchSummary.set(null);
+    this.reopenFailure.set(null);
+    this.batchTargets.set(
+      picked.map(row => ({ studentId: row.studentId, name: this.studentLabel(row) })),
+    );
+  }
+
+  /** Closes the batch drawer, unless the batch is being written: the progress stays in view. */
+  closeBatch(): void {
+    if (this.batchSaving()) return;
+    this.batchTargets.set(null);
+  }
+
+  /** How many of the students of the batch already have a reopening that the batch would replace. */
+  readonly batchOverwriteCount = computed(
+    () =>
+      (this.batchTargets() ?? []).filter(target => this.reopeningByStudent().has(target.studentId))
+        .length,
+  );
+
+  /**
+   * Writes the same values to every student of the batch, a few at a time. One refusal does not stop
+   * the rest: each failure is kept with its name and reason, and the summary reports them at the end.
+   * @param request the values the professor confirmed
+   */
+  saveBatch(request: StudentExceptionRequest): void {
+    const targets = this.batchTargets();
+    const nodeId = this.reopenNodeId();
+    if (!targets || !nodeId || this.batchSaving()) return;
+    this.batchSaving.set(true);
+    from(targets)
+      .pipe(
+        mergeMap(
+          target =>
+            this.exceptionsService.putStudentException(nodeId, target.studentId, request).pipe(
+              map((): BatchReopenFailure | null => null),
+              catchError((error: unknown) =>
+                of<BatchReopenFailure | null>({
+                  studentId: target.studentId,
+                  name: target.name,
+                  reason: reopenFailureOf(httpStatusOf(error)),
+                }),
+              ),
+            ),
+          REOPEN_BATCH_CONCURRENCY,
+        ),
+        toArray(),
+        takeUntilDestroyed(this.audienceDestroy),
+      )
+      .subscribe(outcomes => this.finishBatch(targets.length, outcomes));
+  }
+
+  /** Shows the summary of a batch and keeps ticked only the students who were not reopened. */
+  private finishBatch(total: number, outcomes: (BatchReopenFailure | null)[]): void {
+    const failed = outcomes.filter((item): item is BatchReopenFailure => item !== null);
+    this.batchSaving.set(false);
+    this.batchTargets.set(null);
+    this.batchPicked.set(new Set(failed.map(item => item.studentId)));
+    this.batchSummary.set({ created: total - failed.length, failed });
+    this.reopenings.reload();
+  }
+
+  /** One line of the batch summary: the student who was not reopened and why. */
+  batchFailureText(item: BatchReopenFailure): string {
+    return this.i18n.t('studentException.batch.failure', {
+      name: item.name,
+      reason: this.i18n.t('studentException.failure.' + item.reason),
+    });
+  }
+
+  /** Title of the batch summary: all created, or how many were and how many were not. */
+  batchSummaryTitle(summary: BatchReopenSummary): string {
+    return summary.failed.length
+      ? this.i18n.t('studentException.batch.partial', {
+          created: summary.created,
+          failed: summary.failed.length,
+        })
+      : this.i18n.t('studentException.batch.done', { created: summary.created });
+  }
+
   openIntegrity(): void {
     const context = this.context();
     if (context)
