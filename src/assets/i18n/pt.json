@@ -575,6 +575,7 @@
       "ROADMAP_RULE_OPTIONAL_PREREQUISITE": "A regra exige um nó opcional, que o aluno pode ignorar. Remova-o e salve novamente.",
       "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "Uma seção não pode exigir a seção que a contém nem uma de suas subseções.",
       "MARKET_AUCTION_BID_STUDENT_EXCLUDED": "Você retirou sua oferta e não pode mais dar lances nesta subasta.",
+      "MARKET_AUCTION_BID_ATTEMPT_IN_PROGRESS": "Ainda estamos processando uma operação com a sua oferta. Tente novamente em alguns instantes.",
       "LLM_MODEL_NOT_ASSIGNED": "Sua organização não tem IA configurada para esta função. Peça a um administrador que cadastre a chave de um provedor e escolha um modelo."
     },
     "byStatus": {
@@ -7615,6 +7616,8 @@
       "bidSuccessDetail": "Seu lance para {{ amount }} moedas foi registrado.",
       "bidErrorTitle": "Erro ao dar o lance",
       "bidErrorDetail": "Não foi possível registrar sua oferta. Verifique seu saldo e tente novamente.",
+      "bidInProgressTitle": "Operação em andamento",
+      "bidInProgressDetail": "Ainda estamos processando uma operação com a sua oferta. Tente novamente em alguns instantes.",
       "withdrawSuccessTitle": "Oferta retirada",
       "withdrawSuccessDetail": "Seu lance foi retirado e a retenção será liberada.",
       "withdrawErrorTitle": "Erro ao retirar oferta",
@@ -7648,6 +7651,9 @@
         "lotValue": "1 unidade",
         "base": "Lance base",
         "increment": "Incremento mínimo",
+        "withdrawal": "Retirada da oferta",
+        "withdrawalRebid": "Você pode ofertar novamente",
+        "withdrawalFinal": "Você não pode ofertar novamente",
         "closes": "Encerramento",
         "coins": "{{ amount }} moedas",
         "coinsOne": "{{ amount }} moeda"
@@ -7707,9 +7713,12 @@
       "withdrawConfirm": {
         "title": "Retirar sua oferta?",
         "message": "Se retirar sua oferta, você não poderá dar lances nesta subasta novamente. O reembolso de suas moedas pode demorar alguns instantes.",
+        "messageRebid": "Se você retirar sua oferta, poderá ofertar novamente neste leilão assim que suas moedas forem liberadas. O reembolso pode demorar alguns instantes.",
         "confirm": "Retirar oferta"
       },
-      "withdrawSuccessRefundPendingDetail": "Sua oferta foi retirada. O reembolso de suas moedas está em processamento e pode demorar alguns instantes."
+      "withdrawSuccessRefundPendingDetail": "Sua oferta foi retirada. O reembolso de suas moedas está em processamento e pode demorar alguns instantes.",
+      "withdrawSuccessRebidDetail": "Sua oferta foi retirada e suas moedas já foram liberadas. Você já pode ofertar novamente.",
+      "withdrawSuccessRebidRefundPendingDetail": "Sua oferta foi retirada. O reembolso de suas moedas está em processamento; quando for liberado, você poderá ofertar novamente."
     },
     "orders": {
       "statusLabel": "Estado",
@@ -8624,6 +8633,7 @@
           "finalPhaseHint": "Obrigatória no lance visível e menor que a duração.",
           "reservedTitle": "Moedas reservadas",
           "reservedBody": "Quando um aluno dá um lance, as moedas ficam reservadas. Se outro lance o superar ou o leilão for cancelado, as moedas voltam ao saldo disponível dele.",
+          "rebidAfterWithdrawalTerm": "Permitir ofertar novamente após retirar",
           "launchTitle": "Quando abre",
           "launchHint": "Você pode deixá-la como rascunho, programar a abertura ou abrir agora.",
           "launchLabel": "Abertura",
@@ -9275,6 +9285,11 @@
       "auctionRules": {
         "title": "Como dar lances",
         "step1": "A modalidade define o que os alunos veem enquanto o leilão estiver aberto."
+      },
+      "auctionRebid": {
+        "title": "Ofertar novamente",
+        "step1": "Se um aluno retirar sua oferta, poderá ofertar de novo quando suas moedas forem liberadas.",
+        "step2": "Se você desativar, a retirada é definitiva."
       },
       "auctionLaunch": {
         "title": "Quando abre",
