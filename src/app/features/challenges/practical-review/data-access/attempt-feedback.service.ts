@@ -27,6 +27,7 @@ import {
 } from './attempt-feedback.models';
 import { attemptsOfChallenge, historyOfChallenge, toNumber } from './attempt-feedback.rules';
 import { AiEvaluation } from './ai-evaluation.models';
+import { AiUsageFeedback } from './ai-usage-feedback.models';
 
 /** Motor's largest page for both listings. */
 const PAGE_SIZE = 48;
@@ -102,6 +103,24 @@ export class AttemptFeedbackService {
       return id
         ? {
             url: `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(id)}/ai-evaluation`,
+            context: quiet(),
+          }
+        : undefined;
+    });
+  }
+
+  /**
+   * The formative feedback on how the student used the AI. Practical answers 404 while the attempt
+   * is open, to another student or when it does not exist; the page then shows nothing.
+   */
+  aiUsageFeedback(
+    attemptId: () => string | undefined,
+  ): HttpResourceRef<AiUsageFeedback | undefined> {
+    return this.http.resource<AiUsageFeedback>(() => {
+      const id = attemptId();
+      return id
+        ? {
+            url: `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(id)}/ai-usage-feedback`,
             context: quiet(),
           }
         : undefined;

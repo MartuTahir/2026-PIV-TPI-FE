@@ -1574,7 +1574,8 @@
       "adjustmentsLabel": "Experience adjustments applied",
       "noExperience": "No XP",
       "whenDone": "when it ends",
-      "coins": "+{{ value }} coins",
+      "coinsLabel": "Coins",
+      "coinsAmount": "+{{ value }}",
       "verdict": {
         "passed": "You passed the challenge.",
         "passedOver": "You scored more than {{ value }} points and met every condition.",
@@ -1600,7 +1601,22 @@
       },
       "gateFlag": "{{ name }} below the minimum",
       "barTotal": "Total {{ value }} of 100",
-      "xpBoostMarketLink": "Get more in the shop"
+      "xpBoostMarketLink": "Get more in the shop",
+      "aiUsage": {
+        "open": "See how you used the AI",
+        "none": {
+          "label": "You did not use the AI in this attempt",
+          "hint": "There are no recommendations about the assistant."
+        },
+        "good": {
+          "label": "Good use of the AI",
+          "hint": "See what you did well and what you can keep improving."
+        },
+        "improve": {
+          "label": "AI use to improve",
+          "hint": "You have concrete tips to get more out of the assistant."
+        }
+      }
     },
     "inline": {
       "title": "Student answer",
@@ -1628,6 +1644,41 @@
         "empty": "No answer",
         "blankRight": "Blank {{ n }}: {{ answer }}. The answer is right.",
         "blankWrong": "Blank {{ n }}: {{ answer }}. The right answer was {{ expected }}."
+      }
+    },
+    "aiUsageFeedback": {
+      "title": "How you used the AI",
+      "subtitle": "This is a guide to learn from how you worked with the assistant. It does not change your grade.",
+      "failed": "Could not load how you used the AI",
+      "failedBody": "Your result is still available. Try loading this section again.",
+      "noAiUsed": "You did not use the assistant in this attempt.",
+      "strengths": "What you did well",
+      "improvements": "To improve",
+      "summary": {
+        "label": "Summary of your AI use",
+        "prompts": "Requests to the assistant",
+        "turns": "Turns",
+        "ownCode": "Own code",
+        "verified": "Verified changes"
+      },
+      "items": {
+        "TRIED_BEFORE_ASKING": "You worked on your own before asking. That first try helps you understand the answer better.",
+        "ASKED_FOR_EXPLANATIONS": "You asked for explanations, not just code: that is how you learn more.",
+        "GAVE_CONTEXT": "You gave context in your requests (files, errors or parts of the code). That makes the help more precise.",
+        "REVIEWED_AGENT_CHANGES": "You reviewed the changes the assistant proposed instead of accepting them blindly.",
+        "VERIFIED_AI_CHANGES": "You ran your code after taking in AI changes to check that they worked.",
+        "ITERATED_WITH_OWN_WORK": "You alternated between asking, testing and adjusting your own code. That is a good working rhythm.",
+        "PLANNED_FIRST": "You laid out a step-by-step plan before asking for help. Thinking first makes your requests clearer.",
+        "OWN_CODE_MAJORITY": "You wrote most of your final code yourself.",
+        "ASKED_FOR_FULL_SOLUTION": "In {{ count }} of {{ total }} requests you were after the full solution. Next time, try asking for a hint or an explanation and build the rest yourself.",
+        "NO_ATTEMPT_BEFORE_ASKING": "You made your first request {{ minutes }} minutes after starting. Trying to get a bit further on your own before asking will help you understand better.",
+        "ACCEPTED_WITHOUT_VERIFYING": "You accepted {{ count }} of {{ total }} AI changes without running your code afterwards. Testing after each change helps you catch errors early.",
+        "PROMPTS_WITHOUT_CONTEXT": "{{ count }} of {{ total }} requests had no context. If you add the file, the error or the part of the code, the answer will be more useful.",
+        "REPEATED_SAME_QUESTION": "You repeated the same request {{ count }} times. If the answer does not help, try rewording the question or saying what you tried.",
+        "PASTED_AI_CODE_UNCHANGED": "You pasted {{ lines }} lines of AI code unchanged. Reading them and adapting them to your solution helps you make them your own.",
+        "ANSWERS_NOT_USED": "{{ count }} AI answers were not used in your work afterwards. If an answer did not help, it is worth asking what was missing.",
+        "HIT_LIMITS": "You ran into the assistant limits {{ count }} times. Check what this exercise allows to get more out of it.",
+        "NO_AI_USED": "You did not use the assistant in this attempt."
       }
     }
   },
@@ -3530,6 +3581,7 @@
       "work": {
         "title": "How the code was built up",
         "note": "It shows how much code the student added over time, not counting the code the challenge started with, and when the app was not in the foreground. It describes timing: leaving the app or pasting text does not prove anything is wrong.",
+        "noActivity": "No activity recorded",
         "chartDescription": "Lines of code added over time, not counting the starter code, with pastes marked by vertical lines and absences from the app shaded.",
         "legend": "Pink bubble: a paste or a block inserted at once; the bigger, the more lines it brought. Shaded band: the app was not in the foreground. Both are listed below. Click a bubble or a paste in the list to go to that event. The horizontal axis follows the order of the changes, not the clock: a long pause takes no room and a block that arrives at once is a steep climb.",
         "lines": "Lines added",
@@ -3595,9 +3647,13 @@
         "withoutActivity": "Requests with no activity after",
         "finalSimilarity": "Similarity of the final code to the AI output"
       },
+      "bar": {
+        "tip": "{{ label }}: {{ value }} ({{ percent }} %)"
+      },
       "origin": {
         "title": "Origin of the lines of the final code",
         "lines": "{{ lines }} lines ({{ percent }} %)",
+        "linesCount": "{{ lines }} lines",
         "note": "This is an estimate by time of appearance: it says how each line appeared, not who wrote it.",
         "keys": {
           "human": "Written by hand",
@@ -3650,6 +3706,146 @@
         "ACCEPTED": "The student accepted it",
         "REJECTED": "The student rejected it",
         "MODIFIED": "The student modified it"
+      }
+    },
+    "aiProfile": {
+      "title": "AI usage profile",
+      "note": "Describes how the assistant was used. It supports the review: it does not grade or change the grade.",
+      "loadError": "The AI usage profile could not be loaded.",
+      "patterns": {
+        "title": "Usage patterns",
+        "turnsOf": "Turns behind \"{{ pattern }}\"",
+        "noTurns": "This pattern has no associated turns.",
+        "turnFallback": "Turn {{ id }}",
+        "codes": {
+          "FULL_DELEGATION": "Full delegation",
+          "ITERATIVE_BUILDING": "Iterative building",
+          "PLAN_FIRST": "Plan first",
+          "CONCEPTUAL_CONSULTATION": "Conceptual consultation",
+          "TRIAL_AND_ERROR": "Trial and error",
+          "LIMIT_PUSHING": "Limit pushing"
+        },
+        "explanations": {
+          "FULL_DELEGATION": "Asked the AI to solve the assignment and kept what it returned.",
+          "ITERATIVE_BUILDING": "Built the solution in rounds: asked, tried it alone and asked again.",
+          "PLAN_FIRST": "Laid out a step-by-step plan before asking for help and used it to guide the requests.",
+          "CONCEPTUAL_CONSULTATION": "Used the AI to understand concepts and wrote the code alone.",
+          "TRIAL_AND_ERROR": "Tried and fixed many times, leaning on the AI to get past errors.",
+          "LIMIT_PUSHING": "Kept sending requests that the AI policy or filter stopped."
+        }
+      },
+      "feedback": {
+        "strengths": "Strengths",
+        "improvements": "To improve",
+        "teacher": {
+          "TRIED_BEFORE_ASKING": "Worked on their own before the first request.",
+          "ASKED_FOR_EXPLANATIONS": "Most requests aimed at understanding (explanations or how-to), not at getting the solution.",
+          "GAVE_CONTEXT": "Included context in the requests (files, errors or references to the code).",
+          "REVIEWED_AGENT_CHANGES": "Reviewed the agent changes: modified or rejected part of what was proposed instead of accepting everything.",
+          "VERIFIED_AI_CHANGES": "Ran their own code after taking in AI changes.",
+          "ITERATED_WITH_OWN_WORK": "Alternated requests with own work (editing or running) between one answer and the next.",
+          "PLANNED_FIRST": "Laid out a step-by-step plan before asking for help.",
+          "OWN_CODE_MAJORITY": "Most lines of the final code were written by hand.",
+          "ASKED_FOR_FULL_SOLUTION": "{{ count }} of {{ total }} requests asked for the full solution.",
+          "NO_ATTEMPT_BEFORE_ASKING": "Made the first request {{ minutes }} min after starting, with little prior own activity.",
+          "ACCEPTED_WITHOUT_VERIFYING": "{{ count }} of {{ total }} accepted AI changes were not followed by an own run.",
+          "PROMPTS_WITHOUT_CONTEXT": "{{ count }} of {{ total }} requests had no context (files, error or code reference).",
+          "REPEATED_SAME_QUESTION": "Repeated the same request {{ count }} times.",
+          "PASTED_AI_CODE_UNCHANGED": "Pasted {{ lines }} lines of AI code unchanged.",
+          "ANSWERS_NOT_USED": "{{ count }} AI answers had no own activity afterwards.",
+          "HIT_LIMITS": "Hit the policy or solution-filter limits {{ count }} times.",
+          "NO_AI_USED": "Did not use the assistant in this attempt."
+        }
+      },
+      "groups": {
+        "beforeAsking": {
+          "title": "Before asking",
+          "priorActivity": "Turns with prior own activity"
+        },
+        "quality": {
+          "title": "Request quality",
+          "avgChars": "Average length (characters)",
+          "withError": "With error or trace",
+          "withCodeReference": "With code reference",
+          "withContext": "With attached context",
+          "planLike": "Plan-like requests"
+        },
+        "iteration": {
+          "title": "Iteration",
+          "cycles": "Answer, own work, new request cycles",
+          "reAsks": "Re-asks",
+          "withoutFollowup": "Answers without follow-up"
+        },
+        "ownership": {
+          "title": "Ownership",
+          "similarity": "Similarity of the final code to what the AI said",
+          "editedAfter": "Changes edited after being applied"
+        },
+        "verification": {
+          "title": "Verification",
+          "followedByRun": "AI changes followed by an own run",
+          "testsImproved": "Times the tests improved after editing"
+        },
+        "limits": {
+          "title": "Limits",
+          "policyDenials": "Requests denied by the policy",
+          "solutionRequests": "Solution requests",
+          "guardActions": "Answers trimmed by the filter"
+        }
+      },
+      "verdict": {
+        "kicker": "Main pattern",
+        "showTurns": "Show turns",
+        "strengthLabel": "Strength of \"{{ pattern }}\": {{ percent }} %"
+      },
+      "metrics": {
+        "title": "Key metrics",
+        "states": {
+          "good": "Good",
+          "warning": "Attention",
+          "critical": "Critical",
+          "neutral": "No data"
+        },
+        "ownCode": {
+          "label": "Own code",
+          "hint": "of the lines with a known origin"
+        },
+        "verified": {
+          "label": "AI changes verified",
+          "hint": "followed by a run of their own"
+        },
+        "solution": {
+          "label": "Solution requests",
+          "value": "{{ count }} of {{ total }}",
+          "hint": "requests asked for the full solution"
+        },
+        "tried": {
+          "label": "Tried before asking",
+          "value": "{{ minutes }} min",
+          "hint": "{{ edits }} own edits and {{ runs }} own runs"
+        }
+      },
+      "breakdown": {
+        "intents": {
+          "title": "What was asked",
+          "asksSolution": "Solution",
+          "asksHowTo": "How to",
+          "asksExplanation": "Explanation",
+          "asksDebug": "Help with an error",
+          "offTopic": "Off topic",
+          "other": "Other"
+        },
+        "changes": {
+          "title": "What was done with the agent changes",
+          "accepted": "Accepted",
+          "modified": "Modified",
+          "rejected": "Rejected",
+          "reverted": "Reverted"
+        }
+      },
+      "detail": {
+        "title": "Show detail",
+        "empty": "No data"
       }
     }
   },
