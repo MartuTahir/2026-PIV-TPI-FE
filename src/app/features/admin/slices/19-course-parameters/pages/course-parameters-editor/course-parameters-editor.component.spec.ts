@@ -1,5 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+
+import { GenericTooltip } from '@2026-p4-fe/ui';
 import { Observable, Subject, of, throwError } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
@@ -204,9 +207,12 @@ describe('CourseParametersEditorComponent', () => {
       expect(text()).toContain('Tope de monedas por ajuste');
       expect(text()).not.toContain('t08.coin_grants.max_amount');
       expect(host.querySelector('.item-key')).toBeNull();
-      expect(host.querySelector('.item-title')?.getAttribute('title')).toBe(
-        't08.coin_grants.max_amount',
-      );
+      const tooltip = fixture.debugElement
+        .queryAll(By.directive(GenericTooltip))
+        .map(element => element.componentInstance as GenericTooltip)
+        .find(candidate => !candidate.disabled());
+      expect(tooltip?.text()).toBe('t08.coin_grants.max_amount');
+      expect(host.querySelector('.item-title span')?.getAttribute('tabindex')).toBe('0');
     });
 
     it('tells a value inherited from the system from a customized one', async () => {

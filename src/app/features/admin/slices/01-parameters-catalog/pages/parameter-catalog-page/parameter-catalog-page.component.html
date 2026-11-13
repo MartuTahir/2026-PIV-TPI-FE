@@ -99,7 +99,11 @@
 
         <ng-template genericTableCell="name" let-row>
           <div class="param-title">
-            <span [attr.title]="row['code'] ? null : row.key">{{ row.name }}</span>
+            <generic-tooltip [text]="row.key" [disabled]="!!row['code']" position="top">
+              <span class="param-name" [attr.tabindex]="row['code'] ? null : 0">
+                {{ row.name }}
+              </span>
+            </generic-tooltip>
             @if (row.dynamic) {
               <generic-badge tone="secondary" size="sm">
                 {{ 'admin.backoffice.parameters.catalog.dynamicBadge' | t }}

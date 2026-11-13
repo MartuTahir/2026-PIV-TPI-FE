@@ -34,6 +34,7 @@ import {
   GenericTableColumn,
   GenericTableRow,
   GenericTitle,
+  GenericTooltip,
   GenericSubtitle,
 } from '@2026-p4-fe/ui';
 
@@ -116,6 +117,7 @@ import { PARAMETER_CATALOG_HELP_TOPICS } from '../../help-topics';
     GenericTable,
     GenericTableCell,
     GenericTitle,
+    GenericTooltip,
     HelpHintComponent,
     ParameterCreateDrawerComponent,
     ParameterEditModalComponent,

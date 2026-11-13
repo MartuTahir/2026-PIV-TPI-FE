@@ -24,6 +24,7 @@ import {
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -65,6 +66,7 @@ import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-heade
     GenericSpinner,
     GenericTable,
     GenericTableCell,
+    GenericTooltip,
     OverlayFocusDirective,
     ParameterValueComponent,
     ParameterValueEditorComponent,
@@ -115,7 +117,9 @@ import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-heade
 
           <ng-template genericTableCell="name" let-row>
             <div class="parameter-title">
-              <strong [attr.title]="row['code'] ? null : row.key">{{ row.name }}</strong>
+              <generic-tooltip [text]="row.key" [disabled]="!!row['code']" position="top">
+                <strong [attr.tabindex]="row['code'] ? null : 0">{{ row.name }}</strong>
+              </generic-tooltip>
               <span class="parameter-description">{{ row.description }}</span>
             </div>
           </ng-template>

@@ -21,6 +21,7 @@ import {
   GenericSegmentedOption,
   GenericPageLoading,
   GenericTextarea,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
@@ -94,6 +95,7 @@ function hasBlankField(value: unknown): boolean {
     GenericSegmented,
     GenericPageLoading,
     GenericTextarea,
+    GenericTooltip,
     ParameterValueComponent,
     ParameterValueEditorComponent,
     TPipe,
@@ -167,11 +169,16 @@ function hasBlankField(value: unknown): boolean {
               <div class="item-head">
                 <div class="item-name">
                   <!-- A dynamic key is its micro's technical id: the name carries it as a tooltip. -->
-                  <h3
-                    class="item-title"
-                    [attr.title]="codeOf(parameter.key) ? null : parameter.key"
-                  >
-                    {{ parameter.name }}
+                  <h3 class="item-title">
+                    <generic-tooltip
+                      [text]="parameter.key"
+                      [disabled]="!!codeOf(parameter.key)"
+                      position="top"
+                    >
+                      <span [attr.tabindex]="codeOf(parameter.key) ? null : 0">
+                        {{ parameter.name }}
+                      </span>
+                    </generic-tooltip>
                   </h3>
                   @if (codeOf(parameter.key); as code) {
                     <span class="item-key">{{ code }}</span>

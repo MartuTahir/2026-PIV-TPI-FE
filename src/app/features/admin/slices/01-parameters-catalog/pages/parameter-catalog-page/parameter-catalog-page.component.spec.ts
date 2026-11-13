@@ -8,6 +8,8 @@ import { By } from '@angular/platform-browser';
 import { Observable, of, Subject, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
+import { GenericTooltip } from '@2026-p4-fe/ui';
+
 import { FakeI18nPort, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../../../core/models/problem-details.model';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
@@ -580,9 +582,12 @@ describe('ParameterCatalogPageComponent', () => {
     expect(row?.textContent).toContain('Tope de monedas por ajuste');
     expect(row?.textContent).not.toContain('t08.coin_grants.max_amount');
     expect(row?.querySelector('.param-key')?.textContent?.trim()).toBe('—');
-    expect(row?.querySelector('.param-title span')?.getAttribute('title')).toBe(
-      't08.coin_grants.max_amount',
-    );
+    const tooltip = fixture.debugElement
+      .queryAll(By.directive(GenericTooltip))
+      .map(element => element.componentInstance as GenericTooltip)
+      .find(candidate => !candidate.disabled());
+    expect(tooltip?.text()).toBe('t08.coin_grants.max_amount');
+    expect(row?.querySelector('.param-name')?.getAttribute('tabindex')).toBe('0');
     expect(
       actionsMenuOf('t08.coin_grants.max_amount')
         ?.querySelector('button')
