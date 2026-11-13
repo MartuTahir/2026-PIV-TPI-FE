@@ -712,6 +712,8 @@ interface GroupDeadline {
                                   [error]="reanalysisErrors()[answer.item.correctionId] ?? ''"
                                   [sending]="reanalysisSending() === answer.item.correctionId"
                                   [busy]="busy()"
+                                  [stalled]="reanalysisPollEnded()"
+                                  (refreshed)="refreshReanalysis()"
                                   (openChange)="toggleReanalysis(answer.item.correctionId, $event)"
                                   (contextChange)="
                                     typeReanalysisContext(answer.item.correctionId, $event)
@@ -1563,13 +1565,17 @@ export class ManualCorrectionPageComponent {
     pollEvery(() => this.tick(), { intervalMs: CLOCK_TICK_MS });
     // A new AI analysis is registered and run later by a sweep: read the queue until it ends. The
     // drafts live in this page, by answer, so a read never loses what is being typed.
+    // Past the limit the polling stops and the card says so, with a way to read it again.
     effect(onCleanup => {
+      this.reanalysisPollRound();
+      this.reanalysisPollEnded.set(false);
       if (!this.reanalysisRunning()) return;
       const startedAt = Date.now();
       const stop = pollEvery(
         () => {
           if (Date.now() - startedAt >= REANALYSIS_POLL_LIMIT_MS) {
             stop();
+            this.reanalysisPollEnded.set(true);
             return;
           }
           this.service.reload();
@@ -2257,6 +2263,22 @@ export class ManualCorrectionPageComponent {
     source: () => this.items(),
     computation: () => ({}),
   });
+
+  /**
+   * The polling of a running analysis reached its limit: the card says it is taking long. The
+   * backend keeps retrying it for a while (up to an hour), and grading by hand is still open.
+   */
+  protected readonly reanalysisPollEnded = signal(false);
+
+  /** Bumped to start the polling again from zero. */
+  private readonly reanalysisPollRound = signal(0);
+
+  /** Reads the queue now and polls again while a new analysis is still running. */
+  protected refreshReanalysis(): void {
+    this.reanalysisPollEnded.set(false);
+    this.reanalysisPollRound.update(round => round + 1);
+    this.service.reload();
+  }
 
   /** Whether some answer of the queue waits for a new analysis; a failed read stops the polling. */
   private readonly reanalysisRunning = computed(

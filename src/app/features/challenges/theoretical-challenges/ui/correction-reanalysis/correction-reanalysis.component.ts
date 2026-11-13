@@ -50,10 +50,14 @@ export class CorrectionReanalysisComponent {
   readonly sending = input(false);
   /** Some request of the page is on its way: nothing else is sent meanwhile. */
   readonly busy = input(false);
+  /** The page stopped reading a running analysis: it is taking longer than expected. */
+  readonly stalled = input(false);
 
   readonly openChange = output<boolean>();
   readonly contextChange = output<string>();
   readonly submitted = output<void>();
+  /** Asks the page to read where the running analysis stands now. */
+  readonly refreshed = output<void>();
 
   protected readonly status = computed(() => this.reanalysis()?.status ?? null);
 

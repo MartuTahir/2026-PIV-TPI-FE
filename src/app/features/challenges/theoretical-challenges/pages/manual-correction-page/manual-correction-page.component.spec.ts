@@ -1956,6 +1956,33 @@ describe('ManualCorrectionPageComponent', () => {
       }
     });
 
+    it('says it is taking long once it stops reading, and reads it again on request', () => {
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+      try {
+        pendingValue.set([answer({ suggestion: suggestion(), reanalysis: registered })]);
+        const fixture = render('content-1');
+        expect(text(fixture)).not.toContain('Está tardando más de lo esperado');
+
+        vi.advanceTimersByTime(180_000);
+        fixture.detectChanges();
+
+        expect(text(fixture)).toContain('Está tardando más de lo esperado');
+        // The old suggestion is still not accepted, but grading by hand stays open.
+        expect(acceptButton(fixture)?.disabled).toBe(true);
+
+        service.reload.mockClear();
+        host(fixture).querySelector('[data-reanalysis-refresh]')?.dispatchEvent(new Event('click'));
+        fixture.detectChanges();
+        expect(service.reload).toHaveBeenCalledTimes(1);
+        expect(text(fixture)).not.toContain('Está tardando más de lo esperado');
+
+        vi.advanceTimersByTime(5_000);
+        expect(service.reload).toHaveBeenCalledTimes(2);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('keeps the feedback, the grade and the context typed when the queue is read again', () => {
       pendingValue.set([answer({ suggestion: suggestion(), reanalysis: offered() })]);
 

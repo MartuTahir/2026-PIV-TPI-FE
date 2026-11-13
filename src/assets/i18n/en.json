@@ -24807,6 +24807,8 @@
       "sending": "Sending…",
       "cancel": "Cancel",
       "requestedTitle": "Re-analyzing with AI…",
+      "stalled": "It is taking longer than expected. You can grade it yourself or refresh the status later.",
+      "refresh": "Refresh status",
       "requestedBody": "The previous suggestion stays until the new one arrives. Meanwhile it cannot be accepted.",
       "failed": "The new analysis could not be done. The previous suggestion stays.",
       "completed": "Re-analyzed suggestion ({{ count }}/{{ max }})",

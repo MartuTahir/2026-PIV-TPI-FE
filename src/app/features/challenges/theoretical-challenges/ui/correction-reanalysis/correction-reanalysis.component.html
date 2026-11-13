@@ -9,6 +9,17 @@
         [title]="'manualCorrection.reanalysis.requestedTitle' | t"
       >
         <p>{{ 'manualCorrection.reanalysis.requestedBody' | t }}</p>
+        @if (stalled()) {
+          <p>{{ 'manualCorrection.reanalysis.stalled' | t }}</p>
+          <generic-button
+            variant="secondary"
+            size="sm"
+            data-reanalysis-refresh
+            (click)="refreshed.emit()"
+          >
+            {{ 'manualCorrection.reanalysis.refresh' | t }}
+          </generic-button>
+        }
       </generic-callout>
     }
     @case ('FAILED') {

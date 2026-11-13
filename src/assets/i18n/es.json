@@ -24807,6 +24807,8 @@
       "sending": "Enviando…",
       "cancel": "Cancelar",
       "requestedTitle": "Re-analizando con IA…",
+      "stalled": "Está tardando más de lo esperado. Podés corregirla a mano o actualizar el estado más tarde.",
+      "refresh": "Actualizar estado",
       "requestedBody": "Mostramos la sugerencia anterior hasta que llegue la nueva. Mientras tanto no se puede aceptar.",
       "failed": "No se pudo hacer el nuevo análisis. Se mantiene la sugerencia anterior.",
       "completed": "Sugerencia re-analizada ({{ count }}/{{ max }})",
