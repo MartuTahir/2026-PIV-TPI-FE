@@ -14418,11 +14418,29 @@
           "parameterChanged": "Actualización de parámetro",
           "parameterDefinitionCreated": "Creación de parámetro",
           "systemSettingChanged": "Cambio de configuración del sistema",
-          "parameterDeleted": "Eliminación de parámetro"
+          "parameterDeleted": "Eliminación de parámetro",
+          "llmModelCreated": "Creación de modelo de IA",
+          "llmModelActivated": "Activación de modelo de IA",
+          "llmModelDeleted": "Eliminación de modelo de IA",
+          "llmCredentialCreated": "Creación de credencial de IA",
+          "llmCredentialDeleted": "Eliminación de credencial de IA",
+          "alertThresholdCreated": "Creación de umbral de alerta",
+          "alertThresholdUpdated": "Actualización de umbral de alerta",
+          "alertThresholdDeleted": "Eliminación de umbral de alerta",
+          "alertResolved": "Resolución de alerta",
+          "alertDeleted": "Eliminación de alerta",
+          "manualAlertCreated": "Creación de alerta manual",
+          "manualAlertDeleted": "Eliminación de alerta manual",
+          "reportExported": "Exportación de reporte",
+          "gitIntegrationChanged": "Cambio de integración con Git"
         },
         "eventGroups": {
           "parameters": "Parámetros",
-          "system": "Sistema"
+          "system": "Sistema",
+          "ai": "Inteligencia artificial",
+          "alerts": "Alertas",
+          "reports": "Reportes",
+          "integrations": "Integraciones"
         },
         "roles": {
           "service": "Servicio"
@@ -14871,7 +14889,14 @@
         "entityTypes": {
           "globalParameter": "Parámetro global",
           "parameterDefinition": "Definición de parámetro",
-          "systemSetting": "Configuración del sistema"
+          "systemSetting": "Configuración del sistema",
+          "llmModel": "Modelo de IA",
+          "llmCredential": "Credencial de IA",
+          "alertThreshold": "Umbral de alerta",
+          "alert": "Alerta",
+          "manualAlert": "Alerta manual",
+          "reportExport": "Exportación de reporte",
+          "gitIntegration": "Integración con Git"
         }
       },
       "notifications": {

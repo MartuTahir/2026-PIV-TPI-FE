@@ -14418,11 +14418,29 @@
           "parameterChanged": "Parameter update",
           "parameterDefinitionCreated": "Parameter creation",
           "systemSettingChanged": "System setting changed",
-          "parameterDeleted": "Parameter deletion"
+          "parameterDeleted": "Parameter deletion",
+          "llmModelCreated": "AI model creation",
+          "llmModelActivated": "AI model activation",
+          "llmModelDeleted": "AI model deletion",
+          "llmCredentialCreated": "AI credential creation",
+          "llmCredentialDeleted": "AI credential deletion",
+          "alertThresholdCreated": "Alert threshold creation",
+          "alertThresholdUpdated": "Alert threshold update",
+          "alertThresholdDeleted": "Alert threshold deletion",
+          "alertResolved": "Alert resolution",
+          "alertDeleted": "Alert deletion",
+          "manualAlertCreated": "Manual alert creation",
+          "manualAlertDeleted": "Manual alert deletion",
+          "reportExported": "Report export",
+          "gitIntegrationChanged": "Git integration change"
         },
         "eventGroups": {
           "parameters": "Parameters",
-          "system": "System"
+          "system": "System",
+          "ai": "Artificial intelligence",
+          "alerts": "Alerts",
+          "reports": "Reports",
+          "integrations": "Integrations"
         },
         "roles": {
           "service": "Service"
@@ -14871,7 +14889,14 @@
         "entityTypes": {
           "globalParameter": "Global parameter",
           "parameterDefinition": "Parameter definition",
-          "systemSetting": "System setting"
+          "systemSetting": "System setting",
+          "llmModel": "AI model",
+          "llmCredential": "AI credential",
+          "alertThreshold": "Alert threshold",
+          "alert": "Alert",
+          "manualAlert": "Manual alert",
+          "reportExport": "Report export",
+          "gitIntegration": "Git integration"
         }
       },
       "notifications": {

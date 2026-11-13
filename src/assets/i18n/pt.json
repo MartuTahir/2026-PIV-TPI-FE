@@ -14418,11 +14418,29 @@
           "parameterChanged": "Atualização de parâmetro",
           "parameterDefinitionCreated": "Criação de parâmetro",
           "systemSettingChanged": "Alterando as configurações do sistema",
-          "parameterDeleted": "Exclusão de parâmetro"
+          "parameterDeleted": "Exclusão de parâmetro",
+          "llmModelCreated": "Criação de modelo de IA",
+          "llmModelActivated": "Ativação de modelo de IA",
+          "llmModelDeleted": "Exclusão de modelo de IA",
+          "llmCredentialCreated": "Criação de credencial de IA",
+          "llmCredentialDeleted": "Exclusão de credencial de IA",
+          "alertThresholdCreated": "Criação de limite de alerta",
+          "alertThresholdUpdated": "Atualização de limite de alerta",
+          "alertThresholdDeleted": "Exclusão de limite de alerta",
+          "alertResolved": "Resolução de alerta",
+          "alertDeleted": "Exclusão de alerta",
+          "manualAlertCreated": "Criação de alerta manual",
+          "manualAlertDeleted": "Exclusão de alerta manual",
+          "reportExported": "Exportação de relatório",
+          "gitIntegrationChanged": "Alteração da integração com Git"
         },
         "eventGroups": {
           "parameters": "Parâmetros",
-          "system": "Sistema"
+          "system": "Sistema",
+          "ai": "Inteligência artificial",
+          "alerts": "Alertas",
+          "reports": "Relatórios",
+          "integrations": "Integrações"
         },
         "roles": {
           "service": "Serviço"
@@ -14871,7 +14889,14 @@
         "entityTypes": {
           "globalParameter": "Parâmetro global",
           "parameterDefinition": "Definição de parâmetro",
-          "systemSetting": "Configuração do sistema"
+          "systemSetting": "Configuração do sistema",
+          "llmModel": "Modelo de IA",
+          "llmCredential": "Credencial de IA",
+          "alertThreshold": "Limite de alerta",
+          "alert": "Alerta",
+          "manualAlert": "Alerta manual",
+          "reportExport": "Exportação de relatório",
+          "gitIntegration": "Integração com Git"
         }
       },
       "notifications": {
