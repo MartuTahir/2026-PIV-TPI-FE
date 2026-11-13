@@ -1,0 +1,131 @@
+import { Component, WritableSignal, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { CohortGroupsService } from '../../../../courses/data-access/cohort-groups.service';
+import { CohortParticipant } from '../../../../courses/data-access/cohort-groups.models';
+import { ChallengeAudienceSelection } from '../../data-access/challenge-audience.models';
+
+import { ChallengeAudiencePickerComponent } from './challenge-audience-picker.component';
+
+/** A resource-shaped stub: the picker reads `value()` and `error()` only. */
+const resource = <T>(
+  value: T | undefined,
+  error: unknown = null,
+): { value: WritableSignal<T | undefined>; error: WritableSignal<unknown> } => ({
+  value: signal(value),
+  error: signal(error),
+});
+
+const GROUPS = [
+  { id: 'g-1', courseCohortId: 'cohort', name: 'Comisión A' },
+  { id: 'g-2', courseCohortId: 'cohort', name: 'Comisión B' },
+];
+
+const PARTICIPANTS: CohortParticipant[] = [
+  { id: 'e-1', firstName: 'María', lastName: 'Gómez', role: 'STUDENT', groups: [] },
+  { id: 'e-2', firstName: 'Juan', lastName: 'Pérez', role: 'STUDENT', groups: [] },
+  { id: 'e-3', firstName: 'Ana', lastName: 'Ruiz', role: 'PROFESSOR', groups: [] },
+];
+
+@Component({
+  imports: [ChallengeAudiencePickerComponent],
+  template: `
+    <app-challenge-audience-picker
+      [courseCohortId]="cohort"
+      [initial]="initial"
+      (changed)="last = $event"
+    />
+  `,
+})
+class HostComponent {
+  readonly cohort = 'cohort';
+  initial: ChallengeAudienceSelection = { groups: [], students: [] };
+  last: ChallengeAudienceSelection | null = null;
+}
+
+describe('ChallengeAudiencePickerComponent', () => {
+  let fixture: ComponentFixture<HostComponent>;
+  let host: HostComponent;
+  let groupsError: unknown;
+  let rosterError: unknown;
+
+  const stubs = {
+    listGroups: vi.fn(() => resource(GROUPS, groupsError)),
+    listStudents: vi.fn(() => resource({ content: PARTICIPANTS }, rosterError)),
+  };
+
+  const create = (initial?: ChallengeAudienceSelection): void => {
+    TestBed.configureTestingModule({
+      imports: [HostComponent],
+      providers: [provideSpanishI18n(), { provide: CohortGroupsService, useValue: stubs }],
+    });
+    fixture = TestBed.createComponent(HostComponent);
+    host = fixture.componentInstance;
+    if (initial) host.initial = initial;
+    fixture.detectChanges();
+  };
+
+  const picker = (): HTMLElement =>
+    (fixture.nativeElement as HTMLElement).querySelector('app-challenge-audience-picker')!;
+
+  beforeEach(() => {
+    groupsError = null;
+    rosterError = null;
+    vi.clearAllMocks();
+  });
+
+  it('opens in "all students" when nothing was picked, and emits nothing until changed', () => {
+    create();
+    expect(picker().querySelector('.list')).toBeNull();
+    expect(host.last).toBeNull();
+  });
+
+  it('opens in "some" with the picks of the audience it starts from', () => {
+    create({ groups: ['g-1'], students: ['e-2'] });
+    expect(picker().querySelector('.chosen')).not.toBeNull();
+    expect(picker().textContent).toContain('Comisión A');
+  });
+
+  it('emits the group picked when restricted', () => {
+    create();
+    const pickerInstance = fixture.debugElement.children[0]
+      .componentInstance as ChallengeAudiencePickerComponent;
+    pickerInstance.setMode('RESTRICTED');
+    pickerInstance.toggleGroup('g-2', true);
+    fixture.detectChanges();
+    expect(host.last).toEqual({ groups: ['g-2'], students: [] });
+  });
+
+  it('emits an empty selection when switched back to all students', () => {
+    create({ groups: ['g-1'], students: [] });
+    const pickerInstance = fixture.debugElement.children[0]
+      .componentInstance as ChallengeAudiencePickerComponent;
+    pickerInstance.setMode('ALL');
+    fixture.detectChanges();
+    expect(host.last).toEqual({ groups: [], students: [] });
+  });
+
+  it('keeps only students of role STUDENT and matches the search without accents', () => {
+    create({ groups: [], students: [] });
+    const pickerInstance = fixture.debugElement.children[0]
+      .componentInstance as ChallengeAudiencePickerComponent;
+    pickerInstance.setMode('RESTRICTED');
+    pickerInstance.setTab('students');
+    fixture.detectChanges();
+    expect(pickerInstance.matchingStudents().map(student => student.label)).toEqual(
+      ['Gómez, María', 'Pérez, Juan'].map(label => label),
+    );
+    pickerInstance.search.set('perez');
+    expect(pickerInstance.matchingStudents().map(student => student.id)).toEqual(['e-2']);
+  });
+
+  it('flags a failed read of the groups or the roster for the callout', () => {
+    groupsError = new Error('down');
+    create({ groups: [], students: [] });
+    const pickerInstance = fixture.debugElement.children[0]
+      .componentInstance as ChallengeAudiencePickerComponent;
+    expect(pickerInstance.loadFailed()).toBe(true);
+  });
+});

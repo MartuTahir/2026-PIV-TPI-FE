@@ -6194,6 +6194,30 @@
       "DEACTIVATE": "Desativação definitiva"
     }
   },
+  "challengeAudience": {
+    "title": "Quem pode fazer?",
+    "everyone": "Todos os alunos",
+    "some": "Só alguns",
+    "tabGroups": "Grupos",
+    "tabStudents": "Alunos",
+    "search": "Buscar por sobrenome e nome",
+    "clearSearch": "Limpar busca",
+    "groupsEmpty": "Esta turma ainda não tem grupos.",
+    "studentsEmpty": "Nenhum aluno corresponde.",
+    "chosen": "Escolhidos",
+    "remove": "Remover",
+    "loadFailedTitle": "Não conseguimos carregar grupos e alunos",
+    "loadFailedBody": "Recarregue a página para escolher de novo.",
+    "unknownStudent": "Aluno sem dados",
+    "save": "Salvar audiência",
+    "saveFailed": "Não conseguimos salvar quem pode fazer. Você pode tentar de novo em Audiência.",
+    "notEnabled": "Este desafio não está habilitado para você. Consulte seu professor.",
+    "action": "Audiência",
+    "modifiedBy": "Modificado por {name} em {date}",
+    "modifiedNobody": "Sem alterações desde a criação",
+    "drawerTitle": "Quem pode fazer",
+    "drawerDescription": "Escolha os grupos e alunos que podem começar este desafio. Sem escolher ninguém, podem fazer todos."
+  },
   "myQuiz": {
     "readOnly": {
       "title": "Questionário somente para leitura",

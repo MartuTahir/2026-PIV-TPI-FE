@@ -6194,6 +6194,30 @@
       "DEACTIVATE": "Baja definitiva"
     }
   },
+  "challengeAudience": {
+    "title": "¿Quiénes pueden hacerlo?",
+    "everyone": "Todos los alumnos",
+    "some": "Solo algunos",
+    "tabGroups": "Grupos",
+    "tabStudents": "Alumnos",
+    "search": "Buscar por apellido y nombre",
+    "clearSearch": "Borrar búsqueda",
+    "groupsEmpty": "Esta cohorte todavía no tiene grupos.",
+    "studentsEmpty": "No hay alumnos que coincidan.",
+    "chosen": "Elegidos",
+    "remove": "Quitar",
+    "loadFailedTitle": "No pudimos cargar grupos y alumnos",
+    "loadFailedBody": "Recargá la página para volver a elegir.",
+    "unknownStudent": "Alumno sin datos",
+    "save": "Guardar audiencia",
+    "saveFailed": "No pudimos guardar quiénes pueden hacerlo. Podés intentarlo de nuevo desde Audiencia.",
+    "notEnabled": "Este desafío no está habilitado para vos. Consultá con tu profesor.",
+    "action": "Audiencia",
+    "modifiedBy": "Modificado por {name} el {date}",
+    "modifiedNobody": "Sin cambios desde su creación",
+    "drawerTitle": "Quiénes pueden hacerlo",
+    "drawerDescription": "Elegí los grupos y alumnos que pueden empezar este desafío. Sin elegir a nadie, pueden hacerlo todos."
+  },
   "myQuiz": {
     "readOnly": {
       "title": "Cuestionario de solo lectura",
