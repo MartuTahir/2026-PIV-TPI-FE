@@ -28,7 +28,10 @@ import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state
 import { auctionStage } from '../../data-access/auction-stage';
 import { parseMarketDateTime } from '../../data-access/offer-publication';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
-import { isStudentExcludedError } from '../../data-access/market-api-error';
+import {
+  isBidAttemptInProgressError,
+  isStudentExcludedError,
+} from '../../data-access/market-api-error';
 import {
   AuctionBidRequest,
   AuctionBidWithdrawalResponse,
@@ -187,7 +190,7 @@ export const BID_POLL_DELAYS: readonly number[] = [
             <generic-confirm-modal
               [open]="confirmWithdrawOpen()"
               [title]="'marketplace.studentAuctions.withdrawConfirm.title' | t"
-              [message]="'marketplace.studentAuctions.withdrawConfirm.message' | t"
+              [message]="withdrawConfirmMessageKey() | t"
               [confirmLabel]="'marketplace.studentAuctions.withdrawConfirm.confirm' | t"
               [cancelLabel]="'common.actions.cancel' | t"
               [destructive]="true"
@@ -320,6 +323,16 @@ export class AuctionDetailStudentPageComponent {
       : this.i18n.t(KEY + 'detail.closesOn', { end });
   });
 
+  /** The auction on screen lets a student who withdrew bid again (blind auctions only). */
+  protected readonly allowsRebid = computed(
+    () => this.auction()?.allowRebidAfterWithdrawal === true,
+  );
+
+  /** Warns that the withdrawal is final, or that the student can bid again once coins return. */
+  protected readonly withdrawConfirmMessageKey = computed(
+    () => KEY + (this.allowsRebid() ? 'withdrawConfirm.messageRebid' : 'withdrawConfirm.message'),
+  );
+
   protected readonly submitting = signal(false);
   protected readonly isExcluded = signal(false);
   protected readonly confirmWithdrawOpen = signal(false);
@@ -450,6 +463,15 @@ export class AuctionDetailStudentPageComponent {
           this.idempotencyKey = null;
           return;
         }
+        if (isBidAttemptInProgressError(err)) {
+          // Not a failure of the bid itself: an earlier operation is still running. Retry anew.
+          this.idempotencyKey = null;
+          this.toast.warning(
+            this.i18n.t(KEY + 'bidInProgressTitle'),
+            this.i18n.t(KEY + 'bidInProgressDetail'),
+          );
+          return;
+        }
         this.bidFailed();
       },
     });
@@ -523,13 +545,22 @@ export class AuctionDetailStudentPageComponent {
     this.submitting.set(true);
     this.auctionService.withdrawBid(cid, this.auctionId()).subscribe({
       next: (res: AuctionBidWithdrawalResponse) => {
-        const detailKey = res?.refundPending
-          ? KEY + 'withdrawSuccessRefundPendingDetail'
-          : KEY + 'withdrawSuccessDetail';
+        const rebid = this.allowsRebid();
+        const refundPending = res?.refundPending === true;
+        const detailKey =
+          KEY +
+          (rebid
+            ? refundPending
+              ? 'withdrawSuccessRebidRefundPendingDetail'
+              : 'withdrawSuccessRebidDetail'
+            : refundPending
+              ? 'withdrawSuccessRefundPendingDetail'
+              : 'withdrawSuccessDetail');
 
         this.toast.success(this.i18n.t(KEY + 'withdrawSuccessTitle'), this.i18n.t(detailKey));
         this.ownBid.set(null);
-        this.isExcluded.set(true);
+        // A final withdrawal excludes the student; with re-bid allowed the panel stays enabled.
+        this.isExcluded.set(!rebid);
         this.submitting.set(false);
         this.refresh();
       },

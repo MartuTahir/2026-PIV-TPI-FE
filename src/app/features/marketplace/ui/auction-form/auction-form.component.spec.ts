@@ -1,8 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { expect } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { AuctionFormValue } from '../../data-access/auction-form';
 import { AuctionFormComponent, AuctionTemplateOption } from './auction-form.component';
@@ -176,6 +178,55 @@ describe('AuctionFormComponent', () => {
     expect(fixture.componentInstance.value().templateId).toBe('boost_xp');
     expect(fixture.componentInstance.value().applies).toBe('PRACTICAL_ONLY');
     expect(fixture.componentInstance.value().usableInExams).toBe(false);
+  });
+
+  it('explains the re-bid switch with a help hint instead of a hint under it', () => {
+    const form = fixture.componentInstance;
+    const rebidHints = (): HelpHintComponent[] =>
+      fixture.debugElement
+        .queryAll(By.directive(HelpHintComponent))
+        .map(hint => hint.componentInstance as HelpHintComponent)
+        .filter(hint => hint.topic()?.id === 'auctionRebid');
+    form.patch({ templateId: 'shield', itemType: 'SHIELD' });
+    form.step.set(2);
+    fixture.detectChanges();
+    expect(rebidHints()).toHaveLength(0);
+
+    form.patch({ mode: 'BLIND' });
+    fixture.detectChanges();
+    expect(rebidHints()).toHaveLength(1);
+    const toggle = elementOf(fixture).querySelector('generic-switch');
+    expect(toggle?.textContent).toContain('Permitir volver a ofertar tras retirar');
+    expect(toggle?.textContent).not.toContain('Si un alumno retira su oferta');
+    const help = elementOf(fixture).querySelector('.switch-help app-help-hint button');
+    expect(help?.getAttribute('aria-label')).toBe('Ayuda: Volver a ofertar');
+    expect(toggle?.contains(help ?? null)).toBe(false);
+  });
+
+  it('offers the re-bid after withdrawal switch only for a blind auction', () => {
+    const form = fixture.componentInstance;
+    form.patch({ templateId: 'shield', itemType: 'SHIELD' });
+    form.step.set(2);
+    fixture.detectChanges();
+    expect(text()).not.toContain('Permitir volver a ofertar tras retirar');
+
+    form.patch({ mode: 'BLIND' });
+    fixture.detectChanges();
+    expect(text()).toContain('Permitir volver a ofertar tras retirar');
+    const toggle = elementOf(fixture).querySelector<HTMLInputElement>(
+      'generic-switch input[type="checkbox"]',
+    );
+    expect(toggle?.checked).toBe(false);
+
+    toggle?.click();
+    fixture.detectChanges();
+    expect(form.value().allowRebidAfterWithdrawal).toBe(true);
+
+    form.patch({ launch: 'OPEN' });
+    form.step.set(3);
+    fixture.detectChanges();
+    button('Abrir subasta')?.click();
+    expect(submitted[0].allowRebidAfterWithdrawal).toBe(true);
   });
 
   it('says in words what the asterisk of the required fields means', () => {
