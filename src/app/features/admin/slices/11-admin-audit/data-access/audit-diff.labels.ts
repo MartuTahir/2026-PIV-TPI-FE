@@ -5,6 +5,7 @@ import {
   VALUE_TYPE_KEYS,
   LocalizedOption,
 } from '../../01-parameters-catalog/data-access/parameter-definition-creation.models';
+import { REPORT_EXPORT_TYPES } from '../../07-admin-dashboard-shell/services/report-export.models';
 import { AuditEntry } from './admin-audit.models';
 import { isPlainObject, valueText } from './audit-diff.view';
 import { isUuid, MISSING_VALUE } from './audit-entry.view';
@@ -41,18 +42,8 @@ const VALUE_CODES: ReadonlyMap<string, readonly string[]> = new Map([
       'CSAT_SATISFACTION',
     ],
   ],
-  [
-    'exportType',
-    [
-      'COHORT_SUMMARY',
-      'TEACHER_PANEL',
-      'DYNAMIC_METRICS',
-      'PARAMETERS_AUDIT',
-      'STUDENTS_AT_RISK',
-      'ORGANIZATION_SUMMARY',
-      'AI_CONSUMPTION_METRICS',
-    ],
-  ],
+  // Unsupported exports can still appear in historical audit snapshots.
+  ['exportType', [...REPORT_EXPORT_TYPES, 'AI_CONSUMPTION_METRICS']],
   ['format', ['PDF', 'CSV', 'XLSX', 'JSON']],
   ['status', ['APPROVED', 'PENDING_REVIEW', 'RESOLVED', 'DISABLED']],
   ['language', ['es', 'en', 'pt']],
@@ -109,9 +100,6 @@ export function auditValueLabel(
 ): string {
   if (field === null) return text;
   const name = camelCase(field);
-  if (name === 'courseId' && typeof value === 'string' && isUuid(value)) {
-    return i18n.t(`${DIFF_KEYS}.values.unnamedCourse`);
-  }
   if (typeof value === 'boolean') return i18n.t(`${DIFF_KEYS}.values.${value ? 'yes' : 'no'}`);
   if (typeof value === 'string' && isUuid(value) && isPlainObject(snapshot)) {
     for (const candidate of IDENTIFIER_NAMES.get(name) ?? []) {
@@ -120,6 +108,9 @@ export function auditValueLabel(
         return auditValueLabel(i18n, candidate, label, label);
       }
     }
+  }
+  if (name === 'courseId' && typeof value === 'string' && isUuid(value)) {
+    return i18n.t(`${DIFF_KEYS}.values.unnamedCourse`);
   }
   if (name === 'validationRules' && isPlainObject(value)) {
     return rulesText(i18n, value) ?? text;
