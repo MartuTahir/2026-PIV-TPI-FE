@@ -6287,6 +6287,7 @@
       "pickFor": "Escolher {{ name }}",
       "selected": "{{ count }} alunos selecionados",
       "reopen": "Reabrir para os selecionados",
+      "waitingList": "Aguardando a lista de reaberturas…",
       "failure": "{{ name }}: {{ reason }}",
       "partial": "{{ created }} exceções criadas; {{ failed }} não puderam ser criadas",
       "done": "{{ created }} exceções criadas",

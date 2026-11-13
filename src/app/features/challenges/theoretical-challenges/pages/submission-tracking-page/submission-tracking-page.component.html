@@ -218,9 +218,17 @@
                   <span class="batch-count" aria-live="polite">
                     {{ 'studentException.batch.selected' | t: { count: batchCount() } }}
                   </span>
-                  <generic-button variant="primary" size="sm" (click)="openBatch()">
+                  <generic-button
+                    variant="primary"
+                    size="sm"
+                    [disabled]="!batchReady()"
+                    (click)="openBatch()"
+                  >
                     {{ 'studentException.batch.reopen' | t }}
                   </generic-button>
+                  @if (reopenings.isLoading()) {
+                    <p class="reopenings-note">{{ 'studentException.batch.waitingList' | t }}</p>
+                  }
                 </div>
               }
             </div>

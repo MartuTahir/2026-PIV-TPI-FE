@@ -6286,6 +6286,7 @@
       "groupPlaceholder": "Sin grupo",
       "selected": "{{ count }} alumnos seleccionados",
       "reopen": "Reabrir para los seleccionados",
+      "waitingList": "Esperando la lista de reaperturas…",
       "failure": "{{ name }}: {{ reason }}",
       "partial": "{{ created }} excepciones creadas; {{ failed }} no se pudieron crear",
       "done": "{{ created }} excepciones creadas",

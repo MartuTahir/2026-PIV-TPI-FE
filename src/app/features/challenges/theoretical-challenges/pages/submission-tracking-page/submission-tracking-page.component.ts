@@ -568,6 +568,10 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
   readonly batchCount = computed(() => this.batchPicked().size);
   /** The batch is offered where a single reopening is: who may edit the map, one node. */
   readonly canReopenBatch = computed(() => this.canEditReopenings() && !!this.reopenNodeId());
+  /** The batch counts the reopenings it would replace from the list: it waits until the list is read. */
+  readonly batchReady = computed(
+    () => this.reopenings.hasValue() && !this.reopenings.isLoading() && !this.reopenings.error(),
+  );
   /** The students the batch drawer reopens, or null while it is closed. */
   readonly batchTargets = signal<{ studentId: string; name: string }[] | null>(null);
   readonly batchTargetNames = computed(() =>
@@ -704,7 +708,7 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
   /** Opens the drawer for the students ticked that are in the table. */
   openBatch(): void {
     const picked = this.rows().filter(row => this.batchPicked().has(row.studentId));
-    if (!picked.length) return;
+    if (!picked.length || !this.batchReady()) return;
     this.batchSummary.set(null);
     this.reopenFailure.set(null);
     this.batchTargets.set(

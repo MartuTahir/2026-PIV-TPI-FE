@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 
 import { HttpErrorResponse } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -614,6 +614,17 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
       (fixture.nativeElement as HTMLElement).querySelector('app-student-exception-drawer')
         ?.textContent,
     ).toContain('1 de los alumnos elegidos ya tienen una reapertura');
+  });
+
+  it('no abre el lote mientras la lista de reaperturas no está cargada', () => {
+    reopenList.mockImplementation(() => NEVER);
+    response.set(threeStudents());
+    const fixture = render();
+    const component = fixture.componentInstance;
+    component.toggleBatchStudent('s1', true);
+    component.openBatch();
+    expect(component.batchReady()).toBe(false);
+    expect(component.batchTargets()).toBeNull();
   });
 
   it('no cierra el lote mientras se guarda', () => {
