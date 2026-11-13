@@ -618,11 +618,12 @@ export class FunctionModelsService {
     courseIds: readonly string[],
     mode: FunctionMode,
   ): Observable<BulkFunctionPolicyImpact> {
-    return this.http.post<BulkFunctionPolicyImpact>(
-      `${policyPath(fn)}/courses/impact`,
-      { course_ids: courseIds, mode },
-      { context: quiet() },
-    );
+    return this.http
+      .post<{
+        readonly total: FunctionPolicyImpact;
+        readonly perCourse?: BulkFunctionPolicyImpact['perCourse'];
+      }>(`${policyPath(fn)}/courses/impact`, { course_ids: courseIds, mode }, { context: quiet() })
+      .pipe(map(({ total, perCourse }) => ({ ...total, perCourse })));
   }
 
   /**

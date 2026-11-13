@@ -99,11 +99,25 @@ describe('FunctionModelsService', () => {
   });
 
   it('bulkCoursePolicyCalls_useCourseIdsAndVersionsForTheDecisionFourEndpoints', () => {
-    service.bulkCoursePolicyImpact('TUTOR', ['c1', 'c2'], 'OFF').subscribe();
+    let result: unknown;
+    service.bulkCoursePolicyImpact('TUTOR', ['c1', 'c2'], 'OFF').subscribe(r => (result = r));
     const impact = http.expectOne('/api/llm/function-policies/tutor/courses/impact');
     expect(impact.request.method).toBe('POST');
     expect(impact.request.body).toEqual({ course_ids: ['c1', 'c2'], mode: 'OFF' });
-    impact.flush({ function: 'TUTOR', mode: 'OFF', courses_affected: 2, per_course: [] });
+    impact.flush({
+      total: { function: 'TUTOR', mode: 'OFF', courses_affected: 2 },
+      per_course: [
+        { course_id: 'c1', impact: { function: 'TUTOR', mode: 'OFF', courses_affected: 1 } },
+      ],
+    });
+    expect(result).toEqual({
+      function: 'TUTOR',
+      mode: 'OFF',
+      coursesAffected: 2,
+      perCourse: [
+        { courseId: 'c1', impact: { function: 'TUTOR', mode: 'OFF', coursesAffected: 1 } },
+      ],
+    });
 
     service
       .saveCoursePolicies(
