@@ -559,11 +559,11 @@ describe('ChallengeCreatePageComponent', () => {
         // The dates have no controls any more: the edit resends the loaded ones untouched.
         dueDate: '2099-12-31T23:59:45',
         opensAt: null,
-        // The AI is on: the exam level travels explicitly, the one the engine applies by default.
+        // The AI is on: the tutor type travels explicitly, the one the engine applies by default.
         settings: {
           ...CHALLENGE_SETTINGS_DEFAULTS,
           coins: 50,
-          assessmentAiCeiling: 'SOCRATIC_TUTOR',
+          tutorMode: 'SOCRATIC_TUTOR',
         },
         baseVersion: 1,
       });
@@ -1630,7 +1630,7 @@ describe('ChallengeCreatePageComponent', () => {
         ...CHALLENGE_SETTINGS_DEFAULTS,
         coins: null,
         llmAllowed: false,
-        assessmentAiCeiling: null,
+        tutorMode: null,
       },
     });
     expect(navigate).toHaveBeenCalledWith(

@@ -131,6 +131,30 @@ describe('RoadmapStore', () => {
       expect(order).toEqual(['node', 'availability', 'rules', 'effects', 'ai', 'done']);
     });
 
+    it('makes no AI request when the changes carry no AI field (a locked node)', () => {
+      const current: Activity = {
+        id: 'node',
+        name: 'Original',
+        positionX: 0,
+        positionY: 0,
+        type: 'practical-challenge',
+        isMandatory: true,
+        usesAi: true,
+        aiMode: 'AGENT',
+        agentLevel: 'AGENTIC',
+        aiLocked: true,
+      };
+      const dto: NewActivity = { name: 'Original', type: 'practical-challenge', isMandatory: true };
+      vi.spyOn(store, 'editActivity').mockImplementation((_unit, _id, _dto, ok) => ok?.());
+      const ai = vi.spyOn(store, 'updateAiUsage');
+      const done = vi.fn();
+
+      store.saveNodeEdit('unit', current, dto, {}, done, vi.fn());
+
+      expect(ai).not.toHaveBeenCalled();
+      expect(done).toHaveBeenCalledOnce();
+    });
+
     it('does not save rules for a recovery node', () => {
       const current: Activity = {
         id: 'node',
@@ -1560,6 +1584,27 @@ describe('RoadmapStore', () => {
       agentLevel: 'ASSISTED',
     });
     // Created with the tutor on and never asked how: it stays the tutor.
+    expect(nodeAiModeOf({ usesAi: true })).toEqual({ aiMode: 'TUTOR', agentLevel: null });
+  });
+
+  it('makes no AI request for a created node that carries no AI flag (a theoretical node)', () => {
+    store.open(COURSE_SEED_ID);
+    const section = store.sections()[0];
+    const spy = vi.spyOn(port, 'updateAiUsage');
+
+    // What the node page sends for a theoretical node, whose `uses_ai: true` it leaves out.
+    store.addActivityAfterPrevious(section.id, {
+      name: 'Teórico',
+      type: 'theoretical-challenge',
+      isMandatory: true,
+      aiRoles: ['CORRECTOR'],
+    });
+
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('would fall back to the tutor for uses_ai true without a mode, which a theoretical node must not get', () => {
+    // Why the page leaves the flag out instead of relying on this fallback.
     expect(nodeAiModeOf({ usesAi: true })).toEqual({ aiMode: 'TUTOR', agentLevel: null });
   });
 

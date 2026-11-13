@@ -226,9 +226,9 @@
       <div class="field field-ai">
         <div class="lbl">
           {{ 'challengeCreate.rules.aiLabel' | t }}
-          <app-field-help placement="right" [field]="aiHelpField()" />
+          <app-field-help placement="right" field="llmAllowed" />
         </div>
-        <!-- The exam level sits beside the Tutor. Tutor off: hidden but in place, so nothing moves. -->
+        <!-- The tutor type sits beside the Tutor. Tutor off: hidden but in place, so nothing moves. -->
         <ng-template #aiLevel>
           <div
             class="ai-level"
@@ -238,19 +238,19 @@
           >
             <!-- The selector carries the same text as its accessible name. -->
             <span class="ai-level-cap" aria-hidden="true">
-              {{ 'challengeCreate.rules.aiCeilingLabel' | t }}
+              {{ 'challengeCreate.rules.tutorLabel' | t }}
             </span>
             <generic-segmented
               size="sm"
-              [label]="'challengeCreate.rules.aiCeilingLabel' | t"
-              [options]="ceilingOptions()"
-              [value]="ceilingValue()"
-              (valueChange)="setCeiling($event)"
+              [label]="'challengeCreate.rules.tutorLabel' | t"
+              [options]="tutorOptions()"
+              [value]="tutorValue()"
+              (valueChange)="setTutorMode($event)"
             />
           </div>
         </ng-template>
         @if (aiSwitches()) {
-          <!-- One row: Tutor, the exam level it allows, Evaluator. Each use is its own on/off. -->
+          <!-- One row: Tutor, the tutor type it uses, Evaluator. Each use is its own on/off. -->
           <div
             class="ai-switches"
             role="group"
