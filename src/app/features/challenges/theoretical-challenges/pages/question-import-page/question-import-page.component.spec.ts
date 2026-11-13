@@ -1301,9 +1301,21 @@ describe('QuestionImportPageComponent (HU108)', () => {
     page.previewSelected();
     refresh();
 
-    expect(pageText()).toContain('No pudimos leer el archivo');
+    expect(pageText()).toContain('No pudimos previsualizar el archivo');
     expect(pageText()).not.toContain('No se importó ninguna pregunta');
-    expect(pageText()).toContain('La fila 3 tiene comillas mal cerradas.');
+    expect(pageText()).toContain('No pudimos leer la fila 3 del archivo.');
+  });
+
+  it('does not blame the file when the preview fails for lack of connection', () => {
+    previewFile.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+    const page = render();
+    page.onFilesSelected([csv()]);
+    page.previewSelected();
+    refresh();
+
+    expect(pageText()).toContain('No pudimos previsualizar el archivo');
+    expect(pageText()).toContain('No hay conexión con el servidor.');
+    expect(pageText()).not.toContain('No pudimos leer');
   });
 
   it('does not send the file twice while the first upload is running', () => {

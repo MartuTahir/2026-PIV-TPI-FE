@@ -378,7 +378,7 @@ export class QuestionImportPageComponent {
           this.selectedRows.set(this.validRowKeys());
           this.focusAfterRender(this.previewHeading);
         },
-        // Nothing was imported yet: the title says the file could not be read, not that the import failed.
+        // Nothing was imported yet, and a network or server error is not the file's fault: a neutral title.
         error: (error: unknown) =>
           this._failure.set({
             ...importFailureOf(error, file.name),
