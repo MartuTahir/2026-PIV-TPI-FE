@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Observable, catchError, forkJoin, map, of } from 'rxjs';
+import { Observable, Subject, catchError, forkJoin, map, of, takeUntil } from 'rxjs';
 
 import { errorBody, errorStatus } from '../../../core/http';
 import { EvidenceStudentService } from '../../challenges/practical-challenges/evidence/data-access/evidence-student.service';
@@ -87,6 +87,10 @@ export class StudentKeyPolicyFacade {
   private readonly service = inject(StudentKeyPolicyService);
   private readonly roster = inject(EvidenceStudentService);
   private readonly destroyRef = inject(DestroyRef);
+  /** Each new read cancels the one still in flight, so a late answer never overwrites a newer one. */
+  private readonly policyReads$ = new Subject<void>();
+  private readonly statusReads$ = new Subject<void>();
+  private readonly impactReads$ = new Subject<void>();
 
   readonly status = signal<StudentKeyPolicyStatus>('loading');
   readonly policy = signal<StudentKeyPolicy | null>(null);
@@ -147,6 +151,8 @@ export class StudentKeyPolicyFacade {
   }
 
   load(courseId: string): void {
+    this.statusReads$.next();
+    this.cancelImpact();
     this.status.set('loading');
     this.fetchPolicy(courseId);
   }
@@ -185,10 +191,11 @@ export class StudentKeyPolicyFacade {
       this.persist(courseId);
       return;
     }
+    this.impactReads$.next();
     this.busy.set('impact');
     this.feedback.set(null);
     forkJoin(removed.map(provider => this.service.providerImpact(courseId, provider)))
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntil(this.impactReads$), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: impacts => {
           this.busy.set(null);
@@ -207,7 +214,7 @@ export class StudentKeyPolicyFacade {
   }
 
   cancelRemoval(): void {
-    this.pendingRemoval.set(null);
+    this.cancelImpact();
   }
 
   /** "Volver a la key de la plataforma". */
@@ -221,6 +228,7 @@ export class StudentKeyPolicyFacade {
 
   /** Reads the roster names and the key state of every student the server lists. */
   loadStatus(courseId: string): void {
+    this.statusReads$.next();
     const policy = this.policy();
     if (!policy?.configured || policy.practiceMode === 'SYSTEM_ONLY') {
       this.rows.set([]);
@@ -238,6 +246,7 @@ export class StudentKeyPolicyFacade {
     })
       .pipe(
         map(({ names, report }) => this.joinReport(names, report)),
+        takeUntil(this.statusReads$),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
@@ -268,6 +277,8 @@ export class StudentKeyPolicyFacade {
       }),
     );
     this.run('save', this.service.save(courseId, { practiceMode: this.mode(), models }), policy => {
+      // The saved policy is newer than any read still in flight.
+      this.policyReads$.next();
       this.applyPolicy(policy);
       this.feedback.set({ tone: 'success', key: `${FEEDBACK_ROOT}.saved` });
       this.loadStatus(courseId);
@@ -289,10 +300,18 @@ export class StudentKeyPolicyFacade {
     };
   }
 
+  /** Drops a pending removal impact: its late answer must not reopen the confirmation. */
+  private cancelImpact(): void {
+    this.impactReads$.next();
+    if (this.busy() === 'impact') this.busy.set(null);
+    this.pendingRemoval.set(null);
+  }
+
   private fetchPolicy(courseId: string): void {
+    this.policyReads$.next();
     this.service
       .policy(courseId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntil(this.policyReads$), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: policy => {
           this.applyPolicy(policy);
