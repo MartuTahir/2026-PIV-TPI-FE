@@ -9,7 +9,9 @@ still sent on save. A course without AI shows neither the switch nor the rubric.
 Nonempty weighted criteria must have a name, a description, valid weights and a
 total of 100 before the question can be added. Hidden criteria (AI off) are still
 sent and the backend validates them all the same, so invalid ones still block the
-question, with one message asking to turn "Corregir con IA" on to review them.
+question, with one message asking to turn "Corregir con IA" on to review them. A
+course without AI has no switch: there a question whose saved criteria are invalid
+shows them, with each problem named, so they can be fixed or cleared.
 
 ## Saved switch state
 
@@ -36,6 +38,8 @@ acceptance steps to run through the deployed gateway; unit tests do not prove th
    blocked with the weight error. Correct the total to 100 and confirm it saves.
 4. Start a new question with the switch off. Confirm the AI rubric is not shown.
    In a course without AI, confirm neither the switch nor the rubric shows.
+   Open a question saved with invalid criteria in a course without AI and confirm
+   the criteria show with their problems and can be fixed.
 5. Repeat the visibility and step navigation checks with the keyboard and at a
    narrow viewport. Check focus, field labels and validation announcements.
 

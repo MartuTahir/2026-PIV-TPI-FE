@@ -470,14 +470,15 @@
         <!--
           What the AI looks at and the weighted criteria are for the AI corrector, so they show only
           while the AI corrects this question (steps 2 and 3). Hidden, their values stay: turning the
-          AI back on shows them again. A new question starts from the default rubric.
+          AI back on shows them again. A new question starts from the default rubric. In a course
+          without AI they show whole only when the saved criteria need fixing before saving.
         -->
-        @if (aiCorrects()) {
+        @if (aiCorrects() || criteriaNeedRepair()) {
           <app-open-answer-criterion
             class="open-field step-ai"
-            [view]="stepIndex() === 2 ? 'criteria' : 'instruction'"
+            [view]="aiCorrects() ? (stepIndex() === 2 ? 'criteria' : 'instruction') : 'all'"
             [statement]="statement()"
-            [applyDefault]="item() === null && !defaultCriterionOffered()"
+            [applyDefault]="aiCorrects() && item() === null && !defaultCriterionOffered()"
             [(text)]="openGradingInstructions"
             [(rubricRef)]="openRubricRef"
             (defaultApplied)="onDefaultCriterion()"

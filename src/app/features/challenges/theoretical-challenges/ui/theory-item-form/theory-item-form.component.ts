@@ -1084,26 +1084,41 @@ export class TheoryItemFormComponent {
    * What the weighted criteria still need before the question is added: each one its name and what
    * is expected, a valid weight, and all the weights adding up to 100. Hidden criteria (AI off) are
    * still sent and the backend checks them all the same, so they block too, with one message that
-   * says where to fix them instead of naming fields the professor cannot see.
+   * says where to fix them instead of naming fields the professor cannot see. A course without AI
+   * has no switch to turn on: there the criteria show to be fixed (see {@link criteriaNeedRepair}),
+   * so their problems are told field by field.
    */
   readonly criteriaProblems = computed((): string[] => {
     const i18n = this.i18n;
     i18n.lang();
-    const found = this.visibleCriteriaProblems();
-    return found.length > 0 && !this.aiCorrects()
+    const found = this.criteriaProblemsOf(this.openCriteria());
+    return found.length > 0 && !this.aiCorrects() && this.courseHasAi()
       ? [i18n.t('theoryForm.problem.criteriaHidden')]
       : found;
   });
 
-  /** The problems of the weighted criteria, field by field, as the criteria step shows them. */
-  private readonly visibleCriteriaProblems = computed((): string[] => {
+  /**
+   * A course without AI shows no AI rubric, unless the question came with criteria the backend
+   * would refuse (saved before they were checked): then they show, so the professor can fix or clear
+   * them. It looks at the saved criteria, not the edited ones, so the block does not vanish while
+   * they are being fixed.
+   */
+  protected readonly criteriaNeedRepair = computed(
+    () => !this.courseHasAi() && this.criteriaProblemsOf(this.seed().openCriteria).length > 0,
+  );
+
+  /**
+   * The problems of some weighted criteria, field by field, as the criteria step shows them.
+   * @param rows the criteria rows, the blank ones included
+   * @returns the problems, empty when they are valid or there are none
+   */
+  private criteriaProblemsOf(rows: readonly OpenAnswerGradingCriterion[]): string[] {
     const i18n = this.i18n;
     i18n.lang();
-    const criteria = this.effectiveCriteria();
+    const criteria = rows.filter(each => each.name.trim() !== '' || each.description.trim() !== '');
     if (this.type() !== 'OPEN_ANSWER' || criteria.length === 0) {
       return [];
     }
-    const rows = this.openCriteria();
     const found: string[] = [];
     for (const each of criteria) {
       const n = rows.indexOf(each) + 1;
@@ -1121,7 +1136,7 @@ export class TheoryItemFormComponent {
       );
     }
     return found;
-  });
+  }
 
   /**
    * Whether the request carries the switch: always on a new question, and on a saved one only when
