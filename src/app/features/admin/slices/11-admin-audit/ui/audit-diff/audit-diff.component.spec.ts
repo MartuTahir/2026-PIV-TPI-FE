@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { I18nPort } from '../../../../../../core/i18n';
 import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing';
+import { toAuditEntry } from '../../data-access/audit-wire';
 import { AuditDiffComponent } from './audit-diff.component';
 
 describe('AuditDiffComponent (S3-15)', () => {
@@ -69,6 +70,22 @@ describe('AuditDiffComponent (S3-15)', () => {
     expect(element.textContent).not.toContain(after.course_id);
     expect(fixture.componentInstance.rows()[0]['changed']).toBe(true);
   });
+
+  it.each([
+    [false, true, 'No', 'Sí'],
+    [true, false, 'Sí', 'No'],
+  ])(
+    'PARAMETER_CHANGED boolean value %s to %s is intentionally localized',
+    (before, after, previousLabel, nextLabel) => {
+      const entry = toAuditEntry({
+        event_type: 'PARAMETER_CHANGED',
+        old_value: { value: before },
+        new_value: { value: after },
+      });
+      const element = render(entry.oldValue, entry.newValue);
+      expect(cells(element)[0].slice(1)).toEqual([previousLabel, nextLabel, 'Cambiado']);
+    },
+  );
 
   it('update_keepsTheChangeStatusSeparateFromTheStoredValues', () => {
     const element = render({ github_username: null }, { github_username: 'example-user' });
