@@ -265,7 +265,10 @@
     }
 
     @if (failure(); as rejected) {
-      <generic-callout tone="danger" [title]="'theoryBankUi.import.failure.title' | t">
+      <generic-callout
+        tone="danger"
+        [title]="rejected.title ?? 'theoryBankUi.import.failure.title' | t"
+      >
         <p>{{ rejected.key | t: rejected.params }}</p>
       </generic-callout>
     }

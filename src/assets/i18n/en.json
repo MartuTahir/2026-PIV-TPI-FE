@@ -28198,7 +28198,12 @@
         "unexpected": "We could not complete the import. Check the bank before uploading the file again.",
         "tooLargeUnknown": "The file exceeds the size allowed for this import. Choose a smaller file.",
         "rowsEmpty": "No questions are selected. Select at least one valid question.",
-        "rowsUnknown": "The selection had rows absent from this file. We previewed it again: check the selected questions and confirm again."
+        "rowsUnknown": "The selection had rows absent from this file. We previewed it again: check the selected questions and confirm again.",
+        "previewTitle": "We could not read the file",
+        "malformedCsvRow": "Row {{ row }} has unclosed quotes. If the text has quotes, wrap the cell in quotes and write each inner quote twice: \"Hello \"\"World\"\"\".",
+        "malformedSheet": "The file does not follow the template. Download it again and copy the questions into its columns.",
+        "malformedJson": "The JSON cannot be read. Use a copy exported by the bank, without editing it by hand.",
+        "malformedMoodle": "The Moodle file cannot be read. Export it again from Moodle as XML or GIFT."
       },
       "result": {
         "title": "Result",

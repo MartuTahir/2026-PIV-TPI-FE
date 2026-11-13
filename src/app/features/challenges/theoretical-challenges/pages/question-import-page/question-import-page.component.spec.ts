@@ -1281,6 +1281,31 @@ describe('QuestionImportPageComponent (HU108)', () => {
     expect(page.submitting()).toBe(false);
   });
 
+  it('names the broken row of an unreadable CSV without saying an import failed', () => {
+    previewFile.mockReturnValue(
+      throwError(
+        () =>
+          new ApiError(
+            {
+              type: 'about:blank',
+              title: 'Bad Request',
+              status: 400,
+              detail: 'file: item_import.file.malformed; row: 3',
+            } as ProblemDetails,
+            null,
+          ),
+      ),
+    );
+    const page = render();
+    page.onFilesSelected([csv()]);
+    page.previewSelected();
+    refresh();
+
+    expect(pageText()).toContain('No pudimos leer el archivo');
+    expect(pageText()).not.toContain('No se importó ninguna pregunta');
+    expect(pageText()).toContain('La fila 3 tiene comillas mal cerradas.');
+  });
+
   it('does not send the file twice while the first upload is running', () => {
     const pending = new Subject<QuestionImportResult>();
     importFile.mockReturnValue(pending.asObservable());
