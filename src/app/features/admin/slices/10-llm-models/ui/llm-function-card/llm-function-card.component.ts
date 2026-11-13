@@ -141,6 +141,7 @@ export class LlmFunctionCardComponent {
   readonly busy = input(false);
   /** The chain is still being read: an empty card is not "unassigned" yet. */
   readonly loading = input(false);
+  /** The Code agent row exists but is switched off: saving keeps it off. */
   readonly chainDisabled = input(false);
   readonly tests = input<Readonly<Record<string, ProviderTestState>>>({});
   /** Courses that override this function (platform variant). */

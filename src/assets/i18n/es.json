@@ -15200,7 +15200,7 @@
         "CODE_AGENT": {
           "name": "Agente de código",
           "description": "Asiste al alumno en los desafíos prácticos (niveles Asistido y Agente), con presupuesto propio. Sin un modelo asignado, el agente de código queda deshabilitado.",
-          "disabled": "El agente de c?digo est? deshabilitado aunque tiene un modelo. Guardar cambia los modelos, pero lo mantiene deshabilitado.",
+          "disabled": "El agente de código está deshabilitado aunque tiene un modelo. Guardar cambia los modelos, pero lo mantiene deshabilitado.",
           "unassigned": "Sin modelo asignado: el agente de código está deshabilitado"
         },
         "OPEN_ANSWER_GRADER": {
