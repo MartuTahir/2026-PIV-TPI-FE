@@ -28204,7 +28204,12 @@
         "unexpected": "Não foi possível concluir a importação. Confira o banco antes de enviar o arquivo novamente.",
         "tooLargeUnknown": "O arquivo excede o tamanho permitido para esta importação. Escolha um arquivo menor.",
         "rowsEmpty": "Nenhuma pergunta selecionada. Selecione pelo menos uma pergunta válida.",
-        "rowsUnknown": "A seleção tinha linhas ausentes neste arquivo. Visualizamos de novo: revise as perguntas selecionadas e confirme novamente."
+        "rowsUnknown": "A seleção tinha linhas ausentes neste arquivo. Visualizamos de novo: revise as perguntas selecionadas e confirme novamente.",
+        "previewTitle": "Não foi possível pré-visualizar o arquivo",
+        "malformedCsvRow": "Não foi possível ler a linha {{ row }} do arquivo. Confira: uma célula com vírgulas, quebras de linha ou aspas deve ficar entre aspas, e cada aspa interna é escrita duas vezes: \"Olá \"\"Mundo\"\"\".",
+        "malformedSheet": "O arquivo não segue o modelo. Baixe-o de novo e copie as perguntas nas colunas dele.",
+        "malformedJson": "O JSON não pode ser lido. Use uma cópia exportada pelo banco, sem editá-la à mão.",
+        "malformedMoodle": "O arquivo do Moodle não pode ser lido. Exporte-o de novo do Moodle em XML ou GIFT."
       },
       "result": {
         "title": "Resultado",
