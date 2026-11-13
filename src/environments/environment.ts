@@ -3,8 +3,8 @@ export const environment = {
   godMode: true,
   apiUrl: '/api',
   // Help Center reads the manual of the person's audience from llm-service (`/api/llm/v1/help/features`).
-  // Off in production until the endpoints are deployed; local dev serves them with `npm run mock:professor`.
-  helpFromManual: true,
+  // Off until the endpoints are deployed; `npm run dev:help-mock` turns it on against `npm run mock:auth`.
+  helpFromManual: false,
   // Organization logo (SYS-07). Supported by the backend since V44; the settings form exposes it.
   organizationLogoEnabled: true,
   // Public OAuth client id of the Google sign-in (not a secret). The backend checks it against the token's

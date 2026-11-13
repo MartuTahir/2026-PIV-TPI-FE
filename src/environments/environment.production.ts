@@ -3,7 +3,7 @@ export const environment = {
   godMode: false,
   apiUrl: '/api',
   // Help Center reads the manual of the person's audience from llm-service (`/api/llm/v1/help/features`).
-  // Off in production until the endpoints are deployed; local dev serves them with `npm run mock:professor`.
+  // Off in production until the endpoints are deployed; `npm run dev:help-mock` turns it on locally.
   helpFromManual: false,
   // Organization logo (SYS-07). Supported by the backend since V44; the settings form exposes it.
   organizationLogoEnabled: true,
