@@ -378,6 +378,7 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
               <generic-input
                 [label]="'courses.settingsForm.maxStudents' | t"
                 type="number"
+                [stepper]="false"
                 [placeholder]="'courses.settingsForm.maxStudentsPlaceholder' | t"
                 [hint]="'courses.settingsForm.maxStudentsHint' | t: { max: maxStudentsLimit }"
                 [error]="maxStudentsError()"
@@ -406,6 +407,7 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
               <generic-input
                 [label]="'cohort.settings.invitations.alertDays' | t"
                 type="number"
+                [stepper]="false"
                 [hint]="
                   'courses.settings.sections.advanced.alertDaysHint'
                     | t

@@ -4,7 +4,7 @@ import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
-import { GenericButton } from '@2026-p4-fe/ui';
+import { GenericButton, GenericPagination } from '@2026-p4-fe/ui';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
 import { API } from '../../../../core/config/api.config';
@@ -346,12 +346,13 @@ describe('UsersListPageComponent', () => {
   });
 
   describe('rows per page', () => {
-    const sizeSelect = (): HTMLSelectElement =>
-      host().querySelector<HTMLSelectElement>('generic-pagination select')!;
+    // The page-size picker is a generic-select (kit 0.19), not a native <select>: drive the pager itself.
+    const pager = (): GenericPagination =>
+      fixture.debugElement.query(By.directive(GenericPagination))
+        .componentInstance as GenericPagination;
     const pick = async (size: string): Promise<void> => {
-      const select = sizeSelect();
-      select.value = size;
-      select.dispatchEvent(new Event('change'));
+      // The real pager sequence: the picked option goes through pickPageSize.
+      pager().pickPageSize(size);
       await fixture.whenStable();
       fixture.detectChanges();
     };
@@ -360,9 +361,12 @@ describe('UsersListPageComponent', () => {
 
     it('offers 10, 20 and 50 rows with 10 selected', async () => {
       await load(buildUsers(25));
-      const options = Array.from(sizeSelect().options).map(option => option.value);
-      expect(options).toEqual(['10', '20', '50']);
-      expect(sizeSelect().value).toBe('10');
+      expect(
+        pager()
+          .sizeOptions()
+          .map(option => option.value),
+      ).toEqual(['10', '20', '50', 'custom']);
+      expect(pager().pageSize()).toBe(10);
     });
 
     it('shows more rows when the URL asks for a bigger size', async () => {

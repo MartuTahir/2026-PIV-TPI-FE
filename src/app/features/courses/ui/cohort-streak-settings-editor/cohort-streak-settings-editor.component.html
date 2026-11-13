@@ -62,6 +62,7 @@
         @for (field of fields[group]; track field) {
           <generic-input
             type="number"
+            [stepper]="false"
             [label]="'courses.streaks.fields.' + field | t"
             [value]="draft().groups[group].values[field] ?? ''"
             [min]="minimum(field)"
