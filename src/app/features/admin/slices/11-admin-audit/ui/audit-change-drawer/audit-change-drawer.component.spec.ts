@@ -6,6 +6,7 @@ import { GenericDataList, GenericDrawer } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AuditEntry } from '../../data-access/admin-audit.models';
+import { toAuditEntry } from '../../data-access/audit-wire';
 import { AuditChangeDrawerComponent } from './audit-change-drawer.component';
 
 const CHANGE: AuditEntry = {
@@ -20,16 +21,21 @@ const CHANGE: AuditEntry = {
 };
 
 describe('AuditChangeDrawerComponent (S3-15)', () => {
-  it('courseWithoutAuthor_drawerUsesNoAuthorRatherThanSystemOrEmptyText', () => {
-    const page = render({
-      ...CHANGE,
-      eventType: 'COURSE_COHORT_AI_TOGGLED',
-      actorId: null,
-      actorName: null,
-      actorKind: 'SYSTEM',
-      oldValue: null,
-      newValue: { ai_enabled: true },
+  it('courseWireWithoutAuthor_drawerUsesNoAuthorRatherThanSystemOrEmptyText', () => {
+    const entry = toAuditEntry({
+      event_id: 'evt-course-1',
+      event_type: 'COURSE_COHORT_AI_TOGGLED',
+      occurred_at: '2026-10-20T17:30:00Z',
+      source: 'course-service',
+      entity_key: 'COH-1A2B3C4D',
+      actor_id: null,
+      actor_name: null,
+      actor_kind: 'SYSTEM',
+      old_value: null,
+      new_value: { ai_enabled: true },
     });
+    expect(entry.actorKind).toBe('SYSTEM');
+    const page = render(entry);
     expect(fixture.componentInstance.displayedActor()).toBe('Sin autor informado');
     expect(context(page)).toContain('Sin autor informado');
     expect(page.textContent).toContain('Activada');
