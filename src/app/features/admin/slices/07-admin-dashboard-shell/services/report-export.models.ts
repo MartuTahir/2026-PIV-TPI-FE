@@ -67,7 +67,7 @@ export interface ReportExportJob {
  * rows of the audit screen. Instants are ISO-8601 in UTC; a missing field is no filter.
  */
 export interface ReportExportAuditFilters {
-  entity_type?: string;
+  entity_type?: string[];
   course_id?: string;
   q?: string;
   sort?: string;

@@ -182,11 +182,14 @@ export function buildAuditParams(
  */
 export function toExportFilters(filters: AuditFilters, sort?: string): ReportExportAuditFilters {
   const exportFilters: ReportExportAuditFilters = {};
-  const entityType = filters.entityType?.trim();
+  const entityType = (filters.entityType ?? '')
+    .split(',')
+    .map(type => type.trim())
+    .filter(type => type !== '');
   const courseId = filters.courseId?.trim();
   const q = filters.q?.trim();
   const order = sort?.trim();
-  if (entityType) {
+  if (entityType.length > 0) {
     exportFilters.entity_type = entityType;
   }
   if (courseId) {
