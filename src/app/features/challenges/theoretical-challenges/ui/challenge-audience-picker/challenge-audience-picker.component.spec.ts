@@ -51,12 +51,13 @@ describe('ChallengeAudiencePickerComponent', () => {
   let host: HostComponent;
   let groupsError: unknown;
   let rosterError: unknown;
+  let rosterLoading: boolean;
 
   const stubs = {
     listGroups: vi.fn(() => resource(GROUPS, groupsError)),
     listAllStudents: vi.fn(() => ({
       students: signal(PARTICIPANTS),
-      loading: signal(false),
+      loading: signal(rosterLoading),
       error: signal(rosterError),
     })),
   };
@@ -78,6 +79,7 @@ describe('ChallengeAudiencePickerComponent', () => {
   beforeEach(() => {
     groupsError = null;
     rosterError = null;
+    rosterLoading = false;
     vi.clearAllMocks();
   });
 
@@ -102,6 +104,13 @@ describe('ChallengeAudiencePickerComponent', () => {
     pickerInstance.toggleStudent('u-gone', false);
     fixture.detectChanges();
     expect(host.last).toEqual({ groups: [], students: [] });
+  });
+
+  it('does not say a saved student left the cohort while the roster is still loading', () => {
+    rosterLoading = true;
+    create({ groups: [], students: ['u-gone'] });
+    expect(picker().textContent).toContain('Cargando alumno…');
+    expect(picker().textContent).not.toContain('ya no está en la cohorte');
   });
 
   it('names a saved group that is no longer in the cohort with a fallback text', () => {
