@@ -59,6 +59,9 @@ import {
 import { ManualCorrectionService } from '../../data-access/manual-correction.service';
 import { injectTheoreticalContentResources } from '../../data-access/theoretical-content';
 
+/** A user id in the canonical UUID form, as the backend sends it in `updatedBy`. */
+const USER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /** Own view: keeps the reads and actions of the shared tracking and adds the theoretical metrics. */
 @Component({
   selector: 'app-theoretical-submission-tracking-page',
@@ -154,10 +157,12 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
     const current = this.audience.value();
     if (!current) return '';
     if (!current.updatedAt) return this.audienceI18n.t('challengeAudience.modifiedNobody');
-    return this.audienceI18n.t('challengeAudience.modifiedBy', {
-      name: current.updatedBy ?? '',
-      date: this.audienceFormat.dateTime(current.updatedAt),
-    });
+    const date = this.audienceFormat.dateTime(current.updatedAt);
+    // The backend sends the id of who changed it, not a name it can resolve: only a name is shown.
+    if (!current.updatedBy || USER_ID_PATTERN.test(current.updatedBy)) {
+      return this.audienceI18n.t('challengeAudience.modifiedAt', { date });
+    }
+    return this.audienceI18n.t('challengeAudience.modifiedBy', { name: current.updatedBy, date });
   });
   private readonly contentResources = injectTheoreticalContentResources(
     this.challenges,
