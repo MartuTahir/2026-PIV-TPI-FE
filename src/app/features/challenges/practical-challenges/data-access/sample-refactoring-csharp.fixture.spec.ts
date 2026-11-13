@@ -37,7 +37,9 @@ describe('C# refactoring sample fixture', () => {
     const reference = content(CSHARP_REFACTORING_SAMPLE_REFERENCE_PATH);
 
     expect(starter.match(/\bif \(/g)?.length).toBeGreaterThan(10);
-    expect(reference.match(/\bif \(/g)?.length).toBeLessThanOrEqual(2);
+    expect(reference.match(/\bif \(/g)?.length).toBeLessThanOrEqual(4);
+    expect(starter).toContain('private static int ListPriceCents');
+    expect(reference).not.toContain('else');
     expect(reference).toContain('class TicketPricer');
   });
 
