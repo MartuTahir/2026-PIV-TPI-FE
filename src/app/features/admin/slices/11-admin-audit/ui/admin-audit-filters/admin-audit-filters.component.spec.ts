@@ -93,6 +93,74 @@ describe('AdminAuditFiltersComponent', () => {
     expect(buttons()).toEqual([]);
   });
 
+  it('eventFilter_phaseTwoGroups_rendersLocalizedGroupsAndEvents', () => {
+    component.toggleEventMenu();
+    settle();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(
+      Array.from(element.querySelectorAll('.category-header')).map(header =>
+        header.textContent?.trim(),
+      ),
+    ).toEqual([
+      '── Parámetros ──',
+      '── Sistema ──',
+      '── Inteligencia artificial ──',
+      '── Alertas ──',
+      '── Reportes ──',
+      '── Integraciones ──',
+    ]);
+    expect(element.textContent).toContain('Creación de modelo de IA');
+    expect(element.textContent).toContain('Resolución de alerta');
+    expect(element.textContent).toContain('Exportación de reporte');
+    expect(element.textContent).toContain('Cambio de integración con Git');
+  });
+
+  it('entityTypeOptions_phaseTwoResources_haveLocalizedNames', () => {
+    expect(component.entityTypeOptions().slice(3)).toEqual([
+      { value: 'LLM_MODEL', label: 'Modelo de IA' },
+      { value: 'LLM_CREDENTIAL', label: 'Credencial de IA' },
+      { value: 'ALERT_THRESHOLD', label: 'Umbral de alerta' },
+      { value: 'ALERT', label: 'Alerta' },
+      { value: 'MANUAL_ALERT', label: 'Alerta manual' },
+      { value: 'REPORT_EXPORT', label: 'Exportación de reporte' },
+      { value: 'GIT_INTEGRATION', label: 'Integración con Git' },
+    ]);
+  });
+
+  it('entity_selectAi_emitsOnlyServedEvents', () => {
+    component.setEntity('ai');
+    settle();
+    expect(component.visibleCategories().map(category => category.groupKey)).toEqual(['ai']);
+    expect(emitted.at(-1)?.eventType).toBe(
+      'LLM_MODEL_CREATED,LLM_MODEL_ACTIVATED,LLM_MODEL_DELETED,LLM_CREDENTIAL_CREATED,LLM_CREDENTIAL_DELETED',
+    );
+  });
+
+  it('entity_selectAlerts_emitsOnlyServedEvents', () => {
+    component.setEntity('alerts');
+    settle();
+    expect(component.visibleCategories().map(category => category.groupKey)).toEqual(['alerts']);
+    expect(emitted.at(-1)?.eventType).toBe(
+      'ALERT_THRESHOLD_CREATED,ALERT_THRESHOLD_UPDATED,ALERT_THRESHOLD_DELETED,ALERT_RESOLVED,ALERT_DELETED,MANUAL_ALERT_CREATED,MANUAL_ALERT_DELETED',
+    );
+  });
+
+  it('entity_selectReports_emitsOnlyServedEvents', () => {
+    component.setEntity('reports');
+    settle();
+    expect(component.visibleCategories().map(category => category.groupKey)).toEqual(['reports']);
+    expect(emitted.at(-1)?.eventType).toBe('REPORT_EXPORTED');
+  });
+
+  it('entity_selectIntegrations_emitsOnlyServedEvents', () => {
+    component.setEntity('integrations');
+    settle();
+    expect(component.visibleCategories().map(category => category.groupKey)).toEqual([
+      'integrations',
+    ]);
+    expect(emitted.at(-1)?.eventType).toBe('GIT_INTEGRATION_CHANGED');
+  });
+
   it('entityType_multipleSelections_emitsCommaSeparatedTypesAndResets', () => {
     component.selectedEntityTypes.set(['GLOBAL_PARAMETER', 'SYSTEM_SETTING']);
     settle();
@@ -718,7 +786,15 @@ describe('AdminAuditFiltersComponent', () => {
     const labels = comp.entityOptions().map(option => option.label);
 
     // THEN
-    expect(labels).toEqual(['Todos los temas', 'Parámetros', 'Sistema']);
+    expect(labels).toEqual([
+      'Todos los temas',
+      'Parámetros',
+      'Sistema',
+      'Inteligencia artificial',
+      'Alertas',
+      'Reportes',
+      'Integraciones',
+    ]);
   });
 
   it('entity_selectParameters_filtersVisibleCategoriesAndEmitsEntityAndEvents', () => {

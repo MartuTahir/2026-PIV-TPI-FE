@@ -103,7 +103,7 @@ describe('AdminAuditFiltersComponent query building', () => {
     button?.click();
     fixture.detectChanges();
     const choices = control?.querySelectorAll<HTMLInputElement>('.popover-body input');
-    expect(choices?.length).toBe(3);
+    expect(choices?.length).toBe(10);
     choices?.[0].click();
     fixture.detectChanges();
     choices?.[2].click();

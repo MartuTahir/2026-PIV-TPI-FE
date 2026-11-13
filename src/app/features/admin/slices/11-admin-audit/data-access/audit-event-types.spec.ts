@@ -1,3 +1,5 @@
+import { expect, it } from 'vitest';
+
 import pt from '../../../../../../assets/i18n/pt.json';
 import en from '../../../../../../assets/i18n/en.json';
 import es from '../../../../../../assets/i18n/es.json';
@@ -28,6 +30,25 @@ describe('audit event types', () => {
     expect(eventTone('PARAMETER_DELETED')).toBe('danger');
   });
 
+  it.each([
+    ['LLM_MODEL_CREATED', 'success'],
+    ['LLM_MODEL_ACTIVATED', 'success'],
+    ['LLM_MODEL_DELETED', 'danger'],
+    ['LLM_CREDENTIAL_CREATED', 'success'],
+    ['LLM_CREDENTIAL_DELETED', 'danger'],
+    ['ALERT_THRESHOLD_CREATED', 'success'],
+    ['ALERT_THRESHOLD_UPDATED', 'gold'],
+    ['ALERT_THRESHOLD_DELETED', 'danger'],
+    ['ALERT_RESOLVED', 'gold'],
+    ['ALERT_DELETED', 'danger'],
+    ['MANUAL_ALERT_CREATED', 'success'],
+    ['MANUAL_ALERT_DELETED', 'danger'],
+    ['REPORT_EXPORTED', 'neutral'],
+    ['GIT_INTEGRATION_CHANGED', 'gold'],
+  ])('eventTone_%s_returnsExpectedTone', (type, tone) => {
+    expect(eventTone(type)).toBe(tone);
+  });
+
   it('eventLabelKey_unknownType_returnsNullWithNeutralTone', () => {
     // GIVEN / WHEN / THEN
     expect(eventLabelKey('SOMETHING_NEW') ?? 'SOMETHING_NEW').toBe('SOMETHING_NEW');
@@ -41,14 +62,21 @@ describe('audit event types', () => {
   });
 
   it('groupedCategories_offersOnlyTheEventsTheBackofficeAuditEmits', () => {
-    // GIVEN the event types served after phase 1.
+    // GIVEN the event types served after phase 2.
 
     // WHEN
     const names = GROUPED_EVENT_CATEGORIES.map(category => textOf(category.nameKey));
     const types = GROUPED_EVENT_CATEGORIES.flatMap(category => category.events.map(e => e.value));
 
     // THEN
-    expect(names).toEqual(['Parámetros', 'Sistema']);
+    expect(names).toEqual([
+      'Parámetros',
+      'Sistema',
+      'Inteligencia artificial',
+      'Alertas',
+      'Reportes',
+      'Integraciones',
+    ]);
     expect(
       GROUPED_EVENT_CATEGORIES.map(group => ({
         group: group.groupKey,
@@ -60,21 +88,64 @@ describe('audit event types', () => {
         types: ['PARAMETER_CHANGED', 'PARAMETER_DEFINITION_CREATED', 'PARAMETER_DELETED'],
       },
       { group: 'system', types: ['SYSTEM_SETTING_CHANGED'] },
+      {
+        group: 'ai',
+        types: [
+          'LLM_MODEL_CREATED',
+          'LLM_MODEL_ACTIVATED',
+          'LLM_MODEL_DELETED',
+          'LLM_CREDENTIAL_CREATED',
+          'LLM_CREDENTIAL_DELETED',
+        ],
+      },
+      {
+        group: 'alerts',
+        types: [
+          'ALERT_THRESHOLD_CREATED',
+          'ALERT_THRESHOLD_UPDATED',
+          'ALERT_THRESHOLD_DELETED',
+          'ALERT_RESOLVED',
+          'ALERT_DELETED',
+          'MANUAL_ALERT_CREATED',
+          'MANUAL_ALERT_DELETED',
+        ],
+      },
+      { group: 'reports', types: ['REPORT_EXPORTED'] },
+      { group: 'integrations', types: ['GIT_INTEGRATION_CHANGED'] },
     ]);
     expect(types).toEqual([
       'PARAMETER_CHANGED',
       'PARAMETER_DEFINITION_CREATED',
       'PARAMETER_DELETED',
       'SYSTEM_SETTING_CHANGED',
+      'LLM_MODEL_CREATED',
+      'LLM_MODEL_ACTIVATED',
+      'LLM_MODEL_DELETED',
+      'LLM_CREDENTIAL_CREATED',
+      'LLM_CREDENTIAL_DELETED',
+      'ALERT_THRESHOLD_CREATED',
+      'ALERT_THRESHOLD_UPDATED',
+      'ALERT_THRESHOLD_DELETED',
+      'ALERT_RESOLVED',
+      'ALERT_DELETED',
+      'MANUAL_ALERT_CREATED',
+      'MANUAL_ALERT_DELETED',
+      'REPORT_EXPORTED',
+      'GIT_INTEGRATION_CHANGED',
     ]);
   });
 
   it('groupedCategories_everyOption_hasANameInAllLanguages', () => {
     // GIVEN
+    for (const category of GROUPED_EVENT_CATEGORIES) {
+      for (const dictionary of [es, en, pt]) {
+        expect(textOf(category.nameKey, dictionary)).toEqual(expect.any(String));
+      }
+    }
     const options = GROUPED_EVENT_CATEGORIES.flatMap(category => category.events);
 
     // WHEN / THEN
-    expect(options.length).toBe(4);
+    expect(options.length).toBe(18);
     for (const option of options) {
       expect(option.labelKey).toBe(eventLabelKey(option.value) ?? '');
       expect(typeof textOf(option.labelKey, es)).toBe('string');
@@ -87,6 +158,13 @@ describe('audit event types', () => {
       'GLOBAL_PARAMETER',
       'PARAMETER_DEFINITION',
       'SYSTEM_SETTING',
+      'LLM_MODEL',
+      'LLM_CREDENTIAL',
+      'ALERT_THRESHOLD',
+      'ALERT',
+      'MANUAL_ALERT',
+      'REPORT_EXPORT',
+      'GIT_INTEGRATION',
     ]);
     for (const option of ENTITY_TYPES) {
       expect(entityTypeLabelKey(option.value)).toBe(option.labelKey);

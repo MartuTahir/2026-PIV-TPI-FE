@@ -27,6 +27,76 @@ const EVENT_TYPES: Record<string, { labelKey: string; tone: BadgeTone; group: st
     tone: 'gold',
     group: 'system',
   },
+  LLM_MODEL_CREATED: {
+    labelKey: AUDIT_KEYS + '.events.llmModelCreated',
+    tone: 'success',
+    group: 'ai',
+  },
+  LLM_MODEL_ACTIVATED: {
+    labelKey: AUDIT_KEYS + '.events.llmModelActivated',
+    tone: 'success',
+    group: 'ai',
+  },
+  LLM_MODEL_DELETED: {
+    labelKey: AUDIT_KEYS + '.events.llmModelDeleted',
+    tone: 'danger',
+    group: 'ai',
+  },
+  LLM_CREDENTIAL_CREATED: {
+    labelKey: AUDIT_KEYS + '.events.llmCredentialCreated',
+    tone: 'success',
+    group: 'ai',
+  },
+  LLM_CREDENTIAL_DELETED: {
+    labelKey: AUDIT_KEYS + '.events.llmCredentialDeleted',
+    tone: 'danger',
+    group: 'ai',
+  },
+  ALERT_THRESHOLD_CREATED: {
+    labelKey: AUDIT_KEYS + '.events.alertThresholdCreated',
+    tone: 'success',
+    group: 'alerts',
+  },
+  ALERT_THRESHOLD_UPDATED: {
+    labelKey: AUDIT_KEYS + '.events.alertThresholdUpdated',
+    tone: 'gold',
+    group: 'alerts',
+  },
+  ALERT_THRESHOLD_DELETED: {
+    labelKey: AUDIT_KEYS + '.events.alertThresholdDeleted',
+    tone: 'danger',
+    group: 'alerts',
+  },
+  ALERT_RESOLVED: {
+    labelKey: AUDIT_KEYS + '.events.alertResolved',
+    tone: 'gold',
+    group: 'alerts',
+  },
+  ALERT_DELETED: {
+    labelKey: AUDIT_KEYS + '.events.alertDeleted',
+    tone: 'danger',
+    group: 'alerts',
+  },
+  MANUAL_ALERT_CREATED: {
+    labelKey: AUDIT_KEYS + '.events.manualAlertCreated',
+    tone: 'success',
+    group: 'alerts',
+  },
+  MANUAL_ALERT_DELETED: {
+    labelKey: AUDIT_KEYS + '.events.manualAlertDeleted',
+    tone: 'danger',
+    group: 'alerts',
+  },
+  REPORT_EXPORTED: {
+    labelKey: AUDIT_KEYS + '.events.reportExported',
+    tone: 'neutral',
+    group: 'reports',
+  },
+  GIT_INTEGRATION_CHANGED: {
+    labelKey: AUDIT_KEYS + '.events.gitIntegrationChanged',
+    tone: 'gold',
+    group: 'integrations',
+  },
 };
 
 /** Resource types served by the backoffice; adding a type requires only one entry and translations. */
@@ -34,6 +104,13 @@ export const ENTITY_TYPES: { value: string; labelKey: string }[] = [
   { value: 'GLOBAL_PARAMETER', labelKey: AUDIT_KEYS + '.entityTypes.globalParameter' },
   { value: 'PARAMETER_DEFINITION', labelKey: AUDIT_KEYS + '.entityTypes.parameterDefinition' },
   { value: 'SYSTEM_SETTING', labelKey: AUDIT_KEYS + '.entityTypes.systemSetting' },
+  { value: 'LLM_MODEL', labelKey: AUDIT_KEYS + '.entityTypes.llmModel' },
+  { value: 'LLM_CREDENTIAL', labelKey: AUDIT_KEYS + '.entityTypes.llmCredential' },
+  { value: 'ALERT_THRESHOLD', labelKey: AUDIT_KEYS + '.entityTypes.alertThreshold' },
+  { value: 'ALERT', labelKey: AUDIT_KEYS + '.entityTypes.alert' },
+  { value: 'MANUAL_ALERT', labelKey: AUDIT_KEYS + '.entityTypes.manualAlert' },
+  { value: 'REPORT_EXPORT', labelKey: AUDIT_KEYS + '.entityTypes.reportExport' },
+  { value: 'GIT_INTEGRATION', labelKey: AUDIT_KEYS + '.entityTypes.gitIntegration' },
 ];
 
 /** i18n key of a resource type, or null so unknown types can render their raw code. */
