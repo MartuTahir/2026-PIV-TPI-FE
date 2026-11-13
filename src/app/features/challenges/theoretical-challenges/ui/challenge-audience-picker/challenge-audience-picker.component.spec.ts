@@ -23,10 +23,11 @@ const GROUPS = [
   { id: 'g-2', courseCohortId: 'cohort', name: 'Comisión B' },
 ];
 
+/** Enrollment id (`id`) and user id (`userId`) differ: the audience must carry the user id. */
 const PARTICIPANTS: CohortParticipant[] = [
-  { id: 'e-1', firstName: 'María', lastName: 'Gómez', role: 'STUDENT', groups: [] },
-  { id: 'e-2', firstName: 'Juan', lastName: 'Pérez', role: 'STUDENT', groups: [] },
-  { id: 'e-3', firstName: 'Ana', lastName: 'Ruiz', role: 'PROFESSOR', groups: [] },
+  { id: 'e-1', userId: 'u-1', firstName: 'María', lastName: 'Gómez', role: 'STUDENT', groups: [] },
+  { id: 'e-2', userId: 'u-2', firstName: 'Juan', lastName: 'Pérez', role: 'STUDENT', groups: [] },
+  { id: 'e-3', userId: 'u-3', firstName: 'Ana', lastName: 'Ruiz', role: 'PROFESSOR', groups: [] },
 ];
 
 @Component({
@@ -83,9 +84,30 @@ describe('ChallengeAudiencePickerComponent', () => {
   });
 
   it('opens in "some" with the picks of the audience it starts from', () => {
-    create({ groups: ['g-1'], students: ['e-2'] });
+    create({ groups: ['g-1'], students: ['u-2'] });
     expect(picker().querySelector('.chosen')).not.toBeNull();
     expect(picker().textContent).toContain('Comisión A');
+    expect(picker().textContent).toContain('Pérez, Juan');
+  });
+
+  it('names a saved student who is no longer in the cohort, and can remove them', () => {
+    create({ groups: [], students: ['u-gone'] });
+    const pickerInstance = fixture.debugElement.children[0]
+      .componentInstance as ChallengeAudiencePickerComponent;
+    expect(picker().textContent).toContain('Alumno (ya no está en la cohorte)');
+    pickerInstance.toggleStudent('u-gone', false);
+    fixture.detectChanges();
+    expect(host.last).toEqual({ groups: [], students: [] });
+  });
+
+  it('emits the user id, not the enrollment id, of a picked student', () => {
+    create();
+    const pickerInstance = fixture.debugElement.children[0]
+      .componentInstance as ChallengeAudiencePickerComponent;
+    pickerInstance.setMode('RESTRICTED');
+    pickerInstance.toggleStudent('u-1', true);
+    fixture.detectChanges();
+    expect(host.last).toEqual({ groups: [], students: ['u-1'] });
   });
 
   it('emits the group picked when restricted', () => {
@@ -118,7 +140,7 @@ describe('ChallengeAudiencePickerComponent', () => {
       ['Gómez, María', 'Pérez, Juan'].map(label => label),
     );
     pickerInstance.search.set('perez');
-    expect(pickerInstance.matchingStudents().map(student => student.id)).toEqual(['e-2']);
+    expect(pickerInstance.matchingStudents().map(student => student.id)).toEqual(['u-2']);
   });
 
   it('flags a failed read of the groups or the roster for the callout', () => {

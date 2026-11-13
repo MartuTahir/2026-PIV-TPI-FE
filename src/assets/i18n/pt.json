@@ -6208,7 +6208,7 @@
     "remove": "Remover",
     "loadFailedTitle": "Não conseguimos carregar grupos e alunos",
     "loadFailedBody": "Recarregue a página para escolher de novo.",
-    "unknownStudent": "Aluno sem dados",
+    "unknownStudent": "Aluno (não está mais na turma)",
     "save": "Salvar audiência",
     "saveFailed": "Não conseguimos salvar quem pode fazer. Você pode tentar de novo em Audiência.",
     "notEnabled": "Este desafio não está habilitado para você. Consulte seu professor.",

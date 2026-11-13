@@ -108,12 +108,15 @@ export class ChallengeAudiencePickerComponent implements OnInit {
   readonly students = computed(() =>
     (this.roster.value()?.content ?? []).filter(participant => participant.role === 'STUDENT'),
   );
-  /** Students whose name contains the search, by surname then name. */
+  /**
+   * Students whose name contains the search, by surname then name. The id is the user id: it is
+   * what the token carries and what the backend compares when a student starts the challenge.
+   */
   readonly matchingStudents = computed(() => {
     const term = normalize(this.search());
     return this.students()
       .map(participant => ({
-        id: participant.id ?? '',
+        id: participant.userId ?? '',
         label: studentLabel(participant),
       }))
       .filter(student => student.id && normalize(student.label).includes(term))
@@ -127,9 +130,10 @@ export class ChallengeAudiencePickerComponent implements OnInit {
   );
   readonly chosenStudents = computed(() =>
     this.studentIds().map(id => {
-      const found = this.students().find(participant => participant.id === id);
+      const found = this.students().find(participant => participant.userId === id);
       return {
         id,
+        // A saved student who left the cohort is not in the roster: say so, and let the picker remove them.
         label: found ? studentLabel(found) : this.i18n.t('challengeAudience.unknownStudent'),
       };
     }),

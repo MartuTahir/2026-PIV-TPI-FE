@@ -6208,7 +6208,7 @@
     "remove": "Remove",
     "loadFailedTitle": "We could not load groups and students",
     "loadFailedBody": "Reload the page to choose again.",
-    "unknownStudent": "Student without data",
+    "unknownStudent": "Student (no longer in the cohort)",
     "save": "Save audience",
     "saveFailed": "We could not save who can take it. You can try again from Audience.",
     "notEnabled": "This challenge is not enabled for you. Check with your teacher.",
