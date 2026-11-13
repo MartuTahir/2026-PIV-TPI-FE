@@ -209,7 +209,7 @@ describe('ArcadeFinishSignComponent', () => {
       fixture.detectChanges();
 
       const text = host().querySelector('.finish-items')?.textContent ?? '';
-      expect(text).toContain('Sin novedades de ítems por ahora.');
+      expect(text).toContain('Todavía no hay novedades de tus ítems; la confirmación sigue en curso.');
       expect(text).not.toContain('Todavía estamos confirmando');
     });
 

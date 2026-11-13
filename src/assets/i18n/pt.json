@@ -28454,7 +28454,7 @@
         "charge": "Uma carga foi consumida: restam {{ left }}/{{ max }}.",
         "loading": "Lendo os itens da tentativa…",
         "pending": "Ainda estamos confirmando se algum item foi consumido.",
-        "noNews": "Sem novidades de itens por enquanto.",
+        "noNews": "Ainda não há novidades dos seus itens; a confirmação continua em andamento.",
         "used": "Usado nesta tentativa."
       },
       "pendingManual": "Pendente de correção. Você verá suas moedas e suas vidas quando o professor corrigir sua entrega.",
