@@ -109,6 +109,9 @@ export function auditValueLabel(
 ): string {
   if (field === null) return text;
   const name = camelCase(field);
+  if (name === 'courseId' && typeof value === 'string' && isUuid(value)) {
+    return i18n.t(`${DIFF_KEYS}.values.unnamedCourse`);
+  }
   if (typeof value === 'boolean') return i18n.t(`${DIFF_KEYS}.values.${value ? 'yes' : 'no'}`);
   if (typeof value === 'string' && isUuid(value) && isPlainObject(snapshot)) {
     for (const candidate of IDENTIFIER_NAMES.get(name) ?? []) {

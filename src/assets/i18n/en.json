@@ -14838,6 +14838,7 @@
               "DROPOUT_RATE": "Dropout rate",
               "CSAT_SATISFACTION": "CSAT satisfaction"
             },
+            "unnamedCourse": "Unnamed course",
             "exportType": {
               "COHORT_SUMMARY": "Cohort summary",
               "TEACHER_PANEL": "Teacher panel",

@@ -113,7 +113,9 @@ describe('audit diff labels', () => {
       }),
     ).toBe('gpt-old');
     expect(auditValueLabel(i18n, 'id', id, id, { model_name: 'gpt-x' })).toBe('gpt-x');
-    expect(auditValueLabel(i18n, 'course_id', id, id, { model_name: 'gpt-x' })).toBe(id);
+    expect(auditValueLabel(i18n, 'course_id', id, id, { model_name: 'gpt-x' })).toBe(
+      'Curso sin nombre',
+    );
     expect(auditValueLabel(i18n, 'credential_id', id, id, { model_name: 'gpt-x' })).toBe(id);
   });
 
@@ -136,6 +138,26 @@ describe('audit diff labels', () => {
   it.each(['constructor', 'toString', 'hasOwnProperty', '__proto__'])(
     'prototype property %s is treated as unknown audit data',
     name => {
+  it.each([undefined, {}, { course_name: null }, { course_name: '' }, { course_name: '   ' }])(
+    'never exposes a course UUID when its snapshot has no usable course name: %j',
+    snapshot => {
+      const id = '550e8400-e29b-41d4-a716-446655440000';
+      expect(auditValueLabel(i18n, 'course_id', id, id, snapshot)).toBe('Curso sin nombre');
+      expect(auditValueLabel(i18n, 'courseId', id, id, snapshot)).toBe('Curso sin nombre');
+    },
+  );
+
+  it('uses only a usable same-side course name and keeps a missing course empty', () => {
+    const id = '550e8400-e29b-41d4-a716-446655440000';
+    expect(auditValueLabel(i18n, 'course_id', id, id, { course_name: 'Programming IV' })).toBe(
+      'Programming IV',
+    );
+    expect(auditValueLabel(i18n, 'course_id', id, id, { course_name: id })).toBe(
+      'Curso sin nombre',
+    );
+    expect(auditValueLabel(i18n, 'course_id', null, '—')).toBe('—');
+  });
+
       expect(auditFieldLabel(i18n, name)).toBe(name);
       expect(auditValueLabel(i18n, name, 'original', 'original')).toBe('original');
       expect(auditValueLabel(i18n, 'status', name, name)).toBe(name);

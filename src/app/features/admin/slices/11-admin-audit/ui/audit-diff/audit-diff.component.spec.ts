@@ -55,6 +55,21 @@ describe('AuditDiffComponent (S3-15)', () => {
     expect(element.textContent).not.toContain(after.id);
   });
 
+  it.each([
+    ['es', 'Curso sin nombre'],
+    ['en', 'Unnamed course'],
+    ['pt', 'Curso sem nome'],
+  ] as const)('unnamed course snapshots never expose UUIDs in %s', async (language, label) => {
+    const before = { course_id: '550e8400-e29b-41d4-a716-446655440000', indicator: 'FAILURE_RATE' };
+    const after = { course_id: '550e8400-e29b-41d4-a716-446655440001', indicator: 'FAILURE_RATE' };
+    await TestBed.inject(I18nPort).setLang(language);
+    const element = render(before, after);
+    expect(cells(element)[0].slice(1, 3)).toEqual([label, label]);
+    expect(element.textContent).not.toContain(before.course_id);
+    expect(element.textContent).not.toContain(after.course_id);
+    expect(fixture.componentInstance.rows()[0]['changed']).toBe(true);
+  });
+
   it('update_keepsTheChangeStatusSeparateFromTheStoredValues', () => {
     const element = render({ github_username: null }, { github_username: 'example-user' });
     expect(headers(element)).toEqual(['Campo', 'Antes', 'Después', 'Estado del cambio']);

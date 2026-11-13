@@ -14838,6 +14838,7 @@
               "DROPOUT_RATE": "Tasa de abandono",
               "CSAT_SATISFACTION": "Satisfacción CSAT"
             },
+            "unnamedCourse": "Curso sin nombre",
             "exportType": {
               "COHORT_SUMMARY": "Resumen de cohorte",
               "TEACHER_PANEL": "Panel docente",
