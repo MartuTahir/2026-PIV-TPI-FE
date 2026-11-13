@@ -16,6 +16,8 @@ interface MutationCapture {
 }
 
 class HttpGenericServiceStub {
+  readonly getEndpoints: string[] = [];
+  getPages: Record<string, unknown> = {};
   readonly resourceEndpoints: string[] = [];
   postCapture: MutationCapture | undefined;
   putCapture: MutationCapture | undefined;
@@ -28,6 +30,11 @@ class HttpGenericServiceStub {
     const res = urlFn();
     this.resourceEndpoints.push(typeof res === 'string' ? res : (res?.url ?? ''));
     return {} as HttpResourceRef<T | undefined>;
+  }
+
+  get<T>(endpoint: string): Observable<T> {
+    this.getEndpoints.push(endpoint);
+    return of(this.getPages[endpoint] as T);
   }
 
   post<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
@@ -75,6 +82,28 @@ describe('CohortGroupsService', () => {
       '/course/course-cohorts/cohort-1/groups',
       '/course/course-cohorts/cohort-1/participants?role=STUDENT&page=2&size=100&search=Ana+P%C3%A9rez',
     ]);
+  });
+
+  it('reads every page of the students until the last one', () => {
+    http.getPages = {
+      ['/course/course-cohorts/cohort-1/participants?role=STUDENT&page=0&size=100']: {
+        content: [{ userId: 'u-1' }],
+        totalPages: 2,
+      },
+      ['/course/course-cohorts/cohort-1/participants?role=STUDENT&page=1&size=100']: {
+        content: [{ userId: 'u-2' }],
+        totalPages: 2,
+      },
+    };
+    const read = TestBed.runInInjectionContext(() =>
+      service.listAllStudents(() => 'cohort-1', { quiet: true }),
+    );
+    TestBed.tick();
+
+    expect(http.getEndpoints.length).toBe(2);
+    expect(read.students().map(student => student.userId)).toEqual(['u-1', 'u-2']);
+    expect(read.loading()).toBe(false);
+    expect(read.error()).toBeNull();
   });
 
   const skipsToast = (capture: MutationCapture | undefined): unknown =>
