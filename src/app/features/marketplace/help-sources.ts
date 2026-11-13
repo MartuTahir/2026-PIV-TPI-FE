@@ -63,6 +63,11 @@ export const MARKETPLACE_HELP_SOURCES: Readonly<
     '2026-PIV-TPI-FE:src/assets/i18n/es.json (marketplace.help.auctionRules.step1)',
     OWNER,
   ],
+  auctionRebid: [
+    '2026-PIV-TPI-FE:src/assets/i18n/es.json (marketplace.help.auctionRebid.step1)',
+    'tpi-market:src/main/java/ar/edu/utn/frc/tup/p4/dtos/auction/AuctionLaunchDto.java (allow_rebid_after_withdrawal)',
+    'defined by Martin Lozzano, 2026-11-10',
+  ],
   auctionLaunch: [
     '2026-PIV-TPI-FE:src/assets/i18n/es.json (marketplace.help.auctionLaunch.step1)',
     OWNER,

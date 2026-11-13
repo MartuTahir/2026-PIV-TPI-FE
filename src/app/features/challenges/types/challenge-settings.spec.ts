@@ -6,7 +6,9 @@ import {
   ChallengeSettings,
   hidesResultsUntilClose,
   resolveChallengeSettings,
+  SELECTABLE_AI_CEILINGS,
   withWritableSettings,
+  withoutRetiredAiCeiling,
   unknownItemEffects,
   changedSettings,
   EMPTY_SETTINGS_CONTEXT,
@@ -248,5 +250,45 @@ describe('a stored AFTER_CLOSE', () => {
     const bare: { title: string; settings?: ChallengeSettings } = { title: 'T' };
     expect(withWritableSettings(accepted)).toBe(accepted);
     expect(withWritableSettings(bare)).toBe(bare);
+  });
+});
+
+describe('exam AI ceiling', () => {
+  const withAi = (
+    llmAllowed: boolean,
+    assessmentAiCeiling: ChallengeSettings['assessmentAiCeiling'],
+  ): ChallengeSettings => ({ ...CHALLENGE_SETTINGS_DEFAULTS, llmAllowed, assessmentAiCeiling });
+
+  it('offers three levels to choose, lowest first, and never "no AI"', () => {
+    expect(SELECTABLE_AI_CEILINGS).toEqual(['SOCRATIC_TUTOR', 'ASSISTED', 'AGENT']);
+  });
+
+  it('reads a saved "no AI" ceiling as a challenge without AI', () => {
+    const loaded = withoutRetiredAiCeiling(withAi(true, 'NONE'));
+
+    expect(loaded.llmAllowed).toBe(false);
+    expect(loaded.assessmentAiCeiling).toBeNull();
+  });
+
+  it('leaves every other saved value as it is', () => {
+    const assisted = withAi(true, 'ASSISTED');
+    const off = withAi(false, null);
+
+    expect(withoutRetiredAiCeiling(assisted)).toBe(assisted);
+    expect(withoutRetiredAiCeiling(off)).toBe(off);
+    expect(withoutRetiredAiCeiling(CHALLENGE_SETTINGS_DEFAULTS)).toBe(CHALLENGE_SETTINGS_DEFAULTS);
+  });
+
+  it('is never written with the AI off, which the engine refuses', () => {
+    const written = withWritableSettings({ title: 'T', settings: withAi(false, 'ASSISTED') });
+
+    expect(written.settings?.llmAllowed).toBe(false);
+    expect(written.settings?.assessmentAiCeiling).toBeNull();
+  });
+
+  it('is written as chosen with the AI on', () => {
+    const payload = { title: 'T', settings: withAi(true, 'AGENT') };
+
+    expect(withWritableSettings(payload)).toBe(payload);
   });
 });

@@ -115,8 +115,19 @@
 
 .preview-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-5);
   min-width: 0;
+}
+
+/* Everything spans the panel, except the data list and the actions menu, which share the top row. */
+.preview-body > * {
+  grid-column: 1 / -1;
+}
+
+.preview-body > generic-data-list {
+  grid-column: 1;
+  grid-row: 1;
 }
 
 /* A line apart from the data above: the question is what the panel is about. */
@@ -134,25 +145,20 @@
   font-weight: 600;
 }
 
+/* The actions menu: first in the DOM, at the top right of the panel, on the same row as the data. */
+.preview-menu {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: start;
+  display: flex;
+  justify-content: flex-end;
+}
+
 .preview-actions {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-2);
-}
-
-.preview-nav {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.preview-position {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-  text-align: center;
 }
 
 .question-quote {

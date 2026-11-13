@@ -71,6 +71,20 @@ export function modelOptionLabel(
 }
 
 /**
+ * The picker offers only the evaluator candidates (the three places): not the model assigned to
+ * the course or the one in use unless they hold a place. An older back that sends no
+ * `candidate_slot` at all keeps every model, so the picker never empties by accident.
+ *
+ * @param items the models the server lists
+ * @returns the ones that hold a candidate place
+ */
+export function onlyCandidates<T extends { candidate_slot?: number | null }>(
+  items: readonly T[],
+): T[] {
+  return items.filter(item => item.candidate_slot !== null);
+}
+
+/**
  * @param defaultId the default model the server names for the scope, if any
  * @param options the models of the picker
  * @returns whether the default is named but not listed, so it cannot be preselected

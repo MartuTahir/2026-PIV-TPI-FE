@@ -67,28 +67,6 @@
         </a>
       </generic-callout>
     }
-    @if (evaluatorSlotsFull() && !isCourse()) {
-      <generic-callout
-        tone="danger"
-        role="alert"
-        [title]="'admin.llm.functions.noFreeSlot.title' | t"
-      >
-        <p>{{ 'admin.llm.functions.noFreeSlot.body' | t }}</p>
-        @for (holder of slotHolders(); track holder.id) {
-          <div class="slot-holder">
-            <span>{{ holder.modelId }} · {{ holder.credentialName }}</span>
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [disabled]="!!busy().EVALUATOR"
-              (click)="dropCandidate(holder.id)"
-            >
-              {{ 'admin.llm.functions.dropCandidate' | t }}
-            </generic-button>
-          </div>
-        }
-      </generic-callout>
-    }
     <div
       class="grid"
       [class.is-list]="view() === 'list'"
@@ -113,6 +91,9 @@
             [tests]="tests()"
             [overrides]="overridesOf(fn.key)"
             [evaluator]="fn.key === 'EVALUATOR' && !isCourse() ? evaluatorState() : null"
+            [places]="fn.key === 'EVALUATOR' ? evaluatorSlots() : null"
+            [placesFull]="fn.key === 'EVALUATOR' && evaluatorPlacesFull()"
+            [slotRace]="fn.key === 'EVALUATOR' && slotRace()"
             [course]="courseState(fn.key)"
             [editable]="editable(fn.key)"
             [inheritsFrom]="fn.key === 'AGENT' && !isCourse() ? agentInheritedFrom() : null"

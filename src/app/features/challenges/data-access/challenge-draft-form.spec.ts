@@ -15,6 +15,7 @@ import { TechnologyOption } from '../practical-challenges/data-access/technology
 import { JAVA_LANGUAGE } from '../practical-challenges/data-access/language-registry';
 import { FORM_PRACTICAL_TYPES } from '../practical-challenges/data-access/practical-challenges.models';
 import { TechnologySelectionStore } from '../practical-challenges/data-access/technology-selection.store';
+import { CHALLENGE_SETTINGS_DEFAULTS } from '../types/challenge-settings';
 import { createChallengeDraftForm } from './challenge-draft-form';
 
 const URL = '/api/practical-challenge/technology-catalog/composition';
@@ -592,9 +593,17 @@ describe('createChallengeDraftForm exam AI ceiling', () => {
   const build = (): ReturnType<typeof createChallengeDraftForm> =>
     TestBed.runInInjectionContext(() => createChallengeDraftForm());
 
-  it('starts without a ceiling and sends the one the docent chose with the AI on', () => {
+  it('sends the level the engine applies when the AI is on and none was chosen', () => {
     const form = build();
     expect(form.settings().assessmentAiCeiling).toBeUndefined();
+
+    const sent = form.settingsToSend(true);
+    expect(sent.llmAllowed).toBe(true);
+    expect(sent.assessmentAiCeiling).toBe('SOCRATIC_TUTOR');
+  });
+
+  it('sends the ceiling the docent chose with the AI on', () => {
+    const form = build();
 
     form.settings.update(current => ({ ...current, assessmentAiCeiling: 'ASSISTED' }));
 
@@ -610,5 +619,50 @@ describe('createChallengeDraftForm exam AI ceiling', () => {
     const sent = form.settingsToSend(false);
     expect(sent.llmAllowed).toBe(false);
     expect(sent.assessmentAiCeiling).toBeNull();
+  });
+  describe('a challenge saved with the retired "no AI" ceiling', () => {
+    it('loads with the AI off and no ceiling: no AI in an exam meant no AI', () => {
+      const form = build();
+
+      form.loadSettings({
+        ...CHALLENGE_SETTINGS_DEFAULTS,
+        llmAllowed: true,
+        assessmentAiCeiling: 'NONE',
+      });
+
+      expect(form.settings().llmAllowed).toBe(false);
+      expect(form.settings().assessmentAiCeiling).toBeNull();
+    });
+
+    it('is saved that way: AI off and a null ceiling, which clears the stored one', () => {
+      const form = build();
+      form.loadSettings({
+        ...CHALLENGE_SETTINGS_DEFAULTS,
+        llmAllowed: true,
+        assessmentAiCeiling: 'NONE',
+      });
+
+      const sent = form.settingsToSend(form.settings().llmAllowed);
+
+      expect(sent.llmAllowed).toBe(false);
+      expect(sent.assessmentAiCeiling).toBeNull();
+    });
+  });
+
+  it('loads any other saved challenge as it is, filling what the version lacks', () => {
+    const form = build();
+
+    form.loadSettings({
+      ...CHALLENGE_SETTINGS_DEFAULTS,
+      llmAllowed: true,
+      assessmentAiCeiling: 'AGENT',
+      maxScore: 10,
+    });
+    expect(form.settings().llmAllowed).toBe(true);
+    expect(form.settings().assessmentAiCeiling).toBe('AGENT');
+    expect(form.settings().maxScore).toBe(10);
+
+    form.loadSettings(undefined);
+    expect(form.settings()).toEqual(CHALLENGE_SETTINGS_DEFAULTS);
   });
 });

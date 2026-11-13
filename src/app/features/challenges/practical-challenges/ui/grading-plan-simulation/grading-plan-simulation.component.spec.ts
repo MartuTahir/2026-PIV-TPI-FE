@@ -47,8 +47,9 @@ describe('GradingPlanSimulationComponent', () => {
     const rendered = fixture.nativeElement as HTMLElement;
     expect(component().cases().length).toBe(1);
     expect(component().cases()[0].items).toEqual([
-      { itemId: 'correctness', state: 'EVALUATED', score: '100' },
-      { itemId: 'names', state: 'EVALUATED', score: '100' },
+      // A new case starts as the "Cerca del mínimo" student, with that preset selected.
+      { itemId: 'correctness', state: 'EVALUATED', score: '60' },
+      { itemId: 'names', state: 'EVALUATED', score: '60' },
     ]);
     expect(rendered.textContent).toContain('Simular resultados');
     expect(rendered.querySelector('.probe-name h4')?.textContent?.trim()).toBe('Corrección');
@@ -90,18 +91,18 @@ describe('GradingPlanSimulationComponent', () => {
   it('applies a mock-style score preset only to the selected case', () => {
     component().addCase();
     component().selectCase('case-1');
-    component().applyScenario(60);
+    component().applyScenario(30);
 
     expect(
       component()
         .cases()[0]
         .items.map(entry => entry.score),
-    ).toEqual(['60', '60']);
+    ).toEqual(['30', '30']);
     expect(
       component()
         .cases()[1]
         .items.map(entry => entry.score),
-    ).toEqual(['100', '100']);
+    ).toEqual(['60', '60']);
   });
 
   it('formats slider output without changing the precise score sent to the simulator', () => {
@@ -120,11 +121,12 @@ describe('GradingPlanSimulationComponent', () => {
     component().resetActiveCase();
 
     expect(component().cases()[0].label).toBe('Caso personalizado');
+    expect(component().activeScenario()).toBe('60');
     expect(
       component()
         .cases()[0]
         .items.map(entry => entry.score),
-    ).toEqual(['100', '100']);
+    ).toEqual(['60', '60']);
   });
 
   it('requires integer scores for AI criteria and does not emit invalid cases', () => {
@@ -145,7 +147,7 @@ describe('GradingPlanSimulationComponent', () => {
           caseId: 'case-1',
           label: 'Estudiante simulado 1',
           items: [
-            { itemId: 'correctness', state: 'EVALUATED', score: 100 },
+            { itemId: 'correctness', state: 'EVALUATED', score: 60 },
             { itemId: 'names', state: 'EVALUATED', score: 80 },
           ],
         },
@@ -250,7 +252,7 @@ describe('GradingPlanSimulationComponent', () => {
         label: 'Estudiante simulado 1',
         items: [
           { itemId: 'correctness', state: 'NOT_APPLICABLE' },
-          { itemId: 'names', state: 'EVALUATED', score: 100 },
+          { itemId: 'names', state: 'EVALUATED', score: 60 },
         ],
       },
     ]);
@@ -341,5 +343,89 @@ describe('GradingPlanSimulationComponent', () => {
     expect(rendered.querySelectorAll('.rule-status').length).toBe(2);
     expect(rendered.querySelector('.probe-name h4')?.textContent?.trim()).toBe('Corrección');
     expect(rendered.textContent).toContain('60%');
+  });
+
+  it('shows only the weighted grade and verdict cards, with no challenge XP card', () => {
+    const rendered = fixture.nativeElement as HTMLElement;
+    fixture.componentRef.setInput('result', {
+      passingThreshold: 60,
+      cases: [
+        {
+          caseId: 'rules',
+          label: 'Reglas visibles',
+          items: [],
+          automaticGrade: 80,
+          suggestedPass: true,
+          failedMinimumItemIds: [],
+          reason: 'PASSED',
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    expect(rendered.querySelectorAll('.result-card').length).toBe(2);
+    expect(rendered.querySelector('.xp-card')).toBeNull();
+    expect(rendered.querySelector('.simulation-results')?.textContent).not.toContain(
+      'XP del desafío',
+    );
+  });
+
+  describe('contribution bar scale', () => {
+    const contributionItem = (
+      itemId: string,
+      contribution: number,
+    ): GradingPlanSimulationResponse['cases'][number]['items'][number] => ({
+      itemId,
+      source: 'DETERMINISTIC' as const,
+      state: 'EVALUATED' as const,
+      score: 50,
+      weight: 50,
+      effectiveWeight: 50,
+      contribution,
+      exactContribution: contribution,
+      minimum: null,
+      minimumMet: null,
+    });
+    const render = (contributions: number[], automaticGrade: number): HTMLElement => {
+      fixture.componentRef.setInput('result', {
+        passingThreshold: 60,
+        cases: [
+          {
+            caseId: 'scale',
+            label: 'Scale',
+            items: contributions.map((value, index) => contributionItem(`item-${index}`, value)),
+            automaticGrade,
+            suggestedPass: false,
+            failedMinimumItemIds: [],
+            reason: 'BELOW_THRESHOLD',
+          },
+        ],
+      });
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+    const widths = (rendered: HTMLElement): string[] =>
+      Array.from(rendered.querySelectorAll<HTMLElement>('.contribution-segment')).map(
+        segment => segment.style.width,
+      );
+
+    it('sizes each segment as its contribution percent of the track and shows the total', () => {
+      const rendered = render([23, 4, 3], 30);
+      const segments = Array.from(rendered.querySelectorAll<HTMLElement>('.contribution-segment'));
+
+      expect(widths(rendered)).toEqual(['23%', '4%', '3%']);
+      expect(segments.every(segment => segment.style.flexGrow === '')).toBe(true);
+      expect(rendered.querySelector('.contribution-total-value')?.textContent?.trim()).toBe(
+        '30 / 100',
+      );
+    });
+
+    it('never lets the cumulative width exceed 100% of the track', () => {
+      const rendered = render([70, 50, 20], 100);
+      const total = widths(rendered).reduce((sum, width) => sum + parseFloat(width), 0);
+
+      expect(widths(rendered)).toEqual(['70%', '30%']);
+      expect(total).toBeLessThanOrEqual(100);
+    });
   });
 });

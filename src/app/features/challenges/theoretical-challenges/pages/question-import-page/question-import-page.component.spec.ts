@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   ActivatedRoute,
@@ -25,12 +26,15 @@ import {
 import { ExportService } from '../../../../../core/services/export.service';
 import {
   QuestionImportResult,
+  QuestionImportPreview,
   QuestionImportTemplateFormat,
+  QUESTION_IMPORT_TEMPLATE_FORMATS,
 } from '../../data-access/question-file-import.models';
 import { QuestionFileImportService } from '../../data-access/question-file-import.service';
 import {
   QuestionFileExportService,
   QuestionExportFormat,
+  QuestionExportCheck,
 } from '../../data-access/question-file-export.service';
 import { ItemCategoryService } from '../../data-access/item-category.service';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
@@ -42,8 +46,21 @@ import {
 
 describe('QuestionImportPageComponent (HU108)', () => {
   let fixture: ComponentFixture<QuestionImportPageComponent>;
-  const importFile = vi.fn<(cohortId: string, file: File) => Observable<QuestionImportResult>>();
+  const importFile =
+    vi.fn<
+      (cohortId: string, file: File, rows?: readonly number[]) => Observable<QuestionImportResult>
+    >();
+  const previewFile = vi.fn<(cohortId: string, file: File) => Observable<QuestionImportPreview>>();
+  const formatsResource = vi.fn();
   const downloadTemplate = vi.fn<(format: QuestionImportTemplateFormat) => Observable<Blob>>();
+  const checkExport =
+    vi.fn<
+      (
+        cohortId: string,
+        format: QuestionExportFormat,
+        filters?: { type?: string; categoryId?: number },
+      ) => Observable<QuestionExportCheck>
+    >();
   const exportFile =
     vi.fn<
       (
@@ -154,6 +171,224 @@ describe('QuestionImportPageComponent (HU108)', () => {
     ...overrides,
   });
 
+  const previewResult = (): QuestionImportPreview => ({
+    processedCount: 4,
+    validCount: 2,
+    duplicateCount: 1,
+    invalidCount: 1,
+    rows: [2, 3, 4, 5].map(rowNumber => ({
+      rowNumber,
+      status: rowNumber < 4 ? 'VALID' : rowNumber === 4 ? 'DUPLICATE' : 'INVALID',
+      questionName: null,
+      type: 'TRUE_FALSE',
+      statement: `Question ${rowNumber}`,
+      payload: {},
+      criterion: {},
+      categories: [
+        {
+          category: 'Structures',
+          subcategory: 'Stacks',
+          categoryStatus: 'EXISTING',
+          subcategoryStatus: 'NEW',
+        },
+      ],
+      errors:
+        rowNumber === 5
+          ? [
+              {
+                rowNumber,
+                field: 'statement',
+                code: 'VALIDATION_REQUIRED',
+                rule: 'item.statement.required',
+              },
+            ]
+          : [],
+      warnings: [],
+    })),
+  });
+
+  it('previews without importing and selects only valid rows across all pages', () => {
+    const page = render();
+    const file = csv();
+    page.onFilesSelected([file]);
+    refresh();
+    expect(previewFile).toHaveBeenCalledWith('course-1', file);
+    expect(importFile).not.toHaveBeenCalled();
+    expect(page.selectedRows()).toEqual(['2', '3']);
+    page.selectRows(['2', '4', '5', '999']);
+    expect(page.selectedRows()).toEqual(['2']);
+    page.selectAllValid(false);
+    refresh();
+    const importButton = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '.preview-actions generic-button[variant="primary"] button',
+    )!;
+    expect(importButton.disabled).toBe(true);
+    page.submit();
+    expect(importFile).not.toHaveBeenCalled();
+    page.selectAllValid(true);
+    expect(page.selectedRows()).toEqual(['2', '3']);
+    refresh();
+    expect(importButton.disabled).toBe(false);
+    expect(pageText()).toContain('El enunciado no puede estar vacío');
+    expect(pageText()).toContain('Existente');
+    expect(pageText()).toContain('Nueva');
+    expect(pageText()).toContain('Repetida');
+    expect(pageText()).toContain('Inválida');
+  });
+
+  it('keeps valid rows with category limit warnings selectable and explains both limits', () => {
+    const inspected = previewResult();
+    inspected.rows[0].warnings = [
+      {
+        rowNumber: 2,
+        field: 'category',
+        code: 'VALIDATION_INVALID_VALUE',
+        rule: 'item.category.limit_reached',
+      },
+    ];
+    inspected.rows[1].warnings = [
+      {
+        rowNumber: 3,
+        field: 'subcategory',
+        code: 'VALIDATION_INVALID_VALUE',
+        rule: 'item.category.subcategory_limit_reached',
+      },
+    ];
+    previewFile.mockReturnValue(of(inspected));
+    importFile.mockReturnValue(of(result()));
+    const page = render();
+    const file = csv();
+    page.onFilesSelected([file]);
+    refresh();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.preview-warnings')?.textContent).toContain('Elegí menos');
+    expect(root.querySelector('generic-table')?.textContent).toContain('100 categorías');
+    expect(root.querySelector('generic-table')?.textContent).toContain('20 subcategorías');
+    expect(page.selectedRows()).toEqual(['2', '3']);
+    page.selectRows(['3']);
+    page.submit();
+    expect(importFile).toHaveBeenCalledWith('course-1', file, [3]);
+  });
+
+  it('shows the format types translated and explains optional category locations', () => {
+    formatsResource.mockReturnValue({
+      hasValue: (): boolean => true,
+      value: () => [
+        { format: 'csv', extensions: ['csv'], types: ['MATCHING', 'ORDERING'] },
+        { format: 'gift', extensions: ['gift', 'txt'], types: ['MATCHING'] },
+      ],
+    });
+    render();
+    const root = fixture.nativeElement as HTMLElement;
+    const help = root.querySelector('.format-help')!;
+    expect(help.textContent).toContain('Emparejamiento');
+    expect(help.textContent).toContain('Ordenamiento');
+    expect(help.textContent).not.toContain('MATCHING');
+    expect(help.textContent).toContain('.txt');
+    expect(pageText()).toContain('category');
+    expect(pageText()).toContain('subcategory');
+    expect(pageText()).toContain('categories');
+    expect(pageText()).toContain('$CATEGORY:');
+    expect(pageText()).toContain('se crea al importar');
+  });
+
+  it('keeps importing available if the optional format help has failed', () => {
+    formatsResource.mockReturnValue({
+      hasValue: (): boolean => false,
+      error: () => new Error('formats unavailable'),
+    });
+    importFile.mockReturnValue(of(result()));
+    const page = render();
+    page.onFilesSelected([csv()]);
+    refresh();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.format-help')).toBeNull();
+    expect(pageText()).not.toContain('formats unavailable');
+    expect(page.selectedRows()).toEqual(['2', '3']);
+    page.submit();
+    expect(page.result()).toBeDefined();
+  });
+
+  it.each(['empty', 'unknown'])(
+    'shows rows.%s inline and preserves the preview for recovery',
+    rule => {
+      importFile.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 400,
+              error: {
+                detail: 'PRIVATE SERVER DETAIL',
+                errors: [{ field: 'rows', params: { rule: `item_import.rows.${rule}` } }],
+              },
+            }),
+        ),
+      );
+      const page = render();
+      const file = csv();
+      page.onFilesSelected([file]);
+      page.submit();
+      refresh();
+      expect(page.failure()?.key).toBe(
+        `theoryBankUi.import.failure.${rule === 'empty' ? 'rowsEmpty' : 'rowsUnknown'}`,
+      );
+      expect(pageText()).not.toContain('PRIVATE SERVER DETAIL');
+      expect(page.selectedFile()).toBe(file);
+      expect(page.preview()).toBeDefined();
+      expect(page.submitting()).toBe(false);
+      // rows.unknown: the selection no longer matches the file, so the preview is rebuilt by itself.
+      expect(previewFile).toHaveBeenCalledTimes(rule === 'unknown' ? 2 : 1);
+    },
+  );
+
+  it('selects every valid question beyond the visible page and resets when replacing the file', () => {
+    const inspected = previewResult();
+    inspected.rows = Array.from({ length: 15 }, (_, i) => ({
+      ...inspected.rows[0],
+      rowNumber: i + 2,
+    }));
+    inspected.validCount = inspected.processedCount = 15;
+    previewFile.mockReturnValue(of(inspected));
+    const page = render();
+    page.onFilesSelected([csv()]);
+    refresh();
+    const root = fixture.nativeElement as HTMLElement;
+    const checkbox = root.querySelector<HTMLInputElement>('generic-checkbox input')!;
+    expect(checkbox.labels?.length).toBeGreaterThan(0);
+    checkbox.click();
+    refresh();
+    expect(page.selectedRows()).toEqual([]);
+    checkbox.click();
+    refresh();
+    expect(page.selectedRows()).toHaveLength(15);
+    expect(page.selectedRows()).toContain('16');
+    expect(root.querySelectorAll('generic-table tbody tr').length).toBe(10);
+    const disabled = page.previewRows().filter(row => page.selectionDisabled(row));
+    expect(disabled).toHaveLength(0);
+    page.clearSelection();
+    expect(page.preview()).toBeUndefined();
+    expect(page.selectedRows()).toEqual([]);
+    previewFile.mockReturnValue(of(previewResult()));
+    page.onFilesSelected([csv('other.csv')]);
+    expect(page.selectedRows()).toEqual(['2', '3']);
+  });
+
+  it('shows preview loading, prevents a second request and preserves the file for retry', () => {
+    const pending = new Subject<QuestionImportPreview>();
+    previewFile.mockReturnValue(pending);
+    const page = render();
+    const file = csv();
+    page.onFilesSelected([file]);
+    page.previewSelected();
+    expect(previewFile).toHaveBeenCalledTimes(1);
+    expect(page.submitting()).toBe(true);
+    pending.error(new HttpErrorResponse({ status: 0 }));
+    refresh();
+    expect(page.preview()).toBeUndefined();
+    expect(page.selectedFile()).toBe(file);
+    expect(page.submitting()).toBe(false);
+    expect(pageText()).toContain('No hay conexión con el servidor');
+  });
+
   const render = (): QuestionImportPageComponent => {
     fixture = TestBed.createComponent(QuestionImportPageComponent);
     fixture.detectChanges();
@@ -169,23 +404,39 @@ describe('QuestionImportPageComponent (HU108)', () => {
 
   beforeEach(() => {
     importFile.mockReset();
+    previewFile.mockReset().mockReturnValue(of(previewResult()));
+    formatsResource.mockReturnValue({
+      hasValue: (): boolean => false,
+      value: (): undefined => undefined,
+    });
     downloadTemplate.mockReset();
     exportFile.mockReset();
+    checkExport.mockReset();
+    // By default every question fits the format, so the download starts at once.
+    checkExport.mockImplementation((_cohortId, format) =>
+      of({ format, exportableCount: 1, omitted: [] }),
+    );
     saveBlob.mockReset();
     reload.mockReset();
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
-        { provide: QuestionFileImportService, useValue: { importFile, downloadTemplate } },
-        { provide: QuestionFileExportService, useValue: { exportFile } },
+        {
+          provide: QuestionFileImportService,
+          useValue: { importFile, previewFile, formatsResource, downloadTemplate },
+        },
+        { provide: QuestionFileExportService, useValue: { exportFile, checkExport } },
         { provide: ExportService, useValue: { saveBlob } },
         { provide: TheoryBankService, useValue: { reload } },
         {
           provide: ItemCategoryService,
           useValue: {
             useCourse: vi.fn(),
-            categories: { hasValue: () => true, value: () => categories },
+            categories: {
+              hasValue: (): boolean => true,
+              value: (): typeof categories => categories,
+            },
           },
         },
         { provide: ActivatedRoute, useValue: courseRoute('course-1') },
@@ -297,6 +548,95 @@ describe('QuestionImportPageComponent (HU108)', () => {
     expect(exportFile).toHaveBeenCalledWith('course-1', 'json', {
       type: 'OPEN_ANSWER',
       categoryId: 7,
+    });
+  });
+
+  it('marks the valid rows of a typed range, says when the text cannot be read, and cancels the import', () => {
+    const page = render();
+    page.onFilesSelected([csv()]);
+    refresh();
+    page.selectAllValid(false);
+
+    page.typeRange('3-9');
+    page.markRange();
+    expect(page.selectedRows()).toEqual(['3']);
+    expect(page.rangeText()).toBe('');
+
+    page.previewQuery.set('question 3');
+    expect(page.visiblePreviewRows().map(row => row['key'])).toEqual(['3']);
+    page.previewQuery.set('');
+    expect(page.visiblePreviewRows()).toHaveLength(4);
+
+    page.typeRange('x-2');
+    page.markRange();
+    expect(page.rangeError()).toBe('invalid');
+
+    page.typeRange('50-60');
+    page.markRange();
+    expect(page.rangeError()).toBe('none');
+    expect(page.rangeText()).toBe('50-60');
+    expect(page.selectedRows()).toEqual(['3']);
+
+    refresh();
+    expect(pageText()).toContain('Archivo, plantilla y exportación');
+    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
+      .find(button => button.textContent?.trim() === 'Cancelar importación')
+      ?.click();
+    refresh();
+    expect(page.preview()).toBeUndefined();
+    expect(page.selectedFile()).toBeUndefined();
+    expect(importFile).not.toHaveBeenCalled();
+  });
+
+  it('offers only the types the export format can write and says which categories it keeps', () => {
+    formatsResource.mockReturnValue({
+      hasValue: (): boolean => true,
+      value: () => [
+        { format: 'json', extensions: ['json'], types: ['MULTIPLE_CHOICE', 'ORDERING', 'CLOZE'] },
+        { format: 'gift', extensions: ['gift', 'txt'], types: ['MULTIPLE_CHOICE', 'MATCHING'] },
+      ],
+    });
+    exportFile.mockReturnValue(of(new Blob(['bank'])));
+    const page = render();
+    const typesOf = (): string[] => page.exportTypeOptions().map(option => option.value);
+
+    expect(typesOf()).toEqual(['ALL', 'MULTIPLE_CHOICE', 'ORDERING', 'CLOZE']);
+    expect(page.exportCategoriesNote()).toBe('theoryBankUi.export.categoriesNote.all');
+    page.selectExportType('ORDERING');
+    expect(page.exportType()).toBe('ORDERING');
+
+    page.selectExportFormat('gift');
+    expect(typesOf()).toEqual(['ALL', 'MULTIPLE_CHOICE', 'MATCHING']);
+    expect(page.exportType()).toBe('ALL');
+    expect(page.exportCategoriesNote()).toBe('theoryBankUi.export.categoriesNote.first');
+    page.selectExportType('ORDERING');
+    expect(page.exportType()).toBe('ALL');
+
+    page.downloadBank();
+    expect(exportFile).toHaveBeenCalledWith('course-1', 'gift', {
+      type: undefined,
+      categoryId: undefined,
+    });
+  });
+
+  it('never sends a type the format cannot write when the formats arrive after the choice', () => {
+    // A signal, like the real resource, so the page sees the late answer.
+    const known = signal(false);
+    formatsResource.mockReturnValue({
+      hasValue: (): boolean => known(),
+      value: () => [{ format: 'gift', extensions: ['gift'], types: ['MULTIPLE_CHOICE'] }],
+    });
+    exportFile.mockReturnValue(of(new Blob(['bank'])));
+    const page = render();
+    page.selectExportFormat('gift');
+    page.selectExportType('ORDERING');
+    expect(page.exportType()).toBe('ORDERING');
+
+    known.set(true);
+    page.downloadBank();
+    expect(exportFile).toHaveBeenCalledWith('course-1', 'gift', {
+      type: undefined,
+      categoryId: undefined,
     });
   });
 
@@ -518,9 +858,7 @@ describe('QuestionImportPageComponent (HU108)', () => {
       const buttons = Array.from(root.querySelectorAll('button'));
       const trigger = buttons.find(button => button.textContent?.trim() === 'Exportar')!;
       const download = buttons.find(button => button.textContent?.trim() === 'Descargar')!;
-      const other = buttons.find(
-        button => button.textContent?.trim() === 'Descargar plantilla de Excel',
-      )!;
+      const other = buttons.find(button => button.textContent?.trim() === 'Descargar plantilla')!;
       download.focus();
       download.click();
       refresh();
@@ -561,26 +899,106 @@ describe('QuestionImportPageComponent (HU108)', () => {
     expect(root.querySelector('.status')?.getAttribute('aria-live')).toBe('polite');
   });
 
-  it('offers the Excel template first and the CSV second, both from the backend', () => {
-    render();
+  it('offers the template in every format the import reads in one select, Excel first, with one button', () => {
+    downloadTemplate.mockReturnValue(of(new Blob(['plantilla'])));
+    const page = render();
 
-    expect(templateButtons().map(button => button.dataset['format'])).toEqual(['xlsx', 'csv']);
-    expect(templateButtons().map(button => button.textContent?.trim())).toEqual([
-      'Descargar plantilla de Excel',
-      'Descargar en CSV',
+    expect(page.templateFormatOptions().map(option => option.value)).toEqual([
+      'xlsx',
+      'csv',
+      'json',
+      'xml',
+      'gift',
     ]);
+    expect(page.templateFormatOptions().map(option => option.label)).toEqual([
+      'Excel (.xlsx)',
+      'CSV (.csv)',
+      'JSON (.json)',
+      'Moodle XML (.xml)',
+      'GIFT (.gift)',
+    ]);
+    expect(templateButtons()).toHaveLength(1);
+    expect(templateButtons()[0].dataset['format']).toBe('xlsx');
+    expect(templateButtons()[0].textContent?.trim()).toBe('Descargar plantilla');
     expect(pageText()).toContain('CSV UTF-8 (delimitado por comas)');
+
+    page.selectTemplateFormat('json');
+    page.selectTemplateFormat('pdf');
+    refresh();
+    templateButtons()[0].click();
+
+    expect(downloadTemplate).toHaveBeenCalledWith('json');
+    expect(saveBlob).toHaveBeenCalledWith(expect.any(Blob), 'plantilla-importacion-preguntas.json');
+  });
+
+  it('lists the questions the format cannot write and downloads the rest on the second click', () => {
+    checkExport.mockReturnValue(
+      of({
+        format: 'gift',
+        exportableCount: 3,
+        omitted: [
+          { itemId: 9, statement: 'Ordená las fases', reason: 'tipo no admitido por GIFT' },
+        ],
+      }),
+    );
+    exportFile.mockReturnValue(of(new Blob(['bank'])));
+    const page = render();
+    page.toggleExport();
+    page.selectExportFormat('gift');
+
+    page.downloadBank();
+    refresh();
+
+    expect(exportFile).not.toHaveBeenCalled();
+    expect(page.exporting()).toBe(false);
+    expect(pageText()).toContain('1 preguntas no entran en este formato');
+    expect(pageText()).toContain('Ordená las fases');
+    expect(pageText()).toContain('tipo no admitido por GIFT');
+    expect(pageText()).toContain('Descargar las 3 que entran');
+
+    page.downloadBank();
+
+    expect(checkExport).toHaveBeenCalledTimes(1);
+    expect(exportFile).toHaveBeenCalledWith('course-1', 'gift', {
+      type: undefined,
+      categoryId: undefined,
+    });
+    expect(saveBlob).toHaveBeenCalled();
+
+    // Another format is another download: it is checked again.
+    page.selectExportFormat('json');
+    expect(page.exportCheck()).toBeUndefined();
+  });
+
+  it('does not download when no question fits the format', () => {
+    checkExport.mockReturnValue(
+      of({
+        format: 'csv',
+        exportableCount: 0,
+        omitted: [{ itemId: 4, statement: 'Huecos', reason: 'tipo no admitido por este formato' }],
+      }),
+    );
+    const page = render();
+    page.toggleExport();
+    page.selectExportFormat('csv');
+
+    page.downloadBank();
+    refresh();
+    page.downloadBank();
+
+    expect(exportFile).not.toHaveBeenCalled();
+    expect(pageText()).toContain('Ninguna pregunta entra en este formato');
   });
 
   it('says that the types only JSON imports are not in the template (H-47)', () => {
     render();
 
     expect(pageText()).toContain(
-      'Completar, ordenar, relacionar, calculadas y completar huecos solo se importan por JSON',
+      'Completar, calculadas, arrastrar y soltar y completar huecos requieren JSON',
     );
   });
 
-  it.each(['xlsx', 'csv'] as const)(
+  it.each(QUESTION_IMPORT_TEMPLATE_FORMATS)(
     'downloads the %s template and saves it with the name of the backend',
     format => {
       const file = new Blob(['plantilla']);
@@ -771,7 +1189,7 @@ describe('QuestionImportPageComponent (HU108)', () => {
     page.submit();
     refresh();
 
-    expect(importFile).toHaveBeenCalledWith('course-1', file);
+    expect(importFile).toHaveBeenCalledWith('course-1', file, [2, 3]);
     expect(page.selectedFile()).toBeUndefined();
     const text = pageText();
     expect(text).toContain('Importación terminada, con filas para revisar');

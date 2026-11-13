@@ -1,4 +1,4 @@
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -19,11 +19,17 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { finalize } from 'rxjs';
 
 import {
+  GenericDisclosure,
+  GenericBadge,
+  GenericCheckbox,
+  GenericTableCell,
   GenericButton,
   GenericCallout,
   GenericCard,
   GenericImportButton,
   GenericIcon,
+  GenericInput,
+  GenericSearchField,
   GenericSelect,
   GenericSelectOption,
   GenericStat,
@@ -43,6 +49,7 @@ import {
   QuestionFileExportService,
   QuestionExportFormat,
   QuestionExportFilters,
+  QuestionExportCheck,
 } from '../../data-access/question-file-export.service';
 import { bankUrl, editQuestionUrl, routeCohortId } from '../../data-access/course-bank';
 import { ALL_CATEGORIES, categoryRows } from '../../data-access/item-category.models';
@@ -57,6 +64,7 @@ import {
   QUESTION_IMPORT_MAX_QUESTIONS,
   QUESTION_IMPORT_TEMPLATE_FORMATS,
   QuestionImportResult,
+  QuestionImportPreview,
   QuestionImportSource,
   QuestionImportTemplateFormat,
   UNKNOWN_ROW_REASON,
@@ -64,6 +72,7 @@ import {
   formatMegabytes,
   importFailureOf,
   importFileProblem,
+  parseRowRanges,
   questionImportSource,
   questionImportTemplateName,
   rowReasonKey,
@@ -101,14 +110,21 @@ const ANY_VALUE = 'ALL';
   selector: 'app-question-import-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    GenericDisclosure,
+    GenericBadge,
+    GenericCheckbox,
+    GenericTableCell,
     GenericButton,
     GenericCallout,
     GenericCard,
     GenericImportButton,
     GenericIcon,
+    GenericInput,
+    GenericSearchField,
     GenericSelect,
     GenericStat,
     GenericTable,
+    NgTemplateOutlet,
     PageComponent,
     TPipe,
   ],
@@ -116,6 +132,7 @@ const ANY_VALUE = 'ALL';
   styleUrl: './question-import-page.component.css',
 })
 export class QuestionImportPageComponent {
+  /** Rows-per-page choices of the tables, shared by the whole app. */
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   /** Rows per page of the duplicates table. */
   protected readonly duplicatesPageSize = persistedPageSize(
@@ -146,10 +163,21 @@ export class QuestionImportPageComponent {
 
   /** Heading of the result: the focus lands on it when the import finishes. */
   private readonly resultHeading = viewChild<ElementRef<HTMLElement>>('resultHeading');
+  private readonly previewHeading = viewChild<ElementRef<HTMLElement>>('previewHeading');
   private readonly exportTrigger = viewChild<GenericButton>('exportTrigger');
 
   protected readonly accept = QUESTION_IMPORT_ACCEPT;
-  protected readonly templateFormats = QUESTION_IMPORT_TEMPLATE_FORMATS;
+  /** The template format chosen in the select; Excel first, as Excel in Spanish breaks a comma CSV. */
+  readonly templateFormat = signal<QuestionImportTemplateFormat>(
+    QUESTION_IMPORT_TEMPLATE_FORMATS[0],
+  );
+  readonly templateFormatOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return QUESTION_IMPORT_TEMPLATE_FORMATS.map(value => ({
+      value,
+      label: this.i18n.t(`theoryBankUi.import.template.formats.${value}`),
+    }));
+  });
   protected readonly limits = {
     maxQuestions: String(QUESTION_IMPORT_MAX_QUESTIONS),
     maxSize: formatMegabytes(QUESTION_IMPORT_MAX_BYTES),
@@ -180,12 +208,184 @@ export class QuestionImportPageComponent {
   private readonly _templateFailed = signal(false);
   private readonly _source = signal<QuestionImportSource>('sheet');
 
+  readonly preview = signal<QuestionImportPreview | undefined>(undefined);
+  readonly selectedRows = signal<string[]>([]);
+  readonly formats = this.imports.formatsResource();
+  readonly formatColumns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    return ['format', 'extensions', 'types'].map(key => ({
+      key,
+      header: this.i18n.t(`theoryBankUi.import.formats.${key}`),
+    }));
+  });
+  readonly formatRows = computed<GenericTableRow[]>(() => {
+    this.i18n.lang();
+    return (this.formats.hasValue() ? (this.formats.value() ?? []) : []).map(format => ({
+      key: format.format,
+      format: this.i18n.has(`theoryBankUi.export.formats.${format.format}`)
+        ? this.i18n.t(`theoryBankUi.export.formats.${format.format}`)
+        : format.format,
+      extensions: format.extensions.map(extension => `.${extension}`).join(', '),
+      types: format.types.map(type => theoryItemTypeLabel(this.i18n, type)).join(', '),
+    }));
+  });
+  readonly validRowKeys = computed(() =>
+    (this.preview()?.rows ?? [])
+      .filter(row => row.status === 'VALID')
+      .map(row => String(row.rowNumber)),
+  );
+  readonly allValidSelected = computed(
+    () =>
+      this.validRowKeys().length > 0 && this.selectedRows().length === this.validRowKeys().length,
+  );
+  readonly hasPreviewWarnings = computed(
+    () => this.preview()?.rows.some(row => row.warnings.length > 0) ?? false,
+  );
+  /** Rows per page of the preview table. */
+  protected readonly previewPageSize = persistedPageSize(
+    PAGE_SIZE.list,
+    'challenges.questionImport.preview',
+  );
+  /** Rows the professor typed to mark at once (`12-16`), and why they could not be marked. */
+  readonly rangeText = signal('');
+  readonly rangeError = signal<'' | 'invalid' | 'none'>('');
+  /** What the professor searches in the preview; the toolbar holds it, not the table. */
+  readonly previewQuery = signal('');
+  readonly previewColumns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    return ['row', 'type', 'statement', 'categories', 'status'].map(key => ({
+      key,
+      header: this.i18n.t(`theoryBankUi.import.preview.columns.${key}`),
+      // The statement is long free text: sorting by it helps nobody.
+      sortable: key !== 'statement',
+    }));
+  });
+  readonly previewRows = computed<GenericTableRow[]>(() => {
+    this.i18n.lang();
+    return (this.preview()?.rows ?? []).map(row => ({
+      key: String(row.rowNumber),
+      row: row.rowNumber,
+      statusCode: row.status,
+      type: row.type ? theoryItemTypeLabel(this.i18n, row.type) : '',
+      statement: row.statement ?? row.questionName ?? '',
+      categories: row.categories
+        .map(category =>
+          [
+            category.category
+              ? `${category.category}${category.categoryStatus ? ` (${this.i18n.t(`theoryBankUi.import.preview.categoryStatus.${category.categoryStatus}`)})` : ''}`
+              : '',
+            category.subcategory
+              ? `${category.subcategory}${category.subcategoryStatus ? ` (${this.i18n.t(`theoryBankUi.import.preview.categoryStatus.${category.subcategoryStatus}`)})` : ''}`
+              : '',
+          ]
+            .filter(Boolean)
+            .join(' / '),
+        )
+        .join('; '),
+      status: this.i18n.t(`theoryBankUi.import.preview.status.${row.status}`),
+      warnings: row.warnings
+        .map(warning =>
+          this.i18n.t(
+            `theoryBankUi.import.preview.warnings.${warning.rule === 'item.category.limit_reached' ? 'categoryLimit' : warning.rule === 'item.category.subcategory_limit_reached' ? 'subcategoryLimit' : 'unknown'}`,
+          ),
+        )
+        .join(' '),
+      errors: row.errors
+        .map(error => this.i18n.t(rowReasonKey(error.rule, key => this.i18n.has(key))))
+        .join(' '),
+    }));
+  });
+  /** Preview rows that contain the search, in any column, ignoring case. */
+  readonly visiblePreviewRows = computed<GenericTableRow[]>(() => {
+    const query = this.previewQuery().trim().toLowerCase();
+    if (!query) return this.previewRows();
+    return this.previewRows().filter(row =>
+      ['row', 'type', 'statement', 'categories', 'status'].some(key =>
+        String(row[key] ?? '')
+          .toLowerCase()
+          .includes(query),
+      ),
+    );
+  });
+  readonly selectionDisabled = (row: GenericTableRow): boolean =>
+    this.submitting() || row['statusCode'] !== 'VALID';
+  readonly selectRowLabel = (row: GenericTableRow): string =>
+    this.i18n.t('theoryBankUi.import.preview.selectRow', { row: String(row['row']) });
+  readonly selectionAnnouncement = (count: number): string =>
+    this.i18n.t('theoryBankUi.import.preview.selected', {
+      count,
+      total: this.preview()?.rows.length ?? 0,
+    });
+
+  /** Selection is validated against the preview, including events from the table header. */
+  selectRows(keys: string[]): void {
+    if (this.submitting()) return;
+    const requested = new Set(keys);
+    this.selectedRows.set(this.validRowKeys().filter(key => requested.has(key)));
+  }
+
+  /** Keeps what the professor types in the range field; an old error leaves with the next keystroke. */
+  typeRange(text: string): void {
+    this.rangeText.set(text);
+    this.rangeError.set('');
+  }
+
+  /** Adds the valid rows of the typed ranges to the selection; repeated and invalid rows stay out. */
+  markRange(): void {
+    if (this.submitting()) return;
+    const rows = parseRowRanges(this.rangeText());
+    if (!rows) {
+      this.rangeError.set('invalid');
+      return;
+    }
+    // Keeps the text so the professor can fix a range that falls outside the valid rows.
+    if (!rows.some(row => this.validRowKeys().includes(String(row)))) {
+      this.rangeError.set('none');
+      return;
+    }
+    this.selectRows([...this.selectedRows(), ...rows.map(String)]);
+    this.rangeText.set('');
+  }
+
+  /** Applies to the entire file, beyond the table's current page. */
+  selectAllValid(checked: boolean): void {
+    this.selectRows(checked ? this.validRowKeys() : []);
+  }
+
+  /** Keeps the file in memory: preview creates no server draft. */
+  previewSelected(reason?: ImportFailure): void {
+    const cohortId = this.cohortId();
+    const file = this.selectedFile();
+    if (!cohortId || !file || this.submitting() || this.exporting()) return;
+    this._submitting.set(true);
+    // A refresh after a rejected selection keeps saying why the selection was reset.
+    this._failure.set(reason);
+    this.preview.set(undefined);
+    this.selectedRows.set([]);
+    this.imports
+      .previewFile(cohortId, file)
+      .pipe(
+        finalize(() => this._submitting.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: preview => {
+          this.preview.set(preview);
+          this.selectedRows.set(this.validRowKeys());
+          this.focusAfterRender(this.previewHeading);
+        },
+        error: (error: unknown) => this._failure.set(importFailureOf(error)),
+      });
+  }
+
   private readonly _exportOpen = signal(false);
   private readonly _exporting = signal(false);
   private readonly _exportFormat = signal<QuestionExportFormat>('json');
   private readonly _exportFailure = signal<unknown>(undefined);
   private readonly _exportType = signal<string>(ANY_VALUE);
   private readonly _exportCategory = signal<string>(ANY_VALUE);
+  /** What the chosen download would hold, once asked; it belongs to the format and filters it was asked for. */
+  private readonly _exportCheck = signal<QuestionExportCheck | undefined>(undefined);
 
   readonly exportOpen = this._exportOpen.asReadonly();
   readonly exporting = this._exporting.asReadonly();
@@ -193,18 +393,39 @@ export class QuestionImportPageComponent {
   readonly exportFailure = this._exportFailure.asReadonly();
   readonly exportType = this._exportType.asReadonly();
   readonly exportCategory = this._exportCategory.asReadonly();
+  readonly exportCheck = this._exportCheck.asReadonly();
 
-  /** Type filter of the export: every type, then the 12 types the editor offers (H-46). */
+  /**
+   * Types the selected export format can write (`GET /items/imports/formats`). Without that answer every type
+   * the editor offers stays, and the backend still rejects a lossy one with its 422.
+   */
+  private readonly exportableTypes = computed<readonly string[]>(() => {
+    const format = (this.formats.hasValue() ? (this.formats.value() ?? []) : []).find(
+      candidate => candidate.format === this.exportFormat(),
+    );
+    return format
+      ? EDITABLE_THEORY_ITEM_TYPES.filter(type => format.types.includes(type))
+      : EDITABLE_THEORY_ITEM_TYPES;
+  });
+
+  /** Type filter of the export: every type, then the editor's types the format can write (H-46). */
   readonly exportTypeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return [
       { value: ANY_VALUE, label: this.i18n.t('theoryBankUi.allTypes') },
-      ...EDITABLE_THEORY_ITEM_TYPES.map(type => ({
+      ...this.exportableTypes().map(type => ({
         value: type,
         label: theoryItemTypeLabel(this.i18n, type),
       })),
     ];
   });
+
+  /** JSON keeps every category of a question; the other formats write only the first one. */
+  readonly exportCategoriesNote = computed(() =>
+    this.exportFormat() === 'json'
+      ? 'theoryBankUi.export.categoriesNote.all'
+      : 'theoryBankUi.export.categoriesNote.first',
+  );
 
   /** Category filter of the export: the course's first-level categories, like the bank's. */
   readonly exportCategoryOptions = computed<GenericSelectOption[]>(() => {
@@ -251,34 +472,80 @@ export class QuestionImportPageComponent {
   selectExportFormat(value: string): void {
     if (this.exporting()) return;
     const format = QUESTION_EXPORT_FORMATS.find(candidate => candidate === value);
-    if (format) this._exportFormat.set(format);
+    if (!format) return;
+    this._exportFormat.set(format);
+    this._exportCheck.set(undefined);
+    // A type the new format cannot write would only end in the backend's 422.
+    if (!this.exportableTypes().includes(this.exportType())) this._exportType.set(ANY_VALUE);
   }
 
-  /** Keeps the type filter of the export: a type the editor offers, or every type. */
+  /** Keeps the type filter of the export: a type the format can write, or every type. */
   selectExportType(value: string): void {
     if (this.exporting()) return;
-    if (value === ANY_VALUE || EDITABLE_THEORY_ITEM_TYPES.some(type => type === value)) {
+    if (value === ANY_VALUE || this.exportableTypes().includes(value)) {
       this._exportType.set(value);
+      this._exportCheck.set(undefined);
     }
   }
 
   /** Keeps the category filter of the export: a category of the course, none, or every one. */
   selectExportCategory(value: string): void {
-    if (!this.exporting()) this._exportCategory.set(value);
+    if (this.exporting()) return;
+    this._exportCategory.set(value);
+    this._exportCheck.set(undefined);
   }
 
-  /** Downloads the bank in the selected format, with the type and category chosen (if any). */
+  /**
+   * Downloads the bank in the selected format, with the type and category chosen (if any). It first asks which
+   * questions the format can write: if some cannot, it shows them and the second click downloads the rest.
+   */
   downloadBank(): void {
     const cohortId = this.cohortId();
     if (!cohortId || this.exporting() || this.submitting()) return;
     const format = this.exportFormat();
+    const checked = this.exportCheck();
     const category = this.exportCategory();
+    // The format list may arrive after the type was chosen: never send a type the format cannot write.
+    const type = this.exportableTypes().includes(this.exportType()) ? this.exportType() : undefined;
     const filters: QuestionExportFilters = {
-      type: this.exportType() === ANY_VALUE ? undefined : this.exportType(),
+      type,
       categoryId: category === ANY_VALUE ? undefined : Number(category),
     };
     this._exporting.set(true);
     this._exportFailure.set(undefined);
+    if (!checked) {
+      this.exports
+        .checkExport(cohortId, format, filters)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: check => {
+            if (check.omitted.length === 0) {
+              // Everything fits: download at once, still busy, without a second click.
+              this.saveExport(cohortId, format, filters);
+              return;
+            }
+            this._exportCheck.set(check);
+            this._exporting.set(false);
+          },
+          error: (error: unknown) => {
+            this._exportFailure.set(error);
+            this._exporting.set(false);
+          },
+        });
+      return;
+    }
+    if (checked.exportableCount === 0) {
+      this._exporting.set(false);
+      return;
+    }
+    this.saveExport(cohortId, format, filters);
+  }
+
+  private saveExport(
+    cohortId: string,
+    format: QuestionExportFormat,
+    filters: QuestionExportFilters,
+  ): void {
     this.exports
       .exportFile(cohortId, format, filters)
       .pipe(
@@ -438,6 +705,12 @@ export class QuestionImportPageComponent {
     });
   });
 
+  /** Keeps only a format the backend serves the template in. */
+  selectTemplateFormat(value: string): void {
+    const format = QUESTION_IMPORT_TEMPLATE_FORMATS.find(candidate => candidate === value);
+    if (format) this.templateFormat.set(format);
+  }
+
   /**
    * Downloads the template from the backend and saves it with its name.
    * @param format the format the professor chose
@@ -465,6 +738,7 @@ export class QuestionImportPageComponent {
    * @param files the files the picker returned; only the first one is used
    */
   onFilesSelected(files: File[]): void {
+    if (this.submitting() || this.exporting()) return;
     const file = files[0];
     this._failure.set(undefined);
     if (!file) {
@@ -477,10 +751,17 @@ export class QuestionImportPageComponent {
     this._selectedFile.set(problem ? undefined : file);
     // The result belongs to the previous file: it leaves even when the new one cannot be sent.
     this._result.set(undefined);
+    this.preview.set(undefined);
+    this.selectedRows.set([]);
+    if (!problem) this.previewSelected();
   }
 
   /** Drops the picked file without sending it; the "remove" button leaves, so the focus moves. */
   clearSelection(): void {
+    if (this.submitting()) return;
+    this.preview.set(undefined);
+    this.selectedRows.set([]);
+    this._failure.set(undefined);
     this._selectedFile.set(undefined);
     this._fileProblem.set(undefined);
     this.focusAfterRender(this.fileHeading);
@@ -490,21 +771,35 @@ export class QuestionImportPageComponent {
   submit(): void {
     const cohortId = this.cohortId();
     const file = this.selectedFile();
-    if (!cohortId || !file || this.submitting() || this.exporting()) {
+    if (
+      !cohortId ||
+      !file ||
+      !this.preview() ||
+      this.selectedRows().length === 0 ||
+      this.submitting() ||
+      this.exporting()
+    ) {
       return;
     }
     this._submitting.set(true);
     this._failure.set(undefined);
+    // rows.unknown: the selection no longer matches the file, so the preview is rebuilt by itself.
+    let stalePreview: ImportFailure | undefined;
     this.imports
-      .importFile(cohortId, file)
+      .importFile(cohortId, file, this.selectedRows().map(Number))
       .pipe(
-        finalize(() => this._submitting.set(false)),
+        finalize(() => {
+          this._submitting.set(false);
+          if (stalePreview) this.previewSelected(stalePreview);
+        }),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
         next: result => {
           this._source.set(questionImportSource(file.name));
           this._result.set(result);
+          this.preview.set(undefined);
+          this.selectedRows.set([]);
           // The "import" button leaves with the staged file: the focus goes to the result
           // instead of falling back to the top of the page (WCAG 2.4.3).
           this._selectedFile.set(undefined);
@@ -515,7 +810,11 @@ export class QuestionImportPageComponent {
             this.bank.reload();
           }
         },
-        error: (error: unknown) => this._failure.set(importFailureOf(error)),
+        error: (error: unknown) => {
+          const failure = importFailureOf(error);
+          this._failure.set(failure);
+          if (failure.key === 'theoryBankUi.import.failure.rowsUnknown') stalePreview = failure;
+        },
       });
   }
 

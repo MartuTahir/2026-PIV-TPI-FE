@@ -47,12 +47,15 @@ export const MAX_XP_FOR_HARDEST_DIFFICULTY = 50000;
 /**
  * Highest AI help an exam attempt of the challenge may get (wire `assessment_ai_ceiling`). It is
  * ordered `NONE < SOCRATIC_TUTOR < ASSISTED < AGENT`, and the node's own policy is capped by it.
+ * `NONE` is only read: the form no longer offers it (see `withoutRetiredAiCeiling`).
  */
 export type AssessmentAiCeiling = 'NONE' | 'SOCRATIC_TUTOR' | 'ASSISTED' | 'AGENT';
 
-/** Every exam AI ceiling a docent can choose, lowest first. */
-export const ASSESSMENT_AI_CEILINGS: readonly AssessmentAiCeiling[] = [
-  'NONE',
+/** Level the engine applies to an exam when none is sent; the form shows it already chosen. */
+export const DEFAULT_ASSESSMENT_AI_CEILING: AssessmentAiCeiling = 'SOCRATIC_TUTOR';
+
+/** The exam AI levels a docent can choose, lowest first. No AI at all is the Tutor switched off. */
+export const SELECTABLE_AI_CEILINGS: readonly AssessmentAiCeiling[] = [
   'SOCRATIC_TUTOR',
   'ASSISTED',
   'AGENT',
@@ -93,8 +96,8 @@ export interface ChallengeSettings {
   maxItemsPerAttempt: number | null;
   llmAllowed: boolean;
   /**
-   * Exam AI ceiling. Required by the UI when `llmAllowed` is true (no default); `null` or absent
-   * when the AI is off. The engine reads an absent value on an AI challenge as `SOCRATIC_TUTOR`.
+   * Exam AI ceiling. With `llmAllowed` the form always sends one (`SOCRATIC_TUTOR` unless the
+   * docent picks another); `null` when the AI is off, which the engine requires.
    */
   assessmentAiCeiling?: AssessmentAiCeiling | null;
   resultsVisibility: ChallengeStoredResultsVisibility;
@@ -168,14 +171,32 @@ export function hidesResultsUntilClose(
 /**
  * The payload with its settings as the engine accepts them on write. The engine refuses any write
  * that carries `AFTER_CLOSE`, even one that leaves it unchanged, so a version stored with it is
- * sent as `ON_CORRECTION`. A payload without settings is returned as it is.
+ * sent as `ON_CORRECTION`. It also refuses an exam AI ceiling on a challenge without AI, so the
+ * ceiling is cleared when the AI is off. A payload without settings is returned as it is.
  */
 export function withWritableSettings<Payload extends { settings?: ChallengeSettings }>(
   payload: Payload,
 ): Payload {
-  if (!payload.settings || !hidesResultsUntilClose(payload.settings)) return payload;
-  const [writable] = CHALLENGE_RESULTS_VISIBILITY_OPTIONS;
-  return { ...payload, settings: { ...payload.settings, resultsVisibility: writable } };
+  const settings = payload.settings;
+  if (!settings) return payload;
+  let writable = settings;
+  if (hidesResultsUntilClose(writable)) {
+    const [resultsVisibility] = CHALLENGE_RESULTS_VISIBILITY_OPTIONS;
+    writable = { ...writable, resultsVisibility };
+  }
+  if (!writable.llmAllowed && writable.assessmentAiCeiling) {
+    writable = { ...writable, assessmentAiCeiling: null };
+  }
+  return writable === settings ? payload : { ...payload, settings: writable };
+}
+
+/**
+ * Loaded settings as the form shows them. A challenge saved with the retired `NONE` ceiling allowed
+ * no AI in an exam: it loads with the AI off, and the next save stores it that way.
+ */
+export function withoutRetiredAiCeiling(settings: ChallengeSettings): ChallengeSettings {
+  if (!settings.llmAllowed || settings.assessmentAiCeiling !== 'NONE') return settings;
+  return { ...settings, llmAllowed: false, assessmentAiCeiling: null };
 }
 
 /**

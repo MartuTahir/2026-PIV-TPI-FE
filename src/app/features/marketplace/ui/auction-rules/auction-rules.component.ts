@@ -12,7 +12,8 @@ const KEY = 'marketplace.studentAuctions.rules.';
 
 /**
  * Rules of an auction as label–value pairs: mode, lot, base offer, minimum increment (visible
- * auctions only, a blind one has none) and closing date.
+ * auctions only, a blind one has none), whether a blind auction lets a student bid again after
+ * withdrawing, and closing date.
  */
 @Component({
   selector: 'app-auction-rules',
@@ -47,6 +48,16 @@ export class AuctionRulesComponent {
       { label: this.i18n.t(KEY + 'base'), value: coins(a.baseAmount ?? 0) },
       ...(a.mode === 'VISIBLE'
         ? [{ label: this.i18n.t(KEY + 'increment'), value: coins(a.minIncrement ?? 1) }]
+        : []),
+      ...(a.mode === 'BLIND'
+        ? [
+            {
+              label: this.i18n.t(KEY + 'withdrawal'),
+              value: this.i18n.t(
+                KEY + (a.allowRebidAfterWithdrawal ? 'withdrawalRebid' : 'withdrawalFinal'),
+              ),
+            },
+          ]
         : []),
       {
         label: this.i18n.t(KEY + 'closes'),

@@ -5,36 +5,100 @@
   [backLink]="bankReturnTree()"
   [backLabel]="'theoryBankUi.import.result.backToBank' | t"
 >
-  <generic-card padding="md">
+  <!-- While previewing, the setup folds into one closed disclosure so the table comes first. -->
+  @if (preview()) {
+    <generic-card padding="md">
+      <generic-disclosure
+        [title]="'theoryBankUi.import.setup.title' | t"
+        [summary]="selectedFile()?.name ?? ''"
+        [open]="false"
+        flush
+      >
+        <ng-container [ngTemplateOutlet]="setup" />
+      </generic-disclosure>
+    </generic-card>
+  } @else {
+    <generic-card padding="md">
+      <ng-container [ngTemplateOutlet]="setup" />
+    </generic-card>
+  }
+
+  <ng-template #setup>
     <ol class="steps">
       <li class="step">
         <h2 id="import-template-title" class="step-title">
           {{ 'theoryBankUi.import.template.title' | t }}
         </h2>
         <p class="hint">{{ 'theoryBankUi.import.template.body' | t }}</p>
-        <p class="hint">{{ 'theoryBankUi.import.template.jsonOnly' | t }}</p>
         <div class="template-actions">
-          @for (format of templateFormats; track format; let first = $first) {
-            <generic-button
-              [variant]="first ? 'secondary' : 'ghost'"
-              [attr.data-format]="format"
-              [disabled]="downloading() !== undefined"
-              aria-describedby="import-template-excel"
-              (click)="downloadTemplate(format)"
-            >
-              {{
-                (downloading() === format
-                  ? 'theoryBankUi.import.template.downloading'
-                  : 'theoryBankUi.import.template.download.' + format
-                ) | t
-              }}
-            </generic-button>
-          }
+          <generic-select
+            class="template-format"
+            [label]="'theoryBankUi.import.template.format' | t"
+            [options]="templateFormatOptions()"
+            [value]="templateFormat()"
+            [disabled]="downloading() !== undefined"
+            (valueChange)="selectTemplateFormat($event)"
+          />
+          <generic-button
+            variant="secondary"
+            [attr.data-format]="templateFormat()"
+            [disabled]="downloading() !== undefined"
+            aria-describedby="import-template-excel"
+            (click)="downloadTemplate(templateFormat())"
+          >
+            {{
+              (downloading() !== undefined
+                ? 'theoryBankUi.import.template.downloading'
+                : 'theoryBankUi.import.template.download'
+              ) | t
+            }}
+          </generic-button>
         </div>
-        <p id="import-template-excel" class="hint">
-          {{ 'theoryBankUi.import.template.excel' | t }}
-        </p>
-        <p class="hint">{{ 'theoryBankUi.import.template.moodle' | t }}</p>
+        <!-- One closed help for both directions, so the first look is the template and the actions. -->
+        <generic-disclosure
+          class="import-help"
+          [title]="'theoryBankUi.import.help.title' | t"
+          [summary]="'theoryBankUi.import.help.summary' | t"
+          [open]="false"
+          flush
+        >
+          <div class="help-body">
+            <section class="help-section">
+              <h3 class="table-title">{{ 'theoryBankUi.import.help.files' | t }}</h3>
+              <p class="hint">{{ 'theoryBankUi.import.template.jsonOnly' | t }}</p>
+              <p id="import-template-excel" class="hint">
+                {{ 'theoryBankUi.import.template.excel' | t }}
+              </p>
+              <p class="hint">{{ 'theoryBankUi.import.template.moodle' | t }}</p>
+            </section>
+            @if (formatRows().length > 0) {
+              <section class="help-section format-help">
+                <h3 class="table-title">{{ 'theoryBankUi.import.formats.title' | t }}</h3>
+                <p class="hint">{{ 'theoryBankUi.import.formats.both' | t }}</p>
+                <generic-table
+                  rowKey="key"
+                  [caption]="'theoryBankUi.import.formats.title' | t"
+                  [columns]="formatColumns()"
+                  [rows]="formatRows()"
+                  [pageSize]="formatRows().length"
+                  [searchable]="false"
+                />
+              </section>
+            }
+            <section class="help-section">
+              <h3 class="table-title">{{ 'theoryBankUi.import.categoriesHelp.title' | t }}</h3>
+              <p class="hint">{{ 'theoryBankUi.import.categoriesHelp.sheet' | t }}</p>
+              <p class="hint">{{ 'theoryBankUi.import.categoriesHelp.json' | t }}</p>
+              <p class="hint">{{ 'theoryBankUi.import.categoriesHelp.moodle' | t }}</p>
+              <p class="hint">{{ 'theoryBankUi.import.categoriesHelp.created' | t }}</p>
+            </section>
+            <section class="help-section">
+              <h3 class="table-title">{{ 'theoryBankUi.import.help.exportCategories' | t }}</h3>
+              <p class="hint">{{ 'theoryBankUi.export.categoriesNote.all' | t }}</p>
+              <p class="hint">{{ 'theoryBankUi.export.categoriesNote.first' | t }}</p>
+            </section>
+          </div>
+        </generic-disclosure>
       </li>
 
       <li class="step">
@@ -83,6 +147,7 @@
               (valueChange)="selectExportFormat($event)"
               (keydown.escape)="closeExport($event)"
             />
+            <p class="hint">{{ exportCategoriesNote() | t }}</p>
             <generic-select
               [label]="'theoryBankUi.typeLabel' | t"
               [options]="exportTypeOptions()"
@@ -99,6 +164,29 @@
               (valueChange)="selectExportCategory($event)"
               (keydown.escape)="closeExport($event)"
             />
+            @if (exportCheck(); as check) {
+              <generic-callout
+                tone="warning"
+                [title]="'theoryBankUi.export.omitted.title' | t: { count: check.omitted.length }"
+              >
+                <p>
+                  {{
+                    (check.exportableCount > 0
+                      ? 'theoryBankUi.export.omitted.body'
+                      : 'theoryBankUi.export.omitted.none'
+                    ) | t: { count: check.exportableCount }
+                  }}
+                </p>
+                <ul class="omitted-list">
+                  @for (question of check.omitted; track question.itemId) {
+                    <li>
+                      <span class="omitted-statement">{{ question.statement }}</span>
+                      <span class="hint">{{ question.reason }}</span>
+                    </li>
+                  }
+                </ul>
+              </generic-callout>
+            }
             <div class="file-actions">
               <generic-button
                 variant="ghost"
@@ -110,14 +198,17 @@
               </generic-button>
               <generic-button
                 variant="primary"
-                [disabled]="exporting()"
+                [disabled]="exporting() || exportCheck()?.exportableCount === 0"
                 (click)="downloadBank()"
                 (keydown.escape)="closeExport($event)"
               >
-                {{
-                  (exporting() ? 'theoryBankUi.export.downloading' : 'theoryBankUi.export.download')
-                    | t
-                }}
+                @if (exporting()) {
+                  {{ 'theoryBankUi.export.downloading' | t }}
+                } @else if (exportCheck(); as check) {
+                  {{ 'theoryBankUi.export.downloadSome' | t: { count: check.exportableCount } }}
+                } @else {
+                  {{ 'theoryBankUi.export.download' | t }}
+                }
               </generic-button>
             </div>
           </section>
@@ -137,23 +228,25 @@
             >
               {{ 'theoryBankUi.import.file.remove' | t }}
             </generic-button>
-            <generic-button
-              variant="primary"
-              [disabled]="submitting() || exporting()"
-              (click)="submit()"
-            >
-              {{
-                (submitting()
-                  ? 'theoryBankUi.import.file.sending'
-                  : 'theoryBankUi.import.file.send'
-                ) | t
-              }}
-            </generic-button>
+            @if (!preview()) {
+              <generic-button
+                variant="primary"
+                [disabled]="submitting() || exporting()"
+                (click)="previewSelected()"
+              >
+                {{
+                  (submitting()
+                    ? 'theoryBankUi.import.preview.loading'
+                    : 'theoryBankUi.import.preview.retry'
+                  ) | t
+                }}
+              </generic-button>
+            }
           </div>
         }
       </li>
     </ol>
-  </generic-card>
+  </ng-template>
 
   <!-- The kit's alert announces export failures; do not repeat them in the polite live region. -->
   @if (exportFailureMessage(); as message) {
@@ -163,6 +256,9 @@
   }
 
   <div class="status" aria-live="polite">
+    @if (submitting() && !preview()) {
+      <p>{{ 'theoryBankUi.import.preview.loading' | t }}</p>
+    }
     @if (templateFailed()) {
       <generic-callout tone="danger" [title]="'theoryBankUi.import.template.failedTitle' | t">
         <p>{{ 'theoryBankUi.import.template.failed' | t }}</p>
@@ -190,6 +286,122 @@
       </generic-callout>
     }
   </div>
+
+  @if (preview(); as inspected) {
+    <section class="result" aria-labelledby="import-preview-title" [attr.aria-busy]="submitting()">
+      <h2 #previewHeading id="import-preview-title" class="step-title" tabindex="-1">
+        {{ 'theoryBankUi.import.preview.title' | t }}
+      </h2>
+      <p class="hint">{{ 'theoryBankUi.import.preview.body' | t }}</p>
+      <div class="preview-toolbar">
+        <generic-search-field
+          class="preview-search"
+          size="md"
+          [showLabel]="true"
+          [label]="'theoryBankUi.import.preview.searchLabel' | t"
+          [placeholder]="'theoryBankUi.import.preview.search' | t"
+          [clearLabel]="'theoryBankUi.import.preview.clearSearch' | t"
+          [value]="previewQuery()"
+          (valueChange)="previewQuery.set($event)"
+        />
+        <generic-checkbox
+          [label]="'theoryBankUi.import.preview.selectAll' | t"
+          [checked]="allValidSelected()"
+          [disabled]="submitting() || validRowKeys().length === 0"
+          (checkedChange)="selectAllValid($event)"
+        />
+        <!-- No aria-live: the table already announces the same count when the selection changes. -->
+        <p class="preview-count">
+          {{
+            'theoryBankUi.import.preview.selected'
+              | t: { count: selectedRows().length, total: inspected.rows.length }
+          }}
+        </p>
+        <form class="preview-range" (submit)="$event.preventDefault(); markRange()">
+          <generic-input
+            [label]="'theoryBankUi.import.preview.range.label' | t"
+            [placeholder]="'theoryBankUi.import.preview.range.placeholder' | t"
+            [value]="rangeText()"
+            [disabled]="submitting()"
+            [error]="rangeError() ? ('theoryBankUi.import.preview.range.' + rangeError() | t) : ''"
+            (valueChange)="typeRange($event)"
+          />
+          <generic-button
+            type="submit"
+            variant="secondary"
+            [disabled]="submitting() || !rangeText().trim()"
+          >
+            {{ 'theoryBankUi.import.preview.range.mark' | t }}
+          </generic-button>
+        </form>
+      </div>
+      @if (hasPreviewWarnings()) {
+        <generic-callout
+          class="preview-warnings"
+          tone="warning"
+          [title]="'theoryBankUi.import.preview.warnings.title' | t"
+        >
+          <p>{{ 'theoryBankUi.import.preview.warnings.body' | t }}</p>
+        </generic-callout>
+      }
+      <generic-table
+        rowKey="key"
+        selectable
+        [caption]="'theoryBankUi.import.preview.title' | t"
+        [columns]="previewColumns()"
+        [rows]="visiblePreviewRows()"
+        [searchable]="false"
+        [(pageSize)]="previewPageSize"
+        [pageSizeOptions]="pageSizeOptions"
+        [selectedRowKeys]="selectedRows()"
+        [selectionDisabled]="selectionDisabled"
+        [selectAllLabel]="'theoryBankUi.import.preview.selectPage' | t"
+        [selectRowLabel]="selectRowLabel"
+        [selectionAnnouncementLabel]="selectionAnnouncement"
+        [emptyMessage]="'theoryBankUi.import.preview.empty' | t"
+        (selectionChange)="selectRows($event)"
+      >
+        <ng-template genericTableCell="statement" let-row>
+          <p class="preview-statement">{{ row['statement'] }}</p>
+        </ng-template>
+        <ng-template genericTableCell="status" let-row>
+          <generic-badge
+            [tone]="
+              row['statusCode'] === 'VALID'
+                ? 'success'
+                : row['statusCode'] === 'DUPLICATE'
+                  ? 'neutral'
+                  : 'danger'
+            "
+            size="sm"
+          >
+            {{ row['status'] }}
+          </generic-badge>
+          @if (row['warnings']) {
+            <p class="row-reason">{{ row['warnings'] }}</p>
+          }
+          @if (row['errors']) {
+            <p class="row-reason">{{ row['errors'] }}</p>
+          }
+        </ng-template>
+      </generic-table>
+      <div class="result-actions preview-actions">
+        <generic-button variant="ghost" [disabled]="submitting()" (click)="clearSelection()">
+          {{ 'theoryBankUi.import.preview.cancel' | t }}
+        </generic-button>
+        <generic-button
+          variant="primary"
+          [disabled]="submitting() || exporting() || selectedRows().length === 0"
+          (click)="submit()"
+        >
+          {{
+            (submitting() ? 'theoryBankUi.import.file.sending' : 'theoryBankUi.import.file.send')
+              | t
+          }}
+        </generic-button>
+      </div>
+    </section>
+  }
 
   @if (result(); as done) {
     <section class="result" aria-labelledby="import-result-title">
@@ -230,7 +442,6 @@
           [rows]="duplicateRows()"
           [(pageSize)]="duplicatesPageSize"
           [pageSizeOptions]="pageSizeOptions"
-          allowCustomPageSize
           [actions]="duplicateActions()"
           [actionsHeader]="'theoryBankUi.import.result.actions' | t"
           (actionClick)="openExisting($event)"
@@ -247,7 +458,6 @@
           [rows]="errorRows()"
           [(pageSize)]="errorsPageSize"
           [pageSizeOptions]="pageSizeOptions"
-          allowCustomPageSize
         />
       }
 

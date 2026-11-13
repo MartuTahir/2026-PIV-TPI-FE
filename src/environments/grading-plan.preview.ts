@@ -13,4 +13,9 @@ export const environment = {
   customNotificationSoundsEnabled: true,
   // Local preview ONLY (`npm run dev:grading-plan`): environment.ts with the grading plan on.
   gradingPlanEnabled: true,
+  // Same as environment.ts, so the preview compiles against the same Environment shape.
+  chestCoinPrizesEnabled: true,
+  variantsEnabled: true,
+  courseJsonImportEnabled: true,
+  surveyCommentsEnabled: true,
 };
