@@ -1541,6 +1541,22 @@ describe('AdminAuditPageComponent', () => {
     );
   });
 
+  it('exportHistory_csv_usesTheSelectedLanguageForTheMissingAuthor', async () => {
+    await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+    exportResult = of({
+      entries: [{ ...entry, actorId: null, actorKind: 'SYSTEM', actorName: null }],
+      truncated: false,
+    });
+
+    fixture.componentInstance.exportHistory('csv');
+
+    expect(exportService.exportToCsv).toHaveBeenCalledWith(
+      [expect.objectContaining({ actor: 'Sin autor informado' })],
+      expect.any(String),
+      expect.any(Array),
+    );
+  });
+
   it('exportHistory_truncated_showsThePartialExportNotice', async () => {
     // GIVEN
     await createFixture({ value: { items: [entry], total: 5000, nextOffset: 20 } });

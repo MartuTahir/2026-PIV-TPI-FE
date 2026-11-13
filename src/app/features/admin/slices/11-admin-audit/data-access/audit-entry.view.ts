@@ -1,9 +1,5 @@
 import { formatDate } from '@angular/common';
 
-import en from '../../../../../../assets/i18n/en.json';
-import es from '../../../../../../assets/i18n/es.json';
-import pt from '../../../../../../assets/i18n/pt.json';
-
 import { formatInstant } from '../../../../../core/format';
 import { CsvColumn } from '../../../../../core/services/export.service';
 
@@ -211,9 +207,7 @@ export function toAuditExportRow(
   if (
     auditActorLabelKey(entry.actorId, entry.actorKind) === 'admin.backoffice.audit.actor.noAuthor'
   ) {
-    // This pure export mapper has no injected port: read the same dictionary key by export locale.
-    const labels = locale.startsWith('pt') ? pt : locale.startsWith('en') ? en : es;
-    actor = naming.noAuthor ?? labels.admin.backoffice.audit.actor.noAuthor;
+    actor = naming.noAuthor ?? MISSING_VALUE;
   }
   return {
     occurredAt: formatAuditTimestamp(entry.occurredAt, locale, timeZone),

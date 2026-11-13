@@ -32,25 +32,25 @@ const entry: AuditEntry = {
 beforeAll(() => registerLocaleData(localeEsAr, 'es-AR'));
 
 describe('toAuditExportRow', () => {
-  it.each([
-    ['es-AR', 'Sin autor informado'],
-    ['en', 'No author reported'],
-    ['pt-BR', 'Autor não informado'],
-  ])('noAuthor_%s_exportNamesTheMissingAuthor', (locale, label) => {
-    const row = toAuditExportRow(
-      {
-        ...entry,
-        actorId: null,
-        actorName: null,
-        actorKind: 'SYSTEM',
-        eventType: 'COURSE_COHORT_AI_TOGGLED',
-        entityKey: 'COH-1A2B3C4D',
-      },
-      locale,
-    );
-    expect(row.actor).toBe(label);
-    expect(row.resource).toBe('COH-1A2B3C4D');
-  });
+  it.each(['Sin autor informado', 'No author reported', 'Autor não informado'])(
+    'noAuthor_%s_usesTheProvidedLabelRegardlessOfTheTimestampLocale',
+    label => {
+      const row = toAuditExportRow(
+        {
+          ...entry,
+          actorId: null,
+          actorName: null,
+          actorKind: 'SYSTEM',
+          eventType: 'COURSE_COHORT_AI_TOGGLED',
+          entityKey: 'COH-1A2B3C4D',
+        },
+        'en-US',
+        { names: new Map(), unnamed: 'Unnamed', noAuthor: label },
+      );
+      expect(row.actor).toBe(label);
+      expect(row.resource).toBe('COH-1A2B3C4D');
+    },
+  );
   it('toAuditExportRow_fullEntry_mapsTheTableColumnsAndThePayload', () => {
     // GIVEN / WHEN
     const row = toAuditExportRow(entry, 'en-US');

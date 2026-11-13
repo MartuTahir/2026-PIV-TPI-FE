@@ -772,6 +772,7 @@ export class AdminAuditPageComponent {
     const naming = {
       names: this.personNames(),
       unnamed: this.i18n.t('admin.backoffice.audit.table.unnamedPerson'),
+      noAuthor: this.i18n.t('admin.backoffice.audit.actor.noAuthor'),
     };
     const { timeZone } = this.systemSettings.settings();
     const rows = result.entries.map(entry =>
