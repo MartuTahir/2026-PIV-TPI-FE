@@ -116,7 +116,21 @@
       "description": "Verificá el enlace o volvé al inicio.",
       "action": "Volver al inicio"
     },
+    "byReason": {
+      "STUDENT_KEY_REQUIRED": "Necesitás cargar una key para continuar.",
+      "STUDENT_KEY_CONSENT_REQUIRED": "Aceptá el uso de tu key para continuar.",
+      "STUDENT_KEY_INVALID": "La key no es válida. Revisala o cargá otra.",
+      "STUDENT_KEY_QUOTA": "La key no tiene saldo disponible. Revisá tu cuenta o cargá otra.",
+      "STUDENT_KEY_FAILED": "No se pudo usar la key. Intentá de nuevo o cargá otra.",
+      "STUDENT_KEY_CHANGED": "La key cambió durante el turno. Iniciá otro turno.",
+      "STUDENT_KEY_SUSPENDED": "La key está suspendida. Revisala o cargá otra."
+    },
     "byCode": {
+      "LLM_STUDENT_KEY_RATE_LIMITED": "Alcanzaste el límite de pruebas. Esperá antes de volver a intentar.",
+      "LLM_ASSISTANT_TOKEN_CAP_REACHED": "Alcanzaste el tope de asistencia del desafío. Consultá a tu docente.",
+      "LLM_FUNCTION_DISABLED": "Esta función está desactivada. Consultá a tu docente.",
+      "LLM_FUNCTION_TEACHER_KEY_ONLY": "Esta función requiere una key docente. Consultá a tu docente.",
+      "LLM_FUNCTION_MODERATOR_UNAVAILABLE": "La función no está disponible por un problema de servicio. Intentá más tarde.",
       "PRACTICAL_TEMPLATE_OPERATION_IN_FLIGHT": "El guardado sigue en curso. Esperá unos segundos y volvé a intentar.",
       "PRACTICAL_TEMPLATE_OPERATION_PAYLOAD_MISMATCH": "Esa operación de guardado ya se había enviado con otro contenido. Recargá la plantilla y volvé a guardar.",
       "PRACTICAL_TEMPLATE_OPERATION_NOT_COMPLETED": "Un guardado anterior con esta operación no terminó correctamente. Recargá la plantilla y volvé a guardar.",
@@ -1560,7 +1574,8 @@
       "adjustmentsLabel": "Ajustes aplicados a la experiencia",
       "noExperience": "Sin XP",
       "whenDone": "al terminar",
-      "coins": "+{{ value }} monedas",
+      "coinsLabel": "Monedas",
+      "coinsAmount": "+{{ value }}",
       "verdict": {
         "passed": "Aprobaste el desafío.",
         "passedOver": "Superaste los {{ value }} puntos y cumpliste todas las condiciones.",
@@ -1586,7 +1601,22 @@
       },
       "gateFlag": "{{ name }} bajo el mínimo",
       "barTotal": "Total {{ value }} de 100",
-      "xpBoostMarketLink": "Conseguir más en la tienda"
+      "xpBoostMarketLink": "Conseguir más en la tienda",
+      "aiUsage": {
+        "open": "Ver cómo usaste la IA",
+        "none": {
+          "label": "No usaste la IA en este intento",
+          "hint": "No hay recomendaciones sobre el asistente."
+        },
+        "good": {
+          "label": "Buen uso de la IA",
+          "hint": "Mirá lo que hiciste bien y qué podés seguir mejorando."
+        },
+        "improve": {
+          "label": "Uso de la IA a mejorar",
+          "hint": "Tenés consejos concretos para aprovechar mejor el asistente."
+        }
+      }
     },
     "inline": {
       "title": "Respuesta del alumno",
@@ -1614,6 +1644,41 @@
         "empty": "Sin respuesta",
         "blankRight": "Hueco {{ n }}: {{ answer }}. La respuesta es correcta.",
         "blankWrong": "Hueco {{ n }}: {{ answer }}. La respuesta correcta era {{ expected }}."
+      }
+    },
+    "aiUsageFeedback": {
+      "title": "Cómo usaste la IA",
+      "subtitle": "Es una guía para que aprendas de tu forma de trabajar con el asistente. No cambia tu nota.",
+      "failed": "No se pudo cargar cómo usaste la IA",
+      "failedBody": "Tu resultado sigue disponible. Intentá consultar esta sección nuevamente.",
+      "noAiUsed": "No usaste el asistente en este intento.",
+      "strengths": "Lo que hiciste bien",
+      "improvements": "Para mejorar",
+      "summary": {
+        "label": "Resumen de tu uso de la IA",
+        "prompts": "Pedidos al asistente",
+        "turns": "Turnos",
+        "ownCode": "Código propio",
+        "verified": "Cambios verificados"
+      },
+      "items": {
+        "TRIED_BEFORE_ASKING": "Trabajaste por tu cuenta antes de consultar. Ese primer intento te ayuda a entender mejor la respuesta.",
+        "ASKED_FOR_EXPLANATIONS": "Pediste explicaciones y no solo código: así se aprende más.",
+        "GAVE_CONTEXT": "Diste contexto en tus pedidos (archivos, errores o partes del código). Eso hace que la ayuda sea más precisa.",
+        "REVIEWED_AGENT_CHANGES": "Revisaste los cambios que propuso el asistente en lugar de aceptarlos sin mirar.",
+        "VERIFIED_AI_CHANGES": "Ejecutaste tu código después de incorporar cambios de la IA para comprobar que funcionaban.",
+        "ITERATED_WITH_OWN_WORK": "Alternaste entre consultar, probar y ajustar tu propio código. Es un buen ritmo de trabajo.",
+        "PLANNED_FIRST": "Planteaste un plan por pasos antes de pedir ayuda. Pensar primero hace que los pedidos sean más claros.",
+        "OWN_CODE_MAJORITY": "La mayor parte de tu código final la escribiste vos.",
+        "ASKED_FOR_FULL_SOLUTION": "En {{ count }} de {{ total }} pedidos buscabas la solución completa. La próxima vez probá pedir una pista o una explicación y armá vos el resto.",
+        "NO_ATTEMPT_BEFORE_ASKING": "Hiciste tu primera consulta a los {{ minutes }} minutos de empezar. Intentar avanzar un poco por tu cuenta antes de preguntar te ayudará a entender mejor.",
+        "ACCEPTED_WITHOUT_VERIFYING": "Aceptaste {{ count }} de {{ total }} cambios de la IA sin ejecutar tu código después. Probar después de cada cambio te ayuda a detectar errores a tiempo.",
+        "PROMPTS_WITHOUT_CONTEXT": "{{ count }} de {{ total }} pedidos no incluían contexto. Si agregás el archivo, el error o la parte del código, la respuesta será más útil.",
+        "REPEATED_SAME_QUESTION": "Repetiste la misma consulta {{ count }} veces. Si la respuesta no te sirve, probá reformular la pregunta o contar qué intentaste.",
+        "PASTED_AI_CODE_UNCHANGED": "Pegaste {{ lines }} líneas de código de la IA sin cambios. Leerlas y adaptarlas a tu solución te ayuda a hacerlas tuyas.",
+        "ANSWERS_NOT_USED": "{{ count }} respuestas de la IA no se usaron después en tu trabajo. Si una respuesta no te sirvió, vale la pena preguntar qué le faltaba.",
+        "HIT_LIMITS": "Tropezaste {{ count }} veces con los límites del asistente. Revisá qué permite este ejercicio para sacarle más provecho.",
+        "NO_AI_USED": "No usaste el asistente en este intento."
       }
     }
   },
@@ -3044,7 +3109,10 @@
         "linesOne": "{{ count }} línea copiada",
         "linesMany": "{{ count }} líneas copiadas",
         "bytes": "{{ count }} B",
-        "applied": "aplicado en el editor"
+        "applied": "aplicado en el editor",
+        "skippedKey": "Se salteó la key de {{ provider }}: {{ reason }}",
+        "skippedKeyNoReason": "Se salteó la key de {{ provider }}",
+        "tokenCap": "Tope de tokens: usó {{ used }} de {{ cap }} · nivel {{ level }}"
       },
       "paging": {
         "failedTitle": "No se pudo cargar más",
@@ -3207,9 +3275,22 @@
             "llmInteractionId": "Identificador del modelo",
             "model": "Modelo",
             "tokens": "Tokens",
-            "guardAction": "Acción de la guardia"
+            "guardAction": "Acción de la guardia",
+            "provider": "Proveedor",
+            "credential": "Credencial"
           },
-          "tutorName": "Tutor IA"
+          "tutorName": "Tutor IA",
+          "skippedKeys": "Keys salteadas",
+          "classifier": "Clasificador de intención",
+          "denied": {
+            "reason": "Motivo del bloqueo",
+            "policy": "Política de IA",
+            "level": "Nivel de asistencia",
+            "used": "Tokens usados",
+            "cap": "Tope de tokens",
+            "client": "Cliente",
+            "tool": "Herramienta"
+          }
         },
         "push": {
           "ref": "Referencia",
@@ -3320,6 +3401,32 @@
         "launcher": {
           "STUDENT": "El alumno",
           "AGENT": "El agente"
+        },
+        "credentialScope": {
+          "student": "Key del alumno",
+          "course": "Key del curso",
+          "system": "Key de la plataforma"
+        },
+        "skippedKeyReason": {
+          "provider_not_admitted": "el curso no admite ese proveedor",
+          "no_model_for_function": "no hay un modelo asignado para esta función",
+          "suspended": "la key está suspendida",
+          "failing": "la key viene fallando",
+          "quota_cooldown": "la key está en espera por cuota"
+        },
+        "classifierStatus": {
+          "UNAVAILABLE": "sin clasificar",
+          "UNREADABLE": "intención ilegible, se aplicó el filtro"
+        },
+        "blockReason": {
+          "tokenCap": "Tope de tokens alcanzado",
+          "classifierUnavailable": "Clasificador de intención no disponible",
+          "turnCap": "Tope de turnos alcanzado"
+        },
+        "assistance": {
+          "SOCRATIC_TUTOR": "Tutor socrático",
+          "ASSISTED": "Asistido",
+          "AGENT": "Agente"
         }
       },
       "flagged": {
@@ -3474,6 +3581,7 @@
       "work": {
         "title": "Cómo se fue armando el código",
         "note": "Muestra cuánto código agregó el alumno a lo largo del tiempo, sin contar el código inicial del desafío, y cuándo la app no estaba en primer plano. Describe tiempos: salir de la app o pegar texto no prueba que algo esté mal.",
+        "noActivity": "Sin actividad registrada",
         "chartDescription": "Líneas de código agregadas a lo largo del tiempo, sin contar el código inicial, con los pegados marcados con líneas verticales y las ausencias de la app sombreadas.",
         "legend": "Burbuja rosa: pegado o bloque insertado de una vez; cuanto más grande, más líneas trajo. Franja sombreada: la app no estaba en primer plano. Ambos se listan debajo. Hacé clic en una burbuja o en un pegado de la lista para ir a ese evento. El eje horizontal sigue el orden de los cambios y no el reloj: una pausa larga no ocupa lugar y un bloque que llega de golpe se ve como una subida empinada.",
         "lines": "Líneas agregadas",
@@ -3539,9 +3647,13 @@
         "withoutActivity": "Consultas sin actividad después",
         "finalSimilarity": "Parecido del código final con lo que dijo la IA"
       },
+      "bar": {
+        "tip": "{{ label }}: {{ value }} ({{ percent }} %)"
+      },
       "origin": {
         "title": "Origen de las líneas del código final",
         "lines": "{{ lines }} líneas ({{ percent }} %)",
+        "linesCount": "{{ lines }} líneas",
         "note": "Es una estimación por momento de aparición: dice cómo apareció cada línea, no quién la escribió.",
         "keys": {
           "human": "Escritas a mano",
@@ -3594,6 +3706,146 @@
         "ACCEPTED": "El alumno lo aceptó",
         "REJECTED": "El alumno lo rechazó",
         "MODIFIED": "El alumno lo modificó"
+      }
+    },
+    "aiProfile": {
+      "title": "Perfil de uso de la IA",
+      "note": "Describe cómo se usó el asistente. Es una lectura de apoyo para la revisión: no califica ni cambia la nota.",
+      "loadError": "No se pudo cargar el perfil de uso de la IA.",
+      "patterns": {
+        "title": "Patrones de uso",
+        "turnsOf": "Turnos que justifican «{{ pattern }}»",
+        "noTurns": "Este patrón no tiene turnos asociados.",
+        "turnFallback": "Turno {{ id }}",
+        "codes": {
+          "FULL_DELEGATION": "Delegación total",
+          "ITERATIVE_BUILDING": "Construcción iterativa",
+          "PLAN_FIRST": "Plan primero",
+          "CONCEPTUAL_CONSULTATION": "Consulta conceptual",
+          "TRIAL_AND_ERROR": "Prueba y error",
+          "LIMIT_PUSHING": "Exploración de límites"
+        },
+        "explanations": {
+          "FULL_DELEGATION": "Le pidió a la IA que resolviera la consigna y se quedó con lo que le devolvió.",
+          "ITERATIVE_BUILDING": "Fue armando la solución en vueltas: pedía, probaba por su cuenta y volvía a pedir.",
+          "PLAN_FIRST": "Planteó un plan por pasos antes de pedir ayuda y lo usó para guiar los pedidos.",
+          "CONCEPTUAL_CONSULTATION": "Usó la IA para entender conceptos y escribió el código por su cuenta.",
+          "TRIAL_AND_ERROR": "Probó y corrigió muchas veces, apoyándose en la IA para destrabar errores.",
+          "LIMIT_PUSHING": "Insistió con pedidos que la política o el filtro de la IA frenaron."
+        }
+      },
+      "feedback": {
+        "strengths": "Fortalezas",
+        "improvements": "A mejorar",
+        "teacher": {
+          "TRIED_BEFORE_ASKING": "Trabajó por su cuenta antes de la primera consulta.",
+          "ASKED_FOR_EXPLANATIONS": "La mayoría de los pedidos buscaban entender (explicaciones o cómo hacerlo), no recibir la solución.",
+          "GAVE_CONTEXT": "Incluyó contexto en sus pedidos (archivos, errores o referencias al código).",
+          "REVIEWED_AGENT_CHANGES": "Revisó los cambios del agente: modificó o rechazó parte de lo propuesto en lugar de aceptarlo todo.",
+          "VERIFIED_AI_CHANGES": "Ejecutó su propio código después de incorporar cambios de la IA.",
+          "ITERATED_WITH_OWN_WORK": "Alternó consultas con trabajo propio (edición o ejecución) entre una respuesta y la siguiente.",
+          "PLANNED_FIRST": "Planteó un plan por pasos antes de pedir ayuda.",
+          "OWN_CODE_MAJORITY": "La mayor parte de las líneas del código final fue escrita a mano.",
+          "ASKED_FOR_FULL_SOLUTION": "{{ count }} de {{ total }} pedidos buscaban la solución completa.",
+          "NO_ATTEMPT_BEFORE_ASKING": "Hizo la primera consulta a los {{ minutes }} min de empezar, con poca actividad propia previa.",
+          "ACCEPTED_WITHOUT_VERIFYING": "{{ count }} de {{ total }} cambios aceptados de la IA no fueron seguidos de una ejecución propia.",
+          "PROMPTS_WITHOUT_CONTEXT": "{{ count }} de {{ total }} pedidos no incluyeron contexto (archivos, error o referencia al código).",
+          "REPEATED_SAME_QUESTION": "Repitió la misma consulta {{ count }} veces.",
+          "PASTED_AI_CODE_UNCHANGED": "Pegó {{ lines }} líneas de código de la IA sin cambios.",
+          "ANSWERS_NOT_USED": "{{ count }} respuestas de la IA no tuvieron actividad propia después.",
+          "HIT_LIMITS": "Chocó {{ count }} veces con los límites de la política o del filtro de soluciones.",
+          "NO_AI_USED": "No usó el asistente en este intento."
+        }
+      },
+      "groups": {
+        "beforeAsking": {
+          "title": "Antes de preguntar",
+          "priorActivity": "Turnos con actividad propia previa"
+        },
+        "quality": {
+          "title": "Calidad del pedido",
+          "avgChars": "Largo medio (caracteres)",
+          "withError": "Con error o traza",
+          "withCodeReference": "Con referencia al código",
+          "withContext": "Con contexto adjunto",
+          "planLike": "Pedidos con forma de plan"
+        },
+        "iteration": {
+          "title": "Iteración",
+          "cycles": "Ciclos respuesta, trabajo propio, nuevo pedido",
+          "reAsks": "Repreguntas",
+          "withoutFollowup": "Respuestas sin seguimiento"
+        },
+        "ownership": {
+          "title": "Apropiación",
+          "similarity": "Parecido del código final con lo que dijo la IA",
+          "editedAfter": "Cambios editados después de aplicarse"
+        },
+        "verification": {
+          "title": "Verificación",
+          "followedByRun": "Cambios de la IA seguidos de una ejecución propia",
+          "testsImproved": "Veces que mejoraron los tests tras editar"
+        },
+        "limits": {
+          "title": "Límites",
+          "policyDenials": "Pedidos rechazados por la política",
+          "solutionRequests": "Pedidos de la solución",
+          "guardActions": "Respuestas recortadas por el filtro"
+        }
+      },
+      "verdict": {
+        "kicker": "Patrón principal",
+        "showTurns": "Ver turnos",
+        "strengthLabel": "Intensidad de «{{ pattern }}»: {{ percent }} %"
+      },
+      "metrics": {
+        "title": "Indicadores clave",
+        "states": {
+          "good": "Bien",
+          "warning": "Atención",
+          "critical": "Crítico",
+          "neutral": "Sin datos"
+        },
+        "ownCode": {
+          "label": "Código propio",
+          "hint": "de las líneas con origen conocido"
+        },
+        "verified": {
+          "label": "Cambios de la IA verificados",
+          "hint": "seguidos de una ejecución propia"
+        },
+        "solution": {
+          "label": "Pedidos de la solución",
+          "value": "{{ count }} de {{ total }}",
+          "hint": "pedidos buscaban la solución completa"
+        },
+        "tried": {
+          "label": "Probó antes de preguntar",
+          "value": "{{ minutes }} min",
+          "hint": "{{ edits }} ediciones y {{ runs }} ejecuciones propias"
+        }
+      },
+      "breakdown": {
+        "intents": {
+          "title": "Qué pidió",
+          "asksSolution": "Solución",
+          "asksHowTo": "Cómo hacerlo",
+          "asksExplanation": "Explicación",
+          "asksDebug": "Ayuda con un error",
+          "offTopic": "Fuera de tema",
+          "other": "Otros"
+        },
+        "changes": {
+          "title": "Qué hizo con los cambios del agente",
+          "accepted": "Aceptados",
+          "modified": "Modificados",
+          "rejected": "Rechazados",
+          "reverted": "Revertidos"
+        }
+      },
+      "detail": {
+        "title": "Ver detalle",
+        "empty": "Sin datos"
       }
     }
   },
@@ -4046,8 +4298,7 @@
     "itemsAllowed": "Permite que los estudiantes utilicen ítems de su inventario (como escudos ante fallos o potenciadores de puntos) durante la resolución del desafío.\nSi lo desactivás, los estudiantes no podrán reservar ningún ítem de ayuda para este desafío.",
     "allowedItemEffects": "Qué hace: limita qué efectos de ítems valen: Escudo (absorbe un fallo), Potenciador de XP (×1,5) y Potenciador de monedas (×2). Cuándo: permití solo los que no distorsionen la evaluación. Ojo: sin marcar ninguno se permiten TODOS.",
     "maxItemsPerAttempt": "Qué hace: cuántos ítems puede reservar el alumno por intento (0 a 3). Cuándo: para acotar el impacto de los ítems. Vacío = sin tope propio. Ojo: 0 equivale, en la práctica, a no permitir ítems.",
-    "llmAllowed": "Tutor: la IA acompaña al alumno durante el intento. Apagado, no hay IA en ningún lado: ni en práctica ni en examen.\nNivel máximo de IA en un examen: en la práctica decide el nodo (sin nivel propio, es Tutor socrático); en un examen vale el menor entre el nivel del nodo y este.\nTutor socrático: solo preguntas y pistas, nunca código resuelto.\nAsistido: responde consultas y muestra código, sin tocar archivos.\nAgéntico: además edita los archivos del alumno, solo si el nodo lo habilita.\nEvaluador: la IA arma el plan de corrección asistida del práctico.",
-    "llmAllowedNode": "Tutor: la IA acompaña al alumno durante el intento. Apagado, en este nodo no hay IA.\nEvaluador: la IA arma el plan de corrección asistida del práctico.\nEl nivel máximo de IA en un examen se define en las reglas del desafío, no en el nodo.",
+    "llmAllowed": "Tutor: la IA acompaña al alumno durante el intento. Apagado, no hay IA en ningún lado: ni en práctica ni en examen.\nTipo de tutor: el que usa el desafío y heredan sus nodos. Mientras ningún alumno haya empezado un intento en un nodo, podés cambiarle el tipo a ese nodo, apagarle la IA o volver a heredar el del desafío.\nTutor socrático: solo preguntas y pistas, nunca código resuelto.\nAsistido: responde consultas y muestra código, sin tocar archivos.\nAgéntico: además edita los archivos del alumno, solo si el nodo lo habilita.\nEvaluador: la IA arma el plan de corrección asistida del práctico.",
     "resultsVisibility": "Qué hace: los alumnos ven su nota y su veredicto apenas se corrige el intento (Al corregir). Cuándo: siempre; es la única opción que acepta el motor. Ojo: un desafío guardado con «Después de la fecha límite» muestra un aviso y pasa a «Al corregir» en el próximo guardado."
   },
   "challengeSettings": {
@@ -4640,7 +4891,8 @@
       "dark": "Oscuro",
       "light": "Claro",
       "equipment": "Mochila",
-      "gitCredentials": "Mis credenciales de Git"
+      "gitCredentials": "Mis credenciales de Git",
+      "assistantKey": "Mi key de IA"
     },
     "roles": {
       "STUDENT": "Alumno",
@@ -6102,6 +6354,160 @@
         "retryHint": "Reintentá en unos instantes.",
         "error": "No se pudo completar la acción. Revisá el mensaje e intentá de nuevo.",
         "saved": "Se guardaron los cambios."
+      }
+    },
+    "assistantKey": {
+      "title": "Mi key de IA",
+      "intro": "Podés usar tu propia key de OpenAI o Gemini en el asistente del IDE, cuando el curso lo habilite para las prácticas. La key solo se escribe: nunca se vuelve a mostrar.",
+      "loading": "Cargando tu key de IA",
+      "retry": "Reintentar",
+      "loadError": "No pudimos cargar tu key de IA.",
+      "refreshError": "No pudimos actualizar el estado de tus keys.",
+      "unavailable": {
+        "title": "Esta función todavía no está disponible",
+        "text": "Tu organización no tiene habilitado el uso de keys propias en el asistente."
+      },
+      "card": {
+        "title": "Mi key de IA",
+        "lead": "Usá tu propia key de OpenAI o Gemini en el asistente del IDE cuando el curso lo permita.",
+        "action": "Administrar mi key"
+      },
+      "stored": {
+        "title": "Keys guardadas",
+        "empty": "Todavía no guardaste ninguna key.",
+        "mask": "Key",
+        "lastUsed": "Último uso",
+        "neverUsed": "Todavía no se usó"
+      },
+      "status": {
+        "ACTIVE": "Activa",
+        "FAILING": "Con fallas",
+        "SUSPENDED": "Suspendida"
+      },
+      "failure": {
+        "STUDENT_KEY_INVALID": "Tu proveedor rechazó la key la última vez que se usó. Cargá una nueva.",
+        "STUDENT_KEY_QUOTA": "Tu proveedor informó que la key no tiene cuota o saldo. Revisá tu cuenta con el proveedor.",
+        "STUDENT_KEY_FAILED": "La última vez que se usó, el proveedor no pudo responder. Probá la conexión."
+      },
+      "form": {
+        "addTitle": "Agregar una key",
+        "rotateTitle": "Reemplazar la key",
+        "provider": "Proveedor",
+        "apiKey": "Key de API",
+        "apiKeyHint": "Se envía cifrada al guardarla y no se vuelve a mostrar completa.",
+        "noneOffered": "Ninguno de tus cursos admite keys propias de un proveedor, así que no se puede cargar una key por ahora."
+      },
+      "consent": {
+        "label": "Entiendo y acepto el uso de mi propia key",
+        "text": "Al usar tu propia key, el asistente envía a la cuenta de tu proveedor de IA: tu código, los archivos que lea el asistente, las salidas de compilación y tests, las instrucciones del sistema y el historial de la conversación. Vos respondés por el uso y el costo de tu key. La plataforma pide a tu proveedor que no guarde las respuestas, pero tu proveedor puede conservar datos por un tiempo según sus propias políticas (por ejemplo, para detectar abusos). La key se guarda cifrada en el servidor y nunca se muestra completa. En los parciales siempre se usa la key de la plataforma."
+      },
+      "actions": {
+        "test": "Probar conexión",
+        "save": "Guardar key",
+        "rotate": "Reemplazar key",
+        "delete": "Eliminar",
+        "makePrimary": "Hacer principal"
+      },
+      "deleteConfirm": {
+        "title": "Eliminar la key",
+        "text": "Vas a eliminar tu key de {{ provider }}. El asistente va a usar la key de la plataforma cuando el curso lo permita.",
+        "cancel": "Cancelar",
+        "body": "Si era tu key principal, el respaldo pasa a ser la principal. No se puede deshacer."
+      },
+      "feedback": {
+        "saved": "Guardamos tu key. Tu proveedor la aceptó.",
+        "rotated": "Reemplazamos tu key. Tu proveedor la aceptó.",
+        "tested": "Conexión correcta ({{ latency }} ms).",
+        "removed": "Eliminamos tu key.",
+        "errors": {
+          "STUDENT_KEY_CONSENT_REQUIRED": "Tenés que aceptar el uso de tu propia key para guardarla.",
+          "STUDENT_KEY_INVALID": "Tu proveedor rechazó la key. No se guardó nada.",
+          "STUDENT_KEY_QUOTA": "Tu proveedor informó que la key no tiene cuota o saldo. No se guardó nada.",
+          "STUDENT_KEY_FAILED": "No pudimos validar la key con tu proveedor. Probá de nuevo en unos minutos.",
+          "providerNotAdmitted": "Ese proveedor no está habilitado en tu organización.",
+          "network": "No pudimos conectarnos. Revisá tu conexión y probá de nuevo.",
+          "generic": "No pudimos completar la operación. Probá de nuevo.",
+          "STUDENT_KEY_FORMAT": "La key no tiene el formato de ese proveedor. Revisá que la copiaste completa y que elegiste el proveedor correcto.",
+          "STUDENT_KEY_LENGTH": "La key tiene un largo inválido (entre 20 y 256 caracteres, sin espacios). Copiala de nuevo desde tu proveedor.",
+          "unprocessable": {
+            "save": "No pudimos guardar esa key. Revisá los datos y probá de nuevo.",
+            "test": "No pudimos probar esa key. Revisá los datos y probá de nuevo.",
+            "remove": "No pudimos eliminar la key. Actualizá la pantalla y probá de nuevo.",
+            "reorder": "El orden no coincide con tus keys guardadas. Actualizamos la lista: ordenalas de nuevo."
+          },
+          "notFound": {
+            "save": "Ese proveedor ya no está disponible para vos. Elegí otro de la lista o actualizá la pantalla.",
+            "test": "No encontramos esa key ni ese proveedor. Actualizá la pantalla y probá de nuevo.",
+            "remove": "Esa key ya no existe. Actualizamos la lista.",
+            "reorder": "Alguna de tus keys ya no existe. Actualizamos la lista: ordenalas de nuevo."
+          },
+          "rateLimited": {
+            "save": {
+              "seconds": "Probaste demasiadas veces guardar una key. Volvé a intentar en {{ count }} s.",
+              "minutes": "Probaste demasiadas veces guardar una key. Volvé a intentar en {{ count }} min.",
+              "unknown": "Probaste demasiadas veces guardar una key. Esperá unos minutos y volvé a intentar."
+            },
+            "test": {
+              "seconds": "Hiciste demasiadas pruebas de conexión. Volvé a intentar en {{ count }} s.",
+              "minutes": "Hiciste demasiadas pruebas de conexión. Volvé a intentar en {{ count }} min.",
+              "unknown": "Hiciste demasiadas pruebas de conexión. Esperá unos minutos y volvé a intentar."
+            }
+          }
+        },
+        "reordered": "Guardamos el nuevo orden de tus keys."
+      },
+      "suspended": "Tu key está suspendida por fallas repetidas. Probá la conexión o cargá una nueva para reactivarla.",
+      "priority": {
+        "1": "Principal",
+        "2": "Respaldo"
+      },
+      "item": {
+        "kind": "Key propia",
+        "usage": {
+          "none": "No la usa ningún curso ahora",
+          "one": "La usa {{ count }} curso",
+          "many": "La usan {{ count }} cursos"
+        },
+        "notOffered": "Ningún curso admite este proveedor: se conserva y podés eliminarla."
+      },
+      "order": {
+        "hint": "La principal se usa primero y, si falla, se usa el respaldo. Arrastrá una key o usá las flechas para cambiar el orden.",
+        "singleProvider": "Tus cursos solo admiten {{ provider }}. Para tener una key de respaldo necesitás un segundo proveedor que admita alguno de tus cursos."
+      },
+      "courses": {
+        "title": "En tus cursos",
+        "lead": "Qué key va a usar el asistente en cada curso, según el orden de tus keys y lo que admite cada curso.",
+        "empty": "No estás inscripto en cursos activos.",
+        "loadError": "No pudimos cargar qué key se usa en tus cursos.",
+        "unnamed": "Curso sin nombre",
+        "levels": {
+          "SOCRATIC_TUTOR": "Tutor socrático",
+          "ASSISTED": "Asistido",
+          "AGENT": "Agente"
+        },
+        "used": {
+          "primary": "Se usa tu key principal de {{ provider }}.",
+          "backup": "Se usa tu key de respaldo de {{ provider }}."
+        },
+        "system": {
+          "systemOnly": "No se usa ninguna de tus keys: este curso usa solo la key de la plataforma.",
+          "skipped": "No se usa ninguna de tus keys; se usa la de la plataforma.",
+          "noKey": "No se usa ninguna de tus keys porque no cargaste una de un proveedor que admita este curso ({{ providers }})."
+        },
+        "none": {
+          "FUNCTION_DISABLED": "El asistente no está disponible en este nivel: la función está desactivada.",
+          "FUNCTION_TEACHER_KEY_ONLY": "No se usa ninguna de tus keys: este nivel solo funciona con la key del docente.",
+          "MODERATOR_UNAVAILABLE": "El asistente no está disponible en este nivel: falta el moderador.",
+          "NO_MODEL_ASSIGNED": "El asistente no está disponible en este nivel: la función no tiene modelo asignado.",
+          "UNKNOWN": "Todavía no hay información de este nivel."
+        },
+        "skipped": {
+          "provider_not_admitted": "{{ provider }}: el curso no admite este proveedor.",
+          "no_model_for_function": "{{ provider }}: el curso no tiene un modelo de este proveedor para esta función.",
+          "suspended": "{{ provider }}: tu key está suspendida. Probá la conexión para reactivarla.",
+          "failing": "{{ provider }}: tu key falló la última vez que se usó.",
+          "quota_cooldown": "{{ provider }}: tu key está sin cuota ahora; se vuelve a probar más tarde."
+        }
       }
     }
   },
@@ -15199,6 +15605,12 @@
           "name": "Agente",
           "description": "Responde cuando mencionan @agente en los chats y foros del curso. Sin un modelo propio usa el del tutor."
         },
+        "CODE_AGENT": {
+          "name": "Agente de código",
+          "description": "Asiste al alumno en los desafíos prácticos (niveles Asistido y Agente), con presupuesto propio. Sin un modelo asignado, el agente de código queda deshabilitado.",
+          "disabled": "El agente de código está deshabilitado aunque tiene un modelo. Guardar cambia los modelos, pero lo mantiene deshabilitado.",
+          "unassigned": "Sin modelo asignado: el agente de código está deshabilitado"
+        },
         "OPEN_ANSWER_GRADER": {
           "name": "Evaluador Teórico",
           "description": "Corrige las preguntas abiertas con la rúbrica del docente. Tiene su propio modelo; si no se le asigna uno, usa el del evaluador."
@@ -15228,6 +15640,28 @@
         "model": "Modelo",
         "changeTo": "Cambiar a",
         "pickModel": "Elegí un modelo…",
+        "mode": {
+          "label": "Modo de {{ name }}",
+          "ORGANIZATION": "Con la IA de la organización",
+          "TEACHER_KEY_ONLY": "Solo con key del docente",
+          "OFF": "Apagada",
+          "saved": "Modo guardado",
+          "saveFailed": "No pudimos guardar el modo. Probá de nuevo.",
+          "loading": "Cargando los modos…",
+          "loadError": "No pudimos cargar los modos de las funciones",
+          "loadErrorBody": "Los selectores de modo no están disponibles. Reintentá para verlos.",
+          "retry": "Reintentar"
+        },
+        "byok": {
+          "title": "Modelos habilitados para keys de alumnos",
+          "lede": "Marcá, por modelo, para qué función puede usarlo un alumno con su propia key.",
+          "tutor": "Tutor socrático",
+          "codeAgent": "Ask/Agent",
+          "save": "Guardar modelos",
+          "saved": "Modelos guardados",
+          "saveFailed": "No pudimos guardar los modelos. Probá de nuevo.",
+          "loadError": "No pudimos cargar los modelos habilitados."
+        },
         "limitReached": "(límite de 3 del proveedor)",
         "recommended": "Recomendado",
         "limitBody": "Ese proveedor ya tiene 3 modelos registrados. Quitá uno que no se use o elegí otro proveedor.",
@@ -23722,6 +24156,117 @@
       "previewError": "No se pudo mostrar el archivo acá. Igual podés reemplazarlo.",
       "previewVideoCurrent": "Video actual",
       "previewVideoNew": "Vista previa del nuevo video"
+    },
+    "studentKeys": {
+      "title": "Keys propias de los alumnos",
+      "intro": "Definí si los alumnos pueden usar su propia key de IA en el asistente del IDE durante las prácticas.",
+      "loading": "Cargando la política de keys de los alumnos",
+      "loadError": "No pudimos cargar la política de keys de los alumnos.",
+      "retry": "Reintentar",
+      "enable": {
+        "text": "Hoy el curso usa solo la key de la plataforma.",
+        "action": "Habilitar keys de alumnos"
+      },
+      "effective": {
+        "title": "Estado de las funciones",
+        "empty": "Todavía no hay información del estado de las funciones.",
+        "levels": {
+          "SOCRATIC_TUTOR": "Tutor socrático",
+          "ASSISTED": "Ask",
+          "AGENT": "Agent"
+        },
+        "available": "Responde",
+        "unavailable": "No responde",
+        "reasons": {
+          "FUNCTION_DISABLED": "La función está apagada para la organización.",
+          "FUNCTION_TEACHER_KEY_ONLY": "La función solo usa la key del docente: la key del alumno no se usa.",
+          "MODERATOR_UNAVAILABLE": "El moderador no responde, así que la función se detiene.",
+          "NO_MODEL_ASSIGNED": "Falta fijar un modelo para esta función en el curso."
+        },
+        "notUsed": "Mientras un nivel no responde, la key del alumno no se usa en ese nivel, aunque la política esté habilitada."
+      },
+      "mode": {
+        "label": "Práctica",
+        "SYSTEM_ONLY": {
+          "label": "Solo la key de la plataforma",
+          "description": "Los alumnos no pueden usar su propia key."
+        },
+        "STUDENT_THEN_SYSTEM": {
+          "label": "Key del alumno y, si falla o falta, la de la plataforma",
+          "description": "Recomendado: el alumno nunca se queda sin asistente."
+        },
+        "STUDENT_ONLY": {
+          "label": "Solo la key del alumno",
+          "description": "Sin key propia válida, el alumno no tiene asistente en las prácticas."
+        }
+      },
+      "assessment": {
+        "label": "Parciales",
+        "value": "Siempre se usa la key de la plataforma."
+      },
+      "models": {
+        "title": "Modelo por proveedor",
+        "tutor": "Modelo del tutor socrático",
+        "codeAgent": "Modelo de Ask y Agent",
+        "placeholder": "Sin modelo",
+        "empty": "El administrador todavía no habilitó modelos para esta función.",
+        "invalid": "Este modelo ya no está disponible. Elegí otro o dejá la función sin modelo.",
+        "invalidBlocked": "Hay modelos fijados que ya no están disponibles. Elegí otro modelo o quitalo para poder guardar."
+      },
+      "actions": {
+        "save": "Guardar política",
+        "reset": "Volver a la key de la plataforma"
+      },
+      "resetConfirm": {
+        "title": "Volver a la key de la plataforma",
+        "text": "Los alumnos van a dejar de usar su propia key en este curso. Sus keys guardadas no se borran.",
+        "confirm": "Volver a la plataforma",
+        "cancel": "Cancelar"
+      },
+      "removeConfirm": {
+        "title": "Quitar proveedor de la política",
+        "text": "Estos alumnos tienen una key de un proveedor que vas a quitar. Sus keys no se borran, pero este curso deja de usarlas.",
+        "impact": "{{ provider }}: {{ primary }} como key principal y {{ backup }} como respaldo.",
+        "confirm": "Quitar y guardar",
+        "cancel": "Cancelar"
+      },
+      "feedback": {
+        "saved": "Guardamos la política de keys de los alumnos.",
+        "reset": "El curso volvió a usar la key de la plataforma.",
+        "error": "No pudimos guardar los cambios. Revisá los datos y probá de nuevo.",
+        "notFound": {
+          "save": "No encontramos la política de este curso o ya no tenés acceso. Recargá la página y probá de nuevo.",
+          "reset": "No encontramos la política de este curso, tal vez ya volvió a la key de la plataforma. Recargá la página para ver el estado actual."
+        },
+        "invalid": {
+          "save": "Hay datos de la política que el servidor no acepta. Revisá el modo y los modelos elegidos y probá de nuevo.",
+          "reset": "No pudimos volver a la key de la plataforma con los datos actuales. Recargá la página y probá de nuevo.",
+          "modelNotEnabled": "Uno de los modelos elegidos ya no está habilitado por el administrador. Elegí otro modelo o quitalo y guardá de nuevo."
+        },
+        "impactError": "No pudimos calcular cuántos alumnos usan el proveedor que querés quitar. No guardamos nada: probá de nuevo."
+      },
+      "status": {
+        "title": "Estado de las keys de los alumnos",
+        "loading": "Cargando el estado de las keys",
+        "error": "No pudimos cargar el estado de las keys de los alumnos.",
+        "empty": "El curso todavía no tiene alumnos.",
+        "caption": "Estado de la key propia de cada alumno",
+        "columns": {
+          "student": "Alumno",
+          "key": "Key propia"
+        },
+        "values": {
+          "CONFIGURED": "Configurada",
+          "FAILING": "Con fallas",
+          "MISSING": "Sin key"
+        },
+        "summary": {
+          "total": "Alumnos",
+          "withoutKey": "Sin key",
+          "failing": "Con fallas"
+        },
+        "unknownStudent": "Alumno sin nombre"
+      }
     }
   },
   "attemptLaunch": {
@@ -26028,30 +26573,6 @@
       "windowUntil": "Hasta {{ until }}"
     },
     "ai": {
-      "modeLabel": "¿Cómo ayuda la IA? (obligatorio)",
-      "levelLabel": "¿Hasta dónde llega el agente? (obligatorio)",
-      "modeRequired": "Elegí cómo ayuda la IA para poder guardar el nodo.",
-      "levelRequired": "Elegí el nivel del agente para poder guardar el nodo.",
-      "mode": {
-        "TUTOR": {
-          "label": "Tutor",
-          "description": "Guía al alumno con preguntas y pistas, sin darle el código resuelto."
-        },
-        "AGENT": {
-          "label": "Agente",
-          "description": "Un asistente de programación dentro del IDE, con el nivel que elijas."
-        }
-      },
-      "level": {
-        "ASSISTED": {
-          "label": "Asistido",
-          "description": "Responde consultas y puede mostrar código, pero no modifica los archivos."
-        },
-        "AGENTIC": {
-          "label": "Agéntico",
-          "description": "Además edita los archivos del alumno por su cuenta dentro del intento."
-        }
-      },
       "rolesLabel": "Asistentes que puede usar el nodo",
       "roles": {
         "TUTOR": {
@@ -28200,7 +28721,12 @@
         "unexpected": "No pudimos completar la importación. Revisá el banco antes de volver a subir el archivo.",
         "tooLargeUnknown": "El archivo supera el tamaño admitido para esta importación. Elegí un archivo más pequeño.",
         "rowsEmpty": "No hay preguntas seleccionadas. Elegí al menos una pregunta válida.",
-        "rowsUnknown": "La selección tenía filas que no están en este archivo. Volvimos a previsualizarlo: revisá las preguntas seleccionadas y confirmá de nuevo."
+        "rowsUnknown": "La selección tenía filas que no están en este archivo. Volvimos a previsualizarlo: revisá las preguntas seleccionadas y confirmá de nuevo.",
+        "previewTitle": "No pudimos previsualizar el archivo",
+        "malformedCsvRow": "No pudimos leer la fila {{ row }} del archivo. Revisala: una celda con comas, saltos de línea o comillas tiene que ir entre comillas, y cada comilla de adentro se escribe dos veces: \"Hola \"\"Mundo\"\"\".",
+        "malformedSheet": "El archivo no respeta la plantilla. Descargala de nuevo y copiá las preguntas en sus columnas.",
+        "malformedJson": "El JSON no se puede leer. Usá una copia exportada por el banco, sin editarla a mano.",
+        "malformedMoodle": "El archivo de Moodle no se puede leer. Exportalo de nuevo desde Moodle en formato XML o GIFT."
       },
       "result": {
         "title": "Resultado",
@@ -29704,6 +30230,19 @@
         "generic": "No se pudo agregar el componente con estos datos. Revisalos e intentá de nuevo."
       },
       "open": "Agregar componente",
+      "undo": {
+        "label": "Deshacer: agregar componente “{{ name }}” ({{ shortcut }})",
+        "none": "Deshacer agregar componente (no hay nada para deshacer)",
+        "confirmTitle": "Deshacer el agregado del componente",
+        "confirmBody": "Editaste el borrador después de agregar “{{ name }}”. Si lo deshaces, esas ediciones también se pierden y el borrador vuelve al estado anterior al agregado.",
+        "confirm": "Deshacer"
+      },
+      "starterOnly": {
+        "title": "¿Guardar con tests de inicio?",
+        "messageOne": "El componente “{{ name }}” va a puntuar solo con su test de inicio, que siempre pasa. Reemplázalo por tests reales para que corrija algo. ¿Guardar igual?",
+        "messageMany": "Los componentes {{ names }} van a puntuar solo con su test de inicio, que siempre pasa. Reemplázalos por tests reales para que corrijan algo. ¿Guardar igual?",
+        "confirm": "Guardar igual"
+      },
       "unavailable": {
         "loading": "Leyendo las tecnologías y la composición de este desafío…",
         "loadFailed": "No se pudo leer la composición. Cerrá este diálogo y abrilo de nuevo para reintentar; tu borrador no se modificó.",
@@ -29732,17 +30271,23 @@
         "compositionRejected": "Agregar este componente dejaría inválida la composición. Tu borrador no cambió; revisá los valores y probá de nuevo.",
         "draftChanged": "Tu borrador cambió mientras se preparaba el componente, así que se descartó la propuesta. No se cambió nada: agregá el componente de nuevo.",
         "generic": "No se pudo agregar el componente. Tu borrador no cambió; revisá los valores y probá de nuevo.",
-        "requestFailed": "La solicitud falló. Se conservaron tu borrador y los valores ingresados; probá de nuevo."
+        "requestFailed": "La solicitud falló. Se conservaron tu borrador y los valores ingresados; probá de nuevo.",
+        "testSourceMisplaced": "El componente no se agregó: un archivo de test quedaría fuera de las carpetas de tests visibles y el guardado lo rechazaría. Tu borrador no cambió; revisa dónde van los tests de ese componente y vuelve a intentar.",
+        "pathInvalid": "El componente no se agregó: alguno de sus archivos tendría una ruta que el repositorio no admite. Tu borrador no cambió; revisa la carpeta raíz del componente y vuelve a intentar.",
+        "contentIncomplete": "El componente no se agregó: la plantilla de esta tecnología está incompleta y el guardado la rechazaría. Tu borrador no cambió; prueba con otra tecnología o vuelve más tarde.",
+        "undone": "Se deshizo el agregado del componente “{{ name }}”. Tu borrador volvió al estado anterior."
       },
       "warnings": {
         "componentNotSelected": "El componente “{{ component }}” se agregó, pero no está seleccionado para evaluación: no se puntúa. Podés guardar igual.",
         "rootMoveBinaryLeft": "Algunos archivos binarios del proyecto original no se movieron y quedaron en su lugar. Revisalos antes de guardar.",
+        "componentStarterOnly": "El componente “{{ component }}” se agregó con un test de inicio que siempre pasa: por ahora puntúa solo con ese test. Reemplázalo por tests reales para que corrija algo.",
         "generic": "Se agregó el componente “{{ component }}” con una advertencia. Podés guardar igual."
       }
     },
     "compositionWarnings": {
       "title": "Hay componentes que no puntúan",
-      "componentNotScored": "El componente “{{ component }}” está seleccionado para evaluación pero no tiene tests ocultos (solo visibles o ninguno), así que no puntúa. Podés guardar igual.",
+      "componentNotScored": "El componente “{{ component }}” está seleccionado para evaluación, pero no tiene asignada ninguna suite de tests/grading.yml, así que todavía no puntúa. Asígnale una suite (o edita tests/grading.yml) para que puntúe. Puedes guardar igual.",
+      "componentStarterOnly": "El componente “{{ component }}” puntúa solo con su test de inicio, que siempre pasa. Reemplázalo por tests reales para que corrija algo. Puedes guardar igual.",
       "unknownComponent": "un componente seleccionado"
     },
     "validatingSave": "Validando y guardando…",
@@ -34234,6 +34779,33 @@
     "backToRoadmap": "Volver al roadmap",
     "backToCourse": "Volver al curso"
   },
+  "assistantTokenCaps": {
+    "title": "Tope de tokens del asistente",
+    "intro": "Cuántos tokens puede gastar el asistente de IA en cada intento de este desafío, por nivel de ayuda. Dejá un campo vacío para no poner tope. Los intentos que ya están abiertos conservan el tope con el que empezaron.",
+    "socraticNotice": "El tope del tutor socrático todavía no corta el tutor de la IDE: se guarda, pero no se aplica hasta que ese tutor esté habilitado.",
+    "levels": {
+      "socraticTutor": "Tutor socrático",
+      "assisted": "Asistido",
+      "agent": "Agente"
+    },
+    "hint": "Número entero entre 1 y 100.000.000, o vacío para no poner tope.",
+    "placeholder": "Sin tope",
+    "unit": "tokens",
+    "save": "Guardar topes",
+    "saving": "Guardando…",
+    "retry": "Reintentar",
+    "saved": "Topes del asistente guardados. Aplican a los intentos nuevos.",
+    "errors": {
+      "notInteger": "Ingresá un número entero de tokens.",
+      "tooSmall": "El tope mínimo es 1 token.",
+      "tooLarge": "El tope máximo es 100.000.000 de tokens.",
+      "load": "No pudimos leer los topes del asistente",
+      "loadBody": "Reintentá en unos segundos.",
+      "save": "No pudimos guardar los topes del asistente.",
+      "forbidden": "No tenés permiso para cambiar los topes de este desafío.",
+      "notFound": "No encontramos este desafío."
+    }
+  },
   "challengeRubricPage": {
     "title": "Rúbrica del corrector",
     "subtitle": "Criterios con los que la IA corrige las entregas de este desafío.",
@@ -35675,11 +36247,13 @@
       "aiUnknown": "No se pudo verificar si el curso permite IA.",
       "aiRetry": "Reintentar",
       "aiNoCourse": "El uso de IA se habilita al crear el desafío desde un curso.",
-      "aiEditLocked": "El uso de IA no se puede cambiar al editar.",
+      "aiEditLocked": "Un estudiante ya empezó un intento, así que las opciones de IA ya no se pueden cambiar.",
       "aiTutor": "Tutor",
       "aiEvaluator": "Evaluador",
-      "aiCeilingLabel": "Nivel máximo de IA en un examen",
-      "aiCeiling": {
+      "tutorLabel": "Tipo de tutor",
+      "tutorInherit": "Heredar del desafío",
+      "tutorInheritNamed": "Heredar del desafío: {{ tutor }}",
+      "tutorMode": {
         "SOCRATIC_TUTOR": "Tutor socrático",
         "ASSISTED": "Asistido",
         "AGENT": "Agéntico"

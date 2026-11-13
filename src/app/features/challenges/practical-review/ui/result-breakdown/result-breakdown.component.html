@@ -200,7 +200,13 @@
                     }
                   </section>
                   @if (item.facts.length > 0) {
-                    <generic-data-list class="facts" [items]="item.facts" [columns]="1" dense>
+                    <generic-data-list
+                      class="facts"
+                      [class.facts-compact]="item.facts.length === 1"
+                      [items]="item.facts"
+                      [columns]="4"
+                      dense
+                    >
                       <ng-template genericDataValue="grader">
                         @if (item.graderText) {
                           <generic-badge

@@ -39,6 +39,42 @@ export function errorCode(error: unknown): string | null {
   return typeof code === 'string' ? code : null;
 }
 
+/** Every `reason` the backend sends with the `LLM_STUDENT_KEY` problem code. */
+export const STUDENT_KEY_REASONS = [
+  'STUDENT_KEY_REQUIRED',
+  'STUDENT_KEY_CONSENT_REQUIRED',
+  'STUDENT_KEY_INVALID',
+  'STUDENT_KEY_QUOTA',
+  'STUDENT_KEY_FAILED',
+  'STUDENT_KEY_CHANGED',
+  'STUDENT_KEY_SUSPENDED',
+] as const;
+
+/** Whether the value is one of the {@link STUDENT_KEY_REASONS}. */
+export function isStudentKeyReason(reason: string): boolean {
+  return (STUDENT_KEY_REASONS as readonly string[]).includes(reason);
+}
+
+/** Known BYOK problem codes and their independent reason values. */
+const BYOK_ERROR_MESSAGES: Readonly<Record<string, readonly string[]>> = {
+  LLM_STUDENT_KEY: STUDENT_KEY_REASONS,
+};
+
+/** Stable reason of a problem, independent of its code. */
+export function errorReason(error: unknown): string | null {
+  const reason = errorBody(error)?.['reason'];
+  return typeof reason === 'string' ? reason : null;
+}
+
+/** Specific reason message for a recognized BYOK problem. */
+export function errorReasonMessage(error: unknown, i18n: I18nPort): string | null {
+  const code = errorCode(error);
+  const reason = errorReason(error);
+  const known = code && reason ? BYOK_ERROR_MESSAGES[code]?.includes(reason) : false;
+  const key = known ? `errors.byReason.${reason}` : '';
+  return key && i18n.has(key) ? i18n.t(key, paramsOf(errorBody(error))) : null;
+}
+
 /**
  * Backend `detail` (or `message`) of a failed request, trimmed; `null` when it has none. It is
  * untranslated plain text: show it only as secondary context, never as HTML and never instead of
@@ -89,6 +125,8 @@ export function errorCodeMessage(error: unknown, i18n: I18nPort): string | null 
  * fallback resolves like the interceptor does, so a field-validation answer keeps its own sentence.
  */
 export function userErrorMessage(error: unknown, i18n: I18nPort, fallback?: string): string {
+  const reasonMessage = errorReasonMessage(error, i18n);
+  if (reasonMessage) return reasonMessage;
   if (fallback === undefined && error instanceof ApiError)
     return resolveErrorMessage(i18n, error.problem, error.slug) ?? error.message;
 

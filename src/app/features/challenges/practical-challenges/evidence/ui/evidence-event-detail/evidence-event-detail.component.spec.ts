@@ -247,6 +247,114 @@ describe('EvidenceEventDetailComponent', () => {
     expect(text()).toContain('800 ms');
   });
 
+  it('shows the provider, the model and whose key answered an AI_RESPONSE', () => {
+    const credentials: [string, string][] = [
+      ['STUDENT', 'Key del alumno'],
+      ['COURSE', 'Key del curso'],
+      ['SYSTEM', 'Key de la plataforma'],
+    ];
+    for (const [scope, label] of credentials) {
+      render(
+        'ready',
+        { state: 'completed', provider: 'openai', model: 'gpt-x', credentialScope: scope },
+        null,
+        { type: 'AI_RESPONSE' },
+      );
+
+      expect(text()).toContain('Proveedor');
+      expect(text()).toContain('openai');
+      expect(text()).toContain('Credencial');
+      expect(text()).toContain(label);
+    }
+  });
+
+  it('shows no provider nor credential when an AI_RESPONSE does not carry them', () => {
+    render('ready', { state: 'completed', model: 'tutor-mini' }, null, { type: 'AI_RESPONSE' });
+
+    expect(text()).toContain('tutor-mini');
+    expect(text()).not.toContain('Proveedor');
+    expect(text()).not.toContain('Credencial');
+  });
+
+  it('shows nothing for a credential scope it does not know', () => {
+    render('ready', { state: 'completed', credentialScope: 'OTHER' }, null, {
+      type: 'AI_RESPONSE',
+    });
+
+    expect(text()).not.toContain('Credencial');
+    expect(text()).not.toContain('OTHER');
+  });
+
+  it('says which key was skipped and why, never the key', () => {
+    render(
+      'ready',
+      {
+        state: 'completed',
+        skipped_keys: [
+          { provider: 'gemini', reason: 'provider_not_admitted', mask: 'AIza****9z' },
+          { provider: 'openai', reason: 'something_new' },
+        ],
+      },
+      null,
+      { type: 'AI_RESPONSE' },
+    );
+
+    expect(text()).toContain('Se salteó la key de Gemini: el curso no admite ese proveedor');
+    expect(text()).toContain('Se salteó la key de Openai');
+    expect(text()).not.toContain('something_new');
+    expect(text()).not.toContain('AIza');
+  });
+
+  it('shows the classifier mark of an AI_RESPONSE only when the classifier failed', () => {
+    render('ready', { state: 'completed', classifier_status: 'UNREADABLE' }, null, {
+      type: 'AI_RESPONSE',
+    });
+    expect(text()).toContain('intención ilegible, se aplicó el filtro');
+
+    render('ready', { state: 'completed', classifier_status: 'OK' }, null, {
+      type: 'AI_RESPONSE',
+    });
+    expect(text()).not.toContain('Clasificador de intención');
+  });
+
+  it('shows the token cap block with used, cap and level', () => {
+    render(
+      'ready',
+      {
+        aiPolicy: 'AGENT',
+        reason: 'TOKEN_CAP',
+        assistance: 'AGENT',
+        usedTokens: 5200,
+        capTokens: 5000,
+      },
+      null,
+      { type: 'AI_POLICY_DENIED' },
+    );
+
+    expect(text()).toContain('Tope de tokens alcanzado');
+    expect(text()).toContain('Tokens usados');
+    expect(text()).toContain('5200');
+    expect(text()).toContain('5000');
+    expect(text()).toContain('Agente');
+  });
+
+  it('shows the classifier block with the unclassified mark', () => {
+    render(
+      'ready',
+      {
+        reason: 'ASSISTANT_CLASSIFIER_UNAVAILABLE',
+        assistance: 'SOCRATIC_TUTOR',
+        classifierStatus: 'UNAVAILABLE',
+      },
+      null,
+      { type: 'AI_POLICY_DENIED' },
+    );
+
+    expect(text()).toContain('Clasificador de intención no disponible');
+    expect(text()).toContain('sin clasificar');
+    expect(text()).toContain('Tutor socrático');
+  });
+
   it('renders a GIT_PUSH_ACCEPTED with the changed files but no shas', () => {
     render(
       'ready',

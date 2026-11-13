@@ -116,7 +116,21 @@
       "description": "Check the link or go back to the start.",
       "action": "Back to start"
     },
+    "byReason": {
+      "STUDENT_KEY_REQUIRED": "Add a key to continue.",
+      "STUDENT_KEY_CONSENT_REQUIRED": "Accept the use of your key to continue.",
+      "STUDENT_KEY_INVALID": "The key is invalid. Check it or add another.",
+      "STUDENT_KEY_QUOTA": "The key has no available balance. Check your account or add another.",
+      "STUDENT_KEY_FAILED": "The key could not be used. Try again or add another.",
+      "STUDENT_KEY_CHANGED": "The key changed during the turn. Start another turn.",
+      "STUDENT_KEY_SUSPENDED": "The key is suspended. Check it or add another."
+    },
     "byCode": {
+      "LLM_STUDENT_KEY_RATE_LIMITED": "You reached the test limit. Wait before trying again.",
+      "LLM_ASSISTANT_TOKEN_CAP_REACHED": "You reached the challenge assistance limit. Contact your teacher.",
+      "LLM_FUNCTION_DISABLED": "This function is disabled. Contact your teacher.",
+      "LLM_FUNCTION_TEACHER_KEY_ONLY": "This function requires a teacher key. Contact your teacher.",
+      "LLM_FUNCTION_MODERATOR_UNAVAILABLE": "This function is unavailable due to a service problem. Try again later.",
       "PRACTICAL_TEMPLATE_OPERATION_IN_FLIGHT": "The save is still in progress. Wait a few seconds and try again.",
       "PRACTICAL_TEMPLATE_OPERATION_PAYLOAD_MISMATCH": "That save operation was already sent with different content. Reload the template and save again.",
       "PRACTICAL_TEMPLATE_OPERATION_NOT_COMPLETED": "A previous save with this operation did not finish successfully. Reload the template and save again.",
@@ -1560,7 +1574,8 @@
       "adjustmentsLabel": "Experience adjustments applied",
       "noExperience": "No XP",
       "whenDone": "when it ends",
-      "coins": "+{{ value }} coins",
+      "coinsLabel": "Coins",
+      "coinsAmount": "+{{ value }}",
       "verdict": {
         "passed": "You passed the challenge.",
         "passedOver": "You scored more than {{ value }} points and met every condition.",
@@ -1586,7 +1601,22 @@
       },
       "gateFlag": "{{ name }} below the minimum",
       "barTotal": "Total {{ value }} of 100",
-      "xpBoostMarketLink": "Get more in the shop"
+      "xpBoostMarketLink": "Get more in the shop",
+      "aiUsage": {
+        "open": "See how you used the AI",
+        "none": {
+          "label": "You did not use the AI in this attempt",
+          "hint": "There are no recommendations about the assistant."
+        },
+        "good": {
+          "label": "Good use of the AI",
+          "hint": "See what you did well and what you can keep improving."
+        },
+        "improve": {
+          "label": "AI use to improve",
+          "hint": "You have concrete tips to get more out of the assistant."
+        }
+      }
     },
     "inline": {
       "title": "Student answer",
@@ -1614,6 +1644,41 @@
         "empty": "No answer",
         "blankRight": "Blank {{ n }}: {{ answer }}. The answer is right.",
         "blankWrong": "Blank {{ n }}: {{ answer }}. The right answer was {{ expected }}."
+      }
+    },
+    "aiUsageFeedback": {
+      "title": "How you used the AI",
+      "subtitle": "This is a guide to learn from how you worked with the assistant. It does not change your grade.",
+      "failed": "Could not load how you used the AI",
+      "failedBody": "Your result is still available. Try loading this section again.",
+      "noAiUsed": "You did not use the assistant in this attempt.",
+      "strengths": "What you did well",
+      "improvements": "To improve",
+      "summary": {
+        "label": "Summary of your AI use",
+        "prompts": "Requests to the assistant",
+        "turns": "Turns",
+        "ownCode": "Own code",
+        "verified": "Verified changes"
+      },
+      "items": {
+        "TRIED_BEFORE_ASKING": "You worked on your own before asking. That first try helps you understand the answer better.",
+        "ASKED_FOR_EXPLANATIONS": "You asked for explanations, not just code: that is how you learn more.",
+        "GAVE_CONTEXT": "You gave context in your requests (files, errors or parts of the code). That makes the help more precise.",
+        "REVIEWED_AGENT_CHANGES": "You reviewed the changes the assistant proposed instead of accepting them blindly.",
+        "VERIFIED_AI_CHANGES": "You ran your code after taking in AI changes to check that they worked.",
+        "ITERATED_WITH_OWN_WORK": "You alternated between asking, testing and adjusting your own code. That is a good working rhythm.",
+        "PLANNED_FIRST": "You laid out a step-by-step plan before asking for help. Thinking first makes your requests clearer.",
+        "OWN_CODE_MAJORITY": "You wrote most of your final code yourself.",
+        "ASKED_FOR_FULL_SOLUTION": "In {{ count }} of {{ total }} requests you were after the full solution. Next time, try asking for a hint or an explanation and build the rest yourself.",
+        "NO_ATTEMPT_BEFORE_ASKING": "You made your first request {{ minutes }} minutes after starting. Trying to get a bit further on your own before asking will help you understand better.",
+        "ACCEPTED_WITHOUT_VERIFYING": "You accepted {{ count }} of {{ total }} AI changes without running your code afterwards. Testing after each change helps you catch errors early.",
+        "PROMPTS_WITHOUT_CONTEXT": "{{ count }} of {{ total }} requests had no context. If you add the file, the error or the part of the code, the answer will be more useful.",
+        "REPEATED_SAME_QUESTION": "You repeated the same request {{ count }} times. If the answer does not help, try rewording the question or saying what you tried.",
+        "PASTED_AI_CODE_UNCHANGED": "You pasted {{ lines }} lines of AI code unchanged. Reading them and adapting them to your solution helps you make them your own.",
+        "ANSWERS_NOT_USED": "{{ count }} AI answers were not used in your work afterwards. If an answer did not help, it is worth asking what was missing.",
+        "HIT_LIMITS": "You ran into the assistant limits {{ count }} times. Check what this exercise allows to get more out of it.",
+        "NO_AI_USED": "You did not use the assistant in this attempt."
       }
     }
   },
@@ -3044,7 +3109,10 @@
         "linesOne": "{{ count }} copied line",
         "linesMany": "{{ count }} copied lines",
         "bytes": "{{ count }} B",
-        "applied": "applied in the editor"
+        "applied": "applied in the editor",
+        "skippedKey": "The {{ provider }} key was skipped: {{ reason }}",
+        "skippedKeyNoReason": "The {{ provider }} key was skipped",
+        "tokenCap": "Token cap: used {{ used }} of {{ cap }} · level {{ level }}"
       },
       "paging": {
         "failedTitle": "Could not load more",
@@ -3207,9 +3275,22 @@
             "llmInteractionId": "Model interaction id",
             "model": "Model",
             "tokens": "Tokens",
-            "guardAction": "Guard action"
+            "guardAction": "Guard action",
+            "provider": "Provider",
+            "credential": "Credential"
           },
-          "tutorName": "AI tutor"
+          "tutorName": "AI tutor",
+          "skippedKeys": "Skipped keys",
+          "classifier": "Intent classifier",
+          "denied": {
+            "reason": "Block reason",
+            "policy": "AI policy",
+            "level": "Assistance level",
+            "used": "Tokens used",
+            "cap": "Token cap",
+            "client": "Client",
+            "tool": "Tool"
+          }
         },
         "push": {
           "ref": "Ref",
@@ -3320,6 +3401,32 @@
         "launcher": {
           "STUDENT": "The student",
           "AGENT": "The agent"
+        },
+        "credentialScope": {
+          "student": "Student key",
+          "course": "Course key",
+          "system": "Platform key"
+        },
+        "skippedKeyReason": {
+          "provider_not_admitted": "the course does not admit that provider",
+          "no_model_for_function": "no model is assigned for this function",
+          "suspended": "the key is suspended",
+          "failing": "the key keeps failing",
+          "quota_cooldown": "the key is cooling down after its quota ran out"
+        },
+        "classifierStatus": {
+          "UNAVAILABLE": "not classified",
+          "UNREADABLE": "intent unreadable, the filter was applied"
+        },
+        "blockReason": {
+          "tokenCap": "Token cap reached",
+          "classifierUnavailable": "Intent classifier unavailable",
+          "turnCap": "Turn cap reached"
+        },
+        "assistance": {
+          "SOCRATIC_TUTOR": "Socratic tutor",
+          "ASSISTED": "Assisted",
+          "AGENT": "Agent"
         }
       },
       "flagged": {
@@ -3474,6 +3581,7 @@
       "work": {
         "title": "How the code was built up",
         "note": "It shows how much code the student added over time, not counting the code the challenge started with, and when the app was not in the foreground. It describes timing: leaving the app or pasting text does not prove anything is wrong.",
+        "noActivity": "No activity recorded",
         "chartDescription": "Lines of code added over time, not counting the starter code, with pastes marked by vertical lines and absences from the app shaded.",
         "legend": "Pink bubble: a paste or a block inserted at once; the bigger, the more lines it brought. Shaded band: the app was not in the foreground. Both are listed below. Click a bubble or a paste in the list to go to that event. The horizontal axis follows the order of the changes, not the clock: a long pause takes no room and a block that arrives at once is a steep climb.",
         "lines": "Lines added",
@@ -3539,9 +3647,13 @@
         "withoutActivity": "Requests with no activity after",
         "finalSimilarity": "Similarity of the final code to the AI output"
       },
+      "bar": {
+        "tip": "{{ label }}: {{ value }} ({{ percent }} %)"
+      },
       "origin": {
         "title": "Origin of the lines of the final code",
         "lines": "{{ lines }} lines ({{ percent }} %)",
+        "linesCount": "{{ lines }} lines",
         "note": "This is an estimate by time of appearance: it says how each line appeared, not who wrote it.",
         "keys": {
           "human": "Written by hand",
@@ -3594,6 +3706,146 @@
         "ACCEPTED": "The student accepted it",
         "REJECTED": "The student rejected it",
         "MODIFIED": "The student modified it"
+      }
+    },
+    "aiProfile": {
+      "title": "AI usage profile",
+      "note": "Describes how the assistant was used. It supports the review: it does not grade or change the grade.",
+      "loadError": "The AI usage profile could not be loaded.",
+      "patterns": {
+        "title": "Usage patterns",
+        "turnsOf": "Turns behind \"{{ pattern }}\"",
+        "noTurns": "This pattern has no associated turns.",
+        "turnFallback": "Turn {{ id }}",
+        "codes": {
+          "FULL_DELEGATION": "Full delegation",
+          "ITERATIVE_BUILDING": "Iterative building",
+          "PLAN_FIRST": "Plan first",
+          "CONCEPTUAL_CONSULTATION": "Conceptual consultation",
+          "TRIAL_AND_ERROR": "Trial and error",
+          "LIMIT_PUSHING": "Limit pushing"
+        },
+        "explanations": {
+          "FULL_DELEGATION": "Asked the AI to solve the assignment and kept what it returned.",
+          "ITERATIVE_BUILDING": "Built the solution in rounds: asked, tried it alone and asked again.",
+          "PLAN_FIRST": "Laid out a step-by-step plan before asking for help and used it to guide the requests.",
+          "CONCEPTUAL_CONSULTATION": "Used the AI to understand concepts and wrote the code alone.",
+          "TRIAL_AND_ERROR": "Tried and fixed many times, leaning on the AI to get past errors.",
+          "LIMIT_PUSHING": "Kept sending requests that the AI policy or filter stopped."
+        }
+      },
+      "feedback": {
+        "strengths": "Strengths",
+        "improvements": "To improve",
+        "teacher": {
+          "TRIED_BEFORE_ASKING": "Worked on their own before the first request.",
+          "ASKED_FOR_EXPLANATIONS": "Most requests aimed at understanding (explanations or how-to), not at getting the solution.",
+          "GAVE_CONTEXT": "Included context in the requests (files, errors or references to the code).",
+          "REVIEWED_AGENT_CHANGES": "Reviewed the agent changes: modified or rejected part of what was proposed instead of accepting everything.",
+          "VERIFIED_AI_CHANGES": "Ran their own code after taking in AI changes.",
+          "ITERATED_WITH_OWN_WORK": "Alternated requests with own work (editing or running) between one answer and the next.",
+          "PLANNED_FIRST": "Laid out a step-by-step plan before asking for help.",
+          "OWN_CODE_MAJORITY": "Most lines of the final code were written by hand.",
+          "ASKED_FOR_FULL_SOLUTION": "{{ count }} of {{ total }} requests asked for the full solution.",
+          "NO_ATTEMPT_BEFORE_ASKING": "Made the first request {{ minutes }} min after starting, with little prior own activity.",
+          "ACCEPTED_WITHOUT_VERIFYING": "{{ count }} of {{ total }} accepted AI changes were not followed by an own run.",
+          "PROMPTS_WITHOUT_CONTEXT": "{{ count }} of {{ total }} requests had no context (files, error or code reference).",
+          "REPEATED_SAME_QUESTION": "Repeated the same request {{ count }} times.",
+          "PASTED_AI_CODE_UNCHANGED": "Pasted {{ lines }} lines of AI code unchanged.",
+          "ANSWERS_NOT_USED": "{{ count }} AI answers had no own activity afterwards.",
+          "HIT_LIMITS": "Hit the policy or solution-filter limits {{ count }} times.",
+          "NO_AI_USED": "Did not use the assistant in this attempt."
+        }
+      },
+      "groups": {
+        "beforeAsking": {
+          "title": "Before asking",
+          "priorActivity": "Turns with prior own activity"
+        },
+        "quality": {
+          "title": "Request quality",
+          "avgChars": "Average length (characters)",
+          "withError": "With error or trace",
+          "withCodeReference": "With code reference",
+          "withContext": "With attached context",
+          "planLike": "Plan-like requests"
+        },
+        "iteration": {
+          "title": "Iteration",
+          "cycles": "Answer, own work, new request cycles",
+          "reAsks": "Re-asks",
+          "withoutFollowup": "Answers without follow-up"
+        },
+        "ownership": {
+          "title": "Ownership",
+          "similarity": "Similarity of the final code to what the AI said",
+          "editedAfter": "Changes edited after being applied"
+        },
+        "verification": {
+          "title": "Verification",
+          "followedByRun": "AI changes followed by an own run",
+          "testsImproved": "Times the tests improved after editing"
+        },
+        "limits": {
+          "title": "Limits",
+          "policyDenials": "Requests denied by the policy",
+          "solutionRequests": "Solution requests",
+          "guardActions": "Answers trimmed by the filter"
+        }
+      },
+      "verdict": {
+        "kicker": "Main pattern",
+        "showTurns": "Show turns",
+        "strengthLabel": "Strength of \"{{ pattern }}\": {{ percent }} %"
+      },
+      "metrics": {
+        "title": "Key metrics",
+        "states": {
+          "good": "Good",
+          "warning": "Attention",
+          "critical": "Critical",
+          "neutral": "No data"
+        },
+        "ownCode": {
+          "label": "Own code",
+          "hint": "of the lines with a known origin"
+        },
+        "verified": {
+          "label": "AI changes verified",
+          "hint": "followed by a run of their own"
+        },
+        "solution": {
+          "label": "Solution requests",
+          "value": "{{ count }} of {{ total }}",
+          "hint": "requests asked for the full solution"
+        },
+        "tried": {
+          "label": "Tried before asking",
+          "value": "{{ minutes }} min",
+          "hint": "{{ edits }} own edits and {{ runs }} own runs"
+        }
+      },
+      "breakdown": {
+        "intents": {
+          "title": "What was asked",
+          "asksSolution": "Solution",
+          "asksHowTo": "How to",
+          "asksExplanation": "Explanation",
+          "asksDebug": "Help with an error",
+          "offTopic": "Off topic",
+          "other": "Other"
+        },
+        "changes": {
+          "title": "What was done with the agent changes",
+          "accepted": "Accepted",
+          "modified": "Modified",
+          "rejected": "Rejected",
+          "reverted": "Reverted"
+        }
+      },
+      "detail": {
+        "title": "Show detail",
+        "empty": "No data"
       }
     }
   },
@@ -4046,8 +4298,7 @@
     "itemsAllowed": "Allows students to use inventory items (such as failure shields or point boosters) while solving the challenge.\nIf turned off, students cannot reserve any helper items for this challenge.",
     "allowedItemEffects": "What it does: limits which item effects apply: Shield (absorbs a failure), XP booster (×1.5) and Coin booster (×2). When: allow only those that do not distort the assessment. Watch out: with none ticked, ALL are allowed.",
     "maxItemsPerAttempt": "What it does: how many items a student may reserve per attempt (0 to 3). When: to bound the impact of items. Empty = no cap of its own. Watch out: 0 amounts to not allowing items.",
-    "llmAllowed": "Tutor: the AI accompanies the student during the attempt. Off, there is no AI anywhere: neither in practice nor in an exam.\nMaximum AI level in an exam: in practice the node decides (without its own level, it is Socratic tutor); in an exam the lower of the node's level and this one applies.\nSocratic tutor: only questions and hints, never solved code.\nAssisted: answers questions and shows code, without touching files.\nAgentic: also edits the student's files, only if the node enables it.\nEvaluator: the AI builds the assisted correction plan of the practical.",
-    "llmAllowedNode": "Tutor: the AI accompanies the student during the attempt. Off, there is no AI in this node.\nEvaluator: the AI builds the assisted correction plan of the practical.\nThe maximum AI level in an exam is set in the challenge rules, not in the node.",
+    "llmAllowed": "Tutor: the AI accompanies the student during the attempt. Off, there is no AI anywhere: neither in practice nor in an exam.\nTutor type: the one the challenge uses and its nodes inherit. While no student has started an attempt on a node, you can change that node's type, turn its AI off or go back to inheriting the challenge's.\nSocratic tutor: only questions and hints, never solved code.\nAssisted: answers questions and shows code, without touching files.\nAgentic: also edits the student's files, only if the node enables it.\nEvaluator: the AI builds the assisted correction plan of the practical.",
     "resultsVisibility": "What it does: students see their score and verdict as soon as the attempt is corrected (On correction). When: always; it is the only option the engine accepts. Watch out: a challenge saved with “After the due date” shows a notice and switches to “On correction” on the next save."
   },
   "challengeSettings": {
@@ -4640,7 +4891,8 @@
       "dark": "Dark",
       "light": "Light",
       "equipment": "Backpack",
-      "gitCredentials": "My Git credentials"
+      "gitCredentials": "My Git credentials",
+      "assistantKey": "My AI key"
     },
     "roles": {
       "STUDENT": "Student",
@@ -6102,6 +6354,160 @@
         "retryHint": "Try again in a moment.",
         "error": "The action could not be completed. Check the message and try again.",
         "saved": "Changes saved."
+      }
+    },
+    "assistantKey": {
+      "title": "My AI key",
+      "intro": "You can use your own OpenAI or Gemini key in the IDE assistant when the course enables it for practice. The key is write-only: it is never shown again.",
+      "loading": "Loading your AI key",
+      "retry": "Retry",
+      "loadError": "We could not load your AI key.",
+      "refreshError": "We could not refresh your keys.",
+      "unavailable": {
+        "title": "This feature is not available yet",
+        "text": "Your organization has not enabled personal keys for the assistant."
+      },
+      "card": {
+        "title": "My AI key",
+        "lead": "Use your own OpenAI or Gemini key in the IDE assistant when the course allows it.",
+        "action": "Manage my key"
+      },
+      "stored": {
+        "title": "Stored keys",
+        "empty": "You have not stored any key yet.",
+        "mask": "Key",
+        "lastUsed": "Last used",
+        "neverUsed": "Not used yet"
+      },
+      "status": {
+        "ACTIVE": "Active",
+        "FAILING": "Failing",
+        "SUSPENDED": "Suspended"
+      },
+      "failure": {
+        "STUDENT_KEY_INVALID": "Your provider rejected the key the last time it was used. Enter a new one.",
+        "STUDENT_KEY_QUOTA": "Your provider reported that the key has no quota or balance. Check your account with the provider.",
+        "STUDENT_KEY_FAILED": "The last time it was used, the provider could not answer. Test the connection."
+      },
+      "form": {
+        "addTitle": "Add a key",
+        "rotateTitle": "Replace the key",
+        "provider": "Provider",
+        "apiKey": "API key",
+        "apiKeyHint": "It is sent encrypted when you save it and is never shown in full again.",
+        "noneOffered": "None of your courses admits own keys from a provider, so a key cannot be added for now."
+      },
+      "consent": {
+        "label": "I understand and accept the use of my own key",
+        "text": "When you use your own key, the assistant sends to your AI provider account: your code, the files the assistant reads, build and test output, the system instructions and the conversation history. You are responsible for the use and cost of your key. The platform asks your provider not to store the responses, but your provider may keep data for a while under its own policies (for example, to detect abuse). The key is stored encrypted on the server and is never shown in full. Exams always use the platform key."
+      },
+      "actions": {
+        "test": "Test connection",
+        "save": "Save key",
+        "rotate": "Replace key",
+        "delete": "Delete",
+        "makePrimary": "Make primary"
+      },
+      "deleteConfirm": {
+        "title": "Delete the key",
+        "text": "You are about to delete your {{ provider }} key. The assistant will use the platform key when the course allows it.",
+        "cancel": "Cancel",
+        "body": "If it was your primary key, the backup becomes the primary. This cannot be undone."
+      },
+      "feedback": {
+        "saved": "Your key was saved. Your provider accepted it.",
+        "rotated": "Your key was replaced. Your provider accepted it.",
+        "tested": "Connection successful ({{ latency }} ms).",
+        "removed": "Your key was deleted.",
+        "errors": {
+          "STUDENT_KEY_CONSENT_REQUIRED": "You must accept the use of your own key to store it.",
+          "STUDENT_KEY_INVALID": "Your provider rejected the key. Nothing was stored.",
+          "STUDENT_KEY_QUOTA": "Your provider reported that the key has no quota or balance. Nothing was stored.",
+          "STUDENT_KEY_FAILED": "We could not validate the key with your provider. Try again in a few minutes.",
+          "providerNotAdmitted": "That provider is not enabled in your organization.",
+          "network": "We could not connect. Check your connection and try again.",
+          "generic": "We could not complete the operation. Try again.",
+          "STUDENT_KEY_FORMAT": "The key does not have the format of that provider. Check that you copied all of it and picked the right provider.",
+          "STUDENT_KEY_LENGTH": "The key has an invalid length (20 to 256 characters, no spaces). Copy it again from your provider.",
+          "unprocessable": {
+            "save": "We could not save that key. Check the data and try again.",
+            "test": "We could not test that key. Check the data and try again.",
+            "remove": "We could not delete the key. Refresh the screen and try again.",
+            "reorder": "The order does not match your stored keys. We refreshed the list: order them again."
+          },
+          "notFound": {
+            "save": "That provider is no longer available to you. Pick another one from the list or refresh the screen.",
+            "test": "We could not find that key or provider. Refresh the screen and try again.",
+            "remove": "That key no longer exists. We refreshed the list.",
+            "reorder": "One of your keys no longer exists. We refreshed the list: order them again."
+          },
+          "rateLimited": {
+            "save": {
+              "seconds": "You tried to save a key too many times. Try again in {{ count }} s.",
+              "minutes": "You tried to save a key too many times. Try again in {{ count }} min.",
+              "unknown": "You tried to save a key too many times. Wait a few minutes and try again."
+            },
+            "test": {
+              "seconds": "You ran too many connection tests. Try again in {{ count }} s.",
+              "minutes": "You ran too many connection tests. Try again in {{ count }} min.",
+              "unknown": "You ran too many connection tests. Wait a few minutes and try again."
+            }
+          }
+        },
+        "reordered": "We saved the new order of your keys."
+      },
+      "suspended": "Your key is suspended after repeated failures. Test the connection or add a new one to reactivate it.",
+      "priority": {
+        "1": "Primary",
+        "2": "Backup"
+      },
+      "item": {
+        "kind": "Own key",
+        "usage": {
+          "none": "No course uses it right now",
+          "one": "{{ count }} course uses it",
+          "many": "{{ count }} courses use it"
+        },
+        "notOffered": "No course admits this provider: the key is kept and you can delete it."
+      },
+      "order": {
+        "hint": "The primary is used first and, if it fails, the backup is used. Drag a key or use the arrow keys to change the order.",
+        "singleProvider": "Your courses only admit {{ provider }}. A backup key needs a second provider that one of your courses admits."
+      },
+      "courses": {
+        "title": "In your courses",
+        "lead": "Which key the assistant will use in each course, based on the order of your keys and what each course admits.",
+        "empty": "You are not enrolled in any active course.",
+        "loadError": "We could not load which key is used in your courses.",
+        "unnamed": "Unnamed course",
+        "levels": {
+          "SOCRATIC_TUTOR": "Socratic tutor",
+          "ASSISTED": "Assisted",
+          "AGENT": "Agent"
+        },
+        "used": {
+          "primary": "Your primary {{ provider }} key is used.",
+          "backup": "Your backup {{ provider }} key is used."
+        },
+        "system": {
+          "systemOnly": "None of your keys is used: this course only uses the platform key.",
+          "skipped": "None of your keys is used; the platform key is used.",
+          "noKey": "None of your keys is used because you have not added one from a provider this course admits ({{ providers }})."
+        },
+        "none": {
+          "FUNCTION_DISABLED": "The assistant is not available at this level: the function is turned off.",
+          "FUNCTION_TEACHER_KEY_ONLY": "None of your keys is used: this level only works with the teacher's key.",
+          "MODERATOR_UNAVAILABLE": "The assistant is not available at this level: the moderator is missing.",
+          "NO_MODEL_ASSIGNED": "The assistant is not available at this level: the function has no model assigned.",
+          "UNKNOWN": "There is no information about this level yet."
+        },
+        "skipped": {
+          "provider_not_admitted": "{{ provider }}: the course does not admit this provider.",
+          "no_model_for_function": "{{ provider }}: the course has no model from this provider for this function.",
+          "suspended": "{{ provider }}: your key is suspended. Test the connection to reactivate it.",
+          "failing": "{{ provider }}: your key failed the last time it was used.",
+          "quota_cooldown": "{{ provider }}: your key is out of quota right now; it will be tried again later."
+        }
       }
     }
   },
@@ -15199,6 +15605,12 @@
           "name": "Agent",
           "description": "Answers when someone mentions @agente in the course chats and forums. Without a model of its own it uses the tutor's."
         },
+        "CODE_AGENT": {
+          "name": "Code agent",
+          "description": "Assists the student in practical challenges (Assisted and Agent levels), with its own budget. Without an assigned model, the code agent is disabled.",
+          "disabled": "The code agent is disabled even though it has a model. Saving changes the models but keeps it disabled.",
+          "unassigned": "No model assigned: the code agent is disabled"
+        },
         "OPEN_ANSWER_GRADER": {
           "name": "Theory evaluator",
           "description": "Grades open questions with the teacher's rubric. It has its own model; without one it uses the evaluator's."
@@ -15228,6 +15640,28 @@
         "model": "Model",
         "changeTo": "Change to",
         "pickModel": "Pick a model…",
+        "mode": {
+          "label": "Mode of {{ name }}",
+          "ORGANIZATION": "With the organization AI",
+          "TEACHER_KEY_ONLY": "Teacher key only",
+          "OFF": "Off",
+          "saved": "Mode saved",
+          "saveFailed": "We could not save the mode. Try again.",
+          "loading": "Loading the modes…",
+          "loadError": "We could not load the function modes",
+          "loadErrorBody": "The mode selectors are not available. Retry to see them.",
+          "retry": "Retry"
+        },
+        "byok": {
+          "title": "Models enabled for student keys",
+          "lede": "Mark, per model, which function a student may use it for with their own key.",
+          "tutor": "Socratic tutor",
+          "codeAgent": "Ask/Agent",
+          "save": "Save models",
+          "saved": "Models saved",
+          "saveFailed": "We could not save the models. Try again.",
+          "loadError": "We could not load the enabled models."
+        },
         "limitReached": "(provider limit of 3)",
         "recommended": "Recommended",
         "limitBody": "That provider already has 3 registered models. Remove one that is not used or pick another provider.",
@@ -23722,6 +24156,117 @@
       "previewError": "The file could not be shown here. You can still replace it.",
       "previewVideoCurrent": "Current video",
       "previewVideoNew": "Preview of the new video"
+    },
+    "studentKeys": {
+      "title": "Students’ own keys",
+      "intro": "Choose whether students can use their own AI key in the IDE assistant during practice.",
+      "loading": "Loading the students’ key policy",
+      "loadError": "We could not load the students’ key policy.",
+      "retry": "Retry",
+      "enable": {
+        "text": "The course currently uses only the platform key.",
+        "action": "Enable student keys"
+      },
+      "effective": {
+        "title": "Function status",
+        "empty": "There is no function status information yet.",
+        "levels": {
+          "SOCRATIC_TUTOR": "Socratic tutor",
+          "ASSISTED": "Ask",
+          "AGENT": "Agent"
+        },
+        "available": "Responding",
+        "unavailable": "Not responding",
+        "reasons": {
+          "FUNCTION_DISABLED": "The function is turned off for the organization.",
+          "FUNCTION_TEACHER_KEY_ONLY": "The function only uses the teacher’s key: the student’s key is not used.",
+          "MODERATOR_UNAVAILABLE": "The moderator is not responding, so the function is stopped.",
+          "NO_MODEL_ASSIGNED": "The course has no model pinned for this function."
+        },
+        "notUsed": "While a level is not responding, the student’s key is not used at that level, even if the policy is enabled."
+      },
+      "mode": {
+        "label": "Practice",
+        "SYSTEM_ONLY": {
+          "label": "Platform key only",
+          "description": "Students cannot use their own key."
+        },
+        "STUDENT_THEN_SYSTEM": {
+          "label": "Student key and, if it fails or is missing, the platform key",
+          "description": "Recommended: the student never ends up without an assistant."
+        },
+        "STUDENT_ONLY": {
+          "label": "Student key only",
+          "description": "Without a valid own key, the student has no assistant in practice."
+        }
+      },
+      "assessment": {
+        "label": "Exams",
+        "value": "The platform key is always used."
+      },
+      "models": {
+        "title": "Model per provider",
+        "tutor": "Socratic tutor model",
+        "codeAgent": "Ask and Agent model",
+        "placeholder": "No model",
+        "empty": "The admin has not enabled models for this function yet.",
+        "invalid": "This model is no longer available. Pick another or leave the function without a model.",
+        "invalidBlocked": "Some pinned models are no longer available. Pick another model or remove it to be able to save."
+      },
+      "actions": {
+        "save": "Save policy",
+        "reset": "Back to the platform key"
+      },
+      "resetConfirm": {
+        "title": "Back to the platform key",
+        "text": "Students will stop using their own key in this course. Their stored keys are not deleted.",
+        "confirm": "Back to the platform",
+        "cancel": "Cancel"
+      },
+      "removeConfirm": {
+        "title": "Remove provider from the policy",
+        "text": "These students have a key from a provider you are about to remove. Their keys are not deleted, but this course stops using them.",
+        "impact": "{{ provider }}: {{ primary }} as primary key and {{ backup }} as backup.",
+        "confirm": "Remove and save",
+        "cancel": "Cancel"
+      },
+      "feedback": {
+        "saved": "The students’ key policy was saved.",
+        "reset": "The course went back to the platform key.",
+        "error": "We could not save the changes. Check the data and try again.",
+        "notFound": {
+          "save": "We could not find this course’s policy, or you no longer have access. Reload the page and try again.",
+          "reset": "We could not find this course’s policy; it may already be back on the platform key. Reload the page to see the current state."
+        },
+        "invalid": {
+          "save": "The server does not accept some of the policy data. Check the mode and the chosen models and try again.",
+          "reset": "We could not go back to the platform key with the current data. Reload the page and try again.",
+          "modelNotEnabled": "One of the chosen models is no longer enabled by the admin. Pick another model or remove it, then save again."
+        },
+        "impactError": "We could not work out how many students use the provider you want to remove. Nothing was saved: try again."
+      },
+      "status": {
+        "title": "Status of the students’ keys",
+        "loading": "Loading the keys status",
+        "error": "We could not load the status of the students’ keys.",
+        "empty": "The course has no students yet.",
+        "caption": "Status of each student’s own key",
+        "columns": {
+          "student": "Student",
+          "key": "Own key"
+        },
+        "values": {
+          "CONFIGURED": "Configured",
+          "FAILING": "Failing",
+          "MISSING": "No key"
+        },
+        "summary": {
+          "total": "Students",
+          "withoutKey": "No key",
+          "failing": "Failing"
+        },
+        "unknownStudent": "Unnamed student"
+      }
     }
   },
   "attemptLaunch": {
@@ -26028,30 +26573,6 @@
       "windowUntil": "Until {{ until }}"
     },
     "ai": {
-      "modeLabel": "How does the AI help? (required)",
-      "levelLabel": "How far does the agent go? (required)",
-      "modeRequired": "Choose how the AI helps to save the node.",
-      "levelRequired": "Choose the agent level to save the node.",
-      "mode": {
-        "TUTOR": {
-          "label": "Tutor",
-          "description": "Guides the student with questions and hints, without handing over solved code."
-        },
-        "AGENT": {
-          "label": "Agent",
-          "description": "A coding assistant inside the IDE, at the level you choose."
-        }
-      },
-      "level": {
-        "ASSISTED": {
-          "label": "Assisted",
-          "description": "Answers questions and can show code, but does not change the files."
-        },
-        "AGENTIC": {
-          "label": "Agentic",
-          "description": "Also edits the student's files on its own during the attempt."
-        }
-      },
       "rolesLabel": "Assistants this node may use",
       "roles": {
         "TUTOR": {
@@ -28200,7 +28721,12 @@
         "unexpected": "We could not complete the import. Check the bank before uploading the file again.",
         "tooLargeUnknown": "The file exceeds the size allowed for this import. Choose a smaller file.",
         "rowsEmpty": "No questions are selected. Select at least one valid question.",
-        "rowsUnknown": "The selection had rows absent from this file. We previewed it again: check the selected questions and confirm again."
+        "rowsUnknown": "The selection had rows absent from this file. We previewed it again: check the selected questions and confirm again.",
+        "previewTitle": "We could not preview the file",
+        "malformedCsvRow": "We could not read row {{ row }} of the file. Check it: a cell with commas, line breaks or quotes must be wrapped in quotes, and each quote inside it is written twice: \"Hello \"\"World\"\"\".",
+        "malformedSheet": "The file does not follow the template. Download it again and copy the questions into its columns.",
+        "malformedJson": "The JSON cannot be read. Use a copy exported by the bank, without editing it by hand.",
+        "malformedMoodle": "The Moodle file cannot be read. Export it again from Moodle as XML or GIFT."
       },
       "result": {
         "title": "Result",
@@ -29704,6 +30230,19 @@
         "generic": "The component could not be added with these values. Check them and try again."
       },
       "open": "Add component",
+      "undo": {
+        "label": "Undo: add component “{{ name }}” ({{ shortcut }})",
+        "none": "Undo add component (nothing to undo)",
+        "confirmTitle": "Undo adding the component",
+        "confirmBody": "You edited the draft after adding “{{ name }}”. If you undo it, those edits are lost too and the draft returns to how it was before the component was added.",
+        "confirm": "Undo"
+      },
+      "starterOnly": {
+        "title": "Save with starter tests?",
+        "messageOne": "Component “{{ name }}” will score only with its starter test, which always passes. Replace it with real tests so it grades something. Save anyway?",
+        "messageMany": "Components {{ names }} will score only with their starter tests, which always pass. Replace them with real tests so they grade something. Save anyway?",
+        "confirm": "Save anyway"
+      },
       "unavailable": {
         "loading": "Reading the technologies and the composition of this challenge…",
         "loadFailed": "The composition could not be read. Close this dialog and open it again to retry; your draft is untouched.",
@@ -29732,17 +30271,23 @@
         "compositionRejected": "Adding this component would leave the composition invalid. Your draft was not changed; check the values and try again.",
         "draftChanged": "Your draft changed while the component was being prepared, so the proposal was discarded. Nothing was changed; add the component again.",
         "generic": "The component could not be added. Your draft was not changed; check the values and try again.",
-        "requestFailed": "The request failed. Your draft and the values you entered were kept; try again."
+        "requestFailed": "The request failed. Your draft and the values you entered were kept; try again.",
+        "testSourceMisplaced": "The component was not added: a test file would sit outside the visible tests folders and saving would reject it. Your draft was not changed; check where that component keeps its tests and try again.",
+        "pathInvalid": "The component was not added: one of its files would have a path the repository does not accept. Your draft was not changed; check the root folder of the component and try again.",
+        "contentIncomplete": "The component was not added: the template for this technology is incomplete and saving would reject it. Your draft was not changed; try another technology or come back later.",
+        "undone": "Adding the component “{{ name }}” was undone. Your draft is back to how it was."
       },
       "warnings": {
         "componentNotSelected": "Component “{{ component }}” was added, but it is not selected for evaluation, so it does not score. You can still save.",
         "rootMoveBinaryLeft": "Some binary files of the original project were not moved and stayed in place. Review them before saving.",
+        "componentStarterOnly": "Component “{{ component }}” was added with a starter test that always passes: for now it scores only with that test. Replace it with real tests so it grades something.",
         "generic": "Component “{{ component }}” was added with a warning. You can still save."
       }
     },
     "compositionWarnings": {
       "title": "Some components do not score",
-      "componentNotScored": "Component “{{ component }}” is selected for evaluation but has no hidden tests (only visible ones, or none), so it does not score. You can still save.",
+      "componentNotScored": "Component “{{ component }}” is selected for evaluation, but no suite in tests/grading.yml is assigned to it, so it does not score yet. Assign it a suite (or edit tests/grading.yml) so it scores. You can still save.",
+      "componentStarterOnly": "Component “{{ component }}” scores only with its starter test, which always passes. Replace it with real tests so it grades something. You can still save.",
       "unknownComponent": "a selected component"
     },
     "validatingSave": "Validating and saving…",
@@ -34234,6 +34779,33 @@
     "backToRoadmap": "Back to roadmap",
     "backToCourse": "Back to course"
   },
+  "assistantTokenCaps": {
+    "title": "Assistant token cap",
+    "intro": "How many tokens the AI assistant can spend on each attempt of this challenge, per assistance level. Leave a field empty for no cap. Attempts that are already open keep the cap they started with.",
+    "socraticNotice": "The Socratic tutor cap does not stop the IDE tutor yet: it is saved, but it does not apply until that tutor is enabled.",
+    "levels": {
+      "socraticTutor": "Socratic tutor",
+      "assisted": "Assisted",
+      "agent": "Agent"
+    },
+    "hint": "Whole number between 1 and 100,000,000, or empty for no cap.",
+    "placeholder": "No cap",
+    "unit": "tokens",
+    "save": "Save caps",
+    "saving": "Saving…",
+    "retry": "Retry",
+    "saved": "Assistant caps saved. They apply to new attempts.",
+    "errors": {
+      "notInteger": "Enter a whole number of tokens.",
+      "tooSmall": "The minimum cap is 1 token.",
+      "tooLarge": "The maximum cap is 100,000,000 tokens.",
+      "load": "We could not read the assistant caps",
+      "loadBody": "Try again in a few seconds.",
+      "save": "We could not save the assistant caps.",
+      "forbidden": "You do not have permission to change the caps of this challenge.",
+      "notFound": "We could not find this challenge."
+    }
+  },
   "challengeRubricPage": {
     "title": "Corrector rubric",
     "subtitle": "Criteria the AI uses to grade this challenge's submissions.",
@@ -35675,11 +36247,13 @@
       "aiUnknown": "Could not verify whether the course allows AI.",
       "aiRetry": "Retry",
       "aiNoCourse": "AI use is enabled when creating the challenge from a course.",
-      "aiEditLocked": "AI use cannot be changed when editing.",
+      "aiEditLocked": "A student has already started an attempt, so the AI options can no longer be changed.",
       "aiTutor": "Tutor",
       "aiEvaluator": "Evaluator",
-      "aiCeilingLabel": "Maximum AI level in an exam",
-      "aiCeiling": {
+      "tutorLabel": "Tutor type",
+      "tutorInherit": "Inherit from challenge",
+      "tutorInheritNamed": "Inherit from challenge: {{ tutor }}",
+      "tutorMode": {
         "SOCRATIC_TUTOR": "Socratic tutor",
         "ASSISTED": "Assisted",
         "AGENT": "Agentic"

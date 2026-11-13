@@ -113,6 +113,11 @@ export interface BackendNodeResponse {
    * override (the challenge's own); an empty list means none.
    */
   aiRoles?: string[] | null;
+  /**
+   * Read only: a student already started an attempt, so the node's AI options are locked
+   * (`ai_locked`). Absent means unlocked. Provisional name until the backend publishes its own.
+   */
+  aiLocked?: boolean | null;
 }
 
 /** Single section as returned by the backend (only what the backend owns). */

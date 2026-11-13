@@ -265,7 +265,10 @@
     }
 
     @if (failure(); as rejected) {
-      <generic-callout tone="danger" [title]="'theoryBankUi.import.failure.title' | t">
+      <generic-callout
+        tone="danger"
+        [title]="rejected.title ?? 'theoryBankUi.import.failure.title' | t"
+      >
         <p>{{ rejected.key | t: rejected.params }}</p>
       </generic-callout>
     }
@@ -356,6 +359,9 @@
       >
         <ng-template genericTableCell="statement" let-row>
           <p class="preview-statement">{{ row['statement'] }}</p>
+        </ng-template>
+        <ng-template genericTableCell="categories" let-row>
+          <p class="preview-statement">{{ row['categories'] }}</p>
         </ng-template>
         <ng-template genericTableCell="status" let-row>
           <generic-badge

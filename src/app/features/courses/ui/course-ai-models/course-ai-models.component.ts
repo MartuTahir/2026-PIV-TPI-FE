@@ -71,6 +71,7 @@ const OPTIONAL_FUNCTIONS: readonly LlmFunction[] = [
   'AUTHORING',
   'OPEN_ANSWER_GRADER',
   'AGENT',
+  'CODE_AGENT',
 ];
 
 /** One function of the course with how it stands, ready for its read-only card. */
@@ -225,7 +226,12 @@ export class CourseAiModelsComponent {
     return {
       source: assignment?.source ?? 'GLOBAL',
       pending,
-      currentModel: deployment?.modelId ?? this.i18n.t('courses.aiSettings.functions.unknownModel'),
+      // The Code agent with no model at all is disabled: the card says so instead of "organization".
+      currentModel:
+        deployment?.modelId ??
+        (fn === 'CODE_AGENT' && !assignment?.principalModelDeploymentId
+          ? null
+          : this.i18n.t('courses.aiSettings.functions.unknownModel')),
       currentProvider: provider,
       currentLabel: deployment && provider ? `${provider} · ${deployment.modelId}` : '',
       // A read-only card shows only this line under the model, with no dangling separator.

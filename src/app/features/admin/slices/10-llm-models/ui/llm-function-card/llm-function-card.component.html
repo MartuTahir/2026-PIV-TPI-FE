@@ -62,7 +62,7 @@
             }
             <span class="mono model-name" [title]="info.model">{{ info.model }}</span>
           } @else {
-            <span class="muted-empty">{{ 'admin.llm.functions.none' | t }}</span>
+            <span class="muted-empty">{{ noCourseModelKey() | t }}</span>
           }
         </div>
         @if (!(readOnly() && drawerExtra())) {
@@ -71,7 +71,7 @@
               <generic-badge tone="primary" size="sm">
                 {{ 'admin.llm.functions.customized' | t }}
               </generic-badge>
-            } @else if (!readOnly()) {
+            } @else if (!readOnly() && (courseModelInfo() || key() !== 'CODE_AGENT')) {
               <span class="muted">{{ 'admin.llm.functions.usesGlobal' | t }}</span>
             }
             @if (state.assignedLabel) {
@@ -108,10 +108,13 @@
             <span class="mono model-name" [title]="info.model">{{ info.model }}</span>
           } @else if (inheritsFrom()) {
             <span class="muted">{{ 'admin.llm.functions.inheritsTutor' | t }}</span>
-          } @else {
-            <span class="muted-empty">{{ 'admin.llm.functions.noModelAssigned' | t }}</span>
+          } @else if (!loading()) {
+            <span class="muted-empty">{{ unassignedKey() | t }}</span>
           }
         </div>
+        @if (chainDisabled()) {
+          <p class="muted">{{ 'admin.llm.functions.CODE_AGENT.disabled' | t }}</p>
+        }
         <div class="meta-row">
           @if (backupCount() > 0) {
             <span class="muted meta-backup">
@@ -124,6 +127,22 @@
               }}
             </span>
           }
+        </div>
+      }
+      @if (mode(); as current) {
+        <div class="mode-row">
+          <generic-select
+            variant="listbox"
+            [ariaLabel]="'admin.llm.functions.mode.label' | t: { name: name() }"
+            [options]="modeOptions()"
+            [value]="current.mode"
+            [disabled]="modeBusy()"
+            (valueChange)="onModePick($event)"
+          />
+        </div>
+      } @else if (modeLoading()) {
+        <div class="mode-row" role="status">
+          <span class="muted">{{ 'admin.llm.functions.mode.loading' | t }}</span>
         </div>
       }
     </div>
@@ -190,7 +209,7 @@
       <p class="overrides">{{ 'admin.llm.functions.overrides' | t: { count: overrides() } }}</p>
     }
     <!-- With the key controls in the drawer their tags say what answers: this box would repeat it. -->
-    @if (((isCourse() && !isTutor()) || readOnly()) && !(readOnly() && drawerExtra())) {
+    @if (((isCourse() && !hasChain()) || readOnly()) && !(readOnly() && drawerExtra())) {
       <div class="active-card">
         <div class="active-card-content">
           <div class="active-card-meta">
@@ -288,7 +307,7 @@
         </div>
       </div>
     }
-    @if (!isTutor() || readOnly()) {
+    @if (!hasChain() || readOnly()) {
       @if (!places() && isEvaluator() && !isCourse() && evaluator()?.candidateId; as candidateId) {
         <generic-callout
           tone="warning"
@@ -362,7 +381,7 @@
     }
 
     @if (showSelectors()) {
-      @if (isTutor()) {
+      @if (hasChain()) {
         <div class="pipeline">
           <div class="pipeline-header">
             <span class="pipeline-title">{{ 'admin.llm.functions.pipelineTitle' | t }}</span>
@@ -705,7 +724,7 @@
         <generic-button
           variant="primary"
           size="sm"
-          [disabled]="busy() || saving() || !!problem() || proposalBlocked()"
+          [disabled]="loading() || busy() || saving() || !!problem() || proposalBlocked()"
           (click)="save()"
         >
           {{ saveLabel() }}

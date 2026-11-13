@@ -52,6 +52,7 @@ import {
   sameDraft,
   tutorProblem,
 } from '../../data-access/function-models.models';
+import { FunctionMode, FunctionModeValue, modesFor } from '../../data-access/function-modes.models';
 import { EvaluatorCandidatesComponent } from '../evaluator-candidates/evaluator-candidates.component';
 import {
   FunctionChatState,
@@ -67,6 +68,7 @@ const FUNCTION_HELP_KEY_MAP: Record<LlmFunction, keyof typeof LLM_MODELS_HELP_TO
   AUTHORING: 'authoring',
   OPEN_ANSWER_GRADER: 'openAnswerGrader',
   AGENT: 'agent',
+  CODE_AGENT: 'codeAgent',
   EMBEDDING: 'embedding',
 };
 
@@ -138,6 +140,10 @@ export class LlmFunctionCardComponent {
   /** What is saved today. */
   readonly saved = input<FunctionDraft>({ principal: null, backups: [] });
   readonly busy = input(false);
+  /** The chain is still being read: an empty card is not "unassigned" yet. */
+  readonly loading = input(false);
+  /** The Code agent row exists but is switched off: saving keeps it off. */
+  readonly chainDisabled = input(false);
   readonly tests = input<Readonly<Record<string, ProviderTestState>>>({});
   /** Courses that override this function (platform variant). */
   readonly overrides = input(0);
@@ -174,7 +180,14 @@ export class LlmFunctionCardComponent {
   readonly layout = input<'card' | 'row'>('card');
   /** Whether the card shows its drag handle (the panel lets the person reorder the cards). */
   readonly sortable = input(false);
+  /** The platform mode of this function; without it the card shows no mode selector. */
+  readonly mode = input<FunctionMode | null>(null);
+  /** The mode read is in flight: the card says so instead of showing no selector. */
+  readonly modeLoading = input(false);
+  /** The mode is being saved. */
+  readonly modeBusy = input(false);
   /** The handle was used with the keyboard: the panel moves the card one place. */
+  readonly modeChange = output<FunctionModeValue>();
   readonly moveRequested = output<-1 | 1>();
 
   readonly saveRequested = output<FunctionDraft>();
@@ -203,7 +216,8 @@ export class LlmFunctionCardComponent {
   readonly saving = signal(false);
 
   readonly key = computed(() => this.spec().key);
-  readonly isTutor = computed(() => this.key() === 'TUTOR');
+  /** Tutor and Code agent: principal plus failover backups. */
+  readonly hasChain = computed(() => this.key() === 'TUTOR' || this.key() === 'CODE_AGENT');
   readonly isEvaluator = computed(() => this.key() === 'EVALUATOR');
   readonly isEmbedding = computed(() => this.key() === 'EMBEDDING');
   readonly isCourse = computed(() => this.scopeKind() === 'course');
@@ -276,7 +290,7 @@ export class LlmFunctionCardComponent {
     if (!draft.principal) {
       return 'missing';
     }
-    return this.isTutor() ? tutorProblem(draft, this.choices()) : null;
+    return this.hasChain() ? tutorProblem(draft, this.choices()) : null;
   });
 
   readonly principalDisplayLabel = computed(() => {
@@ -295,6 +309,24 @@ export class LlmFunctionCardComponent {
     }
     const choice = this.choices().find(c => c.ref === ref);
     return choice ? this.label(choice) : ref;
+  }
+
+  /** The modes the function offers (the moderator has no TEACHER_KEY_ONLY). */
+  readonly modeOptions = computed<GenericSelectOption[]>(() => {
+    const current = this.mode();
+    return current
+      ? modesFor(current.function).map(value => ({
+          value,
+          label: this.i18n.t(`admin.llm.functions.mode.${value}`),
+        }))
+      : [];
+  });
+
+  onModePick(value: string): void {
+    const current = this.mode();
+    if (current && value !== current.mode && modesFor(current.function).some(m => m === value)) {
+      this.modeChange.emit(value as FunctionModeValue);
+    }
   }
 
   readonly options = computed<GenericSelectOption[]>(() => {
@@ -364,7 +396,7 @@ export class LlmFunctionCardComponent {
   /** Labels of the selectors: principal, then "Respaldo N". */
   readonly slots = computed(() => {
     const draft = this.draft();
-    const first = this.isTutor()
+    const first = this.hasChain()
       ? 'admin.llm.functions.principal'
       : this.isEvaluator() && !this.isCourse()
         ? 'admin.llm.functions.changeTo'
@@ -387,6 +419,18 @@ export class LlmFunctionCardComponent {
     ];
   });
 
+  /** The Code agent without a model is disabled; it never falls back to the Tutor's. */
+  readonly unassignedKey = computed(() =>
+    this.key() === 'CODE_AGENT'
+      ? 'admin.llm.functions.CODE_AGENT.unassigned'
+      : 'admin.llm.functions.noModelAssigned',
+  );
+
+  /** A course card without a model: the Code agent says it is disabled, the rest say none. */
+  readonly noCourseModelKey = computed(() =>
+    this.key() === 'CODE_AGENT' ? this.unassignedKey() : 'admin.llm.functions.none',
+  );
+
   readonly pickedRef = computed(() => this.draft().principal);
 
   readonly activeModelLabel = computed(() => {
@@ -395,7 +439,7 @@ export class LlmFunctionCardComponent {
       if (current) {
         return current;
       }
-      return this.i18n.t('admin.llm.functions.none');
+      return this.i18n.t(this.noCourseModelKey());
     }
     if (this.isEvaluator()) {
       const active = this.evaluator()?.activeLabel;
@@ -411,7 +455,7 @@ export class LlmFunctionCardComponent {
         // It does inherit: when the Tutor's model is not in the list, say so instead of "none".
         return this.inheritedLabel() || this.i18n.t('admin.llm.functions.inheritedUnknown');
       }
-      return this.i18n.t('admin.llm.functions.noModelAssigned');
+      return this.i18n.t(this.unassignedKey());
     }
     const choice = this.choices().find(c => c.ref === ref);
     return choice ? this.label(choice) : ref;
@@ -661,7 +705,7 @@ export class LlmFunctionCardComponent {
   }
 
   save(): void {
-    if (!this.problem() && !this.busy()) {
+    if (!this.problem() && !this.busy() && !this.loading()) {
       this.saving.set(true);
       this.saveRequested.emit(this.draft());
     }
