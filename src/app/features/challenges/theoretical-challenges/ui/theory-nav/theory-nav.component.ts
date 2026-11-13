@@ -50,9 +50,10 @@ export class TheoryNavComponent {
 
   /** The tab of the page that is open, so the kit marks it (the link alone only sets aria-current). */
   readonly activeId = computed(() => {
-    const url = this.url();
-    if (url.includes('/integrity')) return 'integrity';
-    return url.includes('/recalculation-conflicts') ? 'recalculation' : '';
+    // Whole path segments, not substrings: '/integrity-report' or '?from=/integrity' is not this tab.
+    const segments = this.url().split(/[?#]/)[0]?.split('/') ?? [];
+    if (segments.includes('integrity')) return 'integrity';
+    return segments.includes('recalculation-conflicts') ? 'recalculation' : '';
   });
 
   /**
