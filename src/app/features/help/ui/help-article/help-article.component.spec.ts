@@ -71,4 +71,14 @@ describe('HelpArticleComponent', () => {
     expect(host().textContent).toContain('12.2 · Configurar umbrales');
     expect(host().textContent).toContain('Manual de administradores, sección 12.3');
   });
+
+  it('moves the focus to the title when a guide opens and when another one replaces it', () => {
+    document.body.appendChild(host());
+    render(detail());
+    expect(document.activeElement).toBe(host().querySelector('h1'));
+    (document.activeElement as HTMLElement).blur();
+    render(detail({ number: '12.2', title: 'Configurar umbrales' }));
+    expect(document.activeElement?.textContent).toContain('Configurar umbrales');
+    host().remove();
+  });
 });

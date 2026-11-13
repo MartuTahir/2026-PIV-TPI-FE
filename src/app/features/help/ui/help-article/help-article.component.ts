@@ -1,10 +1,12 @@
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
   ElementRef,
   inject,
   input,
+  viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
@@ -24,6 +26,8 @@ import { HelpBlockComponent } from '../help-block/help-block.component';
 })
 export class HelpArticleComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly heading = viewChild.required<ElementRef<HTMLHeadingElement>>('heading');
+  private focusedGuide: string | null = null;
 
   readonly guide = input.required<HelpFeatureDetail>();
   /** Route of the screen the guide describes, already scoped to the organization; null hides the button. */
@@ -36,6 +40,18 @@ export class HelpArticleComponent {
       return block?.items.length ? [{ block, id: `help-block-${type}` }] : [];
     }),
   );
+
+  constructor() {
+    // Opening a guide (or following a related one) moves the focus to its title, as the hand-written
+    // guides do: the link that was clicked is gone once the article renders.
+    afterRenderEffect(() => {
+      const number = this.guide().number;
+      if (number !== this.focusedGuide) {
+        this.focusedGuide = number;
+        this.heading().nativeElement.focus();
+      }
+    });
+  }
 
   /** Moves the keyboard focus with the scroll, so the index works without a mouse. */
   jump(event: Event, id: string): void {
