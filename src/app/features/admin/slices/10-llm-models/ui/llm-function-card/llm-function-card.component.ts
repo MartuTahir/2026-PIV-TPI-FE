@@ -678,7 +678,7 @@ export class LlmFunctionCardComponent {
   }
 
   save(): void {
-    if (!this.problem() && !this.busy()) {
+    if (!this.problem() && !this.busy() && !this.loading()) {
       this.saving.set(true);
       this.saveRequested.emit(this.draft());
     }

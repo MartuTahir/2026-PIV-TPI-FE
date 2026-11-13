@@ -708,7 +708,7 @@
         <generic-button
           variant="primary"
           size="sm"
-          [disabled]="busy() || saving() || !!problem() || proposalBlocked()"
+          [disabled]="loading() || busy() || saving() || !!problem() || proposalBlocked()"
           (click)="save()"
         >
           {{ saveLabel() }}

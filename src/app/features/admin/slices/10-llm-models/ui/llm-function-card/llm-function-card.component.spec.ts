@@ -65,6 +65,22 @@ describe('LlmFunctionCardComponent', () => {
 
   const text = (host: HTMLElement): string => host.textContent?.replace(/\s+/g, ' ') ?? '';
 
+  it('cannot save while the chain is loading', () => {
+    const host = render('CODE_AGENT', { loading: true });
+    const saved: FunctionDraft[] = [];
+    card.saveRequested.subscribe(value => saved.push(value));
+    card.drawerOpen.set(true);
+    card.pick(0, 'p1|llama-3.3-70b-versatile');
+    fixture.detectChanges();
+    const save = Array.from(host.querySelectorAll('button')).find(button =>
+      button.textContent?.includes('Guardar'),
+    );
+    expect(save?.disabled).toBe(true);
+    save?.click();
+    card.save();
+    expect(saved).toEqual([]);
+  });
+
   it('tutorOffersChatModelsGroupedAsProviderAndModel', () => {
     const host = render('TUTOR', {
       saved: { principal: 'p1|llama-3.3-70b-versatile', backups: [] },
