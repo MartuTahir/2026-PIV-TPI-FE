@@ -98,3 +98,88 @@
   border: 1px solid var(--tpi-border);
   border-radius: 50%;
 }
+
+/* Interactive bar: every segment takes the focus and shows its tooltip. */
+.split-slot {
+  display: flex;
+  flex-basis: 0;
+  min-width: 0.25rem;
+}
+
+.split-slot .split-segment {
+  flex: 1 1 auto;
+  height: 100%;
+}
+
+.split-segment-focusable:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: -2px;
+}
+
+.split-segment-focusable:hover,
+.split-segment-focusable:focus-visible {
+  filter: brightness(1.2);
+}
+
+.split-legend-list {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.split-legend-list li {
+  display: grid;
+  grid-template-columns: 0.65rem minmax(0, 1fr) auto;
+  gap: 0.5rem;
+}
+
+.split-legend-sub {
+  padding-left: 1.1rem;
+  color: var(--tpi-text-secondary);
+}
+
+.split-pick {
+  justify-self: start;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The colours of the grading plan rows, so a segment matches the dot of its row. */
+[data-palette='plan'] [data-tone='0'] {
+  background: var(--tpi-success);
+}
+
+[data-palette='plan'] [data-tone='1'] {
+  background: var(--tpi-primary);
+}
+
+[data-palette='plan'] [data-tone='2'] {
+  background: var(--tpi-secondary);
+}
+
+[data-palette='plan'] [data-tone='3'] {
+  background: var(--tpi-warning);
+}
+
+[data-palette='plan'] [data-tone='4'] {
+  background: color-mix(in srgb, var(--tpi-danger) 55%, var(--tpi-primary));
+}
+
+[data-palette='plan'] [data-tone='5'] {
+  background: color-mix(in srgb, var(--tpi-success) 50%, var(--tpi-primary));
+}
+
+[data-palette='plan'] [data-tone='6'] {
+  background: color-mix(in srgb, var(--tpi-primary) 60%, var(--tpi-danger));
+}
+
+[data-palette='plan'] [data-tone='7'] {
+  background: color-mix(in srgb, var(--tpi-warning) 55%, var(--tpi-success));
+}
+
+[data-palette='plan'] [data-tone='8'] {
+  background: color-mix(in srgb, var(--tpi-text-secondary) 70%, var(--tpi-primary));
+}

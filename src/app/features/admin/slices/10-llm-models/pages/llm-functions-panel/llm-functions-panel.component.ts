@@ -84,6 +84,7 @@ import {
   freeEvaluatorSlot,
   FunctionDraft,
   isGraderUnassigned,
+  isCodeAgentUnassigned,
   isModerationUnassigned,
   holds,
   isUnassigned,
@@ -96,6 +97,7 @@ import {
   SingleAssignment,
 } from '../../data-access/function-models.models';
 import { FunctionModelsService } from '../../data-access/function-models.service';
+import { EvaluatorSlot, evaluatorSlotsOf, placesFull } from '../../data-access/evaluator-slots';
 import { ChatModerationCardComponent } from '../../ui/chat-moderation-card/chat-moderation-card.component';
 import { FunctionChatState } from '../../ui/llm-chat-probe/llm-chat-probe.component';
 import {
@@ -256,6 +258,8 @@ export class LlmFunctionsPanelComponent {
 
   // Platform
   readonly tutor = this.models.tutorResource(this.isGlobal);
+  /** Optional: without a model (404) the code agent is disabled, so it never fails the screen. */
+  readonly codeAgent = this.models.chainResource('CODE_AGENT', this.isGlobal);
   readonly moderator = this.models.singleResource('MODERATOR', this.isGlobal);
   /**
    * The practical grader and authoring are read only globally; an llm-service that cannot read
@@ -298,6 +302,8 @@ export class LlmFunctionsPanelComponent {
   readonly evaluatorCandidate = this.models.evaluatorCandidateResource(
     () => this.isGlobal() && this.permissions.can('viewAiCalibration'),
   );
+  /** The evaluator places (principal and candidates), read before saving so a full set is seen. */
+  readonly evaluatorPlaces = this.models.evaluatorPlacesResource(this.isGlobal);
   readonly overrides = this.models.overridesResource(this.isGlobal);
   /** The classifiers assigned to the chat moderation; none until an admin picks them. */
   readonly chatModerationChain = this.models.chatModerationChainResource(this.isGlobal);
@@ -309,6 +315,12 @@ export class LlmFunctionsPanelComponent {
   readonly chatModerationFailed = computed(() => {
     const error = this.chatModerationChain.error();
     return !!error && !isModerationUnassigned(error);
+  });
+
+  /** The Code agent read failed for a reason other than "no model" (404): it fails the screen. */
+  readonly codeAgentFailed = computed(() => {
+    const error = this.codeAgent.error();
+    return !!error && !isCodeAgentUnassigned(error);
   });
 
   // Course
@@ -329,11 +341,27 @@ export class LlmFunctionsPanelComponent {
   readonly busy = signal<Partial<Record<LlmFunction, boolean>>>({});
   /**
    * The candidates the last evaluator proposal found holding the three slots, the one in use left
-   * out: the banner lets each be dropped, since only the calibration target has a card of its own.
+   * out. It only happens when another administrator takes the last place first: the drawer says so.
    */
   readonly slotHolders = signal<readonly EvaluatorDeployment[]>([]);
   /** The last evaluator proposal found the three candidate slots taken. */
-  readonly evaluatorSlotsFull = computed(() => this.slotHolders().length > 0);
+  readonly slotRace = computed(() => this.slotHolders().length > 0);
+  /** The rows of "Candidatos (N de 3)"; null until the places are read, or when they cannot be. */
+  readonly evaluatorSlots = computed<readonly EvaluatorSlot[] | null>(() => {
+    if (this.isCourse() || this.evaluatorPlaces.error() || this.activeEvaluator.error()) {
+      return null;
+    }
+    // First read still running: an empty list would flash "0 de 3" and leave "Guardar" enabled.
+    // A reload (after a discard) keeps the last rows, since an httpResource holds its last value.
+    const places = this.evaluatorPlaces.value();
+    if (places === undefined || this.activeEvaluator.value() === undefined) {
+      return null;
+    }
+    const chosen = this.evaluatorCandidate.error() ? null : this.evaluatorCandidate.value();
+    return evaluatorSlotsOf(places, this.activeEvaluator.value() ?? null, chosen?.id ?? null);
+  });
+  /** The three places are taken: no model can be proposed until a candidate is discarded. */
+  readonly evaluatorPlacesFull = computed(() => placesFull(this.evaluatorSlots() ?? []));
 
   /** The administrator chat: one function at a time, opened from "Probar en chat". */
   private readonly chatTarget = signal<OpenFunctionChat | null>(null);
@@ -388,7 +416,8 @@ export class LlmFunctionsPanelComponent {
   /**
    * A read the cards are built from that failed fails the screen: the keys, the course lists, and a
    * Tutor, evaluator (in use or candidate) or single-model read that failed for a reason other than
-   * "no model" (409). Shown empty instead, the cards would offer to replace what is saved.
+   * "no model" (409), or the Code agent read (no model = 404). Shown empty instead, the cards
+   * would offer to replace what is saved.
    */
   readonly failed = computed(() =>
     this.isCourse()
@@ -399,7 +428,8 @@ export class LlmFunctionsPanelComponent {
           this.activeEvaluator.error(),
           this.evaluatorCandidate.error(),
           ...this.singles().map(single => single.error()),
-        ].some(error => !!error && !isUnassigned(error)),
+        ].some(error => !!error && !isUnassigned(error)) ||
+        this.codeAgentFailed(),
   );
 
   /**
@@ -508,7 +538,8 @@ export class LlmFunctionsPanelComponent {
       fn !== 'PRACTICAL_GRADER' &&
       fn !== 'AUTHORING' &&
       fn !== 'OPEN_ANSWER_GRADER' &&
-      fn !== 'AGENT'
+      fn !== 'AGENT' &&
+      fn !== 'CODE_AGENT'
     ) {
       return true;
     }
@@ -519,6 +550,8 @@ export class LlmFunctionsPanelComponent {
       return false;
     }
     switch (fn) {
+      case 'CODE_AGENT':
+        return true;
       case 'AUTHORING':
         return readable(this.authoring);
       case 'OPEN_ANSWER_GRADER':
@@ -546,6 +579,16 @@ export class LlmFunctionsPanelComponent {
         // Without a model the Tutor answers 409, and value() of a failed resource throws: that
         // would break change detection (a stale card and the global "unexpected error" toast).
         const chain = this.tutor.error() ? undefined : this.tutor.value();
+        return chain
+          ? {
+              principal: this.refOf(chain.principalModelDeploymentId),
+              backups: chain.backups.map(backup => this.refOf(backup.modelDeploymentId)),
+            }
+          : EMPTY_DRAFT;
+      }
+      case 'CODE_AGENT': {
+        // Same as the Tutor: an unassigned chain answers an error and value() would throw.
+        const chain = this.codeAgent.error() ? undefined : this.codeAgent.value();
         return chain
           ? {
               principal: this.refOf(chain.principalModelDeploymentId),
@@ -885,6 +928,7 @@ export class LlmFunctionsPanelComponent {
         if (failure instanceof NoFreeEvaluatorSlotError) {
           // Nothing was registered: the banner asks to drop a candidate instead of a toast.
           this.slotHolders.set(failure.droppable);
+          this.evaluatorPlaces.reload();
           return;
         }
         if (proposesEvaluator && this.evaluatorMoved(failure)) {
@@ -963,6 +1007,7 @@ export class LlmFunctionsPanelComponent {
           this.slotHolders.set([]);
           this.toast.success(this.i18n.t('admin.llm.functions.toast.candidateDropped'));
           this.evaluatorCandidate.reload();
+          this.evaluatorPlaces.reload();
         },
         error: (failure: unknown) => {
           this.setBusy('EVALUATOR', false);
@@ -1064,8 +1109,10 @@ export class LlmFunctionsPanelComponent {
     }
     for (const read of [
       this.tutor,
+      this.codeAgent,
       this.activeEvaluator,
       this.evaluatorCandidate,
+      this.evaluatorPlaces,
       ...this.singles(),
     ]) {
       if (read.error()) {
@@ -1240,6 +1287,8 @@ export class LlmFunctionsPanelComponent {
     switch (fn) {
       case 'TUTOR':
         return this.models.saveTutor(principal, backups, key);
+      case 'CODE_AGENT':
+        return this.models.saveChain('CODE_AGENT', principal, backups, key);
       case 'EVALUATOR':
         return this.models.proposeEvaluator(principal);
       default:
@@ -1257,6 +1306,9 @@ export class LlmFunctionsPanelComponent {
     switch (fn) {
       case 'TUTOR':
         this.tutor.reload();
+        return;
+      case 'CODE_AGENT':
+        this.codeAgent.reload();
         return;
       case 'MODERATOR':
         this.moderator.reload();

@@ -14,7 +14,7 @@ import {
 import { Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { GenericDropdown } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericDropdown } from '@2026-p4-fe/ui';
 
 import {
   BankPage,
@@ -262,6 +262,26 @@ describe('TheoryBankPageComponent', () => {
       expect(newQuestionLink()).toBeNull();
     });
 
+    it('paints the new question menu primary, last among the header actions', () => {
+      courseCohort.set({ id: 'course-1', aiEnabled: true });
+      render();
+      const actions = host().querySelectorAll('.tab-header-actions > *');
+
+      expect(menu()?.variant()).toBe('primary');
+      expect(actions[actions.length - 1].tagName).toBe('GENERIC-DROPDOWN');
+    });
+
+    it('paints the new question link primary, last among the header actions', () => {
+      render();
+      const actions = host().querySelectorAll('.tab-header-actions > *');
+      const style = fixture.debugElement
+        .queryAll(By.directive(GenericButtonStyle))
+        .find(el => el.nativeElement === newQuestionLink());
+
+      expect(style?.injector.get(GenericButtonStyle).variant()).toBe('primary');
+      expect(actions[actions.length - 1]).toBe(newQuestionLink());
+    });
+
     it('opens the editor or the generator of this course from the menu', () => {
       courseCohort.set({ id: 'course-1', aiEnabled: true });
       render();
@@ -285,20 +305,15 @@ describe('TheoryBankPageComponent', () => {
       ]);
     });
 
-    it('puts a "Generar con IA" shortcut in the bar, to the same generator as the menu (H-48)', () => {
+    it('does not repeat "Generar con IA" in the bar: it lives only in the "Nueva pregunta" menu', () => {
       courseCohort.set({ id: 'course-1', aiEnabled: true });
       render();
-      const router = TestBed.inject(Router);
-      const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
-      const shortcut = [...host().querySelectorAll('button')].find(
-        button => button.textContent?.trim() === 'Generar con IA',
-      );
+      const barActions = Array.from(
+        host().querySelectorAll<HTMLElement>('.tab-header-actions > *'),
+      ).map(action => action.textContent?.trim());
 
-      expect(shortcut).toBeDefined();
-      shortcut!.click();
-      expect(navigateByUrl).toHaveBeenCalledWith(
-        '/challenges/theoretical/generator?course=course-1',
-      );
+      expect(barActions).not.toContain('Generar con IA');
+      expect(menu()).not.toBeNull();
     });
 
     it('only offers writing it by hand in a course without AI', () => {
@@ -995,10 +1010,8 @@ describe('TheoryBankPageComponent', () => {
 
     const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
     const footerMenu = (): GenericDropdown =>
-      fixture.debugElement.query(By.css('.preview-actions generic-dropdown'))
+      fixture.debugElement.query(By.css('.preview-body .preview-menu generic-dropdown'))
         .componentInstance as GenericDropdown;
-    const navButton = (which: 'previous' | 'next'): HTMLButtonElement =>
-      host().querySelector<HTMLButtonElement>(`[data-nav="${which}"] button`)!;
     const pick = (id: string): void =>
       footerMenu().itemSelect.emit(
         footerMenu()
@@ -1006,7 +1019,7 @@ describe('TheoryBankPageComponent', () => {
           .find(entry => entry.id === id)!,
       );
 
-    it('keeps only Edit and one actions menu in the preview footer', () => {
+    it('keeps only Edit in the preview footer, and the actions menu at the top of the body', () => {
       const page = render();
       page.openPreview(question(4));
       fixture.detectChanges();
@@ -1019,10 +1032,29 @@ describe('TheoryBankPageComponent', () => {
           TestBed.inject(Router).createUrlTree(page.editLink(question(4))),
         ),
       );
-      expect(footer.querySelectorAll('generic-dropdown')).toHaveLength(1);
+      expect(footer.querySelectorAll('generic-dropdown')).toHaveLength(0);
       expect(footer.querySelectorAll('generic-button')).toHaveLength(0);
-      const trigger = footer.querySelector('generic-dropdown button')!;
+
+      const body = host().querySelector('.preview-body')!;
+      expect(body.firstElementChild?.classList.contains('preview-menu')).toBe(true);
+      expect(body.querySelectorAll('generic-dropdown')).toHaveLength(1);
+      const trigger = body.querySelector('.preview-menu generic-dropdown button')!;
       expect(trigger.getAttribute('aria-label')).toBe('Más acciones');
+      expect(body.querySelector('.preview-menu')?.textContent?.trim()).toBe('');
+    });
+
+    it('has no navigation between questions in the preview', () => {
+      value.set(bankPage([question(4), question(5), question(6)]));
+      const page = render();
+      page.openPreview(question(5));
+      fixture.detectChanges();
+
+      expect(host().querySelector('.preview-nav')).toBeNull();
+      expect(host().querySelector('.preview-position')).toBeNull();
+      expect(host().querySelector('[data-nav]')).toBeNull();
+      expect(host().querySelector('nav[aria-label="Navegación entre preguntas"]')).toBeNull();
+      expect(pageText()).not.toContain('Pregunta siguiente');
+      expect(pageText()).not.toContain('Pregunta anterior');
     });
 
     it('lists Duplicate, Categories and a danger Discard in the menu, in that order', () => {
@@ -1083,107 +1115,20 @@ describe('TheoryBankPageComponent', () => {
       expect(drawer.textContent).toContain('Versión 3');
     });
 
-    describe('moving between the questions of the page', () => {
-      beforeEach(() => {
-        value.set(bankPage([question(4), question(5), question(6)]));
-      });
+    it('does not page the list with the arrow keys while the panel is open', () => {
+      value.set(bankPage([question(4), question(5)], 0, 30, 3));
+      const page = render();
+      page.openPreview(question(4));
+      fixture.detectChanges();
 
-      it('disables previous at the first question and next at the last', () => {
-        const page = render();
-        page.openPreview(question(4));
-        fixture.detectChanges();
-        expect(navButton('previous').disabled).toBe(true);
-        expect(navButton('next').disabled).toBe(false);
-        expect(host().querySelector('.preview-position')?.textContent).toContain('Pregunta 1 de 3');
-
-        page.openPreview(question(6));
-        fixture.detectChanges();
-        expect(navButton('previous').disabled).toBe(false);
-        expect(navButton('next').disabled).toBe(true);
-      });
-
-      it('changes the previewed question, reloads it and marks its row', () => {
-        const page = render();
-        page.openPreview(question(5));
-        fixture.detectChanges();
-
-        navButton('next').click();
-        fixture.detectChanges();
-        expect(page.previewing()?.itemId).toBe(6);
-        expect(page.markedId()).toBe(6);
-        expect(host().querySelector('.preview-position')?.textContent).toContain('Pregunta 3 de 3');
-
-        navButton('previous').click();
-        navButton('previous').click();
-        expect(page.previewing()?.itemId).toBe(4);
-      });
-
-      it('keeps the focus on a nav button when the clicked one reaches its edge', () => {
-        const page = render();
-        page.openPreview(question(5));
-        fixture.detectChanges();
-
-        page.stepPreview(1);
-        fixture.detectChanges();
-
-        expect(document.activeElement).toBe(navButton('previous'));
-      });
-
-      it('announces the position and the statement of the question it moves to', () => {
-        const page = render();
-        page.openPreview(question(4));
-        fixture.detectChanges();
-
-        navButton('next').click();
-        fixture.detectChanges();
-
-        const status = host().querySelector('.preview-position');
-        expect(status?.getAttribute('role')).toBe('status');
-        expect(status?.textContent).toContain('Pregunta 2 de 3');
-        expect(status?.textContent).toContain(question(5).statement);
-      });
-
-      it('lands focus on the enabled opposite button in a page of two questions', () => {
-        value.set(bankPage([question(4), question(5)]));
-        const page = render();
-        page.openPreview(question(4));
-        fixture.detectChanges();
-
-        navButton('next').click();
-        fixture.detectChanges();
-        expect(page.previewing()?.itemId).toBe(5);
-        expect(navButton('previous').disabled).toBe(false);
-        expect(document.activeElement).toBe(navButton('previous'));
-
-        navButton('previous').click();
-        fixture.detectChanges();
-        expect(page.previewing()?.itemId).toBe(4);
-        expect(navButton('next').disabled).toBe(false);
-        expect(document.activeElement).toBe(navButton('next'));
-      });
-
-      it('does not move past the page', () => {
-        const page = render();
-        page.openPreview(question(6));
-
-        page.stepPreview(1);
-
-        expect(page.previewing()?.itemId).toBe(6);
-      });
-
-      it('does not page the list with the arrow keys while the panel is open', () => {
-        value.set(bankPage([question(4), question(5)], 0, 30, 3));
-        const page = render();
-        page.openPreview(question(4));
-        fixture.detectChanges();
-
-        navButton('next').dispatchEvent(
+      host()
+        .querySelector('.preview-body')!
+        .dispatchEvent(
           new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
         );
 
-        expect(goToPage).not.toHaveBeenCalled();
-        expect(page.previewing()?.itemId).toBe(4);
-      });
+      expect(goToPage).not.toHaveBeenCalled();
+      expect(page.previewing()?.itemId).toBe(4);
     });
 
     it('a click on a row opens the panel instead of the editor', () => {
@@ -1411,7 +1356,7 @@ describe('TheoryBankPageComponent', () => {
       expect(pageText()).toContain('Escribí al menos 2 letras para buscar.');
     });
 
-    it('puts "Nueva pregunta" first, then "Importar/Exportar", "Generar con IA" and "Categorías"', () => {
+    it('puts "Categorías" first, then "Importar/Exportar" and "Nueva pregunta" last', () => {
       render();
       const actions = Array.from(
         (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
@@ -1419,12 +1364,7 @@ describe('TheoryBankPageComponent', () => {
         ),
       ).map(action => action.textContent?.trim());
 
-      expect(actions).toEqual([
-        'Nueva pregunta',
-        'Importar/Exportar',
-        'Generar con IA',
-        'Categorías',
-      ]);
+      expect(actions).toEqual(['Categorías', 'Importar/Exportar', 'Nueva pregunta']);
     });
 
     it('opens the categories as a dialog', () => {

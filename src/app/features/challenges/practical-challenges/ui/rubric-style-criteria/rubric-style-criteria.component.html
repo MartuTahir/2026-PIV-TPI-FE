@@ -34,26 +34,28 @@
               {{ 'rubricAuthoring.style.criteria.' + check + '.penalty' | t }}
             </p>
             <div class="examples">
-              <figure class="example">
-                <figcaption class="example-caption">
-                  {{ 'rubricAuthoring.style.avoid' | t }}
-                </figcaption>
+              <app-code-verdict
+                verdict="bad"
+                [label]="'rubricAuthoring.gradingPlan.row.exampleBadLabel' | t"
+              >
                 <generic-code-block
                   [code]="'rubricAuthoring.style.criteria.' + check + '.bad' | t"
+                  [filename]="'rubricAuthoring.style.avoid' | t"
                   language="java"
                   [showCopyButton]="false"
                 />
-              </figure>
-              <figure class="example">
-                <figcaption class="example-caption">
-                  {{ 'rubricAuthoring.style.prefer' | t }}
-                </figcaption>
+              </app-code-verdict>
+              <app-code-verdict
+                verdict="good"
+                [label]="'rubricAuthoring.gradingPlan.row.exampleGoodLabel' | t"
+              >
                 <generic-code-block
                   [code]="'rubricAuthoring.style.criteria.' + check + '.good' | t"
+                  [filename]="'rubricAuthoring.style.prefer' | t"
                   language="java"
                   [showCopyButton]="false"
                 />
-              </figure>
+              </app-code-verdict>
             </div>
           </li>
         }

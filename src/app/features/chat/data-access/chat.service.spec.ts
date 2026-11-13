@@ -1,5 +1,6 @@
 import '@angular/compiler';
 import {
+  HttpContext,
   HttpResourceRef,
   HttpResourceRequest,
   provideHttpClient,
@@ -34,7 +35,11 @@ import {
   DirectoryRequest,
   OpenConversationRequest,
 } from './chat.models';
-import { ChatService } from './chat.service';
+import {
+  BROADCAST_HISTORY_PAGE_SIZE,
+  BROADCAST_MESSAGES_PAGE_SIZE,
+  ChatService,
+} from './chat.service';
 
 class HttpGenericServiceStub {
   readonly capturedRequestFns: (() => string | HttpResourceRequest | undefined)[] = [];
@@ -435,6 +440,87 @@ describe('ChatService', () => {
     service.appendBroadcastMessage('b-1', 'Otro', 'append-key').subscribe();
     expect(httpStub.postEndpoint).toBe('/notifications/chat/broadcasts/b-1/messages');
     expect(httpStub.postOptions?.headers).toEqual({ 'Idempotency-Key': 'append-key' });
+  });
+
+  describe('diffusion campaigns', () => {
+    const quiet = (options: { context?: HttpContext } | undefined): boolean | undefined =>
+      options?.context?.get(SKIP_ERROR_TOAST);
+
+    it('sends a create without a key as a bare quiet request, with the body as given', () => {
+      const request = {
+        name: 'Aviso',
+        body: 'Hola',
+        recipients: [{ userId: 'u-1', courseId: 'c-1' }],
+      };
+
+      service.createBroadcast(request).subscribe();
+
+      expect(httpStub.postEndpoint).toBe('/notifications/chat/broadcasts');
+      expect(httpStub.postBody).toEqual(request);
+      expect(httpStub.postOptions?.headers).toBeUndefined();
+      expect(quiet(httpStub.postOptions)).toBe(true);
+    });
+
+    it('sends an append with only the text, quietly, and no key when none is given', () => {
+      service.appendBroadcastMessage('b-1', 'Otro').subscribe();
+
+      expect(httpStub.postEndpoint).toBe('/notifications/chat/broadcasts/b-1/messages');
+      expect(httpStub.postBody).toEqual({ body: 'Otro' });
+      expect(httpStub.postOptions?.headers).toBeUndefined();
+      expect(quiet(httpStub.postOptions)).toBe(true);
+    });
+
+    it('keeps the key of a mutation quiet too, so the screen words the failure itself', () => {
+      service.createBroadcast({ name: 'A', body: 'B', recipients: [] }, 'k').subscribe();
+      expect(quiet(httpStub.postOptions)).toBe(true);
+
+      service.appendBroadcastMessage('b-1', 'B', 'k').subscribe();
+      expect(quiet(httpStub.postOptions)).toBe(true);
+    });
+
+    it('reads the first page of twenty campaigns by default', () => {
+      service.broadcasts().subscribe();
+
+      expect(httpStub.getEndpoint).toBe('/notifications/chat/broadcasts');
+      expect(httpStub.getOptions?.params).toEqual({ page: 0, size: BROADCAST_HISTORY_PAGE_SIZE });
+      expect(BROADCAST_HISTORY_PAGE_SIZE).toBe(20);
+      expect(quiet(httpStub.getOptions)).toBe(true);
+    });
+
+    it('passes the page and the size of the history through', () => {
+      service.broadcasts(3, 7).subscribe();
+
+      expect(httpStub.getOptions?.params).toEqual({ page: 3, size: 7 });
+    });
+
+    it('reads one campaign by its id, quietly', () => {
+      service.broadcastDetail('b-9').subscribe();
+
+      expect(httpStub.getEndpoint).toBe('/notifications/chat/broadcasts/b-9');
+      expect(quiet(httpStub.getOptions)).toBe(true);
+    });
+
+    it('reads the first page of five messages of a campaign by default', () => {
+      service.broadcastMessages('b-9').subscribe();
+
+      expect(httpStub.getEndpoint).toBe('/notifications/chat/broadcasts/b-9/messages');
+      expect(httpStub.getOptions?.params).toEqual({ page: 0, size: BROADCAST_MESSAGES_PAGE_SIZE });
+      expect(BROADCAST_MESSAGES_PAGE_SIZE).toBe(5);
+      expect(quiet(httpStub.getOptions)).toBe(true);
+    });
+
+    it('passes the page and the size of the messages through', () => {
+      service.broadcastMessages('b-9', 2, 10).subscribe();
+
+      expect(httpStub.getOptions?.params).toEqual({ page: 2, size: 10 });
+    });
+
+    it('deletes a campaign by its id, quietly', () => {
+      service.deleteBroadcast('b-9').subscribe();
+
+      expect(httpStub.deleteEndpoint).toBe('/notifications/chat/broadcasts/b-9');
+      expect(quiet(httpStub.deleteOptions)).toBe(true);
+    });
   });
 
   it('sends POST /chat/messages as camelCase and returns the backend payload', () => {

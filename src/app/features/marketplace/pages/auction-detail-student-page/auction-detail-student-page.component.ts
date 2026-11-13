@@ -7,6 +7,7 @@ import {
   inject,
   input,
   signal,
+  untracked,
 } from '@angular/core';
 import { Subscription } from 'rxjs';
 
@@ -28,7 +29,10 @@ import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state
 import { auctionStage } from '../../data-access/auction-stage';
 import { parseMarketDateTime } from '../../data-access/offer-publication';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
-import { isStudentExcludedError } from '../../data-access/market-api-error';
+import {
+  isBidAttemptInProgressError,
+  isStudentExcludedError,
+} from '../../data-access/market-api-error';
 import {
   AuctionBidRequest,
   AuctionBidWithdrawalResponse,
@@ -69,6 +73,15 @@ export const BID_INITIAL_POLL_DELAY_MS = 800;
 export const BID_POLL_DELAYS: readonly number[] = [
   1000, 1000, 2000, 2000, 3000, 5000, 5000, 5000, 5000,
 ];
+
+/** Toast detail of a successful withdrawal: by the auction's re-bid rule, then by the refund. */
+const WITHDRAW_SUCCESS_DETAIL_KEYS = {
+  final: { done: 'withdrawSuccessDetail', refundPending: 'withdrawSuccessRefundPendingDetail' },
+  rebid: {
+    done: 'withdrawSuccessRebidDetail',
+    refundPending: 'withdrawSuccessRebidRefundPendingDetail',
+  },
+} as const;
 
 /**
  * One auction of the course as an enrolled student sees it, open or closed: its rules, the clock,
@@ -176,6 +189,7 @@ export const BID_POLL_DELAYS: readonly number[] = [
                   [balance]="balance()"
                   [isSubmitting]="submitting()"
                   [isExcluded]="isExcluded()"
+                  [isRefundPending]="rebidBlockedUntilRefund()"
                   (bid)="placeBid($event)"
                   (withdraw)="requestWithdraw()"
                 />
@@ -187,7 +201,7 @@ export const BID_POLL_DELAYS: readonly number[] = [
             <generic-confirm-modal
               [open]="confirmWithdrawOpen()"
               [title]="'marketplace.studentAuctions.withdrawConfirm.title' | t"
-              [message]="'marketplace.studentAuctions.withdrawConfirm.message' | t"
+              [message]="withdrawConfirmMessageKey() | t"
               [confirmLabel]="'marketplace.studentAuctions.withdrawConfirm.confirm' | t"
               [cancelLabel]="'common.actions.cancel' | t"
               [destructive]="true"
@@ -320,9 +334,31 @@ export class AuctionDetailStudentPageComponent {
       : this.i18n.t(KEY + 'detail.closesOn', { end });
   });
 
+  /** The auction on screen lets a student who withdrew bid again (blind auctions only). */
+  protected readonly allowsRebid = computed(
+    () => this.auction()?.allowRebidAfterWithdrawal === true,
+  );
+
+  /** Warns that the withdrawal is final, or that the student can bid again once coins return. */
+  protected readonly withdrawConfirmMessageKey = computed(
+    () => KEY + (this.allowsRebid() ? 'withdrawConfirm.messageRebid' : 'withdrawConfirm.message'),
+  );
+
   protected readonly submitting = signal(false);
   protected readonly isExcluded = signal(false);
   protected readonly confirmWithdrawOpen = signal(false);
+  /**
+   * The student withdrew in a re-bid auction and the coins are not back yet: tpi-market would
+   * refuse a new bid (409 attempt in progress) until the hold is released, so the panel waits.
+   */
+  protected readonly rebidBlockedUntilRefund = signal(false);
+  /** Coins of the withdrawn bid that must come back before the student can bid again. */
+  private refundAmount = 0;
+  /**
+   * Coins the wallet must show available for the refund to be done: the available coins when the
+   * hold started plus `refundAmount`. `null` until a wallet value is known.
+   */
+  private refundTarget: number | null = null;
   private idempotencyKey: string | null = null;
   private pollTimer: ReturnType<typeof setTimeout> | null = null;
   private pollSub: Subscription | null = null;
@@ -345,7 +381,27 @@ export class AuctionDetailStudentPageComponent {
       this.ownBid.set(undefined);
       this.isExcluded.set(false);
       this.confirmWithdrawOpen.set(false);
+      untracked(() => {
+        if (this.rebidBlockedUntilRefund()) this.releaseRefundHold();
+      });
       this.loadOwnBid(cid);
+    });
+
+    // The refund of a withdrawn bid is done once the wallet shows its coins available again.
+    effect(() => {
+      if (!this.rebidBlockedUntilRefund()) return;
+      const available = this.balance();
+      if (available === null) return;
+      untracked(() => {
+        if (this.refundTarget === null) {
+          // The wallet was unknown at the withdrawal: its first value sets the target. If the
+          // refund already landed in it, the target is too high and the backoff releases the
+          // panel instead; it can never release it early.
+          this.refundTarget = available + this.refundAmount;
+        } else if (available >= this.refundTarget) {
+          this.releaseRefundHold();
+        }
+      });
     });
   }
 
@@ -393,6 +449,52 @@ export class AuctionDetailStudentPageComponent {
     this.rankingResource.reload();
   }
 
+  /**
+   * tpi-market refused the request because another operation of the student is still running
+   * (an earlier bid, or the hold release of a withdrawal): tell it and read the bid state again.
+   */
+  private attemptInProgress(cid: string): void {
+    this.toast.warning(
+      this.i18n.t(KEY + 'bidInProgressTitle'),
+      this.i18n.t(KEY + 'bidInProgressDetail'),
+    );
+    this.loadOwnBid(cid);
+    this.refresh();
+  }
+
+  /**
+   * Keeps the bid panel on hold until the withdrawn `amount` is available again, reading only the
+   * course account with the bid backoff. When the backoff runs out the panel opens anyway: a bid
+   * sent too early is answered with the in-progress warning.
+   */
+  private holdUntilRefund(amount: number): void {
+    const available = this.balance();
+    this.refundAmount = amount;
+    this.refundTarget = available === null ? null : available + amount;
+    this.rebidBlockedUntilRefund.set(true);
+
+    let attempt = 0;
+    const poll = (): void => {
+      this.pollTimer = null;
+      if (this.isDestroyed || !this.rebidBlockedUntilRefund()) return;
+      this.headerData.refreshOpenAccount();
+      if (attempt < BID_POLL_DELAYS.length) {
+        const delay = BID_POLL_DELAYS[attempt];
+        attempt++;
+        this.pollTimer = setTimeout(poll, delay);
+      } else {
+        this.releaseRefundHold();
+      }
+    };
+    this.pollTimer = setTimeout(poll, BID_INITIAL_POLL_DELAY_MS);
+  }
+
+  private releaseRefundHold(): void {
+    this.rebidBlockedUntilRefund.set(false);
+    this.refundTarget = null;
+    this.clearPollTimer();
+  }
+
   private bidFailed(): void {
     this.toast.error(this.i18n.t(KEY + 'bidErrorTitle'), this.i18n.t(KEY + 'bidErrorDetail'));
   }
@@ -410,7 +512,7 @@ export class AuctionDetailStudentPageComponent {
   protected placeBid(amount: number): void {
     const cid = this.courseId();
     const auctionId = this.auctionId();
-    if (!cid || this.submitting() || this.isExcluded()) return;
+    if (!cid || this.submitting() || this.isExcluded() || this.rebidBlockedUntilRefund()) return;
 
     this.submitting.set(true);
     const idempotencyKey = this.idempotencyKey ?? crypto.randomUUID();
@@ -448,6 +550,13 @@ export class AuctionDetailStudentPageComponent {
         if (isStudentExcludedError(err)) {
           this.isExcluded.set(true);
           this.idempotencyKey = null;
+          return;
+        }
+        if (isBidAttemptInProgressError(err)) {
+          // Not a failure of the bid itself: an earlier operation is still running. tpi-market
+          // refuses before storing the attempt, so the retry needs a fresh key.
+          this.idempotencyKey = null;
+          this.attemptInProgress(cid);
           return;
         }
         this.bidFailed();
@@ -523,22 +632,36 @@ export class AuctionDetailStudentPageComponent {
     this.submitting.set(true);
     this.auctionService.withdrawBid(cid, this.auctionId()).subscribe({
       next: (res: AuctionBidWithdrawalResponse) => {
-        const detailKey = res?.refundPending
-          ? KEY + 'withdrawSuccessRefundPendingDetail'
-          : KEY + 'withdrawSuccessDetail';
+        if (this.isDestroyed) return;
+        const rebid = this.allowsRebid();
+        const refundPending = res?.refundPending === true;
+        const detailKey =
+          WITHDRAW_SUCCESS_DETAIL_KEYS[rebid ? 'rebid' : 'final'][
+            refundPending ? 'refundPending' : 'done'
+          ];
 
-        this.toast.success(this.i18n.t(KEY + 'withdrawSuccessTitle'), this.i18n.t(detailKey));
+        this.toast.success(this.i18n.t(KEY + 'withdrawSuccessTitle'), this.i18n.t(KEY + detailKey));
+        // A final withdrawal excludes the student; with re-bid allowed the panel opens again,
+        // once the coins are back when the refund is still pending.
+        if (rebid && refundPending) {
+          this.holdUntilRefund(res.amount);
+        }
         this.ownBid.set(null);
-        this.isExcluded.set(true);
+        this.isExcluded.set(!rebid);
         this.submitting.set(false);
         this.refresh();
       },
-      error: () => {
+      error: (err: unknown) => {
+        if (this.isDestroyed) return;
+        this.submitting.set(false);
+        if (isBidAttemptInProgressError(err)) {
+          this.attemptInProgress(cid);
+          return;
+        }
         this.toast.error(
           this.i18n.t(KEY + 'withdrawErrorTitle'),
           this.i18n.t(KEY + 'withdrawErrorDetail'),
         );
-        this.submitting.set(false);
       },
     });
   }

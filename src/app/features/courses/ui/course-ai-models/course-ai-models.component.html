@@ -60,6 +60,7 @@
           [spec]="card.spec"
           [course]="card.state"
           [readOnly]="true"
+          [places]="card.spec.key === 'EVALUATOR' ? evaluatorPlaces() : null"
           [drawerExtra]="drawerExtras()[card.spec.key] ?? null"
           (moveRequested)="moveCard(index, $event)"
         />

@@ -235,18 +235,44 @@ describe('toRankingView — student view', () => {
     });
   });
 
-  it('maps the anonymous cutoff rows, or null for a small cohort', () => {
+  it('maps thresholds from legacy cutoff rows, or null for a small cohort', () => {
     const cutoffs = { p90: row(1, { zone: 'p90' }), p10: row(10, { zone: 'p10' }) };
     const withCutoffs = toRankingView(studentView({ cutoffs }), SELF) as StudentRankingView;
 
-    expect(withCutoffs.cutoffs?.p90).toMatchObject({ pseudonym: 'Estudiante #01', zone: 'p90' });
-    expect(withCutoffs.cutoffs?.p10).toMatchObject({ pseudonym: 'Estudiante #10', zone: 'p10' });
+    expect(withCutoffs.cutoffs?.p90).toEqual({
+      position: 1,
+      zone: 'p90',
+      xpTotal: 999,
+      avgScore: null,
+    });
+    expect(withCutoffs.cutoffs?.p10).toEqual({
+      position: 10,
+      zone: 'p10',
+      xpTotal: 990,
+      avgScore: null,
+    });
     const withoutCandidate = toRankingView(
       studentView({ cutoffs: { p90: null, p10: row(10, { zone: 'p10' }) } }),
       SELF,
     ) as StudentRankingView;
     expect(withoutCandidate.cutoffs?.p90).toBeNull();
     expect((toRankingView(studentView(), SELF) as StudentRankingView).cutoffs).toBeNull();
+  });
+
+  it('preserves a zero score and ignores legacy XP placeholders in score cutoffs', () => {
+    const view = toRankingView(
+      studentView({
+        rankingOrder: 'SCORE',
+        cutoffs: {
+          p90: { position: 1, zone: 'p90', xpTotal: 0, stats: { avgScore: 0 } },
+          p10: { position: 10, zone: 'p10', stats: {} },
+        },
+      }),
+      SELF,
+    ) as StudentRankingView;
+
+    expect(view.cutoffs?.p90).toEqual({ position: 1, zone: 'p90', xpTotal: null, avgScore: 0 });
+    expect(view.cutoffs?.p10).toEqual({ position: 10, zone: 'p10', xpTotal: null, avgScore: null });
   });
 
   it('gives each anonymous row a stable placeholder avatar', () => {

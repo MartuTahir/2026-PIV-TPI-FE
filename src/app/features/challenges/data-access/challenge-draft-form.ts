@@ -21,7 +21,10 @@ import { TechnologySelectionStore } from '../practical-challenges/data-access/te
 import {
   CHALLENGE_SETTINGS_DEFAULTS,
   type ChallengeSettings,
+  DEFAULT_ASSESSMENT_AI_CEILING,
   allowsSingleAttempt,
+  resolveChallengeSettings,
+  withoutRetiredAiCeiling,
   withoutRetryOptions,
 } from '../types/challenge-settings';
 import type {
@@ -384,13 +387,23 @@ export function createChallengeDraftForm() {
     approvalThreshold: approvalThreshold(),
   });
 
+  /**
+   * Puts the settings of a saved challenge (or of a kept draft) in the form. One saved with the
+   * retired "no AI" exam ceiling loads with the AI off, which is what that ceiling meant.
+   */
+  const loadSettings = (loaded: ChallengeSettings | undefined): void => {
+    settings.set(withoutRetiredAiCeiling(resolveChallengeSettings(loaded)));
+  };
+
   /** The chosen settings with the AI decision applied; with one attempt, no retry-only options. */
   const settingsToSend = (llmAllowed: boolean): ChallengeSettings => {
     const chosen: ChallengeSettings = {
       ...settings(),
       llmAllowed,
-      // The ceiling only exists with the AI on.
-      ...(llmAllowed ? {} : { assessmentAiCeiling: null }),
+      // The ceiling only exists with the AI on; none chosen means the level the engine applies anyway.
+      assessmentAiCeiling: llmAllowed
+        ? (settings().assessmentAiCeiling ?? DEFAULT_ASSESSMENT_AI_CEILING)
+        : null,
     };
     return allowsSingleAttempt(context()) ? withoutRetryOptions(chosen) : chosen;
   };
@@ -509,6 +522,7 @@ export function createChallengeDraftForm() {
     evaluatorAvailable,
     evaluatorReason,
     sentValues,
+    loadSettings,
     settingsToSend,
     createRequest,
     creationArguments,
