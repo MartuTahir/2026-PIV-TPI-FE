@@ -68,6 +68,7 @@ export type PolicyChangeConfirmer = (
   fn: LlmFunction,
   mode: FunctionMode,
   courseId?: string,
+  courseIds?: readonly string[],
 ) => Observable<PolicyChangeDecision>;
 
 /** Hours a job can be held: the back accepts 1..8760. */
@@ -127,6 +128,14 @@ export class LlmFunctionPolicyComponent {
   readonly fn = input.required<LlmFunction>();
   /** When set, all policy reads and writes are scoped to this course exception. */
   readonly courseId = input<string | null>(null);
+  /** When set, the same rule is applied to all these courses in one atomic request. */
+  readonly courseIds = input<readonly string[] | null>(null);
+  /** Versions of the selected courses that already have an exception, for the bulk request. */
+  readonly versions = input<Readonly<Record<string, number>>>({});
+  /** Shows the whole form (reason and date) at once, as in a dialog that only edits a rule. */
+  readonly dialogMode = input(false);
+  /** Words for a failed save; `null` falls back to the generic message. */
+  readonly errorText = input<((error: unknown) => string | null) | null>(null);
   /** The policy as the panel read it; null while it is not loaded. */
   readonly policy = input<FunctionPolicy | null>(null);
   /**
@@ -225,7 +234,8 @@ export class LlmFunctionPolicyComponent {
       this.capAmount().trim() !== stored.cap ||
       this.capPeriod() !== stored.capPeriod ||
       this.holdHours().trim() !== stored.hold ||
-      (!!this.courseId() && this.policy() === null)
+      (!!this.courseId() && this.policy() === null) ||
+      this.dialogMode()
     );
   });
 
@@ -420,7 +430,12 @@ export class LlmFunctionPolicyComponent {
     this.failure.set(null);
     this.notice.set(null);
     const fn = this.fn();
-    this.confirmChange()(fn, this.mode(), this.courseId() ?? undefined)
+    this.confirmChange()(
+      fn,
+      this.mode(),
+      this.courseId() ?? undefined,
+      this.courseIds() ?? undefined,
+    )
       .pipe(
         switchMap(decision => {
           if (!decision.confirmed) {
@@ -432,6 +447,21 @@ export class LlmFunctionPolicyComponent {
             this.lastSubmission = { body: json, key: crypto.randomUUID() };
           }
           const courseId = this.courseId();
+          const courseIds = this.courseIds();
+          if (courseIds?.length) {
+            return this.models
+              .saveCoursePolicies(
+                fn,
+                { ...body, courseIds, versions: this.versions() },
+                this.lastSubmission.key,
+              )
+              .pipe(
+                map(response => ({
+                  ...(response.items[0] ?? {}),
+                  isDefault: false,
+                })),
+              );
+          }
           return courseId
             ? this.models
                 .saveCoursePolicy(
@@ -468,7 +498,7 @@ export class LlmFunctionPolicyComponent {
         },
         error: (error: unknown) => {
           this.saving.set(false);
-          this.failure.set(this.failureText(error));
+          this.failure.set(this.errorText()?.(error) ?? this.failureText(error));
           this.saveDone.emit(false);
         },
       });
@@ -500,7 +530,7 @@ export class LlmFunctionPolicyComponent {
         },
         error: (error: unknown) => {
           this.cancelling.set(false);
-          this.failure.set(this.failureText(error));
+          this.failure.set(this.errorText()?.(error) ?? this.failureText(error));
         },
       });
   }

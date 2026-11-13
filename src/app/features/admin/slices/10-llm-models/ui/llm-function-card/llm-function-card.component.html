@@ -1,201 +1,203 @@
-<generic-card
-  class="function"
-  [class.dirty]="dirty()"
-  [class.is-row]="layout() === 'row'"
-  padding="none"
->
-  <section [attr.aria-labelledby]="'function-' + key()">
-    <div class="head">
-      <div class="title-row">
-        <h3 [id]="'function-' + key()">
-          @if (inlineModelEditor()) {
-            {{ name() }}
-          } @else if (navigatesToFunction()) {
-            <a
-              genericButton
-              variant="link"
-              class="title-btn"
-              [routerLink]="['/admin/llm/models', key().toLowerCase()]"
-              [attr.aria-label]="'admin.llm.functionPage.openFunction' | t: { name: name() }"
-            >
+@if (!inlineModelEditor()) {
+  <generic-card
+    class="function"
+    [class.dirty]="dirty()"
+    [class.is-row]="layout() === 'row'"
+    padding="none"
+  >
+    <section [attr.aria-labelledby]="'function-' + key()">
+      <div class="head">
+        <div class="title-row">
+          <h3 [id]="'function-' + key()">
+            @if (inlineModelEditor()) {
               {{ name() }}
-            </a>
-          } @else {
-            <button
-              type="button"
-              genericButton
-              variant="link"
-              class="title-btn"
-              aria-haspopup="dialog"
-              [attr.aria-expanded]="drawerOpen()"
-              (click)="openDrawer()"
-            >
-              {{ name() }}
-            </button>
-          }
-        </h3>
-        <generic-popover
-          [triggerLabel]="name()"
-          [panelLabel]="name()"
-          placement="bottom"
-          [width]="320"
-          [(open)]="helpOpen"
-        >
-          <span popoverTrigger class="glyph">
-            <generic-status-icon tone="info" [size]="16" />
-          </span>
-
-          <div class="hint-popover-content">
-            <p class="hint-text">{{ description() }}</p>
-          </div>
-        </generic-popover>
-        @if (readOnly() && drawerExtra()) {
-          <!-- The card itself opens the drawer: this tag only says who answers. -->
-          <generic-badge [tone]="course()?.keyOwner ? 'primary' : 'neutral'" size="sm">
-            {{
-              (course()?.keyOwner === 'mine'
-                ? 'admin.llm.functions.byMyKey'
-                : course()?.keyOwner === 'other'
-                  ? 'admin.llm.functions.byOtherKey'
-                  : 'admin.llm.functions.originPlatform'
-              ) | t
-            }}
-          </generic-badge>
-        }
-      </div>
-    </div>
-
-    <div class="body card-summary">
-      @if (course(); as state) {
-        <div class="model-row" [class.inline]="readOnly() && drawerExtra()">
-          @if (courseModelInfo(); as info) {
-            @if (info.provider) {
-              <generic-badge tone="neutral" size="sm" class="provider-badge">
-                {{ info.provider }}
-              </generic-badge>
+            } @else if (navigatesToFunction()) {
+              <a
+                genericButton
+                variant="link"
+                class="title-btn"
+                [routerLink]="['/admin/llm/models', key().toLowerCase()]"
+                [attr.aria-label]="'admin.llm.functionPage.openFunction' | t: { name: name() }"
+              >
+                {{ name() }}
+              </a>
+            } @else {
+              <button
+                type="button"
+                genericButton
+                variant="link"
+                class="title-btn"
+                aria-haspopup="dialog"
+                [attr.aria-expanded]="drawerOpen()"
+                (click)="openDrawer()"
+              >
+                {{ name() }}
+              </button>
             }
-            <span class="mono model-name" [title]="info.model">{{ info.model }}</span>
-          } @else {
-            <span class="muted-empty">{{ 'admin.llm.functions.none' | t }}</span>
-          }
-        </div>
-        @if (!(readOnly() && drawerExtra())) {
-          <div class="meta-row">
-            @if (state.source === 'COURSE') {
-              <generic-badge tone="primary" size="sm">
-                {{ 'admin.llm.functions.customized' | t }}
-              </generic-badge>
-            } @else if (!readOnly()) {
-              <span class="muted">{{ 'admin.llm.functions.usesGlobal' | t }}</span>
-            }
-            @if (state.assignedLabel) {
-              <span class="muted assigned">{{ state.assignedLabel }}</span>
-            }
-          </div>
-        }
-      } @else if (isEvaluator() && !isCourse() && evaluator(); as state) {
-        <div class="model-row">
-          @if (evaluatorModelInfo(); as info) {
-            @if (info.provider) {
-              <generic-badge tone="neutral" size="sm" class="provider-badge">
-                {{ info.provider }}
-              </generic-badge>
-            }
-            <span class="mono model-name" [title]="info.model">{{ info.model }}</span>
-          } @else {
-            <span class="muted-empty">{{ 'admin.llm.functions.noModelAssigned' | t }}</span>
-          }
-        </div>
-        <div class="meta-row">
-          @if (state.candidateId) {
-            <generic-badge tone="gold" size="sm">
-              {{ 'admin.llm.functions.candidatePending' | t }}
-            </generic-badge>
-          }
-        </div>
-      } @else {
-        <div class="model-row" [class.dimmed]="policyBadge().dimmed">
-          @if (principalModelInfo(); as info) {
-            <generic-badge tone="neutral" size="sm" class="provider-badge">
-              {{ info.provider }}
-            </generic-badge>
-            <span class="mono model-name" [title]="info.model">{{ info.model }}</span>
-          } @else if (inheritsFrom()) {
-            <span class="muted">{{ 'admin.llm.functions.inheritsTutor' | t }}</span>
-          } @else {
-            <span class="muted-empty">{{ 'admin.llm.functions.noModelAssigned' | t }}</span>
-          }
-        </div>
-        <div class="meta-row">
-          @if (backupCount() > 0) {
-            <span class="muted meta-backup">
-              ↳
-              {{
-                (backupCount() === 1
-                  ? 'admin.llm.functions.backupCountOne'
-                  : 'admin.llm.functions.backupCountMany'
-                ) | t: { count: backupCount() }
-              }}
+          </h3>
+          <generic-popover
+            [triggerLabel]="name()"
+            [panelLabel]="name()"
+            placement="bottom"
+            [width]="320"
+            [(open)]="helpOpen"
+          >
+            <span popoverTrigger class="glyph">
+              <generic-status-icon tone="info" [size]="16" />
             </span>
+
+            <div class="hint-popover-content">
+              <p class="hint-text">{{ description() }}</p>
+            </div>
+          </generic-popover>
+          @if (readOnly() && drawerExtra()) {
+            <!-- The card itself opens the drawer: this tag only says who answers. -->
+            <generic-badge [tone]="course()?.keyOwner ? 'primary' : 'neutral'" size="sm">
+              {{
+                (course()?.keyOwner === 'mine'
+                  ? 'admin.llm.functions.byMyKey'
+                  : course()?.keyOwner === 'other'
+                    ? 'admin.llm.functions.byOtherKey'
+                    : 'admin.llm.functions.originPlatform'
+                ) | t
+              }}
+            </generic-badge>
           }
         </div>
-      }
+      </div>
 
-      @if (!isCourse()) {
-        @if (!inlineModelEditor()) {
-          <!-- The mode of the function, with its text and icon: the color only says the same. -->
-          <div class="policy-line">
-            <generic-badge [tone]="policyBadge().tone" size="sm" class="policy-badge">
-              <generic-status-icon [tone]="policyBadge().icon" [size]="12" />
-              {{ policyBadge().text }}
-            </generic-badge>
-            @if (policyBadge().pendingChip; as chip) {
-              <generic-badge tone="gold" size="sm" class="policy-badge">
-                {{ chip }}
+      <div class="body card-summary">
+        @if (course(); as state) {
+          <div class="model-row" [class.inline]="readOnly() && drawerExtra()">
+            @if (courseModelInfo(); as info) {
+              @if (info.provider) {
+                <generic-badge tone="neutral" size="sm" class="provider-badge">
+                  {{ info.provider }}
+                </generic-badge>
+              }
+              <span class="mono model-name" [title]="info.model">{{ info.model }}</span>
+            } @else {
+              <span class="muted-empty">{{ 'admin.llm.functions.none' | t }}</span>
+            }
+          </div>
+          @if (!(readOnly() && drawerExtra())) {
+            <div class="meta-row">
+              @if (state.source === 'COURSE') {
+                <generic-badge tone="primary" size="sm">
+                  {{ 'admin.llm.functions.customized' | t }}
+                </generic-badge>
+              } @else if (!readOnly()) {
+                <span class="muted">{{ 'admin.llm.functions.usesGlobal' | t }}</span>
+              }
+              @if (state.assignedLabel) {
+                <span class="muted assigned">{{ state.assignedLabel }}</span>
+              }
+            </div>
+          }
+        } @else if (isEvaluator() && !isCourse() && evaluator(); as state) {
+          <div class="model-row">
+            @if (evaluatorModelInfo(); as info) {
+              @if (info.provider) {
+                <generic-badge tone="neutral" size="sm" class="provider-badge">
+                  {{ info.provider }}
+                </generic-badge>
+              }
+              <span class="mono model-name" [title]="info.model">{{ info.model }}</span>
+            } @else {
+              <span class="muted-empty">{{ 'admin.llm.functions.noModelAssigned' | t }}</span>
+            }
+          </div>
+          <div class="meta-row">
+            @if (state.candidateId) {
+              <generic-badge tone="gold" size="sm">
+                {{ 'admin.llm.functions.candidatePending' | t }}
               </generic-badge>
             }
           </div>
+        } @else {
+          <div class="model-row" [class.dimmed]="policyBadge().dimmed">
+            @if (principalModelInfo(); as info) {
+              <generic-badge tone="neutral" size="sm" class="provider-badge">
+                {{ info.provider }}
+              </generic-badge>
+              <span class="mono model-name" [title]="info.model">{{ info.model }}</span>
+            } @else if (inheritsFrom()) {
+              <span class="muted">{{ 'admin.llm.functions.inheritsTutor' | t }}</span>
+            } @else {
+              <span class="muted-empty">{{ 'admin.llm.functions.noModelAssigned' | t }}</span>
+            }
+          </div>
+          <div class="meta-row">
+            @if (backupCount() > 0) {
+              <span class="muted meta-backup">
+                ↳
+                {{
+                  (backupCount() === 1
+                    ? 'admin.llm.functions.backupCountOne'
+                    : 'admin.llm.functions.backupCountMany'
+                  ) | t: { count: backupCount() }
+                }}
+              </span>
+            }
+          </div>
         }
-        @if ((policy()?.courseExceptions ?? 0) > 0) {
-          <p class="course-exception-count">
-            {{
-              ((policy()?.courseExceptions ?? 0) === 1
-                ? 'admin.llm.policy.courseExceptions.countOne'
-                : 'admin.llm.policy.courseExceptions.countMany'
-              ) | t: { count: policy()?.courseExceptions ?? 0 }
-            }}
-          </p>
-        }
-      }
-    </div>
 
-    @if (dirty()) {
-      <div class="foot">
-        <span class="hint">{{ 'admin.llm.functions.unsaved' | t }}</span>
+        @if (!isCourse()) {
+          @if (!inlineModelEditor()) {
+            <!-- The mode of the function, with its text and icon: the color only says the same. -->
+            <div class="policy-line">
+              <generic-badge [tone]="policyBadge().tone" size="sm" class="policy-badge">
+                <generic-status-icon [tone]="policyBadge().icon" [size]="12" />
+                {{ policyBadge().text }}
+              </generic-badge>
+              @if (policyBadge().pendingChip; as chip) {
+                <generic-badge tone="gold" size="sm" class="policy-badge">
+                  {{ chip }}
+                </generic-badge>
+              }
+            </div>
+          }
+          @if ((policy()?.courseExceptions ?? 0) > 0) {
+            <p class="course-exception-count">
+              {{
+                ((policy()?.courseExceptions ?? 0) === 1
+                  ? 'admin.llm.policy.courseExceptions.countOne'
+                  : 'admin.llm.policy.courseExceptions.countMany'
+                ) | t: { count: policy()?.courseExceptions ?? 0 }
+              }}
+            </p>
+          }
+        }
       </div>
-    }
 
-    @if (sortable()) {
-      <!-- Six dots in the top right corner, shown on hover or focus; arrow keys move the card. -->
-      <button
-        genericButton
-        variant="quiet"
-        size="sm"
-        iconOnly
-        type="button"
-        class="card-handle"
-        cdkDragHandle
-        [attr.aria-label]="'admin.llm.functions.moveCard' | t: { name: name() }"
-        (keydown.arrowup)="onMoveKey($event, -1)"
-        (keydown.arrowleft)="onMoveKey($event, -1)"
-        (keydown.arrowdown)="onMoveKey($event, 1)"
-        (keydown.arrowright)="onMoveKey($event, 1)"
-      >
-        <span class="grip" aria-hidden="true"></span>
-      </button>
-    }
-  </section>
-</generic-card>
+      @if (dirty()) {
+        <div class="foot">
+          <span class="hint">{{ 'admin.llm.functions.unsaved' | t }}</span>
+        </div>
+      }
+
+      @if (sortable()) {
+        <!-- Six dots in the top right corner, shown on hover or focus; arrow keys move the card. -->
+        <button
+          genericButton
+          variant="quiet"
+          size="sm"
+          iconOnly
+          type="button"
+          class="card-handle"
+          cdkDragHandle
+          [attr.aria-label]="'admin.llm.functions.moveCard' | t: { name: name() }"
+          (keydown.arrowup)="onMoveKey($event, -1)"
+          (keydown.arrowleft)="onMoveKey($event, -1)"
+          (keydown.arrowdown)="onMoveKey($event, 1)"
+          (keydown.arrowright)="onMoveKey($event, 1)"
+        >
+          <span class="grip" aria-hidden="true"></span>
+        </button>
+      }
+    </section>
+  </generic-card>
+}
 
 <!-- The kit draws the title and the X in a fixed head with its own background: the content scrolls
      below it, never behind the X. -->

@@ -1,47 +1,49 @@
 <section class="panel" [attr.aria-labelledby]="'functions-title-' + scope().kind">
-  <div class="intro">
-    <div class="title-row">
-      <generic-title [id]="'functions-title-' + scope().kind" [level]="headingLevel()">
-        {{ (isCourse() ? 'admin.llm.functions.courseTitle' : 'admin.llm.functions.title') | t }}
-      </generic-title>
-      <generic-popover
-        [triggerLabel]="
-          (isCourse() ? 'admin.llm.functions.courseTitle' : 'admin.llm.functions.title') | t
-        "
-        [panelLabel]="
-          (isCourse() ? 'admin.llm.functions.courseTitle' : 'admin.llm.functions.title') | t
-        "
-        placement="bottom"
-        [width]="360"
-        [(open)]="introHelpOpen"
-      >
-        <span popoverTrigger class="glyph">
-          <generic-status-icon tone="info" [size]="16" />
-        </span>
+  @if (!functionFilter()) {
+    <div class="intro">
+      <div class="title-row">
+        <generic-title [id]="'functions-title-' + scope().kind" [level]="headingLevel()">
+          {{ (isCourse() ? 'admin.llm.functions.courseTitle' : 'admin.llm.functions.title') | t }}
+        </generic-title>
+        <generic-popover
+          [triggerLabel]="
+            (isCourse() ? 'admin.llm.functions.courseTitle' : 'admin.llm.functions.title') | t
+          "
+          [panelLabel]="
+            (isCourse() ? 'admin.llm.functions.courseTitle' : 'admin.llm.functions.title') | t
+          "
+          placement="bottom"
+          [width]="360"
+          [(open)]="introHelpOpen"
+        >
+          <span popoverTrigger class="glyph">
+            <generic-status-icon tone="info" [size]="16" />
+          </span>
 
-        <div class="hint-popover-content">
-          <p class="hint-text">
-            {{ (isCourse() ? 'admin.llm.functions.courseLede' : 'admin.llm.functions.lede') | t }}
-            {{
-              (isCourse()
-                ? 'admin.llm.functions.courseScopeBody'
-                : 'admin.llm.functions.globalScopeBody'
-              ) | t
-            }}
-          </p>
-        </div>
-      </generic-popover>
+          <div class="hint-popover-content">
+            <p class="hint-text">
+              {{ (isCourse() ? 'admin.llm.functions.courseLede' : 'admin.llm.functions.lede') | t }}
+              {{
+                (isCourse()
+                  ? 'admin.llm.functions.courseScopeBody'
+                  : 'admin.llm.functions.globalScopeBody'
+                ) | t
+              }}
+            </p>
+          </div>
+        </generic-popover>
+      </div>
+      <generic-view-toggle
+        [mode]="view()"
+        (modeChange)="setView($event)"
+        [groupLabel]="'admin.llm.functions.view.label' | t"
+        [cardsLabel]="'admin.llm.functions.view.cards' | t"
+        [cardsTitle]="'admin.llm.functions.view.cards' | t"
+        [listLabel]="'admin.llm.functions.view.list' | t"
+        [listTitle]="'admin.llm.functions.view.list' | t"
+      />
     </div>
-    <generic-view-toggle
-      [mode]="view()"
-      (modeChange)="setView($event)"
-      [groupLabel]="'admin.llm.functions.view.label' | t"
-      [cardsLabel]="'admin.llm.functions.view.cards' | t"
-      [cardsTitle]="'admin.llm.functions.view.cards' | t"
-      [listLabel]="'admin.llm.functions.view.list' | t"
-      [listTitle]="'admin.llm.functions.view.list' | t"
-    />
-  </div>
+  }
 
   @if (loading()) {
     <div class="grid" aria-busy="true">
@@ -95,7 +97,7 @@
             cdkDragPreviewContainer="parent"
             [attr.data-item]="item.id"
             [layout]="view() === 'list' ? 'row' : 'card'"
-            [sortable]="true"
+            [sortable]="!functionFilter()"
             [spec]="fn"
             [linkToFunctionPage]="!functionFilter()"
             [inlineModelEditor]="inlineModelEditor() && editable(fn.key)"
@@ -131,7 +133,7 @@
             cdkDragPreviewContainer="parent"
             [attr.data-item]="item.id"
             [layout]="view() === 'list' ? 'row' : 'card'"
-            [sortable]="true"
+            [sortable]="!functionFilter()"
             [loading]="chatModerationChain.isLoading()"
             [failed]="chatModerationFailed()"
             [choices]="choices()"

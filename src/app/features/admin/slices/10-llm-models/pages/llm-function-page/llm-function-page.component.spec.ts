@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of } from 'rxjs';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { expect, vi } from 'vitest';
 
@@ -27,8 +27,20 @@ describe('LlmFunctionPageComponent', () => {
     explainFailuresWhileOnDisplay: vi.fn(),
     state: signal('ready'),
     entries: signal([
-      { id: 'c1', name: 'Algebra', status: 'ACTIVE', startDate: '', endDate: '' },
-      { id: 'c2', name: 'Programming', status: 'ACTIVE', startDate: '', endDate: '' },
+      {
+        id: 'c1',
+        name: 'Algebra',
+        status: 'ACTIVE',
+        startDate: '2026-03-01',
+        endDate: '2026-12-01',
+      },
+      {
+        id: 'c2',
+        name: 'Programming',
+        status: 'ACTIVE',
+        startDate: '2027-03-01',
+        endDate: '2027-12-01',
+      },
     ]),
   };
   const models = {
@@ -87,41 +99,79 @@ describe('LlmFunctionPageComponent', () => {
     expect(harness.routeNativeElement?.querySelector('h1')).toBeTruthy();
     expect(harness.routeNativeElement?.textContent).toContain('Algebra');
     expect(harness.routeNativeElement?.textContent).toContain('Programming');
-    expect(page.courseRows().map(row => row['mode'])).toEqual(['TEACHER_KEY_ONLY', 'OFF']);
+    expect(page.courseRows().map(row => row['hasException'])).toEqual([true, false]);
+    expect(page.courseRows().map(row => row['source'])).toEqual([
+      'admin.llm.functionPage.sourceOwn',
+      'admin.llm.functionPage.sourceGeneral',
+    ]);
+  });
+
+  it('filtersByOwnRuleAndSearchesTheCohortPeriodToo', async () => {
+    const harness = await RouterTestingHarness.create('/admin/llm/models/tutor?tab=courses');
+    const page = harness.routeDebugElement?.componentInstance as LlmFunctionPageComponent;
     page.setFilter('overrides');
-    expect(page.courseRows().map(row => row['id'])).toEqual(['c1']);
+    expect(page.filteredRows().map(row => row['id'])).toEqual(['c1']);
     page.setFilter('inherits');
-    expect(page.courseRows().map(row => row['id'])).toEqual(['c2']);
+    expect(page.filteredRows().map(row => row['id'])).toEqual(['c2']);
     page.setFilter('all');
-    page.setSelected(['c1', 'c2']);
-    page.reason.set('Same reason');
-    page.requestApply();
-    expect(models.bulkCoursePolicyImpact).toHaveBeenCalledWith(
-      'TUTOR',
-      ['c1', 'c2'],
-      'ORGANIZATION',
+    page.setQuery('2027');
+    expect(page.filteredRows().map(row => row['id'])).toEqual(['c2']);
+    expect(page.filteredRows()[0]['detail']).toContain('2027');
+  });
+
+  it('showsOneActionPerStateAndTheBulkBarOnlyWithASelection', async () => {
+    const harness = await RouterTestingHarness.create('/admin/llm/models/tutor?tab=courses');
+    const page = harness.routeDebugElement?.componentInstance as LlmFunctionPageComponent;
+    const root = harness.routeNativeElement!;
+    expect(root.querySelector('.bulk-bar')).toBeNull();
+    expect(root.querySelector('generic-pagination')).toBeNull();
+    const labels = Array.from(root.querySelectorAll('.row-actions')).map(cell =>
+      Array.from(cell.querySelectorAll('button')).map(button => button.textContent?.trim()),
     );
-    page.confirmBulk();
-    expect(models.saveCoursePolicies).toHaveBeenCalledWith(
-      'TUTOR',
-      expect.objectContaining({
-        courseIds: ['c1', 'c2'],
-        versions: { c1: 2 },
-        reason: 'Same reason',
-      }),
-      expect.any(String),
-    );
+    expect(labels).toEqual([
+      ['admin.llm.functionPage.edit', 'admin.llm.functionPage.remove'],
+      ['admin.llm.functionPage.rowSet'],
+    ]);
+    page.setSelected(['c2']);
+    harness.detectChanges();
+    expect(root.querySelector('.bulk-bar')).toBeTruthy();
+    expect(page.selectedExceptions()).toEqual([]);
+    expect(root.querySelector('.bulk-hint')).toBeTruthy();
+  });
+
+  it('opensOneDialogWithTheSelectedCoursesAndClosesItOnceSaved', async () => {
+    const harness = await RouterTestingHarness.create('/admin/llm/models/tutor?tab=courses');
+    const page = harness.routeDebugElement?.componentInstance as LlmFunctionPageComponent;
     page.setSelected(['c1', 'c2']);
+    page.openApply();
+    harness.detectChanges();
+    expect(page.applyIds()).toEqual(['c1', 'c2']);
+    expect(page.applyVersions()).toEqual({ c1: 2 });
+    expect(harness.routeNativeElement?.querySelector('generic-modal')).toBeTruthy();
+    page.onApplySaved(false);
+    expect(page.applyIds()).toEqual(['c1', 'c2']);
+    page.onApplySaved(true);
+    expect(page.applyIds()).toBeNull();
+    expect(page.selected()).toEqual([]);
+    expect(
+      (page.exceptions as unknown as { reload: ReturnType<typeof vi.fn> }).reload,
+    ).toHaveBeenCalled();
+  });
+
+  it('removesOnlyTheCoursesWithAnOwnRuleAndAsksForAReason', async () => {
+    const harness = await RouterTestingHarness.create('/admin/llm/models/tutor?tab=courses');
+    const page = harness.routeDebugElement?.componentInstance as LlmFunctionPageComponent;
+    page.setSelected(['c1', 'c2']);
+    page.openRemoval();
+    expect(page.removalTargets()).toEqual(['c1']);
+    page.confirmRemoval();
+    expect(page.error()).toContain('reasonRequired');
+    expect(models.removeCoursePolicies).not.toHaveBeenCalled();
     page.reason.set('Remove reason');
-    page.requestRemoval();
-    page.confirmBulk();
+    page.confirmRemoval();
     expect(models.removeCoursePolicies).toHaveBeenCalledWith(
       'TUTOR',
-      expect.objectContaining({
-        courseIds: ['c1'],
-        versions: { c1: 2 },
-        reason: 'Remove reason',
-      }),
+      expect.objectContaining({ courseIds: ['c1'], versions: { c1: 2 }, reason: 'Remove reason' }),
       expect.any(String),
     );
   });
@@ -148,67 +198,42 @@ describe('LlmFunctionPageComponent', () => {
     const harness = await RouterTestingHarness.create('/admin/llm/models/tutor?tab=history');
     const page = harness.routeDebugElement?.componentInstance as LlmFunctionPageComponent;
     page.setSelected(['c1']);
-    page.reason.set('Reason');
 
-    vi.mocked(models.bulkCoursePolicyImpact).mockReturnValueOnce(
-      throwError(() => new HttpErrorResponse({ status: 409 })),
+    expect(page.requestErrorText(new HttpErrorResponse({ status: 409 }))).toContain(
+      'errors.conflict',
     );
-    page.requestApply();
-    expect(page.error()).toContain('errors.conflict');
-
-    vi.mocked(models.bulkCoursePolicyImpact).mockReturnValueOnce(
-      throwError(() => new HttpErrorResponse({ status: 404, error: { course_ids: ['c1'] } })),
-    );
-    page.requestApply();
-    expect(page.error()).toContain('Courses missing: Algebra');
-    expect(page.error()).toContain('Algebra');
-
-    vi.mocked(models.bulkCoursePolicyImpact).mockReturnValueOnce(
-      of({ function: 'TUTOR', mode: 'ORGANIZATION', coursesAffected: 1 }),
-    );
-    vi.mocked(models.saveCoursePolicies).mockReturnValueOnce(
-      throwError(() => new HttpErrorResponse({ status: 422, error: { detail: 'Invalid mode' } })),
-    );
-    page.requestApply();
-    page.confirmBulk();
-    expect(page.error()).toBe('Invalid mode');
+    expect(
+      page.requestErrorText(new HttpErrorResponse({ status: 404, error: { course_ids: ['c1'] } })),
+    ).toContain('Courses missing: Algebra');
+    expect(
+      page.requestErrorText(
+        new HttpErrorResponse({ status: 422, error: { detail: 'Invalid mode' } }),
+      ),
+    ).toBe('Invalid mode');
   });
 
-  it('requiresAReasonBeforeRemovingCourseExceptions', async () => {
+  it('routesRowRemovalThroughTheSingleCourseEndpoint', async () => {
     const harness = await RouterTestingHarness.create('/admin/llm/models/tutor?tab=history');
     const page = harness.routeDebugElement?.componentInstance as LlmFunctionPageComponent;
-    page.setSelected(['c1']);
-    page.requestRemoval();
-    expect(page.confirming()).toBeNull();
-    expect(page.error()).toContain('reasonRequired');
-    expect(models.removeCoursePolicies).not.toHaveBeenCalled();
-  });
-
-  it('routesRowEditAndRemovalThroughTheSingleCourseEndpoints', async () => {
-    const harness = await RouterTestingHarness.create('/admin/llm/models/tutor?tab=history');
-    const page = harness.routeDebugElement?.componentInstance as LlmFunctionPageComponent;
-    const row = page.courseRows()[0];
-    page.onRowAction({ row, action: { id: 'edit', label: 'Edit' } });
-    page.reason.set('Update one course');
-    page.effectiveAt.set('2030-01-01T12:00');
-    page.requestApply();
-    expect(models.coursePolicyImpact).toHaveBeenCalledWith('TUTOR', 'c1', 'TEACHER_KEY_ONLY');
-    page.confirmBulk();
-    expect(models.saveCoursePolicy).toHaveBeenCalledWith(
-      'TUTOR',
-      'c1',
-      expect.objectContaining({ version: 2, reason: 'Update one course' }),
-      expect.any(String),
-    );
-
-    page.onRowAction({ row, action: { id: 'remove', label: 'Remove' } });
+    page.onRowAction('c1', 'remove');
     page.reason.set('Restore organization rule');
-    page.requestRemoval();
-    page.confirmBulk();
+    page.confirmRemoval();
     expect(models.removeCoursePolicy).toHaveBeenCalledWith(
       'TUTOR',
       'c1',
       expect.objectContaining({ version: 2, reason: 'Restore organization rule' }),
     );
+    expect(models.removeCoursePolicies).not.toHaveBeenCalled();
+  });
+
+  it('editsASingleCourseThroughTheSameDialogWithItsOwnRule', async () => {
+    const harness = await RouterTestingHarness.create('/admin/llm/models/tutor?tab=history');
+    const page = harness.routeDebugElement?.componentInstance as LlmFunctionPageComponent;
+    page.onRowAction('c1', 'edit');
+    expect(page.applyIds()).toEqual(['c1']);
+    expect(page.applyPolicy()?.mode).toBe('TEACHER_KEY_ONLY');
+    page.closeApply();
+    page.onRowAction('c2', 'set');
+    expect(page.applyPolicy()).toBeNull();
   });
 });

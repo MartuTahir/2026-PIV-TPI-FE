@@ -297,9 +297,7 @@ section {
 .inline-model-editor {
   display: grid;
   gap: var(--space-4);
-  margin-top: var(--space-4);
-  padding: var(--space-4);
-  border-top: 1px solid var(--tpi-border);
+  max-width: 48rem;
 }
 
 .inline-model-editor .drawer-body {

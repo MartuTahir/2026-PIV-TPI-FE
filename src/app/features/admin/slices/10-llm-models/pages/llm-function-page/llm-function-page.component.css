@@ -10,8 +10,9 @@
 
 .page-heading,
 .heading-row,
-.filters,
-.bulk-form {
+.toolbar,
+.bulk-bar,
+.dialog-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -36,18 +37,69 @@
   width: 100%;
   max-width: 75rem;
   margin-inline: auto;
+
+  /* The help button floats over the last column: keep it clear. */
+  padding-inline-end: var(--space-7);
+  padding-bottom: var(--space-7);
 }
 
-.bulk-form {
-  align-items: end;
-  padding: var(--space-4);
+.lede,
+.muted,
+.bulk-hint,
+.toolbar-count {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+.muted {
+  display: block;
+}
+
+.course-name {
+  display: block;
+  font-weight: 600;
+}
+
+.toolbar {
+  align-items: flex-end;
+}
+
+.toolbar-search {
+  flex: 1 1 14rem;
+  max-width: 24rem;
+}
+
+.toolbar-pager {
+  margin-inline-start: auto;
+}
+
+.bulk-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: var(--space-3) var(--space-4);
+  background: var(--tpi-surface);
   border: 1px solid var(--tpi-border);
   border-radius: var(--radius-md);
 }
 
-.bulk-form h3 {
-  flex-basis: 100%;
-  margin: 0;
+.bulk-count {
+  font-weight: 600;
+}
+
+.row-actions {
+  display: inline-flex;
+  gap: var(--space-2);
+  justify-content: flex-end;
+}
+
+.dialog-form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.dialog-actions {
+  justify-content: flex-end;
 }
 
 .history-list {

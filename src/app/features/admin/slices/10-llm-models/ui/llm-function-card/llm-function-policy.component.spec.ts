@@ -37,6 +37,7 @@ describe('LlmFunctionPolicyComponent', () => {
   let models: {
     savePolicy: Mock<FunctionModelsService['savePolicy']>;
     saveCoursePolicy: Mock<FunctionModelsService['saveCoursePolicy']>;
+    saveCoursePolicies: Mock<FunctionModelsService['saveCoursePolicies']>;
     cancelPendingPolicy: Mock<FunctionModelsService['cancelPendingPolicy']>;
     policyHistoryResource: Mock<(fn: () => LlmFunction, when: () => boolean) => unknown>;
   };
@@ -69,6 +70,7 @@ describe('LlmFunctionPolicyComponent', () => {
     models = {
       savePolicy: vi.fn<FunctionModelsService['savePolicy']>(),
       saveCoursePolicy: vi.fn<FunctionModelsService['saveCoursePolicy']>(),
+      saveCoursePolicies: vi.fn<FunctionModelsService['saveCoursePolicies']>(),
       cancelPendingPolicy: vi.fn<FunctionModelsService['cancelPendingPolicy']>(),
       policyHistoryResource: vi.fn((_fn: () => LlmFunction, _when: () => boolean): unknown => ({
         value: (): never[] => [],
@@ -131,6 +133,30 @@ describe('LlmFunctionPolicyComponent', () => {
       expect.any(String),
     );
     expect(models.savePolicy).not.toHaveBeenCalled();
+  });
+
+  it('savesTheSameRuleForSeveralCoursesInOneRequestWithTheirVersions', () => {
+    models.saveCoursePolicies.mockReturnValue(of({ items: [] }));
+    const done: boolean[] = [];
+    render('TUTOR', null);
+    cmp.saveDone.subscribe(ok => done.push(ok));
+    fixture.componentRef.setInput('courseIds', ['c1', 'c2']);
+    fixture.componentRef.setInput('versions', { c1: 3 });
+    fixture.detectChanges();
+    cmp.reason.set('Same rule');
+    cmp.save();
+
+    expect(models.saveCoursePolicies).toHaveBeenCalledWith(
+      'TUTOR',
+      expect.objectContaining({
+        courseIds: ['c1', 'c2'],
+        versions: { c1: 3 },
+        reason: 'Same rule',
+      }),
+      expect.any(String),
+    );
+    expect(models.saveCoursePolicy).not.toHaveBeenCalled();
+    expect(done).toEqual([true]);
   });
 
   it('showsTheCourseExceptionConflictTextForA409', () => {
@@ -474,7 +500,7 @@ describe('LlmFunctionPolicyComponent', () => {
     cmp.reason.set('Motivo');
     cmp.save();
 
-    expect(confirm).toHaveBeenCalledWith('MODERATOR', 'OFF', undefined);
+    expect(confirm).toHaveBeenCalledWith('MODERATOR', 'OFF', undefined, undefined);
     expect(models.savePolicy).not.toHaveBeenCalled();
     expect(cmp.saving()).toBe(false);
   });

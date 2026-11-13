@@ -20,11 +20,12 @@ import {
   GenericButton,
   GenericCallout,
   GenericCheckbox,
-  GenericConfirmModal,
   GenericDateTimeField,
+  GenericModal,
   GenericEmptyState,
   GenericInput,
   GenericNavTabs,
+  GenericPagination,
   GenericSkeleton,
   GenericSelect,
   GenericTable,
@@ -33,14 +34,13 @@ import {
   GenericSegmentedOption,
   GenericTextarea,
   type GenericNavTabItem,
-  type GenericTableAction,
   type GenericTableColumn,
-  type GenericTablePaginationLabels,
   type GenericTableRow,
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { BreadcrumbService } from '../../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-link.component';
 import {
   AdminCourseCatalogService,
@@ -52,10 +52,7 @@ import {
   FUNCTIONS,
   SCHEDULED_MODES,
   type CourseFunctionPolicy,
-  type FunctionMode,
   type FunctionPolicy,
-  type FunctionPolicyChange,
-  type FunctionPolicyImpact,
   type LlmFunction,
 } from '../../data-access/function-models.models';
 import { FunctionModelsService } from '../../data-access/function-models.service';
@@ -70,8 +67,8 @@ import { openFunctionPolicyImpactDialog } from '../../ui/function-policy-impact-
 import { LlmFunctionsPanelComponent } from '../llm-functions-panel/llm-functions-panel.component';
 
 type CourseFilter = 'all' | 'overrides' | 'inherits';
-const MODES: readonly FunctionMode[] = ['ORGANIZATION', 'TEACHER_KEY_ONLY', 'OFF'];
 const MAX_BULK_COURSES = 200;
+const PAGE_SIZE = 20;
 
 @Component({
   selector: 'app-llm-function-page',
@@ -82,11 +79,12 @@ const MAX_BULK_COURSES = 200;
     GenericButton,
     GenericCallout,
     GenericCheckbox,
-    GenericConfirmModal,
     GenericDateTimeField,
     GenericEmptyState,
     GenericInput,
+    GenericModal,
     GenericNavTabs,
+    GenericPagination,
     GenericSkeleton,
     GenericSelect,
     GenericTable,
@@ -105,32 +103,32 @@ export class LlmFunctionPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
-  private readonly catalog = inject(AdminCourseCatalogService);
+  protected readonly catalog = inject(AdminCourseCatalogService);
   private readonly models = inject(FunctionModelsService);
   private readonly environment = inject(EnvironmentInjector);
   private readonly appRef = inject(ApplicationRef);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly breadcrumbs = inject(BreadcrumbService);
   readonly scope = GLOBAL_SCOPE;
-  private readonly policyEditor = viewChild(LlmFunctionPolicyComponent);
+  private readonly policyEditor = viewChild<LlmFunctionPolicyComponent>('policyEditor');
   readonly functionKey = signal<LlmFunction>('TUTOR');
   readonly activeTab = signal('models');
   readonly query = signal('');
   readonly filter = signal<CourseFilter>('all');
   readonly selected = signal<string[]>([]);
   readonly page = signal(0);
-  readonly pageSize = signal(10);
-  readonly bulkMode = signal<FunctionMode>('ORGANIZATION');
+  readonly pageSize = signal(PAGE_SIZE);
+  /** Courses whose own rule the open dialog edits (one) or sets (several); null when closed. */
+  readonly applyIds = signal<string[] | null>(null);
+  /** Courses the open dialog takes the own rule from; null when closed. */
+  readonly removeIds = signal<string[] | null>(null);
+  readonly removeSingle = signal(false);
   readonly reason = signal('');
-  readonly effectiveAt = signal('');
   readonly removalEffectiveAt = signal('');
   readonly removalChoice = signal<'now' | 'default' | 'scheduled'>('default');
   readonly error = signal('');
   readonly notice = signal('');
   readonly saving = signal(false);
-  readonly confirming = signal<'apply' | 'remove' | null>(null);
-  readonly singleEdit = signal(false);
-  readonly singleRemoval = signal(false);
-  readonly impact = signal<FunctionPolicyImpact | null>(null);
   readonly acknowledgeDependents = signal(false);
   readonly policy = this.models.policiesResource(() => true);
   readonly exceptions = this.models.coursePoliciesResource(
@@ -198,16 +196,22 @@ export class LlmFunctionPageComponent {
   readonly functionName = computed(() =>
     this.i18n.t(`admin.llm.functions.${this.functionKey()}.name`),
   );
-  readonly modeBadge = computed(() =>
+  /** The mode of the organization rule, as the card says it, for the badge next to the title. */
+  readonly headerBadge = computed(() =>
     this.functionKey() === 'AGENT'
-      ? this.i18n.t('admin.llm.functions.inheritsTutor')
-      : this.i18n.t(`admin.llm.policy.short.${this.organizationMode()}`),
+      ? {
+          tone: 'neutral' as const,
+          text: this.i18n.t('admin.llm.functions.inheritsTutor'),
+          pendingChip: null,
+        }
+      : this.modeBadgeOf(this.policyOfFunction()),
   );
   readonly policyOfFunction = computed<FunctionPolicy | null>(
     () => this.policy.value().find(item => item.function === this.functionKey()) ?? null,
   );
   readonly organizationMode = computed(() => this.policyOfFunction()?.mode ?? 'ORGANIZATION');
-  readonly courseRows = computed<GenericTableRow[]>(() => {
+  /** Every course that passes the search and the filter. */
+  readonly filteredRows = computed<GenericTableRow[]>(() => {
     const overrides = new Map(this.exceptions.value().map(item => [item.courseId, item]));
     const query = this.query().trim().toLocaleLowerCase();
     return this.catalog
@@ -216,72 +220,99 @@ export class LlmFunctionPageComponent {
         const exception = overrides.has(course.id);
         const modeMatch =
           this.filter() === 'all' || (this.filter() === 'overrides' ? exception : !exception);
-        return modeMatch && (!query || course.name.toLocaleLowerCase().includes(query));
+        const text = `${course.name} ${this.periodOf(course)}`.toLocaleLowerCase();
+        return modeMatch && (!query || text.includes(query));
       })
       .map(course => this.courseRow(course, overrides.get(course.id)));
   });
+  /** The rows of the current page: the pager lives in the toolbar, so the table never moves it. */
+  readonly courseRows = computed<GenericTableRow[]>(() => {
+    const start = this.page() * this.pageSize();
+    return this.filteredRows().slice(start, start + this.pageSize());
+  });
   readonly columns = computed<GenericTableColumn[]>(() => [
+    { key: 'course', header: this.i18n.t('admin.llm.functionPage.course') },
+    { key: 'effectiveMode', header: this.i18n.t('admin.llm.functionPage.effectiveMode') },
     {
-      key: 'course',
-      header: this.i18n.t('admin.llm.functionPage.course'),
-      sortable: true,
-    },
-    {
-      key: 'effectiveMode',
-      header: this.i18n.t('admin.llm.functionPage.effectiveMode'),
-      sortable: true,
+      key: 'actions',
+      header: this.i18n.t('admin.llm.functionPage.actions'),
+      align: 'right',
     },
   ]);
-  readonly paginationLabels = computed<GenericTablePaginationLabels>(() => ({
-    noun: this.i18n.t('admin.llm.functionPage.pagination.noun'),
-    showingLabel: this.i18n.t('admin.llm.functionPage.pagination.showing'),
-    ofLabel: this.i18n.t('admin.llm.functionPage.pagination.of'),
-    pageSizeLabel: this.i18n.t('admin.llm.functionPage.pagination.pageSize'),
-    navLabel: this.i18n.t('admin.llm.functionPage.pagination.nav'),
-    previousLabel: this.i18n.t('admin.llm.functionPage.pagination.previous'),
-    nextLabel: this.i18n.t('admin.llm.functionPage.pagination.next'),
-    pageLabel: this.i18n.t('admin.llm.functionPage.pagination.page'),
-  }));
   readonly filterOptions = computed<GenericSegmentedOption[]>(() => [
     { value: 'all', label: this.i18n.t('admin.llm.functionPage.filters.all') },
     { value: 'overrides', label: this.i18n.t('admin.llm.functionPage.filters.overrides') },
     { value: 'inherits', label: this.i18n.t('admin.llm.functionPage.filters.inherits') },
   ]);
-  readonly modeOptions = computed<GenericSegmentedOption[]>(() =>
-    MODES.map(mode => ({ value: mode, label: this.i18n.t(`admin.llm.policy.short.${mode}`) })),
+  readonly removalTargets = computed(() =>
+    (this.removeIds() ?? []).filter(id =>
+      this.exceptions.value().some(item => item.courseId === id),
+    ),
   );
   readonly removalNeedsDate = computed(
-    () => this.selectedExceptions().length > 0 && SCHEDULED_MODES.includes(this.organizationMode()),
+    () => this.removalTargets().length > 0 && SCHEDULED_MODES.includes(this.organizationMode()),
   );
   readonly removalEffectiveOptions = computed<GenericSegmentedOption[]>(() => [
     { value: 'now', label: this.i18n.t('admin.llm.policy.effectiveAt.now') },
     { value: 'default', label: this.i18n.t('admin.llm.policy.effectiveAt.default') },
     { value: 'scheduled', label: this.i18n.t('admin.llm.policy.effectiveAt.scheduled') },
   ]);
-  readonly applyNeedsDate = computed(() => SCHEDULED_MODES.includes(this.bulkMode()));
-  readonly applyNeedsAcknowledge = computed(
-    () =>
-      this.functionKey() === 'MODERATOR' &&
-      this.bulkMode() !== 'ORGANIZATION' &&
-      !!(this.impact()?.dependentFunctions?.length ?? this.impact()?.coursesWithoutTutor),
-  );
   readonly removalNeedsAcknowledge = computed(
     () => this.functionKey() === 'MODERATOR' && this.organizationMode() !== 'ORGANIZATION',
   );
-  readonly needsAcknowledge = computed(() =>
-    this.confirming() === 'apply' ? this.applyNeedsAcknowledge() : this.removalNeedsAcknowledge(),
+  readonly removalSummary = computed(() => {
+    const ids = this.removeIds() ?? [];
+    return ids.length === 1
+      ? this.i18n.t('admin.llm.functionPage.removeDialogOne', { course: this.courseName(ids[0]) })
+      : this.i18n.t('admin.llm.functionPage.removeDialogMany', {
+          count: this.removalTargets().length,
+          total: ids.length,
+        });
+  });
+  readonly applyTitle = computed(() => {
+    const ids = this.applyIds() ?? [];
+    return ids.length === 1
+      ? this.i18n.t('admin.llm.functionPage.applyTitleOne', { course: this.courseName(ids[0]) })
+      : this.i18n.t('admin.llm.functionPage.applyTitleMany', { count: ids.length });
+  });
+  /** The own rule of the course being edited, or null when it has none or several are set. */
+  readonly applyPolicy = computed<FunctionPolicy | null>(() => {
+    const ids = this.applyIds() ?? [];
+    const exception =
+      ids.length === 1 ? this.exceptions.value().find(item => item.courseId === ids[0]) : undefined;
+    return exception ? this.asPolicy(exception) : null;
+  });
+  readonly applyVersions = computed<Record<string, number>>(() =>
+    Object.fromEntries(
+      this.exceptions
+        .value()
+        .filter(item => (this.applyIds() ?? []).includes(item.courseId))
+        .map(item => [item.courseId, item.version]),
+    ),
   );
-  readonly rowActions = computed<GenericTableAction[]>(() => [
-    { id: 'edit', label: this.i18n.t('admin.llm.functionPage.edit') },
-    { id: 'remove', label: this.i18n.t('admin.llm.functionPage.remove') },
-  ]);
-  readonly confirmPolicyChange: PolicyChangeConfirmer = (fn, mode) =>
-    openFunctionPolicyImpactDialog({ function: fn, mode }, this.environment, this.appRef).pipe(
+  readonly paginationLabels = computed(() => ({
+    noun: this.i18n.t('admin.llm.functionPage.pagination.noun'),
+    showingLabel: this.i18n.t('admin.llm.functionPage.pagination.showing'),
+    ofLabel: this.i18n.t('admin.llm.functionPage.pagination.of'),
+    navLabel: this.i18n.t('admin.llm.functionPage.pagination.nav'),
+    previousLabel: this.i18n.t('admin.llm.functionPage.pagination.previous'),
+    nextLabel: this.i18n.t('admin.llm.functionPage.pagination.next'),
+    pageLabel: this.i18n.t('admin.llm.functionPage.pagination.page'),
+  }));
+  /** The impact dialog of the organization rule, of one course or of several. */
+  readonly confirmPolicyChange: PolicyChangeConfirmer = (fn, mode, courseId, courseIds) =>
+    openFunctionPolicyImpactDialog(
+      { function: fn, mode, courseId, courseIds },
+      this.environment,
+      this.appRef,
+    ).pipe(
       map(result => ({
         confirmed: result.confirmed,
         acknowledgeDependents: result.acknowledgeDependents,
       })),
     );
+  /** Words for a failed save of the dialog: names the courses involved and refreshes the list. */
+  readonly applyErrorText = (error: unknown): string => this.requestErrorText(error);
   readonly selectedCount = computed(() => this.selected().length);
   readonly selectedExceptions = computed(() =>
     this.selected().filter(id => this.exceptions.value().some(item => item.courseId === id)),
@@ -290,6 +321,7 @@ export class LlmFunctionPageComponent {
 
   constructor() {
     this.catalog.explainFailuresWhileOnDisplay(this.destroyRef);
+    this.breadcrumbs.bindPageCrumbs(() => [{ label: this.functionName() }]);
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const raw = params.get('function')?.toUpperCase().replaceAll('-', '_');
       const match = FUNCTIONS.find(item => item.key === raw);
@@ -302,7 +334,8 @@ export class LlmFunctionPageComponent {
         this.filter.set('all');
         this.query.set('');
         this.page.set(0);
-        this.confirming.set(null);
+        this.applyIds.set(null);
+        this.removeIds.set(null);
         this.error.set('');
         this.notice.set('');
       }
@@ -322,15 +355,10 @@ export class LlmFunctionPageComponent {
   }
 
   setSelected(ids: string[]): void {
-    this.singleEdit.set(false);
-    this.singleRemoval.set(false);
     this.selected.set(ids);
   }
   setPage(value: number): void {
     this.page.set(value);
-  }
-  setPageSize(value: number): void {
-    this.pageSize.set(value);
   }
   clearCourseFilters(): void {
     this.query.set('');
@@ -341,35 +369,20 @@ export class LlmFunctionPageComponent {
     this.filter.set(value as CourseFilter);
     this.page.set(0);
   }
-  setMode(value: string | number | boolean): void {
-    this.bulkMode.set(value as FunctionMode);
-    this.impact.set(null);
-  }
   setRemovalChoice(value: string | number | boolean): void {
     if (value === 'now' || value === 'default' || value === 'scheduled')
       this.removalChoice.set(value);
   }
-  onRowAction(event: { row: GenericTableRow; action: GenericTableAction }): void {
-    const id = String(event.row['id'] ?? '');
-    if (!id) return;
-    if (event.action.id === 'remove' && !event.row['hasException']) {
-      this.notice.set(this.i18n.t('admin.llm.functionPage.noExceptionToRemove'));
-      return;
-    }
-    this.notice.set('');
-    this.selected.set([id]);
-    if (event.action.id === 'edit') {
-      this.singleEdit.set(true);
-      this.singleRemoval.set(false);
-      this.bulkMode.set(String(event.row['mode']) as FunctionMode);
-      this.reason.set('');
-      this.effectiveAt.set('');
-    } else {
-      this.singleEdit.set(false);
-      this.singleRemoval.set(true);
-      this.reason.set('');
-      this.removalEffectiveAt.set('');
-    }
+  setQuery(value: string): void {
+    this.query.set(value);
+    this.page.set(0);
+  }
+  clearSelection(): void {
+    this.selected.set([]);
+  }
+  onRowAction(id: string, action: 'set' | 'edit' | 'remove'): void {
+    if (action === 'remove') this.openRemoval([id], true);
+    else this.openApply([id]);
   }
   saveOrganizationPolicy(): void {
     this.policyEditor()?.save();
@@ -382,50 +395,43 @@ export class LlmFunctionPageComponent {
     const pad = (value: number): string => String(value).padStart(2, '0');
     return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
   }
-  requestApply(): void {
-    const ids = this.selected();
-    if (ids.length > MAX_BULK_COURSES) {
-      this.error.set(
-        this.i18n.t('admin.llm.functionPage.errors.selectionLimit', { count: MAX_BULK_COURSES }),
-      );
-      return;
-    }
-    if (!ids.length || !this.reason().trim() || (this.applyNeedsDate() && !this.effectiveAt())) {
-      this.error.set(this.i18n.t('admin.llm.functionPage.reasonRequired'));
-      return;
-    }
-    this.error.set('');
+  /** Opens the policy form, once, for these courses: one reason, one date, one confirmation. */
+  openApply(ids: string[] = this.selected()): void {
+    if (!this.withinLimit(ids)) return;
     this.notice.set('');
-    this.saving.set(true);
-    const impactRequest =
-      this.singleEdit() && ids.length === 1
-        ? this.models.coursePolicyImpact(this.functionKey(), ids[0], this.bulkMode())
-        : this.models.bulkCoursePolicyImpact(this.functionKey(), ids, this.bulkMode());
-    impactRequest
-      .pipe(
-        tap(impact => {
-          this.impact.set(impact);
-          this.acknowledgeDependents.set(false);
-          this.confirming.set('apply');
-        }),
-        catchError(error => {
-          this.showRequestError(error);
-          return EMPTY;
-        }),
-        finalize(() => this.saving.set(false)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe();
+    this.error.set('');
+    this.applyIds.set(ids);
   }
-  requestRemoval(): void {
-    if (this.selectedExceptions().length > MAX_BULK_COURSES) {
-      this.error.set(
-        this.i18n.t('admin.llm.functionPage.errors.selectionLimit', { count: MAX_BULK_COURSES }),
-      );
-      return;
-    }
+  closeApply(): void {
+    this.applyIds.set(null);
+  }
+  onApplySaved(saved: boolean): void {
+    if (!saved) return;
+    this.applyIds.set(null);
+    this.selected.set([]);
+    this.notice.set(this.i18n.t('admin.llm.functionPage.saved'));
+    this.exceptions.reload();
+  }
+  /** Opens the removal dialog; only the courses that have their own rule can lose it. */
+  openRemoval(ids: string[] = this.selected(), single = false): void {
+    if (!this.withinLimit(ids)) return;
+    this.notice.set('');
+    this.error.set('');
+    this.reason.set('');
+    this.removalChoice.set('default');
+    this.removalEffectiveAt.set('');
+    this.acknowledgeDependents.set(false);
+    this.removeSingle.set(single);
+    this.removeIds.set(ids);
+  }
+  closeRemoval(): void {
+    this.removeIds.set(null);
+    this.error.set('');
+  }
+  confirmRemoval(): void {
+    const selected = this.removalTargets();
     if (
-      !this.selectedExceptions().length ||
+      !selected.length ||
       !this.reason().trim() ||
       (this.removalNeedsDate() &&
         this.removalChoice() === 'scheduled' &&
@@ -435,23 +441,12 @@ export class LlmFunctionPageComponent {
       return;
     }
     this.error.set('');
-    this.notice.set('');
-    this.confirming.set('remove');
-  }
-  confirmBulk(): void {
-    const action = this.confirming();
-    if (!action) return;
-    const selected = action === 'remove' ? this.selectedExceptions() : this.selected();
     const versions = Object.fromEntries(
       this.exceptions
         .value()
         .filter(item => selected.includes(item.courseId))
         .map(item => [item.courseId, item.version]),
     );
-    this.saving.set(true);
-    const id = selected[0];
-    const exception = this.exceptions.value().find(item => item.courseId === id);
-    const change = this.policyChangeBody();
     const effectiveAt = this.removalNeedsDate()
       ? this.removalChoice() === 'now'
         ? new Date().toISOString()
@@ -459,66 +454,37 @@ export class LlmFunctionPageComponent {
           ? new Date(this.removalEffectiveAt()).toISOString()
           : undefined
       : undefined;
-    let operation: Observable<void>;
-    if (action === 'apply' && this.singleEdit() && selected.length === 1) {
-      operation = this.models
-        .saveCoursePolicy(
-          this.functionKey(),
-          id,
-          { ...change, version: exception?.version ?? 0 },
-          crypto.randomUUID(),
-        )
-        .pipe(map(() => undefined));
-    } else if (action === 'apply') {
-      operation = this.models
-        .saveCoursePolicies(
-          this.functionKey(),
-          { ...change, courseIds: selected, versions },
-          crypto.randomUUID(),
-        )
-        .pipe(map(() => undefined));
-    } else if (this.singleRemoval() && this.selected().length === 1) {
-      operation = this.models
-        .removeCoursePolicy(this.functionKey(), id, {
-          reason: this.reason().trim(),
-          effectiveAt,
-          ...(this.acknowledgeDependents() ? { acknowledgeDependents: true } : {}),
-          version: exception?.version ?? 0,
-        })
-        .pipe(map(() => undefined));
-    } else {
-      operation = this.models
-        .removeCoursePolicies(
-          this.functionKey(),
-          {
-            courseIds: selected,
+    const acknowledge = this.acknowledgeDependents() ? { acknowledgeDependents: true } : {};
+    const operation: Observable<unknown> =
+      this.removeSingle() && selected.length === 1
+        ? this.models.removeCoursePolicy(this.functionKey(), selected[0], {
             reason: this.reason().trim(),
             effectiveAt,
-            ...(this.acknowledgeDependents() ? { acknowledgeDependents: true } : {}),
-            versions,
-          },
-          crypto.randomUUID(),
-        )
-        .pipe(map(() => undefined));
-    }
+            ...acknowledge,
+            version: versions[selected[0]] ?? 0,
+          })
+        : this.models.removeCoursePolicies(
+            this.functionKey(),
+            {
+              courseIds: selected,
+              reason: this.reason().trim(),
+              effectiveAt,
+              ...acknowledge,
+              versions,
+            },
+            crypto.randomUUID(),
+          );
+    this.saving.set(true);
     operation
       .pipe(
         tap(() => {
-          this.confirming.set(null);
+          this.removeIds.set(null);
           this.selected.set([]);
-          this.singleEdit.set(false);
-          this.singleRemoval.set(false);
-          this.notice.set(
-            this.i18n.t(
-              action === 'apply'
-                ? 'admin.llm.functionPage.saved'
-                : 'admin.llm.functionPage.removed',
-            ),
-          );
+          this.notice.set(this.i18n.t('admin.llm.functionPage.removed'));
           this.exceptions.reload();
         }),
         catchError(error => {
-          this.showRequestError(error);
+          this.error.set(this.requestErrorText(error));
           return EMPTY;
         }),
         finalize(() => this.saving.set(false)),
@@ -526,42 +492,43 @@ export class LlmFunctionPageComponent {
       )
       .subscribe();
   }
-  private showRequestError(error: unknown): void {
+  private withinLimit(ids: string[]): boolean {
+    if (ids.length <= MAX_BULK_COURSES) return true;
+    this.error.set(
+      this.i18n.t('admin.llm.functionPage.errors.selectionLimit', { count: MAX_BULK_COURSES }),
+    );
+    return false;
+  }
+  /** The words for a failed request; a stale list is reloaded so the next try starts from the truth. */
+  requestErrorText(error: unknown): string {
     if (error instanceof HttpErrorResponse && error.status === 422) {
       const payload: unknown = error.error;
       const detail =
         typeof payload === 'object' && payload !== null && 'detail' in payload
           ? payload.detail
           : null;
-      this.error.set(
-        typeof detail === 'string' ? detail : this.i18n.t('admin.llm.functionPage.errors.generic'),
-      );
-    } else if (error instanceof HttpErrorResponse && error.status === 409) {
-      this.error.set(
-        this.i18n.t('admin.llm.functionPage.errors.conflict', { courses: this.courseNames(error) }),
-      );
+      return typeof detail === 'string'
+        ? detail
+        : this.i18n.t('admin.llm.functionPage.errors.generic');
+    }
+    if (error instanceof HttpErrorResponse && error.status === 409) {
       this.exceptions.reload();
-    } else if (error instanceof HttpErrorResponse && error.status === 404) {
-      this.error.set(
-        this.i18n.t('admin.llm.functionPage.errors.coursesMissing', {
-          courses: this.courseNames(error),
-        }),
-      );
+      return this.i18n.t('admin.llm.functionPage.errors.conflict', {
+        courses: this.courseNames(error),
+      });
+    }
+    if (error instanceof HttpErrorResponse && error.status === 404) {
       this.exceptions.reload();
-    } else this.error.set(this.i18n.t('admin.llm.functionPage.errors.generic'));
+      return this.i18n.t('admin.llm.functionPage.errors.coursesMissing', {
+        courses: this.courseNames(error),
+      });
+    }
+    return this.i18n.t('admin.llm.functionPage.errors.generic');
   }
-  private policyChangeBody(): FunctionPolicyChange {
-    const policy = this.policyOfFunction();
-    return {
-      mode: this.bulkMode(),
-      reason: this.reason().trim(),
-      effectiveAt: this.applyNeedsDate() ? new Date(this.effectiveAt()).toISOString() : null,
-      fallbackToOrganization: policy?.fallbackToOrganization ?? true,
-      fallbackCapUsd: policy?.fallbackCapUsd ?? null,
-      fallbackCapPeriod: policy?.fallbackCapPeriod ?? null,
-      aiHoldHours: policy?.aiHoldHours ?? 72,
-      ...(this.acknowledgeDependents() ? { acknowledgeDependents: true } : {}),
-    };
+  private courseName(id: string): string {
+    const name = this.catalog.entries().find(course => course.id === id)?.name;
+    if (name) return name;
+    return this.i18n.t('admin.courseCatalog.unnamed');
   }
   private courseNames(error: HttpErrorResponse): string {
     const details = error.error as {
@@ -574,42 +541,64 @@ export class LlmFunctionPageComponent {
       details?.course_ids ??
       details?.extensions?.courseIds ??
       details?.extensions?.course_ids;
-    if (!Array.isArray(raw))
-      return this.selected()
-        .map(id => this.catalog.entries().find(course => course.id === id)?.name ?? id)
-        .join(', ');
-    return raw
-      .map(
-        id => this.catalog.entries().find(course => course.id === String(id))?.name ?? String(id),
-      )
+    const ids = Array.isArray(raw) ? raw.map(String) : (this.applyIds() ?? this.selected());
+    return ids
+      .map(id => this.catalog.entries().find(course => course.id === id)?.name ?? id)
       .join(', ');
+  }
+  /** The distinguishing line of a cohort: when it runs, as the catalog knows it. */
+  private periodOf(course: CourseCatalogEntry): string {
+    const format = (value: string): string => {
+      const date = new Date(value);
+      return Number.isNaN(date.getTime())
+        ? ''
+        : date.toLocaleDateString(this.i18n.lang(), { month: 'short', year: 'numeric' });
+    };
+    const from = format(course.startDate);
+    const to = format(course.endDate);
+    if (from && to) return `${from} – ${to}`;
+    return from || to;
+  }
+  private asPolicy(exception: CourseFunctionPolicy): FunctionPolicy {
+    return { ...exception, function: this.functionKey(), isDefault: false };
+  }
+  /** Mode text and tone of a policy: "Key de la organización", "Key del docente · …", "Apagada". */
+  private modeBadgeOf(policy: FunctionPolicy | null): {
+    tone: 'primary' | 'secondary' | 'neutral';
+    text: string;
+    pendingChip: string | null;
+  } {
+    const summary = summarizePolicy(policy);
+    const badge = cardBadge(summary, (key, params) => this.i18n.t(key, params));
+    return {
+      tone: badge.tone,
+      text:
+        summary.mode === 'ORGANIZATION' && !summary.inherits
+          ? this.i18n.t('admin.llm.functionPage.modes.ORGANIZATION')
+          : badge.text,
+      pendingChip: badge.pendingChip,
+    };
   }
   private courseRow(
     course: CourseCatalogEntry,
     exception: CourseFunctionPolicy | undefined,
   ): GenericTableRow {
-    const mode = exception?.mode ?? this.organizationMode();
-    const badge = cardBadge(
-      summarizePolicy(
-        exception
-          ? { ...exception, function: this.functionKey(), isDefault: false }
-          : this.policyOfFunction(),
-      ),
-      (key, params) => this.i18n.t(key, params),
+    const badge = this.modeBadgeOf(exception ? this.asPolicy(exception) : this.policyOfFunction());
+    const source = this.i18n.t(
+      exception ? 'admin.llm.functionPage.sourceOwn' : 'admin.llm.functionPage.sourceGeneral',
     );
     const pending = exception?.pendingRemoval
       ? this.i18n.t('admin.llm.functionPage.scheduledRemoval', {
           date: exception.pendingEffectiveAt ? shortDate(exception.pendingEffectiveAt) : '',
         })
       : (badge.pendingChip ?? '');
-    const modeText = exception
-      ? badge.text
-      : `${this.i18n.t('admin.llm.functionPage.inherits')}: ${this.i18n.t(`admin.llm.policy.short.${mode}`)}`;
     return {
       id: course.id,
       course: course.name || this.i18n.t('admin.courseCatalog.unnamed'),
-      effectiveMode: [modeText, pending].filter(Boolean).join(' · '),
-      mode,
+      detail: this.periodOf(course),
+      effectiveMode: badge.text,
+      tone: badge.tone,
+      source: [source, pending].filter(Boolean).join(' · '),
       hasException: !!exception,
     };
   }

@@ -30,6 +30,7 @@ export interface FunctionPolicyImpactDialogData {
   readonly function: LlmFunction;
   readonly mode: FunctionMode;
   readonly courseId?: string;
+  readonly courseIds?: readonly string[];
 }
 
 /** How the dialog closed. `acknowledgeDependents` goes straight into `FunctionPolicyChange`. */
@@ -63,6 +64,7 @@ export class FunctionPolicyImpactDialogComponent implements OnInit {
   readonly function = input.required<LlmFunction>();
   readonly mode = input.required<FunctionMode>();
   readonly courseId = input<string>();
+  readonly courseIds = input<readonly string[]>();
 
   /** Emits once, when the admin confirms or cancels. */
   readonly resolved = output<FunctionPolicyImpactDialogResult>();
@@ -96,9 +98,12 @@ export class FunctionPolicyImpactDialogComponent implements OnInit {
 
   ngOnInit(): void {
     const courseId = this.courseId();
-    (courseId
-      ? this.models.coursePolicyImpact(this.function(), courseId, this.mode())
-      : this.models.policyImpact(this.function(), this.mode())
+    const courseIds = this.courseIds();
+    (courseIds?.length
+      ? this.models.bulkCoursePolicyImpact(this.function(), courseIds, this.mode())
+      : courseId
+        ? this.models.coursePolicyImpact(this.function(), courseId, this.mode())
+        : this.models.policyImpact(this.function(), this.mode())
     )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -143,6 +148,7 @@ export function openFunctionPolicyImpactDialog(
     ref.setInput('function', data.function);
     ref.setInput('mode', data.mode);
     if (data.courseId) ref.setInput('courseId', data.courseId);
+    if (data.courseIds?.length) ref.setInput('courseIds', data.courseIds);
     appRef.attachView(ref.hostView);
     const sub = ref.instance.resolved.subscribe(result => {
       subscriber.next(result);

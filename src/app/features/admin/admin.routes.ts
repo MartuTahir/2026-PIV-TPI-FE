@@ -101,6 +101,8 @@ export const ADMIN_ROUTES: Routes = [
       // 10-llm-models (ADMIN-only; models by function, llm-service /api/llm/model-assignments/**)
       {
         path: 'llm/models/:function',
+        // The function crumb comes from the page, after the section: Models LLM > <function>.
+        data: { breadcrumbHidden: true },
         title: route =>
           inject(I18nPort).t(
             `admin.llm.functions.${route.paramMap.get('function')?.toUpperCase().replaceAll('-', '_')}.name`,
