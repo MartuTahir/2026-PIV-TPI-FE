@@ -6149,7 +6149,8 @@
       },
       "status": {
         "ACTIVE": "Ativa",
-        "FAILING": "Com falhas"
+        "FAILING": "Com falhas",
+        "SUSPENDED": "Suspensa"
       },
       "failure": {
         "STUDENT_KEY_INVALID": "Seu provedor rejeitou a key na última vez que foi usada. Informe uma nova.",
@@ -6161,7 +6162,8 @@
         "rotateTitle": "Substituir a key",
         "provider": "Provedor",
         "apiKey": "Key de API",
-        "apiKeyHint": "Ela é enviada criptografada ao salvar e não é exibida por completo de novo."
+        "apiKeyHint": "Ela é enviada criptografada ao salvar e não é exibida por completo de novo.",
+        "noneOffered": "Nenhum dos seus cursos admite keys próprias de um provedor, então não é possível cadastrar uma key por enquanto."
       },
       "consent": {
         "label": "Entendo e aceito o uso da minha própria key",
@@ -6171,12 +6173,14 @@
         "test": "Testar conexão",
         "save": "Salvar key",
         "rotate": "Substituir key",
-        "delete": "Excluir"
+        "delete": "Excluir",
+        "makePrimary": "Tornar principal"
       },
       "deleteConfirm": {
         "title": "Excluir a key",
         "text": "Você vai excluir sua key de {{ provider }}. O assistente passará a usar a key da plataforma quando o curso permitir.",
-        "cancel": "Cancelar"
+        "cancel": "Cancelar",
+        "body": "Se era sua key principal, a reserva passa a ser a principal. Não é possível desfazer."
       },
       "feedback": {
         "saved": "Salvamos sua key. Seu provedor a aceitou.",
@@ -6190,7 +6194,87 @@
           "STUDENT_KEY_FAILED": "Não conseguimos validar a key com seu provedor. Tente de novo em alguns minutos.",
           "providerNotAdmitted": "Esse provedor não está habilitado na sua organização.",
           "network": "Não conseguimos nos conectar. Verifique sua conexão e tente de novo.",
-          "generic": "Não conseguimos concluir a operação. Tente de novo."
+          "generic": "Não conseguimos concluir a operação. Tente de novo.",
+          "STUDENT_KEY_FORMAT": "A key não tem o formato desse provedor. Confira se copiou tudo e se escolheu o provedor certo.",
+          "STUDENT_KEY_LENGTH": "A key tem um tamanho inválido (de 20 a 256 caracteres, sem espaços). Copie-a de novo do seu provedor.",
+          "unprocessable": {
+            "save": "Não conseguimos salvar essa key. Confira os dados e tente de novo.",
+            "test": "Não conseguimos testar essa key. Confira os dados e tente de novo.",
+            "remove": "Não conseguimos excluir a key. Atualize a tela e tente de novo.",
+            "reorder": "A ordem não coincide com suas keys salvas. Atualizamos a lista: ordene-as de novo."
+          },
+          "notFound": {
+            "save": "Esse provedor não está mais disponível para você. Escolha outro da lista ou atualize a tela.",
+            "test": "Não encontramos essa key nem esse provedor. Atualize a tela e tente de novo.",
+            "remove": "Essa key não existe mais. Atualizamos a lista.",
+            "reorder": "Alguma das suas keys não existe mais. Atualizamos a lista: ordene-as de novo."
+          },
+          "rateLimited": {
+            "save": {
+              "seconds": "Você tentou salvar uma key vezes demais. Tente de novo em {{ count }} s.",
+              "minutes": "Você tentou salvar uma key vezes demais. Tente de novo em {{ count }} min.",
+              "unknown": "Você tentou salvar uma key vezes demais. Aguarde alguns minutos e tente de novo."
+            },
+            "test": {
+              "seconds": "Você fez testes de conexão demais. Tente de novo em {{ count }} s.",
+              "minutes": "Você fez testes de conexão demais. Tente de novo em {{ count }} min.",
+              "unknown": "Você fez testes de conexão demais. Aguarde alguns minutos e tente de novo."
+            }
+          }
+        },
+        "reordered": "Salvamos a nova ordem das suas keys."
+      },
+      "suspended": "Sua key está suspensa por falhas repetidas. Teste a conexão ou cadastre uma nova para reativá-la.",
+      "priority": {
+        "1": "Principal",
+        "2": "Reserva"
+      },
+      "item": {
+        "kind": "Key própria",
+        "usage": {
+          "none": "Nenhum curso a usa agora",
+          "one": "{{ count }} curso a usa",
+          "many": "{{ count }} cursos a usam"
+        },
+        "notOffered": "Nenhum curso admite este provedor: a key é mantida e você pode excluí-la."
+      },
+      "order": {
+        "hint": "A principal é usada primeiro e, se falhar, a reserva é usada. Arraste uma key ou use as setas para mudar a ordem.",
+        "singleProvider": "Seus cursos só admitem {{ provider }}. Para ter uma key de reserva você precisa de um segundo provedor que algum dos seus cursos admita."
+      },
+      "courses": {
+        "title": "Nos seus cursos",
+        "lead": "Qual key o assistente vai usar em cada curso, conforme a ordem das suas keys e o que cada curso admite.",
+        "empty": "Você não está matriculado em nenhum curso ativo.",
+        "loadError": "Não conseguimos carregar qual key é usada nos seus cursos.",
+        "unnamed": "Curso sem nome",
+        "levels": {
+          "SOCRATIC_TUTOR": "Tutor socrático",
+          "ASSISTED": "Assistido",
+          "AGENT": "Agente"
+        },
+        "used": {
+          "primary": "Sua key principal de {{ provider }} é usada.",
+          "backup": "Sua key de reserva de {{ provider }} é usada."
+        },
+        "system": {
+          "systemOnly": "Nenhuma das suas keys é usada: este curso usa apenas a key da plataforma.",
+          "skipped": "Nenhuma das suas keys é usada; a da plataforma é usada.",
+          "noKey": "Nenhuma das suas keys é usada porque você não cadastrou uma de um provedor que este curso admita ({{ providers }})."
+        },
+        "none": {
+          "FUNCTION_DISABLED": "O assistente não está disponível neste nível: a função está desativada.",
+          "FUNCTION_TEACHER_KEY_ONLY": "Nenhuma das suas keys é usada: este nível só funciona com a key do docente.",
+          "MODERATOR_UNAVAILABLE": "O assistente não está disponível neste nível: falta o moderador.",
+          "NO_MODEL_ASSIGNED": "O assistente não está disponível neste nível: a função não tem modelo atribuído.",
+          "UNKNOWN": "Ainda não há informação sobre este nível."
+        },
+        "skipped": {
+          "provider_not_admitted": "{{ provider }}: o curso não admite este provedor.",
+          "no_model_for_function": "{{ provider }}: o curso não tem um modelo deste provedor para esta função.",
+          "suspended": "{{ provider }}: sua key está suspensa. Teste a conexão para reativá-la.",
+          "failing": "{{ provider }}: sua key falhou na última vez que foi usada.",
+          "quota_cooldown": "{{ provider }}: sua key está sem cota agora; será tentada de novo mais tarde."
         }
       }
     }

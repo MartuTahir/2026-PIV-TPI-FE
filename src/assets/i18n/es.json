@@ -6149,7 +6149,8 @@
       },
       "status": {
         "ACTIVE": "Activa",
-        "FAILING": "Con fallas"
+        "FAILING": "Con fallas",
+        "SUSPENDED": "Suspendida"
       },
       "failure": {
         "STUDENT_KEY_INVALID": "Tu proveedor rechazó la key la última vez que se usó. Cargá una nueva.",
@@ -6161,7 +6162,8 @@
         "rotateTitle": "Reemplazar la key",
         "provider": "Proveedor",
         "apiKey": "Key de API",
-        "apiKeyHint": "Se envía cifrada al guardarla y no se vuelve a mostrar completa."
+        "apiKeyHint": "Se envía cifrada al guardarla y no se vuelve a mostrar completa.",
+        "noneOffered": "Ninguno de tus cursos admite keys propias de un proveedor, así que no se puede cargar una key por ahora."
       },
       "consent": {
         "label": "Entiendo y acepto el uso de mi propia key",
@@ -6171,12 +6173,14 @@
         "test": "Probar conexión",
         "save": "Guardar key",
         "rotate": "Reemplazar key",
-        "delete": "Eliminar"
+        "delete": "Eliminar",
+        "makePrimary": "Hacer principal"
       },
       "deleteConfirm": {
         "title": "Eliminar la key",
         "text": "Vas a eliminar tu key de {{ provider }}. El asistente va a usar la key de la plataforma cuando el curso lo permita.",
-        "cancel": "Cancelar"
+        "cancel": "Cancelar",
+        "body": "Si era tu key principal, el respaldo pasa a ser la principal. No se puede deshacer."
       },
       "feedback": {
         "saved": "Guardamos tu key. Tu proveedor la aceptó.",
@@ -6190,7 +6194,87 @@
           "STUDENT_KEY_FAILED": "No pudimos validar la key con tu proveedor. Probá de nuevo en unos minutos.",
           "providerNotAdmitted": "Ese proveedor no está habilitado en tu organización.",
           "network": "No pudimos conectarnos. Revisá tu conexión y probá de nuevo.",
-          "generic": "No pudimos completar la operación. Probá de nuevo."
+          "generic": "No pudimos completar la operación. Probá de nuevo.",
+          "STUDENT_KEY_FORMAT": "La key no tiene el formato de ese proveedor. Revisá que la copiaste completa y que elegiste el proveedor correcto.",
+          "STUDENT_KEY_LENGTH": "La key tiene un largo inválido (entre 20 y 256 caracteres, sin espacios). Copiala de nuevo desde tu proveedor.",
+          "unprocessable": {
+            "save": "No pudimos guardar esa key. Revisá los datos y probá de nuevo.",
+            "test": "No pudimos probar esa key. Revisá los datos y probá de nuevo.",
+            "remove": "No pudimos eliminar la key. Actualizá la pantalla y probá de nuevo.",
+            "reorder": "El orden no coincide con tus keys guardadas. Actualizamos la lista: ordenalas de nuevo."
+          },
+          "notFound": {
+            "save": "Ese proveedor ya no está disponible para vos. Elegí otro de la lista o actualizá la pantalla.",
+            "test": "No encontramos esa key ni ese proveedor. Actualizá la pantalla y probá de nuevo.",
+            "remove": "Esa key ya no existe. Actualizamos la lista.",
+            "reorder": "Alguna de tus keys ya no existe. Actualizamos la lista: ordenalas de nuevo."
+          },
+          "rateLimited": {
+            "save": {
+              "seconds": "Probaste demasiadas veces guardar una key. Volvé a intentar en {{ count }} s.",
+              "minutes": "Probaste demasiadas veces guardar una key. Volvé a intentar en {{ count }} min.",
+              "unknown": "Probaste demasiadas veces guardar una key. Esperá unos minutos y volvé a intentar."
+            },
+            "test": {
+              "seconds": "Hiciste demasiadas pruebas de conexión. Volvé a intentar en {{ count }} s.",
+              "minutes": "Hiciste demasiadas pruebas de conexión. Volvé a intentar en {{ count }} min.",
+              "unknown": "Hiciste demasiadas pruebas de conexión. Esperá unos minutos y volvé a intentar."
+            }
+          }
+        },
+        "reordered": "Guardamos el nuevo orden de tus keys."
+      },
+      "suspended": "Tu key está suspendida por fallas repetidas. Probá la conexión o cargá una nueva para reactivarla.",
+      "priority": {
+        "1": "Principal",
+        "2": "Respaldo"
+      },
+      "item": {
+        "kind": "Key propia",
+        "usage": {
+          "none": "No la usa ningún curso ahora",
+          "one": "La usa {{ count }} curso",
+          "many": "La usan {{ count }} cursos"
+        },
+        "notOffered": "Ningún curso admite este proveedor: se conserva y podés eliminarla."
+      },
+      "order": {
+        "hint": "La principal se usa primero y, si falla, se usa el respaldo. Arrastrá una key o usá las flechas para cambiar el orden.",
+        "singleProvider": "Tus cursos solo admiten {{ provider }}. Para tener una key de respaldo necesitás un segundo proveedor que admita alguno de tus cursos."
+      },
+      "courses": {
+        "title": "En tus cursos",
+        "lead": "Qué key va a usar el asistente en cada curso, según el orden de tus keys y lo que admite cada curso.",
+        "empty": "No estás inscripto en cursos activos.",
+        "loadError": "No pudimos cargar qué key se usa en tus cursos.",
+        "unnamed": "Curso sin nombre",
+        "levels": {
+          "SOCRATIC_TUTOR": "Tutor socrático",
+          "ASSISTED": "Asistido",
+          "AGENT": "Agente"
+        },
+        "used": {
+          "primary": "Se usa tu key principal de {{ provider }}.",
+          "backup": "Se usa tu key de respaldo de {{ provider }}."
+        },
+        "system": {
+          "systemOnly": "No se usa ninguna de tus keys: este curso usa solo la key de la plataforma.",
+          "skipped": "No se usa ninguna de tus keys; se usa la de la plataforma.",
+          "noKey": "No se usa ninguna de tus keys porque no cargaste una de un proveedor que admita este curso ({{ providers }})."
+        },
+        "none": {
+          "FUNCTION_DISABLED": "El asistente no está disponible en este nivel: la función está desactivada.",
+          "FUNCTION_TEACHER_KEY_ONLY": "No se usa ninguna de tus keys: este nivel solo funciona con la key del docente.",
+          "MODERATOR_UNAVAILABLE": "El asistente no está disponible en este nivel: falta el moderador.",
+          "NO_MODEL_ASSIGNED": "El asistente no está disponible en este nivel: la función no tiene modelo asignado.",
+          "UNKNOWN": "Todavía no hay información de este nivel."
+        },
+        "skipped": {
+          "provider_not_admitted": "{{ provider }}: el curso no admite este proveedor.",
+          "no_model_for_function": "{{ provider }}: el curso no tiene un modelo de este proveedor para esta función.",
+          "suspended": "{{ provider }}: tu key está suspendida. Probá la conexión para reactivarla.",
+          "failing": "{{ provider }}: tu key falló la última vez que se usó.",
+          "quota_cooldown": "{{ provider }}: tu key está sin cuota ahora; se vuelve a probar más tarde."
         }
       }
     }

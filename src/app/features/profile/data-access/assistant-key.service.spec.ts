@@ -76,4 +76,96 @@ describe('AssistantKeyService', () => {
     expect(typed.request.body).toEqual({ api_key: 'sk-typed' });
     typed.flush({ ok: true, latency_ms: 90 });
   });
+
+  it('sends the new order as a list of providers and returns the overview', () => {
+    let result: unknown;
+    service.reorder(['gemini', 'openai']).subscribe(value => (result = value));
+
+    const request = http.expectOne(req => req.url.endsWith('/llm/me/assistant-key/order'));
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({ providers: ['gemini', 'openai'] });
+    request.flush({
+      admitted_providers: [],
+      consent_version: 'byok-v1',
+      keys: [{ provider: 'gemini', priority: 1 }],
+    });
+
+    expect(result).toEqual({
+      admittedProviders: [],
+      consentVersion: 'byok-v1',
+      keys: [{ provider: 'gemini', priority: 1 }],
+    });
+  });
+
+  it('asks the course view with the ids joined by commas and camelCases it', () => {
+    let result: unknown;
+    service.courses(['c1', 'c2']).subscribe(value => (result = value));
+
+    const request = http.expectOne(req => req.url.endsWith('/llm/me/assistant-key/courses'));
+    expect(request.request.method).toBe('GET');
+    expect(request.request.params.get('course_ids')).toBe('c1,c2');
+    request.flush({
+      offered_providers: ['openai'],
+      courses: [
+        {
+          course_id: 'c1',
+          practice_mode: 'STUDENT_THEN_SYSTEM',
+          admitted_providers: ['openai'],
+          levels: [
+            {
+              assistance: 'ASSISTED',
+              source: 'STUDENT_PRIMARY',
+              provider: 'openai',
+              skipped_keys: [{ provider: 'gemini', reason: 'provider_not_admitted' }],
+              unavailable_reason: null,
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(result).toEqual({
+      offeredProviders: ['openai'],
+      courses: [
+        {
+          courseId: 'c1',
+          practiceMode: 'STUDENT_THEN_SYSTEM',
+          admittedProviders: ['openai'],
+          levels: [
+            {
+              assistance: 'ASSISTED',
+              source: 'STUDENT_PRIMARY',
+              provider: 'openai',
+              skippedKeys: [{ provider: 'gemini', reason: 'provider_not_admitted' }],
+              unavailableReason: null,
+            },
+          ],
+        },
+      ],
+    });
+  });
+
+  it('splits more than 30 course ids in several requests and merges the answers', () => {
+    const ids = Array.from({ length: 31 }, (_, index) => `c${index}`);
+    let result: { offeredProviders: string[]; courses: unknown[] } | undefined;
+    service.courses(ids).subscribe(value => (result = value as typeof result));
+
+    const requests = http.match(req => req.url.endsWith('/llm/me/assistant-key/courses'));
+    expect(requests).toHaveLength(2);
+    expect(requests[0].request.params.get('course_ids')?.split(',')).toHaveLength(30);
+    expect(requests[1].request.params.get('course_ids')).toBe('c30');
+    requests[0].flush({ offered_providers: ['openai'], courses: [{ course_id: 'c0' }] });
+    requests[1].flush({ offered_providers: ['openai', 'gemini'], courses: [{ course_id: 'c30' }] });
+
+    expect(result?.offeredProviders).toEqual(['openai', 'gemini']);
+    expect(result?.courses).toHaveLength(2);
+  });
+
+  it('does not call the server when the student has no courses', () => {
+    let result: unknown;
+    service.courses([]).subscribe(value => (result = value));
+
+    http.expectNone(req => req.url.includes('/courses'));
+    expect(result).toEqual({ offeredProviders: [], courses: [] });
+  });
 });

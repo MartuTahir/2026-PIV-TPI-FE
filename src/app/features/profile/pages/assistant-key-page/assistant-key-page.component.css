@@ -9,7 +9,8 @@
   gap: var(--space-1);
 }
 
-.intro {
+.intro,
+.hint {
   max-width: 72ch;
   margin: 0;
   color: var(--tpi-text-secondary);
@@ -22,60 +23,19 @@
   gap: var(--space-3);
 }
 
+.keys {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .section-title {
   margin: 0;
   font-size: var(--fs-h3);
 }
 
-.key {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.key-head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  align-items: center;
-  justify-content: space-between;
-}
-
-.key-name {
-  margin: 0;
-  font-size: var(--fs-body);
-}
-
-.facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4);
-  margin: 0;
-}
-
-.fact {
-  display: grid;
-  gap: var(--space-1);
-}
-
-.fact dt {
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-}
-
-.fact dd {
-  margin: 0;
-}
-
-.mono {
-  font-family: var(--font-mono);
-}
-
-.failure {
-  margin: 0;
-  color: var(--tpi-danger);
-}
-
-.key-actions,
 .actions {
   display: flex;
   flex-wrap: wrap;

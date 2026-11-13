@@ -6149,7 +6149,8 @@
       },
       "status": {
         "ACTIVE": "Active",
-        "FAILING": "Failing"
+        "FAILING": "Failing",
+        "SUSPENDED": "Suspended"
       },
       "failure": {
         "STUDENT_KEY_INVALID": "Your provider rejected the key the last time it was used. Enter a new one.",
@@ -6161,7 +6162,8 @@
         "rotateTitle": "Replace the key",
         "provider": "Provider",
         "apiKey": "API key",
-        "apiKeyHint": "It is sent encrypted when you save it and is never shown in full again."
+        "apiKeyHint": "It is sent encrypted when you save it and is never shown in full again.",
+        "noneOffered": "None of your courses admits own keys from a provider, so a key cannot be added for now."
       },
       "consent": {
         "label": "I understand and accept the use of my own key",
@@ -6171,12 +6173,14 @@
         "test": "Test connection",
         "save": "Save key",
         "rotate": "Replace key",
-        "delete": "Delete"
+        "delete": "Delete",
+        "makePrimary": "Make primary"
       },
       "deleteConfirm": {
         "title": "Delete the key",
         "text": "You are about to delete your {{ provider }} key. The assistant will use the platform key when the course allows it.",
-        "cancel": "Cancel"
+        "cancel": "Cancel",
+        "body": "If it was your primary key, the backup becomes the primary. This cannot be undone."
       },
       "feedback": {
         "saved": "Your key was saved. Your provider accepted it.",
@@ -6190,7 +6194,87 @@
           "STUDENT_KEY_FAILED": "We could not validate the key with your provider. Try again in a few minutes.",
           "providerNotAdmitted": "That provider is not enabled in your organization.",
           "network": "We could not connect. Check your connection and try again.",
-          "generic": "We could not complete the operation. Try again."
+          "generic": "We could not complete the operation. Try again.",
+          "STUDENT_KEY_FORMAT": "The key does not have the format of that provider. Check that you copied all of it and picked the right provider.",
+          "STUDENT_KEY_LENGTH": "The key has an invalid length (20 to 256 characters, no spaces). Copy it again from your provider.",
+          "unprocessable": {
+            "save": "We could not save that key. Check the data and try again.",
+            "test": "We could not test that key. Check the data and try again.",
+            "remove": "We could not delete the key. Refresh the screen and try again.",
+            "reorder": "The order does not match your stored keys. We refreshed the list: order them again."
+          },
+          "notFound": {
+            "save": "That provider is no longer available to you. Pick another one from the list or refresh the screen.",
+            "test": "We could not find that key or provider. Refresh the screen and try again.",
+            "remove": "That key no longer exists. We refreshed the list.",
+            "reorder": "One of your keys no longer exists. We refreshed the list: order them again."
+          },
+          "rateLimited": {
+            "save": {
+              "seconds": "You tried to save a key too many times. Try again in {{ count }} s.",
+              "minutes": "You tried to save a key too many times. Try again in {{ count }} min.",
+              "unknown": "You tried to save a key too many times. Wait a few minutes and try again."
+            },
+            "test": {
+              "seconds": "You ran too many connection tests. Try again in {{ count }} s.",
+              "minutes": "You ran too many connection tests. Try again in {{ count }} min.",
+              "unknown": "You ran too many connection tests. Wait a few minutes and try again."
+            }
+          }
+        },
+        "reordered": "We saved the new order of your keys."
+      },
+      "suspended": "Your key is suspended after repeated failures. Test the connection or add a new one to reactivate it.",
+      "priority": {
+        "1": "Primary",
+        "2": "Backup"
+      },
+      "item": {
+        "kind": "Own key",
+        "usage": {
+          "none": "No course uses it right now",
+          "one": "{{ count }} course uses it",
+          "many": "{{ count }} courses use it"
+        },
+        "notOffered": "No course admits this provider: the key is kept and you can delete it."
+      },
+      "order": {
+        "hint": "The primary is used first and, if it fails, the backup is used. Drag a key or use the arrow keys to change the order.",
+        "singleProvider": "Your courses only admit {{ provider }}. A backup key needs a second provider that one of your courses admits."
+      },
+      "courses": {
+        "title": "In your courses",
+        "lead": "Which key the assistant will use in each course, based on the order of your keys and what each course admits.",
+        "empty": "You are not enrolled in any active course.",
+        "loadError": "We could not load which key is used in your courses.",
+        "unnamed": "Unnamed course",
+        "levels": {
+          "SOCRATIC_TUTOR": "Socratic tutor",
+          "ASSISTED": "Assisted",
+          "AGENT": "Agent"
+        },
+        "used": {
+          "primary": "Your primary {{ provider }} key is used.",
+          "backup": "Your backup {{ provider }} key is used."
+        },
+        "system": {
+          "systemOnly": "None of your keys is used: this course only uses the platform key.",
+          "skipped": "None of your keys is used; the platform key is used.",
+          "noKey": "None of your keys is used because you have not added one from a provider this course admits ({{ providers }})."
+        },
+        "none": {
+          "FUNCTION_DISABLED": "The assistant is not available at this level: the function is turned off.",
+          "FUNCTION_TEACHER_KEY_ONLY": "None of your keys is used: this level only works with the teacher's key.",
+          "MODERATOR_UNAVAILABLE": "The assistant is not available at this level: the moderator is missing.",
+          "NO_MODEL_ASSIGNED": "The assistant is not available at this level: the function has no model assigned.",
+          "UNKNOWN": "There is no information about this level yet."
+        },
+        "skipped": {
+          "provider_not_admitted": "{{ provider }}: the course does not admit this provider.",
+          "no_model_for_function": "{{ provider }}: the course has no model from this provider for this function.",
+          "suspended": "{{ provider }}: your key is suspended. Test the connection to reactivate it.",
+          "failing": "{{ provider }}: your key failed the last time it was used.",
+          "quota_cooldown": "{{ provider }}: your key is out of quota right now; it will be tried again later."
         }
       }
     }

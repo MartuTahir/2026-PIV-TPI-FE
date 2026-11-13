@@ -1,15 +1,19 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, forkJoin, map, of } from 'rxjs';
 
 import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import {
   AssistantKeyConnectionTest,
+  AssistantKeyCourseView,
   AssistantKeyItem,
   AssistantKeyOverview,
 } from './assistant-key.models';
 
 /** Base path of the student's own assistant key in llm-service. */
 export const ASSISTANT_KEY_BASE = '/llm/me/assistant-key';
+
+/** The server answers the per-course view for up to this many course ids at a time. */
+export const ASSISTANT_KEY_COURSES_CHUNK = 30;
 
 /**
  * llm-service API of the student's own AI key. The key is write-only: it only travels in the body
@@ -60,6 +64,48 @@ export class AssistantKeyService {
       `${ASSISTANT_KEY_BASE}/${encodeURIComponent(provider)}/connection-test`,
       apiKey ? { apiKey } : {},
       { context: skipErrorToast() },
+    );
+  }
+
+  /**
+   * Sets which stored key is the primary and which the backup.
+   *
+   * @param providers the providers of the stored keys, primary first, without repeats
+   * @returns the overview, with the keys in the new order
+   */
+  reorder(providers: readonly string[]): Observable<AssistantKeyOverview> {
+    return this.http.put<AssistantKeyOverview>(
+      `${ASSISTANT_KEY_BASE}/order`,
+      { providers },
+      { context: skipErrorToast() },
+    );
+  }
+
+  /**
+   * Which key each of the student's courses would use. The server takes up to 30 ids, so a longer
+   * list is split and the answers are merged.
+   *
+   * @param courseIds ids of the courses the student is enrolled in
+   * @returns the providers some course admits and the view of each course
+   */
+  courses(courseIds: readonly string[]): Observable<AssistantKeyCourseView> {
+    if (courseIds.length === 0) return of({ offeredProviders: [], courses: [] });
+    const chunks: string[][] = [];
+    for (let at = 0; at < courseIds.length; at += ASSISTANT_KEY_COURSES_CHUNK) {
+      chunks.push(courseIds.slice(at, at + ASSISTANT_KEY_COURSES_CHUNK));
+    }
+    return forkJoin(
+      chunks.map(chunk =>
+        this.http.get<AssistantKeyCourseView>(`${ASSISTANT_KEY_BASE}/courses`, {
+          params: { course_ids: chunk.join(',') },
+          context: skipErrorToast(),
+        }),
+      ),
+    ).pipe(
+      map(views => ({
+        offeredProviders: [...new Set(views.flatMap(view => view.offeredProviders))],
+        courses: views.flatMap(view => view.courses),
+      })),
     );
   }
 }
