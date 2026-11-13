@@ -1,11 +1,16 @@
 import { HttpContext, HttpResourceRequest } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { firstValueFrom, of } from 'rxjs';
+import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService, SKIP_ERROR_TOAST } from '../../../../core/http';
 
-import { ChallengeAudience, audienceToSelection, isRestricted } from './challenge-audience.models';
+import {
+  ChallengeAudience,
+  EVERYONE_AUDIENCE,
+  audienceToSelection,
+  isRestricted,
+} from './challenge-audience.models';
 import { ChallengeAudienceService } from './challenge-audience.service';
 
 const CHALLENGE = 'c-1';
@@ -34,12 +39,6 @@ describe('ChallengeAudienceService', () => {
     resourceCallbacks.length = 0;
     vi.clearAllMocks();
     TestBed.resetTestingModule();
-  });
-
-  it('reads the audience of the challenge under the theoretical-challenge base', async () => {
-    const audience = await firstValueFrom(service().getAudience(CHALLENGE));
-    expect(httpStub.get).toHaveBeenCalledWith(AUDIENCE_PATH);
-    expect(audience.mode).toBe('ALL');
   });
 
   it('sends groups and students as uuid lists on save, with no extra fields', () => {
@@ -84,6 +83,12 @@ describe('ChallengeAudienceService', () => {
     expect(fn()).toBeUndefined();
     current.id = CHALLENGE;
     expect(fn()).toMatchObject({ url: AUDIENCE_PATH });
+  });
+
+  it('cannot be polluted: the shared "everyone" audience is frozen', () => {
+    expect(Object.isFrozen(EVERYONE_AUDIENCE)).toBe(true);
+    expect(Object.isFrozen(EVERYONE_AUDIENCE.groups)).toBe(true);
+    expect(() => EVERYONE_AUDIENCE.groups.push('g-1')).toThrow();
   });
 
   it('maps an audience to the picker selection, and "all" to an empty one', () => {

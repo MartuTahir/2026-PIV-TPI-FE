@@ -459,6 +459,7 @@
         @if (audienceCohortId(); as cohortId) {
           <app-challenge-audience-picker
             [courseCohortId]="cohortId"
+            [initial]="audienceSelection()"
             (changed)="onAudienceChange($event)"
           />
         }

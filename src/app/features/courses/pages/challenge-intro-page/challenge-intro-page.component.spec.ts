@@ -130,6 +130,7 @@ describe('ChallengeIntroPageComponent', () => {
   );
   /** The challenge the Motor refused to start as outside its audience, if any. */
   const refusedStart = signal<{ challengeId: string } | null>(null);
+  const clearNotAvailable = vi.fn(() => refusedStart.set(null));
   const gateRefusalText = vi.fn((reason: string | null) =>
     reason === 'no_lives' ? 'No te quedan vidas libres.' : 'No podés entrar a este desafío.',
   );
@@ -283,6 +284,7 @@ describe('ChallengeIntroPageComponent', () => {
             eligibilityOf,
             gateRefusalText,
             notAvailableFor: refusedStart,
+            clearNotAvailable,
           },
         },
         {
@@ -716,6 +718,10 @@ describe('ChallengeIntroPageComponent', () => {
       fixture.detectChanges();
 
       expect(notice()).not.toBeNull();
+    });
+
+    it('forgets a refusal told in an earlier visit when the page opens', () => {
+      expect(clearNotAvailable).toHaveBeenCalled();
     });
 
     it('ignores a refused start of another challenge', () => {

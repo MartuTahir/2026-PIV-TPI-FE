@@ -24,15 +24,6 @@ export class ChallengeAudienceService {
   private readonly httpService = inject(HttpGenericService);
 
   /**
-   * Reads the audience of a challenge.
-   * @param challengeId the challenge
-   * @returns the audience, with who changed it last
-   */
-  getAudience(challengeId: string): Observable<ChallengeAudience> {
-    return this.httpService.get<ChallengeAudience>(audiencePath(challengeId));
-  }
-
-  /**
    * Replaces the audience of a challenge. An empty selection means every student.
    * @param challengeId the challenge
    * @param selection the groups and students that may start it
