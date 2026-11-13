@@ -299,6 +299,14 @@ export class ChallengeAttemptService {
    */
   private readonly _notAvailable = signal<{ challengeId: string } | null>(null);
   readonly notAvailableFor = this._notAvailable.asReadonly();
+
+  /**
+   * Forgets a refusal told earlier. The service lives for the whole session, so a screen that
+   * shows the refusal clears it on entry: the audience may have changed since.
+   */
+  clearNotAvailable(): void {
+    this._notAvailable.set(null);
+  }
   /** Node and student of the round-trip in flight, mirrored from `pending` for the controls. */
   private readonly pendingTarget = signal<{ nodeId: string; studentId: string } | null>(null);
   /** What was sent to the Motor, so a retry repeats exactly that and skips the gate. */
