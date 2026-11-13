@@ -1,0 +1,85 @@
+import { HttpResourceRef } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+
+import { Observable } from 'rxjs';
+
+import { HttpGenericService } from '../../../../core/http';
+import { skipErrorToast } from '../../../../core/http/http-context-tokens';
+
+import { THEORETICAL_CHALLENGE_API_PATH } from './theory-bank.service';
+import {
+  ChallengeAudience,
+  ChallengeAudienceSelection,
+  ChallengeEligibility,
+  SaveChallengeAudienceRequest,
+} from './challenge-audience.models';
+
+/**
+ * Audience of a theoretical challenge: who may start it. The professor edits it; the student's
+ * intro reads whether they are in it. The backend applies the restriction when the attempt starts.
+ * All the routes and the JSON mapping live here, so a change of the contract touches one file.
+ */
+@Injectable({ providedIn: 'root' })
+export class ChallengeAudienceService {
+  private readonly httpService = inject(HttpGenericService);
+
+  /**
+   * Reads the audience of a challenge.
+   * @param challengeId the challenge
+   * @returns the audience, with who changed it last
+   */
+  getAudience(challengeId: string): Observable<ChallengeAudience> {
+    return this.httpService.get<ChallengeAudience>(audiencePath(challengeId));
+  }
+
+  /**
+   * Replaces the audience of a challenge. An empty selection means every student.
+   * @param challengeId the challenge
+   * @param selection the groups and students that may start it
+   * @param quiet true when the caller shows the failure itself, so the global toast stays silent
+   * @returns the audience the backend stored
+   */
+  saveAudience(
+    challengeId: string,
+    selection: ChallengeAudienceSelection,
+    quiet = false,
+  ): Observable<ChallengeAudience> {
+    const body: SaveChallengeAudienceRequest = {
+      groups: [...selection.groups],
+      students: [...selection.students],
+    };
+    return this.httpService.put<ChallengeAudience, SaveChallengeAudienceRequest>(
+      audiencePath(challengeId),
+      body,
+      quiet ? { context: skipErrorToast() } : undefined,
+    );
+  }
+
+  /**
+   * Reads whether the student asking may start the challenge. It follows the challenge id, so it
+   * re-reads when the id changes.
+   * @param challengeId a function returning the challenge id, or undefined to read nothing
+   * @returns the resource with the eligibility, quiet: the intro decides what to show on failure
+   */
+  getEligibility(
+    challengeId: () => string | undefined,
+  ): HttpResourceRef<ChallengeEligibility | undefined> {
+    return this.httpService.resource<ChallengeEligibility>(() => {
+      const id = challengeId();
+      if (!id) return undefined;
+      return {
+        url: `${THEORETICAL_CHALLENGE_API_PATH}/challenges/${encodeURIComponent(id)}/eligibility`,
+        context: skipErrorToast(),
+      };
+    });
+  }
+}
+
+/**
+ * Path of the audience of one challenge.
+ * @param challengeId the challenge
+ * @returns the path below the API base
+ */
+function audiencePath(challengeId: string): string {
+  return `${THEORETICAL_CHALLENGE_API_PATH}/challenges/${encodeURIComponent(challengeId)}/audience`;
+}
