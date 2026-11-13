@@ -554,6 +554,8 @@
       "COURSE_IMPORT_PRACTICAL_PROVISIONING": "The practical's repository could not be generated. Write its tests and starter in the template editor.",
       "COURSE_IMPORT_COURSE_GIT_MISSING": "The practical challenge could not be created because the course has no linked GitHub organization. Link it from the course settings and retry the import.",
       "COURSE_IMPORT_PROFESSOR_GIT_MISSING": "The practical challenge could not be created because your GitHub account is not linked, or it is missing your author username or email. Link it from your profile and retry the import.",
+      "COURSE_IMPORT_GIT_LINK_COURSE": "A practical challenge could not be created because GitHub is not linked. Link it and resume the import.",
+      "COURSE_IMPORT_GIT_LINK_PROFESSOR": "A practical challenge could not be created because your GitHub account is not linked. Link it and resume the import.",
       "COURSE_IMPORT_INVALID": "The document is not valid to create the course. Check the data and try again.",
       "COURSE_IMPORT_FORBIDDEN_FIELD": "The file includes data that cannot be sent, such as a credential. Remove it and import the file again.",
       "COURSE_IMPORT_LIMIT_EXCEEDED": "The document is too large or nested too deeply. Split it into parts and try again.",
@@ -18281,6 +18283,7 @@
         "INVALID_CHARACTERS": "Contains control characters or invalid Unicode.",
         "NAME_TAKEN": "A course with that name already exists. Change «displayName».",
         "DUPLICATE_OPTION": "This option repeats the text of option {{ duplicateOf }}.",
+        "DUPLICATE_VALUE": "This value is repeated in the list. Keep each one only once.",
         "URL_WITH_CREDENTIALS": "The link cannot include a user name or password.",
         "INVALID_TYPE": "The value is not of the expected type.",
         "NOT_INTEGER": "The value must be a whole number, without decimals.",
@@ -18358,6 +18361,7 @@
           "challenge": "Challenge",
           "theory-item": "Question",
           "theory-content": "Theory content",
+          "publish": "Publication",
           "practical": "Practical",
           "material": "Material",
           "quiz": "Quiz"
@@ -18396,6 +18400,13 @@
         "leaveMessage": "The import has not finished yet. If you close it, it stays incomplete: you can resume it later from the course with Retry.",
         "leaveConfirm": "Close anyway",
         "leaveCancel": "Keep it open",
+        "gitPause": {
+          "title": "GitHub needs to be linked",
+          "course": "To create the practical exercises, the course needs its GitHub organization linked. Open the course settings, in the Git integration section, and link it. Then come back to the course and resume the import from the pending imports notice: nothing already created is lost. If you prefer to go on now, everything else is created, published and enabled, and the practicals stay pending.",
+          "professor": "To create the practical exercises, your GitHub account has to be linked. Open your profile, in the Account tab, and link it from the providers list. Then come back to the course and resume the import from the pending imports notice: nothing already created is lost. If you prefer to go on now, everything else is created, published and enabled, and the practicals stay pending.",
+          "link": "Link GitHub",
+          "continue": "Continue without the practicals"
+        },
         "routeLeaveMessage": "An import is running. If you leave now, it stays incomplete and you can resume it later from the course.",
         "routeLeaveConfirm": "Leave anyway"
       },
@@ -18527,7 +18538,10 @@
           },
           "aiTitle": "AI assistant",
           "aiOn": "The course AI is enabled.",
-          "aiOff": "The course AI is disabled."
+          "aiOff": "The course AI is disabled.",
+          "publishTitle": "Publication",
+          "publishSwitch": "Publish the challenges on import",
+          "publishHint": "With the switch off the challenges stay unpublished and their nodes disabled: you publish them later from the editor."
         }
       }
     },
@@ -38006,9 +38020,6 @@
     "backToRoadmap": "Back to the roadmap"
   },
   "recoveryRequired": {
-    "title": "Recovery nodes are missing",
-    "body": "Every unit needs at least one node with the “Recovery” profile: it is the only way a student without lives can get one back.",
-    "action": "Create recovery nodes",
     "createHeading": "New recovery node",
     "manualHeading": "New recovery node in “{{ unit }}”",
     "created": "{{ count }} recovery nodes created",

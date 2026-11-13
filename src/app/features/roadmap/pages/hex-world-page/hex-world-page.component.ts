@@ -2843,10 +2843,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     return this.countedAttempts().get(tower.moduleId)?.state ?? null;
   }
 
+  /**
+   * Reads the counted attempt of a tower the avatar is near, so its start button is ready. It does not
+   * mark the challenge as visited: only `openChallenge` does, when the student really opens it.
+   */
   private prefetchCountedAttempt(tower: ModulePlaced): void {
-    if (this.isStudentSession()) {
-      this.visits.openChallenge(this.aid(), tower.moduleId);
-    }
     const activity = this.activityOf(tower.moduleId);
     if (
       !this.isStudentSession() ||
