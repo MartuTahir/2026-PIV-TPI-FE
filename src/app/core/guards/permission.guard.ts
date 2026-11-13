@@ -6,15 +6,10 @@ import { attemptedNavigationUrl } from '../auth/auth-navigation.util';
 import { UserCapabilitiesService } from '../services/user-capabilities.service';
 import { Capability, PermissionsService } from '../services/permissions.service';
 import { TokenStoreService } from '../services/token-store.service';
-import { ToastService } from '../services/toast.service';
-import { I18nPort } from '../i18n';
+import { AccessDeniedNotifierService } from '../services/access-denied-notifier.service';
 
 /** Where a denial goes unless the route says otherwise (and where a hidden route goes if the snapshot failed). */
 const DEFAULT_REDIRECT = '/dashboard';
-
-/** The router can try the same denial more than once in one navigation: say it once. */
-const DENIED_TOAST_DEDUPE_MS = 2_000;
-let lastDeniedToastAt = 0;
 
 /**
  * Route-level half of the same policy the templates read. Declared as
@@ -48,9 +43,7 @@ function guardWith(capability: Capability, redirectTo: string | null): CanMatchF
     const tokenStore = inject(TokenStoreService);
     const router = inject(Router);
     const capabilities = inject(UserCapabilitiesService);
-    const toast = inject(ToastService);
-    // Optional: without the i18n layer, or while the dictionary loads, the toast is skipped.
-    const i18n = inject(I18nPort, { optional: true });
+    const deniedNotifier = inject(AccessDeniedNotifierService);
 
     /**
      * An anonymous visitor is not missing a CAPABILITY, they are missing a
@@ -77,12 +70,7 @@ function guardWith(capability: Capability, redirectTo: string | null): CanMatchF
       // A real denial sends the person to their start page: say why, instead of a silent redirect.
       // A snapshot that failed is not a denial, and the access-denied page explains itself.
       if (capabilities.state() !== 'error' && destination === DEFAULT_REDIRECT) {
-        const key = 'guards.noAccessToScreen';
-        const now = Date.now();
-        if (i18n?.has(key) && now - lastDeniedToastAt > DENIED_TOAST_DEDUPE_MS) {
-          lastDeniedToastAt = now;
-          toast.info(i18n.t(key));
-        }
+        deniedNotifier.notify();
       }
       const attempted = attemptedNavigationUrl(router);
       const attemptedUrl = attempted ? router.serializeUrl(attempted) : '';

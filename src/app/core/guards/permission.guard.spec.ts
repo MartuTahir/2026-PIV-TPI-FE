@@ -110,4 +110,40 @@ describe('permissionGuard: aviso al rechazar', () => {
     );
     expect(info).toHaveBeenCalledWith('guards.noAccessToScreen');
   });
+
+  it('avisa una sola vez por ráfaga y de nuevo pasado el plazo (reloj falso)', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+      const { info } = setupDenied();
+      const run = (): void => {
+        TestBed.runInInjectionContext(() =>
+          permissionGuard('authorChallenges')({}, [], GUARDED_SNAPSHOT),
+        );
+      };
+      run();
+      vi.advanceTimersByTime(1_000);
+      run();
+      expect(info).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(1_500);
+      run();
+      expect(info).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('el plazo no se comparte entre instancias de la app', () => {
+    const first = setupDenied();
+    TestBed.runInInjectionContext(() =>
+      permissionGuard('authorChallenges')({}, [], GUARDED_SNAPSHOT),
+    );
+    TestBed.resetTestingModule();
+    const second = setupDenied();
+    TestBed.runInInjectionContext(() =>
+      permissionGuard('authorChallenges')({}, [], GUARDED_SNAPSHOT),
+    );
+    expect(first.info).toHaveBeenCalledTimes(1);
+    expect(second.info).toHaveBeenCalledTimes(1);
+  });
 });
