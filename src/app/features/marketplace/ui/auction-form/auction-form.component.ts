@@ -675,6 +675,7 @@ export class AuctionFormComponent {
       },
       baseAmount: request.baseAmount ?? null,
       minIncrement: request.minIncrement ?? null,
+      allowRebidAfterWithdrawal: value.allowRebidAfterWithdrawal,
       bestBid: null,
       inFinalPhase: false,
     });

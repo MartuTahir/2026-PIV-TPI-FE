@@ -6,8 +6,10 @@ import { BehaviorSubject } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { Role } from '../../../../core/models/auth.model';
 import { Capability, PermissionsService } from '../../../../core/services/permissions.service';
 import { HELP_FROM_MANUAL } from '../../data-access/help-source.config';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { HelpCenterPageComponent } from './help-center-page.component';
 
 /** Lets the router settle on any URL, so a test can put the page inside an organization. */
@@ -16,6 +18,7 @@ class AnyPageComponent {}
 
 describe('HelpCenterPageComponent', () => {
   let fixture: ComponentFixture<HelpCenterPageComponent>;
+  const userRoles = signal<Role[]>(['PROFESSOR']);
   const grants = signal<ReadonlySet<Capability>>(new Set());
   const params = new BehaviorSubject(convertToParamMap({}));
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
@@ -29,6 +32,7 @@ describe('HelpCenterPageComponent', () => {
   };
 
   beforeEach(() => {
+    userRoles.set(['PROFESSOR']);
     grants.set(new Set());
     params.next(convertToParamMap({}));
     TestBed.configureTestingModule({
@@ -44,6 +48,10 @@ describe('HelpCenterPageComponent', () => {
         {
           provide: PermissionsService,
           useValue: { can: (capability: Capability): boolean => grants().has(capability) },
+        },
+        {
+          provide: TokenStoreService,
+          useValue: { roles: userRoles },
         },
       ],
     });
@@ -88,6 +96,16 @@ describe('HelpCenterPageComponent', () => {
     expect(fixture.componentInstance.filters()).toEqual({});
     // A course, a student and a challenge guide, plus the four community ones of `readCourseContent`
     expect(host().querySelectorAll('.tasks li')).toHaveLength(7);
+  });
+
+  it('hides teacher guides from students even if holding configureCohortParameters capability', () => {
+    userRoles.set(['STUDENT']);
+    grants.set(new Set(['listOwnCohorts', 'readCourseContent', 'configureCohortParameters']));
+    render();
+    expect(host().textContent).not.toContain('Cómo conocer tu curso');
+    expect(host().textContent).not.toContain('Cómo invitar estudiantes');
+    // Student community guides are still displayed
+    expect(host().querySelectorAll('.tasks li')).toHaveLength(4);
   });
 
   it('lists the tasks under the title of their category, in catalog order', () => {

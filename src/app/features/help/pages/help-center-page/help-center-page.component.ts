@@ -31,12 +31,14 @@ import {
 
 import { errorStatus } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { primaryRole } from '../../../../core/layout/navigation/navigation';
 import {
   organizationPathPrefix,
   scopeOrganizationPath,
 } from '../../../../core/organization/organization-route.util';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ListFilterBarComponent } from '../../../../shared/ui/list-filter-bar/list-filter-bar.component';
 
 import {
@@ -89,6 +91,8 @@ const CATEGORY_FILTER = 'category';
 })
 export class HelpCenterPageComponent {
   private readonly permissions = inject(PermissionsService);
+  private readonly tokenStore = inject(TokenStoreService);
+  private readonly userRole = computed(() => primaryRole(this.tokenStore.roles()));
   private readonly i18n = inject(I18nPort);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -130,7 +134,7 @@ export class HelpCenterPageComponent {
     })),
   );
   readonly guides = computed(() =>
-    availableHelpGuides(capability => this.permissions.can(capability)),
+    availableHelpGuides(capability => this.permissions.can(capability), this.userRole()),
   );
   readonly articleId = computed(() => this.params().get('article'));
   readonly article = computed(() => this.guides().find(guide => guide.id === this.articleId()));

@@ -259,6 +259,19 @@ describe('AuctionFormComponent', () => {
     expect(preview?.querySelector('h3')?.hasAttribute('title')).toBe(false);
   });
 
+  it('previews the re-bid after withdrawal rule of a blind auction as it is set', () => {
+    const form = fixture.componentInstance;
+    form.patch({ templateId: 'shield', itemType: 'SHIELD', mode: 'BLIND' });
+    fixture.detectChanges();
+    const rebid = (): string | undefined =>
+      elementOf(fixture).querySelector('aside app-auction-card .rules-rebid')?.textContent?.trim();
+    expect(rebid()).toBe('Retirar la oferta es definitivo');
+
+    form.patch({ allowRebidAfterWithdrawal: true });
+    fixture.detectChanges();
+    expect(rebid()).toBe('Se puede volver a ofertar tras retirar');
+  });
+
   it('submits the whole form with the chosen opening', () => {
     const form = fixture.componentInstance;
     form.patch({ templateId: 'shield', itemType: 'SHIELD' });

@@ -7708,7 +7708,8 @@
         "raiseOne": "Raise my bid to {{ n }} coin",
         "sending": "Bid sent",
         "outbid": "You were outbid. Bid again to get back to first place.",
-        "excludedNotice": "You withdrew your bid and can no longer bid in this auction"
+        "excludedNotice": "You withdrew your bid and can no longer bid in this auction",
+        "refundPendingNotice": "The coins of your withdrawn bid are being returned. Once they are released, you can bid again."
       },
       "withdrawConfirm": {
         "title": "Withdraw your bid?",
@@ -8492,6 +8493,10 @@
         "base": "Base: {{ amount }}",
         "noBase": "No base",
         "increment": "+{{ amount }} per bid",
+        "rebid": {
+          "allowed": "Bidding again after withdrawing is allowed",
+          "final": "Withdrawing a bid is final"
+        },
         "opensAt": "Opens on {{ date }}",
         "closedAt": "Closed on {{ date }}",
         "cancelled": "Cancelled",
@@ -8556,6 +8561,9 @@
           "base": "Base",
           "increment": "Minimum raise",
           "finalPhase": "Final blind phase",
+          "withdrawal": "Bid withdrawal",
+          "rebidAllowed": "Bidding again allowed",
+          "rebidFinal": "Final",
           "minutes": "{{ n }} min",
           "opens": "Opens",
           "duration": "Duration",
