@@ -695,7 +695,7 @@
 /* ---------- Link stage ---------- */
 .wp-body.s3 {
   display: grid;
-  grid-template-columns: 290px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 290px) minmax(0, 1fr);
   gap: 20px;
   align-content: start;
 }
@@ -734,8 +734,13 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
   font-size: var(--fs-micro);
   line-height: 1.35;
+}
+
+.pre-gen {
+  overflow-wrap: anywhere;
 }
 
 .gen-wait {
@@ -765,12 +770,15 @@
 
 .cb-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  min-width: 0;
 }
 
 .cb-code {
+  min-width: 0;
   font-family: var(--font-mono);
   font-size: var(--fs-h2);
   letter-spacing: 0.12em;

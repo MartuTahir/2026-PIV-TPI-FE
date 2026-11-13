@@ -124,12 +124,14 @@
                           <div class="fact" data-fact="status-lives">
                             <dt>{{ 'courses.challengeIntro.yourLives' | t }}</dt>
                             <dd class="hearts">
-                              <generic-progress
-                                [hearts]="true"
-                                [value]="eco.lives"
-                                [max]="eco.maxLives"
-                                size="sm"
-                              />
+                              @if (eco.showLifeHearts) {
+                                <generic-progress
+                                  [hearts]="true"
+                                  [value]="eco.lives"
+                                  [max]="eco.maxLives"
+                                  size="sm"
+                                />
+                              }
                               {{ eco.lives }}/{{ eco.maxLives }}
                             </dd>
                           </div>

@@ -67,6 +67,8 @@ import { CohortGradesService } from '../../data-access/cohort-grades.service';
 
 /** Read error statuses that a retry cannot fix: the challenge is not there for this student. */
 const UNAVAILABLE_STATUSES = new Set([403, 404]);
+/** Keep the kit's one-heart-per-life display compact in the challenge status panel. */
+const MAX_VISIBLE_LIFE_HEARTS = 10;
 
 /**
  * Intermediate screen between the roadmap node and the attempt (row 83 of the pending tasks): the
@@ -119,6 +121,7 @@ export class ChallengeIntroPageComponent {
       ? {
           lives: balance.lives,
           maxLives: balance.maxLives,
+          showLifeHearts: balance.maxLives <= MAX_VISIBLE_LIFE_HEARTS,
           level: hasLevelData ? course.level : undefined,
           currentXp: hasLevelData ? course.currentXp : undefined,
           levelXp: hasLevelData ? course.levelXp : undefined,

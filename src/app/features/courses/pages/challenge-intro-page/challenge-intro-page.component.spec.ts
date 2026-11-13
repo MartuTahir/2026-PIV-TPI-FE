@@ -231,6 +231,19 @@ describe('ChallengeIntroPageComponent', () => {
     it('shows the student lives beside the statement', () => {
       const status = root().querySelector('[data-testid="intro-status"]')!;
       expect(status.querySelector('[data-fact="status-lives"]')?.textContent).toContain('2/3');
+      expect(status.querySelector('[data-fact="status-lives"] generic-progress')).not.toBeNull();
+    });
+
+    it('keeps the heart display at the ten-life limit and omits it for larger pools', () => {
+      accounting.set({ courses: [{ courseId: 'course-1', lives: 7, maxLives: 10, coins: 1250 }] });
+      fixture.detectChanges();
+      expect(root().querySelector('[data-fact="status-lives"] generic-progress')).not.toBeNull();
+      expect(fact('status-lives')).toContain('7/10');
+
+      accounting.set({ courses: [{ courseId: 'course-1', lives: 3, maxLives: 50, coins: 1250 }] });
+      fixture.detectChanges();
+      expect(root().querySelector('[data-fact="status-lives"] generic-progress')).toBeNull();
+      expect(fact('status-lives')).toContain('3/50');
     });
 
     it('leaves the student status out until the economy answers', () => {
