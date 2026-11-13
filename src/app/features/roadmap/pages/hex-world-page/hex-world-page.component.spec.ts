@@ -31,6 +31,7 @@ import type {
   Section,
 } from '../../data-access/roadmap/roadmap.models';
 import { ChallengeAttemptService } from '../../data-access/challenge-attempt/challenge-attempt.service';
+import { VisitService } from '../../data-access/roadmap/visit.service';
 import { ChallengeIntroService } from '../../../courses/data-access/challenge-intro.service';
 import { ChallengeEntryItemsService } from '../../data-access/challenge-attempt/challenge-entry-items.service';
 import { ReservedLivesService } from '../../data-access/lives/reserved-lives.service';
@@ -3883,6 +3884,31 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
 
       expect(html(fixture).textContent).toContain('Desafío ⚔️');
       expect(html(fixture).textContent).not.toContain('Esperando la corrección del docente');
+    });
+
+    it('does not mark a challenge as visited just for walking near its tower; opening it does', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: tower.moduleId,
+        type: 'practical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt').mockReturnValue(
+        throwError(() => new Error('offline')),
+      );
+      const markVisited = vi.spyOn(TestBed.inject(VisitService), 'openChallenge');
+      vi.spyOn(TestBed.inject(ChallengeAttemptService), 'open').mockImplementation(() => undefined);
+
+      comp.nearTower.set(tower);
+      fixture.detectChanges();
+      await settle();
+      expect(markVisited).not.toHaveBeenCalled();
+
+      comp.openChallenge(tower);
+      expect(markVisited).toHaveBeenCalledTimes(1);
+      expect(markVisited).toHaveBeenCalledWith(expect.any(String), tower.moduleId);
     });
 
     it('retries counted-attempt prefetch after a transient failure on re-approach', async () => {

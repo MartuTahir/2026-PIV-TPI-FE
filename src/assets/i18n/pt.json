@@ -568,6 +568,8 @@
       "COURSE_IMPORT_PRACTICAL_PROVISIONING": "Não foi possível gerar o repositório do prático. Escreva os testes e o starter no editor de modelos.",
       "COURSE_IMPORT_COURSE_GIT_MISSING": "O desafio prático não pôde ser criado porque o curso não tem uma organização do GitHub vinculada. Vincule-a nas configurações do curso e tente a importação novamente.",
       "COURSE_IMPORT_PROFESSOR_GIT_MISSING": "O desafio prático não pôde ser criado porque sua conta do GitHub não está vinculada ou falta o usuário ou o e-mail de autor. Vincule-a no seu perfil e tente a importação novamente.",
+      "COURSE_IMPORT_GIT_LINK_COURSE": "Não foi possível criar um desafio prático porque falta vincular o GitHub. Vincule-o e retome a importação.",
+      "COURSE_IMPORT_GIT_LINK_PROFESSOR": "Não foi possível criar um desafio prático porque falta vincular sua conta do GitHub. Vincule-a e retome a importação.",
       "COURSE_IMPORT_INVALID": "O documento não é válido para criar o curso. Revise os dados e tente de novo.",
       "COURSE_IMPORT_FORBIDDEN_FIELD": "O arquivo inclui um dado que não pode ser enviado, como uma credencial. Remova-o e importe o arquivo de novo.",
       "COURSE_IMPORT_LIMIT_EXCEEDED": "O documento é muito grande ou está aninhado demais. Divida-o em partes e tente de novo.",
@@ -18710,6 +18712,7 @@
         "INVALID_CHARACTERS": "Contém caracteres de controle ou Unicode inválido.",
         "NAME_TAKEN": "Já existe uma turma com esse nome. Altere «nomeExibicao».",
         "DUPLICATE_OPTION": "Esta opção repete o texto da opção {{ duplicateOf }}.",
+        "DUPLICATE_VALUE": "Este valor está repetido na lista. Deixe cada um apenas uma vez.",
         "URL_WITH_CREDENTIALS": "O link não pode incluir usuário nem senha.",
         "INVALID_TYPE": "O valor não tem o tipo esperado.",
         "NOT_INTEGER": "O valor deve ser um número inteiro, sem decimais.",
@@ -18787,6 +18790,7 @@
           "challenge": "Desafio",
           "theory-item": "Pergunta",
           "theory-content": "Conteúdo teórico",
+          "publish": "Publicação",
           "practical": "Prático",
           "material": "Material",
           "quiz": "Questionário"
@@ -18825,6 +18829,13 @@
         "leaveMessage": "A importação ainda não terminou. Se você fechar, ela fica incompleta: pode retomá-la depois pelo curso com Tentar de novo.",
         "leaveConfirm": "Fechar mesmo assim",
         "leaveCancel": "Continuar aqui",
+        "gitPause": {
+          "title": "É preciso vincular o GitHub",
+          "course": "Para criar os exercícios práticos, o curso precisa ter sua organização do GitHub vinculada. Abra as configurações do curso, na seção de integração com Git, e vincule-a. Depois volte ao curso e retome a importação pelo aviso de importações pendentes: nada do que já foi criado se perde. Se preferir seguir agora, todo o resto é criado, publicado e habilitado, e os práticos ficam pendentes.",
+          "professor": "Para criar os exercícios práticos, sua conta do GitHub precisa estar vinculada. Abra seu perfil, na aba Conta, e vincule-a na lista de provedores. Depois volte ao curso e retome a importação pelo aviso de importações pendentes: nada do que já foi criado se perde. Se preferir seguir agora, todo o resto é criado, publicado e habilitado, e os práticos ficam pendentes.",
+          "link": "Vincular GitHub",
+          "continue": "Continuar sem os práticos"
+        },
         "routeLeaveMessage": "Há uma importação em andamento. Se você sair agora, ela fica incompleta e pode ser retomada depois pelo curso.",
         "routeLeaveConfirm": "Sair mesmo assim"
       },
@@ -18956,7 +18967,10 @@
           },
           "aiTitle": "Assistente IA",
           "aiOn": "A IA do curso está ativada.",
-          "aiOff": "A IA do curso está desativada."
+          "aiOff": "A IA do curso está desativada.",
+          "publishTitle": "Publicação",
+          "publishSwitch": "Publicar os desafios ao importar",
+          "publishHint": "Com o switch desligado os desafios ficam sem publicar e seus nós desabilitados: você os publica depois pelo editor."
         }
       }
     },
@@ -38593,9 +38607,6 @@
     "backToRoadmap": "Voltar ao roadmap"
   },
   "recoveryRequired": {
-    "title": "Faltam nós de recuperação",
-    "body": "Cada unidade precisa de pelo menos um nó com o perfil “Recuperação”: é a única forma de um estudante sem vidas recuperar uma.",
-    "action": "Criar nós de recuperação",
     "createHeading": "Novo nó de recuperação",
     "manualHeading": "Novo nó de recuperação em “{{ unit }}”",
     "created": "{{ count }} nós de recuperação criados",

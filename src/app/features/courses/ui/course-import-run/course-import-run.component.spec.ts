@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -24,7 +24,7 @@ import { CourseImportRunComponent } from './course-import-run.component';
 class OrchestratorStub {
   readonly runs: Subject<CourseImportRunState>[] = [];
   readonly start = vi.fn((_request: unknown) => this.openRun());
-  readonly resume = vi.fn((_importId: string) => this.openRun());
+  readonly resume = vi.fn((_importId: string, _options?: unknown) => this.openRun());
 
   /** The run the component is following now. */
   get current(): Subject<CourseImportRunState> {
@@ -479,5 +479,71 @@ describe('CourseImportRunComponent', () => {
     expect(textOf()).toContain('courses.import.run.githubRateLimited');
     expect(textOf()).toContain('courses.import.run.actions.githubRateLimited');
     expect(textOf()).not.toContain('retryAfterSeconds');
+  });
+
+  describe('the pause for GitHub', () => {
+    const interrupted = (code: string): CourseImportRunState =>
+      stateOf('interrupted', ELEMENTS_RUNNING, { fatalError: { code } });
+
+    it('asks, in a confirmation, to link GitHub or to go on without the practicals', () => {
+      render({ submission: SUBMISSION });
+      orchestrator.current.next(interrupted('COURSE_IMPORT_GIT_LINK_COURSE'));
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.gitPauseOpen()).toBe(true);
+      expect(fixture.componentInstance.gitPauseMessage()).toBe(
+        'courses.import.run.gitPause.course',
+      );
+      orchestrator.current.next(interrupted('COURSE_IMPORT_GIT_LINK_PROFESSOR'));
+      expect(fixture.componentInstance.gitPauseMessage()).toBe(
+        'courses.import.run.gitPause.professor',
+      );
+    });
+
+    it('does not ask for any other interruption', () => {
+      render({ submission: SUBMISSION });
+      orchestrator.current.next(interrupted('COURSE_IMPORT_UNREACHABLE'));
+      orchestrator.current.complete();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.gitPauseOpen()).toBe(false);
+    });
+
+    it('goes on without the practicals on the second choice', () => {
+      render({ submission: SUBMISSION });
+      orchestrator.current.next(interrupted('COURSE_IMPORT_GIT_LINK_COURSE'));
+      fixture.detectChanges();
+
+      fixture.componentInstance.continueWithoutPracticals();
+
+      expect(orchestrator.resume).toHaveBeenLastCalledWith(expect.any(String), {
+        continueWithoutPracticals: true,
+      });
+      expect(fixture.componentInstance.gitPauseOpen()).toBe(false);
+    });
+
+    it('sends the teacher to the course settings to link the organization, and closes the report', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      render({ submission: SUBMISSION });
+      const closed = vi.fn();
+      fixture.componentInstance.closed.subscribe(closed);
+      orchestrator.current.next(interrupted('COURSE_IMPORT_GIT_LINK_COURSE'));
+      fixture.detectChanges();
+
+      fixture.componentInstance.linkGit();
+
+      expect(navigate).toHaveBeenCalledWith(['/courses', 'cohort-1', 'settings']);
+      expect(closed).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends the teacher to the account tab of the profile to link the account', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      render({ submission: SUBMISSION });
+      orchestrator.current.next(interrupted('COURSE_IMPORT_GIT_LINK_PROFESSOR'));
+      fixture.detectChanges();
+
+      fixture.componentInstance.linkGit();
+
+      expect(navigate).toHaveBeenCalledWith(['/profile'], { queryParams: { tab: 'account' } });
+    });
   });
 });

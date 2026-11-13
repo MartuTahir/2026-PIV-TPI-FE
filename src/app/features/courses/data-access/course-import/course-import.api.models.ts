@@ -12,8 +12,10 @@ export type CourseImportStatus =
   'QUEUED' | 'CREATING' | 'IN_PROGRESS' | 'INCOMPLETE' | 'COMPLETED' | 'FAILED';
 
 /**
- * Status of one step. Only `COMPLETED` and `SKIPPED` resolve a step for `complete`. The front never
- * sends `SKIPPED`: an element that is blocked by a failed dependency is reported as `FAILED`.
+ * Status of one step. Only `COMPLETED` and `SKIPPED` resolve a step for `complete`. The front sends
+ * `SKIPPED` only for a `publish:{ref}` step that was meant to leave the challenge unpublished (the
+ * teacher turned the publication off, or a practical is not publishable yet). An element that is
+ * blocked by a failed dependency is reported as `FAILED`.
  */
 export type CourseImportStepStatus = 'PENDING' | 'COMPLETED' | 'FAILED' | 'SKIPPED';
 
@@ -31,7 +33,8 @@ export type CourseImportElementKind =
   | 'theory-item'
   | 'theory-content'
   | 'practical'
-  | 'roadmap-node';
+  | 'roadmap-node'
+  | 'publish';
 
 /** One step as Courses keeps it: its key, its service, its status and what it created. */
 export interface CourseImportStepRecord {
@@ -174,6 +177,8 @@ export const stepKeys = {
   theoryContent: (challengeRef: string): string => `theory-content:${challengeRef}`,
   practical: (challengeRef: string): string => `practical:${challengeRef}`,
   roadmapNode: (challengeRef: string): string => `roadmap-node:${challengeRef}`,
+  /** Publishes the challenge in the Motor and enables its node; runs after `roadmap-node`. */
+  publish: (challengeRef: string): string => `publish:${challengeRef}`,
 } as const;
 
 /** Shortest and longest Idempotency-Key the backend accepts, in ASCII characters. */

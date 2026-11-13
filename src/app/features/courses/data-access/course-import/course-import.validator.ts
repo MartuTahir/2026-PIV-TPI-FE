@@ -470,6 +470,7 @@ class CourseImportValidation {
     this.enumValue('cohort.visibility', cohort['visibility'], 'visibility', true);
     this.text('cohort.gitOrganization', cohort['gitOrganization'], { max: limits.name });
     this.flag('cohort.aiEnabled', cohort['aiEnabled'], true);
+    this.biomes(cohort['biomes']);
 
     const professors = this.array('cohort.professors', cohort['professors'], true) ?? [];
     professors.forEach((email, index) => {
@@ -479,6 +480,25 @@ class CourseImportValidation {
       } else if (typeof email !== 'string' || !EMAIL_PATTERN.test(email)) {
         this.report(path, 'INVALID_EMAIL');
       }
+    });
+  }
+
+  /** Optional list of biomes: each one a known biome, none repeated, and not empty when present. */
+  private biomes(value: unknown): void {
+    const path = 'cohort.biomes';
+    const items = this.array(path, value, false);
+    if (items === undefined) return;
+    if (items.length === 0) {
+      this.report(path, 'BLANK');
+      return;
+    }
+    const seen = new Set<string>();
+    items.forEach((item, index) => {
+      const itemPathValue = itemPath(path, index);
+      this.enumValue(itemPathValue, item, 'biome', true);
+      if (typeof item !== 'string') return;
+      if (seen.has(item)) this.report(itemPathValue, 'DUPLICATE_VALUE');
+      seen.add(item);
     });
   }
 
@@ -644,6 +664,7 @@ class CourseImportValidation {
       max: COURSE_IMPORT_TEXT_LIMITS.description,
     });
     this.enumValue(childPath(path, 'difficulty'), challenge['difficulty'], 'difficulty', true);
+    this.enumValue(childPath(path, 'livesPolicy'), challenge['livesPolicy'], 'livesPolicy', false);
     this.number(childPath(path, 'retries'), challenge['retries'], {
       required: true,
       integer: true,
