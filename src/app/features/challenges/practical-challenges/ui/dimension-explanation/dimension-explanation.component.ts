@@ -26,12 +26,14 @@ import { RubricArea } from '../../data-access/rubric-document.models';
         <li>{{ 'rubricAuthoring.dimensionDetails.' + area() + '.point2' | t }}</li>
         <li>{{ 'rubricAuthoring.dimensionDetails.' + area() + '.point3' | t }}</li>
       </ul>
-      <p class="example">
-        <span class="example-label">
-          {{ 'rubricAuthoring.dimensionDetails.labels.example' | t }}
-        </span>
-        {{ 'rubricAuthoring.dimensionDetails.' + area() + '.example' | t }}
-      </p>
+      @if (showExample()) {
+        <p class="example">
+          <span class="example-label">
+            {{ 'rubricAuthoring.dimensionDetails.labels.example' | t }}
+          </span>
+          {{ 'rubricAuthoring.dimensionDetails.' + area() + '.example' | t }}
+        </p>
+      }
     } @else {
       <p class="lead">{{ 'rubricAuthoring.notApplicable' | t }}</p>
     }
@@ -92,4 +94,6 @@ export class DimensionExplanationComponent {
   readonly area = input.required<RubricArea>();
   /** Whether the language of the challenge can weigh this area. */
   readonly applicable = input(true);
+  /** Whether the plain-text example is shown; a screen that draws its own example turns it off. */
+  readonly showExample = input(true);
 }

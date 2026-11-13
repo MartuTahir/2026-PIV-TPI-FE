@@ -106,7 +106,6 @@ import type {
 } from '../../../challenges/types/challenge-response';
 import {
   CHALLENGE_ITEM_EFFECTS,
-  resolveChallengeSettings,
   type ChallengeSettings,
 } from '../../../challenges/types/challenge-settings';
 import {
@@ -2043,7 +2042,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         this.form.difficulty.set(version.difficulty);
         this.form.retries.set(String(version.retries));
         this.form.approvalThreshold.set(String(version.approvalThreshold));
-        this.form.settings.set(resolveChallengeSettings(version.settings));
+        this.form.loadSettings(version.settings);
         this.editSnapshot = this.challengeSnapshot();
         this.loadedChallengeId.set(id);
       });
@@ -2398,7 +2397,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.form.difficulty.set(draft.difficulty);
     this.form.retries.set(draft.retries);
     this.form.approvalThreshold.set(draft.approvalThreshold);
-    this.form.settings.set(draft.settings);
+    this.form.loadSettings(draft.settings);
     this.form.practicalType.set(draft.practicalType);
     this.form.aiEvaluator.set(draft.aiEvaluator);
     this.form.selection.replace(draft.technologies);
