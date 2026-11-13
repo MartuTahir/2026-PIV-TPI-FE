@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   computed,
   inject,
   input,
@@ -209,13 +210,16 @@ export class ChallengeEntryConfirmComponent {
   readonly cancelled = output<void>();
 
   private readonly document = inject(DOCUMENT);
-  /** Whether the last input was Escape: the modal's cancel then comes from the key, not the button. */
-  private lastInputWasEscape = false;
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** Whether the last click was on the modal's cancel button, the one labelled «Ahora no». */
+  private declineClicked = false;
 
   constructor() {
-    // Capture phase on the document, so it runs before the modal's own Escape listener.
+    // The kit's modal emits one `cancelled` for its button, Esc and any other way out, so the
+    // button is the only thing marked here: anything else, now or in a future version of the kit,
+    // is a plain cancellation. Capture phase, so it runs before the button's own handler.
     const remember = (event: Event): void => {
-      this.lastInputWasEscape = event instanceof KeyboardEvent && event.key === 'Escape';
+      this.declineClicked = event.type === 'click' && this.isDeclineButton(event.target);
     };
     this.document.addEventListener('keydown', remember, true);
     this.document.addEventListener('click', remember, true);
@@ -225,10 +229,19 @@ export class ChallengeEntryConfirmComponent {
     });
   }
 
-  /** The modal cancels for both «Ahora no» and Esc: the last input tells them apart. */
+  /** The cancel button is the first one of the modal's footer; the confirm button is the second. */
+  private isDeclineButton(target: EventTarget | null): boolean {
+    if (!(target instanceof Element)) return false;
+    const button = target.closest('.tpi-modal-foot > generic-button');
+    return !!button && this.host.nativeElement.contains(button) && button.matches(':first-child');
+  }
+
+  /** «Ahora no» enters without the items; any other way out of the modal declines the entry. */
   protected onModalCancelled(): void {
-    if (this.lastInputWasEscape) this.cancelled.emit();
-    else this.enteredWithoutItems.emit();
+    const declined = this.declineClicked;
+    this.declineClicked = false;
+    if (declined) this.enteredWithoutItems.emit();
+    else this.cancelled.emit();
   }
 
   protected readonly hasItems = computed(() => (this.items()?.length ?? 0) > 0);
