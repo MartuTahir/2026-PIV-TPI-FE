@@ -45,34 +45,31 @@ export const ENGINE_MAX_XP = 100000;
 export const MAX_XP_FOR_HARDEST_DIFFICULTY = 50000;
 
 /**
- * Highest AI help an exam attempt of the challenge may get (wire `assessment_ai_ceiling`). It is
- * ordered `NONE < SOCRATIC_TUTOR < ASSISTED < AGENT`, and the node's own policy is capped by it.
- * `NONE` is only read: the form no longer offers it (see `withoutRetiredAiCeiling`).
+ * The tutor type of a challenge (wire `tutor_mode`): the AI help its attempts get, and the default
+ * its roadmap nodes inherit. It applies to every kind of challenge. No AI at all is `llmAllowed`
+ * off, never a tutor type.
  */
-export type AssessmentAiCeiling = 'NONE' | 'SOCRATIC_TUTOR' | 'ASSISTED' | 'AGENT';
+export type AiTutorMode = 'SOCRATIC_TUTOR' | 'ASSISTED' | 'AGENT';
 
-/** Level the engine applies to an exam when none is sent; the form shows it already chosen. */
-export const DEFAULT_ASSESSMENT_AI_CEILING: AssessmentAiCeiling = 'SOCRATIC_TUTOR';
+/** The tutor types a docent can choose. */
+export const AI_TUTOR_MODES: readonly AiTutorMode[] = ['SOCRATIC_TUTOR', 'ASSISTED', 'AGENT'];
 
-/** The exam AI levels a docent can choose, lowest first. No AI at all is the Tutor switched off. */
-export const SELECTABLE_AI_CEILINGS: readonly AssessmentAiCeiling[] = [
-  'SOCRATIC_TUTOR',
-  'ASSISTED',
-  'AGENT',
-];
+/** Tutor type the engine applies when none is sent; the form shows it already chosen. */
+export const DEFAULT_TUTOR_MODE: AiTutorMode = 'SOCRATIC_TUTOR';
 
-/** A level a docent can pick: anything but the retired `NONE`. */
-export type SelectableAiCeiling = Exclude<AssessmentAiCeiling, 'NONE'>;
-
-/** Narrows an untrusted value to a pickable {@link SelectableAiCeiling}. */
-export function isSelectableCeiling(value: unknown): value is SelectableAiCeiling {
-  return SELECTABLE_AI_CEILINGS.some(ceiling => ceiling === value);
+/** Narrows an untrusted value to an {@link AiTutorMode}. */
+export function isAiTutorMode(value: unknown): value is AiTutorMode {
+  return AI_TUTOR_MODES.some(mode => mode === value);
 }
 
-/** Whether `level` allows more AI help than `limit` does. */
-export function exceedsCeiling(level: SelectableAiCeiling, limit: SelectableAiCeiling): boolean {
-  return SELECTABLE_AI_CEILINGS.indexOf(level) > SELECTABLE_AI_CEILINGS.indexOf(limit);
-}
+/** Value of the pill option that makes a node take the tutor type of its challenge. */
+export const INHERIT_TUTOR = 'INHERIT';
+
+/**
+ * Deprecated wire `assessment_ai_ceiling`: only read, as a fallback when `tutor_mode` is absent,
+ * and never written. `NONE` meant no AI at all.
+ */
+export type LegacyAiCeiling = 'NONE' | AiTutorMode;
 
 export interface ChallengeSettings {
   latePolicy: ChallengeLatePolicy;
@@ -109,10 +106,12 @@ export interface ChallengeSettings {
   maxItemsPerAttempt: number | null;
   llmAllowed: boolean;
   /**
-   * Exam AI ceiling. With `llmAllowed` the form always sends one (`SOCRATIC_TUTOR` unless the
-   * docent picks another); `null` when the AI is off, which the engine requires.
+   * Tutor type of the challenge, and the default its nodes inherit. With `llmAllowed` the form
+   * always sends one (`SOCRATIC_TUTOR` unless the docent picks another); `null` when the AI is off.
    */
-  assessmentAiCeiling?: AssessmentAiCeiling | null;
+  tutorMode?: AiTutorMode | null;
+  /** @deprecated Read only, as a fallback for `tutorMode` (see {@link withoutRetiredAiCeiling}). */
+  assessmentAiCeiling?: LegacyAiCeiling | null;
   resultsVisibility: ChallengeStoredResultsVisibility;
 }
 
@@ -184,8 +183,9 @@ export function hidesResultsUntilClose(
 /**
  * The payload with its settings as the engine accepts them on write. The engine refuses any write
  * that carries `AFTER_CLOSE`, even one that leaves it unchanged, so a version stored with it is
- * sent as `ON_CORRECTION`. It also refuses an exam AI ceiling on a challenge without AI, so the
- * ceiling is cleared when the AI is off. A payload without settings is returned as it is.
+ * sent as `ON_CORRECTION`. It also refuses a tutor type on a challenge without AI, so it is cleared
+ * when the AI is off, and the deprecated ceiling is never written. A payload without settings is
+ * returned as it is.
  */
 export function withWritableSettings<Payload extends { settings?: ChallengeSettings }>(
   payload: Payload,
@@ -197,19 +197,30 @@ export function withWritableSettings<Payload extends { settings?: ChallengeSetti
     const [resultsVisibility] = CHALLENGE_RESULTS_VISIBILITY_OPTIONS;
     writable = { ...writable, resultsVisibility };
   }
-  if (!writable.llmAllowed && writable.assessmentAiCeiling) {
-    writable = { ...writable, assessmentAiCeiling: null };
+  if (!writable.llmAllowed && writable.tutorMode) {
+    writable = { ...writable, tutorMode: null };
+  }
+  if ('assessmentAiCeiling' in writable) {
+    const { assessmentAiCeiling: _retired, ...current } = writable;
+    writable = current;
   }
   return writable === settings ? payload : { ...payload, settings: writable };
 }
 
 /**
- * Loaded settings as the form shows them. A challenge saved with the retired `NONE` ceiling allowed
- * no AI in an exam: it loads with the AI off, and the next save stores it that way.
+ * Loaded settings as the form shows them. A payload from before `tutor_mode` carries its tutor in
+ * the deprecated ceiling: that is read as the tutor type, and `NONE` (no AI) loads with the AI off.
+ * The next save stores it with `tutor_mode` only.
  */
 export function withoutRetiredAiCeiling(settings: ChallengeSettings): ChallengeSettings {
-  if (!settings.llmAllowed || settings.assessmentAiCeiling !== 'NONE') return settings;
-  return { ...settings, llmAllowed: false, assessmentAiCeiling: null };
+  if (!('assessmentAiCeiling' in settings)) return settings;
+  const { assessmentAiCeiling: legacy, ...current } = settings;
+  if (!settings.llmAllowed) return { ...current, tutorMode: null };
+  if (legacy === 'NONE') return { ...current, llmAllowed: false, tutorMode: null };
+  if (settings.tutorMode === undefined && isAiTutorMode(legacy)) {
+    return { ...current, tutorMode: legacy };
+  }
+  return current;
 }
 
 /**

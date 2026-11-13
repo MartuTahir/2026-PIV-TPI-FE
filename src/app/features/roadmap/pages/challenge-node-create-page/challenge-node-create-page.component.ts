@@ -104,10 +104,10 @@ import type {
 } from '../../../challenges/types/challenge-response';
 import {
   CHALLENGE_ITEM_EFFECTS,
-  DEFAULT_ASSESSMENT_AI_CEILING,
-  isSelectableCeiling,
+  DEFAULT_TUTOR_MODE,
+  isAiTutorMode,
+  type AiTutorMode,
   type ChallengeSettings,
-  type SelectableAiCeiling,
 } from '../../../challenges/types/challenge-settings';
 import {
   EXECUTION_FUNCTION_QUESTION,
@@ -169,7 +169,7 @@ import {
   type NewActivity,
   type PrerequisiteMode,
 } from '../../data-access/roadmap/roadmap.models';
-import { ceilingForNodeAi, nodeAiForCeiling } from '../../data-access/roadmap/node-ai-ceiling';
+import { nodeAiForTutorMode, tutorModeForNodeAi } from '../../data-access/roadmap/node-ai-tutor';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { NodeDraftStorage } from '../../data-access/node-draft/node-draft.storage';
 import { PrerequisiteFinderComponent } from '../../ui/prerequisite-finder/prerequisite-finder.component';
@@ -728,10 +728,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       timeLimitMinutes:
         this.nodeTimeLimit() === '' ? base.timeLimitMinutes : Number(this.nodeTimeLimit()),
       llmAllowed: this.nodeAi() === 'inherit' ? base.llmAllowed : usesAi,
-      // The level the pill shows: the node's own, or the challenge's while it inherits.
-      assessmentAiCeiling: this.nodeAiInherited()
-        ? base.assessmentAiCeiling
-        : (this.nodeAiCeiling() ?? base.assessmentAiCeiling),
+      // The tutor type the pill shows: the node's own, or the challenge's while it inherits.
+      tutorMode: this.nodeAiInherited() ? base.tutorMode : (this.nodeAiTutor() ?? base.tutorMode),
     };
   });
   readonly effectiveNodeRetries = computed(() =>
@@ -1013,28 +1011,23 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       { value: 'off', label: this.i18n.t('challengeNodeCreate.items.off') },
     ];
   });
-  // ---- How the AI helps on the node: the exam level of the rules card is the only choice.
-  /** Whether the node takes the AI level of its challenge (the pill's «inherit» option). */
+  // ---- How the AI helps on the node: the tutor type of the rules card is the only choice.
+  /** Whether the node takes the tutor type of its challenge (the pill's «inherit» option). */
   readonly nodeAiInherited = signal(true);
-  /** The level the node sets itself; only read while it does not inherit. */
-  readonly nodeAiCeiling = signal<SelectableAiCeiling | null>(null);
+  /** The tutor type the node sets itself; only read while it does not inherit. */
+  readonly nodeAiTutor = signal<AiTutorMode | null>(null);
   /** A student already started an attempt on this node: its AI options can no longer change. */
   readonly nodeAiLocked = computed(() => !!this.nodeId() && this.node()?.aiLocked === true);
 
-  /** The level the challenge itself allows, as its own pill shows it. */
-  private readonly challengeLevel = computed<SelectableAiCeiling>(() => {
-    const chosen = this.form.settings().assessmentAiCeiling;
-    return isSelectableCeiling(chosen) ? chosen : this.defaultCeiling;
+  /** The tutor type the challenge itself uses, as its own pill shows it. */
+  private readonly challengeTutor = computed<AiTutorMode>(() => {
+    const chosen = this.form.settings().tutorMode;
+    return isAiTutorMode(chosen) ? chosen : DEFAULT_TUTOR_MODE;
   });
-  private readonly defaultCeiling: SelectableAiCeiling = isSelectableCeiling(
-    DEFAULT_ASSESSMENT_AI_CEILING,
-  )
-    ? DEFAULT_ASSESSMENT_AI_CEILING
-    : 'SOCRATIC_TUTOR';
 
-  /** The level the node is held to, for the pill's warning; null while the challenge has no tutor. */
-  readonly challengeCeilingLimit = computed<SelectableAiCeiling | null>(() =>
-    this.form.settings().llmAllowed ? this.challengeLevel() : null,
+  /** The tutor type «inherit» resolves to, so the pill can name it; null while the challenge has no tutor. */
+  readonly challengeTutorMode = computed<AiTutorMode | null>(() =>
+    this.form.settings().llmAllowed ? this.challengeTutor() : null,
   );
 
   /**
@@ -1049,20 +1042,20 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   /**
-   * The level the node's AI works at, or `null` when there is none to send: the course hides the
+   * The tutor type the node's AI works as, or `null` when there is none to send: the course hides the
    * AI, the node is theoretical, the node has no tutor, or it inherits the decision. A new node
    * that uses the AI takes the level of the challenge written next to it.
    */
-  readonly nodeAiLevel = computed<SelectableAiCeiling | null>(() => {
+  readonly nodeAiTutorMode = computed<AiTutorMode | null>(() => {
     if (this.aiHidden() || this.nodeIsTheoretical()) return null;
     if (this.nodeId()) {
       if (!this.nodeRuleSettings().llmAllowed || this.nodeAiInherited()) return null;
-      return this.nodeAiCeiling() ?? this.challengeLevel();
+      return this.nodeAiTutor() ?? this.challengeTutor();
     }
     // A challenge written here brings its own pill. Otherwise (an existing challenge) the node
     // keeps the level restored from its draft, or the challenge's default when it inherited.
-    if (this.usesAiToSend().usesAi) return this.challengeLevel();
-    return this.newNodeUsesAi() ? (this.nodeAiCeiling() ?? this.challengeLevel()) : null;
+    if (this.usesAiToSend().usesAi) return this.challengeTutor();
+    return this.newNodeUsesAi() ? (this.nodeAiTutor() ?? this.challengeTutor()) : null;
   });
 
   /**
@@ -1084,7 +1077,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     agentLevel?: AgentLevel | null;
   } {
     if (usesAi !== true || this.aiHidden() || this.nodeIsTheoretical()) return {};
-    return nodeAiForCeiling(this.nodeAiLevel() ?? this.challengeLevel());
+    return nodeAiForTutorMode(this.nodeAiTutorMode() ?? this.challengeTutor());
   }
 
   /** The pill left «inherit»; the level is seeded with the challenge's until the card writes it. */
@@ -1100,13 +1093,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       }
       return;
     }
-    if (this.nodeAiCeiling() === null) this.nodeAiCeiling.set(this.challengeLevel());
+    if (this.nodeAiTutor() === null) this.nodeAiTutor.set(this.challengeTutor());
   }
 
   /** Reads the level a saved node or node draft carries; anything unreadable is «inherit». */
-  private loadNodeAiLevel(usesAi: boolean | null | undefined, mode: unknown, level: unknown): void {
-    const own = usesAi === true ? ceilingForNodeAi(mode, level) : null;
-    this.nodeAiCeiling.set(own);
+  private loadNodeAiTutor(usesAi: boolean | null | undefined, mode: unknown, level: unknown): void {
+    const own = usesAi === true ? tutorModeForNodeAi(mode, level) : null;
+    this.nodeAiTutor.set(own);
     this.nodeAiInherited.set(own === null);
   }
 
@@ -1991,7 +1984,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         );
         this.nodeAiRolesReset.set(false);
         // A node that uses the AI and has no mode was saved before the modes existed: the tutor.
-        this.loadNodeAiLevel(node.usesAi, node.aiMode ?? 'TUTOR', node.agentLevel);
+        this.loadNodeAiTutor(node.usesAi, node.aiMode ?? 'TUTOR', node.agentLevel);
         this.nodeEffects.set([...(node.allowedItemEffects ?? ITEM_EFFECTS)]);
         this.nodeEffectsTouched.set(false);
         this.nodeEffectsReset.set(false);
@@ -2069,7 +2062,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
             ? this.rolesOf(form.aiRoles, form.nodeType === 'theoretical-challenge')
             : undefined,
         );
-        this.loadNodeAiLevel(form.usesAi, form.aiMode, form.agentLevel);
+        this.loadNodeAiTutor(form.usesAi, form.aiMode, form.agentLevel);
         this.nodeEffects.set([...(form.allowedItemEffects ?? ITEM_EFFECTS)]);
         this.nodeEffectsTouched.set(form.allowedItemEffects != null);
         this.nodeDifficulty.set(form.difficulty ?? '');
@@ -2467,8 +2460,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       settings.llmAllowed === inherited.llmAllowed ? 'inherit' : settings.llmAllowed ? 'on' : 'off',
     );
     // The card writes the level it was given back: it is the node's own unless it inherits.
-    if (!this.nodeAiInherited() && isSelectableCeiling(settings.assessmentAiCeiling)) {
-      this.nodeAiCeiling.set(settings.assessmentAiCeiling);
+    if (!this.nodeAiInherited() && isAiTutorMode(settings.tutorMode)) {
+      this.nodeAiTutor.set(settings.tutorMode);
     }
   }
 
@@ -2511,7 +2504,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     if (!this.nodeAiLocked()) {
       this.nodeAi.set('inherit');
       this.nodeAiInherited.set(true);
-      this.nodeAiCeiling.set(null);
+      this.nodeAiTutor.set(null);
       this.nodeAiRoles.set(undefined);
       this.nodeAiRolesReset.set(true);
     }
@@ -2864,7 +2857,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    */
   private editedUsesAi(): boolean | null | undefined {
     if (this.nodeAi() !== 'inherit') return this.contractSafeUsesAi(this.nodeAi() === 'on');
-    return this.nodeAiLevel() !== null ? true : null;
+    return this.nodeAiTutorMode() !== null ? true : null;
   }
 
   /**

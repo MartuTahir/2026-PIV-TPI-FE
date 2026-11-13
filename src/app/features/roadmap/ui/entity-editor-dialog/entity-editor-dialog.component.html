@@ -1129,12 +1129,12 @@
                     [(checked)]="usesAi"
                     (checkedChange)="markOwn('ai')"
                   />
-                  @if (asksAiLevel()) {
+                  @if (asksAiTutor()) {
                     <generic-segmented
-                      [label]="'challengeCreate.rules.aiCeilingLabel' | t"
-                      [options]="aiCeilingOptions()"
-                      [value]="aiCeilingChoice()"
-                      (valueChange)="pickAiCeiling($event)"
+                      [label]="'challengeCreate.rules.tutorLabel' | t"
+                      [options]="aiTutorOptions()"
+                      [value]="aiTutorValue()"
+                      (valueChange)="pickAiTutor($event)"
                     />
                   }
                   @if (initialAiLocked()) {

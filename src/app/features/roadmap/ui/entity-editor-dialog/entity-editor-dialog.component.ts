@@ -94,10 +94,11 @@ import { ContentPreviewComponent } from '../../../courses/ui/content-preview/con
 import { HtmlPageFrameComponent } from '../../../courses/ui/html-page-frame/html-page-frame.component';
 import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
 import {
-  DEFAULT_ASSESSMENT_AI_CEILING,
-  SELECTABLE_AI_CEILINGS,
-  isSelectableCeiling,
-  type SelectableAiCeiling,
+  AI_TUTOR_MODES,
+  DEFAULT_TUTOR_MODE,
+  INHERIT_TUTOR,
+  isAiTutorMode,
+  type AiTutorMode,
 } from '../../../challenges/types/challenge-settings';
 import type { Biome, AttachmentType } from '../../domain/world-gen/world-types';
 import { toNodeDifficulty } from '../../data-access/challenge-pool/challenge-pool-mapper';
@@ -134,7 +135,7 @@ import {
   type RuleGroup,
   type RuleNode,
 } from '../../data-access/roadmap/roadmap.models';
-import { ceilingForNodeAi, nodeAiForCeiling } from '../../data-access/roadmap/node-ai-ceiling';
+import { nodeAiForTutorMode, tutorModeForNodeAi } from '../../data-access/roadmap/node-ai-tutor';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import {
   addDraftLeaf,
@@ -821,9 +822,7 @@ export class EntityEditorDialogComponent implements OnInit {
   /** Whether the node uses the platform AI; forced off while the course has the AI disabled. */
   readonly usesAi = signal(false);
   /** Chosen exam AI level: the one pill of the rules card, which also decides the node's mode. */
-  readonly aiCeilingChoice = signal<SelectableAiCeiling>(
-    DEFAULT_ASSESSMENT_AI_CEILING as SelectableAiCeiling,
-  );
+  readonly aiTutorChoice = signal<AiTutorMode>(DEFAULT_TUTOR_MODE);
   readonly available = signal(true);
   readonly iconKey = signal<IconKey | undefined>(undefined);
   readonly contentId = signal(NO_MATERIAL);
@@ -3767,7 +3766,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.aiOrigin.set('own');
     this.aiRolesOrigin.set('own');
     this.usesAi.set(false);
-    this.aiCeilingChoice.set(DEFAULT_ASSESSMENT_AI_CEILING as SelectableAiCeiling);
+    this.aiTutorChoice.set(DEFAULT_TUTOR_MODE);
     this.aiRoles.set([]);
     this.itemEffects.set([]);
   }
@@ -3797,23 +3796,45 @@ export class EntityEditorDialogComponent implements OnInit {
     ];
   });
 
-  /** The node fields of the chosen level: the backend still stores `ai_mode` and `agent_level`. */
-  private readonly aiFields = computed(() => nodeAiForCeiling(this.aiCeilingChoice()));
+  /** The node fields of the chosen tutor: the backend still stores `ai_mode` and `agent_level`. */
+  private readonly aiFields = computed(() => nodeAiForTutorMode(this.aiTutorChoice()));
 
-  /** Whether the AI section offers the level: the node uses the AI and the course allows it. */
-  readonly asksAiLevel = computed(
-    () => this.supportsAiConfig() && this.aiAllowed() && this.usesAi(),
+  /**
+   * Whether the AI section offers the tutor type: the course allows the AI and the node either
+   * inherits the challenge's tutor (shown as chosen) or uses its own. Off is the switch.
+   */
+  readonly asksAiTutor = computed(
+    () =>
+      this.supportsAiConfig() &&
+      this.aiAllowed() &&
+      (this.usesAi() || this.aiOrigin() === 'inherit'),
   );
 
-  /** The three exam levels, lowest first, as on the rules card; locked with the rest of the AI. */
-  readonly aiCeilingOptions = computed<GenericSegmentedOption[]>(() => {
+  /**
+   * «Inherit» (this dialog may not know the challenge's tutor, so it does not name it) and the
+   * three tutor types, as on the rules card; locked with the rest of the AI.
+   */
+  readonly aiTutorOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
-    return SELECTABLE_AI_CEILINGS.map(ceiling => ({
-      value: ceiling,
-      label: this.i18n.t(`challengeCreate.rules.aiCeiling.${ceiling}`),
-      disabled: this.initialAiLocked(),
-    }));
+    const disabled = this.initialAiLocked();
+    return [
+      {
+        value: INHERIT_TUTOR,
+        label: this.i18n.t('challengeCreate.rules.tutorInherit'),
+        disabled,
+      },
+      ...AI_TUTOR_MODES.map(mode => ({
+        value: mode,
+        label: this.i18n.t(`challengeCreate.rules.tutorMode.${mode}`),
+        disabled,
+      })),
+    ];
   });
+
+  /** The tutor pill's value: «inherit» while the node takes the challenge's, else its own type. */
+  readonly aiTutorValue = computed(() =>
+    this.aiOrigin() === 'inherit' ? INHERIT_TUTOR : this.aiTutorChoice(),
+  );
 
   /** Whether the result carries the mode: a practical challenge in a course that allows the AI. */
   private aiResultActive(): boolean {
@@ -3827,7 +3848,7 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** The level as the dirty check reads it. */
   private currentAiChoice(): string {
-    return this.aiCeilingChoice();
+    return this.aiTutorChoice();
   }
 
   /** The saved level, read the same way as {@link currentAiChoice}. */
@@ -3835,24 +3856,33 @@ export class EntityEditorDialogComponent implements OnInit {
     if (this.initialUsesAi() !== true) return null;
     // A node that uses the AI and has no mode was saved before the modes existed: the tutor.
     return (
-      ceilingForNodeAi(this.initialAiMode() ?? 'TUTOR', this.initialAgentLevel()) ??
-      DEFAULT_ASSESSMENT_AI_CEILING
+      tutorModeForNodeAi(this.initialAiMode() ?? 'TUTOR', this.initialAgentLevel()) ??
+      DEFAULT_TUTOR_MODE
     );
   }
 
   /**
-   * Fills the level from a saved node. Anything that does not read as a level (an agent saved
+   * Fills the tutor type from a saved node. Anything that does not read as a level (an agent saved
    * without one, a new node) starts at the engine's default, which is also what the pill shows.
    */
   private setAiChoicesFrom(usesAi: boolean, mode: AiMode | null, level: AgentLevel | null): void {
-    const saved = usesAi ? ceilingForNodeAi(mode ?? 'TUTOR', level) : null;
-    this.aiCeilingChoice.set(saved ?? (DEFAULT_ASSESSMENT_AI_CEILING as SelectableAiCeiling));
+    const saved = usesAi ? tutorModeForNodeAi(mode ?? 'TUTOR', level) : null;
+    this.aiTutorChoice.set(saved ?? DEFAULT_TUTOR_MODE);
   }
 
-  /** Picks the exam AI level of the node. */
-  pickAiCeiling(value: string | undefined): void {
-    if (this.initialAiLocked() || !isSelectableCeiling(value)) return;
-    this.aiCeilingChoice.set(value);
+  /**
+   * Picks the tutor type of the node, or hands the choice back to the challenge. Picking a type
+   * turns the node's own tutor on; turning it off is the switch.
+   */
+  pickAiTutor(value: string | undefined): void {
+    if (this.initialAiLocked()) return;
+    if (value === INHERIT_TUTOR) {
+      this.setAiOrigin('inherit');
+      return;
+    }
+    if (!isAiTutorMode(value)) return;
+    this.aiTutorChoice.set(value);
+    this.usesAi.set(true);
     this.markOwn('ai');
   }
 

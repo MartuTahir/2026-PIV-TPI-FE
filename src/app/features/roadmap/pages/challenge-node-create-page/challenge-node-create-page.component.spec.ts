@@ -523,7 +523,7 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
 
   it('offers the exam AI level pill on both the node rules and the challenge rules', () => {
     // The card is not mounted here (NO_ERRORS_SCHEMA): this reads the values bound to its inputs.
-    const card = (): (HTMLElement & { aiLevelInheritable?: boolean }) | null =>
+    const card = (): (HTMLElement & { tutorInheritable?: boolean }) | null =>
       (fixture.nativeElement as HTMLElement).querySelector('app-challenge-rules-card');
 
     // The rules of this node: the pill takes «inherit from the challenge» as one more option.
@@ -531,14 +531,14 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     page.step.set('rules');
     fixture.detectChanges();
     expect(page.ruleScope()).toBe('node');
-    expect(card()?.aiLevelInheritable).toBe(true);
+    expect(card()?.tutorInheritable).toBe(true);
 
     // The rules of the challenge itself: the same pill, without «inherit».
     page.setRuleScope('challenge');
     fixture.detectChanges();
     expect(page.ruleScope()).toBe('challenge');
     expect(card()).not.toBeNull();
-    expect(card()?.aiLevelInheritable).toBeUndefined();
+    expect(card()?.tutorInheritable).toBeUndefined();
   });
 
   it('prefills null as active without an override, an empty list as inactive, and a list as selected', () => {
@@ -853,7 +853,7 @@ describe('ChallengeNodeCreatePageComponent — how the AI helps on an edited nod
   /** Picks a level of the node on the pill, as the rules card reports it. */
   function pickLevel(level: 'SOCRATIC_TUTOR' | 'ASSISTED' | 'AGENT'): void {
     page.setNodeAiInherited(false);
-    page.setNodeRuleSettings({ ...page.nodeRuleSettings(), assessmentAiCeiling: level });
+    page.setNodeRuleSettings({ ...page.nodeRuleSettings(), tutorMode: level });
   }
 
   it.each([
@@ -876,14 +876,14 @@ describe('ChallengeNodeCreatePageComponent — how the AI helps on an edited nod
     await edit({ ...base, usesAi: true, aiMode: 'AGENT', agentLevel: 'ASSISTED' });
 
     expect(page.nodeAiInherited()).toBe(false);
-    expect(page.nodeAiLevel()).toBe('ASSISTED');
-    expect(page.nodeRuleSettings().assessmentAiCeiling).toBe('ASSISTED');
+    expect(page.nodeAiTutorMode()).toBe('ASSISTED');
+    expect(page.nodeRuleSettings().tutorMode).toBe('ASSISTED');
   });
 
   it('reads a node that uses the AI without a mode as the Socratic tutor', async () => {
     await edit({ ...base, usesAi: true });
 
-    expect(page.nodeAiLevel()).toBe('SOCRATIC_TUTOR');
+    expect(page.nodeAiTutorMode()).toBe('SOCRATIC_TUTOR');
     page.submit();
     await settle();
 
@@ -894,7 +894,7 @@ describe('ChallengeNodeCreatePageComponent — how the AI helps on an edited nod
     await edit(base);
 
     expect(page.nodeAiInherited()).toBe(true);
-    expect(page.nodeAiLevel()).toBeNull();
+    expect(page.nodeAiTutorMode()).toBeNull();
   });
 
   it('shows «inherit» for an agent saved without a level it can read', async () => {
@@ -922,7 +922,7 @@ describe('ChallengeNodeCreatePageComponent — how the AI helps on an edited nod
 
     // `uses_ai: true` needs a valid mode, which a theoretical node never has: the flag is left out.
     expect(sentChanges()['usesAi']).toBeUndefined();
-    expect(page.nodeAiLevel()).toBeNull();
+    expect(page.nodeAiTutorMode()).toBeNull();
     expect('aiMode' in sentChanges()).toBe(false);
     expect('agentLevel' in sentChanges()).toBe(false);
   });
@@ -932,7 +932,7 @@ describe('ChallengeNodeCreatePageComponent — how the AI helps on an edited nod
     page.form.settings.update(settings => ({
       ...settings,
       llmAllowed: false,
-      assessmentAiCeiling: 'ASSISTED',
+      tutorMode: 'ASSISTED',
     }));
 
     // The tutor switch of the node card, with the pill left on «inherit».
@@ -971,7 +971,7 @@ describe('ChallengeNodeCreatePageComponent — how the AI helps on an edited nod
     await edit(base);
     page.form.settings.update(settings => ({ ...settings, llmAllowed: true }));
 
-    expect(page.nodeAiLevel()).toBeNull();
+    expect(page.nodeAiTutorMode()).toBeNull();
     page.submit();
     await settle();
 
@@ -1010,7 +1010,7 @@ describe('ChallengeNodeCreatePageComponent — how the AI helps on an edited nod
     pickLevel('AGENT');
 
     expect(page.nodeRuleSettings().llmAllowed).toBe(false);
-    expect(page.nodeAiLevel()).toBeNull();
+    expect(page.nodeAiTutorMode()).toBeNull();
     page.submit();
     await settle();
 
@@ -1041,7 +1041,7 @@ describe('ChallengeNodeCreatePageComponent — how the AI helps on an edited nod
       expect(page.nodeEffectsInherited()).toBe(true);
       expect(page.nodeAi()).toBe('on');
       expect(page.nodeAiInherited()).toBe(false);
-      expect(page.nodeAiCeiling()).toBe('AGENT');
+      expect(page.nodeAiTutor()).toBe('AGENT');
       expect(page.nodeAiRoles()).toEqual(['CORRECTOR']);
       expect(page.nodeAiRolesReset()).toBe(false);
     });
@@ -1103,7 +1103,7 @@ describe('ChallengeNodeCreatePageComponent — how the AI helps on an edited nod
       page.form.settings.update(settings => ({
         ...settings,
         llmAllowed: true,
-        assessmentAiCeiling: 'ASSISTED',
+        tutorMode: 'ASSISTED',
       }));
 
       page.setNodeAiInherited(true);
@@ -1157,21 +1157,52 @@ describe('ChallengeNodeCreatePageComponent — how the AI helps on an edited nod
     expect('aiMode' in sentChanges()).toBe(false);
   });
 
-  it('bases the node pill on the challenge: inherit, its limit, and the lock', async () => {
+  it('bases the node pill on the challenge: inherit names its tutor, and the lock', async () => {
     await edit({ ...base, usesAi: true, aiMode: 'AGENT', agentLevel: 'AGENTIC', aiLocked: true });
     page.form.settings.update(settings => ({
       ...settings,
       llmAllowed: true,
-      assessmentAiCeiling: 'ASSISTED',
+      tutorMode: 'ASSISTED',
     }));
 
     expect(page.nodeAiLocked()).toBe(true);
-    expect(page.challengeCeilingLimit()).toBe('ASSISTED');
-    // The node goes further than its challenge: the card warns, and the lock keeps the page from
-    // sending any AI field.
+    expect(page.challengeTutorMode()).toBe('ASSISTED');
+    // The lock keeps the page from sending any AI field.
     page.submit();
     await settle();
     expect(sentChanges()['usesAi']).toBeUndefined();
+    expect('aiMode' in sentChanges()).toBe(false);
+  });
+
+  it('overrides the tutor of the challenge on the node, whichever one it uses', async () => {
+    await edit({ ...base, usesAi: true, aiMode: 'TUTOR' });
+    page.form.settings.update(settings => ({
+      ...settings,
+      llmAllowed: true,
+      tutorMode: 'SOCRATIC_TUTOR',
+    }));
+
+    pickLevel('AGENT');
+    page.submit();
+    await settle();
+
+    expect(page.challengeTutorMode()).toBe('SOCRATIC_TUTOR');
+    expect(sentChanges()).toMatchObject({ usesAi: true, aiMode: 'AGENT', agentLevel: 'AGENTIC' });
+  });
+
+  it('turns the AI off on the node while the challenge keeps its tutor', async () => {
+    await edit({ ...base, usesAi: true, aiMode: 'TUTOR' });
+    page.form.settings.update(settings => ({
+      ...settings,
+      llmAllowed: true,
+      tutorMode: 'ASSISTED',
+    }));
+
+    page.setNodeRuleSettings({ ...page.nodeRuleSettings(), llmAllowed: false });
+    page.submit();
+    await settle();
+
+    expect(sentChanges()['usesAi']).toBe(false);
     expect('aiMode' in sentChanges()).toBe(false);
   });
 
@@ -1180,11 +1211,11 @@ describe('ChallengeNodeCreatePageComponent — how the AI helps on an edited nod
     expect(page.nodeAiLocked()).toBe(false);
   });
 
-  it('has no challenge limit while the challenge has no tutor', async () => {
+  it('names no challenge tutor while the challenge has no tutor', async () => {
     await edit(base);
     page.form.settings.update(settings => ({ ...settings, llmAllowed: false }));
 
-    expect(page.challengeCeilingLimit()).toBeNull();
+    expect(page.challengeTutorMode()).toBeNull();
   });
 
   describe('with the shipped markup', () => {
@@ -1200,11 +1231,11 @@ describe('ChallengeNodeCreatePageComponent — how the AI helps on an edited nod
     }
 
     type CardProps = HTMLElement & {
-      aiLevelInheritable?: boolean;
-      aiLevelInherited?: boolean;
+      tutorInheritable?: boolean;
+      tutorInherited?: boolean;
       aiLocked?: boolean;
-      aiCeilingLimit?: string | null;
-      aiLevelField?: boolean;
+      challengeTutorMode?: string | null;
+      tutorField?: boolean;
     };
 
     it('has no second AI card: the mode and level cards are gone for any node', async () => {
@@ -1228,15 +1259,15 @@ describe('ChallengeNodeCreatePageComponent — how the AI helps on an edited nod
       page.form.settings.update(settings => ({
         ...settings,
         llmAllowed: true,
-        assessmentAiCeiling: 'AGENT',
+        tutorMode: 'AGENT',
       }));
       fixture.detectChanges();
       const card = root.querySelector<CardProps>('app-challenge-rules-card');
 
-      expect(card?.aiLevelInheritable).toBe(true);
-      expect(card?.aiLevelInherited).toBe(false);
+      expect(card?.tutorInheritable).toBe(true);
+      expect(card?.tutorInherited).toBe(false);
       expect(card?.aiLocked).toBe(true);
-      expect(card?.aiCeilingLimit).toBe('AGENT');
+      expect(card?.challengeTutorMode).toBe('AGENT');
     });
 
     it('leaves the node unlocked when the backend sends no lock', async () => {
@@ -1252,7 +1283,7 @@ describe('ChallengeNodeCreatePageComponent — how the AI helps on an edited nod
 
       const card = root.querySelector<CardProps>('app-challenge-rules-card');
       expect(card).not.toBeNull();
-      expect(card?.aiLevelInheritable).toBeUndefined();
+      expect(card?.tutorInheritable).toBeUndefined();
     });
   });
 });
@@ -2691,7 +2722,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
       await settle();
 
       expect('usesAi' in sentDto() && sentDto()['usesAi'] !== undefined).toBe(false);
-      expect(page.nodeAiLevel()).toBeNull();
+      expect(page.nodeAiTutorMode()).toBeNull();
       expect('aiMode' in sentDto()).toBe(false);
       expect('agentLevel' in sentDto()).toBe(false);
     });
@@ -2702,7 +2733,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
       page.form.settings.update(settings => ({
         ...settings,
         llmAllowed: true,
-        assessmentAiCeiling: 'AGENT',
+        tutorMode: 'AGENT',
       }));
       reachReview();
 
@@ -2725,10 +2756,10 @@ describe('ChallengeNodeCreatePageComponent', () => {
         page.form.settings.update(settings => ({
           ...settings,
           llmAllowed: true,
-          assessmentAiCeiling: level,
+          tutorMode: level,
         }));
 
-        expect(page.nodeAiLevel()).toBe(level);
+        expect(page.nodeAiTutorMode()).toBe(level);
         // eslint-disable-next-line @typescript-eslint/dot-notation -- private: read through the page's own hand-off
         expect(page['aiModeToSend']()).toEqual(fields);
         expect(nodeAiModeOf({ usesAi: true, ...fields })).toEqual(fields);
@@ -2749,7 +2780,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     it('asks for no mode, and sends none, while the AI is off', async () => {
       await answerCohort(true);
       fillTheoretical();
-      expect(page.nodeAiLevel()).toBeNull();
+      expect(page.nodeAiTutorMode()).toBeNull();
       reachReview();
 
       page.submit();
@@ -2785,7 +2816,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
       expect(page.nodeAi()).toBe('on');
       expect(page.nodeAiInherited()).toBe(false);
-      expect(page.nodeAiCeiling()).toBe('AGENT');
+      expect(page.nodeAiTutor()).toBe('AGENT');
     });
 
     describe('a node draft left by the dialog, saved with an existing challenge', () => {
@@ -2903,7 +2934,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
       await answerCohort(true);
 
       expect(page.nodeAiInherited()).toBe(true);
-      expect(page.nodeAiCeiling()).toBeNull();
+      expect(page.nodeAiTutor()).toBeNull();
     });
 
     it('drops the tutor role of a theoretical node draft before the corrector is turned on', async () => {

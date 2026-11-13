@@ -4046,7 +4046,7 @@
     "itemsAllowed": "Permite que os alunos usem itens do inventário (como escudos contra falhas ou potenciadores de pontos) durante a resolução do desafio.\nSe desativar, os alunos não poderão reservar nenhum item de ajuda para este desafio.",
     "allowedItemEffects": "O que faz: limita quais efeitos de itens valem: Escudo (absorve uma falha), Potenciador de XP (×1,5) e Potenciador de moedas (×2). Quando: permita só os que não distorçam a avaliação. Atenção: sem marcar nenhum, TODOS são permitidos.",
     "maxItemsPerAttempt": "O que faz: quantos itens o aluno pode reservar por tentativa (0 a 3). Quando: para limitar o impacto dos itens. Vazio = sem limite próprio. Atenção: 0 equivale, na prática, a não permitir itens.",
-    "llmAllowed": "Tutor: a IA acompanha o aluno durante a tentativa. Desligado, não há IA em lugar nenhum: nem na prática nem em exame.\nNível máximo de IA em um exame: na prática quem decide é o nó (sem nível próprio, é Tutor socrático); em um exame vale o menor entre o nível do nó e este.\nTutor socrático: apenas perguntas e dicas, nunca código resolvido.\nAssistido: responde dúvidas e mostra código, sem tocar em arquivos.\nAgêntico: além disso edita os arquivos do aluno, somente se o nó habilitar.\nAvaliador: a IA monta o plano de correção assistida do prático.",
+    "llmAllowed": "Tutor: a IA acompanha o aluno durante a tentativa. Desligado, não há IA em lugar nenhum: nem na prática nem em exame.\nTipo de tutor: o que o desafio usa e seus nós herdam. Enquanto nenhum aluno tiver começado uma tentativa em um nó, você pode mudar o tipo desse nó, desligar a IA dele ou voltar a herdar o do desafio.\nTutor socrático: apenas perguntas e dicas, nunca código resolvido.\nAssistido: responde dúvidas e mostra código, sem tocar em arquivos.\nAgêntico: além disso edita os arquivos do aluno, somente se o nó habilitar.\nAvaliador: a IA monta o plano de correção assistida do prático.",
     "resultsVisibility": "O que faz: os alunos veem a nota e o veredicto assim que a tentativa é corrigida (Ao corrigir). Quando: sempre; é a única opção que o motor aceita. Atenção: um desafio salvo com “Depois da data limite” mostra um aviso e passa para “Ao corrigir” no próximo salvamento."
   },
   "challengeSettings": {
@@ -35820,11 +35820,10 @@
       "thresholdAtLeast": "Aprova com {{ value }} ou mais.",
       "thresholdOver": "Aprova com mais de {{ value }}.",
       "timeLimitActionHint": "Defina o limite de tempo para escolher o que fazer quando ele terminar.",
-      "aiCeilingLabel": "Nível máximo de IA em um exame",
-      "aiCeilingInherit": "Herdar do desafio",
-      "aiCeilingInheritedNote": "Usa o nível do desafio: {{ level }}.",
-      "aiCeilingExceeds": "O nível escolhido ({{ level }}) vai além do que o desafio permite ({{ limit }}). Você pode salvar mesmo assim, mas confira se é isso que você quer.",
-      "aiCeiling": {
+      "tutorLabel": "Tipo de tutor",
+      "tutorInherit": "Herdar do desafio",
+      "tutorInheritNamed": "Herdar do desafio: {{ tutor }}",
+      "tutorMode": {
         "SOCRATIC_TUTOR": "Tutor socrático",
         "ASSISTED": "Assistido",
         "AGENT": "Agêntico"

@@ -21,7 +21,7 @@ import { TechnologySelectionStore } from '../practical-challenges/data-access/te
 import {
   CHALLENGE_SETTINGS_DEFAULTS,
   type ChallengeSettings,
-  DEFAULT_ASSESSMENT_AI_CEILING,
+  DEFAULT_TUTOR_MODE,
   allowsSingleAttempt,
   resolveChallengeSettings,
   withoutRetiredAiCeiling,
@@ -388,8 +388,9 @@ export function createChallengeDraftForm() {
   });
 
   /**
-   * Puts the settings of a saved challenge (or of a kept draft) in the form. One saved with the
-   * retired "no AI" exam ceiling loads with the AI off, which is what that ceiling meant.
+   * Puts the settings of a saved challenge (or of a kept draft) in the form. One saved before
+   * `tutor_mode` loads its tutor from the deprecated ceiling, and the retired "no AI" one loads
+   * with the AI off, which is what it meant.
    */
   const loadSettings = (loaded: ChallengeSettings | undefined): void => {
     settings.set(withoutRetiredAiCeiling(resolveChallengeSettings(loaded)));
@@ -400,10 +401,8 @@ export function createChallengeDraftForm() {
     const chosen: ChallengeSettings = {
       ...settings(),
       llmAllowed,
-      // The ceiling only exists with the AI on; none chosen means the level the engine applies anyway.
-      assessmentAiCeiling: llmAllowed
-        ? (settings().assessmentAiCeiling ?? DEFAULT_ASSESSMENT_AI_CEILING)
-        : null,
+      // The tutor type only exists with the AI on; none chosen means the one the engine applies anyway.
+      tutorMode: llmAllowed ? (settings().tutorMode ?? DEFAULT_TUTOR_MODE) : null,
     };
     return allowsSingleAttempt(context()) ? withoutRetryOptions(chosen) : chosen;
   };

@@ -2593,38 +2593,41 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
   });
 
   describe('how the AI helps', () => {
-    /** The AI level pill, found by the name the rules card gives it. */
+    /** The tutor type pill, found by the name the rules card gives it. */
     const pill = (): HTMLElement | null =>
       (fixture.nativeElement as HTMLElement).querySelector(
-        `generic-segmented [role="group"][aria-label="${es.challengeCreate.rules.aiCeilingLabel}"]`,
+        `generic-segmented [role="group"][aria-label="${es.challengeCreate.rules.tutorLabel}"]`,
       );
 
     it.each([
       ['SOCRATIC_TUTOR', { aiMode: 'TUTOR', agentLevel: null }],
       ['ASSISTED', { aiMode: 'AGENT', agentLevel: 'ASSISTED' }],
       ['AGENT', { aiMode: 'AGENT', agentLevel: 'AGENTIC' }],
-    ] as const)('writes the %s level of the pill as the node fields %j', async (level, fields) => {
-      await openChallenge({ aiEnabled: true });
-      component.setAiOrigin('own');
-      component.usesAi.set(true);
+    ] as const)(
+      'writes the %s tutor type of the pill as the node fields %j',
+      async (level, fields) => {
+        await openChallenge({ aiEnabled: true });
+        component.setAiOrigin('own');
+        component.usesAi.set(true);
 
-      component.pickAiCeiling(level);
+        component.pickAiTutor(level);
 
-      expect(component.canSave()).toBe(true);
-      expect(saved()).toMatchObject({ usesAi: true, ...fields });
-    });
+        expect(component.canSave()).toBe(true);
+        expect(saved()).toMatchObject({ usesAi: true, ...fields });
+      },
+    );
 
     it('starts on the Socratic tutor, so the save is never held for a missing choice', async () => {
       await openChallenge({ aiEnabled: true });
       component.setAiOrigin('own');
       component.usesAi.set(true);
 
-      expect(component.aiCeilingChoice()).toBe('SOCRATIC_TUTOR');
+      expect(component.aiTutorChoice()).toBe('SOCRATIC_TUTOR');
       expect(component.canSave()).toBe(true);
       expect(saved()).toMatchObject({ usesAi: true, aiMode: 'TUTOR', agentLevel: null });
     });
 
-    it('offers one pill with the three levels of the rules card, and no option cards', async () => {
+    it('offers one pill with «inherit» and the three tutor types of the rules card, and no option cards', async () => {
       await openChallenge({ aiEnabled: true });
       component.setAiOrigin('own');
       component.usesAi.set(true);
@@ -2632,15 +2635,18 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
       fixture.detectChanges();
       const root = fixture.nativeElement as HTMLElement;
 
-      expect(component.aiCeilingOptions().map(option => option.value)).toEqual([
+      expect(component.aiTutorOptions().map(option => option.value)).toEqual([
+        'INHERIT',
         'SOCRATIC_TUTOR',
         'ASSISTED',
         'AGENT',
       ]);
-      expect(component.aiCeilingOptions().map(option => option.label)).toEqual([
-        es.challengeCreate.rules.aiCeiling.SOCRATIC_TUTOR,
-        es.challengeCreate.rules.aiCeiling.ASSISTED,
-        es.challengeCreate.rules.aiCeiling.AGENT,
+      // The dialog may not know the challenge's tutor, so «inherit» does not name it.
+      expect(component.aiTutorOptions().map(option => option.label)).toEqual([
+        es.challengeCreate.rules.tutorInherit,
+        es.challengeCreate.rules.tutorMode.SOCRATIC_TUTOR,
+        es.challengeCreate.rules.tutorMode.ASSISTED,
+        es.challengeCreate.rules.tutorMode.AGENT,
       ]);
       expect(pill()).not.toBeNull();
       expect(root.querySelector('generic-option-cards[name="node-ai-mode"]')).toBeNull();
@@ -2654,36 +2660,80 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
       component.activeTab.set('availability');
       fixture.detectChanges();
 
-      expect(component.asksAiLevel()).toBe(false);
+      expect(component.asksAiTutor()).toBe(false);
       expect(pill()).toBeNull();
     });
 
-    it('ignores a value that is not one of the three levels', async () => {
+    it('shows the pill on «inherit» while the node takes the challenge tutor', async () => {
+      await openChallenge({ aiEnabled: true });
+      component.activeTab.set('availability');
+      fixture.detectChanges();
+
+      expect(component.aiOrigin()).toBe('inherit');
+      expect(component.asksAiTutor()).toBe(true);
+      expect(component.aiTutorValue()).toBe('INHERIT');
+      expect(pill()).not.toBeNull();
+      expect(saved().usesAi).toBeNull();
+      expect(saved().aiMode).toBeUndefined();
+    });
+
+    it('picking a tutor type leaves «inherit» and turns the node tutor on', async () => {
+      await openChallenge({ aiEnabled: true });
+
+      component.pickAiTutor('AGENT');
+
+      expect(component.aiOrigin()).toBe('own');
+      expect(component.aiTutorValue()).toBe('AGENT');
+      expect(saved()).toMatchObject({ usesAi: true, aiMode: 'AGENT', agentLevel: 'AGENTIC' });
+    });
+
+    it('picking «inherit» gives the tutor back to the challenge, sending no mode', async () => {
+      await openChallenge({ aiEnabled: true });
+      component.pickAiTutor('ASSISTED');
+
+      component.pickAiTutor('INHERIT');
+
+      expect(component.aiTutorValue()).toBe('INHERIT');
+      expect(saved().usesAi).toBeNull();
+      expect(saved().aiMode).toBeUndefined();
+    });
+
+    it('turns the AI off for the node with the switch, whatever tutor the challenge uses', async () => {
+      await openChallenge({ aiEnabled: true });
+      component.pickAiTutor('ASSISTED');
+
+      component.usesAi.set(false);
+
+      expect(component.asksAiTutor()).toBe(false);
+      expect(saved()).toMatchObject({ usesAi: false, aiMode: null, agentLevel: null });
+    });
+
+    it('ignores a value that is not «inherit» or one of the three tutor types', async () => {
       await openChallenge({ aiEnabled: true });
       component.setAiOrigin('own');
       component.usesAi.set(true);
 
-      component.pickAiCeiling('NONE');
-      component.pickAiCeiling('INHERIT');
-      component.pickAiCeiling(undefined);
+      component.pickAiTutor('NONE');
+      component.pickAiTutor(undefined);
 
-      expect(component.aiCeilingChoice()).toBe('SOCRATIC_TUTOR');
+      expect(component.aiTutorChoice()).toBe('SOCRATIC_TUTOR');
+      expect(component.aiOrigin()).toBe('own');
     });
 
     it('shows a saved node that uses the AI without a mode as the Socratic tutor', async () => {
       await openChallenge({ aiEnabled: true, initialUsesAi: true });
 
-      expect(component.aiCeilingChoice()).toBe('SOCRATIC_TUTOR');
+      expect(component.aiTutorChoice()).toBe('SOCRATIC_TUTOR');
       expect(component.canSave()).toBe(true);
     });
 
     it.each([
       ['an agent without a level', { initialAiMode: 'AGENT' as const }],
       ['an agent that reached the dialog with no mode', {}],
-    ])('falls back to the default level for %s', async (_name, saved) => {
+    ])('falls back to the default tutor type for %s', async (_name, saved) => {
       await openChallenge({ aiEnabled: true, initialUsesAi: true, ...saved });
 
-      expect(component.aiCeilingChoice()).toBe('SOCRATIC_TUTOR');
+      expect(component.aiTutorChoice()).toBe('SOCRATIC_TUTOR');
     });
 
     it('restores the saved agent level', async () => {
@@ -2694,7 +2744,7 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
         initialAgentLevel: 'ASSISTED',
       });
 
-      expect(component.aiCeilingChoice()).toBe('ASSISTED');
+      expect(component.aiTutorChoice()).toBe('ASSISTED');
       expect(saved()).toMatchObject({ aiMode: 'AGENT', agentLevel: 'ASSISTED' });
     });
 
@@ -2717,9 +2767,11 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
       component.activeTab.set('availability');
       fixture.detectChanges();
 
-      expect(component.aiCeilingOptions().every(option => option.disabled)).toBe(true);
-      component.pickAiCeiling('AGENT');
-      expect(component.aiCeilingChoice()).toBe('ASSISTED');
+      expect(component.aiTutorOptions().every(option => option.disabled)).toBe(true);
+      component.pickAiTutor('AGENT');
+      component.pickAiTutor('INHERIT');
+      expect(component.aiTutorChoice()).toBe('ASSISTED');
+      expect(component.aiOrigin()).toBe('own');
       expect(text()).toContain(es.challengeCreate.rules.aiEditLocked);
     });
 
@@ -2745,7 +2797,7 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
         expect(component.aiOrigin()).toBe('own');
         expect(component.usesAi()).toBe(true);
         expect(component.aiRoles()).toEqual(['TUTOR']);
-        expect(component.aiCeilingChoice()).toBe('ASSISTED');
+        expect(component.aiTutorChoice()).toBe('ASSISTED');
       });
 
       it('disables the assistants and offers no reset of the AI group', async () => {
@@ -2778,7 +2830,7 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     it('leaves the pill editable when the backend sends no lock', async () => {
       await openChallenge({ aiEnabled: true, initialUsesAi: true });
 
-      expect(component.aiCeilingOptions().some(option => option.disabled)).toBe(false);
+      expect(component.aiTutorOptions().some(option => option.disabled)).toBe(false);
     });
   });
 

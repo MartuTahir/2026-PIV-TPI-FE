@@ -186,13 +186,13 @@ describe('FieldHelpService', () => {
     expect(help.text('aiAdjustmentEnabled')).toContain('PAR-05): bono o penalización de 20 %');
   });
 
-  it('explains the whole AI block in one help: the Tutor, the exam level, each level and the Evaluator', () => {
+  it('explains the whole AI block in one help: the Tutor, the tutor type, each type and the Evaluator', () => {
     const { help } = setup();
 
     expect(help.name('llmAllowed')).toBe('Uso de IA');
     expect(help.steps('llmAllowed').map(step => step.slice(0, step.indexOf(':')))).toEqual([
       'Tutor',
-      'Nivel máximo de IA en un examen',
+      'Tipo de tutor',
       'Tutor socrático',
       'Asistido',
       'Agéntico',
