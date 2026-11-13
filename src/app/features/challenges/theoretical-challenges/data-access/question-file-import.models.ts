@@ -62,11 +62,11 @@ export const QUESTION_IMPORT_MAX_BYTES = 1024 * 1024;
 export const QUESTION_IMPORT_MAX_QUESTIONS = 200;
 
 /**
- * Formats the backend serves the template in (`GET /items/imports/template?format=`, #8206): both
- * come from the same rows, with one example per supported type. XLSX goes first because Excel in
- * Spanish opens a comma-separated CSV in a single column.
+ * Formats the backend serves the template in (`GET /items/imports/template?format=`, #8206): every
+ * format the import reads, all from the same rows, with one example per type the format supports.
+ * XLSX goes first because Excel in Spanish opens a comma-separated CSV in a single column.
  */
-export const QUESTION_IMPORT_TEMPLATE_FORMATS = ['xlsx', 'csv'] as const;
+export const QUESTION_IMPORT_TEMPLATE_FORMATS = ['xlsx', 'csv', 'json', 'xml', 'gift'] as const;
 
 /** A format of the template. */
 export type QuestionImportTemplateFormat = (typeof QUESTION_IMPORT_TEMPLATE_FORMATS)[number];

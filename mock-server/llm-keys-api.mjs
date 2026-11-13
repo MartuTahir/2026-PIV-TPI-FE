@@ -605,40 +605,50 @@ export function registerLlmKeysMock(app, { requireSession }) {
     state.global[fn] = { principal: req.body.model_deployment_id, backups: [] };
     return send(res, 200, { model_deployment_id: req.body.model_deployment_id });
   };
-  app.get(
-    '/api/llm/model-assignments/tutor/candidates',
-    route((req, res) => {
-      const a = state.global.TUTOR;
-      send(res, 200, {
-        function: 'TUTOR',
-        enabled: true,
-        principal_model_deployment_id: a.principal,
-        backups: a.backups.map((id, i) => ({ model_deployment_id: id, priority: i + 1 })),
-      });
-    }),
-  );
-  app.put(
-    '/api/llm/model-assignments/tutor/candidates',
-    route((req, res) => {
-      const ids = [
-        req.body.principal_model_deployment_id,
-        ...req.body.backups.map(b => b.model_deployment_id),
-      ];
-      const providers = ids.map(id => deployment(id)?.credential.id);
-      if (providers.some(p => !p))
-        return problem(res, 400, 'validation_error', 'Modelo desconocido.');
-      if (new Set(providers).size !== providers.length) {
-        return problem(
-          res,
-          400,
-          'validation_error',
-          'El principal y los respaldos tienen que ser de proveedores distintos.',
-        );
-      }
-      state.global.TUTOR = { principal: ids[0], backups: ids.slice(1) };
-      return send(res, 200, { function: 'TUTOR', enabled: true, ...req.body });
-    }),
-  );
+  // The Tutor and the Code agent chain a principal and backups. The Code agent has no seed and no
+  // inheritance: without a chain its read answers 404 `LLM_MODEL_NOT_ASSIGNED` (disabled).
+  for (const fn of ['TUTOR', 'CODE_AGENT']) {
+    const path = `/api/llm/model-assignments/${fn.toLowerCase()}/candidates`;
+    app.get(
+      path,
+      route((req, res) => {
+        const a = state.global[fn];
+        if (!a) {
+          return problem(res, 404, 'model_not_assigned', 'La función no tiene modelo asignado.', {
+            code: 'LLM_MODEL_NOT_ASSIGNED',
+          });
+        }
+        send(res, 200, {
+          function: fn,
+          enabled: true,
+          principal_model_deployment_id: a.principal,
+          backups: a.backups.map((id, i) => ({ model_deployment_id: id, priority: i + 1 })),
+        });
+      }),
+    );
+    app.put(
+      path,
+      route((req, res) => {
+        const ids = [
+          req.body.principal_model_deployment_id,
+          ...req.body.backups.map(b => b.model_deployment_id),
+        ];
+        const providers = ids.map(id => deployment(id)?.credential.id);
+        if (providers.some(p => !p))
+          return problem(res, 400, 'validation_error', 'Modelo desconocido.');
+        if (new Set(providers).size !== providers.length) {
+          return problem(
+            res,
+            400,
+            'validation_error',
+            'El principal y los respaldos tienen que ser de proveedores distintos.',
+          );
+        }
+        state.global[fn] = { principal: ids[0], backups: ids.slice(1) };
+        return send(res, 200, { function: fn, enabled: true, ...req.body });
+      }),
+    );
+  }
   // Chat moderation (OpenAPI 4.6.0): a principal that decides and at most one backup, both
   // moderation classifiers of different kinds. Without an assignment the server configuration rules.
   // Safeguard (Groq) and omni-moderation (OpenAI) are the two kinds of classifier.
@@ -728,8 +738,16 @@ export function registerLlmKeysMock(app, { requireSession }) {
         }
       : null;
   };
+  // How many of the three evaluator places are taken (the principal counts as one). Start the mock
+  // with MOCK_EVALUATOR_SLOTS=1, 2 or 3 to see the drawer with no candidate, one, or all taken.
+  const takenPlaces = () => Math.min(3, Math.max(1, Number(process.env.MOCK_EVALUATOR_SLOTS) || 3));
   // Candidates with a card (the three slots), as /admin/evaluator-models lists them.
   state.evaluator.slots ??= {};
+  const placeDeployments = () => {
+    const chat = allDeployments().filter(d => d.kind !== 'moderation' && d.kind !== 'embedding');
+    const inUse = chat.filter(d => d.id === state.evaluator.active);
+    return [...inUse, ...chat.filter(d => d.id !== state.evaluator.active)].slice(0, takenPlaces());
+  };
   const candidateView = (d, slot) => ({
     ...evaluatorView(d.id),
     candidate_slot: slot,
@@ -739,19 +757,13 @@ export function registerLlmKeysMock(app, { requireSession }) {
     '/api/llm/admin/evaluator-models',
     route((req, res) =>
       send(res, 200, {
-        items: allDeployments()
-          .filter(d => d.kind !== 'moderation' && d.kind !== 'embedding')
-          .slice(0, 3)
-          .map((d, index) => candidateView(d, index + 1)),
+        items: placeDeployments().map((d, index) => candidateView(d, index + 1)),
       }),
     ),
   );
   // The candidates a calibration can run with, in the order the list shows them. The calibration
   // mock reads them through `app.locals` to refuse a model that is not one (422).
-  const candidateDeployments = () =>
-    allDeployments()
-      .filter(d => d.kind !== 'moderation' && d.kind !== 'embedding')
-      .slice(0, 3);
+  const candidateDeployments = () => placeDeployments();
   app.locals.evaluatorCandidateIds = () => candidateDeployments().map(d => d.id);
   // What a course can calibrate with (llm-service B1): the model assigned to the course first, then
   // the one in use on the platform, then the candidates, each with its `source`; and the default
@@ -821,7 +833,11 @@ export function registerLlmKeysMock(app, { requireSession }) {
   );
   app.get(
     '/api/llm/admin/evaluator-models/active',
-    route((req, res) => send(res, 200, evaluatorView(state.evaluator.active))),
+    route((req, res) => {
+      const index = placeDeployments().findIndex(d => d.id === state.evaluator.active);
+      const view = evaluatorView(state.evaluator.active);
+      return send(res, 200, view && index >= 0 ? { ...view, candidate_slot: index + 1 } : view);
+    }),
   );
   app.get(
     '/api/llm/admin/evaluator-models/calibration-target',
@@ -860,6 +876,7 @@ export function registerLlmKeysMock(app, { requireSession }) {
   // Course assignments.
   const FUNCTIONS = [
     'TUTOR',
+    'CODE_AGENT',
     'MODERATOR',
     'EVALUATOR',
     'PRACTICAL_GRADER',
@@ -917,8 +934,13 @@ export function registerLlmKeysMock(app, { requireSession }) {
       if (scenario !== 'admin') return adminOnly(res);
       const fn = req.params.fn.toUpperCase();
       const backups = (req.body.backups ?? []).map(b => b.model_deployment_id);
-      if (fn !== 'TUTOR' && backups.length)
-        return problem(res, 400, 'validation_error', 'Solo el tutor admite respaldos.');
+      if (fn !== 'TUTOR' && fn !== 'CODE_AGENT' && backups.length)
+        return problem(
+          res,
+          400,
+          'validation_error',
+          'Solo el tutor y el agente de código admiten respaldos.',
+        );
       courseState(req.params.courseId)[fn] = {
         principal: req.body.principal_model_deployment_id,
         backups,

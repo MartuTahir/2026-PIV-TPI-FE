@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -16,25 +17,27 @@ import {
   GenericFilterChipOption,
   GenericFilterChips,
   GenericInput,
-  type GenericOptionCard,
-  GenericOptionCards,
+  GenericSegmented,
+  type GenericSegmentedOption,
   GenericSelect,
   type GenericSelectOption,
   GenericSwitch,
 } from '@2026-p4-fe/ui';
 
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
+import type { HelpField } from '../../data-access/field-help.service';
 import { CourseAiPermission } from '../../utils/course-ai-permission';
 import { FieldHelpComponent } from '../field-help/field-help.component';
 import { NumberStepperComponent } from '../number-stepper/number-stepper.component';
 import {
-  ASSESSMENT_AI_CEILINGS,
+  DEFAULT_ASSESSMENT_AI_CEILING,
   CHALLENGE_ITEM_EFFECTS,
   CHALLENGE_SETTINGS_DEFAULTS,
   ChallengeGradingMode,
   ChallengeScoreRounding,
   ChallengeSettings,
   ChallengeTimeLimitAction,
+  SELECTABLE_AI_CEILINGS,
   hidesResultsUntilClose,
 } from '../../types/challenge-settings';
 
@@ -59,9 +62,10 @@ const TIME_LIMIT_ACTIONS: readonly ChallengeTimeLimitAction[] = ['SUBMIT', 'CLOS
     GenericCallout,
     GenericFilterChips,
     GenericInput,
-    GenericOptionCards,
+    GenericSegmented,
     GenericSelect,
     GenericSwitch,
+    NgTemplateOutlet,
     NumberStepperComponent,
     TPipe,
     FieldHelpComponent,
@@ -113,6 +117,11 @@ export class ChallengeRulesCardComponent {
   readonly aiSwitches = input(false);
   /** Shows the store-items switch; a page that puts it on top of its item list hides it here. */
   readonly itemsField = input(true);
+  /**
+   * Offers the exam AI level beside the Tutor. It belongs to the challenge, so a page that edits
+   * the rules of a single node, where it is not saved, leaves it out.
+   */
+  readonly aiLevelField = input(true);
   /** Limits editing to selected rule groups; null preserves the card's usual behavior. */
   readonly editableFields = input<ReadonlySet<'retries' | 'timeLimit' | 'ai'> | null>(null);
   readonly fieldDisabled = (field: 'retries' | 'timeLimit' | 'ai') =>
@@ -208,36 +217,50 @@ export class ChallengeRulesCardComponent {
       errors['allowedItemEffects'] = t('challengeSettings.validation.effectsRequired');
     }
 
-    // The exam ceiling has no default: a challenge with the AI on must say how far it may go.
-    // Only where it is asked, though: with the AI block hidden there is nothing to choose.
-    if (this.asksCeiling() && !settings.assessmentAiCeiling) {
-      errors['assessmentAiCeiling'] = t('challengeCreate.rules.aiCeilingRequired');
-    }
-
     return errors;
   });
   /** Whether any setting would be rejected on save. */
   readonly hasErrors = computed(() => Object.keys(this.errors()).length > 0);
 
-  /** Whether the exam ceiling is asked: the challenge allows the AI and the block is shown. */
-  readonly asksCeiling = computed(() => !this.aiHidden() && this.settings().llmAllowed);
+  /** Whether the exam level has a place in the AI row: there is a Tutor and the page offers it. */
+  readonly levelOffered = computed(
+    () => this.aiLevelField() && !this.aiHidden() && this.tutorAvailable(),
+  );
 
-  /** Cards of the exam ceiling choice, lowest first. */
-  readonly ceilingOptions = computed<GenericOptionCard[]>(() => {
+  /**
+   * Whether the exam level is shown. With the Tutor off it keeps its room in the row, hidden, so
+   * the Evaluator never moves when the Tutor is switched.
+   */
+  readonly levelShown = computed(() => this.levelOffered() && this.settings().llmAllowed);
+
+  /** The level shown as chosen: the docent's, or the one the engine applies when none is sent. */
+  readonly ceilingValue = computed(() => {
+    const chosen = this.settings().assessmentAiCeiling;
+    return chosen && SELECTABLE_AI_CEILINGS.includes(chosen)
+      ? chosen
+      : DEFAULT_ASSESSMENT_AI_CEILING;
+  });
+
+  /** The three exam levels, lowest first. No AI at all is the Tutor switched off, not a level. */
+  readonly ceilingOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
-    const locked = this.fieldDisabled('ai') || this.aiLocked();
-    return ASSESSMENT_AI_CEILINGS.map(ceiling => ({
+    const locked = this.aiDisabled() || this.fieldDisabled('ai');
+    return SELECTABLE_AI_CEILINGS.map(ceiling => ({
       value: ceiling,
-      title: this.i18n.t(`challengeCreate.rules.aiCeiling.${ceiling}.label`),
-      description: this.i18n.t(`challengeCreate.rules.aiCeiling.${ceiling}.description`),
+      label: this.i18n.t(`challengeCreate.rules.aiCeiling.${ceiling}`),
       disabled: locked,
     }));
   });
 
-  /** Sets the exam ceiling; anything that is not one of the four values is ignored. */
+  /** Help of the AI block: without the level, it does not explain a control that is not there. */
+  readonly aiHelpField = computed<HelpField>(() =>
+    this.aiLevelField() ? 'llmAllowed' : 'llmAllowedNode',
+  );
+
+  /** Sets the exam level; anything that is not one of the three levels is ignored. */
   setCeiling(value: string | undefined): void {
-    const ceiling = ASSESSMENT_AI_CEILINGS.find(candidate => candidate === value);
-    if (ceiling === undefined) return;
+    const ceiling = SELECTABLE_AI_CEILINGS.find(candidate => candidate === value);
+    if (ceiling === undefined || !this.levelShown()) return;
     this.updateSettings({ assessmentAiCeiling: ceiling });
   }
 
@@ -419,7 +442,13 @@ export class ChallengeRulesCardComponent {
     const tutor = this.tutorAvailable() && uses.includes('tutor');
     const evaluator = uses.includes('evaluator');
     if (!this.aiDisabled() && tutor !== this.settings().llmAllowed) {
-      this.settings.update(current => ({ ...current, llmAllowed: tutor }));
+      this.updateSettings({
+        llmAllowed: tutor,
+        // The level travels with the Tutor: on starts at the engine's own default, off has none.
+        ...(this.aiLevelField()
+          ? { assessmentAiCeiling: tutor ? DEFAULT_ASSESSMENT_AI_CEILING : null }
+          : {}),
+      });
     }
     if (!this.evaluatorDisabled() && evaluator !== this.aiEvaluator()) {
       this.aiEvaluator.set(evaluator);

@@ -11,6 +11,8 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { DefaultChartType, SystemSettingsService } from '../../../../core/config/system-settings';
+import { createSystemSettingsStub } from '../../../../core/config/system-settings/system-settings.testing';
 import {
   FakeI18nPort,
   englishI18n,
@@ -504,6 +506,144 @@ describe('DashboardAccessibleChartComponent', () => {
       // THEN svg aria-label announcement updates to English
       expect(name()).toContain('values, maximum');
       expect(name()).not.toContain('valores');
+    });
+  });
+
+  describe('system settings defaultChartType (SYS-09)', () => {
+    it('initializes with the configured defaultChartType when SystemSettingsService is loaded', () => {
+      TestBed.resetTestingModule();
+      const settings = createSystemSettingsStub({ defaultChartType: 'bar-horizontal' });
+      TestBed.configureTestingModule({
+        imports: [DashboardAccessibleChartComponent],
+        providers: [
+          { provide: I18nPort, useValue: new PlainFieldPort() },
+          { provide: SystemSettingsService, useValue: settings },
+        ],
+      });
+      fixture = TestBed.createComponent(DashboardAccessibleChartComponent);
+
+      render({ chartType: 'donut' });
+
+      expect(root().querySelector('.dashboard-horizontal-chart')).not.toBeNull();
+      expect(root().querySelector('generic-chart')).toBeNull();
+    });
+
+    it('initializes directly in accessible table view when defaultChartType is table', () => {
+      TestBed.resetTestingModule();
+      const settings = createSystemSettingsStub({ defaultChartType: 'table' });
+      TestBed.configureTestingModule({
+        imports: [DashboardAccessibleChartComponent],
+        providers: [
+          { provide: I18nPort, useValue: new PlainFieldPort() },
+          { provide: SystemSettingsService, useValue: settings },
+        ],
+      });
+      fixture = TestBed.createComponent(DashboardAccessibleChartComponent);
+
+      render({ chartType: 'donut' });
+
+      expect(root().querySelector('generic-table')).not.toBeNull();
+      expect(root().querySelector('generic-chart')).toBeNull();
+      expect(root().querySelector('.dashboard-horizontal-chart')).toBeNull();
+    });
+
+    it('falls back to chartType when SystemSettingsService is loaded with an unsupported view', () => {
+      TestBed.resetTestingModule();
+      const settings = createSystemSettingsStub({
+        defaultChartType: 'line' as unknown as DefaultChartType,
+      });
+      TestBed.configureTestingModule({
+        imports: [DashboardAccessibleChartComponent],
+        providers: [
+          { provide: I18nPort, useValue: new PlainFieldPort() },
+          { provide: SystemSettingsService, useValue: settings },
+        ],
+      });
+      fixture = TestBed.createComponent(DashboardAccessibleChartComponent);
+
+      render({ chartType: 'donut' });
+
+      const chart = fixture.debugElement.query(By.directive(GenericChart))
+        .componentInstance as GenericChart;
+      expect(chart.type()).toBe('donut');
+    });
+
+    it('falls back to chartType input while SystemSettingsService is not loaded and adopts defaultChartType once loaded', () => {
+      TestBed.resetTestingModule();
+      const settings = createSystemSettingsStub({ defaultChartType: 'table' });
+      settings.isLoaded.set(false);
+      TestBed.configureTestingModule({
+        imports: [DashboardAccessibleChartComponent],
+        providers: [
+          { provide: I18nPort, useValue: new PlainFieldPort() },
+          { provide: SystemSettingsService, useValue: settings },
+        ],
+      });
+      fixture = TestBed.createComponent(DashboardAccessibleChartComponent);
+
+      render({ chartType: 'bar' });
+
+      const chart = fixture.debugElement.query(By.directive(GenericChart))
+        .componentInstance as GenericChart;
+      expect(chart.type()).toBe('bar');
+      expect(root().querySelector('generic-table')).toBeNull();
+
+      settings.isLoaded.set(true);
+      fixture.detectChanges();
+
+      expect(root().querySelector('generic-table')).not.toBeNull();
+      expect(root().querySelector('generic-chart')).toBeNull();
+    });
+
+    it('allows manual view switching locally without modifying global system settings and preserves it across language or settings updates', async () => {
+      TestBed.resetTestingModule();
+      const settings = createSystemSettingsStub({ defaultChartType: 'donut' });
+      const port = new PlainFieldPort();
+      TestBed.configureTestingModule({
+        imports: [DashboardAccessibleChartComponent],
+        providers: [
+          { provide: I18nPort, useValue: port },
+          { provide: SystemSettingsService, useValue: settings },
+        ],
+      });
+      fixture = TestBed.createComponent(DashboardAccessibleChartComponent);
+
+      render({ chartType: 'donut' });
+      showTable();
+
+      expect(root().querySelector('generic-table')).not.toBeNull();
+      expect(settings.settings().defaultChartType).toBe('donut');
+
+      await port.setLang('en');
+      settings.settings.update(current => ({ ...current, timeZone: 'UTC' }));
+      fixture.detectChanges();
+
+      expect(root().querySelector('generic-table')).not.toBeNull();
+      expect(root().querySelector('generic-chart')).toBeNull();
+    });
+
+    it('preserves manual view selection even if SystemSettingsService finishes loading afterwards', () => {
+      TestBed.resetTestingModule();
+      const settings = createSystemSettingsStub({ defaultChartType: 'donut' });
+      settings.isLoaded.set(false);
+      TestBed.configureTestingModule({
+        imports: [DashboardAccessibleChartComponent],
+        providers: [
+          { provide: I18nPort, useValue: new PlainFieldPort() },
+          { provide: SystemSettingsService, useValue: settings },
+        ],
+      });
+      fixture = TestBed.createComponent(DashboardAccessibleChartComponent);
+
+      render({ chartType: 'bar' });
+      showTable();
+      expect(root().querySelector('generic-table')).not.toBeNull();
+
+      settings.isLoaded.set(true);
+      fixture.detectChanges();
+
+      expect(root().querySelector('generic-table')).not.toBeNull();
+      expect(root().querySelector('generic-chart')).toBeNull();
     });
   });
 });

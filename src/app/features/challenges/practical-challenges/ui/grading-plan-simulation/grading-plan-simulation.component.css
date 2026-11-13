@@ -202,6 +202,8 @@
 }
 
 .probe-name h4 {
+  /* A long name wraps inside its own line instead of pushing its colour dot onto another one. */
+  flex: 1 1 8rem;
   min-width: 0;
   margin: 0;
   font-size: var(--fs-body, 1rem);

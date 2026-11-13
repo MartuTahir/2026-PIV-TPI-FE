@@ -20,6 +20,7 @@ import {
   questionImportSource,
   rowReasonKey,
   parseRowRanges,
+  QUESTION_IMPORT_TEMPLATE_FORMATS,
 } from './question-file-import.models';
 import {
   QUESTION_IMPORT_FILE_FIELD,
@@ -266,7 +267,7 @@ describe('HU108 - question file import wire contract', () => {
 
   afterEach(() => controller.verify());
 
-  it.each(['xlsx', 'csv'] as const)(
+  it.each(QUESTION_IMPORT_TEMPLATE_FORMATS)(
     'downloads the %s template from the backend as a file, untouched by the interceptor',
     async format => {
       const file = new Blob(['plantilla'], { type: 'application/octet-stream' });

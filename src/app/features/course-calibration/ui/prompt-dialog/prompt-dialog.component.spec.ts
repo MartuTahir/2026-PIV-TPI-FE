@@ -82,6 +82,11 @@ describe('PromptDialogComponent', () => {
     expect(buttons().at(-1)).toBe('Enviar');
   });
 
+  it('says when the saved prompt could not be read and the text is a suggestion', () => {
+    show({ savedFailed: true });
+    expect(text()).toContain('No pudimos leer el prompt guardado');
+  });
+
   it('cannot be closed while the AI works, and says how long it has been', () => {
     show({ phase: 'checking', sentAt: 0, now: 75_000 });
     expect(modal().title()).toBe('Prompt enviado');

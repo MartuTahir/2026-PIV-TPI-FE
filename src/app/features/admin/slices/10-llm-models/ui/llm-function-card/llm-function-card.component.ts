@@ -41,6 +41,7 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import type { HelpTopic } from '../../../../../../core/ui/help-hint/help-hint.models';
 import { ProviderTestState } from '../../../09-llm-providers/ui/llm-provider-card/llm-provider-card.component';
 import { LLM_MODELS_HELP_TOPICS } from '../../help-topics';
+import { EvaluatorSlot } from '../../data-access/evaluator-slots';
 import {
   FunctionDraft,
   FunctionSpec,
@@ -51,6 +52,7 @@ import {
   sameDraft,
   tutorProblem,
 } from '../../data-access/function-models.models';
+import { EvaluatorCandidatesComponent } from '../evaluator-candidates/evaluator-candidates.component';
 import {
   FunctionChatState,
   LlmChatProbeComponent,
@@ -65,6 +67,7 @@ const FUNCTION_HELP_KEY_MAP: Record<LlmFunction, keyof typeof LLM_MODELS_HELP_TO
   AUTHORING: 'authoring',
   OPEN_ANSWER_GRADER: 'openAnswerGrader',
   AGENT: 'agent',
+  CODE_AGENT: 'codeAgent',
   EMBEDDING: 'embedding',
 };
 
@@ -103,6 +106,7 @@ export interface EvaluatorState {
     CdkDrag,
     CdkDragHandle,
     CdkDropList,
+    EvaluatorCandidatesComponent,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
@@ -135,10 +139,20 @@ export class LlmFunctionCardComponent {
   /** What is saved today. */
   readonly saved = input<FunctionDraft>({ principal: null, backups: [] });
   readonly busy = input(false);
+  /** The chain is still being read: an empty card is not "unassigned" yet. */
+  readonly loading = input(false);
+  /** The Code agent row exists but is switched off: saving keeps it off. */
+  readonly chainDisabled = input(false);
   readonly tests = input<Readonly<Record<string, ProviderTestState>>>({});
   /** Courses that override this function (platform variant). */
   readonly overrides = input(0);
   readonly evaluator = input<EvaluatorState | null>(null);
+  /** Evaluator: the rows of "Candidatos (N de 3)"; null when they cannot be shown. */
+  readonly places = input<readonly EvaluatorSlot[] | null>(null);
+  /** Evaluator: the three places are taken, so no model can be proposed. */
+  readonly placesFull = input(false);
+  /** Evaluator: another administrator took the last place while this one was saving. */
+  readonly slotRace = input(false);
   readonly course = input<CourseFunctionState | null>(null);
   /** Whether whoever looks may save the function or drop its candidate; otherwise it only reads. */
   readonly editable = input(true);
@@ -194,7 +208,8 @@ export class LlmFunctionCardComponent {
   readonly saving = signal(false);
 
   readonly key = computed(() => this.spec().key);
-  readonly isTutor = computed(() => this.key() === 'TUTOR');
+  /** Tutor and Code agent: principal plus failover backups. */
+  readonly hasChain = computed(() => this.key() === 'TUTOR' || this.key() === 'CODE_AGENT');
   readonly isEvaluator = computed(() => this.key() === 'EVALUATOR');
   readonly isEmbedding = computed(() => this.key() === 'EMBEDDING');
   readonly isCourse = computed(() => this.scopeKind() === 'course');
@@ -244,6 +259,14 @@ export class LlmFunctionCardComponent {
   /** Platform evaluator with a candidate: no selector until it is calibrated or dropped. */
   readonly hasCandidate = computed(() => this.isEvaluator() && !!this.evaluator()?.candidateId);
 
+  /**
+   * Platform evaluator with the three places taken: a model cannot be proposed (the back would
+   * refuse it), so the selector and "Guardar" wait until a candidate is discarded.
+   */
+  readonly proposalBlocked = computed(
+    () => this.isEvaluator() && !this.isCourse() && !this.readOnly() && this.placesFull(),
+  );
+
   /** The course variant shows the selectors once personalized or while personalizing. */
   readonly showSelectors = computed(() => {
     if (this.readOnly() || this.hasCandidate()) {
@@ -259,7 +282,7 @@ export class LlmFunctionCardComponent {
     if (!draft.principal) {
       return 'missing';
     }
-    return this.isTutor() ? tutorProblem(draft, this.choices()) : null;
+    return this.hasChain() ? tutorProblem(draft, this.choices()) : null;
   });
 
   readonly principalDisplayLabel = computed(() => {
@@ -347,7 +370,7 @@ export class LlmFunctionCardComponent {
   /** Labels of the selectors: principal, then "Respaldo N". */
   readonly slots = computed(() => {
     const draft = this.draft();
-    const first = this.isTutor()
+    const first = this.hasChain()
       ? 'admin.llm.functions.principal'
       : this.isEvaluator() && !this.isCourse()
         ? 'admin.llm.functions.changeTo'
@@ -370,6 +393,18 @@ export class LlmFunctionCardComponent {
     ];
   });
 
+  /** The Code agent without a model is disabled; it never falls back to the Tutor's. */
+  readonly unassignedKey = computed(() =>
+    this.key() === 'CODE_AGENT'
+      ? 'admin.llm.functions.CODE_AGENT.unassigned'
+      : 'admin.llm.functions.noModelAssigned',
+  );
+
+  /** A course card without a model: the Code agent says it is disabled, the rest say none. */
+  readonly noCourseModelKey = computed(() =>
+    this.key() === 'CODE_AGENT' ? this.unassignedKey() : 'admin.llm.functions.none',
+  );
+
   readonly pickedRef = computed(() => this.draft().principal);
 
   readonly activeModelLabel = computed(() => {
@@ -378,7 +413,7 @@ export class LlmFunctionCardComponent {
       if (current) {
         return current;
       }
-      return this.i18n.t('admin.llm.functions.none');
+      return this.i18n.t(this.noCourseModelKey());
     }
     if (this.isEvaluator()) {
       const active = this.evaluator()?.activeLabel;
@@ -394,7 +429,7 @@ export class LlmFunctionCardComponent {
         // It does inherit: when the Tutor's model is not in the list, say so instead of "none".
         return this.inheritedLabel() || this.i18n.t('admin.llm.functions.inheritedUnknown');
       }
-      return this.i18n.t('admin.llm.functions.noModelAssigned');
+      return this.i18n.t(this.unassignedKey());
     }
     const choice = this.choices().find(c => c.ref === ref);
     return choice ? this.label(choice) : ref;
@@ -644,7 +679,7 @@ export class LlmFunctionCardComponent {
   }
 
   save(): void {
-    if (!this.problem() && !this.busy()) {
+    if (!this.problem() && !this.busy() && !this.loading()) {
       this.saving.set(true);
       this.saveRequested.emit(this.draft());
     }
