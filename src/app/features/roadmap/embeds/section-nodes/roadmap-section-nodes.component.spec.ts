@@ -900,6 +900,17 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(nodeIds(section.id)).not.toContain(node.id);
   });
 
+  it('does not remove a node when «Editar dependientes» has nothing to edit', () => {
+    const { fixture, section, node } = nodeWithDependents(false);
+    const component = fixture.componentInstance;
+
+    component.editDependents({ kind: 'node', node });
+    fixture.detectChanges();
+
+    expect(component.pendingRemoval()).toBeNull();
+    expect(nodeIds(section.id)).toContain(node.id);
+  });
+
   it('asks about a node other nodes require, names them and removes it with «Borrar igual»', () => {
     const { fixture, section, node, dependents } = nodeWithDependents(true);
     const component = fixture.componentInstance;
@@ -942,6 +953,20 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     fixture.detectChanges();
 
     expect(component.pendingRemoval()).toBeNull();
+    expect(nodeIds(section.id)).toContain(node.id);
+  });
+
+  it('keeps the removal confirmation open if there are no dependents left to edit', () => {
+    const { fixture, section, node } = nodeWithDependents(true);
+    const component = fixture.componentInstance;
+    const row = { kind: 'node' as const, node };
+    component.removeRow(row);
+    vi.spyOn(component, 'dependentsOf').mockReturnValue([]);
+
+    component.editDependents(row);
+    fixture.detectChanges();
+
+    expect(component.pendingRemoval()).toEqual(row);
     expect(nodeIds(section.id)).toContain(node.id);
   });
 
