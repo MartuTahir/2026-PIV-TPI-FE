@@ -14481,7 +14481,7 @@
             "action": "Acción",
             "resource": "Recurso",
             "source": "Origen",
-            "entityType": "Tipo de entidad",
+            "entityType": "Tipo de recurso",
             "reason": "Motivo",
             "before": "Antes",
             "after": "Después",
@@ -14501,7 +14501,7 @@
             "resourceKey": "Clave",
             "change": "Cambio",
             "actions": "Acciones",
-            "kind": "Tipo",
+            "kind": "Tipo de recurso",
             "reason": "Motivo"
           },
           "emptyTitle": "Sin registros de auditoría",

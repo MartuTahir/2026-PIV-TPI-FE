@@ -14481,7 +14481,7 @@
             "action": "Action",
             "resource": "Resource",
             "source": "Source",
-            "entityType": "Entity type",
+            "entityType": "Resource type",
             "reason": "Reason",
             "before": "Before",
             "after": "After",
@@ -14501,7 +14501,7 @@
             "resourceKey": "Key",
             "change": "Change",
             "actions": "Actions",
-            "kind": "Type",
+            "kind": "Resource type",
             "reason": "Reason"
           },
           "emptyTitle": "No audit records",

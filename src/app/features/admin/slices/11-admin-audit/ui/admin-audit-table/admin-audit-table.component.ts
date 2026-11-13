@@ -116,9 +116,11 @@ const TABLE_KEYS = 'admin.backoffice.audit.table';
             <span class="card-line">
               {{ 'admin.backoffice.audit.table.columns.kind' | t }}: {{ row.kind }}
             </span>
-            <span class="card-line reason">
-              {{ 'admin.backoffice.audit.table.columns.reason' | t }}: {{ row.reason }}
-            </span>
+            @if (row.reason) {
+              <span class="card-line reason">
+                {{ 'admin.backoffice.audit.table.columns.reason' | t }}: {{ row.reason }}
+              </span>
+            }
             @if (row.change) {
               <span class="card-line change">{{ row.change }}</span>
             }
@@ -290,15 +292,15 @@ export class AdminAuditTableComponent {
       resource: this.resourceName(entry, names, naming),
       resourceKey: resourceKeyOf(entry),
       kind: this.kindName(entry.entityType),
-      reason: entry.reason?.trim()
-        ? auditReasonLabel(this.i18n, entry.reason.trim())
-        : this.i18n.t('admin.backoffice.audit.diff.noReason'),
+      reason: entry.reason?.trim() ? auditReasonLabel(this.i18n, entry.reason.trim()) : '',
       change: this.changeText(entry),
       hasChange: hasChange(entry),
     }));
   });
 
-  readonly rows = computed<GenericTableRow[]>(() => this.views().map(view => ({ ...view })));
+  readonly rows = computed<GenericTableRow[]>(() =>
+    this.views().map(view => ({ ...view, reason: view.reason || MISSING_VALUE })),
+  );
 
   /** Known entity kinds are translated; unknown kinds remain distinct for traceability. */
   private kindName(kind: string | null | undefined): string {
