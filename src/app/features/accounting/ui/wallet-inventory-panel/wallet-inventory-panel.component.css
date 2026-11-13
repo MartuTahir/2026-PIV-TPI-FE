@@ -11,7 +11,7 @@
 
   /* Room for the assistant chat launcher, fixed in the bottom-right corner, so "Ver mochila" and
      the last lines are not under it. */
-  padding-block-end: 5rem;
+  padding-block-end: var(--assistant-chat-reserve);
 }
 
 .muted {
