@@ -222,6 +222,48 @@ describe('Event detail view model', () => {
     });
   });
 
+  it('maps the turn of an AI_REQUEST and tells a continuation from the question', () => {
+    const step = toEventDetail('AI_REQUEST', { turnId: 't-1', continuation: true, message: '' });
+    expect(step.kind === 'ai-request' && step.turnId).toBe('t-1');
+    expect(step.kind === 'ai-request' && step.continuation).toBe(true);
+    const question = toEventDetail('AI_REQUEST', {
+      turnId: 't-1',
+      continuation: false,
+      message: 'hola',
+    });
+    expect(question.kind === 'ai-request' && question.continuation).toBe(false);
+    const old = toEventDetail('AI_REQUEST', { message: 'hola' });
+    expect(old.kind === 'ai-request' && old.continuation).toBeUndefined();
+  });
+
+  it('maps an AI_TOOL_CALL with its diff and its command', () => {
+    expect(
+      toEventDetail('AI_TOOL_CALL', {
+        toolName: 'apply_patch',
+        path: 'src/Main.java',
+        linesAdded: 3,
+        linesRemoved: 1,
+        patch: '@@ -1 +1 @@\n-a\n+b',
+        patchTruncated: true,
+        turnId: 't-1',
+      }),
+    ).toEqual({
+      kind: 'ai-tool-call',
+      toolName: 'apply_patch',
+      path: 'src/Main.java',
+      linesAdded: 3,
+      linesRemoved: 1,
+      patch: '@@ -1 +1 @@\n-a\n+b',
+      patchTruncated: true,
+      turnId: 't-1',
+    });
+    const terminal = toEventDetail('AI_TOOL_CALL', {
+      toolName: 'run_in_terminal',
+      command: 'tpi-run test',
+    });
+    expect(terminal.kind === 'ai-tool-call' && terminal.command).toBe('tpi-run test');
+  });
+
   it('maps who launched a run', () => {
     expect(
       toEventDetail('RUN_STARTED', { runId: 'r1', kind: 'TEST', launchedBy: 'AGENT' }),

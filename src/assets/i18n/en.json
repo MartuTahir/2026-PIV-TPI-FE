@@ -3082,6 +3082,11 @@
         "legend": "Colors by event type"
       },
       "chronological": "Chronological order",
+      "turn": {
+        "showSteps": "Show {{ count }} steps",
+        "hideSteps": "Hide steps",
+        "stepsLabel": "Steps of the agent turn"
+      },
       "gap": {
         "kind": "Evidence continuity",
         "unexplainedTitle": "Interval without evidence",
@@ -3199,6 +3204,11 @@
           "launchedBy": "Launched by"
         },
         "ai": {
+          "continuationNote": "Next step of the agent turn. The student text is in the first request of the turn: this one has none of its own.",
+          "toolCall": {
+            "toolName": "Tool",
+            "truncatedNote": "The diff was cut at the limit the evidence keeps: it is not the whole edit."
+          },
           "interactionKey": "Interaction key",
           "message": "Message",
           "question": "Recorded question",

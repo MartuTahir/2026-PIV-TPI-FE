@@ -3082,6 +3082,11 @@
         "legend": "Colores por tipo de evento"
       },
       "chronological": "Orden cronológico",
+      "turn": {
+        "showSteps": "Ver {{ count }} pasos",
+        "hideSteps": "Ocultar pasos",
+        "stepsLabel": "Pasos del turno del agente"
+      },
       "gap": {
         "kind": "Continuidad de la evidencia",
         "unexplainedTitle": "Intervalo sin evidencia",
@@ -3199,6 +3204,11 @@
           "launchedBy": "Lanzada por"
         },
         "ai": {
+          "continuationNote": "Paso siguiente del turno del agente. El texto del alumno está en el primer pedido del turno: este no trae uno propio.",
+          "toolCall": {
+            "toolName": "Herramienta",
+            "truncatedNote": "El diff se recortó al límite que guarda la evidencia: no es la edición completa."
+          },
           "interactionKey": "Clave de interacción",
           "message": "Mensaje",
           "question": "Pregunta registrada",

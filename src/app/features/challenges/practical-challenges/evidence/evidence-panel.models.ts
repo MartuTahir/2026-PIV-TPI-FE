@@ -155,6 +155,10 @@ export interface TimelinePreview {
   readonly characters: number | null;
   readonly bytes: number | null;
   readonly applied: boolean | null;
+  /** The agent turn an AI event belongs to; absent on an older backend or on other events. */
+  readonly turnId?: string | null;
+  /** Whether an AI request is a further step of an already open agent turn. */
+  readonly continuation?: boolean | null;
 }
 
 /** A page of the timeline. */

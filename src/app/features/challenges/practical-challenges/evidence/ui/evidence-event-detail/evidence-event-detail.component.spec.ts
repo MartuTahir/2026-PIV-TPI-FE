@@ -225,6 +225,47 @@ describe('EvidenceEventDetailComponent', () => {
     expect(text()).toContain('TUTOR');
   });
 
+  it('continuationRequestsCollapseIntoTheirTurn: a continuation says it has no question of its own', () => {
+    render('ready', { turnId: 't-1', continuation: true, message: '', aiPolicy: 'AGENT' }, null, {
+      type: 'AI_REQUEST',
+    });
+
+    expect(text()).toContain('Paso siguiente del turno del agente');
+    expect(text()).not.toContain('Pregunta registrada');
+  });
+
+  it('toolCallShowsTheDiff: shows the patch of an edit and says when it was cut', () => {
+    render(
+      'ready',
+      {
+        toolName: 'apply_patch',
+        path: 'src/Main.java',
+        linesAdded: 1,
+        linesRemoved: 1,
+        patch: '@@ -1 +1 @@\n-int a;\n+int b;',
+        patchTruncated: true,
+      },
+      null,
+      { type: 'AI_TOOL_CALL' },
+    );
+
+    expect(text()).toContain('apply_patch');
+    expect(text()).toContain('src/Main.java');
+    expect(text()).toContain('+1 / −1');
+    expect(text()).toContain('+int b;');
+    expect(text()).toContain('recortó');
+  });
+
+  it('terminalToolCallShowsTheCommand: shows the command of a terminal call', () => {
+    render('ready', { toolName: 'run_in_terminal', command: 'tpi-run test' }, null, {
+      type: 'AI_TOOL_CALL',
+    });
+
+    expect(text()).toContain('run_in_terminal');
+    expect(text()).toContain('tpi-run test');
+    expect(text()).not.toContain('recortó');
+  });
+
   it('renders an AI_RESPONSE with its localized state and model metadata', () => {
     render(
       'ready',

@@ -481,6 +481,23 @@ const PREFETCH_THRESHOLD_ROWS = 10;
                   </time>
                 }
               </button>
+              @if (row.kind === 'item' && turnStepCount(row.item) > 0) {
+                <generic-button
+                  class="timeline__turn-toggle"
+                  variant="ghost"
+                  size="sm"
+                  [attr.aria-label]="'evidencePanel.timeline.turn.stepsLabel' | t"
+                  [attr.aria-expanded]="isTurnExpanded(row.item)"
+                  (click)="toggleTurn(row.item)"
+                >
+                  {{
+                    (isTurnExpanded(row.item)
+                      ? 'evidencePanel.timeline.turn.hideSteps'
+                      : 'evidencePanel.timeline.turn.showSteps'
+                    ) | t: { count: turnStepCount(row.item) }
+                  }}
+                </generic-button>
+              }
             </div>
           </cdk-virtual-scroll-viewport>
           <p class="timeline__list-foot">
@@ -1787,6 +1804,78 @@ export class EvidenceTimelineComponent {
     () => Math.max(1, this.rows().length) * this.rowHeight() + 2,
   );
 
+  /** The agent turns whose steps the professor opened under their question. */
+  private readonly expandedTurns = signal<ReadonlySet<string>>(new Set());
+
+  /**
+   * The further steps of each agent turn whose question is in the list. A step is an AI request with
+   * `continuation`; it repeats the turn and carries no student text, so the list folds it under the
+   * question. A turn without its question loaded, or an older backend without the field, stays flat.
+   */
+  private readonly turnSteps = computed(() => {
+    const questions = new Set<string>();
+    for (const item of this.visibleItems()) {
+      const turnId = item.preview?.turnId;
+      if (item.type === 'AI_REQUEST' && turnId && !item.preview?.continuation) {
+        questions.add(turnId);
+      }
+    }
+    const steps = new Map<string, number>();
+    for (const item of this.visibleItems()) {
+      const turnId = item.preview?.turnId;
+      if (
+        item.type === 'AI_REQUEST' &&
+        turnId &&
+        item.preview?.continuation &&
+        questions.has(turnId)
+      ) {
+        steps.set(turnId, (steps.get(turnId) ?? 0) + 1);
+      }
+    }
+    return steps;
+  });
+
+  /** Whether the item is a step the list folds under its turn question. */
+  private isFoldedStep(item: TimelineItem): boolean {
+    const turnId = item.preview?.turnId;
+    return (
+      item.type === 'AI_REQUEST' &&
+      !!turnId &&
+      !!item.preview?.continuation &&
+      this.turnSteps().has(turnId) &&
+      !this.expandedTurns().has(turnId)
+    );
+  }
+
+  /** How many steps hang under the question of a turn; zero for any other item. */
+  turnStepCount(item: TimelineItem): number {
+    const turnId = item.preview?.turnId;
+    if (item.type !== 'AI_REQUEST' || !turnId || item.preview?.continuation) {
+      return 0;
+    }
+    return this.turnSteps().get(turnId) ?? 0;
+  }
+
+  isTurnExpanded(item: TimelineItem): boolean {
+    const turnId = item.preview?.turnId;
+    return !!turnId && this.expandedTurns().has(turnId);
+  }
+
+  /** Opens or folds the steps of the turn the question starts. */
+  toggleTurn(item: TimelineItem): void {
+    const turnId = item.preview?.turnId;
+    if (!turnId) {
+      return;
+    }
+    this.expandedTurns.update(current => {
+      const next = new Set(current);
+      if (!next.delete(turnId)) {
+        next.add(turnId);
+      }
+      return next;
+    });
+  }
+
   /**
    * The rows to render: one per event, with the time-anchored gaps interleaved
    * where their window falls. A HEARTBEAT_GAP reports `fromAt`/`toAt`, so it is
@@ -1796,9 +1885,9 @@ export class EvidenceTimelineComponent {
    * expose the per-item sequence number that would interleave it).
    */
   readonly rows = computed<TimelineRow[]>(() => {
-    const items = [...this.visibleItems()].sort(
-      (first, second) => Date.parse(first.serverTs) - Date.parse(second.serverTs),
-    );
+    const items = this.visibleItems()
+      .filter(item => !this.isFoldedStep(item))
+      .sort((first, second) => Date.parse(first.serverTs) - Date.parse(second.serverTs));
     const gaps =
       !this.groupSelections().length || this.groupSelections().includes('quality')
         ? this.gaps()

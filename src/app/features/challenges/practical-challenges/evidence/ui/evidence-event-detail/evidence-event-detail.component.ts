@@ -103,6 +103,7 @@ const FIELD_LABEL_KEYS: Readonly<Record<string, string>> = {
   model: 'families.ai.response.model',
   tokens: 'families.ai.response.tokens',
   guardAction: 'families.ai.response.guardAction',
+  toolName: 'families.ai.toolCall.toolName',
   payload: 'families.fields.payload',
   question: 'families.ai.question',
   response: 'families.ai.answer',
@@ -362,7 +363,11 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                 }
               }
               @case ('ai-request') {
-                @if (d.message; as message) {
+                @if (d.continuation) {
+                  <p class="detail__note" role="note">
+                    {{ 'evidencePanel.detail.families.ai.continuationNote' | t }}
+                  </p>
+                } @else if (d.message; as message) {
                   <generic-chat
                     [name]="'evidencePanel.detail.families.ai.tutorName' | t"
                     [status]="'evidencePanel.detail.families.ai.question' | t"
@@ -413,6 +418,39 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                     </div>
                   }
                 </dl>
+              }
+              @case ('ai-tool-call') {
+                <dl class="detail__fields">
+                  @if (d.toolName) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('toolName') }}</dt>
+                      <dd class="detail__mono">{{ d.toolName }}</dd>
+                    </div>
+                  }
+                  @if (d.path) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('path') }}</dt>
+                      <dd class="detail__mono">{{ d.path }}</dd>
+                    </div>
+                  }
+                  @if (d.linesAdded !== undefined || d.linesRemoved !== undefined) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('linesAdded') }}</dt>
+                      <dd>{{ lineCounts(d.linesAdded, d.linesRemoved) }}</dd>
+                    </div>
+                  }
+                </dl>
+                @if (d.patch; as patch) {
+                  <generic-code-block [code]="patch" language="diff" [filename]="d.path ?? ''" />
+                  @if (d.patchTruncated) {
+                    <p class="detail__note" role="note">
+                      {{ 'evidencePanel.detail.families.ai.toolCall.truncatedNote' | t }}
+                    </p>
+                  }
+                }
+                @if (d.command; as command) {
+                  <generic-code-block [code]="terminalText(command)" />
+                }
               }
               @case ('ai-response') {
                 @if (d.message; as message) {

@@ -137,6 +137,48 @@ describe('EvidenceTimelineComponent', () => {
     expect(row?.querySelector('.timeline__kind')).toBeNull();
   });
 
+  describe('agent turns', () => {
+    /** The AI requests of one agent turn: its question first, then one continuation per further step. */
+    const turnRequests = (count: number, turnId = 'turn-1'): TimelineItem[] =>
+      Array.from({ length: count }, (_, index) =>
+        item({
+          eventId: `req-${turnId}-${index}`,
+          type: 'AI_REQUEST',
+          serverTs: `2026-01-01T00:00:0${index}Z`,
+          preview: { ...preview, turnId, continuation: index > 0 },
+        }),
+      );
+
+    it('continuationRequestsCollapseIntoTheirTurn', async () => {
+      render(turnRequests(5));
+      await renderRows(5);
+
+      expect(component.rows().length).toBe(1);
+      const toggle = (fixture.nativeElement as HTMLElement).querySelector('.timeline__turn-toggle');
+      expect(toggle?.textContent).toContain('Ver 4 pasos');
+
+      component.toggleTurn(turnRequests(1)[0]);
+      fixture.detectChanges();
+
+      expect(component.rows().length).toBe(5);
+    });
+
+    it('keeps the list flat when the backend sends no turn, or the question is not loaded', () => {
+      render([
+        ...turnRequests(3).map(request => ({ ...request, preview: { ...preview } })),
+        ...turnRequests(3, 'turn-2').slice(1),
+      ]);
+
+      expect(component.rows().length).toBe(5);
+    });
+
+    it('does not mix the steps of two turns', () => {
+      render([...turnRequests(3), ...turnRequests(2, 'turn-2')]);
+
+      expect(component.rows().length).toBe(2);
+    });
+  });
+
   it('hides the capture bookkeeping by default and shows it with the switch, losing nothing', () => {
     render([
       item({ eventId: 'work', type: 'FILE_CHANGED' }),

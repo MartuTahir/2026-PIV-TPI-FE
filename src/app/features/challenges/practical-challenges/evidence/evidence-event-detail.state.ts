@@ -185,6 +185,32 @@ export interface AiRequestEventDetail {
   readonly contextFiles?: readonly string[];
   readonly message?: string;
   readonly contextDigest?: string;
+  /** The agent turn this request belongs to; absent from evidence recorded before turns were linked. */
+  readonly turnId?: string;
+  /**
+   * A later step of an agent turn: it carries no text of the student, who asked in the first request of the
+   * turn. Absent (false) for the question itself and for every request recorded before this field existed.
+   */
+  readonly continuation?: boolean;
+}
+
+/**
+ * `AI_TOOL_CALL` — one tool the agent called. An edit carries its diff and a terminal call its command, as the
+ * agent proxy stored them (secrets redacted, the diff cut at a limit).
+ */
+export interface AiToolCallEventDetail {
+  readonly kind: 'ai-tool-call';
+  readonly toolName?: string;
+  readonly path?: string;
+  readonly linesAdded?: number;
+  readonly linesRemoved?: number;
+  /** Unified diff of an edit, or the content of a created file. */
+  readonly patch?: string;
+  /** The stored diff was cut at the limit, so it is not the whole edit. */
+  readonly patchTruncated?: boolean;
+  /** The command of a terminal call. */
+  readonly command?: string;
+  readonly turnId?: string;
 }
 
 /** `AI_RESPONSE` — the tutor's answer, with its state and model metadata. */
@@ -199,6 +225,7 @@ export interface AiResponseEventDetail {
   readonly model?: string;
   readonly tokens?: number;
   readonly guardAction?: string;
+  readonly turnId?: string;
 }
 
 /** `GIT_PUSH_ACCEPTED` — a push the git proxy accepted. */
@@ -332,6 +359,7 @@ export type EventDetail =
   | RunFinishedEventDetail
   | AiRequestEventDetail
   | AiResponseEventDetail
+  | AiToolCallEventDetail
   | PushAcceptedEventDetail
   | PushRejectedEventDetail
   | ClipboardCopyEventDetail
@@ -506,6 +534,20 @@ export const toEventDetail = (type: string, payload: unknown): EventDetail => {
         contextFiles: contextFilePaths(record['contextFiles']),
         message: asString(record['message']),
         contextDigest: asString(record['contextDigest']),
+        turnId: asString(record['turnId']),
+        continuation: asBoolean(record['continuation']),
+      };
+    case 'AI_TOOL_CALL':
+      return {
+        kind: 'ai-tool-call',
+        toolName: asString(record['toolName']),
+        path: asString(record['path']),
+        linesAdded: asNumber(record['linesAdded']),
+        linesRemoved: asNumber(record['linesRemoved']),
+        patch: asString(record['patch']),
+        patchTruncated: asBoolean(record['patchTruncated']),
+        command: asString(record['command']),
+        turnId: asString(record['turnId']),
       };
     case 'AI_RESPONSE':
       return {
@@ -519,6 +561,7 @@ export const toEventDetail = (type: string, payload: unknown): EventDetail => {
         model: asString(record['model']),
         tokens: asNumber(record['tokens']),
         guardAction: asString(record['guardAction']),
+        turnId: asString(record['turnId']),
       };
     case 'GIT_PUSH_ACCEPTED':
       return {
