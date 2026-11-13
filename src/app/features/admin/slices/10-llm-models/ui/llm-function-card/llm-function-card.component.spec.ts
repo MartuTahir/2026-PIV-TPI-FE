@@ -15,6 +15,7 @@ import {
   FUNCTIONS,
   FunctionSpec,
 } from '../../data-access/function-models.models';
+import { FunctionMode, FunctionModeValue } from '../../data-access/function-modes.models';
 import { FunctionChatState } from '../llm-chat-probe/llm-chat-probe.component';
 import { LlmFunctionCardComponent } from './llm-function-card.component';
 
@@ -874,5 +875,68 @@ describe('LlmFunctionCardComponent', () => {
       expect(text(host)).not.toContain('Descartar');
       expect(card.proposalBlocked()).toBe(false);
     });
+  });
+});
+
+describe('LlmFunctionCardComponent platform mode', () => {
+  const modeOf = (fn: 'tutor' | 'moderator', mode = 'ORGANIZATION'): FunctionMode => ({
+    function: fn,
+    mode: mode as FunctionModeValue,
+    updatedAt: null,
+    updatedBy: null,
+  });
+
+  function create(
+    key: FunctionSpec['key'],
+    inputs: Record<string, unknown> = {},
+  ): ComponentFixture<LlmFunctionCardComponent> {
+    TestBed.configureTestingModule({
+      imports: [LlmFunctionCardComponent],
+      providers: [provideSpanishI18n()],
+    });
+    const fixture = TestBed.createComponent(LlmFunctionCardComponent);
+    fixture.componentRef.setInput(
+      'spec',
+      FUNCTIONS.find(fn => fn.key === key)!,
+    );
+    fixture.componentRef.setInput('choices', CHOICES);
+    for (const [name, value] of Object.entries(inputs)) {
+      fixture.componentRef.setInput(name, value);
+    }
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  it('showsNoModeSelectorWithoutTheInput', () => {
+    const fixture = create('TUTOR');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.mode-row')).toBeNull();
+    expect(fixture.componentInstance.modeOptions()).toEqual([]);
+  });
+
+  it('offersTheThreeModesToTheTutor_andEmitsTheChosenOne', () => {
+    const fixture = create('TUTOR', { mode: modeOf('tutor') });
+    const card = fixture.componentInstance;
+    expect((fixture.nativeElement as HTMLElement).querySelector('.mode-row')).not.toBeNull();
+    expect(card.modeOptions().map(option => option.value)).toEqual([
+      'ORGANIZATION',
+      'TEACHER_KEY_ONLY',
+      'OFF',
+    ]);
+    const emitted: string[] = [];
+    card.modeChange.subscribe(value => emitted.push(value));
+    card.onModePick('ORGANIZATION');
+    card.onModePick('OFF');
+    card.onModePick('nope');
+    expect(emitted).toEqual(['OFF']);
+  });
+
+  it('theModeratorDoesNotOfferTeacherKeyOnly', () => {
+    const fixture = create('MODERATOR', { mode: modeOf('moderator') });
+    const card = fixture.componentInstance;
+    expect(card.modeOptions().map(option => option.value)).toEqual(['ORGANIZATION', 'OFF']);
+    const emitted: string[] = [];
+    card.modeChange.subscribe(value => emitted.push(value));
+    card.onModePick('TEACHER_KEY_ONLY');
+    expect(emitted).toEqual([]);
   });
 });

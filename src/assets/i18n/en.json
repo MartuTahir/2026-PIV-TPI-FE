@@ -15442,6 +15442,24 @@
         "model": "Model",
         "changeTo": "Change to",
         "pickModel": "Pick a model…",
+        "mode": {
+          "label": "Mode of {{ name }}",
+          "ORGANIZATION": "With the organization AI",
+          "TEACHER_KEY_ONLY": "Teacher key only",
+          "OFF": "Off",
+          "saved": "Mode saved",
+          "saveFailed": "We could not save the mode. Try again."
+        },
+        "byok": {
+          "title": "Models enabled for student keys",
+          "lede": "Mark, per model, which function a student may use it for with their own key.",
+          "tutor": "Socratic tutor",
+          "codeAgent": "Ask/Agent",
+          "save": "Save models",
+          "saved": "Models saved",
+          "saveFailed": "We could not save the models. Try again.",
+          "loadError": "We could not load the enabled models."
+        },
         "limitReached": "(provider limit of 3)",
         "recommended": "Recommended",
         "limitBody": "That provider already has 3 registered models. Remove one that is not used or pick another provider.",

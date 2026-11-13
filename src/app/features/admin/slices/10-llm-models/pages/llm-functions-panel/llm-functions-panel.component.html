@@ -107,6 +107,9 @@
             [inheritedLabel]="fn.key === 'AGENT' ? agentInheritedLabel() : ''"
             [canInherit]="fn.key === 'AGENT' && !isCourse() && agentHasOwnModel()"
             [chat]="chatStates()[fn.key] ?? null"
+            [mode]="modeOf(fn.key)"
+            [modeBusy]="modeBusy()[fn.key] ?? false"
+            (modeChange)="setMode(fn.key, $event)"
             (moveRequested)="moveCard(index, $event)"
             (saveRequested)="save(fn.key, $event)"
             (testRequested)="test($event)"
@@ -139,5 +142,49 @@
         }
       }
     </div>
+
+    @if (isGlobal() && (byokFailed() || byokDraft().length > 0)) {
+      <generic-card padding="md">
+        <section class="byok" aria-labelledby="byok-title">
+          <generic-title id="byok-title" [level]="2">
+            {{ 'admin.llm.functions.byok.title' | t }}
+          </generic-title>
+          <p class="hint-text">{{ 'admin.llm.functions.byok.lede' | t }}</p>
+          @if (byokFailed()) {
+            <generic-callout tone="danger">
+              {{ 'admin.llm.functions.byok.loadError' | t }}
+            </generic-callout>
+          } @else {
+            <ul class="byok-list" [attr.aria-label]="'admin.llm.functions.byok.title' | t">
+              @for (model of byokDraft(); track model.deploymentId) {
+                <li class="byok-row">
+                  <span class="mono">{{ model.displayName }} · {{ model.provider }}</span>
+                  <generic-checkbox
+                    [label]="'admin.llm.functions.byok.tutor' | t"
+                    [disabled]="byokBusy()"
+                    [checked]="model.tutorEnabled"
+                    (checkedChange)="toggleByok(model.deploymentId, 'tutorEnabled', $event)"
+                  />
+                  <generic-checkbox
+                    [label]="'admin.llm.functions.byok.codeAgent' | t"
+                    [disabled]="byokBusy()"
+                    [checked]="model.codeAgentEnabled"
+                    (checkedChange)="toggleByok(model.deploymentId, 'codeAgentEnabled', $event)"
+                  />
+                </li>
+              }
+            </ul>
+            <generic-button
+              variant="primary"
+              size="sm"
+              [disabled]="!byokDirty() || byokBusy()"
+              (click)="saveByok()"
+            >
+              {{ 'admin.llm.functions.byok.save' | t }}
+            </generic-button>
+          }
+        </section>
+      </generic-card>
+    }
   }
 </section>

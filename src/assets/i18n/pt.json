@@ -15442,6 +15442,24 @@
         "model": "Modelo",
         "changeTo": "Mudar para",
         "pickModel": "Escolha um modelo…",
+        "mode": {
+          "label": "Modo de {{ name }}",
+          "ORGANIZATION": "Com a IA da organização",
+          "TEACHER_KEY_ONLY": "Somente com a key do docente",
+          "OFF": "Desligada",
+          "saved": "Modo salvo",
+          "saveFailed": "Não conseguimos salvar o modo. Tente de novo."
+        },
+        "byok": {
+          "title": "Modelos habilitados para keys de alunos",
+          "lede": "Marque, por modelo, para qual função um aluno pode usá-lo com a própria key.",
+          "tutor": "Tutor socrático",
+          "codeAgent": "Ask/Agent",
+          "save": "Salvar modelos",
+          "saved": "Modelos salvos",
+          "saveFailed": "Não conseguimos salvar os modelos. Tente de novo.",
+          "loadError": "Não conseguimos carregar os modelos habilitados."
+        },
         "limitReached": "(limite de 3 do provedor)",
         "recommended": "Recomendado",
         "limitBody": "Esse provedor já tem 3 modelos cadastrados. Remova um que não seja usado ou escolha outro provedor.",

@@ -129,6 +129,18 @@
           }
         </div>
       }
+      @if (mode(); as current) {
+        <div class="mode-row">
+          <generic-select
+            variant="listbox"
+            [ariaLabel]="'admin.llm.functions.mode.label' | t: { name: name() }"
+            [options]="modeOptions()"
+            [value]="current.mode"
+            [disabled]="modeBusy()"
+            (valueChange)="onModePick($event)"
+          />
+        </div>
+      }
     </div>
 
     @if (dirty()) {

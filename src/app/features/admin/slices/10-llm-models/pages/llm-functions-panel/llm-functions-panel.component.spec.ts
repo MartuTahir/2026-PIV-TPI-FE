@@ -39,6 +39,8 @@ import {
   MAX_CHAT_MESSAGE_LENGTH,
 } from '../../data-access/chat-stream';
 import { FunctionModelsService } from '../../data-access/function-models.service';
+import { ByokModelsService } from '../../data-access/byok-models.service';
+import { FunctionModesService } from '../../data-access/function-modes.service';
 import { LlmFunctionsPanelComponent } from './llm-functions-panel.component';
 
 const COURSE: LlmScope = { kind: 'course', courseId: 'c1' };
@@ -63,6 +65,8 @@ describe('LlmFunctionsPanelComponent', () => {
   let panel: LlmFunctionsPanelComponent;
   let providers: Record<string, ReturnType<typeof vi.fn>>;
   let models: Record<string, ReturnType<typeof vi.fn>>;
+  let modesApi: Record<string, ReturnType<typeof vi.fn>>;
+  let byokApi: Record<string, ReturnType<typeof vi.fn>>;
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
   let logger: { warn: ReturnType<typeof vi.fn> };
   let resources: Record<string, FakeHttpResource<unknown>>;
@@ -104,6 +108,39 @@ describe('LlmFunctionsPanelComponent', () => {
       ]),
       assignments: fakeHttpResource(course.assignments ?? []),
       deployments: fakeHttpResource(course.deployments ?? []),
+      modes: fakeHttpResource([
+        { function: 'tutor', mode: 'ORGANIZATION', updatedAt: null, updatedBy: null },
+        { function: 'moderator', mode: 'ORGANIZATION', updatedAt: null, updatedBy: null },
+      ]),
+      byok: fakeHttpResource([
+        {
+          deploymentId: 'b1',
+          provider: 'openai',
+          modelId: 'gpt-x',
+          displayName: 'GPT X',
+          tutorEnabled: false,
+          codeAgentEnabled: false,
+        },
+      ]),
+    };
+    modesApi = {
+      resource: vi.fn(() => resources['modes']),
+      setMode: vi.fn((fn: string, mode: string) =>
+        of({ function: fn, mode, updatedAt: null, updatedBy: 'me' }),
+      ),
+    };
+    byokApi = {
+      resource: vi.fn(() => resources['byok']),
+      save: vi.fn((request: { models: unknown[] }) =>
+        of(
+          (request.models as { deploymentId: string }[]).map(m => ({
+            ...m,
+            provider: 'openai',
+            modelId: 'gpt-x',
+            displayName: 'GPT X',
+          })),
+        ),
+      ),
     };
     providers = {
       cardsResource: vi.fn(() => resources['cards']),
@@ -168,6 +205,8 @@ describe('LlmFunctionsPanelComponent', () => {
         provideSystemSettingsTesting(),
         { provide: LlmProvidersService, useValue: providers },
         { provide: FunctionModelsService, useValue: models },
+        { provide: FunctionModesService, useValue: modesApi },
+        { provide: ByokModelsService, useValue: byokApi },
         { provide: ToastService, useValue: toast },
         { provide: LoggerService, useValue: logger },
         { provide: AuthService, useValue: { currentUser: signal({ id: 'me' }) } },
@@ -2004,5 +2043,62 @@ describe('LlmFunctionsPanelComponent', () => {
     pending.next({ latencyMs: 1, models: [{ modelId: 'old', displayName: 'Old', kind: 'chat' }] });
     pending.complete();
     expect(panel.discovered()).toEqual({});
+  });
+
+  describe('byokModelsAndFunctionModes', () => {
+    it('theAdminMarksTheSocraticTutorAndAskAgentOfAModelAndSaves', () => {
+      const host = render();
+      expect(panel.byokDirty()).toBe(false);
+      panel.toggleByok('b1', 'tutorEnabled', true);
+      panel.toggleByok('b1', 'codeAgentEnabled', true);
+      fixture.detectChanges();
+      expect(panel.byokDirty()).toBe(true);
+      expect(host.textContent).toContain('Tutor socrático');
+      expect(host.textContent).toContain('Ask/Agent');
+
+      panel.saveByok();
+
+      expect(byokApi['save']).toHaveBeenCalledWith({
+        models: [{ deploymentId: 'b1', tutorEnabled: true, codeAgentEnabled: true }],
+      });
+      expect(toast.success).toHaveBeenCalled();
+      expect(panel.byokDraft()[0].tutorEnabled).toBe(true);
+    });
+
+    it('keepsTheMarksAndToastsWhenSavingFails', () => {
+      render();
+      byokApi['save'].mockReturnValue(throwError(() => new Error('x')));
+      panel.toggleByok('b1', 'tutorEnabled', true);
+      panel.saveByok();
+      expect(toast.error).toHaveBeenCalled();
+      expect(panel.byokDraft()[0].tutorEnabled).toBe(true);
+      expect(panel.byokBusy()).toBe(false);
+    });
+
+    it('theByokSectionIsNotShownInACourse', () => {
+      const host = render(COURSE);
+      expect(host.textContent).not.toContain('Modelos habilitados para keys de alumnos');
+      expect(panel.modeOf('TUTOR')).toBeNull();
+    });
+
+    it('savesTheModeOfAFunction', () => {
+      render();
+      expect(panel.modeOf('TUTOR')?.mode).toBe('ORGANIZATION');
+      expect(panel.modeOf('EMBEDDING')).toBeNull();
+
+      panel.setMode('TUTOR', 'OFF');
+
+      expect(modesApi['setMode']).toHaveBeenCalledWith('tutor', 'OFF');
+      expect(panel.modeOf('TUTOR')?.mode).toBe('OFF');
+      expect(panel.modeOf('MODERATOR')?.function).toBe('moderator');
+    });
+
+    it('keepsTheModeAndToastsWhenSavingItFails', () => {
+      render();
+      modesApi['setMode'].mockReturnValue(throwError(() => new Error('x')));
+      panel.setMode('TUTOR', 'OFF');
+      expect(panel.modeOf('TUTOR')?.mode).toBe('ORGANIZATION');
+      expect(toast.error).toHaveBeenCalled();
+    });
   });
 });

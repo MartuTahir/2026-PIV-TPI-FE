@@ -34,7 +34,9 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericCard,
   GenericChatMessage,
+  GenericCheckbox,
   GenericEmptyState,
   GenericPopover,
   GenericSkeleton,
@@ -96,6 +98,15 @@ import {
   NoFreeEvaluatorSlotError,
   SingleAssignment,
 } from '../../data-access/function-models.models';
+import { ByokModel, byokListOf, toByokRequest } from '../../data-access/byok-models.models';
+import { ByokModelsService } from '../../data-access/byok-models.service';
+import {
+  FunctionMode,
+  FunctionModeValue,
+  gatedFunctionOf,
+  modeListOf,
+} from '../../data-access/function-modes.models';
+import { FunctionModesService } from '../../data-access/function-modes.service';
 import { FunctionModelsService } from '../../data-access/function-models.service';
 import { EvaluatorSlot, evaluatorSlotsOf, placesFull } from '../../data-access/evaluator-slots';
 import { ChatModerationCardComponent } from '../../ui/chat-moderation-card/chat-moderation-card.component';
@@ -174,6 +185,8 @@ interface OpenFunctionChat {
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericCard,
+    GenericCheckbox,
     GenericEmptyState,
     GenericSkeleton,
     GenericPopover,
@@ -195,6 +208,8 @@ export class LlmFunctionsPanelComponent {
   private readonly providers = inject(LlmProvidersService);
   private readonly discovery = inject(ProviderModelDiscoveryService);
   private readonly models = inject(FunctionModelsService);
+  private readonly modesApi = inject(FunctionModesService);
+  private readonly byokApi = inject(ByokModelsService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly logger = inject(LoggerService);
@@ -322,6 +337,95 @@ export class LlmFunctionsPanelComponent {
     const error = this.codeAgent.error();
     return !!error && !isCodeAgentUnassigned(error);
   });
+
+  // Platform mode of each gated function (ADMIN, global scope only)
+  readonly functionModes = this.modesApi.resource(this.isGlobal);
+  readonly modeBusy = signal<Readonly<Record<string, boolean>>>({});
+  private readonly modeOverride = signal<Readonly<Record<string, FunctionMode>>>({});
+
+  /**
+   * @param key the function card key
+   * @returns its platform mode, or null when the card shows no selector (course scope, or the
+   *   read failed or has not answered)
+   */
+  modeOf(key: LlmFunction): FunctionMode | null {
+    const fn = gatedFunctionOf(key);
+    if (!fn || !this.isGlobal() || this.functionModes.error()) {
+      return null;
+    }
+    return (
+      this.modeOverride()[fn] ??
+      modeListOf(this.functionModes.value()).find(item => item.function === fn) ??
+      null
+    );
+  }
+
+  setMode(key: LlmFunction, mode: FunctionModeValue): void {
+    const fn = gatedFunctionOf(key);
+    if (!fn) {
+      return;
+    }
+    this.modeBusy.update(busy => ({ ...busy, [key]: true }));
+    this.modesApi.setMode(fn, mode).subscribe({
+      next: saved => {
+        this.modeOverride.update(overrides => ({ ...overrides, [fn]: saved }));
+        this.modeBusy.update(busy => ({ ...busy, [key]: false }));
+        this.toast.success(this.i18n.t('admin.llm.functions.mode.saved'));
+      },
+      error: () => {
+        this.modeBusy.update(busy => ({ ...busy, [key]: false }));
+        this.toast.error(this.i18n.t('admin.llm.functions.mode.saveFailed'));
+      },
+    });
+  }
+
+  // Models students may use with their own key (BYOK)
+  readonly byokResource = this.byokApi.resource(this.isGlobal);
+  /** The marks as the ADMIN leaves them; reset whenever the server answer changes. */
+  readonly byokDraft = linkedSignal<readonly ByokModel[]>(() =>
+    byokListOf(this.byokResource.value()),
+  );
+  readonly byokBusy = signal(false);
+  readonly byokFailed = computed(() => this.isGlobal() && !!this.byokResource.error());
+  readonly byokDirty = computed(() => {
+    const saved = byokListOf(this.byokResource.value());
+    return this.byokDraft().some((item, index) => {
+      const before = saved[index];
+      return (
+        before?.tutorEnabled !== item.tutorEnabled ||
+        before.codeAgentEnabled !== item.codeAgentEnabled
+      );
+    });
+  });
+
+  toggleByok(
+    deploymentId: string,
+    field: 'tutorEnabled' | 'codeAgentEnabled',
+    checked: boolean,
+  ): void {
+    this.byokDraft.update(list =>
+      list.map(item => (item.deploymentId === deploymentId ? { ...item, [field]: checked } : item)),
+    );
+  }
+
+  saveByok(): void {
+    if (this.byokBusy()) {
+      return;
+    }
+    this.byokBusy.set(true);
+    this.byokApi.save(toByokRequest(this.byokDraft())).subscribe({
+      next: saved => {
+        this.byokBusy.set(false);
+        this.byokDraft.set(saved);
+        this.byokResource.reload();
+        this.toast.success(this.i18n.t('admin.llm.functions.byok.saved'));
+      },
+      error: () => {
+        this.byokBusy.set(false);
+        this.toast.error(this.i18n.t('admin.llm.functions.byok.saveFailed'));
+      },
+    });
+  }
 
   // Course
   readonly courseAssignments = this.models.courseAssignmentsResource(() => this.courseId());
