@@ -579,7 +579,11 @@
       "LLM_PERSONAL_KEY_DEACTIVATION_FORBIDDEN": "Solo quien activó la key o quien gestiona el curso puede desactivarla.",
       "LLM_FUNCTION_POLICY_INVALID": "La configuración de esta función no es válida. Revisá los datos e intentá de nuevo.",
       "LLM_FUNCTION_POLICY_DEPENDENTS_UNACKNOWLEDGED": "Esta función tiene otras que dependen de ella. Confirmá que lo sabés para guardar el cambio.",
-      "LLM_DEPLOYMENT_FOREIGN_SCOPE": "Esa key o ese modelo pertenece a otra organización y no se puede usar acá."
+      "LLM_DEPLOYMENT_FOREIGN_SCOPE": "Esa key o ese modelo pertenece a otra organización y no se puede usar acá.",
+      "LLM_FUNCTION_POLICY_FALLBACK_WITHOUT_MODEL": "El curso no tiene un modelo propio ni la organización tiene uno para respaldar esta función. Elegí otro modo o configurá un modelo.",
+      "LLM_FUNCTION_POLICY_MODE_UNSUPPORTED": "Esta función no admite el modo «Solo con key del docente». Elegí otro modo.",
+      "LLM_COURSE_COHORT_NOT_FOUND": "No encontramos ese curso o no está disponible para tu organización. Actualizá la lista y volvé a intentar.",
+      "CONFLICT": "Otra persona cambió esta excepción. Actualizá la lista y volvé a intentar."
     },
     "byStatus": {
       "400": "No pudimos procesar lo que enviaste. Revisá los datos e intentá de nuevo.",
@@ -15135,7 +15139,8 @@
             "CHANGED": "Cambiado",
             "SCHEDULED": "Programado",
             "APPLIED": "Aplicado",
-            "CANCELLED": "Cancelado"
+            "CANCELLED": "Cancelado",
+            "REMOVED": "Quitada"
           },
           "by": "Por {{ user }} el {{ date }}",
           "effective": "Rige desde el {{ date }}",
@@ -15196,6 +15201,23 @@
           "immediate": "Rige de inmediato.",
           "immediateNotice": "Rige de inmediato. Los docentes reciben un aviso.",
           "on": "Rige el {{ date }}. Los docentes reciben un aviso."
+        },
+        "courseExceptions": {
+          "title": "Excepciones por curso",
+          "empty": "Todavía no hay excepciones por curso.",
+          "loadError": "No se pudieron cargar las excepciones por curso.",
+          "count": "{{ count }} cursos con otro modo",
+          "course": "Curso",
+          "add": "Agregar excepción",
+          "save": "Guardar excepción",
+          "edit": "Editar",
+          "remove": "Quitar",
+          "confirmRemove": "Quitar excepción",
+          "reason": "Motivo del cambio",
+          "pendingRemoval": "Baja programada para {{ date }}",
+          "removeError": "No se pudo quitar la excepción. Revisá la versión y probá de nuevo.",
+          "removeConfirmMessage": "La excepción dejará de regir según la fecha que elijas. Escribí el motivo antes de confirmar.",
+          "loading": "Cargando las excepciones por curso…"
         }
       }
     },

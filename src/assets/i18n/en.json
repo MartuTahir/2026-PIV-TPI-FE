@@ -579,7 +579,11 @@
       "LLM_PERSONAL_KEY_DEACTIVATION_FORBIDDEN": "Only the person who activated the key or the course manager can deactivate it.",
       "LLM_FUNCTION_POLICY_INVALID": "The configuration of this function is not valid. Check the data and try again.",
       "LLM_FUNCTION_POLICY_DEPENDENTS_UNACKNOWLEDGED": "Other functions depend on this one. Confirm you know it to save the change.",
-      "LLM_DEPLOYMENT_FOREIGN_SCOPE": "That key or model belongs to another organization and cannot be used here."
+      "LLM_DEPLOYMENT_FOREIGN_SCOPE": "That key or model belongs to another organization and cannot be used here.",
+      "LLM_FUNCTION_POLICY_FALLBACK_WITHOUT_MODEL": "This course has no model of its own and the organization has no model to back up this function. Choose another mode or configure a model.",
+      "LLM_FUNCTION_POLICY_MODE_UNSUPPORTED": "This function does not support Teacher key only mode. Choose another mode.",
+      "LLM_COURSE_COHORT_NOT_FOUND": "We could not find this course or it is unavailable to your organization. Refresh the list and try again.",
+      "CONFLICT": "Someone else changed this exception. Refresh the list and try again."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -15135,7 +15139,8 @@
             "CHANGED": "Changed",
             "SCHEDULED": "Scheduled",
             "APPLIED": "Applied",
-            "CANCELLED": "Cancelled"
+            "CANCELLED": "Cancelled",
+            "REMOVED": "Removed"
           },
           "by": "By {{ user }} on {{ date }}",
           "effective": "Effective from {{ date }}",
@@ -15196,6 +15201,23 @@
           "immediate": "Takes effect immediately.",
           "immediateNotice": "Takes effect immediately. The teachers get a notice.",
           "on": "Takes effect on {{ date }}. The teachers get a notice."
+        },
+        "courseExceptions": {
+          "title": "Course exceptions",
+          "empty": "There are no course exceptions yet.",
+          "loadError": "Course exceptions could not be loaded.",
+          "count": "{{ count }} courses with a different mode",
+          "course": "Course",
+          "add": "Add exception",
+          "save": "Save exception",
+          "edit": "Edit",
+          "remove": "Remove",
+          "confirmRemove": "Remove exception",
+          "reason": "Reason for the change",
+          "pendingRemoval": "Removal scheduled for {{ date }}",
+          "removeError": "The exception could not be removed. Check the version and try again.",
+          "removeConfirmMessage": "The exception will stop applying on the date you choose. Enter a reason before confirming.",
+          "loading": "Loading course exceptions…"
         }
       }
     },

@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DestroyRef } from '@angular/core';
-import { Observable, of, switchMap } from 'rxjs';
+import { map, Observable, of, switchMap } from 'rxjs';
 
 import {
   GenericBadge,
@@ -63,6 +63,7 @@ export interface PolicyChangeDecision {
 export type PolicyChangeConfirmer = (
   fn: LlmFunction,
   mode: FunctionMode,
+  courseId?: string,
 ) => Observable<PolicyChangeDecision>;
 
 /** Hours a job can be held: the back accepts 1..8760. */
@@ -120,6 +121,8 @@ export class LlmFunctionPolicyComponent {
   private readonly injector = inject(Injector);
 
   readonly fn = input.required<LlmFunction>();
+  /** When set, all policy reads and writes are scoped to this course exception. */
+  readonly courseId = input<string | null>(null);
   /** The policy as the panel read it; null while it is not loaded. */
   readonly policy = input<FunctionPolicy | null>(null);
   /**
@@ -195,6 +198,7 @@ export class LlmFunctionPolicyComponent {
   readonly history = this.models.policyHistoryResource(
     () => this.fn(),
     () => this.historyOpen() && this.canManage() && !this.isAgent(),
+    () => this.courseId(),
   );
 
   readonly scheduledMode = computed(() => SCHEDULED_MODES.includes(this.mode()));
@@ -216,7 +220,8 @@ export class LlmFunctionPolicyComponent {
       this.fallback() !== stored.fallback ||
       this.capAmount().trim() !== stored.cap ||
       this.capPeriod() !== stored.capPeriod ||
-      this.holdHours().trim() !== stored.hold
+      this.holdHours().trim() !== stored.hold ||
+      (!!this.courseId() && this.policy() === null)
     );
   });
 
@@ -411,7 +416,7 @@ export class LlmFunctionPolicyComponent {
     this.failure.set(null);
     this.notice.set(null);
     const fn = this.fn();
-    this.confirmChange()(fn, this.mode())
+    this.confirmChange()(fn, this.mode(), this.courseId() ?? undefined)
       .pipe(
         switchMap(decision => {
           if (!decision.confirmed) {
@@ -422,7 +427,17 @@ export class LlmFunctionPolicyComponent {
           if (this.lastSubmission?.body !== json) {
             this.lastSubmission = { body: json, key: crypto.randomUUID() };
           }
-          return this.models.savePolicy(fn, body, this.lastSubmission.key);
+          const courseId = this.courseId();
+          return courseId
+            ? this.models
+                .saveCoursePolicy(
+                  fn,
+                  courseId,
+                  { ...body, version: this.current()?.version ?? 0 },
+                  this.lastSubmission.key,
+                )
+                .pipe(map(saved => ({ ...saved, isDefault: false })))
+            : this.models.savePolicy(fn, body, this.lastSubmission.key);
         }),
         takeUntilDestroyed(this.destroyRef),
       )

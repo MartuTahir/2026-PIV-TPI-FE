@@ -12,6 +12,7 @@ import { LoggerService } from '../../../../../../core/logger/logger.service';
 import { ApiError } from '../../../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
+import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import {
   ANTHROPIC_CARD,
   GROQ_CARD,
@@ -105,6 +106,7 @@ describe('LlmFunctionsPanelComponent', () => {
         TUTOR_POLICY,
         { ...TUTOR_POLICY, function: 'MODERATOR', mode: 'OFF' },
       ]),
+      coursePolicies: fakeHttpResource([]),
       assignments: fakeHttpResource(course.assignments ?? []),
       deployments: fakeHttpResource(course.deployments ?? []),
     };
@@ -127,6 +129,7 @@ describe('LlmFunctionsPanelComponent', () => {
       evaluatorCandidateResource: vi.fn(() => resources['candidate']),
       overridesResource: vi.fn(() => resources['overrides']),
       policiesResource: vi.fn(() => resources['policies']),
+      coursePoliciesResource: vi.fn(() => resources['coursePolicies']),
       policyHistoryResource: vi.fn(() => ({
         value: (): never[] => [],
         error: (): undefined => undefined,
@@ -174,6 +177,10 @@ describe('LlmFunctionsPanelComponent', () => {
         provideSystemSettingsTesting(),
         { provide: LlmProvidersService, useValue: providers },
         { provide: FunctionModelsService, useValue: models },
+        {
+          provide: AdminCourseCatalogService,
+          useValue: { entries: () => [], ensureLoaded: vi.fn() },
+        },
         { provide: ToastService, useValue: toast },
         { provide: LoggerService, useValue: logger },
         { provide: AuthService, useValue: { currentUser: signal({ id: 'me' }) } },

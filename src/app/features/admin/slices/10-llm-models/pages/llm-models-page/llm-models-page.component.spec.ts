@@ -4,6 +4,7 @@ import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../../../core/services/toast.service';
+import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import {
   FakeHttpResource,
   fakeHttpResource,
@@ -37,9 +38,14 @@ describe('LlmModelsPageComponent', () => {
             evaluatorCandidateResource: single,
             overridesResource: resource,
             policiesResource: resource,
+            coursePoliciesResource: resource,
             courseAssignmentsResource: resource,
             courseDeploymentsResource: resource,
           },
+        },
+        {
+          provide: AdminCourseCatalogService,
+          useValue: { entries: () => [], ensureLoaded: vi.fn() },
         },
         { provide: ToastService, useValue: {} },
         { provide: Router, useValue: { navigate } },

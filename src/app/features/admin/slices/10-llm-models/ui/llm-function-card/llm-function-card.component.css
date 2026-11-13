@@ -129,6 +129,44 @@ section {
   font-weight: 600;
 }
 
+.course-exception-count {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.course-exceptions {
+  display: grid;
+  gap: var(--space-3);
+  padding-block: var(--space-4);
+  border-top: 1px solid var(--tpi-border);
+}
+
+.course-exceptions h3,
+.course-exceptions p {
+  margin: 0;
+}
+
+.course-exception-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.course-exception-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.course-exception-row > span:first-child {
+  flex: 1 1 10rem;
+  font-weight: 600;
+}
+
 .body {
   display: grid;
   gap: var(--space-3);

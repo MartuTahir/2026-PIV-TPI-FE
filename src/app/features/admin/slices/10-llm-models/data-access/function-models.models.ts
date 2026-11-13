@@ -547,6 +547,15 @@ export interface FunctionPolicy {
   readonly updatedAt: string | null;
   /** The function has no row and the default applies (OpenAPI 4.68.0 `is_default`). */
   readonly isDefault: boolean;
+  readonly courseExceptions?: number;
+}
+
+/** A complete per-course function policy returned by the course exception endpoints. */
+export interface CourseFunctionPolicy extends Omit<FunctionPolicy, 'function' | 'isDefault'> {
+  readonly function: LlmFunction;
+  readonly courseId: string;
+  readonly courseName?: string | null;
+  readonly pendingRemoval: boolean;
 }
 
 /** Body of `PUT /llm/function-policies/{function}`. */
@@ -581,7 +590,7 @@ export interface FunctionPolicyImpact {
 }
 
 /** What a history entry records; `CANCELLED` is the one the plan fixes. */
-export type FunctionPolicyAction = 'CHANGED' | 'SCHEDULED' | 'APPLIED' | 'CANCELLED';
+export type FunctionPolicyAction = 'CHANGED' | 'SCHEDULED' | 'APPLIED' | 'CANCELLED' | 'REMOVED';
 
 /** `GET /llm/function-policies/{function}/history` item (insert-only). */
 export interface FunctionPolicyHistoryEntry {
@@ -599,6 +608,7 @@ export interface FunctionPolicyHistoryEntry {
   readonly changedBy?: string | null;
   /** ISO-8601. */
   readonly changedAt: string;
+  readonly courseCohortId?: string | null;
 }
 
 /** `GET /llm/function-policies/fallback-usage` item: what the organization answered as a backup. */

@@ -10,6 +10,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   ApplicationRef,
   ElementRef,
@@ -24,15 +25,21 @@ import {
   viewChildren,
 } from '@angular/core';
 import { Observable } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
   type ButtonVariant,
+  type GenericSegmentedOption,
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
   GenericCard,
   GenericConfirmModal,
+  GenericTextarea,
+  GenericDateTimeField,
+  GenericSegmented,
+  GenericCheckbox,
   GenericDrawer,
   GenericPopover,
   GenericSelect,
@@ -47,6 +54,7 @@ import { ProviderTestState } from '../../../09-llm-providers/ui/llm-provider-car
 import { LLM_MODELS_HELP_TOPICS } from '../../help-topics';
 import {
   FunctionDraft,
+  CourseFunctionPolicy,
   FunctionMode,
   FunctionPolicy,
   FunctionSpec,
@@ -55,8 +63,10 @@ import {
   MAX_BACKUPS,
   ModelChoice,
   sameDraft,
+  SCHEDULED_MODES,
   tutorProblem,
 } from '../../data-access/function-models.models';
+import { FunctionModelsService } from '../../data-access/function-models.service';
 import {
   FunctionChatState,
   LlmChatProbeComponent,
@@ -64,6 +74,8 @@ import {
 import { openFunctionPolicyImpactDialog } from '../function-policy-impact-dialog/function-policy-impact-dialog.component';
 import { LlmFunctionPolicyComponent, PolicyChangeDecision } from './llm-function-policy.component';
 import { cardBadge, PolicyBadge, summarizePolicy } from './llm-function-policy-summary';
+import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
+import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 
 const FUNCTION_HELP_KEY_MAP: Record<LlmFunction, keyof typeof LLM_MODELS_HELP_TOPICS> = {
   TUTOR: 'tutor',
@@ -118,6 +130,10 @@ export interface EvaluatorState {
     GenericCallout,
     GenericCard,
     GenericConfirmModal,
+    GenericTextarea,
+    GenericDateTimeField,
+    GenericSegmented,
+    GenericCheckbox,
     GenericDrawer,
     GenericPopover,
     GenericSelect,
@@ -127,6 +143,7 @@ export interface EvaluatorState {
     LlmChatProbeComponent,
     LlmFunctionPolicyComponent,
     TPipe,
+    CoursePickerComponent,
   ],
   templateUrl: './llm-function-card.component.html',
   styleUrl: './llm-function-card.component.css',
@@ -134,6 +151,12 @@ export interface EvaluatorState {
 })
 export class LlmFunctionCardComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly models = inject(FunctionModelsService);
+  private readonly courseCatalog = inject(AdminCourseCatalogService);
+  private readonly loadCourseCatalog = effect(() => {
+    if (this.showPolicy() && this.drawerOpen()) this.courseCatalog.ensureLoaded();
+  });
   private readonly environment = inject(EnvironmentInjector);
   private readonly appRef = inject(ApplicationRef);
   private readonly dragHandles = viewChildren('dragHandle', { read: ElementRef });
@@ -175,6 +198,149 @@ export class LlmFunctionCardComponent {
    * only on the platform variant, to whoever has `manageAiModels`, and once this is set.
    */
   readonly policy = input<FunctionPolicy | null>(null);
+  readonly courseExceptionCourse = signal('');
+  readonly selectedCourseException = signal<CourseFunctionPolicy | null>(null);
+  readonly removingCourseException = signal<CourseFunctionPolicy | null>(null);
+  readonly removalReason = signal('');
+  readonly confirmingCourseExceptionRemoval = signal(false);
+  readonly removalFailure = signal(false);
+  readonly removalEffectiveAt = signal('');
+  readonly removalChoice = signal<'now' | 'default' | 'scheduled'>('default');
+  readonly acknowledgeRemovalDependents = signal(false);
+  readonly removalNeedsDate = computed(() =>
+    SCHEDULED_MODES.includes(this.policy()?.mode ?? 'ORGANIZATION'),
+  );
+  readonly removalNeedsAcknowledge = computed(
+    () => this.key() === 'MODERATOR' && (this.policy()?.mode ?? 'ORGANIZATION') !== 'ORGANIZATION',
+  );
+  readonly removalEffectiveOptions = computed<GenericSegmentedOption[]>(() => [
+    { value: 'now', label: this.i18n.t('admin.llm.policy.effectiveAt.now') },
+    { value: 'default', label: this.i18n.t('admin.llm.policy.effectiveAt.default') },
+    { value: 'scheduled', label: this.i18n.t('admin.llm.policy.effectiveAt.scheduled') },
+  ]);
+  readonly courseExceptions = this.models.coursePoliciesResource(
+    () => (this.key() === 'AGENT' ? undefined : this.key()),
+    () => this.drawerOpen() && this.showPolicy(),
+  );
+  readonly availableExceptionCourses = computed(() => {
+    const excluded = new Set(this.courseExceptions.value().map(item => item.courseId));
+    if (this.selectedCourseException()) excluded.delete(this.selectedCourseException()!.courseId);
+    return this.courseCatalog
+      .entries()
+      .map(item => item.id)
+      .filter(id => !excluded.has(id));
+  });
+  readonly courseExceptionName = (item: CourseFunctionPolicy): string =>
+    item.courseName ??
+    this.courseCatalog.entries().find(course => course.id === item.courseId)?.name ??
+    this.i18n.t('admin.courseCatalog.unnamed');
+  readonly exceptionPolicy = computed<FunctionPolicy | null>(() => {
+    const selected = this.selectedCourseException();
+    return selected ? { ...selected, isDefault: false } : null;
+  });
+  readonly courseExceptionBadge = (item: CourseFunctionPolicy): PolicyBadge =>
+    cardBadge(summarizePolicy({ ...item, isDefault: false }), this.translate);
+  policyDate(value: string): string {
+    const date = new Date(value);
+    const pad = (part: number): string => String(part).padStart(2, '0');
+    return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}`;
+  }
+  setRemovalChoice(value: string | undefined): void {
+    if (value === 'now' || value === 'default' || value === 'scheduled') {
+      this.removalChoice.set(value);
+    }
+  }
+  minPolicyDate(): string {
+    const date = new Date();
+    const pad = (value: number): string => String(value).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  }
+
+  chooseExceptionCourse(courseId: string): void {
+    this.courseExceptionCourse.set(courseId);
+    this.selectedCourseException.set(null);
+  }
+
+  editCourseException(item: CourseFunctionPolicy): void {
+    this.selectedCourseException.set(item);
+    this.courseExceptionCourse.set(item.courseId);
+  }
+
+  startRemovingCourseException(item: CourseFunctionPolicy): void {
+    this.removingCourseException.set(item);
+    this.removalReason.set('');
+    this.removalEffectiveAt.set('');
+    this.removalChoice.set('default');
+    this.acknowledgeRemovalDependents.set(false);
+    this.removalFailure.set(false);
+  }
+
+  cancelCourseExceptionRemoval(): void {
+    this.removingCourseException.set(null);
+    this.confirmingCourseExceptionRemoval.set(false);
+    this.removalReason.set('');
+    this.removalEffectiveAt.set('');
+    this.acknowledgeRemovalDependents.set(false);
+  }
+
+  addCourseException(): void {
+    if (this.courseExceptionCourse()) this.selectedCourseException.set(null);
+  }
+
+  saveCourseException(): void {
+    this.policyForms()
+      .find(form => form.courseId() === this.courseExceptionCourse())
+      ?.save();
+  }
+
+  toggleCourseExceptionHistory(): void {
+    this.policyForms()
+      .find(form => form.courseId() === this.courseExceptionCourse())
+      ?.toggleHistory();
+  }
+
+  onCourseExceptionSaved(saved: FunctionPolicy): void {
+    this.courseExceptions.reload();
+    this.selectedCourseException.set(null);
+    this.courseExceptionCourse.set('');
+    this.policyChanged.emit(saved);
+  }
+
+  removeCourseException(): void {
+    const item = this.removingCourseException();
+    const reason = this.removalReason().trim();
+    if (!item || !reason) return;
+    const effectiveAt = this.removalNeedsDate()
+      ? this.removalChoice() === 'now'
+        ? new Date().toISOString()
+        : this.removalChoice() === 'scheduled' && this.removalEffectiveAt()
+          ? new Date(this.removalEffectiveAt()).toISOString()
+          : undefined
+      : undefined;
+    if (this.removalNeedsDate() && this.removalChoice() === 'scheduled' && !effectiveAt) return;
+    this.removalFailure.set(false);
+    this.models
+      .removeCoursePolicy(this.key(), item.courseId, {
+        reason,
+        version: item.version,
+        ...(effectiveAt ? { effectiveAt } : {}),
+        ...(this.removalNeedsAcknowledge() && this.acknowledgeRemovalDependents()
+          ? { acknowledgeDependents: true }
+          : {}),
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.removingCourseException.set(null);
+          this.confirmingCourseExceptionRemoval.set(false);
+          this.removalReason.set('');
+          this.removalEffectiveAt.set('');
+          this.acknowledgeRemovalDependents.set(false);
+          this.courseExceptions.reload();
+        },
+        error: () => this.removalFailure.set(true),
+      });
+  }
   /** The open administrator chat of this function, or null when it is closed. */
   readonly chat = input<FunctionChatState | null>(null);
 
@@ -215,6 +381,7 @@ export class LlmFunctionCardComponent {
   readonly policySaving = signal(false);
   /** The policy section of the drawer: its form is read and saved from here. */
   readonly policyForm = viewChild(LlmFunctionPolicyComponent);
+  readonly policyForms = viewChildren(LlmFunctionPolicyComponent);
 
   /**
    * The only point the impact dialog plugs into: asked before a policy is saved.
@@ -226,8 +393,13 @@ export class LlmFunctionCardComponent {
   readonly confirmChange = (
     fn: LlmFunction,
     mode: FunctionMode,
+    courseId?: string,
   ): Observable<PolicyChangeDecision> =>
-    openFunctionPolicyImpactDialog({ function: fn, mode }, this.environment, this.appRef);
+    openFunctionPolicyImpactDialog(
+      { function: fn, mode, ...(courseId ? { courseId } : {}) },
+      this.environment,
+      this.appRef,
+    );
 
   readonly key = computed(() => this.spec().key);
   readonly isTutor = computed(() => this.key() === 'TUTOR');

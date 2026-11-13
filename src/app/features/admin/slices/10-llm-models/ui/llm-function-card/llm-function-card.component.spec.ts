@@ -1,13 +1,14 @@
 import { ApplicationRef, Component, signal, TemplateRef, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { of } from 'rxjs';
+import { EMPTY, of, throwError } from 'rxjs';
 
 import { GenericChatMessage, GenericSelectOption } from '@2026-p4-fe/ui';
 
-import { vi } from 'vitest';
+import { expect, type Mock, vi } from 'vitest';
 
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
+import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { FunctionModelsService } from '../../data-access/function-models.service';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import {
@@ -16,6 +17,7 @@ import {
   ONNX_CARD,
 } from '../../../09-llm-providers/data-access/llm-provider.fixture';
 import {
+  CourseFunctionPolicy,
   choicesOf,
   FunctionDraft,
   FUNCTIONS,
@@ -53,11 +55,51 @@ const chatState = (overrides: Partial<FunctionChatState> = {}): FunctionChatStat
 describe('LlmFunctionCardComponent', () => {
   let fixture: ComponentFixture<LlmFunctionCardComponent>;
   let card: LlmFunctionCardComponent;
+  const testData: {
+    courseExceptions: readonly CourseFunctionPolicy[];
+    catalogEntries: readonly { id: string; name: string }[];
+  } = { courseExceptions: [], catalogEntries: [] };
+  let removeCoursePolicy: Mock<FunctionModelsService['removeCoursePolicy']>;
+
+  beforeEach(() => {
+    testData.courseExceptions = [];
+    testData.catalogEntries = [];
+  });
 
   function render(key: FunctionSpec['key'], extra: Record<string, unknown> = {}): HTMLElement {
+    removeCoursePolicy = vi.fn<FunctionModelsService['removeCoursePolicy']>(() => EMPTY);
     TestBed.configureTestingModule({
       imports: [LlmFunctionCardComponent, ExtraHostComponent],
-      providers: [provideSpanishI18n()],
+      providers: [
+        provideSpanishI18n(),
+        { provide: PermissionsService, useValue: { can: () => true } },
+        {
+          provide: AdminCourseCatalogService,
+          useValue: {
+            entries: () => testData.catalogEntries,
+            state: () => 'ready',
+            ensureLoaded: vi.fn(),
+          },
+        },
+        {
+          provide: FunctionModelsService,
+          useValue: {
+            removeCoursePolicy,
+            coursePoliciesResource: () => ({
+              value: () => testData.courseExceptions,
+              error: () => undefined,
+              isLoading: () => false,
+              reload: vi.fn(),
+            }),
+            policyHistoryResource: () => ({
+              value: () => [],
+              error: () => undefined,
+              isLoading: () => false,
+              reload: vi.fn(),
+            }),
+          },
+        },
+      ],
     });
     fixture = TestBed.createComponent(LlmFunctionCardComponent);
     card = fixture.componentInstance;
@@ -83,6 +125,152 @@ describe('LlmFunctionCardComponent', () => {
     expect(card.options().map(option => option.label)).toContain('Groq · llama-3.3-70b-versatile');
     expect(card.options().some(option => option.label.includes('all-MiniLM'))).toBe(false);
     expect(card.status().text).toBe('Activo');
+  });
+
+  it('showsTheCourseExceptionCountOnlyWhenItIsPositive', () => {
+    const host = render('TUTOR', {
+      policy: {
+        function: 'TUTOR',
+        mode: 'ORGANIZATION',
+        fallbackToOrganization: true,
+        aiHoldHours: 72,
+        version: 1,
+        updatedAt: '2026-11-13T12:00:00Z',
+        isDefault: false,
+        courseExceptions: 2,
+      },
+    });
+    expect(text(host)).toContain('2 cursos con otro modo');
+
+    fixture.componentRef.setInput('policy', {
+      function: 'TUTOR',
+      mode: 'ORGANIZATION',
+      fallbackToOrganization: true,
+      aiHoldHours: 72,
+      version: 1,
+      updatedAt: '2026-11-13T12:00:00Z',
+      isDefault: false,
+      courseExceptions: 0,
+    });
+    fixture.detectChanges();
+    expect(text(host)).not.toContain('cursos con otro modo');
+  });
+
+  it('listsCourseExceptionsAndDoesNotOfferAnAlreadyExceptedCourse', () => {
+    testData.courseExceptions = [
+      {
+        function: 'TUTOR',
+        courseId: 'course-1',
+        courseName: null,
+        mode: 'OFF',
+        fallbackToOrganization: false,
+        aiHoldHours: 72,
+        pendingRemoval: false,
+        version: 1,
+        updatedAt: '2026-11-13T12:00:00Z',
+      },
+    ];
+    testData.catalogEntries = [
+      { id: 'course-1', name: 'Curso uno' },
+      { id: 'course-2', name: 'Curso dos' },
+    ];
+    render('TUTOR', {
+      policy: {
+        function: 'TUTOR',
+        mode: 'ORGANIZATION',
+        fallbackToOrganization: true,
+        aiHoldHours: 72,
+        version: 1,
+        updatedAt: '2026-11-13T12:00:00Z',
+        isDefault: false,
+      },
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+
+    expect(card.availableExceptionCourses()).toEqual(['course-2']);
+    expect(card.courseExceptionName(testData.courseExceptions[0])).toBe('Curso uno');
+    expect(text(fixture.nativeElement as HTMLElement)).toContain('Excepciones por curso');
+  });
+
+  it('requiresAReasonAndSchedulesCourseExceptionRemovalWhenTheOrganizationModeNeedsIt', () => {
+    const exception: CourseFunctionPolicy = {
+      function: 'TUTOR',
+      courseId: 'course-1',
+      courseName: 'Curso uno',
+      mode: 'OFF',
+      fallbackToOrganization: false,
+      aiHoldHours: 72,
+      pendingRemoval: false,
+      version: 4,
+      updatedAt: '2026-11-13T12:00:00Z',
+    };
+    render('TUTOR', {
+      policy: {
+        function: 'TUTOR',
+        mode: 'TEACHER_KEY_ONLY',
+        fallbackToOrganization: false,
+        aiHoldHours: 72,
+        version: 2,
+        updatedAt: '2026-11-13T12:00:00Z',
+        isDefault: false,
+      },
+    });
+    card.startRemovingCourseException(exception);
+    card.removeCourseException();
+    expect(removeCoursePolicy).not.toHaveBeenCalled();
+
+    card.removalReason.set('Restaurar la política institucional');
+    card.setRemovalChoice('scheduled');
+    card.removeCourseException();
+    expect(removeCoursePolicy).not.toHaveBeenCalled();
+
+    card.removalEffectiveAt.set('2026-11-20T12:00');
+    card.removeCourseException();
+    const removal = removeCoursePolicy.mock.calls[0];
+    expect(removal?.[0]).toBe('TUTOR');
+    expect(removal?.[1]).toBe('course-1');
+    expect(removal?.[2]).toMatchObject({
+      reason: 'Restaurar la política institucional',
+      version: 4,
+    });
+    expect(typeof removal?.[2].effectiveAt).toBe('string');
+  });
+
+  it('showsTheCourseExceptionRemovalFailure', () => {
+    testData.courseExceptions = [
+      {
+        function: 'TUTOR',
+        courseId: 'course-1',
+        courseName: 'Curso uno',
+        mode: 'OFF',
+        fallbackToOrganization: false,
+        aiHoldHours: 72,
+        pendingRemoval: false,
+        version: 1,
+        updatedAt: '2026-11-13T12:00:00Z',
+      },
+    ];
+    const host = render('TUTOR', {
+      policy: {
+        function: 'TUTOR',
+        mode: 'ORGANIZATION',
+        fallbackToOrganization: true,
+        aiHoldHours: 72,
+        version: 1,
+        updatedAt: '2026-11-13T12:00:00Z',
+        isDefault: false,
+      },
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+    removeCoursePolicy.mockReturnValue(throwError(() => new Error('conflict')));
+    card.startRemovingCourseException(testData.courseExceptions[0]);
+    card.removalReason.set('Motivo');
+    card.removeCourseException();
+    fixture.detectChanges();
+    expect(card.removalFailure()).toBe(true);
+    expect(text(host)).toContain('No se pudo quitar la excepción');
   });
 
   it('aCourseFunctionSaysWhoAssignedItAndWhen', () => {
@@ -824,6 +1012,12 @@ describe('LlmFunctionCardComponent', () => {
             useValue: {
               savePolicy,
               policyImpact: vi.fn(() => of(IMPACT)),
+              coursePoliciesResource: vi.fn(() => ({
+                value: (): CourseFunctionPolicy[] => [],
+                error: (): undefined => undefined,
+                isLoading: (): boolean => false,
+                reload: vi.fn(),
+              })),
               policyHistoryResource: vi.fn(() => ({
                 value: (): never[] => [],
                 error: (): undefined => undefined,
@@ -831,6 +1025,10 @@ describe('LlmFunctionCardComponent', () => {
                 reload: vi.fn(),
               })),
             },
+          },
+          {
+            provide: AdminCourseCatalogService,
+            useValue: { entries: () => [], ensureLoaded: vi.fn() },
           },
           { provide: PermissionsService, useValue: { can: (): boolean => allowed } },
         ],

@@ -16,6 +16,7 @@ import {
   ChatModerationChain,
   CourseAgentSetting,
   CourseAssignment,
+  CourseFunctionPolicy,
   CourseDeployment,
   CourseOverride,
   EvaluatorDeployment,
@@ -505,6 +506,81 @@ export class FunctionModelsService {
     ) as HttpResourceRef<readonly FunctionPolicy[]>;
   }
 
+  /** Lists the active course exceptions for one function. */
+  coursePoliciesResource(
+    fn: () => LlmFunction | undefined,
+    when: () => boolean = () => true,
+  ): HttpResourceRef<readonly CourseFunctionPolicy[]> {
+    return this.http.resource<readonly CourseFunctionPolicy[]>(
+      () => {
+        const target = fn();
+        return target && when()
+          ? { url: `${policyPath(target)}/courses`, context: quiet() }
+          : undefined;
+      },
+      { defaultValue: [], parse: itemsOf<CourseFunctionPolicy> },
+    ) as HttpResourceRef<readonly CourseFunctionPolicy[]>;
+  }
+
+  /** Reads one course exception, or skips the request until the editor is opened. */
+  coursePolicyResource(
+    fn: () => LlmFunction | undefined,
+    courseId: () => string | undefined,
+    when: () => boolean = () => true,
+  ): HttpResourceRef<CourseFunctionPolicy | undefined> {
+    return this.http.resource<CourseFunctionPolicy>(() => {
+      const target = fn();
+      const course = courseId();
+      return target && course && when()
+        ? { url: `${policyPath(target)}/courses/${encodeURIComponent(course)}`, context: quiet() }
+        : undefined;
+    });
+  }
+
+  /** Saves a full policy exception for a course. */
+  saveCoursePolicy(
+    fn: LlmFunction,
+    courseId: string,
+    change: FunctionPolicyChange & { readonly version: number },
+    idempotencyKey: string,
+  ): Observable<CourseFunctionPolicy> {
+    return this.http.put<CourseFunctionPolicy>(
+      `${policyPath(fn)}/courses/${encodeURIComponent(courseId)}`,
+      change,
+      idempotent(idempotencyKey),
+    );
+  }
+
+  /** Simulates a mode change in a single course. */
+  coursePolicyImpact(
+    fn: LlmFunction,
+    courseId: string,
+    mode: FunctionMode,
+  ): Observable<FunctionPolicyImpact> {
+    return this.http.get<FunctionPolicyImpact>(
+      `${policyPath(fn)}/courses/${encodeURIComponent(courseId)}/impact`,
+      { params: { mode }, context: quiet() },
+    );
+  }
+
+  /** Removes a course exception or schedules its removal. */
+  removeCoursePolicy(
+    fn: LlmFunction,
+    courseId: string,
+    body: {
+      readonly reason: string;
+      readonly effectiveAt?: string;
+      readonly version: number;
+      readonly acknowledgeDependents?: boolean;
+    },
+  ): Observable<CourseFunctionPolicy> {
+    const options = { body, context: quiet() };
+    return this.http.delete<CourseFunctionPolicy>(
+      `${policyPath(fn)}/courses/${encodeURIComponent(courseId)}`,
+      options,
+    );
+  }
+
   /**
    * Changes the mode and the fallback of a function. `ORGANIZATION` applies at once; the other
    * modes take the effective date of the body (+7 days when omitted). The screen explains a
@@ -558,12 +634,19 @@ export class FunctionModelsService {
   policyHistoryResource(
     fn: () => LlmFunction | undefined,
     when: () => boolean = () => true,
+    courseId: () => string | null = () => null,
   ): HttpResourceRef<readonly FunctionPolicyHistoryEntry[]> {
     return this.http.resource<readonly FunctionPolicyHistoryEntry[]>(
       () => {
         const target = fn();
+        const course = courseId();
         return target && when()
-          ? { url: `${policyPath(target)}/history`, context: quiet() }
+          ? {
+              url: course
+                ? `${policyPath(target)}/courses/${encodeURIComponent(course)}/history`
+                : `${policyPath(target)}/history`,
+              context: quiet(),
+            }
           : undefined;
       },
       { defaultValue: [], parse: itemsOf<FunctionPolicyHistoryEntry> },

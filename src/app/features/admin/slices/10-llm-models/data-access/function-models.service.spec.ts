@@ -8,7 +8,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Router } from '@angular/router';
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
@@ -727,6 +727,128 @@ describe('FunctionModelsService', () => {
       dependentFunctions: [{ function: 'TUTOR', courses: 3 }],
       teacherKeysAffected: 5,
     });
+  });
+
+  it('coursePolicies_useTheCourseExceptionEndpointsAndSendVersionedBodies', async () => {
+    const policies = TestBed.runInInjectionContext(() =>
+      service.coursePoliciesResource(() => 'TUTOR'),
+    );
+    TestBed.tick();
+    const list = http.expectOne('/api/llm/function-policies/tutor/courses');
+    list.flush({
+      items: [
+        {
+          course_id: 'c1',
+          function: 'TUTOR',
+          mode: 'OFF',
+          fallback_to_organization: false,
+          ai_hold_hours: 72,
+          pending_removal: true,
+          pending_effective_at: '2026-11-20T00:00:00Z',
+          version: 3,
+          updated_at: '2026-11-13T12:00:00Z',
+        },
+      ],
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(policies.value()[0]).toMatchObject({ courseId: 'c1', pendingRemoval: true, version: 3 });
+
+    const detail = TestBed.runInInjectionContext(() =>
+      service.coursePolicyResource(
+        () => 'TUTOR',
+        () => 'c1',
+      ),
+    );
+    TestBed.tick();
+    const getDetail = http.expectOne('/api/llm/function-policies/tutor/courses/c1');
+    getDetail.flush({
+      course_id: 'c1',
+      function: 'TUTOR',
+      mode: 'OFF',
+      fallback_to_organization: false,
+      ai_hold_hours: 72,
+      pending_removal: true,
+      version: 3,
+      updated_at: '2026-11-13T12:00:00Z',
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(detail.value()?.courseId).toBe('c1');
+
+    service
+      .saveCoursePolicy(
+        'TUTOR',
+        'c1',
+        {
+          mode: 'OFF',
+          fallbackToOrganization: false,
+          reason: 'Pilot',
+          version: 3,
+        },
+        'course-key',
+      )
+      .subscribe();
+    const put = http.expectOne('/api/llm/function-policies/tutor/courses/c1');
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.headers.get('Idempotency-Key')).toBe('course-key');
+    expect(put.request.body).toMatchObject({ mode: 'OFF', reason: 'Pilot', version: 3 });
+    put.flush({
+      course_id: 'c1',
+      function: 'TUTOR',
+      mode: 'OFF',
+      fallback_to_organization: false,
+      ai_hold_hours: 72,
+      pending_removal: false,
+      version: 4,
+      updated_at: '2026-11-13T12:00:00Z',
+    });
+
+    service.coursePolicyImpact('TUTOR', 'c1', 'OFF').subscribe();
+    const impact = http.expectOne(
+      request =>
+        request.url === '/api/llm/function-policies/tutor/courses/c1/impact' &&
+        request.params.get('mode') === 'OFF',
+    );
+    expect(impact.request.method).toBe('GET');
+    impact.flush({ function: 'TUTOR', mode: 'OFF', courses_affected: 1 });
+
+    service
+      .removeCoursePolicy('TUTOR', 'c1', {
+        reason: 'Restore org',
+        version: 4,
+        effectiveAt: '2026-11-21T00:00:00Z',
+      })
+      .subscribe();
+    const remove = http.expectOne('/api/llm/function-policies/tutor/courses/c1');
+    expect(remove.request.method).toBe('DELETE');
+    expect(remove.request.body).toEqual({
+      reason: 'Restore org',
+      version: 4,
+      effective_at: '2026-11-21T00:00:00Z',
+    });
+    remove.flush({
+      course_id: 'c1',
+      function: 'TUTOR',
+      mode: 'OFF',
+      fallback_to_organization: false,
+      ai_hold_hours: 72,
+      pending_removal: true,
+      version: 5,
+      updated_at: '2026-11-13T12:00:00Z',
+    });
+
+    const history = TestBed.runInInjectionContext(() =>
+      service.policyHistoryResource(
+        () => 'TUTOR',
+        () => true,
+        () => 'c1',
+      ),
+    );
+    TestBed.tick();
+    const historyRequest = http.expectOne('/api/llm/function-policies/tutor/courses/c1/history');
+    expect(historyRequest.request.method).toBe('GET');
+    historyRequest.flush({ items: [] });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(history.value()).toEqual([]);
   });
 
   it('cancelPendingPolicy_deletesOnlyThePendingChange', () => {

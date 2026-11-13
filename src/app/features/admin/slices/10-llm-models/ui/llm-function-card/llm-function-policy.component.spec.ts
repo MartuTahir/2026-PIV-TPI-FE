@@ -3,12 +3,13 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { of, throwError } from 'rxjs';
-import { type Mock, vi } from 'vitest';
+import { expect, type Mock, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import {
   FunctionMode,
+  CourseFunctionPolicy,
   FunctionPolicy,
   LlmFunction,
 } from '../../data-access/function-models.models';
@@ -35,6 +36,7 @@ describe('LlmFunctionPolicyComponent', () => {
   let cmp: LlmFunctionPolicyComponent;
   let models: {
     savePolicy: Mock<FunctionModelsService['savePolicy']>;
+    saveCoursePolicy: Mock<FunctionModelsService['saveCoursePolicy']>;
     cancelPendingPolicy: Mock<FunctionModelsService['cancelPendingPolicy']>;
     policyHistoryResource: Mock<(fn: () => LlmFunction, when: () => boolean) => unknown>;
   };
@@ -66,6 +68,7 @@ describe('LlmFunctionPolicyComponent', () => {
     allowed = true;
     models = {
       savePolicy: vi.fn<FunctionModelsService['savePolicy']>(),
+      saveCoursePolicy: vi.fn<FunctionModelsService['saveCoursePolicy']>(),
       cancelPendingPolicy: vi.fn<FunctionModelsService['cancelPendingPolicy']>(),
       policyHistoryResource: vi.fn((_fn: () => LlmFunction, _when: () => boolean): unknown => ({
         value: (): never[] => [],
@@ -101,6 +104,33 @@ describe('LlmFunctionPolicyComponent', () => {
     fixture.detectChanges();
 
     expect(cmp.mode()).toBe('OFF');
+  });
+
+  it('savesAnExceptionThroughTheCourseEndpointWithTheExpectedVersion', () => {
+    const saved: CourseFunctionPolicy = {
+      function: 'TUTOR',
+      courseId: 'course-1',
+      mode: 'ORGANIZATION',
+      fallbackToOrganization: true,
+      aiHoldHours: 72,
+      pendingRemoval: false,
+      version: 1,
+      updatedAt: '2026-11-13T12:00:00Z',
+    };
+    models.saveCoursePolicy.mockReturnValue(of(saved));
+    render('TUTOR', null);
+    fixture.componentRef.setInput('courseId', 'course-1');
+    fixture.detectChanges();
+    cmp.reason.set('Course exception');
+    cmp.save();
+
+    expect(models.saveCoursePolicy).toHaveBeenCalledWith(
+      'TUTOR',
+      'course-1',
+      expect.objectContaining({ mode: 'ORGANIZATION', version: 0, reason: 'Course exception' }),
+      expect.any(String),
+    );
+    expect(models.savePolicy).not.toHaveBeenCalled();
   });
 
   it('theFallbackSubsectionAppearsOnlyInTeacherMode', () => {
@@ -429,7 +459,7 @@ describe('LlmFunctionPolicyComponent', () => {
     cmp.reason.set('Motivo');
     cmp.save();
 
-    expect(confirm).toHaveBeenCalledWith('MODERATOR', 'OFF');
+    expect(confirm).toHaveBeenCalledWith('MODERATOR', 'OFF', undefined);
     expect(models.savePolicy).not.toHaveBeenCalled();
     expect(cmp.saving()).toBe(false);
   });
