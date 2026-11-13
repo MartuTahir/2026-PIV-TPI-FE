@@ -74,6 +74,8 @@ export interface EntryConfirmation {
 
 /** Business code of the Practical preflight when the student has no Git identity for the provider. */
 const STUDENT_GIT_NOT_CONFIGURED = 'PRACTICAL_STUDENT_GIT_NOT_CONFIGURED';
+/** The Motor refuses a theoretical challenge to a student outside its audience (403). */
+const CHALLENGE_NOT_AVAILABLE_FOR_STUDENT = 'CHALLENGE_NOT_AVAILABLE_FOR_STUDENT';
 
 /** Display names of the Git providers we know; an unknown value is never shown as sent. */
 const GIT_PROVIDER_LABELS: Readonly<Record<string, string>> = {
@@ -291,6 +293,12 @@ export class ChallengeAttemptService {
    * A signal so the controls can tell a request they may re-enter from one they must not repeat.
    */
   private readonly _detached = signal(false);
+  /**
+   * The challenge the Motor refused to this student as outside its audience. The screen that opened
+   * it says so; the service stays silent, so the refusal is told once.
+   */
+  private readonly _notAvailable = signal<{ challengeId: string } | null>(null);
+  readonly notAvailableFor = this._notAvailable.asReadonly();
   /** Node and student of the round-trip in flight, mirrored from `pending` for the controls. */
   private readonly pendingTarget = signal<{ nodeId: string; studentId: string } | null>(null);
   /** What was sent to the Motor, so a retry repeats exactly that and skips the gate. */
@@ -351,6 +359,7 @@ export class ChallengeAttemptService {
    * asking: the Motor keeps the items it reserved the first time.
    */
   open(command: OpenAttemptCommand): void {
+    this._notAvailable.set(null);
     if (this._opening() || this.reattaching) {
       if (this._detached()) this.reattach(command);
       return;
@@ -859,7 +868,7 @@ export class ChallengeAttemptService {
       this.watchDeparture();
       return;
     }
-    this.showOpenFailure(error, command.courseId);
+    this.showOpenFailure(error, command.courseId, command.challengeId);
   }
 
   /**
@@ -944,7 +953,11 @@ export class ChallengeAttemptService {
    * Motor error shows the message the silenced global toast would have; a network error, the
    * generic one.
    */
-  private showOpenFailure(error: unknown, courseId?: string): void {
+  private showOpenFailure(error: unknown, courseId?: string, challengeId?: string): void {
+    if (error instanceof ApiError && error.problem.code === CHALLENGE_NOT_AVAILABLE_FOR_STUDENT) {
+      this._notAvailable.set({ challengeId: challengeId ?? '' });
+      return;
+    }
     if (error instanceof ApiError && error.slug === 'student-not-eligible') {
       this.showBlocked(toGateReason(error.problem.reason) ?? 'unknown', courseId);
       return;

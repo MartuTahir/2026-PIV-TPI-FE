@@ -28,6 +28,7 @@ import { RegionalFormatService } from '../../../../core/format';
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { ChallengeAudienceService } from '../../../challenges/theoretical-challenges/data-access/challenge-audience.service';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { descriptionToPlain } from '../../../challenges/utils/challenge-html.util';
 import { rendersStatementAsMarkdown } from '../../../challenges/practical-challenges/data-access/statement-preview';
@@ -157,6 +158,17 @@ export class ChallengeIntroPageComponent {
 
   readonly cohortId = computed(() => this.facade.cohort()?.id);
   readonly intro = inject(ChallengeIntroService).intro(this.cohortId, this.challengeId);
+  private readonly audience = inject(ChallengeAudienceService);
+  /** Read for theoretical challenges only: the audience of the Motor applies to them. A failed read blocks nothing. */
+  readonly eligibility = this.audience.getEligibility(() =>
+    this.data()?.type === 'THEORETICAL' ? this.challengeId() : undefined,
+  );
+  /** The student is outside the audience: from the eligibility read, or from a start the Motor refused. */
+  readonly notEnabled = computed(() => {
+    if (this.eligibility.value()?.eligible === false) return true;
+    const refused = this.attempts.notAvailableFor();
+    return refused !== null && refused.challengeId === this.challengeId();
+  });
   /** The student's own history, read only for the attempts used in this challenge. */
   private readonly history = inject(CohortGradesService).ownBreakdown(this.cohortId);
 
@@ -599,6 +611,7 @@ export class ChallengeIntroPageComponent {
     }
     // The gate already refused this node: the Motor would refuse the attempt too, and the notice
     // on screen says why. Nothing to ask the shared service for.
+    if (this.notEnabled()) return;
     if (this.gateRefusal()) return;
     // The service refuses while it reads or asks (open() returns early): overwriting
     // askedEntry there would orphan the question — its command would never match this
