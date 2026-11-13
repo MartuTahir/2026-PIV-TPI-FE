@@ -113,6 +113,13 @@ describe('ChallengeAudiencePickerComponent', () => {
     expect(picker().textContent).not.toContain('ya no está en la cohorte');
   });
 
+  it('does not say a saved student left the cohort when the roster read failed', () => {
+    rosterError = new Error('down');
+    create({ groups: [], students: ['u-gone'] });
+    expect(picker().textContent).toContain('No pudimos identificar al alumno');
+    expect(picker().textContent).not.toContain('ya no está en la cohorte');
+  });
+
   it('names a saved group that is no longer in the cohort with a fallback text', () => {
     create({ groups: ['g-gone'], students: [] });
     expect(picker().textContent).toContain('Grupo (ya no existe)');
