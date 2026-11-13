@@ -47,8 +47,14 @@ export interface ChallengeEligibility {
   reason: ChallengeEligibilityReason | null;
 }
 
-/** Empty audience: every student of the cohort may start the challenge. */
-export const EVERYONE_AUDIENCE: ChallengeAudienceSelection = { groups: [], students: [] };
+/**
+ * Empty audience: every student of the cohort may start the challenge. Frozen, so a consumer that
+ * tries to push into it fails loudly instead of polluting every other use.
+ */
+export const EVERYONE_AUDIENCE: ChallengeAudienceSelection = Object.freeze({
+  groups: Object.freeze([] as string[]) as string[],
+  students: Object.freeze([] as string[]) as string[],
+});
 
 /**
  * Maps the backend audience to the selection the picker edits. The mode is not stored in the
