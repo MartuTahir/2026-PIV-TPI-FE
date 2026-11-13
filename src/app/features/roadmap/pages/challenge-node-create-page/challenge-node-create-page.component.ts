@@ -35,8 +35,6 @@ import {
   type GenericIconPickerOption,
   GenericIconPickerPreview,
   GenericPageLoading,
-  type GenericOptionCard,
-  GenericOptionCards,
   GenericSectionCard,
   GenericSegmented,
   type GenericSegmentedOption,
@@ -106,7 +104,10 @@ import type {
 } from '../../../challenges/types/challenge-response';
 import {
   CHALLENGE_ITEM_EFFECTS,
+  DEFAULT_ASSESSMENT_AI_CEILING,
+  isSelectableCeiling,
   type ChallengeSettings,
+  type SelectableAiCeiling,
 } from '../../../challenges/types/challenge-settings';
 import {
   EXECUTION_FUNCTION_QUESTION,
@@ -152,15 +153,11 @@ import { CourseParametersStore } from '../../data-access/course-parameters/cours
 import type { ChallengePoolItem } from '../../data-access/challenge-pool/challenge-pool.models';
 import {
   ICON_KEYS,
-  AGENT_LEVELS,
-  AI_MODES,
   AI_ROLES,
   ITEM_EFFECTS,
   type AgentLevel,
   type AiMode,
   type AiRole,
-  isAgentLevel,
-  isAiMode,
   type RuleNode,
   isEditableActivity,
   withSubsections,
@@ -172,6 +169,7 @@ import {
   type NewActivity,
   type PrerequisiteMode,
 } from '../../data-access/roadmap/roadmap.models';
+import { ceilingForNodeAi, nodeAiForCeiling } from '../../data-access/roadmap/node-ai-ceiling';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { NodeDraftStorage } from '../../data-access/node-draft/node-draft.storage';
 import { PrerequisiteFinderComponent } from '../../ui/prerequisite-finder/prerequisite-finder.component';
@@ -267,9 +265,6 @@ interface PageDraft {
   readonly prerequisiteMode: PrerequisiteMode;
   /** Absent in a draft kept before the exam mode existed. */
   readonly examMode?: boolean;
-  /** How the AI helps on the node, as picked so far; absent in a draft kept before the modes. */
-  readonly aiMode?: string;
-  readonly agentLevel?: string;
   readonly lastItemEffects: readonly string[];
   readonly reached: number;
   readonly progress: Progress;
@@ -408,7 +403,6 @@ const NOTHING_SAVED: Progress = {
     GenericIconPicker,
     GenericIconPickerPreview,
     GenericPageLoading,
-    GenericOptionCards,
     GenericSectionCard,
     GenericSegmented,
     GenericSelect,
@@ -578,9 +572,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** The step the page asks for a value it still lacks; null when every step is valid. */
   private readonly firstInvalidStep = computed<ChallengeNodeStep | null>(() => {
     if (!this.challengeStepValid()) return 'challenge';
-    if ((this.ownsChallenge() && !this.rulesStepValid()) || this.aiChoiceIncomplete()) {
-      return 'rules';
-    }
+    if (this.ownsChallenge() && !this.rulesStepValid()) return 'rules';
     if (!this.courseStepValid()) return 'course';
     if (!this.skipped('content') && !this.contentStepValid()) return 'content';
     return null;
@@ -736,6 +728,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       timeLimitMinutes:
         this.nodeTimeLimit() === '' ? base.timeLimitMinutes : Number(this.nodeTimeLimit()),
       llmAllowed: this.nodeAi() === 'inherit' ? base.llmAllowed : usesAi,
+      // The level the pill shows: the node's own, or the challenge's while it inherits.
+      assessmentAiCeiling: this.nodeAiInherited()
+        ? base.assessmentAiCeiling
+        : (this.nodeAiCeiling() ?? base.assessmentAiCeiling),
     };
   });
   readonly effectiveNodeRetries = computed(() =>
@@ -1017,28 +1013,33 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       { value: 'off', label: this.i18n.t('challengeNodeCreate.items.off') },
     ];
   });
-  // ---- How the AI helps on the node: the tutor, or an agent with its level.
-  readonly aiModeChoice = signal<string | undefined>(undefined);
-  readonly agentLevelChoice = signal<string | undefined>(undefined);
-  /** The teacher moved the AI switch of the node: from then on the mode is theirs to choose. */
-  private readonly nodeAiTouched = signal(false);
+  // ---- How the AI helps on the node: the exam level of the rules card is the only choice.
+  /** Whether the node takes the AI level of its challenge (the pill's «inherit» option). */
+  readonly nodeAiInherited = signal(true);
+  /** The level the node sets itself; only read while it does not inherit. */
+  readonly nodeAiCeiling = signal<SelectableAiCeiling | null>(null);
+  /** A student already started an attempt on this node: its AI options can no longer change. */
+  readonly nodeAiLocked = computed(() => !!this.nodeId() && this.node()?.aiLocked === true);
 
-  /**
-   * Whether the node being saved uses the AI: what an edited node sets or inherits from its
-   * challenge, and on a new node exactly what the page is going to send.
-   */
-  readonly nodeUsesAi = computed(() => {
-    if (this.nodeId()) return this.nodeRuleSettings().llmAllowed;
-    if (this.usesAiToSend().usesAi) return true;
-    return this.resumeNodeDraft() === '1' && this.nodeAi() === 'on';
+  /** The level the challenge itself allows, as its own pill shows it. */
+  private readonly challengeLevel = computed<SelectableAiCeiling>(() => {
+    const chosen = this.form.settings().assessmentAiCeiling;
+    return isSelectableCeiling(chosen) ? chosen : this.defaultCeiling;
   });
+  private readonly defaultCeiling: SelectableAiCeiling = isSelectableCeiling(
+    DEFAULT_ASSESSMENT_AI_CEILING,
+  )
+    ? DEFAULT_ASSESSMENT_AI_CEILING
+    : 'SOCRATIC_TUTOR';
 
-  /** Whether «Reglas» asks how the AI helps: the node uses it and the course allows it. */
-  readonly asksAiMode = computed(() => !this.aiHidden() && this.nodeUsesAi());
+  /** The level the node is held to, for the pill's warning; null while the challenge has no tutor. */
+  readonly challengeCeilingLimit = computed<SelectableAiCeiling | null>(() =>
+    this.form.settings().llmAllowed ? this.challengeLevel() : null,
+  );
 
   /**
    * Whether the node being saved is a theoretical one. An edited node has its own type; a new one
-   * is the type the teacher picked. A theoretical node has no tutor, so the TUTOR mode never goes.
+   * is the type the teacher picked. A theoretical node has no tutor, so no AI mode is ever sent.
    */
   private nodeIsTheoretical(): boolean {
     const node = this.node();
@@ -1047,64 +1048,41 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       : this.form.type() === 'THEORETICAL';
   }
 
-  /** Whether the mode of the node can be sent: a theoretical node never sends the tutor. */
-  private modeIsSendable(): boolean {
-    return !(this.aiMode() === 'TUTOR' && this.nodeIsTheoretical());
-  }
+  /**
+   * The level the node's AI works at, or `null` when there is none to send: the course hides the
+   * AI, the node is theoretical, the node has no tutor, or it inherits the decision. A new node
+   * that uses the AI takes the level of the challenge written next to it.
+   */
+  readonly nodeAiLevel = computed<SelectableAiCeiling | null>(() => {
+    if (this.aiHidden() || this.nodeIsTheoretical()) return null;
+    if (this.nodeId()) {
+      if (!this.nodeRuleSettings().llmAllowed || this.nodeAiInherited()) return null;
+      return this.nodeAiCeiling() ?? this.challengeLevel();
+    }
+    return this.usesAiToSend().usesAi ? this.challengeLevel() : null;
+  });
 
   /**
-   * The way the AI helps that the teacher picked, or `null` while there is none. An edited node
-   * that inherits the AI from its challenge is the tutor, which is what a node without a mode of
-   * its own has always been; once the teacher moves the AI switch nothing is assumed any more.
+   * The `ai_mode` and `agent_level` of a node that uses the AI. The backend asks for a mode with
+   * `uses_ai: true`, so a node that sets the flag but inherits the level takes the challenge's.
+   * Nothing for a theoretical node or a course without AI: the node keeps the mode it has.
    */
-  readonly aiMode = computed<AiMode | null>(() => {
-    const value = this.aiModeChoice();
-    if (isAiMode(value)) return value;
-    return this.nodeId() && this.nodeAi() === 'inherit' && !this.nodeAiTouched() ? 'TUTOR' : null;
-  });
-
-  /** The level of the agent that the teacher picked, or `null` while there is none. */
-  readonly agentLevel = computed<AgentLevel | null>(() => {
-    const value = this.agentLevelChoice();
-    return this.aiMode() === 'AGENT' && isAgentLevel(value) ? value : null;
-  });
-
-  /** Whether the AI choice is half done: a node that uses the AI needs a mode (and a level). */
-  readonly aiChoiceIncomplete = computed(
-    () =>
-      this.asksAiMode() &&
-      (this.aiMode() === null || (this.aiMode() === 'AGENT' && this.agentLevel() === null)),
-  );
-
-  /** Cards of the «How does the AI help?» choice. */
-  readonly aiModeOptions = computed<GenericOptionCard[]>(() => {
-    this.i18n.lang();
-    return AI_MODES.map(mode => ({
-      value: mode,
-      title: this.i18n.t(`entityEditor.ai.mode.${mode}.label`),
-      description: this.i18n.t(`entityEditor.ai.mode.${mode}.description`),
-    }));
-  });
-
-  /** Cards of the agent level choice. */
-  readonly agentLevelOptions = computed<GenericOptionCard[]>(() => {
-    this.i18n.lang();
-    return AGENT_LEVELS.map(level => ({
-      value: level,
-      title: this.i18n.t(`entityEditor.ai.level.${level}.label`),
-      description: this.i18n.t(`entityEditor.ai.level.${level}.description`),
-    }));
-  });
-
-  /** Picks how the AI helps; leaving the agent drops its level. */
-  pickAiMode(value: string | undefined): void {
-    this.aiModeChoice.set(value);
-    if (value !== 'AGENT') this.agentLevelChoice.set(undefined);
+  private aiFieldsFor(usesAi: boolean | null): { aiMode?: AiMode; agentLevel?: AgentLevel | null } {
+    if (usesAi !== true || this.aiHidden() || this.nodeIsTheoretical()) return {};
+    return nodeAiForCeiling(this.nodeAiLevel() ?? this.challengeLevel());
   }
 
-  /** Picks how far the agent goes. */
-  pickAgentLevel(value: string | undefined): void {
-    this.agentLevelChoice.set(value);
+  /** The pill left «inherit»; the level is seeded with the challenge's until the card writes it. */
+  setNodeAiInherited(inherited: boolean): void {
+    this.nodeAiInherited.set(inherited);
+    if (!inherited && this.nodeAiCeiling() === null) this.nodeAiCeiling.set(this.challengeLevel());
+  }
+
+  /** Reads the level a saved node or node draft carries; anything unreadable is «inherit». */
+  private loadNodeAiLevel(usesAi: boolean | null | undefined, mode: unknown, level: unknown): void {
+    const own = usesAi === true ? ceilingForNodeAi(mode, level) : null;
+    this.nodeAiCeiling.set(own);
+    this.nodeAiInherited.set(own === null);
   }
 
   readonly countError = computed(() =>
@@ -1988,11 +1966,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         );
         this.nodeAiRolesReset.set(false);
         // A node that uses the AI and has no mode was saved before the modes existed: the tutor.
-        const savedMode = node.usesAi === true ? (node.aiMode ?? 'TUTOR') : undefined;
-        this.aiModeChoice.set(savedMode);
-        this.agentLevelChoice.set(
-          savedMode === 'AGENT' ? (node.agentLevel ?? undefined) : undefined,
-        );
+        this.loadNodeAiLevel(node.usesAi, node.aiMode ?? 'TUTOR', node.agentLevel);
         this.nodeEffects.set([...(node.allowedItemEffects ?? ITEM_EFFECTS)]);
         this.nodeEffectsTouched.set(false);
         this.nodeEffectsReset.set(false);
@@ -2070,10 +2044,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
             ? this.rolesOf(form.aiRoles, form.nodeType === 'theoretical-challenge')
             : undefined,
         );
-        this.aiModeChoice.set(form.aiMode ?? undefined);
-        this.agentLevelChoice.set(
-          form.aiMode === 'AGENT' ? (form.agentLevel ?? undefined) : undefined,
-        );
+        this.loadNodeAiLevel(form.usesAi, form.aiMode, form.agentLevel);
         this.nodeEffects.set([...(form.allowedItemEffects ?? ITEM_EFFECTS)]);
         this.nodeEffectsTouched.set(form.allowedItemEffects != null);
         this.nodeDifficulty.set(form.difficulty ?? '');
@@ -2358,8 +2329,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       prerequisiteIds: this.prerequisiteIds(),
       prerequisiteMode: this.prerequisiteMode(),
       examMode: this.examMode(),
-      aiMode: this.aiModeChoice(),
-      agentLevel: this.agentLevelChoice(),
       lastItemEffects: this.lastItemEffects,
       reached: this.reached(),
       progress: this.progress(),
@@ -2414,8 +2383,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.prerequisiteIds.set(draft.prerequisiteIds);
     this.prerequisiteMode.set(draft.prerequisiteMode);
     this.examMode.set(draft.examMode ?? false);
-    this.aiModeChoice.set(draft.aiMode);
-    this.agentLevelChoice.set(draft.agentLevel);
     this.lastItemEffects = draft.lastItemEffects;
     this.reached.set(Math.max(draft.reached, STEPS.indexOf('content')));
     this.progress.set(draft.progress);
@@ -2469,10 +2436,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.nodeTimeLimit.set(
       settings.timeLimitMinutes === inheritedTime ? '' : String(settings.timeLimitMinutes ?? ''),
     );
-    if (settings.llmAllowed !== this.nodeRuleSettings().llmAllowed) this.nodeAiTouched.set(true);
     this.nodeAi.set(
       settings.llmAllowed === inherited.llmAllowed ? 'inherit' : settings.llmAllowed ? 'on' : 'off',
     );
+    // The card writes the level it was given back: it is the node's own unless it inherits.
+    if (!this.nodeAiInherited() && isSelectableCeiling(settings.assessmentAiCeiling)) {
+      this.nodeAiCeiling.set(settings.assessmentAiCeiling);
+    }
   }
 
   setNodeRetries(value: string): void {
@@ -2506,9 +2476,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.nodeRetries.set('');
     this.nodeTimeLimit.set('');
     this.nodeAi.set('inherit');
-    this.nodeAiTouched.set(false);
-    this.aiModeChoice.set(undefined);
-    this.agentLevelChoice.set(undefined);
+    this.nodeAiInherited.set(true);
+    this.nodeAiCeiling.set(null);
     this.nodeAiRoles.set(undefined);
     this.nodeAiRolesReset.set(true);
     this.nodeEffectsTouched.set(false);
@@ -2816,9 +2785,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       usesAi,
       // How the AI helps travels with the flag; only a node that uses it carries a mode. Left out
       // when nothing was asked (the course hides the AI), so the node keeps the mode it has.
-      ...(usesAi === true && this.asksAiMode() && this.modeIsSendable()
-        ? { aiMode: this.aiMode(), agentLevel: this.agentLevel() }
-        : {}),
+      ...this.aiFieldsFor(usesAi),
       aiRoles: this.nodeAiRolesReset() ? null : this.nodeAiRoles(),
       allowedItemEffects: this.nodeEffectsReset()
         ? null
@@ -2854,21 +2821,17 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   /**
-   * The `uses_ai` of the edited node. A node that inherits the AI stays inheriting, which is the
-   * tutor; an agent only exists on a node that sets the AI itself, so picking it makes the node own
-   * the flag.
+   * The `uses_ai` of the edited node. A node that inherits the AI stays inheriting; a level of its
+   * own only exists on a node that sets the AI itself, so picking one makes the node own the flag.
    */
   private editedUsesAi(): boolean | null {
     if (this.nodeAi() !== 'inherit') return this.nodeAi() === 'on';
-    return this.asksAiMode() && this.aiMode() === 'AGENT' ? true : null;
+    return this.nodeAiLevel() !== null ? true : null;
   }
 
-  /** The mode of a new node: only what the teacher picked for a node that is sent using the AI. */
-  private aiModeToSend(): { aiMode?: AiMode; agentLevel?: AgentLevel } {
-    const aiMode = this.aiMode();
-    const agentLevel = this.agentLevel();
-    if (!this.asksAiMode() || !aiMode || !this.modeIsSendable()) return {};
-    return { aiMode, ...(agentLevel ? { agentLevel } : {}) };
+  /** The mode of a new node: the level of its challenge, for a node that is sent using the AI. */
+  private aiModeToSend(): { aiMode?: AiMode; agentLevel?: AgentLevel | null } {
+    return this.aiFieldsFor(this.usesAiToSend().usesAi ?? null);
   }
 
   confirmTurnOff(): void {
@@ -3533,7 +3496,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   private stepValid(step: ChallengeNodeStep): boolean {
     if (step === 'challenge') return this.challengeStepValid();
-    if (step === 'rules') return this.rulesStepValid() && !this.aiChoiceIncomplete();
+    if (step === 'rules') return this.rulesStepValid();
     if (step === 'course') return this.courseStepValid();
     if (step === 'content') return this.contentStepValid();
     return true;
