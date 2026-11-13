@@ -449,6 +449,76 @@ describe('bugFixPreviewProblem for a TypeScript draft', () => {
   });
 });
 
+describe('bugFixPreviewProblem for a JavaScript draft', () => {
+  const js = (
+    path: string,
+    content = 'export const a = 1;',
+  ): { path: string; content: string } => ({
+    path,
+    content,
+  });
+  const COMPLETE = [
+    js('src/index.js'),
+    js('visible/index.test.js'),
+    js('tests/hidden/index.spec.js'),
+    js('tests/grading.yml', 'profile: node22-vitest'),
+  ];
+  const KEY = 'practicalAuthoringV2.bugFixBaseline.previewLimits';
+
+  it('accepts the layout of the JavaScript template, whatever the case of the language code', () => {
+    expect(bugFixPreviewProblem(COMPLETE, 'JAVASCRIPT')).toBeNull();
+    expect(bugFixPreviewProblem(COMPLETE, 'javascript')).toBeNull();
+  });
+
+  it('does not judge a JavaScript draft by the Java rules, which it never satisfies', () => {
+    expect(bugFixPreviewProblem(COMPLETE)).toBe(`${KEY}.java`);
+    expect(bugFixPreviewProblem(COMPLETE, 'JAVASCRIPT')).toBeNull();
+  });
+
+  it('asks for a JavaScript source, not counting tests or the wrapper', () => {
+    expect(
+      bugFixPreviewProblem(
+        [
+          js('visible/index.test.js'),
+          js('src/index.spec.js'),
+          js('src/index.test.mjs'),
+          js('tests/reference/index.js'),
+          ...COMPLETE.slice(2),
+        ],
+        'JAVASCRIPT',
+      ),
+    ).toBe(`${KEY}.javascript`);
+  });
+
+  it('counts a module or CommonJS source, like the backend does', () => {
+    for (const path of ['src/index.mjs', 'src/index.cjs', 'src/lib/rules.js']) {
+      expect(bugFixPreviewProblem([js(path), ...COMPLETE.slice(1)], 'JAVASCRIPT')).toBeNull();
+    }
+  });
+
+  it('asks for a private test under tests/hidden and a non-blank grading file', () => {
+    expect(bugFixPreviewProblem([COMPLETE[0], COMPLETE[1], COMPLETE[3]], 'JAVASCRIPT')).toBe(
+      `${KEY}.privateTestsJavascript`,
+    );
+    expect(
+      bugFixPreviewProblem(
+        [COMPLETE[0], js('tests/other/index.spec.js'), COMPLETE[3]],
+        'JAVASCRIPT',
+      ),
+    ).toBe(`${KEY}.privateTestsJavascript`);
+    expect(bugFixPreviewProblem([COMPLETE[0], COMPLETE[2]], 'JAVASCRIPT')).toBe(`${KEY}.grading`);
+  });
+
+  it('reads backslash separators like the backend', () => {
+    expect(
+      bugFixPreviewProblem(
+        [js('src\\index.js'), js('tests\\hidden\\index.spec.js'), COMPLETE[3]],
+        'JAVASCRIPT',
+      ),
+    ).toBeNull();
+  });
+});
+
 describe('bugFixSnapshotKey', () => {
   const a = { path: 'src/A.java', content: 'class A {}' };
   const b = { path: 'tests/grading.yml', content: 'version: 1' };
@@ -686,6 +756,18 @@ describe('bugFixPreviewProblem for a C# draft', () => {
         'CSHARP',
       ),
     ).toBe(`${KEY}.csharp`);
+  });
+
+  it('reads the extension, not any name that merely ends in "cs"', () => {
+    expect(
+      bugFixPreviewProblem([cs('src/Exercise/notes.specs'), ...COMPLETE.slice(1)], 'CSHARP'),
+    ).toBe(`${KEY}.csharp`);
+    expect(
+      bugFixPreviewProblem(
+        [COMPLETE[0], COMPLETE[1], cs('tests/hidden/data.docs'), COMPLETE[3]],
+        'CSHARP',
+      ),
+    ).toBe(`${KEY}.privateTestsCsharp`);
   });
 
   it('asks for a private test under tests/hidden and a non-blank grading file', () => {

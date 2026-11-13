@@ -113,6 +113,10 @@ import {
   buildTypeScriptBugFixingSample,
 } from '../../data-access/sample-typescript-bug-fixing.fixture';
 import {
+  buildJavaScriptBugFixingSample,
+  JAVASCRIPT_BUG_FIXING_SAMPLE_MAIN_PATH,
+} from '../../data-access/sample-javascript-bug-fixing.fixture';
+import {
   TYPESCRIPT_REFACTORING_SAMPLE_MAIN_PATH,
   buildTypeScriptRefactoringSample,
 } from '../../data-access/sample-typescript-refactoring.fixture';
@@ -7011,7 +7015,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
           expect(sampleButton()).toBeNull();
           expect(reasonNote()).toBe(
-            'El desafío de ejemplo solo existe para Java y, en corrección de errores y refactorización, también para TypeScript y C#: este desafío usa otro lenguaje o tipo.',
+            'El desafío de ejemplo solo existe para Java y, en corrección de errores y refactorización, también para TypeScript y C#; en corrección de errores, también para JavaScript: este desafío usa otro lenguaje o tipo.',
           );
         } finally {
           challenge.language = 'JAVA';
@@ -8034,7 +8038,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       try {
         fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
         render([{ path: 'src/index.js', content: 'export const answer = 42;' }], {
-          type: 'BUG_FIXING',
+          type: 'REFACTORING',
         });
 
         await fixture.componentInstance.loadSample();
@@ -8043,6 +8047,131 @@ describe('TemplateAuthoringV2PageComponent', () => {
       } finally {
         challenge.language = 'JAVA';
       }
+    });
+
+    describe('JavaScript bug-fixing sample', () => {
+      const JAVASCRIPT_README = 'practicalAuthoringV2.loadSample.javascriptBugFixingReadme';
+      const TEMPLATE = [
+        { path: 'package.json', content: '{"name":"javascript-challenge"}' },
+        { path: 'package-lock.json', content: '{"lockfileVersion":3}' },
+        { path: 'vitest.config.js', content: 'export default {};' },
+        { path: 'index.html', content: '<main id="app"></main>' },
+        { path: 'src/index.js', content: 'export function greet(name) { return name; }' },
+        { path: 'visible/index.test.js', content: 'test("greets", () => {});' },
+        { path: 'tests/hidden/index.spec.js', content: 'test("keeps the name", () => {});' },
+      ];
+      const withJavaScript = async (run: () => void | Promise<void>): Promise<void> => {
+        challenge.language = 'JAVASCRIPT';
+        try {
+          await run();
+        } finally {
+          challenge.language = 'JAVA';
+        }
+      };
+
+      it('loads the sample, with its translated README, and keeps the build setup of the template', async () => {
+        await withJavaScript(async () => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render(TEMPLATE, { type: 'BUG_FIXING' });
+          const component = fixture.componentInstance;
+          const readme = TestBed.inject(I18nPort).t(JAVASCRIPT_README);
+
+          expect(component.sampleAvailable()).toBe(true);
+          expect(component.sampleUnavailableReasonKey()).toBeNull();
+          await component.loadSample();
+
+          const loaded = paths(component.draftFiles());
+          expect(readme).not.toBe(JAVASCRIPT_README);
+          for (const sample of buildJavaScriptBugFixingSample(readme)) {
+            expect(component.draftFiles()).toContainEqual(sample);
+          }
+          for (const kept of [
+            'package.json',
+            'package-lock.json',
+            'vitest.config.js',
+            'index.html',
+          ]) {
+            expect(loaded).toContain(kept);
+          }
+          expect(loaded).not.toContain('visible/index.test.js');
+          expect(loaded).not.toContain('tests/hidden/index.spec.js');
+          expect(component.selectedPath()).toBe(JAVASCRIPT_BUG_FIXING_SAMPLE_MAIN_PATH);
+          expect(api.clearRefactoringPreview).not.toHaveBeenCalled();
+          expect(api.syncTemplate).not.toHaveBeenCalled();
+        });
+      });
+
+      it('lets a JavaScript bug-fixing challenge preview its draft and run the baseline again', async () => {
+        await withJavaScript(() => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render([], { type: 'BUG_FIXING' });
+
+          expect(fixture.componentInstance.canPreviewBugFix()).toBe(true);
+        });
+      });
+
+      it('does not let another JavaScript type preview a bug-fixing baseline', async () => {
+        await withJavaScript(() => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render([], { type: 'REFACTORING' });
+
+          expect(fixture.componentInstance.canPreviewBugFix()).toBe(false);
+        });
+      });
+
+      it('is offered for bug fixing only, not for the other JavaScript types', async () => {
+        await withJavaScript(() => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render(TEMPLATE, { type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS' });
+          expect(fixture.componentInstance.sampleAvailable()).toBe(false);
+          fixture.destroy();
+
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render(TEMPLATE, { type: 'REFACTORING' });
+          expect(fixture.componentInstance.sampleAvailable()).toBe(false);
+        });
+      });
+
+      it('warns that the generic exercise of the JavaScript base template detects no bug, until the sample replaces it', async () => {
+        await withJavaScript(async () => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render(TEMPLATE, { type: 'BUG_FIXING' });
+          const component = fixture.componentInstance;
+
+          expect(component.untouchedTemplateMessage()).toBe(
+            TestBed.inject(I18nPort).t('practicalAuthoringV2.loadSample.untouchedBugFixing'),
+          );
+
+          await component.loadSample();
+          expect(component.untouchedTemplateMessage()).toBeNull();
+        });
+      });
+
+      it('stays silent for a JavaScript challenge of another type or once the exercise was replaced', async () => {
+        await withJavaScript(() => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render(TEMPLATE, { type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS' });
+          expect(fixture.componentInstance.untouchedTemplateMessage()).toBeNull();
+          fixture.destroy();
+
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render([{ path: 'src/index.js', content: 'export const pricing = 1;' }], {
+            type: 'BUG_FIXING',
+          });
+          expect(fixture.componentInstance.untouchedTemplateMessage()).toBeNull();
+        });
+      });
+
+      it('does not offer the sample over a composed project', async () => {
+        await withJavaScript(() => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render([{ path: 'components/api/src/index.js', content: 'export const a = 1;' }], {
+            type: 'BUG_FIXING',
+          });
+
+          expect(fixture.componentInstance.sampleAvailable()).toBe(false);
+        });
+      });
     });
 
     it('applies a double call once', async () => {

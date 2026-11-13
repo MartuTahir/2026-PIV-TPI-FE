@@ -260,13 +260,15 @@ type SampleKind =
   | 'springRefactoring'
   | 'typescriptBugFixing'
   | 'typescriptRefactoring'
-  | 'csharpBugFixing';
+  | 'csharpBugFixing'
+  | 'javascriptBugFixing';
 
 /** Languages whose bug-fixing drafts the backend can preview: the ones with a draft layout and a Sandbox profile. */
 const PREVIEWABLE_BUG_FIXING_LANGUAGES: ReadonlySet<string> = new Set([
   'JAVA',
   'TYPESCRIPT',
   'CSHARP',
+  'JAVASCRIPT',
 ]);
 
 /** Whether the sample is one of a bug-fixing challenge, whatever its language. */
@@ -275,7 +277,8 @@ function isBugFixingSample(kind: SampleKind): boolean {
     kind === 'bugFixing' ||
     kind === 'springBugFixing' ||
     kind === 'typescriptBugFixing' ||
-    kind === 'csharpBugFixing'
+    kind === 'csharpBugFixing' ||
+    kind === 'javascriptBugFixing'
   );
 }
 
@@ -2481,11 +2484,18 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     const stack = declaredStackComponent(this.draftFiles());
     return stack && hasSpringBootSample(stack.stackId) ? stack.root : null;
   });
-  /** Java has every sample; TypeScript and C# have the bug-fixing and refactoring ones. */
+  /**
+   * Java has every sample; TypeScript and C# have the bug-fixing and refactoring ones; JavaScript only the
+   * bug-fixing one.
+   */
   private readonly sampleLanguageSupported = computed(() => {
     const code = this.language().code;
     const typed = this.isBugFixing() || this.isRefactoring();
-    return code === 'JAVA' || ((code === 'TYPESCRIPT' || code === 'CSHARP') && typed);
+    return (
+      code === 'JAVA' ||
+      ((code === 'TYPESCRIPT' || code === 'CSHARP') && typed) ||
+      (code === 'JAVASCRIPT' && this.isBugFixing())
+    );
   });
   /**
    * The plain sample is a project at the repository root: it is not offered over a composed project
@@ -2536,6 +2546,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       return this.isRefactoring() ? 'typescriptRefactoring' : 'typescriptBugFixing';
     }
     if (this.language().code === 'CSHARP' && this.isBugFixing()) return 'csharpBugFixing';
+    if (this.language().code === 'JAVASCRIPT') return 'javascriptBugFixing';
     if (this.isBugFixing()) return 'bugFixing';
     return this.isRefactoring() ? 'refactoring' : 'library';
   });
@@ -2551,7 +2562,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (this.sampleTemplatePending()) return null;
     const holdsGenericExercise =
       root === null
-        ? this.holdsTypeScriptBaseExercise() || this.holdsCsharpBaseExercise()
+        ? this.holdsTypeScriptBaseExercise() ||
+          this.holdsCsharpBaseExercise() ||
+          this.holdsJavaScriptBaseExercise()
         : this.draftFiles().some(file =>
             file.path.startsWith(springBootStarterExercisePrefix(root)),
           );
@@ -2587,6 +2600,19 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         file.path === 'src/Exercise/Solution.cs' &&
         file.content.includes('class Solution') &&
         file.content.includes('Add('),
+    );
+  }
+  /**
+   * Whether a JavaScript bug-fixing challenge still holds the generic exercise of the JavaScript base template (the
+   * `greet` starter in `src/index.js`). Its private test passes on its own code, so no test detects a defect and the
+   * original code would not fail anything: it is not a valid bug-fixing starter. Another language or type never speaks.
+   */
+  private holdsJavaScriptBaseExercise(): boolean {
+    if (this.language().code !== 'JAVASCRIPT' || !this.isBugFixing()) {
+      return false;
+    }
+    return this.draftFiles().some(
+      file => file.path === 'src/index.js' && file.content.includes('greet'),
     );
   }
   /** Tooltip of the action: it says what the typed sample is, and never calls it validated. */
@@ -5071,6 +5097,15 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       return {
         files: sample.buildTypeScriptBugFixingSample(readme).map(file => ({ ...file })),
         mainPath: sample.TYPESCRIPT_BUG_FIXING_SAMPLE_MAIN_PATH,
+      };
+    }
+    if (kind === 'javascriptBugFixing') {
+      // The exercise is replaced inside the draft, so the descriptor, lock file and configuration of the template stay.
+      const sample = await import('../../data-access/sample-javascript-bug-fixing.fixture');
+      const readme = this.i18n.t('practicalAuthoringV2.loadSample.javascriptBugFixingReadme');
+      return {
+        files: sample.replaceJavaScriptBugFixingExercise(draft, readme).map(file => ({ ...file })),
+        mainPath: sample.JAVASCRIPT_BUG_FIXING_SAMPLE_MAIN_PATH,
       };
     }
     if (kind === 'typescriptRefactoring') {
