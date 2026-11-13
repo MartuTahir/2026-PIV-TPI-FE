@@ -1,6 +1,7 @@
 /**
- * The prompt of the AI criteria in the grading plan: one document, the platform rules editable and
- * the rest locked, and an explicit approval that is only open for a saved prompt.
+ * The prompt of the AI criteria in the grading plan: one document for the whole plan, opened in a
+ * drawer from the summary (or from any AI row), the platform rules editable and the rest locked,
+ * and an explicit approval confirmed inline inside the drawer.
  *
  * Browser flow with a simulated backend (auth mock plus `page.route`); it needs the dev server with
  * the grading plan on (`npm run dev:grading-plan`-style configuration).
@@ -39,6 +40,55 @@ const SYSTEM_ITEM = {
   priority: 100,
   minimum: null,
   configuration: { label: 'CORRECTNESS', description: '', params: {} },
+};
+
+/**
+ * The technology catalog of the backend for Java: without it the language of the challenge is
+ * unknown and the rubric tab stays locked.
+ */
+const TECHNOLOGY_CATALOG = {
+  catalog_version: 1,
+  technologies: [
+    {
+      id: 'java',
+      version: '1',
+      technology: 'java',
+      framework: null,
+      runtime: 'jvm',
+      supported_roles: ['PROFESSOR', 'STUDENT'],
+      execution_roles: ['BACKEND'],
+      capabilities: ['ALGORITHMS_WITH_AUTOMATIC_TESTS'],
+      available: true,
+      availability_reason: null,
+      language: 'JAVA',
+      display_name: 'Java',
+      extensions: ['java'],
+      default_file: 'Main.java',
+      available_frontend_kinds: ['none'],
+      evaluation: {
+        applicable_dimensions: ['correctness', 'complexity', 'style'],
+        available_style_checks: [
+          'NAMING',
+          'LONG_METHOD',
+          'DUPLICATE_LITERAL',
+          'UNUSED_CODE',
+          'EMPTY_OR_BROAD_CATCH',
+          'SYSTEM_OUT_OUTSIDE_MAIN',
+          'LARGE_CLASS',
+        ],
+        default_style_checks: ['NAMING', 'LONG_METHOD', 'DUPLICATE_LITERAL'],
+      },
+      challenge_types: [
+        {
+          challenge_type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+          frontend_kind: 'none',
+          persistence_kind: 'none',
+          available: true,
+          availability_reason: null,
+        },
+      ],
+    },
+  ],
 };
 
 interface FakeState {
@@ -113,6 +163,9 @@ async function installBackend(page: Page, state: FakeState, seen: string[]): Pro
     ) {
       return route.fulfill(json(pathname.endsWith('unread-count') ? { count: 0 } : []));
     }
+    if (pathname === '/api/practical-challenge/technology-catalog') {
+      return route.fulfill(json(TECHNOLOGY_CATALOG));
+    }
     if (pathname === PRACTICAL) {
       return route.fulfill(
         json({
@@ -165,6 +218,11 @@ async function installBackend(page: Page, state: FakeState, seen: string[]): Pro
         ]),
       );
     }
+    if (pathname === `${PRACTICAL}/grading-plan/versions/${PLAN_ID}/prompts/approval`) {
+      state.approvals.push(request.postDataJSON() ?? {});
+      state.approved = true;
+      return route.fulfill(json(planState(state)));
+    }
     if (pathname === `${PRACTICAL}/grading-plan/versions/${PLAN_ID}/items/hola/prompt/approval`) {
       state.approvals.push(request.postDataJSON());
       state.approved = true;
@@ -193,9 +251,26 @@ async function openPlan(page: Page): Promise<FakeState> {
   await installBackend(page, state, []);
   await page.goto(editUrl, { waitUntil: 'domcontentloaded' });
   await page.getByRole('tab', { name: /Rúbrica/i }).click({ timeout: 60_000 });
-  await expect(page.locator('app-grading-plan-prompt')).toBeVisible({ timeout: 60_000 });
+  await openPrompt(page);
   return state;
 }
+
+/** The prompt lives in a drawer: the summary opens it (so does every AI row). */
+async function openPrompt(page: Page): Promise<void> {
+  await page
+    .locator('app-grading-plan-summary')
+    .getByRole('button', { name: 'Revisar prompt' })
+    .click({ timeout: 60_000 });
+  await expect(page.locator('app-grading-plan-prompt')).toBeVisible({ timeout: 60_000 });
+}
+
+/** Closes the prompt drawer, so the page header can be used. */
+async function closePrompt(page: Page): Promise<void> {
+  await page.keyboard.press('Escape');
+  await expect(page.locator('app-grading-plan-prompt')).toBeHidden();
+}
+
+const shot = (name: string): string => test.info().outputPath(name);
 
 const panel = (page: Page) => page.locator('app-grading-plan-prompt');
 const approve = (page: Page) => page.getByTestId('prompt-approve').locator('button');
@@ -203,6 +278,8 @@ const edit = (page: Page) => page.getByTestId('prompt-edit').locator('button');
 
 test.describe('the prompt of the AI criteria', () => {
   test.setTimeout(180_000);
+  // The copy checked below is the Spanish one (tab "Rúbrica", "Falta aprobar"...).
+  test.use({ locale: 'es-AR' });
 
   test('shows one document with the system part locked, and a saved prompt can be approved', async ({
     page,
@@ -211,14 +288,16 @@ test.describe('the prompt of the AI criteria', () => {
 
     await expect(panel(page).locator('.frame')).toHaveCount(1);
     await expect(panel(page)).toContainText('Falta aprobar');
-    await expect(panel(page).locator('.locked')).toContainText('no se puede editar');
-    await expect(panel(page).locator('.locked')).toContainText('1. **hola**');
+    // The criteria the AI reads are completed by the system: a locked block, never a field.
+    await expect(panel(page).locator('.locked')).toContainText('Criterios que lee la IA');
+    await expect(panel(page).locator('.locked')).toContainText('hola');
+    await expect(panel(page).locator('.locked textarea')).toHaveCount(0);
     await expect(panel(page).locator('.frame textarea')).toHaveCount(0);
     await expect(approve(page)).toBeEnabled();
     await expect(page.getByTestId('prompt-approve-hint')).toHaveCount(0);
 
     await panel(page).scrollIntoViewIfNeeded();
-    await panel(page).screenshot({ path: 'D:/Temp/claude/prompt-saved.png' });
+    await panel(page).screenshot({ path: shot('prompt-saved.png') });
   });
 
   test('editing the rules makes a draft that can be approved at once', async ({ page }) => {
@@ -238,7 +317,9 @@ test.describe('the prompt of the AI criteria', () => {
     await expect(panel(page)).toContainText('Borrador');
     await expect(approve(page)).toBeEnabled();
     await expect(page.getByTestId('prompt-approve-hint')).toHaveCount(0);
-    await expect(panel(page).locator('.locked')).toHaveCount(0);
+    // The draft still shows the criteria the AI will read, locked, under the rules being written.
+    await expect(panel(page).locator('.locked')).toContainText('Criterios que lee la IA');
+    await expect(panel(page).locator('.locked textarea')).toHaveCount(0);
     await expect(panel(page)).toContainText('Reglas propias');
     await expect.poll(() => state.previews.length, { timeout: 15_000 }).toBeGreaterThan(0);
     const last = state.previews.at(-1) as { document: { prompt_instructions: string } };
@@ -247,7 +328,7 @@ test.describe('the prompt of the AI criteria', () => {
     );
 
     await panel(page).scrollIntoViewIfNeeded();
-    await panel(page).screenshot({ path: 'D:/Temp/claude/prompt-draft-editing.png' });
+    await panel(page).screenshot({ path: shot('prompt-draft-editing.png') });
   });
 
   test('save, then approve for good after confirming', async ({ page }) => {
@@ -256,8 +337,10 @@ test.describe('the prompt of the AI criteria', () => {
     await panel(page)
       .locator('.frame textarea')
       .fill('Grade only the supplied criteria and be strict.');
-    await expect(approve(page)).toBeDisabled();
+    // A draft can be approved at once (one request saves and approves); here it is saved first.
+    await expect(approve(page)).toBeEnabled();
 
+    await closePrompt(page);
     await page.getByRole('button', { name: 'Guardar cambios' }).first().click();
     await expect.poll(() => state.saves.length, { timeout: 15_000 }).toBe(1);
     const saved = state.saves[0] as { document: { prompt_instructions: string } };
@@ -265,33 +348,37 @@ test.describe('the prompt of the AI criteria', () => {
       'Grade only the supplied criteria and be strict.',
     );
 
-    // Saved: the same panel now offers the approval, and nothing was approved by the save itself.
+    // Saved: the prompt now offers the approval, and nothing was approved by the save itself.
+    await openPrompt(page);
     await expect(panel(page)).toContainText('Falta aprobar');
     await expect(approve(page)).toBeEnabled();
     expect(state.approvals).toHaveLength(0);
 
     await approve(page).click();
-    const confirm = page.getByRole('alertdialog');
+    // The confirmation is inline, inside the drawer: no second overlay on top of it.
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    const confirm = page.getByTestId('prompt-approve-confirm');
     await expect(confirm).toContainText('definitivamente');
     expect(state.approvals).toHaveLength(0);
-    await confirm.screenshot({ path: 'D:/Temp/claude/prompt-confirm.png' });
+    await confirm.screenshot({ path: shot('prompt-confirm.png') });
 
-    await confirm.getByRole('button', { name: 'Aprobar' }).click();
+    await page.getByTestId('prompt-approve-yes').locator('button').click();
     await expect.poll(() => state.approvals.length, { timeout: 15_000 }).toBe(1);
     await expect(panel(page)).toContainText('Aprobado');
     await expect(page.getByTestId('prompt-approve')).toHaveCount(0);
 
     await panel(page).scrollIntoViewIfNeeded();
-    await panel(page).screenshot({ path: 'D:/Temp/claude/prompt-approved.png' });
+    await panel(page).screenshot({ path: shot('prompt-approved.png') });
   });
 
   test('backing out of the confirmation approves nothing', async ({ page }) => {
     const state = await openPlan(page);
 
     await approve(page).click();
-    await page.getByRole('alertdialog').getByRole('button', { name: 'Seguir revisando' }).click();
+    await page.getByTestId('prompt-approve-cancel').locator('button').click();
 
     expect(state.approvals).toHaveLength(0);
+    await expect(page.getByTestId('prompt-approve-confirm')).toHaveCount(0);
     await expect(approve(page)).toBeEnabled();
   });
 });

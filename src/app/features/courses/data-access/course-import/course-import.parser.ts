@@ -350,6 +350,7 @@ const COHORT_KEYS = keysOf(
   'visibility',
   'gitOrganization',
   'aiEnabled',
+  'biomes',
   'professors',
 );
 const UNIT_KEYS = keysOf('ref', 'name', 'description', 'isVisible', 'sections', 'challenges');
@@ -375,6 +376,7 @@ const CHALLENGE_BASE_KEYS = keysOf(
   'difficulty',
   'retries',
   'approvalThreshold',
+  'livesPolicy',
 );
 const THEORETICAL_KEYS = keysOf('questions');
 const PRACTICAL_KEYS = keysOf(
@@ -517,6 +519,10 @@ function cohortOf(value: unknown, path: string, state: NormalizeState): unknown 
   withDefault(cohort, 'aiEnabled', false);
   withDefault(cohort, 'tags', []);
   withDefault(cohort, 'professors', []);
+  // No default for the biomes: absent means every biome is available.
+  mapField(cohort, 'biomes', path, state, item =>
+    typeof item === 'string' ? canonicalEnumValue('biome', item) : item,
+  );
   return cohort;
 }
 
@@ -587,6 +593,7 @@ function challengeOf(value: unknown, path: string, state: NormalizeState): unkno
   const challenge = pick(value, path, allowed, state);
   enumField(challenge, 'type', 'challengeType');
   enumField(challenge, 'difficulty', 'difficulty');
+  enumField(challenge, 'livesPolicy', 'livesPolicy');
   enumField(challenge, 'practicalType', 'practicalType');
   enumField(challenge, 'language', 'language');
   enumField(challenge, 'frontend', 'frontend');

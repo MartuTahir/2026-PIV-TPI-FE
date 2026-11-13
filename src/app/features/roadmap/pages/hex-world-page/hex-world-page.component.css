@@ -132,7 +132,7 @@
   top: var(--hex-panel-top);
   right: 0.5rem;
   width: 18rem;
-  max-height: calc(100% - var(--hex-panel-top) - 0.5rem);
+  max-height: calc(100% - var(--hex-panel-top) - var(--assistant-chat-reserve));
   padding: var(--space-4);
   overflow: hidden auto;
   overflow-wrap: anywhere;

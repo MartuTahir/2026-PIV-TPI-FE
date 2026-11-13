@@ -4,11 +4,18 @@ import { placeholderAvatar } from '../placeholder-avatar';
 import {
   CelebrationLook,
   RankingAnonRow,
+  RankingCutoff,
+  RankingOrder,
   RankingRow,
   RankingView,
   TiebreakCriterion,
 } from '../ranking.models';
-import { BackendRankingRow, BackendRankingView, BackendTiebreak } from './backend-ranking.dto';
+import {
+  BackendRankingCutoff,
+  BackendRankingRow,
+  BackendRankingView,
+  BackendTiebreak,
+} from './backend-ranking.dto';
 
 /** Name and file number of a student, as Courses lists the cohort (staff view only). */
 export interface StudentIdentity {
@@ -111,6 +118,16 @@ function toAnonymous(row: BackendRankingRow): RankingAnonRow {
   return { ...statsOf(row, placeholderAvatar(pseudonym)), pseudonym };
 }
 
+function toCutoff(cutoff: BackendRankingCutoff, order: RankingOrder): RankingCutoff {
+  const score = cutoff.stats?.avgScore;
+  return {
+    position: cutoff.position,
+    zone: cutoff.zone,
+    xpTotal: order === 'XP' ? (cutoff.xpTotal ?? null) : null,
+    avgScore: order === 'SCORE' && score != null ? Math.round(score * 10) / 10 : null,
+  };
+}
+
 /**
  * Row of the student view. Only the caller's own row may be identified (RF-RNK-03): a row of
  * somebody else stays anonymous even if the backend sent its `studentId` or `profile`, so no
@@ -147,6 +164,7 @@ export function toRankingView(
   }
   // In the student view the only identified row is the caller's own one: `toRow` enforces it.
   const own: SelfProfile = { ...self, id: view.me?.studentId ?? self.id };
+  const order = view.rankingOrder ?? 'XP';
   const mapRow = (row: BackendRankingRow): RankingRow | RankingAnonRow =>
     view.visibility && row.studentId ? toIdentified(row, row.studentId, own) : toRow(row, own);
   return {
@@ -157,8 +175,8 @@ export function toRankingView(
     bottom3: view.bottom3.map(toAnonymous),
     cutoffs: view.cutoffs
       ? {
-          p90: view.cutoffs.p90 ? toAnonymous(view.cutoffs.p90) : null,
-          p10: toAnonymous(view.cutoffs.p10),
+          p90: view.cutoffs.p90 ? toCutoff(view.cutoffs.p90, order) : null,
+          p10: toCutoff(view.cutoffs.p10, order),
         }
       : null,
     list: view.list.map(mapRow),
@@ -166,7 +184,7 @@ export function toRankingView(
     dataStatus: view.dataStatus,
     generatedAt: view.generatedAt,
     availableGroups,
-    rankingOrder: view.rankingOrder ?? 'XP',
+    rankingOrder: order,
     roadmapId: view.roadmapId,
   };
 }

@@ -49,6 +49,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LanguageSwitcherComponent } from '../../../../core/layout/language-switcher/language-switcher.component';
 import { MeResponse } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { AssistantKeyFacade } from '../../data-access/assistant-key.facade';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -188,6 +189,7 @@ export class ProfilePageComponent {
   private readonly dyslexiaMode = inject(DyslexiaModeService);
   private readonly toast = inject(ToastService);
   readonly permissions = inject(PermissionsService);
+  protected readonly assistantKey = inject(AssistantKeyFacade);
 
   /** `undefined` while loading, `null` when `/me` could not be read (the page offers a retry). */
   protected readonly me = signal<MeResponse | null | undefined>(undefined);
@@ -390,6 +392,7 @@ export class ProfilePageComponent {
   });
 
   constructor() {
+    if (this.permissions.can('manageOwnAssistantKey')) this.assistantKey.ensureLoaded();
     const route = inject(ActivatedRoute);
     const query = route.snapshot.queryParamMap;
     const requestedTab = query.get('tab');

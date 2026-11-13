@@ -21,6 +21,8 @@ export class LlmRemoveProviderModalComponent {
   /** Who uses it ("TUTOR · principal"...); empty when it can be removed. */
   readonly usages = input<readonly string[]>([]);
   readonly busy = input(false);
+  /** Replaces the text under the title when the host removes something else; null keeps it. */
+  readonly body = input<string | null>(null);
 
   readonly closed = output<void>();
   readonly confirmed = output<void>();

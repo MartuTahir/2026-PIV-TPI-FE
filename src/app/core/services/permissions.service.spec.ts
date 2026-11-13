@@ -100,6 +100,7 @@ const EXPECTED: Record<Role, Capability[]> = {
   STUDENT: [
     'readCourseContent',
     'viewOwnInventory',
+    'manageOwnAssistantKey',
     'viewOwnWallet',
     'respondSurveys',
     'markContentRead',
@@ -120,6 +121,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'configureCohortParameters',
     'requestWhitelist',
     'managePersonalAiKeys',
+    'manageStudentKeyPolicy',
     'authorChallenges',
     'readTheoreticalBank',
     'manageChallengeGitAuthorizations',
@@ -179,6 +181,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'configureCohortParameters',
     'readUsers',
     'managePersonalAiKeys',
+    'manageStudentKeyPolicy',
     'previewChallenges',
     'readTheoreticalChallenges',
     'writeTheoreticalQuizzes',
@@ -208,6 +211,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readCohortPracticalSummary',
   ],
   ADMIN: [
+    'manageStudentKeyPolicy',
     'useHelpChat',
     'editRoadmap',
     'sendStudentNotices',
@@ -1098,6 +1102,38 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ).toBe(false);
     TestBed.resetTestingModule();
     expect(permissionsFor('GESTOR', 'ready', []).can('managePersonalAiKeys')).toBe(false);
+  });
+
+  it('offers the own assistant key to a student and not the personal teacher keys', () => {
+    const student = permissionsFor('STUDENT', 'ready', ['llm.assistant-key.manage']);
+    expect(student.can('manageOwnAssistantKey')).toBe(true);
+    expect(student.can('managePersonalAiKeys')).toBe(false);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['llm.assistant-key.manage']).can(
+        'manageOwnAssistantKey',
+      ),
+    ).toBe(false);
+    TestBed.resetTestingModule();
+    expect(permissionsFor('STUDENT', 'ready', []).can('manageOwnAssistantKey')).toBe(false);
+  });
+
+  it('offers the student key policy to the teacher roles that hold its code', () => {
+    for (const role of ['PROFESSOR', 'GESTOR', 'ADMIN'] as const) {
+      expect(
+        permissionsFor(role, 'ready', ['llm.student-key-policy.manage']).can(
+          'manageStudentKeyPolicy',
+        ),
+      ).toBe(true);
+      TestBed.resetTestingModule();
+    }
+    expect(permissionsFor('PROFESSOR', 'ready', []).can('manageStudentKeyPolicy')).toBe(false);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('STUDENT', 'ready', ['llm.student-key-policy.manage']).can(
+        'manageStudentKeyPolicy',
+      ),
+    ).toBe(false);
   });
 
   const ADMIN_BOUND: readonly [Capability, string][] = [

@@ -43,14 +43,8 @@
               <app-help-hint [topic]="previewHelp" />
             </div>
           </div>
-          @if (stored.error()) {
-            <p role="alert">{{ 'ranking.settings.loadFailed' | t }}</p>
-          } @else if (roster.error()) {
-            <p role="alert">{{ 'ranking.settings.studentsLoadFailed' | t }}</p>
-          } @else if (exampleLookup.error()) {
-            <p role="alert">{{ 'ranking.settings.studentsLoadFailed' | t }}</p>
-          } @else if (preview.error()) {
-            <p role="alert">{{ 'ranking.settings.previewFailed' | t }}</p>
+          @if (stored.error() || roster.error() || exampleLookup.error() || preview.error()) {
+            <p role="alert">{{ previewErrorMessage() }}</p>
           } @else if (
             stored.isLoading() ||
             roster.isLoading() ||
@@ -115,8 +109,8 @@
       </generic-card>
     </section>
     <div class="settings-actions">
-      @if (saveFailed()) {
-        <span role="alert">{{ 'ranking.settings.saveFailed' | t }}</span>
+      @if (saveErrorMessage(); as message) {
+        <span role="alert">{{ message }}</span>
       }
       <generic-button
         variant="primary"

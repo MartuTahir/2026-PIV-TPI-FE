@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  computed,
+  inject,
+  input,
+  output,
+} from '@angular/core';
 
 import { GenericBadge, GenericConfirmModal, GenericIcon, GenericItemIcon } from '@2026-p4-fe/ui';
 
@@ -20,9 +30,9 @@ interface EntryItemGroup {
 
 /**
  * Asks the student to confirm entering a challenge, before the attempt is created, naming the
- * equipped items it would reserve: once in, they are spent by the result. Declining creates
- * nothing; the way to enter without the items is to unequip them in the inventory, and the way
- * to enter with some is to equip them there, so the link to it is always shown.
+ * equipped items it would reserve: once in, they are spent by the result. «Ahora no» enters
+ * without them, so nothing is reserved; Esc and leaving for the inventory decline the entry, the
+ * second to unequip or equip items there, so the link to it is always shown.
  * When the inventory could not be read it says so, instead of telling the student they enter
  * without items while the Motor may still reserve some. Equipped items the challenge's rules leave
  * out are listed apart, marked as blocked by the challenge, so the student does not expect them.
@@ -48,7 +58,7 @@ interface EntryItemGroup {
       [confirmLabel]="(hasItems() ? 'attemptEntry.confirm' : 'attemptEntry.noItems.confirm') | t"
       [cancelLabel]="'attemptEntry.cancel' | t"
       (confirmed)="confirmed.emit()"
-      (cancelled)="cancelled.emit()"
+      (cancelled)="onModalCancelled()"
     >
       @if (hasItems()) {
         <div class="group">
@@ -194,8 +204,45 @@ export class ChallengeEntryConfirmComponent {
 
   /** The student enters with the items. */
   readonly confirmed = output<void>();
-  /** The student does not enter, with the button, Esc or by leaving for the inventory. */
+  /** The student enters without the items: the button «Ahora no». Nothing is reserved. */
+  readonly enteredWithoutItems = output<void>();
+  /** The student does not enter: Esc, or leaving for the inventory to change the items first. */
   readonly cancelled = output<void>();
+
+  private readonly document = inject(DOCUMENT);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** Whether the last click was on the modal's cancel button, the one labelled «Ahora no». */
+  private declineClicked = false;
+
+  constructor() {
+    // The kit's modal emits one `cancelled` for its button, Esc and any other way out, so the
+    // button is the only thing marked here: anything else, now or in a future version of the kit,
+    // is a plain cancellation. Capture phase, so it runs before the button's own handler.
+    const remember = (event: Event): void => {
+      this.declineClicked = event.type === 'click' && this.isDeclineButton(event.target);
+    };
+    this.document.addEventListener('keydown', remember, true);
+    this.document.addEventListener('click', remember, true);
+    inject(DestroyRef).onDestroy(() => {
+      this.document.removeEventListener('keydown', remember, true);
+      this.document.removeEventListener('click', remember, true);
+    });
+  }
+
+  /** The cancel button is the first one of the modal's footer; the confirm button is the second. */
+  private isDeclineButton(target: EventTarget | null): boolean {
+    if (!(target instanceof Element)) return false;
+    const button = target.closest('.tpi-modal-foot > generic-button');
+    return !!button && this.host.nativeElement.contains(button) && button.matches(':first-child');
+  }
+
+  /** «Ahora no» enters without the items; any other way out of the modal declines the entry. */
+  protected onModalCancelled(): void {
+    const declined = this.declineClicked;
+    this.declineClicked = false;
+    if (declined) this.enteredWithoutItems.emit();
+    else this.cancelled.emit();
+  }
 
   protected readonly hasItems = computed(() => (this.items()?.length ?? 0) > 0);
   protected readonly unknown = computed(() => this.items() === null);

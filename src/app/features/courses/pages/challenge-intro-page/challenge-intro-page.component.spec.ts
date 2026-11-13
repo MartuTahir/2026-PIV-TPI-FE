@@ -20,6 +20,7 @@ import {
 import type { EntryItem } from '../../../roadmap/data-access/challenge-attempt/challenge-entry-items.service';
 import { ChallengeEntryConfirmComponent } from '../../../roadmap/ui/challenge-entry-confirm/challenge-entry-confirm.component';
 import { LivesNoticeService } from '../../../roadmap/data-access/lives/lives-notice.service';
+import { ChallengeAudienceService } from '../../../challenges/theoretical-challenges/data-access/challenge-audience.service';
 import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
 import type {
   Activity,
@@ -116,6 +117,7 @@ describe('ChallengeIntroPageComponent', () => {
   /** The question «enter with these items?» the shared attempt service keeps. */
   const entryConfirmation = signal<EntryConfirmation | null>(null);
   const confirmEntry = vi.fn(() => entryConfirmation.set(null));
+  const enterWithoutItems = vi.fn(() => entryConfirmation.set(null));
   const cancelEntry = vi.fn((_command?: OpenAttemptCommand) => {
     entryConfirmation.set(null);
     checkingEntry.set(false);
@@ -123,6 +125,13 @@ describe('ChallengeIntroPageComponent', () => {
   /** Gate answer the page reads when it opens; a test pushes a refusal through the same stream. */
   let gateAnswer: BehaviorSubject<ChallengeEligibility | null>;
   const eligibilityOf = vi.fn(() => gateAnswer.asObservable());
+  /** The audience read of a theoretical challenge; undefined while it is not read or failed. */
+  const audienceEligibility = signal<{ eligible: boolean; reason: string | null } | undefined>(
+    undefined,
+  );
+  /** The challenge the Motor refused to start as outside its audience, if any. */
+  const refusedStart = signal<{ challengeId: string } | null>(null);
+  const clearNotAvailable = vi.fn(() => refusedStart.set(null));
   const gateRefusalText = vi.fn((reason: string | null) =>
     reason === 'no_lives' ? 'No te quedan vidas libres.' : 'No podés entrar a este desafío.',
   );
@@ -193,6 +202,7 @@ describe('ChallengeIntroPageComponent', () => {
     entryConfirmation.set(null);
     checkingEntry.set(false);
     confirmEntry.mockClear();
+    enterWithoutItems.mockClear();
     cancelEntry.mockClear();
     gateAnswer = new BehaviorSubject<ChallengeEligibility | null>(null);
     eligibilityOf.mockClear();
@@ -272,10 +282,17 @@ describe('ChallengeIntroPageComponent', () => {
             entryConfirmationItems: computed(() => entryConfirmation()?.items ?? []),
             entryConfirmationBlocked: computed(() => entryConfirmation()?.blocked ?? []),
             confirmEntry,
+            enterWithoutItems,
             cancelEntry,
             eligibilityOf,
             gateRefusalText,
+            notAvailableFor: refusedStart,
+            clearNotAvailable,
           },
+        },
+        {
+          provide: ChallengeAudienceService,
+          useValue: { getEligibility: () => ({ value: audienceEligibility }) },
         },
         { provide: LivesNoticeService, useValue: { markAttemptOpened } },
         { provide: RoadmapDataPort, useValue: { getRoadmap } },
@@ -475,7 +492,7 @@ describe('ChallengeIntroPageComponent', () => {
     it('lists the attempts, time, threshold and rewards', () => {
       expect(fact('attempts')).toBe('3');
       expect(fact('time')).toBe('45 min');
-      expect(fact('threshold')).toBe('Más de 60');
+      expect(fact('threshold')).toBe('Más de 60 puntos');
       expect(fact('xp')).toBe('+120 XP');
       expect(fact('coins')).toBe('+15 monedas');
     });
@@ -640,7 +657,7 @@ describe('ChallengeIntroPageComponent', () => {
 
     it('says when the threshold itself passes', () => {
       setIntro({ thresholdInclusive: true });
-      expect(fact('threshold')).toBe('60 o más');
+      expect(fact('threshold')).toBe('60 puntos o más');
     });
 
     it('leaves out the rules the challenge does not define', () => {
@@ -664,6 +681,58 @@ describe('ChallengeIntroPageComponent', () => {
       setIntro({ llmAllowed: true, itemsAllowed: false });
       expect(root().querySelector('[data-helper="llm"]')).not.toBeNull();
       expect(root().querySelector('[data-helper="items"]')).toBeNull();
+    });
+  });
+
+  describe('audience', () => {
+    const notice = (): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="not-enabled"]');
+    const startButton = (): HTMLButtonElement =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button.start')!;
+
+    it('says the challenge is not enabled and blocks the start when the student is out of the audience', () => {
+      setIntro({ type: 'THEORETICAL' });
+      audienceEligibility.set({ eligible: false, reason: 'NOT_IN_AUDIENCE' });
+      fixture.detectChanges();
+
+      expect(notice()).not.toBeNull();
+      expect(startButton().disabled).toBe(true);
+    });
+
+    it('lets the student start when the audience admits them', () => {
+      setIntro({ type: 'THEORETICAL' });
+      audienceEligibility.set({ eligible: true, reason: null });
+      fixture.detectChanges();
+
+      expect(notice()).toBeNull();
+    });
+
+    it('blocks nothing when the eligibility read failed', () => {
+      setIntro({ type: 'THEORETICAL' });
+      audienceEligibility.set(undefined);
+      fixture.detectChanges();
+
+      expect(notice()).toBeNull();
+    });
+
+    it('says the same when the Motor refuses the start as outside the audience', () => {
+      setIntro({ type: 'THEORETICAL' });
+      refusedStart.set({ challengeId: 'challenge-1' });
+      fixture.detectChanges();
+
+      expect(notice()).not.toBeNull();
+    });
+
+    it('forgets a refusal told in an earlier visit when the page opens', () => {
+      expect(clearNotAvailable).toHaveBeenCalled();
+    });
+
+    it('ignores a refused start of another challenge', () => {
+      setIntro({ type: 'THEORETICAL' });
+      refusedStart.set({ challengeId: 'challenge-other' });
+      fixture.detectChanges();
+
+      expect(notice()).toBeNull();
     });
   });
 
@@ -1173,14 +1242,25 @@ describe('ChallengeIntroPageComponent', () => {
       expect(cancelEntry).not.toHaveBeenCalled();
     });
 
-    it('drops its own question when the student declines, and reserves nothing', () => {
+    it('enters without the items when the student declines them, and reserves nothing', () => {
+      startButton().click();
+      askFor(sent(), [SHIELD]);
+
+      modal().enteredWithoutItems.emit();
+
+      expect(enterWithoutItems).toHaveBeenCalledTimes(1);
+      expect(confirmEntry).not.toHaveBeenCalled();
+      expect(cancelEntry).not.toHaveBeenCalled();
+    });
+
+    it('drops its own question when the student leaves for the inventory', () => {
       startButton().click();
       askFor(sent(), [SHIELD]);
 
       modal().cancelled.emit();
 
       expect(cancelEntry).toHaveBeenCalledWith(sent());
-      expect(confirmEntry).not.toHaveBeenCalled();
+      expect(enterWithoutItems).not.toHaveBeenCalled();
     });
 
     it('does not confirm a question that is no longer open', () => {

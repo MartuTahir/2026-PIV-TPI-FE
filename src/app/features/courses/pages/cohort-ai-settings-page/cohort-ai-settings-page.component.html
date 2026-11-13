@@ -20,6 +20,7 @@
         (changed)="myKeys?.reload()"
         (goToModels)="goToModels()"
       />
+      <app-student-key-policy-section />
     } @else {
       @if (courseScope.kind === 'course') {
         <!-- The admin changed the evaluator: both the teacher and the admin see it on the models tab. -->

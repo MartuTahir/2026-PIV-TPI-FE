@@ -223,6 +223,7 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
       grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
       grid-auto-rows: 1fr;
       gap: var(--space-4);
+      min-width: 0;
     }
 
     /* TODO(ui-kit#425): the grid host stretches the kit's inner card to the row height until the
@@ -232,6 +233,8 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
       --accent-primary-text: var(--accent-primary-fill);
 
       display: grid;
+      min-width: 0;
+      overflow-wrap: anywhere;
     }
 
     .courses-rows {
