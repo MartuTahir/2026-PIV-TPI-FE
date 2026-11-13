@@ -15871,6 +15871,7 @@
         "trustedDevices": "Trusted devices",
         "mascot": "Mascot",
         "viewMode": "Display mode",
+        "visualization": "Visualization",
         "descriptions": {
           "organization": "Customize your institution's visual identity and the allowed domains.",
           "organizationGit": "Connect your GitHub organization to sync repositories.",
@@ -15880,7 +15881,8 @@
           "region": "Set the platform's default language and time zone.",
           "formats": "Define how dates, times and numbers are shown in reports, audit and dashboards.",
           "reports": "Set the range of days shown by default in reports.",
-          "viewMode": "Configure the default view mode for lists and panels across the platform."
+          "viewMode": "Configure the default view mode for lists and panels across the platform.",
+          "visualization": "Define the default visualization for charts across the platform."
         }
       },
       "fields": {
@@ -15966,6 +15968,16 @@
           "other": "Other...",
           "customLabel": "Custom number of items",
           "customHint": "Enter an integer between 1 and {{ max }}."
+        },
+        "defaultChartType": {
+          "label": "Default chart type",
+          "hint": "Defines how charts are initially displayed across the platform.",
+          "options": {
+            "donut": "Donut",
+            "bar": "Bars",
+            "barHorizontal": "Horizontal",
+            "table": "Accessible table"
+          }
         }
       },
       "viewMode": {
@@ -16005,6 +16017,7 @@
         "viewMode": "Default view mode",
         "pageSize": "Default page size limit (in this browser)",
         "pageSizeValue": "{{ size }} per page",
+        "defaultChartType": "Default chart type",
         "date": "Date and time",
         "number": "Numbers",
         "period": "Default report period",
