@@ -6627,6 +6627,7 @@
     "loadFailedBody": "Recarregue a página para escolher de novo.",
     "unknownStudent": "Aluno (não está mais na turma)",
     "loadingStudent": "Carregando aluno…",
+    "unidentifiedStudent": "Não foi possível identificar o aluno",
     "save": "Salvar audiência",
     "saveFailed": "Não conseguimos salvar quem pode fazer. Você pode tentar de novo em Audiência.",
     "notEnabled": "Este desafio não está habilitado para você. Consulte seu professor.",
