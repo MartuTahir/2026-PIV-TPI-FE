@@ -6,7 +6,7 @@ import { Observable } from 'rxjs';
 import { HttpGenericService } from '../../../../core/http';
 import { skipErrorToast } from '../../../../core/http/http-context-tokens';
 
-import { THEORETICAL_CHALLENGE_API_PATH } from './theory-bank.service';
+import { CONTENTS_PATH } from './content-catalog.service';
 import {
   ChallengeAudience,
   ChallengeAudienceSelection,
@@ -82,12 +82,18 @@ export class ChallengeAudienceService {
     return this.httpService.resource<ChallengeEligibility>(() => {
       const id = challengeId();
       if (!id) return undefined;
-      return {
-        url: `${THEORETICAL_CHALLENGE_API_PATH}/challenges/${encodeURIComponent(id)}/eligibility`,
-        context: skipErrorToast(),
-      };
+      return { url: eligibilityPath(id), context: skipErrorToast() };
     });
   }
+}
+
+/**
+ * Path of whether a student may start one challenge.
+ * @param challengeId the challenge
+ * @returns the path below the API base
+ */
+function eligibilityPath(challengeId: string): string {
+  return `${CONTENTS_PATH}/by-challenge/${encodeURIComponent(challengeId)}/eligibility`;
 }
 
 /**
@@ -96,5 +102,5 @@ export class ChallengeAudienceService {
  * @returns the path below the API base
  */
 function audiencePath(challengeId: string): string {
-  return `${THEORETICAL_CHALLENGE_API_PATH}/challenges/${encodeURIComponent(challengeId)}/audience`;
+  return `${CONTENTS_PATH}/by-challenge/${encodeURIComponent(challengeId)}/audience`;
 }

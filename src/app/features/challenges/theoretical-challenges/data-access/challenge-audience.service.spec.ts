@@ -9,8 +9,8 @@ import { ChallengeAudience, audienceToSelection, isRestricted } from './challeng
 import { ChallengeAudienceService } from './challenge-audience.service';
 
 const CHALLENGE = 'c-1';
-const AUDIENCE_PATH = '/theoretical-challenge/challenges/c-1/audience';
-const ELIGIBILITY_PATH = '/theoretical-challenge/challenges/c-1/eligibility';
+const AUDIENCE_PATH = '/theoretical-challenge/contents/by-challenge/c-1/audience';
+const ELIGIBILITY_PATH = '/theoretical-challenge/contents/by-challenge/c-1/eligibility';
 
 describe('ChallengeAudienceService', () => {
   const resourceCallbacks: (() => string | HttpResourceRequest | undefined)[] = [];
