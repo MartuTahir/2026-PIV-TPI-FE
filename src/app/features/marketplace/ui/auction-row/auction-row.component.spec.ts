@@ -151,6 +151,18 @@ describe('AuctionRowComponent', () => {
     expect(badges()[1]?.text).toBe('Puja ciega');
   });
 
+  it('adds the re-bid after withdrawal rule to the rules of a blind auction', async () => {
+    const root = await render({
+      mode: 'BLIND',
+      minIncrement: undefined,
+      allowRebidAfterWithdrawal: true,
+    });
+
+    expect(squash(root.querySelector('.rules')?.textContent)).toBe(
+      'Base: 120 · Se puede volver a ofertar tras retirar',
+    );
+  });
+
   it.each([
     [
       'SCHEDULED',

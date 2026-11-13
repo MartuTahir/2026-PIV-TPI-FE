@@ -126,6 +126,71 @@ describe('EvidenceTimelineComponent', () => {
     );
   });
 
+  it('names the provider, the model and the credential of an AI answer in its row', async () => {
+    render([
+      item({
+        type: 'AI_RESPONSE',
+        preview: { ...preview, provider: 'gemini', model: 'gem-y', credentialScope: 'STUDENT' },
+      }),
+    ]);
+    await renderRows();
+
+    const qualifier = (fixture.nativeElement as HTMLElement).querySelector('.timeline__qualifier');
+    expect(qualifier?.textContent).toContain('gemini');
+    expect(qualifier?.textContent).toContain('gem-y');
+    expect(qualifier?.textContent).toContain('Key del alumno');
+  });
+
+  it('shows the skipped key, the classifier mark and the token cap in the row', async () => {
+    render([
+      item({
+        type: 'AI_RESPONSE',
+        preview: {
+          ...preview,
+          skippedKeys: [{ provider: 'gemini', reason: 'provider_not_admitted' }],
+          classifierStatus: 'UNREADABLE',
+        },
+      }),
+      item({
+        eventId: 'e2',
+        type: 'AI_POLICY_DENIED',
+        preview: {
+          ...preview,
+          detail: 'TOKEN_CAP',
+          tokenCap: { usedTokens: 5200, capTokens: 5000, assistance: 'AGENT' },
+        },
+      }),
+      item({
+        eventId: 'e3',
+        type: 'AI_POLICY_DENIED',
+        preview: {
+          ...preview,
+          detail: 'ASSISTANT_CLASSIFIER_UNAVAILABLE',
+          classifierStatus: 'UNAVAILABLE',
+        },
+      }),
+    ]);
+    await renderRows();
+
+    const qualifiers = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.timeline__qualifier'),
+    ).map(node => node.textContent ?? '');
+    expect(qualifiers[0]).toContain('Se salteó la key de Gemini: el curso no admite ese proveedor');
+    expect(qualifiers[0]).toContain('intención ilegible, se aplicó el filtro');
+    expect(qualifiers[1]).toContain('Tope de tokens alcanzado');
+    expect(qualifiers[1]).toContain('usó 5200 de 5000');
+    expect(qualifiers[1]).toContain('Agente');
+    expect(qualifiers[2]).toContain('Clasificador de intención no disponible');
+    expect(qualifiers[2]).toContain('sin clasificar');
+  });
+
+  it('adds nothing about the origin when the preview of an AI answer has none', async () => {
+    render([item({ type: 'AI_RESPONSE', preview: { ...preview } })]);
+    await renderRows();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.timeline__qualifier')).toBeNull();
+  });
+
   it('falls back to the event type when the record carries no preview', async () => {
     render([item({ preview: null })]);
     await renderRows();

@@ -484,4 +484,10 @@ describe('LlmProviderCardComponent', () => {
     expect(document.querySelector('[role="menu"]')).toBeNull();
     expect(document.querySelector('.cdk-overlay-backdrop-showing')).toBeNull();
   });
+
+  it('shows the usage line of the host instead of its own when it gives one', () => {
+    const host = render(GROQ_CARD, { usageText: 'Se usa en 2 cursos' });
+
+    expect(host.querySelector('.usage-line')?.textContent).toContain('Se usa en 2 cursos');
+  });
 });

@@ -13,6 +13,7 @@ import {
 } from '../../../../course-calibration/data-access/authoring-scope';
 import {
   CalibrationModelChoice,
+  onlyCandidates,
   startingModelId,
 } from '../../../../course-calibration/data-access/calibration-models';
 import {
@@ -56,7 +57,7 @@ export function platformCalibrationModels(): CalibrationModelChoice {
   const candidates = safeResource(runs.candidatesResource());
   const target = safeResource(runs.calibrationTargetResource());
   const list = computed(() =>
-    toEvaluatorCandidates(candidates.value() ?? null).filter(
+    onlyCandidates(toEvaluatorCandidates(candidates.value() ?? null)).filter(
       item => !UNUSABLE_STATES.includes(item.state ?? ''),
     ),
   );

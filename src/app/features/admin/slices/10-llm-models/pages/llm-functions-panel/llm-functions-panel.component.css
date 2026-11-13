@@ -53,14 +53,6 @@
   gap: var(--space-4);
 }
 
-/* A candidate holding a slot, listed in the "no free slot" banner so it can be dropped. */
-.slot-holder {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
 /* List: one card per row, so the order reads from top to bottom. */
 .grid.is-list {
   grid-template-columns: 1fr;
@@ -83,4 +75,41 @@
   .cdk-drop-list-dragging .cdk-drag:not(.cdk-drag-placeholder) {
     transition: none;
   }
+}
+
+/* BYOK models: one row per model, name first and the two switches after it. */
+.byok {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.byok-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.byok-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--tpi-border);
+}
+
+.byok-row:last-child {
+  border-bottom: 0;
+}
+
+.byok-row .mono {
+  flex: 1 1 14rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-small);
+  color: var(--tpi-text);
 }

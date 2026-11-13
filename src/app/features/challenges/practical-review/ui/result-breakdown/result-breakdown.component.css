@@ -258,11 +258,14 @@
   font-weight: 500;
 }
 
-/* The opened detail takes the colour of its minimum: green when it met it, red when it did not. */
+/*
+ * The opened detail takes the colour of its minimum: green when it met it, red when it did not.
+ * The explanation comes first and the figures right below it as a compact box: no empty column.
+ */
 .eval-detail {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(15rem, 20rem);
-  gap: var(--space-3) var(--space-7);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
   padding: var(--space-3) var(--space-5) var(--space-4);
   background: var(--tpi-bg);
 }
@@ -371,8 +374,9 @@
   overflow-wrap: anywhere;
 }
 
+/* The facts span the whole detail, one column per fact; a lone fact stays a compact box. */
 .facts {
-  align-self: start;
+  width: 100%;
   padding: var(--space-3);
   border: 1px solid var(--tpi-border);
   border-radius: var(--radius-card);
@@ -387,8 +391,9 @@
   font-size: var(--fs-body);
 }
 
-@media (width <= 48rem) {
-  .eval-detail {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.facts.facts-compact {
+  justify-self: start;
+  width: fit-content;
+  min-width: min(18rem, 100%);
+  max-width: 100%;
 }

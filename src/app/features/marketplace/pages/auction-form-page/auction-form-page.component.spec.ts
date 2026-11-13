@@ -256,6 +256,35 @@ describe('AuctionFormPageComponent', () => {
     expect(navigate).toHaveBeenCalled();
   });
 
+  it('sends allow_rebid_after_withdrawal in snake_case for a blind auction that turned it on', async () => {
+    await render();
+    await settle();
+
+    form().submitted.emit({
+      ...FORM,
+      mode: 'BLIND',
+      allowRebidAfterWithdrawal: true,
+      launch: 'OPEN',
+    });
+    const request = http.expectOne(BASE);
+    const body = request.request.body as Record<string, unknown>;
+    expect(body['allow_rebid_after_withdrawal']).toBe(true);
+    expect('allowRebidAfterWithdrawal' in body).toBe(false);
+    request.flush({ id: 'a1', status: 'OPEN', mode: 'BLIND', version: 0 });
+  });
+
+  it('leaves it out of the body of a visible auction, even if it was left on', async () => {
+    await render();
+    await settle();
+
+    form().submitted.emit({ ...FORM, allowRebidAfterWithdrawal: true, launch: 'OPEN' });
+    const request = http.expectOne(BASE);
+    expect(
+      'allow_rebid_after_withdrawal' in (request.request.body as Record<string, unknown>),
+    ).toBe(false);
+    request.flush({ id: 'a1', status: 'OPEN', mode: 'VISIBLE', version: 0 });
+  });
+
   it('keeps the form and explains a failed save in a toast, not a banner that stays', async () => {
     await render();
     await settle();

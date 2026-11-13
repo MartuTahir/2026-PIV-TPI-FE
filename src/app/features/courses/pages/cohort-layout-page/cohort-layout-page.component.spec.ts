@@ -190,6 +190,40 @@ describe('CohortLayoutPageComponent', () => {
     expect(can).toHaveBeenCalledWith('configureCohortParameters');
   });
 
+  it('hides the parameters tab when the user is a student of the cohort even with configureCohortParameters capability', () => {
+    can.mockReturnValue(true);
+    facade.membership.set({
+      courseCohortId: 'cohort-300',
+      role: 'STUDENT',
+      canRead: true,
+      canWrite: false,
+    });
+    expect(fixture.componentInstance.isStudent()).toBe(true);
+    expect(fixture.componentInstance.hiddenTabs()).toContain('parameters');
+  });
+
+  it('hides the parameters tab when the user lacks a write role in the cohort (read-only professor)', () => {
+    can.mockReturnValue(true);
+    facade.membership.set({
+      courseCohortId: 'cohort-300',
+      role: 'PROFESSOR_READ_ONLY',
+      canRead: true,
+      canWrite: false,
+    });
+    expect(fixture.componentInstance.hiddenTabs()).toContain('parameters');
+  });
+
+  it('keeps the parameters tab visible for a TA (global STUDENT role but PROFESSOR cohort membership with can_write)', () => {
+    can.mockReturnValue(true);
+    facade.membership.set({
+      courseCohortId: 'cohort-300',
+      role: 'PROFESSOR',
+      canRead: true,
+      canWrite: true,
+    });
+    expect(fixture.componentInstance.hiddenTabs()).not.toContain('parameters');
+  });
+
   it('offers the teacher panel tab on the course capability, never on the Backoffice one', () => {
     // GIVEN only the Backoffice panel is allowed, as for an ADMIN visiting the course
     can.mockImplementation(capability => capability === 'viewTeacherPanel');

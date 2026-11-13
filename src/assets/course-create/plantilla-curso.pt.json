@@ -23,6 +23,18 @@
     "etiquetas": ["web", "angular", "spring-boot"],
     "visibilidade": "PRIVADA",
     "iaHabilitada": true,
+    "biomas": [
+      "MEADOW",
+      "DESERT",
+      "SNOW",
+      "LAVA",
+      "SPACE",
+      "JAPAN",
+      "ZOMBIE",
+      "CYBERPUNK",
+      "CEMETERY",
+      "PIRATE_ISLAND"
+    ],
     "professores": ["docente@example.edu"]
   },
   "unidades": [
@@ -62,16 +74,28 @@
                   "ref": "qz1",
                   "texto": "¿Qué decorador define un componente en Angular?",
                   "opcoes": [
-                    { "texto": "@Component", "correta": true },
-                    { "texto": "@Injectable", "correta": false }
+                    {
+                      "texto": "@Component",
+                      "correta": true
+                    },
+                    {
+                      "texto": "@Injectable",
+                      "correta": false
+                    }
                   ]
                 },
                 {
                   "ref": "qz2",
                   "texto": "¿Qué sintaxis de control de flujo usa Angular en las plantillas?",
                   "opcoes": [
-                    { "texto": "@if", "correta": true },
-                    { "texto": "*ngIf", "correta": false }
+                    {
+                      "texto": "@if",
+                      "correta": true
+                    },
+                    {
+                      "texto": "*ngIf",
+                      "correta": false
+                    }
                   ]
                 }
               ]
@@ -119,8 +143,14 @@
               "tipo": "MULTIPLA_ESCOLHA",
               "enunciado": "¿Cuál es la forma correcta de mostrar un valor en una plantilla?",
               "opcoes": [
-                { "texto": "{{ valor }}", "correta": true },
-                { "texto": "[valor]=\"x\"", "correta": false }
+                {
+                  "texto": "{{ valor }}",
+                  "correta": true
+                },
+                {
+                  "texto": "[valor]=\"x\"",
+                  "correta": false
+                }
               ]
             },
             {
@@ -147,6 +177,30 @@
               "tipo": "RESPOSTA_ABERTA",
               "enunciado": "Explica cuándo conviene usar un servicio en lugar de pasar datos por @Input.",
               "rubrica": "Debe mencionar estado compartido, reutilización y desacoplamiento de componentes."
+            }
+          ]
+        },
+        {
+          "ref": "dr1",
+          "tipo": "TEORICO",
+          "titulo": "Recuperación de vida: repaso de Angular",
+          "descricao": "Quien se quedó sin vidas lo resuelve para recuperar una.",
+          "dificuldade": "BASICO",
+          "tentativas": 2,
+          "limiarAprovacao": 60,
+          "politicaDasVidas": "RECUPERACAO",
+          "perguntas": [
+            {
+              "ref": "rq11",
+              "tipo": "VERDADEIRO_FALSO",
+              "enunciado": "Un componente standalone puede importar otros componentes.",
+              "resposta": true
+            },
+            {
+              "ref": "rq12",
+              "tipo": "VERDADEIRO_FALSO",
+              "enunciado": "Los servicios no pueden inyectarse en componentes.",
+              "resposta": false
             }
           ]
         }
@@ -195,6 +249,30 @@
           "stack": "spring-boot-jpa-h2",
           "frontend": "none",
           "persistencia": "h2"
+        },
+        {
+          "ref": "dr2",
+          "tipo": "TEORICO",
+          "titulo": "Recuperación de vida: repaso de la API",
+          "descricao": "Quien se quedó sin vidas lo resuelve para recuperar una.",
+          "dificuldade": "BASICO",
+          "tentativas": 2,
+          "limiarAprovacao": 60,
+          "politicaDasVidas": "RECUPERACAO",
+          "perguntas": [
+            {
+              "ref": "rq21",
+              "tipo": "VERDADEIRO_FALSO",
+              "enunciado": "Un controlador REST expone endpoints HTTP.",
+              "resposta": true
+            },
+            {
+              "ref": "rq22",
+              "tipo": "VERDADEIRO_FALSO",
+              "enunciado": "H2 es una base de datos en memoria.",
+              "resposta": true
+            }
+          ]
         }
       ]
     }

@@ -1,6 +1,7 @@
 import { CohortStreakSettings, CourseStreakProgress, StreakReward } from './course-streaks.models';
 
 export const STREAK_GROUPS = ['dailyGoal', 'dailyStreak', 'challengeStreak'] as const;
+export const MAX_STREAK_LENGTH = 100;
 export type StreakSettingsGroup = (typeof STREAK_GROUPS)[number];
 export type StreakNumericField =
   | 'targetChallenges'
@@ -43,6 +44,10 @@ const POSITIVE_FIELDS: readonly StreakNumericField[] = [
 
 export function streakFieldMinimum(field: StreakNumericField): number {
   return POSITIVE_FIELDS.includes(field) ? 1 : 0;
+}
+
+export function streakFieldMaximum(field: StreakNumericField): number | undefined {
+  return POSITIVE_FIELDS.includes(field) ? MAX_STREAK_LENGTH : undefined;
 }
 
 /** Keep empty numeric inputs empty until validation, rather than silently converting them to zero. */
@@ -98,11 +103,19 @@ export function streakSettingsErrors(draft: StreakSettingsDraft): Record<string,
       const normalized = raw.trim();
       const number = Number(normalized);
       const minimum = streakFieldMinimum(field);
-      if (!/^\d+$/.test(normalized) || !Number.isSafeInteger(number) || number < minimum) {
+      const maximum = draft.groups[group].enabled ? streakFieldMaximum(field) : undefined;
+      if (
+        !/^\d+$/.test(normalized) ||
+        !Number.isSafeInteger(number) ||
+        number < minimum ||
+        (maximum !== undefined && number > maximum)
+      ) {
         errors[`${group}.${field}`] =
-          minimum === 1
-            ? 'courses.streaks.validation.positive'
-            : 'courses.streaks.validation.nonNegative';
+          maximum !== undefined && number > maximum
+            ? 'courses.streaks.validation.maximum'
+            : minimum === 1
+              ? 'courses.streaks.validation.positive'
+              : 'courses.streaks.validation.nonNegative';
       }
     }
   }

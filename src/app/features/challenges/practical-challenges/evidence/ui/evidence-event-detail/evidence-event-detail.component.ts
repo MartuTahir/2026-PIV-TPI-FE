@@ -24,8 +24,13 @@ import {
   type ConsoleLogEntryDetail,
 } from '../../evidence-event-detail.state';
 import {
+  evidenceAssistanceText,
+  evidenceClassifierStatusText,
+  evidenceCredentialScopeText,
   evidenceEventText,
   evidenceEventSummary,
+  evidencePreviewDetailText,
+  evidenceSkippedKeyText,
   evidenceText,
   evidenceValueText,
 } from '../../evidence-catalog';
@@ -36,6 +41,7 @@ import {
   ConfidenceLabel,
   ErasureAuditPayload,
   EvidenceFlag,
+  EvidenceSkippedKey,
   TimelineItem,
 } from '../../evidence-panel.models';
 import { formatEvidenceTimestamp } from '../../evidence-timestamps';
@@ -100,10 +106,21 @@ const FIELD_LABEL_KEYS: Readonly<Record<string, string>> = {
   conversationId: 'families.ai.response.conversationId',
   latencyMs: 'families.ai.response.latencyMs',
   llmInteractionId: 'families.ai.response.llmInteractionId',
+  provider: 'families.ai.response.provider',
   model: 'families.ai.response.model',
+  credentialScope: 'families.ai.response.credential',
   tokens: 'families.ai.response.tokens',
   guardAction: 'families.ai.response.guardAction',
   toolName: 'families.ai.toolCall.toolName',
+  skippedKeys: 'families.ai.skippedKeys',
+  classifierStatus: 'families.ai.classifier',
+  deniedReason: 'families.ai.denied.reason',
+  deniedPolicy: 'families.ai.denied.policy',
+  deniedLevel: 'families.ai.denied.level',
+  usedTokens: 'families.ai.denied.used',
+  capTokens: 'families.ai.denied.cap',
+  deniedClient: 'families.ai.denied.client',
+  deniedTool: 'families.ai.denied.tool',
   payload: 'families.fields.payload',
   question: 'families.ai.question',
   response: 'families.ai.answer',
@@ -473,10 +490,22 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                       <dd>{{ durationLabel(d.latencyMs) }}</dd>
                     </div>
                   }
+                  @if (d.provider) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('provider') }}</dt>
+                      <dd>{{ d.provider }}</dd>
+                    </div>
+                  }
                   @if (d.model) {
                     <div class="detail__field">
                       <dt>{{ fieldLabel('model') }}</dt>
                       <dd>{{ d.model }}</dd>
+                    </div>
+                  }
+                  @if (credentialLabel(d.credentialScope); as credential) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('credentialScope') }}</dt>
+                      <dd>{{ credential }}</dd>
                     </div>
                   }
                   @if (d.tokens !== undefined) {
@@ -489,6 +518,68 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                     <div class="detail__field">
                       <dt>{{ fieldLabel('guardAction') }}</dt>
                       <dd>{{ d.guardAction }}</dd>
+                    </div>
+                  }
+                  @if (classifierLabel(d.classifierStatus); as classifier) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('classifierStatus') }}</dt>
+                      <dd>{{ classifier }}</dd>
+                    </div>
+                  }
+                  @for (skipped of d.skippedKeys ?? []; track $index) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('skippedKeys') }}</dt>
+                      <dd>{{ skippedKeyLabel(skipped) }}</dd>
+                    </div>
+                  }
+                </dl>
+              }
+              @case ('ai-policy-denied') {
+                <dl class="detail__fields">
+                  @if (d.reason) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('deniedReason') }}</dt>
+                      <dd>{{ blockReasonLabel(d.reason) }}</dd>
+                    </div>
+                  }
+                  @if (d.aiPolicy) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('deniedPolicy') }}</dt>
+                      <dd>{{ policyLabel(d.aiPolicy) }}</dd>
+                    </div>
+                  }
+                  @if (d.assistance) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('deniedLevel') }}</dt>
+                      <dd>{{ assistanceLabel(d.assistance) }}</dd>
+                    </div>
+                  }
+                  @if (d.tokenCap; as cap) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('usedTokens') }}</dt>
+                      <dd>{{ cap.usedTokens }}</dd>
+                    </div>
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('capTokens') }}</dt>
+                      <dd>{{ cap.capTokens }}</dd>
+                    </div>
+                  }
+                  @if (classifierLabel(d.classifierStatus); as classifier) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('classifierStatus') }}</dt>
+                      <dd>{{ classifier }}</dd>
+                    </div>
+                  }
+                  @if (d.client) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('deniedClient') }}</dt>
+                      <dd>{{ d.client }}</dd>
+                    </div>
+                  }
+                  @if (d.toolName) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('deniedTool') }}</dt>
+                      <dd class="detail__mono">{{ d.toolName }}</dd>
                     </div>
                   }
                 </dl>
@@ -1192,6 +1283,51 @@ export class EvidenceEventDetailComponent {
     return suffix
       ? evidenceText(this.i18n, `evidencePanel.detail.values.${group}.${suffix}`)
       : evidenceText(this.i18n, 'evidencePanel.catalog.unknown.name');
+  }
+
+  /**
+   * Whose key answered an AI request, in words; `null` when the payload has no scope or an unknown one.
+   * @param scope the recorded scope (STUDENT, COURSE or SYSTEM)
+   * @returns the text to show, or `null` to show nothing
+   */
+  credentialLabel(scope: string | undefined): string | null {
+    return scope ? evidenceCredentialScopeText(this.i18n, scope) : null;
+  }
+
+  /**
+   * One skipped student key in words (provider and reason); never the key nor its mask.
+   * @param skipped the skipped key as recorded
+   * @returns the sentence to show
+   */
+  skippedKeyLabel(skipped: EvidenceSkippedKey): string {
+    return evidenceSkippedKeyText(this.i18n, skipped);
+  }
+
+  /**
+   * The intent classifier mark, only when the classifier did not go well.
+   * @param status the recorded classifier status
+   * @returns the text to show, or `null` to show nothing
+   */
+  classifierLabel(status: string | undefined): string | null {
+    return status ? evidenceClassifierStatusText(this.i18n, status) : null;
+  }
+
+  /**
+   * Why a step was cut, in words; an unknown reason renders as the backend sent it.
+   * @param reason the recorded block reason
+   * @returns the text to show
+   */
+  blockReasonLabel(reason: string): string {
+    return evidencePreviewDetailText(this.i18n, reason);
+  }
+
+  /**
+   * The assistance level of a cut step in words.
+   * @param assistance the recorded level
+   * @returns the text to show
+   */
+  assistanceLabel(assistance: string): string {
+    return evidenceAssistanceText(this.i18n, assistance);
   }
 
   /**

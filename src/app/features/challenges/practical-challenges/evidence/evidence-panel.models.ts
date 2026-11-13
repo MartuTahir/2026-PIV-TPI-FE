@@ -159,6 +159,32 @@ export interface TimelinePreview {
   readonly turnId?: string | null;
   /** Whether an AI request is a further step of an already open agent turn. */
   readonly continuation?: boolean | null;
+  /** AI answers only: the provider, the model and whose key (STUDENT, COURSE or SYSTEM) answered. */
+  readonly provider?: string | null;
+  readonly model?: string | null;
+  readonly credentialScope?: string | null;
+  /** AI answers: the student keys the llm service skipped to decide the turn (provider and reason only). */
+  readonly skippedKeys?: readonly EvidenceSkippedKey[] | null;
+  /** AI steps: how the intent classifier went (OK, UNAVAILABLE or UNREADABLE). */
+  readonly classifierStatus?: string | null;
+  /** A step cut by the assistant token cap. */
+  readonly tokenCap?: EvidenceTokenCap | null;
+}
+
+/**
+ * A student key the llm service skipped to decide a turn. It carries the provider and
+ * the reason only: never the key and never its mask.
+ */
+export interface EvidenceSkippedKey {
+  readonly provider: string;
+  readonly reason: string;
+}
+
+/** The token cap block of an assistant step: what was used, the cap and the assistance level. */
+export interface EvidenceTokenCap {
+  readonly usedTokens: number;
+  readonly capTokens: number;
+  readonly assistance: string;
 }
 
 /** A page of the timeline. */

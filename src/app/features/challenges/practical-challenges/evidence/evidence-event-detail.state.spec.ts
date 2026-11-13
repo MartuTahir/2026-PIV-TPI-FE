@@ -1,4 +1,5 @@
 import {
+  AiResponseEventDetail,
   EVENT_NOT_FOUND,
   EvidenceDetailStateInput,
   isErasedPayloadMarker,
@@ -318,6 +319,96 @@ describe('Event detail view model', () => {
       tokens: 120,
       guardAction: 'REDACT',
     });
+  });
+
+  it('maps the provider and the credential scope of an AI_RESPONSE when present', () => {
+    const full = toEventDetail('AI_RESPONSE', {
+      provider: 'openai',
+      model: 'gpt-x',
+      credentialScope: 'STUDENT',
+    }) as AiResponseEventDetail;
+    expect([full.provider, full.model, full.credentialScope]).toEqual([
+      'openai',
+      'gpt-x',
+      'STUDENT',
+    ]);
+    const bare = toEventDetail('AI_RESPONSE', { model: 'gpt-x' }) as AiResponseEventDetail;
+    expect([bare.provider, bare.credentialScope]).toEqual([undefined, undefined]);
+  });
+
+  it('reads the credential scope from credential_scope and falls back to the historical field', () => {
+    const snake = toEventDetail('AI_RESPONSE', {
+      credential_scope: 'COURSE',
+      credentialScope: 'STUDENT',
+    }) as AiResponseEventDetail;
+    const historical = toEventDetail('AI_RESPONSE', {
+      credentialScope: 'STUDENT',
+    }) as AiResponseEventDetail;
+    expect([snake.credentialScope, historical.credentialScope]).toEqual(['COURSE', 'STUDENT']);
+  });
+
+  it('keeps only provider and reason of the skipped keys, in either casing', () => {
+    const fromRead = toEventDetail('AI_RESPONSE', {
+      skipped_keys: [{ provider: 'gemini', reason: 'provider_not_admitted', mask: 'sk-****1234' }],
+      classifier_status: 'UNREADABLE',
+    }) as AiResponseEventDetail;
+    const fromStore = toEventDetail('AI_RESPONSE', {
+      skippedKeys: [{ provider: 'openai', reason: 'failing', key: 'sk-secret' }, { provider: 1 }],
+    }) as AiResponseEventDetail;
+    const none = toEventDetail('AI_RESPONSE', { skipped_keys: [] }) as AiResponseEventDetail;
+
+    expect(fromRead.skippedKeys).toEqual([{ provider: 'gemini', reason: 'provider_not_admitted' }]);
+    expect(fromRead.classifierStatus).toBe('UNREADABLE');
+    expect(fromStore.skippedKeys).toEqual([{ provider: 'openai', reason: 'failing' }]);
+    expect(JSON.stringify([fromRead, fromStore])).not.toContain('sk-');
+    expect(none.skippedKeys).toBeUndefined();
+  });
+
+  it('maps an AI_POLICY_DENIED token cap block with used, cap and level', () => {
+    expect(
+      toEventDetail('AI_POLICY_DENIED', {
+        aiPolicy: 'AGENT',
+        reason: 'TOKEN_CAP',
+        client: 'copilot',
+        toolName: null,
+        assistance: 'AGENT',
+        usedTokens: 5200,
+        capTokens: 5000,
+      }),
+    ).toEqual({
+      kind: 'ai-policy-denied',
+      aiPolicy: 'AGENT',
+      reason: 'TOKEN_CAP',
+      client: 'copilot',
+      assistance: 'AGENT',
+      tokenCap: { usedTokens: 5200, capTokens: 5000, assistance: 'AGENT' },
+    });
+    const snake = toEventDetail('AI_POLICY_DENIED', {
+      reason: 'TOKEN_CAP',
+      assistance: 'ASSISTED',
+      used_tokens: 10,
+      cap_tokens: 5,
+    }) as { tokenCap?: unknown };
+    expect(snake.tokenCap).toEqual({ usedTokens: 10, capTokens: 5, assistance: 'ASSISTED' });
+  });
+
+  it('maps the classifier block and leaves other denials without a token cap', () => {
+    expect(
+      toEventDetail('AI_POLICY_DENIED', {
+        reason: 'ASSISTANT_CLASSIFIER_UNAVAILABLE',
+        assistance: 'SOCRATIC_TUTOR',
+        classifierStatus: 'UNAVAILABLE',
+      }),
+    ).toEqual({
+      kind: 'ai-policy-denied',
+      reason: 'ASSISTANT_CLASSIFIER_UNAVAILABLE',
+      assistance: 'SOCRATIC_TUTOR',
+      classifierStatus: 'UNAVAILABLE',
+    });
+    expect(
+      (toEventDetail('AI_POLICY_DENIED', { reason: 'TURN_CAP' }) as { tokenCap?: unknown })
+        .tokenCap,
+    ).toBeUndefined();
   });
 
   it('maps GIT_PUSH_ACCEPTED and keeps the full shas in the model', () => {

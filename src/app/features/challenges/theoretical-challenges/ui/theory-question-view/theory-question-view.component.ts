@@ -104,6 +104,7 @@ import {
           <generic-input
             [ariaLabel]="'theoryQuestion.viewNumeric' | t"
             type="number"
+            [stepper]="false"
             [placeholder]="'theoryQuestion.viewNumeric' | t"
             [disabled]="true"
           />
@@ -203,6 +204,7 @@ import {
                       class="cloze-blank cloze-number"
                       [ariaLabel]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
                       type="number"
+                      [stepper]="false"
                       [placeholder]="'theoryQuestion.number' | t"
                       [disabled]="true"
                     />
@@ -260,6 +262,7 @@ import {
           <generic-input
             [ariaLabel]="'theoryQuestion.viewNumeric' | t"
             type="number"
+            [stepper]="false"
             [placeholder]="'theoryQuestion.viewNumeric' | t"
             [disabled]="true"
           />

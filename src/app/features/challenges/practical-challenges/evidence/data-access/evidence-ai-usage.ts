@@ -14,6 +14,10 @@ export const evidenceAiUsageEndpoint = (attemptId: string): string =>
 export const evidenceAiTurnEndpoint = (attemptId: string, turnId: string): string =>
   `${PRACTICAL_CHALLENGE_API_PATH}/assessment/attempts/${attemptId}/evidence/ai-turns/${turnId}`;
 
+/** The usage profile of one attempt: patterns, feedback and grouped indicators (`aiu-v1`). */
+export const evidenceAiUsageProfileEndpoint = (attemptId: string): string =>
+  `${PRACTICAL_CHALLENGE_API_PATH}/assessment/attempts/${attemptId}/evidence/ai-usage/profile`;
+
 /** The four AI policies, lowest first; the attempt freezes one of them. */
 export const AI_POLICIES = ['NONE', 'SOCRATIC_TUTOR', 'ASSISTED', 'AGENT'] as const;
 export type KnownAiPolicy = (typeof AI_POLICIES)[number];

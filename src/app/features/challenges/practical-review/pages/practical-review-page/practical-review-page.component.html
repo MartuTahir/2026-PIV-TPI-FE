@@ -158,6 +158,7 @@
               <ng-container [ngTemplateOutlet]="evaluationContent" />
               @if (showGradingFeedback()) {
                 <app-grading-feedback
+                  class="subsection"
                   [view]="gradingFeedback()"
                   [criteria]="gradingCriteria()"
                   [showCriteria]="!criteriaInTable()"
@@ -483,7 +484,7 @@
   </ng-template>
   <ng-template #feedbackContent>
     @if (inlineResult(); as inline) {
-      <div class="block feedback">
+      <div class="block feedback subsection">
         <!-- The teacher reads each item in the delivery tab; here only how many were right. -->
         <app-inline-result
           [result]="inline"
@@ -492,8 +493,9 @@
         />
       </div>
     } @else {
-      @if (showTechnical()) {
-        <section aria-labelledby="technical-title" class="block feedback">
+      <!-- The student reads the grading in the breakdown; the findings are for the teacher. -->
+      @if (isTeacher && showTechnical()) {
+        <section aria-labelledby="technical-title" class="block feedback subsection">
           <generic-title id="technical-title" [level]="2">
             {{ 'practicalReview.technical.title' | t }}
           </generic-title>
@@ -751,6 +753,8 @@
             [courseId]="current()?.courseId ?? null"
             [textAnimationActive]="activeTab() === 'review'"
             [textAnimationKey]="attemptId()"
+            [aiUsageVerdict]="aiUsageVerdict()"
+            (aiUsageRequested)="scrollToAiUsage()"
             [selectedCriterionId]="selectedCriterionId()"
             [activeCriterionId]="activeCriterionId()"
             [criteriaInteractive]="panels().some(panel => panel.id === 'review')"
@@ -831,7 +835,44 @@
           </section>
         </div>
       </generic-section-card>
+      <!-- Formative and separate from the grade and from the AI-use evaluation above. -->
+      @if (aiUsageFeedbackShown()) {
+        <section
+          id="ai-usage-feedback-section"
+          class="block subsection"
+          aria-labelledby="ai-usage-feedback-title"
+          data-testid="ai-usage-feedback"
+        >
+          <div class="title-row">
+            <generic-title id="ai-usage-feedback-title" [level]="2" tabindex="-1">
+              {{ 'practicalReview.aiUsageFeedback.title' | t }}
+            </generic-title>
+          </div>
+          <p class="muted">{{ 'practicalReview.aiUsageFeedback.subtitle' | t }}</p>
+          <div class="card-body">
+            @if (aiUsageFeedbackData(); as usage) {
+              <app-ai-usage-feedback [feedback]="usage" />
+            } @else {
+              <generic-callout
+                tone="warning"
+                [title]="'practicalReview.aiUsageFeedback.failed' | t"
+              >
+                {{ 'practicalReview.aiUsageFeedback.failedBody' | t }}
+                <generic-button
+                  action
+                  variant="secondary"
+                  size="sm"
+                  (click)="aiUsageFeedback.reload()"
+                >
+                  {{ 'practicalReview.retry' | t }}
+                </generic-button>
+              </generic-callout>
+            }
+          </div>
+        </section>
+      }
       <app-review-metrics
+        class="subsection"
         mode="details"
         [showTechnicalQuality]="!!correctionData()"
         [effectiveScore]="attemptScore()"

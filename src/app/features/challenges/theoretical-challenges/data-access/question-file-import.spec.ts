@@ -184,6 +184,35 @@ describe('HU108 - question file import rules', () => {
   });
 
   it.each([
+    ['preguntas.csv', 'file: item_import.file.malformed; row: 3', 'malformedCsvRow', { row: '3' }],
+    ['preguntas.CSV', 'file: item_import.file.malformed', 'malformedSheet', {}],
+    ['preguntas.xlsx', 'file: item_import.file.malformed', 'malformedSheet', {}],
+    ['respaldo.json', 'file: item_import.file.malformed', 'malformedJson', {}],
+    ['moodle.txt', 'file: item_import.file.malformed', 'malformedMoodle', {}],
+    ['sin-extension', 'file: item_import.file.malformed', 'malformed', {}],
+    ['preguntas.csv', 'file: item_import.file.empty', 'empty', {}],
+  ])('explains an unreadable %s only in its own format (%s)', (name, detail, key, params) => {
+    const failure = importFailureOf(problem(400, detail), name);
+
+    expect(failure.key).toBe(`theoryBankUi.import.failure.${key}`);
+    expect(failure.params).toMatchObject(params);
+  });
+
+  it('reads the row of an unreadable CSV from the structured params', () => {
+    const response = new HttpErrorResponse({
+      status: 400,
+      error: {
+        errors: [{ field: 'file', params: { rule: 'item_import.file.malformed', row: 3 } }],
+      },
+    });
+
+    expect(importFailureOf(response, 'test.csv')).toMatchObject({
+      key: 'theoryBankUi.import.failure.malformedCsvRow',
+      params: { row: '3' },
+    });
+  });
+
+  it.each([
     [QUESTION_IMPORT_MAX_BYTES, '1 MB'],
     [3 * 1024 * 1024, '3 MB'],
     [1000, '1 MB'],

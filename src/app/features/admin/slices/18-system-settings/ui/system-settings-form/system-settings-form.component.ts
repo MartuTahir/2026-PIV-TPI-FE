@@ -37,6 +37,7 @@ import {
 import {
   ORGANIZATION_FAVICON_ACCEPT,
   ORGANIZATION_LOGO_ACCEPT,
+  SUPPORTED_CHART_TYPES,
   normalizeDomainString,
 } from '../../../../../../core/config/system-settings';
 import { AppDateTimePipe } from '../../../../../../core/format';
@@ -50,6 +51,7 @@ import { MascotSettingsFieldsComponent } from '../../../../../organization/ui/ma
 
 import { OrganizationGitField } from '../../data-access/organization-git-integration.service';
 import {
+  CHART_TYPE_OPTION_KEYS,
   MAX_PERIOD_DAYS,
   MAX_TRUSTED_DEVICES,
   ReportLimitField,
@@ -80,7 +82,8 @@ export interface SettingFieldChange {
     | 'numberLocale'
     | 'institutionalDomain'
     | 'viewMode'
-    | 'pageSize';
+    | 'pageSize'
+    | 'defaultChartType';
   value: string;
 }
 
@@ -106,6 +109,8 @@ export interface SettingsPreview {
   viewMode: string;
   /** Default page size limit. */
   pageSize: string;
+  /** Default chart type label. */
+  defaultChartType: string;
 }
 
 /**
@@ -276,6 +281,15 @@ export class SystemSettingsFormComponent {
       options.push({ value: 'none', label: this.i18n.t('admin.settings.fields.timeCycle.none') });
     }
     return options;
+  });
+
+  /** Options for the default chart type selector (SYS-09). */
+  readonly chartTypeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return SUPPORTED_CHART_TYPES.map(chartType => ({
+      value: chartType,
+      label: this.i18n.t(CHART_TYPE_OPTION_KEYS[chartType]),
+    }));
   });
 
   /** Name the platform shows today (organization name); the preview never invents one. */
@@ -489,6 +503,9 @@ export class SystemSettingsFormComponent {
     const errors = this.errors();
     return anyProblem(errors.minDays, errors.defaultDays, errors.maxDays, errors.reportLimits);
   });
+  protected readonly visualizationOpen = this.openOnProblem(false, () =>
+    anyProblem(this.errors().defaultChartType),
+  );
 
   /**
    * What each group holds while it is closed: the drafted values, joined with a middle dot as in the
@@ -542,6 +559,7 @@ export class SystemSettingsFormComponent {
       reports: describe('reports', [
         preview.period ? this.i18n.t('admin.settings.preview.periodValue', preview.period) : null,
       ]),
+      visualization: describe('visualization', [preview.defaultChartType]),
     };
   });
 

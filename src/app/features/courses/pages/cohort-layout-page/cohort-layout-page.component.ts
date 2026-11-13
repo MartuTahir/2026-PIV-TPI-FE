@@ -510,7 +510,13 @@ export class CohortLayoutPageComponent {
     const hidden: string[] = [];
     if (!this.permissions.can('readCourseContent')) hidden.push('general');
     if (!this.permissions.can('readCourseAttendance')) hidden.push('attendance');
-    if (!this.permissions.can('configureCohortParameters')) hidden.push('parameters');
+    if (
+      !this.permissions.can('configureCohortParameters') ||
+      this.isStudent() ||
+      !this.facade.hasWriteRole()
+    ) {
+      hidden.push('parameters');
+    }
     // The sections the shell sidebar already offers for the role (it links straight to this
     // course): the nav keeps only the tabs the sidebar has not.
     const can = (capability: Parameters<PermissionsService['can']>[0]): boolean =>

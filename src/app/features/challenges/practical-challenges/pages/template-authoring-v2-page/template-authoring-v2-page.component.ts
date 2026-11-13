@@ -103,6 +103,15 @@ import {
 } from '../../ui/authoring-worktree/authoring-worktree.component';
 import { ComponentAddStore } from '../../data-access/component-add.store';
 import {
+  COMPONENT_STARTER_ONLY,
+  ComponentAddUndoSnapshot,
+  ComponentAddUndoStack,
+  StarterTestRecord,
+  changedSince,
+  starterOnlyComponents,
+  starterTestsOf,
+} from '../../data-access/component-add-undo';
+import {
   COMPOSITION_EVALUATION_PATH,
   COMPOSITION_PATH,
   InitialCompositionClash,
@@ -333,13 +342,25 @@ const COMPOSITION_ALREADY_PRESENT = 'COMPOSITION_ALREADY_PRESENT';
 /** Dictionary entry of each composition warning the backend publishes; unknown codes are not shown. */
 const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
   COMPONENT_NOT_SCORED: 'componentNotScored',
+  [COMPONENT_STARTER_ONLY]: 'componentStarterOnly',
 };
 
 /** Dictionary entry of each warning a component proposal carries; unknown codes use the generic one. */
 const COMPONENT_ADD_WARNING_KEYS: Readonly<Record<string, string>> = {
   COMPONENT_NOT_SELECTED: 'componentNotSelected',
   ROOT_MOVE_BINARY_FILES_LEFT: 'rootMoveBinaryLeft',
+  [COMPONENT_STARTER_ONLY]: 'componentStarterOnly',
 };
+
+/** Keys that undo an addition, as the undo button names them on this platform. */
+function undoShortcut(): string {
+  return typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent)
+    ? 'Cmd+Z'
+    : 'Ctrl+Z';
+}
+
+/** What an undo puts back: the snapshot without what only the merge knows. */
+type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignature'>;
 
 /** Isolated v2 authoring screen. Repository paths remain the identity for every edit and save. */
 @Component({
@@ -348,6 +369,7 @@ const COMPONENT_ADD_WARNING_KEYS: Readonly<Record<string, string>> = {
     // The authoring editor owns the viewport instead of the shell's reading column.
     '[attr.data-shell-mode]': "'fullbleed'",
     '[attr.data-shell-fullbleed]': "''",
+    '(document:keydown)': 'onDocumentKeydown($event)',
   },
   imports: [
     RetestNoticeComponent,
@@ -988,6 +1010,17 @@ const COMPONENT_ADD_WARNING_KEYS: Readonly<Record<string, string>> = {
                     >
                       <i class="codicon codicon-package" aria-hidden="true"></i>
                     </button>
+                    <button
+                      genericIconButton
+                      size="sm"
+                      type="button"
+                      [disabled]="saving() || componentAddBusy() || !canUndoComponentAdd()"
+                      [attr.aria-label]="undoComponentLabel()"
+                      [title]="undoComponentLabel()"
+                      (click)="undoComponentAdd()"
+                    >
+                      <i class="codicon codicon-arrow-left" aria-hidden="true"></i>
+                    </button>
                     <!-- The sample is a Java/Maven project: it is offered only for Java; otherwise a note says why. -->
                     @if (sampleAvailable()) {
                       <button
@@ -1498,6 +1531,33 @@ const COMPONENT_ADD_WARNING_KEYS: Readonly<Record<string, string>> = {
             (add)="addComponent($event)"
             (closed)="closeComponentAdd()"
             (edited)="componentAddDiagnostics.set([])"
+          />
+        }
+        @if (undoConfirmOpen()) {
+          <generic-confirm-modal
+            destructive
+            [open]="true"
+            [title]="'practicalAuthoringV2.componentAdd.undo.confirmTitle' | t"
+            [message]="
+              'practicalAuthoringV2.componentAdd.undo.confirmBody'
+                | t: { name: undoComponentName() }
+            "
+            [confirmLabel]="'practicalAuthoringV2.componentAdd.undo.confirm' | t"
+            [cancelLabel]="'practicalAuthoringV2.cancel' | t"
+            (confirmed)="confirmComponentUndo()"
+            (cancelled)="cancelComponentUndo()"
+          />
+        }
+        @if (starterOnlyConfirm()) {
+          <generic-confirm-modal
+            data-testid="starter-only-confirm"
+            [open]="true"
+            [title]="'practicalAuthoringV2.componentAdd.starterOnly.title' | t"
+            [message]="starterOnlyMessage()"
+            [confirmLabel]="'practicalAuthoringV2.componentAdd.starterOnly.confirm' | t"
+            [cancelLabel]="'practicalAuthoringV2.cancel' | t"
+            (confirmed)="confirmStarterOnlySave()"
+            (cancelled)="cancelStarterOnlySave()"
           />
         }
         @if (sampleConfirmOpen()) {
@@ -2604,6 +2664,50 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private componentAddRequest: Subscription | null = null;
   private componentAddGeneration = 0;
   readonly componentAddDiagnostics = signal<readonly ComponentAddDiagnostic[]>([]);
+  /** Components added to the draft and not saved yet, newest last; in memory only. */
+  private readonly undoStack = new ComponentAddUndoStack();
+  readonly canUndoComponentAdd = computed(() => this.undoStack.size() > 0);
+  /** Name of the component the next undo takes out of the draft; empty when there is none. */
+  readonly undoComponentName = computed(() => this.undoStack.latest()?.componentName ?? '');
+  /** Whether the confirmation to undo over edits made after the addition is open. */
+  readonly undoConfirmOpen = signal(false);
+  /** Text of the undo button, which names the component it would remove. */
+  readonly undoComponentLabel = computed(() => {
+    this.i18n.lang();
+    const name = this.undoComponentName();
+    return name
+      ? this.i18n.t('practicalAuthoringV2.componentAdd.undo.label', {
+          name,
+          shortcut: this.undoShortcut,
+        })
+      : this.i18n.t('practicalAuthoringV2.componentAdd.undo.none');
+  });
+  /** Read once: the platform does not change while the page is open. */
+  private readonly undoShortcut = undoShortcut();
+  /** Starter tests of unsaved additions whose component scores only with them; part of the undo. */
+  private readonly starterTests = signal<readonly StarterTestRecord[]>([]);
+  /** Components whose starter test is still in the draft as proposed: saving asks first. */
+  readonly starterOnlyComponents = computed<readonly string[]>(() =>
+    starterOnlyComponents(this.starterTests(), this.draftFiles()),
+  );
+  /** Components the confirmation before saving names; null while it is closed. */
+  readonly starterOnlyConfirm = signal<readonly string[] | null>(null);
+  /** Text of that confirmation, for one component or for several. */
+  readonly starterOnlyMessage = computed(() => {
+    this.i18n.lang();
+    const names = this.starterOnlyConfirm() ?? [];
+    return names.length === 1
+      ? this.i18n.t('practicalAuthoringV2.componentAdd.starterOnly.messageOne', {
+          name: names[0],
+        })
+      : this.i18n.t('practicalAuthoringV2.componentAdd.starterOnly.messageMany', {
+          names: names.map(name => `“${name}”`).join(', '),
+        });
+  });
+  /** The save the confirmation holds, run again once the author confirms. */
+  private starterOnlyProceed: (() => void) | null = null;
+  /** True only while a confirmed save runs, so it is not asked twice. */
+  private starterOnlyAccepted = false;
   /**
    * Why no component can be added now, in the author's language; null when one can. It reads the live
    * readiness of the repository, not the template headers of the first load: a repository that becomes
@@ -4731,6 +4835,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    */
   saveHeader(): void {
     if (this.headerSaving()) return;
+    if (this.holdForStarterOnly(() => this.saveHeader())) return;
     // The execution tab holds its CI choice outside the draft files, so the save carries it first.
     const grading = this.autoGradingPage();
     if (!grading) {
@@ -5115,7 +5220,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.contextPoint.set(null);
     this.contextTarget.set(undefined);
     this.selectedFolder.set('');
-    this.componentAdd.clearAdded();
+    this.clearComponentUndo();
     // The refactoring preview belongs to the files it ran on; the bug-fixing one is already marked outdated by
     // its snapshot fingerprint as soon as the draft changes.
     if (isRefactoringSample(kind)) {
@@ -5164,6 +5269,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (this.componentAddBusy() || this.componentAddUnavailable() !== null) return;
     this.componentAddBusy.set(true);
     this.componentAddDiagnostics.set([]);
+    // What an undo puts back if this call adds the first composition before the component itself.
+    const stateBefore = this.captureUndoState();
+    let initialApplied = false;
+    // The draft right after the first composition, so a refusal can take exactly that back.
+    let afterInitial: readonly WorkspaceFileDto[] | null = null;
     const generation = this.componentAddGeneration;
     const challengeId = this.challengeId();
     // A response that arrives after the page moved to another challenge must not reach its draft.
@@ -5197,6 +5307,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
               throw new InitialCompositionRejected(outcome.codes, outcome.repairable);
             } else if (!this.applyInitialComposition(outcome.files, outcome.deletedPaths)) {
               throw new InitialCompositionClash();
+            } else {
+              initialApplied = true;
+              afterInitial = this.draftFiles();
             }
           }
           const sent = this.draftFiles();
@@ -5211,9 +5324,17 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           this.componentAddBusy.set(false);
           const outcome = toScaffoldOutcome(wire);
           if (outcome.kind === 'proposed') {
-            this.mergeComponentScaffold(intent, outcome, sentDraft);
+            const merged = this.mergeComponentScaffold(
+              intent,
+              outcome,
+              sentDraft,
+              initialApplied ? stateBefore : null,
+            );
+            if (!merged) this.rollbackInitialComposition(stateBefore, afterInitial);
             return;
           }
+          // The component was not added, so neither is the first composition asked for it.
+          this.rollbackInitialComposition(stateBefore, afterInitial);
           this.componentAddDiagnostics.set(outcome.diagnostics);
           const stale = outcome.codes.some(
             code => code === 'BASELINE_STALE' || code === 'EXPECTED_REFS_REQUIRED',
@@ -5235,6 +5356,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         error: (error: unknown) => {
           if (!isCurrent()) return;
           this.componentAddBusy.set(false);
+          this.rollbackInitialComposition(stateBefore, afterInitial);
           if (error instanceof InitialCompositionRejected) {
             this.rejectInitialComposition(error);
             return;
@@ -5258,6 +5380,22 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       });
   }
 
+  /**
+   * Takes back the first composition an add applied when the component itself was not added, so a
+   * refusal really leaves the draft as it was and a retry asks for the first composition again.
+   * A draft that changed since then is left alone.
+   * @param before what the screen held before the add
+   * @param afterInitial the draft right after the first composition, or null when none was applied
+   */
+  private rollbackInitialComposition(
+    before: UndoState,
+    afterInitial: readonly WorkspaceFileDto[] | null,
+  ): void {
+    if (afterInitial === null || this.draftFiles() !== afterInitial) return;
+    this.restoreUndoState(before);
+    this.persistDraft();
+  }
+
   /** Drops the pending add-component request and its dialog state when the challenge changes. */
   private resetComponentAdd(): void {
     this.componentAddGeneration++;
@@ -5266,6 +5404,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.componentAddBusy.set(false);
     this.componentAddOpen.set(false);
     this.componentAddDiagnostics.set([]);
+    this.clearComponentUndo();
   }
 
   /**
@@ -5324,6 +5463,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (codes.includes('GRADING_COMPONENT_STACKS_NOT_DISPATCHED'))
       return `${prefix}gradingStacksNotDispatched`;
     if (codes.some(code => code.startsWith('GRADING_'))) return `${prefix}gradingRejected`;
+    // The preview runs the save's own checks: these refusals say the component was not added.
+    if (codes.includes('TEST_SOURCE_MISPLACED')) return `${prefix}testSourceMisplaced`;
+    if (codes.includes('WORKSPACE_PATH_INVALID')) return `${prefix}pathInvalid`;
+    if (codes.includes('TEMPLATE_CONTENT_INCOMPLETE')) return `${prefix}contentIncomplete`;
     if (codes.some(code => code.startsWith('TEMPLATE_') || code.endsWith('_UNAVAILABLE'))) {
       return `${prefix}unavailable`;
     }
@@ -5345,7 +5488,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     intent: ComponentAddIntent,
     outcome: Extract<ScaffoldOutcome, { kind: 'proposed' }>,
     sentDraft: ReadonlyMap<string, string>,
-  ): void {
+    stateBeforeInitial: UndoState | null,
+  ): boolean {
     const proposed = outcome.files;
     const removed = new Set(outcome.deletedPaths);
     const current = new Map(this.draftFiles().map(file => [file.path, file.content]));
@@ -5364,7 +5508,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         this.i18n.t('practicalAuthoringV2.componentAdd.notice.draftChanged'),
         8000,
       );
-      return;
+      return false;
     }
     const taken = new Set(
       this.draftFiles()
@@ -5374,8 +5518,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     const clash = proposed.some(file => !REPLACEABLE_PATHS.has(file.path) && taken.has(file.path));
     if (clash) {
       this.componentAddDiagnostics.set([{ code: 'PATH_EXISTS', field: 'rootPath' }]);
-      return;
+      return false;
     }
+    // The first composition this call added is part of the addition, so an undo takes it out too.
+    const undoBase = stateBeforeInitial ?? this.captureUndoState();
     const replaced = new Map(proposed.map(file => [file.path, file.content]));
     const files = [
       ...this.draftFiles()
@@ -5390,6 +5536,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.draftFiles.set(files);
     this.forgetRemovedPaths(removed);
     this.componentAdd.markAdded({ id: intent.name, rootPath: intent.rootPath });
+    this.undoStack.push({
+      ...undoBase,
+      componentName: intent.name,
+      afterSignature: draftFilesSignature(this.draftFiles()),
+    });
+    this.rememberStarterTests(intent, outcome);
     this.persistDraft();
     this.componentAddOpen.set(false);
     this.saveMessage.set('');
@@ -5422,6 +5574,30 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         8000,
       );
     }
+    return true;
+  }
+
+  /**
+   * Remembers the starter tests of each component the proposal warns scores only with them, with
+   * the content they were proposed with, so the save can ask while they are still untouched.
+   */
+  private rememberStarterTests(
+    intent: ComponentAddIntent,
+    outcome: Extract<ScaffoldOutcome, { kind: 'proposed' }>,
+  ): void {
+    const records = outcome.warnings
+      .filter(warning => warning.code === COMPONENT_STARTER_ONLY)
+      .map(warning => {
+        const componentId = warning.componentId ?? intent.name;
+        return { componentId, files: starterTestsOf(componentId, outcome.files) };
+      })
+      .filter(record => record.files.length > 0);
+    if (records.length === 0) return;
+    const ids = new Set(records.map(record => record.componentId));
+    this.starterTests.update(list => [
+      ...list.filter(record => !ids.has(record.componentId)),
+      ...records,
+    ]);
   }
 
   /** Closes the tabs of files a proposal moved away, so no editor keeps a path the draft lost. */
@@ -5434,8 +5610,121 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     }
   }
 
-  cancelChanges(): void {
+  /** Forgets the unsaved components and every addition that could be undone. */
+  private clearComponentUndo(): void {
     this.componentAdd.clearAdded();
+    this.undoStack.clear();
+    this.undoConfirmOpen.set(false);
+    this.starterTests.set([]);
+    this.cancelStarterOnlySave();
+  }
+
+  /** What the screen holds now, as an undo puts it back. */
+  private captureUndoState(): UndoState {
+    return {
+      files: this.draftFiles(),
+      openPaths: this.openPaths(),
+      selectedPath: this.selectedPath(),
+      pending: this.componentAdd.addedComponents(),
+      starters: this.starterTests(),
+    };
+  }
+
+  /** Puts the screen back as an undo state describes it. */
+  private restoreUndoState(state: UndoState): void {
+    // The editor model follows the selected file's content, so the restored text reaches an open tab.
+    this.draftFiles.set(state.files.map(file => ({ ...file })));
+    const paths = new Set(state.files.map(file => file.path));
+    this.openPaths.set(state.openPaths.filter(path => paths.has(path)));
+    const selected = state.selectedPath;
+    this.selectedPath.set(
+      selected !== null && paths.has(selected) ? selected : (this.openPaths()[0] ?? null),
+    );
+    this.componentAdd.restoreAdded(state.pending);
+    this.starterTests.set(state.starters);
+  }
+
+  /**
+   * Takes the latest unsaved component out of the draft. When the draft changed after the
+   * addition, the author is asked first because the restore also discards those edits.
+   */
+  undoComponentAdd(): void {
+    if (this.saving() || this.componentAddBusy()) return;
+    const latest = this.undoStack.latest();
+    if (!latest) return;
+    if (changedSince(latest, this.draftFiles())) {
+      this.undoConfirmOpen.set(true);
+      return;
+    }
+    this.applyComponentUndo();
+  }
+
+  confirmComponentUndo(): void {
+    this.undoConfirmOpen.set(false);
+    if (this.saving() || this.componentAddBusy()) return;
+    this.applyComponentUndo();
+  }
+
+  cancelComponentUndo(): void {
+    this.undoConfirmOpen.set(false);
+  }
+
+  private applyComponentUndo(): void {
+    const snapshot = this.undoStack.pop();
+    if (!snapshot) return;
+    this.restoreUndoState(snapshot);
+    this.saveMessage.set('');
+    this.saveError.set('');
+    this.persistDraft();
+    this.toast.show(
+      'info',
+      this.i18n.t('practicalAuthoringV2.componentAdd.notice.title'),
+      this.i18n.t('practicalAuthoringV2.componentAdd.notice.undone', {
+        name: snapshot.componentName,
+      }),
+      6000,
+    );
+  }
+
+  /**
+   * Ctrl/Cmd+Z outside any text control undoes the latest unsaved component. Inside Monaco, an
+   * input or a dialog it does nothing, so those keep their own undo.
+   */
+  onDocumentKeydown(event: KeyboardEvent): void {
+    if (event.defaultPrevented || event.shiftKey || event.altKey) return;
+    if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'z') return;
+    if (!this.canUndoComponentAdd() || this.saving() || this.componentAddBusy()) return;
+    const target = event.target;
+    if (
+      target instanceof Element &&
+      target.closest(
+        '.monaco-editor, input, textarea, select, [contenteditable]:not([contenteditable="false"])',
+      )
+    ) {
+      return;
+    }
+    if (this.anyDialogOpen()) return;
+    event.preventDefault();
+    this.undoComponentAdd();
+  }
+
+  private anyDialogOpen(): boolean {
+    return (
+      this.componentAddOpen() ||
+      this.undoConfirmOpen() ||
+      this.starterOnlyConfirm() !== null ||
+      this.sampleConfirmOpen() ||
+      this.useRepositoryConfirmOpen() ||
+      this.postCommitOpen() ||
+      this.pendingLeave() !== null ||
+      this.discardTarget() !== null ||
+      this.deleteTarget() !== null ||
+      document.querySelector('dialog[open], [aria-modal="true"]') !== null
+    );
+  }
+
+  cancelChanges(): void {
+    this.clearComponentUndo();
     this.draftFiles.set(this.baseline().map(file => ({ ...file })));
     this.openPaths.update(paths =>
       paths.filter(path => this.baseline().some(file => file.path === path)),
@@ -6268,7 +6557,44 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       onSettled?.(false);
       return;
     }
+    if (this.holdForStarterOnly(() => this.save(onSettled))) return;
     this.openSavePrompt(onSettled);
+  }
+
+  /**
+   * Holds a file save while a component added to the draft still scores only with its starter test,
+   * which always passes, and asks the author first. Confirming runs the same save again.
+   * @param proceed the save to run once the author confirms
+   * @returns whether the save was held
+   */
+  private holdForStarterOnly(proceed: () => void): boolean {
+    if (this.starterOnlyAccepted || !this.canSave()) return false;
+    const names = this.starterOnlyComponents();
+    if (names.length === 0) return false;
+    this.savePromptOpen.set(false);
+    this.starterOnlyProceed = proceed;
+    this.starterOnlyConfirm.set(names);
+    return true;
+  }
+
+  /** Saves anyway: the held save runs through its usual steps, commit message included. */
+  confirmStarterOnlySave(): void {
+    const proceed = this.starterOnlyProceed;
+    this.starterOnlyProceed = null;
+    this.starterOnlyConfirm.set(null);
+    if (!proceed) return;
+    this.starterOnlyAccepted = true;
+    try {
+      proceed();
+    } finally {
+      this.starterOnlyAccepted = false;
+    }
+  }
+
+  /** Drops the held save: nothing is saved. */
+  cancelStarterOnlySave(): void {
+    this.starterOnlyProceed = null;
+    this.starterOnlyConfirm.set(null);
   }
 
   /**
@@ -6433,7 +6759,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.service.clearRefactoringPreview();
     }
     this.service.refactoringBaseline.reload();
-    this.componentAdd.clearAdded();
+    this.clearComponentUndo();
     this.componentAdd.refresh();
     this.saveMessage.set(this.i18n.t('practicalAuthoringV2.saved'));
     this.settleSave(true, onSettled);
@@ -6505,6 +6831,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.verifyFailed.set(false);
     if (result.baselineChanged) {
       this.conflictPaths.set(result.conflictingPaths);
+      // The repository moved under the draft: a snapshot of the old files no longer describes it.
+      this.clearComponentUndo();
     }
     return result;
   }
