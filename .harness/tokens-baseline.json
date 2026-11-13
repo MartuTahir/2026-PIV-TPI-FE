@@ -89,7 +89,7 @@
   },
   "src/app/features/challenges/theoretical-challenges/ui/arcade-walkway/arcade-finish-sign.component.css": {
     "color": 3,
-    "font-size": 2
+    "font-size": 1
   },
   "src/app/features/challenges/theoretical-challenges/ui/arcade-walkway/arcade-hud.component.css": {
     "font-size": 2
