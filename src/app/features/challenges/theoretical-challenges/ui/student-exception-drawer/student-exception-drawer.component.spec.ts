@@ -2,7 +2,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
-import { StudentException } from '../../../../roadmap/data-access/student-exceptions/student-exception.models';
+import {
+  StudentException,
+  localDateTimeOf,
+} from '../../../../roadmap/data-access/student-exceptions/student-exception.models';
 
 import { StudentExceptionDrawerComponent } from './student-exception-drawer.component';
 
@@ -81,6 +84,50 @@ describe('StudentExceptionDrawerComponent', () => {
     expect(component.untilError()).toBe('');
     component.save();
     expect(component.untilError()).toBe('studentException.validation.pastDate');
+  });
+
+  it('checks the closing time against the clock at the moment of saving, not when it was typed', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date('2030-01-10T10:00:00Z'));
+      create();
+      component.until.set(localDateTimeOf('2030-01-10T10:05:00Z'));
+      const saved = vi.fn();
+      component.saved.subscribe(saved);
+      expect(component.problem()).toBe('');
+      vi.setSystemTime(new Date('2030-01-10T10:10:00Z'));
+      component.save();
+      expect(component.untilError()).toBe('studentException.validation.pastDate');
+      expect(saved).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('passes the limit of the note to the field', () => {
+    create();
+    const area = (fixture.nativeElement as HTMLElement).querySelector('textarea');
+    expect(area?.getAttribute('maxlength')).toBe('500');
+  });
+
+  it('asks again before replacing reopenings that already exist in a batch', () => {
+    fixture = TestBed.createComponent(StudentExceptionDrawerComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('batchNames', ['Ana Perez', 'Luis Gomez']);
+    fixture.componentRef.setInput('overwriteCount', 1);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      '1 de los alumnos elegidos ya tienen una reapertura',
+    );
+    const saved = vi.fn();
+    component.saved.subscribe(saved);
+    component.retries.set('2');
+    component.save();
+    expect(saved).not.toHaveBeenCalled();
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Reemplazar y guardar');
+    component.save();
+    expect(saved).toHaveBeenCalledTimes(1);
   });
 
   it('refuses negative or fractional extra attempts', () => {

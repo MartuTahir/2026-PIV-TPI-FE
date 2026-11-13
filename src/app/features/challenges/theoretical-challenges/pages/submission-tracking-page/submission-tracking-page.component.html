@@ -208,6 +208,7 @@
                   [label]="'studentException.batch.group' | t"
                   [placeholder]="'studentException.batch.groupPlaceholder' | t"
                   [options]="groupOptions()"
+                  [disabled]="!rosterReady()"
                   [value]="groupPick()"
                   (valueChange)="pickGroup($event)"
                 />
@@ -260,7 +261,7 @@
                 @if (canReopenBatch()) {
                   <generic-checkbox
                     class="batch-check"
-                    [label]="'studentException.batch.pick' | t"
+                    [label]="'studentException.batch.pickFor' | t: { name: studentLabel(row) }"
                     [checked]="isBatchPicked(row.studentId)"
                     (checkedChange)="toggleBatchStudent(row.studentId, $event)"
                   />
@@ -443,6 +444,7 @@
   @if (canReopenBatch() && batchTargets()) {
     <app-student-exception-drawer
       [batchNames]="batchTargetNames()"
+      [overwriteCount]="batchOverwriteCount()"
       [saving]="batchSaving()"
       (saved)="saveBatch($event)"
       (closed)="closeBatch()"

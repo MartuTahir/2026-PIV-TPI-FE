@@ -17,6 +17,12 @@
     @if (shownProblem() === 'empty') {
       <generic-callout tone="warning" [title]="'studentException.validation.empty' | t" />
     }
+    @if (overwriteCount() > 0) {
+      <generic-callout
+        tone="warning"
+        [title]="'studentException.batch.overwrite' | t: { count: overwriteCount() }"
+      />
+    }
     @if (failure(); as reason) {
       <generic-callout tone="danger" [title]="'studentException.failure.' + reason | t" />
     }
@@ -44,6 +50,8 @@
       [label]="'studentException.note' | t"
       [placeholder]="'studentException.notePlaceholder' | t"
       [rows]="3"
+      [maxLength]="noteMaxLength"
+      [showCount]="true"
       [(value)]="note"
       [error]="noteError() ? (noteError() | t) : ''"
       [disabled]="saving()"
@@ -60,7 +68,14 @@
         </generic-button>
       }
       <generic-button variant="primary" type="submit" [disabled]="saving()">
-        {{ (saving() ? 'studentException.saving' : 'studentException.save') | t }}
+        {{
+          (saving()
+            ? 'studentException.saving'
+            : overwriteAsked() && overwriteCount() > 0
+              ? 'studentException.batch.overwriteConfirm'
+              : 'studentException.save'
+          ) | t
+        }}
       </generic-button>
     </div>
   </form>

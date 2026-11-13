@@ -47,10 +47,7 @@ import { ChallengeAudiencePickerComponent } from '../../ui/challenge-audience-pi
 import { StudentExceptionDrawerComponent } from '../../ui/student-exception-drawer/student-exception-drawer.component';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { participantBelongsToGroup } from '../../../../courses/data-access/cohort-groups.models';
-import {
-  CohortGroupsService,
-  PARTICIPANTS_PAGE_SIZE,
-} from '../../../../courses/data-access/cohort-groups.service';
+import { CohortGroupsService } from '../../../../courses/data-access/cohort-groups.service';
 import {
   StudentException,
   StudentExceptionFailure,
@@ -557,13 +554,12 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
   private readonly reopenCohortId = (): string | undefined =>
     this.canEditReopenings() ? (this.audienceCohortId() ?? undefined) : undefined;
   readonly groups = this.cohortGroups.listGroups(() => this.reopenCohortId(), { quiet: true });
-  /** The whole roster of students in one page, as the audience picker reads it. */
-  readonly roster = this.cohortGroups.listStudents(
-    () => this.reopenCohortId(),
-    () => 0,
-    () => '',
-    { quiet: true, size: () => PARTICIPANTS_PAGE_SIZE },
-  );
+  /** The whole roster of students, every page of it, as the audience picker reads it. */
+  readonly roster = this.cohortGroups.listAllStudents(() => this.reopenCohortId(), {
+    quiet: true,
+  });
+  /** A group is picked only from the complete roster: a partial one would tick part of it. */
+  readonly rosterReady = computed(() => !this.roster.loading() && !this.roster.error());
   readonly groupOptions = computed<GenericSelectOption[]>(() =>
     (this.groups.value() ?? []).map(group => ({ value: group.id, label: group.name })),
   );
@@ -655,12 +651,14 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
     const nodeId = this.reopenNodeId();
     if (!target || !nodeId) return;
     this.removalFailed.set(false);
+    // The modal closes itself when confirmed: forget the target now, so the next ask opens a new
+    // one even after a failure (the flag of the page says what went wrong).
+    this.removalTarget.set(null);
     this.exceptionsService
       .deleteStudentException(nodeId, target.studentId)
       .pipe(takeUntilDestroyed(this.audienceDestroy))
       .subscribe({
         next: () => {
-          this.removalTarget.set(null);
           this.reopenings.reload();
           this.toastService.success(this.i18n.t('studentException.removed'));
         },
@@ -688,9 +686,10 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
    */
   pickGroup(groupId: string): void {
     this.groupPick.set('');
-    if (!groupId) return;
+    if (!groupId || !this.rosterReady()) return;
     const members = new Set(
-      (this.roster.value()?.content ?? [])
+      this.roster
+        .students()
         .filter(participant => participantBelongsToGroup(participant, groupId))
         .map(participant => participant.userId)
         .filter((id): id is string => !!id),
@@ -713,9 +712,18 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
     );
   }
 
+  /** Closes the batch drawer, unless the batch is being written: the progress stays in view. */
   closeBatch(): void {
+    if (this.batchSaving()) return;
     this.batchTargets.set(null);
   }
+
+  /** How many of the students of the batch already have a reopening that the batch would replace. */
+  readonly batchOverwriteCount = computed(
+    () =>
+      (this.batchTargets() ?? []).filter(target => this.reopeningByStudent().has(target.studentId))
+        .length,
+  );
 
   /**
    * Writes the same values to every student of the batch, a few at a time. One refusal does not stop

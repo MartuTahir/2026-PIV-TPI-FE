@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 
@@ -110,6 +110,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     { id: string; courseCohortId: string; name: string }[] | undefined
   >(undefined);
   const cohortRosterValue = signal<{ content: CohortParticipant[] } | undefined>(undefined);
+  const rosterLoading = signal(false);
   const cohortGroupsMock = {
     listGroups: (): unknown => ({
       value: cohortGroupsValue,
@@ -117,11 +118,10 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
       isLoading: (): boolean => false,
       error: (): undefined => undefined,
     }),
-    listStudents: (): unknown => ({
-      value: cohortRosterValue,
-      hasValue: (): boolean => cohortRosterValue() !== undefined,
-      isLoading: (): boolean => false,
-      error: (): undefined => undefined,
+    listAllStudents: (): unknown => ({
+      students: computed(() => cohortRosterValue()?.content ?? []),
+      loading: rosterLoading,
+      error: (): null => null,
     }),
   };
   const pendingGroups = signal<
@@ -563,6 +563,92 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     fixture.detectChanges();
     expect([...fixture.componentInstance.batchPicked()].sort()).toEqual(['s1', 's3']);
     expect(host.querySelector('.batch-count')?.textContent).toContain('2 alumnos seleccionados');
+  });
+
+  it('no marca a los alumnos de un grupo mientras la lista completa todavía se lee', () => {
+    cohortGroupsValue.set([{ id: 'g1', courseCohortId: 'cohort-1', name: 'Grupo A' }]);
+    cohortRosterValue.set({
+      content: [
+        { userId: 's1', groups: [{ id: 'g1', courseCohortId: 'cohort-1', name: 'Grupo A' }] },
+      ] as CohortParticipant[],
+    });
+    rosterLoading.set(true);
+    const fixture = render();
+    fixture.componentInstance.pickGroup('g1');
+    expect(fixture.componentInstance.batchCount()).toBe(0);
+    rosterLoading.set(false);
+    fixture.componentInstance.pickGroup('g1');
+    expect(fixture.componentInstance.batchCount()).toBe(1);
+  });
+
+  it('nombra al alumno en la casilla de cada fila', () => {
+    response.set(threeStudents());
+    const host = render().nativeElement as HTMLElement;
+    expect(host.querySelector('.batch-check')?.textContent).toContain('Elegir a Test Student');
+  });
+
+  it('cuenta los alumnos del lote que ya tienen una reapertura, para avisar que se reemplaza', () => {
+    reopenList.mockImplementation(() =>
+      of<StudentException[]>([
+        {
+          studentId: 's1',
+          availableUntil: '2026-11-20T23:59:00Z',
+          allowedRetries: null,
+          note: null,
+          createdBy: null,
+          createdAt: null,
+          updatedBy: null,
+          updatedAt: null,
+        },
+      ]),
+    );
+    response.set(threeStudents());
+    const fixture = render();
+    const component = fixture.componentInstance;
+    component.toggleBatchStudent('s1', true);
+    component.toggleBatchStudent('s2', true);
+    component.openBatch();
+    fixture.detectChanges();
+    expect(component.batchOverwriteCount()).toBe(1);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-student-exception-drawer')
+        ?.textContent,
+    ).toContain('1 de los alumnos elegidos ya tienen una reapertura');
+  });
+
+  it('no cierra el lote mientras se guarda', () => {
+    response.set(threeStudents());
+    const fixture = render();
+    const component = fixture.componentInstance;
+    component.toggleBatchStudent('s1', true);
+    component.openBatch();
+    component.batchSaving.set(true);
+    component.closeBatch();
+    expect(component.batchTargets()).not.toBeNull();
+    component.batchSaving.set(false);
+    component.closeBatch();
+    expect(component.batchTargets()).toBeNull();
+  });
+
+  it('vuelve a abrir la confirmación de quitar una reapertura después de un fallo', () => {
+    exceptionsServiceMock.deleteStudentException.mockImplementation(() =>
+      throwError(() => new HttpErrorResponse({ status: 500 })),
+    );
+    const fixture = render();
+    const component = fixture.componentInstance;
+    const host = fixture.nativeElement as HTMLElement;
+    component.askRemovalFromList('s1');
+    fixture.detectChanges();
+    expect(host.querySelector('generic-confirm-modal')).not.toBeNull();
+
+    component.confirmRemoval();
+    fixture.detectChanges();
+    expect(component.removalFailed()).toBe(true);
+    expect(host.querySelector('generic-confirm-modal')).toBeNull();
+
+    component.askRemovalFromList('s1');
+    fixture.detectChanges();
+    expect(host.querySelector('generic-confirm-modal')).not.toBeNull();
   });
 
   it('un fallo parcial no corta el lote: sigue con los demás y resume quién no se pudo reabrir y por qué', () => {

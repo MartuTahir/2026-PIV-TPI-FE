@@ -31,9 +31,10 @@ import {
 } from '../../../../roadmap/data-access/student-exceptions/student-exception.models';
 
 /**
- * Drawer where the professor reopens a challenge for one student: their own closing instant, extra
- * attempts and a note. It only shows and checks the values; the page saves, removes and reports
- * the backend's answer. An exception that already exists is edited in place and can be removed.
+ * Drawer where the professor reopens a challenge for one student: their own closing instant, the
+ * total of attempts (it replaces the node's) and a note. It only shows and checks the values; the
+ * page saves, removes and reports the backend's answer. An exception that already exists is edited
+ * in place and can be removed.
  */
 @Component({
   selector: 'app-student-exception-drawer',
@@ -61,6 +62,8 @@ export class StudentExceptionDrawerComponent {
   readonly saving = input(false);
   /** Why the last save was refused, or null. */
   readonly failure = input<StudentExceptionFailure | null>(null);
+  /** Students of a batch who already have a reopening that saving replaces; 0 for none. */
+  readonly overwriteCount = input(0);
 
   /** A batch writes the same values to every listed student; no current exception is edited then. */
   readonly isBatch = computed(() => this.batchNames().length > 0);
@@ -71,6 +74,10 @@ export class StudentExceptionDrawerComponent {
   readonly note = linkedSignal(() => this.current()?.note ?? '');
   /** Errors are shown once the professor tries to save, not while typing. */
   readonly submitted = signal(false);
+  /** The professor was told that saving replaces existing reopenings and has to confirm it. */
+  readonly overwriteAsked = signal(false);
+  /** The instant the values are checked against; refreshed on every save so a past date is caught. */
+  private readonly now = signal(Date.now());
 
   readonly noteMaxLength = STUDENT_EXCEPTION_NOTE_MAX_LENGTH;
 
@@ -81,7 +88,7 @@ export class StudentExceptionDrawerComponent {
     note: this.note().trim() || null,
   }));
 
-  readonly problem = computed(() => studentExceptionProblem(this.request()));
+  readonly problem = computed(() => studentExceptionProblem(this.request(), this.now()));
   /** The problem to show, once the professor tried to save. */
   readonly shownProblem = computed(() => (this.submitted() ? this.problem() : ''));
   readonly untilError = computed(() =>
@@ -103,7 +110,13 @@ export class StudentExceptionDrawerComponent {
   /** Saves the values, or shows what is wrong with them. */
   save(): void {
     this.submitted.set(true);
+    this.now.set(Date.now());
     if (this.problem() || this.saving()) return;
+    // A batch that replaces reopenings asks once more: the first press shows what is replaced.
+    if (this.overwriteCount() > 0 && !this.overwriteAsked()) {
+      this.overwriteAsked.set(true);
+      return;
+    }
     this.saved.emit(this.request());
   }
 }
