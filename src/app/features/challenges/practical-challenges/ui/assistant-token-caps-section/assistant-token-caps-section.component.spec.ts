@@ -43,6 +43,13 @@ describe('AssistantTokenCapsSectionComponent', () => {
     expect(create().component.canSave()).toBe(false);
   });
 
+  it('reports an edited cap as dirty', () => {
+    const { component, section } = create();
+    expect(component.dirty()).toBe(false);
+    section.change('agent', '150000');
+    expect(component.dirty()).toBe(true);
+  });
+
   it('saves the three values, empty ones as null', () => {
     const { component, emitted, section } = create();
     section.change('agent', '150000');

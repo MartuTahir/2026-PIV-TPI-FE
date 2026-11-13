@@ -27,6 +27,18 @@
           </generic-callout>
         }
 
+        @if (facade.refreshFailed()) {
+          <generic-callout
+            tone="danger"
+            density="compact"
+            [title]="'profile.assistantKey.refreshError' | t"
+          >
+            <generic-button action variant="ghost" size="sm" (click)="facade.retryRefresh()">
+              {{ 'profile.assistantKey.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        }
+
         <section class="stored" aria-labelledby="assistant-key-stored-title">
           <h2 id="assistant-key-stored-title" class="section-title">
             {{ 'profile.assistantKey.stored.title' | t }}

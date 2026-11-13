@@ -182,6 +182,8 @@ export class LlmFunctionCardComponent {
   readonly sortable = input(false);
   /** The platform mode of this function; without it the card shows no mode selector. */
   readonly mode = input<FunctionMode | null>(null);
+  /** The mode read is in flight: the card says so instead of showing no selector. */
+  readonly modeLoading = input(false);
   /** The mode is being saved. */
   readonly modeBusy = input(false);
   /** The handle was used with the keyboard: the panel moves the card one place. */

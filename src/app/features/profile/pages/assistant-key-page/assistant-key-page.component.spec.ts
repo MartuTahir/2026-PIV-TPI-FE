@@ -279,6 +279,48 @@ describe('AssistantKeyPageComponent', () => {
     });
   });
 
+  describe('the test result when the refresh fails', () => {
+    it('keeps the success visible and offers a retry that updates the keys', () => {
+      service.test.mockReturnValue(of({ ok: true, latencyMs: 8 }));
+      render(of(overview([storedKey()])));
+      service.load.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+
+      button('Probar conexión').click();
+      fixture.detectChanges();
+
+      expect(host.textContent).toContain('Conexión correcta (8 ms)');
+      expect(host.textContent).toContain('No pudimos actualizar el estado de tus keys');
+      expect(host.textContent).toContain('sk-...7890');
+      expect(host.querySelector('section.page')).not.toBeNull();
+
+      const updated = storedKey({ maskedKey: 'sk-...0000' });
+      service.load.mockReturnValue(of(overview([updated])));
+      button('Reintentar').click();
+      fixture.detectChanges();
+
+      expect(host.textContent).not.toContain('No pudimos actualizar el estado de tus keys');
+      expect(host.textContent).toContain('Conexión correcta (8 ms)');
+      expect(host.textContent).toContain('sk-...0000');
+    });
+
+    it('keeps the stored-key rejection visible when the refresh fails', () => {
+      service.test.mockReturnValue(
+        failure(424, { code: 'LLM_STUDENT_KEY', reason: 'STUDENT_KEY_INVALID' }),
+      );
+      render(of(overview([storedKey()])));
+      service.load.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+
+      button('Probar conexión').click();
+      fixture.detectChanges();
+
+      expect(service.test).toHaveBeenCalledWith('openai', undefined);
+      expect(host.textContent).toContain('Tu proveedor rechazó la key. No se guardó nada.');
+      expect(host.textContent).toContain('No pudimos actualizar el estado de tus keys');
+      expect(host.textContent).toContain('sk-...7890');
+      expect(button('Reintentar')).toBeTruthy();
+    });
+  });
+
   describe('the stored keys', () => {
     it('draws each key with the provider card of the panel and its status', () => {
       render(of(overview([storedKey(), GEMINI])));

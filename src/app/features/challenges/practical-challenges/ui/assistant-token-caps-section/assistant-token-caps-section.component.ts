@@ -130,6 +130,9 @@ export class AssistantTokenCapsSectionComponent {
     return ASSISTANT_TOKEN_CAP_LEVELS.some(level => saved[level] !== draft[level].trim());
   });
 
+  /** The teacher edited a cap and has not saved it yet. */
+  readonly dirty = this.changed;
+
   /** Saving needs valid fields, a change and no save in flight. */
   readonly canSave = computed(
     () =>

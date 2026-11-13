@@ -6167,6 +6167,7 @@
       "loading": "Loading your AI key",
       "retry": "Retry",
       "loadError": "We could not load your AI key.",
+      "refreshError": "We could not refresh your keys.",
       "unavailable": {
         "title": "This feature is not available yet",
         "text": "Your organization has not enabled personal keys for the assistant."
@@ -15448,7 +15449,11 @@
           "TEACHER_KEY_ONLY": "Teacher key only",
           "OFF": "Off",
           "saved": "Mode saved",
-          "saveFailed": "We could not save the mode. Try again."
+          "saveFailed": "We could not save the mode. Try again.",
+          "loading": "Loading the modes…",
+          "loadError": "We could not load the function modes",
+          "loadErrorBody": "The mode selectors are not available. Retry to see them.",
+          "retry": "Retry"
         },
         "byok": {
           "title": "Models enabled for student keys",

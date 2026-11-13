@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Observable, switchMap } from 'rxjs';
+import { Observable, Subject, finalize, switchMap, takeUntil } from 'rxjs';
 
 import { onSessionReset } from '../../../core/auth/session-reset';
 import {
@@ -54,19 +54,37 @@ export class AssistantKeyFacade {
   private readonly courseService = inject(CoursesService);
   private readonly destroyRef = inject(DestroyRef);
 
+  /** Emits when the signed-in person leaves, so every request of the previous session stops. */
+  private readonly sessionReset$ = new Subject<void>();
+  /** Emits when a newer read of the summary starts or a mutation makes the one in flight stale. */
+  private readonly overviewReads$ = new Subject<void>();
+  /** Same as {@link overviewReads$}, for the course view. */
+  private readonly courseReads$ = new Subject<void>();
+
   constructor() {
-    onSessionReset(() => this.reset());
+    const unregister = onSessionReset(() => this.reset());
+    this.destroyRef.onDestroy(() => {
+      unregister();
+      this.sessionReset$.complete();
+      this.overviewReads$.complete();
+      this.courseReads$.complete();
+    });
   }
 
   readonly status = signal<AssistantKeyLoadStatus>('loading');
   readonly overview = signal<AssistantKeyOverview | null>(null);
   readonly busy = signal<AssistantKeyOperation | null>(null);
   readonly feedback = signal<AssistantKeyFeedback | null>(null);
+  /** A quiet refresh failed: the data on screen stays and the screen offers to read it again. */
+  readonly refreshFailed = signal(false);
 
   readonly coursesStatus = signal<AssistantKeyCoursesStatus>('loading');
   private readonly courseView = signal<AssistantKeyCourseView | null>(null);
   private readonly courseNames = signal<Readonly<Record<string, string>>>({});
   private courseIds: readonly string[] = [];
+  /** Quiet reads started by the operation in flight: busy ends only after all of them settle. */
+  private pendingRefreshes = 0;
+  private operationFinished = false;
 
   /** Every provider the organization admits (the catalog). */
   readonly providers = computed(() => this.overview()?.admittedProviders ?? []);
@@ -109,12 +127,18 @@ export class AssistantKeyFacade {
 
   /** Back to the initial state, so the next person on this tab never sees the previous one's keys. */
   private reset(): void {
+    this.sessionReset$.next();
+    this.overviewReads$.next();
+    this.courseReads$.next();
+    this.pendingRefreshes = 0;
+    this.operationFinished = false;
     this.hasLoaded = false;
     this.courseIds = [];
     this.status.set('loading');
     this.overview.set(null);
     this.busy.set(null);
     this.feedback.set(null);
+    this.refreshFailed.set(false);
     this.coursesStatus.set('loading');
     this.courseView.set(null);
     this.courseNames.set({});
@@ -127,9 +151,15 @@ export class AssistantKeyFacade {
   load(): void {
     this.hasLoaded = true;
     this.status.set('loading');
+    this.refreshFailed.set(false);
+    this.overviewReads$.next();
     this.service
       .load()
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        takeUntil(this.sessionReset$),
+        takeUntil(this.overviewReads$),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
         next: overview => {
           this.overview.set(withOrderedKeys(overview));
@@ -143,6 +173,7 @@ export class AssistantKeyFacade {
   /** Loads the courses the student is enrolled in and which key each one would use. */
   loadCourses(): void {
     this.coursesStatus.set('loading');
+    this.courseReads$.next();
     this.courseService
       .getMyCohorts('ACTIVE', 100, { quiet: true })
       .pipe(
@@ -153,6 +184,8 @@ export class AssistantKeyFacade {
           );
           return this.service.courses(this.courseIds);
         }),
+        takeUntil(this.sessionReset$),
+        takeUntil(this.courseReads$),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
@@ -181,23 +214,38 @@ export class AssistantKeyFacade {
           tone: 'success',
           key: `${FEEDBACK_ROOT}.${rotating ? 'rotated' : 'saved'}`,
         });
-        this.refreshCourses();
+        this.refreshCoursesAfterMutation();
       },
       this.refreshOverviewOn(404),
     );
   }
 
-  /** Tests the typed key, or the stored one when `apiKey` is empty. */
+  /**
+   * Tests the typed key, or the stored one when `apiKey` is empty. Either answer may change which
+   * key the tutor uses, so the summary and the course view are read again after both.
+   */
   test(provider: string, apiKey: string): void {
     if (this.busy()) return;
     const typed = apiKey.trim() ? apiKey : undefined;
-    this.run('test', this.service.test(provider, typed), result => {
-      this.feedback.set({
-        tone: 'success',
-        key: `${FEEDBACK_ROOT}.tested`,
-        params: { latency: result.latencyMs ?? 0 },
-      });
-    });
+    this.run(
+      'test',
+      this.service.test(provider, typed),
+      result => {
+        this.feedback.set({
+          tone: 'success',
+          key: `${FEEDBACK_ROOT}.tested`,
+          params: { latency: result.latencyMs ?? 0 },
+        });
+        this.refreshAfterTest();
+      },
+      () => this.refreshAfterTest(),
+    );
+  }
+
+  /** A test does not answer the new key state, so both views are read again without a spinner. */
+  private refreshAfterTest(): void {
+    this.refreshOverview();
+    this.refreshCoursesAfterMutation();
   }
 
   remove(provider: string): void {
@@ -218,7 +266,7 @@ export class AssistantKeyFacade {
             : current,
         );
         this.feedback.set({ tone: 'success', key: `${FEEDBACK_ROOT}.removed` });
-        this.refreshCourses();
+        this.refreshCoursesAfterMutation();
       },
       this.refreshOverviewOn(404),
     );
@@ -238,7 +286,7 @@ export class AssistantKeyFacade {
           current ? { ...current, keys: withOrderedKeys(overview).keys } : current,
         );
         this.feedback.set({ tone: 'success', key: `${FEEDBACK_ROOT}.reordered` });
-        this.refreshCourses();
+        this.refreshCoursesAfterMutation();
       },
       this.refreshOverviewOn(404, 422),
     );
@@ -254,44 +302,111 @@ export class AssistantKeyFacade {
     onDone: (value: T) => void,
     onFailed?: (error: unknown) => void,
   ): void {
+    this.operationFinished = false;
     this.busy.set(operation);
     this.feedback.set(null);
-    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.refreshFailed.set(false);
+    request.pipe(takeUntil(this.sessionReset$), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: value => {
-        this.busy.set(null);
+        // A mutation that succeeded wins over any read started before it.
+        this.overviewReads$.next();
+        this.courseReads$.next();
+        if (this.overview() !== null) this.status.set('ready');
         onDone(value);
+        this.settleOperation();
       },
       error: (error: unknown) => {
-        this.busy.set(null);
         this.feedback.set({ tone: 'danger', ...errorFeedbackOf(error, operation) });
         onFailed?.(error);
+        this.settleOperation();
       },
     });
+  }
+
+  /** The operation ends once every quiet read it started has settled, so the next one is serialized. */
+  private settleOperation(): void {
+    this.operationFinished = true;
+    if (this.pendingRefreshes === 0) this.busy.set(null);
+  }
+
+  private endRefresh(): void {
+    this.pendingRefreshes--;
+    if (this.operationFinished && this.pendingRefreshes === 0 && this.busy() !== null) {
+      this.busy.set(null);
+    }
   }
 
   /** The list on screen no longer matches the server: read the keys again, quietly. */
   private refreshOverviewOn(...statuses: number[]): (error: unknown) => void {
     return (error: unknown): void => {
       if (!statuses.includes(errorStatus(error))) return;
-      this.service
-        .load()
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe({
-          next: overview => this.overview.set(withOrderedKeys(overview)),
-          error: (failure: unknown) =>
-            this.status.set(errorStatus(failure) === 404 ? 'unavailable' : 'error'),
-        });
+      this.refreshOverview();
     };
+  }
+
+  /** Reads the keys again without a spinner, so a stale list is replaced without hiding feedback. */
+  private refreshOverview(): void {
+    this.pendingRefreshes++;
+    this.refreshFailed.set(false);
+    this.overviewReads$.next();
+    this.service
+      .load()
+      .pipe(
+        takeUntil(this.sessionReset$),
+        takeUntil(this.overviewReads$),
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.endRefresh()),
+      )
+      .subscribe({
+        next: overview => {
+          this.overview.set(withOrderedKeys(overview));
+          this.status.set('ready');
+        },
+        error: (failure: unknown) => {
+          if (this.overview() === null) {
+            this.status.set(errorStatus(failure) === 404 ? 'unavailable' : 'error');
+          } else {
+            this.refreshFailed.set(true);
+          }
+        },
+      });
+  }
+
+  /** Retries the quiet read that failed, keeping the last data and the operation feedback on screen. */
+  retryRefresh(): void {
+    this.refreshOverview();
+  }
+
+  /**
+   * After a mutation: refresh the course view if it already loaded, or restart the full load when
+   * the first one was still in flight, so canceling it never leaves the screen loading forever.
+   */
+  private refreshCoursesAfterMutation(): void {
+    if (this.courseView() !== null) {
+      this.refreshCourses();
+    } else if (this.coursesStatus() === 'loading') {
+      this.loadCourses();
+    }
   }
 
   /** Re-reads which key each course uses, with the ids already known and without a spinner. */
   private refreshCourses(): void {
     if (this.courseView() === null) return;
+    this.pendingRefreshes++;
+    this.courseReads$.next();
     this.service
       .courses(this.courseIds)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        takeUntil(this.sessionReset$),
+        takeUntil(this.courseReads$),
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.endRefresh()),
+      )
       .subscribe({
-        next: view => this.courseView.set(view),
+        next: view => {
+          this.courseView.set(view);
+          this.coursesStatus.set('ready');
+        },
         error: () => this.coursesStatus.set('error'),
       });
   }

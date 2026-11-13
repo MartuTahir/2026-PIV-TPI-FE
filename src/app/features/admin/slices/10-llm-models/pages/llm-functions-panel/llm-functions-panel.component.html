@@ -67,6 +67,18 @@
         </a>
       </generic-callout>
     }
+    @if (modesFailed()) {
+      <generic-callout
+        class="modes-error"
+        tone="danger"
+        [title]="'admin.llm.functions.mode.loadError' | t"
+      >
+        <p>{{ 'admin.llm.functions.mode.loadErrorBody' | t }}</p>
+        <generic-button action variant="secondary" size="sm" (click)="retryModes()">
+          {{ 'admin.llm.functions.mode.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    }
     <div
       class="grid"
       [class.is-list]="view() === 'list'"
@@ -108,6 +120,7 @@
             [canInherit]="fn.key === 'AGENT' && !isCourse() && agentHasOwnModel()"
             [chat]="chatStates()[fn.key] ?? null"
             [mode]="modeOf(fn.key)"
+            [modeLoading]="modeLoading(fn.key)"
             [modeBusy]="modeBusy()[fn.key] ?? false"
             (modeChange)="setMode(fn.key, $event)"
             (moveRequested)="moveCard(index, $event)"

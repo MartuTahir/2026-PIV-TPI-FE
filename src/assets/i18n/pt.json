@@ -6167,6 +6167,7 @@
       "loading": "Carregando sua key de IA",
       "retry": "Tentar de novo",
       "loadError": "Não conseguimos carregar sua key de IA.",
+      "refreshError": "Não conseguimos atualizar o estado das suas keys.",
       "unavailable": {
         "title": "Este recurso ainda não está disponível",
         "text": "Sua organização não habilitou o uso de keys próprias no assistente."
@@ -15448,7 +15449,11 @@
           "TEACHER_KEY_ONLY": "Somente com a key do docente",
           "OFF": "Desligada",
           "saved": "Modo salvo",
-          "saveFailed": "Não conseguimos salvar o modo. Tente de novo."
+          "saveFailed": "Não conseguimos salvar o modo. Tente de novo.",
+          "loading": "Carregando os modos…",
+          "loadError": "Não conseguimos carregar os modos das funções",
+          "loadErrorBody": "Os seletores de modo não estão disponíveis. Tente de novo para vê-los.",
+          "retry": "Tentar de novo"
         },
         "byok": {
           "title": "Modelos habilitados para keys de alunos",

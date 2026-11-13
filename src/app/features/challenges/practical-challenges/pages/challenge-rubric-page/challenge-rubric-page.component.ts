@@ -80,16 +80,20 @@ export class ChallengeRubricPageComponent implements LeaveConfirmable {
   private readonly toast = inject(ToastService);
   private readonly capsService = inject(AssistantTokenCapsService);
   private readonly rubricTab = viewChild(LlmGradingRubricTabComponent);
+  private readonly capsSection = viewChild(AssistantTokenCapsSectionComponent);
   private leaveUrl: string | null = null;
   private leaveConfirmed = false;
 
   /** Route parameter: the practical challenge whose rubric is edited. */
   readonly challengeId = input.required<string>();
 
-  /** The editor holds an unsaved draft or a save in flight. */
+  /** The rubric or the caps hold an unsaved draft, or a save is in flight. */
   readonly hasUnsavedChanges = computed(() => {
     const tab = this.rubricTab();
-    return !!tab && (tab.pendingChanges() > 0 || tab.saving());
+    const caps = this.capsSection();
+    return (
+      this.capsSaving() || !!caps?.dirty() || (!!tab && (tab.pendingChanges() > 0 || tab.saving()))
+    );
   });
 
   /** Assistant token caps of the challenge; read once the id is known. */

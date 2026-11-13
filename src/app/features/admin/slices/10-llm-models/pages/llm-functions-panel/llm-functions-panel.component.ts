@@ -340,6 +340,10 @@ export class LlmFunctionsPanelComponent {
 
   // Platform mode of each gated function (ADMIN, global scope only)
   readonly functionModes = this.modesApi.resource(this.isGlobal);
+  /** The mode read is in flight: the cards say so instead of showing no selector. */
+  readonly modesLoading = computed(() => this.isGlobal() && this.functionModes.isLoading());
+  /** The mode read failed: the screen says so and offers to read it again. */
+  readonly modesFailed = computed(() => this.isGlobal() && !!this.functionModes.error());
   readonly modeBusy = signal<Readonly<Record<string, boolean>>>({});
   private readonly modeOverride = signal<Readonly<Record<string, FunctionMode>>>({});
 
@@ -358,6 +362,16 @@ export class LlmFunctionsPanelComponent {
       modeListOf(this.functionModes.value()).find(item => item.function === fn) ??
       null
     );
+  }
+
+  /** Whether a gated card shows the mode placeholder while the read is in flight. */
+  modeLoading(key: LlmFunction): boolean {
+    return gatedFunctionOf(key) !== null && this.modesLoading() && !this.functionModes.error();
+  }
+
+  /** Reads the platform modes again after the screen said they failed. */
+  retryModes(): void {
+    this.functionModes.reload();
   }
 
   setMode(key: LlmFunction, mode: FunctionModeValue): void {
@@ -1206,6 +1220,9 @@ export class LlmFunctionsPanelComponent {
   /** Retry after the screen failed to load. */
   retry(): void {
     this.cards.reload();
+    if (this.functionModes.error()) {
+      this.functionModes.reload();
+    }
     if (this.isCourse()) {
       this.courseAssignments.reload();
       this.courseDeployments.reload();

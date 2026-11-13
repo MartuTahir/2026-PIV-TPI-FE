@@ -2100,5 +2100,41 @@ describe('LlmFunctionsPanelComponent', () => {
       expect(panel.modeOf('TUTOR')?.mode).toBe('ORGANIZATION');
       expect(toast.error).toHaveBeenCalled();
     });
+
+    it('whileTheModesLoad_saysSoInsteadOfShowingNoSelector', () => {
+      const host = render();
+      resources['modes'].value.set(undefined);
+      resources['modes'].isLoading.set(true);
+      fixture.detectChanges();
+
+      expect(host.textContent).toContain('Cargando los modos…');
+      expect(host.textContent).not.toContain('No pudimos cargar los modos de las funciones');
+      expect(panel.modeOf('TUTOR')).toBeNull();
+    });
+
+    it('aFailedModeReadSaysSo_offersRetry_andShowsTheModesOnceItRecovers', () => {
+      const host = render();
+      resources['modes'].error.set(problem(503));
+      resources['modes'].value.set(undefined);
+      resources['modes'].isLoading.set(false);
+      fixture.detectChanges();
+
+      expect(host.textContent).toContain('No pudimos cargar los modos de las funciones');
+      const retry = Array.from(host.querySelectorAll('button')).find(button =>
+        button.textContent?.includes('Reintentar'),
+      );
+      retry?.click();
+      expect(resources['modes'].reload).toHaveBeenCalled();
+
+      resources['modes'].error.set(undefined);
+      resources['modes'].value.set([
+        { function: 'tutor', mode: 'OFF', updatedAt: null, updatedBy: null },
+      ]);
+      resources['modes'].isLoading.set(false);
+      fixture.detectChanges();
+
+      expect(host.textContent).not.toContain('No pudimos cargar los modos de las funciones');
+      expect(panel.modeOf('TUTOR')?.mode).toBe('OFF');
+    });
   });
 });
