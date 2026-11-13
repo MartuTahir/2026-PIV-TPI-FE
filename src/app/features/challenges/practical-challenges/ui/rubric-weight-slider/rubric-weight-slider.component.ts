@@ -67,7 +67,14 @@ let nextSliderId = 0;
         </div>
       </div>
     </ng-template>
-    @if (layout() === 'field') {
+    @if (layout() === 'track') {
+      <!-- Only the bar: the host lays out the name and the exact number next to it. -->
+      <div class="track-block" [class.weight-disabled]="disabled()">
+        <span class="track-label" [id]="labelId">{{ label() }}</span>
+        <span class="track-label" [id]="descriptionId">{{ description() }}</span>
+        <ng-container [ngTemplateOutlet]="bar" />
+      </div>
+    } @else if (layout() === 'field') {
       <!-- Free weight: the bar moves one point at a time and the box takes the exact number. -->
       <div class="field-block" [class.weight-disabled]="disabled()">
         <span class="field-heading" [id]="labelId">{{ heading() || label() }}</span>
@@ -165,8 +172,12 @@ export class RubricWeightSliderComponent {
   readonly error = input('');
   /** Shows the selector as read-only. */
   readonly disabled = input(false);
-  /** `bar` is the draggable bar; `stepper` is the big value with minus and plus buttons; `field` is a bar of one-point steps with a box for the exact number. */
-  readonly layout = input<'bar' | 'stepper' | 'field'>('bar');
+  /**
+   * `bar` is the draggable bar; `stepper` is the big value with minus and plus buttons; `field` is a
+   * bar of one-point steps with a box for the exact number; `track` is only the bar of one-point
+   * steps, for a host that shows the name and the number itself.
+   */
+  readonly layout = input<'bar' | 'stepper' | 'field' | 'track'>('bar');
   /** Small uppercase label above the stepper ("Peso en el resultado"). */
   readonly heading = input('');
   /** Accessible names of the stepper buttons. */
@@ -189,7 +200,9 @@ export class RubricWeightSliderComponent {
   private readonly railArea = viewChild.required<ElementRef<HTMLElement>>('railArea');
 
   /** Points moved by a click, a drag or an arrow key: the `field` layout is free, the others keep the 5-point grid. */
-  private readonly stepSize = computed(() => (this.layout() === 'field' ? 1 : RUBRIC_WEIGHT_STEP));
+  private readonly stepSize = computed(() =>
+    this.layout() === 'field' || this.layout() === 'track' ? 1 : RUBRIC_WEIGHT_STEP,
+  );
 
   /** One step of the stepper, in the same 5-point grid as the keyboard. */
   nudge(direction: 1 | -1): void {

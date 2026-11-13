@@ -30,6 +30,8 @@ import {
   GenericIcon,
   GenericInput,
   GenericSearchField,
+  GenericSegmented,
+  GenericSegmentedOption,
   GenericSelect,
   GenericSelectOption,
   GenericStat,
@@ -49,6 +51,7 @@ import {
   QuestionFileExportService,
   QuestionExportFormat,
   QuestionExportFilters,
+  QuestionExportCheck,
 } from '../../data-access/question-file-export.service';
 import { bankUrl, editQuestionUrl, routeCohortId } from '../../data-access/course-bank';
 import { ALL_CATEGORIES, categoryRows } from '../../data-access/item-category.models';
@@ -120,6 +123,7 @@ const ANY_VALUE = 'ALL';
     GenericIcon,
     GenericInput,
     GenericSearchField,
+    GenericSegmented,
     GenericSelect,
     GenericStat,
     GenericTable,
@@ -157,16 +161,27 @@ export class QuestionImportPageComponent {
   private readonly document = inject(DOCUMENT);
   private readonly cohortId = routeCohortId();
 
-  /** Heading of the file step: the focus goes back to it when the staged file leaves the page. */
+  /** Import panel: the focus goes back to it when the staged file leaves the page. */
   private readonly fileHeading = viewChild<ElementRef<HTMLElement>>('fileHeading');
 
   /** Heading of the result: the focus lands on it when the import finishes. */
   private readonly resultHeading = viewChild<ElementRef<HTMLElement>>('resultHeading');
   private readonly previewHeading = viewChild<ElementRef<HTMLElement>>('previewHeading');
-  private readonly exportTrigger = viewChild<GenericButton>('exportTrigger');
+  /** Download button of the export mode: the focus goes back to it when a download ends. */
+  private readonly exportDownload = viewChild<GenericButton>('exportDownload');
 
   protected readonly accept = QUESTION_IMPORT_ACCEPT;
-  protected readonly templateFormats = QUESTION_IMPORT_TEMPLATE_FORMATS;
+  /** The template format chosen in the select; Excel first, as Excel in Spanish breaks a comma CSV. */
+  readonly templateFormat = signal<QuestionImportTemplateFormat>(
+    QUESTION_IMPORT_TEMPLATE_FORMATS[0],
+  );
+  readonly templateFormatOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return QUESTION_IMPORT_TEMPLATE_FORMATS.map(value => ({
+      value,
+      label: this.i18n.t(`theoryBankUi.import.template.formats.${value}`),
+    }));
+  });
   protected readonly limits = {
     maxQuestions: String(QUESTION_IMPORT_MAX_QUESTIONS),
     maxSize: formatMegabytes(QUESTION_IMPORT_MAX_BYTES),
@@ -373,6 +388,8 @@ export class QuestionImportPageComponent {
   private readonly _exportFailure = signal<unknown>(undefined);
   private readonly _exportType = signal<string>(ANY_VALUE);
   private readonly _exportCategory = signal<string>(ANY_VALUE);
+  /** What the chosen download would hold, once asked; it belongs to the format and filters it was asked for. */
+  private readonly _exportCheck = signal<QuestionExportCheck | undefined>(undefined);
 
   readonly exportOpen = this._exportOpen.asReadonly();
   readonly exporting = this._exporting.asReadonly();
@@ -380,6 +397,7 @@ export class QuestionImportPageComponent {
   readonly exportFailure = this._exportFailure.asReadonly();
   readonly exportType = this._exportType.asReadonly();
   readonly exportCategory = this._exportCategory.asReadonly();
+  readonly exportCheck = this._exportCheck.asReadonly();
 
   /**
    * Types the selected export format can write (`GET /items/imports/formats`). Without that answer every type
@@ -439,19 +457,39 @@ export class QuestionImportPageComponent {
     }));
   });
 
-  /** Shows the inline format picker without starting a download. */
+  /**
+   * The two modes of the page, import first. Both lock while a file or a download is in flight, so the
+   * switch never shows a mode the page refused to enter.
+   */
+  readonly modeOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    const disabled = this.submitting() || this.exporting();
+    return [
+      { value: 'import', label: this.i18n.t('theoryBankUi.import.file.choose'), disabled },
+      { value: 'export', label: this.i18n.t('theoryBankUi.export.open'), disabled },
+    ];
+  });
+
+  /** Shows the export options without starting a download. */
   toggleExport(): void {
     if (this.exporting() || this.submitting()) return;
     if (this.exportOpen()) this.closeExport();
     else this._exportOpen.set(true);
   }
 
-  /** Closes the format picker and returns keyboard focus to its trigger. */
-  closeExport(event?: Event): void {
+  /**
+   * Enters the mode picked in the switch; the focus stays on the switch itself.
+   * @param mode `import` or `export`
+   */
+  selectMode(mode: string): void {
+    if ((mode === 'export') !== this.exportOpen()) this.toggleExport();
+  }
+
+  /** Leaves the export mode for the import one; an export failure stays with the export mode. */
+  closeExport(): void {
     if (!this.exportOpen() || this.exporting()) return;
-    event?.stopPropagation();
     this._exportOpen.set(false);
-    afterNextRender(() => this.exportTrigger()?.focus(), { injector: this.injector });
+    this._exportFailure.set(undefined);
   }
 
   /** Keeps only a format the backend supports. */
@@ -460,6 +498,7 @@ export class QuestionImportPageComponent {
     const format = QUESTION_EXPORT_FORMATS.find(candidate => candidate === value);
     if (!format) return;
     this._exportFormat.set(format);
+    this._exportCheck.set(undefined);
     // A type the new format cannot write would only end in the backend's 422.
     if (!this.exportableTypes().includes(this.exportType())) this._exportType.set(ANY_VALUE);
   }
@@ -469,19 +508,26 @@ export class QuestionImportPageComponent {
     if (this.exporting()) return;
     if (value === ANY_VALUE || this.exportableTypes().includes(value)) {
       this._exportType.set(value);
+      this._exportCheck.set(undefined);
     }
   }
 
   /** Keeps the category filter of the export: a category of the course, none, or every one. */
   selectExportCategory(value: string): void {
-    if (!this.exporting()) this._exportCategory.set(value);
+    if (this.exporting()) return;
+    this._exportCategory.set(value);
+    this._exportCheck.set(undefined);
   }
 
-  /** Downloads the bank in the selected format, with the type and category chosen (if any). */
+  /**
+   * Downloads the bank in the selected format, with the type and category chosen (if any). It first asks which
+   * questions the format can write: if some cannot, it shows them and the second click downloads the rest.
+   */
   downloadBank(): void {
     const cohortId = this.cohortId();
     if (!cohortId || this.exporting() || this.submitting()) return;
     const format = this.exportFormat();
+    const checked = this.exportCheck();
     const category = this.exportCategory();
     // The format list may arrive after the type was chosen: never send a type the format cannot write.
     const type = this.exportableTypes().includes(this.exportType()) ? this.exportType() : undefined;
@@ -491,6 +537,39 @@ export class QuestionImportPageComponent {
     };
     this._exporting.set(true);
     this._exportFailure.set(undefined);
+    if (!checked) {
+      this.exports
+        .checkExport(cohortId, format, filters)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: check => {
+            if (check.omitted.length === 0) {
+              // Everything fits: download at once, still busy, without a second click.
+              this.saveExport(cohortId, format, filters);
+              return;
+            }
+            this._exportCheck.set(check);
+            this._exporting.set(false);
+          },
+          error: (error: unknown) => {
+            this._exportFailure.set(error);
+            this._exporting.set(false);
+          },
+        });
+      return;
+    }
+    if (checked.exportableCount === 0) {
+      this._exporting.set(false);
+      return;
+    }
+    this.saveExport(cohortId, format, filters);
+  }
+
+  private saveExport(
+    cohortId: string,
+    format: QuestionExportFormat,
+    filters: QuestionExportFilters,
+  ): void {
     this.exports
       .exportFile(cohortId, format, filters)
       .pipe(
@@ -500,7 +579,7 @@ export class QuestionImportPageComponent {
             afterNextRender(
               () => {
                 if (this.document.activeElement === this.document.body)
-                  this.exportTrigger()?.focus();
+                  this.exportDownload()?.focus();
               },
               { injector: this.injector },
             );
@@ -649,6 +728,12 @@ export class QuestionImportPageComponent {
       };
     });
   });
+
+  /** Keeps only a format the backend serves the template in. */
+  selectTemplateFormat(value: string): void {
+    const format = QUESTION_IMPORT_TEMPLATE_FORMATS.find(candidate => candidate === value);
+    if (format) this.templateFormat.set(format);
+  }
 
   /**
    * Downloads the template from the backend and saves it with its name.

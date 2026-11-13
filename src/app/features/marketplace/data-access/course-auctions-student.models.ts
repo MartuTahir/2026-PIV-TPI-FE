@@ -45,6 +45,8 @@ export interface StudentAuctionItem {
   /** True when a visible auction is inside its final blind phase; null for blind. */
   readonly inFinalPhase?: boolean | null;
   readonly durationMinutes?: number | null;
+  /** Blind auctions only: a student who withdrew can bid again once the coins are released. */
+  readonly allowRebidAfterWithdrawal?: boolean;
 }
 
 /**

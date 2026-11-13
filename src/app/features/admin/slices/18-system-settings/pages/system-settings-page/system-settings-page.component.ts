@@ -28,12 +28,14 @@ import {
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import {
   DEFAULT_SYSTEM_SETTINGS,
+  DefaultChartType,
   SUPPORTED_LANGUAGES,
   SystemSettingKey,
   SystemSettingValueMap,
   SystemSettings,
   SystemSettingsService,
   TypedSystemSetting,
+  isDefaultChartType,
 } from '../../../../../../core/config/system-settings';
 import { I18nPort, TPipe, isSupportedLang } from '../../../../../../core/i18n';
 import { OrganizationContextService } from '../../../../../../core/organization/organization-context.service';
@@ -64,6 +66,7 @@ import {
   OrganizationGitIntegrationService,
 } from '../../data-access/organization-git-integration.service';
 import {
+  CHART_TYPE_OPTION_KEYS,
   DATE_TIME_FORMATS,
   NUMBER_LOCALES,
   NUMBER_LOCALE_NAME_KEYS,
@@ -163,6 +166,7 @@ const FIELD_LABEL_KEYS: Record<keyof SystemSettingsDraft, string> = {
   institutionalDomain: 'admin.settings.fields.institutionalDomain.label',
   viewMode: 'admin.settings.fields.viewMode.label',
   pageSize: 'admin.settings.fields.pageSize.label',
+  defaultChartType: 'admin.settings.fields.defaultChartType.label',
 };
 
 /** Locale of the date previews: month and am/pm names follow the drafted language. */
@@ -437,6 +441,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     'formats',
     'reports',
     'viewMode',
+    'visualization',
   ]);
 
   /** Help of the screen, beside its heading; the groups' helps live in the form. */
@@ -817,6 +822,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
         trustedDevicesDraft === null ? null : parseTrustedDevices(trustedDevicesDraft),
       viewMode: this.i18n.t('admin.settings.viewMode.' + draft.viewMode),
       pageSize: this.i18n.t('admin.settings.preview.pageSizeValue', { size: draft.pageSize }),
+      defaultChartType: this.chartTypeLabel(draft.defaultChartType),
     };
   });
 
@@ -1108,6 +1114,10 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   protected onFieldChange({ field, value }: SettingFieldChange): void {
     if (field === 'viewMode') {
       this.draft.update(draft => ({ ...draft, viewMode: value as ViewMode }));
+    } else if (field === 'defaultChartType') {
+      if (isDefaultChartType(value)) {
+        this.draft.update(draft => ({ ...draft, defaultChartType: value }));
+      }
     } else if (field === 'pageSize') {
       const size = parsePageSize(value, 0);
       if (size > 0) {
@@ -1485,6 +1495,11 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   private numberLocaleName(locale: string): string {
     const key = NUMBER_LOCALE_NAME_KEYS[locale];
     return key ? this.labelOr(`admin.settings.numberLocales.${key}`, locale) : locale;
+  }
+
+  private chartTypeLabel(value: DefaultChartType): string {
+    const key = CHART_TYPE_OPTION_KEYS[value];
+    return this.labelOr(key, value);
   }
 
   private labelOr(key: string, fallback: string): string {

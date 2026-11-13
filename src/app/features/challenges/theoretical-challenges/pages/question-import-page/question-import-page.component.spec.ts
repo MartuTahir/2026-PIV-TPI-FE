@@ -28,11 +28,13 @@ import {
   QuestionImportResult,
   QuestionImportPreview,
   QuestionImportTemplateFormat,
+  QUESTION_IMPORT_TEMPLATE_FORMATS,
 } from '../../data-access/question-file-import.models';
 import { QuestionFileImportService } from '../../data-access/question-file-import.service';
 import {
   QuestionFileExportService,
   QuestionExportFormat,
+  QuestionExportCheck,
 } from '../../data-access/question-file-export.service';
 import { ItemCategoryService } from '../../data-access/item-category.service';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
@@ -51,6 +53,14 @@ describe('QuestionImportPageComponent (HU108)', () => {
   const previewFile = vi.fn<(cohortId: string, file: File) => Observable<QuestionImportPreview>>();
   const formatsResource = vi.fn();
   const downloadTemplate = vi.fn<(format: QuestionImportTemplateFormat) => Observable<Blob>>();
+  const checkExport =
+    vi.fn<
+      (
+        cohortId: string,
+        format: QuestionExportFormat,
+        filters?: { type?: string; categoryId?: number },
+      ) => Observable<QuestionExportCheck>
+    >();
   const exportFile =
     vi.fn<
       (
@@ -401,6 +411,11 @@ describe('QuestionImportPageComponent (HU108)', () => {
     });
     downloadTemplate.mockReset();
     exportFile.mockReset();
+    checkExport.mockReset();
+    // By default every question fits the format, so the download starts at once.
+    checkExport.mockImplementation((_cohortId, format) =>
+      of({ format, exportableCount: 1, omitted: [] }),
+    );
     saveBlob.mockReset();
     reload.mockReset();
     TestBed.configureTestingModule({
@@ -411,7 +426,7 @@ describe('QuestionImportPageComponent (HU108)', () => {
           provide: QuestionFileImportService,
           useValue: { importFile, previewFile, formatsResource, downloadTemplate },
         },
-        { provide: QuestionFileExportService, useValue: { exportFile } },
+        { provide: QuestionFileExportService, useValue: { exportFile, checkExport } },
         { provide: ExportService, useValue: { saveBlob } },
         { provide: TheoryBankService, useValue: { reload } },
         {
@@ -436,7 +451,49 @@ describe('QuestionImportPageComponent (HU108)', () => {
       ),
     );
 
-  it('picks the file with the kit import button and keeps the download arrow on export (H-45)', () => {
+  const modeButton = (label: string): HTMLButtonElement =>
+    Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        'generic-segmented button',
+      ),
+    ).find(button => button.textContent?.trim() === label)!;
+
+  it('opens on import, with export as the other mode and the download arrow on its button (H-45)', () => {
+    render();
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(modeButton('Importar').getAttribute('aria-pressed')).toBe('true');
+    expect(modeButton('Exportar').getAttribute('aria-pressed')).toBe('false');
+    expect(root.querySelector('#question-export-options')).toBeNull();
+
+    modeButton('Exportar').click();
+    refresh();
+
+    const download = Array.from(
+      root.querySelectorAll<HTMLElement>('#question-export-options generic-button'),
+    ).find(button => button.textContent?.trim() === 'Descargar');
+    expect(download?.querySelector('generic-icon[name="arrow-down"]')).not.toBeNull();
+  });
+
+  it('switches between import and export with the mode switch, without downloading', () => {
+    render();
+    const root = fixture.nativeElement as HTMLElement;
+
+    modeButton('Exportar').click();
+    refresh();
+    expect(modeButton('Exportar').getAttribute('aria-pressed')).toBe('true');
+    expect(root.querySelector('#question-export-options')).not.toBeNull();
+    expect(root.querySelector('generic-import-button')).toBeNull();
+
+    modeButton('Importar').click();
+    refresh();
+    expect(modeButton('Importar').getAttribute('aria-pressed')).toBe('true');
+    expect(root.querySelector('#question-export-options')).toBeNull();
+    expect(root.querySelector('generic-import-button')).not.toBeNull();
+    expect(exportFile).not.toHaveBeenCalled();
+  });
+
+  it('picks the file with the kit import button as the primary action of the import mode', () => {
     render();
     const root = fixture.nativeElement as HTMLElement;
     const importButton = root.querySelector('generic-import-button')!;
@@ -450,10 +507,6 @@ describe('QuestionImportPageComponent (HU108)', () => {
     refresh();
 
     expect(root.querySelector('.staged-name')?.textContent).toContain('preguntas.csv');
-    const exportButton = Array.from(root.querySelectorAll<HTMLElement>('generic-button')).find(
-      button => button.textContent?.trim() === 'Exportar',
-    );
-    expect(exportButton?.querySelector('generic-icon[name="arrow-down"]')).not.toBeNull();
   });
 
   it('opens the export formats and downloads the selected format for the current course', () => {
@@ -625,21 +678,19 @@ describe('QuestionImportPageComponent (HU108)', () => {
     });
   });
 
-  it('puts the ghost cancel before the primary download in the export options', () => {
+  it('gives the export mode one primary download and leaves it through the mode switch', () => {
     render();
-    const root = fixture.nativeElement as HTMLElement;
-    Array.from(root.querySelectorAll('button'))
-      .find(button => button.textContent?.trim() === 'Exportar')
-      ?.click();
+    modeButton('Exportar').click();
     refresh();
 
     const buttons = Array.from(
-      root.querySelectorAll<HTMLButtonElement>('#question-export-options button'),
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        '#question-export-options button',
+      ),
     );
 
-    expect(buttons.map(button => button.textContent?.trim())).toEqual(['Cancelar', 'Descargar']);
-    expect(buttons[0].classList.contains('tpi-btn-ghost')).toBe(true);
-    expect(buttons[1].classList.contains('tpi-btn-primary')).toBe(true);
+    expect(buttons.map(button => button.textContent?.trim())).toEqual(['Descargar']);
+    expect(buttons[0].classList.contains('tpi-btn-primary')).toBe(true);
   });
 
   it('returns to the course bank with the previous search and page', () => {
@@ -791,46 +842,6 @@ describe('QuestionImportPageComponent (HU108)', () => {
     expect(page.exportFailureMessage()).not.toContain('{{');
   });
 
-  it.each([
-    { action: 'Escape', target: 'select' },
-    { action: 'Escape', target: 'Descargar' },
-    { action: 'Escape', target: 'Cancelar' },
-    { action: 'Cancel', target: 'Cancelar' },
-  ])(
-    'closes the export picker with $action on $target and returns focus to its trigger',
-    async ({ action, target }) => {
-      render();
-      const root = fixture.nativeElement as HTMLElement;
-      const trigger = Array.from(root.querySelectorAll('button')).find(
-        button => button.textContent?.trim() === 'Exportar',
-      )!;
-      trigger.click();
-      refresh();
-      expect(trigger.getAttribute('aria-expanded')).toBe('true');
-      expect(trigger.getAttribute('aria-controls')).toBe('question-export-options');
-      const control =
-        target === 'select'
-          ? root.querySelector<HTMLSelectElement>('#question-export-options select')!
-          : Array.from(
-              root.querySelectorAll<HTMLButtonElement>('#question-export-options button'),
-            ).find(button => button.textContent?.trim() === target)!;
-      control.focus();
-      if (action === 'Escape') {
-        control.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      } else {
-        control.click();
-      }
-      refresh();
-      await fixture.whenStable();
-
-      expect(root.querySelector('#question-export-options')).toBeNull();
-      expect(trigger.getAttribute('aria-expanded')).toBe('false');
-      expect(trigger.getAttribute('aria-controls')).toBeNull();
-      expect(document.activeElement).toBe(trigger);
-      expect(exportFile).not.toHaveBeenCalled();
-    },
-  );
-
   it.each([false, true])(
     'restores focus after an export only if the user has not moved it (moved: %s)',
     async moved => {
@@ -841,14 +852,13 @@ describe('QuestionImportPageComponent (HU108)', () => {
       refresh();
       const root = fixture.nativeElement as HTMLElement;
       const buttons = Array.from(root.querySelectorAll('button'));
-      const trigger = buttons.find(button => button.textContent?.trim() === 'Exportar')!;
       const download = buttons.find(button => button.textContent?.trim() === 'Descargar')!;
-      const other = buttons.find(
-        button => button.textContent?.trim() === 'Descargar plantilla de Excel',
-      )!;
+      const other = root.querySelector<HTMLButtonElement>('.import-help button')!;
       download.focus();
       download.click();
       refresh();
+      // The mode switch stays put while the download runs, so it cannot drift from the page.
+      expect(modeButton('Importar').disabled).toBe(true);
       // jsdom keeps disabled buttons focused; move through an enabled control to
       // reproduce the browser's body focus without changing production behavior.
       other.focus();
@@ -858,7 +868,7 @@ describe('QuestionImportPageComponent (HU108)', () => {
       refresh();
       await fixture.whenStable();
 
-      expect(document.activeElement).toBe(moved ? other : trigger);
+      expect(document.activeElement).toBe(moved ? other : download);
     },
   );
 
@@ -871,6 +881,18 @@ describe('QuestionImportPageComponent (HU108)', () => {
 
     expect(() => fixture.destroy()).not.toThrow();
     expect(pending.observed).toBe(false);
+  });
+
+  it('drops the export failure when the teacher goes back to the import mode', () => {
+    exportFile.mockReturnValue(throwError(() => exportError(500)));
+    const page = render();
+    page.selectMode('export');
+    page.downloadBank();
+    expect(page.exportFailureMessage()).toBeDefined();
+
+    page.selectMode('import');
+
+    expect(page.exportFailureMessage()).toBeUndefined();
   });
 
   it('announces export failures through one alert outside the polite import live region', () => {
@@ -886,15 +908,95 @@ describe('QuestionImportPageComponent (HU108)', () => {
     expect(root.querySelector('.status')?.getAttribute('aria-live')).toBe('polite');
   });
 
-  it('offers the Excel template first and the CSV second, both from the backend', () => {
-    render();
+  it('offers the template in every format the import reads in one select, Excel first, with one button', () => {
+    downloadTemplate.mockReturnValue(of(new Blob(['plantilla'])));
+    const page = render();
 
-    expect(templateButtons().map(button => button.dataset['format'])).toEqual(['xlsx', 'csv']);
-    expect(templateButtons().map(button => button.textContent?.trim())).toEqual([
-      'Descargar plantilla de Excel',
-      'Descargar en CSV',
+    expect(page.templateFormatOptions().map(option => option.value)).toEqual([
+      'xlsx',
+      'csv',
+      'json',
+      'xml',
+      'gift',
     ]);
+    expect(page.templateFormatOptions().map(option => option.label)).toEqual([
+      'Excel (.xlsx)',
+      'CSV (.csv)',
+      'JSON (.json)',
+      'Moodle XML (.xml)',
+      'GIFT (.gift)',
+    ]);
+    expect(templateButtons()).toHaveLength(1);
+    expect(templateButtons()[0].dataset['format']).toBe('xlsx');
+    expect(templateButtons()[0].textContent?.trim()).toBe('Descargar plantilla');
     expect(pageText()).toContain('CSV UTF-8 (delimitado por comas)');
+
+    page.selectTemplateFormat('json');
+    page.selectTemplateFormat('pdf');
+    refresh();
+    templateButtons()[0].click();
+
+    expect(downloadTemplate).toHaveBeenCalledWith('json');
+    expect(saveBlob).toHaveBeenCalledWith(expect.any(Blob), 'plantilla-importacion-preguntas.json');
+  });
+
+  it('lists the questions the format cannot write and downloads the rest on the second click', () => {
+    checkExport.mockReturnValue(
+      of({
+        format: 'gift',
+        exportableCount: 3,
+        omitted: [
+          { itemId: 9, statement: 'Ordená las fases', reason: 'tipo no admitido por GIFT' },
+        ],
+      }),
+    );
+    exportFile.mockReturnValue(of(new Blob(['bank'])));
+    const page = render();
+    page.toggleExport();
+    page.selectExportFormat('gift');
+
+    page.downloadBank();
+    refresh();
+
+    expect(exportFile).not.toHaveBeenCalled();
+    expect(page.exporting()).toBe(false);
+    expect(pageText()).toContain('1 preguntas no entran en este formato');
+    expect(pageText()).toContain('Ordená las fases');
+    expect(pageText()).toContain('tipo no admitido por GIFT');
+    expect(pageText()).toContain('Descargar las 3 que entran');
+
+    page.downloadBank();
+
+    expect(checkExport).toHaveBeenCalledTimes(1);
+    expect(exportFile).toHaveBeenCalledWith('course-1', 'gift', {
+      type: undefined,
+      categoryId: undefined,
+    });
+    expect(saveBlob).toHaveBeenCalled();
+
+    // Another format is another download: it is checked again.
+    page.selectExportFormat('json');
+    expect(page.exportCheck()).toBeUndefined();
+  });
+
+  it('does not download when no question fits the format', () => {
+    checkExport.mockReturnValue(
+      of({
+        format: 'csv',
+        exportableCount: 0,
+        omitted: [{ itemId: 4, statement: 'Huecos', reason: 'tipo no admitido por este formato' }],
+      }),
+    );
+    const page = render();
+    page.toggleExport();
+    page.selectExportFormat('csv');
+
+    page.downloadBank();
+    refresh();
+    page.downloadBank();
+
+    expect(exportFile).not.toHaveBeenCalled();
+    expect(pageText()).toContain('Ninguna pregunta entra en este formato');
   });
 
   it('says that the types only JSON imports are not in the template (H-47)', () => {
@@ -905,7 +1007,7 @@ describe('QuestionImportPageComponent (HU108)', () => {
     );
   });
 
-  it.each(['xlsx', 'csv'] as const)(
+  it.each(QUESTION_IMPORT_TEMPLATE_FORMATS)(
     'downloads the %s template and saves it with the name of the backend',
     format => {
       const file = new Blob(['plantilla']);
@@ -1307,6 +1409,6 @@ describe('QuestionImportPageComponent (HU108)', () => {
     refresh();
     await fixture.whenStable();
 
-    expect(document.activeElement?.id).toBe('import-file-title');
+    expect(document.activeElement?.id).toBe('import-file-panel');
   });
 });

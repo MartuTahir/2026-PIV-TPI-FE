@@ -21,6 +21,32 @@ export interface QuestionExportFilters {
   categoryId?: number;
 }
 
+/** A question the chosen format cannot write without losing data: the download leaves it out. */
+export interface QuestionExportOmitted {
+  itemId: number;
+  statement: string;
+  /** Why the format cannot write it, as the backend says it (Spanish only). */
+  reason: string;
+}
+
+/** What a download would hold, asked before downloading (`GET /items/export/check`). */
+export interface QuestionExportCheck {
+  format: QuestionExportFormat;
+  exportableCount: number;
+  omitted: QuestionExportOmitted[];
+}
+
+const exportParams = (
+  cohortId: string,
+  format: QuestionExportFormat,
+  filters: QuestionExportFilters,
+): Record<string, string> => {
+  const params: Record<string, string> = { cohortId, format };
+  if (filters.type) params['type'] = filters.type;
+  if (filters.categoryId !== undefined) params['categoryId'] = String(filters.categoryId);
+  return params;
+};
+
 /** Downloads the course bank, or the part the filters choose, through the authenticated HTTP client. */
 @Injectable({ providedIn: 'root' })
 export class QuestionFileExportService {
@@ -32,15 +58,30 @@ export class QuestionFileExportService {
     format: QuestionExportFormat,
     filters: QuestionExportFilters = {},
   ): Observable<Blob> {
-    const params: Record<string, string> = { cohortId, format };
-    if (filters.type) params['type'] = filters.type;
-    if (filters.categoryId !== undefined) params['categoryId'] = String(filters.categoryId);
     return mapBlobProblem(
       this.http.getBlob(`${ITEMS_PATH}/export`, {
-        params,
+        params: exportParams(cohortId, format, filters),
         context: inlineErrors(),
       }),
       this.i18n,
     );
+  }
+
+  /**
+   * Asks which questions the format can write before downloading: the download leaves out the others.
+   * @param cohortId the course
+   * @param format the format of the download
+   * @param filters the same filters of the download
+   * @returns how many fit and which do not, with the reason
+   */
+  checkExport(
+    cohortId: string,
+    format: QuestionExportFormat,
+    filters: QuestionExportFilters = {},
+  ): Observable<QuestionExportCheck> {
+    return this.http.get<QuestionExportCheck>(`${ITEMS_PATH}/export/check`, {
+      params: exportParams(cohortId, format, filters),
+      context: inlineErrors(),
+    });
   }
 }

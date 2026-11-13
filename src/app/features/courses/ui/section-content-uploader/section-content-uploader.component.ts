@@ -103,6 +103,7 @@ export class SectionContentUploaderComponent {
   onTypeChange(value: string): void {
     this.selectedType.set(value as AllowedContentType);
     this.validationError.set('');
+    this.titleError.set('');
   }
 
   selectFiles(files: File[]): void {

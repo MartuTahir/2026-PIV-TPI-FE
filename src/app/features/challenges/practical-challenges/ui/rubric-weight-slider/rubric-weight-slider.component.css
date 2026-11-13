@@ -76,7 +76,7 @@
 }
 
 .fill {
-  background: var(--tpi-primary);
+  background: var(--weight-color, var(--tpi-primary));
   transition: width 0.18s var(--ease-out);
 }
 
@@ -95,7 +95,7 @@
   top: 50%;
   width: var(--handle-size);
   height: var(--handle-size);
-  border: 2px solid var(--tpi-primary);
+  border: 2px solid var(--weight-color, var(--tpi-primary));
   border-radius: 50%;
   background: var(--tpi-surface);
   box-shadow: var(--shadow-btn);
@@ -231,6 +231,20 @@
     justify-self: center;
     text-align: center;
   }
+}
+
+/* Track layout: only the bar; the name and the description are read by assistive tech. */
+.track-block {
+  min-width: 0;
+}
+
+.track-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* Field layout: label, a free bar and the box with the exact number, note below. */

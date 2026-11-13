@@ -47,12 +47,18 @@ describe('AuctionBidPanelComponent', () => {
     );
   const show = (
     auction: StudentAuctionItem,
-    inputs: { myBid?: number; balance?: number | null; isExcluded?: boolean } = {},
+    inputs: {
+      myBid?: number;
+      balance?: number | null;
+      isExcluded?: boolean;
+      isRefundPending?: boolean;
+    } = {},
   ): void => {
     fixture.componentRef.setInput('auction', auction);
     fixture.componentRef.setInput('myBid', inputs.myBid);
     fixture.componentRef.setInput('balance', inputs.balance === undefined ? 4200 : inputs.balance);
     fixture.componentRef.setInput('isExcluded', inputs.isExcluded ?? false);
+    fixture.componentRef.setInput('isRefundPending', inputs.isRefundPending ?? false);
     fixture.detectChanges();
   };
 
@@ -227,5 +233,17 @@ describe('AuctionBidPanelComponent', () => {
     expect(submit().disabled).toBe(true);
     expect(host().querySelector('button[destructive]')).toBeNull();
     expect(amountInput().disabled).toBe(true);
+  });
+
+  it('holds the form with a hint while the refund of a withdrawn bid is pending', () => {
+    show(blind, { isRefundPending: true });
+    const callout = host().querySelector('generic-callout')?.textContent ?? '';
+    expect(callout).toContain('marketplace.studentAuctions.bidPanel.refundPendingNotice');
+    expect(callout).not.toContain('marketplace.studentAuctions.bidPanel.excludedNotice');
+    expect(submit().disabled).toBe(true);
+    expect(amountInput().disabled).toBe(true);
+    const quickChips = Array.from(host().querySelectorAll<HTMLButtonElement>('.quick button'));
+    expect(quickChips.length).toBeGreaterThan(0);
+    expect(quickChips.every(chip => chip.disabled)).toBe(true);
   });
 });

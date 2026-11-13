@@ -32,6 +32,7 @@ import { organizationScopeInterceptor } from './core/interceptors/organization-s
 import { capabilitiesRefreshInterceptor } from './core/interceptors/capabilities-refresh.interceptor';
 import { caseConverterInterceptor } from './core/interceptors/case-converter.interceptor';
 import { acceptLanguageInterceptor } from './core/interceptors/accept-language.interceptor';
+import { requestConcurrencyInterceptor } from './core/interceptors/request-concurrency.interceptor';
 import { GlobalErrorHandler } from './core/error-handling/global-error-handler';
 import { AuthService } from './core/auth/auth.service';
 import {
@@ -76,6 +77,7 @@ export const appConfig: ApplicationConfig = {
         capabilitiesRefreshInterceptor,
         caseConverterInterceptor,
         acceptLanguageInterceptor,
+        requestConcurrencyInterceptor,
       ]),
     ),
     provideAnimationsAsync(),

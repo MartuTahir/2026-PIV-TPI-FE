@@ -101,6 +101,43 @@ describe('CourseAiModelsComponent', () => {
     ]);
   });
 
+  // The backend lists the Code agent for every course; the card shows whenever the list brings it.
+  it('showsTheCodeAgentWhenTheCourseListBringsIt', () => {
+    const models = render();
+    fixture.componentRef.setInput('assignments', [
+      ...ASSIGNMENTS,
+      { ...ASSIGNMENTS[0], function: 'CODE_AGENT' as const },
+    ]);
+    fixture.detectChanges();
+
+    expect(models.cards().map(card => card.spec.key)).toEqual([
+      'TUTOR',
+      'CODE_AGENT',
+      'MODERATOR',
+      'EVALUATOR',
+      'GENERATOR',
+    ]);
+  });
+
+  it('theCodeAgentWithoutAnyModel_saysItIsDisabledInsteadOfTheOrganizationModel', () => {
+    render();
+    fixture.componentRef.setInput('assignments', [
+      ...ASSIGNMENTS,
+      {
+        function: 'CODE_AGENT',
+        source: 'GLOBAL',
+        principalModelDeploymentId: null,
+        backups: [],
+        activationState: 'ACTIVE',
+      } as CourseAssignment,
+    ]);
+    fixture.detectChanges();
+
+    const text = host().querySelector('[data-item="CODE_AGENT"]')?.textContent ?? '';
+    expect(text).toContain('el agente de código está deshabilitado');
+    expect(text).not.toContain('Modelo de la organización');
+  });
+
   it('movesACardWithTheKeyboardHandleAndKeepsTheOrder', () => {
     const models = render();
 
