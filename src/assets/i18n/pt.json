@@ -29560,11 +29560,17 @@
       },
       "open": "Adicionar componente",
       "undo": {
-        "label": "Desfazer: adicionar componente “{{ name }}” (Ctrl+Z)",
+        "label": "Desfazer: adicionar componente “{{ name }}” ({{ shortcut }})",
         "none": "Desfazer adicionar componente (nada para desfazer)",
         "confirmTitle": "Desfazer a adição do componente",
         "confirmBody": "Você editou o rascunho depois de adicionar “{{ name }}”. Se desfizer, essas edições também serão perdidas e o rascunho voltará ao estado anterior à adição.",
         "confirm": "Desfazer"
+      },
+      "starterOnly": {
+        "title": "Salvar com testes iniciais?",
+        "messageOne": "O componente “{{ name }}” vai pontuar só com seu teste inicial, que sempre passa. Substitua-o por testes reais para que corrija algo. Salvar mesmo assim?",
+        "messageMany": "Os componentes {{ names }} vão pontuar só com seus testes iniciais, que sempre passam. Substitua-os por testes reais para que corrijam algo. Salvar mesmo assim?",
+        "confirm": "Salvar mesmo assim"
       },
       "unavailable": {
         "loading": "Lendo as tecnologias e a composição deste desafio…",
@@ -29603,12 +29609,14 @@
       "warnings": {
         "componentNotSelected": "O componente “{{ component }}” foi adicionado, mas não está selecionado para avaliação, então não pontua. Você pode salvar mesmo assim.",
         "rootMoveBinaryLeft": "Alguns arquivos binários do projeto original não foram movidos e ficaram no lugar. Revise-os antes de salvar.",
+        "componentStarterOnly": "O componente “{{ component }}” foi adicionado com um teste inicial que sempre passa: por enquanto pontua só com esse teste. Substitua-o por testes reais para que corrija algo.",
         "generic": "O componente “{{ component }}” foi adicionado com um aviso. Você pode salvar mesmo assim."
       }
     },
     "compositionWarnings": {
       "title": "Alguns componentes não pontuam",
       "componentNotScored": "O componente “{{ component }}” está selecionado para avaliação, mas não tem nenhuma suíte de tests/grading.yml atribuída, então ainda não pontua. Atribua uma suíte a ele (ou edite tests/grading.yml) para que pontue. Você pode salvar mesmo assim.",
+      "componentStarterOnly": "O componente “{{ component }}” pontua só com seu teste inicial, que sempre passa. Substitua-o por testes reais para que corrija algo. Você pode salvar mesmo assim.",
       "unknownComponent": "um componente selecionado"
     },
     "validatingSave": "Validando e salvando…",

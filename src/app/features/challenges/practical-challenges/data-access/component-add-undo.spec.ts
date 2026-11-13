@@ -3,6 +3,8 @@ import {
   ComponentAddUndoStack,
   ComponentAddUndoSnapshot,
   changedSince,
+  starterOnlyComponents,
+  starterTestsOf,
 } from './component-add-undo';
 
 const snapshot = (
@@ -15,6 +17,7 @@ const snapshot = (
     openPaths: ['a.txt'],
     selectedPath: 'a.txt',
     pending: [],
+    starters: [],
     componentName: name,
     afterSignature: draftFilesSignature(merged),
   };
@@ -69,5 +72,52 @@ describe('changedSince', () => {
     expect(changedSince(added, [...merged].reverse())).toBe(false);
     expect(changedSince(added, [{ ...merged[0], content: 'edited' }, merged[1]])).toBe(true);
     expect(changedSince(added, [merged[0]])).toBe(true);
+  });
+});
+
+describe('starterTestsOf', () => {
+  it('keeps only the starter test sources proposed under the tests folder of the component', () => {
+    const proposed = [
+      { path: '.tpi/composition.json', content: '{}' },
+      { path: 'tests/grading.yml', content: 'suites: []' },
+      {
+        path: 'tests/components/api/src/test/java/ar/edu/utn/hidden/ApiStarterTest.java',
+        content: 'class ApiStarterTest {}',
+      },
+      { path: 'tests/components/api/hidden/ApiStarterTests.cs', content: 'class T {}' },
+      { path: 'tests/components/api/hidden/HiddenTests.csproj', content: '<Project/>' },
+      { path: 'tests/components/api/hidden/packages.lock.json', content: '{}' },
+      { path: 'tests/components/api/hidden/api-starter.test.js', content: 'test()' },
+      { path: 'tests/components/api/tests/hidden/api-starter.test.ts', content: 'test()' },
+      { path: 'tests/components/api-2/hidden/api-2-starter.test.ts', content: 'other' },
+      { path: 'components/api/src/StarterService.java', content: 'class S {}' },
+    ];
+
+    expect(starterTestsOf('api', proposed).map(file => file.path)).toEqual([
+      'tests/components/api/src/test/java/ar/edu/utn/hidden/ApiStarterTest.java',
+      'tests/components/api/hidden/ApiStarterTests.cs',
+      'tests/components/api/hidden/api-starter.test.js',
+      'tests/components/api/tests/hidden/api-starter.test.ts',
+    ]);
+  });
+});
+
+describe('starterOnlyComponents', () => {
+  const records = [
+    {
+      componentId: 'api',
+      files: [{ path: 'tests/components/api/hidden/api-starter.test.ts', content: 'starter' }],
+    },
+  ];
+
+  it('names a component whose starter is still in the draft exactly as proposed', () => {
+    expect(starterOnlyComponents(records, records[0].files)).toEqual(['api']);
+  });
+
+  it('forgets a component whose starter was edited or deleted', () => {
+    expect(
+      starterOnlyComponents(records, [{ ...records[0].files[0], content: 'real tests' }]),
+    ).toEqual([]);
+    expect(starterOnlyComponents(records, [])).toEqual([]);
   });
 });

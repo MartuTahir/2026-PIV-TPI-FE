@@ -29423,11 +29423,17 @@
       },
       "open": "Agregar componente",
       "undo": {
-        "label": "Deshacer: agregar componente “{{ name }}” (Ctrl+Z)",
+        "label": "Deshacer: agregar componente “{{ name }}” ({{ shortcut }})",
         "none": "Deshacer agregar componente (no hay nada para deshacer)",
         "confirmTitle": "Deshacer el agregado del componente",
         "confirmBody": "Editaste el borrador después de agregar “{{ name }}”. Si lo deshaces, esas ediciones también se pierden y el borrador vuelve al estado anterior al agregado.",
         "confirm": "Deshacer"
+      },
+      "starterOnly": {
+        "title": "¿Guardar con tests de inicio?",
+        "messageOne": "El componente “{{ name }}” va a puntuar solo con su test de inicio, que siempre pasa. Reemplázalo por tests reales para que corrija algo. ¿Guardar igual?",
+        "messageMany": "Los componentes {{ names }} van a puntuar solo con su test de inicio, que siempre pasa. Reemplázalos por tests reales para que corrijan algo. ¿Guardar igual?",
+        "confirm": "Guardar igual"
       },
       "unavailable": {
         "loading": "Leyendo las tecnologías y la composición de este desafío…",
@@ -29466,12 +29472,14 @@
       "warnings": {
         "componentNotSelected": "El componente “{{ component }}” se agregó, pero no está seleccionado para evaluación: no se puntúa. Podés guardar igual.",
         "rootMoveBinaryLeft": "Algunos archivos binarios del proyecto original no se movieron y quedaron en su lugar. Revisalos antes de guardar.",
+        "componentStarterOnly": "El componente “{{ component }}” se agregó con un test de inicio que siempre pasa: por ahora puntúa solo con ese test. Reemplázalo por tests reales para que corrija algo.",
         "generic": "Se agregó el componente “{{ component }}” con una advertencia. Podés guardar igual."
       }
     },
     "compositionWarnings": {
       "title": "Hay componentes que no puntúan",
       "componentNotScored": "El componente “{{ component }}” está seleccionado para evaluación, pero no tiene asignada ninguna suite de tests/grading.yml, así que todavía no puntúa. Asígnale una suite (o edita tests/grading.yml) para que puntúe. Puedes guardar igual.",
+      "componentStarterOnly": "El componente “{{ component }}” puntúa solo con su test de inicio, que siempre pasa. Reemplázalo por tests reales para que corrija algo. Puedes guardar igual.",
       "unknownComponent": "un componente seleccionado"
     },
     "validatingSave": "Validando y guardando…",
