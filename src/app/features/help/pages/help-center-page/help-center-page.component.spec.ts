@@ -1,111 +1,210 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { Component, signal } from '@angular/core';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 
 import { BehaviorSubject } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { PermissionsService } from '../../../../core/services/permissions.service';
+import { Capability, PermissionsService } from '../../../../core/services/permissions.service';
 import { HELP_FROM_MANUAL } from '../../data-access/help-source.config';
 import { HelpCenterPageComponent } from './help-center-page.component';
 
-describe('HelpCenterPageComponent (catalog view)', () => {
+/** Lets the router settle on any URL, so a test can put the page inside an organization. */
+@Component({ template: '' })
+class AnyPageComponent {}
+
+describe('HelpCenterPageComponent', () => {
   let fixture: ComponentFixture<HelpCenterPageComponent>;
+  const grants = signal<ReadonlySet<Capability>>(new Set());
   const params = new BehaviorSubject(convertToParamMap({}));
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const render = (): void => fixture.detectChanges();
+  const button = (text: string): HTMLButtonElement => {
+    const result = Array.from(host().querySelectorAll('button')).find(element =>
+      element.textContent?.trim().includes(text),
+    );
+    if (!result) throw new Error(`Missing button: ${text}`);
+    return result;
+  };
 
   beforeEach(() => {
-    globalThis.localStorage?.clear();
+    grants.set(new Set());
     params.next(convertToParamMap({}));
     TestBed.configureTestingModule({
       imports: [HelpCenterPageComponent],
       providers: [
-        provideRouter([]),
+        provideRouter([{ path: '**', component: AnyPageComponent }]),
         provideSpanishI18n(),
         { provide: HELP_FROM_MANUAL, useValue: false },
         {
           provide: ActivatedRoute,
           useValue: { queryParamMap: params, snapshot: { queryParamMap: params.value } },
         },
-        { provide: PermissionsService, useValue: { can: (): boolean => false } },
+        {
+          provide: PermissionsService,
+          useValue: { can: (capability: Capability): boolean => grants().has(capability) },
+        },
       ],
     });
     fixture = TestBed.createComponent(HelpCenterPageComponent);
   });
 
-  it('shows the hero, four guides in cards view by default and the footer summary', () => {
+  it('hides guides until their capabilities are granted and reacts to changes', () => {
     render();
+    expect(host().querySelector('.tasks')).toBeNull();
+    grants.set(new Set(['authorChallenges']));
+    render();
+    expect(host().querySelector('.tasks')?.textContent).toContain('Cómo crear un desafío');
+    expect(host().querySelector('.tasks')?.textContent).not.toContain('Cómo invitar un usuario');
+    grants.set(new Set());
+    render();
+    expect(host().querySelector('.tasks')).toBeNull();
+  });
 
-    expect(host().querySelector('.hero h1')?.textContent).toContain('¿En qué te podemos ayudar?');
-    expect(host().querySelector('.hero-subtitle')?.textContent).toContain(
-      'Guías paso a paso, organizadas según lo que necesitás hacer.',
+  it('combines search and category filters and clears both', () => {
+    grants.set(
+      new Set([
+        'authorChallenges',
+        'listOwnCohorts',
+        'readCourseContent',
+        'configureCohortParameters',
+      ]),
     );
-    expect(host().querySelector('.guides-label')?.textContent).toContain('Guías');
-    expect(host().querySelector('.guides-count')?.textContent).toContain('4');
-    expect(host().querySelectorAll('app-help-guide-card')).toHaveLength(4);
-    expect(host().querySelector('.showing')?.textContent).toContain('Mostrando 1–4 de 4 guías');
-  });
-
-  it('toggles between cards and list views', () => {
     render();
-    expect(host().querySelectorAll('app-help-guide-card')).toHaveLength(4);
-    expect(host().querySelectorAll('app-help-guide-row')).toHaveLength(0);
-
-    fixture.componentInstance.setCatalogView('list');
-    render();
-
-    expect(host().querySelectorAll('app-help-guide-card')).toHaveLength(0);
-    expect(host().querySelectorAll('app-help-guide-row')).toHaveLength(4);
-  });
-
-  it('filters guides by title and description and updates the count and summary', async () => {
-    render();
-    const search = host().querySelector<HTMLInputElement>('input[type="search"], input')!;
-    search.value = 'reportar';
+    const search = host().querySelector<HTMLInputElement>('input[type="search"]')!;
+    search.value = 'REFACToRIZACION';
     search.dispatchEvent(new Event('input', { bubbles: true }));
     render();
-    await new Promise(resolve => setTimeout(resolve, 300));
+    expect(host().querySelectorAll('.tasks li')).toHaveLength(1);
+    fixture.componentInstance.filters.set({ category: ['courses'] });
+    render();
+    expect(host().querySelectorAll('.tasks li')).toHaveLength(0);
+    expect(host().textContent).toContain('No encontramos una guía');
+    // The bar counts the search and the category as two active filters
+    button('Limpiar filtros (2)').click();
+    render();
+    expect(search.value).toBe('');
+    expect(fixture.componentInstance.filters()).toEqual({});
+    // A course, a student and a challenge guide, plus the four community ones of `readCourseContent`
+    expect(host().querySelectorAll('.tasks li')).toHaveLength(7);
+  });
+
+  it('lists the tasks under the title of their category, in catalog order', () => {
+    // GIVEN: an account with guides of four categories
+    grants.set(
+      new Set([
+        'authorChallenges',
+        'listOwnCohorts',
+        'readCourseContent',
+        'configureCohortParameters',
+      ]),
+    );
+
+    // WHEN
     render();
 
-    expect(fixture.componentInstance.catalogFiltered().length).toBe(1);
-    expect(host().querySelector('.guides-count')?.textContent).toContain('1');
-    expect(host().querySelector('.showing')?.textContent).toContain('Mostrando 1–1 de 1 guías');
+    // THEN: each title is followed by its own list
+    const groups = Array.from(host().querySelectorAll('.task-group'));
+    expect(groups.map(group => group.querySelector('.title-text')?.textContent?.trim())).toEqual([
+      'Cursos y contenido',
+      'Alumnos',
+      'Desafíos',
+      'Comunidad',
+    ]);
+    expect(groups[2].querySelector('.tasks')?.textContent).toContain('Cómo crear un desafío');
+  });
 
-    search.value = 'zzzz-no-match';
+  it('offers the categories of the guides in the filter of the search bar, with no cards', () => {
+    // GIVEN
+    grants.set(new Set(['authorChallenges', 'openBackoffice', 'manageAlertThresholds']));
+
+    // WHEN
+    render();
+
+    // THEN
+    expect(host().querySelector('generic-card')).toBeNull();
+    expect(host().querySelector('app-list-filter-bar generic-filter')).not.toBeNull();
+    expect(fixture.componentInstance.filterGroups()[0].options.map(option => option.label)).toEqual(
+      ['Desafíos', 'Resumen y monitoreo'],
+    );
+  });
+
+  it('shows an unavailable state for an unknown or unauthorized article', () => {
+    params.next(convertToParamMap({ article: 'unknown' }));
+    render();
+    expect(host().textContent).toContain('Esta guía no está disponible');
+    expect(host().querySelector('article.guide')).toBeNull();
+    params.next(convertToParamMap({ article: 'create-challenge' }));
+    render();
+    expect(host().textContent).toContain('Esta guía no está disponible');
+  });
+
+  it('explains a Backoffice screen: purpose, place, areas, what you can do and a link to it', () => {
+    // GIVEN: an administrator who can open the alerts screen
+    grants.set(new Set(['openBackoffice', 'manageAlertThresholds']));
+    params.next(convertToParamMap({ article: 'alerts' }));
+
+    // WHEN
+    render();
+
+    // THEN
+    const guide = host().querySelector('article.guide')!;
+    expect(guide.querySelector('h1')?.textContent).toContain('Alertas y umbrales');
+    expect(guide.textContent).toContain('Para qué sirve:');
+    expect(guide.textContent).toContain('Backoffice › Monitoreo › Alertas y umbrales');
+    const headings = Array.from(guide.querySelectorAll('h2')).map(h => h.textContent?.trim());
+    expect(headings).toEqual(['Qué vas a encontrar', 'Qué podés hacer']);
+    expect(guide.querySelector('generic-data-list')?.textContent).toContain(
+      'Umbrales configurados',
+    );
+    expect(guide.querySelectorAll('.steps > li h3')).toHaveLength(4);
+    const open = guide.querySelector<HTMLAnchorElement>('.screen-location a');
+    expect(open?.textContent).toContain('Abrir Alertas y umbrales');
+    expect(open?.getAttribute('href')).toBe('/admin/alerts');
+  });
+
+  it('opens the screen inside the organization of the URL', async () => {
+    // GIVEN: the help center reached as /o/tup/help
+    await TestBed.inject(Router).navigateByUrl('/o/tup/help');
+    grants.set(new Set(['openBackoffice', 'readParameters']));
+    params.next(convertToParamMap({ article: 'parameters' }));
+
+    // WHEN
+    render();
+
+    // THEN
+    const open = host().querySelector<HTMLAnchorElement>('.screen-location a');
+    expect(open?.getAttribute('href')).toBe('/o/tup/admin/parameters');
+  });
+
+  it('finds a screen guide by what its screen shows', () => {
+    // GIVEN
+    grants.set(new Set(['openBackoffice', 'manageAlertThresholds', 'readParameters']));
+    render();
+    const search = host().querySelector<HTMLInputElement>('input[type="search"]')!;
+
+    // WHEN: a word that is only in an area of the parameters screen
+    search.value = 'cohorte';
     search.dispatchEvent(new Event('input', { bubbles: true }));
     render();
-    await new Promise(resolve => setTimeout(resolve, 300));
-    render();
 
-    expect(host().textContent).toContain('No encontramos guías para tu búsqueda');
+    // THEN
+    const results = Array.from(host().querySelectorAll('.tasks li')).map(li =>
+      li.textContent?.trim(),
+    );
+    expect(results).toEqual(['Parámetros']);
   });
 
-  it('paginates results and changes page size', () => {
+  it('switches theoretical and practical instructions using the segmented control', () => {
+    grants.set(new Set(['authorChallenges']));
+    params.next(convertToParamMap({ article: 'create-challenge' }));
     render();
-    const component = fixture.componentInstance;
-    component.catalogPageSize.set(2);
+    expect(host().textContent).toContain('Abrí el editor del cuestionario');
+    expect(host().textContent).not.toContain('Prepará el código inicial y los archivos');
+    button('Práctico').click();
     render();
-
-    expect(component.catalogVisible().length).toBe(2);
-    expect(host().querySelector('.showing')?.textContent).toContain('Mostrando 1–2 de 4 guías');
-
-    component.catalogPage.set(1);
-    render();
-
-    expect(component.catalogVisible().length).toBe(2);
-    expect(host().querySelector('.showing')?.textContent).toContain('Mostrando 3–4 de 4 guías');
-  });
-
-  it('shows loading skeletons and error state', () => {
-    const component = fixture.componentInstance;
-    component.catalogLoading.set(true);
-    render();
-    expect(host().querySelectorAll('generic-skeleton').length).toBeGreaterThan(0);
-
-    component.catalogLoading.set(false);
-    component.catalogLoadError.set(true);
-    render();
-    expect(host().textContent).toContain('No pudimos cargar las guías');
+    expect(host().textContent).toContain('Prepará el código inicial y los archivos');
+    expect(host().textContent).not.toContain('Abrí el editor del cuestionario');
   });
 });

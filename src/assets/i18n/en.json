@@ -40492,24 +40492,6 @@
         "notFoundTitle": "We could not find that guide",
         "notFoundBody": "The manual may have been updated and the link may have changed."
       }
-    },
-    "catalog": {
-      "heroSubtitle": "Step-by-step guides, organized around what you need to do.",
-      "heroInfo": "Step-by-step guides, organized around what you need to do.",
-      "heroInfoLabel": "More information",
-      "searchPlaceholder": "Search for a guide, for example: ask a question",
-      "guides": "Guides",
-      "readGuide": "Read guide",
-      "showing": "Showing {{ from }}–{{ to }} of {{ total }} guides",
-      "perPage": "Per page:",
-      "noResultsTitle": "No guides found for your search",
-      "noResultsBody": "Try different words or clear the search to see all guides.",
-      "clearSearchAction": "Clear search",
-      "errorTitle": "We couldn't load the guides",
-      "errorBody": "Try again in a moment.",
-      "retry": "Retry",
-      "guidePendingTitle": "This guide will be available soon",
-      "guidePendingBody": "We're preparing this guide's content. In the meantime, you can go back to the help center."
     }
   },
   "assistantChat": {

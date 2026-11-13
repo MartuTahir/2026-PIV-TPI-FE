@@ -40492,24 +40492,6 @@
         "notFoundTitle": "Não encontramos esse guia",
         "notFoundBody": "O manual pode ter sido atualizado e o link pode ter mudado."
       }
-    },
-    "catalog": {
-      "heroSubtitle": "Guias passo a passo, organizadas de acordo com o que você precisa fazer.",
-      "heroInfo": "Guias passo a passo, organizadas de acordo com o que você precisa fazer.",
-      "heroInfoLabel": "Mais informações",
-      "searchPlaceholder": "Busque um guia, por exemplo: fazer uma pergunta",
-      "guides": "Guias",
-      "readGuide": "Ler guia",
-      "showing": "Mostrando {{ from }}–{{ to }} de {{ total }} guias",
-      "perPage": "Por página:",
-      "noResultsTitle": "Não encontramos guias para sua busca",
-      "noResultsBody": "Tente outras palavras ou limpe a busca para ver todos os guias.",
-      "clearSearchAction": "Limpar busca",
-      "errorTitle": "Não foi possível carregar os guias",
-      "errorBody": "Tente novamente em alguns instantes.",
-      "retry": "Tentar novamente",
-      "guidePendingTitle": "Este guia estará disponível em breve",
-      "guidePendingBody": "Estamos preparando o conteúdo deste guia. Enquanto isso, você pode voltar à central de ajuda."
     }
   },
   "assistantChat": {
