@@ -57,8 +57,9 @@ const idempotent = (key: string): { headers: HttpHeaders; context: HttpContext }
   context: quiet(),
 });
 
-/** Only the Tutor and the Evaluator chain backups; the other functions have a principal only. */
-const hasBackups = (fn: LlmFunction): boolean => fn === 'TUTOR' || fn === 'EVALUATOR';
+/** Only the Tutor, the Code agent and the Evaluator chain backups; the other functions have a principal only. */
+const hasBackups = (fn: LlmFunction): boolean =>
+  fn === 'TUTOR' || fn === 'CODE_AGENT' || fn === 'EVALUATOR';
 
 const coursePath = (courseId: string): string => `/llm/courses/${encodeURIComponent(courseId)}`;
 
@@ -78,8 +79,25 @@ export class FunctionModelsService {
    * @returns the Tutor principal and backups of the platform
    */
   tutorResource(when: () => boolean): HttpResourceRef<TutorChain | undefined> {
+    return this.chainResource('TUTOR', when);
+  }
+
+  /**
+   * The chain of a function with backups. The Code agent without a model answers 404, which the
+   * screen takes as "disabled" (`isCodeAgentUnassigned`); the screen shows any failure itself.
+   *
+   * @param fn Tutor or Code agent
+   * @param when whether to fetch
+   * @returns the platform principal and backups of that function
+   */
+  chainResource(
+    fn: 'TUTOR' | 'CODE_AGENT',
+    when: () => boolean,
+  ): HttpResourceRef<TutorChain | undefined> {
     return this.http.resource<TutorChain>(() =>
-      when() ? { url: `${MODEL_ASSIGNMENTS_BASE}/tutor/candidates`, context: quiet() } : undefined,
+      when()
+        ? { url: `${MODEL_ASSIGNMENTS_BASE}/${fn.toLowerCase()}/candidates`, context: quiet() }
+        : undefined,
     );
   }
 
@@ -216,12 +234,31 @@ export class FunctionModelsService {
     backups: readonly string[],
     idempotencyKey: string,
   ): Observable<TutorChain> {
+    return this.saveChain('TUTOR', principal, backups, idempotencyKey);
+  }
+
+  /**
+   * Saves the platform chain of the Tutor or the Code agent. Every model must come from a
+   * different configured provider.
+   *
+   * @param fn Tutor or Code agent
+   * @param principal deployment of the principal
+   * @param backups deployments of the backups, in order
+   * @param idempotencyKey key of this submission
+   * @returns the saved chain
+   */
+  saveChain(
+    fn: 'TUTOR' | 'CODE_AGENT',
+    principal: string,
+    backups: readonly string[],
+    idempotencyKey: string,
+  ): Observable<TutorChain> {
     const entries: BackupEntry[] = backups.map((modelDeploymentId, index) => ({
       modelDeploymentId,
       priority: index + 1,
     }));
     return this.http.put<TutorChain>(
-      `${MODEL_ASSIGNMENTS_BASE}/tutor/candidates`,
+      `${MODEL_ASSIGNMENTS_BASE}/${fn.toLowerCase()}/candidates`,
       { principalModelDeploymentId: principal, backups: entries },
       idempotent(idempotencyKey),
     );

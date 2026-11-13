@@ -1266,7 +1266,9 @@ export const COURSES_ROUTES: Routes = [
         title: () => inject(I18nPort).t('courses.nav.parameters'),
         canActivate: [
           cohortProfessorGuard,
-          cohortCapabilityGuard('configureCohortParameters', 'participants'),
+          cohortCapabilityGuard('configureCohortParameters', 'participants', {
+            requireWriteRole: true,
+          }),
         ],
         loadComponent: () =>
           import('./pages/cohort-parameters-page/cohort-parameters-page.component').then(

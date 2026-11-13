@@ -287,15 +287,23 @@ export const AUCTION_ERROR_CODES = {
 export const AUCTION_BID_STUDENT_EXCLUDED_CODE = AUCTION_ERROR_CODES.STUDENT_EXCLUDED;
 
 /**
+ * True when tpi-market answered with this business `code` under the expected HTTP `status`.
+ * An error with no status (a raw body) matches on the code alone.
+ */
+export function isMarketCodeError(error: unknown, code: string, status: number): boolean {
+  if (extractMarketCode(error) !== code) {
+    return false;
+  }
+  const actual = httpStatusOf(error);
+  return actual === null || actual === status;
+}
+
+/**
  * True when the error indicates the student was permanently excluded from bidding in this auction.
  * Distinguishes by code (MARKET_AUCTION_BID_STUDENT_EXCLUDED) under a 403 response.
  */
 export function isStudentExcludedError(error: unknown): boolean {
-  if (extractMarketCode(error) !== AUCTION_BID_STUDENT_EXCLUDED_CODE) {
-    return false;
-  }
-  const status = httpStatusOf(error);
-  return status === null || status === 403;
+  return isMarketCodeError(error, AUCTION_BID_STUDENT_EXCLUDED_CODE, 403);
 }
 
 /**
@@ -304,11 +312,7 @@ export function isStudentExcludedError(error: unknown): boolean {
  * Matches the code (MARKET_AUCTION_BID_ATTEMPT_IN_PROGRESS) under a 409 response.
  */
 export function isBidAttemptInProgressError(error: unknown): boolean {
-  if (extractMarketCode(error) !== AUCTION_ERROR_CODES.ATTEMPT_IN_PROGRESS) {
-    return false;
-  }
-  const status = httpStatusOf(error);
-  return status === null || status === 409;
+  return isMarketCodeError(error, AUCTION_ERROR_CODES.ATTEMPT_IN_PROGRESS, 409);
 }
 
 /**

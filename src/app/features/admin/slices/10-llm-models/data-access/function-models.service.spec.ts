@@ -148,6 +148,15 @@ describe('FunctionModelsService', () => {
     put.flush({ model_deployment_id: 'd5' });
   });
 
+  it('chainResource_readsTheCodeAgentCandidatesQuietly', () => {
+    TestBed.runInInjectionContext(() => service.chainResource('CODE_AGENT', () => true));
+    TestBed.tick();
+
+    const read = http.expectOne('/api/llm/model-assignments/code_agent/candidates');
+    expect(read.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    read.flush({});
+  });
+
   it('platformResources_doNothingInACourse', () => {
     TestBed.runInInjectionContext(() => service.tutorResource(() => false));
     TestBed.runInInjectionContext(() => service.overridesResource(() => false));
@@ -167,6 +176,16 @@ describe('FunctionModelsService', () => {
       backups: [{ model_deployment_id: 'd3', priority: 1 }],
     });
     tutor.flush({});
+
+    service.saveChain('CODE_AGENT', 'd1', ['d3'], 'k-2').subscribe();
+    const agent = http.expectOne('/api/llm/model-assignments/code_agent/candidates');
+    expect(agent.request.method).toBe('PUT');
+    expect(agent.request.headers.get('Idempotency-Key')).toBe('k-2');
+    expect(agent.request.body).toEqual({
+      principal_model_deployment_id: 'd1',
+      backups: [{ model_deployment_id: 'd3', priority: 1 }],
+    });
+    agent.flush({});
 
     service.saveChatModeration('d7', 'd8', 'k-3').subscribe();
     const moderation = http.expectOne('/api/llm/model-assignments/social_moderation/candidates');
@@ -488,6 +507,25 @@ describe('FunctionModelsService', () => {
     const reset = http.expectOne('/api/llm/courses/c%201/model-assignments/moderator');
     expect(reset.request.method).toBe('DELETE');
     expect(reset.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('theCodeAgentInACourse_savesItsBackupsAndResetsOnItsOwnPath', () => {
+    service.saveForCourse('c1', 'CODE_AGENT', 'd1', ['d3', 'd4']).subscribe();
+    const put = http.expectOne('/api/llm/courses/c1/model-assignments/code_agent');
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body).toEqual({
+      principal_model_deployment_id: 'd1',
+      backups: [
+        { model_deployment_id: 'd3', priority: 1 },
+        { model_deployment_id: 'd4', priority: 2 },
+      ],
+    });
+    put.flush({});
+
+    service.resetForCourse('c1', 'CODE_AGENT').subscribe();
+    const reset = http.expectOne('/api/llm/courses/c1/model-assignments/code_agent');
+    expect(reset.request.method).toBe('DELETE');
+    reset.flush({});
   });
 
   it('personalKeys_readActivateAndDeactivateOnTheCoursePath', async () => {

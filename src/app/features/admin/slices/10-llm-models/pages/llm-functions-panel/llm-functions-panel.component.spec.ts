@@ -80,6 +80,10 @@ describe('LlmFunctionsPanelComponent', () => {
         principalModelDeploymentId: 'd1',
         backups: [{ modelDeploymentId: 'd3', priority: 1 }],
       }),
+      code_agent: fakeHttpResource({
+        principalModelDeploymentId: 'd2',
+        backups: [{ modelDeploymentId: 'd1', priority: 1 }],
+      }),
       moderator: fakeHttpResource({ modelDeploymentId: 'd2' }),
       practical_grader: fakeHttpResource({ modelDeploymentId: 'd1' }),
       generator: fakeHttpResource({ modelDeploymentId: 'd1' }),
@@ -113,6 +117,7 @@ describe('LlmFunctionsPanelComponent', () => {
     };
     models = {
       tutorResource: vi.fn(() => resources['tutor']),
+      chainResource: vi.fn((fn: string) => resources[fn.toLowerCase()]),
       singleResource: vi.fn((fn: string) => resources[fn.toLowerCase()]),
       chatModerationChainResource: vi.fn(() => resources['chatModerationChain']),
       saveChatModeration: vi.fn(() => of({})),
@@ -123,6 +128,7 @@ describe('LlmFunctionsPanelComponent', () => {
       courseAssignmentsResource: vi.fn(() => resources['assignments']),
       courseDeploymentsResource: vi.fn(() => resources['deployments']),
       saveTutor: vi.fn(() => of({})),
+      saveChain: vi.fn(() => of({})),
       saveSingle: vi.fn(() => of({})),
       proposeEvaluator: vi.fn(() => of({})),
       // The evaluator in use holds slot 3; slots 1 and 2 are free, as in production on 2026-10-26.
@@ -286,7 +292,7 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.savedDrafts().EMBEDDING.principal).toBeNull();
     expect(panel.overridesOf('TUTOR')).toBe(1);
     expect(panel.evaluatorState().activeLabel).toBe('claude-haiku-5-5 · Anthropic');
-    expect(host.querySelectorAll('app-llm-function-card').length).toBe(9);
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(10);
     expect(host.querySelectorAll('app-chat-moderation-card').length).toBe(1);
   });
 
@@ -334,6 +340,7 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.functions().map(fn => fn.key)).toEqual([
       'TUTOR',
       'AGENT',
+      'CODE_AGENT',
       'MODERATOR',
       'EVALUATOR',
       'OPEN_ANSWER_GRADER',
@@ -356,6 +363,7 @@ describe('LlmFunctionsPanelComponent', () => {
       expect(ids()).toEqual([
         'TUTOR',
         'AGENT',
+        'CODE_AGENT',
         'MODERATOR',
         'EVALUATOR',
         'OPEN_ANSWER_GRADER',
@@ -370,7 +378,7 @@ describe('LlmFunctionsPanelComponent', () => {
     it('draggingACard_changesTheOrder_andTheNextVisitFindsItThere', () => {
       const host = render();
 
-      panel.drop({ previousIndex: 7, currentIndex: 0 } as never);
+      panel.drop({ previousIndex: 8, currentIndex: 0 } as never);
       fixture.detectChanges();
 
       expect(ids().slice(0, 3)).toEqual(['CHAT_MODERATION', 'TUTOR', 'AGENT']);
@@ -392,7 +400,7 @@ describe('LlmFunctionsPanelComponent', () => {
       expect(ids().slice(0, 2)).toEqual(['AGENT', 'TUTOR']);
       panel.moveCard(0, -1);
       expect(ids().slice(0, 2)).toEqual(['AGENT', 'TUTOR']);
-      panel.moveCard(9, 1);
+      panel.moveCard(10, 1);
       expect(ids().at(-1)).toBe('EMBEDDING');
     });
 
@@ -404,7 +412,7 @@ describe('LlmFunctionsPanelComponent', () => {
       fixture.detectChanges();
 
       expect(host.querySelector('.grid')?.classList.contains('is-list')).toBe(true);
-      expect(host.querySelectorAll('.function.is-row').length).toBe(10);
+      expect(host.querySelectorAll('.function.is-row').length).toBe(11);
       expect(localStorage.getItem('tpi.view.admin.llmModels')).toBe('list');
     });
   });
@@ -484,6 +492,160 @@ describe('LlmFunctionsPanelComponent', () => {
 
       expect(toast.error).toHaveBeenCalled();
       expect(panel.busy().AGENT).toBe(false);
+    });
+  });
+
+  describe('theCodeAgent', () => {
+    it('withoutAModel_showsItDisabled_andNeverBreaksTheScreen', () => {
+      const host = render();
+      resources['code_agent'].error.set(problem(404, 'LLM_MODEL_NOT_ASSIGNED'));
+      // Like the real httpResource, value() throws while the resource is in error.
+      (resources['code_agent'] as unknown as { value: () => never }).value = (): never => {
+        throw new Error('ResourceValueError: code_agent');
+      };
+
+      expect(() => fixture.detectChanges()).not.toThrow();
+      expect(panel.failed()).toBe(false);
+      expect(panel.savedDrafts().CODE_AGENT).toEqual({ principal: null, backups: [] });
+      expect(host.textContent).toContain('Agente de código');
+      expect(host.textContent).toContain('el agente de código está deshabilitado');
+      expect(host.textContent).not.toContain('No se pudieron cargar los modelos');
+    });
+
+    it('whileTheChainLoads_doesNotFlashTheDisabledText', () => {
+      const host = render();
+      resources['code_agent'].error.set(problem(404, 'LLM_MODEL_NOT_ASSIGNED'));
+      resources['code_agent'].isLoading.set(true);
+      fixture.detectChanges();
+      expect(host.textContent).not.toContain('el agente de código está deshabilitado');
+
+      resources['code_agent'].isLoading.set(false);
+      fixture.detectChanges();
+      expect(host.textContent).toContain('el agente de código está deshabilitado');
+    });
+
+    it('theFirstAssignmentFromTheEmptyState_savesAndAfterTheReloadShowsTheChain', () => {
+      const host = render();
+      resources['code_agent'].error.set(problem(404, 'LLM_MODEL_NOT_ASSIGNED'));
+      fixture.detectChanges();
+      expect(panel.savedDrafts().CODE_AGENT).toEqual({ principal: null, backups: [] });
+
+      panel.save('CODE_AGENT', {
+        principal: 'p1|llama-3.3-70b-versatile',
+        backups: ['p2|claude-haiku-5-5'],
+      });
+      expect(models['saveChain']).toHaveBeenCalledWith(
+        'CODE_AGENT',
+        'd1',
+        ['d3'],
+        expect.any(String),
+      );
+      expect(resources['code_agent'].reload).toHaveBeenCalled();
+
+      // The reload now finds the chain.
+      resources['code_agent'].error.set(undefined);
+      resources['code_agent'].value.set({
+        principalModelDeploymentId: 'd1',
+        backups: [{ modelDeploymentId: 'd3', priority: 1 }],
+      });
+      fixture.detectChanges();
+      expect(panel.savedDrafts().CODE_AGENT).toEqual({
+        principal: 'p1|llama-3.3-70b-versatile',
+        backups: ['p2|claude-haiku-5-5'],
+      });
+      expect(host.textContent).not.toContain('el agente de código está deshabilitado');
+    });
+
+    it('aFailedFirstSave_showsTheError_andLeavesTheAgentDisabledWithoutAFakeChain', () => {
+      const host = render();
+      resources['code_agent'].error.set(problem(404, 'LLM_MODEL_NOT_ASSIGNED'));
+      fixture.detectChanges();
+      models['saveChain'].mockReturnValue(throwError(() => problem(500)));
+
+      panel.save('CODE_AGENT', { principal: 'p1|llama-3.3-70b-versatile', backups: [] });
+      fixture.detectChanges();
+
+      expect(toast.error).toHaveBeenCalled();
+      expect(panel.failed()).toBe(false);
+      expect(panel.savedDrafts().CODE_AGENT).toEqual({ principal: null, backups: [] });
+      expect(host.textContent).toContain('el agente de código está deshabilitado');
+    });
+
+    it('aFailureOtherThanNoModel_failsTheScreenInsteadOfShowingItDisabled', () => {
+      const host = render();
+      resources['code_agent'].error.set(problem(500));
+      resources['code_agent'].value.set(undefined);
+      fixture.detectChanges();
+
+      expect(panel.failed()).toBe(true);
+      expect(host.textContent).toContain('No se pudieron cargar los modelos');
+      expect(host.querySelectorAll('app-llm-function-card').length).toBe(0);
+
+      panel.retry();
+
+      expect(resources['code_agent'].reload).toHaveBeenCalled();
+    });
+
+    it('shows a disabled chain and its models without changing enabled on save', () => {
+      const host = render();
+      resources['code_agent'].value.set({
+        enabled: false,
+        principalModelDeploymentId: 'd1',
+        backups: [{ modelDeploymentId: 'd3', priority: 1 }],
+      });
+      fixture.detectChanges();
+      const card = host.querySelector('#function-CODE_AGENT')?.closest('app-llm-function-card');
+      expect(card?.textContent).toContain('llama-3.3-70b-versatile');
+      expect(card?.textContent).toContain('1 respaldo');
+      expect(card?.textContent).toContain(
+        'Guardar cambia los modelos, pero lo mantiene deshabilitado',
+      );
+      panel.save('CODE_AGENT', {
+        principal: 'p1|llama-3.3-70b-versatile',
+        backups: ['p2|claude-haiku-5-5'],
+      });
+      expect(models['saveChain']).toHaveBeenCalledWith(
+        'CODE_AGENT',
+        'd1',
+        ['d3'],
+        expect.any(String),
+      );
+      resources['code_agent'].value.set({
+        enabled: true,
+        principalModelDeploymentId: 'd1',
+        backups: [],
+      });
+      fixture.detectChanges();
+      expect(card?.textContent).not.toContain(
+        'Guardar cambia los modelos, pero lo mantiene deshabilitado',
+      );
+    });
+
+    it('withAChain_showsThePrincipalAndTheBackups', () => {
+      render();
+
+      expect(panel.savedDrafts().CODE_AGENT).toEqual({
+        principal: 'p1|meta-llama/llama-guard-4-12b',
+        backups: ['p1|llama-3.3-70b-versatile'],
+      });
+    });
+
+    it('savesTheChainWithItsBackups_andNeverAsTheTutor', () => {
+      render();
+
+      panel.save('CODE_AGENT', {
+        principal: 'p1|llama-3.3-70b-versatile',
+        backups: ['p2|claude-haiku-5-5'],
+      });
+
+      expect(models['saveChain']).toHaveBeenCalledWith(
+        'CODE_AGENT',
+        'd1',
+        ['d3'],
+        expect.any(String),
+      );
+      expect(models['saveTutor']).not.toHaveBeenCalled();
+      expect(resources['code_agent'].reload).toHaveBeenCalled();
     });
   });
 
@@ -588,6 +750,43 @@ describe('LlmFunctionsPanelComponent', () => {
       expect(panel.savedDrafts().AUTHORING.backups).toEqual([]);
     });
 
+    // The backend lists the Code agent for every course; the card shows whenever the list brings it.
+    it('theCodeAgentShowsWhenTheCourseListBringsIt_andSavesItsBackups', () => {
+      render(COURSE, [GROQ_CARD, ANTHROPIC_CARD], { assignments: [assignment('TUTOR')] });
+      expect(panel.functions().map(fn => fn.key)).not.toContain('CODE_AGENT');
+
+      resources['assignments'].value.set([assignment('TUTOR'), assignment('CODE_AGENT')]);
+      fixture.detectChanges();
+      expect(panel.functions().map(fn => fn.key)).toContain('CODE_AGENT');
+
+      panel.save('CODE_AGENT', {
+        principal: 'p1|llama-3.3-70b-versatile',
+        backups: ['p2|claude-haiku-5-5'],
+      });
+
+      expect(models['saveForCourse']).toHaveBeenCalledWith('c1', 'CODE_AGENT', 'd1', ['d3']);
+      expect(models['saveChain']).not.toHaveBeenCalled();
+    });
+
+    it('theCodeAgentWithoutAnyModelInACourse_saysItIsDisabled', () => {
+      const host = render(COURSE, [GROQ_CARD], {
+        assignments: [{ ...assignment('CODE_AGENT'), principalModelDeploymentId: null }],
+      });
+
+      const card = host.querySelector('#function-CODE_AGENT')?.closest('app-llm-function-card');
+      expect(card?.textContent).toContain('el agente de código está deshabilitado');
+      expect(card?.textContent).not.toContain('Ninguno');
+      expect(card?.textContent).not.toContain('Usa la configuración global');
+    });
+
+    it('resettingTheCodeAgentInACourse_deletesItsOwnAssignment', () => {
+      render(COURSE, [GROQ_CARD], { assignments: [assignment('CODE_AGENT')] });
+
+      panel.reset('CODE_AGENT');
+
+      expect(models['resetForCourse']).toHaveBeenCalledWith('c1', 'CODE_AGENT');
+    });
+
     it('inTheMineScope_theGlobalOnlyCardsStayHidden', () => {
       render({ kind: 'mine' });
 
@@ -613,7 +812,7 @@ describe('LlmFunctionsPanelComponent', () => {
     fixture.detectChanges();
 
     expect(panel.savedDrafts().GENERATOR).toEqual({ principal: null, backups: [] });
-    expect(host.querySelectorAll('app-llm-function-card').length).toBe(9);
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(10);
     expect(host.textContent).not.toContain('No se pudieron cargar los modelos');
   });
 
@@ -684,7 +883,7 @@ describe('LlmFunctionsPanelComponent', () => {
 
     expect(panel.failed()).toBe(false);
     expect(panel.savedDrafts().TUTOR).toEqual({ principal: null, backups: [] });
-    expect(host.querySelectorAll('app-llm-function-card').length).toBe(9);
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(10);
 
     resources['tutor'].error.set(problem(500));
     fixture.detectChanges();
@@ -722,7 +921,7 @@ describe('LlmFunctionsPanelComponent', () => {
 
     expect(panel.failed()).toBe(false);
     expect(panel.overridesOf('TUTOR')).toBe(0);
-    expect(host.querySelectorAll('app-llm-function-card').length).toBe(9);
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(10);
   });
 
   it('aCourseWhoseModelsCannotBeReadFailsTheScreenAndRetriesThem', () => {
@@ -741,7 +940,7 @@ describe('LlmFunctionsPanelComponent', () => {
 
     expect(host.textContent).toContain('Moderador del chat');
     expect(host.querySelectorAll('app-chat-moderation-card').length).toBe(1);
-    expect(host.querySelectorAll('app-llm-function-card').length).toBe(9);
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(10);
   });
 
   it('aCourseHidesThePlatformOnlyCards', () => {

@@ -7707,7 +7707,8 @@
         "raiseOne": "Mejorar mi puja a {{ n }} moneda",
         "sending": "Puja enviada",
         "outbid": "Te superaron. Pujá de nuevo para recuperar el primer lugar.",
-        "excludedNotice": "Retiraste tu oferta, ya no podés pujar en esta subasta"
+        "excludedNotice": "Retiraste tu oferta, ya no podés pujar en esta subasta",
+        "refundPendingNotice": "Las monedas de tu oferta retirada se están devolviendo. Cuando vuelvan, vas a poder ofertar de nuevo."
       },
       "withdrawConfirm": {
         "title": "¿Retirar tu oferta?",
@@ -8491,6 +8492,10 @@
         "base": "Base: {{ amount }}",
         "noBase": "Sin base",
         "increment": "+{{ amount }} por puja",
+        "rebid": {
+          "allowed": "Se puede volver a ofertar tras retirar",
+          "final": "Retirar la oferta es definitivo"
+        },
         "opensAt": "Abre el {{ date }}",
         "closedAt": "Cerró el {{ date }}",
         "cancelled": "Cancelada",
@@ -8555,6 +8560,9 @@
           "base": "Base",
           "increment": "Incremento mínimo",
           "finalPhase": "Fase final ciega",
+          "withdrawal": "Retiro de la oferta",
+          "rebidAllowed": "Permite volver a ofertar",
+          "rebidFinal": "Definitivo",
           "minutes": "{{ n }} min",
           "opens": "Apertura",
           "duration": "Duración",
@@ -15187,6 +15195,12 @@
         "AGENT": {
           "name": "Agente",
           "description": "Responde cuando mencionan @agente en los chats y foros del curso. Sin un modelo propio usa el del tutor."
+        },
+        "CODE_AGENT": {
+          "name": "Agente de código",
+          "description": "Asiste al alumno en los desafíos prácticos (niveles Asistido y Agente), con presupuesto propio. Sin un modelo asignado, el agente de código queda deshabilitado.",
+          "disabled": "El agente de código está deshabilitado aunque tiene un modelo. Guardar cambia los modelos, pero lo mantiene deshabilitado.",
+          "unassigned": "Sin modelo asignado: el agente de código está deshabilitado"
         },
         "OPEN_ANSWER_GRADER": {
           "name": "Evaluador Teórico",
@@ -28277,7 +28291,6 @@
       "open": "Exportar",
       "format": "Formato",
       "download": "Descargar",
-      "cancel": "Cancelar",
       "downloading": "Descargando…",
       "checking": "Revisando…",
       "downloadSome": "Descargar las {{ count }} que entran",
@@ -28292,11 +28305,11 @@
         "first": "Este formato guarda solo la primera categoría de cada pregunta. Para conservarlas todas, elegí JSON."
       },
       "formats": {
-        "json": "JSON (respaldo completo)",
+        "json": "JSON (.json)",
         "xlsx": "Excel (.xlsx)",
-        "csv": "CSV",
-        "gift": "Moodle GIFT",
-        "xml": "Moodle XML"
+        "csv": "CSV (.csv)",
+        "gift": "GIFT (.gift)",
+        "xml": "Moodle XML (.xml)"
       }
     }
   },
@@ -39570,7 +39583,6 @@
   "helpCenter": {
     "title": "Centro de ayuda",
     "question": "¿En qué te podemos ayudar?",
-    "subtitle": "Guías paso a paso, organizadas según lo que necesitás hacer.",
     "searchLabel": "Buscar en el centro de ayuda",
     "searchPlaceholder": "Buscá una tarea, por ejemplo: invitar alumnos",
     "clearSearch": "Borrar búsqueda",
@@ -40767,6 +40779,48 @@
             "body": "Tocá «Enviar». Vas a ver el mensaje «Gracias, lo revisaremos»."
           }
         }
+      }
+    },
+    "expandAll": "Expandir todo",
+    "collapseAll": "Contraer todo",
+    "view": {
+      "group": "Forma de ver las guías",
+      "cards": "Tarjetas",
+      "cardsTitle": "Ver las guías como tarjetas",
+      "list": "Lista",
+      "listTitle": "Ver las guías como lista"
+    },
+    "manual": {
+      "purpose": "Para qué sirve.",
+      "openScreen": "Abrir la pantalla",
+      "related": "Guías relacionadas",
+      "source": "Fuente: Manual de {{ audience }}, sección {{ number }}.",
+      "index": "En esta guía",
+      "limits": "Límites y reversibilidad",
+      "spanishOnly": "Esta guía está disponible solo en español.",
+      "blocks": {
+        "LOGICA": "Cómo funciona",
+        "UBICACION": "Dónde encontrarlo",
+        "PROCEDIMIENTO": "Paso a paso",
+        "RESULTADO": "Qué esperar",
+        "ERRORES": "Errores comunes, límites y reversibilidad"
+      },
+      "audience": {
+        "STUDENT": "alumnos",
+        "PROFESSOR": "docentes",
+        "GESTOR": "gestores",
+        "ADMIN": "administradores"
+      },
+      "states": {
+        "forbiddenTitle": "No tenés acceso a este manual",
+        "forbiddenBody": "Tu cuenta no tiene un manual de ayuda asignado.",
+        "failedTitle": "No pudimos cargar las guías",
+        "failedBody": "Revisá tu conexión y probá de nuevo.",
+        "retry": "Reintentar",
+        "noManualTitle": "Todavía no hay un manual para tu rol",
+        "noManualBody": "Cuando se publique, sus guías aparecerán acá.",
+        "notFoundTitle": "No encontramos esa guía",
+        "notFoundBody": "Puede que el manual se haya actualizado y el enlace haya cambiado."
       }
     }
   },

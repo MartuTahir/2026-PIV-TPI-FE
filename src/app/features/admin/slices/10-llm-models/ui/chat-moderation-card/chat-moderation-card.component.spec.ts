@@ -103,6 +103,16 @@ describe('ChatModerationCardComponent', () => {
     expect(host.querySelectorAll('generic-select').length).toBe(0);
   });
 
+  it('cannot save while the assignment is loading', () => {
+    render({ choices: CHOICES, loading: true });
+    const saved: unknown[] = [];
+    card.saveRequested.subscribe(value => saved.push(value));
+    card.pickPrincipal('p1|openai/gpt-oss-safeguard-20b');
+    expect(card.canSave()).toBe(false);
+    card.save();
+    expect(saved).toEqual([]);
+  });
+
   describe('assigning the classifiers', () => {
     const selects = (host: HTMLElement): NodeListOf<HTMLElement> =>
       host.querySelectorAll('generic-select');
