@@ -17,7 +17,7 @@ const ROADMAP_API_PREFIX = '/roadmap';
 
 /**
  * Per-student exceptions of a roadmap node: a professor reopens a node for one student (own
- * closing instant, extra attempts, note) without touching the rest of the cohort. Every call goes
+ * closing instant, total attempts, note) without touching the rest of the cohort. Every call goes
  * through the gateway. The backend answers with the bare objects, not an envelope.
  */
 @Injectable({ providedIn: 'root' })

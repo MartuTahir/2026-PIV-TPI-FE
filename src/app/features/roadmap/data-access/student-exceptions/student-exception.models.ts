@@ -1,5 +1,5 @@
 /**
- * An exception of one student on one roadmap node: their own closing instant and extra attempts.
+ * An exception of one student on one roadmap node: their own closing instant and attempts.
  * It is read and written by the professor (`/roadmap/nodes/{nodeId}/student-exceptions`). The
  * Motor applies it through the eligibility gate; the wire is snake_case, the interceptor maps it.
  */
@@ -7,7 +7,10 @@ export interface StudentException {
   studentId: string;
   /** ISO instant the student's own window closes, or null to keep the node's window. */
   availableUntil: string | null;
-  /** Attempts the student gets, or null to keep the node's attempts. */
+  /**
+   * Total attempts the student gets on the node. It REPLACES the node's attempts, it is not added
+   * to them: 0 leaves the student without attempts. Null keeps the node's attempts.
+   */
   allowedRetries: number | null;
   note: string | null;
   /** User id of the professor who created it: the backend does not send a name. */
@@ -18,7 +21,10 @@ export interface StudentException {
   updatedAt: string | null;
 }
 
-/** Body of `PUT .../student-exceptions/{studentId}`. Upsert: it replaces the exception. */
+/**
+ * Body of `PUT .../student-exceptions/{studentId}`. Upsert: it replaces the exception. As in the
+ * exception, `allowedRetries` is the total of attempts and replaces the node's.
+ */
 export interface StudentExceptionRequest {
   availableUntil: string | null;
   allowedRetries: number | null;
@@ -88,7 +94,7 @@ export function instantOfLocalDateTime(local: string): string | null {
 }
 
 /**
- * Extra attempts typed in a numeric field.
+ * Total attempts typed in a numeric field.
  * @param value the text of the field
  * @returns null when empty, the number typed otherwise (NaN when it is not a number)
  */
