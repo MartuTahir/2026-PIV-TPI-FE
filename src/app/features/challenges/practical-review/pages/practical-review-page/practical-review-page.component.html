@@ -65,6 +65,17 @@
         <generic-button variant="quiet" size="sm" (click)="reloadResult()">
           {{ 'practicalReview.refresh' | t }}
         </generic-button>
+        @if (isTeacher && queueLink(); as link) {
+          <a
+            genericButton
+            variant="quiet"
+            size="sm"
+            [routerLink]="link.url"
+            [queryParams]="link.query"
+          >
+            {{ 'practicalReview.reviewQueueLink' | t }}
+          </a>
+        }
       </div>
     </div>
   </header>

@@ -48,6 +48,12 @@ export const PROFESSOR_COURSE_TABS: readonly NavTab[] = [
   },
   { id: 'attendance', label: 'courses.nav.attendance', path: 'attendance', icon: 'check' },
   { id: 'grades', label: 'courses.nav.grades', path: 'grades', icon: 'star' },
+  {
+    id: 'review-queue',
+    label: 'courses.nav.reviewQueue',
+    path: 'review-queue',
+    icon: 'search',
+  },
   { id: 'ranking', label: 'courses.nav.ranking', path: 'ranking', icon: 'star' },
   { id: 'community', label: 'courses.nav.community', path: 'community', icon: 'chat' },
   { id: 'market', label: 'courses.nav.market', path: 'market', icon: 'bag' },
@@ -269,6 +275,8 @@ export class CohortProfessorNavComponent {
   readonly canViewDashboard = input<boolean>(false);
   /** Whether the user holds the code of the teacher panel; off hides its tab. */
   readonly canViewTeacherPanel = input<boolean>(false);
+  /** Whether the user can read attempt evidence: the capability the review queue route asks for. */
+  readonly canViewAttemptEvidence = input<boolean>(false);
   /** The student's AI credits: only listed in a course with AI enabled (see navTabs). */
   private readonly myAiCreditsTab: NavTab = {
     id: 'my-ai-credits',
@@ -292,6 +300,7 @@ export class CohortProfessorNavComponent {
         !hidden.includes(tab.id) &&
         (tab.id !== 'dashboard' || this.canViewDashboard()) &&
         (tab.id !== 'teacher-panel' || this.canViewTeacherPanel()) &&
+        (tab.id !== 'review-queue' || this.canViewAttemptEvidence()) &&
         (tab.id !== 'market' || (this.canWrite() && !this.isArchived())),
     );
   });

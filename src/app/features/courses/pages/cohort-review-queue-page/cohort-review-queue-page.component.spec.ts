@@ -47,6 +47,11 @@ describe('CohortReviewQueuePageComponent', () => {
   let fixture: ComponentFixture<CohortReviewQueuePageComponent>;
   let http: HttpTestingController;
   const columns = signal<{ challengeId: string; title: string; contentType: string | null }[]>([]);
+  const students = [
+    { userId: 'ana', fullName: 'Ana Pérez' },
+    { userId: 'fede', fullName: 'Federico Aris' },
+    { userId: 'ramiro', fullName: 'Ramiro Reyna' },
+  ];
 
   const settle = async (): Promise<void> => {
     for (let round = 0; round < 3; round++) {
@@ -84,7 +89,7 @@ describe('CohortReviewQueuePageComponent', () => {
             gradebook: (): object => ({
               value: (): object => ({
                 columns: columns(),
-                students: [{ userId: 'ana', fullName: 'Ana Pérez' }],
+                students,
               }),
               isLoading: (): boolean => false,
             }),
@@ -160,7 +165,7 @@ describe('CohortReviewQueuePageComponent', () => {
     expect(badge?.textContent).toContain('Crítico');
   });
 
-  it('offers only the grave and the critical attempts, never the normal ones', async () => {
+  it('opens on the grave and the critical attempts and lets the filter reach the normal ones', async () => {
     await choose('ch-1');
     http
       .expectOne(candidate => candidate.url === endpoint)
@@ -178,12 +183,20 @@ describe('CohortReviewQueuePageComponent', () => {
       'review',
       'critical',
       'grave',
+      'normal',
+      'all',
     ]);
+    // Each filter says how many attempts it holds.
+    expect(page.levelOptions().map(option => option.count)).toEqual([2, 1, 1, 1, 3]);
     expect(page.shownRows().map(item => item.attemptId)).toEqual(['a-3', 'a-2']);
     page.setLevelFilter('critical');
     expect(page.shownRows().map(item => item.attemptId)).toEqual(['a-3']);
     page.setLevelFilter('grave');
     expect(page.shownRows().map(item => item.attemptId)).toEqual(['a-2']);
+    page.setLevelFilter('normal');
+    expect(page.shownRows().map(item => item.attemptId)).toEqual(['a-1']);
+    page.setLevelFilter('all');
+    expect(page.shownRows().map(item => item.attemptId)).toEqual(['a-3', 'a-2', 'a-1']);
   });
 
   it('says nothing needs a look when every attempt is normal', async () => {
@@ -281,5 +294,89 @@ describe('CohortReviewQueuePageComponent', () => {
     await settle();
     expect(fixture.componentInstance.options().length).toBe(0);
     expect(text()).toContain('Este curso no tiene desafíos prácticos');
+  });
+
+  it('theChallengeComboboxFiltersByName: the picker searches by name and offers the whole course', async () => {
+    columns.set([
+      { challengeId: 'ch-1', title: 'E2E2-23 weights', contentType: 'PRACTICAL' },
+      { challengeId: 'ch-3', title: 'Lists', contentType: 'PRACTICAL' },
+    ]);
+    fixture.detectChanges();
+    await settle();
+
+    const combobox = (fixture.nativeElement as HTMLElement).querySelector('generic-combobox');
+    expect(combobox).not.toBeNull();
+    expect(combobox?.hasAttribute('searchable')).toBe(true);
+    expect(fixture.componentInstance.challengeOptions().map(option => option.label)).toEqual([
+      'Todos los desafíos',
+      'E2E2-23 weights',
+      'Lists',
+    ]);
+  });
+
+  it('aRowNamesTheAttemptAndItsClosestMatch', async () => {
+    await choose('ch-1');
+    http
+      .expectOne(candidate => candidate.url === endpoint)
+      .flush(
+        board([
+          row('a-1', 'fede', 1, 1, {
+            attemptOrdinal: 2,
+            submittedAt: '2026-11-12T12:00:00Z',
+            correctionStatus: 'ERROR',
+            quality: null,
+            mostSimilarAttemptId: 'a-9',
+            mostSimilarStudentId: 'ramiro',
+            similarityLevel: 'HIGH',
+          }),
+        ]),
+      );
+    await settle();
+    const [first] = fixture.componentInstance.tableRows();
+
+    expect(first['student']).toBe('Federico Aris · intento 2');
+    expect(first['closest']).toBe('con Ramiro Reyna · 100 %');
+    expect(first['correction']).toBe('Error de corrección');
+    expect(text()).toContain('Error de corrección');
+  });
+
+  it('says a submission too small to compare was not compared', async () => {
+    await choose('ch-1');
+    http
+      .expectOne(candidate => candidate.url === endpoint)
+      .flush(board([row('a-1', 'ana', 1, null, { similarityStatus: 'SKIPPED' })]));
+    await settle();
+
+    expect(fixture.componentInstance.tableRows()[0]['closest']).toBe(
+      'No comparado (entrega chica)',
+    );
+    expect(fixture.componentInstance.counts().unmatched).toBe(1);
+  });
+
+  it('queryParamPreselectsTheChallenge', async () => {
+    fixture.componentRef.setInput('challenge', 'ch-3');
+    fixture.detectChanges();
+    await settle();
+
+    expect(fixture.componentInstance.selected()).toBe('ch-3');
+    const request = http.expectOne(candidate => candidate.url === endpoint);
+    expect(request.request.params.get('challenge_id')).toBe('ch-3');
+    request.flush(board([]));
+  });
+
+  it('reads every practical challenge one after the other when the whole course is chosen', async () => {
+    await choose('all');
+    const first = http.expectOne(candidate => candidate.url === endpoint);
+    expect(first.request.params.get('challenge_id')).toBe('ch-1');
+    first.flush(board([row('a-1', 'ana', 1, null)]));
+    await settle();
+    const second = http.expectOne(candidate => candidate.url === endpoint);
+    expect(second.request.params.get('challenge_id')).toBe('ch-3');
+    second.flush(board([row('a-2', 'zoe', 2, null)]));
+    await settle();
+
+    const page = fixture.componentInstance;
+    expect(page.rows().map(item => item.attemptId)).toEqual(['a-2', 'a-1']);
+    expect(page.tableRows().map(item => item['challenge'])).toEqual(['Lists', 'Sums']);
   });
 });

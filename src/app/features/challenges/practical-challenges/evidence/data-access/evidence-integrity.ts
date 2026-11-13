@@ -115,6 +115,18 @@ export interface CourseIntegrityRow {
   readonly similarityLevel?: SimilarityLevel | null;
   readonly similarityStatus: SimilarityStatus;
   readonly origin: IntegrityOrigin | null;
+  /** Which attempt of its student this is; absent from a backend that does not send it yet. */
+  readonly attemptOrdinal?: number | null;
+  /** When the attempt was submitted; absent from a backend that does not send it yet. */
+  readonly submittedAt?: string | null;
+  /** How the last correction ended (`COMPLETED`, `NO_COMPILE`, `ERROR`, ...); null without one. */
+  readonly correctionStatus?: string | null;
+  /** Technical quality 0-100 of the last correction; null without one. */
+  readonly quality?: number | null;
+  /** The attempt it looks most like; absent from a backend that does not send it yet. */
+  readonly mostSimilarAttemptId?: string | null;
+  /** The student of the attempt it looks most like. */
+  readonly mostSimilarStudentId?: string | null;
 }
 
 export interface CourseIntegrity {

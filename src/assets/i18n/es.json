@@ -835,6 +835,7 @@
     "errorBody": "Ocurrió un problema temporal. Revisá tu conexión y volvé a intentar."
   },
   "practicalReview": {
+    "reviewQueueLink": "Ver en la cola de revisión",
     "sql": {
       "loading": "Cargando la consulta entregada…",
       "failed": "No se pudo cargar la consulta",
@@ -19359,6 +19360,7 @@
       "challenges": "Desafíos"
     },
     "nav": {
+      "reviewQueue": "Entregas a revisar",
       "aria": "Navegación del curso",
       "ranking": "Ranking",
       "myProgress": "Mi progreso",
@@ -23425,6 +23427,25 @@
       }
     },
     "reviewQueue": {
+      "allChallenges": "Todos los desafíos",
+      "challengeEmpty": "Ningún desafío coincide con la búsqueda",
+      "compare": "Comparar",
+      "attemptOf": "{{ name }} · intento {{ number }}",
+      "closestWith": "con {{ name }} · {{ percent }} %",
+      "notCompared": "No comparado (entrega chica)",
+      "stats": {
+        "critical": "Críticos",
+        "grave": "Graves",
+        "normal": "Normales",
+        "unmatched": "Sin comparar",
+        "unmatchedHint": "Entregas muy chicas para comparar"
+      },
+      "correction": {
+        "COMPLETED": "Corregido",
+        "NO_COMPILE": "No compila",
+        "ERROR": "Error de corrección",
+        "PARTIAL_PENDING": "Corrección parcial"
+      },
       "title": "Entregas a revisar",
       "description": "Las entregas de un desafío ordenadas por cuál conviene mirar primero. El nivel sale de las señales de revisión que dejó el intento y de la similitud con otras entregas del curso. Sirve para ordenar la revisión: no es un veredicto y no cambia la nota.",
       "challenge": "Desafío",
@@ -23432,6 +23453,8 @@
       "level": {
         "label": "Mostrar",
         "options": {
+          "normal": "Normal",
+          "all": "Todos",
           "review": "Para revisar (grave y crítico)",
           "critical": "Crítico",
           "grave": "Grave"
@@ -23470,6 +23493,10 @@
       "actions": "Acciones",
       "open": "Ver entrega",
       "columns": {
+        "challenge": "Desafío",
+        "submittedAt": "Entregado",
+        "quality": "Nota técnica",
+        "correction": "Corrección",
         "student": "Alumno",
         "level": "Nivel",
         "signals": "Señales",

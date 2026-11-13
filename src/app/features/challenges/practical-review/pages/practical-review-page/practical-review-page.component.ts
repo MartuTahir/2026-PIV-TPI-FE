@@ -371,6 +371,17 @@ export class PracticalReviewPageComponent {
           labelKey: 'practicalReview.teacher.back',
         };
   });
+  /** The review queue of the course, opened on the challenge of this attempt; teachers only. */
+  readonly queueLink = computed(() => {
+    const challengeId = this.challengeId();
+    const cohortId = this.cohortId();
+    return challengeId && cohortId
+      ? {
+          url: `/courses/${encodeURIComponent(cohortId)}/review-queue`,
+          query: { challenge: challengeId },
+        }
+      : null;
+  });
   readonly attemptId = computed(() => safeId(this.params().get('attemptId')));
   /**
    * The tab a link asks for (`?tab=technical` opens the delivery), only when this viewer has it;

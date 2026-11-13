@@ -835,6 +835,7 @@
     "errorBody": "Something went wrong for a moment. Check your connection and try again."
   },
   "practicalReview": {
+    "reviewQueueLink": "See in the review queue",
     "sql": {
       "loading": "Loading the submitted query…",
       "failed": "Could not load the query",
@@ -19359,6 +19360,7 @@
       "challenges": "Challenges"
     },
     "nav": {
+      "reviewQueue": "Submissions to review",
       "aria": "Course navigation",
       "ranking": "Ranking",
       "myProgress": "My progress",
@@ -23485,6 +23487,25 @@
       }
     },
     "reviewQueue": {
+      "allChallenges": "All challenges",
+      "challengeEmpty": "No challenge matches the search",
+      "compare": "Compare",
+      "attemptOf": "{{ name }} · attempt {{ number }}",
+      "closestWith": "with {{ name }} · {{ percent }} %",
+      "notCompared": "Not compared (small submission)",
+      "stats": {
+        "critical": "Critical",
+        "grave": "Grave",
+        "normal": "Normal",
+        "unmatched": "Not compared",
+        "unmatchedHint": "Submissions too small to compare"
+      },
+      "correction": {
+        "COMPLETED": "Corrected",
+        "NO_COMPILE": "Does not compile",
+        "ERROR": "Correction error",
+        "PARTIAL_PENDING": "Partial correction"
+      },
       "title": "Submissions to review",
       "description": "The submissions of a challenge ordered by which to look at first. The level comes from the review signals the attempt left and its similarity with other submissions of the course. It orders the review: it is not a verdict and it does not change the grade.",
       "challenge": "Challenge",
@@ -23492,6 +23513,8 @@
       "level": {
         "label": "Show",
         "options": {
+          "normal": "Normal",
+          "all": "All",
           "review": "To review (grave and critical)",
           "critical": "Critical",
           "grave": "Grave"
@@ -23530,6 +23553,10 @@
       "actions": "Actions",
       "open": "View submission",
       "columns": {
+        "challenge": "Challenge",
+        "submittedAt": "Submitted",
+        "quality": "Technical grade",
+        "correction": "Correction",
         "student": "Student",
         "level": "Level",
         "signals": "Signals",
