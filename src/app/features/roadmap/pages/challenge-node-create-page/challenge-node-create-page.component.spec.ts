@@ -920,7 +920,8 @@ describe('ChallengeNodeCreatePageComponent — how the AI helps on an edited nod
     page.submit();
     await settle();
 
-    expect(sentChanges()['usesAi']).toBe(true);
+    // `uses_ai: true` needs a valid mode, which a theoretical node never has: the flag is left out.
+    expect(sentChanges()['usesAi']).toBeUndefined();
     expect(page.nodeAiLevel()).toBeNull();
     expect('aiMode' in sentChanges()).toBe(false);
     expect('agentLevel' in sentChanges()).toBe(false);
@@ -2599,7 +2600,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
       expect('usesAi' in sentDto()).toBe(false);
     });
 
-    it('sends true but no tutor mode for a new theoretical challenge with the tutor on', async () => {
+    it('sends neither the flag nor a mode for a new theoretical challenge with the tutor on', async () => {
       await answerCohort(true);
       fillTheoretical();
       page.form.settings.update(settings => ({ ...settings, llmAllowed: true }));
@@ -2608,7 +2609,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
       page.submit();
       await settle();
 
-      expect(sentDto()['usesAi']).toBe(true);
+      expect('usesAi' in sentDto() && sentDto()['usesAi'] !== undefined).toBe(false);
       expect(page.nodeAiLevel()).toBeNull();
       expect('aiMode' in sentDto()).toBe(false);
       expect('agentLevel' in sentDto()).toBe(false);
@@ -2771,6 +2772,17 @@ describe('ChallengeNodeCreatePageComponent', () => {
         expect('aiMode' in sentDto()).toBe(false);
       });
 
+      it('never ships uses_ai true for a theoretical draft: no flag, no mode, no AI request', async () => {
+        await resume(
+          { usesAi: true, aiMode: 'AGENT', agentLevel: 'ASSISTED' },
+          'theoretical-challenge',
+        );
+
+        expect(sentDto()['usesAi']).toBeUndefined();
+        expect('aiMode' in sentDto()).toBe(false);
+        expect('agentLevel' in sentDto()).toBe(false);
+      });
+
       it('sends no mode for a theoretical draft, even one that uses the AI', async () => {
         await resume(
           { usesAi: true, aiMode: 'AGENT', agentLevel: 'ASSISTED' },
@@ -2840,7 +2852,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
       expect(page.nodeAiRoles()).toEqual(['CORRECTOR']);
     });
 
-    it('sends true for a new challenge with only the evaluator on', async () => {
+    it('sends no flag for a new theoretical challenge with only the evaluator on', async () => {
       await answerCohort(true);
       fillTheoretical();
       page.form.aiEvaluator.set(true);
@@ -2849,7 +2861,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
       page.submit();
       await settle();
 
-      expect(sentDto()['usesAi']).toBe(true);
+      expect(sentDto()['usesAi']).toBeUndefined();
     });
 
     it('inherits when the AI is not chosen, and when the course does not allow it', async () => {

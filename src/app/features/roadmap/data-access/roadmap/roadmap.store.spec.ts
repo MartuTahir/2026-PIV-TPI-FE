@@ -1563,6 +1563,27 @@ describe('RoadmapStore', () => {
     expect(nodeAiModeOf({ usesAi: true })).toEqual({ aiMode: 'TUTOR', agentLevel: null });
   });
 
+  it('makes no AI request for a created node that carries no AI flag (a theoretical node)', () => {
+    store.open(COURSE_SEED_ID);
+    const section = store.sections()[0];
+    const spy = vi.spyOn(port, 'updateAiUsage');
+
+    // What the node page sends for a theoretical node, whose `uses_ai: true` it leaves out.
+    store.addActivityAfterPrevious(section.id, {
+      name: 'Teórico',
+      type: 'theoretical-challenge',
+      isMandatory: true,
+      aiRoles: ['CORRECTOR'],
+    });
+
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('would fall back to the tutor for uses_ai true without a mode, which a theoretical node must not get', () => {
+    // Why the page leaves the flag out instead of relying on this fallback.
+    expect(nodeAiModeOf({ usesAi: true })).toEqual({ aiMode: 'TUTOR', agentLevel: null });
+  });
+
   it('updateAiUsage still closes when the backend has no AI endpoint yet (404)', () => {
     store.open(COURSE_SEED_ID);
     const target = store.sections().flatMap(s => s.activities.map(a => a.id))[0];

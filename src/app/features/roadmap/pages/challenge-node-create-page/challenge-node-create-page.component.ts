@@ -1079,7 +1079,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * `uses_ai: true`, so a node that sets the flag but inherits the level takes the challenge's.
    * Nothing for a theoretical node or a course without AI: the node keeps the mode it has.
    */
-  private aiFieldsFor(usesAi: boolean | null): { aiMode?: AiMode; agentLevel?: AgentLevel | null } {
+  private aiFieldsFor(usesAi: boolean | null | undefined): {
+    aiMode?: AiMode;
+    agentLevel?: AgentLevel | null;
+  } {
     if (usesAi !== true || this.aiHidden() || this.nodeIsTheoretical()) return {};
     return nodeAiForCeiling(this.nodeAiLevel() ?? this.challengeLevel());
   }
@@ -2845,9 +2848,25 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * The `uses_ai` of the edited node. A node that inherits the AI stays inheriting; a level of its
    * own only exists on a node that sets the AI itself, so picking one makes the node own the flag.
    */
-  private editedUsesAi(): boolean | null {
-    if (this.nodeAi() !== 'inherit') return this.nodeAi() === 'on';
+  private editedUsesAi(): boolean | null | undefined {
+    if (this.nodeAi() !== 'inherit') return this.contractSafeUsesAi(this.nodeAi() === 'on');
     return this.nodeAiLevel() !== null ? true : null;
+  }
+
+  /**
+   * A theoretical node has no tutor, so no mode is ever sent for it, and the backend rejects
+   * `uses_ai: true` without a valid `ai_mode`. The roadmap store would otherwise fill the gap
+   * with the tutor. The contract-safe choice is to never ship `true` for a theoretical node: the
+   * flag is left out (unchanged), and `false` or inherit still travel.
+   */
+  private contractSafeUsesAi<T extends boolean | null | undefined>(usesAi: T): T | undefined {
+    return usesAi === true && this.nodeIsTheoretical() ? undefined : usesAi;
+  }
+
+  private contractSafeUsesAiToSend(): { usesAi?: true } {
+    return this.contractSafeUsesAi(this.usesAiToSend().usesAi) === undefined
+      ? {}
+      : this.usesAiToSend();
   }
 
   /** The mode of a new node: the level of its challenge, for a node that is sent using the AI. */
@@ -3286,7 +3305,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
             timeLimitMinutes: this.nodeTimeLimit() ? Number(this.nodeTimeLimit()) : undefined,
             allowedItemEffects: this.nodeEffects(),
             aiRoles: this.nodeAiRoles(),
-            usesAi: this.nodeAi() === 'inherit' ? undefined : this.nodeAi() === 'on',
+            usesAi: this.contractSafeUsesAi(
+              this.nodeAi() === 'inherit' ? undefined : this.nodeAi() === 'on',
+            ),
           }
         : {}),
       ...(this.source() === 'existing'
@@ -3300,7 +3321,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       iconKey: this.iconKey(),
       ...(availableFrom ? { availableFrom } : {}),
       ...(availableUntil ? { availableUntil } : {}),
-      ...this.usesAiToSend(),
+      ...this.contractSafeUsesAiToSend(),
       ...this.aiModeToSend(),
     };
   }
