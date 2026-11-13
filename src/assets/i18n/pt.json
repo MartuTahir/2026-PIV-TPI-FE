@@ -3794,7 +3794,7 @@
     "appealsTooltip": "Apelações de alunos pendentes de revisão neste questionário",
     "appealsError": "Não foi possível consultar as apelações",
     "appealsNoContent": "Sem questionário associado",
-    "summaryNote": "Conta alunos únicos pela última tentativa; a tabela mostra uma linha por tentativa.",
+    "summaryNote": "O resumo conta alunos únicos com base na última tentativa; A tabela mostra uma linha por tentativa. Inclui inscritos ativos e históricos com tentativas. A pontuação é o valor informado pelo corretor, sem escala fixa.",
     "hideNotStarted": "Ocultar quem não começou",
     "otherCount": "Outros estados: {{ count }}.",
     "empty": "Não há alunos nem entregas",
@@ -37776,7 +37776,7 @@
     "answerKey": "Resposta correta",
     "points": "{{ obtained }} de {{ possible }}",
     "pointsPending": "Sem pontuação de {{ possible }}",
-    "noCorrection": "Corrigida automaticamente: nada para alterar.",
+    "noCorrection": "Não há correção para alterar nesta pergunta.",
     "feedback": "Devolução ao aluno",
     "pointsLabel": "Pontuação (máximo {{ max }})",
     "preview": {
