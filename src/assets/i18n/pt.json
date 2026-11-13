@@ -39592,7 +39592,6 @@
   "helpCenter": {
     "title": "Central de ajuda",
     "question": "Como podemos ajudar você?",
-    "subtitle": "Guias passo a passo, organizados de acordo com o que você precisa fazer.",
     "searchLabel": "Buscar na central de ajuda",
     "searchPlaceholder": "Busque uma tarefa, por exemplo: convidar alunos",
     "clearSearch": "Limpar busca",
@@ -40821,10 +40820,7 @@
         "GESTOR": "gestores",
         "ADMIN": "administradores"
       },
-      "audienceBadge": "Manual de {{ audience }}",
-      "version": "Versão {{ version }}",
       "states": {
-        "loadingTitle": "Carregando os guias",
         "forbiddenTitle": "Você não tem acesso a este manual",
         "forbiddenBody": "Sua conta não tem um manual de ajuda atribuído.",
         "failedTitle": "Não foi possível carregar os guias",

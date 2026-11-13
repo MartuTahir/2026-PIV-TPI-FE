@@ -39592,7 +39592,6 @@
   "helpCenter": {
     "title": "Help center",
     "question": "How can we help you?",
-    "subtitle": "Step-by-step guides, organized around what you need to do.",
     "searchLabel": "Search the help center",
     "searchPlaceholder": "Search for a task, such as inviting students",
     "clearSearch": "Clear search",
@@ -40821,10 +40820,7 @@
         "GESTOR": "managers",
         "ADMIN": "administrators"
       },
-      "audienceBadge": "Manual for {{ audience }}",
-      "version": "Version {{ version }}",
       "states": {
-        "loadingTitle": "Loading the guides",
         "forbiddenTitle": "You have no access to this manual",
         "forbiddenBody": "Your account has no help manual assigned.",
         "failedTitle": "We could not load the guides",
