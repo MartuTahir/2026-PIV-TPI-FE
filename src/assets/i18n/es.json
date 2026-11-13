@@ -39600,7 +39600,6 @@
   "helpCenter": {
     "title": "Centro de ayuda",
     "question": "¿En qué te podemos ayudar?",
-    "subtitle": "Guías paso a paso, organizadas según lo que necesitás hacer.",
     "searchLabel": "Buscar en el centro de ayuda",
     "searchPlaceholder": "Buscá una tarea, por ejemplo: invitar alumnos",
     "clearSearch": "Borrar búsqueda",
@@ -40797,6 +40796,48 @@
             "body": "Tocá «Enviar». Vas a ver el mensaje «Gracias, lo revisaremos»."
           }
         }
+      }
+    },
+    "expandAll": "Expandir todo",
+    "collapseAll": "Contraer todo",
+    "view": {
+      "group": "Forma de ver las guías",
+      "cards": "Tarjetas",
+      "cardsTitle": "Ver las guías como tarjetas",
+      "list": "Lista",
+      "listTitle": "Ver las guías como lista"
+    },
+    "manual": {
+      "purpose": "Para qué sirve.",
+      "openScreen": "Abrir la pantalla",
+      "related": "Guías relacionadas",
+      "source": "Fuente: Manual de {{ audience }}, sección {{ number }}.",
+      "index": "En esta guía",
+      "limits": "Límites y reversibilidad",
+      "spanishOnly": "Esta guía está disponible solo en español.",
+      "blocks": {
+        "LOGICA": "Cómo funciona",
+        "UBICACION": "Dónde encontrarlo",
+        "PROCEDIMIENTO": "Paso a paso",
+        "RESULTADO": "Qué esperar",
+        "ERRORES": "Errores comunes, límites y reversibilidad"
+      },
+      "audience": {
+        "STUDENT": "alumnos",
+        "PROFESSOR": "docentes",
+        "GESTOR": "gestores",
+        "ADMIN": "administradores"
+      },
+      "states": {
+        "forbiddenTitle": "No tenés acceso a este manual",
+        "forbiddenBody": "Tu cuenta no tiene un manual de ayuda asignado.",
+        "failedTitle": "No pudimos cargar las guías",
+        "failedBody": "Revisá tu conexión y probá de nuevo.",
+        "retry": "Reintentar",
+        "noManualTitle": "Todavía no hay un manual para tu rol",
+        "noManualBody": "Cuando se publique, sus guías aparecerán acá.",
+        "notFoundTitle": "No encontramos esa guía",
+        "notFoundBody": "Puede que el manual se haya actualizado y el enlace haya cambiado."
       }
     }
   },
