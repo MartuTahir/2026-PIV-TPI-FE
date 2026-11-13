@@ -1018,6 +1018,85 @@ describe('ChallengeNodeCreatePageComponent — how the AI helps on an edited nod
     expect('aiMode' in sentChanges()).toBe(false);
   });
 
+  describe('on a node a student already started (ai_locked)', () => {
+    const locked: Activity = {
+      ...base,
+      usesAi: true,
+      aiMode: 'AGENT',
+      agentLevel: 'AGENTIC',
+      aiRoles: ['CORRECTOR'],
+      allowedRetries: 2,
+      timeLimitMinutes: 30,
+      aiLocked: true,
+    };
+
+    it('resets the other rules on «inherit all» and leaves every AI field as it was', async () => {
+      await edit(locked);
+      page.form.settings.update(settings => ({ ...settings, llmAllowed: true }));
+
+      page.inheritNodeRules();
+
+      expect(page.nodeRetries()).toBe('');
+      expect(page.nodeTimeLimit()).toBe('');
+      expect(page.nodeEffectsInherited()).toBe(true);
+      expect(page.nodeAi()).toBe('on');
+      expect(page.nodeAiInherited()).toBe(false);
+      expect(page.nodeAiCeiling()).toBe('AGENT');
+      expect(page.nodeAiRoles()).toEqual(['CORRECTOR']);
+      expect(page.nodeAiRolesReset()).toBe(false);
+    });
+
+    it('ignores every other action on the AI options', async () => {
+      await edit(locked);
+
+      page.setNodeAiInherited(true);
+      page.setNodeEvaluator(false);
+      page.toggleAiRole('TUTOR');
+      page.setNodeRuleSettings({ ...page.nodeRuleSettings(), llmAllowed: false });
+
+      expect(page.nodeAi()).toBe('on');
+      expect(page.nodeAiInherited()).toBe(false);
+      expect(page.nodeAiRoles()).toEqual(['CORRECTOR']);
+    });
+
+    it('still saves the other rules, and sends no AI field so no AI request follows', async () => {
+      await edit(locked);
+
+      page.inheritNodeRules();
+      page.submit();
+      await settle();
+
+      expect(sentChanges()).toMatchObject({ allowedRetries: null, timeLimitMinutes: null });
+      expect(sentChanges()['usesAi']).toBeUndefined();
+      expect('aiMode' in sentChanges()).toBe(false);
+      expect('agentLevel' in sentChanges()).toBe(false);
+      expect(sentChanges()['aiRoles']).toBeUndefined();
+    });
+
+    it('sends no AI field either when only an unrelated rule changes', async () => {
+      await edit(locked);
+
+      page.setNodeRetries('3');
+      page.submit();
+      await settle();
+
+      expect(sentChanges()).toMatchObject({ allowedRetries: 3 });
+      expect(sentChanges()['usesAi']).toBeUndefined();
+      expect(sentChanges()['aiRoles']).toBeUndefined();
+    });
+
+    it('does reset the AI options of a node that is not locked', async () => {
+      await edit({ ...locked, aiLocked: undefined });
+
+      page.inheritNodeRules();
+      page.submit();
+      await settle();
+
+      expect(sentChanges()['usesAi']).toBeNull();
+      expect(sentChanges()['aiRoles']).toBeNull();
+    });
+  });
+
   describe('choosing «inherit» on the pill', () => {
     it('saves uses_ai null with no mode for a node that had its own agentic level', async () => {
       await edit({ ...base, usesAi: true, aiMode: 'AGENT', agentLevel: 'AGENTIC' });
@@ -1088,10 +1167,12 @@ describe('ChallengeNodeCreatePageComponent — how the AI helps on an edited nod
 
     expect(page.nodeAiLocked()).toBe(true);
     expect(page.challengeCeilingLimit()).toBe('ASSISTED');
-    // The node goes further than its challenge: the card warns, the page does not block.
+    // The node goes further than its challenge: the card warns, and the lock keeps the page from
+    // sending any AI field.
     page.submit();
     await settle();
-    expect(sentChanges()).toMatchObject({ usesAi: true, aiMode: 'AGENT', agentLevel: 'AGENTIC' });
+    expect(sentChanges()['usesAi']).toBeUndefined();
+    expect('aiMode' in sentChanges()).toBe(false);
   });
 
   it('treats a node without the lock flag as unlocked', async () => {

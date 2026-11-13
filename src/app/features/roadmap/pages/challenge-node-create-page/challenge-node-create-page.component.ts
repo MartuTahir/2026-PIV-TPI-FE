@@ -1089,6 +1089,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   /** The pill left «inherit»; the level is seeded with the challenge's until the card writes it. */
   setNodeAiInherited(inherited: boolean): void {
+    if (this.nodeAiLocked()) return;
     this.nodeAiInherited.set(inherited);
     if (inherited) {
       // Back to the challenge's level: when the tutor already matches the challenge's, the node
@@ -2460,6 +2461,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.nodeTimeLimit.set(
       settings.timeLimitMinutes === inheritedTime ? '' : String(settings.timeLimitMinutes ?? ''),
     );
+    // A locked node keeps its AI options: the backend refuses any change once an attempt started.
+    if (this.nodeAiLocked()) return;
     this.nodeAi.set(
       settings.llmAllowed === inherited.llmAllowed ? 'inherit' : settings.llmAllowed ? 'on' : 'off',
     );
@@ -2474,6 +2477,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   setNodeEvaluator(value: boolean): void {
+    if (this.nodeAiLocked()) return;
     // A theoretical challenge has no tutor role to inherit: only the corrector can be turned on.
     const theoretical = this.nodeIsTheoretical();
     const tutor: AiRole[] = theoretical ? [] : ['TUTOR'];
@@ -2496,20 +2500,28 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     return theoretical ? roles.filter(role => role !== 'TUTOR') : [...roles];
   }
 
+  /**
+   * Gives every rule of the node back to its challenge. The AI options are left alone while the
+   * node is locked (a student started an attempt): the backend refuses to change them, and the
+   * other rules are saved first, so trying would leave the node half changed.
+   */
   inheritNodeRules(): void {
     this.nodeRetries.set('');
     this.nodeTimeLimit.set('');
-    this.nodeAi.set('inherit');
-    this.nodeAiInherited.set(true);
-    this.nodeAiCeiling.set(null);
-    this.nodeAiRoles.set(undefined);
-    this.nodeAiRolesReset.set(true);
+    if (!this.nodeAiLocked()) {
+      this.nodeAi.set('inherit');
+      this.nodeAiInherited.set(true);
+      this.nodeAiCeiling.set(null);
+      this.nodeAiRoles.set(undefined);
+      this.nodeAiRolesReset.set(true);
+    }
     this.nodeEffectsTouched.set(false);
     this.nodeEffectsReset.set(true);
     this.nodeEffectsInherited.set(true);
   }
 
   toggleAiRole(role: AiRole): void {
+    if (this.nodeAiLocked()) return;
     this.nodeAiRolesReset.set(false);
     this.nodeAiRoles.update(roles =>
       (roles ?? []).includes(role)
@@ -2786,7 +2798,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       return;
     }
     const changedChallenge = this.existingId() !== current.challengeId;
-    const usesAi = this.editedUsesAi();
+    // A locked node sends no AI field, so saving its other rules never reaches the AI endpoint.
+    const aiLocked = this.nodeAiLocked();
+    const usesAi = aiLocked ? undefined : this.editedUsesAi();
     const result: EditorResult = {
       title: changedChallenge ? this.nodeName() : current.name,
       description: current.description ?? '',
@@ -2810,7 +2824,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       // How the AI helps travels with the flag; only a node that uses it carries a mode. Left out
       // when nothing was asked (the course hides the AI), so the node keeps the mode it has.
       ...this.aiFieldsFor(usesAi),
-      aiRoles: this.nodeAiRolesReset() ? null : this.nodeAiRoles(),
+      aiRoles: aiLocked ? undefined : this.nodeAiRolesReset() ? null : this.nodeAiRoles(),
       allowedItemEffects: this.nodeEffectsReset()
         ? null
         : this.nodeEffectsTouched()

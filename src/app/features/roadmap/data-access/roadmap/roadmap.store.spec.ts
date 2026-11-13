@@ -131,6 +131,30 @@ describe('RoadmapStore', () => {
       expect(order).toEqual(['node', 'availability', 'rules', 'effects', 'ai', 'done']);
     });
 
+    it('makes no AI request when the changes carry no AI field (a locked node)', () => {
+      const current: Activity = {
+        id: 'node',
+        name: 'Original',
+        positionX: 0,
+        positionY: 0,
+        type: 'practical-challenge',
+        isMandatory: true,
+        usesAi: true,
+        aiMode: 'AGENT',
+        agentLevel: 'AGENTIC',
+        aiLocked: true,
+      };
+      const dto: NewActivity = { name: 'Original', type: 'practical-challenge', isMandatory: true };
+      vi.spyOn(store, 'editActivity').mockImplementation((_unit, _id, _dto, ok) => ok?.());
+      const ai = vi.spyOn(store, 'updateAiUsage');
+      const done = vi.fn();
+
+      store.saveNodeEdit('unit', current, dto, {}, done, vi.fn());
+
+      expect(ai).not.toHaveBeenCalled();
+      expect(done).toHaveBeenCalledOnce();
+    });
+
     it('does not save rules for a recovery node', () => {
       const current: Activity = {
         id: 'node',
