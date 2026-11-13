@@ -5,6 +5,19 @@
   [backLabel]="'rectifyAnswers.back' | t"
 >
   <section class="rectify-page" [attr.aria-busy]="versions.isLoading() || resource.isLoading()">
+    <generic-button
+      variant="secondary"
+      size="sm"
+      [disabled]="resource.isLoading() || !contentId()"
+      (click)="resource.reload()"
+    >
+      {{
+        (resource.isLoading()
+          ? 'manualCorrection.refreshingState'
+          : 'manualCorrection.refreshState'
+        ) | t
+      }}
+    </generic-button>
     @if (notice()) {
       <generic-callout tone="success" [title]="'manualCorrection.settledTitle' | t">
         <p>{{ 'rectifyAnswers.saved' | t }}</p>

@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -14,7 +15,7 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { catchError, interval, of } from 'rxjs';
+import { catchError, fromEvent, of } from 'rxjs';
 import {
   BreadcrumbService,
   PageCrumb,
@@ -77,9 +78,6 @@ import {
 import { CorrectionCardComponent } from '../../ui/correction-card/correction-card.component';
 import { AppealQueuePageComponent } from '../appeal-queue-page/appeal-queue-page.component';
 
-/** How often the settled answers reload on their own while the professor is not working on one. */
-const AUTO_REFRESH_MS = 30_000;
-
 @Component({
   selector: 'app-rectify-answers-page',
   imports: [
@@ -120,6 +118,7 @@ export class RectifyAnswersPageComponent {
   });
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly document = inject(DOCUMENT);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   readonly i18n = inject(I18nPort);
@@ -383,14 +382,15 @@ export class RectifyAnswersPageComponent {
       this.bulkBatchError.set(null);
       this.bulkRemainingIds.set(null);
     });
-    interval(AUTO_REFRESH_MS)
+    // No timer: the answers reload when the professor comes back to the tab (the refresh button covers the rest).
+    fromEvent(this.document, 'visibilitychange')
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.refreshWhenIdle());
   }
 
-  /** Quiet reload: skipped while the tab is hidden, loading, or the professor is typing a rectification. */
+  /** Quiet reload on returning to the tab: skipped while hidden, loading, or the professor is typing a rectification. */
   private refreshWhenIdle(): void {
-    if (document.hidden || !this.contentId() || this.status() === 'appealed') return;
+    if (this.document.hidden || !this.contentId() || this.status() === 'appealed') return;
     if (this.answersLoading() || this.selected() !== null) return;
     if (this.bulkDrawerOpen() || this.bulkConfirmOpen()) return;
     this.resource.reload();

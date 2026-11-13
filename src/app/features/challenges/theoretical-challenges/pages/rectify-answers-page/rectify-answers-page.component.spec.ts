@@ -480,23 +480,30 @@ describe('RectifyAnswersPageComponent', () => {
     contentLoading.set(false);
   });
 
-  it('recarga las respuestas cada 30 s, sin botón, salvo cargando o rectificando una', () => {
-    vi.useFakeTimers();
-    vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+  it('recarga al volver a la pestaña, sin temporizador, salvo cargando o rectificando una', () => {
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
     try {
       const fixture = render();
-      expect(fixture.nativeElement.textContent).not.toContain('Actualizar estado');
-      vi.advanceTimersByTime(30_000);
+      const back = (): void => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      };
+      expect(fixture.nativeElement.textContent).toContain('Actualizar estado');
+      reload.mockClear();
+      back();
       expect(reload).toHaveBeenCalledTimes(1);
+      hidden.mockReturnValue(true);
+      back();
+      expect(reload).toHaveBeenCalledTimes(1);
+      hidden.mockReturnValue(false);
       loading.set(true);
-      vi.advanceTimersByTime(30_000);
+      back();
       expect(reload).toHaveBeenCalledTimes(1);
       loading.set(false);
       fixture.componentInstance.selected.set(answer());
-      vi.advanceTimersByTime(30_000);
+      back();
       expect(reload).toHaveBeenCalledTimes(1);
     } finally {
-      vi.useRealTimers();
+      loading.set(false);
       vi.restoreAllMocks();
     }
   });
