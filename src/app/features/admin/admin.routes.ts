@@ -100,6 +100,18 @@ export const ADMIN_ROUTES: Routes = [
       },
       // 10-llm-models (ADMIN-only; models by function, llm-service /api/llm/model-assignments/**)
       {
+        path: 'llm/models/:function',
+        title: route =>
+          inject(I18nPort).t(
+            `admin.llm.functions.${route.paramMap.get('function')?.toUpperCase().replaceAll('-', '_')}.name`,
+          ),
+        canMatch: [permissionGuard('viewAiModels')],
+        loadComponent: () =>
+          import('./slices/10-llm-models/pages/llm-function-page/llm-function-page.component').then(
+            m => m.LlmFunctionPageComponent,
+          ),
+      },
+      {
         path: 'llm/models',
         canMatch: [permissionGuard('viewAiModels')],
         loadComponent: () =>

@@ -15222,6 +15222,77 @@
           "removeConfirmMessage": "The exception will stop applying on the date you choose. Enter a reason before confirming.",
           "loading": "Loading course exceptions…"
         }
+      },
+      "functionPage": {
+        "back": "Functions",
+        "openFunction": "Open {{ name }} settings",
+        "tabs": {
+          "label": "Function sections",
+          "models": "Models",
+          "policy": "Usage rule",
+          "courses": "Courses",
+          "history": "History"
+        },
+        "course": "Course",
+        "effectiveMode": "Effective mode",
+        "filters": {
+          "label": "Filter courses",
+          "all": "All",
+          "overrides": "With exception",
+          "inherits": "Inheriting"
+        },
+        "search": "Search courses",
+        "selected": "{{ count }} selected",
+        "bulkTitle": "Actions for selected courses",
+        "bulkMode": "Mode to apply",
+        "reason": "Action reason",
+        "reasonRequired": "Enter the reason and the scheduled date, when required.",
+        "applyMode": "Apply a mode…",
+        "removeOverrides": "Return to the organization rule",
+        "removeCount": "removed from {{ count }} of {{ total }}",
+        "noExceptionToRemove": "This course already inherits the organization rule.",
+        "scheduledRemoval": "Scheduled removal {{ date }}",
+        "selectVisible": "Select all visible courses",
+        "tableCaption": "Courses and effective mode for this function",
+        "empty": "No matching courses.",
+        "emptyTitle": "There are no courses available.",
+        "emptyDescription": "Courses will appear here when they are added to the organization.",
+        "filteredEmptyTitle": "No courses match these filters.",
+        "filteredEmptyDescription": "Try another search or clear the filters to see all courses.",
+        "coursesCatalogError": "We could not load the organization's courses.",
+        "inherits": "Inherits",
+        "confirmApplyTitle": "Confirm the change",
+        "confirmApply": "The mode will be applied to {{ count }} courses. It affects {{ impact }} courses.",
+        "confirmRemoveTitle": "Remove exceptions",
+        "confirmRemove": "The organization rule will apply again to {{ count }} courses.",
+        "historyLoading": "Loading history…",
+        "historyError": "We could not load the history. Try again.",
+        "errors": {
+          "generic": "The change could not be completed. Check your connection and try again.",
+          "conflict": "The policy changed for: {{ courses }}. The list was reloaded; review those courses and try again.",
+          "coursesMissing": "We could not find these courses: {{ courses }}. The list was reloaded.",
+          "selectionLimit": "Select no more than {{ count }} courses per operation."
+        },
+        "savePolicy": "Save usage rule",
+        "effectiveAt": "Effective date and time",
+        "removalEffectiveAt": "Date and time to restore the rule",
+        "historyAllCourses": "Organization history",
+        "historyCourseLabel": "Filter history by course",
+        "edit": "Edit",
+        "remove": "Remove",
+        "pagination": {
+          "noun": "courses",
+          "showing": "Showing",
+          "of": "of",
+          "pageSize": "Per page",
+          "nav": "Course pagination",
+          "previous": "Previous page",
+          "next": "Next page",
+          "page": "Page"
+        },
+        "saved": "The selected mode was applied.",
+        "removed": "The selected exceptions were removed.",
+        "coursesLoading": "Loading policies and courses…"
       }
     },
     "calibration": {

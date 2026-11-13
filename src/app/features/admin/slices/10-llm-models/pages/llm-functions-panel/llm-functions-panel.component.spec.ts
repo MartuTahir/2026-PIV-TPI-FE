@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
@@ -173,6 +174,7 @@ describe('LlmFunctionsPanelComponent', () => {
     TestBed.configureTestingModule({
       imports: [LlmFunctionsPanelComponent],
       providers: [
+        provideRouter([]),
         provideSpanishI18n(),
         provideSystemSettingsTesting(),
         { provide: LlmProvidersService, useValue: providers },
@@ -218,6 +220,14 @@ describe('LlmFunctionsPanelComponent', () => {
     canReadCalibration = false;
     expect(when()).toBe(false);
     canReadCalibration = true;
+  });
+
+  it('aFunctionScreenShowsOnlyItsFunctionWithoutTheSocialModerationCard', () => {
+    render();
+    fixture.componentRef.setInput('functionFilter', 'EMBEDDING');
+    fixture.detectChanges();
+
+    expect(panel.items().map(item => item.id)).toEqual(['EMBEDDING']);
   });
 
   it('aCourseEvaluatorStaysEditableWithoutTheCatalogWriteCode', () => {

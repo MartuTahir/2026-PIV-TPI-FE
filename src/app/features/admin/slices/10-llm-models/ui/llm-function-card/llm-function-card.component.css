@@ -294,6 +294,18 @@ section {
   padding: var(--space-4);
 }
 
+.inline-model-editor {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+  padding: var(--space-4);
+  border-top: 1px solid var(--tpi-border);
+}
+
+.inline-model-editor .drawer-body {
+  padding: 0;
+}
+
 /* "Ver historial" sits right under the kit's head, on the right edge. */
 .drawer-tools {
   display: flex;

@@ -98,6 +98,56 @@ describe('FunctionModelsService', () => {
     expect(overrides.value()[0].courseCohortId).toBe('c1');
   });
 
+  it('bulkCoursePolicyCalls_useCourseIdsAndVersionsForTheDecisionFourEndpoints', () => {
+    service.bulkCoursePolicyImpact('TUTOR', ['c1', 'c2'], 'OFF').subscribe();
+    const impact = http.expectOne('/api/llm/function-policies/tutor/courses/impact');
+    expect(impact.request.method).toBe('POST');
+    expect(impact.request.body).toEqual({ course_ids: ['c1', 'c2'], mode: 'OFF' });
+    impact.flush({ function: 'TUTOR', mode: 'OFF', courses_affected: 2, per_course: [] });
+
+    service
+      .saveCoursePolicies(
+        'TUTOR',
+        {
+          courseIds: ['c1', 'c2'],
+          mode: 'OFF',
+          reason: 'Pilot',
+          fallbackToOrganization: true,
+          versions: { c1: 2 },
+        },
+        'bulk-apply',
+      )
+      .subscribe();
+    const update = http.expectOne('/api/llm/function-policies/tutor/courses');
+    expect(update.request.method).toBe('PUT');
+    expect(update.request.body).toMatchObject({
+      course_ids: ['c1', 'c2'],
+      versions: { c1: 2 },
+      reason: 'Pilot',
+    });
+    update.flush({ items: [] });
+
+    service
+      .removeCoursePolicies(
+        'TUTOR',
+        {
+          courseIds: ['c1'],
+          reason: 'Restore rule',
+          versions: { c1: 2 },
+        },
+        'bulk-remove',
+      )
+      .subscribe();
+    const removal = http.expectOne('/api/llm/function-policies/tutor/courses/removals');
+    expect(removal.request.method).toBe('POST');
+    expect(removal.request.body).toMatchObject({
+      course_ids: ['c1'],
+      versions: { c1: 2 },
+      reason: 'Restore rule',
+    });
+    removal.flush({ items: [] });
+  });
+
   it('generatorAndChatModeration_readTheirPlatformRoutes_withoutAnErrorToast', async () => {
     const generator = TestBed.runInInjectionContext(() =>
       service.singleResource('GENERATOR', () => true),

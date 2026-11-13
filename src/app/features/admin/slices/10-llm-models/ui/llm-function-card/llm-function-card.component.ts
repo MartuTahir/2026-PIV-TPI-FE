@@ -24,8 +24,9 @@ import {
   viewChild,
   viewChildren,
 } from '@angular/core';
-import { Observable } from 'rxjs';
+import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Observable } from 'rxjs';
 
 import {
   type ButtonVariant,
@@ -124,6 +125,7 @@ export interface EvaluatorState {
     CdkDrag,
     CdkDragHandle,
     CdkDropList,
+    RouterLink,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
@@ -177,6 +179,16 @@ export class LlmFunctionCardComponent {
   readonly course = input<CourseFunctionState | null>(null);
   /** Whether whoever looks may save the function or drop its candidate; otherwise it only reads. */
   readonly editable = input(true);
+  readonly linkToFunctionPage = input(false);
+  /** Render the model chain in the function page, keeping policy and exceptions in their tabs. */
+  readonly inlineModelEditor = input(false);
+  readonly navigatesToFunction = computed(
+    () =>
+      this.linkToFunctionPage() &&
+      this.scopeKind() === 'global' &&
+      this.editable() &&
+      !this.readOnly(),
+  );
   /**
    * Only shows what the function runs with: no selectors, no test, no save. A teacher sees the
    * course AI this way, since only an ADMIN changes the models of a course.
@@ -857,6 +869,14 @@ export class LlmFunctionCardComponent {
    * changes that were not saved, so they are never dropped without a word.
    */
   requestClose(): void {
+    if (this.inlineModelEditor()) {
+      if (!this.busy() && !this.saving() && this.hasChanges()) {
+        this.confirmingDiscard.set(true);
+      } else {
+        this.discard();
+      }
+      return;
+    }
     if (!this.busy() && !this.saving() && !this.policySaving() && this.hasChanges()) {
       // The kit drawer closes itself on X, Esc and the backdrop: it stays for the question.
       this.drawerOpen.set(true);

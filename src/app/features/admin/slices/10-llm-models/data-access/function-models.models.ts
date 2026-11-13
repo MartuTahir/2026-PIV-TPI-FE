@@ -558,6 +558,29 @@ export interface CourseFunctionPolicy extends Omit<FunctionPolicy, 'function' | 
   readonly pendingRemoval: boolean;
 }
 
+/** Request body for an atomic bulk update of course function exceptions. */
+export interface BulkCourseFunctionPolicyChange extends FunctionPolicyChange {
+  readonly courseIds: readonly string[];
+  readonly versions?: Readonly<Record<string, number>>;
+}
+
+/** Request body for an atomic bulk removal of course function exceptions. */
+export interface BulkCourseFunctionPolicyRemoval {
+  readonly courseIds: readonly string[];
+  readonly reason: string;
+  readonly effectiveAt?: string | null;
+  readonly versions?: Readonly<Record<string, number>>;
+  readonly acknowledgeDependents?: boolean;
+}
+
+/** Aggregated impact of a bulk course policy operation. */
+export interface BulkFunctionPolicyImpact extends FunctionPolicyImpact {
+  readonly perCourse?: readonly {
+    readonly courseId: string;
+    readonly impact: FunctionPolicyImpact;
+  }[];
+}
+
 /** Body of `PUT /llm/function-policies/{function}`. */
 export interface FunctionPolicyChange {
   readonly mode: FunctionMode;

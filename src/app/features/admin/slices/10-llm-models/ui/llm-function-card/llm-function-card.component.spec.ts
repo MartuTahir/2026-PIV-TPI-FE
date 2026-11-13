@@ -1,6 +1,7 @@
 import { ApplicationRef, Component, signal, TemplateRef, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { provideRouter } from '@angular/router';
 import { EMPTY, of, throwError } from 'rxjs';
 
 import { GenericChatMessage, GenericSelectOption } from '@2026-p4-fe/ui';
@@ -71,6 +72,7 @@ describe('LlmFunctionCardComponent', () => {
     TestBed.configureTestingModule({
       imports: [LlmFunctionCardComponent, ExtraHostComponent],
       providers: [
+        provideRouter([]),
         provideSpanishI18n(),
         { provide: PermissionsService, useValue: { can: () => true } },
         {
@@ -125,6 +127,39 @@ describe('LlmFunctionCardComponent', () => {
     expect(card.options().map(option => option.label)).toContain('Groq · llama-3.3-70b-versatile');
     expect(card.options().some(option => option.label.includes('all-MiniLM'))).toBe(false);
     expect(card.status().text).toBe('Activo');
+  });
+
+  it('globalEditableCardUsesAnAccessibleFunctionLink_andCourseCardsKeepTheDrawerTrigger', () => {
+    const globalHost = render('TUTOR', { scopeKind: 'global', linkToFunctionPage: true });
+    const link = globalHost.querySelector<HTMLAnchorElement>('a.title-btn');
+    expect(link?.getAttribute('href')).toBe('/admin/llm/models/tutor');
+    expect(link?.getAttribute('aria-label')).toBeTruthy();
+
+    fixture.componentRef.setInput('scopeKind', 'course');
+    fixture.detectChanges();
+    expect(globalHost.querySelector('a.title-btn')).toBeNull();
+    globalHost.querySelector<HTMLButtonElement>('button.title-btn')?.click();
+    expect(card.drawerOpen()).toBe(true);
+
+    fixture.componentRef.setInput('scopeKind', 'global');
+    fixture.componentRef.setInput('readOnly', true);
+    fixture.detectChanges();
+    expect(globalHost.querySelector('a.title-btn')).toBeNull();
+    expect(globalHost.querySelector('button.title-btn')).toBeTruthy();
+  });
+
+  it('showsTheModelChainInlineOnTheFunctionPageWithoutPolicyOrDrawer', () => {
+    const host = render('TUTOR', {
+      scopeKind: 'global',
+      inlineModelEditor: true,
+      saved: { principal: 'p1|llama-3.3-70b-versatile', backups: ['p2|llama-3.1-8b-instant'] },
+    });
+
+    expect(host.querySelector('.inline-model-editor')).toBeTruthy();
+    expect(host.querySelector('.pipeline')).toBeTruthy();
+    expect(host.querySelector('generic-drawer')).toBeNull();
+    expect(host.querySelector('app-llm-function-policy')).toBeNull();
+    expect(host.querySelector('a.title-btn, button.title-btn')).toBeNull();
   });
 
   it('showsTheCourseExceptionCountOnlyWhenItIsPositive', () => {

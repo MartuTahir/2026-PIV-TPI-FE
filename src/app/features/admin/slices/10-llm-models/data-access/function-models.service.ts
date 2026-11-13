@@ -13,6 +13,9 @@ import {
 } from './chat-stream';
 import {
   BackupEntry,
+  BulkCourseFunctionPolicyChange,
+  BulkCourseFunctionPolicyRemoval,
+  BulkFunctionPolicyImpact,
   ChatModerationChain,
   CourseAgentSetting,
   CourseAssignment,
@@ -578,6 +581,47 @@ export class FunctionModelsService {
     return this.http.delete<CourseFunctionPolicy>(
       `${policyPath(fn)}/courses/${encodeURIComponent(courseId)}`,
       options,
+    );
+  }
+
+  /** Atomically applies one exception to several courses. */
+  saveCoursePolicies(
+    fn: LlmFunction,
+    change: BulkCourseFunctionPolicyChange,
+    idempotencyKey: string,
+  ): Observable<{ readonly items: readonly CourseFunctionPolicy[] }> {
+    const { courseIds, ...body } = change;
+    return this.http.put<{ readonly items: readonly CourseFunctionPolicy[] }>(
+      `${policyPath(fn)}/courses`,
+      { ...body, course_ids: courseIds },
+      idempotent(idempotencyKey),
+    );
+  }
+
+  /** Atomically removes exceptions from several courses. */
+  removeCoursePolicies(
+    fn: LlmFunction,
+    change: BulkCourseFunctionPolicyRemoval,
+    idempotencyKey: string,
+  ): Observable<{ readonly items: readonly CourseFunctionPolicy[] }> {
+    const { courseIds, ...body } = change;
+    return this.http.post<{ readonly items: readonly CourseFunctionPolicy[] }>(
+      `${policyPath(fn)}/courses/removals`,
+      { ...body, course_ids: courseIds },
+      idempotent(idempotencyKey),
+    );
+  }
+
+  /** Simulates a mode change for a set of courses before applying it. */
+  bulkCoursePolicyImpact(
+    fn: LlmFunction,
+    courseIds: readonly string[],
+    mode: FunctionMode,
+  ): Observable<BulkFunctionPolicyImpact> {
+    return this.http.post<BulkFunctionPolicyImpact>(
+      `${policyPath(fn)}/courses/impact`,
+      { course_ids: courseIds, mode },
+      { context: quiet() },
     );
   }
 

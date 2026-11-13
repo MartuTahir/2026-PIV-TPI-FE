@@ -15222,6 +15222,77 @@
           "removeConfirmMessage": "La excepción dejará de regir según la fecha que elijas. Escribí el motivo antes de confirmar.",
           "loading": "Cargando las excepciones por curso…"
         }
+      },
+      "functionPage": {
+        "back": "Funciones",
+        "openFunction": "Abrir configuración de {{ name }}",
+        "tabs": {
+          "label": "Secciones de la función",
+          "models": "Modelos",
+          "policy": "Regla de uso",
+          "courses": "Cursos",
+          "history": "Historial"
+        },
+        "course": "Curso",
+        "effectiveMode": "Modo efectivo",
+        "filters": {
+          "label": "Filtrar cursos",
+          "all": "Todos",
+          "overrides": "Con excepción",
+          "inherits": "Heredan"
+        },
+        "search": "Buscar cursos",
+        "selected": "{{ count }} seleccionados",
+        "bulkTitle": "Acciones para los cursos seleccionados",
+        "bulkMode": "Modo para aplicar",
+        "reason": "Motivo de la acción",
+        "reasonRequired": "Completá el motivo y la fecha programada, si corresponde.",
+        "applyMode": "Aplicar un modo…",
+        "removeOverrides": "Volver a la regla de la organización",
+        "removeCount": "se quita en {{ count }} de {{ total }}",
+        "noExceptionToRemove": "Este curso ya hereda la regla de la organización.",
+        "scheduledRemoval": "Baja programada {{ date }}",
+        "selectVisible": "Seleccionar todos los cursos visibles",
+        "tableCaption": "Cursos y modo efectivo para esta función",
+        "empty": "No hay cursos que coincidan.",
+        "emptyTitle": "No hay cursos disponibles.",
+        "emptyDescription": "Cuando se agreguen cursos a la organización, aparecerán acá.",
+        "filteredEmptyTitle": "No encontramos cursos con estos filtros.",
+        "filteredEmptyDescription": "Probá otra búsqueda o quitá los filtros para ver todos los cursos.",
+        "coursesCatalogError": "No pudimos cargar los cursos de la organización.",
+        "inherits": "Hereda",
+        "confirmApplyTitle": "Confirmar el cambio",
+        "confirmApply": "Se aplicará el modo a {{ count }} cursos. El impacto alcanza {{ impact }} cursos.",
+        "confirmRemoveTitle": "Quitar excepciones",
+        "confirmRemove": "La regla de la organización volverá a aplicarse en {{ count }} cursos.",
+        "historyLoading": "Cargando historial…",
+        "historyError": "No pudimos cargar el historial. Probá de nuevo.",
+        "errors": {
+          "generic": "No se pudo completar el cambio. Revisá la conexión y probá de nuevo.",
+          "conflict": "Cambió la política en: {{ courses }}. Se recargó la lista; revisá esos cursos e intentá de nuevo.",
+          "coursesMissing": "No encontramos estos cursos: {{ courses }}. Se recargó la lista.",
+          "selectionLimit": "Seleccioná como máximo {{ count }} cursos por operación."
+        },
+        "savePolicy": "Guardar regla de uso",
+        "effectiveAt": "Fecha y hora de aplicación",
+        "removalEffectiveAt": "Fecha y hora para volver a la regla",
+        "historyAllCourses": "Historial de la organización",
+        "historyCourseLabel": "Filtrar historial por curso",
+        "edit": "Editar",
+        "remove": "Quitar",
+        "pagination": {
+          "noun": "cursos",
+          "showing": "Mostrando",
+          "of": "de",
+          "pageSize": "Por página",
+          "nav": "Paginación de cursos",
+          "previous": "Página anterior",
+          "next": "Página siguiente",
+          "page": "Página"
+        },
+        "saved": "Se aplicó el modo seleccionado.",
+        "removed": "Se quitaron las excepciones seleccionadas.",
+        "coursesLoading": "Cargando políticas y cursos…"
       }
     },
     "calibration": {

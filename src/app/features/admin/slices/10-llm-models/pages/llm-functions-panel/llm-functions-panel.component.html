@@ -97,6 +97,8 @@
             [layout]="view() === 'list' ? 'row' : 'card'"
             [sortable]="true"
             [spec]="fn"
+            [linkToFunctionPage]="!functionFilter()"
+            [inlineModelEditor]="inlineModelEditor() && editable(fn.key)"
             [scopeKind]="scope().kind"
             [choices]="choices()"
             [fullProviders]="fullProviders()"

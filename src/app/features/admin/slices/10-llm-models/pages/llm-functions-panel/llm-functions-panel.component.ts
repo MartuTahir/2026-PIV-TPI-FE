@@ -198,6 +198,8 @@ export class LlmFunctionsPanelComponent {
 
   /** Its keys are the ones whose models can be picked: never a personal key (2026-10-21). */
   readonly scope = input.required<LlmScope>();
+  readonly functionFilter = input<LlmFunction | null>(null);
+  readonly inlineModelEditor = input(false);
   /** "Ir a Calibración" from the platform evaluator candidate. */
   readonly goToCalibration = output<void>();
 
@@ -207,14 +209,18 @@ export class LlmFunctionsPanelComponent {
   });
   readonly isCourse = computed(() => this.scope().kind === 'course');
   /** The page title on the Backoffice screen; a section under the host page title in a course. */
-  readonly headingLevel = computed(() => (this.scope().kind === 'global' ? 1 : 2));
+  readonly headingLevel = computed(() =>
+    this.scope().kind === 'global' && !this.functionFilter() ? 1 : 2,
+  );
   /**
    * A course only shows the functions it may override; the theory generator is platform only. The
    * practical grader and authoring show only while llm-service knows them: globally they are read,
    * in a course they must come in the course assignments (a teacher cannot read the global ones).
    */
   readonly functions = computed<readonly FunctionSpec[]>(() =>
-    (this.isCourse() ? COURSE_FUNCTIONS : FUNCTIONS).filter(fn => this.visible(fn.key)),
+    (this.isCourse() ? COURSE_FUNCTIONS : FUNCTIONS).filter(
+      fn => this.visible(fn.key) && (!this.functionFilter() || this.functionFilter() === fn.key),
+    ),
   );
   /** The chat moderator shares a row with the practical grader, or goes before Embeddings. */
   readonly chatModerationBefore = computed<LlmFunction>(() =>
@@ -232,7 +238,7 @@ export class LlmFunctionsPanelComponent {
     const before = this.chatModerationBefore();
     const defaults: PanelItem[] = [];
     for (const spec of this.functions()) {
-      if (!this.isCourse() && spec.key === before) {
+      if (!this.isCourse() && !this.functionFilter() && spec.key === before) {
         defaults.push({ id: CHAT_MODERATION_ID, spec: null });
       }
       defaults.push({ id: spec.key, spec });

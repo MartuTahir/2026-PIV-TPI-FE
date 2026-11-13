@@ -1,0 +1,75 @@
+:host {
+  display: block;
+}
+
+.function-page {
+  display: grid;
+  gap: var(--space-5);
+  animation: function-enter 200ms ease-out both;
+}
+
+.page-heading,
+.heading-row,
+.filters,
+.bulk-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.page-heading {
+  align-items: flex-start;
+  flex-direction: column;
+}
+
+.heading-row h1 {
+  margin: 0;
+}
+
+.tab-panel {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.courses-panel {
+  width: 100%;
+  max-width: 75rem;
+  margin-inline: auto;
+}
+
+.bulk-form {
+  align-items: end;
+  padding: var(--space-4);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-md);
+}
+
+.bulk-form h3 {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.history-list {
+  display: grid;
+  gap: var(--space-3);
+  padding-inline-start: var(--space-5);
+}
+
+@keyframes function-enter {
+  from {
+    opacity: 0;
+    transform: translateX(0.75rem);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .function-page {
+    animation: none;
+  }
+}

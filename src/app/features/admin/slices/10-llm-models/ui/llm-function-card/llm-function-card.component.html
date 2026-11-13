@@ -8,17 +8,31 @@
     <div class="head">
       <div class="title-row">
         <h3 [id]="'function-' + key()">
-          <button
-            type="button"
-            genericButton
-            variant="link"
-            class="title-btn"
-            aria-haspopup="dialog"
-            [attr.aria-expanded]="drawerOpen()"
-            (click)="openDrawer()"
-          >
+          @if (inlineModelEditor()) {
             {{ name() }}
-          </button>
+          } @else if (navigatesToFunction()) {
+            <a
+              genericButton
+              variant="link"
+              class="title-btn"
+              [routerLink]="['/admin/llm/models', key().toLowerCase()]"
+              [attr.aria-label]="'admin.llm.functionPage.openFunction' | t: { name: name() }"
+            >
+              {{ name() }}
+            </a>
+          } @else {
+            <button
+              type="button"
+              genericButton
+              variant="link"
+              class="title-btn"
+              aria-haspopup="dialog"
+              [attr.aria-expanded]="drawerOpen()"
+              (click)="openDrawer()"
+            >
+              {{ name() }}
+            </button>
+          }
         </h3>
         <generic-popover
           [triggerLabel]="name()"
@@ -128,18 +142,20 @@
       }
 
       @if (!isCourse()) {
-        <!-- The mode of the function, with its text and icon: the color only says the same. -->
-        <div class="policy-line">
-          <generic-badge [tone]="policyBadge().tone" size="sm" class="policy-badge">
-            <generic-status-icon [tone]="policyBadge().icon" [size]="12" />
-            {{ policyBadge().text }}
-          </generic-badge>
-          @if (policyBadge().pendingChip; as chip) {
-            <generic-badge tone="gold" size="sm" class="policy-badge">
-              {{ chip }}
+        @if (!inlineModelEditor()) {
+          <!-- The mode of the function, with its text and icon: the color only says the same. -->
+          <div class="policy-line">
+            <generic-badge [tone]="policyBadge().tone" size="sm" class="policy-badge">
+              <generic-status-icon [tone]="policyBadge().icon" [size]="12" />
+              {{ policyBadge().text }}
             </generic-badge>
-          }
-        </div>
+            @if (policyBadge().pendingChip; as chip) {
+              <generic-badge tone="gold" size="sm" class="policy-badge">
+                {{ chip }}
+              </generic-badge>
+            }
+          </div>
+        }
         @if ((policy()?.courseExceptions ?? 0) > 0) {
           <p class="course-exception-count">
             {{
@@ -183,17 +199,9 @@
 
 <!-- The kit draws the title and the X in a fixed head with its own background: the content scrolls
      below it, never behind the X. -->
-<generic-drawer
-  [(open)]="drawerOpen"
-  size="md"
-  [title]="name()"
-  [subtitle]="description()"
-  [closeLabel]="'admin.llm.common.close' | t"
-  [ariaLabel]="name()"
-  (closed)="requestClose()"
->
+<ng-template #editorBody>
   <div class="drawer-body">
-    @if (showHistoryButton()) {
+    @if (!inlineModelEditor() && showHistoryButton()) {
       <div class="drawer-tools">
         <generic-button
           class="history-btn"
@@ -212,7 +220,7 @@
       </div>
     }
 
-    @if (!isCourse() && overrides() > 0) {
+    @if (!inlineModelEditor() && !isCourse() && overrides() > 0) {
       <p class="overrides">{{ 'admin.llm.functions.overrides' | t: { count: overrides() } }}</p>
     }
     <!-- With the key controls in the drawer their tags say what answers: this box would repeat it. -->
@@ -669,7 +677,7 @@
       }
     </div>
 
-    @if (showPolicy()) {
+    @if (!inlineModelEditor() && showPolicy()) {
       <app-llm-function-policy
         [fn]="key()"
         [policy]="policy()"
@@ -834,33 +842,67 @@
       />
     }
   </div>
+</ng-template>
 
-  <div footer class="drawer-actions">
-    @if ((course()?.source === 'COURSE' || canInherit()) && !readOnly()) {
+@if (inlineModelEditor()) {
+  <section class="inline-model-editor" [attr.aria-labelledby]="'function-' + key()">
+    <ng-container [ngTemplateOutlet]="editorBody" />
+    <div class="drawer-actions">
       <generic-button
         variant="ghost"
         size="sm"
         [disabled]="busy() || saving() || policySaving()"
-        (click)="resetRequested.emit()"
+        (click)="requestClose()"
       >
-        {{ (canInherit() ? 'admin.llm.functions.inheritTutor' : 'admin.llm.functions.reset') | t }}
+        {{ 'admin.llm.functions.cancel' | t }}
       </generic-button>
-    }
-    <generic-button
-      variant="ghost"
-      size="sm"
-      [disabled]="busy() || saving() || policySaving()"
-      (click)="requestClose()"
-    >
-      {{ 'admin.llm.functions.cancel' | t }}
-    </generic-button>
-    @if (editable() && !readOnly()) {
-      <generic-button variant="primary" size="sm" [disabled]="!canSave()" (click)="save()">
-        {{ saveLabel() }}
+      @if (editable() && !readOnly()) {
+        <generic-button variant="primary" size="sm" [disabled]="!canSave()" (click)="save()">
+          {{ saveLabel() }}
+        </generic-button>
+      }
+    </div>
+  </section>
+} @else {
+  <generic-drawer
+    [(open)]="drawerOpen"
+    size="md"
+    [title]="name()"
+    [subtitle]="description()"
+    [closeLabel]="'admin.llm.common.close' | t"
+    [ariaLabel]="name()"
+    (closed)="requestClose()"
+  >
+    <ng-container [ngTemplateOutlet]="editorBody" />
+    <div footer class="drawer-actions">
+      @if ((course()?.source === 'COURSE' || canInherit()) && !readOnly()) {
+        <generic-button
+          variant="ghost"
+          size="sm"
+          [disabled]="busy() || saving() || policySaving()"
+          (click)="resetRequested.emit()"
+        >
+          {{
+            (canInherit() ? 'admin.llm.functions.inheritTutor' : 'admin.llm.functions.reset') | t
+          }}
+        </generic-button>
+      }
+      <generic-button
+        variant="ghost"
+        size="sm"
+        [disabled]="busy() || saving() || policySaving()"
+        (click)="requestClose()"
+      >
+        {{ 'admin.llm.functions.cancel' | t }}
       </generic-button>
-    }
-  </div>
-</generic-drawer>
+      @if (editable() && !readOnly()) {
+        <generic-button variant="primary" size="sm" [disabled]="!canSave()" (click)="save()">
+          {{ saveLabel() }}
+        </generic-button>
+      }
+    </div>
+  </generic-drawer>
+}
 <!-- Closing the drawer with unsaved changes asks first: `destructive`, so the focus starts on
      «Seguir editando». -->
 <generic-confirm-modal
