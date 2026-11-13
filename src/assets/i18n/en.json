@@ -7708,7 +7708,8 @@
         "raiseOne": "Raise my bid to {{ n }} coin",
         "sending": "Bid sent",
         "outbid": "You were outbid. Bid again to get back to first place.",
-        "excludedNotice": "You withdrew your bid and can no longer bid in this auction"
+        "excludedNotice": "You withdrew your bid and can no longer bid in this auction",
+        "refundPendingNotice": "The coins of your withdrawn bid are being returned. Once they are released, you can bid again."
       },
       "withdrawConfirm": {
         "title": "Withdraw your bid?",

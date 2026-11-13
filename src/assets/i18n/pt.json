@@ -7708,7 +7708,8 @@
         "raiseOne": "Aumentar meu lance para {{ n }} moeda",
         "sending": "Lance enviado",
         "outbid": "Superaram você. Dê um novo lance para recuperar o primeiro lugar.",
-        "excludedNotice": "Você retirou sua oferta e não pode mais dar lances nesta subasta"
+        "excludedNotice": "Você retirou sua oferta e não pode mais dar lances nesta subasta",
+        "refundPendingNotice": "As moedas da oferta retirada estão sendo devolvidas. Quando forem liberadas, você poderá ofertar novamente."
       },
       "withdrawConfirm": {
         "title": "Retirar sua oferta?",

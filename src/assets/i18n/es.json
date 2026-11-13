@@ -7708,7 +7708,8 @@
         "raiseOne": "Mejorar mi puja a {{ n }} moneda",
         "sending": "Puja enviada",
         "outbid": "Te superaron. Pujá de nuevo para recuperar el primer lugar.",
-        "excludedNotice": "Retiraste tu oferta, ya no podés pujar en esta subasta"
+        "excludedNotice": "Retiraste tu oferta, ya no podés pujar en esta subasta",
+        "refundPendingNotice": "Las monedas de tu oferta retirada se están devolviendo. Cuando vuelvan, vas a poder ofertar de nuevo."
       },
       "withdrawConfirm": {
         "title": "¿Retirar tu oferta?",
