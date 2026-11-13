@@ -2706,6 +2706,81 @@ describe('ChallengeNodeCreatePageComponent', () => {
       expect(page.nodeAiCeiling()).toBe('AGENT');
     });
 
+    describe('a node draft left by the dialog, saved with an existing challenge', () => {
+      async function resume(
+        form: {
+          usesAi: boolean | null;
+          aiMode?: 'TUTOR' | 'AGENT';
+          agentLevel?: 'ASSISTED' | 'AGENTIC';
+        },
+        nodeType: 'practical-challenge' | 'theoretical-challenge' = 'practical-challenge',
+      ): Promise<void> {
+        TestBed.inject(NodeDraftStorage).save({
+          unitId: UNIT_ID,
+          courseSectionId: SECTION_ID,
+          intent: 'challenge',
+          knownIds: [],
+          savedAt: Date.now(),
+          form: {
+            title: 'Parcial',
+            description: '',
+            url: '',
+            isMandatory: true,
+            heading: '',
+            nodeType,
+            ...form,
+          },
+        });
+        fixture.componentRef.setInput('resumeNodeDraft', '1');
+        fixture.detectChanges();
+        await answerCohort(true);
+        page.setSource('existing');
+        page.existingId.set('existing-1');
+        reachReview();
+        page.submit();
+        await settle();
+      }
+
+      it.each([
+        [{ aiMode: 'TUTOR' }, { aiMode: 'TUTOR', agentLevel: null }],
+        [
+          { aiMode: 'AGENT', agentLevel: 'ASSISTED' },
+          { aiMode: 'AGENT', agentLevel: 'ASSISTED' },
+        ],
+        [
+          { aiMode: 'AGENT', agentLevel: 'AGENTIC' },
+          { aiMode: 'AGENT', agentLevel: 'AGENTIC' },
+        ],
+      ] as const)('ships the mode of the draft %j with uses_ai true', async (saved, fields) => {
+        await resume({ usesAi: true, ...saved });
+
+        expect(sentDto()).toMatchObject({ usesAi: true, ...fields });
+        expect(nodeAiModeOf(sentDto())).toEqual(fields);
+      });
+
+      it('ships a mode for a draft that uses the AI but inherited the level', async () => {
+        await resume({ usesAi: true });
+
+        expect(sentDto()['usesAi']).toBe(true);
+        expect(sentDto()['aiMode']).toBeDefined();
+      });
+
+      it('sends no mode for a draft that has the AI off or inherits it', async () => {
+        await resume({ usesAi: false });
+        expect(sentDto()['usesAi']).toBe(false);
+        expect('aiMode' in sentDto()).toBe(false);
+      });
+
+      it('sends no mode for a theoretical draft, even one that uses the AI', async () => {
+        await resume(
+          { usesAi: true, aiMode: 'AGENT', agentLevel: 'ASSISTED' },
+          'theoretical-challenge',
+        );
+
+        expect('aiMode' in sentDto()).toBe(false);
+      });
+    });
+
     it.each([
       ['an unknown mode', { aiMode: 'COPILOT' }],
       ['an agent without a level', { aiMode: 'AGENT' }],

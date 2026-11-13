@@ -1059,8 +1059,20 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       if (!this.nodeRuleSettings().llmAllowed || this.nodeAiInherited()) return null;
       return this.nodeAiCeiling() ?? this.challengeLevel();
     }
-    return this.usesAiToSend().usesAi ? this.challengeLevel() : null;
+    // A challenge written here brings its own pill. Otherwise (an existing challenge) the node
+    // keeps the level restored from its draft, or the challenge's default when it inherited.
+    if (this.usesAiToSend().usesAi) return this.challengeLevel();
+    return this.newNodeUsesAi() ? (this.nodeAiCeiling() ?? this.challengeLevel()) : null;
   });
+
+  /**
+   * Whether a new node is saved using the AI: the challenge written here turns it on, or the
+   * draft the node comes back from did. An explicit `false` or an unset flag sends no mode.
+   */
+  private newNodeUsesAi(): boolean {
+    if (this.usesAiToSend().usesAi) return true;
+    return this.resumeNodeDraft() === '1' && this.nodeAi() === 'on';
+  }
 
   /**
    * The `ai_mode` and `agent_level` of a node that uses the AI. The backend asks for a mode with
@@ -2840,7 +2852,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   /** The mode of a new node: the level of its challenge, for a node that is sent using the AI. */
   private aiModeToSend(): { aiMode?: AiMode; agentLevel?: AgentLevel | null } {
-    return this.aiFieldsFor(this.usesAiToSend().usesAi ?? null);
+    return this.aiFieldsFor(this.newNodeUsesAi());
   }
 
   confirmTurnOff(): void {
