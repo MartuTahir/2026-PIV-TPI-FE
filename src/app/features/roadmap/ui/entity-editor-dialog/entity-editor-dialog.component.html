@@ -1153,6 +1153,7 @@
                           [label]="role.label"
                           [description]="role.description"
                           [checked]="hasAiRole(role.value)"
+                          [disabled]="initialAiLocked()"
                           (checkedChange)="toggleAiRole(role.value)"
                         />
                       }
@@ -1199,7 +1200,7 @@
                       </generic-popover>
                     }
                   }
-                  @if (isGroupOwn('ai')) {
+                  @if (isGroupOwn('ai') && !initialAiLocked()) {
                     <div class="group-reset">
                       <generic-button variant="ghost" size="sm" (click)="resetGroup('ai')">
                         {{ 'entityEditor.overrides.reset' | t }}

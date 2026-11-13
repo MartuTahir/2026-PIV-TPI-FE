@@ -2723,6 +2723,58 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
       expect(text()).toContain(es.challengeCreate.rules.aiEditLocked);
     });
 
+    describe('on a locked node', () => {
+      const lockedAgent = {
+        aiEnabled: true,
+        initialUsesAi: true,
+        initialAiMode: 'AGENT' as const,
+        initialAgentLevel: 'ASSISTED' as const,
+        initialAiRoles: ['TUTOR'] as const,
+        initialAiLocked: true,
+      };
+
+      it('ignores every action that would change the AI options', async () => {
+        await openChallenge(lockedAgent);
+
+        component.toggleAiRole('CORRECTOR');
+        component.setAiOrigin('inherit');
+        component.resetGroup('ai');
+        component.inheritEverything();
+        component.markOwn('ai');
+
+        expect(component.aiOrigin()).toBe('own');
+        expect(component.usesAi()).toBe(true);
+        expect(component.aiRoles()).toEqual(['TUTOR']);
+        expect(component.aiCeilingChoice()).toBe('ASSISTED');
+      });
+
+      it('disables the assistants and offers no reset of the AI group', async () => {
+        await openChallenge(lockedAgent);
+        component.activeTab.set('availability');
+        fixture.detectChanges();
+        const root = fixture.nativeElement as HTMLElement;
+
+        const boxes = Array.from(root.querySelectorAll<HTMLInputElement>('.ai-roles input'));
+        expect(boxes.length).toBeGreaterThan(0);
+        expect(boxes.every(box => box.disabled)).toBe(true);
+        expect(root.querySelector('.ai-roles ~ .group-reset')).toBeNull();
+        expect(root.querySelector('.group-reset')).toBeNull();
+      });
+
+      it('sends no AI field when something unrelated to the AI is saved', async () => {
+        await openChallenge(lockedAgent);
+
+        component.title.set('Parcial renombrado');
+        const result = saved();
+
+        expect(result.title).toBe('Parcial renombrado');
+        expect(result.usesAi).toBeUndefined();
+        expect(result.aiMode).toBeUndefined();
+        expect(result.agentLevel).toBeUndefined();
+        expect(result.aiRoles).toBeUndefined();
+      });
+    });
+
     it('leaves the pill editable when the backend sends no lock', async () => {
       await openChallenge({ aiEnabled: true, initialUsesAi: true });
 

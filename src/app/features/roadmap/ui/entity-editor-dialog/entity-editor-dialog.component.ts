@@ -3300,6 +3300,8 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** Turns the AI of the node on for itself, or back to whatever the challenge says. */
   setAiOrigin(origin: SettingOrigin): void {
+    // A student already started an attempt: the backend refuses any change of the AI options.
+    if (this.initialAiLocked()) return;
     this.aiOrigin.set(origin);
     // Choosing an origin for the group covers the assistants too: the switch and the checkboxes
     // the teacher sees are saved as they are, never half inherited.
@@ -3309,6 +3311,7 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** Turns one assistant on or off for an AI-enabled node. */
   toggleAiRole(role: AiRole): void {
+    if (this.initialAiLocked()) return;
     const turningOn = !this.aiRoles().includes(role);
     this.aiRolesOrigin.set('own');
     this.aiRoles.update(roles =>
@@ -3395,6 +3398,7 @@ export class EntityEditorDialogComponent implements OnInit {
         this.difficultyOrigin.set('own');
         break;
       case 'ai':
+        if (this.initialAiLocked()) break;
         this.aiOrigin.set('own');
         // Turning the switch on makes the visible assistants the node's own, so an empty set is
         // saved as «none» instead of inheriting a list the teacher never saw.
@@ -3813,7 +3817,12 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** Whether the result carries the mode: a practical challenge in a course that allows the AI. */
   private aiResultActive(): boolean {
-    return this.supportsAiConfig() && this.aiAllowed() && this.aiOrigin() === 'own';
+    return (
+      this.supportsAiConfig() &&
+      this.aiAllowed() &&
+      this.aiOrigin() === 'own' &&
+      !this.initialAiLocked()
+    );
   }
 
   /** The level as the dirty check reads it. */
@@ -4437,8 +4446,9 @@ export class EntityEditorDialogComponent implements OnInit {
       // `null` gives the decision back to the challenge (the course still forbids it); a node saved
       // with the AI off keeps `false`, which is not the same as inheriting. A course without AI
       // sends nothing, so saving the node never pins it off for good.
+      // A locked node sends no AI field at all, so saving something else never reaches the AI endpoint.
       usesAi:
-        this.supportsAiConfig() && this.aiAllowed()
+        this.supportsAiConfig() && this.aiAllowed() && !this.initialAiLocked()
           ? this.aiOrigin() === 'own'
             ? this.usesAi()
             : null
@@ -4454,11 +4464,12 @@ export class EntityEditorDialogComponent implements OnInit {
       // `[]` allows none. The assistants have their own origin, so a node that inherits the flag
       // keeps the override it already saved instead of erasing it. A theoretical challenge never
       // sends AI fields: its correction is configured per open-answer question.
-      aiRoles: this.supportsAiConfig()
-        ? this.aiRolesOrigin() === 'inherit'
-          ? null
-          : [...this.aiRoles()]
-        : undefined,
+      aiRoles:
+        this.supportsAiConfig() && !this.initialAiLocked()
+          ? this.aiRolesOrigin() === 'inherit'
+            ? null
+            : [...this.aiRoles()]
+          : undefined,
     };
   }
 
