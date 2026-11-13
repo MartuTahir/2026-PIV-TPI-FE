@@ -3413,7 +3413,7 @@
           },
           "skipped": {
             "title": "Este intento no se pudo comparar",
-            "description": "Para comparar hace falta un mínimo de código propio: se descuenta el código inicial del desafío y tienen que quedar al menos 100 elementos (palabras y símbolos), unas 10 a 15 líneas. Una entrega que cambia solo un par de líneas, o que no es un repositorio Git, no se compara. Que no haya resultado no dice nada del trabajo."
+            "description": "Para comparar hace falta un mínimo de código propio: se descuenta el código inicial del desafío y tienen que quedar al menos 48 elementos (palabras y símbolos), unas 5 a 7 líneas. Una entrega que cambia solo un par de líneas, o que no es un repositorio Git, no se compara. Que no haya resultado no dice nada del trabajo."
           },
           "failed": {
             "title": "La comparación falló",
@@ -3425,6 +3425,11 @@
           "description": "Ninguna entrega del curso supera el mínimo de similitud. Un resultado vacío no prueba que el trabajo sea propio."
         },
         "pair": {
+          "attempt": "Intento {{ number }}",
+          "attemptUnnumbered": "Intento",
+          "submitted": "Entregado el {{ date }}",
+          "fragmentsOne": "{{ count }} fragmento coincidente",
+          "sideLabel": "{{ name }} · intento {{ number }}",
           "student": "Alumno {{ student }}",
           "score": "{{ percent }} % de similitud",
           "computed": "Calculado el {{ date }}",
@@ -3436,8 +3441,9 @@
           "otherStudent": "Otro alumno del curso",
           "matched": "Lo que coincide para el comparador (en el código, nombres, textos y números cuentan igual; en HTML y CSS, solo el texto exacto):",
           "level": {
-            "MEDIUM": "Vale la pena mirar",
-            "HIGH": "Abrir primero"
+            "LOW": "Nivel: Bajo",
+            "MEDIUM": "Nivel: Medio",
+            "HIGH": "Nivel: Alto"
           }
         },
         "how": {

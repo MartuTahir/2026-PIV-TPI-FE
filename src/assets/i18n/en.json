@@ -3413,7 +3413,7 @@
           },
           "skipped": {
             "title": "This attempt could not be compared",
-            "description": "Comparing needs a minimum of own code: the starter code of the challenge is discounted and at least 100 elements (words and symbols) must remain, about 10 to 15 lines. A submission that changes only a couple of lines, or that is not a Git repository, is not compared. A missing result says nothing about the work."
+            "description": "Comparing needs a minimum of own code: the starter code of the challenge is discounted and at least 48 elements (words and symbols) must remain, about 5 to 7 lines. A submission that changes only a couple of lines, or that is not a Git repository, is not compared. A missing result says nothing about the work."
           },
           "failed": {
             "title": "The comparison failed",
@@ -3425,6 +3425,11 @@
           "description": "No submission of the course reaches the minimum similarity. An empty result does not prove the work is the student's own."
         },
         "pair": {
+          "attempt": "Attempt {{ number }}",
+          "attemptUnnumbered": "Attempt",
+          "submitted": "Submitted on {{ date }}",
+          "fragmentsOne": "{{ count }} matching fragment",
+          "sideLabel": "{{ name }} · attempt {{ number }}",
           "student": "Student {{ student }}",
           "score": "{{ percent }}% similarity",
           "computed": "Computed on {{ date }}",
@@ -3436,8 +3441,9 @@
           "otherStudent": "Another student of the course",
           "matched": "What matches for the comparison (in code, names, texts and numbers count the same; in HTML and CSS, only the exact text):",
           "level": {
-            "MEDIUM": "Worth a look",
-            "HIGH": "Open first"
+            "LOW": "Level: Low",
+            "MEDIUM": "Level: Medium",
+            "HIGH": "Level: High"
           }
         },
         "how": {

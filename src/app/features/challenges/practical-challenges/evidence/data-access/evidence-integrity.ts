@@ -47,6 +47,10 @@ export interface SimilarityPair {
   /** Absent from a backend older than the calibrated levels. */
   readonly level?: SimilarityLevel;
   readonly computedAt: string;
+  /** Which attempt of its student the other one is; absent from a backend that does not send it yet. */
+  readonly otherAttemptOrdinal?: number | null;
+  /** When the other attempt was submitted; absent from a backend that does not send it yet. */
+  readonly otherSubmittedAt?: string | null;
   readonly fragments: readonly MatchedFragment[];
 }
 
