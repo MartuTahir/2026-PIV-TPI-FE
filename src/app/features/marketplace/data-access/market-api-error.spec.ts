@@ -17,6 +17,7 @@ import {
   extractMarketCode,
   extractMarketSlug,
   isCourseClosedError,
+  isMarketCodeError,
   isMarketForbidden,
   marketErrorMessage,
   marketProblemOf,
@@ -410,5 +411,20 @@ describe('isBidAttemptInProgressError', () => {
     ).toBe(false);
     expect(isBidAttemptInProgressError({ code: 'OTHER' })).toBe(false);
     expect(isBidAttemptInProgressError(null)).toBe(false);
+  });
+});
+
+describe('isMarketCodeError', () => {
+  it('matches the code under the expected status, or with no status at all', () => {
+    const conflict = new HttpErrorResponse({ status: 409, error: { code: 'MARKET_X' } });
+    expect(isMarketCodeError(conflict, 'MARKET_X', 409)).toBe(true);
+    expect(isMarketCodeError({ code: 'MARKET_X' }, 'MARKET_X', 409)).toBe(true);
+  });
+
+  it('rejects another code, another status or no error', () => {
+    const conflict = new HttpErrorResponse({ status: 409, error: { code: 'MARKET_X' } });
+    expect(isMarketCodeError(conflict, 'MARKET_Y', 409)).toBe(false);
+    expect(isMarketCodeError(conflict, 'MARKET_X', 403)).toBe(false);
+    expect(isMarketCodeError(null, 'MARKET_X', 409)).toBe(false);
   });
 });

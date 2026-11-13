@@ -7708,7 +7708,8 @@
         "raiseOne": "Mejorar mi puja a {{ n }} moneda",
         "sending": "Puja enviada",
         "outbid": "Te superaron. Pujá de nuevo para recuperar el primer lugar.",
-        "excludedNotice": "Retiraste tu oferta, ya no podés pujar en esta subasta"
+        "excludedNotice": "Retiraste tu oferta, ya no podés pujar en esta subasta",
+        "refundPendingNotice": "Las monedas de tu oferta retirada se están devolviendo. Cuando vuelvan, vas a poder ofertar de nuevo."
       },
       "withdrawConfirm": {
         "title": "¿Retirar tu oferta?",
@@ -8492,6 +8493,10 @@
         "base": "Base: {{ amount }}",
         "noBase": "Sin base",
         "increment": "+{{ amount }} por puja",
+        "rebid": {
+          "allowed": "Se puede volver a ofertar tras retirar",
+          "final": "Retirar la oferta es definitivo"
+        },
         "opensAt": "Abre el {{ date }}",
         "closedAt": "Cerró el {{ date }}",
         "cancelled": "Cancelada",
@@ -8556,6 +8561,9 @@
           "base": "Base",
           "increment": "Incremento mínimo",
           "finalPhase": "Fase final ciega",
+          "withdrawal": "Retiro de la oferta",
+          "rebidAllowed": "Permite volver a ofertar",
+          "rebidFinal": "Definitivo",
           "minutes": "{{ n }} min",
           "opens": "Apertura",
           "duration": "Duración",

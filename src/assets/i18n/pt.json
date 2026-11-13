@@ -7708,7 +7708,8 @@
         "raiseOne": "Aumentar meu lance para {{ n }} moeda",
         "sending": "Lance enviado",
         "outbid": "Superaram você. Dê um novo lance para recuperar o primeiro lugar.",
-        "excludedNotice": "Você retirou sua oferta e não pode mais dar lances nesta subasta"
+        "excludedNotice": "Você retirou sua oferta e não pode mais dar lances nesta subasta",
+        "refundPendingNotice": "As moedas da oferta retirada estão sendo devolvidas. Quando forem liberadas, você poderá ofertar novamente."
       },
       "withdrawConfirm": {
         "title": "Retirar sua oferta?",
@@ -8492,6 +8493,10 @@
         "base": "Base: {{ amount }}",
         "noBase": "Sem base",
         "increment": "+{{ amount }} por lance",
+        "rebid": {
+          "allowed": "É possível ofertar novamente após retirar",
+          "final": "Retirar a oferta é definitivo"
+        },
         "opensAt": "Abre em {{ date }}",
         "closedAt": "Fechou em {{ date }}",
         "cancelled": "Cancelado",
@@ -8556,6 +8561,9 @@
           "base": "Base",
           "increment": "Aumento mínimo",
           "finalPhase": "Fase final às cegas",
+          "withdrawal": "Retirada da oferta",
+          "rebidAllowed": "Permite ofertar novamente",
+          "rebidFinal": "Definitiva",
           "minutes": "{{ n }} min",
           "opens": "Abertura",
           "duration": "Duração",
