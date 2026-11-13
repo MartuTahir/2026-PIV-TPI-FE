@@ -12,7 +12,7 @@ import {
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { auditFieldLabel, auditValueLabel } from '../../data-access/audit-diff.labels';
 import { changeStatusKey, diffRows, isPlainObject } from '../../data-access/audit-diff.view';
-import { MISSING_VALUE } from '../../data-access/audit-entry.view';
+import { isUuid, MISSING_VALUE } from '../../data-access/audit-entry.view';
 
 /** i18n prefix of the comparison texts. */
 const DIFF_KEYS = 'admin.backoffice.audit.diff';
@@ -138,19 +138,29 @@ export class AuditDiffComponent {
       const beforeText =
         line.before === null
           ? null
-          : auditValueLabel(this.i18n, field, storedValue(previous, field), line.before);
+          : auditValueLabel(this.i18n, field, storedValue(previous, field), line.before, previous);
       const afterText =
         line.after === null
           ? null
-          : auditValueLabel(this.i18n, field, storedValue(after, field), line.after);
+          : auditValueLabel(this.i18n, field, storedValue(after, field), line.after, after);
       // A field the previous state did not have, as opposed to one it stored empty: said in muted text.
       const hadPreviousField =
         field !== null && isPlainObject(previous) && Object.hasOwn(previous, field);
       const noPrevious = beforeText === null && !hadPreviousField;
       const added = field !== null && !hadPreviousField;
       const removedLine = (field !== null && !hasAfterField) || (field === null && after == null);
-      // Keep the stored representations when readable labels hide a real difference.
-      const labelsHideChange = line.changed && beforeText !== null && beforeText === afterText;
+      const comparesPeriods =
+        field === 'period' &&
+        isPlainObject(storedValue(previous, field)) &&
+        isPlainObject(storedValue(after, field));
+      // Keep raw representations for ambiguous labels, but never revive UUIDs or structured period JSON.
+      const labelsHideChange =
+        line.changed &&
+        !comparesPeriods &&
+        beforeText !== null &&
+        beforeText === afterText &&
+        !isUuid(line.before) &&
+        !isUuid(line.after);
       return {
         field: readableField,
         // The stored name, kept as a tooltip for support when the dictionary renamed it.

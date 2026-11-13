@@ -46,6 +46,15 @@ describe('AuditDiffComponent (S3-15)', () => {
     expect(element.querySelector('caption')?.textContent).toContain('Intentos por desafío');
   });
 
+  it('identifierChange_keepsTheChangedBadgeButDoesNotReviveUuidsWhenLabelsMatch', () => {
+    const before = { id: '550e8400-e29b-41d4-a716-446655440000', model_name: 'gpt-x' };
+    const after = { id: '550e8400-e29b-41d4-a716-446655440001', model_name: 'gpt-x' };
+    const element = render(before, after);
+    expect(cells(element)[0]).toEqual(['Identificador', 'gpt-x', 'gpt-x', 'Cambiado']);
+    expect(element.textContent).not.toContain(before.id);
+    expect(element.textContent).not.toContain(after.id);
+  });
+
   it('update_keepsTheChangeStatusSeparateFromTheStoredValues', () => {
     const element = render({ github_username: null }, { github_username: 'example-user' });
     expect(headers(element)).toEqual(['Campo', 'Antes', 'Después', 'Estado del cambio']);
@@ -279,6 +288,75 @@ describe('AuditDiffComponent (S3-15)', () => {
     expect(lines).toEqual([
       ['brand_new_flag', 'WEIRD_CODE'],
       ['Estado', 'ON_HOLD'],
+    ]);
+  });
+
+  it('reportExportSnapshot_localizesFieldsCodesAndPeriodWithoutHidingFilters', () => {
+    const filters = {
+      course_ids: ['course-1'],
+      status: 'ACTIVE',
+      custom: { include_archived: false },
+    };
+    const period = { from: '2026-01-01', to: '2026-03-31' };
+    const element = render(null, {
+      export_type: 'ORGANIZATION_SUMMARY',
+      format: 'PDF',
+      language: 'es',
+      filters,
+      period,
+    });
+    expect(cells(element)).toEqual([
+      ['Tipo de exportación', 'Resumen de organización'],
+      ['Formato', 'PDF'],
+      ['Idioma', 'Español'],
+      ['Filtros', JSON.stringify(filters)],
+      ['Período', 'Desde: 2026-01-01 · Hasta: 2026-03-31'],
+    ]);
+    expect(element.textContent).not.toContain(JSON.stringify(period));
+  });
+
+  it('periodComparison_rendersMissingAndNullBoundariesWithoutRawJson', () => {
+    expect(
+      cells(
+        render({ period: { from: null, to: '2026-03-31' } }, { period: { from: '2026-01-01' } }),
+      ),
+    ).toEqual([
+      ['Período', 'Desde: — · Hasta: 2026-03-31', 'Desde: 2026-01-01 · Hasta: —', 'Cambiado'],
+    ]);
+    expect(cells(render(null, { period: null }))).toEqual([['Período', '—']]);
+  });
+
+  it('periodComparison_doesNotReviveRawJsonWhenMissingAndNullEndpointsReadTheSame', () => {
+    expect(cells(render({ period: { from: null, to: null } }, { period: {} }))).toEqual([
+      ['Período', 'Desde: — · Hasta: —', 'Desde: — · Hasta: —', 'Cambiado'],
+    ]);
+  });
+
+  it.each([
+    ['en', 'Period', 'From: 2026-01-01 · To: 2026-03-31'],
+    ['pt', 'Período', 'De: 2026-01-01 · Até: 2026-03-31'],
+  ] as const)('periodBoundaries_useTheActiveDictionaryIn%s', async (language, field, value) => {
+    await TestBed.inject(I18nPort).setLang(language);
+    expect(cells(render(null, { period: { from: '2026-01-01', to: '2026-03-31' } }))).toEqual([
+      [field, value],
+    ]);
+  });
+
+  it('gitIntegrationSnapshot_localizesFieldsAndBooleansAndPreservesUnknownStatus', () => {
+    expect(
+      cells(
+        render(null, {
+          enabled: true,
+          status: 'VERIFIED',
+          organization: 'example-org',
+          installation_linked: true,
+        }),
+      ),
+    ).toEqual([
+      ['Habilitado', 'Sí'],
+      ['Estado', 'VERIFIED'],
+      ['Organización', 'example-org'],
+      ['Instalación vinculada', 'Sí'],
     ]);
   });
 

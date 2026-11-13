@@ -26,6 +26,20 @@ function entry(oldValue: unknown, newValue: unknown): AuditEntry {
 }
 
 describe('audit diff view (S3-15)', () => {
+  it('phaseTwoSnapshots_preserveAllFieldsOnCreationAndRemovalIncludingUnknownData', () => {
+    const snapshot = { model_name: 'gpt-x', max_tokens: 1024, future_field: { limit: 2 } };
+    expect(diffRows(null, snapshot)).toEqual([
+      { field: 'model_name', before: null, after: 'gpt-x', changed: false },
+      { field: 'max_tokens', before: null, after: '1024', changed: false },
+      { field: 'future_field', before: null, after: '{"limit":2}', changed: false },
+    ]);
+    expect(diffRows(snapshot, null)).toEqual([
+      { field: 'model_name', before: 'gpt-x', after: null, changed: true },
+      { field: 'max_tokens', before: '1024', after: null, changed: true },
+      { field: 'future_field', before: '{"limit":2}', after: null, changed: true },
+    ]);
+  });
+
   describe('diffRows', () => {
     it('diffRows_plainValues_answersOneLineWithBeforeAndAfter', () => {
       // GIVEN

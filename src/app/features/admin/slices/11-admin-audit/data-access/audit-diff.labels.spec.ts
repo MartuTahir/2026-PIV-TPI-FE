@@ -30,6 +30,93 @@ describe('audit diff labels', () => {
     expect(auditFieldLabel(i18n, 'something_else')).toBe('something_else');
   });
 
+  it.each([
+    [{ from: '2026-01-01', to: '2026-03-31' }, 'Desde: 2026-01-01 · Hasta: 2026-03-31'],
+    [{ from: null, to: '2026-03-31' }, 'Desde: — · Hasta: 2026-03-31'],
+    [{ from: '2026-01-01' }, 'Desde: 2026-01-01 · Hasta: —'],
+    [{ to: null }, 'Desde: — · Hasta: —'],
+    [{}, 'Desde: — · Hasta: —'],
+    [{ from: '', to: null }, 'Desde: "" · Hasta: —'],
+  ])('labels period boundaries including null and missing endpoints', (period, expected) => {
+    expect(auditValueLabel(i18n, 'period', period, JSON.stringify(period))).toBe(expected);
+  });
+
+  it('preserves unknown period fields and other nested objects', () => {
+    const period = { from: '2026-01-01', to: null, future_option: { inclusive: true } };
+    expect(auditValueLabel(i18n, 'period', period, JSON.stringify(period))).toBe(
+      'Desde: 2026-01-01 · Hasta: — · future_option: {"inclusive":true}',
+    );
+    const filters = { course_ids: ['course-1'], future_filter: { status: 'ACTIVE' } };
+    expect(auditValueLabel(i18n, 'filters', filters, JSON.stringify(filters))).toBe(
+      JSON.stringify(filters),
+    );
+    expect(auditValueLabel(i18n, 'period', null, 'null')).toBe('null');
+  });
+
+  it.each([
+    ['max_tokens', 'Máximo de tokens'],
+    ['model_name', 'Nombre del modelo'],
+    ['credential_id', 'Identificador de credencial'],
+    ['display_name', 'Alias'],
+    ['min_value', 'Valor mínimo'],
+    ['duration_minutes', 'Duración en minutos'],
+    ['alert_id', 'Identificador de alerta'],
+    ['current_value', 'Valor actual'],
+    ['title', 'Título'],
+    ['recipients', 'Destinatarios'],
+    ['category', 'Categoría'],
+    ['export_type', 'Tipo de exportación'],
+    ['filters', 'Filtros'],
+    ['installation_linked', 'Instalación vinculada'],
+    ['repository', 'Repositorio'],
+  ])('labels phase two field %s', (field, label) => {
+    expect(auditFieldLabel(i18n, field)).toBe(label);
+  });
+
+  it.each([
+    ['indicator', 'FAILURE_RATE', 'Tasa de fallos'],
+    ['indicator', 'INACTIVITY_DAYS', 'Días de inactividad'],
+    ['indicator', 'HIGH_RISK_STUDENTS_RATE', 'Tasa de estudiantes en alto riesgo'],
+    ['indicator', 'DROPOUT_RATE', 'Tasa de abandono'],
+    ['indicator', 'CSAT_SATISFACTION', 'Satisfacción CSAT'],
+    ['export_type', 'ORGANIZATION_SUMMARY', 'Resumen de organización'],
+    ['format', 'pdf', 'PDF'],
+    ['format', 'CSV', 'CSV'],
+    ['status', 'APPROVED', 'Aprobado'],
+    ['status', 'PENDING_REVIEW', 'Pendiente de revisión'],
+    ['status', 'RESOLVED', 'Resuelto'],
+    ['status', 'DISABLED', 'Deshabilitado'],
+    ['language', 'pt', 'Portugués'],
+  ])('labels phase two value %s %s', (field, value, label) => {
+    expect(auditValueLabel(i18n, field, value, value)).toBe(label);
+  });
+
+  it('labels booleans and leaves unknown codes and nested filters intact', () => {
+    expect(auditValueLabel(i18n, 'enabled', true, 'true')).toBe('Sí');
+    expect(auditValueLabel(i18n, 'deleted', false, 'false')).toBe('No');
+    expect(auditValueLabel(i18n, 'recipients', 'FUTURE_GROUP', 'FUTURE_GROUP')).toBe(
+      'FUTURE_GROUP',
+    );
+    expect(auditValueLabel(i18n, 'filters', { status: 'ACTIVE' }, '{"status":"ACTIVE"}')).toBe(
+      '{"status":"ACTIVE"}',
+    );
+  });
+
+  it('names identifiers only from matching names in the same snapshot', () => {
+    const id = '550e8400-e29b-41d4-a716-446655440000';
+    expect(auditValueLabel(i18n, 'credential_id', id, id, { display_name: 'Primary key' })).toBe(
+      'Primary key',
+    );
+    expect(
+      auditValueLabel(i18n, 'previous_active_model_id', id, id, {
+        previous_active_label: 'gpt-old',
+      }),
+    ).toBe('gpt-old');
+    expect(auditValueLabel(i18n, 'id', id, id, { model_name: 'gpt-x' })).toBe('gpt-x');
+    expect(auditValueLabel(i18n, 'course_id', id, id, { model_name: 'gpt-x' })).toBe(id);
+    expect(auditValueLabel(i18n, 'credential_id', id, id, { model_name: 'gpt-x' })).toBe(id);
+  });
+
   it('auditValueLabel_knownCodes_areNamed', () => {
     // GIVEN / WHEN / THEN
     expect(auditValueLabel(i18n, 'owner_microservice', 'T01_USERS', 'T01_USERS')).toBe(

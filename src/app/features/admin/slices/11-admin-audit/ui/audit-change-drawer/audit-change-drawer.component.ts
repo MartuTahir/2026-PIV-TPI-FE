@@ -15,14 +15,10 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { AuditEntry } from '../../data-access/admin-audit.models';
 import { auditReasonLabel, rawReasonOf } from '../../data-access/audit-diff.labels';
-import {
-  changeSummary,
-  hasChange,
-  isCreation,
-  isPlainObject,
-} from '../../data-access/audit-diff.view';
+import { hasChange, isCreation, isPlainObject } from '../../data-access/audit-diff.view';
 import { auditActorDisplay, resourceKeyOf } from '../../data-access/audit-entry.view';
 import { auditActorLabelKey, eventLabelKey, eventTone } from '../../data-access/audit-event-types';
+import { auditSummary, auditSummaryIcon } from '../../data-access/audit-summary';
 import { ADMIN_AUDIT_HELP_TOPICS } from '../../help-topics';
 import { AuditDiffComponent } from '../audit-diff/audit-diff.component';
 
@@ -66,10 +62,7 @@ const DIFF_KEYS = 'admin.backoffice.audit.diff';
           <generic-card padding="sm" outlineColor="primary">
             <div class="summary-layout">
               <span class="summary-icon" aria-hidden="true">
-                <generic-icon
-                  [name]="current.eventType === 'PARAMETER_DEFINITION_CREATED' ? 'plus' : 'edit'"
-                  [size]="28"
-                />
+                <generic-icon [name]="summaryIcon()" [size]="28" />
               </span>
               <div class="summary-content">
                 @if (summary(); as sentence) {
@@ -126,7 +119,7 @@ export class AuditChangeDrawerComponent {
 
   /** Entry whose detail is shown; null keeps the drawer closed. */
   readonly entry = input<AuditEntry | null>(null);
-  /** Readable name of what changed (its current name, never a UUID). */
+  /** Readable name of what changed (the historic label when recorded, never a UUID). */
   readonly heading = input('');
   /** Who made the change, already named (a person or the platform); empty when not recorded. */
   readonly actor = input('');
@@ -186,36 +179,13 @@ export class AuditChangeDrawerComponent {
     });
   });
 
-  /**
-   * One sentence with who did what: "Ana Pérez cambió «Intentos» de 3 a 5.", "… creó el parámetro
-   * «…».", or "… cambió «…»." when the value is an object (the comparison below lists its fields).
-   * Without an actor it is worded without one. Empty for an event this drawer cannot word.
-   */
+  /** Summary and icon share the same event vocabulary, independently of the diff shape. */
+  readonly summaryIcon = computed(() => auditSummaryIcon(this.entry()?.eventType ?? ''));
+
   readonly summary = computed(() => {
     this.i18n.lang();
     const entry = this.entry();
-    if (entry === null) {
-      return '';
-    }
-    const actor = this.displayedActor();
-    const params = { actor, name: this.heading() };
-    const key = (sentence: string): string =>
-      `${DIFF_KEYS}.summary.${sentence}${actor === '' ? 'NoActor' : ''}`;
-    if (entry.eventType === 'PARAMETER_DEFINITION_CREATED') {
-      return this.i18n.t(key('created'), params);
-    }
-    if (entry.eventType !== 'PARAMETER_CHANGED' || !hasChange(entry)) {
-      return '';
-    }
-    const values = changeSummary(entry);
-    if (values?.before != null && values.after != null) {
-      return this.i18n.t(key('changedValue'), {
-        ...params,
-        before: values.before,
-        after: values.after,
-      });
-    }
-    return this.i18n.t(key('changed'), params);
+    return entry ? auditSummary(this.i18n, entry, this.heading(), this.displayedActor()) : '';
   });
 
   /** Who acted and why, saying so when either was not recorded instead of hiding the line. */
