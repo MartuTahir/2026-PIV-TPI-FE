@@ -23802,6 +23802,24 @@
         "text": "The course currently uses only the platform key.",
         "action": "Enable student keys"
       },
+      "effective": {
+        "title": "Function status",
+        "empty": "There is no function status information yet.",
+        "levels": {
+          "SOCRATIC_TUTOR": "Socratic tutor",
+          "ASSISTED": "Ask",
+          "AGENT": "Agent"
+        },
+        "available": "Responding",
+        "unavailable": "Not responding",
+        "reasons": {
+          "FUNCTION_DISABLED": "The function is turned off for the organization.",
+          "FUNCTION_TEACHER_KEY_ONLY": "The function only uses the teacher’s key: the student’s key is not used.",
+          "MODERATOR_UNAVAILABLE": "The moderator is not responding, so the function is stopped.",
+          "NO_MODEL_ASSIGNED": "The course has no model pinned for this function."
+        },
+        "notUsed": "While a level is not responding, the student’s key is not used at that level, even if the policy is enabled."
+      },
       "mode": {
         "label": "Practice",
         "SYSTEM_ONLY": {
@@ -23823,8 +23841,12 @@
       },
       "models": {
         "title": "Model per provider",
-        "provider": "{{ provider }} model",
-        "none": "There are no models available for this provider."
+        "tutor": "Socratic tutor model",
+        "codeAgent": "Ask and Agent model",
+        "placeholder": "No model",
+        "empty": "The admin has not enabled models for this function yet.",
+        "invalid": "This model is no longer available. Pick another or leave the function without a model.",
+        "invalidBlocked": "Some pinned models are no longer available. Pick another model or remove it to be able to save."
       },
       "actions": {
         "save": "Save policy",
@@ -23836,10 +23858,27 @@
         "confirm": "Back to the platform",
         "cancel": "Cancel"
       },
+      "removeConfirm": {
+        "title": "Remove provider from the policy",
+        "text": "These students have a key from a provider you are about to remove. Their keys are not deleted, but this course stops using them.",
+        "impact": "{{ provider }}: {{ primary }} as primary key and {{ backup }} as backup.",
+        "confirm": "Remove and save",
+        "cancel": "Cancel"
+      },
       "feedback": {
         "saved": "The students’ key policy was saved.",
         "reset": "The course went back to the platform key.",
-        "error": "We could not save the changes. Check the data and try again."
+        "error": "We could not save the changes. Check the data and try again.",
+        "notFound": {
+          "save": "We could not find this course’s policy, or you no longer have access. Reload the page and try again.",
+          "reset": "We could not find this course’s policy; it may already be back on the platform key. Reload the page to see the current state."
+        },
+        "invalid": {
+          "save": "The server does not accept some of the policy data. Check the mode and the chosen models and try again.",
+          "reset": "We could not go back to the platform key with the current data. Reload the page and try again.",
+          "modelNotEnabled": "One of the chosen models is no longer enabled by the admin. Pick another model or remove it, then save again."
+        },
+        "impactError": "We could not work out how many students use the provider you want to remove. Nothing was saved: try again."
       },
       "status": {
         "title": "Status of the students’ keys",

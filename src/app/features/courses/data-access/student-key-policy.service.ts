@@ -5,11 +5,9 @@ import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import {
   StudentKeyPolicy,
   StudentKeyPolicyRequest,
+  StudentKeyProviderImpact,
   StudentKeysReport,
 } from './student-key-policy.models';
-
-/** The status endpoint accepts up to 500 ids; a smaller chunk keeps the URL short. */
-export const STUDENT_KEYS_CHUNK_SIZE = 100;
 
 const policyUrl = (courseId: string): string =>
   `/llm/courses/${encodeURIComponent(courseId)}/student-key-policy`;
@@ -37,11 +35,19 @@ export class StudentKeyPolicyService {
     return this.http.delete<void>(policyUrl(courseId), { context: skipErrorToast() });
   }
 
-  /** Key status of the given students (up to 500 ids per call). */
-  studentKeys(courseId: string, studentIds: readonly string[]): Observable<StudentKeysReport> {
+  /** How many students of the course keep the provider as primary and as backup key. */
+  providerImpact(courseId: string, provider: string): Observable<StudentKeyProviderImpact> {
+    return this.http.get<StudentKeyProviderImpact>(`${policyUrl(courseId)}/provider-impact`, {
+      params: { provider },
+      context: skipErrorToast(),
+    });
+  }
+
+  /** Key status of the course roster: the server lists the students, no ids are sent. */
+  studentKeys(courseId: string): Observable<StudentKeysReport> {
     return this.http.get<StudentKeysReport>(
       `/llm/courses/${encodeURIComponent(courseId)}/student-keys`,
-      { params: { student_ids: studentIds.join(',') }, context: skipErrorToast() },
+      { context: skipErrorToast() },
     );
   }
 }

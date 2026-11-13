@@ -23802,6 +23802,24 @@
         "text": "Hoje o curso usa apenas a key da plataforma.",
         "action": "Habilitar keys dos alunos"
       },
+      "effective": {
+        "title": "Estado das funções",
+        "empty": "Ainda não há informação do estado das funções.",
+        "levels": {
+          "SOCRATIC_TUTOR": "Tutor socrático",
+          "ASSISTED": "Ask",
+          "AGENT": "Agent"
+        },
+        "available": "Responde",
+        "unavailable": "Não responde",
+        "reasons": {
+          "FUNCTION_DISABLED": "A função está desligada para a organização.",
+          "FUNCTION_TEACHER_KEY_ONLY": "A função usa só a key do docente: a key do aluno não é usada.",
+          "MODERATOR_UNAVAILABLE": "O moderador não responde, então a função fica parada.",
+          "NO_MODEL_ASSIGNED": "O curso não tem um modelo fixado para esta função."
+        },
+        "notUsed": "Enquanto um nível não responde, a key do aluno não é usada nesse nível, mesmo com a política habilitada."
+      },
       "mode": {
         "label": "Prática",
         "SYSTEM_ONLY": {
@@ -23823,8 +23841,12 @@
       },
       "models": {
         "title": "Modelo por provedor",
-        "provider": "Modelo de {{ provider }}",
-        "none": "Não há modelos disponíveis para este provedor."
+        "tutor": "Modelo do tutor socrático",
+        "codeAgent": "Modelo do Ask e do Agent",
+        "placeholder": "Sem modelo",
+        "empty": "O administrador ainda não habilitou modelos para esta função.",
+        "invalid": "Este modelo não está mais disponível. Escolha outro ou deixe a função sem modelo.",
+        "invalidBlocked": "Há modelos fixados que não estão mais disponíveis. Escolha outro modelo ou remova-o para poder salvar."
       },
       "actions": {
         "save": "Salvar política",
@@ -23836,10 +23858,27 @@
         "confirm": "Voltar à plataforma",
         "cancel": "Cancelar"
       },
+      "removeConfirm": {
+        "title": "Remover provedor da política",
+        "text": "Estes alunos têm uma key de um provedor que você vai remover. As keys não são apagadas, mas este curso deixa de usá-las.",
+        "impact": "{{ provider }}: {{ primary }} como key principal e {{ backup }} como reserva.",
+        "confirm": "Remover e salvar",
+        "cancel": "Cancelar"
+      },
       "feedback": {
         "saved": "Salvamos a política de keys dos alunos.",
         "reset": "O curso voltou a usar a key da plataforma.",
-        "error": "Não conseguimos salvar as alterações. Verifique os dados e tente de novo."
+        "error": "Não conseguimos salvar as alterações. Verifique os dados e tente de novo.",
+        "notFound": {
+          "save": "Não encontramos a política deste curso ou você não tem mais acesso. Recarregue a página e tente de novo.",
+          "reset": "Não encontramos a política deste curso; talvez ela já tenha voltado à key da plataforma. Recarregue a página para ver o estado atual."
+        },
+        "invalid": {
+          "save": "O servidor não aceita alguns dados da política. Verifique o modo e os modelos escolhidos e tente de novo.",
+          "reset": "Não conseguimos voltar à key da plataforma com os dados atuais. Recarregue a página e tente de novo.",
+          "modelNotEnabled": "Um dos modelos escolhidos não está mais habilitado pelo administrador. Escolha outro modelo ou remova-o e salve de novo."
+        },
+        "impactError": "Não conseguimos calcular quantos alunos usam o provedor que você quer remover. Nada foi salvo: tente de novo."
       },
       "status": {
         "title": "Estado das keys dos alunos",

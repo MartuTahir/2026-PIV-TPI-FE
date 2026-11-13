@@ -23802,6 +23802,24 @@
         "text": "Hoy el curso usa solo la key de la plataforma.",
         "action": "Habilitar keys de alumnos"
       },
+      "effective": {
+        "title": "Estado de las funciones",
+        "empty": "Todavía no hay información del estado de las funciones.",
+        "levels": {
+          "SOCRATIC_TUTOR": "Tutor socrático",
+          "ASSISTED": "Ask",
+          "AGENT": "Agent"
+        },
+        "available": "Responde",
+        "unavailable": "No responde",
+        "reasons": {
+          "FUNCTION_DISABLED": "La función está apagada para la organización.",
+          "FUNCTION_TEACHER_KEY_ONLY": "La función solo usa la key del docente: la key del alumno no se usa.",
+          "MODERATOR_UNAVAILABLE": "El moderador no responde, así que la función se detiene.",
+          "NO_MODEL_ASSIGNED": "Falta fijar un modelo para esta función en el curso."
+        },
+        "notUsed": "Mientras un nivel no responde, la key del alumno no se usa en ese nivel, aunque la política esté habilitada."
+      },
       "mode": {
         "label": "Práctica",
         "SYSTEM_ONLY": {
@@ -23823,8 +23841,12 @@
       },
       "models": {
         "title": "Modelo por proveedor",
-        "provider": "Modelo de {{ provider }}",
-        "none": "No hay modelos disponibles para este proveedor."
+        "tutor": "Modelo del tutor socrático",
+        "codeAgent": "Modelo de Ask y Agent",
+        "placeholder": "Sin modelo",
+        "empty": "El administrador todavía no habilitó modelos para esta función.",
+        "invalid": "Este modelo ya no está disponible. Elegí otro o dejá la función sin modelo.",
+        "invalidBlocked": "Hay modelos fijados que ya no están disponibles. Elegí otro modelo o quitalo para poder guardar."
       },
       "actions": {
         "save": "Guardar política",
@@ -23836,10 +23858,27 @@
         "confirm": "Volver a la plataforma",
         "cancel": "Cancelar"
       },
+      "removeConfirm": {
+        "title": "Quitar proveedor de la política",
+        "text": "Estos alumnos tienen una key de un proveedor que vas a quitar. Sus keys no se borran, pero este curso deja de usarlas.",
+        "impact": "{{ provider }}: {{ primary }} como key principal y {{ backup }} como respaldo.",
+        "confirm": "Quitar y guardar",
+        "cancel": "Cancelar"
+      },
       "feedback": {
         "saved": "Guardamos la política de keys de los alumnos.",
         "reset": "El curso volvió a usar la key de la plataforma.",
-        "error": "No pudimos guardar los cambios. Revisá los datos y probá de nuevo."
+        "error": "No pudimos guardar los cambios. Revisá los datos y probá de nuevo.",
+        "notFound": {
+          "save": "No encontramos la política de este curso o ya no tenés acceso. Recargá la página y probá de nuevo.",
+          "reset": "No encontramos la política de este curso, tal vez ya volvió a la key de la plataforma. Recargá la página para ver el estado actual."
+        },
+        "invalid": {
+          "save": "Hay datos de la política que el servidor no acepta. Revisá el modo y los modelos elegidos y probá de nuevo.",
+          "reset": "No pudimos volver a la key de la plataforma con los datos actuales. Recargá la página y probá de nuevo.",
+          "modelNotEnabled": "Uno de los modelos elegidos ya no está habilitado por el administrador. Elegí otro modelo o quitalo y guardá de nuevo."
+        },
+        "impactError": "No pudimos calcular cuántos alumnos usan el proveedor que querés quitar. No guardamos nada: probá de nuevo."
       },
       "status": {
         "title": "Estado de las keys de los alumnos",

@@ -30,7 +30,9 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { StudentKeyPolicyFacade } from '../../data-access/student-key-policy.facade';
 import {
+  STUDENT_KEY_FUNCTIONS,
   STUDENT_KEY_PRACTICE_MODES,
+  StudentKeyFunction,
   StudentKeyPracticeMode,
   StudentKeyState,
 } from '../../data-access/student-key-policy.models';
@@ -46,16 +48,30 @@ const STATUS_TONES: Readonly<Record<StudentKeyState, 'success' | 'danger' | 'neu
   MISSING: 'neutral',
 };
 
+const FUNCTION_LABELS: Readonly<Record<StudentKeyFunction, string>> = {
+  tutor: 'courses.studentKeys.models.tutor',
+  code_agent: 'courses.studentKeys.models.codeAgent',
+};
+
+/** One level of the effective state, ready to show. */
+interface EffectiveRow {
+  readonly key: string;
+  readonly level: string;
+  readonly available: boolean;
+  readonly reason: string;
+}
+
 /** Label of a provider id; an unknown provider shows its id. */
 export function providerLabel(provider: string): string {
   return PROVIDER_LABELS[provider] ?? provider;
 }
 
 /**
- * Course AI → students' own keys: the practice policy (platform key, student key first, or student
- * key only), the model per provider, and the key status of every student. Assessments always use
- * the platform key. The course id is the cohort id of the page; the section stays hidden for a
- * person without the capability and when llm-service answers 404.
+ * Course AI → students' own keys: what each assistance level does today (the effective state the
+ * server returns), the practice policy (platform key, student key first, or student key only), the
+ * tutor and Ask/Agent model of each provider, and the key status of every student. Assessments
+ * always use the platform key. The course id is the cohort id of the page; the section stays
+ * hidden for a person without the capability and when llm-service answers 404.
  */
 @Component({
   selector: 'app-student-key-policy-section',
@@ -89,6 +105,10 @@ export class StudentKeyPolicySectionComponent {
   protected readonly visible = computed(() => this.allowed() && this.facade.status() !== 'hidden');
   protected readonly resetOpen = signal(false);
   protected readonly providerLabel = providerLabel;
+  protected readonly functions = STUDENT_KEY_FUNCTIONS;
+  protected readonly functionLabels = FUNCTION_LABELS;
+
+  protected readonly removalOpen = computed(() => this.facade.pendingRemoval() !== null);
 
   protected readonly modeOptions = computed<GenericRadioOption[]>(() => {
     this.i18n.lang();
@@ -99,6 +119,23 @@ export class StudentKeyPolicySectionComponent {
     }));
   });
 
+  /** What the server says each level does today; an unavailable level says why. */
+  protected readonly effectiveRows = computed<EffectiveRow[]>(() => {
+    this.i18n.lang();
+    return this.facade.effective().map(level => ({
+      key: `${level.assistance}-${level.function}`,
+      level: this.i18n.t(`courses.studentKeys.effective.levels.${level.assistance}`),
+      available: level.available,
+      reason: level.reason
+        ? this.i18n.t(`courses.studentKeys.effective.reasons.${level.reason}`)
+        : '',
+    }));
+  });
+
+  protected readonly anyUnavailable = computed(() =>
+    this.effectiveRows().some(row => !row.available),
+  );
+
   protected readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     return [
@@ -107,13 +144,14 @@ export class StudentKeyPolicySectionComponent {
     ];
   });
 
-  protected readonly tableRows = computed<GenericTableRow[]>(() =>
-    this.facade.rows().map(row => ({
+  protected readonly tableRows = computed<GenericTableRow[]>(() => {
+    this.i18n.lang();
+    return this.facade.rows().map(row => ({
       id: row.studentId,
-      name: row.name,
+      name: row.name ?? this.i18n.t('courses.studentKeys.status.unknownStudent'),
       status: row.status,
-    })),
-  );
+    }));
+  });
 
   constructor() {
     effect(() => {
@@ -122,10 +160,14 @@ export class StudentKeyPolicySectionComponent {
     });
   }
 
-  protected modelOptions(provider: string): GenericSelectOption[] {
+  protected modelOptions(provider: string, fn: StudentKeyFunction): GenericSelectOption[] {
     return this.facade
-      .modelsOf(provider)
+      .modelsOf(provider, fn)
       .map(model => ({ value: model.deploymentId, label: model.displayName }));
+  }
+
+  protected selectedModel(provider: string, fn: StudentKeyFunction): string {
+    return this.facade.selection()[provider]?.[fn] ?? '';
   }
 
   protected tone(status: unknown): 'success' | 'danger' | 'neutral' {
@@ -144,6 +186,15 @@ export class StudentKeyPolicySectionComponent {
   protected reload(): void {
     const id = this.courseId();
     if (id) this.facade.load(id);
+  }
+
+  protected confirmRemoval(): void {
+    const id = this.courseId();
+    if (id) this.facade.confirmRemoval(id);
+  }
+
+  protected onRemovalOpen(open: boolean): void {
+    if (!open) this.facade.cancelRemoval();
   }
 
   protected confirmReset(): void {

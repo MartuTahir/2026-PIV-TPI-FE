@@ -1,3 +1,8 @@
+import type {
+  AssistanceLevel,
+  EffectiveReason,
+} from '../../profile/data-access/assistant-key.models';
+
 /** How the IDE assistant picks the key in practice attempts. */
 export type StudentKeyPracticeMode = 'SYSTEM_ONLY' | 'STUDENT_THEN_SYSTEM' | 'STUDENT_ONLY';
 
@@ -7,16 +12,32 @@ export const STUDENT_KEY_PRACTICE_MODES: readonly StudentKeyPracticeMode[] = [
   'STUDENT_ONLY',
 ];
 
-/** A model the course already uses for the students' keys of a provider. */
+/** The two functions a course pins a model for: the Socratic tutor and Ask/Agent. */
+export type StudentKeyFunction = 'tutor' | 'code_agent';
+
+export const STUDENT_KEY_FUNCTIONS: readonly StudentKeyFunction[] = ['tutor', 'code_agent'];
+
+/** A model the course already uses for the students' keys of a provider and function. */
 export interface StudentKeyPolicyModel {
   readonly provider: string;
+  readonly function: StudentKeyFunction;
   readonly deploymentId: string;
   readonly modelId: string;
+  /** Only in `models`: `false` when the admin no longer enables the model for BYOK. */
+  readonly valid?: boolean;
 }
 
 /** A model the teacher can pick for a provider. */
 export interface StudentKeyAvailableModel extends StudentKeyPolicyModel {
   readonly displayName: string;
+}
+
+/** What the server says about one assistance level: does the function answer, and why not. */
+export interface StudentKeyEffectiveLevel {
+  readonly assistance: AssistanceLevel;
+  readonly function: StudentKeyFunction;
+  readonly available: boolean;
+  readonly reason: EffectiveReason | null;
 }
 
 /** `GET/PUT /llm/courses/{courseId}/student-key-policy`. */
@@ -31,12 +52,26 @@ export interface StudentKeyPolicy {
   readonly admittedProviders: readonly string[];
   readonly updatedAt: string | null;
   readonly updatedBy: string | null;
+  /** State of each level with the saved policy; the section shows it whatever the mode. */
+  readonly effective: readonly StudentKeyEffectiveLevel[];
 }
 
-/** Body of the PUT: the mode and the deployment picked for each provider. */
+/** Body of the PUT: the mode and the deployment picked for each provider and function. */
 export interface StudentKeyPolicyRequest {
   readonly practiceMode: StudentKeyPracticeMode;
-  readonly models: readonly { readonly provider: string; readonly deploymentId: string }[];
+  readonly models: readonly {
+    readonly provider: string;
+    readonly function: StudentKeyFunction;
+    readonly deploymentId: string;
+  }[];
+}
+
+/** `GET /llm/courses/{courseId}/student-key-policy/provider-impact?provider=...`. */
+export interface StudentKeyProviderImpact {
+  readonly courseId: string;
+  readonly provider: string;
+  readonly primaryCount: number;
+  readonly backupCount: number;
 }
 
 export type StudentKeyState = 'CONFIGURED' | 'FAILING' | 'MISSING';
@@ -48,7 +83,7 @@ export interface StudentKeyEntry {
   readonly providers: readonly string[];
 }
 
-/** `GET /llm/courses/{courseId}/student-keys?student_ids=...`. */
+/** `GET /llm/courses/{courseId}/student-keys`; the server lists the whole roster. */
 export interface StudentKeysReport {
   readonly courseId: string;
   readonly practiceMode: StudentKeyPracticeMode;
@@ -61,7 +96,8 @@ export interface StudentKeysReport {
 /** A row of the status table: the roster name joined with the key state. */
 export interface StudentKeyRow {
   readonly studentId: string;
-  readonly name: string;
+  /** `null` when the roster has no name for the student: the screen shows a translated text. */
+  readonly name: string | null;
   readonly status: StudentKeyState;
 }
 

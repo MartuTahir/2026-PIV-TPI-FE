@@ -19,6 +19,38 @@
         </generic-callout>
       }
       @default {
+        <section class="effective" aria-labelledby="student-keys-effective-title">
+          <h3 id="student-keys-effective-title" class="subtitle">
+            {{ 'courses.studentKeys.effective.title' | t }}
+          </h3>
+          @if (effectiveRows().length === 0) {
+            <p class="none">{{ 'courses.studentKeys.effective.empty' | t }}</p>
+          } @else {
+            <ul class="levels">
+              @for (row of effectiveRows(); track row.key) {
+                <li class="level">
+                  <span class="level-name">{{ row.level }}</span>
+                  @if (row.available) {
+                    <generic-badge tone="success" size="sm">
+                      {{ 'courses.studentKeys.effective.available' | t }}
+                    </generic-badge>
+                  } @else {
+                    <generic-badge tone="danger" size="sm">
+                      {{ 'courses.studentKeys.effective.unavailable' | t }}
+                    </generic-badge>
+                    <span class="level-reason">{{ row.reason }}</span>
+                  }
+                </li>
+              }
+            </ul>
+            @if (anyUnavailable()) {
+              <generic-callout tone="warning" density="compact">
+                <p>{{ 'courses.studentKeys.effective.notUsed' | t }}</p>
+              </generic-callout>
+            }
+          }
+        </section>
+
         <generic-card>
           <form class="form" (submit)="$event.preventDefault(); save()">
             @if (!facade.configured() && facade.mode() === 'SYSTEM_ONLY') {
@@ -46,24 +78,34 @@
             <fieldset class="models">
               <legend class="models-title">{{ 'courses.studentKeys.models.title' | t }}</legend>
               @for (provider of facade.providers(); track provider) {
-                @if (modelOptions(provider); as options) {
-                  @if (options.length > 0) {
+                <div class="provider">
+                  <h4 class="provider-name">{{ providerLabel(provider) }}</h4>
+                  @for (fn of functions; track fn) {
+                    @let options = modelOptions(provider, fn);
                     <generic-select
-                      [label]="
-                        'courses.studentKeys.models.provider'
-                          | t: { provider: providerLabel(provider) }
-                      "
+                      [label]="functionLabels[fn] | t"
+                      [placeholder]="'courses.studentKeys.models.placeholder' | t"
                       [options]="options"
-                      [value]="facade.selection()[provider] ?? ''"
+                      [value]="selectedModel(provider, fn)"
+                      [hint]="options.length === 0 ? ('courses.studentKeys.models.empty' | t) : ''"
+                      [error]="
+                        facade.isInvalid(provider, fn)
+                          ? ('courses.studentKeys.models.invalid' | t)
+                          : ''
+                      "
                       [disabled]="facade.mode() === 'SYSTEM_ONLY'"
-                      (valueChange)="facade.selectModel(provider, $event)"
+                      (valueChange)="facade.selectModel(provider, fn, $event)"
                     />
-                  } @else {
-                    <p class="none">{{ 'courses.studentKeys.models.none' | t }}</p>
                   }
-                }
+                </div>
               }
             </fieldset>
+
+            @if (facade.hasInvalidModel()) {
+              <generic-callout tone="warning" density="compact">
+                <p>{{ 'courses.studentKeys.models.invalidBlocked' | t }}</p>
+              </generic-callout>
+            }
 
             @if (facade.feedback(); as feedback) {
               <generic-callout [tone]="feedback.tone" density="compact" [live]="true">
@@ -152,5 +194,32 @@
       destructive
       (confirmed)="confirmReset()"
     />
+
+    <generic-confirm-modal
+      [open]="removalOpen()"
+      (openChange)="onRemovalOpen($event)"
+      [title]="'courses.studentKeys.removeConfirm.title' | t"
+      [message]="'courses.studentKeys.removeConfirm.text' | t"
+      [confirmLabel]="'courses.studentKeys.removeConfirm.confirm' | t"
+      [cancelLabel]="'courses.studentKeys.removeConfirm.cancel' | t"
+      destructive
+      (confirmed)="confirmRemoval()"
+    >
+      <ul class="impact">
+        @for (impact of facade.pendingRemoval() ?? []; track impact.provider) {
+          <li>
+            {{
+              'courses.studentKeys.removeConfirm.impact'
+                | t
+                  : {
+                      provider: providerLabel(impact.provider),
+                      primary: impact.primaryCount,
+                      backup: impact.backupCount,
+                    }
+            }}
+          </li>
+        }
+      </ul>
+    </generic-confirm-modal>
   </section>
 }

@@ -3,6 +3,8 @@
 }
 
 .policy,
+.effective,
+.provider,
 .form,
 .status,
 .models {
@@ -74,4 +76,34 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.provider-name {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.levels,
+.impact {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.level {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.level-name {
+  font-weight: 600;
+}
+
+.level-reason {
+  color: var(--tpi-text-secondary);
 }
