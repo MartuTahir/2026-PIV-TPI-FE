@@ -105,6 +105,19 @@ describe('ChallengeEntryConfirmComponent', () => {
     expect(cancelled).not.toHaveBeenCalled();
   });
 
+  it('declines the entry with Esc, and enters without the items only with «Ahora no»', () => {
+    const entered = vi.fn();
+    const cancelled = vi.fn();
+    fixture.componentInstance.enteredWithoutItems.subscribe(entered);
+    fixture.componentInstance.cancelled.subscribe(cancelled);
+    render([shield]);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+
+    expect(cancelled).toHaveBeenCalledOnce();
+    expect(entered).not.toHaveBeenCalled();
+  });
+
   it('says what the inventory is for when there are no items, and that it does not enter', () => {
     render([]);
 

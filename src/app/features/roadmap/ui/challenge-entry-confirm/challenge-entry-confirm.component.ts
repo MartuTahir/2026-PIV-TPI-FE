@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  input,
+  output,
+} from '@angular/core';
 
 import { GenericBadge, GenericConfirmModal, GenericIcon, GenericItemIcon } from '@2026-p4-fe/ui';
 
@@ -21,8 +30,8 @@ interface EntryItemGroup {
 /**
  * Asks the student to confirm entering a challenge, before the attempt is created, naming the
  * equipped items it would reserve: once in, they are spent by the result. «Ahora no» enters
- * without them, so nothing is reserved; leaving for the inventory declines the entry, to unequip
- * or equip items there, so the link to it is always shown.
+ * without them, so nothing is reserved; Esc and leaving for the inventory decline the entry, the
+ * second to unequip or equip items there, so the link to it is always shown.
  * When the inventory could not be read it says so, instead of telling the student they enter
  * without items while the Motor may still reserve some. Equipped items the challenge's rules leave
  * out are listed apart, marked as blocked by the challenge, so the student does not expect them.
@@ -48,7 +57,7 @@ interface EntryItemGroup {
       [confirmLabel]="(hasItems() ? 'attemptEntry.confirm' : 'attemptEntry.noItems.confirm') | t"
       [cancelLabel]="'attemptEntry.cancel' | t"
       (confirmed)="confirmed.emit()"
-      (cancelled)="enteredWithoutItems.emit()"
+      (cancelled)="onModalCancelled()"
     >
       @if (hasItems()) {
         <div class="group">
@@ -194,10 +203,33 @@ export class ChallengeEntryConfirmComponent {
 
   /** The student enters with the items. */
   readonly confirmed = output<void>();
-  /** The student enters without the items: the button «Ahora no» or Esc. Nothing is reserved. */
+  /** The student enters without the items: the button «Ahora no». Nothing is reserved. */
   readonly enteredWithoutItems = output<void>();
-  /** The student does not enter: leaving for the inventory to change the items first. */
+  /** The student does not enter: Esc, or leaving for the inventory to change the items first. */
   readonly cancelled = output<void>();
+
+  private readonly document = inject(DOCUMENT);
+  /** Whether the last input was Escape: the modal's cancel then comes from the key, not the button. */
+  private lastInputWasEscape = false;
+
+  constructor() {
+    // Capture phase on the document, so it runs before the modal's own Escape listener.
+    const remember = (event: Event): void => {
+      this.lastInputWasEscape = event instanceof KeyboardEvent && event.key === 'Escape';
+    };
+    this.document.addEventListener('keydown', remember, true);
+    this.document.addEventListener('click', remember, true);
+    inject(DestroyRef).onDestroy(() => {
+      this.document.removeEventListener('keydown', remember, true);
+      this.document.removeEventListener('click', remember, true);
+    });
+  }
+
+  /** The modal cancels for both «Ahora no» and Esc: the last input tells them apart. */
+  protected onModalCancelled(): void {
+    if (this.lastInputWasEscape) this.cancelled.emit();
+    else this.enteredWithoutItems.emit();
+  }
 
   protected readonly hasItems = computed(() => (this.items()?.length ?? 0) > 0);
   protected readonly unknown = computed(() => this.items() === null);
