@@ -79,7 +79,8 @@ app-back-link.waiting {
   }
 }
 
-/* The title takes the focus by script only (to start reading at it): it is not a control, so no ring. */
+/* The app focuses the title by script on navigation: keep a visible indicator (a11y skill 1.2). */
 generic-title:focus-visible {
-  outline: none;
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 4px;
 }
