@@ -42,7 +42,10 @@ export interface AssistantKeyConnectionTest {
   readonly latencyMs: number | null;
 }
 
-/** Reasons the backend sends in a ProblemDetail `reason` for this feature. */
+/**
+ * Reasons this screen words itself (`profile.assistantKey.feedback.errors.*`). The other
+ * `STUDENT_KEY_REASONS` of core use the shared `errors.byReason.*` message.
+ */
 export const ASSISTANT_KEY_ERROR_REASONS = [
   'STUDENT_KEY_CONSENT_REQUIRED',
   'STUDENT_KEY_INVALID',

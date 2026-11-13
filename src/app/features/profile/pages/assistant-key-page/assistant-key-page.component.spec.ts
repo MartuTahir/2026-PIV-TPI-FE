@@ -4,6 +4,7 @@ import { Observable, of, throwError } from 'rxjs';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { resetSessionState } from '../../../../core/auth/session-reset';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { AssistantKeyFacade } from '../../data-access/assistant-key.facade';
@@ -511,6 +512,20 @@ describe('AssistantKeyPageComponent', () => {
       expect(keyInput().value).toBe('');
     });
 
+    it.each([
+      ['STUDENT_KEY_REQUIRED', 'Necesitás cargar una key para continuar.'],
+      ['STUDENT_KEY_CHANGED', 'La key cambió durante el turno. Iniciá otro turno.'],
+      ['STUDENT_KEY_SUSPENDED', 'La key está suspendida. Revisala o cargá otra.'],
+    ])('tells the shared reason %s by its specific message', (reason, message) => {
+      service.test.mockReturnValue(failure(409, { code: 'LLM_STUDENT_KEY', reason }));
+      render(of(overview([storedKey()])));
+
+      button('Probar').click();
+      fixture.detectChanges();
+
+      expect(host.textContent).toContain(message);
+    });
+
     it('tells a missing consent (422) by its reason', () => {
       service.save.mockReturnValue(failure(422, { reason: 'STUDENT_KEY_CONSENT_REQUIRED' }));
       render(of(overview()));
@@ -638,5 +653,30 @@ describe('AssistantKeyPageComponent', () => {
 
     expect(host.querySelector('section.page')).toBeNull();
     expect(host.querySelector('input')).toBeNull();
+  });
+
+  describe('session reset', () => {
+    it('goes back to the initial state and loads again for the next person', () => {
+      service.load.mockReturnValue(of(overview([storedKey()])));
+      service.courses.mockReturnValue(of(view(['openai'])));
+      const facade = TestBed.inject(AssistantKeyFacade);
+      facade.ensureLoaded();
+      facade.loadCourses();
+      expect(facade.status()).toBe('ready');
+      expect(facade.keys().length).toBe(1);
+      expect(facade.courses().length).toBe(1);
+
+      resetSessionState();
+
+      expect(facade.status()).toBe('loading');
+      expect(facade.overview()).toBeNull();
+      expect(facade.courses()).toEqual([]);
+      expect(facade.coursesStatus()).toBe('loading');
+
+      service.load.mockReturnValue(of(overview([])));
+      facade.ensureLoaded();
+      expect(service.load).toHaveBeenCalledTimes(2);
+      expect(facade.keys()).toEqual([]);
+    });
   });
 });

@@ -3,7 +3,14 @@ import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, switchMap } from 'rxjs';
 
-import { errorBody, errorCode, errorReason, errorStatus } from '../../../core/http';
+import { onSessionReset } from '../../../core/auth/session-reset';
+import {
+  errorBody,
+  errorCode,
+  errorReason,
+  errorStatus,
+  isStudentKeyReason,
+} from '../../../core/http';
 import { CoursesService } from '../../courses/data-access/courses.service';
 import { AssistantKeyService } from './assistant-key.service';
 import {
@@ -46,6 +53,10 @@ export class AssistantKeyFacade {
   private readonly service = inject(AssistantKeyService);
   private readonly courseService = inject(CoursesService);
   private readonly destroyRef = inject(DestroyRef);
+
+  constructor() {
+    onSessionReset(() => this.reset());
+  }
 
   readonly status = signal<AssistantKeyLoadStatus>('loading');
   readonly overview = signal<AssistantKeyOverview | null>(null);
@@ -95,6 +106,19 @@ export class AssistantKeyFacade {
   }
 
   private hasLoaded = false;
+
+  /** Back to the initial state, so the next person on this tab never sees the previous one's keys. */
+  private reset(): void {
+    this.hasLoaded = false;
+    this.courseIds = [];
+    this.status.set('loading');
+    this.overview.set(null);
+    this.busy.set(null);
+    this.feedback.set(null);
+    this.coursesStatus.set('loading');
+    this.courseView.set(null);
+    this.courseNames.set({});
+  }
 
   ensureLoaded(): void {
     if (!this.hasLoaded) this.load();
@@ -325,9 +349,14 @@ export function errorFeedbackOf(
   if (
     reason !== null &&
     (code === null || code === 'LLM_STUDENT_KEY' || status === 422) &&
-    (ASSISTANT_KEY_ERROR_REASONS as readonly string[]).includes(reason)
+    isStudentKeyReason(reason)
   ) {
-    return { key: `${ERRORS}.${reason}` };
+    // The screen has its own copy for some reasons; the rest use the shared per-reason message.
+    return {
+      key: (ASSISTANT_KEY_ERROR_REASONS as readonly string[]).includes(reason)
+        ? `${ERRORS}.${reason}`
+        : `errors.byReason.${reason}`,
+    };
   }
   if (status === 429 || code === 'LLM_STUDENT_KEY_RATE_LIMITED') {
     const action = operation === 'test' ? 'test' : 'save';
