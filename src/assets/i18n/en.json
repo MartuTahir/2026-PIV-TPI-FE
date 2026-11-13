@@ -8493,6 +8493,10 @@
         "base": "Base: {{ amount }}",
         "noBase": "No base",
         "increment": "+{{ amount }} per bid",
+        "rebid": {
+          "allowed": "Bidding again after withdrawing is allowed",
+          "final": "Withdrawing a bid is final"
+        },
         "opensAt": "Opens on {{ date }}",
         "closedAt": "Closed on {{ date }}",
         "cancelled": "Cancelled",
@@ -8557,6 +8561,9 @@
           "base": "Base",
           "increment": "Minimum raise",
           "finalPhase": "Final blind phase",
+          "withdrawal": "Bid withdrawal",
+          "rebidAllowed": "Bidding again allowed",
+          "rebidFinal": "Final",
           "minutes": "{{ n }} min",
           "opens": "Opens",
           "duration": "Duration",

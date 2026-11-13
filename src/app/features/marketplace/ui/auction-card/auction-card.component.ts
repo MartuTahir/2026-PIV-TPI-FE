@@ -139,6 +139,11 @@ import { AuctionCountdownComponent } from '../auction-countdown/auction-countdow
                 {{ auction().incrementText }}
               </dd>
             }
+            @if (auction().rebidText) {
+              <dd class="rules-rebid">
+                {{ auction().rebidText }}
+              </dd>
+            }
           </div>
         </dl>
 

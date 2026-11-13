@@ -8493,6 +8493,10 @@
         "base": "Base: {{ amount }}",
         "noBase": "Sem base",
         "increment": "+{{ amount }} por lance",
+        "rebid": {
+          "allowed": "É possível ofertar novamente após retirar",
+          "final": "Retirar a oferta é definitivo"
+        },
         "opensAt": "Abre em {{ date }}",
         "closedAt": "Fechou em {{ date }}",
         "cancelled": "Cancelado",
@@ -8557,6 +8561,9 @@
           "base": "Base",
           "increment": "Aumento mínimo",
           "finalPhase": "Fase final às cegas",
+          "withdrawal": "Retirada da oferta",
+          "rebidAllowed": "Permite ofertar novamente",
+          "rebidFinal": "Definitiva",
           "minutes": "{{ n }} min",
           "opens": "Abertura",
           "duration": "Duração",

@@ -8493,6 +8493,10 @@
         "base": "Base: {{ amount }}",
         "noBase": "Sin base",
         "increment": "+{{ amount }} por puja",
+        "rebid": {
+          "allowed": "Se puede volver a ofertar tras retirar",
+          "final": "Retirar la oferta es definitivo"
+        },
         "opensAt": "Abre el {{ date }}",
         "closedAt": "Cerró el {{ date }}",
         "cancelled": "Cancelada",
@@ -8557,6 +8561,9 @@
           "base": "Base",
           "increment": "Incremento mínimo",
           "finalPhase": "Fase final ciega",
+          "withdrawal": "Retiro de la oferta",
+          "rebidAllowed": "Permite volver a ofertar",
+          "rebidFinal": "Definitivo",
           "minutes": "{{ n }} min",
           "opens": "Apertura",
           "duration": "Duración",
