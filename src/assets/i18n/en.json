@@ -6233,8 +6233,8 @@
     "until": "Own closing time",
     "untilDate": "Closing date",
     "untilHint": "Optional. After this moment the student can no longer start the challenge.",
-    "retries": "Extra attempts",
-    "retriesHint": "Additional attempts for this student. Empty: the challenge's own.",
+    "retries": "Total attempts",
+    "retriesHint": "Replaces the challenge's attempts for this student; they are not added. With 0 the student cannot attempt it. Empty: the challenge's own.",
     "note": "Reason",
     "notePlaceholder": "Why you reopen it (it is recorded)",
     "save": "Save reopening",
@@ -6242,9 +6242,9 @@
     "remove": "Remove reopening",
     "cancel": "Cancel",
     "validation": {
-      "empty": "Set a closing date, extra attempts or both.",
+      "empty": "Set a closing date, the number of attempts or both.",
       "pastDate": "The closing time must be a future date and time.",
-      "negativeRetries": "Extra attempts must be a whole number, 0 or more.",
+      "negativeRetries": "Attempts must be a whole number, 0 or more.",
       "note": "The reason cannot be longer than 500 characters."
     },
     "failure": {
@@ -6267,8 +6267,8 @@
     "listLoadFailed": "We could not load the reopenings.",
     "listUntil": "Closes on {{ date }}",
     "noUntil": "No own closing time",
-    "listRetries": "{{ count }} extra attempts",
-    "noRetries": "No extra attempts",
+    "listRetries": "{{ count }} attempts in total",
+    "noRetries": "Challenge's own attempts",
     "listNote": "Reason: {{ note }}",
     "listUpdated": "Changed on {{ date }}",
     "edit": "Edit",
@@ -6283,12 +6283,14 @@
       "bar": "Reopen in bulk",
       "group": "Choose a cohort group",
       "groupPlaceholder": "No group",
-      "pick": "Pick",
       "selected": "{{ count }} students selected",
       "reopen": "Reopen for the selected",
       "failure": "{{ name }}: {{ reason }}",
       "partial": "{{ created }} exceptions created; {{ failed }} could not be created",
-      "done": "{{ created }} exceptions created"
+      "done": "{{ created }} exceptions created",
+      "pickFor": "Pick {{ name }}",
+      "overwrite": "{{ count }} of the chosen students already have a reopening. If you go on, their date, attempts and reason are replaced.",
+      "overwriteConfirm": "Replace and save"
     }
   },
   "myQuiz": {

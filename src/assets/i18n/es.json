@@ -6233,8 +6233,8 @@
     "until": "Cierre propio",
     "untilDate": "Fecha de cierre",
     "untilHint": "Opcional. Pasado este momento, el alumno ya no puede empezar el desafío.",
-    "retries": "Intentos extra",
-    "retriesHint": "Intentos adicionales para este alumno. Vacío: los del desafío.",
+    "retries": "Intentos totales",
+    "retriesHint": "Reemplaza los intentos del desafío para este alumno, no se suman. Con 0 no puede intentar. Vacío: los del desafío.",
     "note": "Motivo",
     "notePlaceholder": "Por qué lo reabrís (queda registrado)",
     "save": "Guardar reapertura",
@@ -6242,9 +6242,9 @@
     "remove": "Quitar reapertura",
     "cancel": "Cancelar",
     "validation": {
-      "empty": "Indicá una fecha de cierre, intentos extra o las dos cosas.",
+      "empty": "Indicá una fecha de cierre, la cantidad de intentos o las dos cosas.",
       "pastDate": "El cierre tiene que ser una fecha y hora futuras.",
-      "negativeRetries": "Los intentos extra tienen que ser un número entero de 0 o más.",
+      "negativeRetries": "Los intentos tienen que ser un número entero de 0 o más.",
       "note": "El motivo no puede tener más de 500 caracteres."
     },
     "failure": {
@@ -6267,8 +6267,8 @@
     "listLoadFailed": "No pudimos cargar las reaperturas.",
     "listUntil": "Cierra el {{ date }}",
     "noUntil": "Sin cierre propio",
-    "listRetries": "{{ count }} intentos extra",
-    "noRetries": "Sin intentos extra",
+    "listRetries": "{{ count }} intentos en total",
+    "noRetries": "Intentos del desafío",
     "listNote": "Motivo: {{ note }}",
     "listUpdated": "Modificada el {{ date }}",
     "edit": "Editar",
@@ -6283,12 +6283,14 @@
       "bar": "Reabrir en lote",
       "group": "Elegir grupo de la cohorte",
       "groupPlaceholder": "Sin grupo",
-      "pick": "Elegir",
       "selected": "{{ count }} alumnos seleccionados",
       "reopen": "Reabrir para los seleccionados",
       "failure": "{{ name }}: {{ reason }}",
       "partial": "{{ created }} excepciones creadas; {{ failed }} no se pudieron crear",
-      "done": "{{ created }} excepciones creadas"
+      "done": "{{ created }} excepciones creadas",
+      "pickFor": "Elegir a {{ name }}",
+      "overwrite": "{{ count }} de los alumnos elegidos ya tienen una reapertura. Si seguís, se reemplazan su fecha, sus intentos y su motivo.",
+      "overwriteConfirm": "Reemplazar y guardar"
     }
   },
   "myQuiz": {
