@@ -52,13 +52,18 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StudentExceptionDrawerComponent {
-  /** Name of the student the exception is for. */
-  readonly studentName = input.required<string>();
+  /** Name of the student the exception is for; empty when the drawer reopens a batch of students. */
+  readonly studentName = input<string>('');
+  /** Names of the students a batch reopening is for; empty for one student. */
+  readonly batchNames = input<readonly string[]>([]);
   /** The exception the student already has on this node, or null to create one. */
   readonly current = input<StudentException | null>(null);
   readonly saving = input(false);
   /** Why the last save was refused, or null. */
   readonly failure = input<StudentExceptionFailure | null>(null);
+
+  /** A batch writes the same values to every listed student; no current exception is edited then. */
+  readonly isBatch = computed(() => this.batchNames().length > 0);
 
   /** Values the professor sees; they start from the current exception when there is one. */
   readonly until = linkedSignal(() => localDateTimeOf(this.current()?.availableUntil ?? null));

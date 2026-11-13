@@ -1,11 +1,19 @@
 <generic-drawer
   [open]="true"
-  [title]="'studentException.title' | t: { name: studentName() }"
-  [subtitle]="'studentException.subtitle' | t"
+  [title]="
+    (isBatch() ? 'studentException.batchTitle' : 'studentException.title')
+      | t: { name: studentName(), count: batchNames().length }
+  "
+  [subtitle]="(isBatch() ? 'studentException.batchSubtitle' : 'studentException.subtitle') | t"
   [closeLabel]="'studentException.cancel' | t"
   (closed)="closed.emit()"
 >
   <form class="exception-body" (submit)="$event.preventDefault(); save()">
+    @if (isBatch()) {
+      <p class="exception-batch">
+        {{ 'studentException.batchNames' | t: { names: batchNames().join(', ') } }}
+      </p>
+    }
     @if (shownProblem() === 'empty') {
       <generic-callout tone="warning" [title]="'studentException.validation.empty' | t" />
     }

@@ -196,6 +196,48 @@
           </section>
         }
         @if (rows().length) {
+          @if (canReopenBatch() && (groupOptions().length || batchCount())) {
+            <div
+              class="batch-bar"
+              role="group"
+              [attr.aria-label]="'studentException.batch.bar' | t"
+            >
+              @if (groupOptions().length) {
+                <generic-select
+                  class="batch-group"
+                  [label]="'studentException.batch.group' | t"
+                  [placeholder]="'studentException.batch.groupPlaceholder' | t"
+                  [options]="groupOptions()"
+                  [value]="groupPick()"
+                  (valueChange)="pickGroup($event)"
+                />
+              }
+              @if (batchCount()) {
+                <div class="batch-action">
+                  <span class="batch-count" aria-live="polite">
+                    {{ 'studentException.batch.selected' | t: { count: batchCount() } }}
+                  </span>
+                  <generic-button variant="primary" size="sm" (click)="openBatch()">
+                    {{ 'studentException.batch.reopen' | t }}
+                  </generic-button>
+                </div>
+              }
+            </div>
+          }
+          @if (batchSummary(); as summary) {
+            <generic-callout
+              [tone]="summary.failed.length ? 'warning' : 'success'"
+              [title]="batchSummaryTitle(summary)"
+            >
+              @if (summary.failed.length) {
+                <ul class="batch-failures">
+                  @for (item of summary.failed; track item.studentId) {
+                    <li>{{ batchFailureText(item) }}</li>
+                  }
+                </ul>
+              }
+            </generic-callout>
+          }
           <div
             class="table-scroll"
             role="region"
@@ -215,6 +257,14 @@
               <ng-template genericTableCell="student" let-value>
                 <!-- ui-review: @let declara una variable del template; no es texto visible -->
                 @let row = rowFor(value);
+                @if (canReopenBatch()) {
+                  <generic-checkbox
+                    class="batch-check"
+                    [label]="'studentException.batch.pick' | t"
+                    [checked]="isBatchPicked(row.studentId)"
+                    (checkedChange)="toggleBatchStudent(row.studentId, $event)"
+                  />
+                }
                 <!-- ui-review: se conserva [attr.title] como alternativa accesible al tooltip del identificador -->
                 <generic-tooltip [text]="row.studentId">
                   <app-user-mini-profile [userId]="row.studentId" [name]="studentLabel(row)">
@@ -388,6 +438,14 @@
       (saved)="saveReopen($event)"
       (removed)="askRemoval()"
       (closed)="closeReopen()"
+    />
+  }
+  @if (canReopenBatch() && batchTargets()) {
+    <app-student-exception-drawer
+      [batchNames]="batchTargetNames()"
+      [saving]="batchSaving()"
+      (saved)="saveBatch($event)"
+      (closed)="closeBatch()"
     />
   }
   @if (canEditReopenings() && removalTarget(); as target) {

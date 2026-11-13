@@ -119,4 +119,17 @@ describe('StudentExceptionDrawerComponent', () => {
     const buttons = Array.from(host.querySelectorAll<HTMLButtonElement>('button'));
     expect(buttons.some(button => button.textContent?.includes('Quitar reapertura'))).toBe(false);
   });
+
+  it('reabre para varios alumnos: nombra a todos, cuenta en el título y no ofrece quitar', () => {
+    fixture = TestBed.createComponent(StudentExceptionDrawerComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('batchNames', ['Ana Perez', 'Luis Gomez']);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(component.isBatch()).toBe(true);
+    expect(host.textContent).toContain('Reabrir para 2 alumnos');
+    expect(host.querySelector('.exception-batch')?.textContent).toContain('Ana Perez, Luis Gomez');
+    const buttons = Array.from(host.querySelectorAll<HTMLButtonElement>('button'));
+    expect(buttons.some(button => button.textContent?.includes('Quitar reapertura'))).toBe(false);
+  });
 });

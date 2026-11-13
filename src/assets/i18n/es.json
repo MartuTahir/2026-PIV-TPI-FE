@@ -6273,7 +6273,21 @@
     "nodeLoadFailed": "No pudimos ubicar el desafío en el mapa de la cohorte.",
     "nodeMissing": "Este desafío no está en el mapa de la cohorte: no se puede reabrir por alumno.",
     "multipleNodes": "Este desafío está en más de un nodo del mapa. Reabrirlo por alumno todavía no está disponible.",
-    "unknownStudent": "Alumno (ya no está en la cohorte)"
+    "unknownStudent": "Alumno (ya no está en la cohorte)",
+    "batchTitle": "Reabrir para {{ count }} alumnos",
+    "batchSubtitle": "Cada alumno marcado recibe la misma fecha, intentos y motivo. Al resto del curso no le cambia nada.",
+    "batchNames": "Alumnos: {{ names }}",
+    "batch": {
+      "bar": "Reabrir en lote",
+      "group": "Elegir grupo de la cohorte",
+      "groupPlaceholder": "Sin grupo",
+      "pick": "Elegir",
+      "selected": "{{ count }} alumnos seleccionados",
+      "reopen": "Reabrir para los seleccionados",
+      "failure": "{{ name }}: {{ reason }}",
+      "partial": "{{ created }} excepciones creadas; {{ failed }} no se pudieron crear",
+      "done": "{{ created }} excepciones creadas"
+    }
   },
   "myQuiz": {
     "readOnly": {

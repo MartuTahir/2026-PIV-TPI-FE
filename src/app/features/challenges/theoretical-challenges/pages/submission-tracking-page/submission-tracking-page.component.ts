@@ -10,17 +10,21 @@ import {
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
+import { catchError, from, map, mergeMap, of, toArray } from 'rxjs';
 
 import {
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericCheckbox,
   GenericConfirmModal,
   GenericDrawer,
   GenericEmptyState,
   GenericIcon,
   GenericModal,
+  GenericSelect,
+  GenericSelectOption,
   GenericSkeleton,
   GenericSpinner,
   GenericStat,
@@ -42,6 +46,11 @@ import {
 import { ChallengeAudiencePickerComponent } from '../../ui/challenge-audience-picker/challenge-audience-picker.component';
 import { StudentExceptionDrawerComponent } from '../../ui/student-exception-drawer/student-exception-drawer.component';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
+import { participantBelongsToGroup } from '../../../../courses/data-access/cohort-groups.models';
+import {
+  CohortGroupsService,
+  PARTICIPANTS_PAGE_SIZE,
+} from '../../../../courses/data-access/cohort-groups.service';
 import {
   StudentException,
   StudentExceptionFailure,
@@ -92,6 +101,22 @@ function reopenFailureOf(status: number | null): StudentExceptionFailure {
   }
 }
 
+/** Reopenings written at the same time: a few at a time, so the backend is not flooded. */
+const REOPEN_BATCH_CONCURRENCY = 5;
+
+/** A student of a batch reopening the backend refused, with the reason the drawer would show. */
+interface BatchReopenFailure {
+  studentId: string;
+  name: string;
+  reason: StudentExceptionFailure;
+}
+
+/** Outcome of a batch reopening: how many students got their exception and who did not. */
+interface BatchReopenSummary {
+  created: number;
+  failed: BatchReopenFailure[];
+}
+
 /** Own view: keeps the reads and actions of the shared tracking and adds the theoretical metrics. */
 @Component({
   selector: 'app-theoretical-submission-tracking-page',
@@ -110,6 +135,8 @@ function reopenFailureOf(status: number | null): StudentExceptionFailure {
     GenericEmptyState,
     GenericIcon,
     GenericModal,
+    GenericCheckbox,
+    GenericSelect,
     RouterLink,
     GenericSkeleton,
     GenericSpinner,
@@ -139,6 +166,7 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
   private readonly audienceDestroy = inject(DestroyRef);
   private readonly exceptionsService = inject(StudentExceptionsService);
   private readonly toastService = inject(ToastService);
+  private readonly cohortGroups = inject(CohortGroupsService);
 
   /**
    * The roster only names the students it matches by legajo, and attempts are tied to the account,
@@ -525,6 +553,35 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
   readonly removalTarget = signal<{ studentId: string; name: string } | null>(null);
   readonly removalFailed = signal(false);
 
+  /** The cohort of the reopenings, read only for who may edit the map; the batch picks from it. */
+  private readonly reopenCohortId = (): string | undefined =>
+    this.canEditReopenings() ? (this.audienceCohortId() ?? undefined) : undefined;
+  readonly groups = this.cohortGroups.listGroups(() => this.reopenCohortId(), { quiet: true });
+  /** The whole roster of students in one page, as the audience picker reads it. */
+  readonly roster = this.cohortGroups.listStudents(
+    () => this.reopenCohortId(),
+    () => 0,
+    () => '',
+    { quiet: true, size: () => PARTICIPANTS_PAGE_SIZE },
+  );
+  readonly groupOptions = computed<GenericSelectOption[]>(() =>
+    (this.groups.value() ?? []).map(group => ({ value: group.id, label: group.name })),
+  );
+  /** The students picked for a batch reopening, by student id. */
+  readonly batchPicked = signal<ReadonlySet<string>>(new Set());
+  readonly batchCount = computed(() => this.batchPicked().size);
+  /** The batch is offered where a single reopening is: who may edit the map, one node. */
+  readonly canReopenBatch = computed(() => this.canEditReopenings() && !!this.reopenNodeId());
+  /** The students the batch drawer reopens, or null while it is closed. */
+  readonly batchTargets = signal<{ studentId: string; name: string }[] | null>(null);
+  readonly batchTargetNames = computed(() =>
+    (this.batchTargets() ?? []).map(target => target.name),
+  );
+  readonly batchSaving = signal(false);
+  readonly batchSummary = signal<BatchReopenSummary | null>(null);
+  /** The group of the selector; it is cleared after each pick so the same group can be chosen again. */
+  readonly groupPick = signal('');
+
   /** The name of a student of the table, or the neutral text when they left the course. */
   private reopeningStudentName(studentId: string): string {
     const row = this.rows().find(candidate => candidate.studentId === studentId);
@@ -609,6 +666,115 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
         },
         error: () => this.removalFailed.set(true),
       });
+  }
+
+  /** Whether the checkbox of a student of the table is ticked for the batch. */
+  isBatchPicked(studentId: string): boolean {
+    return this.batchPicked().has(studentId);
+  }
+
+  /** Ticks or unticks one student of the table for the batch. */
+  toggleBatchStudent(studentId: string, picked: boolean): void {
+    const next = new Set(this.batchPicked());
+    if (picked) next.add(studentId);
+    else next.delete(studentId);
+    this.batchPicked.set(next);
+  }
+
+  /**
+   * Ticks the students of the table who belong to the group chosen. It adds to the pick, so a group
+   * can be added to students already picked.
+   * @param groupId the group of the selector, or an empty value
+   */
+  pickGroup(groupId: string): void {
+    this.groupPick.set('');
+    if (!groupId) return;
+    const members = new Set(
+      (this.roster.value()?.content ?? [])
+        .filter(participant => participantBelongsToGroup(participant, groupId))
+        .map(participant => participant.userId)
+        .filter((id): id is string => !!id),
+    );
+    const next = new Set(this.batchPicked());
+    for (const row of this.rows()) {
+      if (members.has(row.studentId)) next.add(row.studentId);
+    }
+    this.batchPicked.set(next);
+  }
+
+  /** Opens the drawer for the students ticked that are in the table. */
+  openBatch(): void {
+    const picked = this.rows().filter(row => this.batchPicked().has(row.studentId));
+    if (!picked.length) return;
+    this.batchSummary.set(null);
+    this.reopenFailure.set(null);
+    this.batchTargets.set(
+      picked.map(row => ({ studentId: row.studentId, name: this.studentLabel(row) })),
+    );
+  }
+
+  closeBatch(): void {
+    this.batchTargets.set(null);
+  }
+
+  /**
+   * Writes the same values to every student of the batch, a few at a time. One refusal does not stop
+   * the rest: each failure is kept with its name and reason, and the summary reports them at the end.
+   * @param request the values the professor confirmed
+   */
+  saveBatch(request: StudentExceptionRequest): void {
+    const targets = this.batchTargets();
+    const nodeId = this.reopenNodeId();
+    if (!targets || !nodeId || this.batchSaving()) return;
+    this.batchSaving.set(true);
+    from(targets)
+      .pipe(
+        mergeMap(
+          target =>
+            this.exceptionsService.putStudentException(nodeId, target.studentId, request).pipe(
+              map((): BatchReopenFailure | null => null),
+              catchError((error: unknown) =>
+                of<BatchReopenFailure | null>({
+                  studentId: target.studentId,
+                  name: target.name,
+                  reason: reopenFailureOf(httpStatusOf(error)),
+                }),
+              ),
+            ),
+          REOPEN_BATCH_CONCURRENCY,
+        ),
+        toArray(),
+        takeUntilDestroyed(this.audienceDestroy),
+      )
+      .subscribe(outcomes => this.finishBatch(targets.length, outcomes));
+  }
+
+  /** Shows the summary of a batch and keeps ticked only the students who were not reopened. */
+  private finishBatch(total: number, outcomes: (BatchReopenFailure | null)[]): void {
+    const failed = outcomes.filter((item): item is BatchReopenFailure => item !== null);
+    this.batchSaving.set(false);
+    this.batchTargets.set(null);
+    this.batchPicked.set(new Set(failed.map(item => item.studentId)));
+    this.batchSummary.set({ created: total - failed.length, failed });
+    this.reopenings.reload();
+  }
+
+  /** One line of the batch summary: the student who was not reopened and why. */
+  batchFailureText(item: BatchReopenFailure): string {
+    return this.i18n.t('studentException.batch.failure', {
+      name: item.name,
+      reason: this.i18n.t('studentException.failure.' + item.reason),
+    });
+  }
+
+  /** Title of the batch summary: all created, or how many were and how many were not. */
+  batchSummaryTitle(summary: BatchReopenSummary): string {
+    return summary.failed.length
+      ? this.i18n.t('studentException.batch.partial', {
+          created: summary.created,
+          failed: summary.failed.length,
+        })
+      : this.i18n.t('studentException.batch.done', { created: summary.created });
   }
 
   openIntegrity(): void {

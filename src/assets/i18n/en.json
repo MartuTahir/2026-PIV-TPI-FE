@@ -6273,7 +6273,21 @@
     "nodeLoadFailed": "We could not find the challenge on the course map.",
     "nodeMissing": "This challenge is not on the course map: it cannot be reopened per student.",
     "multipleNodes": "This challenge is on more than one node of the map. Reopening it per student is not available yet.",
-    "unknownStudent": "Student (no longer in the cohort)"
+    "unknownStudent": "Student (no longer in the cohort)",
+    "batchTitle": "Reopen for {{ count }} students",
+    "batchSubtitle": "Each marked student gets the same date, attempts and reason. Nothing changes for the rest of the course.",
+    "batchNames": "Students: {{ names }}",
+    "batch": {
+      "bar": "Reopen in bulk",
+      "group": "Choose a cohort group",
+      "groupPlaceholder": "No group",
+      "pick": "Pick",
+      "selected": "{{ count }} students selected",
+      "reopen": "Reopen for the selected",
+      "failure": "{{ name }}: {{ reason }}",
+      "partial": "{{ created }} exceptions created; {{ failed }} could not be created",
+      "done": "{{ created }} exceptions created"
+    }
   },
   "myQuiz": {
     "readOnly": {
