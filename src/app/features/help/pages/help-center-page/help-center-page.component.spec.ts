@@ -207,4 +207,23 @@ describe('HelpCenterPageComponent', () => {
     expect(host().textContent).toContain('Prepará el código inicial y los archivos');
     expect(host().textContent).not.toContain('Abrí el editor del cuestionario');
   });
+
+  it('keeps a chapter closed during a search until the search changes', () => {
+    // GIVEN: an account with challenge guides, searching for one of them
+    grants.set(new Set(['authorChallenges']));
+    render();
+    const page = fixture.componentInstance;
+    page.query.set('desafío');
+    const key = page.chapters()[0].key;
+
+    // WHEN: the person closes the chapter while searching
+    page.toggleChapter({ key, open: false });
+
+    // THEN: it stays closed for that search and opens again for a new one
+    expect(page.openChapterKeys().has(key)).toBe(false);
+    page.query.set('crear');
+    expect(page.openChapterKeys().has(key)).toBe(true);
+    page.query.set('');
+    expect(page.openChapterKeys().has(key)).toBe(true);
+  });
 });

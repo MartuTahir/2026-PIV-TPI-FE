@@ -234,6 +234,11 @@ export class HelpCenterPageComponent {
   readonly layout = signal<ViewMode>('list');
   /** Chapters the person closed. Searching never writes here, so clearing the search restores it. */
   private readonly closedChapters = signal<ReadonlySet<string>>(new Set());
+  /** Chapters closed during one search; a new search opens every match again. */
+  private readonly closedWhileSearching = signal<{
+    readonly query: string;
+    readonly keys: ReadonlySet<string>;
+  }>({ query: '', keys: new Set() });
   /** The chapters as the list draws them: title, and each guide with its purpose. */
   private readonly localChapters = computed<readonly HelpChapterView[]>(() =>
     this.resultGroups().map(group => ({
@@ -315,14 +320,19 @@ export class HelpCenterPageComponent {
     this.manualMode ? this.manualState() === 'ready' : this.guides().length > 0,
   );
 
-  /** A search shows every chapter that has a match, even one the person had closed. */
+  /** A search opens every chapter that has a match; closing one lasts until the search changes. */
   readonly openChapterKeys = computed<ReadonlySet<string>>(() => {
-    const searching = this.query().trim() !== '';
-    const closed = this.closedChapters();
+    const query = this.query().trim();
+    const searched = this.closedWhileSearching();
+    const closed = query
+      ? searched.query === query
+        ? searched.keys
+        : new Set<string>()
+      : this.closedChapters();
     return new Set(
       this.chapters()
         .map(chapter => chapter.key)
-        .filter(key => searching || !closed.has(key)),
+        .filter(key => !closed.has(key)),
     );
   });
 
@@ -348,14 +358,22 @@ export class HelpCenterPageComponent {
   }
 
   toggleChapter(change: HelpChapterToggle): void {
-    // While searching every chapter with matches stays open, so a toggle is not the person's choice.
-    if (this.query().trim()) return;
-    this.closedChapters.update(closed => {
+    const toggle = (closed: ReadonlySet<string>): ReadonlySet<string> => {
       const next = new Set(closed);
       if (change.open) next.delete(change.key);
       else next.add(change.key);
       return next;
-    });
+    };
+    // A toggle while searching only lasts for that search, so clearing it restores the person's choice.
+    const query = this.query().trim();
+    if (query) {
+      this.closedWhileSearching.update(state => ({
+        query,
+        keys: toggle(state.query === query ? state.keys : new Set()),
+      }));
+      return;
+    }
+    this.closedChapters.update(toggle);
   }
 
   /** True while every chapter shown is open: the single button then offers to collapse. */
