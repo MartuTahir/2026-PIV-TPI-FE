@@ -106,14 +106,19 @@ describe('PurchaseConfirmModalComponent', () => {
     return row?.querySelector('dd')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   }
 
-  it('rains the coins from inside the dialog, so they fall in front of it', () => {
+  it('stamps the purchased item inside the success step', () => {
     open();
-    expect(host.querySelector('.coin-rain')).toBeNull();
+    expect(host.querySelector('.stamp')).toBeNull();
 
     fixture.componentInstance.success.set({ name: 'Escudo Rúnico' });
     fixture.detectChanges();
 
-    expect(host.querySelector('[role="dialog"] .coin-rain')).not.toBeNull();
+    const stage = host.querySelector('[role="dialog"] .result .stage');
+    expect(stage?.getAttribute('aria-hidden')).toBe('true');
+    expect(stage?.querySelector('.art app-item-icon-3d')).not.toBeNull();
+    expect(stage?.querySelector('.stamp')?.textContent).toContain('Comprado');
+    expect(stage?.querySelectorAll('.coin generic-item-icon').length).toBe(12);
+    expect(stage?.querySelector('.wave')).not.toBeNull();
   });
 
   it('is titled "Confirmar compra" and can be closed', () => {
@@ -135,7 +140,8 @@ describe('PurchaseConfirmModalComponent', () => {
     expect(item?.querySelector('generic-badge')?.textContent).toContain('Escudo');
     expect(item?.querySelector('h3')?.textContent).toContain('Escudo Rúnico');
     expect(item?.querySelector('p')?.textContent).toContain('Protege tu racha.');
-    expect(item?.querySelector('generic-item-icon')).not.toBeNull();
+    // The item turns in 3D, as on its offer card.
+    expect(item?.querySelector('.art app-item-icon-3d')).not.toBeNull();
   });
 
   it('uses the shared type labels or a custom badgeLabel when present', () => {
@@ -342,18 +348,35 @@ describe('PurchaseConfirmModalComponent', () => {
   });
 
   describe('processing step', () => {
-    it('shows the processing text in place of the item and the details', () => {
+    it('keeps the item and the details, and says it is processing in place of the description', () => {
       fixture.componentInstance.processing.set(true);
       setOffer({ publicationExpiresAt: '2026-11-30T23:59:59Z' });
 
       const dialog = host.querySelector('[role="dialog"]');
-      const result = dialog?.querySelector('.rig generic-card .result');
-      expect(result?.getAttribute('role')).toBe('status');
-      expect(result?.textContent).toContain('Escudo Rúnico');
-      expect(result?.textContent).toContain('Procesando la compra');
-      expect(dialog?.querySelector('.item')).toBeNull();
-      expect(dialog?.querySelector('.facts')).toBeNull();
-      expect(dialog?.querySelector('.balance')).toBeNull();
+      const item = dialog?.querySelector('.rig generic-card .item');
+      const status = item?.querySelector('.processing');
+      expect(status?.getAttribute('role')).toBe('status');
+      expect(status?.textContent).toContain('Procesando la compra');
+      expect(item?.textContent).toContain('Escudo Rúnico');
+      expect(dialog?.querySelector('.facts')).not.toBeNull();
+    });
+
+    it('hops a coin to the price and sparkles the item only while it processes', () => {
+      open();
+      expect(host.querySelector('.balance .pay-coin')).toBeNull();
+      expect(host.querySelector('.twinkle')).toBeNull();
+
+      fixture.componentInstance.processing.set(true);
+      fixture.detectChanges();
+
+      const coin = host.querySelector('[role="dialog"] .detail.busy .balance .pay-coin');
+      expect(coin?.getAttribute('aria-hidden')).toBe('true');
+      expect(coin?.querySelector('generic-item-icon')).not.toBeNull();
+      const twinkles = host.querySelectorAll('.item .art-slot .twinkle');
+      expect(twinkles.length).toBe(6);
+      expect(twinkles[0]?.getAttribute('aria-hidden')).toBe('true');
+      // The balance keeps its three rows: the coin is not one of them.
+      expect(host.querySelectorAll('.balance > dt').length).toBe(3);
     });
 
     it('makes the mascot think', () => {
@@ -384,9 +407,12 @@ describe('PurchaseConfirmModalComponent', () => {
       const dialog = host.querySelector('[role="dialog"]');
       expect(dialog?.querySelector('h2')?.textContent).toContain('¡Compra exitosa!');
       const result = dialog?.querySelector('.rig generic-card .result');
-      expect(result?.querySelector('svg.check')?.getAttribute('aria-hidden')).toBe('true');
+      expect(result?.querySelector('.stage')?.getAttribute('aria-hidden')).toBe('true');
       expect(result?.querySelector('h3')?.textContent).toContain('Escudo Rúnico');
       expect(result?.textContent).toContain('Escudo Rúnico ya está en tu inventario.');
+      const receipt = result?.querySelector('.receipt');
+      expect(receipt?.textContent).toContain('Pagaste');
+      expect(receipt?.querySelector('.neg')?.textContent).toContain('350');
       expect(mood()).toBe('happy');
     });
 
@@ -404,14 +430,14 @@ describe('PurchaseConfirmModalComponent', () => {
       expect(dialog?.textContent).not.toContain('Listo');
     });
 
-    it('says the check is done when its own hold animation ends, not when the ring or tick do', () => {
-      const check = host.querySelector<SVGElement>('[role="dialog"] .result svg.check');
-      check
-        ?.querySelector('.check-tick')
-        ?.dispatchEvent(new Event('animationend', { bubbles: true }));
+    it('says the stamp is done when its own animation ends, not when one inside it does', () => {
+      const stamp = host.querySelector<HTMLElement>('[role="dialog"] .result .stamp');
+      const inner = document.createElement('span');
+      stamp?.appendChild(inner);
+      inner.dispatchEvent(new Event('animationend', { bubbles: true }));
       expect(fixture.componentInstance.animationDone).toBe(0);
 
-      check?.dispatchEvent(new Event('animationend', { bubbles: true }));
+      stamp?.dispatchEvent(new Event('animationend', { bubbles: true }));
       expect(fixture.componentInstance.animationDone).toBe(1);
     });
 

@@ -104,6 +104,15 @@
   flex-wrap: wrap;
 }
 
+/* The market header floats it over the page, so it carries its own surface. */
+.order-tracking-bar:not(.tpi-sr-only) {
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-card);
+}
+
 /* Pinned to the foot of the area: every market page puts its pager at the same height. */
 .shop:not(.is-showcase) generic-pagination {
   margin-top: auto;

@@ -6874,6 +6874,8 @@
       "cancel": "Cancelar",
       "processing": "Procesando la compra, esperá un momento.",
       "purchaseSuccessTitle": "¡Compra exitosa!",
+      "purchasePaid": "Pagaste",
+      "purchaseStamp": "Comprado",
       "purchaseSuccessDetail": "{{ name }} ya está en tu inventario.",
       "purchaseSuccessAiCredits": "Pagaste {{ name }}. Tus créditos de IA se suman en unos instantes.",
       "keyEnter": "Enter",

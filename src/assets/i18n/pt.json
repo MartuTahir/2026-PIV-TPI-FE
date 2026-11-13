@@ -6874,6 +6874,8 @@
       "cancel": "Cancelar",
       "processing": "Processando a compra, aguarde um momento.",
       "purchaseSuccessTitle": "Compra bem sucedida!",
+      "purchasePaid": "Você pagou",
+      "purchaseStamp": "Comprado",
       "purchaseSuccessDetail": "{{ name }} já está em seu inventário.",
       "purchaseSuccessAiCredits": "Você pagou {{ name }}. Seus créditos de IA são somados em instantes.",
       "keyEnter": "Enter",

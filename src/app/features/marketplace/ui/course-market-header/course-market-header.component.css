@@ -70,6 +70,7 @@
 }
 
 .navigation-row {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -82,8 +83,15 @@
   min-width: 0;
 }
 
+/* Floats under the end of the row: the purchase status comes and goes while buying, and in the
+   row it squeezed the tabs or wrapped below them, so the tabs jumped. Out of the flow, it never
+   moves them. */
 .purchase-tracking {
-  margin-inline-start: auto;
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  inset-inline-end: 0;
+  z-index: 1;
+  max-width: 100%;
 }
 
 /* The kit styles the selected tab through aria-selected; a link marks the current page instead. */
