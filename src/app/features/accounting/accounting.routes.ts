@@ -30,7 +30,7 @@ export function accountingViewMatcher(segments: UrlSegment[]): UrlMatchResult | 
 
 /**
  * The old course inventory (`/courses/:cohortId/inventory`): the wallet at the root, then
- * `equipment` and `movements`. Recursos is a global page now, so these paths only redirect there.
+ * `equipment` and `movements`. Billetera is a global page now, so these paths only redirect there.
  */
 export function courseInventoryMatcher(segments: UrlSegment[]): UrlMatchResult | null {
   if (segments.length === 0) {

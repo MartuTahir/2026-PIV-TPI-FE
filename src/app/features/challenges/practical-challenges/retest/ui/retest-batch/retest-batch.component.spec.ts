@@ -1,0 +1,211 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { RegionalFormatService } from '../../../../../../core/format';
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { RetestBatch, RetestItem, RetestSummary } from '../../data-access/challenge-retest.models';
+import { RetestBatchComponent } from './retest-batch.component';
+
+const summary = (overrides: Partial<RetestSummary> = {}): RetestSummary => ({
+  total: 1,
+  waiting: 0,
+  running: 0,
+  ready: 1,
+  rising: 1,
+  falling: 0,
+  unchanged: 0,
+  noLongerCompiling: 0,
+  failed: 0,
+  skipped: 0,
+  firstGraded: 0,
+  awaitingAi: 0,
+  aiCalls: 0,
+  finished: true,
+  ...overrides,
+});
+
+const item = (overrides: Partial<RetestItem> = {}): RetestItem => ({
+  attemptId: 'attempt-1',
+  gradingKind: 'ENGINE',
+  status: 'DISPATCHED',
+  reasonCode: null,
+  previousQuality: 60,
+  previousRevision: 1,
+  runStatus: 'COMPLETED',
+  proposedQuality: 80,
+  change: 'UP',
+  regradeId: null,
+  adjustmentId: null,
+  aiState: null,
+  aiCalls: null,
+  failureDetail: null,
+  ...overrides,
+});
+
+const batch = (overrides: Partial<RetestBatch> = {}): RetestBatch => ({
+  batchId: 'batch-1',
+  challengeId: 'challenge-1',
+  testsSha: 'c'.repeat(40),
+  reason: 'Fixed case 3',
+  llmPolicy: 'KEEP',
+  rubricMode: 'PINNED',
+  requestedByUserId: 'professor-1',
+  requestedAt: '2026-10-30T12:00:00Z',
+  confirmedByUserId: null,
+  confirmedAt: null,
+  summary: summary(),
+  items: [item()],
+  ...overrides,
+});
+
+/** A batch as the deployed backend sends an open one: the nullable header keys are absent, not null. */
+const wireOpenBatch = (overrides: Partial<RetestBatch> = {}): RetestBatch => {
+  const value = { ...batch(overrides) } as Record<string, unknown>;
+  if (value['confirmedAt'] == null) {
+    delete value['confirmedAt'];
+  }
+  if (value['confirmedByUserId'] == null) {
+    delete value['confirmedByUserId'];
+  }
+  return value as unknown as RetestBatch;
+};
+
+describe('RetestBatchComponent', () => {
+  let fixture: ComponentFixture<RetestBatchComponent>;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        { provide: RegionalFormatService, useValue: { date: (): string => '30/10/2026' } },
+      ],
+    });
+  });
+
+  function render(value: RetestBatch): string {
+    fixture = TestBed.createComponent(RetestBatchComponent);
+    fixture.componentRef.setInput('batch', value);
+    fixture.detectChanges();
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+
+  it('offers the confirmation and the exclude column for a finished open batch whose confirmed_at is absent', () => {
+    const text = render(wireOpenBatch());
+
+    expect(text).toContain('Confirmar y aplicar las notas');
+    expect(text).toContain('Dejar afuera');
+  });
+
+  it('offers neither the confirmation nor the exclude column once the batch is confirmed', () => {
+    const text = render(wireOpenBatch({ confirmedAt: '2026-10-30T13:00:00Z' }));
+
+    expect(text).not.toContain('Confirmar y aplicar las notas');
+    expect(text).not.toContain('Dejar afuera');
+  });
+
+  it('says "Sin nota nueva" when the proposed grade arrived missing instead of null', () => {
+    const proposedMissing = { ...item(), proposedQuality: undefined } as unknown as RetestItem;
+    const text = render(wireOpenBatch({ items: [proposedMissing] }));
+
+    expect(text).toContain('Sin nota nueva');
+  });
+
+  it('says "Sin nota nueva" while the AI reinference runs and keeps its state visible', () => {
+    const text = render(
+      wireOpenBatch({
+        items: [item({ aiState: 'RUNNING', proposedQuality: null, change: 'UNKNOWN' })],
+      }),
+    );
+
+    expect(text).toContain('La IA está puntuando');
+    expect(text).toContain('Sin nota nueva');
+    expect(text).toContain('Sin resultado');
+  });
+
+  it('writes the AI spend in the singular when one attempt takes one call', () => {
+    const text = render(
+      wireOpenBatch({ summary: summary({ awaitingAi: 1, aiCalls: 1, finished: false }) }),
+    );
+
+    expect(text).toContain('1 intento');
+    expect(text).toContain('1 llamada');
+    expect(text).toContain('Autorizar 1 llamada');
+    expect(text).not.toContain('1 intentos');
+    expect(text).not.toContain('1 llamadas');
+  });
+
+  it('writes the AI spend in the plural when several attempts take several calls', () => {
+    const text = render(
+      wireOpenBatch({ summary: summary({ awaitingAi: 3, aiCalls: 4, finished: false }) }),
+    );
+
+    expect(text).toContain('3 intentos');
+    expect(text).toContain('4 llamadas');
+    expect(text).toContain('Autorizar 4 llamadas');
+  });
+
+  it('names the exclude checkbox and the retry button with the student and the attempt of the row', () => {
+    fixture = TestBed.createComponent(RetestBatchComponent);
+    fixture.componentRef.setInput(
+      'batch',
+      wireOpenBatch({
+        items: [item({ status: 'FAILED', reasonCode: 'RUN_FAILED', proposedQuality: 80 })],
+      }),
+    );
+    fixture.componentRef.setInput(
+      'students',
+      new Map([['attempt-1', { name: 'Ana Pérez', studentNumber: '12345' }]]),
+    );
+    fixture.componentRef.setInput(
+      'attempts',
+      new Map([['attempt-1', { ordinal: 2, total: 2, submittedAt: null, countsForGrade: null }]]),
+    );
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    const retry = Array.from(element.querySelectorAll('button')).find(button =>
+      button.textContent?.includes('Volver a correr'),
+    );
+    expect(retry?.getAttribute('aria-label')).toBe(
+      'Volver a correr el intento de Ana Pérez, Intento 2 de 2',
+    );
+    expect(element.textContent).toContain('Ana Pérez · Intento 2 de 2');
+  });
+
+  it('announces the AI authorization request in a live region', () => {
+    const text = render(
+      wireOpenBatch({ summary: summary({ awaitingAi: 1, aiCalls: 1, finished: false }) }),
+    );
+    const region = (fixture.nativeElement as HTMLElement).querySelector('[role="status"]');
+
+    expect(region?.textContent).toContain('Falta tu autorización');
+    expect(text).toContain('Autorizar 1 llamada');
+  });
+
+  it('shows the name, legajo and attempt of each item instead of its ids', () => {
+    fixture = TestBed.createComponent(RetestBatchComponent);
+    fixture.componentRef.setInput('batch', wireOpenBatch());
+    fixture.componentRef.setInput(
+      'students',
+      new Map([['attempt-1', { name: 'Ana Pérez', studentNumber: '12345' }]]),
+    );
+    fixture.componentRef.setInput(
+      'attempts',
+      new Map([
+        [
+          'attempt-1',
+          { ordinal: 2, total: 2, submittedAt: '2026-10-20T10:00:00Z', countsForGrade: null },
+        ],
+      ]),
+    );
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Ana Pérez');
+    expect(text).toContain('Legajo 12345');
+    expect(text).toContain('Intento 2 de 2');
+    expect(text).toContain('entregado el 30/10/2026');
+    expect(text).not.toContain('attempt-1');
+  });
+});

@@ -11,8 +11,6 @@ import { BadgesDataPort } from './data-access/badges/badges-data.port';
 import { HttpBadgesAdapter } from './data-access/badges-http/http-badges.adapter';
 import { GroupProgressDataPort } from './data-access/group-progress/group-progress-data.port';
 import { HttpGroupProgressAdapter } from './data-access/group-progress/http-group-progress.adapter';
-import { InventoryDataPort } from './data-access/inventory/inventory-data.port';
-import { HttpInventoryAdapter } from './data-access/inventory/inventory-http.adapter';
 import { RoadmapDataPort } from './data-access/roadmap/roadmap-data.port';
 import { HttpRoadmapAdapter } from './data-access/roadmap-http/http-roadmap.adapter';
 import { ROADMAP_DATA_PROVIDERS, ROADMAP_PROVIDERS } from './roadmap.providers';
@@ -51,25 +49,6 @@ function progressReply(
   };
 }
 
-function inventoryReply(stale = false): Record<string, unknown> {
-  return {
-    success: true,
-    timestamp: RETRIEVED_AT,
-    data: {
-      course_id: COURSE,
-      student_id: STUDENT,
-      current_lives: 2,
-      reserved_lives: 1,
-      free_lives: 1,
-      available_balance: 17,
-      items: [],
-      stale,
-      retrieved_at: RETRIEVED_AT,
-      notice: null,
-    },
-  };
-}
-
 /** B3: production wiring cannot make a mock/localStorage balance authoritative. */
 describe('Roadmap production data providers', () => {
   let http: HttpTestingController;
@@ -96,9 +75,8 @@ describe('Roadmap production data providers', () => {
     }
   });
 
-  it('binds progress, inventory, badges and group progress to HTTP adapters', () => {
+  it('binds progress, badges and group progress to HTTP adapters', () => {
     expect(TestBed.inject(RoadmapDataPort)).toBeInstanceOf(HttpRoadmapAdapter);
-    expect(TestBed.inject(InventoryDataPort)).toBeInstanceOf(HttpInventoryAdapter);
     expect(TestBed.inject(BadgesDataPort)).toBeInstanceOf(HttpBadgesAdapter);
     expect(TestBed.inject(GroupProgressDataPort)).toBeInstanceOf(HttpGroupProgressAdapter);
   });
@@ -113,7 +91,6 @@ describe('Roadmap production data providers', () => {
       throw new Error('browser storage is unavailable');
     });
     expect(TestBed.inject(RoadmapDataPort)).toBeInstanceOf(HttpRoadmapAdapter);
-    expect(TestBed.inject(InventoryDataPort)).toBeInstanceOf(HttpInventoryAdapter);
     expect(read).not.toHaveBeenCalled();
   });
 
@@ -131,13 +108,6 @@ describe('Roadmap production data providers', () => {
     });
   });
 
-  it('reads the inventory balance from the server rather than the old bank cache', async () => {
-    seedLegacyBankCache();
-    const result = firstValueFrom(TestBed.inject(InventoryDataPort).getInventory(COURSE));
-    http.expectOne(`/api/roadmap/courses/${COURSE}/inventory`).flush(inventoryReply());
-    expect(await result).toMatchObject({ currentLives: 2, availableBalance: 17, stale: false });
-  });
-
   it('propagates an unavailable backend instead of falling back to a saved mock balance', async () => {
     seedLegacyBankCache();
     const result = firstValueFrom(TestBed.inject(RoadmapDataPort).getProgress(STUDENT, COURSE));
@@ -148,7 +118,7 @@ describe('Roadmap production data providers', () => {
     await failure;
   });
 
-  it('completes progress and inventory reads without reading or writing browser storage', async () => {
+  it('completes a progress read without reading or writing browser storage', async () => {
     const read = vi.spyOn(localStorage, 'getItem').mockImplementation(() => {
       throw new Error('browser storage is unavailable');
     });
@@ -156,15 +126,12 @@ describe('Roadmap production data providers', () => {
       throw new Error('browser storage is unavailable');
     });
     const progress = firstValueFrom(TestBed.inject(RoadmapDataPort).getProgress(STUDENT, COURSE));
-    const inventory = firstValueFrom(TestBed.inject(InventoryDataPort).getInventory(COURSE));
 
     http
       .expectOne(`/api/roadmap/courses/${COURSE}/students/${STUDENT}/progress`)
       .flush(progressReply(STUDENT, COURSE, 42, 2));
-    http.expectOne(`/api/roadmap/courses/${COURSE}/inventory`).flush(inventoryReply());
 
     expect(await progress).toMatchObject({ xpTotal: 42, currentLives: 2 });
-    expect(await inventory).toMatchObject({ availableBalance: 17, currentLives: 2 });
     expect(read).not.toHaveBeenCalled();
     expect(write).not.toHaveBeenCalled();
   });
@@ -198,16 +165,6 @@ describe('Roadmap production data providers', () => {
     });
   });
 
-  it('keeps an inventory permission failure instead of returning a local balance', async () => {
-    seedLegacyBankCache();
-    const result = firstValueFrom(TestBed.inject(InventoryDataPort).getInventory(COURSE));
-    const failure = expect(result).rejects.toMatchObject({ status: 403, kind: 'not-enrolled' });
-    http
-      .expectOne(`/api/roadmap/courses/${COURSE}/inventory`)
-      .flush({}, { status: 403, statusText: 'Forbidden' });
-    await failure;
-  });
-
   it('keeps an offline progress read as a transport error instead of using the mock cache', async () => {
     seedLegacyBankCache();
     const result = firstValueFrom(TestBed.inject(RoadmapDataPort).getProgress(STUDENT, COURSE));
@@ -216,18 +173,6 @@ describe('Roadmap production data providers', () => {
       .expectOne(`/api/roadmap/courses/${COURSE}/students/${STUDENT}/progress`)
       .error(new ProgressEvent('error'));
     await failure;
-  });
-
-  it('preserves the server stale marker and retrieval time instead of inventing a fresh local balance', async () => {
-    seedLegacyBankCache();
-    const result = firstValueFrom(TestBed.inject(InventoryDataPort).getInventory(COURSE));
-    http.expectOne(`/api/roadmap/courses/${COURSE}/inventory`).flush(inventoryReply(true));
-    expect(await result).toMatchObject({
-      currentLives: 2,
-      availableBalance: 17,
-      stale: true,
-      retrievedAt: RETRIEVED_AT,
-    });
   });
 });
 

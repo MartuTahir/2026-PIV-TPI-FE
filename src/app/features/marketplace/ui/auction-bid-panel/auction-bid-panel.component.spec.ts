@@ -47,11 +47,12 @@ describe('AuctionBidPanelComponent', () => {
     );
   const show = (
     auction: StudentAuctionItem,
-    inputs: { myBid?: number; balance?: number | null } = {},
+    inputs: { myBid?: number; balance?: number | null; isExcluded?: boolean } = {},
   ): void => {
     fixture.componentRef.setInput('auction', auction);
     fixture.componentRef.setInput('myBid', inputs.myBid);
     fixture.componentRef.setInput('balance', inputs.balance === undefined ? 4200 : inputs.balance);
+    fixture.componentRef.setInput('isExcluded', inputs.isExcluded ?? false);
     fixture.detectChanges();
   };
 
@@ -217,5 +218,14 @@ describe('AuctionBidPanelComponent', () => {
     // 11:00Z is before the 12:00Z NOW. Read as local time (UTC-3) it would still be open.
     show({ ...visible, endsAt: '2026-11-05T11:00:00' });
     expect(host().textContent).toContain('marketplace.studentAuctions.bidPanel.closedNotice');
+  });
+  it('shows excluded notice, disables the bid button and hides withdraw when excluded', () => {
+    show(blind, { myBid: 300, isExcluded: true });
+    expect(host().querySelector('generic-callout')?.textContent).toContain(
+      'marketplace.studentAuctions.bidPanel.excludedNotice',
+    );
+    expect(submit().disabled).toBe(true);
+    expect(host().querySelector('button[destructive]')).toBeNull();
+    expect(amountInput().disabled).toBe(true);
   });
 });
