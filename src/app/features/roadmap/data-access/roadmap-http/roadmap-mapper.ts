@@ -195,6 +195,8 @@ export function backendNodeToActivity(node: BackendNodeResponse): Activity {
     ...itemEffectsOf(node),
     ...aiUsageOf(node),
     ...aiRolesOf(node),
+    // The only line that reads the lock from the wire: renaming the backend field changes it here.
+    ...(node.aiLocked === true ? { aiLocked: true } : {}),
   };
 }
 
