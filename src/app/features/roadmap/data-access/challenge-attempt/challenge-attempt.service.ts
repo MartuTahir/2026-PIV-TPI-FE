@@ -405,8 +405,26 @@ export class ChallengeAttemptService {
 
   /** The student agreed to enter with the items: the attempt is asked for now. */
   confirmEntry(): void {
+    this.answerEntry(false);
+  }
+
+  /**
+   * The student declined the items but still enters: the attempt is asked for now without them,
+   * so nothing is equipped or reserved. Same path as {@link confirmEntry}, with no items.
+   * @param command when given, only that entry is answered: another screen's question stays
+   */
+  enterWithoutItems(command?: OpenAttemptCommand): void {
+    this.answerEntry(true, command);
+  }
+
+  /**
+   * Closes the entry question and asks for the attempt.
+   * @param withoutItems whether the student declined the items: nothing is equipped or reserved
+   * @param command when given, only that entry is answered
+   */
+  private answerEntry(withoutItems: boolean, command?: OpenAttemptCommand): void {
     const pending = this._entryConfirmation();
-    if (!pending) return;
+    if (!pending || (command && command !== pending.command)) return;
     this._entryConfirmation.set(null);
     this.entryCommand = undefined;
     const studentId = this.auth.currentUser()?.id;
@@ -414,7 +432,7 @@ export class ChallengeAttemptService {
       this.toast.error(this.i18n.t('attemptGate.sessionRequired'));
       return;
     }
-    this.begin(pending.command, studentId, pending.items ?? []);
+    this.begin(pending.command, studentId, withoutItems ? [] : (pending.items ?? []));
   }
 
   /**

@@ -23836,8 +23836,8 @@
         "minutes": "{{ minutes }} min",
         "noTimeLimit": "Sin límite de tiempo",
         "threshold": "Para aprobar",
-        "thresholdFrom": "{{ score }} o más",
-        "thresholdAbove": "Más de {{ score }}",
+        "thresholdFrom": "{{ score }} puntos o más",
+        "thresholdAbove": "Más de {{ score }} puntos",
         "due": "Fecha límite",
         "xp": "XP",
         "xpValue": "+{{ amount }} XP",
@@ -28979,6 +28979,7 @@
         "charge": "Se consumió una carga: quedan {{ left }}/{{ max }}.",
         "loading": "Leyendo los ítems del intento…",
         "pending": "Todavía estamos confirmando si se consumieron ítems.",
+        "noNews": "Todavía no hay novedades de tus ítems; la confirmación sigue en curso.",
         "used": "Se usó en este intento."
       },
       "pendingManual": "Pendiente de corrección. Vas a ver tus monedas y tus vidas cuando el profesor corrija tu entrega.",

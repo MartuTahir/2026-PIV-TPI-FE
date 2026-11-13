@@ -23836,8 +23836,8 @@
         "minutes": "{{ minutes }} min",
         "noTimeLimit": "No time limit",
         "threshold": "To pass",
-        "thresholdFrom": "{{ score }} or more",
-        "thresholdAbove": "More than {{ score }}",
+        "thresholdFrom": "{{ score }} points or more",
+        "thresholdAbove": "More than {{ score }} points",
         "due": "Deadline",
         "xp": "XP",
         "xpValue": "+{{ amount }} XP",
@@ -28979,6 +28979,7 @@
         "charge": "A charge was consumed: {{ left }}/{{ max }} left.",
         "loading": "Reading the items of the attempt…",
         "pending": "We are still confirming whether any item was consumed.",
+        "noNews": "No news about your items yet; the confirmation is still in progress.",
         "used": "Used in this attempt."
       },
       "pendingManual": "Pending correction. You will see your coins and lives once the professor corrects your submission.",

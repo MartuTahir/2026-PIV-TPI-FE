@@ -365,6 +365,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   confirmEntry(): void {
     this.challengeAttempts.confirmEntry();
   }
+  /** The student enters without the items: nothing is equipped or reserved. */
+  enterWithoutItems(): void {
+    this.challengeAttempts.enterWithoutItems();
+  }
   /** The student does not enter: no attempt is asked for. */
   cancelEntry(): void {
     this.challengeAttempts.cancelEntry();
