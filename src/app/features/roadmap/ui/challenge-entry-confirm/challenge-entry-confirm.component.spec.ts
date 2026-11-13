@@ -88,6 +88,23 @@ describe('ChallengeEntryConfirmComponent', () => {
     expect(cancelled).toHaveBeenCalledOnce();
   });
 
+  it('enters without the items when the student declines them with «Ahora no»', () => {
+    const entered = vi.fn();
+    const cancelled = vi.fn();
+    fixture.componentInstance.enteredWithoutItems.subscribe(entered);
+    fixture.componentInstance.cancelled.subscribe(cancelled);
+    render([shield]);
+
+    const decline = [...(dialog()?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
+      button => button.textContent?.includes('Ahora no'),
+    );
+    expect(decline).toBeTruthy();
+    decline?.click();
+
+    expect(entered).toHaveBeenCalledOnce();
+    expect(cancelled).not.toHaveBeenCalled();
+  });
+
   it('says what the inventory is for when there are no items, and that it does not enter', () => {
     render([]);
 

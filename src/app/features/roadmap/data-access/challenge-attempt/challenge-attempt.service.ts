@@ -418,6 +418,24 @@ export class ChallengeAttemptService {
   }
 
   /**
+   * The student declined the items but still enters: the attempt is asked for now without them,
+   * so nothing is equipped or reserved. Same path as {@link confirmEntry}, with no items.
+   * @param command when given, only that entry is answered: another screen's question stays
+   */
+  enterWithoutItems(command?: OpenAttemptCommand): void {
+    const pending = this._entryConfirmation();
+    if (!pending || (command && command !== pending.command)) return;
+    this._entryConfirmation.set(null);
+    this.entryCommand = undefined;
+    const studentId = this.auth.currentUser()?.id;
+    if (!studentId) {
+      this.toast.error(this.i18n.t('attemptGate.sessionRequired'));
+      return;
+    }
+    this.begin(pending.command, studentId, []);
+  }
+
+  /**
    * The student did not want to enter with the items, or left the screen that asked: nothing is
    * asked for and nothing reserved. A read still in flight is dropped too, so its answer neither
    * opens an attempt nor shows the question on a screen that is gone.

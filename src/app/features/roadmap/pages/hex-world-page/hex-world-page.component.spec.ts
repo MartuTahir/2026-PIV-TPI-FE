@@ -931,6 +931,24 @@ describe('PlayComponent', () => {
       http.expectNone(req => req.url.endsWith('/eligibility'));
     });
 
+    it('enters without the items when the student declines them, and asks the attempt', async () => {
+      const { fixture, navigate, http } = await renderWithRealAttempts();
+      const comp = fixture.componentInstance;
+      comp.nearTower.set(comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!);
+      fixture.detectChanges();
+
+      towerButton(fixture).click();
+      // The gate read next to the items, before the question, lets the student in.
+      http.expectOne(req => req.url.endsWith('/eligibility')).flush(eligibility);
+      // The student declines the items: the attempt is asked for without them.
+      TestBed.inject(ChallengeAttemptService).enterWithoutItems();
+      await Promise.resolve();
+      expect(navigate).toHaveBeenCalledTimes(1);
+      http.expectOne(req => req.url.endsWith('/eligibility')).flush(eligibility);
+      expect(http.match(intentos)).toHaveLength(1);
+      expect(TestBed.inject(ChallengeAttemptService).entryConfirmation()).toBeNull();
+    });
+
     it('keeps another tower disabled while a different node is being created', async () => {
       const { fixture, http } = await renderWithRealAttempts();
       const comp = fixture.componentInstance;

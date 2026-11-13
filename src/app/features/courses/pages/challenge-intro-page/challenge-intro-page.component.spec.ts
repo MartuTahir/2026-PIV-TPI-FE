@@ -116,6 +116,7 @@ describe('ChallengeIntroPageComponent', () => {
   /** The question «enter with these items?» the shared attempt service keeps. */
   const entryConfirmation = signal<EntryConfirmation | null>(null);
   const confirmEntry = vi.fn(() => entryConfirmation.set(null));
+  const enterWithoutItems = vi.fn(() => entryConfirmation.set(null));
   const cancelEntry = vi.fn((_command?: OpenAttemptCommand) => {
     entryConfirmation.set(null);
     checkingEntry.set(false);
@@ -193,6 +194,7 @@ describe('ChallengeIntroPageComponent', () => {
     entryConfirmation.set(null);
     checkingEntry.set(false);
     confirmEntry.mockClear();
+    enterWithoutItems.mockClear();
     cancelEntry.mockClear();
     gateAnswer = new BehaviorSubject<ChallengeEligibility | null>(null);
     eligibilityOf.mockClear();
@@ -272,6 +274,7 @@ describe('ChallengeIntroPageComponent', () => {
             entryConfirmationItems: computed(() => entryConfirmation()?.items ?? []),
             entryConfirmationBlocked: computed(() => entryConfirmation()?.blocked ?? []),
             confirmEntry,
+            enterWithoutItems,
             cancelEntry,
             eligibilityOf,
             gateRefusalText,
@@ -1173,14 +1176,25 @@ describe('ChallengeIntroPageComponent', () => {
       expect(cancelEntry).not.toHaveBeenCalled();
     });
 
-    it('drops its own question when the student declines, and reserves nothing', () => {
+    it('enters without the items when the student declines them, and reserves nothing', () => {
+      startButton().click();
+      askFor(sent(), [SHIELD]);
+
+      modal().enteredWithoutItems.emit();
+
+      expect(enterWithoutItems).toHaveBeenCalledTimes(1);
+      expect(confirmEntry).not.toHaveBeenCalled();
+      expect(cancelEntry).not.toHaveBeenCalled();
+    });
+
+    it('drops its own question when the student leaves for the inventory', () => {
       startButton().click();
       askFor(sent(), [SHIELD]);
 
       modal().cancelled.emit();
 
       expect(cancelEntry).toHaveBeenCalledWith(sent());
-      expect(confirmEntry).not.toHaveBeenCalled();
+      expect(enterWithoutItems).not.toHaveBeenCalled();
     });
 
     it('does not confirm a question that is no longer open', () => {

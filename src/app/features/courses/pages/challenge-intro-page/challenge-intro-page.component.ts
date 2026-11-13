@@ -636,6 +636,11 @@ export class ChallengeIntroPageComponent {
     if (this.entryConfirmation()) this.attempts.confirmEntry();
   }
 
+  /** The student enters without the items: nothing is equipped or reserved. */
+  enterWithoutItems(): void {
+    if (this.entryConfirmation()) this.attempts.enterWithoutItems();
+  }
+
   /** The student does not enter: no attempt is asked for and nothing is reserved. */
   cancelEntry(): void {
     const asked = this.askedEntry();

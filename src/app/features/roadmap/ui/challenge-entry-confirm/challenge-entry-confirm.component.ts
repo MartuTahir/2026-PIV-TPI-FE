@@ -20,9 +20,9 @@ interface EntryItemGroup {
 
 /**
  * Asks the student to confirm entering a challenge, before the attempt is created, naming the
- * equipped items it would reserve: once in, they are spent by the result. Declining creates
- * nothing; the way to enter without the items is to unequip them in the inventory, and the way
- * to enter with some is to equip them there, so the link to it is always shown.
+ * equipped items it would reserve: once in, they are spent by the result. «Ahora no» enters
+ * without them, so nothing is reserved; leaving for the inventory declines the entry, to unequip
+ * or equip items there, so the link to it is always shown.
  * When the inventory could not be read it says so, instead of telling the student they enter
  * without items while the Motor may still reserve some. Equipped items the challenge's rules leave
  * out are listed apart, marked as blocked by the challenge, so the student does not expect them.
@@ -48,7 +48,7 @@ interface EntryItemGroup {
       [confirmLabel]="(hasItems() ? 'attemptEntry.confirm' : 'attemptEntry.noItems.confirm') | t"
       [cancelLabel]="'attemptEntry.cancel' | t"
       (confirmed)="confirmed.emit()"
-      (cancelled)="cancelled.emit()"
+      (cancelled)="enteredWithoutItems.emit()"
     >
       @if (hasItems()) {
         <div class="group">
@@ -194,7 +194,9 @@ export class ChallengeEntryConfirmComponent {
 
   /** The student enters with the items. */
   readonly confirmed = output<void>();
-  /** The student does not enter, with the button, Esc or by leaving for the inventory. */
+  /** The student enters without the items: the button «Ahora no» or Esc. Nothing is reserved. */
+  readonly enteredWithoutItems = output<void>();
+  /** The student does not enter: leaving for the inventory to change the items first. */
   readonly cancelled = output<void>();
 
   protected readonly hasItems = computed(() => (this.items()?.length ?? 0) > 0);
