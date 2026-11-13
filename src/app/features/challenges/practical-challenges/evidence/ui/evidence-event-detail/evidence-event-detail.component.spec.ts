@@ -285,6 +285,76 @@ describe('EvidenceEventDetailComponent', () => {
     expect(text()).not.toContain('OTHER');
   });
 
+  it('says which key was skipped and why, never the key', () => {
+    render(
+      'ready',
+      {
+        state: 'completed',
+        skipped_keys: [
+          { provider: 'gemini', reason: 'provider_not_admitted', mask: 'AIza****9z' },
+          { provider: 'openai', reason: 'something_new' },
+        ],
+      },
+      null,
+      { type: 'AI_RESPONSE' },
+    );
+
+    expect(text()).toContain('Se salteó la key de Gemini: el curso no admite ese proveedor');
+    expect(text()).toContain('Se salteó la key de Openai');
+    expect(text()).not.toContain('something_new');
+    expect(text()).not.toContain('AIza');
+  });
+
+  it('shows the classifier mark of an AI_RESPONSE only when the classifier failed', () => {
+    render('ready', { state: 'completed', classifier_status: 'UNREADABLE' }, null, {
+      type: 'AI_RESPONSE',
+    });
+    expect(text()).toContain('intención ilegible, se aplicó el filtro');
+
+    render('ready', { state: 'completed', classifier_status: 'OK' }, null, {
+      type: 'AI_RESPONSE',
+    });
+    expect(text()).not.toContain('Clasificador de intención');
+  });
+
+  it('shows the token cap block with used, cap and level', () => {
+    render(
+      'ready',
+      {
+        aiPolicy: 'AGENT',
+        reason: 'TOKEN_CAP',
+        assistance: 'AGENT',
+        usedTokens: 5200,
+        capTokens: 5000,
+      },
+      null,
+      { type: 'AI_POLICY_DENIED' },
+    );
+
+    expect(text()).toContain('Tope de tokens alcanzado');
+    expect(text()).toContain('Tokens usados');
+    expect(text()).toContain('5200');
+    expect(text()).toContain('5000');
+    expect(text()).toContain('Agente');
+  });
+
+  it('shows the classifier block with the unclassified mark', () => {
+    render(
+      'ready',
+      {
+        reason: 'ASSISTANT_CLASSIFIER_UNAVAILABLE',
+        assistance: 'SOCRATIC_TUTOR',
+        classifierStatus: 'UNAVAILABLE',
+      },
+      null,
+      { type: 'AI_POLICY_DENIED' },
+    );
+
+    expect(text()).toContain('Clasificador de intención no disponible');
+    expect(text()).toContain('sin clasificar');
+    expect(text()).toContain('Tutor socrático');
+  });
+
   it('renders a GIT_PUSH_ACCEPTED with the changed files but no shas', () => {
     render(
       'ready',

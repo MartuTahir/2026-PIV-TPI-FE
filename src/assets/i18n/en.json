@@ -3056,7 +3056,10 @@
         "linesOne": "{{ count }} copied line",
         "linesMany": "{{ count }} copied lines",
         "bytes": "{{ count }} B",
-        "applied": "applied in the editor"
+        "applied": "applied in the editor",
+        "skippedKey": "The {{ provider }} key was skipped: {{ reason }}",
+        "skippedKeyNoReason": "The {{ provider }} key was skipped",
+        "tokenCap": "Token cap: used {{ used }} of {{ cap }} · level {{ level }}"
       },
       "paging": {
         "failedTitle": "Could not load more",
@@ -3223,7 +3226,18 @@
             "provider": "Provider",
             "credential": "Credential"
           },
-          "tutorName": "AI tutor"
+          "tutorName": "AI tutor",
+          "skippedKeys": "Skipped keys",
+          "classifier": "Intent classifier",
+          "denied": {
+            "reason": "Block reason",
+            "policy": "AI policy",
+            "level": "Assistance level",
+            "used": "Tokens used",
+            "cap": "Token cap",
+            "client": "Client",
+            "tool": "Tool"
+          }
         },
         "push": {
           "ref": "Ref",
@@ -3339,6 +3353,27 @@
           "student": "Student key",
           "course": "Course key",
           "system": "Platform key"
+        },
+        "skippedKeyReason": {
+          "provider_not_admitted": "the course does not admit that provider",
+          "no_model_for_function": "no model is assigned for this function",
+          "suspended": "the key is suspended",
+          "failing": "the key keeps failing",
+          "quota_cooldown": "the key is cooling down after its quota ran out"
+        },
+        "classifierStatus": {
+          "UNAVAILABLE": "not classified",
+          "UNREADABLE": "intent unreadable, the filter was applied"
+        },
+        "blockReason": {
+          "tokenCap": "Token cap reached",
+          "classifierUnavailable": "Intent classifier unavailable",
+          "turnCap": "Turn cap reached"
+        },
+        "assistance": {
+          "SOCRATIC_TUTOR": "Socratic tutor",
+          "ASSISTED": "Assisted",
+          "AGENT": "Agent"
         }
       },
       "flagged": {

@@ -3056,7 +3056,10 @@
         "linesOne": "{{ count }} linha copiada",
         "linesMany": "{{ count }} linhas copiadas",
         "bytes": "{{ count }}B",
-        "applied": "aplicado no editor"
+        "applied": "aplicado no editor",
+        "skippedKey": "A key de {{ provider }} foi pulada: {{ reason }}",
+        "skippedKeyNoReason": "A key de {{ provider }} foi pulada",
+        "tokenCap": "Limite de tokens: usou {{ used }} de {{ cap }} · nível {{ level }}"
       },
       "paging": {
         "failedTitle": "Não foi possível carregar mais",
@@ -3223,7 +3226,18 @@
             "provider": "Provedor",
             "credential": "Credencial"
           },
-          "tutorName": "Tutor de IA"
+          "tutorName": "Tutor de IA",
+          "skippedKeys": "Keys puladas",
+          "classifier": "Classificador de intenção",
+          "denied": {
+            "reason": "Motivo do bloqueio",
+            "policy": "Política de IA",
+            "level": "Nível de assistência",
+            "used": "Tokens usados",
+            "cap": "Limite de tokens",
+            "client": "Cliente",
+            "tool": "Ferramenta"
+          }
         },
         "push": {
           "ref": "Referência",
@@ -3339,6 +3353,27 @@
           "student": "Key do aluno",
           "course": "Key do curso",
           "system": "Key da plataforma"
+        },
+        "skippedKeyReason": {
+          "provider_not_admitted": "o curso não admite esse provedor",
+          "no_model_for_function": "não há modelo atribuído para esta função",
+          "suspended": "a key está suspensa",
+          "failing": "a key vem falhando",
+          "quota_cooldown": "a key está em espera por cota"
+        },
+        "classifierStatus": {
+          "UNAVAILABLE": "sem classificar",
+          "UNREADABLE": "intenção ilegível, o filtro foi aplicado"
+        },
+        "blockReason": {
+          "tokenCap": "Limite de tokens atingido",
+          "classifierUnavailable": "Classificador de intenção indisponível",
+          "turnCap": "Limite de turnos atingido"
+        },
+        "assistance": {
+          "SOCRATIC_TUTOR": "Tutor socrático",
+          "ASSISTED": "Assistido",
+          "AGENT": "Agente"
         }
       },
       "flagged": {

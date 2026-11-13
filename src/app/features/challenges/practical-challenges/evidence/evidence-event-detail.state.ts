@@ -6,7 +6,7 @@
  * without the UI kit.
  */
 
-import { ErasedPayloadMarker } from './evidence-panel.models';
+import { ErasedPayloadMarker, EvidenceSkippedKey, EvidenceTokenCap } from './evidence-panel.models';
 import { ACCESS_DENIED, ASSESSMENT_DISABLED, ATTEMPT_NOT_FOUND } from './evidence-panel.state';
 
 /** CON-600 slug of an event that does not exist, or is outside the attempt. */
@@ -198,10 +198,32 @@ export interface AiResponseEventDetail {
   readonly llmInteractionId?: string;
   readonly provider?: string;
   readonly model?: string;
-  /** Whose key answered: STUDENT, COURSE or SYSTEM. */
+  /** Whose key answered: STUDENT, COURSE or SYSTEM. Read from `credential_scope`, else from the historical `credentialScope`. */
   readonly credentialScope?: string;
   readonly tokens?: number;
   readonly guardAction?: string;
+  /** Student keys skipped to decide the turn: provider and reason only, never the key nor its mask. */
+  readonly skippedKeys?: readonly EvidenceSkippedKey[];
+  /** How the intent classifier went: OK, UNAVAILABLE or UNREADABLE. */
+  readonly classifierStatus?: string;
+}
+
+/**
+ * `AI_POLICY_DENIED` — a step the policy or the llm service cut: a policy rule, the turn cap,
+ * the assistant token cap or an unavailable intent classifier.
+ */
+export interface AiPolicyDeniedEventDetail {
+  readonly kind: 'ai-policy-denied';
+  readonly aiPolicy?: string;
+  /** POLICY_NONE, POLICY_SOCRATIC, TOOL_NOT_ALLOWED, ARGUMENT_REJECTED, TURN_CAP, TOKEN_CAP or ASSISTANT_CLASSIFIER_UNAVAILABLE. */
+  readonly reason?: string;
+  readonly client?: string;
+  readonly toolName?: string;
+  /** Assistance level of the cut step, when the block records it. */
+  readonly assistance?: string;
+  /** Only on a token cap block: tokens used, the cap and the level. */
+  readonly tokenCap?: EvidenceTokenCap;
+  readonly classifierStatus?: string;
 }
 
 /** `GIT_PUSH_ACCEPTED` — a push the git proxy accepted. */
@@ -335,6 +357,7 @@ export type EventDetail =
   | RunFinishedEventDetail
   | AiRequestEventDetail
   | AiResponseEventDetail
+  | AiPolicyDeniedEventDetail
   | PushAcceptedEventDetail
   | PushRejectedEventDetail
   | ClipboardCopyEventDetail
@@ -357,6 +380,37 @@ const asNumber = (value: unknown): number | undefined =>
 /** Reads a boolean field, or undefined when it is missing or wrongly typed. */
 const asBoolean = (value: unknown): boolean | undefined =>
   typeof value === 'boolean' ? value : undefined;
+
+/** Reads a field that may travel snake_case (the read endpoint) or camelCase (the stored payload). */
+const readEither = (record: Record<string, unknown>, snake: string, camel: string): unknown =>
+  record[snake] ?? record[camel];
+
+/**
+ * Reads the skipped keys of an AI answer. Only `provider` and `reason` are copied, so
+ * nothing else a payload might carry (a key, a mask) can reach the screen.
+ */
+const toSkippedKeys = (value: unknown): EvidenceSkippedKey[] | undefined => {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const keys = value.flatMap((entry: unknown): EvidenceSkippedKey[] => {
+    const item = asRecord(entry);
+    const provider = asString(item?.['provider']);
+    const reason = asString(item?.['reason']);
+    return provider && reason ? [{ provider, reason }] : [];
+  });
+  return keys.length > 0 ? keys : undefined;
+};
+
+/** Reads the token cap members of a block; all three must be present to describe the cut. */
+const toTokenCap = (record: Record<string, unknown>): EvidenceTokenCap | undefined => {
+  const usedTokens = asNumber(readEither(record, 'used_tokens', 'usedTokens'));
+  const capTokens = asNumber(readEither(record, 'cap_tokens', 'capTokens'));
+  const assistance = asString(record['assistance']);
+  return usedTokens !== undefined && capTokens !== undefined && assistance
+    ? { usedTokens, capTokens, assistance }
+    : undefined;
+};
 
 /** Reads a list of strings, dropping wrongly-typed members, or undefined when not an array. */
 const asStringList = (value: unknown): string[] | undefined =>
@@ -521,9 +575,22 @@ export const toEventDetail = (type: string, payload: unknown): EventDetail => {
         llmInteractionId: asString(record['llmInteractionId']),
         provider: asString(record['provider']),
         model: asString(record['model']),
-        credentialScope: asString(record['credentialScope']),
+        credentialScope: asString(readEither(record, 'credential_scope', 'credentialScope')),
         tokens: asNumber(record['tokens']),
         guardAction: asString(record['guardAction']),
+        skippedKeys: toSkippedKeys(readEither(record, 'skipped_keys', 'skippedKeys')),
+        classifierStatus: asString(readEither(record, 'classifier_status', 'classifierStatus')),
+      };
+    case 'AI_POLICY_DENIED':
+      return {
+        kind: 'ai-policy-denied',
+        aiPolicy: asString(record['aiPolicy']),
+        reason: asString(record['reason']),
+        client: asString(record['client']),
+        toolName: asString(record['toolName']),
+        assistance: asString(record['assistance']),
+        tokenCap: toTokenCap(record),
+        classifierStatus: asString(readEither(record, 'classifier_status', 'classifierStatus')),
       };
     case 'GIT_PUSH_ACCEPTED':
       return {

@@ -43,7 +43,10 @@ import {
   EvidenceTrailCategory,
   evidenceEventGroup,
   evidenceEventText,
+  evidenceClassifierStatusText,
   evidenceCredentialScopeText,
+  evidenceSkippedKeyText,
+  evidenceTokenCapText,
   evidencePreviewDetailText,
   evidenceTrailCategory,
   evidenceValueText,
@@ -2172,7 +2175,7 @@ export class EvidenceTimelineComponent {
   }
 
   /**
-   * Provider, model and credential of an AI answer, when the preview carries them.
+   * Provider, model and credential of an AI answer, the skipped keys, the classifier mark and the token cap block, when the preview carries them.
    * @param preview the bounded identity of the fact
    * @returns the localized parts, none when the fact is not an AI answer
    */
@@ -2180,7 +2183,14 @@ export class EvidenceTimelineComponent {
     const credential = preview.credentialScope
       ? evidenceCredentialScopeText(this.i18n, preview.credentialScope)
       : null;
-    return [preview.provider, preview.model, credential].filter((part): part is string => !!part);
+    const classifier = preview.classifierStatus
+      ? evidenceClassifierStatusText(this.i18n, preview.classifierStatus)
+      : null;
+    const tokenCap = preview.tokenCap ? evidenceTokenCapText(this.i18n, preview.tokenCap) : null;
+    const skipped = (preview.skippedKeys ?? []).map(key => evidenceSkippedKeyText(this.i18n, key));
+    return [preview.provider, preview.model, credential, classifier, tokenCap, ...skipped].filter(
+      (part): part is string => !!part,
+    );
   }
 
   /**
