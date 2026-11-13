@@ -4,13 +4,17 @@ import { ReportConfig } from '../../../data-access/reports.models';
  * Report the backend exports asynchronously (HU09, ExportType). AI_CONSUMPTION_METRICS is left
  * out on purpose: the backend answers 501 until the T07 consumption data is integrated.
  */
-export type ReportExportType =
-  | 'COHORT_SUMMARY'
-  | 'TEACHER_PANEL'
-  | 'DYNAMIC_METRICS'
-  | 'PARAMETERS_AUDIT'
-  | 'STUDENTS_AT_RISK'
-  | 'ORGANIZATION_SUMMARY';
+export const REPORT_EXPORT_TYPES = [
+  'COHORT_SUMMARY',
+  'TEACHER_PANEL',
+  'DYNAMIC_METRICS',
+  'PARAMETERS_AUDIT',
+  'STUDENTS_AT_RISK',
+  'ORGANIZATION_SUMMARY',
+] as const;
+
+/** Report type derived from the shared runtime catalogue, including non-picker reports. */
+export type ReportExportType = (typeof REPORT_EXPORT_TYPES)[number];
 
 /**
  * Lifecycle of an export job (HU09, ExportStatus).

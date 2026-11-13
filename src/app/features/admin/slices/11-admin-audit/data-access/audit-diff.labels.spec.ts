@@ -2,7 +2,13 @@ import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { I18nPort } from '../../../../../core/i18n';
-import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import {
+  englishI18n,
+  portugueseI18n,
+  provideSpanishI18n,
+  spanishI18n,
+} from '../../../../../core/i18n/i18n-testing';
+import { REPORT_EXPORT_TYPES } from '../../07-admin-dashboard-shell/services/report-export.models';
 import { auditFieldLabel, auditReasonLabel, auditValueLabel } from './audit-diff.labels';
 
 describe('audit diff labels', () => {
@@ -97,6 +103,19 @@ describe('audit diff labels', () => {
     );
   });
 
+  it.each([spanishI18n, englishI18n, portugueseI18n])(
+    'labels every modeled export type and the unsupported AI type in each language',
+    createI18n => {
+      const port = createI18n();
+      for (const type of [...REPORT_EXPORT_TYPES, 'AI_CONSUMPTION_METRICS']) {
+        const key = `admin.backoffice.audit.diff.values.exportType.${type}`;
+        expect(port.has(key)).toBe(true);
+        expect(auditValueLabel(port, 'export_type', type, type)).toBe(port.t(key));
+        expect(auditValueLabel(port, 'export_type', type, type)).not.toBe(type);
+      }
+    },
+  );
+
   it('names identifiers only from matching names in the same snapshot', () => {
     const id = '550e8400-e29b-41d4-a716-446655440000';
     expect(auditValueLabel(i18n, 'credential_id', id, id, { display_name: 'Primary key' })).toBe(
@@ -112,6 +131,26 @@ describe('audit diff labels', () => {
       'Curso sin nombre',
     );
     expect(auditValueLabel(i18n, 'credential_id', id, id, { model_name: 'gpt-x' })).toBe(id);
+  });
+
+  it.each([undefined, {}, { course_name: null }, { course_name: '' }, { course_name: '   ' }])(
+    'never exposes a course UUID when its snapshot has no usable course name: %j',
+    snapshot => {
+      const id = '550e8400-e29b-41d4-a716-446655440000';
+      expect(auditValueLabel(i18n, 'course_id', id, id, snapshot)).toBe('Curso sin nombre');
+      expect(auditValueLabel(i18n, 'courseId', id, id, snapshot)).toBe('Curso sin nombre');
+    },
+  );
+
+  it('uses only a usable same-side course name and keeps a missing course empty', () => {
+    const id = '550e8400-e29b-41d4-a716-446655440000';
+    expect(auditValueLabel(i18n, 'course_id', id, id, { course_name: 'Programming IV' })).toBe(
+      'Programming IV',
+    );
+    expect(auditValueLabel(i18n, 'course_id', id, id, { course_name: id })).toBe(
+      'Curso sin nombre',
+    );
+    expect(auditValueLabel(i18n, 'course_id', null, '—')).toBe('—');
   });
 
   it('auditValueLabel_knownCodes_areNamed', () => {
@@ -133,26 +172,6 @@ describe('audit diff labels', () => {
   it.each(['constructor', 'toString', 'hasOwnProperty', '__proto__'])(
     'prototype property %s is treated as unknown audit data',
     name => {
-  it.each([undefined, {}, { course_name: null }, { course_name: '' }, { course_name: '   ' }])(
-    'never exposes a course UUID when its snapshot has no usable course name: %j',
-    snapshot => {
-      const id = '550e8400-e29b-41d4-a716-446655440000';
-      expect(auditValueLabel(i18n, 'course_id', id, id, snapshot)).toBe('Curso sin nombre');
-      expect(auditValueLabel(i18n, 'courseId', id, id, snapshot)).toBe('Curso sin nombre');
-    },
-  );
-
-  it('uses only a usable same-side course name and keeps a missing course empty', () => {
-    const id = '550e8400-e29b-41d4-a716-446655440000';
-    expect(auditValueLabel(i18n, 'course_id', id, id, { course_name: 'Programming IV' })).toBe(
-      'Programming IV',
-    );
-    expect(auditValueLabel(i18n, 'course_id', id, id, { course_name: id })).toBe(
-      'Curso sin nombre',
-    );
-    expect(auditValueLabel(i18n, 'course_id', null, '—')).toBe('—');
-  });
-
       expect(auditFieldLabel(i18n, name)).toBe(name);
       expect(auditValueLabel(i18n, name, 'original', 'original')).toBe('original');
       expect(auditValueLabel(i18n, 'status', name, name)).toBe(name);
