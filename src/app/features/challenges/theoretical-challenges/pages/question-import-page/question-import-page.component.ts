@@ -30,6 +30,8 @@ import {
   GenericIcon,
   GenericInput,
   GenericSearchField,
+  GenericSegmented,
+  GenericSegmentedOption,
   GenericSelect,
   GenericSelectOption,
   GenericStat,
@@ -121,6 +123,7 @@ const ANY_VALUE = 'ALL';
     GenericIcon,
     GenericInput,
     GenericSearchField,
+    GenericSegmented,
     GenericSelect,
     GenericStat,
     GenericTable,
@@ -158,13 +161,14 @@ export class QuestionImportPageComponent {
   private readonly document = inject(DOCUMENT);
   private readonly cohortId = routeCohortId();
 
-  /** Heading of the file step: the focus goes back to it when the staged file leaves the page. */
+  /** Import panel: the focus goes back to it when the staged file leaves the page. */
   private readonly fileHeading = viewChild<ElementRef<HTMLElement>>('fileHeading');
 
   /** Heading of the result: the focus lands on it when the import finishes. */
   private readonly resultHeading = viewChild<ElementRef<HTMLElement>>('resultHeading');
   private readonly previewHeading = viewChild<ElementRef<HTMLElement>>('previewHeading');
-  private readonly exportTrigger = viewChild<GenericButton>('exportTrigger');
+  /** Download button of the export mode: the focus goes back to it when a download ends. */
+  private readonly exportDownload = viewChild<GenericButton>('exportDownload');
 
   protected readonly accept = QUESTION_IMPORT_ACCEPT;
   /** The template format chosen in the select; Excel first, as Excel in Spanish breaks a comma CSV. */
@@ -453,19 +457,39 @@ export class QuestionImportPageComponent {
     }));
   });
 
-  /** Shows the inline format picker without starting a download. */
+  /**
+   * The two modes of the page, import first. Both lock while a file or a download is in flight, so the
+   * switch never shows a mode the page refused to enter.
+   */
+  readonly modeOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    const disabled = this.submitting() || this.exporting();
+    return [
+      { value: 'import', label: this.i18n.t('theoryBankUi.import.file.choose'), disabled },
+      { value: 'export', label: this.i18n.t('theoryBankUi.export.open'), disabled },
+    ];
+  });
+
+  /** Shows the export options without starting a download. */
   toggleExport(): void {
     if (this.exporting() || this.submitting()) return;
     if (this.exportOpen()) this.closeExport();
     else this._exportOpen.set(true);
   }
 
-  /** Closes the format picker and returns keyboard focus to its trigger. */
-  closeExport(event?: Event): void {
+  /**
+   * Enters the mode picked in the switch; the focus stays on the switch itself.
+   * @param mode `import` or `export`
+   */
+  selectMode(mode: string): void {
+    if ((mode === 'export') !== this.exportOpen()) this.toggleExport();
+  }
+
+  /** Leaves the export mode for the import one; an export failure stays with the export mode. */
+  closeExport(): void {
     if (!this.exportOpen() || this.exporting()) return;
-    event?.stopPropagation();
     this._exportOpen.set(false);
-    afterNextRender(() => this.exportTrigger()?.focus(), { injector: this.injector });
+    this._exportFailure.set(undefined);
   }
 
   /** Keeps only a format the backend supports. */
@@ -555,7 +579,7 @@ export class QuestionImportPageComponent {
             afterNextRender(
               () => {
                 if (this.document.activeElement === this.document.body)
-                  this.exportTrigger()?.focus();
+                  this.exportDownload()?.focus();
               },
               { injector: this.injector },
             );
