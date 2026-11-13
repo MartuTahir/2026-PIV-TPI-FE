@@ -133,7 +133,7 @@ const ARROW_STEP: Readonly<Record<string, number>> = {
       display: block;
       margin-block-start: 2px;
       font-weight: 400;
-      color: var(--text-secondary);
+      color: var(--tpi-text-secondary);
     }
 
     :host {
