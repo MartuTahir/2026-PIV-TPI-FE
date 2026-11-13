@@ -14720,6 +14720,8 @@
           "professorNameMissing": "Unknown teacher"
         },
         "filters": {
+          "course": "Course",
+          "allCourses": "All courses",
           "label": "Audit filters",
           "searchLabel": "Search the audit",
           "searchPlaceholder": "Key, name or author, e.g. PAR-13",

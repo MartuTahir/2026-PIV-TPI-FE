@@ -1,4 +1,4 @@
-import { WritableSignal } from '@angular/core';
+import { WritableSignal, signal } from '@angular/core';
 import { outputToObservable } from '@angular/core/rxjs-interop';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -14,6 +14,11 @@ import {
   SystemSettingsService,
 } from '../../../../../../core/config/system-settings';
 import { createSystemSettingsStub } from '../../../../../../core/config/system-settings/system-settings.testing';
+import {
+  AdminCourseCatalogService,
+  CourseCatalogEntry,
+} from '../../../../data-access/admin-course-catalog.service';
+import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import { PERIOD_TOO_LONG_KEY, PERIOD_TOO_SHORT_KEY } from '../../../../utils/date-range.util';
 import { AuditFilters } from '../../data-access/admin-audit.models';
 import {
@@ -40,6 +45,15 @@ describe('AdminAuditFiltersComponent', () => {
     await TestBed.configureTestingModule({
       imports: [AdminAuditFiltersComponent],
       providers: [
+        {
+          provide: AdminCourseCatalogService,
+          useValue: {
+            entries: signal<readonly CourseCatalogEntry[]>([
+              { id: 'cohort-1', name: 'Test course', status: 'ACTIVE', startDate: '', endDate: '' },
+            ]),
+            ensureLoaded: vi.fn(),
+          },
+        },
         provideSpanishI18n(),
         {
           provide: SystemSettingsService,
@@ -73,6 +87,52 @@ describe('AdminAuditFiltersComponent', () => {
   function buttons(): HTMLElement[] {
     return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('generic-button'));
   }
+
+  function pickCourse(value: string): void {
+    const picker = fixture.debugElement.query(By.directive(CoursePickerComponent));
+    expect(picker).not.toBeNull();
+    (picker.componentInstance as CoursePickerComponent).valueChange.emit(value);
+    settle();
+  }
+
+  it('course_selectionAndAll_emitOnceImmediatelyAndIgnoreRepeatedValues', () => {
+    vi.useFakeTimers();
+    pickCourse('cohort-1');
+    expect(emitted.map(filters => filters.courseId)).toEqual(['cohort-1']);
+    expect(component.hasFilters()).toBe(true);
+    pickCourse('cohort-1');
+    expect(emitted).toHaveLength(1);
+    pickCourse('');
+    expect(emitted.map(filters => filters.courseId)).toEqual(['cohort-1', '']);
+    expect(component.hasFilters()).toBe(false);
+    vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
+    expect(emitted).toHaveLength(2);
+  });
+
+  it('course_reset_clearsThePickerAndEmitsOnce', () => {
+    pickCourse('cohort-1');
+    component.clear();
+    settle();
+    const picker = fixture.debugElement.query(By.directive(CoursePickerComponent))
+      .componentInstance as CoursePickerComponent;
+    expect(picker.value()).toBe('');
+    expect(emitted.map(filters => filters.courseId)).toEqual(['cohort-1', '']);
+    expect(component.hasFilters()).toBe(false);
+  });
+
+  it('course_changedWhileTyping_preservesThePendingSearchDebounce', () => {
+    vi.useFakeTimers();
+    component.search.set('policy');
+    settle();
+    vi.advanceTimersByTime(100);
+    pickCourse('cohort-1');
+    expect(emitted).toEqual([]);
+    vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS - 1);
+    expect(emitted).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(emitted).toHaveLength(1);
+    expect(emitted[0]).toMatchObject({ q: 'policy', courseId: 'cohort-1' });
+  });
 
   it('init_noValues_rendersToolbarControls', () => {
     // GIVEN
@@ -121,6 +181,7 @@ describe('AdminAuditFiltersComponent', () => {
         eventType: '',
         entity: '',
         entityType: '',
+        courseId: '',
         ...defaultBounds(),
       },
     ]);
@@ -183,6 +244,7 @@ describe('AdminAuditFiltersComponent', () => {
         eventType: 'PARAMETER_CHANGED',
         entity: '',
         entityType: '',
+        courseId: '',
         from: '',
         to: '',
       },
@@ -211,6 +273,7 @@ describe('AdminAuditFiltersComponent', () => {
         eventType: '',
         entity: '',
         entityType: '',
+        courseId: '',
         from: '',
         to: '',
       },
@@ -293,6 +356,7 @@ describe('AdminAuditFiltersComponent', () => {
         eventType: '',
         entity: '',
         entityType: '',
+        courseId: '',
         from: '',
         to: '',
       },
@@ -671,6 +735,7 @@ describe('AdminAuditFiltersComponent', () => {
         eventType: '',
         entity: '',
         entityType: '',
+        courseId: '',
         ...defaultBounds(),
       },
     ]);
@@ -739,6 +804,7 @@ describe('AdminAuditFiltersComponent', () => {
         eventType: 'PARAMETER_CHANGED,PARAMETER_DEFINITION_CREATED,PARAMETER_DELETED',
         entity: 'parameters',
         entityType: '',
+        courseId: '',
         from: '',
         to: '',
       },

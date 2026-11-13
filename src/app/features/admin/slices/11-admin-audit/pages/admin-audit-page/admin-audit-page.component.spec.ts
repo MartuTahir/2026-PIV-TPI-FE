@@ -2,9 +2,10 @@ import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { Provider, signal } from '@angular/core';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
 import { Observable, Subject, of, throwError } from 'rxjs';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import {
@@ -21,6 +22,11 @@ import {
   Capability,
   PermissionsService,
 } from '../../../../../../core/services/permissions.service';
+import {
+  AdminCourseCatalogService,
+  CourseCatalogEntry,
+} from '../../../../data-access/admin-course-catalog.service';
+import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import {
   AUDIT_PAGE_SIZE,
   AuditEntry,
@@ -183,6 +189,17 @@ describe('AdminAuditPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [AdminAuditPageComponent],
       providers: [
+        {
+          provide: AdminCourseCatalogService,
+          useValue: {
+            entries: signal<readonly CourseCatalogEntry[]>([
+              { id: 'cohort-1', name: 'Test course', status: 'ACTIVE', startDate: '', endDate: '' },
+            ]),
+            ensureLoaded: vi.fn(),
+            names: signal<ReadonlyMap<string, string>>(new Map([['cohort-1', 'Test course']])),
+            state: signal('ready'),
+          },
+        },
         { provide: AdminAuditService, useValue: serviceStub },
         { provide: ExportService, useValue: exportService },
         { provide: ReportExportService, useValue: reportExports },
@@ -221,6 +238,27 @@ describe('AdminAuditPageComponent', () => {
       candidate => candidate.textContent?.trim() === label,
     );
   }
+
+  it('course_selectedInTheFilterBar_flowsToQueryAndEveryExportFormat', async () => {
+    await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+    const picker = fixture.debugElement.query(By.directive(CoursePickerComponent));
+    expect(picker).not.toBeNull();
+    (picker.componentInstance as CoursePickerComponent).valueChange.emit('cohort-1');
+    fixture.detectChanges();
+    expect(capturedQuery?.()?.filters.courseId).toBe('cohort-1');
+    fixture.componentInstance.exportHistory('json');
+    fixture.componentInstance.exportHistory('csv');
+    expect(exportFilters.map(filters => filters.courseId)).toEqual(['cohort-1', 'cohort-1']);
+    fixture.componentInstance.exportHistory('pdf');
+    expect(reportExports.request).toHaveBeenCalledOnce();
+    expect(reportExports.request.mock.lastCall).toMatchObject([
+      {
+        exportType: 'PARAMETERS_AUDIT',
+        format: 'PDF',
+        filters: { course_id: 'cohort-1' },
+      },
+    ]);
+  });
 
   it('openChangeActor_historicName_winsOverCurrentLookup', async () => {
     const historicEntry = { ...entry, actorName: 'Historic name' };
@@ -270,7 +308,7 @@ describe('AdminAuditPageComponent', () => {
     // THEN the query is the one the filter bar shows, not the whole history
     const { from, to } = calculatePeriodBounds('7d', '', '');
     expect(capturedQuery?.()).toEqual({
-      // The filter bar emits resource types; course filtering is not exposed yet.
+      // The filter bar emits the course alongside the other query filters.
       filters: {
         resource: '',
         q: '',
@@ -278,6 +316,7 @@ describe('AdminAuditPageComponent', () => {
         eventType: '',
         entity: '',
         entityType: '',
+        courseId: '',
         from,
         to,
       },

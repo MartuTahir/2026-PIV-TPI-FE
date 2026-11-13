@@ -14720,6 +14720,8 @@
           "professorNameMissing": "Docente desconhecido"
         },
         "filters": {
+          "course": "Curso",
+          "allCourses": "Todos os cursos",
           "label": "Filtros de auditoria",
           "searchLabel": "Pesquisar por chave do parâmetro",
           "searchPlaceholder": "Chave exata, p. ex. PAR-13",

@@ -9,6 +9,14 @@
       (valueChange)="search.set($event)"
     />
 
+    <app-course-picker
+      [label]="'admin.backoffice.audit.filters.course' | t"
+      [allowAll]="true"
+      [allLabel]="'admin.backoffice.audit.filters.allCourses' | t"
+      [value]="courseId()"
+      (valueChange)="courseId.set($event)"
+    />
+
     <!-- 2. Entity / Theme Select: only when there is more than one theme to choose -->
     @if (showsEntity) {
       <generic-select
