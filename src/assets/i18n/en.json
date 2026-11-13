@@ -34156,6 +34156,33 @@
     "backToRoadmap": "Back to roadmap",
     "backToCourse": "Back to course"
   },
+  "assistantTokenCaps": {
+    "title": "Assistant token cap",
+    "intro": "How many tokens the AI assistant can spend on each attempt of this challenge, per assistance level. Leave a field empty for no cap. Attempts that are already open keep the cap they started with.",
+    "socraticNotice": "The Socratic tutor cap does not stop the IDE tutor yet: it is saved, but it does not apply until that tutor is enabled.",
+    "levels": {
+      "socraticTutor": "Socratic tutor",
+      "assisted": "Assisted",
+      "agent": "Agent"
+    },
+    "hint": "Whole number between 1 and 100,000,000, or empty for no cap.",
+    "placeholder": "No cap",
+    "unit": "tokens",
+    "save": "Save caps",
+    "saving": "Saving…",
+    "retry": "Retry",
+    "saved": "Assistant caps saved. They apply to new attempts.",
+    "errors": {
+      "notInteger": "Enter a whole number of tokens.",
+      "tooSmall": "The minimum cap is 1 token.",
+      "tooLarge": "The maximum cap is 100,000,000 tokens.",
+      "load": "We could not read the assistant caps",
+      "loadBody": "Try again in a few seconds.",
+      "save": "We could not save the assistant caps.",
+      "forbidden": "You do not have permission to change the caps of this challenge.",
+      "notFound": "We could not find this challenge."
+    }
+  },
   "challengeRubricPage": {
     "title": "Corrector rubric",
     "subtitle": "Criteria the AI uses to grade this challenge's submissions.",

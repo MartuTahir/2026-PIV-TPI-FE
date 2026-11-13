@@ -2,20 +2,29 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   input,
   signal,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { GenericConfirmModal } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
+import { ToastService } from '../../../../../core/services/toast.service';
 import { readChallengeAuthoringContext } from '../../../utils/challenge-authoring-context.util';
+import { AssistantTokenCapsRequest } from '../../data-access/assistant-token-caps.models';
+import {
+  AssistantTokenCapsService,
+  AssistantTokenCapsWriteError,
+} from '../../data-access/assistant-token-caps.service';
+import { AssistantTokenCapsSectionComponent } from '../../ui/assistant-token-caps-section/assistant-token-caps-section.component';
 import { LlmGradingRubricTabComponent } from '../llm-grading-rubric-tab/llm-grading-rubric-tab.component';
 
 /**
@@ -26,7 +35,13 @@ import { LlmGradingRubricTabComponent } from '../llm-grading-rubric-tab/llm-grad
  */
 @Component({
   selector: 'app-challenge-rubric-page',
-  imports: [GenericConfirmModal, LlmGradingRubricTabComponent, PageComponent, TPipe],
+  imports: [
+    AssistantTokenCapsSectionComponent,
+    GenericConfirmModal,
+    LlmGradingRubricTabComponent,
+    PageComponent,
+    TPipe,
+  ],
   template: `
     <app-page
       [title]="'challengeRubricPage.title' | t"
@@ -35,6 +50,14 @@ import { LlmGradingRubricTabComponent } from '../llm-grading-rubric-tab/llm-grad
       [focusTitle]="true"
     >
       <app-llm-grading-rubric-tab [challengeId]="challengeId()" />
+      <app-assistant-token-caps-section
+        [caps]="storedCaps()"
+        [loading]="caps.isLoading()"
+        [loadFailed]="!!caps.error()"
+        [saving]="capsSaving()"
+        (saveCaps)="saveCaps($event)"
+        (retry)="caps.reload()"
+      />
     </app-page>
 
     <generic-confirm-modal
@@ -52,6 +75,10 @@ import { LlmGradingRubricTabComponent } from '../llm-grading-rubric-tab/llm-grad
 export class ChallengeRubricPageComponent implements LeaveConfirmable {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly i18n = inject(I18nPort);
+  private readonly toast = inject(ToastService);
+  private readonly capsService = inject(AssistantTokenCapsService);
   private readonly rubricTab = viewChild(LlmGradingRubricTabComponent);
   private leaveUrl: string | null = null;
   private leaveConfirmed = false;
@@ -64,6 +91,15 @@ export class ChallengeRubricPageComponent implements LeaveConfirmable {
     const tab = this.rubricTab();
     return !!tab && (tab.pendingChanges() > 0 || tab.saving());
   });
+
+  /** Assistant token caps of the challenge; read once the id is known. */
+  protected readonly caps = this.capsService.caps(() => this.challengeId());
+
+  /** The stored caps, or nothing while they load or failed. */
+  readonly storedCaps = computed(() => (this.caps.hasValue() ? this.caps.value() : undefined));
+
+  /** A caps save is in flight. */
+  readonly capsSaving = signal(false);
 
   /** The leave confirmation is open. */
   readonly leaveOpen = signal(false);
@@ -84,6 +120,33 @@ export class ChallengeRubricPageComponent implements LeaveConfirmable {
       window.addEventListener('beforeunload', handler);
       onCleanup(() => window.removeEventListener('beforeunload', handler));
     });
+  }
+
+  /** Saves the three assistant token caps; attempts already open keep the caps they froze. */
+  saveCaps(request: AssistantTokenCapsRequest): void {
+    if (this.capsSaving()) return;
+    this.capsSaving.set(true);
+    this.capsService
+      .save(this.challengeId(), request)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: saved => {
+          this.capsSaving.set(false);
+          this.caps.set(saved);
+          this.toast.success(this.i18n.t('assistantTokenCaps.saved'));
+        },
+        error: (failure: unknown) => {
+          this.capsSaving.set(false);
+          const status = failure instanceof AssistantTokenCapsWriteError ? failure.status : 0;
+          const key =
+            status === 403
+              ? 'assistantTokenCaps.errors.forbidden'
+              : status === 404
+                ? 'assistantTokenCaps.errors.notFound'
+                : 'assistantTokenCaps.errors.save';
+          this.toast.error(this.i18n.t(key));
+        },
+      });
   }
 
   /** Holds back a navigation while the rubric has work that was not saved. */

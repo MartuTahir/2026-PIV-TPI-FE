@@ -34156,6 +34156,33 @@
     "backToRoadmap": "Volver al roadmap",
     "backToCourse": "Volver al curso"
   },
+  "assistantTokenCaps": {
+    "title": "Tope de tokens del asistente",
+    "intro": "Cuántos tokens puede gastar el asistente de IA en cada intento de este desafío, por nivel de ayuda. Dejá un campo vacío para no poner tope. Los intentos que ya están abiertos conservan el tope con el que empezaron.",
+    "socraticNotice": "El tope del tutor socrático todavía no corta el tutor de la IDE: se guarda, pero no se aplica hasta que ese tutor esté habilitado.",
+    "levels": {
+      "socraticTutor": "Tutor socrático",
+      "assisted": "Asistido",
+      "agent": "Agente"
+    },
+    "hint": "Número entero entre 1 y 100.000.000, o vacío para no poner tope.",
+    "placeholder": "Sin tope",
+    "unit": "tokens",
+    "save": "Guardar topes",
+    "saving": "Guardando…",
+    "retry": "Reintentar",
+    "saved": "Topes del asistente guardados. Aplican a los intentos nuevos.",
+    "errors": {
+      "notInteger": "Ingresá un número entero de tokens.",
+      "tooSmall": "El tope mínimo es 1 token.",
+      "tooLarge": "El tope máximo es 100.000.000 de tokens.",
+      "load": "No pudimos leer los topes del asistente",
+      "loadBody": "Reintentá en unos segundos.",
+      "save": "No pudimos guardar los topes del asistente.",
+      "forbidden": "No tenés permiso para cambiar los topes de este desafío.",
+      "notFound": "No encontramos este desafío."
+    }
+  },
   "challengeRubricPage": {
     "title": "Rúbrica del corrector",
     "subtitle": "Criterios con los que la IA corrige las entregas de este desafío.",

@@ -34293,6 +34293,33 @@
     "backToRoadmap": "Voltar ao roteiro",
     "backToCourse": "Voltar ao curso"
   },
+  "assistantTokenCaps": {
+    "title": "Limite de tokens do assistente",
+    "intro": "Quantos tokens o assistente de IA pode gastar em cada tentativa deste desafio, por nível de ajuda. Deixe um campo vazio para não definir limite. As tentativas que já estão abertas mantêm o limite com que começaram.",
+    "socraticNotice": "O limite do tutor socrático ainda não corta o tutor da IDE: ele é salvo, mas não se aplica até esse tutor ser habilitado.",
+    "levels": {
+      "socraticTutor": "Tutor socrático",
+      "assisted": "Assistido",
+      "agent": "Agente"
+    },
+    "hint": "Número inteiro entre 1 e 100.000.000, ou vazio para não definir limite.",
+    "placeholder": "Sem limite",
+    "unit": "tokens",
+    "save": "Salvar limites",
+    "saving": "Salvando…",
+    "retry": "Tentar novamente",
+    "saved": "Limites do assistente salvos. Valem para as tentativas novas.",
+    "errors": {
+      "notInteger": "Informe um número inteiro de tokens.",
+      "tooSmall": "O limite mínimo é 1 token.",
+      "tooLarge": "O limite máximo é 100.000.000 de tokens.",
+      "load": "Não conseguimos ler os limites do assistente",
+      "loadBody": "Tente novamente em alguns segundos.",
+      "save": "Não conseguimos salvar os limites do assistente.",
+      "forbidden": "Você não tem permissão para alterar os limites deste desafio.",
+      "notFound": "Não encontramos este desafio."
+    }
+  },
   "challengeRubricPage": {
     "title": "Rúbrica do corretor",
     "subtitle": "Critérios com que a IA corrige as entregas deste desafio.",
