@@ -1,11 +1,11 @@
 <a
   genericButton
-  variant="secondary"
-  size="sm"
+  variant="link"
   [routerLink]="[]"
   [queryParams]="{ article: null }"
   queryParamsHandling="merge"
 >
+  <generic-icon name="arrow-left" [size]="18" />
   {{ 'helpCenter.back' | t }}
 </a>
 <div class="layout">

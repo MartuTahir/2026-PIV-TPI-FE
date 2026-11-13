@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { GenericButtonStyle } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { HELP_SECTION_ORDER, HelpFeatureDetail } from '../../data-access/help-manual.models';
@@ -19,7 +19,7 @@ import { HelpBlockComponent } from '../help-block/help-block.component';
 /** Open guide of the manual: purpose, where the screen is, its blocks, an index and related guides. */
 @Component({
   selector: 'app-help-article',
-  imports: [RouterLink, GenericButtonStyle, HelpBlockComponent, TPipe],
+  imports: [RouterLink, GenericButtonStyle, GenericIcon, HelpBlockComponent, TPipe],
   templateUrl: './help-article.component.html',
   styleUrl: './help-article.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -49,12 +49,12 @@
   } @else if (article(); as guide) {
     <a
       genericButton
-      variant="secondary"
-      size="sm"
+      variant="link"
       [routerLink]="[]"
       [queryParams]="{ article: null }"
       queryParamsHandling="merge"
     >
+      <generic-icon name="arrow-left" [size]="18" />
       {{ 'helpCenter.back' | t }}
     </a>
     <article class="guide">
@@ -98,6 +98,7 @@
         <ng-container [ngTemplateOutlet]="stepList" />
       }
       <ng-template #stepList>
+        <!-- ui-review: instructional steps are read together, not an interactive wizard. -->
         <ol class="steps">
           @for (step of stepsOf(guide); track step) {
             <li>
@@ -119,6 +120,7 @@
                     [(value)]="challengeType"
                   />
                   @if (challengeType() === 'theoretical') {
+                    <!-- ui-review: instructional steps are read together, not an interactive wizard. -->
                     <ol class="guide-substeps type-steps">
                       @for (substep of challengeSubsteps.theoretical; track substep) {
                         <li class="guide-substep">
@@ -162,6 +164,7 @@
                       }
                     </ol>
                   } @else {
+                    <!-- ui-review: instructional steps are read together, not an interactive wizard. -->
                     <ol class="guide-substeps type-steps">
                       @for (substep of challengeSubsteps.practical; track substep) {
                         <li class="guide-substep">
@@ -264,6 +267,11 @@
         }
       }
     } @else if (hasContent()) {
+      @if (spanishOnly()) {
+        <generic-callout tone="info">
+          {{ 'helpCenter.manual.spanishOnly' | t }}
+        </generic-callout>
+      }
       @if (!manualInfo()) {
         <p class="muted">{{ 'helpCenter.personalized' | t }}</p>
       }
@@ -311,7 +319,10 @@
           {{ (allOpen() ? 'helpCenter.collapseAll' : 'helpCenter.expandAll') | t }}
         </generic-button>
       </app-list-filter-bar>
-      <section class="results" [attr.aria-label]="'helpCenter.filters.label' | t">
+      <section class="results" aria-labelledby="help-tasks">
+        <h2 id="help-tasks">
+          {{ (isFiltering() ? 'helpCenter.results' : 'helpCenter.tasks') | t }}
+        </h2>
         @if (chapters().length) {
           <app-help-guide-list
             [chapters]="chapters()"
