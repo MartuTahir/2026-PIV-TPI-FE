@@ -35,17 +35,25 @@ let nextInstanceId = 0;
       <header class="head">
         @if (back(); as back) {
           <app-back-link
+            [class.waiting]="backWaiting()"
+            [attr.inert]="backWaiting() ? '' : null"
             [to]="back.to"
             [queryParams]="back.queryParams"
             [label]="back.label"
             [ariaLabel]="back.ariaLabel"
           />
         }
-        <div class="title-row">
+        <div class="title-row" [class.title-hidden]="titleHidden()">
           <div class="titles">
             <!-- titleAside: something about the title itself, such as its help, right after it. -->
             <div class="title-line">
-              <generic-title #pageTitle tabindex="-1" [attr.id]="titleId" [level]="titleLevel()">
+              <generic-title
+                #pageTitle
+                tabindex="-1"
+                [attr.id]="titleId"
+                [level]="titleLevel()"
+                [class.tpi-sr-only]="titleHidden()"
+              >
                 {{ title() }}
               </generic-title>
               <ng-content select="[titleAside]" />
@@ -88,6 +96,17 @@ export class PageComponent {
    * «Cancelar») and that needs the height for its work. The breadcrumb stays the way up.
    */
   readonly backHidden = input(false, { transform: booleanAttribute });
+  /**
+   * Keeps the back link in place so the page does not jump, but makes it invisible and inert
+   * while an action is in progress (e.g. while opening a chest).
+   */
+  readonly backWaiting = input(false, { transform: booleanAttribute });
+  /**
+   * Leaves the title visible only to screen readers (`.tpi-sr-only`), for screens where the main
+   * card already names the entity (e.g. an auction, a goal or an open chest) and a visible `h1`/`h2`
+   * right below the back link would be redundant.
+   */
+  readonly titleHidden = input(false, { transform: booleanAttribute });
 
   protected readonly titleId = `app-page-title-${nextInstanceId++}`;
   private readonly titleElement = viewChild<unknown, ElementRef<HTMLElement>>('pageTitle', {

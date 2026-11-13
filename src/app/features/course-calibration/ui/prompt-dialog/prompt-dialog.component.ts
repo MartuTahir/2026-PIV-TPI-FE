@@ -61,6 +61,8 @@ export class PromptDialogComponent {
   readonly weightsWarning = input<WeightsWarning | null>(null);
   /** The text is the last prompt saved for the rubric this one starts from. */
   readonly preloaded = input(false);
+  /** The saved prompt could not be read: the text is a suggestion, not the previous request. */
+  readonly savedFailed = input(false);
   readonly regenerating = input(false);
   readonly regenerateFailed = input(false);
 

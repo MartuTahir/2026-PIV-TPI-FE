@@ -289,7 +289,7 @@
       </div>
     }
     @if (!hasChain() || readOnly()) {
-      @if (isEvaluator() && !isCourse() && evaluator()?.candidateId; as candidateId) {
+      @if (!places() && isEvaluator() && !isCourse() && evaluator()?.candidateId; as candidateId) {
         <generic-callout
           tone="warning"
           [title]="('admin.llm.functions.candidate' | t) + ' ' + evaluator()?.candidateLabel"
@@ -321,6 +321,31 @@
               {{ 'courses.calibration.goFromEvaluator' | t }}
             </generic-button>
           }
+        </generic-callout>
+      }
+    }
+
+    @if (isEvaluator() && places(); as rows) {
+      <app-evaluator-candidates
+        [slots]="rows"
+        [readOnly]="readOnly() || !editable()"
+        [busy]="busy()"
+        (discard)="dropCandidate.emit($event)"
+      />
+      @if (!readOnly() && editable() && evaluator()?.candidateId) {
+        <generic-button variant="primary" size="sm" (click)="goToCalibration.emit()">
+          {{ 'admin.llm.functions.goToCalibration' | t }}
+        </generic-button>
+      }
+    }
+    @if (isEvaluator() && !isCourse() && !readOnly()) {
+      @if (slotRace()) {
+        <generic-callout tone="danger" role="alert">
+          {{ 'admin.llm.functions.places.raced' | t }}
+        </generic-callout>
+      } @else if (placesFull() && showSelectors()) {
+        <generic-callout tone="warning" density="compact">
+          {{ 'admin.llm.functions.places.full' | t }}
         </generic-callout>
       }
     }
@@ -588,6 +613,7 @@
                   variant="listbox"
                   [ariaLabel]="slots()[0].label"
                   [placeholder]="'admin.llm.functions.pickModel' | t"
+                  [disabled]="proposalBlocked()"
                   [options]="slots()[0].options"
                   [value]="pickedRef() ?? ''"
                   (valueChange)="pick(0, $event)"
@@ -679,7 +705,7 @@
         <generic-button
           variant="primary"
           size="sm"
-          [disabled]="busy() || saving() || !!problem()"
+          [disabled]="busy() || saving() || !!problem() || proposalBlocked()"
           (click)="save()"
         >
           {{ saveLabel() }}

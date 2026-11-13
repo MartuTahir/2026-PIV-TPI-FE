@@ -214,6 +214,13 @@ describe('roadmapProgress', () => {
     });
   });
 
+  it('roadmapProgress_keepsStreakCountsAboveOneHundred', () => {
+    expect(roadmapProgress({ ...progress, currentStreak: 150, maxStreak: 180 })).toMatchObject({
+      currentStreak: 150,
+      maxStreak: 180,
+    });
+  });
+
   it('roadmapProgress_whenCourseHasNoNodes_returnsNullCompletion', () => {
     expect(roadmapProgress({ ...progress, nodes: [] })?.completionPercent).toBeNull();
   });

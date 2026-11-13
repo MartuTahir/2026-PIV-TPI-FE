@@ -784,4 +784,79 @@ describe('LlmFunctionCardComponent', () => {
       expect(text(host)).not.toContain('Ir a Calibración');
     });
   });
+  describe('evaluator places', () => {
+    const places = [
+      { id: 'a', label: 'm-a · Groq', role: 'inUse', slot: 1, chatVerified: true, chosen: false },
+      {
+        id: 'b',
+        label: 'm-b · Groq',
+        role: 'candidate',
+        slot: 2,
+        chatVerified: false,
+        chosen: false,
+      },
+      {
+        id: 'c',
+        label: 'm-c · Groq',
+        role: 'candidate',
+        slot: 3,
+        chatVerified: false,
+        chosen: false,
+      },
+    ];
+    const evaluator = { activeLabel: 'm-a · Groq', candidateId: null, candidateLabel: null };
+
+    it('withThreePlacesTaken_theSelectorAndSaveWaitWithTheReason', () => {
+      const host = render('EVALUATOR', { evaluator, places, placesFull: true });
+      card.drawerOpen.set(true);
+      card.pick(0, 'p2|claude-haiku-5-5');
+      fixture.detectChanges();
+
+      expect(card.proposalBlocked()).toBe(true);
+      expect(text(host)).toContain('Candidatos (3 de 3)');
+      expect(text(host)).toContain('Los 3 lugares están ocupados: descartá un candidato');
+      const save = Array.from(host.querySelectorAll('generic-button')).find(
+        button => button.textContent?.trim() === 'Guardar',
+      );
+      expect(save?.querySelector('button')?.disabled).toBe(true);
+    });
+
+    it('withAFreePlace_savingIsNotBlocked', () => {
+      const host = render('EVALUATOR', {
+        evaluator,
+        places: places.slice(0, 2),
+        placesFull: false,
+      });
+      card.drawerOpen.set(true);
+      fixture.detectChanges();
+
+      expect(card.proposalBlocked()).toBe(false);
+      expect(text(host)).not.toContain('Los 3 lugares están ocupados');
+    });
+
+    it('whenAnotherAdministratorTakesTheLastPlace_theDrawerSaysSo', () => {
+      const host = render('EVALUATOR', { evaluator, places, placesFull: true, slotRace: true });
+      card.drawerOpen.set(true);
+      fixture.detectChanges();
+
+      expect(text(host)).toContain('Otro administrador ocupó el último lugar');
+      expect(host.querySelector('generic-callout[role="alert"]')).not.toBeNull();
+    });
+
+    it('theTeacherSeesThePlacesReadOnly_withoutDiscardOrSelector', () => {
+      const host = render('EVALUATOR', {
+        scopeKind: 'course',
+        readOnly: true,
+        course: { source: 'GLOBAL', pending: false, currentLabel: 'Groq · m-a' },
+        places,
+      });
+      card.drawerOpen.set(true);
+      fixture.detectChanges();
+
+      expect(text(host)).toContain('Candidatos (3 de 3)');
+      expect(text(host)).toContain('Los cambia el administrador de la plataforma');
+      expect(text(host)).not.toContain('Descartar');
+      expect(card.proposalBlocked()).toBe(false);
+    });
+  });
 });

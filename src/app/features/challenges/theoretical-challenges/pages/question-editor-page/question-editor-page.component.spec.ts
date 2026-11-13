@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { DebugElement, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import {
@@ -152,6 +152,12 @@ describe('QuestionEditorPageComponent', () => {
 
   const typeByPlaceholder = (placeholder: string, value: string): void =>
     typeInto(query<HTMLInputElement>(`input[placeholder="${placeholder}"]`), value);
+
+  /** Two written options, so a new multiple choice gets past the check of empty options (H-01). */
+  const writeTwoOptions = (): void => {
+    typeByPlaceholder('Texto de la opción 1', 'A');
+    typeByPlaceholder('Texto de la opción 2', 'B');
+  };
 
   /** Picks a type in the sidebar: every type is listed, so no page has to be turned. */
   const chooseType = (type: string): void => {
@@ -401,25 +407,31 @@ describe('QuestionEditorPageComponent', () => {
       expect(form().orderingItems()).toEqual(['C', 'A', 'B']);
     });
 
-    it('goes back to the bank with created param once the question is created', () => {
+    it('stays in the editor once the question is created, and "Listo" goes back with created param', () => {
       render();
       chooseType('MULTIPLE_CHOICE');
       typeInto(query('generic-textarea textarea'), 'Any statement');
+      writeTwoOptions();
 
       submitForm();
 
       expect(createItem).toHaveBeenCalledWith(expect.anything(), 'course-1');
       expect(toastSuccess).toHaveBeenCalledWith('Pregunta creada');
+      expect(navigateSpy).not.toHaveBeenCalled();
+
+      clickButton('Listo');
+
       expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'course-1', 'question-bank'], {
         queryParams: { created: 99 },
       });
     });
 
-    it('has a single save button, with no "Crear y cargar otra", when creating and when editing', () => {
+    it('has a single save button, labelled "Guardar y crear otra", and no "Crear pregunta"', () => {
       render();
       chooseType('MULTIPLE_CHOICE');
       expect(buttonsWithText('Crear y cargar otra')).toHaveLength(0);
-      expect(buttonsWithText('Crear pregunta')).toHaveLength(1);
+      expect(buttonsWithText('Crear pregunta')).toHaveLength(0);
+      expect(buttonsWithText('Guardar y crear otra')).toHaveLength(1);
     });
 
     it('does not offer "Crear y cargar otra" when editing a question', () => {
@@ -489,16 +501,79 @@ describe('QuestionEditorPageComponent', () => {
       typeInto(query('generic-textarea textarea'), text);
     };
 
-    it('is offered before the save when creating', () => {
+    it('is the only save when creating, and it is the primary button', () => {
       render();
 
-      expect(footButtons()).toEqual(['Cancelar', 'Guardar y crear otra', 'Crear pregunta']);
+      expect(footButtons()).toEqual(['Cancelar', 'Guardar y crear otra']);
+      expect(saveButton().classList.contains('tpi-btn-primary')).toBe(true);
     });
 
-    it('is not offered when editing a question', () => {
+    it('exits with "Cancelar" before any save and with "Listo" after one', () => {
+      render();
+      expect(footButtons()[0]).toBe('Cancelar');
+      writeClaim();
+
+      clickButton('Guardar y crear otra');
+
+      expect(footButtons()).toEqual(['Listo', 'Guardar y crear otra']);
+    });
+
+    it('goes back to the bank with the id of the last question created', () => {
+      render();
+      writeClaim();
+      clickButton('Guardar y crear otra');
+      createItem.mockReturnValue(of({ ...EXISTING_ITEM, itemId: 100 }));
+      writeClaim('Another claim');
+      clickButton('Guardar y crear otra');
+
+      clickButton('Listo');
+
+      expect(navigateSpy).toHaveBeenLastCalledWith(['/courses', 'course-1', 'question-bank'], {
+        queryParams: { created: 100 },
+      });
+    });
+
+    it('marks the last question created when the panel is closed (X, Esc) after a save', () => {
+      const page = render();
+      writeClaim();
+      clickButton('Guardar y crear otra');
+
+      page.close();
+
+      expect(navigateSpy).toHaveBeenLastCalledWith(['/courses', 'course-1', 'question-bank'], {
+        queryParams: { created: 99 },
+      });
+    });
+
+    it('lets "Listo" leave without asking on a pristine form, and asks when it has edits', () => {
+      const page = render();
+      writeClaim();
+      clickButton('Guardar y crear otra');
+
+      expect(page.canLeave('/courses/course-1/question-bank')).toBe(true);
+
+      form().statement.set('Half written');
+      fixture.detectChanges();
+
+      expect(page.canLeave('/courses/course-1/question-bank')).toBe(false);
+      expect(page.pendingNavigation()).not.toBeNull();
+    });
+
+    it('keeps "Cancelar" going back to the bank without created param', () => {
+      render();
+
+      clickButton('Cancelar', query('.editor-foot'));
+
+      expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'course-1', 'question-bank']);
+    });
+
+    it('is not offered when editing a question, which keeps its own buttons', () => {
       render('7');
 
       expect(footButtons().some(label => label.includes('crear otra'))).toBe(false);
+      expect(footButtons().some(label => label.includes('Listo'))).toBe(false);
+      expect(buttonsWithText('Guardar cambios')).toHaveLength(1);
+      expect(buttonsWithText('Cancelar', query('.editor-foot'))).toHaveLength(1);
     });
 
     it('saves, says so, and stays on the page without going back to the bank', () => {
@@ -606,15 +681,34 @@ describe('QuestionEditorPageComponent', () => {
       expect(localStorage.getItem(LAST_TYPE_KEY)).toBe('TRUE_FALSE');
     });
 
-    it('leaves the plain save going back to the bank', () => {
+    it('ignores "Listo" and every close path while a save is running', () => {
+      const page = render();
+      writeClaim();
+      clickButton('Guardar y crear otra');
+      createItem.mockReturnValue(new Subject<TheoryItem>());
+      writeClaim('Another claim');
+      clickButton('Guardar y crear otra');
+      navigateSpy.mockClear();
+
+      const done = buttonsWithText('Listo', query('.editor-foot'))[0];
+      expect(page.isSaving()).toBe(true);
+      expect(done.disabled).toBe(true);
+
+      page.done();
+      page.close();
+
+      expect(navigateSpy).not.toHaveBeenCalled();
+    });
+
+    it('submits with the footer button through the same save-and-another path', () => {
       render();
       writeClaim();
 
       submitForm();
 
-      expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'course-1', 'question-bank'], {
-        queryParams: { created: 99 },
-      });
+      expect(createItem).toHaveBeenCalledTimes(1);
+      expect(navigateSpy).not.toHaveBeenCalled();
+      expect(form().statement()).toBe('');
     });
   });
 
@@ -636,7 +730,7 @@ describe('QuestionEditorPageComponent', () => {
       typeInto(query('generic-textarea textarea'), 'A claim');
     };
 
-    it('saves with Ctrl + Enter, as the plain save does', () => {
+    it('saves with Ctrl + Enter, as "Guardar y crear otra" does', () => {
       render();
       claim();
 
@@ -644,7 +738,7 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(createItem).toHaveBeenCalledTimes(1);
       expect(event.defaultPrevented).toBe(true);
-      expect(navigateSpy).toHaveBeenCalled();
+      expect(navigateSpy).not.toHaveBeenCalled();
     });
 
     it('saves with Cmd + Enter', () => {
@@ -985,7 +1079,7 @@ describe('QuestionEditorPageComponent', () => {
         'Se guarda en el banco de preguntas de este curso.',
       );
       expect(pageText()).not.toContain('autocorregibles');
-      expect(buttonsWithText('Crear pregunta')).toHaveLength(1);
+      expect(buttonsWithText('Guardar y crear otra')).toHaveLength(1);
     });
 
     it('names the version an edit will create instead of explaining it', () => {
@@ -1147,6 +1241,7 @@ describe('QuestionEditorPageComponent', () => {
       );
       const page = render();
       chooseType('MULTIPLE_CHOICE');
+      writeTwoOptions();
 
       submitForm();
 
@@ -1168,6 +1263,7 @@ describe('QuestionEditorPageComponent', () => {
       );
       render();
       chooseType('MULTIPLE_CHOICE');
+      writeTwoOptions();
 
       submitForm();
 
@@ -1302,6 +1398,7 @@ describe('QuestionEditorPageComponent', () => {
       );
       render();
       chooseType('MULTIPLE_CHOICE');
+      writeTwoOptions();
       submitForm();
       expect(host().querySelector('generic-textarea .tpi-err')).not.toBeNull();
 
@@ -1317,6 +1414,7 @@ describe('QuestionEditorPageComponent', () => {
       );
       render();
       chooseType('MULTIPLE_CHOICE');
+      writeTwoOptions();
 
       submitForm();
 
@@ -1848,10 +1946,11 @@ describe('QuestionEditorPageComponent', () => {
       const page = render();
       chooseType('MULTIPLE_CHOICE');
       typeInto(query('generic-textarea textarea'), 'Any statement');
+      writeTwoOptions();
 
       submitForm();
 
-      expect(navigateSpy).toHaveBeenCalled();
+      expect(navigateSpy).not.toHaveBeenCalled();
       expect(page.canLeave('/courses/course-1/question-bank')).toBe(true);
     });
 
@@ -1935,39 +2034,45 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(createItem).not.toHaveBeenCalled();
       expect(page.generalError()).toBe(
-        'El peso de la opción 1 tiene que ser un número entre -100 y 100 %, con hasta 2 decimales.',
+        'El peso de la opción 1 tiene que ser un número entre -100 y 100 %, con hasta 5 decimales.',
       );
     });
 
-    it('accepts weights with up to two decimals, as the service stores them', () => {
-      render();
-      chooseType('MULTIPLE_CHOICE');
-      fillOptions('A', 'B', 'C');
-      form().setMcMode('WEIGHTED');
-      form().updateMcWeight(0, 50);
-      form().updateMcWeight(1, 49.5);
-      form().updateMcWeight(2, 0.5);
-      fixture.detectChanges();
-
-      expect(form().mcWeightsValid()).toBe(true);
-    });
-
-    it('blocks submission when a weight has more than two decimals', () => {
+    it('blocks submission when a weight has more than five decimals, as the service stores five', () => {
       const page = render();
       chooseType('MULTIPLE_CHOICE');
       fillOptions('A', 'B', 'C');
       form().setMcMode('WEIGHTED');
       form().updateMcWeight(0, 50);
-      form().updateMcWeight(1, 49.995);
-      form().updateMcWeight(2, 0.005);
+      form().updateMcWeight(1, 49.123456);
+      form().updateMcWeight(2, 0.123456);
       fixture.detectChanges();
 
       submitForm();
 
       expect(createItem).not.toHaveBeenCalled();
       expect(page.generalError()).toBe(
-        'Los pesos de las opciones 2 y 3 tienen que ser números entre -100 y 100 %, con hasta 2 decimales.',
+        'Los pesos de las opciones 2 y 3 tienen que ser números entre -100 y 100 %, con hasta 5 decimales.',
       );
+    });
+
+    it('names an empty option as empty, and drops the banner once the question is valid again (H-02)', () => {
+      const page = render();
+      chooseType('MULTIPLE_CHOICE');
+      fillOptions('A', '');
+      fixture.detectChanges();
+
+      submitForm();
+
+      expect(createItem).not.toHaveBeenCalled();
+      expect(page.generalError()).toBe('Las opciones no pueden estar vacías.');
+
+      typeByPlaceholder('Texto de la opción 2', 'B');
+      fixture.detectChanges();
+      TestBed.flushEffects();
+      fixture.detectChanges();
+
+      expect(page.generalError()).toBeNull();
     });
 
     it('splits the 100 evenly among the right options, keeping what the wrong ones subtract', () => {
@@ -1994,11 +2099,7 @@ describe('QuestionEditorPageComponent', () => {
       markCorrect(2);
       markCorrect(3);
 
-      // Each share is 33.33 (two decimals), so the three add up to 99.99. sumsToHundred accepts
-      // that within its 5-hundredths tolerance (weight-choices.ts), while the contract in
-      // theory-bank.models.ts says the correct ones add up to 100 %: 99.99 passes by tolerance,
-      // it is not the wanted result in general.
-      expect(form().mcWeights()).toEqual([33.33, 33.33, 33.33]);
+      expect(form().mcWeights()).toEqual([33.33333, 33.33333, 33.33334]);
     });
 
     it('creates an all-or-nothing question that takes away its worth on a wrong option', () => {
@@ -2056,7 +2157,7 @@ describe('QuestionEditorPageComponent', () => {
       expect(sentRequest(createItem).payload).toEqual({ options: ['A', 'B'] });
     });
 
-    it('splits the even shares among the right options, option 11 included', () => {
+    it('orders the right options as numbers, so option 11 (the last one) takes the leftover hundredths', () => {
       render();
       chooseType('MULTIPLE_CHOICE');
       form().toggleMcCorrectOption(2);
@@ -2069,8 +2170,7 @@ describe('QuestionEditorPageComponent', () => {
       form().toggleMcCorrectOption(10);
 
       const weights = form().mcWeights();
-      expect([weights[2], weights[3], weights[10]]).toEqual([33.33, 33.33, 33.33]);
-      expect(weights.filter(weight => weight > 0)).toEqual([33.33, 33.33, 33.33]);
+      expect([weights[2], weights[3], weights[10]]).toEqual([33.33333, 33.33333, 33.33334]);
     });
 
     it('keeps the right options when the mode changes', () => {
@@ -2264,6 +2364,7 @@ describe('QuestionEditorPageComponent', () => {
       );
       render();
       chooseType('MULTIPLE_CHOICE');
+      writeTwoOptions();
 
       submitForm();
 
@@ -2291,13 +2392,9 @@ describe('QuestionEditorPageComponent', () => {
     const SAVED = { ...CRITERIA_ITEM, itemVersionId: 71, versionNumber: 2, totalVersions: 2 };
     const dialog = (): HTMLElement | null =>
       host().querySelector('app-recalculation-confirm [role="dialog"]');
-    /** Picks a weight from the select of a criterion, as the professor does. */
-    const pickWeight = (index: number, text: string): void => {
-      fixture.debugElement
-        .queryAll(By.css('.criterion-weight'))
-        [index].triggerEventHandler('valueChange', text);
-      fixture.detectChanges();
-    };
+    // The weight of a row is a select (generic-select), chosen by its value as text, as the editor spec does.
+    const weightSelects = (): DebugElement[] =>
+      fixture.debugElement.queryAll(By.css('generic-select.criterion-weight'));
 
     it('changing the weights is a recalculation: it asks with the impact dialog before saving (HU51)', () => {
       // The criteria are shown only when the AI corrects the question: a course with AI, switch on.
@@ -2310,8 +2407,9 @@ describe('QuestionEditorPageComponent', () => {
       form().goToStep(2);
       fixture.detectChanges();
 
-      pickWeight(0, '60,50');
-      pickWeight(1, '39,50');
+      weightSelects()[0].triggerEventHandler('valueChange', '60.5');
+      weightSelects()[1].triggerEventHandler('valueChange', '39.5');
+      fixture.detectChanges();
       submitForm();
 
       expect(dialog()).not.toBeNull();

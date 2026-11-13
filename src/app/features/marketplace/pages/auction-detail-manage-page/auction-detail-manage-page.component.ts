@@ -201,9 +201,6 @@ function isPendingBidsConflict(error: unknown): boolean {
             <div class="summary">
               <div class="badges">
                 <generic-badge size="md" [tone]="status().tone" [appearance]="status().appearance">
-                  @if (status().icon; as icon) {
-                    <generic-icon [name]="icon" [size]="14" />
-                  }
                   {{ auction.statusLabel }}
                 </generic-badge>
                 <generic-badge size="md" tone="neutral" appearance="outline">
@@ -287,6 +284,14 @@ function isPendingBidsConflict(error: unknown): boolean {
                   </dt>
                   <dd class="tpi-v tpi-num">{{ finalPhaseValue() }}</dd>
                 </div>
+                @if (rebidValue(); as rebid) {
+                  <div>
+                    <dt class="tpi-k">
+                      {{ 'marketplace.professor.auctions.detail.withdrawal' | t }}
+                    </dt>
+                    <dd class="tpi-v">{{ rebid }}</dd>
+                  </div>
+                }
               </dl>
 
               <dl class="timeline">
@@ -456,6 +461,17 @@ export class AuctionDetailManagePageComponent {
     return minutes
       ? this.i18n.t('marketplace.professor.auctions.detail.minutes', { n: minutes })
       : '—';
+  });
+
+  /** Whether a student who withdraws may bid again; only blind auctions have the rule. */
+  protected readonly rebidValue = computed(() => {
+    this.i18n.lang();
+    const auction = this.auction();
+    if (auction?.mode !== 'BLIND') return '';
+    return this.i18n.t(
+      'marketplace.professor.auctions.detail.' +
+        (auction.allowRebidAfterWithdrawal === true ? 'rebidAllowed' : 'rebidFinal'),
+    );
   });
 
   protected readonly timeline = computed(() => {

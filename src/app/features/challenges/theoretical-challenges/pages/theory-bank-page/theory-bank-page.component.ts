@@ -30,7 +30,6 @@ import {
   GenericDropdown,
   GenericEmptyState,
   GenericFitPage,
-  GenericIcon,
   GenericMenuItem,
   GenericPageCapacity,
   GenericPagination,
@@ -58,7 +57,6 @@ import {
   BankPage,
   BankSort,
   theoryItemTypeLabel,
-  THEORY_ITEM_TYPES,
   TheoryItem,
   TheoryItemSummary,
   isTheoryItemType,
@@ -99,6 +97,7 @@ import {
 } from '../../ui/theory-bank-table/theory-bank-table.component';
 import { TheoryBankCardsComponent } from '../../ui/theory-bank-cards/theory-bank-cards.component';
 import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theory-question-view.component';
+import { EDITABLE_THEORY_ITEM_TYPES } from '../../ui/theory-item-form/theory-item-form.component';
 import { arrowPaging } from '../../ui/arrow-paging';
 import { windowFitHeight } from '../../ui/window-fit';
 import { foldText } from '../../../../../core/utils/fold-text';
@@ -165,19 +164,6 @@ export const ROW_ACTIONS = {
   discard: 'discard',
 } as const;
 
-/**
- * Orders offered to the professor, as `field,dir` values the backend
- * understands. The table does not sort by itself: it would only reorder the
- * current page, and by the text it shows (a date as dd/mm/yyyy, "v2 de 3").
- * Only one direction of each: the opposite of an order is rarely what is looked for.
- */
-export const SORT_OPTIONS: readonly { value: string; key: string }[] = [
-  { value: DEFAULT_SORT, key: 'newest' },
-  { value: 'updated_at,desc', key: 'recentlyEdited' },
-  { value: 'item_id,asc', key: 'oldest' },
-  { value: 'statement,asc', key: 'statementAsc' },
-];
-
 /** HU120: the options of the "Nueva pregunta" menu of a course with AI. */
 const NEW_QUESTION_BY_HAND = 'by-hand';
 const NEW_QUESTION_WITH_AI = 'with-ai';
@@ -215,7 +201,6 @@ export const parseSortOption = (value: string): BankSort | undefined => {
     GenericButton,
     GenericButtonStyle,
     GenericDropdown,
-    GenericIcon,
     GenericCallout,
     GenericConfirmModal,
     GenericDataList,
@@ -247,31 +232,6 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         <ng-container ngProjectAs="[actions]">
           <!-- HU111: the bank is always that of a course, read from the route. -->
           @if (cohortId()) {
-            <!-- The main action first. HU120: with AI, a new question is written by hand or generated. -->
-            @if (offersGenerator()) {
-              <!-- ui-kit#268: the menu trigger is ghost until the kit has a primary variant. -->
-              <generic-dropdown
-                align="right"
-                [label]="'theoryBankUi.newQuestion' | t"
-                [menuLabel]="'theoryBankUi.newQuestionMenu' | t"
-                [items]="newQuestionMenu()"
-                (itemSelect)="createQuestion($event)"
-              />
-            } @else {
-              <a genericButton variant="primary" size="sm" [routerLink]="newQuestionLink()">
-                {{ 'theoryBankUi.newQuestion' | t }}
-              </a>
-            }
-            <!-- HU108: questions can also be imported from a file, into this course's bank. -->
-            <a
-              genericButton
-              variant="secondary"
-              size="sm"
-              [routerLink]="importQuestionsLink()"
-              queryParamsHandling="preserve"
-            >
-              {{ 'theoryBankUi.import.open' | t }}
-            </a>
             <!-- HU110: the categories are the course's; the bank without a course has none. -->
             <button
               genericButton
@@ -284,6 +244,31 @@ export const parseSortOption = (value: string): BankSort | undefined => {
             >
               {{ 'theoryBankUi.categories.manage' | t }}
             </button>
+            <!-- HU108: questions can also be imported from a file, into this course's bank. -->
+            <a
+              genericButton
+              variant="secondary"
+              size="sm"
+              [routerLink]="importQuestionsLink()"
+              queryParamsHandling="preserve"
+            >
+              {{ 'theoryBankUi.import.open' | t }}
+            </a>
+            <!-- The main action last, in primary. HU120: with AI, a new question is written by hand or generated. -->
+            @if (offersGenerator()) {
+              <generic-dropdown
+                variant="primary"
+                align="right"
+                [label]="'theoryBankUi.newQuestion' | t"
+                [menuLabel]="'theoryBankUi.newQuestionMenu' | t"
+                [items]="newQuestionMenu()"
+                (itemSelect)="createQuestion($event)"
+              />
+            } @else {
+              <a genericButton variant="primary" size="sm" [routerLink]="newQuestionLink()">
+                {{ 'theoryBankUi.newQuestion' | t }}
+              </a>
+            }
           }
         </ng-container>
       </app-course-tab-header>
@@ -306,14 +291,6 @@ export const parseSortOption = (value: string): BankSort | undefined => {
             [options]="typeOptions()"
             [value]="selectedTypeValue()"
             (valueChange)="onTypeChange($event)"
-          />
-        </div>
-        <div class="bank-filter">
-          <generic-select
-            [label]="'theoryBankUi.sortLabel' | t"
-            [options]="sortOptions()"
-            [value]="selectedSortValue()"
-            (valueChange)="onSortChange($event)"
           />
         </div>
         <!-- The category filters go last; HU110: the bank without a course has no categories. -->
@@ -414,9 +391,9 @@ export const parseSortOption = (value: string): BankSort | undefined => {
               </generic-button>
             } @else if (cohortId()) {
               @if (offersGenerator()) {
-                <!-- ui-kit#268: the menu trigger is ghost until the kit has a primary variant. -->
                 <generic-dropdown
                   action
+                  variant="primary"
                   [label]="'theoryBankUi.newQuestion' | t"
                   [menuLabel]="'theoryBankUi.newQuestionMenu' | t"
                   [items]="newQuestionMenu()"
@@ -456,6 +433,8 @@ export const parseSortOption = (value: string): BankSort | undefined => {
                 [parentNames]="parentNames()"
                 [actions]="rowActions()"
                 [selectedId]="markedId()"
+                [sort]="service.sort()"
+                (sortChange)="onSortChange($event)"
                 (rowClick)="openPreview($event)"
                 (action)="onRowAction($event)"
               />
@@ -496,39 +475,20 @@ export const parseSortOption = (value: string): BankSort | undefined => {
       [closeLabel]="'theoryBankUi.close' | t"
       (closed)="closePreview()"
     >
-      @if (previewing()) {
+      @if (previewing(); as item) {
         <div class="preview-body">
-          <!-- Moves through the questions of the page the list is showing; no key bindings. -->
-          <nav class="preview-nav" [attr.aria-label]="'theoryBankUi.preview.navLabel' | t">
-            <generic-button
-              #previousNav
-              data-nav="previous"
-              variant="ghost"
-              size="sm"
+          <!-- The actions of the question sit at the top right, below the header of the panel. -->
+          <div class="preview-menu">
+            <generic-dropdown
+              variant="secondary"
+              align="right"
               iconOnly
-              [ariaLabel]="'theoryBankUi.preview.previous' | t"
-              [disabled]="!hasPreviousPreview()"
-              (click)="stepPreview(-1)"
-            >
-              <generic-icon name="arrow-left" [size]="16" />
-            </generic-button>
-            <p class="preview-position" role="status">
-              {{ previewPositionLabel() }}
-              <span class="tpi-sr-only">. {{ previewTitle() }}</span>
-            </p>
-            <generic-button
-              #nextNav
-              data-nav="next"
-              variant="ghost"
-              size="sm"
-              iconOnly
-              [ariaLabel]="'theoryBankUi.preview.next' | t"
-              [disabled]="!hasNextPreview()"
-              (click)="stepPreview(1)"
-            >
-              <generic-icon name="arrow-right" [size]="16" />
-            </generic-button>
-          </nav>
+              iconOnlyTouchTarget
+              [label]="'theoryBankUi.preview.moreActions' | t"
+              [items]="previewMenu()"
+              (itemSelect)="onPreviewAction($event, item)"
+            />
+          </div>
           <generic-data-list dense [columns]="2" [items]="previewData()" />
           <section class="preview-question" aria-labelledby="bank-preview-student">
             <h3 id="bank-preview-student" class="preview-heading">
@@ -554,15 +514,6 @@ export const parseSortOption = (value: string): BankSort | undefined => {
       }
       <div footer class="preview-actions">
         @if (previewing(); as item) {
-          <generic-dropdown
-            variant="secondary"
-            align="right"
-            iconOnly
-            iconOnlyTouchTarget
-            [label]="'theoryBankUi.preview.moreActions' | t"
-            [items]="previewMenu()"
-            (itemSelect)="onPreviewAction($event, item)"
-          />
           <a genericButton variant="primary" [routerLink]="editLink(item)">
             {{ 'theoryBankUi.actions.edit' | t }}
           </a>
@@ -694,10 +645,15 @@ export class TheoryBankPageComponent implements OnInit {
    */
   protected createQuestion(item: GenericMenuItem): void {
     if (item.id === NEW_QUESTION_WITH_AI) {
-      void this.router.navigateByUrl(generatorUrl(this.cohortId()));
+      this.openGenerator();
       return;
     }
     void this.router.navigate(this.newQuestionLink());
+  }
+
+  /** H-48: opens the generator of this course, the same place the "Nueva pregunta" menu leads to. */
+  protected openGenerator(): void {
+    void this.router.navigateByUrl(generatorUrl(this.cohortId()));
   }
 
   /**
@@ -887,21 +843,6 @@ export class TheoryBankPageComponent implements OnInit {
   /** Text typed in the search box, ahead of the search actually applied. */
   readonly searchInput = signal(this.service.search());
 
-  /** Orders offered in the "Ordenar por" select. */
-  readonly sortOptions = computed((): GenericSelectOption[] => {
-    this.i18n.lang();
-    return SORT_OPTIONS.map(({ value, key }) => ({
-      value,
-      label: this.i18n.t(`theoryBankUi.sort.${key}`),
-    }));
-  });
-
-  /** Value shown by the "Ordenar por" select. */
-  readonly selectedSortValue = computed(() => {
-    const sort = this.service.sort();
-    return sort ? `${sort.field},${sort.direction}` : DEFAULT_SORT;
-  });
-
   /** Reactive bank listing. */
   readonly items = this.service.items;
 
@@ -927,7 +868,7 @@ export class TheoryBankPageComponent implements OnInit {
     this.i18n.lang();
     return [
       { value: ALL_TYPES, label: this.i18n.t('theoryBankUi.allTypes') },
-      ...THEORY_ITEM_TYPES.map(type => ({
+      ...EDITABLE_THEORY_ITEM_TYPES.map(type => ({
         value: type,
         label: theoryItemTypeLabel(this.i18n, type),
       })),
@@ -1131,49 +1072,11 @@ export class TheoryBankPageComponent implements OnInit {
     return item ? this.i18n.t('theoryBankUi.preview.version', { number: item.versionNumber }) : '';
   });
 
-  /** Place of the open question among those of the page; -1 when it is not on it. */
-  private readonly previewIndex = computed(() => {
-    const id = this.previewing()?.itemId;
-    return this.pageItems().findIndex(item => item.itemId === id);
-  });
-
-  readonly hasPreviousPreview = computed(() => this.previewIndex() > 0);
-  readonly hasNextPreview = computed(() => {
-    const index = this.previewIndex();
-    return index >= 0 && index < this.pageItems().length - 1;
-  });
-
-  /** "Question 2 of 6", read out politely when the open question changes. */
-  readonly previewPositionLabel = computed(() => {
-    this.i18n.lang();
-    const index = this.previewIndex();
-    return index < 0
-      ? ''
-      : this.i18n.t('theoryBankUi.preview.position', {
-          current: index + 1,
-          total: this.pageItems().length,
-        });
-  });
-
-  /** The statement of the open question, cut short, for the polite announcement of the panel. */
-  readonly previewTitle = computed(() => {
-    const statement = this.previewing()?.statement ?? '';
-    return statement.length > 120 ? `${statement.slice(0, 120)}…` : statement;
-  });
-
   /** The row marked in the list: the open question, or the one just created or saved. */
   readonly markedId = computed(() => this.previewing()?.itemId ?? this.highlightedId());
 
   /** The list, where the focus goes after moving to another page. */
   private readonly results = viewChild<ElementRef<HTMLElement>>('results');
-
-  /** The previous and next buttons of the panel, to move the focus between them. */
-  private readonly previousNav = viewChild<string, ElementRef<HTMLElement>>('previousNav', {
-    read: ElementRef,
-  });
-  private readonly nextNav = viewChild<string, ElementRef<HTMLElement>>('nextNav', {
-    read: ElementRef,
-  });
 
   /** The menu of each row, the same in the table and in the cards. */
   readonly rowActions = computed((): GenericTableAction[] => {
@@ -1394,11 +1297,11 @@ export class TheoryBankPageComponent implements OnInit {
   }
 
   /**
-   * Applies the order chosen in "Ordenar por".
-   * @param value the selected `field,dir` option value
+   * Applies the order a column header asked for; the server orders the whole bank.
+   * @param sort the order, in the server's terms
    */
-  onSortChange(value: string): void {
-    this.service.sortBy(parseSortOption(value));
+  onSortChange(sort: BankSort): void {
+    this.service.sortBy(sort);
   }
 
   /**
@@ -1478,25 +1381,6 @@ export class TheoryBankPageComponent implements OnInit {
    */
   onPreviewAction(menuItem: GenericMenuItem, item: TheoryItemSummary): void {
     this.onRowAction({ id: menuItem.id, item });
-  }
-
-  /**
-   * Opens the previous or next question of the current page in the panel.
-   * @param delta -1 for the previous, 1 for the next
-   */
-  stepPreview(delta: -1 | 1): void {
-    const target = this.pageItems()[this.previewIndex() + delta];
-    if (!target) return;
-    this.previewing.set(target);
-    // A button that disables itself at the edge would drop the focus: pass it to the other one,
-    // once it has rendered enabled (a disabled button cannot take the focus).
-    const atEdge = this.pageItems()[this.previewIndex() + delta] === undefined;
-    if (atEdge) {
-      const other = delta === 1 ? this.previousNav() : this.nextNav();
-      afterNextRender(() => other?.nativeElement.querySelector('button')?.focus(), {
-        injector: this.injector,
-      });
-    }
   }
 
   /** Closes the side panel of the question. */

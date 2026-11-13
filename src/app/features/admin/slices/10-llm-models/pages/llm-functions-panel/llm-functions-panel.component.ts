@@ -97,6 +97,7 @@ import {
   SingleAssignment,
 } from '../../data-access/function-models.models';
 import { FunctionModelsService } from '../../data-access/function-models.service';
+import { EvaluatorSlot, evaluatorSlotsOf, placesFull } from '../../data-access/evaluator-slots';
 import { ChatModerationCardComponent } from '../../ui/chat-moderation-card/chat-moderation-card.component';
 import { FunctionChatState } from '../../ui/llm-chat-probe/llm-chat-probe.component';
 import {
@@ -119,7 +120,7 @@ interface PanelItem {
 const orderKey = (scope: string): string => `tpi.order.admin.llmModels.${scope}`;
 
 function savedView(): ViewMode {
-  return readPersistedViewMode(VIEW_KEY, 'cards');
+  return readPersistedViewMode(VIEW_KEY);
 }
 
 function savedOrder(scope: string): readonly string[] {
@@ -301,6 +302,8 @@ export class LlmFunctionsPanelComponent {
   readonly evaluatorCandidate = this.models.evaluatorCandidateResource(
     () => this.isGlobal() && this.permissions.can('viewAiCalibration'),
   );
+  /** The evaluator places (principal and candidates), read before saving so a full set is seen. */
+  readonly evaluatorPlaces = this.models.evaluatorPlacesResource(this.isGlobal);
   readonly overrides = this.models.overridesResource(this.isGlobal);
   /** The classifiers assigned to the chat moderation; none until an admin picks them. */
   readonly chatModerationChain = this.models.chatModerationChainResource(this.isGlobal);
@@ -338,11 +341,27 @@ export class LlmFunctionsPanelComponent {
   readonly busy = signal<Partial<Record<LlmFunction, boolean>>>({});
   /**
    * The candidates the last evaluator proposal found holding the three slots, the one in use left
-   * out: the banner lets each be dropped, since only the calibration target has a card of its own.
+   * out. It only happens when another administrator takes the last place first: the drawer says so.
    */
   readonly slotHolders = signal<readonly EvaluatorDeployment[]>([]);
   /** The last evaluator proposal found the three candidate slots taken. */
-  readonly evaluatorSlotsFull = computed(() => this.slotHolders().length > 0);
+  readonly slotRace = computed(() => this.slotHolders().length > 0);
+  /** The rows of "Candidatos (N de 3)"; null until the places are read, or when they cannot be. */
+  readonly evaluatorSlots = computed<readonly EvaluatorSlot[] | null>(() => {
+    if (this.isCourse() || this.evaluatorPlaces.error() || this.activeEvaluator.error()) {
+      return null;
+    }
+    // First read still running: an empty list would flash "0 de 3" and leave "Guardar" enabled.
+    // A reload (after a discard) keeps the last rows, since an httpResource holds its last value.
+    const places = this.evaluatorPlaces.value();
+    if (places === undefined || this.activeEvaluator.value() === undefined) {
+      return null;
+    }
+    const chosen = this.evaluatorCandidate.error() ? null : this.evaluatorCandidate.value();
+    return evaluatorSlotsOf(places, this.activeEvaluator.value() ?? null, chosen?.id ?? null);
+  });
+  /** The three places are taken: no model can be proposed until a candidate is discarded. */
+  readonly evaluatorPlacesFull = computed(() => placesFull(this.evaluatorSlots() ?? []));
 
   /** The administrator chat: one function at a time, opened from "Probar en chat". */
   private readonly chatTarget = signal<OpenFunctionChat | null>(null);
@@ -909,6 +928,7 @@ export class LlmFunctionsPanelComponent {
         if (failure instanceof NoFreeEvaluatorSlotError) {
           // Nothing was registered: the banner asks to drop a candidate instead of a toast.
           this.slotHolders.set(failure.droppable);
+          this.evaluatorPlaces.reload();
           return;
         }
         if (proposesEvaluator && this.evaluatorMoved(failure)) {
@@ -987,6 +1007,7 @@ export class LlmFunctionsPanelComponent {
           this.slotHolders.set([]);
           this.toast.success(this.i18n.t('admin.llm.functions.toast.candidateDropped'));
           this.evaluatorCandidate.reload();
+          this.evaluatorPlaces.reload();
         },
         error: (failure: unknown) => {
           this.setBusy('EVALUATOR', false);
@@ -1091,6 +1112,7 @@ export class LlmFunctionsPanelComponent {
       this.codeAgent,
       this.activeEvaluator,
       this.evaluatorCandidate,
+      this.evaluatorPlaces,
       ...this.singles(),
     ]) {
       if (read.error()) {

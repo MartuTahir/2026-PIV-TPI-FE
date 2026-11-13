@@ -51,6 +51,12 @@
       <generic-callout tone="info" [title]="'challengeNodeCreate.readOnlyTitle' | t">
         <p>{{ 'challengeNodeCreate.readOnly' | t }}</p>
       </generic-callout>
+    } @else if (roadmapStatus() === 'error') {
+      <app-error-state
+        [description]="'courseEditor.loadErrorBody' | t"
+        [retryLabel]="'courseEditor.retry' | t"
+        (retry)="store.reload()"
+      />
     } @else if (nodeMissing()) {
       <app-error-state [description]="'challengeNodeCreate.errors.unitMissing' | t">
         <generic-button stateAction variant="ghost" (click)="cancel()">
@@ -412,6 +418,7 @@
                           [timeLimitMax]="timeLimitMax"
                           [editableFields]="nodeEditableFields"
                           [itemsField]="false"
+                          [aiLevelField]="false"
                           [aiSwitches]="true"
                           [type]="form.type()"
                           [disabled]="saving()"

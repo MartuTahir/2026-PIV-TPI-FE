@@ -14,7 +14,7 @@ import {
   untracked,
 } from '@angular/core';
 import { draftIdsFor, newDraftId } from './draft-ids';
-import { RubricRef } from '../../data-access/open-answer-rubric.models';
+import { MAX_CRITERION_DESCRIPTION, RubricRef } from '../../data-access/open-answer-rubric.models';
 import {
   FULL_WEIGHT_HUNDREDTHS,
   formatWeight,
@@ -24,13 +24,15 @@ import {
 } from '../../data-access/open-answer-criteria.rules';
 import {
   formatWeight as formatChoiceWeight,
-  fromHundredths,
+  fromUnits,
+  isNearTotal,
   isValidWeight,
   splitEvenly,
   splitExactly,
   splitPool,
-  sumHundredths,
+  sumUnits,
   sumsToHundred,
+  weightFitsPrecision,
 } from '../../data-access/weight-choices';
 import { shuffledCopy } from '../../data-access/shuffled-copy';
 import { OpenAnswerCriteriaLibraryComponent } from '../open-answer-criteria-library/open-answer-criteria-library.component';
@@ -401,7 +403,7 @@ const blankMessages = (i18n: I18nPort, values: string[], entity: BlankEntity): s
 const clozeBlankProblems = (i18n: I18nPort, blank: ClozeBlankDraft, n: number): string[] => {
   const found: string[] = [];
   const points = parseNumber(blank.points);
-  if (points === null || !weightFitsHundredths(points) || points <= 0) {
+  if (points === null || !weightFitsPrecision(points) || points <= 0) {
     found.push(i18n.t('theoryForm.problem.blankPoints', { n }));
   }
   switch (blank.type) {
@@ -437,8 +439,9 @@ const clozeBlankProblems = (i18n: I18nPort, blank: ClozeBlankDraft, n: number): 
 };
 
 /**
- * Splits a pool (100 by default) evenly among some positions of a list, with two decimals as the
- * button "Repartir" does: three get 33.33 each (99.99 in all, within the tolerance).
+ * Splits a pool among some positions of a list. A pool of 100 is split exactly (three get
+ * 33.33333, 33.33333 and 33.33334, which add up to 100); another pool is split down to five
+ * decimals, so its shares can miss it by a few units of the fifth decimal.
  * @param weights   the current weights, one per option
  * @param positions the zero-based positions that share the pool
  * @param pool      what is shared, in percent
@@ -446,7 +449,7 @@ const clozeBlankProblems = (i18n: I18nPort, blank: ClozeBlankDraft, n: number): 
  */
 const splitAmong = (weights: number[], positions: number[], pool = 100): number[] => {
   const next = [...weights];
-  const shares = splitPool(pool, positions.length);
+  const shares = pool === 100 ? splitExactly(positions.length) : splitPool(pool, positions.length);
   positions.forEach((index, position) => {
     next[index] = shares[position];
   });
@@ -892,12 +895,12 @@ export class TheoryItemFormComponent {
 
   /** Sum of the weights of the correct options, which has to be 100 (within 0.05). */
   readonly mcPositiveWeightsSum = computed(() =>
-    fromHundredths(sumHundredths(this.mcWeights().filter(w => w > 0))),
+    fromUnits(sumUnits(this.mcWeights().filter(w => w > 0))),
   );
 
   /** Sum of the weights of the wrong options: what marking all of them takes away. */
   readonly mcNegativeWeightsSum = computed(() =>
-    fromHundredths(sumHundredths(this.mcWeights().filter(w => w < 0))),
+    fromUnits(sumUnits(this.mcWeights().filter(w => w < 0))),
   );
 
   /** Whether a weight is not what the service stores: a number from -100 to 100, two decimals at most. */
@@ -965,9 +968,9 @@ export class TheoryItemFormComponent {
       seed.openCriteria.length > 0
     );
   });
-  /** Whether the AI suggests a score and feedback for each answer; a new question starts on. */
+  /** Whether the AI suggests a score and feedback for each answer; a new question starts off. */
   readonly aiCorrection = linkedSignal(() => this.seed().aiCorrection);
-  /** The AI corrects this question: the course has AI and the switch is on. Only then is its criterion shown. */
+  /** Whether the question uses AI correction and the three-step editing flow. */
   protected readonly aiCorrects = computed(() => this.courseHasAi() && this.aiCorrection());
 
   // --- Steps of an open question corrected by AI ---
@@ -1040,7 +1043,7 @@ export class TheoryItemFormComponent {
       return;
     }
     if (target === 2 && this.openCriteria().length === 0) {
-      this.openCriteria.set([{ key: '', name: '', description: '', weight: 100 }]);
+      this.openCriteria.set([this.startingCriterion()]);
     }
     if (target === this.stepIndex()) {
       return;
@@ -1048,6 +1051,16 @@ export class TheoryItemFormComponent {
     this.requestedStep.set(target);
     // The step that is now in sight takes the focus: "Next" may have just disappeared.
     this.focusAfterRender('generic-stepper [aria-current="step"] button');
+  }
+
+  /**
+   * The one criterion the criteria step starts with, worth 100. A question that came with a rubric
+   * text (the AI's) gives it as the description, cut to what the field takes; without one the row is blank.
+   * @returns the criterion to fill in
+   */
+  private startingCriterion(): OpenAnswerGradingCriterion {
+    const description = [...this.openRubric().trim()].slice(0, MAX_CRITERION_DESCRIPTION).join('');
+    return { key: '', name: '', description, weight: 100 };
   }
 
   private focusAfterRender(selector: string): void {
@@ -1066,13 +1079,13 @@ export class TheoryItemFormComponent {
 
   /**
    * What the weighted criteria still need before the question is added: each one its name and what
-   * is expected, a valid weight, and all the weights adding up to 100. Only while the AI corrects.
+   * is expected, a valid weight, and all the weights adding up to 100, with or without AI correction.
    */
   readonly criteriaProblems = computed((): string[] => {
     const i18n = this.i18n;
     i18n.lang();
     const criteria = this.effectiveCriteria();
-    if (this.type() !== 'OPEN_ANSWER' || !this.aiCorrects() || criteria.length === 0) {
+    if (this.type() !== 'OPEN_ANSWER' || criteria.length === 0) {
       return [];
     }
     const rows = this.openCriteria();
@@ -1134,7 +1147,7 @@ export class TheoryItemFormComponent {
   /** The points of all the blanks; one with no valid number adds nothing. */
   /** Points of the blanks added in hundredths, so 33.33 + 33.33 + 33.34 is exactly 100. */
   readonly clozePointsSum = computed(() =>
-    fromHundredths(sumHundredths(this.clozeBlanks().map(blank => parseNumber(blank.points) ?? 0))),
+    fromUnits(sumUnits(this.clozeBlanks().map(blank => parseNumber(blank.points) ?? 0))),
   );
   readonly clozeBlankErrors = computed(() =>
     this.clozeBlanks().map((_, index) => this.getClozeBlankError(index)),
@@ -1435,7 +1448,7 @@ export class TheoryItemFormComponent {
     }
     rows.forEach((blank, i) => found.push(...clozeBlankProblems(i18n, blank, i + 1)));
     const sum = this.clozePointsSum();
-    if (rows.length > 0 && sum !== CLOZE_TOTAL_POINTS) {
+    if (rows.length > 0 && !isNearTotal(sum, CLOZE_TOTAL_POINTS)) {
       found.push(
         i18n.t('theoryForm.problem.clozeSum', {
           sum: formatChoiceWeight(sum),
@@ -1985,7 +1998,15 @@ export class TheoryItemFormComponent {
   validationError(): string | null {
     switch (this.type()) {
       case 'MULTIPLE_CHOICE':
+        // An empty option is named as empty, never as repeated (the backend would say "repeated").
+        if (this.mcOptions().some(option => option.trim() === '')) {
+          return this.i18n.t('theoryForm.problem.optionsEmpty');
+        }
         return this.scoringProblems().join(' ') || null;
+      case 'MISSING_WORD':
+        return this.mwGaps().some(gap => gap.options.some(option => option.trim() === ''))
+          ? this.i18n.t('theoryForm.problem.mwOptionsEmpty')
+          : null;
       case 'CLOZE':
         return this.clozeProblems().join(' ') || null;
       case 'CALCULATED':

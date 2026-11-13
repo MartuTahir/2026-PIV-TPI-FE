@@ -97,6 +97,32 @@ describe('FunctionModelsService', () => {
     expect(overrides.value()[0].courseCohortId).toBe('c1');
   });
 
+  it('evaluatorPlaces_readTheListQuietly_andKeepOnlyItsItems', async () => {
+    const places = TestBed.runInInjectionContext(() => service.evaluatorPlacesResource(() => true));
+    TestBed.tick();
+
+    const request = http.expectOne('/api/llm/admin/evaluator-models');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({
+      items: [
+        { id: 'd1', model_id: 'm1', credential_name: 'Groq', state: 'ACTIVE', candidate_slot: 1 },
+        {
+          id: 'd2',
+          model_id: 'm2',
+          credential_name: 'Groq',
+          state: 'CANDIDATE',
+          candidate_slot: 2,
+        },
+      ],
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(places.value()?.map(item => [item.id, item.candidateSlot])).toEqual([
+      ['d1', 1],
+      ['d2', 2],
+    ]);
+  });
+
   it('generatorAndChatModeration_readTheirPlatformRoutes_withoutAnErrorToast', async () => {
     const generator = TestBed.runInInjectionContext(() =>
       service.singleResource('GENERATOR', () => true),

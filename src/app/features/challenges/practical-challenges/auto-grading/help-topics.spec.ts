@@ -29,6 +29,7 @@ describe('AUTO_GRADING_HELP_TOPICS', () => {
     expect(Object.keys(AUTO_GRADING_HELP_TOPICS).sort()).toEqual([
       'classMethods',
       'id',
+      'importFile',
       'limits',
       'profile',
       'scoring',

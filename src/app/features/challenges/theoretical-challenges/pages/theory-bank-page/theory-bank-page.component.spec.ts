@@ -14,7 +14,7 @@ import {
 import { Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { GenericDropdown } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericDropdown } from '@2026-p4-fe/ui';
 
 import {
   BankPage,
@@ -31,6 +31,7 @@ import { Capability, PermissionsService } from '../../../../../core/services/per
 import { ToastService } from '../../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { TheoryBankTableComponent } from '../../ui/theory-bank-table/theory-bank-table.component';
+import { EDITABLE_THEORY_ITEM_TYPES } from '../../ui/theory-item-form/theory-item-form.component';
 
 import {
   ALL_TYPES,
@@ -261,6 +262,26 @@ describe('TheoryBankPageComponent', () => {
       expect(newQuestionLink()).toBeNull();
     });
 
+    it('paints the new question menu primary, last among the header actions', () => {
+      courseCohort.set({ id: 'course-1', aiEnabled: true });
+      render();
+      const actions = host().querySelectorAll('.tab-header-actions > *');
+
+      expect(menu()?.variant()).toBe('primary');
+      expect(actions[actions.length - 1].tagName).toBe('GENERIC-DROPDOWN');
+    });
+
+    it('paints the new question link primary, last among the header actions', () => {
+      render();
+      const actions = host().querySelectorAll('.tab-header-actions > *');
+      const style = fixture.debugElement
+        .queryAll(By.directive(GenericButtonStyle))
+        .find(el => el.nativeElement === newQuestionLink());
+
+      expect(style?.injector.get(GenericButtonStyle).variant()).toBe('primary');
+      expect(actions[actions.length - 1]).toBe(newQuestionLink());
+    });
+
     it('opens the editor or the generator of this course from the menu', () => {
       courseCohort.set({ id: 'course-1', aiEnabled: true });
       render();
@@ -282,6 +303,17 @@ describe('TheoryBankPageComponent', () => {
         'questions',
         'new',
       ]);
+    });
+
+    it('does not repeat "Generar con IA" in the bar: it lives only in the "Nueva pregunta" menu', () => {
+      courseCohort.set({ id: 'course-1', aiEnabled: true });
+      render();
+      const barActions = Array.from(
+        host().querySelectorAll<HTMLElement>('.tab-header-actions > *'),
+      ).map(action => action.textContent?.trim());
+
+      expect(barActions).not.toContain('Generar con IA');
+      expect(menu()).not.toBeNull();
     });
 
     it('only offers writing it by hand in a course without AI', () => {
@@ -319,9 +351,19 @@ describe('TheoryBankPageComponent', () => {
     const page = render();
 
     expect(page.typeOptions()[0]).toEqual({ value: ALL_TYPES, label: 'Todos los tipos' });
-    // "Todos los tipos" plus the 15 question types of the bank.
-    expect(page.typeOptions().length).toBe(16);
+    // "Todos los tipos" plus the 12 types the editor can create.
+    expect(page.typeOptions().length).toBe(13);
     expect(page.selectedTypeValue()).toBe(ALL_TYPES);
+  });
+
+  it('lists in the type filter only the types the editor can create, not the deferred ones', () => {
+    const page = render();
+    const values = page.typeOptions().map(option => option.value);
+
+    expect(values.slice(1)).toEqual([...EDITABLE_THEORY_ITEM_TYPES]);
+    expect(values).not.toContain('RANDOM_MATCHING');
+    expect(values).not.toContain('DRAG_AND_DROP_MARKERS');
+    expect(values).not.toContain('DRAG_AND_DROP_IMAGE');
   });
 
   it('filters by the chosen type and clears the filter with "every type"', () => {
@@ -494,33 +536,16 @@ describe('TheoryBankPageComponent', () => {
       expect(pageText()).not.toContain('Limpiar filtros');
     });
 
-    it('applies the order chosen and shows it selected', () => {
+    it('orders the bank by the header the professor asked for, in the server terms', () => {
       const page = render();
-      expect(page.selectedSortValue()).toBe(DEFAULT_SORT);
 
-      page.onSortChange('statement,asc');
-      expect(sortBy).toHaveBeenCalledWith({ field: 'statement', direction: 'asc' });
-      expect(page.selectedSortValue()).toBe('statement,asc');
-
-      page.onSortChange(DEFAULT_SORT);
-      expect(sortBy).toHaveBeenLastCalledWith(undefined);
+      page.onSortChange({ field: 'version_number', direction: 'desc' });
+      expect(sortBy).toHaveBeenLastCalledWith({ field: 'version_number', direction: 'desc' });
     });
 
-    it('offers only orders the backend understands', () => {
-      const page = render();
-
-      for (const option of page.sortOptions()) {
-        if (option.value !== DEFAULT_SORT) {
-          expect(parseSortOption(option.value)).toBeDefined();
-        }
-      }
-      // One direction of each order: the opposite one is rarely what is looked for.
-      expect(page.sortOptions().map(option => option.value)).toEqual([
-        'item_id,desc',
-        'updated_at,desc',
-        'item_id,asc',
-        'statement,asc',
-      ]);
+    it('reads from the URL only the orders the backend understands', () => {
+      expect(parseSortOption(DEFAULT_SORT)).toBeUndefined();
+      expect(parseSortOption('statement,asc')).toEqual({ field: 'statement', direction: 'asc' });
       expect(parseSortOption('itemId,asc')).toBeUndefined();
       expect(parseSortOption('updatedAt,desc')).toBeUndefined();
       expect(parseSortOption('versionNumber,desc')).toBeUndefined();
@@ -528,7 +553,14 @@ describe('TheoryBankPageComponent', () => {
       expect(parseSortOption('statement,sideways')).toBeUndefined();
     });
 
-    it('leaves the table without its own search box nor sortable columns', () => {
+    it('has no "Ordenar por" box: the headers of the table sort', () => {
+      value.set(bankPage([question(1)]));
+      render();
+
+      expect(pageText()).not.toContain('Ordenar por');
+    });
+
+    it('leaves the table without its own search box', () => {
       value.set(bankPage([question(2), question(1)]));
       render();
       const host = fixture.nativeElement as HTMLElement;
@@ -978,10 +1010,8 @@ describe('TheoryBankPageComponent', () => {
 
     const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
     const footerMenu = (): GenericDropdown =>
-      fixture.debugElement.query(By.css('.preview-actions generic-dropdown'))
+      fixture.debugElement.query(By.css('.preview-body .preview-menu generic-dropdown'))
         .componentInstance as GenericDropdown;
-    const navButton = (which: 'previous' | 'next'): HTMLButtonElement =>
-      host().querySelector<HTMLButtonElement>(`[data-nav="${which}"] button`)!;
     const pick = (id: string): void =>
       footerMenu().itemSelect.emit(
         footerMenu()
@@ -989,7 +1019,7 @@ describe('TheoryBankPageComponent', () => {
           .find(entry => entry.id === id)!,
       );
 
-    it('keeps only Edit and one actions menu in the preview footer', () => {
+    it('keeps only Edit in the preview footer, and the actions menu at the top of the body', () => {
       const page = render();
       page.openPreview(question(4));
       fixture.detectChanges();
@@ -1002,10 +1032,29 @@ describe('TheoryBankPageComponent', () => {
           TestBed.inject(Router).createUrlTree(page.editLink(question(4))),
         ),
       );
-      expect(footer.querySelectorAll('generic-dropdown')).toHaveLength(1);
+      expect(footer.querySelectorAll('generic-dropdown')).toHaveLength(0);
       expect(footer.querySelectorAll('generic-button')).toHaveLength(0);
-      const trigger = footer.querySelector('generic-dropdown button')!;
+
+      const body = host().querySelector('.preview-body')!;
+      expect(body.firstElementChild?.classList.contains('preview-menu')).toBe(true);
+      expect(body.querySelectorAll('generic-dropdown')).toHaveLength(1);
+      const trigger = body.querySelector('.preview-menu generic-dropdown button')!;
       expect(trigger.getAttribute('aria-label')).toBe('Más acciones');
+      expect(body.querySelector('.preview-menu')?.textContent?.trim()).toBe('');
+    });
+
+    it('has no navigation between questions in the preview', () => {
+      value.set(bankPage([question(4), question(5), question(6)]));
+      const page = render();
+      page.openPreview(question(5));
+      fixture.detectChanges();
+
+      expect(host().querySelector('.preview-nav')).toBeNull();
+      expect(host().querySelector('.preview-position')).toBeNull();
+      expect(host().querySelector('[data-nav]')).toBeNull();
+      expect(host().querySelector('nav[aria-label="Navegación entre preguntas"]')).toBeNull();
+      expect(pageText()).not.toContain('Pregunta siguiente');
+      expect(pageText()).not.toContain('Pregunta anterior');
     });
 
     it('lists Duplicate, Categories and a danger Discard in the menu, in that order', () => {
@@ -1066,107 +1115,20 @@ describe('TheoryBankPageComponent', () => {
       expect(drawer.textContent).toContain('Versión 3');
     });
 
-    describe('moving between the questions of the page', () => {
-      beforeEach(() => {
-        value.set(bankPage([question(4), question(5), question(6)]));
-      });
+    it('does not page the list with the arrow keys while the panel is open', () => {
+      value.set(bankPage([question(4), question(5)], 0, 30, 3));
+      const page = render();
+      page.openPreview(question(4));
+      fixture.detectChanges();
 
-      it('disables previous at the first question and next at the last', () => {
-        const page = render();
-        page.openPreview(question(4));
-        fixture.detectChanges();
-        expect(navButton('previous').disabled).toBe(true);
-        expect(navButton('next').disabled).toBe(false);
-        expect(host().querySelector('.preview-position')?.textContent).toContain('Pregunta 1 de 3');
-
-        page.openPreview(question(6));
-        fixture.detectChanges();
-        expect(navButton('previous').disabled).toBe(false);
-        expect(navButton('next').disabled).toBe(true);
-      });
-
-      it('changes the previewed question, reloads it and marks its row', () => {
-        const page = render();
-        page.openPreview(question(5));
-        fixture.detectChanges();
-
-        navButton('next').click();
-        fixture.detectChanges();
-        expect(page.previewing()?.itemId).toBe(6);
-        expect(page.markedId()).toBe(6);
-        expect(host().querySelector('.preview-position')?.textContent).toContain('Pregunta 3 de 3');
-
-        navButton('previous').click();
-        navButton('previous').click();
-        expect(page.previewing()?.itemId).toBe(4);
-      });
-
-      it('keeps the focus on a nav button when the clicked one reaches its edge', () => {
-        const page = render();
-        page.openPreview(question(5));
-        fixture.detectChanges();
-
-        page.stepPreview(1);
-        fixture.detectChanges();
-
-        expect(document.activeElement).toBe(navButton('previous'));
-      });
-
-      it('announces the position and the statement of the question it moves to', () => {
-        const page = render();
-        page.openPreview(question(4));
-        fixture.detectChanges();
-
-        navButton('next').click();
-        fixture.detectChanges();
-
-        const status = host().querySelector('.preview-position');
-        expect(status?.getAttribute('role')).toBe('status');
-        expect(status?.textContent).toContain('Pregunta 2 de 3');
-        expect(status?.textContent).toContain(question(5).statement);
-      });
-
-      it('lands focus on the enabled opposite button in a page of two questions', () => {
-        value.set(bankPage([question(4), question(5)]));
-        const page = render();
-        page.openPreview(question(4));
-        fixture.detectChanges();
-
-        navButton('next').click();
-        fixture.detectChanges();
-        expect(page.previewing()?.itemId).toBe(5);
-        expect(navButton('previous').disabled).toBe(false);
-        expect(document.activeElement).toBe(navButton('previous'));
-
-        navButton('previous').click();
-        fixture.detectChanges();
-        expect(page.previewing()?.itemId).toBe(4);
-        expect(navButton('next').disabled).toBe(false);
-        expect(document.activeElement).toBe(navButton('next'));
-      });
-
-      it('does not move past the page', () => {
-        const page = render();
-        page.openPreview(question(6));
-
-        page.stepPreview(1);
-
-        expect(page.previewing()?.itemId).toBe(6);
-      });
-
-      it('does not page the list with the arrow keys while the panel is open', () => {
-        value.set(bankPage([question(4), question(5)], 0, 30, 3));
-        const page = render();
-        page.openPreview(question(4));
-        fixture.detectChanges();
-
-        navButton('next').dispatchEvent(
+      host()
+        .querySelector('.preview-body')!
+        .dispatchEvent(
           new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
         );
 
-        expect(goToPage).not.toHaveBeenCalled();
-        expect(page.previewing()?.itemId).toBe(4);
-      });
+      expect(goToPage).not.toHaveBeenCalled();
+      expect(page.previewing()?.itemId).toBe(4);
     });
 
     it('a click on a row opens the panel instead of the editor', () => {
@@ -1394,7 +1356,7 @@ describe('TheoryBankPageComponent', () => {
       expect(pageText()).toContain('Escribí al menos 2 letras para buscar.');
     });
 
-    it('puts "Nueva pregunta" first, then "Importar/Exportar" and "Categorías"', () => {
+    it('puts "Categorías" first, then "Importar/Exportar" and "Nueva pregunta" last', () => {
       render();
       const actions = Array.from(
         (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
@@ -1402,7 +1364,7 @@ describe('TheoryBankPageComponent', () => {
         ),
       ).map(action => action.textContent?.trim());
 
-      expect(actions).toEqual(['Nueva pregunta', 'Importar/Exportar', 'Categorías']);
+      expect(actions).toEqual(['Categorías', 'Importar/Exportar', 'Nueva pregunta']);
     });
 
     it('opens the categories as a dialog', () => {
@@ -1417,7 +1379,7 @@ describe('TheoryBankPageComponent', () => {
       expect(button?.getAttribute('aria-expanded')).toBe('false');
     });
 
-    it('sorts before the category filter', () => {
+    it('has the category filters after the type filter', () => {
       render();
       const filters = Array.from(
         (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
@@ -1425,7 +1387,7 @@ describe('TheoryBankPageComponent', () => {
         ),
       ).map(filter => filter.querySelector('label')?.textContent?.trim());
 
-      expect(filters).toEqual(['Tipo de pregunta', 'Ordenar por', 'Categoría']);
+      expect(filters).toEqual(['Tipo de pregunta', 'Categoría']);
     });
 
     it('has no tab bar of the theory challenges on top: the breadcrumb places it', () => {

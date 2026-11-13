@@ -221,6 +221,7 @@ describe('SectionResourcesEditorComponent', () => {
     component.externalSubmitted.subscribe(value => emitted.push(value));
 
     component.setSelectedType('LINK');
+    component.title.set('Guía');
     component.onExternalUrlChange('https://example.com/guia');
     fixture.detectChanges();
 
@@ -228,7 +229,47 @@ describe('SectionResourcesEditorComponent', () => {
     expect(component.youtubeNotice()).toBeNull();
     component.submitExternal();
 
-    expect(emitted).toEqual([{ type: 'LINK', title: '', externalUrl: 'https://example.com/guia' }]);
+    expect(emitted).toEqual([
+      { type: 'LINK', title: 'Guía', externalUrl: 'https://example.com/guia' },
+    ]);
+  });
+
+  it('requires a title before publishing an external resource', () => {
+    const component = fixture.componentInstance;
+    const emitted: unknown[] = [];
+    component.externalSubmitted.subscribe(value => emitted.push(value));
+
+    component.setSelectedType('LINK');
+    component.title.set(' \t ');
+    component.onExternalUrlChange('https://example.com/guia');
+    component.submitExternal();
+
+    expect(component.titleError()).toContain('título');
+    expect(emitted).toEqual([]);
+  });
+
+  it('trims an external title at the maximum length and rejects one character beyond it', () => {
+    const component = fixture.componentInstance;
+    const emitted: unknown[] = [];
+    component.externalSubmitted.subscribe(value => emitted.push(value));
+    component.setSelectedType('LINK');
+    component.title.set(` ${'a'.repeat(component.titleMaxLength)} `);
+    component.onExternalUrlChange('https://example.com/guia');
+    component.submitExternal();
+
+    expect(emitted).toEqual([
+      {
+        type: 'LINK',
+        title: 'a'.repeat(component.titleMaxLength),
+        externalUrl: 'https://example.com/guia',
+      },
+    ]);
+
+    component.title.set('a'.repeat(component.titleMaxLength + 1));
+    component.submitExternal();
+
+    expect(component.titleError()).toContain(String(component.titleMaxLength));
+    expect(emitted.length).toBe(1);
   });
 
   it('keeps the start time of a youtu.be link when it switches the type', () => {
@@ -257,18 +298,20 @@ describe('SectionResourcesEditorComponent', () => {
     const emitted: unknown[] = [];
     component.externalSubmitted.subscribe(value => emitted.push(value));
     component.setSelectedType('LINK');
+    component.title.set('Guía');
     component.onExternalUrlChange('https://youtu.be/dQw4w9WgXcQ');
     component.onExternalUrlChange('https://example.com/guide');
     expect(component.selectedType()).toBe('LINK');
     component.submitExternal();
     expect(emitted).toEqual([
-      { type: 'LINK', title: '', externalUrl: 'https://example.com/guide' },
+      { type: 'LINK', title: 'Guía', externalUrl: 'https://example.com/guide' },
     ]);
   });
 
   it('preserves an explicit video choice and keeps an explicit link choice selected', () => {
     const component = fixture.componentInstance;
     component.setSelectedType('VIDEO_EXTERNAL');
+    component.title.set('Clase en video');
     component.onExternalUrlChange('https://youtu.be/dQw4w9WgXcQ');
     component.onExternalUrlChange('https://example.com/guide');
     expect(component.selectedType()).toBe('VIDEO_EXTERNAL');
@@ -280,7 +323,11 @@ describe('SectionResourcesEditorComponent', () => {
     component.externalSubmitted.subscribe(value => emitted.push(value));
     component.submitExternal();
     expect(emitted).toEqual([
-      { type: 'VIDEO_EXTERNAL', title: '', externalUrl: 'https://youtu.be/dQw4w9WgXcQ' },
+      {
+        type: 'VIDEO_EXTERNAL',
+        title: 'Clase en video',
+        externalUrl: 'https://youtu.be/dQw4w9WgXcQ',
+      },
     ]);
   });
 
@@ -290,6 +337,7 @@ describe('SectionResourcesEditorComponent', () => {
     component.externalSubmitted.subscribe(value => emitted.push(value));
 
     component.setSelectedType('VIDEO_EXTERNAL');
+    component.title.set('Video externo');
     component.onExternalUrlChange('https://vimeo.com/76979871');
     fixture.detectChanges();
 
@@ -297,7 +345,11 @@ describe('SectionResourcesEditorComponent', () => {
     component.submitExternal();
 
     expect(emitted).toEqual([
-      { type: 'VIDEO_EXTERNAL', title: '', externalUrl: 'https://vimeo.com/76979871' },
+      {
+        type: 'VIDEO_EXTERNAL',
+        title: 'Video externo',
+        externalUrl: 'https://vimeo.com/76979871',
+      },
     ]);
   });
 });

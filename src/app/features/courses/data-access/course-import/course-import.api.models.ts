@@ -8,7 +8,8 @@ import type { COURSE_IMPORT_FORMAT, ImportCohort, ImportUnit } from './course-im
  */
 
 /** Status of the import as Courses keeps it. A dry run answers `valid` and `violations` instead. */
-export type CourseImportStatus = 'IN_PROGRESS' | 'COMPLETED' | 'INCOMPLETE';
+export type CourseImportStatus =
+  'QUEUED' | 'CREATING' | 'IN_PROGRESS' | 'INCOMPLETE' | 'COMPLETED' | 'FAILED';
 
 /**
  * Status of one step. Only `COMPLETED` and `SKIPPED` resolve a step for `complete`. The front never
@@ -105,6 +106,10 @@ export interface CourseImportResponse {
   /** Material refs mapped to the content ids Courses created. */
   readonly materialIds: Readonly<Record<string, string>>;
   readonly steps: readonly CourseImportStepRecord[];
+  /** Violations of a failed creation, so the modal can explain it. */
+  readonly violations?: readonly CourseImportViolation[];
+  /** Code of the failed creation, when `status` is `FAILED`. */
+  readonly lastErrorCode?: string | null;
   /** Step keys required to complete the import, as Courses derived them. */
   readonly expectedSteps?: readonly string[];
   /** The stored payload; present on reads, where the orchestrator rebuilds the plan from it. */

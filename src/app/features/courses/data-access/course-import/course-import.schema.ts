@@ -149,13 +149,8 @@ export interface CourseImportDocument {
 }
 
 export const COURSE_IMPORT_LIMITS = {
-  maxBytes: 512 * 1024,
+  maxBytes: 1024 * 1024,
   maxDepth: 8,
-  maxUnits: 30,
-  maxSections: 100,
-  maxMaterials: 500,
-  maxChallenges: 100,
-  maxQuestions: 1000,
   /** Options of one question (the backend OPTIONS_MAX). */
   maxOptions: 10,
   /** Tags of one cohort (the backend's tag list limit). */

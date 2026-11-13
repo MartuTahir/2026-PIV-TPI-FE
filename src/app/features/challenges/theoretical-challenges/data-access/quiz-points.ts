@@ -32,11 +32,11 @@ const fixedCents = (raw: string): number => {
   return cents > 0 ? cents : 0;
 };
 
-/** Most the points of a quiz may drift from the full score: 0,05, in cents. */
+/** Maximum accepted rounding shortfall from the full score: 0,05 points, in cents. */
 const MAX_SUM_TOLERANCE_CENTS = 5;
 
 /** The full score the tolerance is measured on, in cents. */
-const FULL_SCORE_CENTS = 10000;
+export const FULL_SCORE_CENTS = 10000;
 
 /**
  * How far the points of N questions may stay from the full score, in cents on 100: 0,005 per
@@ -48,8 +48,9 @@ export const sumToleranceCents = (questions: number): number =>
   Math.min(Math.floor(questions / 2), MAX_SUM_TOLERANCE_CENTS);
 
 /**
- * Whether the points add up to the full score within the tolerance the backend accepts, which
- * then normalises the grade. Compared on 100 in whole cents, so no float drift.
+ * Whether the points add up to the full score within the rounding tolerance. Fixed compositions
+ * reject overshoots and normalize shortfalls when building the request; question pools opt into
+ * overshoots because their equal per-question share can round above 100. Compared in whole cents.
  * @param totalCents the sum of the points, in cents of the scale
  * @param fullScoreCents the full score, in cents of the scale
  * @param questions how many questions the quiz has
@@ -61,7 +62,10 @@ export const isWithinSumTolerance = (
   fullScoreCents: number,
   questions: number,
   scale: GradeScale,
-): boolean => Math.abs(totalCents - fullScoreCents) * (100 / scale) <= sumToleranceCents(questions);
+  allowOvershoot = false,
+): boolean =>
+  (allowOvershoot || totalCents <= fullScoreCents) &&
+  Math.abs(totalCents - fullScoreCents) * (100 / scale) <= sumToleranceCents(questions);
 
 /** The value of the points select that opens the free-typed points: not a number, so it never clashes with one. */
 export const CUSTOM_POINTS_VALUE = 'custom';
@@ -125,8 +129,8 @@ export const pointsFormatProblem = (raw: string): PointsFormatProblem | null => 
 
 /**
  * Splits what the fixed questions leave of the full score between the automatic ones, each one
- * getting the same amount rounded to the cent. The total is not forced to the full score: the
- * rounding can leave it a cent or two off, which the tolerance accepts (33,33 x 3 is 99,99).
+ * getting the same amount rounded to the cent. The editor accepts a small shortfall (33,33 x 3 is
+ * 99,99), then adds its residual cent to the final question in the save request.
  * Fixed values are never touched. With nothing left, the automatic questions get 0 and the quiz
  * reports it.
  * @param entries the questions, in order
@@ -153,7 +157,10 @@ export function rebalancePoints<T extends QuizPointsEntry>(
   const allowedDrift = Math.floor(
     (fullScore * sumToleranceCents(entries.length)) / FULL_SCORE_CENTS,
   );
-  const spread = Math.abs(share * automatic - pool) > allowedDrift;
+  // A rounded share may land above the score (e.g. 6 x 16,67). The composer may accept a
+  // small shortfall caused by rounding, but an overshoot is never valid, so distribute those
+  // leftover cents instead of producing a total the save validator will reject.
+  const spread = share * automatic > pool || Math.abs(share * automatic - pool) > allowedDrift;
   const base = Math.floor(pool / automatic);
   let leftover = pool - base * automatic;
   return entries.map(entry => {

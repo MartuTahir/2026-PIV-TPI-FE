@@ -17,7 +17,6 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericConfirmModal,
   GenericIcon,
   GenericSkeleton,
   GenericTextarea,
@@ -57,7 +56,6 @@ export interface PlanPromptCriterion {
     GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericConfirmModal,
     GenericIcon,
     GenericSkeleton,
     GenericTextarea,
@@ -70,7 +68,9 @@ export interface PlanPromptCriterion {
       [attr.aria-label]="'rubricAuthoring.gradingPlan.prompt.title' | t"
     >
       <header class="head">
-        <h3 class="title">{{ 'rubricAuthoring.gradingPlan.prompt.title' | t }}</h3>
+        @if (showTitle()) {
+          <h3 class="title">{{ 'rubricAuthoring.gradingPlan.prompt.title' | t }}</h3>
+        }
         <generic-badge size="sm" [tone]="draft() ? 'neutral' : approved() ? 'success' : 'gold'">
           {{
             (draft()
@@ -212,8 +212,8 @@ export interface PlanPromptCriterion {
                 variant="primary"
                 size="sm"
                 data-testid="prompt-approve"
-                [disabled]="!canApprove() || approving()"
-                (click)="confirmOpen.set(true)"
+                [disabled]="!canApprove() || approving() || confirmOpen()"
+                (click)="askApprove()"
               >
                 {{
                   (approving()
@@ -232,15 +232,37 @@ export interface PlanPromptCriterion {
         }
       }
 
-      <generic-confirm-modal
-        [open]="confirmOpen()"
-        [title]="'rubricAuthoring.gradingPlan.prompt.confirmTitle' | t"
-        [message]="'rubricAuthoring.gradingPlan.prompt.confirmBody' | t"
-        [confirmLabel]="'rubricAuthoring.gradingPlan.prompt.confirmYes' | t"
-        [cancelLabel]="'rubricAuthoring.gradingPlan.prompt.confirmNo' | t"
-        (confirmed)="approveNow()"
-        (cancelled)="confirmOpen.set(false)"
-      />
+      @if (confirmOpen()) {
+        <!-- Inline: the prompt already lives in a drawer, and overlays are never stacked. -->
+        <generic-callout
+          tone="warning"
+          density="compact"
+          data-testid="prompt-approve-confirm"
+          [title]="'rubricAuthoring.gradingPlan.prompt.confirmTitle' | t"
+        >
+          <p>{{ 'rubricAuthoring.gradingPlan.prompt.confirmBody' | t }}</p>
+          <div action class="confirm-actions">
+            <generic-button
+              type="button"
+              variant="ghost"
+              size="sm"
+              data-testid="prompt-approve-cancel"
+              (click)="cancelApprove()"
+            >
+              {{ 'rubricAuthoring.gradingPlan.prompt.confirmNo' | t }}
+            </generic-button>
+            <generic-button
+              type="button"
+              variant="primary"
+              size="sm"
+              data-testid="prompt-approve-yes"
+              (click)="approveNow()"
+            >
+              {{ 'rubricAuthoring.gradingPlan.prompt.confirmYes' | t }}
+            </generic-button>
+          </div>
+        </generic-callout>
+      }
     </section>
   `,
   host: {
@@ -265,6 +287,8 @@ export class GradingPlanPromptComponent {
   readonly instructions = input<string | null>(null);
   /** The AI criteria of the plan, to show them while the prompt is still a draft preview. */
   readonly criteria = input<readonly PlanPromptCriterion[]>([]);
+  /** Shows the title; off when a drawer already titles the prompt. */
+  readonly showTitle = input(true);
 
   /** The prompts that still wait for approval, which the button approves together. */
   readonly approve = output<readonly PlanPromptEntry[]>();
@@ -465,6 +489,23 @@ export class GradingPlanPromptComponent {
   restore(): void {
     this.typed.set(this.defaultText());
     this.instructionsChange.emit(null);
+  }
+
+  /** Shows the inline confirmation and moves the focus to its safe answer. */
+  askApprove(): void {
+    this.confirmOpen.set(true);
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLButtonElement>('[data-testid="prompt-approve-cancel"] button')
+          ?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  /** Drops the confirmation without approving anything. */
+  cancelApprove(): void {
+    this.confirmOpen.set(false);
   }
 
   approveNow(): void {
