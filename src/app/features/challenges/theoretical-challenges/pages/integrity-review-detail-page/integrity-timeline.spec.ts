@@ -26,6 +26,17 @@ describe('orderTimeline', () => {
     ]);
   });
 
+  it('sends the events whose time does not parse to the end, by sequence', () => {
+    const mixed = [
+      ev(7, 'PASTE', 'not-a-date'),
+      ev(9, 'PASTE', '2026-11-12T03:00:00Z'),
+      ev(3, 'PASTE', ''),
+      ev(8, 'PASTE', '2026-11-12T01:00:00Z'),
+    ];
+
+    expect(orderTimeline(mixed).map(e => e.seq)).toEqual([8, 9, 3, 7]);
+  });
+
   it('does not change the events it is given', () => {
     const input = [ev(2, 'PASTE', '2026-11-12T01:00:00Z'), ev(1, 'PASTE', '2026-11-12T00:00:00Z')];
     orderTimeline(input);

@@ -361,7 +361,7 @@ const isQuiet = (view: QuestionView): boolean =>
                       <section class="block" [attr.aria-labelledby]="'events-' + view.scope">
                         <h3 [id]="'events-' + view.scope">{{ 'integrity.timeline' | t }}</h3>
                         <ol class="events">
-                          @for (line of view.events; track line.seqLabel) {
+                          @for (line of view.events; track $index) {
                             <li [class.is-evidence]="line.evidenceOf.length > 0">
                               <time [attr.datetime]="line.clientTs">{{ line.time }}</time>
                               <span>{{ line.description }}</span>

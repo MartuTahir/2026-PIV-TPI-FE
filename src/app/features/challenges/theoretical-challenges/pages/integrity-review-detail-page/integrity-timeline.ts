@@ -21,17 +21,22 @@ export const COLLAPSIBLE_EVENT_TYPE = 'WINDOW_FOCUS';
 /**
  * The events in the order they happened: by `clientTs`, with `seq` breaking ties. The `seq` is the
  * order the server received them, and a resent batch can break it, so the time is what the
- * timeline shows. An event whose time does not parse goes by `seq`.
+ * timeline shows. Events whose time does not parse go after the rest, in their own block, by `seq`:
+ * mixing both criteria in one comparator would not be transitive.
  * @param events the events of the attempt, in any order
  * @returns a new array in time order; the input is not changed
  */
 export function orderTimeline<E extends TimelineEvent>(events: readonly E[]): E[] {
-  return [...events].sort((a, b) => {
-    const ta = Date.parse(a.clientTs);
-    const tb = Date.parse(b.clientTs);
-    if (Number.isFinite(ta) && Number.isFinite(tb) && ta !== tb) return ta - tb;
-    return a.seq - b.seq;
-  });
+  const dated: { event: E; time: number }[] = [];
+  const undated: E[] = [];
+  for (const event of events) {
+    const time = Date.parse(event.clientTs);
+    if (Number.isFinite(time)) dated.push({ event, time });
+    else undated.push(event);
+  }
+  dated.sort((a, b) => a.time - b.time || a.event.seq - b.event.seq);
+  undated.sort((a, b) => a.seq - b.seq);
+  return [...dated.map(entry => entry.event), ...undated];
 }
 
 /**
@@ -42,12 +47,13 @@ export function orderTimeline<E extends TimelineEvent>(events: readonly E[]): E[
  * @returns one row per line of the timeline
  */
 export function collapseTimeline<E extends TimelineEvent>(ordered: readonly E[]): TimelineRow<E>[] {
-  const rows: TimelineRow<E>[] = [];
+  const rows: { events: E[]; first: E; last: E; count: number }[] = [];
   for (const event of ordered) {
-    const previous = rows[rows.length - 1];
-    if (event.type === COLLAPSIBLE_EVENT_TYPE && previous?.first.type === COLLAPSIBLE_EVENT_TYPE) {
-      const events = [...previous.events, event];
-      rows[rows.length - 1] = { events, first: previous.first, last: event, count: events.length };
+    const open = rows[rows.length - 1];
+    if (event.type === COLLAPSIBLE_EVENT_TYPE && open?.first.type === COLLAPSIBLE_EVENT_TYPE) {
+      open.events.push(event);
+      open.last = event;
+      open.count = open.events.length;
     } else {
       rows.push({ events: [event], first: event, last: event, count: 1 });
     }
