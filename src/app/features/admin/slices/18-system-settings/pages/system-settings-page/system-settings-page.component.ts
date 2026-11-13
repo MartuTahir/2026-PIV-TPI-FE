@@ -28,12 +28,14 @@ import {
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import {
   DEFAULT_SYSTEM_SETTINGS,
+  DefaultChartType,
   SUPPORTED_LANGUAGES,
   SystemSettingKey,
   SystemSettingValueMap,
   SystemSettings,
   SystemSettingsService,
   TypedSystemSetting,
+  isDefaultChartType,
 } from '../../../../../../core/config/system-settings';
 import { I18nPort, TPipe, isSupportedLang } from '../../../../../../core/i18n';
 import { OrganizationContextService } from '../../../../../../core/organization/organization-context.service';
@@ -64,6 +66,7 @@ import {
   OrganizationGitIntegrationService,
 } from '../../data-access/organization-git-integration.service';
 import {
+  CHART_TYPE_OPTION_KEYS,
   DATE_TIME_FORMATS,
   NUMBER_LOCALES,
   NUMBER_LOCALE_NAME_KEYS,
@@ -164,14 +167,6 @@ const FIELD_LABEL_KEYS: Record<keyof SystemSettingsDraft, string> = {
   viewMode: 'admin.settings.fields.viewMode.label',
   pageSize: 'admin.settings.fields.pageSize.label',
   defaultChartType: 'admin.settings.fields.defaultChartType.label',
-};
-
-/** Translation key of each default chart type option (SYS-09). */
-const CHART_TYPE_OPTION_KEYS: Record<string, string> = {
-  donut: 'admin.settings.fields.defaultChartType.options.donut',
-  bar: 'admin.settings.fields.defaultChartType.options.bar',
-  'bar-horizontal': 'admin.settings.fields.defaultChartType.options.barHorizontal',
-  table: 'admin.settings.fields.defaultChartType.options.table',
 };
 
 /** Locale of the date previews: month and am/pm names follow the drafted language. */
@@ -1119,6 +1114,10 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   protected onFieldChange({ field, value }: SettingFieldChange): void {
     if (field === 'viewMode') {
       this.draft.update(draft => ({ ...draft, viewMode: value as ViewMode }));
+    } else if (field === 'defaultChartType') {
+      if (isDefaultChartType(value)) {
+        this.draft.update(draft => ({ ...draft, defaultChartType: value }));
+      }
     } else if (field === 'pageSize') {
       const size = parsePageSize(value, 0);
       if (size > 0) {
@@ -1498,9 +1497,9 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     return key ? this.labelOr(`admin.settings.numberLocales.${key}`, locale) : locale;
   }
 
-  private chartTypeLabel(value: string): string {
+  private chartTypeLabel(value: DefaultChartType): string {
     const key = CHART_TYPE_OPTION_KEYS[value];
-    return key ? this.labelOr(key, value) : value;
+    return this.labelOr(key, value);
   }
 
   private labelOr(key: string, fallback: string): string {

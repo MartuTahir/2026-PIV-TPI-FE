@@ -3,6 +3,7 @@ import { formatDate } from '@angular/common';
 import { readDefaultPageSize } from '../../../../../core/pagination';
 import { ViewMode, readDefaultViewMode } from '../../../../../core/utils/persisted-view-mode.util';
 import {
+  DefaultChartType,
   INSTITUTIONAL_DOMAIN_PATTERN,
   MAX_ORGANIZATION_FAVICON_BYTES,
   MAX_ORGANIZATION_LOGO_BYTES,
@@ -72,6 +73,14 @@ export const NUMBER_LOCALES: readonly string[] = SUPPORTED_NUMBER_LOCALES;
 export const NUMBER_LOCALE_NAME_KEYS: Readonly<Record<string, string>> = {
   'es-AR': 'esAR',
   'en-US': 'enUS',
+};
+
+/** Translation key of each default chart type option (SYS-09). */
+export const CHART_TYPE_OPTION_KEYS: Readonly<Record<DefaultChartType, string>> = {
+  donut: 'admin.settings.fields.defaultChartType.options.donut',
+  bar: 'admin.settings.fields.defaultChartType.options.bar',
+  'bar-horizontal': 'admin.settings.fields.defaultChartType.options.barHorizontal',
+  table: 'admin.settings.fields.defaultChartType.options.table',
 };
 
 /** Date patterns offered, so the admin picks how a date looks instead of typing a pattern. */
@@ -159,7 +168,7 @@ export interface SystemSettingsDraft {
   institutionalDomain: string;
   viewMode: ViewMode;
   pageSize: number;
-  defaultChartType: string;
+  defaultChartType: DefaultChartType;
 }
 
 /**

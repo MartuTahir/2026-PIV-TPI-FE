@@ -120,8 +120,21 @@ export class DashboardAccessibleChartComponent {
     ];
   });
 
+  /** Manual view chosen by the user on this chart; resets only if the chartType input changes. */
+  private readonly manualView = linkedSignal<
+    'bar' | 'line' | 'donut' | 'bar-horizontal',
+    DashboardChartView | null
+  >({
+    source: () => this.chartType(),
+    computation: () => null,
+  });
+
   /** Active view mode: donut, bar, bar-horizontal, line, or table. */
-  protected readonly activeView = linkedSignal<DashboardChartView>(() => {
+  protected readonly activeView = computed<DashboardChartView>(() => {
+    const manual = this.manualView();
+    if (manual !== null) {
+      return manual;
+    }
     const fallback = this.chartType();
     if (!this.systemSettings?.isLoaded()) {
       return fallback;
@@ -209,14 +222,14 @@ export class DashboardAccessibleChartComponent {
   });
 
   protected setActiveView(view: string): void {
-    this.activeView.set(view as DashboardChartView);
+    this.manualView.set(view as DashboardChartView);
   }
 
   protected setViewMode(mode: ViewMode): void {
     if (mode === 'list') {
-      this.activeView.set('table');
+      this.manualView.set('table');
     } else {
-      this.activeView.set(this.chartType());
+      this.manualView.set(this.chartType());
     }
   }
 }

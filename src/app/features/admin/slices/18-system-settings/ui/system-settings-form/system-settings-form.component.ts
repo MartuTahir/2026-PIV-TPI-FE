@@ -37,6 +37,7 @@ import {
 import {
   ORGANIZATION_FAVICON_ACCEPT,
   ORGANIZATION_LOGO_ACCEPT,
+  SUPPORTED_CHART_TYPES,
   normalizeDomainString,
 } from '../../../../../../core/config/system-settings';
 import { AppDateTimePipe } from '../../../../../../core/format';
@@ -50,6 +51,7 @@ import { MascotSettingsFieldsComponent } from '../../../../../organization/ui/ma
 
 import { OrganizationGitField } from '../../data-access/organization-git-integration.service';
 import {
+  CHART_TYPE_OPTION_KEYS,
   MAX_PERIOD_DAYS,
   MAX_TRUSTED_DEVICES,
   ReportLimitField,
@@ -284,24 +286,10 @@ export class SystemSettingsFormComponent {
   /** Options for the default chart type selector (SYS-09). */
   readonly chartTypeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return [
-      {
-        value: 'donut',
-        label: this.i18n.t('admin.settings.fields.defaultChartType.options.donut'),
-      },
-      {
-        value: 'bar',
-        label: this.i18n.t('admin.settings.fields.defaultChartType.options.bar'),
-      },
-      {
-        value: 'bar-horizontal',
-        label: this.i18n.t('admin.settings.fields.defaultChartType.options.barHorizontal'),
-      },
-      {
-        value: 'table',
-        label: this.i18n.t('admin.settings.fields.defaultChartType.options.table'),
-      },
-    ];
+    return SUPPORTED_CHART_TYPES.map(chartType => ({
+      value: chartType,
+      label: this.i18n.t(CHART_TYPE_OPTION_KEYS[chartType]),
+    }));
   });
 
   /** Name the platform shows today (organization name); the preview never invents one. */

@@ -2402,11 +2402,22 @@ describe('SystemSettingsPageComponent', () => {
   });
 
   describe('default chart type setting (SYS-09)', () => {
-    const chartTypeSelect = (): HTMLSelectElement => selects()[7];
+    const chartTypeSelect = (): HTMLSelectElement =>
+      element.querySelector<HTMLSelectElement>(
+        'fieldset[data-settings-group="visualization"] select',
+      )!;
     const preview = (): string =>
       (element.querySelector('.summary .preview')?.textContent ?? '').replace(/\s+/g, ' ');
 
-    it('displays the visualization group, options, and preview row', () => {
+    it('displays the visualization group with a distinct heading from viewMode, options, and preview row', () => {
+      const viewModeGroup = element.querySelector<HTMLElement>(
+        'fieldset[data-settings-group="viewMode"]',
+      )!;
+      const visualizationGroup = element.querySelector<HTMLElement>(
+        'fieldset[data-settings-group="visualization"]',
+      )!;
+      expect(groupName(viewModeGroup)).toBe('Modo de visualización');
+      expect(groupName(visualizationGroup)).toBe('Visualización');
       expect(chartTypeSelect().value).toBe('donut');
       expect(
         Array.from(chartTypeSelect().options).map(option => ({
@@ -2419,7 +2430,7 @@ describe('SystemSettingsPageComponent', () => {
         { value: 'bar-horizontal', label: 'Horizontal' },
         { value: 'table', label: 'Tabla accesible' },
       ]);
-      expect(preview()).toMatch(/Tipo de gráfico por defecto\s*Torta/);
+      expect(preview()).toMatch(/Tipo de gráfico predeterminado\s*Torta/);
     });
 
     it('marks the form dirty when default chart type changes, updates preview, and saves SYS-09', async () => {
@@ -2428,7 +2439,7 @@ describe('SystemSettingsPageComponent', () => {
       choose(chartTypeSelect(), 'bar-horizontal');
 
       expect(element.textContent).toContain('Sin guardar: Tipo de gráfico predeterminado.');
-      expect(preview()).toMatch(/Tipo de gráfico por defecto\s*Horizontal/);
+      expect(preview()).toMatch(/Tipo de gráfico predeterminado\s*Horizontal/);
       expect(button('Guardar cambios').disabled).toBe(false);
 
       await submit();
@@ -2445,7 +2456,7 @@ describe('SystemSettingsPageComponent', () => {
       discardChanges();
 
       expect(chartTypeSelect().value).toBe('donut');
-      expect(preview()).toMatch(/Tipo de gráfico por defecto\s*Torta/);
+      expect(preview()).toMatch(/Tipo de gráfico predeterminado\s*Torta/);
       expect(element.textContent).toContain('No hay cambios sin guardar.');
     });
   });

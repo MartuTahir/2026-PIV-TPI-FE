@@ -15800,7 +15800,7 @@
         "gitLink": "Vinculación de repositorios",
         "trustedDevices": "Dispositivos de confianza",
         "mascot": "Mascota",
-        "viewMode": "Visualización",
+        "viewMode": "Modo de visualización",
         "visualization": "Visualización",
         "descriptions": {
           "organization": "Personalizá la identidad visual de tu institución y los dominios permitidos.",
@@ -15947,7 +15947,7 @@
         "viewMode": "Modo de visualización predeterminado",
         "pageSize": "Límite de paginado predeterminado (en este navegador)",
         "pageSizeValue": "{{ size }} por página",
-        "defaultChartType": "Tipo de gráfico por defecto",
+        "defaultChartType": "Tipo de gráfico predeterminado",
         "date": "Fecha y hora",
         "number": "Números",
         "period": "Período por defecto de los reportes",

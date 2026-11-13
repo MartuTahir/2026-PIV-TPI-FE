@@ -783,10 +783,12 @@
             </p>
 
             <div class="fields">
+              <!-- ui-review: @let declares local Angular state; it is not visible interface text. -->
+              @let chartTypeError = errors().defaultChartType;
               <generic-select
                 [label]="'admin.settings.fields.defaultChartType.label' | t"
                 [hint]="'admin.settings.fields.defaultChartType.hint' | t"
-                [error]="errors().defaultChartType ? (errors().defaultChartType! | t) : ''"
+                [error]="chartTypeError ? (chartTypeError | t) : ''"
                 [options]="chartTypeOptions()"
                 [value]="draft().defaultChartType"
                 [disabled]="saving()"
