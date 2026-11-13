@@ -28312,7 +28312,6 @@
       "open": "Export",
       "format": "Format",
       "download": "Download",
-      "cancel": "Cancel",
       "downloading": "Downloading…",
       "checking": "Checking…",
       "downloadSome": "Download the {{ count }} that fit",
@@ -28327,11 +28326,11 @@
         "first": "This format keeps only the first category of each question. To keep them all, choose JSON."
       },
       "formats": {
-        "json": "JSON (complete backup)",
+        "json": "JSON (.json)",
         "xlsx": "Excel (.xlsx)",
-        "csv": "CSV",
-        "gift": "Moodle GIFT",
-        "xml": "Moodle XML"
+        "csv": "CSV (.csv)",
+        "gift": "GIFT (.gift)",
+        "xml": "Moodle XML (.xml)"
       }
     }
   },
@@ -39602,7 +39601,6 @@
   "helpCenter": {
     "title": "Help center",
     "question": "How can we help you?",
-    "subtitle": "Step-by-step guides, organized around what you need to do.",
     "searchLabel": "Search the help center",
     "searchPlaceholder": "Search for a task, such as inviting students",
     "clearSearch": "Clear search",
@@ -40799,6 +40797,48 @@
             "body": "Click «Send». You will see the message «Thank you, we will review it»."
           }
         }
+      }
+    },
+    "expandAll": "Expand all",
+    "collapseAll": "Collapse all",
+    "view": {
+      "group": "How to show the guides",
+      "cards": "Cards",
+      "cardsTitle": "Show the guides as cards",
+      "list": "List",
+      "listTitle": "Show the guides as a list"
+    },
+    "manual": {
+      "purpose": "What it is for.",
+      "openScreen": "Open the screen",
+      "related": "Related guides",
+      "source": "Source: {{ audience }} manual, section {{ number }}.",
+      "index": "In this guide",
+      "limits": "Limits and reversibility",
+      "spanishOnly": "This guide is available in Spanish only.",
+      "blocks": {
+        "LOGICA": "How it works",
+        "UBICACION": "Where to find it",
+        "PROCEDIMIENTO": "Step by step",
+        "RESULTADO": "What to expect",
+        "ERRORES": "Common errors, limits and reversibility"
+      },
+      "audience": {
+        "STUDENT": "students",
+        "PROFESSOR": "professors",
+        "GESTOR": "managers",
+        "ADMIN": "administrators"
+      },
+      "states": {
+        "forbiddenTitle": "You have no access to this manual",
+        "forbiddenBody": "Your account has no help manual assigned.",
+        "failedTitle": "We could not load the guides",
+        "failedBody": "Check your connection and try again.",
+        "retry": "Try again",
+        "noManualTitle": "There is no manual for your role yet",
+        "noManualBody": "Its guides will show up here once it is published.",
+        "notFoundTitle": "We could not find that guide",
+        "notFoundBody": "The manual may have been updated and the link may have changed."
       }
     }
   },

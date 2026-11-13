@@ -2,6 +2,7 @@ export const environment = {
   production: false,
   godMode: true,
   apiUrl: '/api',
+  helpFromManual: false,
   // Organization logo (SYS-07). Off until the backend knows the key: the shell keeps the text brand
   // and the settings form hides the logo field.
   organizationLogoEnabled: false,
