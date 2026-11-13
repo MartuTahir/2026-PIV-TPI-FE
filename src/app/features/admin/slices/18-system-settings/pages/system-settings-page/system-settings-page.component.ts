@@ -412,7 +412,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
           this.isCreateDrawerOpen.set(false);
           this.toast.success(
             this.i18n.t('admin.backoffice.parameters.create.successToast', {
-              key: payload.param_key,
+              name: payload.name.trim() || payload.param_key,
             }),
           );
           // This screen lists nothing the new parameter could join, but a created setting can

@@ -60,6 +60,8 @@ import {
   PARAMETERS_EDITED_IN_SETTINGS,
   isDynamicParameterKey,
   isSystemParameter,
+  parameterCode,
+  parameterDisplayName,
 } from '../../data-access/global-parameter.model';
 import {
   PARAMETER_CSV_COLUMNS,
@@ -143,6 +145,9 @@ export class ParameterCatalogPageComponent {
 
   /** Help beside the page heading (HC-05). */
   protected readonly help = PARAMETER_CATALOG_HELP_TOPICS;
+
+  /** "Clave" of a dynamic parameter, whose key is a technical id and not a code to show. */
+  protected readonly missingValue = '—';
 
   readonly parametersResource = this.parametersService.parametersResource();
 
@@ -457,7 +462,9 @@ export class ParameterCatalogPageComponent {
   readonly restoreModalTitle = computed(() => {
     const param = this.paramToRestore();
     return param
-      ? this.i18n.t('admin.backoffice.parameters.restore.modalTitle', { key: param.key })
+      ? this.i18n.t('admin.backoffice.parameters.restore.modalTitle', {
+          name: parameterDisplayName(param),
+        })
       : '';
   });
 
@@ -477,7 +484,9 @@ export class ParameterCatalogPageComponent {
   readonly deleteModalTitle = computed(() => {
     const param = this.paramToDelete();
     return param
-      ? this.i18n.t('admin.backoffice.parameters.delete.modalTitle', { key: param.key })
+      ? this.i18n.t('admin.backoffice.parameters.delete.modalTitle', {
+          name: parameterDisplayName(param),
+        })
       : '';
   });
 
@@ -498,6 +507,14 @@ export class ParameterCatalogPageComponent {
   readonly selectedParamForEdit = signal<ParameterToEdit | null>(null);
   /** Parameter whose history is open in the drawer; `null` keeps it closed. */
   readonly historyKey = signal<string | null>(null);
+  /** Name of the parameter whose history is open, as its catalog declares it; its key otherwise. */
+  readonly historyName = computed(() => {
+    const key = this.historyKey();
+    if (key === null) {
+      return '';
+    }
+    return parameterDisplayName(this.allParameters().find(param => param.key === key) ?? { key });
+  });
   readonly historyResource = this.historyService.historyResource(() => this.historyKey() ?? '');
   /**
    * Versions of the history open in the drawer; none while it is closed. value() throws while
@@ -602,7 +619,8 @@ export class ParameterCatalogPageComponent {
   readonly rows = computed<GenericTableRow[]>(() =>
     this.filteredParameters().map(param => ({
       key: param.key,
-      name: param.name ?? param.key,
+      code: parameterCode(param.key),
+      name: parameterDisplayName(param),
       description: param.description ?? '',
       dynamic: param.dynamic ?? isDynamicParameterKey(param.key),
       origin: param.origin ?? null,
@@ -764,7 +782,7 @@ export class ParameterCatalogPageComponent {
           this.isCreateDrawerOpen.set(false);
           this.toast.success(
             this.i18n.t('admin.backoffice.parameters.create.successToast', {
-              key: payload.param_key,
+              name: parameterDisplayName({ key: payload.param_key, name: payload.name }),
             }),
           );
           this.loadCatalog();
@@ -861,7 +879,7 @@ export class ParameterCatalogPageComponent {
           this.paramToDelete.set(null);
           this.toast.success(
             this.i18n.t('admin.backoffice.parameters.delete.successToast', {
-              key: param.key,
+              name: parameterDisplayName(param),
             }),
           );
           this.parametersResource.reload();
@@ -919,7 +937,7 @@ export class ParameterCatalogPageComponent {
           this.paramToRestore.set(null);
           this.toast.success(
             this.i18n.t('admin.backoffice.parameters.restore.successToast', {
-              key: param.key,
+              name: parameterDisplayName(param),
             }),
           );
           this.parametersResource.reload();
@@ -955,7 +973,7 @@ export class ParameterCatalogPageComponent {
           this.selectedParamForEdit.set(null);
           this.toast.success(
             this.i18n.t('admin.backoffice.parameters.edit.successToast', {
-              key: param.key,
+              name: parameterDisplayName(param),
             }),
           );
           this.parametersResource.reload();

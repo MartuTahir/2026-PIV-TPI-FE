@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { isDynamicParameterKey, isSystemParameter } from './global-parameter.model';
+import {
+  isDynamicParameterKey,
+  isSystemParameter,
+  parameterCode,
+  parameterDisplayName,
+} from './global-parameter.model';
 
 describe('isDynamicParameterKey', () => {
   it('isDynamicParameterKey_reservedParOrSysPrefix_returnsFalse', () => {
@@ -74,5 +79,33 @@ describe('isSystemParameter', () => {
     // WHEN & THEN
     expect(isSystemParameter(seededSystem)).toBe(true);
     expect(isSystemParameter(seededCourse)).toBe(false);
+  });
+});
+
+describe('parameterDisplayName', () => {
+  it('parameterDisplayName_dynamicParameter_usesTheNameItsCatalogDeclares', () => {
+    expect(
+      parameterDisplayName({
+        key: 't08.coin_grants.max_amount',
+        name: 'Tope de monedas por ajuste',
+      }),
+    ).toBe('Tope de monedas por ajuste');
+  });
+
+  it('parameterDisplayName_blankOrMissingName_fallsBackToTheKey', () => {
+    expect(parameterDisplayName({ key: 'PAR-01', name: '   ' })).toBe('PAR-01');
+    expect(parameterDisplayName({ key: 'PAR-01', name: null })).toBe('PAR-01');
+    expect(parameterDisplayName({ key: 'PAR-01' })).toBe('PAR-01');
+  });
+});
+
+describe('parameterCode', () => {
+  it('parameterCode_reservedPrefix_isShownAsItsCode', () => {
+    expect(parameterCode('PAR-13')).toBe('PAR-13');
+    expect(parameterCode('SYS-06')).toBe('SYS-06');
+  });
+
+  it('parameterCode_dynamicKey_isNotShownAsACode', () => {
+    expect(parameterCode('t08.coin_grants.max_amount')).toBe('');
   });
 });

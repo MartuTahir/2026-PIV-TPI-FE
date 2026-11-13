@@ -13866,7 +13866,7 @@
           "title": "Edit parameter",
           "close": "Close editing",
           "requestErrorTitle": "The parameter could not be changed",
-          "successToast": "Parameter {{ key }} was updated successfully.",
+          "successToast": "Parameter “{{ name }}” was updated successfully.",
           "forbidden": "You are not allowed to change parameters. If you need to change one, ask an administrator.",
           "notRetroactiveTitle": "This change is not retroactive",
           "notRetroactiveBody": "The change takes effect from the moment it is saved and does not affect historical records.",
@@ -13899,7 +13899,7 @@
           "descriptionPlaceholder": "Explains what the parameter controls"
         },
         "history": {
-          "title": "History of {{ key }}",
+          "title": "History of “{{ name }}”",
           "close": "Close history",
           "versionsOne": "1 version",
           "versionsOther": "{{ count }} versions",
@@ -13907,7 +13907,7 @@
           "errorTitle": "The history could not be loaded",
           "retry": "Retry",
           "emptyTitle": "No history",
-          "emptyBody": "No additional changes are recorded for {{ key }}.",
+          "emptyBody": "No additional changes are recorded for “{{ name }}”.",
           "loadError": "The history of the parameter could not be loaded. Press Retry; if it keeps happening, reload the page.",
           "pageTitle": "History",
           "subtitle": "Every version of the parameter: the value, who changed it, when and why.",
@@ -13946,7 +13946,7 @@
           "errorTitle": "Error loading parameters",
           "caption": "Global parameters catalog",
           "retry": "Retry",
-          "rowActionsAria": "Actions for {{ key }}",
+          "rowActionsAria": "Actions for “{{ name }}”",
           "title": "Global parameters",
           "dynamicBadge": "Dynamic",
           "noMicroBadge": "Not connected yet",
@@ -13969,7 +13969,7 @@
           "forbidden": "The parameter could not be created in this context. Check your permissions and the active organization.",
           "conflict": "A definition with this key already exists. To change its value, edit the parameter from the catalog.",
           "alreadyCreatedTag": "Already created",
-          "successToast": "Parameter {{ key }} was created successfully.",
+          "successToast": "Parameter “{{ name }}” was created successfully.",
           "keyLabel": "Unique code",
           "keyHint": "Enter a code that is not already in use. For example, t10.unit.characters_limit.",
           "keyPlaceholder": "e.g. t10.unit.characters_limit",
@@ -14149,7 +14149,7 @@
         },
         "restore": {
           "actionLabel": "Restore shared value",
-          "modalTitle": "Restore the shared value of {{ key }}",
+          "modalTitle": "Restore the shared value of “{{ name }}”",
           "modalMessage": "Your organization's own value is removed and the shared value applies again. The parameter is not deleted.",
           "affectedWarningTitle": "Impact on consumer services",
           "affectedWarningBody": "The following platform services directly depend on this parameter:",
@@ -14157,14 +14157,14 @@
           "noConsumersNotice": "No registered consumer microservices depend on this parameter.",
           "confirmButton": "Restore shared value",
           "cancelButton": "Cancel",
-          "successToast": "The shared value of {{ key }} was restored.",
+          "successToast": "The shared value of “{{ name }}” was restored.",
           "requestErrorTitle": "Could not restore the shared value",
           "forbidden": "You do not have permission to restore the shared value of parameters.",
           "noOverride": "This parameter already uses the shared value: there is no organization value to restore."
         },
         "delete": {
           "actionLabel": "Delete",
-          "modalTitle": "Delete parameter {{ key }}",
+          "modalTitle": "Delete parameter “{{ name }}”",
           "modalMessage": "Are you sure you want to delete (deprecate) this parameter?",
           "affectedWarningTitle": "Impact on consumer services",
           "affectedWarningBody": "The following platform services directly depend on this parameter:",
@@ -14172,7 +14172,7 @@
           "noConsumersNotice": "No registered consumer microservices depend on this parameter.",
           "confirmButton": "Delete parameter",
           "cancelButton": "Cancel",
-          "successToast": "Parameter {{ key }} was successfully deleted.",
+          "successToast": "Parameter “{{ name }}” was successfully deleted.",
           "requestErrorTitle": "Could not delete parameter",
           "forbidden": "You do not have permission to delete parameters."
         },
@@ -14315,8 +14315,8 @@
           "title": "Latest changes",
           "link": "View audit",
           "empty": "No changes recorded yet.",
-          "parameterChanged": "Parameter {{ key }} updated",
-          "parameterConfirmed": "Parameter {{ key }} confirmed"
+          "parameterChanged": "Parameter “{{ name }}” updated",
+          "parameterConfirmed": "Parameter “{{ name }}” confirmed"
         },
         "riskChart": {
           "title": "Students’ academic risk",

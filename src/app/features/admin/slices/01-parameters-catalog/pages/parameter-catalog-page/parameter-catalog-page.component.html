@@ -89,15 +89,17 @@
         [searchable]="false"
         [emptyMessage]="'admin.backoffice.parameters.catalog.noMatch' | t"
       >
+        <!-- A PAR-/SYS- code is a reference the ADMIN uses; a dynamic key is the technical id of
+             its micro, so its cell stays empty and the key moves to the name's tooltip. -->
         <ng-template genericTableCell="key" let-row>
           <span class="param-key" [class.is-editing]="row.key === editingKey()">
-            {{ row.key }}
+            {{ row['code'] || missingValue }}
           </span>
         </ng-template>
 
         <ng-template genericTableCell="name" let-row>
           <div class="param-title">
-            <span>{{ row.name }}</span>
+            <span [attr.title]="row['code'] ? null : row.key">{{ row.name }}</span>
             @if (row.dynamic) {
               <generic-badge tone="secondary" size="sm">
                 {{ 'admin.backoffice.parameters.catalog.dynamicBadge' | t }}
@@ -138,7 +140,7 @@
             iconOnly
             align="right"
             [attr.data-row-key]="row.key"
-            [label]="'admin.backoffice.parameters.catalog.rowActionsAria' | t: { key: row.key }"
+            [label]="'admin.backoffice.parameters.catalog.rowActionsAria' | t: { name: row.name }"
             [items]="rowMenuFor(row)"
             [attr.title]="
               isReadOnly() ? ('admin.backoffice.parameters.catalog.readOnlyHint' | t) : null
@@ -174,6 +176,7 @@
   } @else if (historyKey(); as key) {
     <app-parameter-history-panel
       [parameterKey]="key"
+      [parameterName]="historyName()"
       [versions]="historyVersions()"
       [loading]="historyResource.isLoading()"
       [error]="historyError()"

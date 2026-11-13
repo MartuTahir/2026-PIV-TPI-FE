@@ -13866,7 +13866,7 @@
           "title": "Modificar parámetro",
           "close": "Cerrar edición",
           "requestErrorTitle": "No se pudo modificar el parámetro",
-          "successToast": "El parámetro {{ key }} fue actualizado exitosamente.",
+          "successToast": "El parámetro «{{ name }}» fue actualizado exitosamente.",
           "forbidden": "No tenés permisos para modificar parámetros. Si necesitás cambiar uno, pedíselo a un administrador.",
           "notRetroactiveTitle": "Este cambio no es retroactivo",
           "notRetroactiveBody": "La modificación entrará en vigencia a partir de su guardado y no afectará registros históricos.",
@@ -13899,7 +13899,7 @@
           "descriptionPlaceholder": "Explica para qué sirve el parámetro y su alcance"
         },
         "history": {
-          "title": "Historial de {{ key }}",
+          "title": "Historial de «{{ name }}»",
           "close": "Cerrar historial",
           "versionsOne": "1 versión",
           "versionsOther": "{{ count }} versiones",
@@ -13907,7 +13907,7 @@
           "errorTitle": "No se pudo cargar el historial",
           "retry": "Reintentar",
           "emptyTitle": "Sin historial",
-          "emptyBody": "No se registran cambios históricos adicionales para {{ key }}.",
+          "emptyBody": "No se registran cambios históricos adicionales para «{{ name }}».",
           "loadError": "No se pudo cargar el historial del parámetro. Tocá Reintentar; si sigue pasando, recargá la página.",
           "pageTitle": "Historial",
           "subtitle": "Cada versión del parámetro: el valor, quién lo cambió, cuándo y por qué.",
@@ -13946,7 +13946,7 @@
           "errorTitle": "Error al cargar parámetros",
           "caption": "Catálogo de parámetros globales",
           "retry": "Reintentar",
-          "rowActionsAria": "Acciones de {{ key }}",
+          "rowActionsAria": "Acciones de «{{ name }}»",
           "title": "Parámetros globales",
           "dynamicBadge": "Dinámico",
           "noMicroBadge": "Aún sin conexión",
@@ -13969,7 +13969,7 @@
           "forbidden": "No se pudo crear el parámetro en este contexto. Verificá tus permisos y la organización activa.",
           "conflict": "Ya existe una definición con esta clave. Para cambiar su valor, editá el parámetro desde el catálogo.",
           "alreadyCreatedTag": "Ya creado",
-          "successToast": "El parámetro {{ key }} fue creado exitosamente.",
+          "successToast": "El parámetro «{{ name }}» fue creado exitosamente.",
           "keyLabel": "Código único",
           "keyHint": "Escribí un código que no se repita. Por ejemplo, t10.unit.characters_limit.",
           "keyPlaceholder": "ej. t10.unit.characters_limit",
@@ -14149,7 +14149,7 @@
         },
         "restore": {
           "actionLabel": "Restaurar valor compartido",
-          "modalTitle": "Restaurar el valor compartido de {{ key }}",
+          "modalTitle": "Restaurar el valor compartido de «{{ name }}»",
           "modalMessage": "Se quita el valor propio de tu organización y vuelve a aplicarse el valor compartido. El parámetro no se elimina.",
           "affectedWarningTitle": "Impacto en servicios consumidores",
           "affectedWarningBody": "Los siguientes servicios de la plataforma dependen directamente de este parámetro:",
@@ -14157,14 +14157,14 @@
           "noConsumersNotice": "No se registraron microservicios consumidores dependientes de este parámetro.",
           "confirmButton": "Restaurar valor compartido",
           "cancelButton": "Cancelar",
-          "successToast": "Se restauró el valor compartido de {{ key }}.",
+          "successToast": "Se restauró el valor compartido de «{{ name }}».",
           "requestErrorTitle": "No se pudo restaurar el valor compartido",
           "forbidden": "No tenés permisos para restaurar el valor compartido de los parámetros.",
           "noOverride": "Este parámetro ya usa el valor compartido: no hay un valor propio de la organización para restaurar."
         },
         "delete": {
           "actionLabel": "Eliminar",
-          "modalTitle": "Eliminar parámetro {{ key }}",
+          "modalTitle": "Eliminar parámetro «{{ name }}»",
           "modalMessage": "¿Estás seguro de que deseas eliminar (deprecar) este parámetro?",
           "affectedWarningTitle": "Impacto en servicios consumidores",
           "affectedWarningBody": "Los siguientes servicios de la plataforma dependen directamente de este parámetro:",
@@ -14172,7 +14172,7 @@
           "noConsumersNotice": "No se registraron microservicios consumidores dependientes de este parámetro.",
           "confirmButton": "Eliminar parámetro",
           "cancelButton": "Cancelar",
-          "successToast": "El parámetro {{ key }} fue eliminado exitosamente.",
+          "successToast": "El parámetro «{{ name }}» fue eliminado exitosamente.",
           "requestErrorTitle": "No se pudo eliminar el parámetro",
           "forbidden": "No tenés permisos para eliminar parámetros."
         },
@@ -14315,8 +14315,8 @@
           "title": "Últimos cambios",
           "link": "Ver auditoría",
           "empty": "Todavía no hay cambios registrados.",
-          "parameterChanged": "Actualización de parámetro {{ key }}",
-          "parameterConfirmed": "Parámetro {{ key }} confirmado"
+          "parameterChanged": "Actualización de parámetro «{{ name }}»",
+          "parameterConfirmed": "Parámetro «{{ name }}» confirmado"
         },
         "riskChart": {
           "title": "Riesgo académico de los alumnos",

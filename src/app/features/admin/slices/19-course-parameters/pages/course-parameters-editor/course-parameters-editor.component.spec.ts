@@ -195,6 +195,20 @@ describe('CourseParametersEditorComponent', () => {
       expect(text()).toContain('Vidas iniciales y máximo');
     });
 
+    it('shows a parameter of a micro by its name, with its technical key only as a tooltip', async () => {
+      port.loaded = of([
+        { ...PAR_13, key: 't08.coin_grants.max_amount', name: 'Tope de monedas por ajuste' },
+      ]);
+      await render();
+
+      expect(text()).toContain('Tope de monedas por ajuste');
+      expect(text()).not.toContain('t08.coin_grants.max_amount');
+      expect(host.querySelector('.item-key')).toBeNull();
+      expect(host.querySelector('.item-title')?.getAttribute('title')).toBe(
+        't08.coin_grants.max_amount',
+      );
+    });
+
     it('tells a value inherited from the system from a customized one', async () => {
       port.loaded = of([PAR_13, PAR_12, OUTDATED]);
       await render();

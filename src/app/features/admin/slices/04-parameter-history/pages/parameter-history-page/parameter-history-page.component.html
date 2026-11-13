@@ -27,7 +27,7 @@
     <generic-empty-state
       appearance="plain"
       [title]="'admin.backoffice.parameters.history.emptyTitle' | t"
-      [description]="'admin.backoffice.parameters.history.emptyBody' | t: { key: key() }"
+      [description]="'admin.backoffice.parameters.history.emptyBody' | t: { name: key() }"
     />
   } @else {
     <div class="versions-scroll">

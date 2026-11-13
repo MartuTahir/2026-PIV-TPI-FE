@@ -560,6 +560,36 @@ describe('ParameterCatalogPageComponent', () => {
     expect(rowOf('t10.declared.limit')?.textContent).not.toContain('Aún sin conexión');
   });
 
+  it('shows a parameter of a micro by its catalog name, keeping its technical key out of the text', async () => {
+    await createFixture({
+      value: [
+        {
+          key: 't08.coin_grants.max_amount',
+          name: 'Tope de monedas por ajuste',
+          value: 500,
+          version: 2,
+          status: 'CONFIRMED',
+          valueType: 'INTEGER',
+          dynamic: true,
+          origin: 'DECLARED',
+        },
+      ],
+    });
+
+    const row = rowOf('t08.coin_grants.max_amount');
+    expect(row?.textContent).toContain('Tope de monedas por ajuste');
+    expect(row?.textContent).not.toContain('t08.coin_grants.max_amount');
+    expect(row?.querySelector('.param-key')?.textContent?.trim()).toBe('—');
+    expect(row?.querySelector('.param-title span')?.getAttribute('title')).toBe(
+      't08.coin_grants.max_amount',
+    );
+    expect(
+      actionsMenuOf('t08.coin_grants.max_amount')
+        ?.querySelector('button')
+        ?.getAttribute('aria-label'),
+    ).toBe('Acciones de «Tope de monedas por ajuste»');
+  });
+
   it('should not flag a PAR parameter as not connected: those are never declared by a microservice', async () => {
     await createFixture({
       value: [{ ...apiParameters[0], origin: 'MANUAL' }],
@@ -813,11 +843,11 @@ describe('ParameterCatalogPageComponent', () => {
     expect(element().querySelector('.is-editing')).toBeNull();
   });
 
-  it('should give the three-dots menu an accessible name with the key', async () => {
+  it('should give the three-dots menu an accessible name with the parameter name', async () => {
     await createFixture();
 
     expect(actionsMenuOf('PAR-01')?.querySelector('button')?.getAttribute('aria-label')).toBe(
-      'Acciones de PAR-01',
+      'Acciones de «Intentos diarios»',
     );
   });
 
@@ -1255,7 +1285,7 @@ describe('ParameterCatalogPageComponent', () => {
 
       expect(document.activeElement).toBe(kebabOf('PAR-01'));
       expect(toast.success).toHaveBeenCalledWith(
-        'El parámetro PAR-01 fue actualizado exitosamente.',
+        'El parámetro «Intentos diarios» fue actualizado exitosamente.',
       );
     });
   });
@@ -1274,7 +1304,7 @@ describe('ParameterCatalogPageComponent', () => {
       expect(historyPanel()).not.toBeNull();
       expect(historyKeyAsked()).toBe('PAR-01');
       expect(historyPanel()?.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe(
-        'Historial de PAR-01',
+        'Historial de «Intentos diarios»',
       );
     });
 
@@ -2129,7 +2159,9 @@ describe('ParameterCatalogPageComponent', () => {
 
       // THEN
       expect(fixture.componentInstance.paramToDelete()?.key).toBe('PAR-06');
-      expect(fixture.componentInstance.deleteModalTitle()).toContain('PAR-06');
+      expect(fixture.componentInstance.deleteModalTitle()).toBe(
+        'Eliminar parámetro «Precio de una vida»',
+      );
       expect(fixture.componentInstance.affectedMicroservicesForDelete()).toEqual([
         'Cursos y Materias (T02)',
       ]);

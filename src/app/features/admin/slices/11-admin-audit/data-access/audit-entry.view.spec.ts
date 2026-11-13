@@ -12,6 +12,7 @@ import {
   personIdsOf,
   personLabel,
   resourceKeyOf,
+  resourceNameOf,
   resourceOf,
   toAuditExportRow,
 } from './audit-entry.view';
@@ -161,6 +162,28 @@ describe('personIdsOf', () => {
 describe('resourceOf', () => {
   it('resourceOf_parameterChange_usesTheParamKey', () => {
     expect(resourceOf({ ...entry, payload: { paramKey: 'PAR-01', newValue: '5' } })).toBe('PAR-01');
+  });
+});
+
+describe('resourceNameOf', () => {
+  it('resourceNameOf_dynamicParameter_usesItsCatalogNameNotItsKey', () => {
+    expect(
+      resourceNameOf({
+        ...entry,
+        entityKey: 't08.coin_grants.max_amount',
+        summaryLabel: 'Tope de monedas por ajuste',
+      }),
+    ).toBe('Tope de monedas por ajuste');
+  });
+
+  it('resourceNameOf_noLabel_fallsBackToTheKey', () => {
+    expect(resourceNameOf({ ...entry, entityKey: 'PAR-01', summaryLabel: '  ' })).toBe('PAR-01');
+  });
+
+  it('resourceNameOf_uuidLabel_isSkipped', () => {
+    expect(resourceNameOf({ ...entry, entityKey: 'PAR-01', summaryLabel: ACTOR_UUID })).toBe(
+      'PAR-01',
+    );
   });
 });
 

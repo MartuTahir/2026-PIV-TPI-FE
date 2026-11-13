@@ -220,6 +220,34 @@ describe('CohortParametersEditorComponent', () => {
     expect(saveSpy).not.toHaveBeenCalled();
   });
 
+  it('shows a parameter of a micro by its catalog name, never its technical key as a code', () => {
+    fixture.componentRef.setInput('configuration', {
+      courseCohortId: 'cohort-1',
+      revision: 5,
+      parameters: {
+        't08.coin_grants.max_amount': {
+          value: 500,
+          name: 'Tope de monedas por ajuste',
+          globalVersion: 1,
+          mode: 'DEFAULT',
+          overridden: false,
+          basedOnGlobalVersion: null,
+          updatedBy: null,
+          updatedAt: null,
+        },
+      },
+    } satisfies CohortParametersConfiguration);
+    fixture.detectChanges();
+
+    const rendered = fixture.nativeElement as HTMLElement;
+    expect(rendered.textContent).toContain('Tope de monedas por ajuste');
+    expect(rendered.textContent).not.toContain('t08.coin_grants.max_amount');
+    expect(rendered.querySelector('.parameter-key')?.textContent?.trim()).toBe('—');
+    expect(rendered.querySelector('.parameter-title strong')?.getAttribute('title')).toBe(
+      't08.coin_grants.max_amount',
+    );
+  });
+
   it('displays dynamic parameters without metadata using the key as the name', () => {
     const dynamicConfig: CohortParametersConfiguration = {
       courseCohortId: 'cohort-1',

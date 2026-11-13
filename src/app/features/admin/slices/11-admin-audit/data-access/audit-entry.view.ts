@@ -132,6 +132,15 @@ export function resourceOf(entry: AuditEntry): string {
 }
 
 /**
+ * Name of the audited resource as a person reads it: the label the backend sends with the entry
+ * (a parameter's catalog name), else its key from {@link resourceOf}. A UUID label is skipped.
+ */
+export function resourceNameOf(entry: AuditEntry): string {
+  const label = entry.summaryLabel?.trim() ?? '';
+  return label !== '' && !isUuid(label) ? label : resourceOf(entry);
+}
+
+/**
  * Key of the entity (`PAR-13`) when the entry is titled by its name, so the ADMIN can match it
  * against the "Recurso" filter and the CSV, which use the key; empty when the title is the key.
  */
