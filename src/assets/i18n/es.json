@@ -935,6 +935,13 @@
       "all": "Ver todos los intentos"
     },
     "states": {
+      "correctionError": {
+        "title": "La corrección de este intento falló",
+        "body": "El entorno de corrección no pudo evaluar la entrega. Esto no es una nota de cero: el intento se puede recorregir.",
+        "reasons": {
+          "ENVIRONMENT_UNEXPECTED_EXIT": "El entorno de corrección terminó de forma inesperada antes de ejecutar las pruebas. Esto no es una nota de cero: el intento se puede recorregir."
+        }
+      },
       "loading": "Cargando la revisión del intento",
       "ready": "Revisión del intento cargada",
       "unavailable": {
@@ -1152,6 +1159,14 @@
       "noEvidence": "Esta corrección no incluye la comparación de refactoring."
     },
     "aiEvaluation": {
+      "pending": "La evaluación del uso de IA todavía está en curso. Volvé a mirar en unos minutos.",
+      "notEvaluated": {
+        "generic": "No se evaluó el uso de IA en este intento.",
+        "withReason": "No se evaluó el uso de IA: {{ reason }}.",
+        "reasons": {
+          "NO_CHAT": "el intento no tuvo conversación con el tutor"
+        }
+      },
       "title": "Evaluación del uso de IA",
       "originalScore": "Puntaje original del evaluador",
       "currentScore": "Puntaje vigente tras revisión docente",

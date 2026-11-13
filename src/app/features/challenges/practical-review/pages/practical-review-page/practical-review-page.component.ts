@@ -89,6 +89,7 @@ import { ReviewMarksService } from '../../../practical-challenges/evidence/data-
 import { SubmissionFile } from '../../data-access/attempt-feedback.models';
 import {
   REVIEW_BACK_URL,
+  correctionErrorOf,
   correctionOfReview,
   countedAttemptView,
   dimensionRows,
@@ -227,6 +228,9 @@ interface ReviewOpening {
 const TEACHER_PANELS_WITHOUT_DELIVERY: readonly ReviewPanel[] = TEACHER_PANELS.filter(
   panel => panel.id === 'summary' || panel.id === 'telemetry',
 );
+
+/** Reasons of a failed correction that the dictionary says in words; any other is told without one. */
+const CORRECTION_ERROR_REASONS: ReadonlySet<string> = new Set(['ENVIRONMENT_UNEXPECTED_EXIT']);
 
 /** Maps a code read to the state the viewer shows. Failures that are not "missing" are `failed`. */
 const stateOf = (failure: CodeFailure | null, loaded: boolean): CodeState => {
@@ -1525,6 +1529,12 @@ export class PracticalReviewPageComponent {
   /** The correction that set the grade, only once the grade is visible. */
   readonly correctionData = computed(() =>
     this.technicalId() ? correctionOfReview(this.reviewData()) : undefined,
+  );
+  /** The correction failed (an environment error): the reason to tell instead of "not reviewed yet". */
+  readonly correctionError = computed(() => correctionErrorOf(this.correctionData()));
+  /** Whether the reason of a failed correction has its own sentence in the dictionary. */
+  readonly correctionErrorKnown = computed(() =>
+    CORRECTION_ERROR_REASONS.has(this.correctionError()?.reason ?? ''),
   );
   readonly correctionFailure = computed(() =>
     this.technicalId() ? technicalFailureOf(this.feedbackState()) : null,

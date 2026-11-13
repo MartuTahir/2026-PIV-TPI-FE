@@ -935,6 +935,13 @@
       "all": "View all attempts"
     },
     "states": {
+      "correctionError": {
+        "title": "The correction of this attempt failed",
+        "body": "The grading environment could not evaluate the submission. This is not a zero grade: the attempt can be regraded.",
+        "reasons": {
+          "ENVIRONMENT_UNEXPECTED_EXIT": "The grading environment ended unexpectedly before running the tests. This is not a zero grade: the attempt can be regraded."
+        }
+      },
       "loading": "Loading the attempt review",
       "ready": "Attempt review loaded",
       "unavailable": {
@@ -1152,6 +1159,14 @@
       "noEvidence": "This correction does not include the refactoring comparison."
     },
     "aiEvaluation": {
+      "pending": "The AI-use evaluation is still in progress. Check again in a few minutes.",
+      "notEvaluated": {
+        "generic": "The AI use of this attempt was not evaluated.",
+        "withReason": "The AI use was not evaluated: {{ reason }}.",
+        "reasons": {
+          "NO_CHAT": "the attempt had no conversation with the tutor"
+        }
+      },
       "title": "AI-use evaluation",
       "originalScore": "Original evaluator score",
       "currentScore": "Current score after teacher review",

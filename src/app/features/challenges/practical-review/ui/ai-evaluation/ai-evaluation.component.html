@@ -1,20 +1,26 @@
-<dl class="scores">
-  <div>
-    <dt>{{ 'practicalReview.aiEvaluation.originalScore' | t }}</dt>
-    <dd>{{ evaluation().score }} / 100</dd>
-  </div>
-  @if (evaluation().currentScore !== null && evaluation().currentScore !== undefined) {
-    <div>
-      <dt>{{ 'practicalReview.aiEvaluation.currentScore' | t }}</dt>
-      <dd>{{ evaluation().currentScore }} / 100</dd>
-    </div>
-  }
-</dl>
-@if (evaluatedAt(); as date) {
-  <p class="scope">{{ 'practicalReview.aiEvaluation.evaluatedAt' | t: { date } }}</p>
-}
-@if (evaluation().dimensions.length === 0) {
-  <p class="scope">{{ 'practicalReview.aiEvaluation.noCriteria' | t }}</p>
+@if (state() === 'notEvaluated') {
+  <p class="scope" role="status">{{ notEvaluatedText() }}</p>
+} @else if (state() === 'pending') {
+  <p class="scope" role="status">{{ 'practicalReview.aiEvaluation.pending' | t }}</p>
 } @else {
-  <app-result-breakdown [breakdown]="breakdown()" variant="aiUse" />
+  <dl class="scores">
+    <div>
+      <dt>{{ 'practicalReview.aiEvaluation.originalScore' | t }}</dt>
+      <dd>{{ evaluation().score }} / 100</dd>
+    </div>
+    @if (evaluation().currentScore !== null && evaluation().currentScore !== undefined) {
+      <div>
+        <dt>{{ 'practicalReview.aiEvaluation.currentScore' | t }}</dt>
+        <dd>{{ evaluation().currentScore }} / 100</dd>
+      </div>
+    }
+  </dl>
+  @if (evaluatedAt(); as date) {
+    <p class="scope">{{ 'practicalReview.aiEvaluation.evaluatedAt' | t: { date } }}</p>
+  }
+  @if (evaluation().dimensions.length === 0) {
+    <p class="scope">{{ 'practicalReview.aiEvaluation.noCriteria' | t }}</p>
+  } @else {
+    <app-result-breakdown [breakdown]="breakdown()" variant="aiUse" />
+  }
 }

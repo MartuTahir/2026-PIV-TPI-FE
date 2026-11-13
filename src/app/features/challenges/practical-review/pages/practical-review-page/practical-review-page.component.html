@@ -200,13 +200,19 @@
             [title]="
               (view() === 'hidden'
                 ? 'practicalReview.states.hidden.title'
-                : 'practicalReview.states.notCorrected.title'
+                : correctionError()
+                  ? 'practicalReview.states.correctionError.title'
+                  : 'practicalReview.states.notCorrected.title'
               ) | t
             "
             [description]="
               (view() === 'hidden'
                 ? 'practicalReview.states.hidden.body'
-                : 'practicalReview.states.notCorrected.body'
+                : correctionError()
+                  ? correctionErrorKnown()
+                    ? 'practicalReview.states.correctionError.reasons.' + correctionError()?.reason
+                    : 'practicalReview.states.correctionError.body'
+                  : 'practicalReview.states.notCorrected.body'
               ) | t
             "
           />
