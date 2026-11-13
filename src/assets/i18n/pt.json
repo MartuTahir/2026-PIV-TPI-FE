@@ -15197,6 +15197,12 @@
           "name": "Agente",
           "description": "Responde quando mencionam @agente nos chats e fóruns do curso. Sem um modelo próprio, usa o do tutor."
         },
+        "CODE_AGENT": {
+          "name": "Agente de código",
+          "description": "Auxilia o aluno nos desafios práticos (níveis Assistido e Agente), com orçamento próprio. Sem um modelo atribuído, o agente de código fica desabilitado.",
+          "disabled": "O agente de código está desabilitado mesmo tendo um modelo. Salvar altera os modelos, mas o mantém desabilitado.",
+          "unassigned": "Nenhum modelo atribuído: o agente de código está desabilitado"
+        },
         "OPEN_ANSWER_GRADER": {
           "name": "Avaliador Teórico",
           "description": "Corrige as perguntas abertas com a rubrica do docente. Tem seu próprio modelo; se não lhe for atribuído um, usa o do avaliador."

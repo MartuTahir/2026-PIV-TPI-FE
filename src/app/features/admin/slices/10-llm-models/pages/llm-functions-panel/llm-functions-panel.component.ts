@@ -84,6 +84,7 @@ import {
   freeEvaluatorSlot,
   FunctionDraft,
   isGraderUnassigned,
+  isCodeAgentUnassigned,
   isModerationUnassigned,
   holds,
   isUnassigned,
@@ -257,6 +258,8 @@ export class LlmFunctionsPanelComponent {
 
   // Platform
   readonly tutor = this.models.tutorResource(this.isGlobal);
+  /** Optional: without a model (404) the code agent is disabled, so it never fails the screen. */
+  readonly codeAgent = this.models.chainResource('CODE_AGENT', this.isGlobal);
   readonly moderator = this.models.singleResource('MODERATOR', this.isGlobal);
   /**
    * The practical grader and authoring are read only globally; an llm-service that cannot read
@@ -312,6 +315,12 @@ export class LlmFunctionsPanelComponent {
   readonly chatModerationFailed = computed(() => {
     const error = this.chatModerationChain.error();
     return !!error && !isModerationUnassigned(error);
+  });
+
+  /** The Code agent read failed for a reason other than "no model" (404): it fails the screen. */
+  readonly codeAgentFailed = computed(() => {
+    const error = this.codeAgent.error();
+    return !!error && !isCodeAgentUnassigned(error);
   });
 
   // Course
@@ -407,7 +416,8 @@ export class LlmFunctionsPanelComponent {
   /**
    * A read the cards are built from that failed fails the screen: the keys, the course lists, and a
    * Tutor, evaluator (in use or candidate) or single-model read that failed for a reason other than
-   * "no model" (409). Shown empty instead, the cards would offer to replace what is saved.
+   * "no model" (409), or the Code agent read (no model = 404). Shown empty instead, the cards
+   * would offer to replace what is saved.
    */
   readonly failed = computed(() =>
     this.isCourse()
@@ -418,7 +428,8 @@ export class LlmFunctionsPanelComponent {
           this.activeEvaluator.error(),
           this.evaluatorCandidate.error(),
           ...this.singles().map(single => single.error()),
-        ].some(error => !!error && !isUnassigned(error)),
+        ].some(error => !!error && !isUnassigned(error)) ||
+        this.codeAgentFailed(),
   );
 
   /**
@@ -527,7 +538,8 @@ export class LlmFunctionsPanelComponent {
       fn !== 'PRACTICAL_GRADER' &&
       fn !== 'AUTHORING' &&
       fn !== 'OPEN_ANSWER_GRADER' &&
-      fn !== 'AGENT'
+      fn !== 'AGENT' &&
+      fn !== 'CODE_AGENT'
     ) {
       return true;
     }
@@ -538,6 +550,8 @@ export class LlmFunctionsPanelComponent {
       return false;
     }
     switch (fn) {
+      case 'CODE_AGENT':
+        return true;
       case 'AUTHORING':
         return readable(this.authoring);
       case 'OPEN_ANSWER_GRADER':
@@ -565,6 +579,16 @@ export class LlmFunctionsPanelComponent {
         // Without a model the Tutor answers 409, and value() of a failed resource throws: that
         // would break change detection (a stale card and the global "unexpected error" toast).
         const chain = this.tutor.error() ? undefined : this.tutor.value();
+        return chain
+          ? {
+              principal: this.refOf(chain.principalModelDeploymentId),
+              backups: chain.backups.map(backup => this.refOf(backup.modelDeploymentId)),
+            }
+          : EMPTY_DRAFT;
+      }
+      case 'CODE_AGENT': {
+        // Same as the Tutor: an unassigned chain answers an error and value() would throw.
+        const chain = this.codeAgent.error() ? undefined : this.codeAgent.value();
         return chain
           ? {
               principal: this.refOf(chain.principalModelDeploymentId),
@@ -1085,6 +1109,7 @@ export class LlmFunctionsPanelComponent {
     }
     for (const read of [
       this.tutor,
+      this.codeAgent,
       this.activeEvaluator,
       this.evaluatorCandidate,
       this.evaluatorPlaces,
@@ -1262,6 +1287,8 @@ export class LlmFunctionsPanelComponent {
     switch (fn) {
       case 'TUTOR':
         return this.models.saveTutor(principal, backups, key);
+      case 'CODE_AGENT':
+        return this.models.saveChain('CODE_AGENT', principal, backups, key);
       case 'EVALUATOR':
         return this.models.proposeEvaluator(principal);
       default:
@@ -1279,6 +1306,9 @@ export class LlmFunctionsPanelComponent {
     switch (fn) {
       case 'TUTOR':
         this.tutor.reload();
+        return;
+      case 'CODE_AGENT':
+        this.codeAgent.reload();
         return;
       case 'MODERATOR':
         this.moderator.reload();

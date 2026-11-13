@@ -15197,6 +15197,12 @@
           "name": "Agent",
           "description": "Answers when someone mentions @agente in the course chats and forums. Without a model of its own it uses the tutor's."
         },
+        "CODE_AGENT": {
+          "name": "Code agent",
+          "description": "Assists the student in practical challenges (Assisted and Agent levels), with its own budget. Without an assigned model, the code agent is disabled.",
+          "disabled": "The code agent is disabled even though it has a model. Saving changes the models but keeps it disabled.",
+          "unassigned": "No model assigned: the code agent is disabled"
+        },
         "OPEN_ANSWER_GRADER": {
           "name": "Theory evaluator",
           "description": "Grades open questions with the teacher's rubric. It has its own model; without one it uses the evaluator's."
