@@ -1112,7 +1112,7 @@ describe('ReportConfigFormComponent', () => {
         false,
       ]);
       expect(renderedText()).toContain(
-        'Con métricas de encuesta, de promoción y abandono o de entregas tardías solo se puede agrupar por curso: cada una se calcula sobre la cohorte de un curso.',
+        'Con métricas de encuesta, promoción, abandono o entregas tardías, solo se puede agrupar por curso: cada una se calcula para el curso correspondiente.',
       );
     });
 
@@ -1276,7 +1276,7 @@ describe('ReportConfigFormComponent', () => {
           false,
         ]);
         expect(renderedText()).toContain(
-          'Con métricas de encuesta, de promoción y abandono o de entregas tardías solo se puede agrupar por curso',
+          'Con métricas de encuesta, promoción, abandono o entregas tardías, solo se puede agrupar por curso',
         );
       });
 
@@ -1322,7 +1322,7 @@ describe('ReportConfigFormComponent', () => {
           false,
         ]);
         expect(renderedText()).toContain(
-          'Con métricas de encuesta, de promoción y abandono o de entregas tardías solo se puede agrupar por curso',
+          'Con métricas de encuesta, promoción, abandono o entregas tardías, solo se puede agrupar por curso',
         );
       });
 
@@ -1343,7 +1343,7 @@ describe('ReportConfigFormComponent', () => {
       it('render_metricsTab_outcomeMetricChosen_saysThePeriodDoesNotApplyAndNotTheSurveyOne', () => {
         // GIVEN
         const outcomeHint =
-          'Promoción y abandono se calculan por curso, con su cohorte ya archivada. El período del reporte no se aplica a ellas.';
+          'Promoción y abandono se calculan por curso, una vez archivado el curso correspondiente. El período del reporte no se aplica a estas métricas.';
         expect(renderedText()).not.toContain(outcomeHint);
 
         // WHEN
