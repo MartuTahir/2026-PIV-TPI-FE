@@ -185,7 +185,7 @@ describe('HelpCenterPageComponent', () => {
     const search = host().querySelector<HTMLInputElement>('input[type="search"]')!;
 
     // WHEN: a word that is only in an area of the parameters screen
-    search.value = 'cohorte';
+    search.value = 'PAR-01';
     search.dispatchEvent(new Event('input', { bubbles: true }));
     render();
 
