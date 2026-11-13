@@ -18,7 +18,6 @@ import { catchError, EMPTY, finalize, map, tap, type Observable } from 'rxjs';
 import {
   GenericBadge,
   GenericButton,
-  GenericBackLink,
   GenericCallout,
   GenericCheckbox,
   GenericConfirmModal,
@@ -42,6 +41,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-link.component';
 import {
   AdminCourseCatalogService,
   type CourseCatalogEntry,
@@ -78,7 +78,7 @@ const MAX_BULK_COURSES = 200;
   imports: [
     DatePipe,
     GenericBadge,
-    GenericBackLink,
+    BackLinkComponent,
     GenericButton,
     GenericCallout,
     GenericCheckbox,
