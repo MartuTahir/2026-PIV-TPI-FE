@@ -252,7 +252,11 @@ export class AssistantKeyFacade {
       this.service
         .load()
         .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe({ next: overview => this.overview.set(withOrderedKeys(overview)) });
+        .subscribe({
+          next: overview => this.overview.set(withOrderedKeys(overview)),
+          error: (failure: unknown) =>
+            this.status.set(errorStatus(failure) === 404 ? 'unavailable' : 'error'),
+        });
     };
   }
 
@@ -262,7 +266,10 @@ export class AssistantKeyFacade {
     this.service
       .courses(this.courseIds)
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({ next: view => this.courseView.set(view) });
+      .subscribe({
+        next: view => this.courseView.set(view),
+        error: () => this.coursesStatus.set('error'),
+      });
   }
 
   private replaceKey(item: AssistantKeyItem): void {
