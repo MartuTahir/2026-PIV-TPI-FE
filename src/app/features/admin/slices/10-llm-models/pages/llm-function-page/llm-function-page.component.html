@@ -89,26 +89,28 @@
           [label]="'admin.llm.functionPage.filters.label' | t"
           (valueChange)="setFilter($event)"
         />
-        <p class="toolbar-count" aria-live="polite">
-          {{ 'admin.llm.functionPage.countCourses' | t: { count: filteredRows().length } }}
-        </p>
-        @if (filteredRows().length > pageSize()) {
-          <generic-pagination
-            class="toolbar-pager"
-            [total]="filteredRows().length"
-            [page]="page()"
-            (pageChange)="setPage($event)"
-            [pageSize]="pageSize()"
-            [noun]="paginationLabels().noun"
-            [showingLabel]="paginationLabels().showingLabel"
-            [ofLabel]="paginationLabels().ofLabel"
-            [navLabel]="paginationLabels().navLabel"
-            [previousLabel]="paginationLabels().previousLabel"
-            [nextLabel]="paginationLabels().nextLabel"
-            [pageLabel]="paginationLabels().pageLabel"
-          />
+        @if (filteredRows().length <= pageSize()) {
+          <p class="toolbar-count" aria-live="polite">
+            {{ 'admin.llm.functionPage.countCourses' | t: { count: filteredRows().length } }}
+          </p>
         }
       </div>
+      @if (filteredRows().length > pageSize()) {
+        <generic-pagination
+          class="pager"
+          [total]="filteredRows().length"
+          [page]="page()"
+          (pageChange)="setPage($event)"
+          [pageSize]="pageSize()"
+          [noun]="paginationLabels().noun"
+          [showingLabel]="paginationLabels().showingLabel"
+          [ofLabel]="paginationLabels().ofLabel"
+          [navLabel]="paginationLabels().navLabel"
+          [previousLabel]="paginationLabels().previousLabel"
+          [nextLabel]="paginationLabels().nextLabel"
+          [pageLabel]="paginationLabels().pageLabel"
+        />
+      }
 
       @if (selectedCount() > 0) {
         <div
