@@ -250,6 +250,7 @@ export class AttemptPreparingPageComponent {
       this.handoff.progress()?.challengeId === this.desafioId()
         ? this.handoff.introRulesOf()
         : undefined,
+    () => this.handoff.introStatementOf(),
   );
   /** The request behind this page, or null when the page was opened without one. */
   readonly progress = computed(() => {

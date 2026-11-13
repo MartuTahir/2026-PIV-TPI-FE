@@ -232,7 +232,15 @@ const SPIN_MS = 900;
             >
               @switch (stage()) {
                 @case (0) {
-                  @if (loading()) {
+                  @if (introStatement(); as assignment) {
+                    <div
+                      class="assignment"
+                      data-testid="wizard-assignment"
+                      [class.framed]="framedStatement()"
+                    >
+                      <app-challenge-description [description]="assignment" />
+                    </div>
+                  } @else if (loading()) {
                     <div class="statement-loading" role="status" data-testid="wizard-loading">
                       <generic-spinner size="sm" label="" />
                       <span>{{ 'attemptPreparing.statusTitle' | t }}</span>

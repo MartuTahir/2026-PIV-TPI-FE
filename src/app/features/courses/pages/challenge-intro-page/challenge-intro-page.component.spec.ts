@@ -501,7 +501,7 @@ describe('ChallengeIntroPageComponent', () => {
     it('opens the attempt exactly as the roadmap node did', () => {
       startButton().click();
 
-      const { entering, introRules, ...command } = open.mock.calls[0][0];
+      const { entering, introRules, introStatement, ...command } = open.mock.calls[0][0];
       expect(command).toEqual({
         courseId: 'course-1',
         nodeId: 'node-1',
@@ -512,6 +512,7 @@ describe('ChallengeIntroPageComponent', () => {
         itemsAllowed: true,
       });
       expect(entering).toBeTypeOf('function');
+      expect(introStatement).toBe(INTRO.description);
       expect(introRules).toEqual({
         retries: 3,
         timeLimitMinutes: 45,

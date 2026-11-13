@@ -89,6 +89,8 @@ export interface OpenAttemptCommand {
   nodeType: AttemptNodeType;
   /** Rules already shown by the introduction, carried to the launch screen. */
   introRules?: IntroRules;
+  /** Description already shown on the introduction, kept for the launch wizard. */
+  introStatement?: string;
   /** Unit the node belongs to, so the attempt can offer a way back to that unit (roadmap). */
   sectionId?: string;
   /**

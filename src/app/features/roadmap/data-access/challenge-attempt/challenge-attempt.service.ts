@@ -730,6 +730,7 @@ export class ChallengeAttemptService {
         },
       },
       command.introRules,
+      command.introStatement,
     );
     return this.router.navigate(['/challenges/practical/attempts', 'pending'], {
       queryParams: { desafioId: challengeId, alumnoId: studentId, ...this.backParams(command) },

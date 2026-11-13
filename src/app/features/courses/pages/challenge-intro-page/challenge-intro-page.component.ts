@@ -543,6 +543,7 @@ export class ChallengeIntroPageComponent {
       challengeId,
       nodeType,
       introRules: this.introRules(),
+      introStatement: this.data()?.description?.trim() ?? undefined,
       sectionId,
       livesPolicy: this.livesPolicyKind(),
       // The attempt keeps the origin so its way back is this page and not the world.

@@ -106,6 +106,22 @@ describe('LaunchWizardComponent', () => {
     fixture.detectChanges();
   }
 
+  it('shows the cached introduction statement while loading or failed', () => {
+    const fixture = render('empty');
+    fixture.componentRef.setInput('loading', true);
+    fixture.componentRef.setInput('failed', true);
+    fixture.componentRef.setInput('introStatement', '<p>Consigna del profesor</p>');
+    fixture.detectChanges();
+
+    expect(el(fixture).querySelector('[data-testid="wizard-assignment"]')).not.toBeNull();
+    expect(el(fixture).querySelector('[data-testid="wizard-loading"]')).toBeNull();
+    expect(el(fixture).querySelector('[data-testid="wizard-detail-failed"]')).toBeNull();
+
+    fixture.componentRef.setInput('introStatement', null);
+    fixture.detectChanges();
+    expect(el(fixture).querySelector('[data-testid="wizard-loading"]')).not.toBeNull();
+  });
+
   it('opens on the statement with the levels hidden, then walks the three levels', () => {
     const fixture = render('empty');
     expect(text(fixture)).toContain('Resolvé el problema.');

@@ -579,6 +579,7 @@ export class AttemptLaunchPageComponent {
       this.handoff.launchedChallengeOf(this.attemptId()) ??
       this.attemptDetail()?.practicalChallengeId,
     () => this.handoff.introRulesOf(this.attemptId()),
+    () => this.handoff.introStatementOf(this.attemptId()),
   );
   /** Challenge of the attempt, once the attempt is read. */
   readonly challengeIdOfAttempt = computed(

@@ -8,11 +8,38 @@ import { CohortGradesService } from '../../../courses/data-access/cohort-grades.
 import { launchIntroSummary } from './launch-intro-summary';
 
 describe('launchIntroSummary', () => {
+  it('returns a precached statement immediately while the introduction resource is still empty', () => {
+    const resource = { hasValue: (): boolean => false, value: (): undefined => undefined };
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        { provide: ChallengeIntroService, useValue: { intro: (): typeof resource => resource } },
+        {
+          provide: CohortGradesService,
+          useValue: {
+            ownBreakdown: (): { hasValue: () => boolean } => ({
+              hasValue: (): boolean => false,
+            }),
+          },
+        },
+      ],
+    });
+    const summary = TestBed.runInInjectionContext(() =>
+      launchIntroSummary(
+        (): string => 'course',
+        (): string => 'challenge',
+        (): undefined => undefined,
+        (): string => '  <p>Enunciado</p>  ',
+      ),
+    );
+    expect(summary.statement()).toBe('<p>Enunciado</p>');
+  });
+
   it('shows the same effective rules as the introduction and honors helper overrides', () => {
     const intro = {
       challengeId: 'c',
       title: 'Challenge',
-      description: null,
+      description: '<p>Enunciado de la introducción</p>',
       type: 'PRACTICAL' as const,
       difficulty: 'BASIC',
       retries: 8,
@@ -25,14 +52,18 @@ describe('launchIntroSummary', () => {
       itemsAllowed: true,
       llmAllowed: true,
     };
-    const resource = { hasValue: () => true, value: () => intro };
+    const resource = { hasValue: (): boolean => true, value: (): typeof intro => intro };
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
-        { provide: ChallengeIntroService, useValue: { intro: () => resource } },
+        { provide: ChallengeIntroService, useValue: { intro: (): typeof resource => resource } },
         {
           provide: CohortGradesService,
-          useValue: { ownBreakdown: () => ({ hasValue: () => false }) },
+          useValue: {
+            ownBreakdown: (): { hasValue: () => boolean } => ({
+              hasValue: (): boolean => false,
+            }),
+          },
         },
       ],
     });
@@ -47,9 +78,9 @@ describe('launchIntroSummary', () => {
     };
     const summary = TestBed.runInInjectionContext(() =>
       launchIntroSummary(
-        () => 'course',
-        () => 'c',
-        () => rules,
+        (): string => 'course',
+        (): string => 'c',
+        (): IntroRules => rules,
       ),
     );
     const i18n = TestBed.inject(I18nPort);
@@ -60,12 +91,13 @@ describe('launchIntroSummary', () => {
       value => value,
     );
     expect(summary.facts()).toEqual(expected);
+    expect(summary.statement()).toBe('<p>Enunciado de la introducción</p>');
     expect(summary.helpers()).toEqual([]);
     const unknownItems = TestBed.runInInjectionContext(() =>
       launchIntroSummary(
-        () => 'course',
-        () => 'c',
-        () => ({ ...rules, itemsAllowed: null }),
+        (): string => 'course',
+        (): string => 'c',
+        (): IntroRules => ({ ...rules, itemsAllowed: null }),
       ),
     );
     expect(unknownItems.helpers()).toEqual([]);

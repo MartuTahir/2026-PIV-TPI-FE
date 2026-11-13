@@ -34,6 +34,30 @@ describe('PracticalLaunchHandoff', () => {
     expect(handoff.introRulesOf('att-1')).toBeUndefined();
   });
 
+  it('carries the introduction statement through staging, finish and its expiration window', () => {
+    vi.useFakeTimers();
+    try {
+      const handoff = new PracticalLaunchHandoff();
+      handoff.begin('c-1', handlers(), undefined, '<p>Consigna</p>');
+      expect(handoff.introStatementOf()).toBe('<p>Consigna</p>');
+      handoff.stageAttempt('att-1', 'c-1');
+      expect(handoff.introStatementOf('att-1')).toBe('<p>Consigna</p>');
+      handoff.leave();
+      expect(handoff.introStatementOf('att-1')).toBe('<p>Consigna</p>');
+      expect(handoff.introStatementOf('other')).toBeUndefined();
+      vi.advanceTimersByTime(10_000);
+      expect(handoff.introStatementOf('att-1')).toBeUndefined();
+
+      handoff.begin('c-1', handlers(), undefined, '<p>Consigna</p>');
+      handoff.finish('att-2');
+      expect(handoff.introStatementOf('att-2')).toBe('<p>Consigna</p>');
+      handoff.bindSession('student');
+      expect(handoff.introStatementOf('att-2')).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('starts preparing, fails with a reason and goes back to preparing', () => {
     const handoff = new PracticalLaunchHandoff();
     handoff.begin('c-1', handlers());

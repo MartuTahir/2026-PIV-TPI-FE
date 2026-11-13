@@ -34,6 +34,7 @@ export function launchIntroSummary(
   courseId: () => string | undefined,
   challengeId: () => string | undefined,
   rules: () => IntroRules | undefined = () => undefined,
+  introStatement: () => string | undefined = () => undefined,
 ): LaunchIntroSummary {
   const i18n = inject(I18nPort);
   const intro = inject(ChallengeIntroService).intro(courseId, challengeId);
@@ -81,7 +82,8 @@ export function launchIntroSummary(
   });
   // A statement made only of spaces is no statement: the README is shown instead.
   const statement = computed(() => {
-    const text = data()?.description?.trim() ?? '';
+    const cached = introStatement()?.trim() ?? '';
+    const text = cached.length > 0 ? cached : (data()?.description?.trim() ?? '');
     return text.length > 0 ? text : null;
   });
   return { facts, helpers, statement };
