@@ -1017,6 +1017,54 @@ describe('ChallengeNodeCreatePageComponent — how the AI helps on an edited nod
     expect('aiMode' in sentChanges()).toBe(false);
   });
 
+  describe('choosing «inherit» on the pill', () => {
+    it('saves uses_ai null with no mode for a node that had its own agentic level', async () => {
+      await edit({ ...base, usesAi: true, aiMode: 'AGENT', agentLevel: 'AGENTIC' });
+      page.form.settings.update(settings => ({
+        ...settings,
+        llmAllowed: true,
+        assessmentAiCeiling: 'ASSISTED',
+      }));
+
+      page.setNodeAiInherited(true);
+      page.submit();
+      await settle();
+
+      expect(sentChanges()['usesAi']).toBeNull();
+      expect('aiMode' in sentChanges()).toBe(false);
+      expect('agentLevel' in sentChanges()).toBe(false);
+    });
+
+    it('sets the level back when a level is picked again after inheriting', async () => {
+      await edit({ ...base, usesAi: true, aiMode: 'AGENT', agentLevel: 'AGENTIC' });
+      page.form.settings.update(settings => ({ ...settings, llmAllowed: true }));
+
+      page.setNodeAiInherited(true);
+      pickLevel('ASSISTED');
+      page.submit();
+      await settle();
+
+      expect(sentChanges()).toMatchObject({
+        usesAi: true,
+        aiMode: 'AGENT',
+        agentLevel: 'ASSISTED',
+      });
+    });
+
+    it('stays inherited, with no mode, for a node that starts without usesAi', async () => {
+      await edit(base);
+      page.form.settings.update(settings => ({ ...settings, llmAllowed: true }));
+
+      expect(page.nodeAiInherited()).toBe(true);
+      page.setNodeAiInherited(true);
+      page.submit();
+      await settle();
+
+      expect(sentChanges()['usesAi']).toBeNull();
+      expect('aiMode' in sentChanges()).toBe(false);
+    });
+  });
+
   it('forgets the choice when the node goes back to inheriting everything', async () => {
     await edit({ ...base, usesAi: true, aiMode: 'AGENT', agentLevel: 'AGENTIC' });
 

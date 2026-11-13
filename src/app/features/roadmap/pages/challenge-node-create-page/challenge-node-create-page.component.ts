@@ -1075,7 +1075,16 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** The pill left «inherit»; the level is seeded with the challenge's until the card writes it. */
   setNodeAiInherited(inherited: boolean): void {
     this.nodeAiInherited.set(inherited);
-    if (!inherited && this.nodeAiCeiling() === null) this.nodeAiCeiling.set(this.challengeLevel());
+    if (inherited) {
+      // Back to the challenge's level: when the tutor already matches the challenge's, the node
+      // sets nothing of its own any more (`uses_ai: null`, no mode). A tutor the node turned on
+      // against the challenge stays its own flag and takes the challenge's level on save.
+      if (this.nodeRuleSettings().llmAllowed === this.form.settings().llmAllowed) {
+        this.nodeAi.set('inherit');
+      }
+      return;
+    }
+    if (this.nodeAiCeiling() === null) this.nodeAiCeiling.set(this.challengeLevel());
   }
 
   /** Reads the level a saved node or node draft carries; anything unreadable is «inherit». */
