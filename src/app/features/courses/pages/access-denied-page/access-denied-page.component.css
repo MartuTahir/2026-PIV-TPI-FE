@@ -35,7 +35,8 @@ p {
   margin-top: 1rem;
 }
 
-/* The heading takes focus by script for screen readers; it is not a control, so it draws no ring. */
+/* The heading takes focus by script on arrival: keep a visible indicator (a11y skill 1.2). */
 h1:focus-visible {
-  outline: none;
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 4px;
 }
