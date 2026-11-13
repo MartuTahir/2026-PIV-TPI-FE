@@ -19,10 +19,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import {
-  CohortGroupsService,
-  PARTICIPANTS_PAGE_SIZE,
-} from '../../../../courses/data-access/cohort-groups.service';
+import { CohortGroupsService } from '../../../../courses/data-access/cohort-groups.service';
 import { CohortParticipant } from '../../../../courses/data-access/cohort-groups.models';
 import {
   ChallengeAudienceMode,
@@ -96,17 +93,14 @@ export class ChallengeAudiencePickerComponent implements OnInit {
 
   /** Groups of the cohort; a failed read is shown inside the picker, not as a toast. */
   readonly groups = this.groupsService.listGroups(() => this.courseCohortId(), { quiet: true });
-  /** Students of the cohort, the whole roster in one page, to name the picks and to search. */
-  readonly roster = this.groupsService.listStudents(
-    () => this.courseCohortId(),
-    () => 0,
-    () => '',
-    { quiet: true, size: () => PARTICIPANTS_PAGE_SIZE },
-  );
+  /** Students of the cohort, every page of the roster, to name the picks and to search. */
+  readonly roster = this.groupsService.listAllStudents(() => this.courseCohortId(), {
+    quiet: true,
+  });
 
   readonly loadFailed = computed(() => !!this.groups.error() || !!this.roster.error());
   readonly students = computed(() =>
-    (this.roster.value()?.content ?? []).filter(participant => participant.role === 'STUDENT'),
+    this.roster.students().filter(participant => participant.role === 'STUDENT'),
   );
   /**
    * Students whose name contains the search, by surname then name. The id is the user id: it is
@@ -125,7 +119,9 @@ export class ChallengeAudiencePickerComponent implements OnInit {
   readonly chosenGroups = computed(() =>
     this.groupIds().map(id => ({
       id,
-      name: this.groups.value()?.find(group => group.id === id)?.name ?? '',
+      name:
+        this.groups.value()?.find(group => group.id === id)?.name ??
+        this.i18n.t('challengeAudience.unknownGroup'),
     })),
   );
   readonly chosenStudents = computed(() =>

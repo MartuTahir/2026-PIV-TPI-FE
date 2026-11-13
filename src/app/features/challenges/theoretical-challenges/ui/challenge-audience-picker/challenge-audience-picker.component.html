@@ -67,7 +67,12 @@
           @for (group of chosenGroups(); track group.id) {
             <li class="chip">
               <span>{{ group.name }}</span>
-              <generic-button variant="ghost" size="sm" (click)="toggleGroup(group.id, false)">
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [ariaLabel]="'challengeAudience.removeNamed' | t: { name: group.name }"
+                (click)="toggleGroup(group.id, false)"
+              >
                 {{ 'challengeAudience.remove' | t }}
               </generic-button>
             </li>
@@ -75,7 +80,12 @@
           @for (student of chosenStudents(); track student.id) {
             <li class="chip">
               <span>{{ student.label }}</span>
-              <generic-button variant="ghost" size="sm" (click)="toggleStudent(student.id, false)">
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [ariaLabel]="'challengeAudience.removeNamed' | t: { name: student.label }"
+                (click)="toggleStudent(student.id, false)"
+              >
                 {{ 'challengeAudience.remove' | t }}
               </generic-button>
             </li>

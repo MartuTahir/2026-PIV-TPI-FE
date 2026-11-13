@@ -54,7 +54,11 @@ describe('ChallengeAudiencePickerComponent', () => {
 
   const stubs = {
     listGroups: vi.fn(() => resource(GROUPS, groupsError)),
-    listStudents: vi.fn(() => resource({ content: PARTICIPANTS }, rosterError)),
+    listAllStudents: vi.fn(() => ({
+      students: signal(PARTICIPANTS),
+      loading: signal(false),
+      error: signal(rosterError),
+    })),
   };
 
   const create = (initial?: ChallengeAudienceSelection): void => {
@@ -98,6 +102,22 @@ describe('ChallengeAudiencePickerComponent', () => {
     pickerInstance.toggleStudent('u-gone', false);
     fixture.detectChanges();
     expect(host.last).toEqual({ groups: [], students: [] });
+  });
+
+  it('names a saved group that is no longer in the cohort with a fallback text', () => {
+    create({ groups: ['g-gone'], students: [] });
+    expect(picker().textContent).toContain('Grupo (ya no existe)');
+  });
+
+  it('gives each remove button the name of what it removes', () => {
+    create({ groups: ['g-1'], students: ['u-2'] });
+    const labels = [...picker().querySelectorAll('.chip button')].map(button =>
+      button.getAttribute('aria-label'),
+    );
+    expect(labels).toEqual([
+      'Quitar a Comisión A de la audiencia',
+      'Quitar a Pérez, Juan de la audiencia',
+    ]);
   });
 
   it('emits the user id, not the enrollment id, of a picked student', () => {

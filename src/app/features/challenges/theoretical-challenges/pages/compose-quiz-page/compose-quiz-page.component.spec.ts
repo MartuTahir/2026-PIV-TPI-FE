@@ -54,6 +54,7 @@ import { AiQuizDialogComponent } from '../../ui/ai-quiz-dialog/ai-quiz-dialog.co
 import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
 import { provideOpenAnswerRubricStub } from '../../ui/open-answer-criterion/open-answer-criterion.testing';
 import { AiQuizDraft, AiQuizResult } from '../../data-access/ai-quiz.rules';
+import { ChallengeAudiencePickerComponent } from '../../ui/challenge-audience-picker/challenge-audience-picker.component';
 import { BANK_SEARCH_DEBOUNCE_MS, ComposeQuizPageComponent } from './compose-quiz-page.component';
 import {
   BreadcrumbService,
@@ -717,6 +718,23 @@ describe('ComposeQuizPageComponent', () => {
       fixture.detectChanges();
 
       expect(element.querySelector('app-challenge-audience-picker')).not.toBeNull();
+    });
+
+    it('shows the audience already picked when the review step is opened again', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      page.goToStep(1);
+      fixture.detectChanges();
+      page.onAudienceChange({ groups: ['g-1'], students: [] });
+      page.goToStep(0);
+      fixture.detectChanges();
+      page.goToStep(1);
+      fixture.detectChanges();
+
+      const picker = fixture.debugElement.query(By.directive(ChallengeAudiencePickerComponent))
+        .componentInstance as ChallengeAudiencePickerComponent;
+      expect(picker.mode()).toBe('RESTRICTED');
+      expect(picker.groupIds()).toEqual(['g-1']);
     });
 
     it('writes the audience of the quiz just saved, and leaves once it is written', async () => {
