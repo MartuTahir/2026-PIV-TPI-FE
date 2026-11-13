@@ -281,8 +281,9 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
     }
 
     .pagination {
-      display: block;
-      margin-top: 1.5rem;
+      display: flex;
+      justify-content: center;
+      padding-block: var(--space-4);
     }
 
     @media (max-width: 40rem) {

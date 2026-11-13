@@ -14,8 +14,9 @@ import {
 import {
   GenericButton,
   GenericCallout,
-  GenericDrawer,
+  GenericIcon,
   GenericImportButton,
+  GenericModal,
   GenericTable,
   GenericTableColumn,
   GenericTableRow,
@@ -23,7 +24,9 @@ import {
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
 import { TestCard } from '../../data-access/cards/test-card.model';
 import {
   ImportMessage,
@@ -38,7 +41,7 @@ import {
 type TemplateKind = 'json' | 'csv';
 
 /**
- * Drawer "Importar desde archivo": the teacher picks or drops a .json or .csv, sees a row per test
+ * Modal "Importar desde archivo": the teacher picks or drops a .json or .csv, sees a row per test
  * with what would happen to it (new, update, error) and imports the valid rows. Files over 1 MB and
  * binary files are refused before they are parsed; every text goes through the dictionary, so the
  * preview reads in the language of the app. The page applies the rows as one undoable step.
@@ -49,9 +52,11 @@ type TemplateKind = 'json' | 'csv';
   imports: [
     GenericButton,
     GenericCallout,
-    GenericDrawer,
+    GenericIcon,
     GenericImportButton,
+    GenericModal,
     GenericTable,
+    HelpHintComponent,
     OverlayFocusDirective,
     TPipe,
   ],
@@ -151,11 +156,19 @@ export class ImportDrawerComponent {
 
   protected readonly helpText = computed(() => {
     this.i18n.lang();
-    return this.i18n.t('autoGrading.listTools.importDrawer.help', {
-      classLabel: this.classLabel().toLowerCase(),
-      methodsLabel: this.methodsLabel(),
-    });
+    return this.i18n.t('autoGrading.listTools.importDrawer.help');
   });
+
+  /** The details of the file (fields per row, no ID needed, re-import) live in this help hint. */
+  protected readonly helpTopic = AUTO_GRADING_HELP_TOPICS.importFile;
+
+  protected readonly helpParams = computed(() => ({
+    classLabel: this.classLabel().toLowerCase(),
+    methodsLabel: this.methodsLabel(),
+  }));
+
+  /** Whether the preview table is shown; the modal widens to hold it. */
+  protected readonly hasPreview = computed(() => this.tableRows().length > 0 && !this.errorText());
 
   protected readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();

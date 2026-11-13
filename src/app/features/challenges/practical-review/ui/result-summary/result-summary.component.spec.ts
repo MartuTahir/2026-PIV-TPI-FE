@@ -274,8 +274,8 @@ describe('ResultSummaryComponent', () => {
       totalCoinsAwarded: 6,
       rows: [{ rowId: 'criterion-tests', xpAwarded: 100 }],
       modifiers: [
-        { type: 'DAILY_STREAK_BOOST', bonusXp: 10, streakLength: 5, boostPercent: 10 },
-        { type: 'CHALLENGE_STREAK_BOOST', bonusXp: 10, streakLength: 2, boostPercent: 10 },
+        { type: 'DAILY_STREAK_BOOST', bonusXp: 10, streakLength: 150, boostPercent: 10 },
+        { type: 'CHALLENGE_STREAK_BOOST', bonusXp: 10, streakLength: 120, boostPercent: 10 },
         { type: 'DAILY_GOAL', bonusXp: 5, streakLength: 1, bonusCoins: 1 },
         { type: 'DAILY_STREAK', bonusXp: 5, streakLength: 5, bonusCoins: 2 },
         { type: 'CHALLENGE_STREAK', bonusXp: 10, streakLength: 2, bonusCoins: 3 },
@@ -290,8 +290,8 @@ describe('ResultSummaryComponent', () => {
       'streak-daily',
       'streak-challenges',
     ]);
-    expect(segments[1].label).toContain('5 días');
-    expect(segments[2].label).toContain('2 desafíos');
+    expect(segments[1].label).toContain('150 días');
+    expect(segments[2].label).toContain('120 desafíos');
     expect(segments[0].width).toBeCloseTo((100 / 120) * 100);
     expect(component.bonusLabels().length).toBe(3);
     expect(host.textContent).not.toContain('Ajuste por tope del desafío');

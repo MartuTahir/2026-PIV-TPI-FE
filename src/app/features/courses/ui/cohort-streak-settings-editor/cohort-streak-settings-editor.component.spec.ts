@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
-import { GenericCombobox, GenericInput, GenericSwitch } from '@2026-p4-fe/ui';
+import { GenericCombobox, GenericInput } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -63,9 +63,8 @@ describe('CohortStreakSettingsEditorComponent', () => {
   });
 
   it('updates from kit events and hands over the complete settings', () => {
-    const control = fixture.debugElement.query(By.directive(GenericSwitch))
-      .componentInstance as GenericSwitch;
-    control.checked.set(true);
+    component.updateEnabled('dailyGoal', true);
+    component.updateEnabled('dailyStreak', true);
     component.updateNumber('dailyGoal', 'targetChallenges', '5');
     component.updateRule('DAILY_GOAL');
     const payload = component.payload();
@@ -77,6 +76,16 @@ describe('CohortStreakSettingsEditorComponent', () => {
     });
     expect(payload?.dailyStreak.dayRule).toBe('DAILY_GOAL');
     expect(payload?.challengeStreak).toEqual(streakSettingsFixture().challengeStreak);
+  });
+
+  it('does not edit numeric fields or rules while their groups are disabled', () => {
+    const before = component.draft();
+
+    component.updateNumber('dailyGoal', 'targetChallenges', '9');
+    component.updateRule('DAILY_GOAL');
+
+    expect(component.draft()).toEqual(before);
+    expect(component.dirty()).toBe(false);
   });
 
   it('does not mutate its input and resets after discarding or receiving saved settings', () => {
@@ -93,6 +102,7 @@ describe('CohortStreakSettingsEditorComponent', () => {
   });
 
   it('keeps invalid input, reports it and marks the field once errors are shown', () => {
+    component.updateEnabled('dailyStreak', true);
     component.updateNumber('dailyStreak', 'minDays', '');
     component.showErrors();
     fixture.detectChanges();
@@ -106,6 +116,7 @@ describe('CohortStreakSettingsEditorComponent', () => {
 
   it('validates timezone and rule before handing over the settings', () => {
     component.updateTimezone('No/Zone');
+    component.updateEnabled('dailyStreak', true);
     component.updateRule('INVALID');
     component.showErrors();
     expect(component.payload()).toBeNull();

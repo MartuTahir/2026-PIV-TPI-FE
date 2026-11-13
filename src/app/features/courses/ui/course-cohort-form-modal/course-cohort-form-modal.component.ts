@@ -1540,16 +1540,28 @@ function cohortYear(startDate: string): number {
           </div>
         }
         <div class="modal-actions">
+          <!-- Standard footer: Cancel (red) on the left; Back then Next/Confirm on the right. -->
           <generic-button
+            class="cancel-action"
             type="button"
             variant="ghost"
+            [destructive]="true"
             [disabled]="submitting()"
-            (click)="onCancelOrBack()"
+            (click)="cancelled.emit()"
           >
-            {{
-              (currentStep() === 0 ? 'courses.common.cancel' : 'courses.cohortForm.previous') | t
-            }}
+            {{ 'courses.common.cancel' | t }}
           </generic-button>
+
+          @if (currentStep() > 0) {
+            <generic-button
+              type="button"
+              variant="secondary"
+              [disabled]="submitting()"
+              (click)="onCancelOrBack()"
+            >
+              {{ 'courses.cohortForm.previous' | t }}
+            </generic-button>
+          }
 
           @if (currentStep() < steps().length - 1) {
             <generic-button
@@ -1817,6 +1829,9 @@ function cohortYear(startDate: string): number {
       gap: 0.75rem;
       padding-top: 0.75rem;
       border-top: var(--line);
+    }
+    .modal-actions .cancel-action {
+      margin-inline-end: auto;
     }
     .clone-progress {
       margin-block: 0.75rem;

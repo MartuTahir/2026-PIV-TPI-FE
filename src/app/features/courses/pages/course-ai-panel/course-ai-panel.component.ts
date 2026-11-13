@@ -28,6 +28,11 @@ import {
 } from '../../../admin/slices/09-llm-providers/data-access/llm-provider.models';
 import { LlmProvidersService } from '../../../admin/slices/09-llm-providers/data-access/llm-providers.service';
 import {
+  courseSlotsOf,
+  EvaluatorSlot,
+} from '../../../admin/slices/10-llm-models/data-access/evaluator-slots';
+import { CalibrationModelsService } from '../../../course-calibration/data-access/calibration-models';
+import {
   choicesOf,
   holds,
   LlmFunction,
@@ -89,6 +94,16 @@ export class CourseAiPanelComponent {
   readonly assignments = this.models.courseAssignmentsResource(() => this.courseId());
   readonly deployments = this.models.courseDeploymentsResource(() => this.courseId());
   readonly activations = this.models.personalKeysResource(() => this.courseId());
+  /** The models the course can calibrate with: the evaluator places, read only. */
+  private readonly calibrationModels = inject(CalibrationModelsService).modelsResource(() =>
+    this.courseId(),
+  );
+  /** The three evaluator places as the teacher sees them; null while unread or if it failed. */
+  readonly evaluatorPlaces = computed<readonly EvaluatorSlot[] | null>(() =>
+    this.calibrationModels.error() || !this.calibrationModels.value()
+      ? null
+      : courseSlotsOf(this.calibrationModels.value()?.items ?? []),
+  );
   /** My personal keys; their models are the only ones that can be turned on. */
   readonly cards = this.providers.cardsResource(() => MINE_SCOPE);
   /** Models each of my keys offers, from one quiet connection test per key. */

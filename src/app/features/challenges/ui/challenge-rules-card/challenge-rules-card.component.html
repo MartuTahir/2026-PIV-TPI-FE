@@ -201,12 +201,17 @@
     <div class="field field-time-action">
       <div class="lbl">
         {{ 'challengeCreate.rules.timeLimitActionLabel' | t }}
-        <app-field-help placement="right" field="onTimeLimit" />
+        <app-field-help
+          placement="right"
+          field="onTimeLimit"
+          [extraStep]="
+            timeLimit() === null ? ('challengeCreate.rules.timeLimitActionHint' | t) : ''
+          "
+        />
       </div>
       <generic-select
         [label]="'challengeCreate.rules.timeLimitActionLabel' | t"
         [labelHidden]="true"
-        [hint]="timeLimit() === null ? ('challengeCreate.rules.timeLimitActionHint' | t) : ''"
         [options]="options().onTimeLimit"
         [value]="settings().onTimeLimit ?? defaultAction()"
         [disabled]="generalFieldDisabled() || timeLimit() === null"
@@ -218,10 +223,31 @@
       <div class="field field-ai">
         <div class="lbl">
           {{ 'challengeCreate.rules.aiLabel' | t }}
-          <app-field-help placement="right" field="llmAllowed" />
+          <app-field-help placement="right" [field]="aiHelpField()" />
         </div>
+        <!-- The exam level sits beside the Tutor. Tutor off: hidden but in place, so nothing moves. -->
+        <ng-template #aiLevel>
+          <div
+            class="ai-level"
+            [class.is-off]="!levelShown()"
+            [attr.inert]="levelShown() ? null : ''"
+            [attr.aria-hidden]="levelShown() ? null : 'true'"
+          >
+            <!-- The selector carries the same text as its accessible name. -->
+            <span class="ai-level-cap" aria-hidden="true">
+              {{ 'challengeCreate.rules.aiCeilingLabel' | t }}
+            </span>
+            <generic-segmented
+              size="sm"
+              [label]="'challengeCreate.rules.aiCeilingLabel' | t"
+              [options]="ceilingOptions()"
+              [value]="ceilingValue()"
+              (valueChange)="setCeiling($event)"
+            />
+          </div>
+        </ng-template>
         @if (aiSwitches()) {
-          <!-- Each use is its own on/off: no box that reads as a field to type in. -->
+          <!-- One row: Tutor, the exam level it allows, Evaluator. Each use is its own on/off. -->
           <div
             class="ai-switches"
             role="group"
@@ -235,6 +261,9 @@
                 (checkedChange)="setAiUse('tutor', $event)"
               />
             }
+            @if (levelOffered()) {
+              <ng-container [ngTemplateOutlet]="aiLevel" />
+            }
             <generic-switch
               [label]="'challengeCreate.rules.aiEvaluator' | t"
               [checked]="aiUses().includes('evaluator')"
@@ -243,34 +272,23 @@
             />
           </div>
         } @else {
-          <div class="ai-ctl">
-            <generic-filter-chips
-              class="ai-uses"
-              appearance="pill"
-              size="md"
-              [label]="'challengeCreate.rules.aiGroupLabel' | t"
-              [options]="aiUseOptions()"
-              [value]="aiUses()"
-              (valueChange)="setAiUses($event)"
-              [multiple]="true"
-              [disabled]="fieldDisabled('ai') || aiLocked()"
-              [attr.aria-describedby]="evaluatorReasonText() ? 'aiEvalReason' : null"
-            />
-          </div>
-        }
-        @if (asksCeiling()) {
-          <div class="ai-ceiling">
-            <generic-option-cards
-              name="assessment-ai-ceiling"
-              density="compact"
-              [label]="'challengeCreate.rules.aiCeilingLabel' | t"
-              [options]="ceilingOptions()"
-              [value]="settings().assessmentAiCeiling ?? undefined"
-              (valueChange)="setCeiling($event)"
-            />
-            <app-field-help placement="right" field="assessmentAiCeiling" />
-            @if (errors()['assessmentAiCeiling']; as ceilingError) {
-              <p class="err" id="aiCeilingError" role="status">{{ ceilingError }}</p>
+          <div class="ai-chips-row">
+            <div class="ai-ctl">
+              <generic-filter-chips
+                class="ai-uses"
+                appearance="pill"
+                size="md"
+                [label]="'challengeCreate.rules.aiGroupLabel' | t"
+                [options]="aiUseOptions()"
+                [value]="aiUses()"
+                (valueChange)="setAiUses($event)"
+                [multiple]="true"
+                [disabled]="fieldDisabled('ai') || aiLocked()"
+                [attr.aria-describedby]="evaluatorReasonText() ? 'aiEvalReason' : null"
+              />
+            </div>
+            @if (levelOffered()) {
+              <ng-container [ngTemplateOutlet]="aiLevel" />
             }
           </div>
         }
