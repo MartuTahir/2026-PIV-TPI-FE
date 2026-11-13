@@ -108,6 +108,10 @@ h6 {
   /* Height of the bottom navigation of narrow screens; floating controls sit above it. */
   --shell-bottom-nav-height: 60px;
 
+  /* Room a bar of actions keeps at its end so the floating help bubble (3.5rem plus its gutter)
+     never covers the last action. */
+  --floating-help-clearance: 5.5rem;
+
   /* Room a panel leaves at the bottom-right for the assistant chat launcher, so its last lines are
      not under it. */
   --assistant-chat-reserve: 5rem;

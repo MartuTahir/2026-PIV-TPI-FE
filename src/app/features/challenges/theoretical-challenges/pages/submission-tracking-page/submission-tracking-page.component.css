@@ -182,6 +182,11 @@ generic-table {
   }
 }
 
+.not-started-switch {
+  display: block;
+  margin-block-end: var(--space-2);
+}
+
 .audience-body {
   display: flex;
   flex-direction: column;

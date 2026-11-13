@@ -117,6 +117,14 @@
             }
           </div>
         </div>
+        @if (summary().notStarted > 0 && summary().total > summary().notStarted) {
+          <generic-switch
+            class="not-started-switch"
+            [label]="'submissionTracking.hideNotStarted' | t"
+            [checked]="hideNotStarted()"
+            (checkedChange)="hideNotStarted.set($event)"
+          />
+        }
         @if (canEditReopenings()) {
           <section class="reopenings" [attr.aria-labelledby]="'reopenings-title'">
             <h3 id="reopenings-title" class="reopenings-title">
@@ -282,10 +290,11 @@
                     </span>
                   </app-user-mini-profile>
                 </generic-tooltip>
-                <span class="student-detail">
-                  {{ 'submissionTracking.studentNumber' | t }}:
-                  {{ row.studentNumber ?? ('submissionTracking.unavailable' | t) }}
-                </span>
+                @if (row.studentNumber) {
+                  <span class="student-detail">
+                    {{ 'submissionTracking.studentNumber' | t }}: {{ row.studentNumber }}
+                  </span>
+                }
                 @if (!row.enrolled) {
                   <span class="student-detail">{{ 'submissionTracking.notEnrolled' | t }}</span>
                 }

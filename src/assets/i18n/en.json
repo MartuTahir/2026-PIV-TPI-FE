@@ -4054,6 +4054,7 @@
     "appealsError": "Could not check appeals",
     "appealsNoContent": "No questionnaire associated",
     "summaryNote": "The summary counts unique students by their latest attempt; the table shows one row per attempt. Includes active enrollments and former students with attempts. The score is the raw value reported by the grader, with no fixed scale.",
+    "hideNotStarted": "Hide students who have not started",
     "otherCount": "Other states: {{ count }}.",
     "empty": "No students or submissions",
     "emptyDetail": "This course has no active validated enrollments or recorded attempts for this challenge.",
@@ -4910,6 +4911,9 @@
       "en": "English",
       "pt": "Portuguese"
     }
+  },
+  "guards": {
+    "noAccessToScreen": "You do not have access to that screen."
   },
   "auth": {
     "activate": {
@@ -6893,6 +6897,7 @@
       "failedTitle": "We could not load the quiz",
       "failed": "Try again in a moment. If the problem continues, go back to the list.",
       "retry": "Try again",
+      "backToCatalog": "Back to the catalog",
       "backToChallenge": "Back to challenge editing",
       "submittedCount": "This quiz has {{ count }} submissions.",
       "submittedCountOne": "This quiz has 1 submission.",
@@ -8025,7 +8030,7 @@
       "previous": "Previous highlight",
       "next": "Next highlight",
       "noFeaturedTitle": "No highlights yet",
-      "noFeaturedDescription": "Feature a shop item to show it here.",
+      "noFeaturedDescription": "When the teaching staff features something, you will see it here.",
       "viewStore": "View the full catalog",
       "goalMiniEyebrow": "Together we get there",
       "chestMiniEyebrow": "A little surprise",
@@ -16200,6 +16205,7 @@
       },
       "tableCaption": "Students of the course",
       "attemptsPassedRatio": "{{ passed }} of {{ total }} attempts passed",
+      "attemptsPassedRatioOne": "{{ passed }} of {{ total }} attempt passed",
       "passedSingle": "1 passed",
       "passedPlural": "{{ count }} passed",
       "failedSingle": "1 failed",
@@ -16303,7 +16309,7 @@
         "title": "Teacher panel",
         "context": "The students of the course with their risk level, to know who to support first.",
         "pickCourseTitle": "Pick a course",
-        "pickCourseBody": "Pick a course from the list to see the panel of its students.",
+        "pickCourseBody": "You will see its students and their risk level here.",
         "refreshFailedTitle": "The panel could not be updated",
         "refreshFailedBody": "The latest data is shown.",
         "namesWarningTitle": "Students without a name",
@@ -25292,8 +25298,8 @@
     "finishScore": "{{ correct }} of {{ total }} correct",
     "finishGrade": "Grade {{ grade }}",
     "finishReviewTitle": "Quiz handed in!",
-    "finishReviewOne": "1 open answer is left to grade: your professor grades it.",
-    "finishReviewMany": "{{ count }} open answers are left to grade: your professor grades them.",
+    "finishReviewOne": "1 open answer is left to grade.",
+    "finishReviewMany": "{{ count }} open answers are left to grade.",
     "seeDetail": "Show correction",
     "finishHome": "Go to home",
     "tourDone": "Quiz completed! {{ correct }} of {{ total }} correct.",
@@ -29039,7 +29045,7 @@
       },
       "UNDER_REVIEW": {
         "title": "Being graded by the teacher",
-        "message": "This challenge has questions a teacher grades. You will see your grade and the result of your lives when they do. If this attempt put a life at stake, it stays reserved until then."
+        "message": "Your professor grades the open answers. You will see your grade and the result of your lives when they finish; if this attempt put a life at stake, it stays reserved until then."
       },
       "NO_ANSWERS": {
         "title": "Submitted without answers",
@@ -32912,9 +32918,9 @@
       "title": "We could not load the attempts",
       "forbidden": "You do not have permission to view the attempts of this course. Ask the course owner or an administrator for access.",
       "notFound": "We could not find the challenge or course. Return to the challenge catalog to continue.",
-      "serviceUnavailable": "We could not load the students' attempts right now. Try again in a few moments.",
-      "network": "We could not load the students' attempts. Check your internet connection and try again.",
-      "generic": "We could not load the students' attempts. Try again in a few moments.",
+      "serviceUnavailable": "Try again in a few minutes.",
+      "network": "Check your connection and try again.",
+      "generic": "Try again in a few minutes.",
       "sessionExpired": "Your session has expired. Sign in again to view the students' attempts."
     }
   },
@@ -36597,6 +36603,8 @@
     }
   },
   "rectifyAnswers": {
+    "forbiddenTitle": "No access to this screen",
+    "forbidden": "Rectifying answers is a task for the course teaching staff.",
     "filters": {
       "status": "Status",
       "statusOptions": {
@@ -38744,7 +38752,7 @@
   },
   "recalculationConflicts": {
     "title": "Recalculation conflicts",
-    "subtitle": "When a change to the questions recalculates grades, it can clash with a grade you set by hand or with a manual score. Resolve them here. The student does not appear on this screen.",
+    "subtitle": "A recalculation clashes with a grade or score you set by hand. Resolve it here.",
     "emptyTitle": "No pending conflicts",
     "emptyDescription": "When a recalculation clashes with a grade or score of yours, you will see it here.",
     "loading": "Looking for recalculation conflicts…",
@@ -38830,7 +38838,7 @@
     "answerKey": "Correct answer",
     "points": "{{ obtained }} of {{ possible }}",
     "pointsPending": "No points out of {{ possible }}",
-    "noCorrection": "This question has no correction that can be changed from here.",
+    "noCorrection": "There is no correction to change on this question.",
     "feedback": "Feedback to the student",
     "pointsLabel": "Points (maximum {{ max }})",
     "preview": {

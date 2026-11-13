@@ -4054,6 +4054,7 @@
     "appealsError": "Não foi possível consultar as apelações",
     "appealsNoContent": "Sem questionário associado",
     "summaryNote": "O resumo conta alunos únicos com base na última tentativa; A tabela mostra uma linha por tentativa. Inclui inscritos ativos e históricos com tentativas. A pontuação é o valor informado pelo corretor, sem escala fixa.",
+    "hideNotStarted": "Ocultar quem não começou",
     "otherCount": "Outros estados: {{ count }}.",
     "empty": "Não há alunos nem entregas",
     "emptyDetail": "Este curso não tem matrículas validadas ativas nem tentativas registradas para o desafio.",
@@ -4910,6 +4911,9 @@
       "en": "Inglês",
       "pt": "Português"
     }
+  },
+  "guards": {
+    "noAccessToScreen": "Você não tem acesso a essa tela."
   },
   "auth": {
     "activate": {
@@ -6893,6 +6897,7 @@
       "failedTitle": "Não foi possível carregar o questionário",
       "failed": "Tente novamente em alguns instantes. Se o problema persistir, volte para a lista.",
       "retry": "Tentar novamente",
+      "backToCatalog": "Voltar ao catálogo",
       "backToChallenge": "Voltar à edição do desafio",
       "submittedCount": "Este questionário tem {{ count }} entregas.",
       "submittedCountOne": "Este questionário tem 1 entrega.",
@@ -8025,7 +8030,7 @@
       "previous": "Destaque anterior",
       "next": "Próximo destaque",
       "noFeaturedTitle": "Ainda não há destaques",
-      "noFeaturedDescription": "Destaque um item da loja para exibi-lo aqui.",
+      "noFeaturedDescription": "Quando a equipe docente destacar algo, você verá aqui.",
       "viewStore": "Ver o catálogo completo",
       "goalMiniEyebrow": "Juntos chegamos mais longe",
       "chestMiniEyebrow": "Um pouco de surpresa",
@@ -16200,6 +16205,7 @@
       },
       "tableCaption": "Alunos do curso",
       "attemptsPassedRatio": "{{ passed }} de {{ total }} tentativas aprovadas",
+      "attemptsPassedRatioOne": "{{ passed }} de {{ total }} tentativa aprovada",
       "passedSingle": "1 aprovado",
       "passedPlural": "{{ count }} aprovados",
       "failedSingle": "1 com falha",
@@ -16303,7 +16309,7 @@
         "title": "Painel docente",
         "context": "Os alunos do curso com seu nível de risco, para saber quem acompanhar primeiro.",
         "pickCourseTitle": "Escolha um curso",
-        "pickCourseBody": "Escolha um curso na lista para visualizar o painel do aluno.",
+        "pickCourseBody": "Aqui você verá os alunos e o nível de risco.",
         "refreshFailedTitle": "Não foi possível atualizar o painel",
         "refreshFailedBody": "Mostram-se os últimos dados.",
         "namesWarningTitle": "Alunos sem nome",
@@ -25292,8 +25298,8 @@
     "finishEmptyResult": "Ver resultado",
     "finishGrade": "Nota {{ grade }}",
     "finishReviewTitle": "Questionário entregue!",
-    "finishReviewOne": "Falta corrigir 1 resposta aberta: seu docente a corrige.",
-    "finishReviewMany": "Faltam corrigir {{ count }} respostas abertas: seu docente as corrige.",
+    "finishReviewOne": "Falta corrigir 1 resposta aberta.",
+    "finishReviewMany": "Faltam corrigir {{ count }} respostas abertas.",
     "seeDetail": "Mostrar correção",
     "finishHome": "Ir para o início",
     "tourDone": "Questionário concluído! {{ correct }} de {{ total }} corretas.",
@@ -29039,7 +29045,7 @@
       },
       "UNDER_REVIEW": {
         "title": "Em correção pelo professor",
-        "message": "Este desafio tem perguntas corrigidas por um professor. Você verá sua nota e o resultado das suas vidas quando ele corrigir. Se esta tentativa colocou uma vida em jogo, ela fica reservada até lá."
+        "message": "Seu docente corrige as respostas abertas. Você verá sua nota e o resultado das suas vidas quando terminar; se esta tentativa colocou uma vida em jogo, ela fica reservada até lá."
       },
       "NO_ANSWERS": {
         "title": "Entregue sem respostas",
@@ -33049,9 +33055,9 @@
       "title": "Não foi possível carregar as tentativas",
       "forbidden": "Você não tem permissão para consultar as tentativas deste curso. Peça acesso ao titular do curso ou a um administrador.",
       "notFound": "Não encontramos o desafio nem o curso. Volte ao catálogo de desafios para continuar.",
-      "serviceUnavailable": "Não foi possível carregar as tentativas dos alunos neste momento. Tente novamente em alguns instantes.",
-      "network": "Não conseguimos carregar as tentativas dos alunos. Verifique sua conexão com a internet e tente de novo.",
-      "generic": "Não foi possível carregar as tentativas dos alunos. Tente novamente em alguns instantes.",
+      "serviceUnavailable": "Tente novamente em alguns minutos.",
+      "network": "Verifique sua conexão e tente de novo.",
+      "generic": "Tente novamente em alguns minutos.",
       "sessionExpired": "Sua sessão expirou. Faça login novamente para ver as tentativas dos alunos."
     }
   },
@@ -36734,6 +36740,8 @@
     }
   },
   "rectifyAnswers": {
+    "forbiddenTitle": "Sem acesso a esta tela",
+    "forbidden": "Retificar respostas é uma tarefa da equipe docente do curso.",
     "filters": {
       "status": "Situação",
       "statusOptions": {
@@ -38744,7 +38752,7 @@
   },
   "recalculationConflicts": {
     "title": "Conflitos de recálculo",
-    "subtitle": "Quando uma mudança nas perguntas recalcula notas, pode colidir com uma nota que você lançou à mão ou com uma pontuação manual. Resolva-os aqui. O aluno não aparece nesta tela.",
+    "subtitle": "Um recálculo colide com uma nota ou pontuação lançada à mão. Resolva aqui.",
     "emptyTitle": "Não há conflitos pendentes",
     "emptyDescription": "Quando um recálculo colidir com uma nota ou pontuação sua, você a verá aqui.",
     "loading": "Buscando conflitos de recálculo…",
@@ -38830,7 +38838,7 @@
     "answerKey": "Resposta correta",
     "points": "{{ obtained }} de {{ possible }}",
     "pointsPending": "Sem pontuação de {{ possible }}",
-    "noCorrection": "Esta pergunta não tem uma correção que possa ser alterada daqui.",
+    "noCorrection": "Não há correção para alterar nesta pergunta.",
     "feedback": "Devolução ao aluno",
     "pointsLabel": "Pontuação (máximo {{ max }})",
     "preview": {
