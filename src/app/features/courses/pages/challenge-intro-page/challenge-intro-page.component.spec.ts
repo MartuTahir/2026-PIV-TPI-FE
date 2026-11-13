@@ -475,7 +475,7 @@ describe('ChallengeIntroPageComponent', () => {
     it('lists the attempts, time, threshold and rewards', () => {
       expect(fact('attempts')).toBe('3');
       expect(fact('time')).toBe('45 min');
-      expect(fact('threshold')).toBe('Más de 60');
+      expect(fact('threshold')).toBe('Más de 60 puntos');
       expect(fact('xp')).toBe('+120 XP');
       expect(fact('coins')).toBe('+15 monedas');
     });
@@ -640,7 +640,7 @@ describe('ChallengeIntroPageComponent', () => {
 
     it('says when the threshold itself passes', () => {
       setIntro({ thresholdInclusive: true });
-      expect(fact('threshold')).toBe('60 o más');
+      expect(fact('threshold')).toBe('60 puntos o más');
     });
 
     it('leaves out the rules the challenge does not define', () => {
