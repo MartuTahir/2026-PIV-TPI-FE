@@ -727,7 +727,7 @@ describe('ComposeQuizPageComponent', () => {
       page.save();
 
       const put = http.expectOne(
-        req => req.method === 'PUT' && req.url.endsWith(`/challenges/${challengeId}/audience`),
+        req => req.method === 'PUT' && req.url.endsWith(`/by-challenge/${challengeId}/audience`),
       );
       expect(put.request.body).toEqual({ groups: ['g-1'], students: [] });
       put.flush({ mode: 'RESTRICTED', groups: [], students: [], updatedBy: null, updatedAt: null });
@@ -745,7 +745,7 @@ describe('ComposeQuizPageComponent', () => {
 
       http
         .expectOne(
-          req => req.method === 'PUT' && req.url.endsWith(`/challenges/${challengeId}/audience`),
+          req => req.method === 'PUT' && req.url.endsWith(`/by-challenge/${challengeId}/audience`),
         )
         .flush('boom', { status: 500, statusText: 'Server Error' });
       fixture.detectChanges();
