@@ -44,7 +44,7 @@ import {
   cohortTeachingTeam,
   participantToTutorEntry,
 } from './cohort-tutors.util';
-import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
+import { CourseCohortDetail } from './cohort-detail.models';
 import { UpdateCohortConfigurationRequest } from './cohort-settings.models';
 import {
   CohortParametersConfiguration,
@@ -59,7 +59,6 @@ import {
   CourseCohortPageResponse,
   CourseCohortResponse,
   CreateCourseCohortRequest,
-  MembershipRole,
   MyCohortSummary,
   SetInvitationCodeRequest,
 } from './course-cohort.models';
@@ -679,40 +678,6 @@ export class CoursesService {
           map(staff => new Map(params.ids.map((id, index) => [id, staff[index]]))),
         ),
     });
-  }
-
-  /**
-   * Resolves the authenticated user's role and membership permissions for a cohort.
-   * Includes fallback deriving permissions from the cohort data when running against
-   * tpi-course which does not expose a dedicated /membership endpoint.
-   */
-  getMembership(id: string): Observable<CohortMembershipResponse> {
-    return this.httpService
-      .get<CohortMembershipResponse>(
-        `/course/course-cohorts/${id}/membership`,
-        inlineErrorOptions(),
-      )
-      .pipe(
-        catchError(() => {
-          return this.getCohortById(id).pipe(
-            map(cohort => {
-              const role = cohort.professorRole ?? MembershipRole.Professor;
-              const isReadOnly = role === MembershipRole.ReadOnlyProfessor;
-              const isManager = role === MembershipRole.Manager;
-              return {
-                courseCohortId: id,
-                role: isManager
-                  ? MembershipRole.Manager
-                  : isReadOnly
-                    ? MembershipRole.ReadOnlyProfessor
-                    : MembershipRole.Professor,
-                canRead: true,
-                canWrite: !isReadOnly,
-              } satisfies CohortMembershipResponse;
-            }),
-          );
-        }),
-      );
   }
 
   /**
