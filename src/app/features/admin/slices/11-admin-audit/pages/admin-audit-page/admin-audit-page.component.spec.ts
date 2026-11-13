@@ -383,7 +383,7 @@ describe('AdminAuditPageComponent', () => {
       'Tipo de evento',
       'Registro afectado',
       'Cambio',
-      'Tipo',
+      'Tipo de recurso',
       'Motivo',
     ]);
     expect(element().querySelector('table')).toBeNull();

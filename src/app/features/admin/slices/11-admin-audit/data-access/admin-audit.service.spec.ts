@@ -12,6 +12,8 @@ import {
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
 import {
   SKIP_CASE_CONVERSION,
@@ -145,11 +147,26 @@ describe('toExportFilters', () => {
         ' actor_name,asc ',
       ),
     ).toEqual({
-      entity_type: 'GLOBAL_PARAMETER, SYSTEM_SETTING',
+      entity_type: ['GLOBAL_PARAMETER', 'SYSTEM_SETTING'],
       q: 'policy adjustment',
       sort: 'actor_name,asc',
       course_id: '25a2306e-9177-4324-bb68-8c4d481c8501',
     });
+  });
+
+  it.each([
+    ['GLOBAL_PARAMETER', ['GLOBAL_PARAMETER']],
+    [' GLOBAL_PARAMETER, , SYSTEM_SETTING, ', ['GLOBAL_PARAMETER', 'SYSTEM_SETTING']],
+    [', , ', undefined],
+    ['', undefined],
+    [undefined, undefined],
+  ])('toExportFilters_entityType_%s_sendsOnlyNonEmptyArrayItems', (entityType, expected) => {
+    const result = toExportFilters({ ...EMPTY_AUDIT_FILTERS, entityType });
+    if (expected === undefined) {
+      expect(result).not.toHaveProperty('entity_type');
+    } else {
+      expect(result.entity_type).toEqual(expected);
+    }
   });
 
   it('toExportFilters_blankNewFilters_omitsThem', () => {

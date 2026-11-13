@@ -14315,8 +14315,7 @@
           "title": "Últimos cambios",
           "link": "Ver auditoría",
           "empty": "Todavía no hay cambios registrados.",
-          "parameterChanged": "Actualización de parámetro {{ key }}",
-          "parameterConfirmed": "Parámetro {{ key }} confirmado"
+          "parameterChanged": "Actualización de parámetro {{ key }}"
         },
         "riskChart": {
           "title": "Riesgo académico de los alumnos",
@@ -14489,7 +14488,7 @@
             "action": "Acción",
             "resource": "Recurso",
             "source": "Origen",
-            "entityType": "Tipo de entidad",
+            "entityType": "Tipo de recurso",
             "reason": "Motivo",
             "before": "Antes",
             "after": "Después",
@@ -14509,7 +14508,7 @@
             "resourceKey": "Clave",
             "change": "Cambio",
             "actions": "Acciones",
-            "kind": "Tipo",
+            "kind": "Tipo de recurso",
             "reason": "Motivo"
           },
           "emptyTitle": "Sin registros de auditoría",

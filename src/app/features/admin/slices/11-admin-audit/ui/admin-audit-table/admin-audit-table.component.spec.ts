@@ -153,10 +153,27 @@ describe('AdminAuditTableComponent', () => {
     expect(component.rows()[0]['actor']).toBe('Sistema');
   });
 
-  it('reason_blank_showsTheNeutralText', () => {
-    fixture.componentRef.setInput('entries', [{ ...entry, reason: '  ' }]);
+  it.each([undefined, null, '', '  '])('reason_%s_showsTheMissingValueInTheTable', reason => {
+    fixture.componentRef.setInput('entries', [{ ...entry, reason }]);
     fixture.detectChanges();
-    expect(component.rows()[0]['reason']).toBe('Sin motivo registrado');
+    expect(component.rows()[0]['reason']).toBe(MISSING_VALUE);
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('tbody .reason')?.textContent?.trim()).toBe(MISSING_VALUE);
+  });
+
+  it.each([undefined, null, '', '  '])('reason_%s_omitsTheReasonLineInCards', reason => {
+    fixture.componentRef.setInput('view', 'cards');
+    fixture.componentRef.setInput('entries', [{ ...entry, reason }]);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.reason')).toBeNull();
+  });
+
+  it('reason_present_keepsTheTrimmedReasonLineInCards', () => {
+    fixture.componentRef.setInput('view', 'cards');
+    fixture.componentRef.setInput('entries', [{ ...entry, reason: '  Recorded reason  ' }]);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('.reason')?.textContent?.trim()).toBe('Motivo: Recorded reason');
   });
 
   it('kindHeader_nativeButton_emitsBothWireSortDirections', () => {
@@ -217,7 +234,7 @@ describe('AdminAuditTableComponent', () => {
         resource: 'PAR-13',
         resourceKey: '',
         kind: MISSING_VALUE,
-        reason: 'Sin motivo registrado',
+        reason: MISSING_VALUE,
         change: '',
         hasChange: false,
       },
@@ -397,7 +414,7 @@ describe('AdminAuditTableComponent', () => {
       'Tipo de evento',
       'Registro afectado',
       'Cambio',
-      'Tipo',
+      'Tipo de recurso',
       'Motivo',
       'Acciones',
     ]);
@@ -831,7 +848,7 @@ describe('AdminAuditTableComponent in English', () => {
       'Event type',
       'Affected record',
       'Change',
-      'Type',
+      'Resource type',
       'Reason',
       'Actions',
     ]);
