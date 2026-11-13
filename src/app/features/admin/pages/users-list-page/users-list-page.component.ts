@@ -146,9 +146,9 @@ function toValueList(raw: string | undefined, allowed: readonly string[]): strin
   return (raw ?? '').split(',').filter(value => value !== '' && allowed.includes(value));
 }
 
-/** Splits and validates the role filter against the platform roles. */
-function roleValues(raw: string | undefined): string[] {
-  return toValueList(raw, ROLES);
+/** Splits and validates the role filter against the roles the select offers. */
+function roleValues(raw: string | undefined, allowed: readonly string[]): string[] {
+  return toValueList(raw, allowed);
 }
 
 /** Splits and validates the status filter against the known account statuses. */
@@ -291,7 +291,12 @@ export class UsersListPageComponent {
   private appliedQuery = '';
   /** Pending debounce for writing the query into the URL; `undefined` when nothing is pending. */
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
-  protected readonly roleFilter = computed(() => roleValues(this.role()));
+  protected readonly roleFilter = computed(() =>
+    roleValues(
+      this.role(),
+      this.roleOptions().map(option => option.value),
+    ),
+  );
   protected readonly statusFilter = computed(() => statusValues(this.status()));
   protected readonly hasFilters = computed(
     () => !!(this.searchText() || this.roleFilter().length || this.statusFilter().length),
