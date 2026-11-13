@@ -56,6 +56,21 @@ export class ChallengeAudienceService {
   }
 
   /**
+   * Reads the audience of a challenge as a resource: it re-reads when the id changes, and reads
+   * nothing while the id is undefined (the drawer that edits it is closed).
+   * @param challengeId a function returning the challenge id, or undefined to read nothing
+   * @returns the resource with the audience
+   */
+  audienceResource(
+    challengeId: () => string | undefined,
+  ): HttpResourceRef<ChallengeAudience | undefined> {
+    return this.httpService.resource<ChallengeAudience>(() => {
+      const id = challengeId();
+      return id ? { url: audiencePath(id), context: skipErrorToast() } : undefined;
+    });
+  }
+
+  /**
    * Reads whether the student asking may start the challenge. It follows the challenge id, so it
    * re-reads when the id changes.
    * @param challengeId a function returning the challenge id, or undefined to read nothing

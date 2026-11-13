@@ -77,6 +77,15 @@ describe('ChallengeAudienceService', () => {
     expect(fn()).toMatchObject({ url: ELIGIBILITY_PATH });
   });
 
+  it('reads the audience as a resource only while the drawer has a challenge id', () => {
+    const current = { id: undefined as string | undefined };
+    service().audienceResource(() => current.id);
+    const fn = resourceCallbacks[resourceCallbacks.length - 1];
+    expect(fn()).toBeUndefined();
+    current.id = CHALLENGE;
+    expect(fn()).toMatchObject({ url: AUDIENCE_PATH });
+  });
+
   it('maps an audience to the picker selection, and "all" to an empty one', () => {
     const restricted: ChallengeAudience = {
       mode: 'RESTRICTED',

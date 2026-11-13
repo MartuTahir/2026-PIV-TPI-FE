@@ -1,13 +1,14 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   effect,
   inject,
   signal,
   untracked,
 } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 
 import {
@@ -15,6 +16,7 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericDrawer,
   GenericEmptyState,
   GenericIcon,
   GenericModal,
@@ -29,6 +31,14 @@ import {
 
 import { TPipe } from '../../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { RegionalFormatService } from '../../../../../core/format/regional-format.service';
+import { I18nPort } from '../../../../../core/i18n';
+import { ChallengeAudienceService } from '../../data-access/challenge-audience.service';
+import {
+  ChallengeAudienceSelection,
+  audienceToSelection,
+} from '../../data-access/challenge-audience.models';
+import { ChallengeAudiencePickerComponent } from '../../ui/challenge-audience-picker/challenge-audience-picker.component';
 import { EvidenceEntryLinkComponent } from '../../../practical-challenges/evidence/ui/evidence-entry-link/evidence-entry-link.component';
 import { UserMiniProfileComponent } from '../../../../../shared/ui/user-mini-profile/user-mini-profile.component';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
@@ -55,6 +65,8 @@ import { injectTheoreticalContentResources } from '../../data-access/theoretical
   imports: [
     PageComponent,
     OverlayFocusDirective,
+    ChallengeAudiencePickerComponent,
+    GenericDrawer,
     TPipe,
     GenericBadge,
     GenericButton,
@@ -86,6 +98,10 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
   private readonly studentNames = inject(MiniProfileService);
   private readonly correctionService = inject(ManualCorrectionService);
   private readonly sessionPermissions = inject(PermissionsService);
+  private readonly audienceService = inject(ChallengeAudienceService);
+  private readonly audienceFormat = inject(RegionalFormatService);
+  private readonly audienceI18n = inject(I18nPort);
+  private readonly audienceDestroy = inject(DestroyRef);
 
   /**
    * The roster only names the students it matches by legajo, and attempts are tied to the account,
@@ -118,6 +134,31 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
   }
 
   readonly challengeId = computed(() => this.context()?.challengeId);
+  /** Who may start the challenge is the professor's to edit: the authoring write of the challenge. */
+  readonly canEditAudience = computed(
+    () => this.sessionPermissions.can('authorChallenges') && !!this.challengeId(),
+  );
+  readonly audienceCohortId = computed(() => this.context()?.cohortId ?? null);
+  readonly audienceToSelection = audienceToSelection;
+  readonly audienceOpen = signal(false);
+  readonly audienceSaving = signal(false);
+  readonly audienceSaveFailed = signal(false);
+  /** The picker's last change; null means the audience as it was read. */
+  readonly audiencePick = signal<ChallengeAudienceSelection | null>(null);
+  /** Read only while the drawer is open, so the audience is the one stored now. */
+  readonly audience = this.audienceService.audienceResource(() =>
+    this.audienceOpen() ? this.challengeId() : undefined,
+  );
+  readonly audienceModifiedLabel = computed(() => {
+    this.audienceI18n.lang();
+    const current = this.audience.value();
+    if (!current) return '';
+    if (!current.updatedAt) return this.audienceI18n.t('challengeAudience.modifiedNobody');
+    return this.audienceI18n.t('challengeAudience.modifiedBy', {
+      name: current.updatedBy ?? '',
+      date: this.audienceFormat.dateTime(current.updatedAt),
+    });
+  });
   private readonly contentResources = injectTheoreticalContentResources(
     this.challenges,
     this.challengeId,
@@ -346,6 +387,44 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
   }
 
   /** The integrity alerts of this challenge in this course: the review reads both from its URL. */
+  openAudience(): void {
+    this.audiencePick.set(null);
+    this.audienceSaveFailed.set(false);
+    this.audienceOpen.set(true);
+  }
+
+  closeAudience(): void {
+    this.audienceOpen.set(false);
+  }
+
+  /** @param selection the groups and students the professor picked */
+  onAudiencePicked(selection: ChallengeAudienceSelection): void {
+    this.audiencePick.set(selection);
+  }
+
+  /** Writes the audience read when the drawer opened, or the picks made since. */
+  saveAudience(): void {
+    const id = this.challengeId();
+    const current = this.audience.value();
+    if (!id || !current) return;
+    const selection = this.audiencePick() ?? audienceToSelection(current);
+    this.audienceSaving.set(true);
+    this.audienceSaveFailed.set(false);
+    this.audienceService
+      .saveAudience(id, selection, true)
+      .pipe(takeUntilDestroyed(this.audienceDestroy))
+      .subscribe({
+        next: () => {
+          this.audienceSaving.set(false);
+          this.audienceOpen.set(false);
+        },
+        error: () => {
+          this.audienceSaving.set(false);
+          this.audienceSaveFailed.set(true);
+        },
+      });
+  }
+
   openIntegrity(): void {
     const context = this.context();
     if (context)

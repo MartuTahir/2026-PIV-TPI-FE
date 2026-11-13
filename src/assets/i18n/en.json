@@ -6217,7 +6217,8 @@
     "modifiedNobody": "Unchanged since it was created",
     "drawerTitle": "Who can take it",
     "drawerDescription": "Pick the groups and students who can start this challenge. If you pick nobody, everyone can.",
-    "continue": "Continue"
+    "continue": "Continue",
+    "cancel": "Cancel"
   },
   "myQuiz": {
     "readOnly": {

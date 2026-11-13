@@ -6217,7 +6217,8 @@
     "modifiedNobody": "Sin cambios desde su creación",
     "drawerTitle": "Quiénes pueden hacerlo",
     "drawerDescription": "Elegí los grupos y alumnos que pueden empezar este desafío. Sin elegir a nadie, pueden hacerlo todos.",
-    "continue": "Continuar"
+    "continue": "Continuar",
+    "cancel": "Cancelar"
   },
   "myQuiz": {
     "readOnly": {

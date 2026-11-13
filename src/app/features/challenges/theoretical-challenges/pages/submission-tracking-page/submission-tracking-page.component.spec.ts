@@ -89,6 +89,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
   );
   let isProfessor = true;
   let canCorrectTheory = true;
+  let canAuthorAudience = true;
   const pendingGroups = signal<
     { contentId: string; challengeId?: string | null; pending: number }[] | undefined
   >(undefined);
@@ -252,7 +253,8 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
           useValue: {
             can: (capability: string): boolean =>
               (capability === 'viewAttemptEvidence' && hasEvidenceCapability) ||
-              (capability === 'correctTheoreticalAnswers' && canCorrectTheory),
+              (capability === 'correctTheoreticalAnswers' && canCorrectTheory) ||
+              (capability === 'authorChallenges' && canAuthorAudience),
           },
         },
       ],
@@ -385,6 +387,24 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     );
     expect(button).toBeDefined();
     expect(button?.getAttribute('variant')).toBe('primary');
+  });
+
+  it('ofrece Audiencia en el resumen a quien puede escribir el desafío', () => {
+    canAuthorAudience = true;
+    const host = render().nativeElement as HTMLElement;
+    const action = Array.from(host.querySelectorAll('.summary-actions generic-button')).find(
+      candidate => candidate.textContent?.includes('Audiencia'),
+    );
+    expect(action).toBeDefined();
+  });
+
+  it('no ofrece Audiencia a quien no puede escribir el desafío', () => {
+    canAuthorAudience = false;
+    const host = render().nativeElement as HTMLElement;
+    const action = Array.from(host.querySelectorAll('.summary-actions generic-button')).find(
+      candidate => candidate.textContent?.includes('Audiencia'),
+    );
+    expect(action).toBeUndefined();
   });
 
   it('abre la revisión de integridad del desafío en este curso, con las dos cosas en la URL', () => {

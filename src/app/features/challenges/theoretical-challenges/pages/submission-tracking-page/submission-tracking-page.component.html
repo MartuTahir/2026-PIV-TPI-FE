@@ -92,6 +92,11 @@
             }
           </p>
           <div class="summary-actions">
+            @if (canEditAudience()) {
+              <generic-button variant="secondary" (click)="openAudience()">
+                {{ 'challengeAudience.action' | t }}
+              </generic-button>
+            }
             <generic-button variant="secondary" (click)="openIntegrity()">
               {{ 'theoryNav.integrity' | t }}
             </generic-button>
@@ -279,5 +284,48 @@
         </div>
       </form>
     </generic-modal>
+  }
+
+  @if (canEditAudience()) {
+    <generic-drawer
+      [open]="audienceOpen()"
+      [title]="'challengeAudience.drawerTitle' | t"
+      [subtitle]="'challengeAudience.drawerDescription' | t"
+      [closeLabel]="'challengeAudience.cancel' | t"
+      (closed)="closeAudience()"
+    >
+      <div class="audience-body">
+        <p class="audience-meta">{{ audienceModifiedLabel() }}</p>
+        @if (audience.error()) {
+          <generic-callout tone="danger" [title]="'challengeAudience.loadFailedTitle' | t">
+            <p>{{ 'challengeAudience.loadFailedBody' | t }}</p>
+          </generic-callout>
+        }
+        @if (audience.value(); as current) {
+          @if (audienceCohortId(); as cohortId) {
+            <app-challenge-audience-picker
+              [courseCohortId]="cohortId"
+              [initial]="audienceToSelection(current)"
+              (changed)="onAudiencePicked($event)"
+            />
+          }
+        }
+        @if (audienceSaveFailed()) {
+          <generic-callout tone="danger" [title]="'challengeAudience.saveFailed' | t" />
+        }
+      </div>
+      <div class="audience-actions">
+        <generic-button variant="quiet" (click)="closeAudience()">
+          {{ 'challengeAudience.cancel' | t }}
+        </generic-button>
+        <generic-button
+          variant="primary"
+          [disabled]="!audience.hasValue() || audienceSaving()"
+          (click)="saveAudience()"
+        >
+          {{ 'challengeAudience.save' | t }}
+        </generic-button>
+      </div>
+    </generic-drawer>
   }
 </app-page>
