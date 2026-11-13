@@ -64,7 +64,7 @@ describe('CohortStudentAttendanceComponent', () => {
     fixture.detectChanges();
 
     // THEN
-    expect(text()).toContain('Este alumno no figura en la asistencia de la cohorte.');
+    expect(text()).toContain('Este alumno no figura en la asistencia del curso.');
   });
 
   it('attendance_loading_isAnnouncedAndBusy', () => {

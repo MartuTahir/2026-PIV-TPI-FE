@@ -1890,7 +1890,7 @@ describe('ChallengeCreatePageComponent', () => {
 
       expect(serviceStub.callCount).toBe(0);
       expect(component.errorMessage()).toBe('');
-      expect(blockedNote()).toContain('No pudimos verificar la comisión');
+      expect(blockedNote()).toContain('No pudimos verificar el contexto del curso');
       const root = fixture.nativeElement as HTMLElement;
       // No second, differently worded message on top of the notice.
       expect(root.textContent).not.toContain('No encontramos ninguna comisión disponible');
