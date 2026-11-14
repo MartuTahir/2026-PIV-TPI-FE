@@ -195,6 +195,23 @@ describe('HelpStepViewerComponent', () => {
       expect(closed).toHaveBeenCalledTimes(1);
     });
 
+    it('FR-028 esc: inside the chat, Esc closes only the viewer and does not reach the chat', async () => {
+      await open(0);
+      const closed = vi.fn();
+      fixture.componentInstance.closed.subscribe(closed);
+      const chat = vi.fn();
+      host.parentElement?.addEventListener('keydown', chat);
+      const event = press('Escape');
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(dialog()).toBeNull();
+      expect(fixture.componentInstance.open()).toBe(false);
+      expect(closed).toHaveBeenCalledTimes(1);
+      expect(event.defaultPrevented).toBe(true);
+      expect(chat).not.toHaveBeenCalled();
+      host.parentElement?.removeEventListener('keydown', chat);
+    });
+
     it('FR-028 close button: closes it', async () => {
       await open(0);
       el('.tpi-modal-head button').click();

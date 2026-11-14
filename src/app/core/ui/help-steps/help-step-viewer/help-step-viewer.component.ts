@@ -7,6 +7,7 @@ import {
   input,
   model,
   output,
+  viewChild,
 } from '@angular/core';
 
 import { GenericButtonStyle, GenericIcon, GenericModal } from '@2026-p4-fe/ui';
@@ -81,6 +82,7 @@ export class HelpStepViewerComponent {
   readonly closed = output<void>();
 
   private readonly images = inject(HelpStepImageService);
+  private readonly modal = viewChild(GenericModal);
 
   /** The entry on screen, wrapped so that each change builds its content again (and replays its entrance). */
   protected readonly shown = computed(() => {
@@ -124,7 +126,13 @@ export class HelpStepViewerComponent {
 
   protected onKeydown(event: KeyboardEvent): void {
     if (!this.open()) return;
-    if (event.key === 'ArrowRight') {
+    if (event.key === 'Escape') {
+      // The viewer opens inside the assistant chat, which also closes on Esc: closing here and
+      // stopping the key keeps the chat open, as the modal's own document listener would not.
+      event.preventDefault();
+      event.stopPropagation();
+      this.modal()?.close();
+    } else if (event.key === 'ArrowRight') {
       event.preventDefault();
       this.go(1);
     } else if (event.key === 'ArrowLeft') {
