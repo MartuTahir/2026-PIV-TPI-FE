@@ -14937,7 +14937,7 @@
         "addBackup": "Add backup model",
         "maxBackups": "(2 at most)",
         "fallbackHint": "If the principal fails or does not answer in time, the next one is used.",
-        "courseFallbackHint": "If the course API key fails, the platform one is not used unless you choose it as a backup.",
+        "courseFallbackHint": "If the course API key fails, the organization one is not used unless you choose it as a backup.",
         "cannotSave": "Cannot save",
         "sameProvider": "The principal and the backups must come from different providers.",
         "reindexTitle": "Reindexing needed",

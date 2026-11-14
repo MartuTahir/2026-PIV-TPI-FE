@@ -14934,7 +14934,7 @@
         "addBackup": "Adicionar modelo de reserva",
         "maxBackups": "(máximo 2)",
         "fallbackHint": "Se o principal falhar ou não responder a tempo, usa-se o seguinte.",
-        "courseFallbackHint": "Se a API key do curso falhar, a da plataforma não é usada, a menos que você a escolha como reserva.",
+        "courseFallbackHint": "Se a API key do curso falhar, a da organização não é usada, a menos que você a escolha como reserva.",
         "cannotSave": "Não é possível salvar",
         "sameProvider": "O principal e as reservas devem ser de provedores diferentes.",
         "reindexTitle": "Você tem que reindexar",

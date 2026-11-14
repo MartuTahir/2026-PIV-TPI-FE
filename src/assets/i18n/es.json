@@ -14937,7 +14937,7 @@
         "addBackup": "Agregar modelo de respaldo",
         "maxBackups": "(máximo 2)",
         "fallbackHint": "Si el principal falla o no responde a tiempo, se usa el siguiente.",
-        "courseFallbackHint": "Si la API key del curso falla, no se usa la de la plataforma salvo que la elijas como respaldo.",
+        "courseFallbackHint": "Si la API key del curso falla, no se usa la de la organización salvo que la elijas como respaldo.",
         "cannotSave": "No se puede guardar",
         "sameProvider": "El principal y los respaldos tienen que ser de proveedores distintos.",
         "reindexTitle": "Hay que reindexar",
