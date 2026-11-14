@@ -1,4 +1,4 @@
-﻿import { Injectable, inject, signal } from '@angular/core';
+﻿import { Injectable, inject, signal, untracked } from '@angular/core';
 import { Subscription } from 'rxjs';
 
 import { onSessionReset } from '../../auth/session-reset';
@@ -26,9 +26,12 @@ export class HelpStepImageService {
     onSessionReset(() => this.reset());
   }
 
-  /** Downloads an image once. A failed download is tried again; a 404 is final. */
+  /**
+   * Downloads an image once. A failed download is tried again; a 404 is final. It never tracks the
+   * state, so calling it from an effect does not tie that effect to every other image.
+   */
   preload(id: string): void {
-    const current = this.state().get(id);
+    const current = untracked(this.state).get(id);
     if (current && current.status !== 'failed') return;
     this.set(id, { status: 'loading' });
     const download = this.http

@@ -30,9 +30,10 @@ export function fitWithinMaxSide(
  * Encodes with each quality in turn until the result fits `maxBytes`.
  *
  * @param encode Encodes the image at a quality; resolves to `null` when the encoder fails.
- * @throws HelpManualImportError `WEBP_UNAVAILABLE` when the encoder gives no WebP (browsers fall
- *   back to PNG when they cannot encode WebP).
- * @throws Error when even the lowest quality is larger than `maxBytes`.
+ * @throws HelpManualImportError `WEBP_UNAVAILABLE` when the encoder gives a blob that is not WebP
+ *   (browsers fall back to PNG when they cannot encode WebP).
+ * @throws Error when the encoder fails for this image, or even the lowest quality is larger than
+ *   `maxBytes`.
  */
 export async function encodeWithinLimit(
   encode: (quality: number) => Promise<Blob | null>,
@@ -41,7 +42,12 @@ export async function encodeWithinLimit(
 ): Promise<Blob> {
   for (const quality of qualities) {
     const blob = await encode(quality);
-    if (blob?.type !== WEBP_TYPE) {
+    if (!blob) {
+      // The encoder failed for this image only (too large for the canvas, out of memory): the
+      // importer leaves it out and goes on with the others.
+      throw new Error('The encoder could not encode this image');
+    }
+    if (blob.type !== WEBP_TYPE) {
       throw new HelpManualImportError('WEBP_UNAVAILABLE');
     }
     if (blob.size <= maxBytes) {

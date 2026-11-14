@@ -70,10 +70,10 @@ describe('encodeWithinLimit', () => {
     await expect(encodeWithinLimit(encode)).rejects.toMatchObject({ code: 'WEBP_UNAVAILABLE' });
   });
 
-  it('reports WEBP_UNAVAILABLE when the encoder gives nothing', async () => {
-    await expect(encodeWithinLimit(() => Promise.resolve(null))).rejects.toBeInstanceOf(
-      HelpManualImportError,
-    );
+  it('fails only this image, not the import, when the encoder gives nothing', async () => {
+    const result = encodeWithinLimit(() => Promise.resolve(null));
+    await expect(result).rejects.toThrow(/could not encode/);
+    await expect(result).rejects.not.toBeInstanceOf(HelpManualImportError);
   });
 });
 

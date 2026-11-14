@@ -86,6 +86,7 @@ export class HelpManualsService {
         );
       };
       xhr.onload = (): void => {
+        if (xhr.status === 401) this.recheckSession();
         if (xhr.status < 200 || xhr.status >= 300) return fail(xhr.status);
         settled = true;
         onProgress?.(100);
@@ -115,6 +116,16 @@ export class HelpManualsService {
   /** Discards a `FAILED` attempt. An active manual is not deleted: the backend answers 409. */
   discard(id: string): Observable<void> {
     return this.http.delete<void>(API.helpManual(id), { context: skipErrorToast() });
+  }
+
+  /**
+   * The upload XHR does not go through the interceptors, so a 401 there would leave a dead session
+   * in memory. Asking for the profile through the HTTP client lets the auth interceptor run its
+   * usual flow: it clears the session and goes to the login only if the session is really gone.
+   */
+  private recheckSession(): void {
+    // error-toast-exempt: the upload dialog already tells the 401; this call only lets the auth interceptor react
+    this.http.get(API.me, { context: skipErrorToast() }).subscribe({ error: () => undefined });
   }
 }
 

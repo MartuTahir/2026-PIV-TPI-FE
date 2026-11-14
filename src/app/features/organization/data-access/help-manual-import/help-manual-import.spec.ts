@@ -193,6 +193,17 @@ describe('importHelpManualZip with synthetic exports', () => {
   const body = (src: string): string =>
     `<p>MANUAL DE AYUDA PARA ALUMNOS</p><h1>1. Área</h1><h2>1.1 Función</h2><p><img alt="Uno | zona: 1 2 3 4" src="${src}"></p>`;
 
+  it('finds the images next to an HTML that sits inside a folder', async () => {
+    const pack = await packageOf(
+      zipOf(
+        ['Manual/doc.html', docsHtml(body('images/image1.jpg'))],
+        ['Manual/images/image1.jpg', Uint8Array.of(1)],
+      ),
+    );
+    expect(pack.preview.problems).toEqual([]);
+    expect(pack.preview.images).toBe(1);
+  });
+
   it('reports an image that is not in the ZIP and still makes the package', async () => {
     const pack = await packageOf(
       zipOf(

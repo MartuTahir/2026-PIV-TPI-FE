@@ -69,8 +69,13 @@ async function buildPackage(file: Blob, encode: WebpEncoder): Promise<HelpManual
   if (!htmlEntry) {
     throw new HelpManualImportError('EXPORT_WITHOUT_HTML');
   }
+  // The `src` of the images is relative to the HTML, which may sit inside a folder when the
+  // export was unzipped and zipped again (`Manual/Manual.html`, `Manual/images/...`).
+  const base = htmlEntry.name.slice(0, htmlEntry.name.lastIndexOf('/') + 1);
   const sources = new Map(
-    entries.filter(entry => entry.name.startsWith(IMAGE_FOLDER)).map(e => [e.name, e]),
+    entries
+      .filter(entry => entry.name.startsWith(base + IMAGE_FOLDER))
+      .map(entry => [entry.name.slice(base.length), entry]),
   );
   if (sources.size === 0) {
     throw new HelpManualImportError('EXPORT_WITHOUT_IMAGES');

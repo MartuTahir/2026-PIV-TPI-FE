@@ -11,6 +11,8 @@ export type HelpManualImportErrorCode =
   | 'ZIP_UNREADABLE'
   /** The ZIP uses something the reader does not support (encryption, ZIP64, an unknown method). */
   | 'ZIP_UNSUPPORTED'
+  /** The ZIP, its number of entries or its uncompressed content passes the reader's limits. */
+  | 'ZIP_TOO_LARGE'
   /** An entry does not match its checksum, or its offsets point outside the file. */
   | 'ZIP_CORRUPT'
   /** The browser has no `DecompressionStream('deflate-raw')`. */

@@ -5,6 +5,7 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ExportService } from '../../../../core/services/export.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { HelpManual, HelpManualAudience } from '../../data-access/help-manuals.models';
 import { HelpManualsService } from '../../data-access/help-manuals.service';
@@ -395,10 +396,8 @@ describe('HelpManualsPageComponent', () => {
     });
 
     it('descarga el archivo con el id del manual y lo guarda con extensión .md', () => {
-      vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:md');
-      const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
-      const click = vi
-        .spyOn(HTMLAnchorElement.prototype, 'click')
+      const save = vi
+        .spyOn(TestBed.inject(ExportService), 'saveBlob')
         .mockImplementation(() => undefined);
       fileRequest.mockClear();
       internals().downloadMarkdown({
@@ -406,10 +405,8 @@ describe('HelpManualsPageComponent', () => {
         fileManualId: 'manual-STUDENT',
       });
       expect(fileRequest).toHaveBeenCalledWith('manual-STUDENT');
-      expect(click).toHaveBeenCalledTimes(1);
-      expect(revoke).toHaveBeenCalledWith('blob:md');
-      revoke.mockRestore();
-      click.mockRestore();
+      expect(save).toHaveBeenCalledWith(expect.any(Blob), 'ManualAlumno.md');
+      save.mockRestore();
     });
 
     it('si la descarga falla avisa una sola vez y no descarga nada', () => {

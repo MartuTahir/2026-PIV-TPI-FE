@@ -18,6 +18,12 @@ const METHOD_STORED = 0;
 const METHOD_DEFLATE = 8;
 const FLAG_ENCRYPTED = 0x0001;
 const ZIP64_MARKER = 0xffffffff;
+/** Largest ZIP the reader opens, in bytes. A Docs export of a manual is far below it. */
+export const MAX_ZIP_BYTES = 200 * 1024 * 1024;
+/** Most entries the reader accepts in one ZIP. */
+export const MAX_ZIP_ENTRIES = 5000;
+/** Largest uncompressed content of all the entries together, in bytes (guards zip bombs). */
+export const MAX_ZIP_UNCOMPRESSED_BYTES = 500 * 1024 * 1024;
 
 /**
  * Inflates a raw deflate stream (the payload of a ZIP entry) with the platform decompressor.
@@ -69,10 +75,17 @@ function findEndOfCentralDirectory(view: DataView): number {
  * on data descriptors) and supports "stored" and "deflate" entries. Every entry is checked
  * against its CRC-32.
  *
- * @throws HelpManualImportError `ZIP_UNREADABLE`, `ZIP_UNSUPPORTED`, `ZIP_CORRUPT` or
- *   `DECOMPRESSION_UNAVAILABLE`.
+ * The archive, its entry count and the sum of the uncompressed sizes it declares are capped
+ * (`MAX_ZIP_BYTES`, `MAX_ZIP_ENTRIES`, `MAX_ZIP_UNCOMPRESSED_BYTES`) before anything is inflated,
+ * and inflating never goes past the declared size, so a zip bomb is refused up front.
+ *
+ * @throws HelpManualImportError `ZIP_UNREADABLE`, `ZIP_UNSUPPORTED`, `ZIP_CORRUPT`,
+ *   `ZIP_TOO_LARGE` or `DECOMPRESSION_UNAVAILABLE`.
  */
 export async function readZip(bytes: Uint8Array): Promise<ZipEntry[]> {
+  if (bytes.length > MAX_ZIP_BYTES) {
+    throw new HelpManualImportError('ZIP_TOO_LARGE', 'archive');
+  }
   if (bytes.length < EOCD_MIN_SIZE) {
     throw new HelpManualImportError('ZIP_UNREADABLE', 'file too small');
   }
@@ -84,12 +97,16 @@ export async function readZip(bytes: Uint8Array): Promise<ZipEntry[]> {
   if (entryCount === 0xffff || directorySize === ZIP64_MARKER || directoryOffset === ZIP64_MARKER) {
     throw new HelpManualImportError('ZIP_UNSUPPORTED', 'ZIP64');
   }
+  if (entryCount > MAX_ZIP_ENTRIES) {
+    throw new HelpManualImportError('ZIP_TOO_LARGE', 'entries');
+  }
   if (directoryOffset + directorySize > eocd) {
     throw new HelpManualImportError('ZIP_CORRUPT', 'central directory out of range');
   }
 
   const decoder = new TextDecoder('utf-8');
   const entries: ZipEntry[] = [];
+  let uncompressedTotal = 0;
   let cursor = directoryOffset;
   for (let index = 0; index < entryCount; index++) {
     if (cursor + 46 > eocd || view.getUint32(cursor, true) !== CENTRAL_SIGNATURE) {
@@ -118,6 +135,10 @@ export async function readZip(bytes: Uint8Array): Promise<ZipEntry[]> {
     }
     if (method !== METHOD_STORED && method !== METHOD_DEFLATE) {
       throw new HelpManualImportError('ZIP_UNSUPPORTED', `method ${method} in ${name}`);
+    }
+    uncompressedTotal += size;
+    if (uncompressedTotal > MAX_ZIP_UNCOMPRESSED_BYTES) {
+      throw new HelpManualImportError('ZIP_TOO_LARGE', 'uncompressed content');
     }
     if (
       localOffset + 30 > directoryOffset ||

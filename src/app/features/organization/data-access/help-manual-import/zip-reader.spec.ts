@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { crc32 } from './crc32';
 import { HelpManualImportError, type HelpManualImportErrorCode } from './help-manual-import.models';
 import { manualTestAlumnoExportBytes } from './manual-test-alumno-export.fixture';
-import { readZip } from './zip-reader';
+import { MAX_ZIP_BYTES, MAX_ZIP_ENTRIES, MAX_ZIP_UNCOMPRESSED_BYTES, readZip } from './zip-reader';
 import { writeZip } from './zip-writer';
 
 async function failureOf(promise: Promise<unknown>): Promise<HelpManualImportErrorCode | null> {
@@ -118,5 +118,27 @@ describe('readZip', () => {
     vi.stubGlobal('DecompressionStream', undefined);
     const entries = await readZip(writeZip([{ name: 'manual.md', data: Uint8Array.of(7) }]));
     expect(entries).toHaveLength(1);
+  });
+
+  it('refuses an archive larger than the limit before reading it', async () => {
+    const bytes = new Uint8Array(MAX_ZIP_BYTES + 1);
+    expect(await failureOf(readZip(bytes))).toBe('ZIP_TOO_LARGE');
+  });
+
+  it('refuses an archive with more entries than the limit', async () => {
+    const entries = Array.from({ length: MAX_ZIP_ENTRIES + 1 }, (_, index) => ({
+      name: `f${index}`,
+      data: new Uint8Array(0),
+    }));
+    expect(await failureOf(readZip(writeZip(entries)))).toBe('ZIP_TOO_LARGE');
+  });
+
+  it('refuses entries whose declared sizes add up past the limit, before inflating', async () => {
+    const zip = writeZip([{ name: 'bomb.bin', data: Uint8Array.of(1) }]);
+    const view = new DataView(zip.buffer);
+    // Central directory entry starts after the local header (30 + name + data).
+    const central = 30 + 'bomb.bin'.length + 1;
+    view.setUint32(central + 24, MAX_ZIP_UNCOMPRESSED_BYTES + 1, true);
+    expect(await failureOf(readZip(zip))).toBe('ZIP_TOO_LARGE');
   });
 });

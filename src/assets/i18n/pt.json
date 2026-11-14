@@ -38692,6 +38692,7 @@
             "WEBP_UNAVAILABLE": "Este navegador não consegue converter imagens para WebP. Use uma versão recente do Chrome, Edge ou Firefox.",
             "EXPORT_WITHOUT_HTML": "Este ZIP não é uma exportação do Google Docs. No Docs escolha Arquivo › Fazer download › «Página da Web (.zip)».",
             "EXPORT_WITHOUT_IMAGES": "O ZIP não tem a pasta de imagens. Baixe-o novamente do Google Docs como «Página da Web (.zip)».",
+            "ZIP_TOO_LARGE": "O ZIP é grande demais ou tem arquivos demais. Exporte o manual novamente do Google Docs como «Página da Web (.zip)».",
             "packageTooLarge": "O pacote convertido pesa {{ size }} e passa do limite de 25 MB. Nada foi enviado.",
             "unknown": "Não conseguimos converter o arquivo. Nada foi enviado."
           },

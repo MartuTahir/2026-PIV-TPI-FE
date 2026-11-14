@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { of } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -49,15 +50,18 @@ class MockXhr {
   }
 }
 
+const http = { get: vi.fn(() => of({})) };
+
 describe('HelpManualsService.upload', () => {
   let service: HelpManualsService;
   const router = { url: '/platform/help-manuals' };
 
   beforeEach(() => {
     vi.stubGlobal('XMLHttpRequest', MockXhr);
+    http.get.mockClear();
     TestBed.configureTestingModule({
       providers: [
-        { provide: HttpGenericService, useValue: {} },
+        { provide: HttpGenericService, useValue: http },
         { provide: Router, useValue: router },
       ],
     });
@@ -166,5 +170,13 @@ describe('HelpManualsService.upload', () => {
     });
     MockXhr.last.answer(401, { status: 401 });
     expect((error as HttpErrorResponse).status).toBe(401);
+    // The interceptors never saw the XHR: a call through the HTTP client lets them handle the 401.
+    expect(http.get).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not ask for the session again after another failure', () => {
+    service.upload({ file: zip(), audience: 'STUDENT' }).subscribe({ error: () => undefined });
+    MockXhr.last.answer(500, { status: 500 });
+    expect(http.get).not.toHaveBeenCalled();
   });
 });

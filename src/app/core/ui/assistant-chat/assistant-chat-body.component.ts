@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -21,7 +20,6 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../i18n';
-import { HelpStepImageService } from '../help-steps/help-step-image.service';
 import { HelpStepsCarouselComponent } from '../help-steps/help-steps-carousel/help-steps-carousel.component';
 import {
   AssistantChatMessage,
@@ -66,15 +64,12 @@ export class AssistantChatBodyComponent {
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
-  private readonly stepImages = inject(HelpStepImageService);
 
   readonly canSend = computed(
     () => !this.sending() && this.target().available && this.draft().trim().length > 0,
   );
 
   constructor() {
-    // The pictures of the cards are blobs in memory: let them go with the log.
-    inject(DestroyRef).onDestroy(() => this.stepImages.reset());
     // The log shows its end: the new answer, or the question while it is awaited.
     effect(() => {
       this.messages();

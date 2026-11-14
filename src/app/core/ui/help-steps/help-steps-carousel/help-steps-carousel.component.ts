@@ -18,7 +18,7 @@ import { I18nParams, TPipe } from '../../../i18n';
 import { HelpRichTextComponent } from '../help-rich-text/help-rich-text.component';
 import { HelpStepImageComponent } from '../help-step-image/help-step-image.component';
 import { HelpStepImageService } from '../help-step-image.service';
-import { HelpGuide, HelpStep, HelpStepImage } from '../help-steps.models';
+import { HelpGuide, HelpStep, HelpStepImage, thumbnailCrop } from '../help-steps.models';
 import {
   HelpStepViewerComponent,
   HelpStepNumberLabel,
@@ -49,9 +49,6 @@ const SWIPE_DISTANCE = 40;
 /** How long the "Done" celebration stays on screen, in ms. */
 const CELEBRATION_MS = 1600;
 const SPARK_COUNT = 22;
-/** Margin the thumbnail keeps around the highlighted zones, in % of the screenshot (see `HelpStepImageComponent`). */
-const THUMBNAIL_MARGIN = 10;
-
 /**
  * Aspect ratio of the thumbnail that `HelpStepImageComponent` draws for `image`: the bounding box of
  * its zones plus a margin, or the whole screenshot when it has none.
@@ -59,18 +56,8 @@ const THUMBNAIL_MARGIN = 10;
  * @returns width over height of the visible area
  */
 function thumbnailRatio(image: HelpStepImage): number {
-  if (!image.zones.length) return image.width / image.height;
-  const left = Math.max(0, Math.min(...image.zones.map(zone => zone.x)) - THUMBNAIL_MARGIN);
-  const top = Math.max(0, Math.min(...image.zones.map(zone => zone.y)) - THUMBNAIL_MARGIN);
-  const right = Math.min(
-    100,
-    Math.max(...image.zones.map(zone => zone.x + zone.width)) + THUMBNAIL_MARGIN,
-  );
-  const bottom = Math.min(
-    100,
-    Math.max(...image.zones.map(zone => zone.y + zone.height)) + THUMBNAIL_MARGIN,
-  );
-  return (image.width * (right - left)) / (image.height * (bottom - top));
+  const crop = thumbnailCrop(image);
+  return (image.width * crop.width) / (image.height * crop.height);
 }
 
 let nextListId = 0;

@@ -35,6 +35,7 @@ import {
 } from '../../../../core/utils/persisted-view-mode.util';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
+import { ExportService } from '../../../../core/services/export.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
   HelpManual,
@@ -99,6 +100,7 @@ export class HelpManualsPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly service = inject(HelpManualsService);
   private readonly toast = inject(ToastService);
+  private readonly exporter = inject(ExportService);
   private readonly destroyRef = inject(DestroyRef);
 
   /** Declarative read of the catalog; the screen shows its failures, so it is silent. */
@@ -352,7 +354,7 @@ export class HelpManualsPageComponent {
 
   /**
    * Downloads `manual.md` of a Markdown manual and saves it as `<uploaded name>.md`. It goes
-   * through the HTTP client (it carries the session) and a temporary object URL, like the preview.
+   * through the HTTP client (it carries the session) and is saved with `ExportService.saveBlob`.
    */
   downloadMarkdown(row: GenericTableRow): void {
     const id = row['fileManualId'] as string | null;
@@ -362,12 +364,7 @@ export class HelpManualsPageComponent {
     this.service.file(id).subscribe({
       next: blob => {
         this.downloading.set(false);
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = fileName;
-        link.click();
-        URL.revokeObjectURL(url);
+        this.exporter.saveBlob(blob, fileName);
       },
       error: error => {
         this.downloading.set(false);
