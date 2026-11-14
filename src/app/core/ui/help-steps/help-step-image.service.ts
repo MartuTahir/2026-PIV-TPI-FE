@@ -10,7 +10,8 @@ import { httpStatusOf } from '../../models/problem-details.model';
 export type HelpStepImageState =
   | { readonly status: 'loading' }
   | { readonly status: 'ready'; readonly url: string }
-  | { readonly status: 'missing' }
+  /** A 401, 403 or 404: a retry would not change the answer until the session resets. */
+  | { readonly status: 'unavailable' }
   | { readonly status: 'failed' };
 
 /**
@@ -33,8 +34,9 @@ export class HelpStepImageService {
   }
 
   /**
-   * Downloads an image once. A failed download is tried again; a 401, 403 or 404 is final. It never tracks the
-   * state, so calling it from an effect does not tie that effect to every other image.
+   * Downloads an image once. A failed download is tried again; a 401, 403 or 404 is final.
+   * It never tracks the state, so calling it from an effect does not tie that effect to every
+   * other image.
    */
   preload(id: string): void {
     const current = untracked(this.state).get(id);
@@ -48,7 +50,7 @@ export class HelpStepImageService {
           this.set(
             id,
             FINAL_STATUSES.has(httpStatusOf(error) ?? 0)
-              ? { status: 'missing' }
+              ? { status: 'unavailable' }
               : { status: 'failed' },
           ),
       });

@@ -69,7 +69,7 @@ describe('HelpStepImageService', () => {
     expect(service.sources().has('one')).toBe(false);
   });
 
-  it('tries a failed download again, but not a missing image', () => {
+  it('tries a failed download again, but not an unavailable image', () => {
     const responses = [new Subject<Blob>(), new Subject<Blob>(), new Subject<Blob>()];
     const getBlob = vi.fn();
     getBlob.mockImplementation(() => responses[getBlob.mock.calls.length - 1]);
@@ -89,9 +89,9 @@ describe('HelpStepImageService', () => {
   });
 
   it.each([
-    [401, 'missing'],
-    [403, 'missing'],
-    [404, 'missing'],
+    [401, 'unavailable'],
+    [403, 'unavailable'],
+    [404, 'unavailable'],
     [500, 'failed'],
     [0, 'failed'],
   ])('maps %s to %s', (status, expected) => {
