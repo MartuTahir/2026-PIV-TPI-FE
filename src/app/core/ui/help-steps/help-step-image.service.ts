@@ -18,14 +18,18 @@ export class HelpStepImageService {
   private readonly http = inject(HttpGenericService);
   private readonly state = signal<ReadonlyMap<string, HelpStepImageState>>(new Map());
   private readonly downloads = new Map<string, Subscription>();
+  /** How many live components hold each image; the last one to let go frees it (FR-029). */
+  private readonly holders = new Map<string, number>();
   readonly sources = this.state.asReadonly();
 
   constructor() {
     onSessionReset(() => this.reset());
   }
 
+  /** Downloads an image once. A failed download is tried again; a 404 is final. */
   preload(id: string): void {
-    if (this.state().has(id)) return;
+    const current = this.state().get(id);
+    if (current && current.status !== 'failed') return;
     this.set(id, { status: 'loading' });
     const download = this.http
       .getBlob(API.helpStepImage(id), { context: skipErrorToast() })
@@ -38,13 +42,48 @@ export class HelpStepImageService {
     download.add(() => this.downloads.delete(id));
   }
 
+  /**
+   * Keeps the given images in memory until the returned function runs. When no holder is left, the
+   * local address is revoked and an unfinished download is cancelled (FR-029).
+   */
+  retain(ids: readonly string[]): () => void {
+    for (const id of ids) this.holders.set(id, (this.holders.get(id) ?? 0) + 1);
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      for (const id of ids) {
+        const count = (this.holders.get(id) ?? 1) - 1;
+        if (count > 0) {
+          this.holders.set(id, count);
+        } else {
+          this.holders.delete(id);
+          this.forget(id);
+        }
+      }
+    };
+  }
+
   reset(): void {
+    this.holders.clear();
     this.downloads.forEach(download => download.unsubscribe());
     this.downloads.clear();
     for (const source of this.state().values()) {
       if (source.status === 'ready') URL.revokeObjectURL(source.url);
     }
     this.state.set(new Map());
+  }
+
+  private forget(id: string): void {
+    this.downloads.get(id)?.unsubscribe();
+    const source = this.state().get(id);
+    if (!source) return;
+    if (source.status === 'ready') URL.revokeObjectURL(source.url);
+    this.state.update(current => {
+      const next = new Map(current);
+      next.delete(id);
+      return next;
+    });
   }
 
   private set(id: string, source: HelpStepImageState): void {

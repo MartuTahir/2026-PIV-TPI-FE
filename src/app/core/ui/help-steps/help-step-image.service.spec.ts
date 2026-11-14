@@ -27,6 +27,66 @@ describe('HelpStepImageService', () => {
     revoke.mockRestore();
   });
 
+  it('FR-029: frees an image when its last holder lets go, not before', () => {
+    const response = new Subject<Blob>();
+    const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:held');
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: HttpGenericService, useValue: { getBlob: (): Subject<Blob> => response } },
+      ],
+    });
+    const service = TestBed.inject(HelpStepImageService);
+    const first = service.retain(['one']);
+    const second = service.retain(['one']);
+    service.preload('one');
+    response.next(new Blob());
+    first();
+    first();
+    expect(revoke).not.toHaveBeenCalled();
+    expect(service.sources().get('one')?.status).toBe('ready');
+    second();
+    expect(revoke).toHaveBeenCalledWith('blob:held');
+    expect(service.sources().has('one')).toBe(false);
+    create.mockRestore();
+    revoke.mockRestore();
+  });
+
+  it('FR-029: letting go of an image still downloading cancels the download', () => {
+    const response = new Subject<Blob>();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: HttpGenericService, useValue: { getBlob: (): Subject<Blob> => response } },
+      ],
+    });
+    const service = TestBed.inject(HelpStepImageService);
+    const release = service.retain(['one']);
+    service.preload('one');
+    expect(response.observed).toBe(true);
+    release();
+    expect(response.observed).toBe(false);
+    expect(service.sources().has('one')).toBe(false);
+  });
+
+  it('tries a failed download again, but not a missing image', () => {
+    const responses = [new Subject<Blob>(), new Subject<Blob>(), new Subject<Blob>()];
+    const getBlob = vi.fn();
+    getBlob.mockImplementation(() => responses[getBlob.mock.calls.length - 1]);
+    TestBed.configureTestingModule({
+      providers: [{ provide: HttpGenericService, useValue: { getBlob } }],
+    });
+    const service = TestBed.inject(HelpStepImageService);
+    service.preload('flaky');
+    responses[0].error(new HttpErrorResponse({ status: 500 }));
+    service.preload('flaky');
+    expect(getBlob).toHaveBeenCalledTimes(2);
+    service.preload('gone');
+    responses[2].error(new HttpErrorResponse({ status: 404 }));
+    service.preload('gone');
+    expect(getBlob).toHaveBeenCalledTimes(3);
+    service.reset();
+  });
+
   it.each([
     [404, 'missing'],
     [500, 'failed'],

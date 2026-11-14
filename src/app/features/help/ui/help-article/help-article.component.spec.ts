@@ -27,6 +27,7 @@ const imageProviders = [
     useValue: {
       sources: signal<ReadonlyMap<string, HelpStepImageState>>(new Map()),
       preload: vi.fn(),
+      retain: vi.fn(() => vi.fn()),
     },
   },
 ];

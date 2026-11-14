@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
   input,
@@ -15,6 +16,7 @@ import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { HelpRichTextComponent } from '../../../../core/ui/help-steps/help-rich-text/help-rich-text.component';
+import { HelpStepImageService } from '../../../../core/ui/help-steps/help-step-image.service';
 import { HelpStepImageComponent } from '../../../../core/ui/help-steps/help-step-image/help-step-image.component';
 import { HelpStepViewerComponent } from '../../../../core/ui/help-steps/help-step-viewer/help-step-viewer.component';
 import { HelpStep, HelpStepImage } from '../../../../core/ui/help-steps/help-steps.models';
@@ -44,6 +46,7 @@ import {
 })
 export class HelpArticleComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly images = inject(HelpStepImageService);
   private readonly heading = viewChild.required<ElementRef<HTMLHeadingElement>>('heading');
   private focusedGuide: string | null = null;
 
@@ -96,6 +99,13 @@ export class HelpArticleComponent {
       }
     }
     return steps;
+  });
+
+  /** Keeps the screenshots of this guide in memory while the article lives (FR-029). */
+  protected readonly holdImages = effect(onCleanup => {
+    onCleanup(
+      this.images.retain(this.viewerSteps().flatMap(step => (step.image ? [step.image.id] : []))),
+    );
   });
 
   readonly viewerOpen = signal(false);
