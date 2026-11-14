@@ -13,6 +13,12 @@ export type HelpStepImageState =
   | { readonly status: 'missing' }
   | { readonly status: 'failed' };
 
+/**
+ * Answers that a new try would not change: the image does not exist (404) or this session cannot
+ * see it (401, 403). They are final until the session resets; anything else is retried.
+ */
+const FINAL_STATUSES: ReadonlySet<number> = new Set([401, 403, 404]);
+
 @Injectable({ providedIn: 'root' })
 export class HelpStepImageService {
   private readonly http = inject(HttpGenericService);
@@ -27,7 +33,7 @@ export class HelpStepImageService {
   }
 
   /**
-   * Downloads an image once. A failed download is tried again; a 404 is final. It never tracks the
+   * Downloads an image once. A failed download is tried again; a 401, 403 or 404 is final. It never tracks the
    * state, so calling it from an effect does not tie that effect to every other image.
    */
   preload(id: string): void {
@@ -39,7 +45,12 @@ export class HelpStepImageService {
       .subscribe({
         next: blob => this.set(id, { status: 'ready', url: URL.createObjectURL(blob) }),
         error: (error: unknown) =>
-          this.set(id, httpStatusOf(error) === 404 ? { status: 'missing' } : { status: 'failed' }),
+          this.set(
+            id,
+            FINAL_STATUSES.has(httpStatusOf(error) ?? 0)
+              ? { status: 'missing' }
+              : { status: 'failed' },
+          ),
       });
     this.downloads.set(id, download);
     download.add(() => this.downloads.delete(id));

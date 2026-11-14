@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { effect } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
@@ -88,8 +89,11 @@ describe('HelpStepImageService', () => {
   });
 
   it.each([
+    [401, 'missing'],
+    [403, 'missing'],
     [404, 'missing'],
     [500, 'failed'],
+    [0, 'failed'],
   ])('maps %s to %s', (status, expected) => {
     const response = new Subject<Blob>();
     TestBed.configureTestingModule({
@@ -101,6 +105,27 @@ describe('HelpStepImageService', () => {
     service.preload('one');
     response.error(new HttpErrorResponse({ status }));
     expect(service.sources().get('one')?.status).toBe(expected);
+    service.reset();
+  });
+
+  it('does not tie an effect that calls preload to the state of other images', () => {
+    const getBlob = vi.fn(() => new Subject<Blob>());
+    TestBed.configureTestingModule({
+      providers: [{ provide: HttpGenericService, useValue: { getBlob } }],
+    });
+    const service = TestBed.inject(HelpStepImageService);
+    let runs = 0;
+    TestBed.runInInjectionContext(() =>
+      effect(() => {
+        runs++;
+        service.preload('one');
+      }),
+    );
+    TestBed.tick();
+    expect(runs).toBe(1);
+    service.preload('other');
+    TestBed.tick();
+    expect(runs).toBe(1);
     service.reset();
   });
 });
