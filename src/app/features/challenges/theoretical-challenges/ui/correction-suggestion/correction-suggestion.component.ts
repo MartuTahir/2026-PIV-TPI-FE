@@ -85,6 +85,60 @@ const NOTICE_KEYS: Partial<Record<SuggestionView['kind'], string>> = {
             </ul>
           </section>
         }
+        @if (rubric.penalties; as penalties) {
+          <!--
+            The penalties: what the rubric gave, what each broken rule took off and the final points.
+            All of them are the back's numbers, each rounded on its own: nothing is subtracted here.
+          -->
+          <section class="criteria penalties" [attr.aria-labelledby]="penaltiesTitleId">
+            <h4 class="criteria-title" [id]="penaltiesTitleId">
+              {{ 'manualCorrection.suggestion.penalties.title' | t }}
+            </h4>
+            @if (penalties.rubricPoints; as rubricPoints) {
+              <p class="penalties-line">
+                {{
+                  'manualCorrection.suggestion.penalties.rubricPoints'
+                    | t: { points: rubricPoints, scale: scale() }
+                }}
+              </p>
+            }
+            <ul class="criteria-list">
+              @for (penalty of penalties.rows; track penalty.key) {
+                <li class="criterion">
+                  <p class="criterion-head">
+                    <strong class="criterion-name">{{ penalty.name }}</strong>
+                    <span class="criterion-numbers">
+                      {{
+                        (penalty.applied
+                          ? 'manualCorrection.suggestion.penalties.applied'
+                          : 'manualCorrection.suggestion.penalties.kept'
+                        )
+                          | t
+                            : {
+                                points: penalty.points,
+                                weight: penalty.weight,
+                                breach: penalty.breach,
+                              }
+                      }}
+                    </span>
+                  </p>
+                  <p class="justification">{{ penalty.justification }}</p>
+                </li>
+              }
+            </ul>
+            <p class="penalties-line">
+              <strong>
+                {{
+                  'manualCorrection.suggestion.penalties.final'
+                    | t: { points: rubric.points, scale: scale() }
+                }}
+              </strong>
+            </p>
+            @if (penalties.floored) {
+              <p class="private">{{ 'manualCorrection.suggestion.penalties.floored' | t }}</p>
+            }
+          </section>
+        }
         <p class="private">{{ 'manualCorrection.suggestion.private' | t }}</p>
       </div>
     } @else if (terms(); as terms) {
@@ -158,6 +212,8 @@ export class CorrectionSuggestionComponent {
 
   /** Names the breakdown by criterion for screen readers; one per suggestion on the page. */
   protected readonly criteriaTitleId = `suggestion-criteria-${nextId++}`;
+  /** Names the penalties for screen readers, as the criteria. */
+  protected readonly penaltiesTitleId = `${this.criteriaTitleId}-penalties`;
 
   /** The suggestion by the professor's rubric, if that is the case. */
   protected readonly rubric = computed((): RubricView | null => {

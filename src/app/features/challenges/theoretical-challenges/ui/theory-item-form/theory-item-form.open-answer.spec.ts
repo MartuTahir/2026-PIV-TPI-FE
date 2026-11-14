@@ -9,6 +9,7 @@ import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import {
   OpenAnswerCriterion,
   OpenAnswerGradingCriterion,
+  OpenAnswerPenalty,
   TheoryItem,
   TheoryItemType,
 } from '../../data-access/theory-bank.models';
@@ -610,7 +611,7 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
       expect(element(fixture).getAttribute('data-step')).toBeNull();
     });
 
-    it('shows the question, what the AI looks at and the criteria as three steps', () => {
+    it('shows the question, what the AI looks at, the criteria and the penalties as four steps', () => {
       const fixture = stepped();
       const labels = [...element(fixture).querySelectorAll('generic-stepper li')].map(each =>
         each.textContent?.trim(),
@@ -620,6 +621,7 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
       expect(labels.join(' ')).toContain('Pregunta');
       expect(labels.join(' ')).toContain('Qué mira la IA');
       expect(labels.join(' ')).toContain('Criterios con peso');
+      expect(labels.join(' ')).toContain('Penalizaciones');
       expect(element(fixture).getAttribute('data-step')).toBe('1');
       expect(fixture.componentInstance.onLastStep()).toBe(false);
     });
@@ -650,12 +652,27 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
 
       go(fixture, 2);
 
-      expect(fixture.componentInstance.onLastStep()).toBe(true);
+      expect(fixture.componentInstance.onLastStep()).toBe(false);
       expect(fixture.componentInstance.openCriteria()).toEqual([
         { key: '', name: '', description: '', weight: 100 },
       ]);
       const block = fixture.debugElement.query(By.css('app-open-answer-criterion'));
       expect((block.componentInstance as { view: () => string }).view()).toBe('criteria');
+    });
+
+    it('ends with the penalties step, apart from the criteria', () => {
+      const fixture = stepped();
+
+      go(fixture, 3);
+
+      expect(element(fixture).getAttribute('data-step')).toBe('4');
+      expect(fixture.componentInstance.onLastStep()).toBe(true);
+      expect(
+        element(fixture).querySelector('.step-penalties app-open-answer-criteria-library'),
+      ).not.toBeNull();
+      expect(
+        element(fixture).querySelector('.step-ai app-open-answer-criteria-library'),
+      ).not.toBeNull();
     });
 
     it('starts the criteria step with the rubric text of the question as its description', () => {
@@ -768,6 +785,123 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
       );
 
       expect(header?.querySelector('.legend-text')?.textContent?.trim()).toBe('Enunciado');
+    });
+  });
+  describe('penalties', () => {
+    const PENALTIES: OpenAnswerPenalty[] = [
+      { key: 'no_code', name: 'No code', description: 'Does not paste code', weight: 30 },
+      { key: 'length', name: 'Length', description: 'Up to 200 words', weight: 12.5 },
+    ];
+
+    const withAi = (item: TheoryItem | null = null): TheoryItemFormComponent => {
+      const fixture = render('OPEN_ANSWER', item);
+      const form = fixture.componentInstance;
+      form.aiCorrection.set(true);
+      form.statement.set('Explain dependency inversion');
+      fixture.detectChanges();
+      return form;
+    };
+
+    it('sends the penalties trimmed while the AI corrects, with or without weighted criteria', () => {
+      const form = withAi();
+      form.openGradingInstructions.set('Mentions abstractions');
+      form.openPenalties.set(PENALTIES.map(each => ({ ...each, name: ` ${each.name} ` })));
+
+      expect(form.buildRequest().criterion).toEqual({
+        gradingInstructions: 'Mentions abstractions',
+        penalties: PENALTIES,
+      });
+    });
+
+    it('does not send them while the AI does not correct the question, and they block nothing', () => {
+      const form = withAi();
+      form.openPenalties.set([{ ...PENALTIES[0], weight: 150 }]);
+      form.aiCorrection.set(false);
+
+      expect(form.buildRequest().criterion).toBeUndefined();
+      expect(form.problems().join(' ')).not.toContain('penalizaci');
+    });
+
+    it('drops a blank row and leaves the key out when there are none, never an empty array', () => {
+      const form = withAi();
+      form.openGradingInstructions.set('Mentions abstractions');
+      form.openPenalties.set([{ key: '', name: ' ', description: '', weight: 10 }]);
+
+      expect(form.buildRequest().criterion).not.toHaveProperty('penalties');
+    });
+
+    it('opens a question with its penalties and where they came from, and sends them back unchanged', () => {
+      const fromLibrary = PENALTIES.map((each, i) => ({
+        ...each,
+        savedPenaltyRef: { id: `sp-${i}`, version: 1 },
+      }));
+      const form = withAi({
+        ...aiOpenAnswer(),
+        aiCorrection: true,
+        criterion: {
+          gradingInstructions: 'Mentions abstractions',
+          penalties: fromLibrary,
+          savedPenaltySetRef: { id: 'ps-1', version: 2 },
+        },
+      });
+
+      expect(form.openPenalties()).toEqual(fromLibrary);
+      expect(form.buildRequest().criterion).toMatchObject({
+        penalties: fromLibrary,
+        savedPenaltySetRef: { id: 'ps-1', version: 2 },
+      });
+    });
+
+    it('does not let the question be saved while the penalties take off more than 100', () => {
+      const form = withAi();
+      form.openPenalties.set([
+        { ...PENALTIES[0], weight: 60 },
+        { ...PENALTIES[1], weight: 50 },
+      ]);
+
+      expect(form.isComplete()).toBe(false);
+      expect(form.problems()).toContain(
+        'Las penalizaciones descuentan 110 % en total y pueden descontar hasta 100. Corregilas para guardar la pregunta.',
+      );
+
+      form.openPenalties.set(PENALTIES.map(each => ({ ...each })));
+      expect(form.isComplete()).toBe(true);
+    });
+
+    it('asks for the name and the rule of a penalty half written', () => {
+      const form = withAi();
+      form.openPenalties.set([{ ...PENALTIES[0], description: '' }]);
+
+      expect(form.problems()).toContain('A la penalización 1 le falta el nombre o la regla.');
+    });
+
+    it('shows the penalties editor beside the criteria only while the AI corrects', () => {
+      const fixture = render('OPEN_ANSWER');
+      fixture.componentInstance.aiCorrection.set(true);
+      fixture.detectChanges();
+      const editors = (): string[] =>
+        fixture.debugElement
+          .queryAll(By.directive(OpenAnswerCriteriaEditorComponent))
+          .map(each => (each.componentInstance as OpenAnswerCriteriaEditorComponent).kind());
+
+      expect(editors()).toEqual(['criteria', 'penalties']);
+
+      fixture.componentInstance.aiCorrection.set(false);
+      fixture.detectChanges();
+      expect(editors()).toEqual([]);
+    });
+
+    it('shows a problem of all the penalties from the back under them', () => {
+      const fixture = render('OPEN_ANSWER');
+      fixture.componentInstance.aiCorrection.set(true);
+      fixture.componentRef.setInput('fieldErrors', {
+        'criterion.penalties': 'Las penalizaciones pueden descontar hasta 100 en total',
+      });
+      fixture.detectChanges();
+
+      expect(element(fixture).textContent).toContain(
+        'Las penalizaciones pueden descontar hasta 100 en total',
+      );
     });
   });
 });

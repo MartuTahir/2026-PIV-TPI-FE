@@ -10693,6 +10693,29 @@
         "generalLabel": "Instrucción general (opcional)",
         "generalHint": "La IA la aplica a toda la respuesta, además de los criterios. El alumno nunca la ve."
       },
+      "penalties": {
+        "add": "Agregar penalizaciones",
+        "addRow": "Agregar penalización",
+        "legend": "Penalizaciones",
+        "intro": "Reglas que la respuesta tiene que cumplir. Si la IA ve que no se cumple una, descuenta hasta su porcentaje de la nota de la pregunta, nunca por debajo de 0. El alumno nunca las ve.",
+        "row": "Penalización {{ position }}",
+        "nameLabel": "Nombre de la penalización {{ position }}",
+        "namePlaceholder": "Ej.: Sin ejemplos de código",
+        "descriptionLabel": "Qué tiene que cumplir la respuesta (penalización {{ position }})",
+        "descriptionPlaceholder": "La regla que, si no se cumple, descuenta puntos",
+        "weightLabel": "Cuánto descuenta la penalización {{ position }}",
+        "remove": "Quitar la penalización {{ position }}",
+        "sum": "Descuenta hasta {{ sum }} % de la pregunta",
+        "sumMissing": "Descuenta hasta {{ sum }} % de la pregunta",
+        "sumExcess": "Descuentan {{ sum }} % de la pregunta: sobran {{ amount }}",
+        "addHint": "Opcional: reglas que, si no se cumplen, descuentan un porcentaje de la nota de la pregunta.",
+        "splitEvenly": "Repartir en partes iguales",
+        "columnName": "Penalización",
+        "columnWeight": "Descuenta",
+        "limit": "Llegaste al máximo de {{ max }} penalizaciones.",
+        "total": "Texto total: {{ count }} / {{ max }}",
+        "totalHint": "Suma los nombres y descripciones de los criterios y de las penalizaciones, y la instrucción general."
+      },
       "library": {
         "fromLibrary": "De la biblioteca · v{{ version }}",
         "saveRow": "Guardar el criterio {{ position }} en la biblioteca",
@@ -10744,6 +10767,58 @@
         "rowProblem": "Criterio {{ position }}: {{ reason }}",
         "reload": "Traer la versión actual del criterio {{ position }}",
         "unlink": "Guardar el criterio {{ position }} como nuevo"
+      },
+      "penaltyLibrary": {
+        "fromLibrary": "De la biblioteca · v{{ version }}",
+        "saveRow": "Guardar la penalización {{ position }} en la biblioteca",
+        "updateRow": "Actualizar la penalización {{ position }} en la biblioteca",
+        "loadRubric": "Cargar un conjunto de penalizaciones",
+        "addCriterion": "Agregar una penalización guardada",
+        "saveRubric": "Guardar como conjunto",
+        "fromRubric": "Copiadas de un conjunto de la biblioteca (versión {{ version }}). Cambiarlas acá no cambia la biblioteca.",
+        "pickRubricTitle": "Conjuntos de penalizaciones del curso",
+        "pickCriterionTitle": "Penalizaciones guardadas del curso",
+        "pickHint": "Se copian a esta pregunta: cambiarlas después no cambia la biblioteca.",
+        "close": "Cerrar",
+        "searchLabel": "Buscar",
+        "searchPlaceholder": "Nombre o descripción",
+        "clearSearch": "Limpiar la búsqueda",
+        "loading": "Buscando en la biblioteca…",
+        "retry": "Reintentar",
+        "searchFailed": "No se pudo buscar en la biblioteca.",
+        "notProfessor": "No sos docente de este curso, así que no podés usar su biblioteca.",
+        "unavailable": "La biblioteca de penalizaciones todavía no está disponible en este servidor. Probá más tarde.",
+        "noWrite": "Tenés acceso de solo lectura en este curso: no podés guardar en la biblioteca.",
+        "emptyRubrics": "No hay conjuntos de penalizaciones guardados",
+        "emptyCriteria": "No hay penalizaciones guardadas",
+        "emptyHint": "Probá con otra búsqueda, o guardá las de una pregunta para reusarlas.",
+        "criteriaOf": "Penalizaciones de {{ name }}",
+        "criterionWeight": "{{ name }} · hasta {{ weight }} %",
+        "use": "Usar",
+        "useNamed": "Usar «{{ name }}»",
+        "alreadyAdded": "Ya está en esta pregunta",
+        "noun": "resultados",
+        "replaceTitle": "¿Reemplazar las penalizaciones?",
+        "replaceMessage": "El conjunto «{{ name }}» reemplaza las {{ count }} penalizaciones de esta pregunta.",
+        "replaceConfirm": "Reemplazar",
+        "cancel": "Cancelar",
+        "loadedRubric": "Se copió el conjunto «{{ name }}»",
+        "saveTitle": "Guardar como conjunto de penalizaciones del curso",
+        "saveHint": "Cualquier docente del curso lo va a poder usar. Las penalizaciones nuevas también se guardan sueltas.",
+        "nameLabel": "Nombre del conjunto",
+        "descriptionLabel": "Descripción (opcional)",
+        "save": "Guardar en la biblioteca",
+        "saveNew": "Guardar como nuevo",
+        "update": "Actualizar «{{ name }}»",
+        "saving": "Guardando…",
+        "savedRubric": "Conjunto «{{ name }}» guardado en la biblioteca",
+        "updatedRubric": "Conjunto «{{ name }}» actualizado (versión {{ version }})",
+        "savedCriterion": "Penalización «{{ name }}» guardada en la biblioteca",
+        "criterionFailed": "No se pudo guardar la penalización {{ position }}: {{ reason }}",
+        "rubricFailed": "No se pudo guardar el conjunto",
+        "rowProblem": "Penalización {{ position }}: {{ reason }}",
+        "reload": "Traer la versión actual de la penalización {{ position }}",
+        "unlink": "Guardar la penalización {{ position }} como nueva"
       },
       "hints": {
         "courseWithoutAi": "Este curso no usa IA, así que el asistente no está disponible.",
@@ -25286,13 +25361,17 @@
       "criteriaSum": "Los pesos de los criterios suman {{ sum }} y tienen que sumar 100. Corregilos para guardar la pregunta.",
       "criteriaHidden": "Los criterios de la corrección con IA tienen errores. Activá «Corregir con IA» para revisarlos antes de guardar la pregunta.",
       "criteriaIncomplete": "Al criterio {{ n }} le falta el nombre o lo que se espera.",
-      "criteriaWeight": "El peso del criterio {{ n }} tiene que ser mayor que 0 y como máximo 100, con hasta dos decimales."
+      "criteriaWeight": "El peso del criterio {{ n }} tiene que ser mayor que 0 y como máximo 100, con hasta dos decimales.",
+      "penaltiesIncomplete": "A la penalización {{ n }} le falta el nombre o la regla.",
+      "penaltiesWeight": "El descuento de la penalización {{ n }} tiene que ser mayor que 0 y como máximo 100, con hasta dos decimales.",
+      "penaltiesSum": "Las penalizaciones descuentan {{ sum }} % en total y pueden descontar hasta 100. Corregilas para guardar la pregunta."
     },
     "steps": {
       "label": "Pasos de la pregunta",
       "question": "Pregunta",
       "criterion": "Qué mira la IA",
       "criteria": "Criterios con peso",
+      "penalties": "Penalizaciones",
       "next": "Siguiente",
       "back": "Anterior"
     },
@@ -25765,7 +25844,15 @@
       "noMaterial": "Sin material para sugerir: corregila a mano.",
       "review": "La IA no pudo decidir: revisala vos.",
       "suspectTitle": "Respuesta sospechosa",
-      "suspectBody": "Parece traer instrucciones dirigidas a una IA. Leela con atención antes de corregirla."
+      "suspectBody": "Parece traer instrucciones dirigidas a una IA. Leela con atención antes de corregirla.",
+      "penalties": {
+        "title": "Penalizaciones",
+        "rubricPoints": "Por la rúbrica: {{ points }} / {{ scale }}",
+        "applied": "descuenta {{ points }} (no cumple el {{ breach }} % · hasta {{ weight }} %)",
+        "kept": "cumple · no descuenta",
+        "final": "Puntaje final: {{ points }} / {{ scale }}",
+        "floored": "Las penalizaciones descuentan más de lo que dio la rúbrica: el puntaje no baja de 0."
+      }
     },
     "reanalysis": {
       "request": "Pedir nuevo análisis",
@@ -28390,6 +28477,19 @@
           "name_required": "Poné un nombre a la rúbrica",
           "name_too_long": "El nombre admite hasta 100 caracteres",
           "description_too_long": "La descripción admite hasta 1000 caracteres"
+        },
+        "penalty": {
+          "key_taken": "Ya hay una penalización guardada con esa clave",
+          "version_required": "Falta la versión de la penalización de la biblioteca",
+          "not_found": "Esta penalización ya no está en la biblioteca del curso",
+          "version_not_found": "Esa versión de la penalización ya no existe en la biblioteca",
+          "version_stale": "Otro docente cambió esta penalización en la biblioteca (va por la versión {{ currentVersion }})"
+        },
+        "penalty_set": {
+          "content_required": "El conjunto tiene que tener al menos una penalización",
+          "name_required": "Poné un nombre al conjunto",
+          "name_too_long": "El nombre admite hasta 100 caracteres",
+          "description_too_long": "La descripción admite hasta 1000 caracteres"
         }
       },
       "item": {
@@ -28526,7 +28626,22 @@
             "criteria_text_too_long": "Entre criterios e instrucción general se pasan de 4000 caracteres",
             "saved_rubric_ref_invalid": "La rúbrica guardada no es válida",
             "rubric_ref_requires_grading_instructions": "La rúbrica predefinida necesita una instrucción para la IA",
-            "saved_criterion_ref_invalid": "El criterio de la biblioteca no es válido"
+            "saved_criterion_ref_invalid": "El criterio de la biblioteca no es válido",
+            "penalties_must_be_array": "Las penalizaciones no son válidas",
+            "penalties_count": "La pregunta admite hasta 10 penalizaciones",
+            "penalties_key_invalid": "La clave de la penalización no es válida",
+            "penalties_key_repeated": "Hay dos penalizaciones con la misma clave",
+            "penalties_key_matches_criterion": "La clave de la penalización coincide con la de un criterio",
+            "penalties_name_required": "Poné un nombre a la penalización",
+            "penalties_name_too_long": "El nombre admite hasta 100 caracteres",
+            "penalties_description_required": "Describí qué tiene que cumplir la respuesta",
+            "penalties_description_too_long": "La descripción admite hasta 1000 caracteres",
+            "penalties_weight_invalid": "El descuento tiene que ser mayor que 0 y hasta 100",
+            "penalties_weight_scale": "El descuento admite hasta 2 decimales",
+            "penalties_weights_sum": "Las penalizaciones pueden descontar hasta 100 en total",
+            "penalties_text_too_long": "Entre criterios, penalizaciones e instrucción general se pasan de 4000 caracteres",
+            "saved_penalty_set_ref_invalid": "El conjunto de penalizaciones guardado no es válido",
+            "saved_penalty_ref_invalid": "La penalización de la biblioteca no es válida"
           },
           "short_answer": {
             "answers_min_size": "Ingresá al menos una respuesta válida.",
