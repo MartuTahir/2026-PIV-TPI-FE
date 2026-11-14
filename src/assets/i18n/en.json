@@ -1361,6 +1361,10 @@
             "reason": {
               "tooLong": "The reason is too long (2000 characters at most)."
             }
+          },
+          "integrity": {
+            "title": "Automatic grade 0 for integrity.",
+            "message": "The platform proved the student disabled the extension that records their activity and failed the attempt. Review the grave signal in the evidence and, if warranted, correct the grade with “Adjust grade”."
           }
         }
       }

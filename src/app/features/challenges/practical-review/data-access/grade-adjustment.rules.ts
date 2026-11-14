@@ -1,4 +1,4 @@
-import { GradeChange } from './code-review.models';
+import { GradeAdjustment, GradeAdjustments, GradeChange } from './code-review.models';
 
 /** The back accepts up to 2000 Unicode characters in the reason. */
 export const REASON_MAX_LENGTH = 2000;
@@ -52,4 +52,16 @@ export function readGradeDraft(
       ? { quality: parsed, reason, ...(minimumsWaived ? { minimumsWaived: true as const } : {}) }
       : null;
   return { touched: true, change, qualityProblem, reasonProblem };
+}
+
+/**
+ * The automatic 0 of the integrity sanction when it is the grade in force: the newest revision was
+ * appended by the platform (origin INTEGRITY) because the capture of the attempt was proven disabled.
+ * Null otherwise, including after a professor corrected it.
+ */
+export function integritySanction(
+  info: GradeAdjustments | null | undefined,
+): GradeAdjustment | null {
+  const latest = info?.adjustments[0];
+  return latest?.origin === 'INTEGRITY' ? latest : null;
 }

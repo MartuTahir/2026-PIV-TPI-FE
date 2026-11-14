@@ -206,6 +206,11 @@ export interface GradeAdjustment {
   readonly codeReviewId: string | null;
   /** The revision waived the failed required minimums of the attempt. */
   readonly minimumsWaived: boolean;
+  /**
+   * Who appended it: MANUAL (a professor), RECALCULATION, RETEST or INTEGRITY (the automatic 0 of an
+   * attempt whose capture was proven disabled). Absent on an older backend.
+   */
+  readonly origin?: string | null;
 }
 
 /** The current grade of the attempt and its confirmed revisions, newest first. */

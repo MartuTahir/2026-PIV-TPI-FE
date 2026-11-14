@@ -1361,6 +1361,10 @@
             "reason": {
               "tooLong": "El motivo es demasiado largo (2000 caracteres como máximo)."
             }
+          },
+          "integrity": {
+            "title": "Nota 0 automática por integridad.",
+            "message": "La plataforma comprobó que el alumno deshabilitó la extensión que registra su actividad y desaprobó el intento. Revisá la señal grave en la evidencia y, si corresponde, corregí la nota con «Ajustar nota»."
           }
         }
       }
