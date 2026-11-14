@@ -1288,7 +1288,9 @@
                 [hostChallenge]="quizChallenge()"
                 [suggestedDocumentIds]="recoverySuggestedDocumentIds()"
                 [suggestedDocumentNames]="recoverySuggestedDocumentNames()"
-                [autoOpenAi]="recoveryIsGuided() && !!recoveryGeneratedTitle()"
+                [autoOpenAi]="
+                  recoveryIsGuided() && !!recoveryGeneratedTitle() && step() === 'content'
+                "
                 (saved)="onContentSaved()"
                 (saveFailed)="onContentFailed()"
               />
