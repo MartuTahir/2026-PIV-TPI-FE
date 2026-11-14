@@ -392,6 +392,20 @@ describe('LlmFunctionPageComponent', () => {
     expect(root.querySelector('.save-bar')).toBeTruthy();
   });
 
+  it('showsTheTeacherKeyLimitsInTheirOwnCardOnTheRightNotInTheSummary', async () => {
+    const { harness, page, root } = await settings();
+    expect(root.querySelector('.side-limits')).toBeNull();
+    editorOf(page).onMode('TEACHER_KEY_ONLY');
+    harness.detectChanges();
+    const cards = root.querySelectorAll('.editors > generic-card');
+    expect(cards).toHaveLength(2);
+    expect(cards[1].querySelector('.side-limits generic-switch')).toBeTruthy();
+    expect(root.querySelector('.summary .side-limits')).toBeNull();
+    editorOf(page).onMode('ORGANIZATION');
+    harness.detectChanges();
+    expect(root.querySelectorAll('.editors > generic-card')).toHaveLength(1);
+  });
+
   it('keepsTheEditsAndTheBarWhenSwitchingTabsWithoutAskingAndHidesThePanel', async () => {
     const { harness, page, root } = await settings();
     editorOf(page).mode.set('TEACHER_KEY_ONLY');

@@ -15325,7 +15325,7 @@
         "removeConfirm": "Volver a la general",
         "sections": {
           "model": "Modelo",
-          "policy": "Credencial de API"
+          "credentialOptions": "Opciones de la credencial"
         },
         "agentFollowsTutor": "El Agente no tiene credenciales propias: en cada curso usa las del Tutor (las del curso, si las personalizó, o la configuración general).",
         "goToTutorCourses": "Cambiarla en Tutor → Cursos",

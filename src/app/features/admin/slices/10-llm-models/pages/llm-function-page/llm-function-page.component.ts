@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ApplicationRef,
@@ -89,6 +89,7 @@ interface SummaryTile {
   imports: [
     DatePipe,
     RouterLink,
+    NgTemplateOutlet,
     GenericBadge,
     BackLinkComponent,
     GenericButton,
@@ -284,6 +285,11 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
   ]);
   readonly modelDirty = computed(() => this.modelPanel()?.modelDirty() ?? false);
   readonly policyIsDirty = computed(() => this.policyEditor()?.dirty() ?? false);
+  /** What the teacher key (or a function turned off) adds, shown beside the summary, not in it. */
+  readonly credentialLimits = computed(() => {
+    const editor = this.policyEditor();
+    return editor?.sideLimitsVisible() ? editor.sideLimits() : null;
+  });
   readonly settingsDirty = computed(() => this.modelDirty() || this.policyIsDirty());
   readonly saveBlocked = computed(() => this.modelPanel()?.modelInvalid() ?? false);
   readonly barText = computed(() => {

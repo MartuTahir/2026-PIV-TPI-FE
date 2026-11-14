@@ -111,6 +111,14 @@
             (modelSaved)="onModelSaved($event)"
           />
         </generic-card>
+        @if (credentialLimits(); as limits) {
+          <generic-card class="editor-card">
+            <h2 class="card-title" id="function-limits-heading">
+              {{ 'admin.llm.functionPage.sections.credentialOptions' | t }}
+            </h2>
+            <ng-container [ngTemplateOutlet]="limits" />
+          </generic-card>
+        }
       </div>
     </div>
   </section>

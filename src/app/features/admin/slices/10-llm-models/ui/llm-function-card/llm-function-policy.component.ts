@@ -10,6 +10,8 @@ import {
   linkedSignal,
   output,
   signal,
+  TemplateRef,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DestroyRef } from '@angular/core';
@@ -229,6 +231,16 @@ export class LlmFunctionPolicyComponent {
   readonly fallbackApplies = computed(() => this.mode() !== 'OFF');
   /** The fallback and its cap are edited only in teacher-key mode; elsewhere they keep what is stored. */
   readonly fallbackEditable = computed(() => this.mode() === 'TEACHER_KEY_ONLY');
+  /** The side layout leaves these limits to the screen, which shows them in a card of their own. */
+  readonly sideLimits = viewChild.required<TemplateRef<unknown>>('sideLimits');
+  /** The limits of the side layout apply: the teacher key's fallback, or the hold hours. */
+  readonly sideLimitsVisible = computed(
+    () =>
+      this.canManage() &&
+      !this.isAgent() &&
+      ((this.fallbackEditable() && this.mode() === 'TEACHER_KEY_ONLY') ||
+        (this.holdApplies() && this.mode() !== 'ORGANIZATION')),
+  );
   readonly fallbackYes = computed(() => this.fallback() === 'yes');
   /** In teacher-key mode the fallback needs an organization model to fall back to. */
   readonly fallbackBlocked = computed(() => this.fallbackEditable() && !this.organizationServes());

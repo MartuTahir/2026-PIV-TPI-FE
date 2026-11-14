@@ -59,86 +59,7 @@
         }
       </section>
 
-      @if (layout() === 'side') {
-        @if (
-          (fallbackEditable() && mode() === 'TEACHER_KEY_ONLY') ||
-          (holdApplies() && mode() !== 'ORGANIZATION')
-        ) {
-          <section class="side-limits">
-            @if (fallbackEditable() && mode() === 'TEACHER_KEY_ONLY') {
-              <div class="side-row side-switch-row">
-                <generic-switch
-                  [label]="'admin.llm.policy.fallback.label' | t"
-                  [hint]="
-                    fallbackBlocked() ? ('admin.llm.policy.fallback.noOrganizationModel' | t) : ''
-                  "
-                  [disabled]="fallbackBlocked()"
-                  [checked]="fallbackOn()"
-                  (checkedChange)="onFallback($event)"
-                />
-                <generic-popover
-                  [triggerLabel]="'admin.llm.policy.fallback.infoLabel' | t"
-                  [panelLabel]="'admin.llm.policy.fallback.infoLabel' | t"
-                  placement="bottom"
-                  alignment="end"
-                  [width]="320"
-                  [(open)]="fallbackHelpOpen"
-                >
-                  <span popoverTrigger class="glyph">
-                    <generic-status-icon tone="info" [size]="16" />
-                  </span>
-                  <div class="hint-popover-content">
-                    <p class="hint-text">{{ 'admin.llm.policy.fallback.info' | t }}</p>
-                  </div>
-                </generic-popover>
-              </div>
-              @if (fallbackOn()) {
-                <div class="side-row" role="group" [attr.aria-labelledby]="'policy-cap-' + fn()">
-                  <span class="side-label" [id]="'policy-cap-' + fn()">
-                    {{ 'admin.llm.policy.cap.title' | t }}
-                  </span>
-                  <div class="side-control cap-row">
-                    <generic-input
-                      class="cap-amount"
-                      type="number"
-                      inputmode="decimal"
-                      min="0"
-                      unit="USD"
-                      [ariaLabel]="'admin.llm.policy.cap.amount' | t"
-                      [placeholder]="'admin.llm.policy.cap.none' | t"
-                      [error]="submitted() ? errors().cap : ''"
-                      [(value)]="capAmount"
-                    />
-                    <generic-select
-                      [ariaLabel]="'admin.llm.policy.cap.period' | t"
-                      [options]="periodOptions()"
-                      [(value)]="capPeriod"
-                    />
-                  </div>
-                </div>
-              }
-            }
-            @if (holdApplies() && mode() !== 'ORGANIZATION') {
-              <div class="side-row">
-                <span class="side-label" [id]="'policy-hold-' + fn()">
-                  {{ 'admin.llm.policy.hold.title' | t }}
-                </span>
-                <generic-input
-                  class="side-control hold-input"
-                  type="number"
-                  inputmode="numeric"
-                  min="1"
-                  unit="h"
-                  [max]="maxHold"
-                  [ariaLabel]="'admin.llm.policy.hold.label' | t"
-                  [error]="submitted() ? errors().hold : ''"
-                  [(value)]="holdHours"
-                />
-              </div>
-            }
-          </section>
-        }
-      } @else {
+      @if (layout() !== 'side') {
         @if (holdApplies()) {
           <div class="setting-row">
             <generic-icon class="setting-icon" name="clock" [size]="20" />
@@ -369,3 +290,80 @@
     (confirmed)="cancelPending()"
   />
 }
+
+<!-- The side layout: the screen renders these limits in its own card, beside the summary. -->
+<ng-template #sideLimits>
+  @if (sideLimitsVisible()) {
+    <section class="side-limits">
+      @if (fallbackEditable() && mode() === 'TEACHER_KEY_ONLY') {
+        <div class="side-row side-switch-row">
+          <generic-switch
+            [label]="'admin.llm.policy.fallback.label' | t"
+            [hint]="fallbackBlocked() ? ('admin.llm.policy.fallback.noOrganizationModel' | t) : ''"
+            [disabled]="fallbackBlocked()"
+            [checked]="fallbackOn()"
+            (checkedChange)="onFallback($event)"
+          />
+          <generic-popover
+            [triggerLabel]="'admin.llm.policy.fallback.infoLabel' | t"
+            [panelLabel]="'admin.llm.policy.fallback.infoLabel' | t"
+            placement="bottom"
+            alignment="end"
+            [width]="320"
+            [(open)]="fallbackHelpOpen"
+          >
+            <span popoverTrigger class="glyph">
+              <generic-status-icon tone="info" [size]="16" />
+            </span>
+            <div class="hint-popover-content">
+              <p class="hint-text">{{ 'admin.llm.policy.fallback.info' | t }}</p>
+            </div>
+          </generic-popover>
+        </div>
+        @if (fallbackOn()) {
+          <div class="side-row" role="group" [attr.aria-labelledby]="'policy-cap-' + fn()">
+            <span class="side-label" [id]="'policy-cap-' + fn()">
+              {{ 'admin.llm.policy.cap.title' | t }}
+            </span>
+            <div class="side-control cap-row">
+              <generic-input
+                class="cap-amount"
+                type="number"
+                inputmode="decimal"
+                min="0"
+                unit="USD"
+                [ariaLabel]="'admin.llm.policy.cap.amount' | t"
+                [placeholder]="'admin.llm.policy.cap.none' | t"
+                [error]="submitted() ? errors().cap : ''"
+                [(value)]="capAmount"
+              />
+              <generic-select
+                [ariaLabel]="'admin.llm.policy.cap.period' | t"
+                [options]="periodOptions()"
+                [(value)]="capPeriod"
+              />
+            </div>
+          </div>
+        }
+      }
+      @if (holdApplies() && mode() !== 'ORGANIZATION') {
+        <div class="side-row">
+          <span class="side-label" [id]="'policy-hold-' + fn()">
+            {{ 'admin.llm.policy.hold.title' | t }}
+          </span>
+          <generic-input
+            class="side-control hold-input"
+            type="number"
+            inputmode="numeric"
+            min="1"
+            unit="h"
+            [max]="maxHold"
+            [ariaLabel]="'admin.llm.policy.hold.label' | t"
+            [error]="submitted() ? errors().hold : ''"
+            [(value)]="holdHours"
+          />
+        </div>
+      }
+    </section>
+  }
+</ng-template>

@@ -208,23 +208,23 @@
   margin: var(--space-2) 0 0;
 }
 
-/* Side layout (summary column of the function screen): everything stacked, label over control. */
+/* Side layout: the radios live in the summary; these limits go in a card of their own beside it,
+   wide enough for one row per setting: the label on the left, the control on the right. */
 .side-limits {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding-block-start: var(--space-3);
-  border-block-start: 1px solid var(--tpi-border);
 }
 
 .side-row {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+  display: grid;
+  grid-template-columns: minmax(10rem, 14rem) minmax(0, 22rem);
+  align-items: center;
+  gap: var(--space-3);
 }
 
 .side-switch-row {
-  flex-direction: row;
+  display: flex;
   align-items: center;
   gap: var(--space-2);
 }
@@ -236,7 +236,6 @@
 
 .side-control {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--space-2);
 }
 
@@ -251,4 +250,11 @@
 
 .policy-side .pending-body {
   margin: 0 0 var(--space-2);
+}
+
+@media (width <= 600px) {
+  .side-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
 }

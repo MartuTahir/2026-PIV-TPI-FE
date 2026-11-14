@@ -190,23 +190,26 @@ describe('LlmFunctionPolicyComponent', () => {
     expect(cmp.dirty()).toBe(true);
   });
 
-  it('sideLayoutShowsTheLimitsBlockOnlyForTheTeacherKey', () => {
+  it('sideLayoutLeavesTheLimitsToTheScreenAndFlagsWhenTheyApply', () => {
     const host = render('EVALUATOR');
     fixture.componentRef.setInput('layout', 'side');
     fixture.detectChanges();
-    expect(host.querySelector('.side-limits')).toBeNull();
-    expect(host.querySelector('generic-switch')).toBeNull();
+    expect(cmp.sideLimitsVisible()).toBe(false);
     cmp.onMode('TEACHER_KEY_ONLY');
     fixture.detectChanges();
-    expect(host.querySelector('.side-limits')).not.toBeNull();
-    expect(host.querySelector('.side-limits generic-switch')).not.toBeNull();
-    expect(host.querySelector('.side-limits .hold-input')).not.toBeNull();
+    expect(cmp.sideLimitsVisible()).toBe(true);
+    expect(cmp.sideLimits()).toBeTruthy();
+    // The component renders the radios only: the screen places the limits in their own card.
+    expect(host.querySelector('.side-limits')).toBeNull();
+    expect(host.querySelector('generic-switch')).toBeNull();
     expect(cmp.dirty()).toBe(true);
-    // Off: the grading hold still applies, the organization fallback does not.
+    // Off: the grading hold still applies.
     cmp.onMode('OFF');
     fixture.detectChanges();
-    expect(host.querySelector('.side-limits .hold-input')).not.toBeNull();
-    expect(host.querySelector('.side-limits generic-switch')).toBeNull();
+    expect(cmp.sideLimitsVisible()).toBe(true);
+    cmp.onMode('ORGANIZATION');
+    fixture.detectChanges();
+    expect(cmp.sideLimitsVisible()).toBe(false);
   });
 
   it('theFallbackSubsectionAppearsOnlyInTeacherMode', () => {
