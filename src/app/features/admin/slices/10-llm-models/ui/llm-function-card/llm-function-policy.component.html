@@ -1,5 +1,9 @@
 @if (canManage()) {
-  <section class="policy" [attr.aria-label]="'admin.llm.policy.segment.label' | t">
+  <section
+    class="policy"
+    [class.policy-compact]="layout() === 'compact'"
+    [attr.aria-label]="'admin.llm.policy.segment.label' | t"
+  >
     @if (isAgent()) {
       <generic-callout tone="info" density="compact">
         <strong>{{ 'admin.llm.policy.mode.inherited' | t }}.</strong>
@@ -7,7 +11,11 @@
       </generic-callout>
     } @else {
       @if (pendingMode(); as pending) {
-        <generic-callout tone="warning" [title]="'admin.llm.policy.pending.title' | t">
+        <generic-callout
+          tone="warning"
+          [density]="layout() === 'compact' ? 'compact' : 'comfortable'"
+          [title]="layout() === 'compact' ? undefined : ('admin.llm.policy.pending.title' | t)"
+        >
           <p class="pending-body">
             {{
               'admin.llm.policy.pending.body'
@@ -33,6 +41,7 @@
       <section class="policy-section">
         @if (layout() === 'compact') {
           <generic-segmented
+            [fullWidth]="true"
             [label]="'admin.llm.policy.who.title' | t"
             [options]="modeSegmentOptions()"
             [value]="mode()"

@@ -3,11 +3,13 @@
     <app-back-link [to]="['/admin/llm/models']" [label]="'admin.llm.functionPage.back' | t" />
     <div class="heading-row">
       <h1>{{ functionName() }}</h1>
-      <generic-badge [tone]="headerBadge().tone" size="sm">
-        {{ 'admin.llm.functionPage.modeBadge' | t: { mode: headerBadge().text } }}
-      </generic-badge>
-      @if (headerBadge().pendingChip; as chip) {
-        <generic-badge tone="gold" size="sm">{{ chip }}</generic-badge>
+      @if (activeTab() !== 'settings') {
+        <generic-badge [tone]="headerBadge().tone" size="sm">
+          {{ 'admin.llm.functionPage.modeBadge' | t: { mode: headerBadge().text } }}
+        </generic-badge>
+        @if (headerBadge().pendingChip; as chip) {
+          <generic-badge tone="gold" size="sm">{{ chip }}</generic-badge>
+        }
       }
     </div>
   </header>
@@ -47,10 +49,7 @@
           <dl class="summary" [attr.aria-label]="'admin.llm.functionPage.summary.label' | t">
             @for (tile of summary(); track tile.id) {
               <div class="summary-tile" [class.is-muted]="tile.muted" [title]="tile.detail ?? ''">
-                <dt>
-                  <generic-icon [name]="tile.icon" [size]="14" />
-                  {{ tile.label }}
-                </dt>
+                <dt>{{ tile.label }}</dt>
                 <dd class="summary-value">
                   @if (tile.id === 'courses') {
                     <a
@@ -64,10 +63,10 @@
                   } @else {
                     {{ tile.value }}
                   }
-                  @if (tile.pending) {
-                    <generic-badge tone="gold" size="sm">{{ tile.pending }}</generic-badge>
-                  }
                 </dd>
+                @if (tile.pending) {
+                  <dd class="summary-pending">{{ tile.pending }}</dd>
+                }
               </div>
             }
           </dl>

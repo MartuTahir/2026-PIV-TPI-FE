@@ -10,6 +10,13 @@
   border-top: 1px solid var(--tpi-border);
 }
 
+/* Inside a settings card the card already frames it: no extra rule, tighter rhythm. */
+.policy-compact {
+  gap: var(--space-3);
+  padding-block: 0;
+  border-top: 0;
+}
+
 .policy-section {
   display: grid;
   gap: var(--space-2);
@@ -244,4 +251,8 @@
 
 .compact-control.hold-input {
   max-width: 8rem;
+}
+
+.policy-compact .pending-body {
+  margin: 0 0 var(--space-2);
 }

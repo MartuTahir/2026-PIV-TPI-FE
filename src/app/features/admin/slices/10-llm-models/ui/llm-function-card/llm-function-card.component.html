@@ -628,7 +628,12 @@
                 <generic-select
                   class="model-select"
                   variant="listbox"
-                  [label]="'admin.llm.functions.model' | t"
+                  [label]="
+                    (inlineModelEditor()
+                      ? 'admin.llm.functionPage.summary.model'
+                      : 'admin.llm.functions.model'
+                    ) | t
+                  "
                   [placeholder]="selectPlaceholder()"
                   [options]="slots()[0].options"
                   [value]="selectValue() ?? ''"

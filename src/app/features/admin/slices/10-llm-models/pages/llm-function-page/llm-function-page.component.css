@@ -156,7 +156,8 @@
 
 .card-title {
   margin: 0 0 var(--space-3);
-  font-size: var(--fs-h3);
+  font-size: var(--fs-lead);
+  font-weight: 600;
 }
 
 /* The summary: one list, every row the same shape (label over one value). */
@@ -184,9 +185,6 @@
 }
 
 .summary-tile dt {
-  display: flex;
-  gap: var(--space-1);
-  align-items: center;
   color: var(--tpi-text-secondary);
   font-size: var(--fs-micro);
   font-weight: 600;
@@ -194,23 +192,27 @@
   text-transform: uppercase;
 }
 
-.summary-value {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  min-width: 0;
+.summary-tile dd {
   margin: 0;
-  overflow: hidden;
+}
+
+/* The value wraps instead of being cut: the column is narrow and the names are long. */
+.summary-value {
   color: var(--tpi-text);
   font-size: var(--fs-body);
   font-weight: 600;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 .summary-total {
   color: var(--tpi-text-secondary);
   font-weight: 500;
+}
+
+.summary-pending {
+  color: var(--tpi-warning);
+  font-size: var(--fs-small);
 }
 
 .summary-tile.is-muted .summary-value {
