@@ -288,21 +288,21 @@ describe('PurchaseConfirmModalComponent', () => {
   });
 
   function mood(): string | null {
-    return host.querySelector('app-mascot [data-mood]')?.getAttribute('data-mood') ?? null;
+    return host.querySelector('generic-mascot [data-mood]')?.getAttribute('data-mood') ?? null;
   }
 
   it('stages the mascot only when open, centred at rest, and tracks the pointer inside the modal', () => {
     vi.useFakeTimers();
     try {
       // Closed modal: mascot is not mounted, so pointer movement on the page does not affect it.
-      expect(host.querySelector('app-mascot')).toBeNull();
+      expect(host.querySelector('generic-mascot')).toBeNull();
       window.dispatchEvent(new PointerEvent('pointermove', { clientX: 800, clientY: 600 }));
       vi.advanceTimersByTime(500);
 
       open();
 
       const rig = host.querySelector('[role="dialog"] .rig');
-      const mascot = rig?.querySelector('app-mascot');
+      const mascot = rig?.querySelector('generic-mascot');
       const pupils = mascot?.querySelector<SVGGElement>('.m-pupil-g');
       const body = mascot?.querySelector<SVGRectElement>('.m-body');
       expect(mascot).not.toBeNull();
@@ -331,7 +331,7 @@ describe('PurchaseConfirmModalComponent', () => {
 
     expect(host.querySelector('[role="dialog"]')).not.toBeNull();
     expect(host.querySelector('app-platform-mascot')).toBeNull();
-    expect(host.querySelector('app-mascot')).toBeNull();
+    expect(host.querySelector('generic-mascot')).toBeNull();
   });
 
   it('makes the mascot react to a failed purchase request', () => {

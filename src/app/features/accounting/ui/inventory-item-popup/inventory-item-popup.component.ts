@@ -16,7 +16,7 @@ import { GenericBadge, GenericButton, GenericIcon, GenericItemIcon } from '@2026
 import { TPipe } from '../../../../core/i18n';
 import { MascotVisibilityService } from '../../../../core/mascot/mascot-visibility.service';
 import { PlatformMascotComponent } from '../../../../core/ui/mascot/platform-mascot.component';
-import type { MascotMood } from '../../../../core/ui/mascot/mascot.component';
+import type { MascotMood } from '../../../../core/mascot/mascot.models';
 import { goesIntoExams } from '../../data-access/accounting.models';
 import type { AccountingItem, ItemScopeSection } from '../../data-access/accounting.models';
 

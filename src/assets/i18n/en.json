@@ -7,18 +7,27 @@
       "places": "Where it is shown",
       "onSignIn": "Sign-in and registration",
       "forStudents": "Students",
-      "forStaff": "Other roles",
-      "hint": "The mascot accompanies the people of your organization. Choose which one and where it appears: on sign-in and registration, for students, or for the other roles (professors and administrators).",
+      "forStaff": "Professors, administrators and managers",
+      "hint": "The mascot accompanies the people of your organization. Choose which one and where it appears: on sign-in and registration, for students, or for professors, administrators and managers.",
       "summary": {
         "off": "No mascot",
         "noPlaces": "nowhere",
         "onSignIn": "sign-in",
         "forStudents": "students",
-        "forStaff": "other roles"
+        "forStaff": "professors, administrators and managers"
       }
     },
     "kinds": {
-      "robot": "Robot"
+      "robot": "Robot",
+      "dev": "Developer",
+      "book": "Book",
+      "grad": "Graduation cap",
+      "laptop": "Laptop",
+      "terminal": "Terminal",
+      "pencil": "Pencil",
+      "mug": "Coffee mug",
+      "docker": "Docker",
+      "database": "Database"
     }
   },
   "roadmap": {
