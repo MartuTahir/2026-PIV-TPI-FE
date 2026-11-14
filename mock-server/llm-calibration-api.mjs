@@ -77,6 +77,18 @@ function baseCase(order, statement, scores) {
   };
 }
 
+/**
+ * A published template saved before prompt approval existed: its detailed prompt answers
+ * `USER_PROMPT`. The seeded `TEMPLATE` answers `APPROVED`; any other id (a draft made here)
+ * answers 404, like a template with no prompt.
+ */
+const LEGACY_TEMPLATE = {
+  ...TEMPLATE,
+  id: '10000000-0000-4000-8000-0000000000ac',
+  family_id: '10000000-0000-4000-8000-0000000000ad',
+  name: 'Rúbrica institucional anterior a la aprobación',
+};
+
 const BASE = {
   id: '20000000-0000-4000-8000-0000000000aa',
   family_id: '20000000-0000-4000-8000-0000000000ab',
@@ -281,7 +293,7 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
   // Shared by every course. Like the real service: create and save need the name and the five
   // dimensions (422), saving needs If-Match with the current revision (409), only a draft is
   // saved or published (409) and only a published one starts the next version (409). No DELETE.
-  const templates = [TEMPLATE];
+  const templates = [TEMPLATE, LEGACY_TEMPLATE];
   // A retired template (DELETE) is logically gone: it leaves every list and every lookup.
   const findTemplate = id => templates.find(item => item.id === id && !item.retired);
   const templateAdminRoute = handler => (req, res) => {
@@ -315,6 +327,34 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
     templateAdminRoute((req, res) =>
       send(res, 200, { items: templates.filter(item => !item.retired).map(rubricBody) }),
     ),
+  );
+  // Prompt of a template (OpenAPI 4.59.0). APPROVED carries origin and approval; USER_PROMPT only
+  // the text. 404: the template has none, does not exist, or the flag is off.
+  app.get(
+    '/api/llm/admin/rubric-templates/:id/detailed-prompt',
+    templateAdminRoute((req, res) => {
+      const id = req.params.id;
+      const missing = () =>
+        problem(res, 404, 'LLM_RESOURCE_NOT_FOUND', 'La plantilla no tiene un prompt guardado.');
+      if (scenario === 'authoring-off' || !findTemplate(id)) return missing();
+      if (id === TEMPLATE.id)
+        return send(res, 200, {
+          rubric_version_id: id,
+          detailed_prompt:
+            'Quiero evaluar cuánto resuelve el estudiante por su cuenta.\nPuntuá cada criterio de 0 a 100.',
+          source: 'APPROVED',
+          origin: 'EDITED',
+          approved_by_user_id: '30000000-0000-4000-8000-000000000001',
+          approved_at: '2026-10-20T14:30:00Z',
+        });
+      if (id === LEGACY_TEMPLATE.id)
+        return send(res, 200, {
+          rubric_version_id: id,
+          detailed_prompt: 'Evaluá la autonomía del estudiante con ayuda del tutor.',
+          source: 'USER_PROMPT',
+        });
+      return missing();
+    }),
   );
   app.get(
     '/api/llm/admin/rubric-templates/:id',

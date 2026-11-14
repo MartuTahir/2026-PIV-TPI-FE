@@ -80,6 +80,8 @@ export interface AuctionResponse {
   readonly snapshotFrozen?: boolean;
   readonly durationMinutes?: number | null;
   readonly scheduledStartAt?: string | null;
+  /** Blind auctions only: a student who withdrew can bid again once the coins are released. */
+  readonly allowRebidAfterWithdrawal?: boolean;
 }
 
 /** Swagger `AuctionListItemDto`: the open list adds the best confirmed bid and the phase. */
@@ -198,6 +200,8 @@ export interface AuctionLaunchRequest {
   readonly finalPhaseMinutes?: number;
   readonly minIncrement?: number;
   readonly baseAmount?: number;
+  /** Only valid for a blind auction; absent means `false`. */
+  readonly allowRebidAfterWithdrawal?: boolean;
 }
 
 /** The lot of a merge patch: `null` clears an emptied name or description, absent keeps it. */
@@ -220,6 +224,8 @@ export interface AuctionPatchRequest {
   readonly minIncrement?: number | null;
   readonly baseAmount?: number | null;
   readonly scheduledStartAt?: string | null;
+  /** `null` resets it to `false`. */
+  readonly allowRebidAfterWithdrawal?: boolean | null;
 }
 
 /** Swagger `AuctionScheduleRequestDto`: opening strictly in the future, local date-time. */

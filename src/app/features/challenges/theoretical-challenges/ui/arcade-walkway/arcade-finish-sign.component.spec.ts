@@ -204,13 +204,15 @@ describe('ArcadeFinishSignComponent', () => {
       );
     });
 
-    it('says it is still confirming when Accounting has not settled the items', () => {
+    it('does not say it is still confirming once the prize is settled, it says there is no news', () => {
       fixture.componentRef.setInput('items', { consumed: [], pending: true });
       fixture.detectChanges();
 
-      expect(host().querySelector('.finish-items')?.textContent).toContain(
-        'Todavía estamos confirmando si se consumieron ítems.',
+      const text = host().querySelector('.finish-items')?.textContent ?? '';
+      expect(text).toContain(
+        'Todavía no hay novedades de tus ítems; la confirmación sigue en curso.',
       );
+      expect(text).not.toContain('Todavía estamos confirmando');
     });
 
     it('lists each consumed item with its name and what it did', () => {

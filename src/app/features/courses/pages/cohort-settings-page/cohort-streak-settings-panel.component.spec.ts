@@ -155,6 +155,8 @@ describe('CohortStreakSettingsPanelComponent', () => {
   });
 
   it('reports an invalid draft and marks its fields', () => {
+    // A number can only be typed into a group that is switched on.
+    editor()!.updateEnabled('dailyGoal', true);
     editor()!.updateNumber('dailyGoal', 'targetChallenges', '');
     expect(component.invalid()).toBe(true);
 

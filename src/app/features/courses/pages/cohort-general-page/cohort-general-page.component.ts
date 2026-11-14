@@ -267,24 +267,10 @@ const STUDENT_REVALIDATION_MS = 45_000;
         <!-- Roadmap of the cohort: each section edits its nodes; this syncs the units once.
              Quiet: this page renders the missing roadmap and the failure itself (sheet row 42). -->
         @if (canWrite() && cohortId(); as id) {
-          <app-roadmap-course-status
-            [courseCohortId]="id"
-            [roadmapId]="roadmapId()"
-            [renameAvailable]="!isNonPrimaryRoadmap()"
-            (renameSection)="renameShortTitleSection($event)"
-          />
+          <app-roadmap-course-status [courseCohortId]="id" [roadmapId]="roadmapId()" />
         }
 
         <p class="sr-only" role="status" aria-live="polite">{{ sectionStatus() }}</p>
-
-        @if (canWrite() && roadmapStore.needsRecoveryNode()) {
-          <generic-callout density="compact" tone="warning" [title]="'recoveryRequired.title' | t">
-            {{ 'recoveryRequired.body' | t }}
-            <generic-button action variant="secondary" size="sm" (click)="openRecoveryNode()">
-              {{ 'recoveryRequired.action' | t }}
-            </generic-button>
-          </generic-callout>
-        }
 
         @if (sectionPrerequisitesPending()) {
           <generic-callout
@@ -1775,21 +1761,6 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
 
   openSectionSettings(section: SectionResponse): void {
     this.drawerSection.set(section);
-  }
-
-  /**
-   * «Renombrar» of a section the sync refused for its short title: it opens that section's
-   * settings, where the title is edited. A section no longer on screen means the list is stale,
-   * so it is read again instead of opening nothing.
-   */
-  renameShortTitleSection(courseSectionId: string): void {
-    if (!this.canWrite()) return;
-    const section = this.allSections().find(candidate => candidate.id === courseSectionId);
-    if (!section) {
-      this.sectionsResource.reload();
-      return;
-    }
-    this.openSectionSettings(section);
   }
 
   /**

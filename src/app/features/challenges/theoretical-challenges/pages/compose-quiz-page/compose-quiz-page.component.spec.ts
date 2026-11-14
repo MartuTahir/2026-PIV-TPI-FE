@@ -54,6 +54,7 @@ import { AiQuizDialogComponent } from '../../ui/ai-quiz-dialog/ai-quiz-dialog.co
 import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
 import { provideOpenAnswerRubricStub } from '../../ui/open-answer-criterion/open-answer-criterion.testing';
 import { AiQuizDraft, AiQuizResult } from '../../data-access/ai-quiz.rules';
+import { ChallengeAudiencePickerComponent } from '../../ui/challenge-audience-picker/challenge-audience-picker.component';
 import { BANK_SEARCH_DEBOUNCE_MS, ComposeQuizPageComponent } from './compose-quiz-page.component';
 import {
   BreadcrumbService,
@@ -303,6 +304,15 @@ describe('ComposeQuizPageComponent', () => {
       // so their pending read is answered here instead of in each one of them.
       for (const request of courseRequests()) {
         request.flush({ id: courseCohortId, ai_enabled: courseAiEnabled });
+      }
+      // The audience picker of a new challenge reads the groups and the students of its cohort.
+      for (const request of http.match(req =>
+        /\/course-cohorts\/[^/]+\/(groups|participants)/.test(req.url),
+      )) {
+        // A request of a picker already left the review is cancelled: nothing to answer.
+        if (!request.cancelled) {
+          request.flush(request.request.url.includes('/groups') ? [] : { content: [] });
+        }
       }
       http.verify();
     } finally {
@@ -701,6 +711,67 @@ describe('ComposeQuizPageComponent', () => {
       expect(compose).toHaveBeenCalled();
     });
 
+    it('offers the audience picker on the review of a new challenge of a cohort', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      page.goToStep(1);
+      fixture.detectChanges();
+
+      expect(element.querySelector('app-challenge-audience-picker')).not.toBeNull();
+    });
+
+    it('shows the audience already picked when the review step is opened again', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      page.goToStep(1);
+      fixture.detectChanges();
+      page.onAudienceChange({ groups: ['g-1'], students: [] });
+      page.goToStep(0);
+      fixture.detectChanges();
+      page.goToStep(1);
+      fixture.detectChanges();
+
+      const picker = fixture.debugElement.query(By.directive(ChallengeAudiencePickerComponent))
+        .componentInstance as ChallengeAudiencePickerComponent;
+      expect(picker.mode()).toBe('RESTRICTED');
+      expect(picker.groupIds()).toEqual(['g-1']);
+    });
+
+    it('writes the audience of the quiz just saved, and leaves once it is written', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      page.goToStep(1);
+      page.onAudienceChange({ groups: ['g-1'], students: [] });
+      page.save();
+
+      const put = http.expectOne(
+        req => req.method === 'PUT' && req.url.endsWith(`/by-challenge/${challengeId}/audience`),
+      );
+      expect(put.request.body).toEqual({ groups: ['g-1'], students: [] });
+      put.flush({ mode: 'RESTRICTED', groups: [], students: [], updatedBy: null, updatedAt: null });
+
+      expect(page.audienceSaveFailed()).toBe(false);
+      expect(compose).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the page without saving the quiz again when the audience write fails', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      page.goToStep(1);
+      page.onAudienceChange({ groups: ['g-1'], students: [] });
+      page.save();
+
+      http
+        .expectOne(
+          req => req.method === 'PUT' && req.url.endsWith(`/by-challenge/${challengeId}/audience`),
+        )
+        .flush('boom', { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+
+      expect(page.audienceSaveFailed()).toBe(true);
+      expect(compose).toHaveBeenCalledTimes(1);
+    });
+
     it('always composes in the classic view: the student picks the view (HU97)', async () => {
       await start();
       page.addItem(firstQuestion);
@@ -1081,7 +1152,8 @@ describe('ComposeQuizPageComponent', () => {
 
       page.setSelectionPoints('bank-10', '12,25');
 
-      expect(points()).toEqual(['12,25', '43,88', '43,88']);
+      // 87,75 left for two: rounded shares never pass the full score, so the last gives a cent.
+      expect(points()).toEqual(['12,25', '43,88', '43,87']);
       expect(page.questionRows()[0].locked).toBe(true);
       expect(
         (page.pointsLimits().get('bank-10')?.options ?? []).map(option => option.value),

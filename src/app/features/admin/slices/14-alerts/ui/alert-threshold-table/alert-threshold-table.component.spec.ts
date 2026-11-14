@@ -1,5 +1,7 @@
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { GenericPagination } from '@2026-p4-fe/ui';
 
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 
@@ -99,10 +101,9 @@ describe('AlertThresholdTableComponent', () => {
     // Verify paginationLabels and pageSizeOptions are passed to the table
     const table = root.querySelector('generic-table');
     expect(table).not.toBeNull();
-    const select: HTMLSelectElement | null = root.querySelector('select.tpi-pager-size');
-    expect(select).not.toBeNull();
-    const options = Array.from(select?.options ?? []).map(opt => Number(opt.value));
-    expect(options).toEqual([10, 20, 50]);
+    const pager = fixture.debugElement.query(By.directive(GenericPagination))
+      .componentInstance as GenericPagination;
+    expect(pager.sizeOptions().map(option => option.value)).toEqual(['10', '20', '50', 'custom']);
 
     // Summary announcement uses translated noun
     const summary = root.querySelector('.tpi-pager-summary');

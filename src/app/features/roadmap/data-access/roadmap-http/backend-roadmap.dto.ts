@@ -113,6 +113,11 @@ export interface BackendNodeResponse {
    * override (the challenge's own); an empty list means none.
    */
   aiRoles?: string[] | null;
+  /**
+   * Read only: a student already started an attempt, so the node's AI options are locked
+   * (`ai_locked`). Absent means unlocked. Provisional name until the backend publishes its own.
+   */
+  aiLocked?: boolean | null;
 }
 
 /** Single section as returned by the backend (only what the backend owns). */
@@ -162,6 +167,32 @@ export interface BackendRoadmapResponse {
     selectedGroupId: string | null;
   } | null;
   sections: BackendSectionResponse[];
+}
+
+/** State of the asynchronous unit sync (`roadmap_sync_job`). */
+export type BackendSyncJobStatus = 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED';
+
+/**
+ * Job of the asynchronous sync with Courses (T-37.2). The POST answers 202 with it and the client
+ * polls its state; when `DONE`, the roadmap is read again.
+ */
+export interface BackendSyncJobResponse {
+  id: string;
+  courseCohortId: string;
+  status: BackendSyncJobStatus;
+  requestedAt: string;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+  attempts: number;
+  lastErrorCode?: string | null;
+  lastErrorStatus?: number | null;
+  summary: {
+    created: number;
+    renamed: number;
+    reordered: number;
+    removed: number;
+    remote: number;
+  };
 }
 
 /** Body for `POST /courses/{courseId}/sections` and `PUT /sections/{sectionId}`. */

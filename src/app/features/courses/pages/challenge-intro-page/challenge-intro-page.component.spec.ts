@@ -5,7 +5,7 @@ import { By } from '@angular/platform-browser';
 import { Router, UrlTree, provideRouter } from '@angular/router';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, NEVER, Observable, of, throwError } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
@@ -20,6 +20,13 @@ import {
 import type { EntryItem } from '../../../roadmap/data-access/challenge-attempt/challenge-entry-items.service';
 import { ChallengeEntryConfirmComponent } from '../../../roadmap/ui/challenge-entry-confirm/challenge-entry-confirm.component';
 import { LivesNoticeService } from '../../../roadmap/data-access/lives/lives-notice.service';
+import { ChallengeAudienceService } from '../../../challenges/theoretical-challenges/data-access/challenge-audience.service';
+import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
+import type {
+  Activity,
+  Roadmap,
+  Section,
+} from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { ChallengeType } from '../../../challenges/practical-challenges/data-access/practical-challenges.models';
 import { PracticalChallengesService } from '../../../challenges/practical-challenges/data-access/practical-challenges.service';
 import { ChallengeIntro, ChallengeIntroService } from '../../data-access/challenge-intro.service';
@@ -110,6 +117,7 @@ describe('ChallengeIntroPageComponent', () => {
   /** The question «enter with these items?» the shared attempt service keeps. */
   const entryConfirmation = signal<EntryConfirmation | null>(null);
   const confirmEntry = vi.fn(() => entryConfirmation.set(null));
+  const enterWithoutItems = vi.fn(() => entryConfirmation.set(null));
   const cancelEntry = vi.fn((_command?: OpenAttemptCommand) => {
     entryConfirmation.set(null);
     checkingEntry.set(false);
@@ -117,6 +125,13 @@ describe('ChallengeIntroPageComponent', () => {
   /** Gate answer the page reads when it opens; a test pushes a refusal through the same stream. */
   let gateAnswer: BehaviorSubject<ChallengeEligibility | null>;
   const eligibilityOf = vi.fn(() => gateAnswer.asObservable());
+  /** The audience read of a theoretical challenge; undefined while it is not read or failed. */
+  const audienceEligibility = signal<{ eligible: boolean; reason: string | null } | undefined>(
+    undefined,
+  );
+  /** The challenge the Motor refused to start as outside its audience, if any. */
+  const refusedStart = signal<{ challengeId: string } | null>(null);
+  const clearNotAvailable = vi.fn(() => refusedStart.set(null));
   const gateRefusalText = vi.fn((reason: string | null) =>
     reason === 'no_lives' ? 'No te quedan vidas libres.' : 'No podés entrar a este desafío.',
   );
@@ -126,6 +141,15 @@ describe('ChallengeIntroPageComponent', () => {
     entryConfirmation.set({ command, items, blocked: [] });
     fixture.detectChanges();
   };
+  /** The course map the page reads on its own when its address names no node. */
+  let mapRead: Observable<Roadmap>;
+  const getRoadmap = vi.fn(() => mapRead);
+  const mapWith = (sections: Section[]): void => {
+    mapRead = of({ sections } as unknown as Roadmap);
+  };
+  /** A unit of the course map holding the given nodes. */
+  const unit = (id: string, activities: Partial<Activity>[]): Section =>
+    ({ id, title: id, order: 0, activities, subsections: [] }) as unknown as Section;
   /** The predicate the service answers `isLocked` with, minus the reattach it cannot model here. */
   const isLocked = (): boolean => checkingEntry() || entryConfirmation() !== null || opening();
 
@@ -178,10 +202,13 @@ describe('ChallengeIntroPageComponent', () => {
     entryConfirmation.set(null);
     checkingEntry.set(false);
     confirmEntry.mockClear();
+    enterWithoutItems.mockClear();
     cancelEntry.mockClear();
     gateAnswer = new BehaviorSubject<ChallengeEligibility | null>(null);
     eligibilityOf.mockClear();
     gateRefusalText.mockClear();
+    mapWith([]);
+    getRoadmap.mockClear();
     await TestBed.configureTestingModule({
       imports: [ChallengeIntroPageComponent],
       providers: [
@@ -255,12 +282,20 @@ describe('ChallengeIntroPageComponent', () => {
             entryConfirmationItems: computed(() => entryConfirmation()?.items ?? []),
             entryConfirmationBlocked: computed(() => entryConfirmation()?.blocked ?? []),
             confirmEntry,
+            enterWithoutItems,
             cancelEntry,
             eligibilityOf,
             gateRefusalText,
+            notAvailableFor: refusedStart,
+            clearNotAvailable,
           },
         },
+        {
+          provide: ChallengeAudienceService,
+          useValue: { getEligibility: () => ({ value: audienceEligibility }) },
+        },
         { provide: LivesNoticeService, useValue: { markAttemptOpened } },
+        { provide: RoadmapDataPort, useValue: { getRoadmap } },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(ChallengeIntroPageComponent);
@@ -457,7 +492,7 @@ describe('ChallengeIntroPageComponent', () => {
     it('lists the attempts, time, threshold and rewards', () => {
       expect(fact('attempts')).toBe('3');
       expect(fact('time')).toBe('45 min');
-      expect(fact('threshold')).toBe('Más de 60');
+      expect(fact('threshold')).toBe('Más de 60 puntos');
       expect(fact('xp')).toBe('+120 XP');
       expect(fact('coins')).toBe('+15 monedas');
     });
@@ -622,7 +657,7 @@ describe('ChallengeIntroPageComponent', () => {
 
     it('says when the threshold itself passes', () => {
       setIntro({ thresholdInclusive: true });
-      expect(fact('threshold')).toBe('60 o más');
+      expect(fact('threshold')).toBe('60 puntos o más');
     });
 
     it('leaves out the rules the challenge does not define', () => {
@@ -646,6 +681,58 @@ describe('ChallengeIntroPageComponent', () => {
       setIntro({ llmAllowed: true, itemsAllowed: false });
       expect(root().querySelector('[data-helper="llm"]')).not.toBeNull();
       expect(root().querySelector('[data-helper="items"]')).toBeNull();
+    });
+  });
+
+  describe('audience', () => {
+    const notice = (): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="not-enabled"]');
+    const startButton = (): HTMLButtonElement =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button.start')!;
+
+    it('says the challenge is not enabled and blocks the start when the student is out of the audience', () => {
+      setIntro({ type: 'THEORETICAL' });
+      audienceEligibility.set({ eligible: false, reason: 'NOT_IN_AUDIENCE' });
+      fixture.detectChanges();
+
+      expect(notice()).not.toBeNull();
+      expect(startButton().disabled).toBe(true);
+    });
+
+    it('lets the student start when the audience admits them', () => {
+      setIntro({ type: 'THEORETICAL' });
+      audienceEligibility.set({ eligible: true, reason: null });
+      fixture.detectChanges();
+
+      expect(notice()).toBeNull();
+    });
+
+    it('blocks nothing when the eligibility read failed', () => {
+      setIntro({ type: 'THEORETICAL' });
+      audienceEligibility.set(undefined);
+      fixture.detectChanges();
+
+      expect(notice()).toBeNull();
+    });
+
+    it('says the same when the Motor refuses the start as outside the audience', () => {
+      setIntro({ type: 'THEORETICAL' });
+      refusedStart.set({ challengeId: 'challenge-1' });
+      fixture.detectChanges();
+
+      expect(notice()).not.toBeNull();
+    });
+
+    it('forgets a refusal told in an earlier visit when the page opens', () => {
+      expect(clearNotAvailable).toHaveBeenCalled();
+    });
+
+    it('ignores a refused start of another challenge', () => {
+      setIntro({ type: 'THEORETICAL' });
+      refusedStart.set({ challengeId: 'challenge-other' });
+      fixture.detectChanges();
+
+      expect(notice()).toBeNull();
     });
   });
 
@@ -1155,14 +1242,25 @@ describe('ChallengeIntroPageComponent', () => {
       expect(cancelEntry).not.toHaveBeenCalled();
     });
 
-    it('drops its own question when the student declines, and reserves nothing', () => {
+    it('enters without the items when the student declines them, and reserves nothing', () => {
+      startButton().click();
+      askFor(sent(), [SHIELD]);
+
+      modal().enteredWithoutItems.emit();
+
+      expect(enterWithoutItems).toHaveBeenCalledTimes(1);
+      expect(confirmEntry).not.toHaveBeenCalled();
+      expect(cancelEntry).not.toHaveBeenCalled();
+    });
+
+    it('drops its own question when the student leaves for the inventory', () => {
       startButton().click();
       askFor(sent(), [SHIELD]);
 
       modal().cancelled.emit();
 
       expect(cancelEntry).toHaveBeenCalledWith(sent());
-      expect(confirmEntry).not.toHaveBeenCalled();
+      expect(enterWithoutItems).not.toHaveBeenCalled();
     });
 
     it('does not confirm a question that is no longer open', () => {
@@ -1326,6 +1424,110 @@ describe('ChallengeIntroPageComponent', () => {
       intro.set(undefined);
       fixture.detectChanges();
       expect(root().querySelector('generic-title')?.textContent).toContain('Antes de empezar');
+    });
+  });
+
+  describe('opened by address without its node (issue #2435)', () => {
+    const NODE: Partial<Activity> = {
+      id: 'node-7',
+      type: 'theoretical-challenge',
+      challengeId: 'challenge-1',
+      livesPolicy: 'STANDARD',
+      allowedRetries: 0,
+    };
+
+    /** The address names the challenge but not its node; the map read is let to answer. */
+    const openByAddress = async (): Promise<void> => {
+      fixture.componentRef.setInput('nodeId', undefined);
+      fixture.componentRef.setInput('nodeType', undefined);
+      fixture.componentRef.setInput('sectionId', undefined);
+      fixture.componentRef.setInput('livesPolicy', undefined);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    it('does not read the course map when the address names the node', () => {
+      expect(getRoadmap).not.toHaveBeenCalled();
+    });
+
+    it('reads the course map on its own and says it is looking for the node', () => {
+      mapRead = NEVER;
+      fixture.componentRef.setInput('nodeId', undefined);
+      fixture.detectChanges();
+
+      // Read without a toast: the page explains the outcome itself.
+      expect(getRoadmap).toHaveBeenCalledWith('course-1', undefined, { quiet: true });
+      expect(page().locatingNode()).toBe(true);
+      expect(root().textContent).toContain('Buscando este desafío en el mapa del curso');
+      expect(root().textContent).not.toContain('Abrí el desafío desde el mapa');
+      expect(startButton().disabled).toBe(true);
+      expect(startButton().getAttribute('aria-busy')).toBe('true');
+    });
+
+    it('takes the parameters of the only node into the address, keeping the rest of it', async () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      fixture.componentRef.setInput('returnUrl', '/courses/course-1/general');
+      mapWith([unit('unit-3', [NODE])]);
+      await openByAddress();
+
+      expect(navigate).toHaveBeenCalledTimes(1);
+      const [commands, extras] = navigate.mock.calls[0];
+      expect(commands).toEqual([]);
+      expect(extras?.replaceUrl).toBe(true);
+      // Merged: the way back and any other parameter stay, and the node's settings it does not
+      // override go as null, so a partial copy left in the address is cleared.
+      expect(extras?.queryParamsHandling).toBe('merge');
+      expect(extras?.queryParams).toMatchObject({
+        nodeId: 'node-7',
+        nodeType: 'theoretical-challenge',
+        sectionId: 'unit-3',
+        livesPolicy: 'STANDARD',
+        nodeAllowedRetries: 0,
+        nodeTimeLimitMinutes: null,
+        itemEffects: null,
+      });
+      expect(extras?.queryParams).not.toHaveProperty('returnUrl');
+    });
+
+    it('asks the gate for the found node, so a refusal says why it cannot start', async () => {
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      mapWith([unit('unit-3', [NODE])]);
+      await openByAddress();
+      // The router binds the node's parameters back into the page.
+      fixture.componentRef.setInput('nodeId', 'node-7');
+      fixture.componentRef.setInput('nodeType', 'theoretical-challenge');
+      gateAnswer.next({ eligible: false, reason: 'no_lives' } as ChallengeEligibility);
+      fixture.detectChanges();
+
+      expect(eligibilityOf).toHaveBeenLastCalledWith('course-1', 'node-7');
+      expect(root().textContent).toContain('No te quedan vidas libres.');
+      expect(startButton().disabled).toBe(true);
+    });
+
+    it.each([
+      ['no node opens it', [unit('unit-3', [{ ...NODE, challengeId: 'challenge-2' }])]],
+      ['two nodes open it', [unit('unit-3', [NODE]), unit('unit-4', [{ ...NODE, id: 'node-8' }])]],
+      ['its only node is hidden from students', [unit('unit-3', [{ ...NODE, available: false }])]],
+    ])('sends to the map when %s', async (_case, sections) => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      mapWith(sections);
+      await openByAddress();
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(page().locatingNode()).toBe(false);
+      expect(root().textContent).toContain('Abrí el desafío desde el mapa');
+    });
+
+    it('sends to the map when the course map cannot be read, instead of waiting for it', async () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      mapRead = throwError(() => new HttpErrorResponse({ status: 409, statusText: 'Conflict' }));
+      await openByAddress();
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(page().locatingNode()).toBe(false);
+      expect(startButton().getAttribute('aria-busy')).not.toBe('true');
+      expect(root().textContent).toContain('Abrí el desafío desde el mapa');
     });
   });
 });

@@ -134,7 +134,10 @@ import { AttemptItemRecapComponent } from '../../../ui/attempt-item-recap/attemp
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../../practical-review/help-topics';
-import { consumedItemsFromLedger } from '../../../data-access/consumed-item-ledger';
+import {
+  consumedItemsFromLedger,
+  recapWithAttemptBalances,
+} from '../../../data-access/consumed-item-ledger';
 import {
   NodeFeedbackService,
   itemRecapItems,
@@ -1530,10 +1533,12 @@ export class AttemptPageComponent {
     if (!movements.length) {
       return recap.map(item => ({ ...item, used: false, pending: true, remainingUses: null }));
     }
-    const consumed = new Set(
-      consumedItemsFromLedger(movements, this.attemptId()).map(item => item.itemInstanceId),
+    const spent = consumedItemsFromLedger(movements, this.attemptId());
+    const consumed = new Set(spent.map(item => item.itemInstanceId));
+    return recapWithAttemptBalances(
+      recap.map(item => ({ ...item, used: consumed.has(item.id), pending: false })),
+      spent,
     );
-    return recap.map(item => ({ ...item, used: consumed.has(item.id), pending: false }));
   });
   /**
    * While the attempt or its item summary loads, or the delivery is on its way, the page shows only
@@ -1785,7 +1790,10 @@ export class AttemptPageComponent {
 
   /**
    * How each question went, once graded: the marks of the walkway's characters. An attempt under
-   * review has them too: what was corrected shows its mark and the open answers wait with `…`.
+   * review gets them too, so the arcade's ending starts (#2519), but every one waits with `…`, the
+   * questions already corrected included: whether the challenge shows its results before it
+   * closes is Motor's rule, and Motor answers nothing until the professor grades. The walkway must
+   * not tell what the classic view and the review keep hidden (#2547).
    */
   readonly outcomes = computed<Record<number, QuestionOutcome> | null>(() => {
     const result = this.result();
@@ -1795,9 +1803,10 @@ export class AttemptPageComponent {
     ) {
       return null;
     }
+    const underReview = result.status === 'UNDER_REVIEW';
     const outcomes: Record<number, QuestionOutcome> = {};
     for (const item of result.items) {
-      outcomes[item.itemVersionId] = reviewOutcomeOf(item);
+      outcomes[item.itemVersionId] = underReview ? 'pending' : reviewOutcomeOf(item);
     }
     return outcomes;
   });

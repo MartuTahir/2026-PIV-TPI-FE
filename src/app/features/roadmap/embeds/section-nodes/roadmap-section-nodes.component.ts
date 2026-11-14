@@ -1384,9 +1384,10 @@ export class RoadmapSectionNodesComponent {
   editDependents(row: NodeRow): void {
     if (row.kind !== 'node') return;
     const dependents = this.dependentsOf(row.node.id);
+    if (dependents.length === 0) return;
     const course = this.store.courseCohortId();
+    if (!course) return;
     this.pendingRemoval.set(null);
-    if (!course || dependents.length === 0) return;
     const first = dependents.reduceRight<string>(
       (next, dependent) =>
         this.router.serializeUrl(

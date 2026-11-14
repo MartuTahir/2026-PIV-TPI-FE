@@ -110,12 +110,21 @@
               </generic-card>
 
               <div class="actions">
-                @if (gateRefusal(); as refusal) {
+                @if (notEnabled()) {
+                  <p class="notice" role="status" data-testid="not-enabled">
+                    {{ 'challengeAudience.notEnabled' | t }}
+                  </p>
+                } @else if (gateRefusal(); as refusal) {
                   <!-- The Motor refuses the entry: the page says why instead of letting the
                        student press «Comenzar» for an attempt that cannot open. -->
                   <p class="notice" role="alert">{{ refusal }}</p>
                 } @else if (exhausted()) {
                   <p class="notice" role="status">{{ 'courses.challengeIntro.exhausted' | t }}</p>
+                } @else if (locatingNode()) {
+                  <!-- Opened by address without its node: the course map is read to find it. -->
+                  <p class="notice" role="status">
+                    {{ 'courses.challengeIntro.locatingNode' | t }}
+                  </p>
                 } @else if (!canStart()) {
                   <p class="notice" role="status">{{ 'courses.challengeIntro.openFromMap' | t }}</p>
                   <a
@@ -141,6 +150,7 @@
                   variant="primary"
                   class="start"
                   [disabled]="
+                    notEnabled() ||
                     !!gateRefusal() ||
                     exhausted() ||
                     correctionBlocksStart() ||
@@ -148,7 +158,7 @@
                     opening() ||
                     entryLocked()
                   "
-                  [attr.aria-busy]="opening() || checkingEntry() || null"
+                  [attr.aria-busy]="opening() || checkingEntry() || locatingNode() || null"
                   (click)="start()"
                 >
                   <generic-icon
@@ -179,9 +189,12 @@
   [open]="entryConfirmation() !== null"
   [items]="entryItems()"
   [blocked]="entryBlocked()"
+  [otherRow]="entryConfirmation()?.otherRow ?? []"
+  [row]="entryConfirmation()?.row ?? null"
   [acceptsItems]="entryConfirmation()?.acceptsItems ?? true"
   [exact]="entryConfirmation()?.exact ?? false"
   [courseId]="entryConfirmation()?.command?.courseId ?? ''"
   (confirmed)="confirmEntry()"
+  (enteredWithoutItems)="enterWithoutItems()"
   (cancelled)="cancelEntry()"
 />

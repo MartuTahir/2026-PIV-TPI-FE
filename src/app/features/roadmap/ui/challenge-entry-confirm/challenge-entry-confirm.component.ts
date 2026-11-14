@@ -1,10 +1,24 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  computed,
+  inject,
+  input,
+  output,
+} from '@angular/core';
 
 import { GenericBadge, GenericConfirmModal, GenericIcon, GenericItemIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { sectionOfRow } from '../../../accounting/data-access/accounting.models';
 import type { ItemArt } from '../../../accounting/data-access/item-art';
-import type { EntryItem } from '../../data-access/challenge-attempt/challenge-entry-items.service';
+import type {
+  EntryItem,
+  EntryRow,
+} from '../../data-access/challenge-attempt/challenge-entry-items.service';
 import { InventoryLinkComponent } from '../inventory-link/inventory-link.component';
 
 /** Units of the same item, named once with how many go in. */
@@ -16,12 +30,14 @@ interface EntryItemGroup {
 
 /**
  * Asks the student to confirm entering a challenge, before the attempt is created, naming the
- * equipped items it would reserve: once in, they are spent by the result. Declining creates
- * nothing; the way to enter without the items is to unequip them in the inventory, and the way
- * to enter with some is to equip them there, so the link to it is always shown.
+ * equipped items it would reserve: once in, they are spent by the result. «Ahora no» enters
+ * without them, so nothing is reserved; Esc and leaving for the inventory decline the entry, the
+ * second to unequip or equip items there, so the link to it is always shown.
  * When the inventory could not be read it says so, instead of telling the student they enter
  * without items while the Motor may still reserve some. Equipped items the challenge's rules leave
  * out are listed apart, marked as blocked by the challenge, so the student does not expect them.
+ * Equipped items that sit in another row of the backpack are listed apart too, with the row they
+ * have to move to (issue #2436): the row, not the item, decides which challenges use it.
  */
 @Component({
   selector: 'app-challenge-entry-confirm',
@@ -42,7 +58,7 @@ interface EntryItemGroup {
       [confirmLabel]="(hasItems() ? 'attemptEntry.confirm' : 'attemptEntry.noItems.confirm') | t"
       [cancelLabel]="'attemptEntry.cancel' | t"
       (confirmed)="confirmed.emit()"
-      (cancelled)="cancelled.emit()"
+      (cancelled)="onModalCancelled()"
     >
       @if (hasItems()) {
         <div class="group">
@@ -71,8 +87,9 @@ interface EntryItemGroup {
             <p>{{ 'attemptEntry.unequipHint' | t }}</p>
           </div>
         </div>
-      } @else if (!unknown() && acceptsItems()) {
-        <!-- Only when the challenge takes some item: otherwise equipping is not the way in. -->
+      } @else if (!unknown() && acceptsItems() && otherRowGroups().length === 0) {
+        <!-- Only when the challenge takes some item: otherwise equipping is not the way in. With
+             items in another row, their own note says where to move them instead. -->
         <div class="notes">
           <p>{{ 'attemptEntry.noItems.inventoryHint' | t }}</p>
         </div>
@@ -111,9 +128,43 @@ interface EntryItemGroup {
           </div>
         </div>
       }
+      @if (otherRowGroups().length > 0) {
+        <div class="group blocked-group">
+          <ul class="items" [attr.aria-label]="'attemptEntry.otherRow.listLabel' | t">
+            @for (group of otherRowGroups(); track group.name) {
+              <li class="item blocked">
+                <generic-item-icon
+                  [kind]="group.art.kind"
+                  [tier]="group.art.tier"
+                  [variant]="group.art.variant ?? 'default'"
+                  [size]="28"
+                />
+                <span class="blocked-text">
+                  <span class="name">
+                    {{ group.name }}
+                    @if (group.count > 1) {
+                      <span class="count">
+                        {{ 'attemptEntry.count' | t: { count: group.count } }}
+                      </span>
+                    }
+                  </span>
+                  <generic-badge tone="neutral" appearance="outline" size="sm">
+                    <generic-icon name="backpack" [size]="14" />
+                    {{ 'attemptEntry.otherRow.badge' | t }}
+                  </generic-badge>
+                </span>
+              </li>
+            }
+          </ul>
+          <div class="notes">
+            <p>{{ 'attemptEntry.otherRow.note' | t: { row: (rowLabel() | t) } }}</p>
+          </div>
+        </div>
+      }
       <!-- Always there, to unequip items or to equip some before entering. Leaving for the
-           inventory declines the entry, so nothing stays waiting for an answer. -->
-      <app-inventory-link [courseId]="courseId()" (click)="cancelled.emit()" />
+           inventory declines the entry, so nothing stays waiting for an answer. It opens the
+           backpack on the challenge's row, so an item equipped there goes in. -->
+      <app-inventory-link [courseId]="courseId()" [row]="row()" (click)="cancelled.emit()" />
     </generic-confirm-modal>
   `,
   styleUrl: './challenge-entry-confirm.component.css',
@@ -132,6 +183,13 @@ export class ChallengeEntryConfirmComponent {
    */
   readonly blocked = input<readonly EntryItem[]>([]);
   /**
+   * Equipped units in a row of the backpack the challenge does not use, which would go in from
+   * the row it uses: they are listed with the row to move them to, and are not spent.
+   */
+  readonly otherRow = input<readonly EntryItem[]>([]);
+  /** Row of the backpack the challenge takes items from; null when it is not known. */
+  readonly row = input<EntryRow | null>(null);
+  /**
    * Whether the challenge takes some item at all: when it takes none, the hint to equip items in
    * the inventory is not shown, since equipping is not the way in.
    */
@@ -146,8 +204,45 @@ export class ChallengeEntryConfirmComponent {
 
   /** The student enters with the items. */
   readonly confirmed = output<void>();
-  /** The student does not enter, with the button, Esc or by leaving for the inventory. */
+  /** The student enters without the items: the button «Ahora no». Nothing is reserved. */
+  readonly enteredWithoutItems = output<void>();
+  /** The student does not enter: Esc, or leaving for the inventory to change the items first. */
   readonly cancelled = output<void>();
+
+  private readonly document = inject(DOCUMENT);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** Whether the last click was on the modal's cancel button, the one labelled «Ahora no». */
+  private declineClicked = false;
+
+  constructor() {
+    // The kit's modal emits one `cancelled` for its button, Esc and any other way out, so the
+    // button is the only thing marked here: anything else, now or in a future version of the kit,
+    // is a plain cancellation. Capture phase, so it runs before the button's own handler.
+    const remember = (event: Event): void => {
+      this.declineClicked = event.type === 'click' && this.isDeclineButton(event.target);
+    };
+    this.document.addEventListener('keydown', remember, true);
+    this.document.addEventListener('click', remember, true);
+    inject(DestroyRef).onDestroy(() => {
+      this.document.removeEventListener('keydown', remember, true);
+      this.document.removeEventListener('click', remember, true);
+    });
+  }
+
+  /** The cancel button is the first one of the modal's footer; the confirm button is the second. */
+  private isDeclineButton(target: EventTarget | null): boolean {
+    if (!(target instanceof Element)) return false;
+    const button = target.closest('.tpi-modal-foot > generic-button');
+    return !!button && this.host.nativeElement.contains(button) && button.matches(':first-child');
+  }
+
+  /** «Ahora no» enters without the items; any other way out of the modal declines the entry. */
+  protected onModalCancelled(): void {
+    const declined = this.declineClicked;
+    this.declineClicked = false;
+    if (declined) this.enteredWithoutItems.emit();
+    else this.cancelled.emit();
+  }
 
   protected readonly hasItems = computed(() => (this.items()?.length ?? 0) > 0);
   protected readonly unknown = computed(() => this.items() === null);
@@ -158,11 +253,25 @@ export class ChallengeEntryConfirmComponent {
         ? 'attemptEntry.unknown.message'
         : this.blocked().length > 0
           ? 'attemptEntry.blocked.message'
-          : 'attemptEntry.noItems.message',
+          : this.otherRowGroups().length > 0
+            ? 'attemptEntry.otherRow.message'
+            : 'attemptEntry.noItems.message',
   );
 
   protected readonly groups = computed(() => groupByName(this.items() ?? []));
   protected readonly blockedGroups = computed(() => groupByName(this.blocked()));
+  /**
+   * Items in another row; without the challenge's row there is no row to send them to, and a
+   * challenge that takes no items has nothing to move them for.
+   */
+  protected readonly otherRowGroups = computed(() =>
+    this.row() && this.acceptsItems() ? groupByName(this.otherRow()) : [],
+  );
+  /** Name of the challenge's row, as the backpack titles it. */
+  protected readonly rowLabel = computed(() => {
+    const row = this.row();
+    return row ? sectionOfRow(row).labelKey : '';
+  });
 }
 
 /** Units of the same item, named once with how many there are. */

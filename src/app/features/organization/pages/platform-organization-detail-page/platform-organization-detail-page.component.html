@@ -219,24 +219,33 @@
         </section>
       </generic-card>
 
-      <generic-card class="wide" [fill]="true">
-        <section class="card-body" aria-labelledby="report-title">
-          <h2 id="report-title">{{ 'organization.platform.report.title' | t }}</h2>
-          <p class="meta">
-            {{ 'organization.platform.report.description' | t: { name: organizationValue.name } }}
-          </p>
-          <div class="report-actions">
-            <a
-              genericButton
-              variant="secondary"
-              [routerLink]="['/o', organizationValue.slug, 'login']"
-              [queryParams]="{ returnUrl: settingsReturnUrl(organizationValue.slug) }"
-            >
-              {{ 'organization.platform.report.open' | t }}
-            </a>
-          </div>
-        </section>
-      </generic-card>
+      @if (canExportSummary()) {
+        <!-- The Backoffice reads the organization's courses itself: the platform sends the period. -->
+        <generic-card class="wide" [fill]="true">
+          <app-platform-organization-period-report-section
+            [organizationId]="organizationValue.id"
+          />
+        </generic-card>
+      } @else {
+        <generic-card class="wide" [fill]="true">
+          <section class="card-body" aria-labelledby="report-title">
+            <h2 id="report-title">{{ 'organization.platform.report.title' | t }}</h2>
+            <p class="meta">
+              {{ 'organization.platform.report.description' | t: { name: organizationValue.name } }}
+            </p>
+            <div class="report-actions">
+              <a
+                genericButton
+                variant="secondary"
+                [routerLink]="['/o', organizationValue.slug, 'login']"
+                [queryParams]="{ returnUrl: settingsReturnUrl(organizationValue.slug) }"
+              >
+                {{ 'organization.platform.report.open' | t }}
+              </a>
+            </div>
+          </section>
+        </generic-card>
+      }
     </div>
 
     @if (suspendConfirmationOpen()) {

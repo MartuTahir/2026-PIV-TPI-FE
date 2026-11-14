@@ -29,6 +29,11 @@
           [hint]="preloaded() ? ('calibrationFlow.prompt.preloaded' | t) : ''"
           (valueChange)="promptChange.emit($event)"
         />
+        @if (savedFailed()) {
+          <generic-callout tone="warning" density="compact" data-testid="prompt-saved-failed">
+            {{ 'calibrationFlow.prompt.savedFailed' | t }}
+          </generic-callout>
+        }
         @if (weightsWarning(); as warning) {
           <generic-callout
             tone="warning"

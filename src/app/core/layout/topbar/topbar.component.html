@@ -157,6 +157,18 @@
                 </a>
               </li>
             }
+            @if (managesOwnAssistantKey()) {
+              <li>
+                <a
+                  class="menu-item"
+                  [routerLink]="scopePath('/profile/assistant-key')"
+                  (click)="closeMenu()"
+                >
+                  <generic-icon name="key" [size]="18" />
+                  {{ 'navbar.account.assistantKey' | t }}
+                </a>
+              </li>
+            }
             @if (viewsGitCredentials()) {
               <li>
                 <a

@@ -124,15 +124,17 @@ const savedViewMode = (): ViewMode => {
           [listTitle]="'integrity.view.listTitle' | t"
         />
       </app-page>
-      <div class="toolbar">
-        <generic-select
-          class="filter"
-          [label]="'integrity.challengeFilter' | t"
-          [options]="challengeOptions()"
-          [value]="service.challengeId()"
-          (valueChange)="setChallenge($event)"
-        />
-      </div>
+      @if (activeCourseId()) {
+        <div class="toolbar">
+          <generic-select
+            class="filter"
+            [label]="'integrity.challengeFilter' | t"
+            [options]="challengeOptions()"
+            [value]="service.challengeId()"
+            (valueChange)="setChallenge($event)"
+          />
+        </div>
+      }
       <!-- What is left of the window holds as many attempts as fit: no inner scroll, the rest pages. -->
       <div
         class="results"
@@ -151,10 +153,7 @@ const savedViewMode = (): ViewMode => {
         </p>
         @if (!activeCourseId()) {
           <!-- Alerts are read per course: without one the list would only ever be empty. -->
-          <generic-empty-state
-            [title]="'integrity.chooseCourseTitle' | t"
-            [description]="'integrity.chooseCourseDescription' | t"
-          />
+          <generic-empty-state [title]="'integrity.chooseCourseTitle' | t" />
         } @else if (service.list.isLoading() && !service.list.value()) {
           <div
             class="reviews"
@@ -175,10 +174,7 @@ const savedViewMode = (): ViewMode => {
             </generic-button>
           </generic-empty-state>
         } @else if ((service.list.value()?.items?.length ?? 0) === 0) {
-          <generic-empty-state
-            [title]="'integrity.emptyTitle' | t"
-            [description]="'integrity.emptyDescription' | t"
-          />
+          <generic-empty-state [title]="'integrity.emptyTitle' | t" />
         } @else {
           <div class="results-list" [attr.aria-busy]="service.list.isLoading()">
             @if (viewMode() === 'list') {

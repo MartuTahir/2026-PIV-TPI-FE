@@ -296,6 +296,7 @@ describe('auction-form', () => {
       finalPhaseMinutes: 30,
       minIncrement: null,
       baseAmount: null,
+      allowRebidAfterWithdrawal: false,
       lot: {
         templateId: 'shield',
         name: 'Escudo del final',
@@ -311,6 +312,49 @@ describe('auction-form', () => {
       toAuctionPatch({ ...shield, launch: 'SCHEDULED', start: '2026-10-28T09:00' }, 7, true)
         .scheduledStartAt,
     ).toBe(toMarketDateTime('2026-10-28T09:00'));
+  });
+
+  describe('re-bid after withdrawal', () => {
+    const blind: AuctionFormValue = { ...shield, mode: 'BLIND' };
+
+    it('starts switched off', () => {
+      expect(emptyAuctionForm().allowRebidAfterWithdrawal).toBe(false);
+    });
+
+    it('sends it on launch only for a blind auction that turned it on', () => {
+      expect(
+        toLaunchRequest({ ...blind, allowRebidAfterWithdrawal: true }).allowRebidAfterWithdrawal,
+      ).toBe(true);
+      expect(toLaunchRequest({ ...blind, allowRebidAfterWithdrawal: false })).not.toHaveProperty(
+        'allowRebidAfterWithdrawal',
+      );
+      expect(
+        toLaunchRequest({ ...shield, mode: 'VISIBLE', allowRebidAfterWithdrawal: true }),
+      ).not.toHaveProperty('allowRebidAfterWithdrawal');
+    });
+
+    it('always patches the effective value so a switch to visible never leaves a stale true', () => {
+      expect(
+        toAuctionPatch({ ...blind, allowRebidAfterWithdrawal: true }, 3, false)
+          .allowRebidAfterWithdrawal,
+      ).toBe(true);
+      expect(
+        toAuctionPatch({ ...shield, mode: 'VISIBLE', allowRebidAfterWithdrawal: true }, 3, false)
+          .allowRebidAfterWithdrawal,
+      ).toBe(false);
+      expect(
+        toAuctionPatch({ ...blind, allowRebidAfterWithdrawal: false }, 3, false)
+          .allowRebidAfterWithdrawal,
+      ).toBe(false);
+    });
+
+    it('reads the saved flag and defaults to false', () => {
+      const saved = { id: 'a1', status: 'DRAFT', mode: 'BLIND' } as const;
+      expect(formFromAuction({ ...saved, allowRebidAfterWithdrawal: true })).toEqual(
+        expect.objectContaining({ allowRebidAfterWithdrawal: true }),
+      );
+      expect(formFromAuction(saved).allowRebidAfterWithdrawal).toBe(false);
+    });
   });
 
   it('sends null for a cleared lot name and description, and keeps the typed ones', () => {

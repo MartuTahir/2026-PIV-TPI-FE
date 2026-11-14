@@ -482,5 +482,24 @@ describe('auction-manage-view', () => {
       expect(blind.baseText).toBe('Sin base');
       expect(blind.incrementText).toBe('');
     });
+
+    it('tells the re-bid after withdrawal rule of a blind auction only', () => {
+      const rebid = toAuctionCardView(
+        i18n,
+        format,
+        auction({ mode: 'BLIND', allowRebidAfterWithdrawal: true }),
+      );
+      expect(rebid.rebidText).toBe('Se puede volver a ofertar tras retirar');
+
+      const final = toAuctionCardView(i18n, format, auction({ mode: 'BLIND' }));
+      expect(final.rebidText).toBe('Retirar la oferta es definitivo');
+
+      const visible = toAuctionCardView(
+        i18n,
+        format,
+        auction({ mode: 'VISIBLE', allowRebidAfterWithdrawal: true }),
+      );
+      expect(visible.rebidText).toBe('');
+    });
   });
 });

@@ -53,6 +53,8 @@ export interface AuctionFormValue {
   /** AI credits in the package of an `AI_CREDITS` lot. */
   readonly credits: string;
   readonly mode: AuctionMode;
+  /** Blind auctions only: a student who withdrew can bid again once the coins are released. */
+  readonly allowRebidAfterWithdrawal: boolean;
   /** Close of the auction, `yyyy-MM-ddTHH:mm`: the duration runs from the opening to it. */
   readonly closes: string;
   readonly base: string;
@@ -87,6 +89,7 @@ export function emptyAuctionForm(): AuctionFormValue {
     consumption: 'ALWAYS_CONSUME',
     credits: '',
     mode: 'VISIBLE',
+    allowRebidAfterWithdrawal: false,
     closes: closesOf(now.getTime(), 3 * 1440),
     base: '',
     increment: '',
@@ -262,6 +265,8 @@ export function toLaunchRequest(value: AuctionFormValue): AuctionLaunchRequest {
     ...(visible && finalPhase !== null ? { finalPhaseMinutes: finalPhase } : {}),
     ...(visible && increment !== null ? { minIncrement: increment } : {}),
     ...(base !== null ? { baseAmount: base } : {}),
+    // tpi-market only accepts it for a blind auction; absent means false.
+    ...(!visible && value.allowRebidAfterWithdrawal ? { allowRebidAfterWithdrawal: true } : {}),
     lot: lotOf(value),
   };
 }
@@ -294,6 +299,8 @@ export function toAuctionPatch(
     finalPhaseMinutes: visible ? (launch.finalPhaseMinutes ?? null) : null,
     minIncrement: visible ? (launch.minIncrement ?? null) : null,
     baseAmount: launch.baseAmount ?? null,
+    // Always sent, so a switch to a visible auction resets a stored true.
+    allowRebidAfterWithdrawal: !visible && value.allowRebidAfterWithdrawal,
     // A cleared name or description is `null` (clear); `lotOf` leaves them out when empty.
     lot: {
       ...launch.lot,
@@ -333,6 +340,7 @@ export function formFromAuction(auction: AuctionResponse): AuctionFormValue {
     consumption: config?.consumptionRule ?? empty.consumption,
     credits: text(config?.creditsQuantity, empty.credits),
     mode: auction.mode,
+    allowRebidAfterWithdrawal: auction.allowRebidAfterWithdrawal ?? empty.allowRebidAfterWithdrawal,
     closes: auction.durationMinutes ? closesOf(opening, auction.durationMinutes) : '',
     base: text(auction.baseAmount, ''),
     increment: text(auction.minIncrement, ''),

@@ -239,3 +239,13 @@
   [cancelLabel]="'courses.import.run.leaveCancel' | t"
   (confirmed)="confirmClose()"
 />
+
+<generic-confirm-modal
+  [(open)]="gitPauseOpen"
+  [title]="'courses.import.run.gitPause.title' | t"
+  [message]="gitPauseMessage()"
+  [confirmLabel]="'courses.import.run.gitPause.link' | t"
+  [cancelLabel]="'courses.import.run.gitPause.continue' | t"
+  (confirmed)="linkGit()"
+  (cancelled)="continueWithoutPracticals()"
+/>

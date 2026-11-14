@@ -235,4 +235,19 @@ describe('ComponentAddStore', () => {
     expect('include_examples' in body).toBe(false);
     request.flush({ status: 'REJECTED', diagnostics: [] });
   });
+
+  it('restoreAdded puts back the pending list of the snapshot', async () => {
+    await open('PRESENT', 1);
+    const before = store.addedComponents();
+    store.markAdded({ id: 'web', rootPath: 'web' });
+    store.markAdded({ id: 'worker', rootPath: 'worker' });
+    expect(store.addedComponents().map(item => item.id)).toEqual(['web', 'worker']);
+
+    store.restoreAdded(before);
+    expect(store.addedComponents()).toEqual([]);
+
+    store.restoreAdded([{ id: 'web', rootPath: 'web' }]);
+    expect(store.existing().map(item => item.id)).toContain('web');
+    expect(store.addedComponents()).toEqual([{ id: 'web', rootPath: 'web' }]);
+  });
 });

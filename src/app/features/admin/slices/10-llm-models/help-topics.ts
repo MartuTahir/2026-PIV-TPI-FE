@@ -14,6 +14,7 @@ export const LLM_MODELS_HELP_TOPICS: Readonly<
     | 'authoring'
     | 'openAnswerGrader'
     | 'agent'
+    | 'codeAgent'
     | 'embedding'
     | 'chatModeration',
     HelpTopic
@@ -48,6 +49,11 @@ export const LLM_MODELS_HELP_TOPICS: Readonly<
     id: 'agent',
     titleKey: 'admin.llm.functions.AGENT.name',
     stepKeys: ['admin.llm.functions.AGENT.description'],
+  },
+  codeAgent: {
+    id: 'codeAgent',
+    titleKey: 'admin.llm.functions.CODE_AGENT.name',
+    stepKeys: ['admin.llm.functions.CODE_AGENT.description'],
   },
   openAnswerGrader: {
     id: 'openAnswerGrader',

@@ -115,12 +115,16 @@ export class CalibrationHubPageComponent {
   });
 
   readonly view = signal<ViewMode>(this.savedView());
-  readonly options = computed<HubOption[]>(() => {
-    const author = this.canAuthor()
+  /** Said once above the options, not on each card, when the person cannot author. */
+  readonly needsWriteKey = computed(() =>
+    this.canAuthor()
       ? ''
       : this.scope.platform
         ? 'admin.institutionalCalibration.needsWrite'
-        : 'calibrationFlow.hub.needsWrite';
+        : 'calibrationFlow.hub.needsWrite',
+  );
+  readonly options = computed<HubOption[]>(() => {
+    const author = this.needsWriteKey();
     return [
       {
         id: 'manual',
@@ -139,7 +143,7 @@ export class CalibrationHubPageComponent {
   protected readonly nextVersionAvailable = AUTHORING_SERVER_SUPPORT.nextVersion;
 
   private savedView(): ViewMode {
-    return readPersistedViewMode(this.viewKey, 'cards');
+    return readPersistedViewMode(this.viewKey);
   }
 
   setView(mode: ViewMode): void {

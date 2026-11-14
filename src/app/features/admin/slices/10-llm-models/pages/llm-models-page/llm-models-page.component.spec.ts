@@ -31,10 +31,12 @@ describe('LlmModelsPageComponent', () => {
           provide: FunctionModelsService,
           useValue: {
             tutorResource: single,
+            chainResource: single,
             singleResource: single,
             chatModerationChainResource: single,
             activeEvaluatorResource: single,
             evaluatorCandidateResource: single,
+            evaluatorPlacesResource: resource,
             overridesResource: resource,
             courseAssignmentsResource: resource,
             courseDeploymentsResource: resource,

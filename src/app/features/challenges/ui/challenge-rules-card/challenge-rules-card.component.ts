@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -16,8 +17,8 @@ import {
   GenericFilterChipOption,
   GenericFilterChips,
   GenericInput,
-  type GenericOptionCard,
-  GenericOptionCards,
+  GenericSegmented,
+  type GenericSegmentedOption,
   GenericSelect,
   type GenericSelectOption,
   GenericSwitch,
@@ -28,14 +29,18 @@ import { CourseAiPermission } from '../../utils/course-ai-permission';
 import { FieldHelpComponent } from '../field-help/field-help.component';
 import { NumberStepperComponent } from '../number-stepper/number-stepper.component';
 import {
-  ASSESSMENT_AI_CEILINGS,
+  AI_TUTOR_MODES,
+  AiTutorMode,
   CHALLENGE_ITEM_EFFECTS,
   CHALLENGE_SETTINGS_DEFAULTS,
   ChallengeGradingMode,
   ChallengeScoreRounding,
   ChallengeSettings,
   ChallengeTimeLimitAction,
+  DEFAULT_TUTOR_MODE,
+  INHERIT_TUTOR,
   hidesResultsUntilClose,
+  isAiTutorMode,
 } from '../../types/challenge-settings';
 
 type ChallengeType = 'PRACTICAL' | 'THEORETICAL';
@@ -59,9 +64,10 @@ const TIME_LIMIT_ACTIONS: readonly ChallengeTimeLimitAction[] = ['SUBMIT', 'CLOS
     GenericCallout,
     GenericFilterChips,
     GenericInput,
-    GenericOptionCards,
+    GenericSegmented,
     GenericSelect,
     GenericSwitch,
+    NgTemplateOutlet,
     NumberStepperComponent,
     TPipe,
     FieldHelpComponent,
@@ -113,6 +119,18 @@ export class ChallengeRulesCardComponent {
   readonly aiSwitches = input(false);
   /** Shows the store-items switch; a page that puts it on top of its item list hides it here. */
   readonly itemsField = input(true);
+  /**
+   * Adds «inherit from the challenge» to the tutor type, for a page that edits a node: the node
+   * either takes the tutor type of its challenge or sets its own.
+   */
+  readonly tutorInheritable = input(false);
+  /** Whether the node takes the tutor type of its challenge; only read when it is inheritable. */
+  readonly tutorInherited = model(false);
+  /**
+   * The tutor type of the challenge, so «inherit» can say which one the node takes. Null while the
+   * page does not know it (or the challenge has no tutor): «inherit» then stays unnamed.
+   */
+  readonly challengeTutorMode = input<AiTutorMode | null>(null);
   /** Limits editing to selected rule groups; null preserves the card's usual behavior. */
   readonly editableFields = input<ReadonlySet<'retries' | 'timeLimit' | 'ai'> | null>(null);
   readonly fieldDisabled = (field: 'retries' | 'timeLimit' | 'ai') =>
@@ -208,36 +226,71 @@ export class ChallengeRulesCardComponent {
       errors['allowedItemEffects'] = t('challengeSettings.validation.effectsRequired');
     }
 
-    // The exam ceiling has no default: a challenge with the AI on must say how far it may go.
-    if (settings.llmAllowed && !settings.assessmentAiCeiling) {
-      errors['assessmentAiCeiling'] = t('challengeCreate.rules.aiCeilingRequired');
-    }
-
     return errors;
   });
   /** Whether any setting would be rejected on save. */
   readonly hasErrors = computed(() => Object.keys(this.errors()).length > 0);
 
-  /** Whether the exam ceiling is asked: the challenge allows the AI and the block is shown. */
-  readonly asksCeiling = computed(() => !this.aiHidden() && this.settings().llmAllowed);
+  /** Whether the tutor type has a place in the AI row: there is a Tutor and the course allows AI. */
+  readonly levelOffered = computed(() => !this.aiHidden() && this.tutorAvailable());
 
-  /** Cards of the exam ceiling choice, lowest first. */
-  readonly ceilingOptions = computed<GenericOptionCard[]>(() => {
-    this.i18n.lang();
-    const locked = this.fieldDisabled('ai') || this.aiLocked();
-    return ASSESSMENT_AI_CEILINGS.map(ceiling => ({
-      value: ceiling,
-      title: this.i18n.t(`challengeCreate.rules.aiCeiling.${ceiling}.label`),
-      description: this.i18n.t(`challengeCreate.rules.aiCeiling.${ceiling}.description`),
-      disabled: locked,
-    }));
+  /**
+   * Whether the tutor type is shown. With the Tutor off it keeps its room in the row, hidden, so
+   * the Evaluator never moves when the Tutor is switched.
+   */
+  readonly levelShown = computed(() => this.levelOffered() && this.settings().llmAllowed);
+
+  /** Whether the node takes the tutor type of its challenge, which the pill then shows as chosen. */
+  readonly levelInherited = computed(() => this.tutorInheritable() && this.tutorInherited());
+
+  /** The tutor type shown as chosen: the docent's, or the one the engine applies when none is sent. */
+  readonly tutorValue = computed(() => {
+    if (this.levelInherited()) return INHERIT_TUTOR;
+    const chosen = this.settings().tutorMode;
+    return isAiTutorMode(chosen) ? chosen : DEFAULT_TUTOR_MODE;
   });
 
-  /** Sets the exam ceiling; anything that is not one of the four values is ignored. */
-  setCeiling(value: string | undefined): void {
-    const ceiling = ASSESSMENT_AI_CEILINGS.find(candidate => candidate === value);
-    if (ceiling === undefined) return;
-    this.updateSettings({ assessmentAiCeiling: ceiling });
+  /**
+   * The three tutor types, preceded by «inherit» on a node, which names the challenge's tutor when
+   * it is known. No AI at all is the Tutor switched off, not a type.
+   */
+  readonly tutorOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    const locked = this.aiDisabled() || this.fieldDisabled('ai');
+    const modes = AI_TUTOR_MODES.map(mode => ({
+      value: mode,
+      label: this.i18n.t(`challengeCreate.rules.tutorMode.${mode}`),
+      disabled: locked,
+    }));
+    if (!this.tutorInheritable()) return modes;
+    const inherited = this.challengeTutorMode();
+    return [
+      {
+        value: INHERIT_TUTOR,
+        label: inherited
+          ? this.i18n.t('challengeCreate.rules.tutorInheritNamed', {
+              tutor: this.i18n.t(`challengeCreate.rules.tutorMode.${inherited}`),
+            })
+          : this.i18n.t('challengeCreate.rules.tutorInherit'),
+        disabled: locked,
+      },
+      ...modes,
+    ];
+  });
+
+  /** Sets the tutor type; anything that is not «inherit» or one of the three types is ignored. */
+  setTutorMode(value: string | undefined): void {
+    if (!this.levelShown()) return;
+    if (value === INHERIT_TUTOR) {
+      if (this.tutorInheritable()) this.tutorInherited.set(true);
+      return;
+    }
+    const tutorMode = AI_TUTOR_MODES.find(candidate => candidate === value);
+    if (tutorMode === undefined) return;
+    // Own type first, so a page that listens to both sees the node leave «inherit» before it
+    // reads the type.
+    if (this.tutorInheritable()) this.tutorInherited.set(false);
+    this.updateSettings({ tutorMode });
   }
 
   updateGradingMode(value: string): void {
@@ -418,7 +471,12 @@ export class ChallengeRulesCardComponent {
     const tutor = this.tutorAvailable() && uses.includes('tutor');
     const evaluator = uses.includes('evaluator');
     if (!this.aiDisabled() && tutor !== this.settings().llmAllowed) {
-      this.settings.update(current => ({ ...current, llmAllowed: tutor }));
+      this.updateSettings({
+        llmAllowed: tutor,
+        // The tutor type travels with the Tutor: on starts at the engine's own default, off has none.
+        // A node keeps its choice apart: the Tutor switch only says whether it is on.
+        ...(!this.tutorInheritable() ? { tutorMode: tutor ? DEFAULT_TUTOR_MODE : null } : {}),
+      });
     }
     if (!this.evaluatorDisabled() && evaluator !== this.aiEvaluator()) {
       this.aiEvaluator.set(evaluator);

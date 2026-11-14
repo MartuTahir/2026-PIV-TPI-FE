@@ -2,6 +2,9 @@ import { signal } from '@angular/core';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
+  DEFAULT_PAGE_SIZE,
+  DEFAULT_PAGE_SIZE_OPTIONS,
+  DEFAULT_PAGE_SIZE_STORAGE_KEY,
   MAX_PAGE_SIZE,
   PAGE_SIZE,
   PAGE_SIZE_OPTIONS,
@@ -10,15 +13,25 @@ import {
   normalizePageSizePath,
   pageState,
   parsePageSize,
+  persistDefaultPageSize,
   persistPageSize,
   persistedPageSize,
   persistedViewPageSize,
+  readConfiguredDefaultPageSize,
+  readDefaultPageSize,
   readPersistedPageSize,
   toSpringPage,
   toUrlPage,
   type PageSizeKind,
   type SpringPagedModel,
 } from './pagination';
+
+describe('DEFAULT_PAGE_SIZE_OPTIONS', () => {
+  it('contains standard choices and stays within bounds', () => {
+    expect(DEFAULT_PAGE_SIZE_OPTIONS).toEqual([10, 20, 30, 50, 100]);
+    expect(Math.max(...DEFAULT_PAGE_SIZE_OPTIONS)).toBeLessThanOrEqual(MAX_PAGE_SIZE);
+  });
+});
 
 describe('PAGE_SIZE_OPTIONS', () => {
   const kinds = Object.keys(PAGE_SIZE) as PageSizeKind[];
@@ -112,6 +125,10 @@ describe('toSpringPage', () => {
 });
 
 describe('pageState', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
   it('starts on the first page with the list size', () => {
     const state = pageState();
 
@@ -168,6 +185,40 @@ describe('parsePageSize', () => {
   );
 });
 
+describe('configured default page size', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('returns null when unconfigured', () => {
+    expect(readConfiguredDefaultPageSize()).toBeNull();
+    expect(readDefaultPageSize()).toBe(DEFAULT_PAGE_SIZE);
+  });
+
+  it('persists and reads valid page size within bounds', () => {
+    persistDefaultPageSize(25);
+    expect(readConfiguredDefaultPageSize()).toBe(25);
+    expect(readDefaultPageSize()).toBe(25);
+  });
+
+  it('rejects values out of bounds (<= 0 or > MAX_PAGE_SIZE)', () => {
+    persistDefaultPageSize(0);
+    expect(readConfiguredDefaultPageSize()).toBeNull();
+
+    persistDefaultPageSize(101);
+    expect(readConfiguredDefaultPageSize()).toBeNull();
+  });
+
+  it('handles corrupt storage gracefully', () => {
+    localStorage.setItem(DEFAULT_PAGE_SIZE_STORAGE_KEY, 'corrupt-string');
+    expect(readConfiguredDefaultPageSize()).toBeNull();
+    expect(readDefaultPageSize()).toBe(DEFAULT_PAGE_SIZE);
+
+    localStorage.setItem(DEFAULT_PAGE_SIZE_STORAGE_KEY, '9999');
+    expect(readConfiguredDefaultPageSize()).toBeNull();
+  });
+});
+
 describe('persistedPageSize', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -184,6 +235,35 @@ describe('persistedPageSize', () => {
     // Simulate F5 reload: a new signal instance reads the stored 24
     const afterReload = persistedPageSize(PAGE_SIZE.cards, 'marketplace.catalog.cards');
     expect(afterReload()).toBe(24);
+  });
+
+  it('falls back to globally configured page size for lists when no screen key is set', () => {
+    persistDefaultPageSize(50);
+    expect(readPersistedPageSize(PAGE_SIZE.list, 'some.unvisited.screen')).toBe(50);
+  });
+
+  it('preserves cards layout fallback even if global default is configured', () => {
+    persistDefaultPageSize(50);
+    expect(readPersistedPageSize(PAGE_SIZE.cards, 'some.cards.screen')).toBe(12);
+  });
+
+  it('keeps the dense fallback: 30 is not one of its pager options (20/50/100)', () => {
+    persistDefaultPageSize(30);
+    expect(readPersistedPageSize(PAGE_SIZE.dense, 'some.dense.table')).toBe(PAGE_SIZE.dense);
+    expect(persistedPageSize(PAGE_SIZE.dense, 'some.dense.table')()).toBe(PAGE_SIZE.dense);
+  });
+
+  it('applies the global default to a list signal and to the list view of a cards/list screen', () => {
+    persistDefaultPageSize(30);
+    expect(persistedPageSize(PAGE_SIZE.list, 'some.list')()).toBe(30);
+    expect(persistedViewPageSize(() => 'list', 'some.switchable')()).toBe(30);
+    expect(persistedViewPageSize(() => 'cards', 'some.switchable')()).toBe(PAGE_SIZE.cards);
+  });
+
+  it('prefers screen-specific choice over global default', () => {
+    persistDefaultPageSize(50);
+    persistPageSize(20, PAGE_SIZE.list, 'specific.screen');
+    expect(readPersistedPageSize(PAGE_SIZE.list, 'specific.screen')).toBe(20);
   });
 
   it('supports custom typed amounts up to MAX_PAGE_SIZE and ignores invalid values', () => {

@@ -16,27 +16,16 @@ import { TPipe } from '../../../../core/i18n';
 import { ReportExportTracker } from '../../../admin/slices/07-admin-dashboard-shell/services/report-export-tracker.service';
 import type { ReportExportJob } from '../../../admin/slices/07-admin-dashboard-shell/services/report-export.models';
 import {
+  ORGANIZATION_SUMMARY_MAX_COURSES,
   OrganizationSummaryCoursesService,
+  SUMMARY_PERIOD_PROBLEM_KEYS,
   SummaryPeriod,
-  SummaryPeriodProblem,
+  coursesInPeriod,
   defaultSummaryPeriod,
+  displaySummaryDate,
   summaryPeriodProblem,
 } from '../../data-access/organization-summary-report';
 import { OrganizationPeriodReportFormComponent } from '../../ui/organization-period-report-form/organization-period-report-form.component';
-
-/** i18n key of the message for each problem with the chosen period. */
-const PROBLEM_KEYS: Record<Exclude<SummaryPeriodProblem, null>, string> = {
-  required: 'admin.settings.periodReport.errors.required',
-  inverted: 'admin.settings.periodReport.errors.inverted',
-  tooLong: 'admin.settings.periodReport.errors.tooLong',
-  future: 'admin.settings.periodReport.errors.future',
-};
-
-/** `yyyy-MM-dd` as `dd/MM/yyyy`; anything else (an empty input) as a dash. */
-function displayDate(value: string): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  return match ? `${match[3]}/${match[2]}/${match[1]}` : '—';
-}
 
 /**
  * Period report of the signed-in organization (container). It reads the courses the session can
@@ -62,8 +51,8 @@ export class OrganizationPeriodReportSectionComponent {
   protected readonly open = signal(false);
   protected readonly period = signal<SummaryPeriod>(defaultSummaryPeriod(new Date()));
   /** Period shown in the closed summary, as dd/MM/yyyy. */
-  protected readonly summaryFrom = computed(() => displayDate(this.period().from));
-  protected readonly summaryTo = computed(() => displayDate(this.period().to));
+  protected readonly summaryFrom = computed(() => displaySummaryDate(this.period().from));
+  protected readonly summaryTo = computed(() => displaySummaryDate(this.period().to));
   /** Key of the message when the courses could not be read; empty otherwise. */
   protected readonly courseErrorKey = signal('');
   protected readonly loadingCourses = signal(false);
@@ -85,7 +74,7 @@ export class OrganizationPeriodReportSectionComponent {
   /** Key of the message for the period as it stands; null when it can be generated. */
   protected readonly problemKey = computed(() => {
     const problem = summaryPeriodProblem(this.period(), new Date());
-    return problem === null ? null : PROBLEM_KEYS[problem];
+    return problem === null ? null : SUMMARY_PERIOD_PROBLEM_KEYS[problem];
   });
 
   constructor() {
@@ -124,8 +113,14 @@ export class OrganizationPeriodReportSectionComponent {
       .readCourses()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: courses => {
+        next: all => {
           this.loadingCourses.set(false);
+          const courses = coursesInPeriod(all, period);
+          // More than one request may carry: the backend would refuse it with a generic 400.
+          if (courses.length > ORGANIZATION_SUMMARY_MAX_COURSES) {
+            this.courseErrorKey.set('admin.settings.periodReport.errors.tooManyCourses');
+            return;
+          }
           this.tracker.request({
             exportType: 'ORGANIZATION_SUMMARY',
             format: 'PDF',

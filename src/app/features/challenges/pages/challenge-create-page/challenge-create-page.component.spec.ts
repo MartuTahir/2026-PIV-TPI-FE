@@ -559,7 +559,12 @@ describe('ChallengeCreatePageComponent', () => {
         // The dates have no controls any more: the edit resends the loaded ones untouched.
         dueDate: '2099-12-31T23:59:45',
         opensAt: null,
-        settings: { ...CHALLENGE_SETTINGS_DEFAULTS, coins: 50 },
+        // The AI is on: the tutor type travels explicitly, the one the engine applies by default.
+        settings: {
+          ...CHALLENGE_SETTINGS_DEFAULTS,
+          coins: 50,
+          tutorMode: 'SOCRATIC_TUTOR',
+        },
         baseVersion: 1,
       });
     });
@@ -1621,7 +1626,12 @@ describe('ChallengeCreatePageComponent', () => {
       retries: 2,
       approvalThreshold: 70,
       // Rewards are not authorable: the engine resolves XP (PAR-01) and coins (PAR-03).
-      settings: { ...CHALLENGE_SETTINGS_DEFAULTS, coins: null, llmAllowed: false },
+      settings: {
+        ...CHALLENGE_SETTINGS_DEFAULTS,
+        coins: null,
+        llmAllowed: false,
+        tutorMode: null,
+      },
     });
     expect(navigate).toHaveBeenCalledWith(
       ['/challenges', 'practical', 'edit', mockCreatedChallenge.id],
@@ -1880,7 +1890,7 @@ describe('ChallengeCreatePageComponent', () => {
 
       expect(serviceStub.callCount).toBe(0);
       expect(component.errorMessage()).toBe('');
-      expect(blockedNote()).toContain('No pudimos verificar la comisión');
+      expect(blockedNote()).toContain('No pudimos verificar el contexto del curso');
       const root = fixture.nativeElement as HTMLElement;
       // No second, differently worded message on top of the notice.
       expect(root.textContent).not.toContain('No encontramos ninguna comisión disponible');
