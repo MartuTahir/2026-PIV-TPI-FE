@@ -42,8 +42,6 @@ export interface AssistantChatMessage {
 
 /** The ways out of a guide card, handled by whoever owns the conversation. */
 export interface AssistantGuideActions {
-  /** A suggestion was tapped: its message becomes the next question. */
-  readonly suggest: (message: string) => void;
   /** "Open the screen"; receives the guide's route. */
   readonly openScreen: (route: string) => void;
   /** "View in the Help Center"; receives the guide's feature number. Absent: no such button. */

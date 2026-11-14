@@ -482,19 +482,15 @@ describe('HelpStepsCarouselComponent', () => {
       expect(text('.pos')).toBe('Paso 5 de 7');
     });
 
-    it('FR-027 note and suggestions: shows the closing note and the suggestion buttons', () => {
+    it('FR-027 footer: under the card there are only the ways out, no closing note or follow-up questions', () => {
       render();
-      const suggestions: unknown[] = [];
-      fixture.componentInstance.suggestionSelected.subscribe(value => suggestions.push(value));
-      expect(text('.note')).toContain('Se guarda solo en este navegador.');
-      const chips = all('.chip').map(chip => chip.textContent?.trim());
-      expect(chips).toEqual([
-        '¿Qué hace el modo dislexia?',
+      expect(q('.note')).toBeNull();
+      expect(host.textContent).not.toContain('Se guarda solo en este navegador.');
+      expect(all('.chip').map(chip => chip.textContent?.trim())).toEqual([
         'Abrir la pantalla',
         'Ver en el Centro de ayuda',
       ]);
-      all<HTMLButtonElement>('.chip')[0].click();
-      expect(suggestions).toEqual([GUIDE.suggestions[0]]);
+      expect(el('.toggle').getAttribute('variant')).toBe('ghost');
     });
 
     it('FR-027 note and suggestions: "Abrir la pantalla" and "Ver en el Centro de ayuda" are left to the parent', () => {
@@ -503,28 +499,23 @@ describe('HelpStepsCarouselComponent', () => {
       const viewed: string[] = [];
       fixture.componentInstance.openScreen.subscribe(route => opened.push(route));
       fixture.componentInstance.viewInHelpCenter.subscribe(number => viewed.push(number));
+      all<HTMLButtonElement>('.chip')[0].click();
       all<HTMLButtonElement>('.chip')[1].click();
-      all<HTMLButtonElement>('.chip')[2].click();
       expect(opened).toEqual(['/profile']);
       expect(viewed).toEqual(['15.20']);
     });
 
-    it('FR-027 note and suggestions: without a route there is no "Abrir la pantalla" and without a note no note', () => {
-      render({ ...GUIDE, route: undefined, note: undefined });
+    it('FR-027 footer: without a route there is no "Abrir la pantalla"', () => {
+      render({ ...GUIDE, route: undefined });
       expect(all('.chip').map(chip => chip.textContent?.trim())).toEqual([
-        '¿Qué hace el modo dislexia?',
         'Ver en el Centro de ayuda',
       ]);
-      expect(q('.note')).toBeNull();
     });
 
     it('FR-027 note and suggestions: "Ver en el Centro de ayuda" hides when showHelpCenterLink is off', () => {
       fixture.componentRef.setInput('showHelpCenterLink', false);
       render();
-      expect(all('.chip').map(chip => chip.textContent?.trim())).toEqual([
-        '¿Qué hace el modo dislexia?',
-        'Abrir la pantalla',
-      ]);
+      expect(all('.chip').map(chip => chip.textContent?.trim())).toEqual(['Abrir la pantalla']);
     });
 
     it('FR-027 reduced motion: nothing animates in CSS', () => {

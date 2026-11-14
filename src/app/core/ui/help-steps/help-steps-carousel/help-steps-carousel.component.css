@@ -271,6 +271,7 @@
 
 .toggle {
   align-self: flex-start;
+  color: var(--text-secondary);
 }
 
 .all {
@@ -290,12 +291,6 @@
   padding-block: var(--space-1);
   text-align: start;
   white-space: normal;
-}
-
-.note {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: var(--fs-small);
 }
 
 .chips {

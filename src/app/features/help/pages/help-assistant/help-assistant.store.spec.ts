@@ -85,13 +85,6 @@ describe('HelpAssistantStore', () => {
     expect(store.messages()[0].guideActions).toBeUndefined();
   });
 
-  it('sends the message of a tapped suggestion as a new turn', () => {
-    const { store, ask } = setup();
-    store.ask('hola');
-    store.messages()[1].guideActions?.suggest('¿Y si no puedo?');
-    expect(ask).toHaveBeenLastCalledWith('¿Y si no puedo?', 's1');
-  });
-
   it('opens a trusted screen route and refuses one that is not', () => {
     const { store, router } = setup();
     store.ask('hola');
@@ -114,7 +107,6 @@ describe('HelpAssistantStore', () => {
     off.store.ask('hola');
     const actions = off.store.messages()[1].guideActions;
     expect(actions?.viewInHelpCenter).toBeUndefined();
-    expect(actions?.suggest).toBeDefined();
     expect(actions?.openScreen).toBeDefined();
   });
 });

@@ -89,7 +89,6 @@ describe('AssistantChatBodyComponent', () => {
       steps: [{ kind: 'STEP' as const, number: 1, text: 'Tap here' }],
       suggestions: [{ label: 'More', message: 'Tell me more' }],
     };
-    const suggested: string[] = [];
     fixture.componentRef.setInput('messages', [
       { id: '1', from: 'me', text: 'hola' },
       {
@@ -98,7 +97,6 @@ describe('AssistantChatBodyComponent', () => {
         text: 'fallback',
         guide,
         guideActions: {
-          suggest: (m: string): void => void suggested.push(m),
           openScreen: (): void => undefined,
         },
       },
@@ -112,11 +110,10 @@ describe('AssistantChatBodyComponent', () => {
     expect(items[1].querySelector('.assistant-chat-text')).toBeNull();
     expect(items[2].querySelector('.assistant-chat-text')?.textContent).toBe('plain answer');
 
-    const suggestion = Array.from(host.querySelectorAll('button')).find(b =>
-      b.textContent?.includes('More'),
-    );
-    suggestion?.click();
-    expect(suggested).toEqual(['Tell me more']);
+    // The follow-up questions of the guide are not drawn as buttons under the card.
+    expect(
+      Array.from(host.querySelectorAll('button')).some(b => b.textContent?.includes('More')),
+    ).toBe(false);
     // No Help Center callback in the actions: its button does not exist.
     expect(
       Array.from(host.querySelectorAll('button')).some(b =>

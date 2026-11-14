@@ -174,7 +174,7 @@
   <button
     genericButton
     type="button"
-    variant="link"
+    variant="ghost"
     size="sm"
     class="toggle"
     [attr.aria-expanded]="listOpen()"
@@ -209,26 +209,7 @@
   />
 }
 
-@if (guide().note; as note) {
-  <p class="note">
-    <span aria-hidden="true">💡</span>
-    {{ note }}
-  </p>
-}
-
 <div class="chips">
-  @for (suggestion of guide().suggestions; track $index) {
-    <button
-      genericButton
-      type="button"
-      variant="ghost"
-      size="sm"
-      class="chip"
-      (click)="suggestionSelected.emit(suggestion)"
-    >
-      {{ suggestion.label }}
-    </button>
-  }
   @if (guide().route; as route) {
     <button
       genericButton

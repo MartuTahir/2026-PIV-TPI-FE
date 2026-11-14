@@ -76,7 +76,6 @@ export class HelpAssistantStore implements AssistantHelpOffer, OnDestroy {
 
   /** What a guide card's buttons do. One object, so a card is not redrawn by a new log line. */
   private readonly guideActions: AssistantGuideActions = {
-    suggest: message => this.ask(message),
     openScreen: route => this.openScreen(route),
     // The Help Center opens a guide by number only from the manual: without it, no such exit.
     ...(this.fromManual ? { viewInHelpCenter: (n: string) => this.openHelpCenter(n) } : {}),

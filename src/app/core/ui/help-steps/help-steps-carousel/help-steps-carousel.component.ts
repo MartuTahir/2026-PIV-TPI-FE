@@ -26,9 +26,6 @@ import {
   stepSymbol,
 } from '../help-step-viewer/help-step-viewer.component';
 
-/** A suggestion button under the card: the text it shows and the message it sends to the chat. */
-export type HelpStepsSuggestion = HelpGuide['suggestions'][number];
-
 type SlidePhase = 'still' | 'enter' | 'leave';
 
 interface Slide {
@@ -106,8 +103,6 @@ export class HelpStepsCarouselComponent {
   readonly guide = input.required<HelpGuide>();
   /** Whether the "View in the Help Center" button is drawn. */
   readonly showHelpCenterLink = input(true);
-  /** A suggestion button was pressed: the parent decides what to send. */
-  readonly suggestionSelected = output<HelpStepsSuggestion>();
   /** "Open the screen" was pressed; carries the route of the guide. */
   readonly openScreen = output<string>();
   /** "View in the Help Center" was pressed; carries the feature number of the guide. */
