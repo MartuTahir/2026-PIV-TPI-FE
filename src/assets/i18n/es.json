@@ -3360,6 +3360,91 @@
             "error": "Error",
             "debug": "Depuración"
           }
+        },
+        "facts": {
+          "labels": {
+            "tool": "Herramienta",
+            "toolKind": "Tipo",
+            "path": "Archivo",
+            "command": "Comando",
+            "linesChanged": "Líneas agregadas / quitadas",
+            "allowed": "Permitida",
+            "steps": "Pasos",
+            "toolCalls": "Herramientas usadas",
+            "duration": "Duración",
+            "promptTokens": "Tokens enviados",
+            "completionTokens": "Tokens generados",
+            "reason": "Motivo",
+            "resolution": "Resolución",
+            "linesKept": "Líneas conservadas",
+            "hunks": "Bloques",
+            "revertedVia": "Vía del revert",
+            "setting": "Ajuste",
+            "scope": "Alcance",
+            "change": "Cambio",
+            "modality": "Modalidad",
+            "outcome": "Resultado",
+            "risk": "Riesgo",
+            "os": "Sistema operativo",
+            "appVersion": "Versión de la app",
+            "device": "Dispositivo",
+            "actor": "Quién",
+            "previousState": "Estado anterior",
+            "newState": "Estado nuevo",
+            "deviceChanged": "Cambió de equipo",
+            "interval": "Intervalo",
+            "buffered": "Eventos en cola",
+            "mode": "Modo",
+            "commit": "Commit entregado",
+            "frozenAt": "Hora",
+            "ref": "Referencia",
+            "result": "Resultado",
+            "consentVersion": "Versión del consentimiento",
+            "acceptedAt": "Aceptado",
+            "component": "Componente",
+            "count": "Cantidad",
+            "verdict": "Veredicto",
+            "day": "Día",
+            "leftAt": "Se fue",
+            "returnedAt": "Volvió",
+            "timeAway": "Tiempo fuera",
+            "docker": "Docker",
+            "file": "Archivo",
+            "lines": "Líneas",
+            "characters": "Caracteres"
+          },
+          "values": {
+            "toolKind": {
+              "READ": "Lectura",
+              "LIST": "Listado",
+              "EDIT": "Edición",
+              "COMMAND": "Comando",
+              "OTHER": "Otra"
+            },
+            "resolution": {
+              "ACCEPTED": "Aceptado",
+              "REJECTED": "Rechazado",
+              "MODIFIED": "Modificado"
+            },
+            "rejectReason": {
+              "UPSTREAM_ERROR": "El servicio de IA no respondió"
+            },
+            "turnEnd": {
+              "end": "Terminó con una respuesta"
+            },
+            "scope": {
+              "user": "Del usuario",
+              "workspace": "Del proyecto"
+            },
+            "hunks": "{{ accepted }} aceptados, {{ rejected }} rechazados",
+            "seconds": "{{ value }} s",
+            "changed": "Cambió",
+            "unchanged": "Sin cambios"
+          },
+          "notes": {
+            "heartbeat": "Es una señal de vida del equipo del alumno, no es actividad del alumno.",
+            "aiSettings": "Se registra que el ajuste cambió, no su valor. Los valores se guardan solo como huellas."
+          }
         }
       },
       "values": {

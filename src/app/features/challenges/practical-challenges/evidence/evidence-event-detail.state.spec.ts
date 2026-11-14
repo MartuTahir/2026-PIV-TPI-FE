@@ -1,3 +1,5 @@
+import { expect } from 'vitest';
+
 import {
   AiResponseEventDetail,
   EVENT_NOT_FOUND,
@@ -6,6 +8,7 @@ import {
   resolveEvidenceDetailState,
   toEventDetail,
 } from './evidence-event-detail.state';
+import { EVIDENCE_EVENT_CATALOG } from './evidence-catalog';
 
 /**
  * Builds a valid detail input, overridable per test.
@@ -484,12 +487,12 @@ describe('Event detail view model', () => {
     );
   });
 
-  it('falls back to the generic field list for unknown types, AI_REJECTED included', () => {
-    expect(toEventDetail('AI_REJECTED', { reasonCode: 'LIMIT' })).toEqual({
+  it('falls back to the generic field list for a type the catalog does not know', () => {
+    expect(toEventDetail('FUTURE_UNKNOWN_TYPE', { reasonCode: 'LIMIT' })).toEqual({
       kind: 'fields',
       fields: [{ key: 'reasonCode', value: 'LIMIT', json: false }],
     });
-    expect(toEventDetail('SESSION_STARTED', { state: 'ACTIVE' })).toEqual({
+    expect(toEventDetail('FUTURE_OTHER_TYPE', { state: 'ACTIVE' })).toEqual({
       kind: 'fields',
       fields: [{ key: 'state', value: 'ACTIVE', json: false }],
     });
@@ -497,7 +500,7 @@ describe('Event detail view model', () => {
 
   it('renders every generic primitive as text and every nested value as compact JSON', () => {
     expect(
-      toEventDetail('HEARTBEAT', {
+      toEventDetail('FUTURE_UNKNOWN_TYPE', {
         note: 'alive',
         count: 3,
         ok: true,
@@ -517,22 +520,22 @@ describe('Event detail view model', () => {
   });
 
   it('never throws for null, arrays, scalars or unknown types', () => {
-    expect(() => toEventDetail('SESSION_STARTED', null)).not.toThrow();
-    expect(() => toEventDetail('SESSION_STARTED', [1, 2])).not.toThrow();
-    expect(() => toEventDetail('SESSION_STARTED', 'text')).not.toThrow();
+    expect(() => toEventDetail('FUTURE_UNKNOWN_TYPE', null)).not.toThrow();
+    expect(() => toEventDetail('FUTURE_UNKNOWN_TYPE', [1, 2])).not.toThrow();
+    expect(() => toEventDetail('FUTURE_UNKNOWN_TYPE', 'text')).not.toThrow();
     expect(() => toEventDetail('FUTURE_UNKNOWN_TYPE', { any: 'thing' })).not.toThrow();
   });
 
   it('keeps a non-object payload in a single payload field, never dropping it', () => {
-    expect(toEventDetail('HEARTBEAT', 'text')).toEqual({
+    expect(toEventDetail('FUTURE_UNKNOWN_TYPE', 'text')).toEqual({
       kind: 'fields',
       fields: [{ key: 'payload', value: 'text', json: false }],
     });
-    expect(toEventDetail('HEARTBEAT', [1, 2])).toEqual({
+    expect(toEventDetail('FUTURE_UNKNOWN_TYPE', [1, 2])).toEqual({
       kind: 'fields',
       fields: [{ key: 'payload', value: '[1,2]', json: true }],
     });
-    expect(toEventDetail('HEARTBEAT', null)).toEqual({ kind: 'fields', fields: [] });
+    expect(toEventDetail('FUTURE_UNKNOWN_TYPE', null)).toEqual({ kind: 'fields', fields: [] });
   });
 
   it('reads the events of the preview with their own views', () => {
@@ -619,6 +622,125 @@ describe('Event detail view model', () => {
       kind: 'console-log',
       entries: [],
       dropped: 0,
+    });
+  });
+
+  it('every catalog type has a dedicated view', () => {
+    /** Minimal payloads taken from the real attempt dump or the event contract, per type. */
+    const payloads: Readonly<Record<string, unknown>> = {
+      AI_TOOL_CALL: { toolName: 'read_file', path: 'src/A.cs', allowed: true },
+      AI_TURN_FINISHED: { steps: 4, toolCalls: 7, durationMs: 68086, reason: 'end' },
+      AGENT_EDIT_PROPOSED: { path: 'src/A.cs', linesAdded: 12, linesRemoved: 3 },
+      AGENT_EDIT_RESOLVED: { path: 'src/A.cs', resolution: 'ACCEPTED', hunksAccepted: 1 },
+      AGENT_EDIT_APPLIED: { path: 'src/A.cs', linesAdded: 12 },
+      AGENT_EDIT_REVERTED: { path: 'src/A.cs', via: 'undo' },
+      IDE_AI_SETTINGS_CHANGED: { scope: 'user', settingKey: 'a.json', newValueHash: 'sha256:1' },
+      TUTOR_INTERACTION: { modality: 'HINT', outcome: 'ANSWERED', risk: 'LOW' },
+      AI_REJECTED: { reasonCode: 'UPSTREAM_ERROR' },
+      SESSION_STARTED: { os: 'Linux', appVersion: '0.0.0', deviceKeyId: 'b10a158e5643' },
+      SESSION_ENDED: { reason: 'LOGOUT' },
+      SESSION_REVOKED: { reason: 'ADMIN' },
+      SESSION_SUPERSEDED: { deviceChanged: true },
+      SESSION_STATE_CHANGED: { from: 'ACTIVE', to: 'PAUSED' },
+      CLIENT_LOGOUT: {},
+      APP_QUIT: {},
+      HEARTBEAT: { intervalSec: 20, bufferedEvents: 0 },
+      ATTEMPT_FROZEN: { mode: 'SUBMIT', commitSha: '0123456789abcdef' },
+      GIT_FETCH: { ref: 'refs/heads/main' },
+      PUSH_ACCEPTED: { ref: 'refs/heads/main', commitCount: 1 },
+      RUN_OBSERVED: { command: 'dotnet run' },
+      SESSION_CONSENT_RECORDED: { consentVersion: '6', acceptedAt: '2026-11-13T22:38:24Z' },
+      CAPTURE_INTERRUPTED: { component: 'watcher', reason: 'error' },
+      CAPTURE_RESUMED: { component: 'watcher' },
+      BUFFER_RESUMED: { bufferedCount: 3 },
+      REDACTION_APPLIED: { count: 1 },
+      ANCHOR_PUBLISHED: { day: '2026-11-13' },
+      CHAIN_VERDICT: { status: 'OK' },
+      GAP_VERDICT: { verdict: 'NO_GAP' },
+      BATCH_REJECTED: { reasonCode: 'malformed' },
+      INGESTION_REJECTED: { reasonCode: 'malformed' },
+      PAYLOAD_ERASED: { erasureEventId: 'e1' },
+      APP_FOCUS_LOST: { observedAt: '2026-11-13T22:41:07.931Z' },
+      APP_FOCUS_GAINED: { lostAt: '2026-11-13T22:41:07.931Z', durationMs: 100267 },
+      ENV_REPORTED: { os: 'Linux', dockerVersion: '29.7.2', stackHash: 'abc' },
+      EDITOR_INSERTION: { file: 'src/A.cs', lines: 2, characters: 40 },
+    };
+    const types = Object.keys(EVIDENCE_EVENT_CATALOG);
+    expect(types.length).toBeGreaterThan(50);
+    const unviewed = types.filter(
+      type => toEventDetail(type, payloads[type] ?? {}).kind === 'fields',
+    );
+    expect(unviewed).toEqual([]);
+    for (const type of types) {
+      expect(() => toEventDetail(type, null)).not.toThrow();
+      expect(toEventDetail(type, null).kind).not.toBe('fields');
+    }
+  });
+
+  it('reads the tool call, the turn summary and the edits of the agent', () => {
+    expect(
+      toEventDetail('AI_TOOL_CALL', {
+        kind: 'COMMAND',
+        toolName: 'run_in_terminal',
+        command: 'tpi-run dotnet run',
+        turnId: 't1',
+        toolCallId: 'c1',
+        patchSha256: 'abc',
+      }),
+    ).toEqual({
+      kind: 'ai-tool-call',
+      toolName: 'run_in_terminal',
+      toolKind: 'COMMAND',
+      path: undefined,
+      command: 'tpi-run dotnet run',
+      linesAdded: undefined,
+      linesRemoved: undefined,
+      allowed: undefined,
+      turnId: 't1',
+      toolCallId: 'c1',
+      technical: [{ key: 'patchSha256', value: 'abc' }],
+    });
+    expect(toEventDetail('AGENT_EDIT_REVERTED', { path: 'a.cs', via: 'undo' })).toMatchObject({
+      kind: 'agent-edit',
+      stage: 'reverted',
+      revertedVia: 'undo',
+    });
+  });
+
+  it('sends hashes and digests to the technical detail, never to the rows', () => {
+    const env = toEventDetail('ENV_REPORTED', {
+      os: 'Linux',
+      stackHash: 'c24e',
+      ideImageDigest: 'sha256:f4f1',
+      toolchainImageDigests: ['sha256:e8f8'],
+    });
+    expect(env).toMatchObject({
+      kind: 'environment',
+      os: 'Linux',
+      technical: [
+        { key: 'stackHash', value: 'c24e' },
+        { key: 'ideImageDigest', value: 'sha256:f4f1' },
+        { key: 'toolchainImageDigests', value: 'sha256:e8f8' },
+      ],
+    });
+    const verdict = toEventDetail('CHAIN_VERDICT', {
+      status: 'OK',
+      checkedEvents: 12,
+      headHash: 'abcd',
+    });
+    expect(verdict).toMatchObject({
+      kind: 'integrity-verdict',
+      verdict: 'OK',
+      counts: [{ key: 'checkedEvents', value: 12 }],
+      technical: [{ key: 'headHash', value: 'abcd' }],
+    });
+  });
+
+  it('reuses the push and run views for PUSH_ACCEPTED and RUN_OBSERVED', () => {
+    expect(toEventDetail('PUSH_ACCEPTED', { ref: 'refs/heads/main' }).kind).toBe('push-accepted');
+    expect(toEventDetail('RUN_OBSERVED', { command: 'dotnet test' })).toMatchObject({
+      kind: 'run-started',
+      command: 'dotnet test',
     });
   });
 });

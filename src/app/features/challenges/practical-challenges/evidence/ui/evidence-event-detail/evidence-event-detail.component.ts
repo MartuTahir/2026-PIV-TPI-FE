@@ -6,6 +6,7 @@ import {
   GenericChat,
   GenericCodeBlock,
   GenericDataList,
+  GenericDisclosure,
   GenericEmptyState,
   GenericSpinner,
   GenericTable,
@@ -46,6 +47,7 @@ import {
 } from '../../evidence-panel.models';
 import { formatEvidenceTimestamp } from '../../evidence-timestamps';
 import { cleanTerminalText } from '../../data-access/terminal-text';
+import { eventFacts } from './evidence-event-facts';
 
 /** Translation key suffixes for confidence labels (same keys as the timeline). */
 const CONFIDENCE_LABEL_KEYS: Readonly<Record<ConfidenceLabel, string>> = {
@@ -178,6 +180,7 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
     GenericChat,
     GenericCodeBlock,
     GenericDataList,
+    GenericDisclosure,
     GenericEmptyState,
     GenericSpinner,
     GenericTable,
@@ -790,6 +793,32 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
               @case ('fields') {
                 <p>{{ 'evidencePanel.detail.unclassifiedContent' | t }}</p>
               }
+              @default {
+                @if (facts(); as view) {
+                  @if (view.rows.length > 0) {
+                    <dl class="detail__fields">
+                      @for (row of view.rows; track $index) {
+                        <div class="detail__field">
+                          <dt>{{ row.label }}</dt>
+                          <dd [class.detail__mono]="row.mono">{{ row.value }}</dd>
+                        </div>
+                      }
+                    </dl>
+                  }
+                  @if (view.note; as note) {
+                    <p class="detail__note" role="note">{{ note }}</p>
+                  }
+                  @if (view.technical.length > 0) {
+                    <generic-disclosure
+                      density="compact"
+                      [title]="'evidencePanel.detail.technical.title' | t"
+                      [summary]="'evidencePanel.detail.technical.summary' | t"
+                    >
+                      <generic-data-list [items]="view.technical" [dense]="true" />
+                    </generic-disclosure>
+                  }
+                }
+              }
             }
           }
         }
@@ -1111,6 +1140,16 @@ export class EvidenceEventDetailComponent {
       ? this.i18n.t(`evidencePanel.detail.families.preview.logLevels.${level}`)
       : (level ?? '');
   }
+
+  /** The rows of the views that list facts; null for the kinds with their own template. */
+  protected readonly facts = computed(() => {
+    this.i18n.lang();
+    return eventFacts(this.detail(), {
+      t: (key, params) => this.i18n.t(key, params),
+      has: key => this.i18n.has(key),
+      time: value => this.timestamp(value),
+    });
+  });
 
   /** The signals of the attempt: the ones that point at this event explain why it was flagged. */
   readonly flags = input<readonly EvidenceFlag[]>([]);

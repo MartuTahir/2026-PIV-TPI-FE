@@ -3360,6 +3360,91 @@
             "error": "Error",
             "debug": "Debug"
           }
+        },
+        "facts": {
+          "labels": {
+            "tool": "Tool",
+            "toolKind": "Type",
+            "path": "File",
+            "command": "Command",
+            "linesChanged": "Lines added / removed",
+            "allowed": "Allowed",
+            "steps": "Steps",
+            "toolCalls": "Tools used",
+            "duration": "Duration",
+            "promptTokens": "Tokens sent",
+            "completionTokens": "Tokens generated",
+            "reason": "Reason",
+            "resolution": "Resolution",
+            "linesKept": "Lines kept",
+            "hunks": "Blocks",
+            "revertedVia": "Revert path",
+            "setting": "Setting",
+            "scope": "Scope",
+            "change": "Change",
+            "modality": "Modality",
+            "outcome": "Outcome",
+            "risk": "Risk",
+            "os": "Operating system",
+            "appVersion": "App version",
+            "device": "Device",
+            "actor": "Who",
+            "previousState": "Previous state",
+            "newState": "New state",
+            "deviceChanged": "Switched device",
+            "interval": "Interval",
+            "buffered": "Queued events",
+            "mode": "Mode",
+            "commit": "Delivered commit",
+            "frozenAt": "Time",
+            "ref": "Reference",
+            "result": "Result",
+            "consentVersion": "Consent version",
+            "acceptedAt": "Accepted",
+            "component": "Component",
+            "count": "Count",
+            "verdict": "Verdict",
+            "day": "Day",
+            "leftAt": "Left at",
+            "returnedAt": "Came back at",
+            "timeAway": "Time away",
+            "docker": "Docker",
+            "file": "File",
+            "lines": "Lines",
+            "characters": "Characters"
+          },
+          "values": {
+            "toolKind": {
+              "READ": "Read",
+              "LIST": "List",
+              "EDIT": "Edit",
+              "COMMAND": "Command",
+              "OTHER": "Other"
+            },
+            "resolution": {
+              "ACCEPTED": "Accepted",
+              "REJECTED": "Rejected",
+              "MODIFIED": "Modified"
+            },
+            "rejectReason": {
+              "UPSTREAM_ERROR": "The AI service did not answer"
+            },
+            "turnEnd": {
+              "end": "Ended with an answer"
+            },
+            "scope": {
+              "user": "User",
+              "workspace": "Workspace"
+            },
+            "hunks": "{{ accepted }} accepted, {{ rejected }} rejected",
+            "seconds": "{{ value }} s",
+            "changed": "Changed",
+            "unchanged": "Unchanged"
+          },
+          "notes": {
+            "heartbeat": "A sign of life from the student's computer, not student activity.",
+            "aiSettings": "Only the fact that the setting changed is recorded, not its value. Values are kept as fingerprints only."
+          }
         }
       },
       "values": {

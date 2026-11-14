@@ -412,6 +412,28 @@ describe('EvidenceEventDetailComponent', () => {
     expect(text()).not.toContain('e5e00000');
   });
 
+  it('lists only the facts a HEARTBEAT carries and says it is not student activity', () => {
+    render('ready', { intervalSec: 20, bufferedEvents: 32 }, null, { type: 'HEARTBEAT' });
+
+    expect(text()).not.toContain('todavía no tiene una vista de contenido');
+    expect(text()).toContain('Intervalo');
+    expect(text()).toContain('20 s');
+    expect(text()).toContain('Eventos en cola');
+    expect(text()).toContain('no es actividad del alumno');
+  });
+
+  it('keeps the hashes of ENV_REPORTED in the collapsed technical detail', () => {
+    render('ready', { os: 'Linux', dockerVersion: '29.7.2', stackHash: 'c24e8415' }, null, {
+      type: 'ENV_REPORTED',
+    });
+
+    expect(text()).toContain('Linux');
+    expect(text()).toContain('29.7.2');
+    const disclosure = (fixture.nativeElement as HTMLElement).querySelector('generic-disclosure');
+    expect(disclosure).not.toBeNull();
+    expect(disclosure?.textContent).toContain('stackHash');
+  });
+
   it('renders an EDITOR_PASTE with the pasted text and where it went', () => {
     render(
       'ready',
