@@ -514,6 +514,15 @@ describe('HelpStepsCarouselComponent', () => {
       expect(q('.note')).toBeNull();
     });
 
+    it('FR-027 note and suggestions: "Ver en el Centro de ayuda" hides when showHelpCenterLink is off', () => {
+      fixture.componentRef.setInput('showHelpCenterLink', false);
+      render();
+      expect(all('.chip').map(chip => chip.textContent?.trim())).toEqual([
+        '¿Qué hace el modo dislexia?',
+        'Abrir la pantalla',
+      ]);
+    });
+
     it('FR-027 reduced motion: nothing animates in CSS', () => {
       render();
       const css = stylesText();

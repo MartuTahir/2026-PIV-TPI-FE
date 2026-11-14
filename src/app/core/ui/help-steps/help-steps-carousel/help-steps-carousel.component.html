@@ -241,14 +241,16 @@
       {{ 'helpAssistant.openScreen' | t }}
     </button>
   }
-  <button
-    genericButton
-    type="button"
-    variant="ghost"
-    size="sm"
-    class="chip"
-    (click)="viewInHelpCenter.emit(guide().featureNumber)"
-  >
-    {{ 'helpAssistant.viewInHelpCenter' | t }}
-  </button>
+  @if (showHelpCenterLink()) {
+    <button
+      genericButton
+      type="button"
+      variant="ghost"
+      size="sm"
+      class="chip"
+      (click)="viewInHelpCenter.emit(guide().featureNumber)"
+    >
+      {{ 'helpAssistant.viewInHelpCenter' | t }}
+    </button>
+  }
 </div>

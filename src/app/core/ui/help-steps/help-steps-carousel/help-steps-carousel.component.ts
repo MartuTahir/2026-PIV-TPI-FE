@@ -104,6 +104,8 @@ let nextListId = 0;
 export class HelpStepsCarouselComponent {
   /** The guide to draw. A different guide starts again from its first entry. */
   readonly guide = input.required<HelpGuide>();
+  /** Whether the "View in the Help Center" button is drawn. */
+  readonly showHelpCenterLink = input(true);
   /** A suggestion button was pressed: the parent decides what to send. */
   readonly suggestionSelected = output<HelpStepsSuggestion>();
   /** "Open the screen" was pressed; carries the route of the guide. */

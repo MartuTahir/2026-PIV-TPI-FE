@@ -1,10 +1,24 @@
 <ol class="assistant-chat-log" role="log" aria-live="polite" tabindex="-1">
   @for (message of messages(); track message.id) {
-    <li class="assistant-chat-message" [class.is-mine]="message.from === 'me'">
+    <li
+      class="assistant-chat-message"
+      [class.is-mine]="message.from === 'me'"
+      [class.has-guide]="message.guide"
+    >
       <span class="visually-hidden">
         {{ message.from === 'me' ? ('assistantChat.you' | t) : target().author }}:
       </span>
-      <p class="assistant-chat-text">{{ message.text }}</p>
+      @if (message.guide; as guide) {
+        <app-help-steps-carousel
+          [guide]="guide"
+          [showHelpCenterLink]="!!message.guideActions?.viewInHelpCenter"
+          (suggestionSelected)="message.guideActions?.suggest($event.message)"
+          (openScreen)="message.guideActions?.openScreen($event)"
+          (viewInHelpCenter)="message.guideActions?.viewInHelpCenter?.($event)"
+        />
+      } @else {
+        <p class="assistant-chat-text">{{ message.text }}</p>
+      }
     </li>
   } @empty {
     @if (pending() === null) {
@@ -20,6 +34,14 @@
     </li>
   }
 </ol>
+
+@if (sending()) {
+  <div class="assistant-chat-typing" aria-hidden="true">
+    <span class="assistant-chat-typing-dot"></span>
+    <span class="assistant-chat-typing-dot"></span>
+    <span class="assistant-chat-typing-dot"></span>
+  </div>
+}
 
 <p class="assistant-chat-status" role="status">
   @if (sending()) {
