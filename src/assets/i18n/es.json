@@ -3419,7 +3419,18 @@
             "docker": "Docker",
             "file": "Archivo",
             "lines": "Líneas",
-            "characters": "Caracteres"
+            "characters": "Caracteres",
+            "linesRemovedAgain": "Líneas quitadas",
+            "during": "Cuándo",
+            "quitAt": "Cerró la app",
+            "outageStart": "Inicio del corte",
+            "outageEnd": "Fin del corte",
+            "cause": "Causa",
+            "patterns": "Patrones",
+            "gapKind": "Tipo de hueco",
+            "seqRange": "Secuencias",
+            "erasedAt": "Borrado",
+            "erasedCount": "Eventos borrados"
           },
           "values": {
             "toolKind": {
@@ -3447,11 +3458,68 @@
             "hunks": "{{ accepted }} aceptados, {{ rejected }} rechazados",
             "seconds": "{{ value }} s",
             "changed": "Cambió",
-            "unchanged": "Sin cambios"
+            "unchanged": "Sin cambios",
+            "revertVia": {
+              "undo": "Deshacer",
+              "manual": "A mano"
+            },
+            "liveness": {
+              "ONLINE": "Conectado",
+              "OFFLINE": "Sin conexión"
+            },
+            "quitDuring": {
+              "attempt": "Durante el intento",
+              "setup": "Durante la preparación"
+            },
+            "freezeMode": {
+              "MANUAL": "El alumno entregó",
+              "AUTO_DEADLINE": "Cerró el plazo"
+            },
+            "sessionReason": {
+              "LOGOUT": "El alumno cerró sesión",
+              "ADMIN": "Lo revocó un administrador",
+              "SUPERSEDED": "Lo reemplazó una sesión nueva",
+              "NEW_PAIRING": "El alumno se vinculó de nuevo",
+              "TECHNICAL_ABORT": "Se abortó el intento por un problema técnico",
+              "SUBMIT": "El alumno entregó",
+              "EXPIRED": "Venció el plazo"
+            },
+            "bufferCause": {
+              "NETWORK": "Sin red",
+              "BUFFER_FULL": "Cola llena",
+              "DISK_FULL": "Disco lleno"
+            },
+            "gapKind": {
+              "SEQ_GAP": "Faltan eventos",
+              "HEARTBEAT_GAP": "Faltan señales de vida"
+            },
+            "gapStatus": {
+              "UNEXPLAINED": "Sin explicar",
+              "RECONCILED": "Recuperado"
+            },
+            "rejectionReason": {
+              "MALFORMED": "Lote mal formado",
+              "SIGNATURE_INVALID": "Firma inválida",
+              "TOO_LARGE": "Lote demasiado grande",
+              "REPLAY": "Lote repetido",
+              "CHAIN_BREAK": "La cadena no continúa",
+              "SESSION_MISMATCH": "Sesión distinta",
+              "DEVICE_KEY_MISMATCH": "Clave de equipo distinta",
+              "SESSION_NOT_ACTIVE": "Sesión inactiva",
+              "IDEMPOTENCY_CONFLICT": "Lote reusado con otro contenido",
+              "EVENT_ID_CONFLICT": "Evento ya usado",
+              "WORKSPACE_NOT_READY": "El espacio de trabajo no estaba listo"
+            },
+            "erasureReason": {
+              "CREDENTIAL_EXPOSURE": "Exposición de credenciales",
+              "PERSONAL_DATA_EXPOSURE": "Exposición de datos personales",
+              "SENSITIVE_DATA_EXPOSURE": "Exposición de datos sensibles"
+            }
           },
           "notes": {
             "heartbeat": "Es una señal de vida del equipo del alumno, no es actividad del alumno.",
-            "aiSettings": "Se registra que el ajuste cambió, no su valor. Los valores se guardan solo como huellas."
+            "aiSettings": "Se registra que el ajuste cambió, no su valor. Los valores se guardan solo como huellas.",
+            "gitFetch": "El registro solo indica que el alumno hizo un fetch; no guarda más detalle."
           },
           "viewTurn": "Ver conversación del turno",
           "hideTurn": "Ocultar la conversación"

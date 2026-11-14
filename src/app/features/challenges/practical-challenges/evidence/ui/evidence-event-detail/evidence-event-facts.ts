@@ -126,7 +126,16 @@ export function eventFacts(detail: EventDetail, ctx: EventFactsContext): EventFa
                   rejected: detail.hunksRejected ?? 0,
                 }),
           ],
-          ['revertedVia', detail.revertedVia],
+          [
+            'linesRemovedAgain',
+            detail.linesRemovedAgain === undefined
+              ? undefined
+              : detail.linesRemovedAgain.toString(),
+          ],
+          [
+            'revertedVia',
+            detail.revertedVia ? enumText('revertVia', detail.revertedVia) : undefined,
+          ],
         ]),
         technical: technical(detail.technical),
         turnId: detail.turnId,
@@ -164,9 +173,14 @@ export function eventFacts(detail: EventDetail, ctx: EventFactsContext): EventFa
           ['appVersion', detail.appVersion],
           ['device', detail.deviceKeyId ? shortId(detail.deviceKeyId) : undefined, true],
           ['reason', detail.reason ? enumText('sessionReason', detail.reason) : undefined],
-          ['actor', detail.actor],
-          ['previousState', detail.previousState],
-          ['newState', detail.newState],
+          ['actor', detail.actor, true],
+          [
+            'previousState',
+            detail.previousState ? enumText('liveness', detail.previousState) : undefined,
+          ],
+          ['newState', detail.newState ? enumText('liveness', detail.newState) : undefined],
+          ['during', detail.during ? enumText('quitDuring', detail.during) : undefined],
+          ['quitAt', detail.quitAt ? ctx.time(detail.quitAt) : undefined],
           [
             'deviceChanged',
             detail.deviceChanged === undefined ? undefined : yesNo(detail.deviceChanged),
@@ -192,20 +206,13 @@ export function eventFacts(detail: EventDetail, ctx: EventFactsContext): EventFa
       return {
         rows: present([
           ['mode', detail.mode ? enumText('freezeMode', detail.mode) : undefined],
-          ['commit', detail.commitSha ? shortId(detail.commitSha) : undefined, true],
+          ['commit', detail.submittedSha ? shortId(detail.submittedSha) : undefined, true],
           ['frozenAt', detail.frozenAt ? ctx.time(detail.frozenAt) : undefined],
         ]),
         technical: [],
       };
     case 'git-fetch':
-      return {
-        rows: present([
-          ['ref', detail.ref, true],
-          ['result', detail.result],
-          ['command', detail.command, true],
-        ]),
-        technical: [],
-      };
+      return { rows: [], technical: [], note: ctx.t(`${ROOT}.notes.gitFetch`) };
     case 'consent':
       return {
         rows: present([
@@ -220,6 +227,10 @@ export function eventFacts(detail: EventDetail, ctx: EventFactsContext): EventFa
           ['component', detail.component],
           ['reason', detail.reason],
           ['count', detail.count?.toString()],
+          ['outageStart', detail.outageStart ? ctx.time(detail.outageStart) : undefined],
+          ['outageEnd', detail.outageEnd ? ctx.time(detail.outageEnd) : undefined],
+          ['cause', detail.cause ? enumText('bufferCause', detail.cause) : undefined],
+          ['patterns', detail.patternIds?.length ? detail.patternIds.join(', ') : undefined, true],
         ]),
         technical: [],
       };
@@ -228,8 +239,31 @@ export function eventFacts(detail: EventDetail, ctx: EventFactsContext): EventFa
         rows: [
           ...present([
             ['day', detail.day],
-            ['verdict', detail.verdict],
-            ['reason', detail.reason],
+            ['gapKind', detail.gapKind ? enumText('gapKind', detail.gapKind) : undefined],
+            [
+              'verdict',
+              detail.verdict
+                ? enumText(detail.event === 'gapVerdict' ? 'gapStatus' : 'verdict', detail.verdict)
+                : undefined,
+            ],
+            [
+              'reason',
+              detail.reason
+                ? enumText(
+                    detail.event === 'payloadErased' ? 'erasureReason' : 'rejectionReason',
+                    detail.reason,
+                  )
+                : undefined,
+            ],
+            [
+              'seqRange',
+              detail.firstSeq !== undefined && detail.lastSeq !== undefined
+                ? `${detail.firstSeq}–${detail.lastSeq}`
+                : undefined,
+            ],
+            ['actor', detail.actorId, true],
+            ['erasedAt', detail.erasedAt ? ctx.time(detail.erasedAt) : undefined],
+            ['erasedCount', detail.erasedCount?.toString()],
           ]),
           ...detail.counts.map(count => ({ label: count.key, value: String(count.value) })),
         ],

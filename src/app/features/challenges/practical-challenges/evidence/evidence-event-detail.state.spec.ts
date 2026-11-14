@@ -636,34 +636,43 @@ describe('Event detail view model', () => {
       AI_TURN_FINISHED: { steps: 4, toolCalls: 7, durationMs: 68086, reason: 'end' },
       AGENT_EDIT_PROPOSED: { path: 'src/A.cs', linesAdded: 12, linesRemoved: 3 },
       AGENT_EDIT_RESOLVED: { path: 'src/A.cs', resolution: 'ACCEPTED', hunksAccepted: 1 },
-      AGENT_EDIT_APPLIED: { path: 'src/A.cs', linesAdded: 12 },
-      AGENT_EDIT_REVERTED: { path: 'src/A.cs', via: 'undo' },
+      AGENT_EDIT_APPLIED: { path: 'src/A.cs', turnId: 't1', toolCallId: 'c1', patchSha256: 'abc' },
+      AGENT_EDIT_REVERTED: {
+        path: 'src/A.cs',
+        fingerprint: 'sha256:1',
+        linesRemoved: 1,
+        via: 'undo',
+      },
       IDE_AI_SETTINGS_CHANGED: { scope: 'user', settingKey: 'a.json', newValueHash: 'sha256:1' },
-      TUTOR_INTERACTION: { modality: 'HINT', outcome: 'ANSWERED', risk: 'LOW' },
+      TUTOR_INTERACTION: { modality: 'HINT', outcome: 'ANSWERED', riskLevel: 'LOW' },
       AI_REJECTED: { reasonCode: 'UPSTREAM_ERROR' },
       SESSION_STARTED: { os: 'Linux', appVersion: '0.0.0', deviceKeyId: 'b10a158e5643' },
-      SESSION_ENDED: { reason: 'LOGOUT' },
-      SESSION_REVOKED: { reason: 'ADMIN' },
-      SESSION_SUPERSEDED: { deviceChanged: true },
-      SESSION_STATE_CHANGED: { from: 'ACTIVE', to: 'PAUSED' },
+      SESSION_ENDED: { reason: 'SUBMIT' },
+      SESSION_REVOKED: { reason: 'ADMIN', actorId: 'prof-1' },
+      SESSION_SUPERSEDED: { reason: 'NEW_PAIRING', deviceChanged: true },
+      SESSION_STATE_CHANGED: { from: 'ONLINE', to: 'OFFLINE' },
       CLIENT_LOGOUT: {},
-      APP_QUIT: {},
+      APP_QUIT: { quitAt: '2026-11-13T22:41:07.931Z', during: 'attempt' },
       HEARTBEAT: { intervalSec: 20, bufferedEvents: 0 },
-      ATTEMPT_FROZEN: { mode: 'SUBMIT', commitSha: '0123456789abcdef' },
-      GIT_FETCH: { ref: 'refs/heads/main' },
+      ATTEMPT_FROZEN: {
+        mode: 'MANUAL',
+        submittedSha: '0123456789abcdef',
+        frozenAt: '2026-11-13T22:41:07Z',
+      },
+      GIT_FETCH: {},
       PUSH_ACCEPTED: { ref: 'refs/heads/main', commitCount: 1 },
       RUN_OBSERVED: { command: 'dotnet run' },
       SESSION_CONSENT_RECORDED: { consentVersion: '6', acceptedAt: '2026-11-13T22:38:24Z' },
       CAPTURE_INTERRUPTED: { component: 'watcher', reason: 'error' },
       CAPTURE_RESUMED: { component: 'watcher' },
-      BUFFER_RESUMED: { bufferedCount: 3 },
-      REDACTION_APPLIED: { count: 1 },
+      BUFFER_RESUMED: { bufferedCount: 3, outageStart: 'a', outageEnd: 'b', cause: 'DISK_FULL' },
+      REDACTION_APPLIED: { patternIds: ['aws-key'], count: 1, inEventId: 'e1' },
       ANCHOR_PUBLISHED: { day: '2026-11-13' },
       CHAIN_VERDICT: { status: 'OK' },
-      GAP_VERDICT: { verdict: 'NO_GAP' },
-      BATCH_REJECTED: { reasonCode: 'malformed' },
+      GAP_VERDICT: { kind: 'SEQ_GAP', from: 4, to: 7, status: 'UNEXPLAINED' },
+      BATCH_REJECTED: { reasonCode: 'CHAIN_BREAK', firstSeq: 8, lastSeq: 9 },
       INGESTION_REJECTED: { reasonCode: 'malformed' },
-      PAYLOAD_ERASED: { erasureEventId: 'e1' },
+      PAYLOAD_ERASED: { targetEventIds: ['e1'], actorId: 'prof-1', reason: 'CREDENTIAL_EXPOSURE' },
       APP_FOCUS_LOST: { observedAt: '2026-11-13T22:41:07.931Z' },
       APP_FOCUS_GAINED: { lostAt: '2026-11-13T22:41:07.931Z', durationMs: 100267 },
       ENV_REPORTED: { os: 'Linux', dockerVersion: '29.7.2', stackHash: 'abc' },
@@ -840,5 +849,160 @@ describe('the output of a terminal command', () => {
         { commandEventId: 'cmd-1', chunk: 'b', truncated: true },
       ]).truncated,
     ).toBe(true);
+  });
+});
+
+describe('the real payload fields of session, freeze, agent edit and capture events', () => {
+  it('reads SESSION_STARTED and SESSION_REVOKED with the keys the back writes', () => {
+    expect(
+      toEventDetail('SESSION_STARTED', {
+        os: 'Linux',
+        attemptId: 'a1',
+        installId: 'i1',
+        studentId: 's1',
+        appVersion: '0.9.0',
+        deviceKeyId: 'k1',
+        deviceChanged: false,
+      }),
+    ).toMatchObject({ kind: 'session', os: 'Linux', appVersion: '0.9.0', deviceKeyId: 'k1' });
+    expect(toEventDetail('SESSION_REVOKED', { reason: 'ADMIN', actorId: 'prof-1' })).toMatchObject({
+      reason: 'ADMIN',
+      actor: 'prof-1',
+    });
+    expect(toEventDetail('SESSION_STATE_CHANGED', { from: 'ONLINE', to: 'OFFLINE' })).toMatchObject(
+      {
+        previousState: 'ONLINE',
+        newState: 'OFFLINE',
+      },
+    );
+    expect(
+      toEventDetail('APP_QUIT', { quitAt: '2026-11-13T22:41:07.931Z', during: 'setup' }),
+    ).toMatchObject({ during: 'setup', quitAt: '2026-11-13T22:41:07.931Z' });
+  });
+
+  it('does not read a key the back never writes', () => {
+    expect(toEventDetail('SESSION_REVOKED', { by: 'x', reasonCode: 'y' })).toMatchObject({
+      reason: undefined,
+      actor: undefined,
+    });
+    expect(toEventDetail('ATTEMPT_FROZEN', { commitSha: 'abc', observedAt: 't' })).toMatchObject({
+      submittedSha: undefined,
+      frozenAt: undefined,
+    });
+    expect(toEventDetail('GIT_FETCH', { ref: 'refs/heads/main' })).toEqual({ kind: 'git-fetch' });
+  });
+
+  it('reads ATTEMPT_FROZEN as mode, frozenAt and submittedSha', () => {
+    expect(
+      toEventDetail('ATTEMPT_FROZEN', {
+        mode: 'MANUAL',
+        submittedSha: '0123456789abcdef',
+        frozenAt: '2026-11-13T22:41:07Z',
+      }),
+    ).toEqual({
+      kind: 'attempt-frozen',
+      mode: 'MANUAL',
+      submittedSha: '0123456789abcdef',
+      frozenAt: '2026-11-13T22:41:07Z',
+    });
+  });
+
+  it('reads an AGENT_EDIT_REVERTED as path, lines removed and the way it was reverted', () => {
+    expect(
+      toEventDetail('AGENT_EDIT_REVERTED', {
+        path: 'src/Main.java',
+        fingerprint: 'sha256:abc',
+        linesRemoved: 2,
+        via: 'manual',
+      }),
+    ).toMatchObject({
+      stage: 'reverted',
+      path: 'src/Main.java',
+      linesRemovedAgain: 2,
+      linesRemoved: undefined,
+      revertedVia: 'manual',
+      technical: [{ key: 'fingerprint', value: 'sha256:abc' }],
+    });
+  });
+
+  it('reads an AGENT_EDIT_APPLIED as turn, tool call, path and patch hash', () => {
+    expect(
+      toEventDetail('AGENT_EDIT_APPLIED', {
+        turnId: 't1',
+        toolCallId: 'c1',
+        path: 'a.cs',
+        patchSha256: 'abc',
+        matchedInsertionSeq: null,
+      }),
+    ).toMatchObject({
+      stage: 'applied',
+      turnId: 't1',
+      path: 'a.cs',
+      technical: [{ key: 'patchSha256', value: 'abc' }],
+    });
+  });
+
+  it('reads the tutor risk from risk_level or riskLevel', () => {
+    expect(toEventDetail('TUTOR_INTERACTION', { riskLevel: 'HIGH' })).toMatchObject({
+      risk: 'HIGH',
+    });
+    expect(toEventDetail('TUTOR_INTERACTION', { risk_level: 'LOW' })).toMatchObject({
+      risk: 'LOW',
+    });
+    expect(toEventDetail('TUTOR_INTERACTION', { risk: 'HIGH' })).toMatchObject({ risk: undefined });
+  });
+
+  it('reads the capture events with their own keys', () => {
+    expect(
+      toEventDetail('CAPTURE_INTERRUPTED', { component: 'watcher', reason: 'eacces' }),
+    ).toMatchObject({
+      component: 'watcher',
+      reason: 'eacces',
+    });
+    expect(
+      toEventDetail('BUFFER_RESUMED', {
+        bufferedCount: 12,
+        outageStart: '2026-11-13T22:00:00Z',
+        outageEnd: '2026-11-13T22:05:00Z',
+        cause: 'DISK_FULL',
+      }),
+    ).toMatchObject({
+      count: 12,
+      outageStart: '2026-11-13T22:00:00Z',
+      outageEnd: '2026-11-13T22:05:00Z',
+      cause: 'DISK_FULL',
+    });
+    expect(
+      toEventDetail('REDACTION_APPLIED', { patternIds: ['aws-key'], count: 2, inEventId: 'e1' }),
+    ).toMatchObject({ count: 2, patternIds: ['aws-key'] });
+  });
+
+  it('reads GAP_VERDICT, BATCH_REJECTED and PAYLOAD_ERASED with the keys the back writes', () => {
+    expect(
+      toEventDetail('GAP_VERDICT', { kind: 'SEQ_GAP', from: 4, to: 7, status: 'RECONCILED' }),
+    ).toMatchObject({
+      event: 'gapVerdict',
+      gapKind: 'SEQ_GAP',
+      firstSeq: 4,
+      lastSeq: 7,
+      verdict: 'RECONCILED',
+      counts: [],
+    });
+    expect(
+      toEventDetail('BATCH_REJECTED', { reasonCode: 'CHAIN_BREAK', firstSeq: 8, lastSeq: 9 }),
+    ).toMatchObject({ reason: 'CHAIN_BREAK', firstSeq: 8, lastSeq: 9, counts: [] });
+    expect(
+      toEventDetail('PAYLOAD_ERASED', {
+        targetEventIds: ['e1', 'e2'],
+        actorId: 'prof-1',
+        reason: 'CREDENTIAL_EXPOSURE',
+        erasedAt: '2026-11-13T22:00:00.000Z',
+      }),
+    ).toMatchObject({
+      reason: 'CREDENTIAL_EXPOSURE',
+      actorId: 'prof-1',
+      erasedCount: 2,
+      erasedAt: '2026-11-13T22:00:00.000Z',
+    });
   });
 });

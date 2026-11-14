@@ -399,8 +399,10 @@ export interface AgentEditEventDetail {
   readonly resolution?: string;
   readonly hunksAccepted?: number;
   readonly hunksRejected?: number;
-  /** How the edit was reverted. */
+  /** How the edit was reverted: `undo` or `manual` (the `via` of `AGENT_EDIT_REVERTED`). */
   readonly revertedVia?: string;
+  /** Lines the student removed again (`AGENT_EDIT_REVERTED`). */
+  readonly linesRemovedAgain?: number;
   readonly turnId?: string;
   readonly technical: readonly EventDetailTechnical[];
 }
@@ -441,6 +443,10 @@ export interface SessionEventDetail {
   readonly previousState?: string;
   readonly newState?: string;
   readonly deviceChanged?: boolean;
+  /** `APP_QUIT`: whether the student quit during the attempt or the setup. */
+  readonly during?: string;
+  /** `APP_QUIT`: when the student quit. */
+  readonly quitAt?: string;
 }
 
 /** `HEARTBEAT` — the client's sign of life, not student activity. */
@@ -453,17 +459,17 @@ export interface HeartbeatEventDetail {
 /** `ATTEMPT_FROZEN` — the attempt was closed to changes. */
 export interface AttemptFrozenEventDetail {
   readonly kind: 'attempt-frozen';
+  /** MANUAL or AUTO_DEADLINE. */
   readonly mode?: string;
-  readonly commitSha?: string;
+  /** The commit that was frozen (`submittedSha`); absent when the attempt closed without a delivery. */
+  readonly submittedSha?: string;
+  /** When it was frozen; only a manual submit carries it. */
   readonly frozenAt?: string;
 }
 
-/** `GIT_FETCH` — a fetch observed by the git proxy. */
+/** `GIT_FETCH` — a fetch observed by the git proxy; its payload is empty, only the fact is recorded. */
 export interface GitFetchEventDetail {
   readonly kind: 'git-fetch';
-  readonly ref?: string;
-  readonly result?: string;
-  readonly command?: string;
 }
 
 /** `SESSION_CONSENT_RECORDED` — the student accepted a consent text. */
@@ -480,7 +486,15 @@ export interface CaptureHealthEventDetail {
   readonly event: 'interrupted' | 'resumed' | 'bufferResumed' | 'redaction';
   readonly component?: string;
   readonly reason?: string;
+  /** Events held back (`BUFFER_RESUMED.bufferedCount`) or redactions made (`REDACTION_APPLIED.count`). */
   readonly count?: number;
+  /** `BUFFER_RESUMED`: when the outage started and ended. */
+  readonly outageStart?: string;
+  readonly outageEnd?: string;
+  /** `BUFFER_RESUMED`: NETWORK, BUFFER_FULL or DISK_FULL. */
+  readonly cause?: string;
+  /** `REDACTION_APPLIED`: the redaction patterns that matched. */
+  readonly patternIds?: readonly string[];
 }
 
 /** A count the integrity events carry, shown under its raw payload key. */
@@ -502,6 +516,15 @@ export interface IntegrityVerdictEventDetail {
   readonly day?: string;
   readonly verdict?: string;
   readonly reason?: string;
+  /** `GAP_VERDICT.kind`: SEQ_GAP or HEARTBEAT_GAP. */
+  readonly gapKind?: string;
+  /** The sequence range of a gap (`from`, `to`) or of a rejected batch (`firstSeq`, `lastSeq`). */
+  readonly firstSeq?: number;
+  readonly lastSeq?: number;
+  /** `PAYLOAD_ERASED`: who erased and when, and how many events. */
+  readonly actorId?: string;
+  readonly erasedAt?: string;
+  readonly erasedCount?: number;
   readonly counts: readonly IntegrityCount[];
   readonly technical: readonly EventDetailTechnical[];
 }
@@ -795,14 +818,15 @@ const toAgentEdit = (
   stage,
   path: asString(record['path']),
   linesAdded: asNumber(record['linesAdded']),
-  linesRemoved: asNumber(record['linesRemoved']),
+  linesRemoved: stage === 'reverted' ? undefined : asNumber(record['linesRemoved']),
   linesKept: asNumber(record['linesKept']),
   resolution: asString(record['resolution']),
   hunksAccepted: asNumber(record['hunksAccepted']),
   hunksRejected: asNumber(record['hunksRejected']),
-  revertedVia: firstString(record, 'via', 'revertedVia', 'method', 'revertMethod'),
+  revertedVia: asString(record['via']),
+  linesRemovedAgain: stage === 'reverted' ? asNumber(record['linesRemoved']) : undefined,
   turnId: asString(record['turnId']),
-  technical: technicalOf(record, ['patchSha256', 'finalSha256', 'beforeSha256', 'afterSha256']),
+  technical: technicalOf(record, ['patchSha256', 'finalSha256', 'fingerprint']),
 });
 
 /** The detail of the session events. */
@@ -815,11 +839,13 @@ const toSession = (
   os: asString(record['os']),
   appVersion: asString(record['appVersion']),
   deviceKeyId: asString(record['deviceKeyId']),
-  reason: firstString(record, 'reason', 'reasonCode'),
-  actor: firstString(record, 'by', 'actor', 'revokedBy', 'endedBy'),
-  previousState: firstString(record, 'previousState', 'from', 'oldState'),
-  newState: firstString(record, 'newState', 'to', 'state'),
+  reason: asString(record['reason']),
+  actor: asString(record['actorId']),
+  previousState: asString(record['from']),
+  newState: asString(record['to']),
   deviceChanged: asBoolean(record['deviceChanged']),
+  during: asString(record['during']),
+  quitAt: asString(record['quitAt']),
 });
 
 /** The detail of the capture health events. */
@@ -829,9 +855,13 @@ const toCaptureHealth = (
 ): CaptureHealthEventDetail => ({
   kind: 'capture-health',
   event,
-  component: firstString(record, 'component', 'source'),
-  reason: firstString(record, 'reason', 'reasonCode', 'rule'),
-  count: firstNumber(record, 'bufferedCount', 'count', 'redactions', 'matches'),
+  component: asString(record['component']),
+  reason: asString(record['reason']),
+  count: asNumber(record[event === 'bufferResumed' ? 'bufferedCount' : 'count']),
+  outageStart: asString(record['outageStart']),
+  outageEnd: asString(record['outageEnd']),
+  cause: asString(record['cause']),
+  patternIds: asStringList(record['patternIds']),
 });
 
 /** Payload keys the integrity view reads by name; the other numbers show as counts. */
@@ -841,6 +871,10 @@ const INTEGRITY_NAMED_KEYS: ReadonlySet<string> = new Set([
   'verdict',
   'reason',
   'reasonCode',
+  'from',
+  'to',
+  'firstSeq',
+  'lastSeq',
 ]);
 
 /** The detail of the integrity and ingestion events. */
@@ -851,8 +885,19 @@ const toIntegrity = (
   kind: 'integrity-verdict',
   event,
   day: asString(record['day']),
-  verdict: firstString(record, 'verdict', 'status'),
-  reason: firstString(record, 'reasonCode', 'reason'),
+  // GAP_VERDICT carries `status`; the other verdicts have no emitter yet, so both keys are read.
+  verdict:
+    event === 'gapVerdict' ? asString(record['status']) : firstString(record, 'verdict', 'status'),
+  // BATCH_REJECTED carries `reasonCode`; PAYLOAD_ERASED carries `reason`.
+  reason: event === 'payloadErased' ? asString(record['reason']) : asString(record['reasonCode']),
+  gapKind: asString(record['kind']),
+  firstSeq: asNumber(event === 'gapVerdict' ? record['from'] : record['firstSeq']),
+  lastSeq: asNumber(event === 'gapVerdict' ? record['to'] : record['lastSeq']),
+  actorId: asString(record['actorId']),
+  erasedAt: asString(record['erasedAt']),
+  erasedCount: Array.isArray(record['targetEventIds'])
+    ? record['targetEventIds'].length
+    : undefined,
   counts: Object.entries(record).flatMap(([key, value]): IntegrityCount[] =>
     !INTEGRITY_NAMED_KEYS.has(key) && !TECHNICAL_KEY.test(key) && typeof value === 'number'
       ? [{ key, value }]
@@ -1123,9 +1168,9 @@ export const toEventDetail = (type: string, payload: unknown): EventDetail => {
     case 'TUTOR_INTERACTION':
       return {
         kind: 'tutor-interaction',
-        modality: firstString(record, 'modality', 'mode'),
-        outcome: firstString(record, 'outcome', 'result'),
-        risk: firstString(record, 'risk', 'riskLevel'),
+        modality: asString(record['modality']),
+        outcome: asString(record['outcome']),
+        risk: asString(readEither(record, 'risk_level', 'riskLevel')),
       };
     case 'SESSION_STARTED':
       return toSession('started', record);
@@ -1151,18 +1196,13 @@ export const toEventDetail = (type: string, payload: unknown): EventDetail => {
       return {
         kind: 'attempt-frozen',
         mode: asString(record['mode']),
-        commitSha: firstString(record, 'commitSha', 'deliveredCommit', 'commit', 'headSha'),
-        frozenAt: firstString(record, 'frozenAt', 'observedAt'),
+        submittedSha: asString(record['submittedSha']),
+        frozenAt: asString(record['frozenAt']),
       };
     case 'PUSH_ACCEPTED':
       return toEventDetail('GIT_PUSH_ACCEPTED', payload);
     case 'GIT_FETCH':
-      return {
-        kind: 'git-fetch',
-        ref: asString(record['ref']),
-        result: firstString(record, 'result', 'outcome', 'status'),
-        command: asString(record['command']),
-      };
+      return { kind: 'git-fetch' };
     case 'RUN_OBSERVED':
       return toEventDetail('RUN_STARTED', payload);
     case 'SESSION_CONSENT_RECORDED':
