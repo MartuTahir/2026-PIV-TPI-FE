@@ -39,15 +39,45 @@
     />
   </nav>
 
-  @if (activeTab() === 'settings') {
-    <section
-      class="tab-panel settings-panel"
-      [attr.aria-label]="'admin.llm.functionPage.tabs.settings' | t"
-    >
-      <div class="settings-layout">
-        <aside class="summary-col">
-          <dl class="summary" [attr.aria-label]="'admin.llm.functionPage.summary.label' | t">
-            @for (tile of summary(); track tile.id) {
+  <!-- Hidden, not destroyed: the edits of the editors survive a visit to the other tabs. -->
+  <section
+    class="tab-panel settings-panel"
+    [hidden]="activeTab() !== 'settings'"
+    [attr.aria-label]="'admin.llm.functionPage.tabs.settings' | t"
+  >
+    <div class="settings-layout">
+      <aside class="summary-col">
+        <dl class="summary" [attr.aria-label]="'admin.llm.functionPage.summary.label' | t">
+          @for (tile of summary(); track tile.id) {
+            @if (tile.id === 'credential') {
+              <div class="summary-tile summary-credential">
+                <dt>{{ tile.label }}</dt>
+                <dd class="credential-editor">
+                  @if (functionKey() === 'AGENT') {
+                    <p class="muted">{{ 'admin.llm.functionPage.agentFollowsTutor' | t }}</p>
+                    <a
+                      class="settings-link"
+                      [routerLink]="['/admin/llm/models', 'tutor']"
+                      [queryParams]="{ tab: 'courses' }"
+                    >
+                      {{ 'admin.llm.functionPage.goToTutorCourses' | t }}
+                    </a>
+                  } @else {
+                    <app-llm-function-policy
+                      #policyEditor
+                      [fn]="functionKey()"
+                      [policy]="currentPolicyForEditor()"
+                      [organizationServes]="true"
+                      layout="side"
+                      [deferConfirm]="true"
+                      [confirmChange]="confirmFromReview"
+                      (policyChanged)="policy.reload()"
+                      (saveDone)="onPolicySaveDone($event)"
+                    />
+                  }
+                </dd>
+              </div>
+            } @else {
               <div class="summary-tile" [class.is-muted]="tile.muted" [title]="tile.detail ?? ''">
                 <dt>{{ tile.label }}</dt>
                 <dd class="summary-value">
@@ -64,56 +94,27 @@
                     {{ tile.value }}
                   }
                 </dd>
-                @if (tile.pending) {
-                  <dd class="summary-pending">{{ tile.pending }}</dd>
-                }
               </div>
             }
-          </dl>
-        </aside>
-        <div class="editors">
-          <generic-card class="editor-card">
-            <h2 class="card-title" id="function-model-heading">
-              {{ 'admin.llm.functionPage.sections.model' | t }}
-            </h2>
-            <app-llm-functions-panel
-              [scope]="scope"
-              [functionFilter]="functionKey()"
-              [inlineModelEditor]="true"
-              (modelSaved)="onModelSaved($event)"
-            />
-          </generic-card>
-          <generic-card class="editor-card">
-            <h2 class="card-title" id="function-policy-heading">
-              {{ 'admin.llm.functionPage.sections.policy' | t }}
-            </h2>
-            @if (functionKey() === 'AGENT') {
-              <p class="muted">{{ 'admin.llm.functionPage.agentFollowsTutor' | t }}</p>
-              <a
-                class="settings-link"
-                [routerLink]="['/admin/llm/models', 'tutor']"
-                [queryParams]="{ tab: 'courses' }"
-              >
-                {{ 'admin.llm.functionPage.goToTutorCourses' | t }}
-              </a>
-            } @else {
-              <app-llm-function-policy
-                #policyEditor
-                [fn]="functionKey()"
-                [policy]="currentPolicyForEditor()"
-                [organizationServes]="true"
-                layout="compact"
-                [deferConfirm]="true"
-                [confirmChange]="confirmPolicyChange"
-                (policyChanged)="policy.reload()"
-                (saveDone)="onPolicySaveDone($event)"
-              />
-            }
-          </generic-card>
-        </div>
+          }
+        </dl>
+      </aside>
+      <div class="editors">
+        <generic-card class="editor-card">
+          <h2 class="card-title" id="function-model-heading">
+            {{ 'admin.llm.functionPage.sections.model' | t }}
+          </h2>
+          <app-llm-functions-panel
+            [scope]="scope"
+            [functionFilter]="functionKey()"
+            [inlineModelEditor]="true"
+            (modelSaved)="onModelSaved($event)"
+          />
+        </generic-card>
       </div>
-    </section>
-  } @else if (activeTab() === 'courses' && functionKey() !== 'AGENT') {
+    </div>
+  </section>
+  @if (activeTab() === 'courses' && functionKey() !== 'AGENT') {
     <section
       class="tab-panel courses-panel"
       [attr.aria-label]="'admin.llm.functionPage.tabs.courses' | t"
@@ -282,7 +283,8 @@
         </generic-table>
       }
     </section>
-  } @else if (activeTab() === 'history') {
+  }
+  @if (activeTab() === 'history') {
     <section class="tab-panel" [attr.aria-label]="'admin.llm.functionPage.tabs.history' | t">
       <generic-select
         [label]="'admin.llm.functionPage.historyCourseLabel' | t"
@@ -490,6 +492,7 @@
         </ul>
         @if (policyEditor(); as editor) {
           @if (policyIsDirty()) {
+            <app-function-policy-impact [function]="functionKey()" [mode]="editor.mode()" />
             @if (editor.scheduledMode()) {
               <generic-segmented
                 [label]="'admin.llm.policy.effectiveAt.label' | t"
@@ -529,7 +532,11 @@
         <generic-button variant="ghost" [disabled]="reviewSaving()" (click)="closeReview()">
           {{ 'admin.llm.functionPage.review.cancel' | t }}
         </generic-button>
-        <generic-button variant="primary" [disabled]="reviewSaving()" (click)="confirmReview()">
+        <generic-button
+          variant="primary"
+          [disabled]="reviewSaving() || !canConfirmReview()"
+          (click)="confirmReview()"
+        >
           {{
             (reviewSaving()
               ? 'admin.llm.functionPage.review.saving'

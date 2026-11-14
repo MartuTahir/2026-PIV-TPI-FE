@@ -6,6 +6,7 @@ import { of } from 'rxjs';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { expect, vi } from 'vitest';
 
+import { unsavedChangesGuard } from '../../../../../../core/guards/unsaved-changes.guard';
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
@@ -99,6 +100,9 @@ describe('LlmFunctionPageComponent', () => {
     coursePolicyImpact: vi.fn(() =>
       of({ function: 'TUTOR', mode: 'TEACHER_KEY_ONLY', coursesAffected: 1 }),
     ),
+    policyImpact: vi.fn(() =>
+      of({ function: 'TUTOR', mode: 'TEACHER_KEY_ONLY', coursesAffected: 3 }),
+    ),
     saveCoursePolicy: vi.fn(() => of({})),
     removeCoursePolicy: vi.fn(() => of({})),
   };
@@ -113,7 +117,12 @@ describe('LlmFunctionPageComponent', () => {
         }),
         provideRouter([
           { path: 'admin/llm/models', component: FunctionsPageStub },
-          { path: 'admin/llm/models/:function', component: LlmFunctionPageComponent },
+          {
+            path: 'admin/llm/models/:function',
+            component: LlmFunctionPageComponent,
+            canDeactivate: [unsavedChangesGuard],
+            runGuardsAndResolvers: 'paramsOrQueryParamsChange',
+          },
         ]),
         { provide: AdminCourseCatalogService, useValue: catalog },
         { provide: FunctionModelsService, useValue: models },
@@ -301,10 +310,7 @@ describe('LlmFunctionPageComponent', () => {
   it('summarizesTheFourSavedValuesAndLinksToTheCoursesTab', async () => {
     const { page, root } = await settings();
     expect(tile(page, 'model')?.value).toBe('llama-3.3-70b');
-    expect(tile(page, 'credential')?.value).toBe('admin.llm.policy.short.OFF');
-    expect(tile(page, 'credential')?.detail).toBe(
-      'admin.llm.functionPage.summary.credentialDetail.OFF',
-    );
+    expect(tile(page, 'credential')?.value).toBe('');
     expect(tile(page, 'courses')?.value).toBe('1');
     expect(tile(page, 'courses')?.total).toBe('admin.llm.functionPage.summary.courseTotal');
     expect(root.querySelectorAll('.summary-tile')).toHaveLength(4);
@@ -333,7 +339,6 @@ describe('LlmFunctionPageComponent', () => {
       ]),
     );
     const { page } = await settings();
-    expect(tile(page, 'credential')?.detail).toBe('admin.llm.functionPage.summary.fallbackOn');
     expect(tile(page, 'limit')?.value).toBe('admin.llm.functionPage.summary.limitValue');
     expect(tile(page, 'limit')?.muted).toBe(false);
   });
@@ -342,34 +347,95 @@ describe('LlmFunctionPageComponent', () => {
     const { page, root } = await settings(`/admin/llm/models/${fn}`);
     expect(tile(page, 'courses')).toBeUndefined();
     expect(root.querySelectorAll('.summary-tile')).toHaveLength(3);
-    expect(root.querySelector('.summary a')).toBeNull();
+    expect(root.querySelector('.summary a[href*="tab=courses"]')).toBe(
+      root.querySelector('.summary .settings-link'),
+    );
   };
   it('hidesTheCoursesSummaryForAgent', () => hidesCoursesSummary('agent'));
   it('hidesTheCoursesSummaryForGenerator', () => hidesCoursesSummary('generator'));
 
-  it('rendersTheSummaryOnTheSideAndTheModelBeforeTheCredential', async () => {
+  it('rendersTheCredentialEditorInTheSummaryAndOnlyTheModelCardOnTheRight', async () => {
     const { root } = await settings();
     expect(root.querySelector('.settings-layout > .summary-col dl.summary')).toBeTruthy();
     expect(root.querySelectorAll('.summary .summary-tile')).toHaveLength(4);
+    expect(root.querySelector('.summary .credential-editor app-llm-function-policy')).toBeTruthy();
     const cards = root.querySelectorAll('.editors > generic-card');
-    expect(cards).toHaveLength(2);
+    expect(cards).toHaveLength(1);
     expect(cards[0].querySelector('app-llm-functions-panel')).toBeTruthy();
-    expect(cards[1].querySelector('app-llm-function-policy')).toBeTruthy();
-    expect(root.querySelector('.editors app-llm-function-policy')).toBeTruthy();
-    expect(root.querySelector('app-llm-function-policy generic-segmented')).toBeTruthy();
+    expect(root.querySelector('.editors app-llm-function-policy')).toBeNull();
+    expect(root.querySelectorAll('.summary generic-radio-group input[type="radio"]')).toHaveLength(
+      3,
+    );
     expect(root.querySelector('app-llm-function-policy generic-option-cards')).toBeNull();
   });
 
-  it('changingTheCredentialSegmentedControlMarksThePolicyDirtyAndShowsTheBar', async () => {
+  it('showsTheTutorNoteInTheCredentialRowForTheAgent', async () => {
+    const { root } = await settings('/admin/llm/models/agent');
+    const row = root.querySelector('.summary .credential-editor');
+    expect(row?.textContent).toContain('agentFollowsTutor');
+    expect(row?.querySelector('a')?.getAttribute('href')).toBe(
+      '/admin/llm/models/tutor?tab=courses',
+    );
+    expect(root.querySelector('app-llm-function-policy')).toBeNull();
+  });
+
+  it('changingTheCredentialRadioMarksThePolicyDirtyAndShowsTheBar', async () => {
     const { harness, page, root } = await settings();
     expect(root.querySelector('.save-bar')).toBeNull();
-    const segmented = root.querySelector('app-llm-function-policy generic-segmented');
-    const buttons = Array.from(segmented?.querySelectorAll('button') ?? []);
-    buttons[1].click();
+    const radios = root.querySelectorAll<HTMLInputElement>(
+      'app-llm-function-policy input[type="radio"]',
+    );
+    radios[1].click();
     harness.detectChanges();
     expect(editorOf(page).mode()).toBe('TEACHER_KEY_ONLY');
     expect(page.settingsDirty()).toBe(true);
     expect(root.querySelector('.save-bar')).toBeTruthy();
+  });
+
+  it('keepsTheEditsAndTheBarWhenSwitchingTabsWithoutAskingAndHidesThePanel', async () => {
+    const { harness, page, root } = await settings();
+    editorOf(page).mode.set('TEACHER_KEY_ONLY');
+    harness.detectChanges();
+    await harness.navigateByUrl('/admin/llm/models/tutor?tab=courses');
+    harness.detectChanges();
+    expect(page.activeTab()).toBe('courses');
+    expect(page.confirmingLeave()).toBe(false);
+    expect(editorOf(page).mode()).toBe('TEACHER_KEY_ONLY');
+    expect(root.querySelector('.settings-panel')?.hasAttribute('hidden')).toBe(true);
+    expect(root.querySelector('.save-bar')).toBeTruthy();
+    await harness.navigateByUrl('/admin/llm/models/tutor?tab=history');
+    harness.detectChanges();
+    expect(root.querySelector('.save-bar')).toBeTruthy();
+    expect(editorOf(page).mode()).toBe('TEACHER_KEY_ONLY');
+    // The review opens from any tab.
+    page.openReview();
+    harness.detectChanges();
+    expect(page.reviewOpen()).toBe(true);
+  });
+
+  it('asksOnlyWhenTheTargetLeavesThisFunctionPage', async () => {
+    const { page } = await settings();
+    editorOf(page).mode.set('TEACHER_KEY_ONLY');
+    expect(page.canLeave('/admin/llm/models/tutor?tab=courses')).toBe(true);
+    expect(page.confirmingLeave()).toBe(false);
+    const otherFunction = page.canLeave('/admin/llm/models/evaluator') as Promise<boolean>;
+    expect(page.confirmingLeave()).toBe(true);
+    page.answerLeave(false);
+    await expect(otherFunction).resolves.toBe(false);
+    const otherPage = page.canLeave('/admin/users') as Promise<boolean>;
+    expect(page.confirmingLeave()).toBe(true);
+    page.answerLeave(true);
+    await expect(otherPage).resolves.toBe(true);
+  });
+
+  it('leavingToAnotherRouteStillAsksThroughTheGuard', async () => {
+    const { harness, page } = await settings();
+    editorOf(page).mode.set('TEACHER_KEY_ONLY');
+    const navigation = harness.navigateByUrl('/admin/llm/models');
+    await vi.waitFor(() => expect(page.confirmingLeave()).toBe(true));
+    page.answerLeave(false);
+    await navigation;
+    expect(TestBed.inject(Router).url).toContain('/admin/llm/models/tutor');
   });
 
   it('showsTheSaveBarOnlyWhenDirtyAndDiscardResetsBothEditors', async () => {
@@ -423,6 +489,7 @@ describe('LlmFunctionPageComponent', () => {
       stub.calls.push('policy');
     });
     page.openReview();
+    harness.detectChanges();
     page.confirmReview();
     expect(stub.calls).toEqual(['model']);
     stub.modelDirty.set(false);
@@ -441,18 +508,63 @@ describe('LlmFunctionPageComponent', () => {
   });
 
   it('closesTheReviewOnceBothSavesSucceed', async () => {
-    const { page, stub } = await settings();
+    const { harness, page, stub } = await settings();
     const editor = editorOf(page);
     stub.modelDirty.set(true);
     editor.mode.set('TEACHER_KEY_ONLY');
     editor.reason.set('Because');
     vi.spyOn(editor, 'save').mockImplementation(() => undefined);
     page.openReview();
+    harness.detectChanges();
     page.confirmReview();
     page.onModelSaved(true);
     page.onPolicySaveDone(true);
     expect(page.reviewOpen()).toBe(false);
     expect(page.notice()).toContain('savedSettings');
+  });
+
+  it('showsTheImpactInTheReviewDialogAndOpensNoSecondDialog', async () => {
+    const { harness, page, root } = await settings();
+    const editor = editorOf(page);
+    editor.mode.set('TEACHER_KEY_ONLY');
+    editor.reason.set('Because');
+    harness.detectChanges();
+    page.openReview();
+    harness.detectChanges();
+    expect(models.policyImpact).toHaveBeenCalledWith('TUTOR', 'TEACHER_KEY_ONLY');
+    const review = root.querySelector('generic-modal');
+    expect(review?.querySelector('app-function-policy-impact')).toBeTruthy();
+    expect(review?.textContent).toContain('impact.coursesAffected');
+    expect(review?.querySelector('generic-checkbox')).toBeNull();
+    // The editor's confirmation answers from the review: no impact dialog is opened.
+    let decision: unknown;
+    page.confirmFromReview('TUTOR', 'TEACHER_KEY_ONLY').subscribe(value => (decision = value));
+    expect(decision).toEqual({ confirmed: true, acknowledgeDependents: false });
+    expect(document.querySelector('app-function-policy-impact-dialog')).toBeNull();
+  });
+
+  it('keepsTheConfirmDisabledUntilTheDependentsAreAcknowledged', async () => {
+    const { harness, page, root } = await settings('/admin/llm/models/moderator');
+    const editor = editorOf(page);
+    editor.mode.set('TEACHER_KEY_ONLY');
+    editor.reason.set('Because');
+    harness.detectChanges();
+    page.openReview();
+    harness.detectChanges();
+    const checkbox = root.querySelector<HTMLInputElement>('generic-modal generic-checkbox input')!;
+    expect(checkbox).toBeTruthy();
+    expect(page.canConfirmReview()).toBe(false);
+    const save = vi.spyOn(editor, 'save').mockImplementation(() => undefined);
+    page.confirmReview();
+    expect(save).not.toHaveBeenCalled();
+    checkbox.click();
+    harness.detectChanges();
+    expect(page.canConfirmReview()).toBe(true);
+    let decision: unknown;
+    page.confirmFromReview('MODERATOR', 'TEACHER_KEY_ONLY').subscribe(value => (decision = value));
+    expect(decision).toEqual({ confirmed: true, acknowledgeDependents: true });
+    page.confirmReview();
+    expect(save).toHaveBeenCalled();
   });
 
   it('askedBeforeLeavingWithUnsavedChanges', async () => {

@@ -1,9 +1,5 @@
 @if (canManage()) {
-  <section
-    class="policy"
-    [class.policy-compact]="layout() === 'compact'"
-    [attr.aria-label]="'admin.llm.policy.segment.label' | t"
-  >
+  <section class="policy" [class.policy-side]="layout() === 'side'">
     @if (isAgent()) {
       <generic-callout tone="info" density="compact">
         <strong>{{ 'admin.llm.policy.mode.inherited' | t }}.</strong>
@@ -13,8 +9,8 @@
       @if (pendingMode(); as pending) {
         <generic-callout
           tone="warning"
-          [density]="layout() === 'compact' ? 'compact' : 'comfortable'"
-          [title]="layout() === 'compact' ? undefined : ('admin.llm.policy.pending.title' | t)"
+          [density]="layout() === 'side' ? 'compact' : 'comfortable'"
+          [title]="layout() === 'side' ? undefined : ('admin.llm.policy.pending.title' | t)"
         >
           <p class="pending-body">
             {{
@@ -39,11 +35,12 @@
       }
 
       <section class="policy-section">
-        @if (layout() === 'compact') {
-          <generic-segmented
-            [fullWidth]="true"
+        @if (layout() === 'side') {
+          <generic-radio-group
+            [name]="'policy-mode-' + fn()"
             [label]="'admin.llm.policy.who.title' | t"
-            [options]="modeSegmentOptions()"
+            orientation="vertical"
+            [options]="modeRadioOptions()"
             [value]="mode()"
             (valueChange)="onMode($event)"
           />
@@ -62,17 +59,14 @@
         }
       </section>
 
-      @if (layout() === 'compact') {
+      @if (layout() === 'side') {
         @if (
           (fallbackEditable() && mode() === 'TEACHER_KEY_ONLY') ||
           (holdApplies() && mode() !== 'ORGANIZATION')
         ) {
-          <section class="compact-limits" [attr.aria-labelledby]="'policy-limits-' + fn()">
-            <h3 class="compact-limits-title" [id]="'policy-limits-' + fn()">
-              {{ 'admin.llm.policy.limits.title' | t }}
-            </h3>
+          <section class="side-limits">
             @if (fallbackEditable() && mode() === 'TEACHER_KEY_ONLY') {
-              <div class="compact-row compact-switch-row">
+              <div class="side-row side-switch-row">
                 <generic-switch
                   [label]="'admin.llm.policy.fallback.label' | t"
                   [hint]="
@@ -99,11 +93,11 @@
                 </generic-popover>
               </div>
               @if (fallbackOn()) {
-                <div class="compact-row" role="group" [attr.aria-labelledby]="'policy-cap-' + fn()">
-                  <span class="compact-label" [id]="'policy-cap-' + fn()">
+                <div class="side-row" role="group" [attr.aria-labelledby]="'policy-cap-' + fn()">
+                  <span class="side-label" [id]="'policy-cap-' + fn()">
                     {{ 'admin.llm.policy.cap.title' | t }}
                   </span>
-                  <div class="compact-control cap-row">
+                  <div class="side-control cap-row">
                     <generic-input
                       class="cap-amount"
                       type="number"
@@ -125,12 +119,12 @@
               }
             }
             @if (holdApplies() && mode() !== 'ORGANIZATION') {
-              <div class="compact-row">
-                <span class="compact-label" [id]="'policy-hold-' + fn()">
+              <div class="side-row">
+                <span class="side-label" [id]="'policy-hold-' + fn()">
                   {{ 'admin.llm.policy.hold.title' | t }}
                 </span>
                 <generic-input
-                  class="compact-control hold-input"
+                  class="side-control hold-input"
                   type="number"
                   inputmode="numeric"
                   min="1"

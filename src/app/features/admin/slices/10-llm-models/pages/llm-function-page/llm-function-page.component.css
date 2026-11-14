@@ -33,6 +33,11 @@
   gap: var(--space-4);
 }
 
+/* `display: grid` would win over the UA rule of the attribute. */
+.tab-panel[hidden] {
+  display: none;
+}
+
 .courses-panel {
   width: 100%;
   max-width: 75rem;
@@ -144,7 +149,7 @@
    without hiding anything. */
 .settings-layout {
   display: grid;
-  grid-template-columns: 16rem minmax(0, 1fr);
+  grid-template-columns: minmax(18rem, 19rem) minmax(0, 1fr);
   gap: var(--space-4);
   align-items: start;
 }
@@ -194,6 +199,27 @@
 
 .summary-tile dd {
   margin: 0;
+}
+
+/* The credential row is the editor: the radios stack under the same label as the other rows, and
+   their own legend (the full name, for assistive tech) is not repeated on screen. */
+.summary-credential {
+  align-items: stretch;
+  justify-content: flex-start;
+  padding-block: var(--space-3);
+}
+
+.credential-editor {
+  min-width: 0;
+}
+
+.credential-editor ::ng-deep legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* The value wraps instead of being cut: the column is narrow and the names are long. */
@@ -259,14 +285,5 @@
 @media (width <= 900px) {
   .settings-layout {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .summary {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-  }
-
-  .summary-tile + .summary-tile {
-    border-block-start: 0;
   }
 }

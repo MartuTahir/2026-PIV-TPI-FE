@@ -174,34 +174,39 @@ describe('LlmFunctionPolicyComponent', () => {
     expect(text(host)).toContain('Otra persona cambió esta personalización');
   });
 
-  it('compactLayoutRendersTheSegmentedControlInsteadOfTheOptionCards', () => {
+  it('sideLayoutRendersAVerticalRadioGroupInsteadOfTheOptionCards', () => {
     const host = render('TUTOR');
     expect(host.querySelector('generic-option-cards')).not.toBeNull();
-    expect(host.querySelector('generic-segmented')).toBeNull();
-    fixture.componentRef.setInput('layout', 'compact');
+    expect(host.querySelector('generic-radio-group')).toBeNull();
+    fixture.componentRef.setInput('layout', 'side');
     fixture.detectChanges();
     expect(host.querySelector('generic-option-cards')).toBeNull();
-    expect(host.querySelector('generic-segmented')).not.toBeNull();
+    expect(host.querySelectorAll('generic-radio-group input[type="radio"]')).toHaveLength(3);
+    expect(host.querySelector('generic-segmented')).toBeNull();
     expect(text(host)).toContain('Las llamadas usan la API key de la organización.');
+    host.querySelectorAll<HTMLInputElement>('generic-radio-group input[type="radio"]')[2].click();
+    fixture.detectChanges();
+    expect(cmp.mode()).toBe('OFF');
+    expect(cmp.dirty()).toBe(true);
   });
 
-  it('compactLayoutShowsTheLimitsBlockOnlyForTheTeacherKey', () => {
+  it('sideLayoutShowsTheLimitsBlockOnlyForTheTeacherKey', () => {
     const host = render('EVALUATOR');
-    fixture.componentRef.setInput('layout', 'compact');
+    fixture.componentRef.setInput('layout', 'side');
     fixture.detectChanges();
-    expect(host.querySelector('.compact-limits')).toBeNull();
+    expect(host.querySelector('.side-limits')).toBeNull();
     expect(host.querySelector('generic-switch')).toBeNull();
     cmp.onMode('TEACHER_KEY_ONLY');
     fixture.detectChanges();
-    expect(host.querySelector('.compact-limits')).not.toBeNull();
-    expect(host.querySelector('.compact-limits generic-switch')).not.toBeNull();
-    expect(host.querySelector('.compact-limits .hold-input')).not.toBeNull();
+    expect(host.querySelector('.side-limits')).not.toBeNull();
+    expect(host.querySelector('.side-limits generic-switch')).not.toBeNull();
+    expect(host.querySelector('.side-limits .hold-input')).not.toBeNull();
     expect(cmp.dirty()).toBe(true);
     // Off: the grading hold still applies, the organization fallback does not.
     cmp.onMode('OFF');
     fixture.detectChanges();
-    expect(host.querySelector('.compact-limits .hold-input')).not.toBeNull();
-    expect(host.querySelector('.compact-limits generic-switch')).toBeNull();
+    expect(host.querySelector('.side-limits .hold-input')).not.toBeNull();
+    expect(host.querySelector('.side-limits generic-switch')).toBeNull();
   });
 
   it('theFallbackSubsectionAppearsOnlyInTeacherMode', () => {

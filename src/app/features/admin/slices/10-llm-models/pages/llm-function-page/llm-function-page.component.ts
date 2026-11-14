@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, EMPTY, finalize, map, tap, type Observable } from 'rxjs';
+import { catchError, EMPTY, finalize, map, of, tap, type Observable } from 'rxjs';
 
 import {
   GenericBadge,
@@ -25,7 +25,6 @@ import {
   GenericDateTimeField,
   GenericModal,
   GenericEmptyState,
-  GenericIcon,
   GenericInput,
   GenericNavTabs,
   GenericPagination,
@@ -67,6 +66,7 @@ import {
 } from '../../ui/llm-function-card/llm-function-policy-summary';
 import { LlmFunctionPolicyComponent } from '../../ui/llm-function-card/llm-function-policy.component';
 import type { PolicyChangeConfirmer } from '../../ui/llm-function-card/llm-function-policy.component';
+import { FunctionPolicyImpactComponent } from '../../ui/function-policy-impact/function-policy-impact.component';
 import { openFunctionPolicyImpactDialog } from '../../ui/function-policy-impact-dialog/function-policy-impact-dialog.component';
 import { LlmFunctionsPanelComponent } from '../llm-functions-panel/llm-functions-panel.component';
 
@@ -77,12 +77,10 @@ const PAGE_SIZE = 20;
 /** One tile of the summary of the Configuración tab. */
 interface SummaryTile {
   readonly id: 'model' | 'credential' | 'limit' | 'courses';
-  readonly icon: 'bot' | 'key' | 'coin' | 'book';
   readonly label: string;
   readonly value: string;
   readonly total?: string;
   readonly detail?: string;
-  readonly pending?: string;
   readonly muted?: boolean;
 }
 
@@ -92,7 +90,6 @@ interface SummaryTile {
     DatePipe,
     RouterLink,
     GenericBadge,
-    GenericIcon,
     BackLinkComponent,
     GenericButton,
     GenericCallout,
@@ -111,6 +108,7 @@ interface SummaryTile {
     GenericTableCell,
     GenericSegmented,
     GenericTextarea,
+    FunctionPolicyImpactComponent,
     LlmFunctionPolicyComponent,
     LlmFunctionsPanelComponent,
     TPipe,
@@ -132,6 +130,7 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
   readonly scope = GLOBAL_SCOPE;
   private readonly policyEditor = viewChild<LlmFunctionPolicyComponent>('policyEditor');
   private readonly modelPanel = viewChild(LlmFunctionsPanelComponent);
+  private readonly impact = viewChild(FunctionPolicyImpactComponent);
   readonly functionKey = signal<LlmFunction>('TUTOR');
   readonly activeTab = signal('settings');
   readonly query = signal('');
@@ -239,37 +238,18 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     const tiles: SummaryTile[] = [
       {
         id: 'model',
-        icon: 'bot',
         label: t('admin.llm.functionPage.summary.model'),
         value: model || t('admin.llm.functions.none'),
         detail: provider.join(' · '),
       },
+      // The row is the editor itself: the radios already say what is saved.
       {
         id: 'credential',
-        icon: 'key',
         label: t('admin.llm.functionPage.summary.credential'),
-        value: follows
-          ? t('admin.llm.functionPage.summary.followsTutor')
-          : t(`admin.llm.policy.short.${policy.mode}`),
-        detail: follows
-          ? t('admin.llm.functionPage.summary.followsTutorDetail')
-          : policy.mode === 'TEACHER_KEY_ONLY'
-            ? t(
-                policy.fallback
-                  ? 'admin.llm.functionPage.summary.fallbackOn'
-                  : 'admin.llm.functionPage.summary.fallbackOff',
-              )
-            : t(`admin.llm.functionPage.summary.credentialDetail.${policy.mode}`),
-        pending: policy.pending
-          ? t('admin.llm.functionPage.summary.pending', {
-              mode: t(`admin.llm.policy.short.${policy.pending.mode}`),
-              date: policy.pending.date,
-            })
-          : '',
+        value: '',
       },
       {
         id: 'limit',
-        icon: 'coin',
         label: t('admin.llm.functionPage.summary.limit'),
         value: !limitApplies
           ? t('admin.llm.functionPage.summary.notApplicable')
@@ -289,7 +269,6 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     if (!follows && COURSE_FUNCTIONS.some(item => item.key === key))
       tiles.push({
         id: 'courses',
-        icon: 'book',
         label: t('admin.llm.functionPage.summary.customCourses'),
         value: String(this.exceptions.value().length),
         total: t('admin.llm.functionPage.summary.courseTotal', {
@@ -317,6 +296,10 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
       { count: changes.length, list },
     );
   });
+  /** The review dialog confirms once the impact is read and, if the change needs it, acknowledged. */
+  readonly canConfirmReview = computed(
+    () => !this.policyIsDirty() || (this.impact()?.canConfirm() ?? false),
+  );
   readonly reviewOpen = signal(false);
   readonly reviewSaving = signal(false);
   readonly reviewError = signal('');
@@ -429,6 +412,15 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
         acknowledgeDependents: result.acknowledgeDependents,
       })),
     );
+  /**
+   * The settings editor does not open the impact dialog: the review dialog already showed the
+   * impact and took the acknowledgement, so this only answers what was decided there.
+   */
+  readonly confirmFromReview: PolicyChangeConfirmer = () =>
+    of({
+      confirmed: true,
+      acknowledgeDependents: this.impact()?.needsAcknowledge() ?? false,
+    });
   /** Words for a failed save of the dialog: names the courses involved and refreshes the list. */
   readonly applyErrorText = (error: unknown): string => this.requestErrorText(error);
   readonly selectedCount = computed(() => this.selected().length);
@@ -523,7 +515,7 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
   }
   /** Saves the model first, then the policy, each with its own logic and services. */
   confirmReview(): void {
-    if (this.reviewSaving()) return;
+    if (this.reviewSaving() || !this.canConfirmReview()) return;
     const editor = this.policyEditor();
     if (this.policyIsDirty() && editor) {
       editor.submitted.set(true);
@@ -586,13 +578,20 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     this.reviewSaving.set(false);
     this.reviewError.set(message);
   }
-  /** The leave guard: with unsaved edits, a tab change, a function change or leaving asks first. */
-  canLeave(): boolean | Promise<boolean> {
+  /**
+   * The leave guard: with unsaved edits, going to another page or another function asks first.
+   * The tabs of this function share the edits, so another `?tab=` of the same path does not ask.
+   */
+  canLeave(targetUrl?: string): boolean | Promise<boolean> {
     if (!this.settingsDirty()) return true;
+    if (targetUrl && this.pathOf(targetUrl) === this.pathOf(this.router.url)) return true;
     return new Promise<boolean>(resolve => {
       this.leaveDecision = resolve;
       this.confirmingLeave.set(true);
     });
+  }
+  private pathOf(url: string): string {
+    return url.split(/[?#]/)[0];
   }
   answerLeave(leave: boolean): void {
     this.leaveDecision?.(leave);

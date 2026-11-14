@@ -27,6 +27,8 @@ import {
   GenericOptionCard,
   GenericOptionCards,
   GenericPopover,
+  GenericRadioGroup,
+  GenericRadioOption,
   GenericSegmented,
   GenericSegmentedOption,
   GenericSelect,
@@ -106,6 +108,7 @@ function localInputValue(date: Date): string {
     GenericInput,
     GenericOptionCards,
     GenericPopover,
+    GenericRadioGroup,
     GenericSegmented,
     GenericSelect,
     GenericStatusIcon,
@@ -135,10 +138,11 @@ export class LlmFunctionPolicyComponent {
   /** Shows the whole form (reason and date) at once, as in a dialog that only edits a rule. */
   readonly dialogMode = input(false);
   /**
-   * `cards` (drawer, bulk dialog): one card per credential. `compact` (function screen): a
-   * segmented control with one line, and the limits block only for the teacher key.
+   * `cards` (drawer, bulk dialog): one card per credential. `side` (the summary column of the
+   * function screen): short radios with one line under them, and the limits stacked for a narrow
+   * column, only for the teacher key.
    */
-  readonly layout = input<'cards' | 'compact'>('cards');
+  readonly layout = input<'cards' | 'side'>('cards');
   /** Hides the reason and the date: the screen asks for them in its own review dialog. */
   readonly deferConfirm = input(false);
   /** Words for a failed save; `null` falls back to the generic message. */
@@ -301,8 +305,8 @@ export class LlmFunctionPolicyComponent {
     })),
   );
 
-  /** The credential as short labels: the line under the control says the rest. */
-  readonly modeSegmentOptions = computed<GenericSegmentedOption[]>(() =>
+  /** The credential as short labels: the line under the radios says the rest. */
+  readonly modeRadioOptions = computed<GenericRadioOption[]>(() =>
     FUNCTION_MODES.map(value => ({
       value,
       label: this.i18n.t(`admin.llm.policy.segment.${value}`),

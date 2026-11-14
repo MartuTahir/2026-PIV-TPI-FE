@@ -15241,9 +15241,6 @@
           "ORGANIZATION": "Organization",
           "TEACHER_KEY_ONLY": "Teacher",
           "OFF": "Disabled"
-        },
-        "limits": {
-          "title": "Limits"
         }
       },
       "functionPage": {
@@ -15340,21 +15337,12 @@
           "noLimit": "No limit",
           "limitValue": "USD {{ amount }}",
           "customCourses": "Customized courses",
-          "followsTutor": "Follows the Tutor",
           "limitPeriod": "{{ period }}, for the fallback",
           "limitOfFallback": "For the organization API key fallback",
           "notApplicable": "Not applicable",
           "limitOnlyTeacher": "Only with the teacher API key and fallback on",
           "courseTotal": "of {{ total }}",
-          "viewCourses": "View courses →",
-          "followsTutorDetail": "Uses the Tutor credential in each course",
-          "fallbackOn": "Organization API key fallback: on",
-          "fallbackOff": "No organization API key fallback",
-          "pending": "Changes to {{ mode }} on {{ date }}",
-          "credentialDetail": {
-            "ORGANIZATION": "If a teacher turns on their own, theirs is used",
-            "OFF": "No course uses AI for this function"
-          }
+          "viewCourses": "View courses →"
         },
         "saveBar": {
           "label": "Unsaved changes",
