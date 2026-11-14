@@ -37,15 +37,22 @@ export function gatedFunctionOf(key: string): GatedFunction | null {
 }
 
 /** A list answer: the bare array or llm-service's `{ items }` envelope. */
-export type ModeList = readonly FunctionMode[] | { readonly items: readonly FunctionMode[] };
+export type ModeList =
+  | readonly FunctionMode[]
+  | { readonly items: readonly FunctionMode[] }
+  | { readonly functions: readonly FunctionMode[] };
 
 /**
- * @param raw the list answer, if any
- * @returns the modes it carries
+ * @param raw the list answer, if any: the bare array or llm-service's `{ items }` or `{ functions }` envelope
+ * @returns the modes it carries, never undefined
  */
 export function modeListOf(raw: ModeList | null | undefined): readonly FunctionMode[] {
   if (!raw) {
     return [];
   }
-  return Array.isArray(raw) ? raw : (raw as { items: readonly FunctionMode[] }).items;
+  if (Array.isArray(raw)) {
+    return raw as readonly FunctionMode[];
+  }
+  const envelope = raw as { items?: readonly FunctionMode[]; functions?: readonly FunctionMode[] };
+  return envelope.items ?? envelope.functions ?? [];
 }
