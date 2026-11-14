@@ -523,14 +523,14 @@ describe('GoalDetailManagePageComponent', () => {
         handler: TimerHandler,
         delay?: number,
       ) => {
-        const handle = realSet(handler as () => void, delay);
+        const handle = realSet(handler, delay);
         if (delay === 30_000) clockHandles.push(handle);
         return handle;
       }) as typeof setInterval);
-      vi.spyOn(globalThis, 'clearInterval').mockImplementation(((handle?: number) => {
+      vi.spyOn(globalThis, 'clearInterval').mockImplementation((handle?: number) => {
         cleared.push(handle);
         return realClear(handle);
-      }) as typeof clearInterval);
+      });
 
       await showGoal();
       expect(clockHandles.length).toBe(1);
