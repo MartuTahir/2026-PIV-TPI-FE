@@ -736,6 +736,26 @@ describe('Event detail view model', () => {
     });
   });
 
+  it('tells who ran a terminal command and which agent turn it belongs to', () => {
+    expect(
+      toEventDetail('PTY_COMMAND', {
+        command: 'tpi-run dotnet run',
+        launchedBy: 'AGENT',
+        turnId: 't1',
+        toolCallId: 'c1',
+      }),
+    ).toMatchObject({
+      kind: 'terminal-command',
+      launchedBy: 'AGENT',
+      turnId: 't1',
+      toolCallId: 'c1',
+    });
+    expect(toEventDetail('PTY_COMMAND', { command: 'ls' })).toMatchObject({
+      launchedBy: undefined,
+      turnId: undefined,
+    });
+  });
+
   it('reuses the push and run views for PUSH_ACCEPTED and RUN_OBSERVED', () => {
     expect(toEventDetail('PUSH_ACCEPTED', { ref: 'refs/heads/main' }).kind).toBe('push-accepted');
     expect(toEventDetail('RUN_OBSERVED', { command: 'dotnet test' })).toMatchObject({

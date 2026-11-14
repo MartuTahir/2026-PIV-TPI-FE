@@ -2175,6 +2175,13 @@ export class EvidenceTimelineComponent {
       parts.push(this.i18n.t('evidencePanel.timeline.preview.applied'));
     }
     parts.push(...this.aiOrigin(preview));
+    if (preview.launchedBy === 'STUDENT' || preview.launchedBy === 'AGENT') {
+      parts.push(
+        this.i18n.t(
+          `evidencePanel.detail.families.terminalCommand.launchedByBadge.${preview.launchedBy}`,
+        ),
+      );
+    }
     return parts.join(' · ');
   }
 

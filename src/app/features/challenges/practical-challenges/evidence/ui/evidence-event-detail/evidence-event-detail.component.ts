@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericChat,
@@ -184,6 +185,7 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
 @Component({
   selector: 'app-evidence-event-detail',
   imports: [
+    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericChat,
@@ -288,6 +290,17 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                 }
               }
               @case ('terminal-command') {
+                @if (d.launchedBy; as launcher) {
+                  <p class="detail__launcher">
+                    <generic-badge
+                      [tone]="launcher === 'AGENT' ? 'gold' : 'neutral'"
+                      size="sm"
+                      data-testid="command-launcher"
+                    >
+                      {{ launcherBadge(launcher) }}
+                    </generic-badge>
+                  </p>
+                }
                 <dl class="detail__fields">
                   @if (d.cwd) {
                     <div class="detail__field">
@@ -1075,6 +1088,9 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
       flex-wrap: wrap;
       gap: 0.75rem;
     }
+    .detail__launcher {
+      margin: 0;
+    }
     .detail__label {
       margin: 0.75rem 0 0.25rem;
       color: var(--text-secondary);
@@ -1389,6 +1405,18 @@ export class EvidenceEventDetailComponent {
     this.i18n.lang();
     return code === 'PRACTICE' || code === 'ASSESSMENT'
       ? this.i18n.t(`evidencePanel.aiUsage.mode.${code}`)
+      : code;
+  }
+
+  /**
+   * Who ran a terminal command, as the short badge: Student or Agent, or the code as the backend sent it.
+   * @param code the launcher code
+   * @returns the badge text
+   */
+  launcherBadge(code: string): string {
+    this.i18n.lang();
+    return code === 'STUDENT' || code === 'AGENT'
+      ? this.i18n.t(`evidencePanel.detail.families.terminalCommand.launchedByBadge.${code}`)
       : code;
   }
 

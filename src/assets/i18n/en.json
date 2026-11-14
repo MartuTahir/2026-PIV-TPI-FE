@@ -3237,7 +3237,11 @@
         "terminalCommand": {
           "command": "Command",
           "cwd": "Directory",
-          "startedAt": "Started at"
+          "startedAt": "Started at",
+          "launchedByBadge": {
+            "STUDENT": "Student",
+            "AGENT": "Agent"
+          }
         },
         "terminalOutput": {
           "chunk": "Output",

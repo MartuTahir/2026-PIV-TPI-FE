@@ -435,6 +435,30 @@ describe('EvidenceEventDetailComponent', () => {
     expect(text()).not.toContain('Ver conversación del turno');
   });
 
+  it('badges a terminal command with who ran it and offers the turn of the agent', () => {
+    fixture.componentRef.setInput('attemptId', 'a1');
+    render('ready', { command: 'tpi-run dotnet run', launchedBy: 'AGENT', turnId: 't-1' }, null, {
+      type: 'PTY_COMMAND',
+    });
+    const badge = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="command-launcher"]',
+    );
+    expect(badge?.textContent).toContain('Agente');
+    expect(text()).toContain('Ver conversación del turno');
+
+    render('ready', { command: 'ls', launchedBy: 'STUDENT' }, null, { type: 'PTY_COMMAND' });
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="command-launcher"]')
+        ?.textContent,
+    ).toContain('Alumno');
+    expect(text()).not.toContain('Ver conversación del turno');
+
+    render('ready', { command: 'ls' }, null, { type: 'PTY_COMMAND' });
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="command-launcher"]'),
+    ).toBeNull();
+  });
+
   it('keeps the hashes of ENV_REPORTED in the collapsed technical detail', () => {
     render('ready', { os: 'Linux', dockerVersion: '29.7.2', stackHash: 'c24e8415' }, null, {
       type: 'ENV_REPORTED',

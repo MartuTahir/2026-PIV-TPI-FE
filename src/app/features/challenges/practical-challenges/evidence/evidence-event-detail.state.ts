@@ -128,6 +128,11 @@ export interface TerminalCommandEventDetail {
   readonly command?: string;
   readonly cwd?: string;
   readonly startedAt?: string;
+  /** STUDENT or AGENT; absent on the commands recorded before the agent had a terminal. */
+  readonly launchedBy?: string;
+  /** The agent turn and tool call that ran the command, when the agent did. */
+  readonly turnId?: string;
+  readonly toolCallId?: string;
 }
 
 /** `PTY_OUTPUT` — a bounded chunk of terminal output. */
@@ -821,6 +826,9 @@ export const toEventDetail = (type: string, payload: unknown): EventDetail => {
         command: asString(record['command']),
         cwd: asString(record['cwd']),
         startedAt: asString(record['startedAt']),
+        launchedBy: asString(record['launchedBy']),
+        turnId: asString(record['turnId']),
+        toolCallId: asString(record['toolCallId']),
       };
     case 'PTY_OUTPUT':
       return {
