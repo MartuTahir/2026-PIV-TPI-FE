@@ -1,5 +1,13 @@
 import { HttpContext } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 import {
   GenericButton,
@@ -172,7 +180,11 @@ const DECIMALS = 10;
                         {{ turnLabel(turnId) }}
                       </generic-button>
                       @if (openTurn() === turnId) {
-                        <app-evidence-ai-turn [attemptId]="attemptId()" [turnId]="turnId" />
+                        <app-evidence-ai-turn
+                          [attemptId]="attemptId()"
+                          [turnId]="turnId"
+                          (eventSelected)="eventSelected.emit($event)"
+                        />
                       }
                     </li>
                   }
@@ -400,8 +412,10 @@ export class EvidenceAiProfileComponent {
 
   /** The attempt whose usage profile is read. */
   readonly attemptId = input.required<string>();
-  /** The turns the usage read lists, to name each turn of a pattern by its time. */
+  /** The turns the usage read lists, to name each turn of a pattern by its question or its time. */
   readonly turns = input<readonly AiTurnSummary[]>([]);
+  /** Emitted with the event a tool row of an open turn points at. */
+  readonly eventSelected = output<string>();
 
   readonly profile = this.http.resource<AiUsageProfile>(() => ({
     url: evidenceAiUsageProfileEndpoint(this.attemptId()),
@@ -551,10 +565,15 @@ export class EvidenceAiProfileComponent {
     return this.i18n.has(key) ? this.i18n.t(key, feedbackParams(item.params)) : item.code;
   }
 
-  /** A turn by its time and steps when the usage read lists it, or by a short id. */
+  /** A turn by its question, else by its time and steps when the usage read lists it, else by a short id. */
   turnLabel(turnId: string): string {
     this.i18n.lang();
     const turn = this.turns().find(candidate => candidate.turnId === turnId);
+    if (turn?.questionPreview) {
+      return this.i18n.t('evidencePanel.aiProfile.patterns.turnQuestion', {
+        question: turn.questionPreview,
+      });
+    }
     return turn
       ? this.i18n.t('evidencePanel.aiUsage.turns.item', {
           time: turn.startedAt ?? '—',

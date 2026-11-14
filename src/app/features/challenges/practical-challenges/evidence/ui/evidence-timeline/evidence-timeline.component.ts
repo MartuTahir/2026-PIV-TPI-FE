@@ -584,6 +584,9 @@ const PREFETCH_THRESHOLD_ROWS = 10;
                 @if (selectedItem()?.eventId === item.eventId) {
                   <app-evidence-event-detail
                     [embedded]="true"
+                    [attemptId]="attemptId()"
+                    [timelineItems]="items()"
+                    (eventSelected)="openDetailById($event)"
                     [item]="item"
                     [state]="detailState()"
                     [payload]="detailPayload()"
@@ -1587,6 +1590,9 @@ export class EvidenceTimelineComponent {
   /** The fact whose detail is open beside the list, or null while none is open. */
   readonly selectedItem = input<TimelineItem | null>(null);
 
+  /** The attempt of the timeline, so the open event can show the conversation of its turn. */
+  readonly attemptId = input<string>();
+
   /** The detail state resolved by the container from the lazy payload read. */
   readonly detailState = input<EvidenceDetailState>('loading');
 
@@ -1616,6 +1622,12 @@ export class EvidenceTimelineComponent {
     );
     if (index >= 0) this.selectedTimelineRow.set(index);
     this.detailRequested.emit(item);
+  }
+
+  /** Opens the detail of another loaded event, the one a link of the open detail points at. */
+  openDetailById(eventId: string): void {
+    const target = this.items().find(entry => entry.eventId === eventId);
+    if (target) this.openDetail(target);
   }
 
   /** Empties the inspector: no row stays picked and any open detail closes. */
@@ -2171,6 +2183,13 @@ export class EvidenceTimelineComponent {
       parts.push(this.i18n.t('evidencePanel.timeline.preview.applied'));
     }
     parts.push(...this.aiOrigin(preview));
+    if (preview.launchedBy === 'STUDENT' || preview.launchedBy === 'AGENT') {
+      parts.push(
+        this.i18n.t(
+          `evidencePanel.detail.families.terminalCommand.launchedByBadge.${preview.launchedBy}`,
+        ),
+      );
+    }
     return parts.join(' · ');
   }
 

@@ -3237,9 +3237,15 @@
         "terminalCommand": {
           "command": "Command",
           "cwd": "Directory",
-          "startedAt": "Started at"
+          "startedAt": "Started at",
+          "outputMissing": "The output is not on this page of the record",
+          "launchedByBadge": {
+            "STUDENT": "Student",
+            "AGENT": "Agent"
+          }
         },
         "terminalOutput": {
+          "viewCommand": "View the command",
           "chunk": "Output",
           "truncatedNote": "This output is truncated: only part of it was stored."
         },
@@ -3359,7 +3365,164 @@
             "warn": "Warning",
             "error": "Error",
             "debug": "Debug"
-          }
+          },
+          "viewAsTable": "View as a table",
+          "viewAsTableSummary": "The same messages, with level, count and origin in columns."
+        },
+        "facts": {
+          "labels": {
+            "tool": "Tool",
+            "toolKind": "Type",
+            "path": "File",
+            "command": "Command",
+            "linesChanged": "Lines added / removed",
+            "allowed": "Allowed",
+            "steps": "Steps",
+            "toolCalls": "Tools used",
+            "duration": "Duration",
+            "promptTokens": "Tokens sent",
+            "completionTokens": "Tokens generated",
+            "reason": "Reason",
+            "resolution": "Resolution",
+            "linesKept": "Lines kept",
+            "hunks": "Blocks",
+            "revertedVia": "Revert path",
+            "setting": "Setting",
+            "scope": "Scope",
+            "change": "Change",
+            "modality": "Modality",
+            "outcome": "Outcome",
+            "risk": "Risk",
+            "os": "Operating system",
+            "appVersion": "App version",
+            "device": "Device",
+            "actor": "Who",
+            "previousState": "Previous state",
+            "newState": "New state",
+            "deviceChanged": "Switched device",
+            "interval": "Interval",
+            "buffered": "Queued events",
+            "mode": "Mode",
+            "commit": "Delivered commit",
+            "frozenAt": "Time",
+            "ref": "Reference",
+            "result": "Result",
+            "consentVersion": "Consent version",
+            "acceptedAt": "Accepted",
+            "component": "Component",
+            "count": "Count",
+            "verdict": "Verdict",
+            "day": "Day",
+            "leftAt": "Left at",
+            "returnedAt": "Came back at",
+            "timeAway": "Time away",
+            "docker": "Docker",
+            "file": "File",
+            "lines": "Lines",
+            "characters": "Characters",
+            "linesRemovedAgain": "Lines removed",
+            "during": "When",
+            "quitAt": "Closed the app",
+            "outageStart": "Outage start",
+            "outageEnd": "Outage end",
+            "cause": "Cause",
+            "patterns": "Patterns",
+            "gapKind": "Gap type",
+            "seqRange": "Sequences",
+            "erasedAt": "Erased",
+            "erasedCount": "Erased events"
+          },
+          "values": {
+            "toolKind": {
+              "READ": "Read",
+              "LIST": "List",
+              "EDIT": "Edit",
+              "COMMAND": "Command",
+              "OTHER": "Other"
+            },
+            "resolution": {
+              "ACCEPTED": "Accepted",
+              "REJECTED": "Rejected",
+              "MODIFIED": "Modified"
+            },
+            "rejectReason": {
+              "UPSTREAM_ERROR": "The AI service did not answer"
+            },
+            "turnEnd": {
+              "end": "Ended with an answer"
+            },
+            "scope": {
+              "user": "User",
+              "workspace": "Workspace"
+            },
+            "hunks": "{{ accepted }} accepted, {{ rejected }} rejected",
+            "seconds": "{{ value }} s",
+            "changed": "Changed",
+            "unchanged": "Unchanged",
+            "revertVia": {
+              "undo": "Undo",
+              "manual": "By hand"
+            },
+            "liveness": {
+              "ONLINE": "Online",
+              "OFFLINE": "Offline"
+            },
+            "quitDuring": {
+              "attempt": "During the attempt",
+              "setup": "During the setup"
+            },
+            "freezeMode": {
+              "MANUAL": "The student submitted",
+              "AUTO_DEADLINE": "The deadline closed it"
+            },
+            "sessionReason": {
+              "LOGOUT": "The student logged out",
+              "ADMIN": "An administrator revoked it",
+              "SUPERSEDED": "A new session replaced it",
+              "NEW_PAIRING": "The student paired again",
+              "TECHNICAL_ABORT": "The attempt was aborted for a technical problem",
+              "SUBMIT": "The student submitted",
+              "EXPIRED": "The deadline expired"
+            },
+            "bufferCause": {
+              "NETWORK": "No network",
+              "BUFFER_FULL": "Queue full",
+              "DISK_FULL": "Disk full"
+            },
+            "gapKind": {
+              "SEQ_GAP": "Missing events",
+              "HEARTBEAT_GAP": "Missing signs of life"
+            },
+            "gapStatus": {
+              "UNEXPLAINED": "Unexplained",
+              "RECONCILED": "Recovered"
+            },
+            "rejectionReason": {
+              "MALFORMED": "Malformed batch",
+              "SIGNATURE_INVALID": "Invalid signature",
+              "TOO_LARGE": "Batch too large",
+              "REPLAY": "Repeated batch",
+              "CHAIN_BREAK": "The chain does not continue",
+              "SESSION_MISMATCH": "Different session",
+              "DEVICE_KEY_MISMATCH": "Different device key",
+              "SESSION_NOT_ACTIVE": "Inactive session",
+              "IDEMPOTENCY_CONFLICT": "Batch reused with other content",
+              "EVENT_ID_CONFLICT": "Event already used",
+              "WORKSPACE_NOT_READY": "The workspace was not ready"
+            },
+            "erasureReason": {
+              "CREDENTIAL_EXPOSURE": "Credential exposure",
+              "PERSONAL_DATA_EXPOSURE": "Personal data exposure",
+              "SENSITIVE_DATA_EXPOSURE": "Sensitive data exposure"
+            }
+          },
+          "notes": {
+            "heartbeat": "A sign of life from the student's computer, not student activity.",
+            "aiSettings": "Only the fact that the setting changed is recorded, not its value. Values are kept as fingerprints only.",
+            "gitFetch": "The record only says the student ran a fetch; it keeps no further detail."
+          },
+          "viewTurn": "View the turn conversation",
+          "hideTurn": "Hide the conversation"
         }
       },
       "values": {
@@ -3676,7 +3839,8 @@
           "cap": "hit the cap",
           "cancelled": "cancelled",
           "error": "with an error"
-        }
+        },
+        "itemQuestion": "“{{ question }}” · {{ time }} · {{ steps }} steps"
       },
       "denials": "The attempt policy rejected {{ count }} assistant requests.",
       "policy": {
@@ -3711,6 +3875,31 @@
         "ACCEPTED": "The student accepted it",
         "REJECTED": "The student rejected it",
         "MODIFIED": "The student modified it"
+      },
+      "chat": {
+        "name": "Turn conversation"
+      },
+      "initiator": {
+        "STUDENT": "Started by the student",
+        "AGENT": "Continued by the agent"
+      },
+      "context": {
+        "file": "Context: {{ file }}",
+        "withLine": "Context: {{ file }}, line {{ line }}",
+        "neighbours": "(+{{ count }} more files)"
+      },
+      "tool": {
+        "READ": "Read",
+        "LIST": "Listed",
+        "EDIT": "Edited",
+        "COMMAND": "Ran",
+        "OTHER": "Used"
+      },
+      "viewOutput": "View the output",
+      "footer": {
+        "steps": "{{ count }} steps",
+        "duration": "{{ value }} s",
+        "tokens": "{{ count }} tokens"
       }
     },
     "aiProfile": {
@@ -3737,7 +3926,8 @@
           "CONCEPTUAL_CONSULTATION": "Used the AI to understand concepts and wrote the code alone.",
           "TRIAL_AND_ERROR": "Tried and fixed many times, leaning on the AI to get past errors.",
           "LIMIT_PUSHING": "Kept sending requests that the AI policy or filter stopped."
-        }
+        },
+        "turnQuestion": "“{{ question }}”"
       },
       "feedback": {
         "strengths": "Strengths",

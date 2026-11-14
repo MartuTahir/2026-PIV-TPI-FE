@@ -3237,9 +3237,15 @@
         "terminalCommand": {
           "command": "Comando",
           "cwd": "Directorio",
-          "startedAt": "Inicio"
+          "startedAt": "Inicio",
+          "outputMissing": "La salida no está en esta página del registro",
+          "launchedByBadge": {
+            "STUDENT": "Alumno",
+            "AGENT": "Agente"
+          }
         },
         "terminalOutput": {
+          "viewCommand": "Ver el comando",
           "chunk": "Salida",
           "truncatedNote": "Esta salida está truncada: se guardó solo una parte."
         },
@@ -3359,7 +3365,164 @@
             "warn": "Aviso",
             "error": "Error",
             "debug": "Depuración"
-          }
+          },
+          "viewAsTable": "Ver como tabla",
+          "viewAsTableSummary": "Los mismos mensajes, con nivel, cantidad y origen en columnas."
+        },
+        "facts": {
+          "labels": {
+            "tool": "Herramienta",
+            "toolKind": "Tipo",
+            "path": "Archivo",
+            "command": "Comando",
+            "linesChanged": "Líneas agregadas / quitadas",
+            "allowed": "Permitida",
+            "steps": "Pasos",
+            "toolCalls": "Herramientas usadas",
+            "duration": "Duración",
+            "promptTokens": "Tokens enviados",
+            "completionTokens": "Tokens generados",
+            "reason": "Motivo",
+            "resolution": "Resolución",
+            "linesKept": "Líneas conservadas",
+            "hunks": "Bloques",
+            "revertedVia": "Vía del revert",
+            "setting": "Ajuste",
+            "scope": "Alcance",
+            "change": "Cambio",
+            "modality": "Modalidad",
+            "outcome": "Resultado",
+            "risk": "Riesgo",
+            "os": "Sistema operativo",
+            "appVersion": "Versión de la app",
+            "device": "Dispositivo",
+            "actor": "Quién",
+            "previousState": "Estado anterior",
+            "newState": "Estado nuevo",
+            "deviceChanged": "Cambió de equipo",
+            "interval": "Intervalo",
+            "buffered": "Eventos en cola",
+            "mode": "Modo",
+            "commit": "Commit entregado",
+            "frozenAt": "Hora",
+            "ref": "Referencia",
+            "result": "Resultado",
+            "consentVersion": "Versión del consentimiento",
+            "acceptedAt": "Aceptado",
+            "component": "Componente",
+            "count": "Cantidad",
+            "verdict": "Veredicto",
+            "day": "Día",
+            "leftAt": "Se fue",
+            "returnedAt": "Volvió",
+            "timeAway": "Tiempo fuera",
+            "docker": "Docker",
+            "file": "Archivo",
+            "lines": "Líneas",
+            "characters": "Caracteres",
+            "linesRemovedAgain": "Líneas quitadas",
+            "during": "Cuándo",
+            "quitAt": "Cerró la app",
+            "outageStart": "Inicio del corte",
+            "outageEnd": "Fin del corte",
+            "cause": "Causa",
+            "patterns": "Patrones",
+            "gapKind": "Tipo de hueco",
+            "seqRange": "Secuencias",
+            "erasedAt": "Borrado",
+            "erasedCount": "Eventos borrados"
+          },
+          "values": {
+            "toolKind": {
+              "READ": "Lectura",
+              "LIST": "Listado",
+              "EDIT": "Edición",
+              "COMMAND": "Comando",
+              "OTHER": "Otra"
+            },
+            "resolution": {
+              "ACCEPTED": "Aceptado",
+              "REJECTED": "Rechazado",
+              "MODIFIED": "Modificado"
+            },
+            "rejectReason": {
+              "UPSTREAM_ERROR": "El servicio de IA no respondió"
+            },
+            "turnEnd": {
+              "end": "Terminó con una respuesta"
+            },
+            "scope": {
+              "user": "Del usuario",
+              "workspace": "Del proyecto"
+            },
+            "hunks": "{{ accepted }} aceptados, {{ rejected }} rechazados",
+            "seconds": "{{ value }} s",
+            "changed": "Cambió",
+            "unchanged": "Sin cambios",
+            "revertVia": {
+              "undo": "Deshacer",
+              "manual": "A mano"
+            },
+            "liveness": {
+              "ONLINE": "Conectado",
+              "OFFLINE": "Sin conexión"
+            },
+            "quitDuring": {
+              "attempt": "Durante el intento",
+              "setup": "Durante la preparación"
+            },
+            "freezeMode": {
+              "MANUAL": "El alumno entregó",
+              "AUTO_DEADLINE": "Cerró el plazo"
+            },
+            "sessionReason": {
+              "LOGOUT": "El alumno cerró sesión",
+              "ADMIN": "Lo revocó un administrador",
+              "SUPERSEDED": "Lo reemplazó una sesión nueva",
+              "NEW_PAIRING": "El alumno se vinculó de nuevo",
+              "TECHNICAL_ABORT": "Se abortó el intento por un problema técnico",
+              "SUBMIT": "El alumno entregó",
+              "EXPIRED": "Venció el plazo"
+            },
+            "bufferCause": {
+              "NETWORK": "Sin red",
+              "BUFFER_FULL": "Cola llena",
+              "DISK_FULL": "Disco lleno"
+            },
+            "gapKind": {
+              "SEQ_GAP": "Faltan eventos",
+              "HEARTBEAT_GAP": "Faltan señales de vida"
+            },
+            "gapStatus": {
+              "UNEXPLAINED": "Sin explicar",
+              "RECONCILED": "Recuperado"
+            },
+            "rejectionReason": {
+              "MALFORMED": "Lote mal formado",
+              "SIGNATURE_INVALID": "Firma inválida",
+              "TOO_LARGE": "Lote demasiado grande",
+              "REPLAY": "Lote repetido",
+              "CHAIN_BREAK": "La cadena no continúa",
+              "SESSION_MISMATCH": "Sesión distinta",
+              "DEVICE_KEY_MISMATCH": "Clave de equipo distinta",
+              "SESSION_NOT_ACTIVE": "Sesión inactiva",
+              "IDEMPOTENCY_CONFLICT": "Lote reusado con otro contenido",
+              "EVENT_ID_CONFLICT": "Evento ya usado",
+              "WORKSPACE_NOT_READY": "El espacio de trabajo no estaba listo"
+            },
+            "erasureReason": {
+              "CREDENTIAL_EXPOSURE": "Exposición de credenciales",
+              "PERSONAL_DATA_EXPOSURE": "Exposición de datos personales",
+              "SENSITIVE_DATA_EXPOSURE": "Exposición de datos sensibles"
+            }
+          },
+          "notes": {
+            "heartbeat": "Es una señal de vida del equipo del alumno, no es actividad del alumno.",
+            "aiSettings": "Se registra que el ajuste cambió, no su valor. Los valores se guardan solo como huellas.",
+            "gitFetch": "El registro solo indica que el alumno hizo un fetch; no guarda más detalle."
+          },
+          "viewTurn": "Ver conversación del turno",
+          "hideTurn": "Ocultar la conversación"
         }
       },
       "values": {
@@ -3676,7 +3839,8 @@
           "cap": "llegó al tope",
           "cancelled": "cancelado",
           "error": "con error"
-        }
+        },
+        "itemQuestion": "“{{ question }}” · {{ time }} · {{ steps }} pasos"
       },
       "denials": "La política del intento rechazó {{ count }} pedidos del asistente.",
       "policy": {
@@ -3711,6 +3875,31 @@
         "ACCEPTED": "El alumno lo aceptó",
         "REJECTED": "El alumno lo rechazó",
         "MODIFIED": "El alumno lo modificó"
+      },
+      "chat": {
+        "name": "Conversación del turno"
+      },
+      "initiator": {
+        "STUDENT": "La inició el alumno",
+        "AGENT": "La continuó el agente"
+      },
+      "context": {
+        "file": "Contexto: {{ file }}",
+        "withLine": "Contexto: {{ file }}, línea {{ line }}",
+        "neighbours": "(+{{ count }} archivos más)"
+      },
+      "tool": {
+        "READ": "Leyó",
+        "LIST": "Listó",
+        "EDIT": "Editó",
+        "COMMAND": "Ejecutó",
+        "OTHER": "Usó"
+      },
+      "viewOutput": "Ver la salida",
+      "footer": {
+        "steps": "{{ count }} pasos",
+        "duration": "{{ value }} s",
+        "tokens": "{{ count }} tokens"
       }
     },
     "aiProfile": {
@@ -3737,7 +3926,8 @@
           "CONCEPTUAL_CONSULTATION": "Usó la IA para entender conceptos y escribió el código por su cuenta.",
           "TRIAL_AND_ERROR": "Probó y corrigió muchas veces, apoyándose en la IA para destrabar errores.",
           "LIMIT_PUSHING": "Insistió con pedidos que la política o el filtro de la IA frenaron."
-        }
+        },
+        "turnQuestion": "“{{ question }}”"
       },
       "feedback": {
         "strengths": "Fortalezas",

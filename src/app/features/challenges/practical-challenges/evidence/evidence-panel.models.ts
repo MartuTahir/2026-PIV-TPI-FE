@@ -165,6 +165,8 @@ export interface TimelinePreview {
   readonly classifierStatus?: string | null;
   /** A step cut by the assistant token cap. */
   readonly tokenCap?: EvidenceTokenCap | null;
+  /** Terminal commands and runs: who launched it, STUDENT or AGENT, when the read says it. */
+  readonly launchedBy?: string | null;
 }
 
 /**
