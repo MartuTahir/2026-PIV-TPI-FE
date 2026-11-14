@@ -201,7 +201,13 @@ export class ChallengeIntroPageComponent {
       if (fullPage) {
         const first = el.querySelector<HTMLElement>('.challenge-description-html > :first-child');
         const side = fullPage.querySelector<HTMLElement>('.side');
-        const padding = first ? parseFloat(getComputedStyle(first).paddingTop) || 0 : 0;
+        // The page's own space above its first line: its padding and the margin it sets on itself
+        // (a `margin: 20px auto` on the root is common), since the scroll container does not let
+        // that margin collapse through it.
+        const firstStyle = first ? getComputedStyle(first) : null;
+        const padding = firstStyle
+          ? (parseFloat(firstStyle.paddingTop) || 0) + (parseFloat(firstStyle.marginTop) || 0)
+          : 0;
         const sideOffset = side ? parseFloat(getComputedStyle(side).marginTop) || 0 : 0;
         const lift = Math.max(0, Math.round(padding - sideOffset));
         if (lift > 0) el.style.setProperty('margin-block-start', `-${lift}px`);
