@@ -41753,7 +41753,34 @@
       }
     }
   },
+  "helpSteps": {
+    "accessibleName": "Step-by-step with screenshots",
+    "carousel": "carousel",
+    "whereToFind": "Where to find it",
+    "stepByStep": "Step by step",
+    "stepProgress": "Step {{n}} of {{total}}",
+    "locationProgress": "Getting to the screen · {{n}} of {{total}}",
+    "stepCount": "{{count}} steps",
+    "oneStep": "1 step",
+    "where": "Where",
+    "previous": "Previous",
+    "previousStep": "Previous step",
+    "next": "Next",
+    "nextStep": "Next step",
+    "done": "Done",
+    "completed": "All done!",
+    "viewLarge": "View larger",
+    "viewAllText": "View all steps as text",
+    "hideList": "Hide the list",
+    "stepNumber": "Step {{n}}",
+    "locationNumber": "Where to find it {{n}}",
+    "loadingImage": "Loading image",
+    "imageFailed": "Could not load image",
+    "close": "Close",
+    "progress": "{{n}} of {{total}}"
+  },
   "assistantChat": {
+    "typing": "Typing…",
     "agentLabel": "Course material",
     "open": "Open the assistant",
     "close": "Close the assistant",
@@ -41763,6 +41790,8 @@
     "send": "Send"
   },
   "helpAssistant": {
+    "openScreen": "Open screen",
+    "viewInHelpCenter": "View in Help Center",
     "label": "Help",
     "title": "Platform help",
     "legend": "I explain how to use the platform.",

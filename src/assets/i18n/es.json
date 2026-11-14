@@ -41753,7 +41753,34 @@
       }
     }
   },
+  "helpSteps": {
+    "accessibleName": "Paso a paso con capturas",
+    "carousel": "carrusel",
+    "whereToFind": "Dónde encontrarlo",
+    "stepByStep": "Paso a paso",
+    "stepProgress": "Paso {{n}} de {{total}}",
+    "locationProgress": "Llegar a la pantalla · {{n}} de {{total}}",
+    "stepCount": "{{count}} pasos",
+    "oneStep": "1 paso",
+    "where": "Dónde",
+    "previous": "Anterior",
+    "previousStep": "Paso anterior",
+    "next": "Siguiente",
+    "nextStep": "Paso siguiente",
+    "done": "Listo",
+    "completed": "¡Listo!",
+    "viewLarge": "Ver grande",
+    "viewAllText": "Ver todos los pasos en texto",
+    "hideList": "Ocultar la lista",
+    "stepNumber": "Paso {{n}}",
+    "locationNumber": "Dónde encontrarlo {{n}}",
+    "loadingImage": "Cargando imagen",
+    "imageFailed": "No se pudo cargar la imagen",
+    "close": "Cerrar",
+    "progress": "{{n}} de {{total}}"
+  },
   "assistantChat": {
+    "typing": "Escribiendo…",
     "agentLabel": "Material",
     "open": "Abrir el asistente",
     "close": "Cerrar el asistente",
@@ -41763,6 +41790,8 @@
     "send": "Enviar"
   },
   "helpAssistant": {
+    "openScreen": "Abrir la pantalla",
+    "viewInHelpCenter": "Ver en el Centro de ayuda",
     "label": "Ayuda",
     "title": "Ayuda de la plataforma",
     "legend": "Te explico cómo usar la plataforma.",
