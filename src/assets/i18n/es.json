@@ -17407,6 +17407,10 @@
       },
       "you": "Vos",
       "noun": "posiciones",
+      "hidden": {
+        "student": "Estudiante oculto",
+        "data": "Datos ocultos"
+      },
       "zonesOff": "Este curso tiene menos de 10 inscriptos: todavía no hay zonas de promoción ni de riesgo.",
       "howPromo": {
         "summary": "¿Cómo se calcula la candidatura?",

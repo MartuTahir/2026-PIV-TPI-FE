@@ -17407,6 +17407,10 @@
       },
       "you": "You",
       "noun": "positions",
+      "hidden": {
+        "student": "Hidden student",
+        "data": "Hidden data"
+      },
       "zonesOff": "This course has fewer than 10 students enrolled: there are no promotion or risk zones yet.",
       "howPromo": {
         "summary": "How is candidacy calculated?",
