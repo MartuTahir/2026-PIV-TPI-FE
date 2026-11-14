@@ -11,7 +11,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, EMPTY, finalize, map, tap, type Observable } from 'rxjs';
 
@@ -74,6 +74,7 @@ const PAGE_SIZE = 20;
   selector: 'app-llm-function-page',
   imports: [
     DatePipe,
+    RouterLink,
     GenericBadge,
     BackLinkComponent,
     GenericButton,
@@ -112,7 +113,7 @@ export class LlmFunctionPageComponent {
   readonly scope = GLOBAL_SCOPE;
   private readonly policyEditor = viewChild<LlmFunctionPolicyComponent>('policyEditor');
   readonly functionKey = signal<LlmFunction>('TUTOR');
-  readonly activeTab = signal('models');
+  readonly activeTab = signal('settings');
   readonly query = signal('');
   readonly filter = signal<CourseFilter>('all');
   readonly selected = signal<string[]>([]);
@@ -162,18 +163,11 @@ export class LlmFunctionPageComponent {
     const base = `/admin/llm/models/${key.toLowerCase()}`;
     const items: GenericNavTabItem[] = [
       {
-        id: 'models',
-        label: this.i18n.t('admin.llm.functionPage.tabs.models'),
-        href: `${base}?tab=models`,
+        id: 'settings',
+        label: this.i18n.t('admin.llm.functionPage.tabs.settings'),
+        href: `${base}?tab=settings`,
         link: base,
-        queryParams: { tab: 'models' },
-      },
-      {
-        id: 'policy',
-        label: this.i18n.t('admin.llm.functionPage.tabs.policy'),
-        href: `${base}?tab=policy`,
-        link: base,
-        queryParams: { tab: 'policy' },
+        queryParams: { tab: 'settings' },
       },
     ];
     if (key !== 'AGENT' && COURSE_FUNCTIONS.some(item => item.key === key))
@@ -343,12 +337,13 @@ export class LlmFunctionPageComponent {
       this.historyCourseId.set('');
     });
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
-      const tab = params.get('tab') ?? 'models';
+      // `models` and `policy` were two tabs before; their old links land on the merged one.
+      const tab = params.get('tab') ?? 'settings';
       const activeTab =
-        ['models', 'policy', 'courses', 'history'].includes(tab) &&
+        ['courses', 'history'].includes(tab) &&
         !(tab === 'courses' && !this.tabItems().some(item => item.id === 'courses'))
           ? tab
-          : 'models';
+          : 'settings';
       this.activeTab.set(activeTab);
       if (activeTab === 'courses' || activeTab === 'history') this.catalog.ensureLoaded();
     });

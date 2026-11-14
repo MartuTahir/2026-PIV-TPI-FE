@@ -15155,8 +15155,7 @@
         "openFunction": "Abrir configurações de {{ name }}",
         "tabs": {
           "label": "Seções da função",
-          "models": "Modelos",
-          "policy": "Regra de uso",
+          "settings": "Configuração",
           "courses": "Cursos",
           "history": "Histórico"
         },
@@ -15230,7 +15229,13 @@
         "removeDialogOne": "A regra própria de {{ course }} é removida: o curso volta a seguir a regra geral.",
         "removeDialogMany": "A regra própria é removida de {{ count }} dos {{ total }} cursos selecionados. Os demais já seguem a regra geral.",
         "removeConfirm": "Remover regra própria",
-        "policyNoChanges": "Não há alterações para salvar."
+        "policyNoChanges": "Não há alterações para salvar.",
+        "sections": {
+          "model": "Modelo",
+          "policy": "Regra de uso"
+        },
+        "agentFollowsTutor": "O Agente não tem regra própria: em cada curso segue a do Tutor (a regra própria do curso, se houver, ou a regra geral).",
+        "goToTutorCourses": "Alterar em Tutor → Cursos"
       }
     },
     "calibration": {

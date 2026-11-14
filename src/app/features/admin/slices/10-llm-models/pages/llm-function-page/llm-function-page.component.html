@@ -37,34 +37,50 @@
     />
   </nav>
 
-  @if (activeTab() === 'models') {
-    <section class="tab-panel" [attr.aria-label]="'admin.llm.functionPage.tabs.models' | t">
-      <app-llm-functions-panel
-        [scope]="scope"
-        [functionFilter]="functionKey()"
-        [inlineModelEditor]="true"
-      />
-    </section>
-  } @else if (activeTab() === 'policy') {
-    <section class="tab-panel" [attr.aria-label]="'admin.llm.functionPage.tabs.policy' | t">
-      <app-llm-function-policy
-        #policyEditor
-        [fn]="functionKey()"
-        [policy]="currentPolicyForEditor()"
-        [organizationServes]="true"
-        [confirmChange]="confirmPolicyChange"
-        (policyChanged)="policy.reload()"
-      />
-      <generic-button
-        variant="primary"
-        [disabled]="!policyDirty()"
-        (click)="saveOrganizationPolicy()"
-      >
-        {{ 'admin.llm.functionPage.savePolicy' | t }}
-      </generic-button>
-      @if (!policyDirty()) {
-        <p class="muted">{{ 'admin.llm.functionPage.policyNoChanges' | t }}</p>
-      }
+  @if (activeTab() === 'settings') {
+    <section class="tab-panel" [attr.aria-label]="'admin.llm.functionPage.tabs.settings' | t">
+      <section class="settings-section" aria-labelledby="function-model-heading">
+        <h2 id="function-model-heading">{{ 'admin.llm.functionPage.sections.model' | t }}</h2>
+        <app-llm-functions-panel
+          [scope]="scope"
+          [functionFilter]="functionKey()"
+          [inlineModelEditor]="true"
+        />
+      </section>
+      <section class="settings-section" aria-labelledby="function-policy-heading">
+        <h2 id="function-policy-heading">{{ 'admin.llm.functionPage.sections.policy' | t }}</h2>
+        @if (functionKey() === 'AGENT') {
+          <p class="muted">{{ 'admin.llm.functionPage.agentFollowsTutor' | t }}</p>
+          <a
+            class="settings-link"
+            [routerLink]="['/admin/llm/models', 'tutor']"
+            [queryParams]="{ tab: 'courses' }"
+          >
+            {{ 'admin.llm.functionPage.goToTutorCourses' | t }}
+          </a>
+        } @else {
+          <app-llm-function-policy
+            #policyEditor
+            [fn]="functionKey()"
+            [policy]="currentPolicyForEditor()"
+            [organizationServes]="true"
+            [confirmChange]="confirmPolicyChange"
+            (policyChanged)="policy.reload()"
+          />
+          <div class="settings-actions">
+            <generic-button
+              variant="primary"
+              [disabled]="!policyDirty()"
+              (click)="saveOrganizationPolicy()"
+            >
+              {{ 'admin.llm.functionPage.savePolicy' | t }}
+            </generic-button>
+            @if (!policyDirty()) {
+              <p class="muted">{{ 'admin.llm.functionPage.policyNoChanges' | t }}</p>
+            }
+          </div>
+        }
+      </section>
     </section>
   } @else if (activeTab() === 'courses' && functionKey() !== 'AGENT') {
     <section

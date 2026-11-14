@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, signal } from '@angular/core';
+import { Component, input, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
@@ -9,10 +9,19 @@ import { expect, vi } from 'vitest';
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { FunctionModelsService } from '../../data-access/function-models.service';
+import { LlmFunctionsPanelComponent } from '../llm-functions-panel/llm-functions-panel.component';
 import { LlmFunctionPageComponent } from './llm-function-page.component';
 
 @Component({ standalone: true, template: '<p>Functions</p>' })
 class FunctionsPageStub {}
+
+/** The model editor has its own spec; here it only has to take its place in the settings tab. */
+@Component({ selector: 'app-llm-functions-panel', standalone: true, template: '' })
+class FunctionsPanelStub {
+  readonly scope = input<unknown>();
+  readonly functionFilter = input<unknown>();
+  readonly inlineModelEditor = input<boolean>(false);
+}
 
 const resource = <T>(value: T) => ({
   value: signal(value),
@@ -88,6 +97,10 @@ describe('LlmFunctionPageComponent', () => {
         { provide: AdminCourseCatalogService, useValue: catalog },
         { provide: FunctionModelsService, useValue: models },
       ],
+    });
+    TestBed.overrideComponent(LlmFunctionPageComponent, {
+      remove: { imports: [LlmFunctionsPanelComponent] },
+      add: { imports: [FunctionsPanelStub] },
     });
   });
 
@@ -180,6 +193,21 @@ describe('LlmFunctionPageComponent', () => {
     const harness = await RouterTestingHarness.create('/admin/llm/models/agent?tab=history');
     const page = harness.routeDebugElement?.componentInstance as LlmFunctionPageComponent;
     expect(page.tabItems().some(tab => tab.id === 'courses')).toBe(false);
+  });
+
+  it('mergesModelAndUsageRuleIntoOneSettingsTab', async () => {
+    const harness = await RouterTestingHarness.create('/admin/llm/models/tutor?tab=policy');
+    const page = harness.routeDebugElement?.componentInstance as LlmFunctionPageComponent;
+    expect(page.tabItems().map(tab => tab.id)).toEqual(['settings', 'courses', 'history']);
+    expect(page.activeTab()).toBe('settings');
+  });
+
+  it('pointsTheAgentToTheTutorCoursesInsteadOfAUsageRule', async () => {
+    const harness = await RouterTestingHarness.create('/admin/llm/models/agent');
+    harness.detectChanges();
+    const link = harness.routeNativeElement!.querySelector<HTMLAnchorElement>('a.settings-link');
+    expect(link?.getAttribute('href')).toBe('/admin/llm/models/tutor?tab=courses');
+    expect(harness.routeNativeElement?.querySelector('app-llm-function-policy')).toBeNull();
   });
 
   it('redirectsUnknownFunctionNamesToTheModelCatalog', async () => {

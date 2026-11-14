@@ -15228,8 +15228,7 @@
         "openFunction": "Open {{ name }} settings",
         "tabs": {
           "label": "Function sections",
-          "models": "Models",
-          "policy": "Usage rule",
+          "settings": "Settings",
           "courses": "Courses",
           "history": "History"
         },
@@ -15303,7 +15302,13 @@
         "removeDialogOne": "The own rule of {{ course }} is removed: the course follows the general rule again.",
         "removeDialogMany": "The own rule is removed from {{ count }} of the {{ total }} selected courses. The rest already follow the general rule.",
         "removeConfirm": "Remove own rule",
-        "policyNoChanges": "There are no changes to save."
+        "policyNoChanges": "There are no changes to save.",
+        "sections": {
+          "model": "Model",
+          "policy": "Usage rule"
+        },
+        "agentFollowsTutor": "The Agent has no rule of its own: in each course it follows the Tutor (the course's own rule, if any, or the general rule).",
+        "goToTutorCourses": "Change it in Tutor → Courses"
       }
     },
     "calibration": {
