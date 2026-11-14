@@ -37629,13 +37629,15 @@
         "failed": "Upload failed",
         "none": "No manual",
         "noneDescription": "This audience has no manual uploaded yet.",
-        "failedTooltip": "The active version is still in use. The last upload failed: {{ reason }}"
+        "failedTooltip": "The active version is still in use. The last upload failed: {{ reason }}",
+        "activeSince": "Active since {{ date }}"
       },
       "file": {
         "name": "{{ name }}",
         "size": "{{ size }}",
         "none": "No file uploaded",
-        "loadError": "Load error."
+        "loadError": "Load error.",
+        "formatMarkdown": "Markdown (converted from Google Docs)"
       },
       "actions": {
         "upload": "Upload manual",
@@ -37643,7 +37645,9 @@
         "previewDisabled": "No file to preview",
         "menu": "Actions for {{ audience }}",
         "discard": "Delete",
-        "update": "Update"
+        "update": "Update",
+        "downloadMarkdown": "Download Markdown",
+        "downloadMarkdownFor": "Download Markdown for {{ audience }}"
       },
       "empty": {
         "title": "We could not load the manuals",
@@ -37658,15 +37662,15 @@
           "hint": "Who the chatbot using this manual talks to."
         },
         "file": {
-          "label": "PDF file",
-          "dropzone": "Drag a PDF here or click to choose one",
-          "format": "Format: PDF",
+          "label": "PDF or ZIP file",
+          "dropzone": "Drag a PDF or a Google Docs ZIP here, or click to choose one",
+          "format": "Format: PDF, or Google Docs ZIP («Web page (.zip)»)",
           "limit": "Limit: 25 MB.",
           "ready": "Ready to upload",
           "chooseAnother": "Choose another file",
           "errors": {
             "empty": "The file is empty.",
-            "invalidType": "The file must be a PDF.",
+            "invalidType": "The file must be a PDF or a Google Docs ZIP.",
             "tooLarge": "The PDF exceeds 25 MB. Choose a lighter file."
           }
         },
@@ -37685,13 +37689,51 @@
           "conflict": "This audience already has an indexing in progress. Wait for it to finish and try again.",
           "unprocessable": "Text could not be extracted from the PDF. Is it scanned? Upload a PDF with selectable text.",
           "forbidden": "You do not have permission to upload help manuals.",
-          "serverError": "We could not upload the manual. Try again in a few minutes."
+          "serverError": "We could not upload the manual. Try again in a few minutes.",
+          "rejected": "The server did not accept the package. Check that the ZIP is the Google Docs «Web page (.zip)» export and try again.",
+          "sessionExpired": "Your session expired. Sign in again and upload the manual again."
         },
         "confirm": {
           "title": "Publish the manual?",
           "messageReplace": "You are about to publish “{{ file }}” for {{ audience }}. It replaces the current manual. Confirm?",
           "messageNew": "You are about to publish “{{ file }}” for {{ audience }}. Confirm?",
           "confirm": "Publish"
+        },
+        "zip": {
+          "converting": "Converting the Google Docs ZIP…",
+          "packageSize": "Package to upload: {{ size }}",
+          "preview": {
+            "title": "This is what will be published",
+            "areas": "{{ count }} areas",
+            "features": "{{ count }} features",
+            "withoutNumber": "{{ count }} without a number: they will be skipped",
+            "images": "{{ count }} images",
+            "problemsTitle": "Conversion warnings ({{ count }})",
+            "noProblems": "The conversion found no problems."
+          },
+          "errors": {
+            "ZIP_UNREADABLE": "We could not read the ZIP. Download it again from Google Docs.",
+            "ZIP_UNSUPPORTED": "This ZIP uses a format we do not support (encrypted or another method). Download it again from Google Docs.",
+            "ZIP_CORRUPT": "The ZIP is damaged. Download it again from Google Docs.",
+            "DECOMPRESSION_UNAVAILABLE": "This browser cannot open the ZIP. Use a recent version of Chrome, Edge or Firefox.",
+            "WEBP_UNAVAILABLE": "This browser cannot convert images to WebP. Use a recent version of Chrome, Edge or Firefox.",
+            "EXPORT_WITHOUT_HTML": "This ZIP is not a Google Docs export. In Docs choose File › Download › «Web page (.zip)».",
+            "EXPORT_WITHOUT_IMAGES": "The ZIP has no images folder. Download it again from Google Docs as «Web page (.zip)».",
+            "packageTooLarge": "The converted package weighs {{ size }}, over the 25 MB limit. Nothing was uploaded.",
+            "unknown": "We could not convert the file. Nothing was uploaded."
+          },
+          "problems": {
+            "ELEMENT_DISCARDED": "An element that cannot be published was dropped ({{ detail }}).",
+            "IMAGE_NOT_IN_ZIP": "An image is missing from the ZIP and is published without it ({{ detail }}).",
+            "IMAGE_CONVERSION_FAILED": "An image could not be converted and is published without it ({{ detail }}).",
+            "FEATURE_NUMBER_MISSING": "The feature «{{ detail }}» has no number and will be skipped.",
+            "unknown": "The conversion reported a problem."
+          }
+        },
+        "progress": {
+          "label": "Uploading the manual",
+          "sending": "Sending the file… {{ percent }} %",
+          "processing": "File sent. The server is validating it…"
         }
       },
       "preview": {
@@ -37725,6 +37767,26 @@
           "success": "The failed attempt for {{ audience }} was deleted.",
           "error": "We couldn't delete the attempt. Try again."
         }
+      },
+      "download": {
+        "error": "We could not download the Markdown. Try again in a few minutes.",
+        "notFound": "The manual no longer exists. The list was refreshed."
+      },
+      "report": {
+        "title": "Publish report",
+        "published": "{{ count }} features published",
+        "skipped": "{{ count }} skipped",
+        "warnings": "{{ count }} warnings",
+        "images": "{{ count }} images",
+        "detailTitle": "Skipped features and warnings",
+        "severity": {
+          "skipped": "Skipped",
+          "warning": "Warning"
+        },
+        "noTitle": "Untitled",
+        "line": "Line {{ line }} of the manual",
+        "truncated": "The list only shows the first entries. The totals above are the real ones.",
+        "allPublished": "Every feature was published, with no warnings."
       }
     },
     "platformAccounts": {
