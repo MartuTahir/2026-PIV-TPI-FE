@@ -165,7 +165,10 @@ export class ChallengeIntroPageComponent {
   );
   /** The student is outside the audience: from the eligibility read, or from a start the Motor refused. */
   readonly notEnabled = computed(() => {
-    if (this.eligibility.value()?.eligible === false) return true;
+    // A failed read (a missing route, a timeout) does not restrict the start: only a successful
+    // answer saying the student is outside the audience blocks it. Reading `value()` on an errored
+    // resource throws and would abort the entry confirmation before the modal opens.
+    if (this.eligibility.hasValue() && this.eligibility.value()?.eligible === false) return true;
     const refused = this.attempts.notAvailableFor();
     return refused !== null && refused.challengeId === this.challengeId();
   });

@@ -292,7 +292,12 @@ describe('ChallengeIntroPageComponent', () => {
         },
         {
           provide: ChallengeAudienceService,
-          useValue: { getEligibility: () => ({ value: audienceEligibility }) },
+          useValue: {
+            getEligibility: () => ({
+              value: audienceEligibility,
+              hasValue: () => audienceEligibility() !== undefined,
+            }),
+          },
         },
         { provide: LivesNoticeService, useValue: { markAttemptOpened } },
         { provide: RoadmapDataPort, useValue: { getRoadmap } },
