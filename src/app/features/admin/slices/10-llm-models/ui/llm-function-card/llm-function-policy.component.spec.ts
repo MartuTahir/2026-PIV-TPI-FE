@@ -86,14 +86,14 @@ describe('LlmFunctionPolicyComponent', () => {
 
     expect(host.querySelector('generic-option-cards')).not.toBeNull();
     expect(host.querySelector('generic-segmented')).toBeNull();
-    expect(text(host)).toContain('¿Quién paga el uso de IA?');
-    expect(text(host)).toContain('La organización');
-    expect(text(host)).toContain('Se usa la key de la organización.');
-    expect(text(host)).toContain('El docente');
+    expect(text(host)).toContain('Credencial de API');
+    expect(text(host)).toContain('API key de la organización');
+    expect(text(host)).toContain('Las llamadas usan la API key de la organización.');
+    expect(text(host)).toContain('API key del docente');
     expect(text(host)).toContain(
-      'Solo funciona en los cursos donde un docente activó su propia key.',
+      'Solo funciona en los cursos donde un docente activó su propia API key.',
     );
-    expect(text(host)).toContain('Nadie (apagada)');
+    expect(text(host)).toContain('Desactivada');
     expect(text(host)).toContain('La función queda desactivada en todos los cursos');
   });
 
@@ -171,17 +171,17 @@ describe('LlmFunctionPolicyComponent', () => {
     cmp.save();
     fixture.detectChanges();
 
-    expect(text(host)).toContain('Otra persona cambió esta excepción');
+    expect(text(host)).toContain('Otra persona cambió esta personalización');
   });
 
   it('theFallbackSubsectionAppearsOnlyInTeacherMode', () => {
     const host = render('TUTOR');
-    expect(text(host)).not.toContain('Si la key del docente falla');
+    expect(text(host)).not.toContain('Respaldo con la API key de la organización');
     expect(host.querySelector('generic-switch')).toBeNull();
 
     cmp.onMode('TEACHER_KEY_ONLY');
     fixture.detectChanges();
-    expect(text(host)).toContain('Si la key del docente falla');
+    expect(text(host)).toContain('Respaldo con la API key de la organización');
     expect(host.querySelector('generic-switch')).not.toBeNull();
 
     cmp.onMode('OFF');
@@ -194,7 +194,7 @@ describe('LlmFunctionPolicyComponent', () => {
     cmp.onMode('TEACHER_KEY_ONLY');
     fixture.detectChanges();
     expect(host.querySelector('.cap-row')).not.toBeNull();
-    expect(text(host)).toContain('Límite de gasto del respaldo');
+    expect(text(host)).toContain('Límite de gasto');
     expect(text(host)).toContain('Por curso. Solo cuenta lo que gasta el respaldo');
     expect(host.querySelector('.cap-by')).toBeNull();
     expect(cmp.periodOptions().map(option => option.label)).toEqual([
@@ -262,7 +262,7 @@ describe('LlmFunctionPolicyComponent', () => {
     cmp.onMode('TEACHER_KEY_ONLY');
     fixture.detectChanges();
     expect(host.querySelector('.policy-header generic-icon')).not.toBeNull();
-    expect(text(host)).toContain('Configurá cómo se maneja el respaldo.');
+    expect(text(host)).toContain('Qué pasa si la API key del docente falla.');
     expect(host.querySelector('.switch-row generic-switch')).not.toBeNull();
     expect(host.querySelector('.switch-row generic-popover generic-status-icon')).not.toBeNull();
   });
@@ -388,7 +388,7 @@ describe('LlmFunctionPolicyComponent', () => {
     models.cancelPendingPolicy.mockReturnValue(of(policy()));
     const host = render('TUTOR', pending);
 
-    expect(text(host)).toContain('Pasa a «Apagada» el 05/12/2026.');
+    expect(text(host)).toContain('Pasa a «Desactivada» el 05/12/2026.');
 
     cmp.askCancelPending();
     expect(cmp.confirmingCancel()).toBe(true);
@@ -397,7 +397,7 @@ describe('LlmFunctionPolicyComponent', () => {
     fixture.detectChanges();
 
     expect(models.cancelPendingPolicy).toHaveBeenCalledWith('TUTOR');
-    expect(text(host)).not.toContain('Pasa a «Apagada»');
+    expect(text(host)).not.toContain('Pasa a «Desactivada»');
     expect(text(host)).toContain('Se canceló el cambio programado');
   });
 

@@ -134,6 +134,8 @@ export class LlmFunctionPolicyComponent {
   readonly versions = input<Readonly<Record<string, number>>>({});
   /** Shows the whole form (reason and date) at once, as in a dialog that only edits a rule. */
   readonly dialogMode = input(false);
+  /** Hides the reason and the date: the screen asks for them in its own review dialog. */
+  readonly deferConfirm = input(false);
   /** Words for a failed save; `null` falls back to the generic message. */
   readonly errorText = input<((error: unknown) => string | null) | null>(null);
   /** The policy as the panel read it; null while it is not loaded. */
@@ -237,6 +239,46 @@ export class LlmFunctionPolicyComponent {
       (!!this.courseId() && this.policy() === null) ||
       this.dialogMode()
     );
+  });
+
+  /** What the form changes against what is stored, as `before → after` lines for a review. */
+  readonly changes = computed(() => {
+    const stored = this.stored();
+    const t = (key: string, params?: Record<string, string | number>): string =>
+      this.i18n.t(`admin.llm.policy.${key}`, params);
+    const yesNo = (value: string): string => t(value === 'yes' ? 'changes.yes' : 'changes.no');
+    const cap = (amount: string, period: string): string =>
+      amount ? t('changes.capValue', { amount, period: t(`period.${period}`) }) : t('cap.none');
+    const lines: { label: string; before: string; after: string }[] = [];
+    if (this.mode() !== stored.mode) {
+      lines.push({
+        label: t('changes.mode'),
+        before: this.modeName(stored.mode),
+        after: this.modeName(this.mode()),
+      });
+    }
+    if (this.fallback() !== stored.fallback) {
+      lines.push({
+        label: t('changes.fallback'),
+        before: yesNo(stored.fallback),
+        after: yesNo(this.fallback()),
+      });
+    }
+    if (this.capAmount().trim() !== stored.cap || this.capPeriod() !== stored.capPeriod) {
+      lines.push({
+        label: t('changes.cap'),
+        before: cap(stored.cap, stored.capPeriod),
+        after: cap(this.capAmount().trim(), this.capPeriod()),
+      });
+    }
+    if (this.holdHours().trim() !== stored.hold) {
+      lines.push({
+        label: t('changes.hold'),
+        before: t('changes.hours', { count: stored.hold }),
+        after: t('changes.hours', { count: this.holdHours().trim() }),
+      });
+    }
+    return lines;
   });
 
   readonly pendingMode = computed(() => {

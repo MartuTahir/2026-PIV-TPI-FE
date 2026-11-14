@@ -374,6 +374,8 @@ export class LlmFunctionCardComponent {
   /** The function whose chat ended, so only that conversation is dropped. */
   readonly chatClosed = output<LlmFunction>();
   readonly resetRequested = output<void>();
+  /** The end of a save of the inline editor: `true` once the model is stored, `false` if it failed. */
+  readonly modelSaved = output<boolean>();
   readonly dropCandidate = output<string>();
   readonly goToCalibration = output<void>();
 
@@ -493,6 +495,39 @@ export class LlmFunctionCardComponent {
   );
 
   /** The stored policy, read as a summary for the card line and the drawer status. */
+  /** What the model editor changes, as `before → after` lines for the review of the page. */
+  readonly modelChanges = computed(() => {
+    const none = this.i18n.t('admin.llm.functions.changes.none');
+    const nameOf = (ref: string | null | undefined): string => {
+      if (!ref) {
+        return none;
+      }
+      const choice = this.choices().find(c => c.ref === ref);
+      return choice ? this.label(choice) : ref;
+    };
+    const draft = this.draft();
+    const saved = this.savedValue();
+    const changes: { label: string; before: string; after: string }[] = [];
+    if (draft.principal !== saved.principal) {
+      changes.push({
+        label: this.i18n.t('admin.llm.functions.changes.principal'),
+        before: nameOf(saved.principal),
+        after: nameOf(draft.principal),
+      });
+    }
+    const slots = Math.max(draft.backups.length, saved.backups.length);
+    for (let index = 0; index < slots; index++) {
+      if ((draft.backups[index] ?? null) !== (saved.backups[index] ?? null)) {
+        changes.push({
+          label: this.i18n.t('admin.llm.functions.changes.backup', { n: index + 1 }),
+          before: nameOf(saved.backups[index]),
+          after: nameOf(draft.backups[index]),
+        });
+      }
+    }
+    return changes;
+  });
+
   readonly policySummary = computed(() => summarizePolicy(this.policy()));
   private readonly translate = (key: string, params?: Record<string, string | number>): string =>
     this.i18n.t(key, params);
@@ -690,6 +725,7 @@ export class LlmFunctionCardComponent {
       const saved = this.savedValue();
       if (this.saving() && sameDraft(this.draft(), saved)) {
         this.saving.set(false);
+        this.modelSaved.emit(true);
         // Saving closes the drawer without going through closeDrawer(): the chat must end too,
         // or its stream would keep running for a panel that is no longer shown.
         this.endChat();
@@ -700,6 +736,7 @@ export class LlmFunctionCardComponent {
     effect(() => {
       if (this.saving() && !this.busy() && this.dirty()) {
         this.saving.set(false);
+        this.modelSaved.emit(false);
       }
     });
   }

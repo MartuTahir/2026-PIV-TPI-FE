@@ -175,7 +175,7 @@ describe('LlmFunctionCardComponent', () => {
         courseExceptions: 2,
       },
     });
-    expect(text(host)).toContain('2 cursos con otro modo');
+    expect(text(host)).toContain('2 cursos personalizados');
 
     fixture.componentRef.setInput('policy', {
       function: 'TUTOR',
@@ -188,7 +188,7 @@ describe('LlmFunctionCardComponent', () => {
       courseExceptions: 1,
     });
     fixture.detectChanges();
-    expect(text(host)).toContain('1 curso con otro modo');
+    expect(text(host)).toContain('1 curso personalizado');
 
     fixture.componentRef.setInput('policy', {
       function: 'TUTOR',
@@ -201,7 +201,7 @@ describe('LlmFunctionCardComponent', () => {
       courseExceptions: 0,
     });
     fixture.detectChanges();
-    expect(text(host)).not.toContain('cursos con otro modo');
+    expect(text(host)).not.toContain('cursos personalizados');
   });
 
   it('listsCourseExceptionsAndDoesNotOfferAnAlreadyExceptedCourse', () => {
@@ -238,7 +238,7 @@ describe('LlmFunctionCardComponent', () => {
 
     expect(card.availableExceptionCourses()).toEqual(['course-2']);
     expect(card.courseExceptionName(testData.courseExceptions[0])).toBe('Curso uno');
-    expect(text(fixture.nativeElement as HTMLElement)).toContain('Excepciones por curso');
+    expect(text(fixture.nativeElement as HTMLElement)).toContain('Cursos personalizados');
   });
 
   it('requiresAReasonAndSchedulesCourseExceptionRemovalWhenTheOrganizationModeNeedsIt', () => {
@@ -318,7 +318,7 @@ describe('LlmFunctionCardComponent', () => {
     card.removeCourseException();
     fixture.detectChanges();
     expect(card.removalFailure()).toBe(true);
-    expect(text(host)).toContain('No se pudo quitar la excepción');
+    expect(text(host)).toContain('No se pudo volver a la configuración general');
   });
 
   it('aCourseFunctionSaysWhoAssignedItAndWhen', () => {
@@ -1105,7 +1105,7 @@ describe('LlmFunctionCardComponent', () => {
     it('showsThePolicySectionInTheDrawerWhenThePanelHandsOverThePolicy', () => {
       renderPolicy({ policy: POLICY });
 
-      expect(body()).toContain('¿Quién paga el uso de IA?');
+      expect(body()).toContain('Credencial de API');
       expect(document.querySelector('app-llm-function-policy')).not.toBeNull();
     });
 
@@ -1124,7 +1124,7 @@ describe('LlmFunctionCardComponent', () => {
     it('hidesThePolicyWithoutManageAiModels', () => {
       renderPolicy({ policy: POLICY }, false);
 
-      expect(body()).not.toContain('¿Quién paga el uso de IA?');
+      expect(body()).not.toContain('Credencial de API');
     });
 
     it('savingOpensTheImpactDialogAndSavesWithTheAcknowledgement', () => {
@@ -1262,7 +1262,7 @@ describe('LlmFunctionCardComponent', () => {
         },
       });
 
-      expect(text(host)).toContain('Key del docente · sin respaldo · tope 50 USD/semana');
+      expect(text(host)).toContain('API key del docente · sin respaldo · límite 50 USD/semana');
     });
 
     it('aCardWithoutAnOrganizationModelSaysThereIsNoFallback', () => {
@@ -1279,7 +1279,7 @@ describe('LlmFunctionCardComponent', () => {
         policy: { ...POLICY, mode: 'OFF', fallbackToOrganization: false },
       });
 
-      expect(host.querySelector('.policy-line')?.textContent).toContain('Apagada');
+      expect(host.querySelector('.policy-line')?.textContent).toContain('Desactivada');
       expect(host.querySelector('.model-row.dimmed')).not.toBeNull();
     });
 
@@ -1292,13 +1292,15 @@ describe('LlmFunctionCardComponent', () => {
         },
       });
 
-      expect(text(host)).toContain('Pasa a Apagada el 18/11');
+      expect(text(host)).toContain('Pasa a Desactivada el 18/11');
     });
 
     it('aFunctionWithoutAPolicySaysOrganization', () => {
       const host = render('TUTOR');
 
-      expect(host.querySelector('.policy-line')?.textContent).toContain('Organización');
+      expect(host.querySelector('.policy-line')?.textContent).toContain(
+        'API key de la organización',
+      );
     });
   });
 });

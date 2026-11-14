@@ -155,7 +155,7 @@
         </generic-callout>
       }
 
-      @if (dirty()) {
+      @if (dirty() && !deferConfirm()) {
         <section class="policy-section confirm-block">
           @if (scheduledMode()) {
             <div

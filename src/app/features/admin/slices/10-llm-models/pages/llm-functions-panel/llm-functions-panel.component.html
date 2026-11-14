@@ -123,6 +123,7 @@
             (chatSent)="sendChat($event)"
             (chatClosed)="closeChat(fn.key)"
             (resetRequested)="reset(fn.key)"
+            (modelSaved)="modelSaved.emit($event)"
             (dropCandidate)="dropCandidate($event)"
             (goToCalibration)="goToCalibration.emit()"
             (policyChanged)="onPolicyChanged()"

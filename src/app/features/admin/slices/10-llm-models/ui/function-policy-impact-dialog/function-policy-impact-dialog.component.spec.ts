@@ -74,7 +74,7 @@ describe('FunctionPolicyImpactDialogComponent', () => {
     const shown = text(fixture);
     expect(shown).toContain('Cursos afectados: 12');
     expect(shown).toContain('Cursos que quedarían sin tutor ni agente: 7');
-    expect(shown).toContain('Keys de docentes afectadas: 3');
+    expect(shown).toContain('API keys de docentes afectadas: 3');
     expect(shown).toContain('Tutor: 7 cursos');
   });
 

@@ -849,21 +849,6 @@
 @if (inlineModelEditor()) {
   <section class="inline-model-editor" [attr.aria-labelledby]="'function-' + key()">
     <ng-container [ngTemplateOutlet]="editorBody" />
-    <div class="drawer-actions">
-      <generic-button
-        variant="ghost"
-        size="sm"
-        [disabled]="busy() || saving() || policySaving()"
-        (click)="requestClose()"
-      >
-        {{ 'admin.llm.functions.cancel' | t }}
-      </generic-button>
-      @if (editable() && !readOnly()) {
-        <generic-button variant="primary" size="sm" [disabled]="!canSave()" (click)="save()">
-          {{ saveLabel() }}
-        </generic-button>
-      }
-    </div>
   </section>
 } @else {
   <generic-drawer

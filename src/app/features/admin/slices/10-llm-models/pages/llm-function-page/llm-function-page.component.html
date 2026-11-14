@@ -38,48 +38,82 @@
   </nav>
 
   @if (activeTab() === 'settings') {
-    <section class="tab-panel" [attr.aria-label]="'admin.llm.functionPage.tabs.settings' | t">
+    <section
+      class="tab-panel settings-panel"
+      [attr.aria-label]="'admin.llm.functionPage.tabs.settings' | t"
+    >
+      <generic-card class="summary-card">
+        <dl class="summary" [attr.aria-label]="'admin.llm.functionPage.summary.label' | t">
+          <div class="summary-item">
+            <dt>{{ 'admin.llm.functionPage.summary.model' | t }}</dt>
+            <dd>{{ summary().model }}</dd>
+          </div>
+          <div class="summary-item">
+            <dt>{{ 'admin.llm.functionPage.summary.credential' | t }}</dt>
+            <dd>{{ summary().credential }}</dd>
+          </div>
+          <div class="summary-item">
+            <dt>{{ 'admin.llm.functionPage.summary.limit' | t }}</dt>
+            <dd>{{ summary().limit }}</dd>
+          </div>
+          @if (summary().courses; as courses) {
+            <div class="summary-item">
+              <dt>{{ 'admin.llm.functionPage.summary.customCourses' | t }}</dt>
+              <dd>
+                <a
+                  [routerLink]="['/admin/llm/models', functionKey().toLowerCase()]"
+                  [queryParams]="{ tab: 'courses' }"
+                >
+                  {{ courses }}
+                </a>
+              </dd>
+            </div>
+          }
+        </dl>
+      </generic-card>
+
       <section class="settings-section" aria-labelledby="function-model-heading">
-        <h2 id="function-model-heading">{{ 'admin.llm.functionPage.sections.model' | t }}</h2>
-        <app-llm-functions-panel
-          [scope]="scope"
-          [functionFilter]="functionKey()"
-          [inlineModelEditor]="true"
-        />
+        <div class="section-intro">
+          <h2 id="function-model-heading">{{ 'admin.llm.functionPage.sections.model' | t }}</h2>
+          <p class="muted">{{ 'admin.llm.functionPage.sections.modelHelp' | t }}</p>
+        </div>
+        <generic-card class="section-body">
+          <app-llm-functions-panel
+            [scope]="scope"
+            [functionFilter]="functionKey()"
+            [inlineModelEditor]="true"
+            (modelSaved)="onModelSaved($event)"
+          />
+        </generic-card>
       </section>
       <section class="settings-section" aria-labelledby="function-policy-heading">
-        <h2 id="function-policy-heading">{{ 'admin.llm.functionPage.sections.policy' | t }}</h2>
-        @if (functionKey() === 'AGENT') {
-          <p class="muted">{{ 'admin.llm.functionPage.agentFollowsTutor' | t }}</p>
-          <a
-            class="settings-link"
-            [routerLink]="['/admin/llm/models', 'tutor']"
-            [queryParams]="{ tab: 'courses' }"
-          >
-            {{ 'admin.llm.functionPage.goToTutorCourses' | t }}
-          </a>
-        } @else {
-          <app-llm-function-policy
-            #policyEditor
-            [fn]="functionKey()"
-            [policy]="currentPolicyForEditor()"
-            [organizationServes]="true"
-            [confirmChange]="confirmPolicyChange"
-            (policyChanged)="policy.reload()"
-          />
-          <div class="settings-actions">
-            <generic-button
-              variant="primary"
-              [disabled]="!policyDirty()"
-              (click)="saveOrganizationPolicy()"
+        <div class="section-intro">
+          <h2 id="function-policy-heading">{{ 'admin.llm.functionPage.sections.policy' | t }}</h2>
+          <p class="muted">{{ 'admin.llm.functionPage.sections.policyHelp' | t }}</p>
+        </div>
+        <generic-card class="section-body">
+          @if (functionKey() === 'AGENT') {
+            <p class="muted">{{ 'admin.llm.functionPage.agentFollowsTutor' | t }}</p>
+            <a
+              class="settings-link"
+              [routerLink]="['/admin/llm/models', 'tutor']"
+              [queryParams]="{ tab: 'courses' }"
             >
-              {{ 'admin.llm.functionPage.savePolicy' | t }}
-            </generic-button>
-            @if (!policyDirty()) {
-              <p class="muted">{{ 'admin.llm.functionPage.policyNoChanges' | t }}</p>
-            }
-          </div>
-        }
+              {{ 'admin.llm.functionPage.goToTutorCourses' | t }}
+            </a>
+          } @else {
+            <app-llm-function-policy
+              #policyEditor
+              [fn]="functionKey()"
+              [policy]="currentPolicyForEditor()"
+              [organizationServes]="true"
+              [deferConfirm]="true"
+              [confirmChange]="confirmPolicyChange"
+              (policyChanged)="policy.reload()"
+              (saveDone)="onPolicySaveDone($event)"
+            />
+          }
+        </generic-card>
       </section>
     </section>
   } @else if (activeTab() === 'courses' && functionKey() !== 'AGENT') {
@@ -412,4 +446,113 @@
       </div>
     </generic-modal>
   }
+
+  @if (settingsDirty()) {
+    <div
+      class="save-bar"
+      role="region"
+      [attr.aria-label]="'admin.llm.functionPage.saveBar.label' | t"
+    >
+      <p class="save-bar-text" aria-live="polite">
+        {{ barText() }}
+        @if (saveBlocked()) {
+          <span class="muted">{{ 'admin.llm.functionPage.saveBar.blocked' | t }}</span>
+        }
+      </p>
+      <div class="save-bar-actions">
+        <generic-button variant="secondary" [disabled]="reviewSaving()" (click)="discardSettings()">
+          {{ 'admin.llm.functionPage.saveBar.discard' | t }}
+        </generic-button>
+        <generic-button variant="primary" [disabled]="saveBlocked()" (click)="openReview()">
+          {{ 'admin.llm.functionPage.saveBar.review' | t }}
+        </generic-button>
+      </div>
+    </div>
+  }
+
+  @if (reviewOpen()) {
+    <generic-modal
+      [open]="true"
+      size="md"
+      [title]="'admin.llm.functionPage.review.title' | t"
+      [closeLabel]="'common.actions.cancel' | t"
+      [dismissable]="!reviewSaving()"
+      (closed)="closeReview()"
+    >
+      <div class="dialog-form">
+        <p>{{ 'admin.llm.functionPage.review.intro' | t }}</p>
+        <ul class="review-list">
+          @for (change of changes(); track change.label) {
+            <li>
+              {{
+                'admin.llm.functionPage.review.change'
+                  | t: { label: change.label, before: change.before, after: change.after }
+              }}
+            </li>
+          }
+        </ul>
+        @if (policyEditor(); as editor) {
+          @if (policyIsDirty()) {
+            @if (editor.scheduledMode()) {
+              <generic-segmented
+                [label]="'admin.llm.policy.effectiveAt.label' | t"
+                [options]="editor.effectiveOptions()"
+                [value]="editor.effectiveChoice()"
+                (valueChange)="editor.onEffective($any($event))"
+              />
+              @if (editor.effectiveChoice() === 'scheduled') {
+                <generic-date-time-field
+                  [label]="'admin.llm.policy.effectiveAt.scheduledField' | t"
+                  [min]="editor.minDateTime()"
+                  [error]="editor.submitted() ? editor.errors().effectiveAt : ''"
+                  [(value)]="editor.scheduledAt"
+                />
+              }
+            }
+            <generic-textarea
+              [label]="'admin.llm.policy.reason.label' | t"
+              [required]="true"
+              [rows]="2"
+              [showCount]="true"
+              [maxLength]="editor.maxReason"
+              [placeholder]="'admin.llm.policy.reason.placeholder' | t"
+              [error]="editor.submitted() ? editor.errors().reason : ''"
+              [(value)]="editor.reason"
+            />
+            @if (editor.effectiveLine()) {
+              <p class="muted">{{ editor.effectiveLine() }}</p>
+            }
+          }
+        }
+        @if (reviewError()) {
+          <generic-callout tone="danger" role="alert">{{ reviewError() }}</generic-callout>
+        }
+      </div>
+      <div footer class="dialog-actions">
+        <generic-button variant="ghost" [disabled]="reviewSaving()" (click)="closeReview()">
+          {{ 'admin.llm.functionPage.review.cancel' | t }}
+        </generic-button>
+        <generic-button variant="primary" [disabled]="reviewSaving()" (click)="confirmReview()">
+          {{
+            (reviewSaving()
+              ? 'admin.llm.functionPage.review.saving'
+              : 'admin.llm.functionPage.review.confirm'
+            ) | t
+          }}
+        </generic-button>
+      </div>
+    </generic-modal>
+  }
+
+  <generic-confirm-modal
+    destructive
+    [open]="confirmingLeave()"
+    [title]="'admin.llm.functionPage.leave.title' | t"
+    [message]="'admin.llm.functionPage.leave.message' | t"
+    [confirmLabel]="'admin.llm.functionPage.leave.confirm' | t"
+    [cancelLabel]="'admin.llm.functionPage.leave.stay' | t"
+    (openChange)="onLeaveOpenChange($event)"
+    (confirmed)="answerLeave(true)"
+    (cancelled)="answerLeave(false)"
+  />
 </section>

@@ -19,7 +19,9 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericCard,
   GenericCheckbox,
+  GenericConfirmModal,
   GenericDateTimeField,
   GenericModal,
   GenericEmptyState,
@@ -40,6 +42,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import type { LeaveConfirmable } from '../../../../../../core/guards/unsaved-changes.guard';
 import { BreadcrumbService } from '../../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-link.component';
 import {
@@ -79,7 +82,9 @@ const PAGE_SIZE = 20;
     BackLinkComponent,
     GenericButton,
     GenericCallout,
+    GenericCard,
     GenericCheckbox,
+    GenericConfirmModal,
     GenericDateTimeField,
     GenericEmptyState,
     GenericInput,
@@ -100,7 +105,7 @@ const PAGE_SIZE = 20;
   styleUrl: './llm-function-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class LlmFunctionPageComponent {
+export class LlmFunctionPageComponent implements LeaveConfirmable {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
@@ -112,6 +117,7 @@ export class LlmFunctionPageComponent {
   private readonly breadcrumbs = inject(BreadcrumbService);
   readonly scope = GLOBAL_SCOPE;
   private readonly policyEditor = viewChild<LlmFunctionPolicyComponent>('policyEditor');
+  private readonly modelPanel = viewChild(LlmFunctionsPanelComponent);
   readonly functionKey = signal<LlmFunction>('TUTOR');
   readonly activeTab = signal('settings');
   readonly query = signal('');
@@ -134,7 +140,10 @@ export class LlmFunctionPageComponent {
   readonly policy = this.models.policiesResource(() => true);
   readonly exceptions = this.models.coursePoliciesResource(
     () => this.functionKey(),
-    () => this.activeTab() === 'courses' || this.activeTab() === 'history',
+    () =>
+      this.activeTab() !== 'settings' ||
+      (this.functionKey() !== 'AGENT' &&
+        COURSE_FUNCTIONS.some(item => item.key === this.functionKey())),
   );
   readonly history = this.models.policyHistoryResource(
     () => this.functionKey(),
@@ -200,6 +209,62 @@ export class LlmFunctionPageComponent {
         }
       : this.modeBadgeOf(this.policyOfFunction()),
   );
+  /** The summary strip: what is saved, read only. */
+  readonly summary = computed(() => {
+    const key = this.functionKey();
+    const t = (k: string, params?: Record<string, string | number>): string =>
+      this.i18n.t(k, params);
+    const follows = key === 'AGENT';
+    const policy = summarizePolicy(this.policyOfFunction());
+    const capped = policy.mode === 'TEACHER_KEY_ONLY' && policy.fallback ? policy.cap : null;
+    const hasCourses = key !== 'AGENT' && COURSE_FUNCTIONS.some(item => item.key === key);
+    return {
+      model: this.modelPanel()?.principalLabel() ?? '',
+      credential: follows
+        ? t('admin.llm.functionPage.summary.followsTutor')
+        : t(`admin.llm.policy.short.${policy.mode}`),
+      limit: follows
+        ? t('admin.llm.functionPage.summary.followsTutor')
+        : capped
+          ? t('admin.llm.functionPage.summary.limitValue', {
+              amount: capped.amount,
+              period: t(`admin.llm.policy.period.${capped.period}`),
+            })
+          : t('admin.llm.functionPage.summary.noLimit'),
+      courses: hasCourses
+        ? t('admin.llm.functionPage.summary.courseCount', {
+            count: this.exceptions.value().length,
+            total: this.catalog.entries().length,
+          })
+        : null,
+    };
+  });
+  /** Every change of the Configuración tab, model first: the bar and the review list them. */
+  readonly changes = computed(() => [
+    ...(this.modelPanel()?.modelChanges() ?? []),
+    ...(this.policyEditor()?.changes() ?? []),
+  ]);
+  readonly modelDirty = computed(() => this.modelPanel()?.modelDirty() ?? false);
+  readonly policyIsDirty = computed(() => this.policyEditor()?.dirty() ?? false);
+  readonly settingsDirty = computed(() => this.modelDirty() || this.policyIsDirty());
+  readonly saveBlocked = computed(() => this.modelPanel()?.modelInvalid() ?? false);
+  readonly barText = computed(() => {
+    const changes = this.changes();
+    const list = changes.map(change => change.label).join(', ');
+    return this.i18n.t(
+      changes.length === 1
+        ? 'admin.llm.functionPage.saveBar.one'
+        : 'admin.llm.functionPage.saveBar.many',
+      { count: changes.length, list },
+    );
+  });
+  readonly reviewOpen = signal(false);
+  readonly reviewSaving = signal(false);
+  readonly reviewError = signal('');
+  readonly confirmingLeave = signal(false);
+  private saveStep: 'idle' | 'model' | 'policy' = 'idle';
+  private modelWasSaved = false;
+  private leaveDecision: ((leave: boolean) => void) | null = null;
   readonly policyOfFunction = computed<FunctionPolicy | null>(
     () => this.policy.value().find(item => item.function === this.functionKey()) ?? null,
   );
@@ -345,7 +410,9 @@ export class LlmFunctionPageComponent {
           ? tab
           : 'settings';
       this.activeTab.set(activeTab);
-      if (activeTab === 'courses' || activeTab === 'history') this.catalog.ensureLoaded();
+      if (activeTab !== 'settings' || this.tabItems().some(item => item.id === 'courses')) {
+        this.catalog.ensureLoaded();
+      }
     });
   }
 
@@ -379,11 +446,103 @@ export class LlmFunctionPageComponent {
     if (action === 'remove') this.openRemoval([id], true);
     else this.openApply([id]);
   }
-  saveOrganizationPolicy(): void {
-    this.policyEditor()?.save();
+  /** "Descartar": both editors go back to what is stored. */
+  discardSettings(): void {
+    this.modelPanel()?.discardModel();
+    this.policyEditor()?.resetForm();
+    this.reviewError.set('');
   }
-  policyDirty(): boolean {
-    return this.policyEditor()?.dirty() ?? false;
+  openReview(): void {
+    if (!this.settingsDirty() || this.saveBlocked()) return;
+    this.reviewError.set('');
+    this.reviewOpen.set(true);
+  }
+  closeReview(): void {
+    if (this.reviewSaving()) return;
+    this.reviewOpen.set(false);
+    this.reviewError.set('');
+  }
+  /** Saves the model first, then the policy, each with its own logic and services. */
+  confirmReview(): void {
+    if (this.reviewSaving()) return;
+    const editor = this.policyEditor();
+    if (this.policyIsDirty() && editor) {
+      editor.submitted.set(true);
+      const errors = editor.errors();
+      const first = errors.reason || errors.effectiveAt || errors.cap || errors.hold;
+      if (first) {
+        this.reviewError.set(first);
+        return;
+      }
+    }
+    this.reviewError.set('');
+    this.modelWasSaved = false;
+    this.reviewSaving.set(true);
+    if (this.modelDirty()) {
+      this.saveStep = 'model';
+      this.modelPanel()?.saveModel();
+    } else {
+      this.savePolicyStep();
+    }
+  }
+  onModelSaved(saved: boolean): void {
+    if (this.saveStep !== 'model') return;
+    if (!saved) {
+      this.failSave(this.i18n.t('admin.llm.functionPage.errors.modelFailed'));
+      return;
+    }
+    this.modelWasSaved = true;
+    this.savePolicyStep();
+  }
+  onPolicySaveDone(saved: boolean): void {
+    if (this.saveStep !== 'policy') return;
+    if (saved) {
+      this.finishSave();
+      return;
+    }
+    const failure = this.policyEditor()?.failure() ?? '';
+    this.failSave(
+      this.modelWasSaved
+        ? `${this.i18n.t('admin.llm.functionPage.errors.policyAfterModel')}${failure ? ` ${failure}` : ''}`
+        : failure,
+    );
+  }
+  private savePolicyStep(): void {
+    const editor = this.policyEditor();
+    if (!this.policyIsDirty() || !editor) {
+      this.finishSave();
+      return;
+    }
+    this.saveStep = 'policy';
+    editor.save();
+  }
+  private finishSave(): void {
+    this.saveStep = 'idle';
+    this.reviewSaving.set(false);
+    this.reviewOpen.set(false);
+    this.notice.set(this.i18n.t('admin.llm.functionPage.savedSettings'));
+  }
+  private failSave(message: string): void {
+    this.saveStep = 'idle';
+    this.reviewSaving.set(false);
+    this.reviewError.set(message);
+  }
+  /** The leave guard: with unsaved edits, a tab change, a function change or leaving asks first. */
+  canLeave(): boolean | Promise<boolean> {
+    if (!this.settingsDirty()) return true;
+    return new Promise<boolean>(resolve => {
+      this.leaveDecision = resolve;
+      this.confirmingLeave.set(true);
+    });
+  }
+  answerLeave(leave: boolean): void {
+    this.leaveDecision?.(leave);
+    this.leaveDecision = null;
+    this.confirmingLeave.set(false);
+  }
+  onLeaveOpenChange(open: boolean): void {
+    // Esc or the backdrop: the same as staying.
+    if (!open) queueMicrotask(() => this.answerLeave(false));
   }
   minEffectiveAt(): string {
     const now = new Date();

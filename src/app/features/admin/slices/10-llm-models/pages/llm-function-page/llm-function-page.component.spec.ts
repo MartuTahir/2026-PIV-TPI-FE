@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, input, signal } from '@angular/core';
+import { Component, input, output, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
@@ -9,6 +9,7 @@ import { expect, vi } from 'vitest';
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { FunctionModelsService } from '../../data-access/function-models.service';
+import { LlmFunctionPolicyComponent } from '../../ui/llm-function-card/llm-function-policy.component';
 import { LlmFunctionsPanelComponent } from '../llm-functions-panel/llm-functions-panel.component';
 import { LlmFunctionPageComponent } from './llm-function-page.component';
 
@@ -16,11 +17,27 @@ import { LlmFunctionPageComponent } from './llm-function-page.component';
 class FunctionsPageStub {}
 
 /** The model editor has its own spec; here it only has to take its place in the settings tab. */
-@Component({ selector: 'app-llm-functions-panel', standalone: true, template: '' })
+@Component({
+  selector: 'app-llm-functions-panel',
+  standalone: true,
+  template: '',
+  providers: [{ provide: LlmFunctionsPanelComponent, useExisting: FunctionsPanelStub }],
+})
 class FunctionsPanelStub {
   readonly scope = input<unknown>();
   readonly functionFilter = input<unknown>();
   readonly inlineModelEditor = input<boolean>(false);
+  readonly modelSaved = output<boolean>();
+  readonly principalLabel = signal('llama-3.3-70b');
+  readonly modelDirty = signal(false);
+  readonly modelInvalid = signal(false);
+  readonly modelChanges = signal<{ label: string; before: string; after: string }[]>([]);
+  readonly calls: string[] = [];
+  readonly discardModel = vi.fn(() => {
+    this.modelDirty.set(false);
+    this.modelChanges.set([]);
+  });
+  readonly saveModel = vi.fn(() => this.calls.push('model'));
 }
 
 const resource = <T>(value: T) => ({
@@ -29,6 +46,9 @@ const resource = <T>(value: T) => ({
   error: signal<unknown>(undefined),
   reload: vi.fn(),
 });
+
+const editorOf = (page: LlmFunctionPageComponent): LlmFunctionPolicyComponent =>
+  (page as unknown as { policyEditor(): LlmFunctionPolicyComponent }).policyEditor();
 
 describe('LlmFunctionPageComponent', () => {
   const catalog = {
@@ -263,5 +283,132 @@ describe('LlmFunctionPageComponent', () => {
     page.closeApply();
     page.onRowAction('c2', 'set');
     expect(page.applyPolicy()).toBeNull();
+  });
+
+  const settings = async (path = '/admin/llm/models/tutor') => {
+    const harness = await RouterTestingHarness.create(path);
+    harness.detectChanges();
+    const page = harness.routeDebugElement?.componentInstance as LlmFunctionPageComponent;
+    const stub = (page as unknown as { modelPanel(): FunctionsPanelStub }).modelPanel();
+    return { harness, page, stub, root: harness.routeNativeElement! };
+  };
+
+  it('summarizesTheFourSavedValuesAndLinksToTheCoursesTab', async () => {
+    const { page, root } = await settings();
+    const summary = page.summary();
+    expect(summary.model).toBe('llama-3.3-70b');
+    expect(summary.credential).toBe('admin.llm.policy.short.OFF');
+    expect(summary.limit).toBe('admin.llm.functionPage.summary.noLimit');
+    expect(summary.courses).toBe('admin.llm.functionPage.summary.courseCount');
+    expect(root.querySelectorAll('.summary-item')).toHaveLength(4);
+    expect(root.querySelector('.summary a')?.getAttribute('href')).toBe(
+      '/admin/llm/models/tutor?tab=courses',
+    );
+  });
+
+  const hidesCoursesSummary = async (fn: string): Promise<void> => {
+    const { page, root } = await settings(`/admin/llm/models/${fn}`);
+    expect(page.summary().courses).toBeNull();
+    expect(root.querySelectorAll('.summary-item')).toHaveLength(3);
+    expect(root.querySelector('.summary a')).toBeNull();
+  };
+  it('hidesTheCoursesSummaryForAgent', () => hidesCoursesSummary('agent'));
+  it('hidesTheCoursesSummaryForGenerator', () => hidesCoursesSummary('generator'));
+
+  it('showsTheSaveBarOnlyWhenDirtyAndDiscardResetsBothEditors', async () => {
+    const { harness, page, stub, root } = await settings();
+    expect(root.querySelector('.save-bar')).toBeNull();
+    const editor = editorOf(page);
+    editor.mode.set('TEACHER_KEY_ONLY');
+    stub.modelChanges.set([{ label: 'Principal', before: 'a', after: 'b' }]);
+    stub.modelDirty.set(true);
+    harness.detectChanges();
+    expect(root.querySelector('.save-bar')).toBeTruthy();
+    expect(page.changes().length).toBe(2);
+    expect(root.querySelectorAll('.save-bar generic-button')).toHaveLength(2);
+    page.discardSettings();
+    harness.detectChanges();
+    expect(stub.discardModel).toHaveBeenCalled();
+    expect(editor.mode()).toBe('OFF');
+    expect(root.querySelector('.save-bar')).toBeNull();
+  });
+
+  it('asksForReasonAndDateOnlyWhenThePolicyChanged', async () => {
+    const { harness, page, stub, root } = await settings();
+    stub.modelChanges.set([{ label: 'Principal', before: 'a', after: 'b' }]);
+    stub.modelDirty.set(true);
+    harness.detectChanges();
+    page.openReview();
+    harness.detectChanges();
+    expect(root.querySelectorAll('.review-list li')).toHaveLength(1);
+    expect(root.querySelector('generic-textarea')).toBeNull();
+    page.closeReview();
+    editorOf(page).mode.set('TEACHER_KEY_ONLY');
+    harness.detectChanges();
+    page.openReview();
+    harness.detectChanges();
+    expect(root.querySelectorAll('.review-list li').length).toBeGreaterThan(1);
+    expect(root.querySelector('generic-textarea')).toBeTruthy();
+    expect(root.querySelector('generic-segmented')).toBeTruthy();
+    page.confirmReview();
+    expect(page.reviewError()).not.toBe('');
+    expect(stub.saveModel).not.toHaveBeenCalled();
+  });
+
+  it('savesTheModelBeforeThePolicyAndKeepsTheFormDirtyWhenThePolicyFails', async () => {
+    const { harness, page, stub } = await settings();
+    const editor = editorOf(page);
+    stub.modelDirty.set(true);
+    stub.modelChanges.set([{ label: 'Principal', before: 'a', after: 'b' }]);
+    editor.mode.set('TEACHER_KEY_ONLY');
+    editor.reason.set('Because');
+    vi.spyOn(editor, 'save').mockImplementation(() => {
+      stub.calls.push('policy');
+    });
+    page.openReview();
+    page.confirmReview();
+    expect(stub.calls).toEqual(['model']);
+    stub.modelDirty.set(false);
+    page.onModelSaved(true);
+    expect(stub.calls).toEqual(['model', 'policy']);
+    editor.failure.set('Boom');
+    page.onPolicySaveDone(false);
+    harness.detectChanges();
+    expect(page.reviewError()).toContain('policyAfterModel');
+    expect(page.reviewError()).toContain('Boom');
+    expect(page.reviewOpen()).toBe(true);
+    expect(page.reviewSaving()).toBe(false);
+    expect(page.settingsDirty()).toBe(true);
+    page.onPolicySaveDone(true);
+    expect(page.reviewOpen()).toBe(true);
+  });
+
+  it('closesTheReviewOnceBothSavesSucceed', async () => {
+    const { page, stub } = await settings();
+    const editor = editorOf(page);
+    stub.modelDirty.set(true);
+    editor.mode.set('TEACHER_KEY_ONLY');
+    editor.reason.set('Because');
+    vi.spyOn(editor, 'save').mockImplementation(() => undefined);
+    page.openReview();
+    page.confirmReview();
+    page.onModelSaved(true);
+    page.onPolicySaveDone(true);
+    expect(page.reviewOpen()).toBe(false);
+    expect(page.notice()).toContain('savedSettings');
+  });
+
+  it('askedBeforeLeavingWithUnsavedChanges', async () => {
+    const { page, stub } = await settings();
+    expect(page.canLeave()).toBe(true);
+    stub.modelDirty.set(true);
+    const answer = page.canLeave() as Promise<boolean>;
+    expect(page.confirmingLeave()).toBe(true);
+    page.answerLeave(false);
+    await expect(answer).resolves.toBe(false);
+    expect(page.confirmingLeave()).toBe(false);
+    const second = page.canLeave() as Promise<boolean>;
+    page.answerLeave(true);
+    await expect(second).resolves.toBe(true);
   });
 });

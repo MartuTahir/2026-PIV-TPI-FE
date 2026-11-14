@@ -14929,12 +14929,12 @@
         },
         "moveSlot": "Mover {{ slot }}. Arraste ou use as setas para cima e para baixo para mudar a ordem.",
         "remove": "Remover",
-        "pipelineTitle": "Cadeia de execução",
+        "pipelineTitle": "Principal e modelos de reserva",
         "failoverStep": "se falhar ou esgotar a cota",
-        "addBackup": "Adicionar backup",
+        "addBackup": "Adicionar modelo de reserva",
         "maxBackups": "(máximo 2)",
         "fallbackHint": "Se o principal falhar ou não responder a tempo, usa-se o seguinte.",
-        "courseFallbackHint": "Se a chave do curso falhar, a da plataforma não é usada a menos que você a escolha como reserva.",
+        "courseFallbackHint": "Se a API key do curso falhar, a da plataforma não é usada, a menos que você a escolha como reserva.",
         "cannotSave": "Não é possível salvar",
         "sameProvider": "O principal e as reservas devem ser de provedores diferentes.",
         "reindexTitle": "Você tem que reindexar",
@@ -15008,23 +15008,28 @@
         "primaryModel": "Modelo principal",
         "noBackups": "Sem backups",
         "backupCountOne": "1 backup",
-        "backupCountMany": "{{ count }} backups"
+        "backupCountMany": "{{ count }} backups",
+        "changes": {
+          "principal": "Modelo principal",
+          "backup": "Modelo de reserva {{ n }}",
+          "none": "Sem atribuição"
+        }
       },
       "policy": {
-        "title": "Modo da função",
+        "title": "Credenciais e limites",
         "lede": "Decida como esta função é coberta na sua organização. A mudança para «A organização» é imediata; as demais têm data efetiva e aviso.",
         "mode": {
-          "label": "Modo",
+          "label": "Credencial de API",
           "ORGANIZATION": {
-            "name": "A organização",
-            "description": "A key da organização responde. Se um docente ativou a sua, ela tem prioridade."
+            "name": "API key da organização",
+            "description": "A API key da organização responde. Se um docente ativou a sua, ela tem prioridade."
           },
           "TEACHER_KEY_ONLY": {
-            "name": "Somente com key do docente",
-            "description": "Funciona somente nos cursos em que um docente ativou sua key. A organização não paga, exceto a reserva se você a habilitar."
+            "name": "API key do docente",
+            "description": "Funciona só nos cursos em que um docente ativou a sua API key. A organização não paga, exceto a reserva, se você a habilitar."
           },
           "OFF": {
-            "name": "Desligada",
+            "name": "Desativada",
             "description": "Ninguém a usa, nem mesmo com uma key pessoal."
           },
           "inherited": "Herda do tutor",
@@ -15052,13 +15057,13 @@
           "none": "Não há mudança programada para cancelar."
         },
         "fallback": {
-          "title": "Reserva com a key da organização",
-          "yes": "Sim, usar a key da organização como reserva",
-          "no": "Não, interromper a função se a key do docente falhar",
-          "help": "Vale em «A organização» e em «Somente com key do docente». Sem reserva, se a key do docente falhar a função é interrompida."
+          "title": "Reserva com a API key da organização",
+          "yes": "Sim, usar a API key da organização como reserva",
+          "no": "Não, interromper a função se a API key do docente falhar",
+          "help": "Vale para a API key da organização e a do docente. Sem reserva, se a API key do docente falhar a função é interrompida."
         },
         "cap": {
-          "title": "Limite da reserva",
+          "title": "Limite de gasto da reserva",
           "amount": "Limite em USD por curso",
           "period": "Período do limite",
           "none": "Sem limite",
@@ -15091,8 +15096,8 @@
         "updatedBy": "Última alteração por {{ user }}",
         "notes": {
           "embedding": "Os vetores de um modelo não servem para outro. Se um docente usa sua key para esta função, o índice fica atrelado ao modelo dele e trocá-lo reindexa os documentos com a key dele. Se essa key cair, o tutor busca por texto e continua respondendo.",
-          "evaluator": "Em «Somente com key do docente», a calibração do curso roda com a key do docente e trocar de modelo exige calibrar novamente. Se cair para a organização, só o faz com o mesmo modelo.",
-          "generator": "Cada docente precisa da sua própria key: não há uma por curso.",
+          "evaluator": "Com a API key do docente, a calibração do curso roda com essa API key e trocar de modelo obriga a calibrar de novo. Se recorrer à organização, só o faz com o mesmo modelo.",
+          "generator": "Cada docente precisa da sua própria API key: não há uma por curso.",
           "socialModeration": "A moderação do chat é de toda a plataforma e sempre usa a organização."
         },
         "dependents": {
@@ -15110,9 +15115,9 @@
           "loadError": "Não foi possível calcular o impacto. Você pode tentar novamente antes de salvar.",
           "coursesAffected": "Cursos afetados: {{ count }}",
           "coursesWithoutTutor": "Cursos que ficariam sem tutor nem agente: {{ count }}",
-          "teacherKeysAffected": "Keys de docentes afetadas: {{ count }}",
+          "teacherKeysAffected": "API keys de docentes afetadas: {{ count }}",
           "dependentFunction": "{{ function }}: {{ count }} cursos",
-          "none": "Nenhum curso nem key é afetado.",
+          "none": "Nenhum curso nem API key é afetado.",
           "warnNoTutor": "Estes cursos não terão tutor nem agente até que haja um classificador disponível.",
           "confirm": "Salvar a mudança",
           "cancel": "Voltar"
@@ -15148,6 +15153,16 @@
           "empty": "Não houve uso de reserva no intervalo escolhido.",
           "loadError": "Não foi possível carregar o relatório de uso da reserva.",
           "capReached": "Limite atingido"
+        },
+        "changes": {
+          "mode": "Credencial de API",
+          "fallback": "Reserva com a API key da organização",
+          "cap": "Limite de gasto",
+          "hold": "Espera antes da correção manual",
+          "yes": "Sim",
+          "no": "Não",
+          "capValue": "USD {{ amount }} {{ period }}",
+          "hours": "{{ count }} h"
         }
       },
       "functionPage": {
@@ -15160,12 +15175,12 @@
           "history": "Histórico"
         },
         "course": "Curso",
-        "effectiveMode": "Modo efetivo",
+        "effectiveMode": "Credencial de API",
         "filters": {
           "label": "Filtrar cursos",
           "all": "Todos",
-          "overrides": "Com regra própria",
-          "inherits": "Seguem a regra geral"
+          "overrides": "Personalizados",
+          "inherits": "Usam a configuração geral"
         },
         "search": "Buscar cursos",
         "selected": "{{ count }} selecionados",
@@ -15173,7 +15188,7 @@
         "reasonRequired": "Informe o motivo e a data programada, se necessário.",
         "scheduledRemoval": "remoção agendada {{ date }}",
         "selectVisible": "Selecionar todos os cursos visíveis",
-        "tableCaption": "Cursos e modo efetivo para esta função",
+        "tableCaption": "Cursos e credencial de API para esta função",
         "empty": "Nenhum curso corresponde à busca.",
         "emptyTitle": "Não há cursos disponíveis.",
         "emptyDescription": "Os cursos aparecerão aqui quando forem adicionados à organização.",
@@ -15186,10 +15201,11 @@
           "generic": "Não foi possível concluir a alteração. Verifique a conexão e tente novamente.",
           "conflict": "A política mudou em: {{ courses }}. A lista foi recarregada; revise esses cursos e tente novamente.",
           "coursesMissing": "Não encontramos estes cursos: {{ courses }}. A lista foi recarregada.",
-          "selectionLimit": "Selecione no máximo {{ count }} cursos por operação."
+          "selectionLimit": "Selecione no máximo {{ count }} cursos por operação.",
+          "modelFailed": "Não foi possível salvar o modelo. As credenciais e os limites não foram salvos.",
+          "policyAfterModel": "O modelo foi salvo, mas as credenciais e os limites não. Revise-os e tente novamente."
         },
-        "savePolicy": "Salvar regra de uso",
-        "removalEffectiveAt": "Data e hora para voltar à regra",
+        "removalEffectiveAt": "Data e hora para voltar à configuração geral",
         "historyAllCourses": "Histórico da organização",
         "historyCourseLabel": "Filtrar histórico por curso",
         "edit": "Editar",
@@ -15203,39 +15219,76 @@
           "next": "Página seguinte",
           "page": "Página"
         },
-        "saved": "A regra própria foi aplicada.",
-        "removed": "Os cursos voltaram à regra geral.",
+        "saved": "Os cursos foram personalizados.",
+        "removed": "Os cursos voltam à configuração geral.",
         "coursesLoading": "Carregando políticas e cursos…",
-        "modeBadge": "Modo: {{ mode }}",
+        "modeBadge": "Credencial: {{ mode }}",
         "modes": {
-          "ORGANIZATION": "Chave da organização"
+          "ORGANIZATION": "API key da organização"
         },
-        "coursesHelp": "Cada curso segue a regra geral da organização, a menos que você defina uma regra própria para ele.",
+        "coursesHelp": "Cada curso usa a configuração geral da organização, a menos que você o personalize.",
         "countCourses": "{{ count }} cursos",
         "selectedOne": "{{ count }} selecionado",
         "bulkBar": "Ações para os cursos selecionados",
         "clearSelection": "Limpar seleção",
-        "applyOwn": "Aplicar regra própria…",
-        "backToGeneral": "Voltar à regra geral",
-        "backToGeneralDisabled": "Nenhum dos cursos selecionados tem regra própria.",
-        "sourceGeneral": "Regra geral",
-        "sourceOwn": "Regra própria",
-        "rowSet": "Definir regra própria",
+        "applyOwn": "Personalizar…",
+        "backToGeneral": "Voltar à configuração geral",
+        "backToGeneralDisabled": "Nenhum dos cursos selecionados está personalizado.",
+        "sourceGeneral": "Configuração geral",
+        "sourceOwn": "Personalizada",
+        "rowSet": "Personalizar",
         "actions": "Ações",
-        "applyTitleOne": "Regra própria para {{ course }}",
-        "applyTitleMany": "Regra própria para {{ count }} cursos",
+        "applyTitleOne": "Personalizar {{ course }}",
+        "applyTitleMany": "Personalizar {{ count }} cursos",
         "applyConfirm": "Aplicar",
-        "removeDialogTitle": "Voltar à regra geral",
-        "removeDialogOne": "A regra própria de {{ course }} é removida: o curso volta a seguir a regra geral.",
-        "removeDialogMany": "A regra própria é removida de {{ count }} dos {{ total }} cursos selecionados. Os demais já seguem a regra geral.",
-        "removeConfirm": "Remover regra própria",
-        "policyNoChanges": "Não há alterações para salvar.",
+        "removeDialogTitle": "Voltar à configuração geral",
+        "removeDialogOne": "A personalização de {{ course }} é removida: o curso volta a usar a configuração geral.",
+        "removeDialogMany": "A personalização é removida de {{ count }} dos {{ total }} cursos selecionados. Os demais já usam a configuração geral.",
+        "removeConfirm": "Voltar à geral",
         "sections": {
           "model": "Modelo",
-          "policy": "Regra de uso"
+          "policy": "Credenciais e limites",
+          "modelHelp": "Qual modelo responde nesta função.",
+          "policyHelp": "Com qual API key as chamadas são executadas e quanto pode ser gasto."
         },
-        "agentFollowsTutor": "O Agente não tem regra própria: em cada curso segue a do Tutor (a regra própria do curso, se houver, ou a regra geral).",
-        "goToTutorCourses": "Alterar em Tutor → Cursos"
+        "agentFollowsTutor": "O Agente não tem credenciais próprias: em cada curso usa as do Tutor (as do curso, se personalizadas, ou a configuração geral).",
+        "goToTutorCourses": "Alterar em Tutor → Cursos",
+        "summary": {
+          "label": "Resumo da função",
+          "model": "Modelo principal",
+          "credential": "Credencial de API",
+          "limit": "Limite de gasto",
+          "noLimit": "Sem limite",
+          "limitValue": "USD {{ amount }} {{ period }}",
+          "customCourses": "Cursos personalizados",
+          "courseCount": "{{ count }} de {{ total }}",
+          "followsTutor": "Segue o Tutor"
+        },
+        "saveBar": {
+          "label": "Alterações não salvas",
+          "one": "1 alteração não salva: {{ list }}",
+          "many": "{{ count }} alterações não salvas: {{ list }}",
+          "discard": "Descartar",
+          "review": "Revisar e salvar",
+          "blocked": "Revise o modelo: falta o principal ou as reservas repetem o provedor."
+        },
+        "review": {
+          "title": "Revisar e salvar as alterações",
+          "intro": "Isto é o que será salvo.",
+          "change": "{{ label }}: {{ before }} → {{ after }}",
+          "confirm": "Salvar as alterações",
+          "saving": "Salvando…",
+          "cancel": "Voltar",
+          "policyChanged": "Credenciais e limites",
+          "modelChanged": "Modelo"
+        },
+        "leave": {
+          "title": "Sair sem salvar?",
+          "message": "Você tem alterações não salvas. Se sair, elas serão perdidas.",
+          "confirm": "Sair sem salvar",
+          "stay": "Continuar editando"
+        },
+        "savedSettings": "As alterações foram salvas."
       }
     },
     "calibration": {

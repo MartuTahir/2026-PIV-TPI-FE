@@ -14932,12 +14932,12 @@
         },
         "moveSlot": "Move {{ slot }}. Drag it or use the up and down arrows to change the order.",
         "remove": "Remove",
-        "pipelineTitle": "Execution chain",
+        "pipelineTitle": "Primary and backup models",
         "failoverStep": "if fails or quota exhausted",
-        "addBackup": "Add backup",
+        "addBackup": "Add backup model",
         "maxBackups": "(2 at most)",
         "fallbackHint": "If the principal fails or does not answer in time, the next one is used.",
-        "courseFallbackHint": "If the course key fails, the platform key is not used unless you pick it as a backup.",
+        "courseFallbackHint": "If the course API key fails, the platform one is not used unless you choose it as a backup.",
         "cannotSave": "Cannot save",
         "sameProvider": "The principal and the backups must come from different providers.",
         "reindexTitle": "Reindexing needed",
@@ -15013,23 +15013,28 @@
         "backupCountOne": "1 backup",
         "backupCountMany": "{{ count }} backups",
         "modelBlock": "Model",
-        "cancel": "Cancel"
+        "cancel": "Cancel",
+        "changes": {
+          "principal": "Primary model",
+          "backup": "Backup model {{ n }}",
+          "none": "Unassigned"
+        }
       },
       "policy": {
-        "title": "Function mode",
+        "title": "Credentials and limits",
         "lede": "Decide how this function is covered in your organization. The change to \"Organization\" is immediate; the others have an effective date and a notice.",
         "mode": {
-          "label": "Mode",
+          "label": "API credential",
           "ORGANIZATION": {
-            "name": "Organization",
-            "description": "The organization's key answers. If a teacher activated theirs, it has priority."
+            "name": "Organization API key",
+            "description": "The organization API key answers. If a teacher activated theirs, it has priority."
           },
           "TEACHER_KEY_ONLY": {
-            "name": "Teacher key only",
-            "description": "It works only in courses where a teacher activated their key. The organization does not pay, except for the backup if you enable it."
+            "name": "Teacher API key",
+            "description": "It works only in courses where a teacher activated their API key. The organization does not pay, except for the backup if you enable it."
           },
           "OFF": {
-            "name": "Off",
+            "name": "Disabled",
             "description": "Nobody uses it, not even with a personal key."
           },
           "inherited": "Inherits from the tutor",
@@ -15058,24 +15063,24 @@
           "none": "There is no scheduled change to cancel."
         },
         "fallback": {
-          "title": "If the teacher key fails",
-          "yes": "Yes, use the organization's key as a backup",
-          "no": "No, stop the function if the teacher's key fails",
-          "help": "It applies in \"Organization\" and in \"Teacher key only\". Without a backup, if the teacher key fails the function stops.",
-          "label": "Use the organization key as a backup",
+          "title": "Backup with the organization API key",
+          "yes": "Yes, use the organization API key as a backup",
+          "no": "No, stop the function if the teacher API key fails",
+          "help": "Applies to the organization and teacher API keys. Without a backup, if the teacher API key fails the function stops.",
+          "label": "Backup with the organization API key",
           "noOrganizationModel": "The organization has no saved model for this function. Assign one and save it to use the fallback.",
-          "subtitle": "Set how the backup is handled.",
-          "info": "If the teacher key fails or runs out of balance, the function keeps working with the organization key. The organization pays for that use, up to the cap if you set one.",
+          "subtitle": "What happens if the teacher API key fails.",
+          "info": "If the teacher API key fails or runs out of balance, the function keeps working with the organization API key. The organization pays for that use, up to the spending limit if you set one.",
           "infoLabel": "How the backup works"
         },
         "cap": {
-          "title": "Backup cap",
-          "row": "Backup spending limit",
+          "title": "Backup spending limit",
+          "row": "Spending limit",
           "amount": "Maximum amount in USD",
-          "period": "Cap period",
-          "none": "No cap",
+          "period": "Limit period",
+          "none": "No limit",
           "help": "Per course. It only counts what the backup spends.",
-          "invalid": "Enter an amount greater than zero or leave the cap empty."
+          "invalid": "Enter an amount greater than zero or leave the limit empty."
         },
         "period": {
           "MONTH": "per month",
@@ -15104,8 +15109,8 @@
         "updatedBy": "Last changed by {{ user }}",
         "notes": {
           "embedding": "A model's vectors do not work with another. If a teacher uses their key for this function, the index is tied to their model and changing it reindexes the documents with their key. If that key goes down, the tutor searches by text and keeps answering.",
-          "evaluator": "In \"Teacher key only\", the course calibration runs with the teacher's key and changing the model requires calibrating again. If it falls back to the organization, it does so only with the same model.",
-          "generator": "Each teacher needs their own key: there is not one per course.",
+          "evaluator": "With the teacher API key, the course calibration runs with that API key and changing the model requires calibrating again. If it falls back to the organization, it only does so with the same model.",
+          "generator": "Each teacher needs their own API key: there is not one per course.",
           "socialModeration": "Chat moderation is platform-wide and always uses the organization."
         },
         "dependents": {
@@ -15123,9 +15128,9 @@
           "loadError": "The impact could not be calculated. You can retry before saving.",
           "coursesAffected": "Courses affected: {{ count }}",
           "coursesWithoutTutor": "Courses that would be left without a tutor or agent: {{ count }}",
-          "teacherKeysAffected": "Teachers' keys affected: {{ count }}",
+          "teacherKeysAffected": "Teacher API keys affected: {{ count }}",
           "dependentFunction": "{{ function }}: {{ count }} courses",
-          "none": "No courses or keys are affected.",
+          "none": "No courses or API keys are affected.",
           "warnNoTutor": "These courses will have no tutor or agent until a classifier is available.",
           "confirm": "Save the change",
           "cancel": "Go back"
@@ -15139,7 +15144,7 @@
             "SCHEDULED": "Scheduled",
             "APPLIED": "Applied",
             "CANCELLED": "Cancelled",
-            "REMOVED": "Removed"
+            "REMOVED": "Customization removed"
           },
           "by": "By {{ user }} on {{ date }}",
           "effective": "Effective from {{ date }}",
@@ -15166,24 +15171,24 @@
           "capReached": "Cap reached"
         },
         "who": {
-          "title": "Who pays for AI use?",
+          "title": "API credential",
           "ORGANIZATION": {
-            "label": "The organization",
-            "description": "The organization's key is used. If a teacher activates their own key in their course, theirs is used."
+            "label": "Organization API key",
+            "description": "Calls use the organization API key. If a teacher activates their own in their course, theirs is used."
           },
           "TEACHER_KEY_ONLY": {
-            "label": "The teacher",
-            "description": "It only works in courses where a teacher activated their own key."
+            "label": "Teacher API key",
+            "description": "It only works in courses where a teacher activated their own API key."
           },
           "OFF": {
-            "label": "Nobody (off)",
-            "description": "The function is disabled in every course, even with a personal key."
+            "label": "Disabled",
+            "description": "The function is disabled in every course, even with a personal API key."
           }
         },
         "short": {
-          "ORGANIZATION": "Organization",
-          "TEACHER_KEY_ONLY": "Teacher key",
-          "OFF": "Off"
+          "ORGANIZATION": "Organization API key",
+          "TEACHER_KEY_ONLY": "Teacher API key",
+          "OFF": "Disabled"
         },
         "periodShort": {
           "MONTH": "month",
@@ -15191,9 +15196,9 @@
           "COURSE": "course"
         },
         "status": {
-          "cap": "cap {{ amount }} USD/{{ period }}",
+          "cap": "limit {{ amount }} USD/{{ period }}",
           "pendingChip": "Changes to {{ mode }} on {{ date }}",
-          "cardFallbackOrg": "organization fallback",
+          "cardFallbackOrg": "backup with the org API key",
           "cardNoFallback": "no fallback"
         },
         "effectiveLine": {
@@ -15202,25 +15207,35 @@
           "on": "Takes effect on {{ date }}. The teachers get a notice."
         },
         "courseExceptions": {
-          "title": "Course exceptions",
-          "empty": "There are no course exceptions yet.",
-          "loadError": "Course exceptions could not be loaded.",
-          "countOne": "1 course with a different mode",
-          "countMany": "{{ count }} courses with a different mode",
+          "title": "Customized courses",
+          "empty": "There are no customized courses yet.",
+          "loadError": "The customized courses could not be loaded.",
+          "countOne": "1 customized course",
+          "countMany": "{{ count }} customized courses",
           "errors": {
-            "conflict": "Someone else changed this exception. Refresh the list and try again."
+            "conflict": "Someone else changed this customization. Refresh the list and try again."
           },
           "course": "Course",
-          "add": "Add exception",
-          "save": "Save exception",
+          "add": "Customize a course",
+          "save": "Save customization",
           "edit": "Edit",
           "remove": "Remove",
-          "confirmRemove": "Remove exception",
+          "confirmRemove": "Back to the general settings",
           "reason": "Reason for the change",
           "pendingRemoval": "Removal scheduled for {{ date }}",
-          "removeError": "The exception could not be removed. Check the version and try again.",
-          "removeConfirmMessage": "The exception will stop applying on the date you choose. Enter a reason before confirming.",
-          "loading": "Loading course exceptions…"
+          "removeError": "Could not go back to the general settings. Check the version and try again.",
+          "removeConfirmMessage": "The customization stops applying on the date you choose. Write the reason before confirming.",
+          "loading": "Loading the customized courses…"
+        },
+        "changes": {
+          "mode": "API credential",
+          "fallback": "Backup with the organization API key",
+          "cap": "Spending limit",
+          "hold": "Wait before manual grading",
+          "yes": "Yes",
+          "no": "No",
+          "capValue": "USD {{ amount }} {{ period }}",
+          "hours": "{{ count }} h"
         }
       },
       "functionPage": {
@@ -15233,12 +15248,12 @@
           "history": "History"
         },
         "course": "Course",
-        "effectiveMode": "Effective mode",
+        "effectiveMode": "API credential",
         "filters": {
           "label": "Filter courses",
           "all": "All",
-          "overrides": "With own rule",
-          "inherits": "Following the general rule"
+          "overrides": "Customized",
+          "inherits": "Using the general settings"
         },
         "search": "Search courses",
         "selected": "{{ count }} selected",
@@ -15246,7 +15261,7 @@
         "reasonRequired": "Enter the reason and the scheduled date, when required.",
         "scheduledRemoval": "removal scheduled {{ date }}",
         "selectVisible": "Select all visible courses",
-        "tableCaption": "Courses and effective mode for this function",
+        "tableCaption": "Courses and API credential for this function",
         "empty": "No matching courses.",
         "emptyTitle": "There are no courses available.",
         "emptyDescription": "Courses will appear here when they are added to the organization.",
@@ -15259,10 +15274,11 @@
           "generic": "The change could not be completed. Check your connection and try again.",
           "conflict": "The policy changed for: {{ courses }}. The list was reloaded; review those courses and try again.",
           "coursesMissing": "We could not find these courses: {{ courses }}. The list was reloaded.",
-          "selectionLimit": "Select no more than {{ count }} courses per operation."
+          "selectionLimit": "Select no more than {{ count }} courses per operation.",
+          "modelFailed": "The model could not be saved. The credentials and limits were not saved.",
+          "policyAfterModel": "The model was saved, but the credentials and limits were not. Review them and try again."
         },
-        "savePolicy": "Save usage rule",
-        "removalEffectiveAt": "Date and time to restore the rule",
+        "removalEffectiveAt": "Date and time to go back to the general settings",
         "historyAllCourses": "Organization history",
         "historyCourseLabel": "Filter history by course",
         "edit": "Edit",
@@ -15276,39 +15292,76 @@
           "next": "Next page",
           "page": "Page"
         },
-        "saved": "The own rule was applied.",
-        "removed": "The courses are back on the general rule.",
+        "saved": "The courses were customized.",
+        "removed": "The courses go back to the general settings.",
         "coursesLoading": "Loading policies and courses…",
-        "modeBadge": "Mode: {{ mode }}",
+        "modeBadge": "Credential: {{ mode }}",
         "modes": {
-          "ORGANIZATION": "Organization key"
+          "ORGANIZATION": "Organization API key"
         },
-        "coursesHelp": "Each course follows the organization's general rule unless you give it its own rule.",
+        "coursesHelp": "Each course uses the organization’s general settings unless you customize it.",
         "countCourses": "{{ count }} courses",
         "selectedOne": "{{ count }} selected",
         "bulkBar": "Actions for the selected courses",
         "clearSelection": "Clear selection",
-        "applyOwn": "Apply own rule…",
-        "backToGeneral": "Back to the general rule",
-        "backToGeneralDisabled": "None of the selected courses has its own rule.",
-        "sourceGeneral": "General rule",
-        "sourceOwn": "Own rule",
-        "rowSet": "Set own rule",
+        "applyOwn": "Customize…",
+        "backToGeneral": "Back to the general settings",
+        "backToGeneralDisabled": "None of the selected courses is customized.",
+        "sourceGeneral": "General settings",
+        "sourceOwn": "Customized",
+        "rowSet": "Customize",
         "actions": "Actions",
-        "applyTitleOne": "Own rule for {{ course }}",
-        "applyTitleMany": "Own rule for {{ count }} courses",
+        "applyTitleOne": "Customize {{ course }}",
+        "applyTitleMany": "Customize {{ count }} courses",
         "applyConfirm": "Apply",
-        "removeDialogTitle": "Back to the general rule",
-        "removeDialogOne": "The own rule of {{ course }} is removed: the course follows the general rule again.",
-        "removeDialogMany": "The own rule is removed from {{ count }} of the {{ total }} selected courses. The rest already follow the general rule.",
-        "removeConfirm": "Remove own rule",
-        "policyNoChanges": "There are no changes to save.",
+        "removeDialogTitle": "Back to the general settings",
+        "removeDialogOne": "The customization of {{ course }} is removed: the course goes back to the general settings.",
+        "removeDialogMany": "The customization is removed from {{ count }} of the {{ total }} selected courses. The others already use the general settings.",
+        "removeConfirm": "Back to general",
         "sections": {
           "model": "Model",
-          "policy": "Usage rule"
+          "policy": "Credentials and limits",
+          "modelHelp": "Which model answers in this function.",
+          "policyHelp": "Which API key the calls run with and how much can be spent."
         },
-        "agentFollowsTutor": "The Agent has no rule of its own: in each course it follows the Tutor (the course's own rule, if any, or the general rule).",
-        "goToTutorCourses": "Change it in Tutor → Courses"
+        "agentFollowsTutor": "The Agent has no credentials of its own: in each course it uses the Tutor’s (the course’s, if customized, or the general settings).",
+        "goToTutorCourses": "Change it in Tutor → Courses",
+        "summary": {
+          "label": "Function summary",
+          "model": "Primary model",
+          "credential": "API credential",
+          "limit": "Spending limit",
+          "noLimit": "No limit",
+          "limitValue": "USD {{ amount }} {{ period }}",
+          "customCourses": "Customized courses",
+          "courseCount": "{{ count }} of {{ total }}",
+          "followsTutor": "Follows the Tutor"
+        },
+        "saveBar": {
+          "label": "Unsaved changes",
+          "one": "1 unsaved change: {{ list }}",
+          "many": "{{ count }} unsaved changes: {{ list }}",
+          "discard": "Discard",
+          "review": "Review and save",
+          "blocked": "Check the model: the primary is missing or the backups repeat a provider."
+        },
+        "review": {
+          "title": "Review and save the changes",
+          "intro": "This is what will be saved.",
+          "change": "{{ label }}: {{ before }} → {{ after }}",
+          "confirm": "Save the changes",
+          "saving": "Saving…",
+          "cancel": "Back",
+          "policyChanged": "Credentials and limits",
+          "modelChanged": "Model"
+        },
+        "leave": {
+          "title": "Leave without saving?",
+          "message": "You have unsaved changes. If you leave, they are lost.",
+          "confirm": "Leave without saving",
+          "stay": "Keep editing"
+        },
+        "savedSettings": "The changes were saved."
       }
     },
     "calibration": {

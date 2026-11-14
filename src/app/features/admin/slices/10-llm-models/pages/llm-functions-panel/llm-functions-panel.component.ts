@@ -14,6 +14,7 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { HttpResourceRef } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -202,6 +203,27 @@ export class LlmFunctionsPanelComponent {
   readonly inlineModelEditor = input(false);
   /** "Ir a Calibración" from the platform evaluator candidate. */
   readonly goToCalibration = output<void>();
+  /** The end of a model save asked through `saveModel()`: `true` once it is stored. */
+  readonly modelSaved = output<boolean>();
+
+  /** The card of the function screen, whose model editor the page saves with its own bar. */
+  private readonly inlineCard = viewChild(LlmFunctionCardComponent);
+  /** The saved principal model, as the card names it. */
+  readonly principalLabel = computed(() => this.inlineCard()?.activeModelLabel() ?? '');
+  readonly modelDirty = computed(() => this.inlineCard()?.dirty() ?? false);
+  readonly modelChanges = computed(() => this.inlineCard()?.modelChanges() ?? []);
+  /** The model cannot be saved as it is (no principal, repeated provider): the page says why. */
+  readonly modelInvalid = computed(() => {
+    const card = this.inlineCard();
+    return !!card && card.dirty() && card.problem() !== null;
+  });
+  discardModel(): void {
+    this.inlineCard()?.discard();
+  }
+  /** Saves the model; the end comes through `modelSaved`. Nothing happens when it is not dirty. */
+  saveModel(): void {
+    this.inlineCard()?.save();
+  }
 
   private readonly courseId = computed(() => {
     const scope = this.scope();
