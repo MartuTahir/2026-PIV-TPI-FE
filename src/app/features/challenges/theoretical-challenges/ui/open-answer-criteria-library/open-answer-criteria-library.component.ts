@@ -340,8 +340,9 @@ export class OpenAnswerCriteriaLibraryComponent {
     const cohortId = this.cohortId();
     const origin = this.savedRubricRef();
     if (cohortId && origin) {
+      // error-toast-exempt: a set gone from the library is still saved as a new one, nothing to tell.
       const read: Observable<SavedSet> = this.isPenalties()
-        ? this.library.getPenaltySet(cohortId, origin.id)
+        ? this.library.getPenaltySet(cohortId, origin.id) // error-toast-exempt: same quiet read
         : this.library.getRubric(cohortId, origin.id);
       read.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: rubric => {
