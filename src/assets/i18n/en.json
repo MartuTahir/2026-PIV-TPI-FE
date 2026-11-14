@@ -18500,7 +18500,7 @@
         "manual": "Manual adjustments"
       },
       "rosterFailed": "We could not load the roster: student names and the search are not available.",
-      "searchCut": "More than 100 students match: narrow the search to see them all.",
+      "searchCut": "More than {{ max }} students match: narrow the search to see them all.",
       "loadErrorTitle": "We could not load the movements",
       "unknownStudent": "Student",
       "purchaseTitle": "{{ item }} ×{{ units }}",

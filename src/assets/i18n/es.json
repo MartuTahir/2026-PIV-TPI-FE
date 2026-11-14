@@ -18500,7 +18500,7 @@
         "manual": "Ajustes manuales"
       },
       "rosterFailed": "No pudimos cargar el padrón: los nombres de los alumnos y la búsqueda no están disponibles.",
-      "searchCut": "Hay más de 100 alumnos que coinciden: afiná la búsqueda para verlos a todos.",
+      "searchCut": "Hay más de {{ max }} alumnos que coinciden: afiná la búsqueda para verlos a todos.",
       "loadErrorTitle": "No pudimos cargar los movimientos",
       "unknownStudent": "Alumno",
       "purchaseTitle": "{{ item }} ×{{ units }}",
