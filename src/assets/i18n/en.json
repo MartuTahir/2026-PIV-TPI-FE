@@ -3363,7 +3363,9 @@
             "warn": "Warning",
             "error": "Error",
             "debug": "Debug"
-          }
+          },
+          "viewAsTable": "View as a table",
+          "viewAsTableSummary": "The same messages, with level, count and origin in columns."
         },
         "facts": {
           "labels": {

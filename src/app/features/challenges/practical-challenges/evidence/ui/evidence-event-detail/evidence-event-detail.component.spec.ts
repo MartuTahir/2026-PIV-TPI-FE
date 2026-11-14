@@ -641,6 +641,26 @@ describe('EvidenceEventDetailComponent', () => {
     expect(text()).toContain('no se registra si no hace que la página imprima algo');
   });
 
+  it('shows the console of the preview as the text of a terminal, with the table behind a disclosure', () => {
+    render(
+      'ready',
+      {
+        entries: [
+          { level: 'error', message: 'TypeError: x', count: 3, sourcePath: '/main.js', line: 42 },
+        ],
+      },
+      null,
+      { type: 'BROWSER_CONSOLE_LOG' },
+    );
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('generic-code-block')?.textContent).toContain(
+      '[error] /main.js:42  TypeError: x (×3)',
+    );
+    expect(root.querySelector('generic-disclosure generic-table')).not.toBeNull();
+    expect(text()).toContain('Ver como tabla');
+  });
+
   it('does not mention dropped messages when none were dropped', () => {
     render('ready', { entries: [{ level: 'warn', message: 'careful', count: 2 }] }, null, {
       type: 'BROWSER_CONSOLE_LOG',

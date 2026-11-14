@@ -44,3 +44,33 @@ export function cleanTerminalText(text: string): string {
     .replace(STRAY_CONTROL, '')
     .replace(/\r\n?/g, '\n');
 }
+
+/** One distinct message of the console of the preview, as the agent shortened it. */
+export interface ConsoleLogEntry {
+  readonly level?: string;
+  readonly message?: string;
+  readonly count?: number;
+  readonly sourcePath?: string;
+  readonly line?: number;
+}
+
+/**
+ * The console of the preview as text, one line per distinct message: `[error] main.js:42  boom (×3)`.
+ * A message that repeated shows its count only when it came more than once, and an entry the agent
+ * could not locate has no origin. The level is written in words, so the line reads without colour.
+ * @param entries the messages of the console, in the order they were written
+ * @returns the text to show in a terminal-like block, or an empty string when there are none
+ */
+export function consoleText(entries: readonly ConsoleLogEntry[]): string {
+  return entries
+    .map(entry => {
+      const origin = [entry.sourcePath, entry.line === undefined ? undefined : String(entry.line)]
+        .filter(part => part !== undefined && part !== '')
+        .join(':');
+      const repeated = entry.count !== undefined && entry.count > 1 ? ` (×${entry.count})` : '';
+      return `[${entry.level ?? 'log'}] ${origin === '' ? '' : `${origin}  `}${cleanTerminalText(
+        entry.message ?? '',
+      )}${repeated}`;
+    })
+    .join('\n');
+}

@@ -56,7 +56,7 @@ import {
   TimelineItem,
 } from '../../evidence-panel.models';
 import { formatEvidenceTimestamp } from '../../evidence-timestamps';
-import { cleanTerminalText } from '../../data-access/terminal-text';
+import { cleanTerminalText, consoleText } from '../../data-access/terminal-text';
 import { eventFacts } from './evidence-event-facts';
 
 /** Translation key suffixes for confidence labels (same keys as the timeline). */
@@ -792,16 +792,28 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                 }
               }
               @case ('console-log') {
-                <generic-table
-                  [caption]="'evidencePanel.detail.families.preview.logTitle' | t"
-                  [columns]="logColumns()"
-                  [rows]="logRows(d.entries)"
-                  rowKey="id"
-                  [compact]="true"
-                  [searchable]="false"
-                  [pageSize]="10"
-                  [rowTone]="logRowTone"
-                />
+                @if (d.entries.length > 0) {
+                  <generic-code-block
+                    [code]="consoleText(d.entries)"
+                    [filename]="'evidencePanel.detail.families.preview.logTitle' | t"
+                  />
+                  <generic-disclosure
+                    density="compact"
+                    [title]="'evidencePanel.detail.families.preview.viewAsTable' | t"
+                    [summary]="'evidencePanel.detail.families.preview.viewAsTableSummary' | t"
+                  >
+                    <generic-table
+                      [caption]="'evidencePanel.detail.families.preview.logTitle' | t"
+                      [columns]="logColumns()"
+                      [rows]="logRows(d.entries)"
+                      rowKey="id"
+                      [compact]="true"
+                      [searchable]="false"
+                      [pageSize]="10"
+                      [rowTone]="logRowTone"
+                    />
+                  </generic-disclosure>
+                }
                 @if (d.dropped > 0) {
                   <p class="detail__note" role="note">
                     {{
@@ -1135,6 +1147,9 @@ export class EvidenceEventDetailComponent {
 
   /** What a terminal command or its output says, without the control sequences of the shell. */
   protected readonly terminalText = cleanTerminalText;
+
+  /** The console of the preview as the text of a terminal, one line per message. */
+  protected readonly consoleText = consoleText;
 
   /** The timeline item whose detail is open. */
   readonly item = input.required<TimelineItem>();
