@@ -77,6 +77,7 @@ import {
 } from '../../data-access/grading-plan.models';
 import { GradingPlanService, GradingPlanWriteError } from '../../data-access/grading-plan.service';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
+import { LlmGradingInstructionSection } from '../../data-access/llm-grading-rubric.models';
 import { percentFormatter } from '../../data-access/percent-format';
 import {
   approvalCarriesOver,
@@ -1497,11 +1498,19 @@ export class GradingPlanTabComponent {
     () => this.promptOpen() && (this.showReview() || this.showDraftPreview()),
   );
 
-  /** An edit of the base rules of the prompt, made in the prompt itself. */
-  changePromptInstructions(text: string | null): void {
+  /**
+   * An edit of the private guidance of the rubric, made in the prompt itself. The platform rules are
+   * not editable: own rules a stored plan already carries travel unchanged.
+   */
+  changeInstructionSections(sections: readonly LlmGradingInstructionSection[]): void {
     const draft = this.draft();
-    if (draft && !this.saving()) this.edit({ ...draft, promptInstructions: text });
+    if (draft && !this.saving()) this.edit({ ...draft, instructionSections: sections });
   }
+
+  /** The issues of the private guidance, which the prompt shows on its fields. */
+  readonly sectionIssues = computed(() =>
+    this.issues().filter(issue => issue.target === 'section'),
+  );
 
   /** The prompts of the AI items, in the order of the plan. */
   readonly reviewEntries = computed<readonly PlanPromptEntry[]>(() =>
