@@ -189,16 +189,19 @@ describe('LlmFunctionPolicyComponent', () => {
     const host = render('EVALUATOR');
     fixture.componentRef.setInput('layout', 'compact');
     fixture.detectChanges();
-    expect(host.querySelector('.limits-heading')).toBeNull();
+    expect(host.querySelector('.compact-limits')).toBeNull();
     expect(host.querySelector('generic-switch')).toBeNull();
     cmp.onMode('TEACHER_KEY_ONLY');
     fixture.detectChanges();
-    expect(host.querySelector('.limits-heading')).not.toBeNull();
-    expect(host.querySelector('generic-switch')).not.toBeNull();
+    expect(host.querySelector('.compact-limits')).not.toBeNull();
+    expect(host.querySelector('.compact-limits generic-switch')).not.toBeNull();
+    expect(host.querySelector('.compact-limits .hold-input')).not.toBeNull();
     expect(cmp.dirty()).toBe(true);
+    // Off: the grading hold still applies, the organization fallback does not.
     cmp.onMode('OFF');
     fixture.detectChanges();
-    expect(host.querySelector('.limits-heading')).toBeNull();
+    expect(host.querySelector('.compact-limits .hold-input')).not.toBeNull();
+    expect(host.querySelector('.compact-limits generic-switch')).toBeNull();
   });
 
   it('theFallbackSubsectionAppearsOnlyInTeacherMode', () => {

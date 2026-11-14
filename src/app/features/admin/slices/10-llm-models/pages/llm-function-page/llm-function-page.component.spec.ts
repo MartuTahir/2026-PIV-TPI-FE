@@ -347,10 +347,11 @@ describe('LlmFunctionPageComponent', () => {
   it('hidesTheCoursesSummaryForAgent', () => hidesCoursesSummary('agent'));
   it('hidesTheCoursesSummaryForGenerator', () => hidesCoursesSummary('generator'));
 
-  it('rendersTheSummaryAsAVerticalListNextToTheEditors', async () => {
+  it('rendersTheSummaryAsOneBarAboveTheCredentialAndModelCards', async () => {
     const { root } = await settings();
-    expect(root.querySelector('.settings-layout > .summary-col dl.summary')).toBeTruthy();
+    expect(root.querySelector('.settings-layout > dl.summary')).toBeTruthy();
     expect(root.querySelectorAll('.summary .summary-tile')).toHaveLength(4);
+    expect(root.querySelectorAll('.editors > generic-card')).toHaveLength(2);
     expect(root.querySelector('.editors app-llm-function-policy')).toBeTruthy();
     expect(root.querySelector('app-llm-function-policy generic-segmented')).toBeTruthy();
     expect(root.querySelector('app-llm-function-policy generic-option-cards')).toBeNull();

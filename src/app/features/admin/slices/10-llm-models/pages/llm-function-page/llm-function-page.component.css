@@ -141,19 +141,16 @@
 
 .settings-layout {
   display: grid;
-  grid-template-columns: minmax(16rem, 18rem) minmax(0, 1fr);
-  gap: var(--space-5);
-  align-items: start;
+  gap: var(--space-4);
 }
 
-.summary-col {
-  position: sticky;
-  top: var(--space-4);
-}
-
+/* Credential and model side by side: the limits that appear under the credential never push the
+   model out of view. */
 .editors {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
+  align-items: start;
 }
 
 .card-title {
@@ -161,9 +158,10 @@
   font-size: var(--fs-h3);
 }
 
+/* A one-line summary bar: four equal cells, a label over one value each. */
 .summary {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
   margin: 0;
   background: var(--tpi-surface);
   border: 1px solid var(--tpi-border);
@@ -172,35 +170,20 @@
 
 .summary-tile {
   display: flex;
-  gap: var(--space-3);
-  align-items: flex-start;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
   padding: var(--space-3) var(--space-4);
 }
 
 .summary-tile + .summary-tile {
-  border-block-start: 1px solid var(--tpi-border);
+  border-inline-start: 1px solid var(--tpi-border);
 }
 
-.summary-icon {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  color: var(--tpi-primary);
-  background: var(--tpi-surface-2);
-  border-radius: var(--radius-control);
-}
-
-.summary-body {
+.summary-tile dt {
   display: flex;
-  flex-direction: column;
   gap: var(--space-1);
-  min-width: 0;
-}
-
-.summary-body dt {
+  align-items: center;
   color: var(--tpi-text-secondary);
   font-size: var(--fs-micro);
   font-weight: 600;
@@ -208,38 +191,28 @@
   text-transform: uppercase;
 }
 
-.summary-body dd {
-  margin: 0;
-}
-
 .summary-value {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+  margin: 0;
   overflow: hidden;
   color: var(--tpi-text);
-  font-size: var(--fs-h3);
-  font-weight: 700;
-  line-height: 1.2;
-  text-overflow: ellipsis;
+  font-size: var(--fs-body);
+  font-weight: 600;
   white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .summary-total {
   color: var(--tpi-text-secondary);
-  font-size: var(--fs-body);
   font-weight: 500;
-}
-
-.summary-detail {
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
 }
 
 .summary-tile.is-muted .summary-value {
   color: var(--tpi-text-secondary);
-  font-weight: 600;
-}
-
-.summary-tile.is-muted .summary-icon {
-  color: var(--tpi-text-secondary);
+  font-weight: 500;
 }
 
 .save-bar {
@@ -278,21 +251,14 @@
   padding-inline-start: var(--space-5);
 }
 
-@media (width <= 900px) {
-  .settings-layout {
+@media (width <= 1200px) {
+  .editors {
     grid-template-columns: minmax(0, 1fr);
   }
+}
 
-  .summary-col {
-    position: static;
-  }
-
-  .summary {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-  }
-
+@media (width <= 700px) {
   .summary-tile + .summary-tile {
-    border-block-start: 0;
+    border-inline-start: 0;
   }
 }
