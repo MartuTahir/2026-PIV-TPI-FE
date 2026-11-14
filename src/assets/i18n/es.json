@@ -2806,6 +2806,10 @@
           "name": "Descarga de Git",
           "help": "El proxy de Git registró que el entorno descargó cambios del repositorio. Es actividad técnica habitual y por sí sola no indica ayuda externa."
         },
+        "devtoolsConsoleCommand": {
+          "name": "Comando en la consola de DevTools",
+          "help": "Registra lo que el alumno escribe en la consola de las herramientas para desarrolladores de la vista previa y su resultado (la expresión y el tipo o resumen que devolvió, o el error). Solo existe para sesiones con consentimiento 7 o posterior. Por sí solo no demuestra un uso indebido."
+        },
         "browserConsoleLog": {
           "name": "Mensajes de la consola de la vista previa",
           "help": "La aplicación informó los mensajes que la página del alumno escribió en la consola (por ejemplo con console.log), acortados y sin secretos, agrupados por repetición. Muestra lo que la página imprimió; no muestra lo que el alumno escribió en las herramientas de desarrollo ni demuestra por sí solo un uso indebido."
@@ -3351,7 +3355,11 @@
           "port": "Puerto del servidor",
           "windowNote": "Solo se registra que la vista previa estuvo abierta y por cuánto. Lo que el alumno escribe o ejecuta en las herramientas de desarrollo no se registra; los mensajes que la página escribe en la consola se ven en su propio evento cuando el alumno aceptó el consentimiento 5 o posterior.",
           "logTitle": "Mensajes de la consola",
-          "logNote": "Solo aparecen los mensajes que la página escribió. Lo que el alumno tipea en la consola de las herramientas de desarrollo no se registra si no hace que la página imprima algo, así que una lista vacía no significa que no haya ejecutado nada.",
+          "logNote": "Desde el consentimiento 7, lo que el alumno escribe en la consola de las herramientas de desarrollo se ve en sus propios eventos, con la expresión y su resultado.",
+          "devtoolsTitle": "Consola de DevTools",
+          "devtoolsNoResult": "Sin resultado registrado",
+          "devtoolsTruncated": "La expresión se cortó por su largo.",
+          "devtoolsDropped": "Se omitieron {{ count }} expresiones antes de esta por el límite por minuto.",
           "logDropped": "Hubo {{ count }} mensajes más que no entraron en este registro.",
           "logColumns": {
             "level": "Nivel",

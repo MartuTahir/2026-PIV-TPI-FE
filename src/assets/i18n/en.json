@@ -2806,6 +2806,10 @@
           "name": "Git fetch",
           "help": "The Git proxy recorded that the environment fetched changes from the repository. It is ordinary technical activity and on its own does not indicate outside help."
         },
+        "devtoolsConsoleCommand": {
+          "name": "DevTools console command",
+          "help": "Records what the student types in the console of the preview's developer tools and its result (the expression and the type or summary it returned, or the error). It only exists for sessions with consent version 7 or later. By itself it does not prove misuse."
+        },
         "browserConsoleLog": {
           "name": "Preview console messages",
           "help": "The app reported the messages the student's page wrote to its console (for example with console.log), shortened, without secrets and grouped by repetition. It shows what the page printed; it does not show what the student typed in the developer tools and does not prove misuse by itself."
@@ -3351,7 +3355,11 @@
           "port": "Server port",
           "windowNote": "Only the fact that the preview was open, and for how long, is recorded. What the student types or runs in the developer tools is not recorded; the messages the page writes to its console show in their own event when the student accepted consent version 5 or later.",
           "logTitle": "Console messages",
-          "logNote": "Only the messages the page wrote appear. What the student types in the console of the developer tools is not recorded unless it makes the page print something, so an empty list does not mean nothing was run.",
+          "logNote": "Since consent version 7, what the student types in the console of the developer tools shows in its own events, with the expression and its result.",
+          "devtoolsTitle": "DevTools console",
+          "devtoolsNoResult": "No result recorded",
+          "devtoolsTruncated": "The expression was cut to its length limit.",
+          "devtoolsDropped": "{{ count }} expressions were skipped before this one by the per-minute limit.",
           "logDropped": "{{ count }} more messages did not fit in this record.",
           "logColumns": {
             "level": "Level",
