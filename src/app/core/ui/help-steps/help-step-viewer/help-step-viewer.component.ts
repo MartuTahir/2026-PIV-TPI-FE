@@ -11,6 +11,7 @@ import {
 
 import { GenericButtonStyle, GenericIcon, GenericModal } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../a11y/overlay-focus.directive';
 import { I18nParams, TPipe } from '../../../i18n';
 import { HelpRichTextComponent } from '../help-rich-text/help-rich-text.component';
 import { HelpStepImageComponent } from '../help-step-image/help-step-image.component';
@@ -49,8 +50,8 @@ export function stepSymbol(step: HelpStep): string {
 // TODO(ui-kit#PENDING): replace with a kit component
 /**
  * Full-screen viewer of a list of steps, shared by the assistant chat and the Help Center.
- * It sits on `GenericModal`, which already traps the focus, closes on Esc and on the backdrop, and
- * hands the focus back to whoever opened it.
+ * It sits on `GenericModal`, which closes on Esc and on the backdrop; `OverlayFocusDirective`
+ * moves the focus in, traps it and hands it back to whoever opened it.
  */
 @Component({
   selector: 'app-help-step-viewer',
@@ -61,6 +62,7 @@ export function stepSymbol(step: HelpStep): string {
     GenericModal,
     HelpRichTextComponent,
     HelpStepImageComponent,
+    OverlayFocusDirective,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

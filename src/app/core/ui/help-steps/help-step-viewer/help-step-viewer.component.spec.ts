@@ -1,7 +1,9 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { OverlayFocusDirective } from '../../../a11y/overlay-focus.directive';
 import { provideSpanishI18n, spanishSubset } from '../../../i18n/i18n-testing';
 import { HelpStepImageService, HelpStepImageState } from '../help-step-image.service';
 import { HelpStep } from '../help-steps.models';
@@ -233,6 +235,12 @@ describe('HelpStepViewerComponent', () => {
       fixture.detectChanges();
       expect(document.activeElement).toBe(opener);
       opener.remove();
+    });
+
+    it('FR-028 focus: the modal is managed by OverlayFocusDirective', async () => {
+      await open(0);
+      const managed = fixture.debugElement.query(By.directive(OverlayFocusDirective));
+      expect((managed.nativeElement as HTMLElement).localName).toBe('generic-modal');
     });
 
     it('FR-028 name: the dialog is named and the arrows are ignored while it is closed', async () => {
