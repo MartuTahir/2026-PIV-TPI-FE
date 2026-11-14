@@ -86,6 +86,11 @@ li.dep-focus {
   outline-offset: 2px;
 }
 
+/* A recovery node gives lives back: its hover/focus mark is red, like the heart it shows. */
+li.dep-focus-recovery {
+  outline-color: var(--tpi-danger);
+}
+
 li.dep-prerequisite {
   border-color: var(--tpi-primary);
 }

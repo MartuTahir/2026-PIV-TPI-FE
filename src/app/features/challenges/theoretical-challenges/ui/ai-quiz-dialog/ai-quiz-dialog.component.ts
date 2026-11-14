@@ -3,12 +3,14 @@ import {
   Component,
   DestroyRef,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
   model,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { Subscription } from 'rxjs';
@@ -66,6 +68,15 @@ interface StepLine {
  * It opens in a side panel the whole height of the screen, as the bank of the quiz does: both add
  * questions to the same quiz, so the professor finds them in the same place.
  */
+/** Case-insensitive, accent-insensitive name used to match Courses titles with generator documents. */
+function normalizeDocumentName(name: string): string {
+  return name
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '');
+}
+
 @Component({
   selector: 'app-ai-quiz-dialog',
   imports: [
@@ -182,6 +193,11 @@ export class AiQuizDialogComponent {
   /** What the challenge being composed says about itself: the request starts from it. */
   readonly context = input<AiQuizContext>({});
 
+  /** Material the request starts with, when the page already knows which contents to use. */
+  readonly suggestedDocumentIds = input<readonly string[]>([]);
+  /** Titles of the suggested material, to match when the catalog's ids differ from Courses'. */
+  readonly suggestedDocumentNames = input<readonly string[]>([]);
+
   /** Whether the dialog is open. */
   readonly open = model(false);
 
@@ -202,6 +218,33 @@ export class AiQuizDialogComponent {
   protected readonly documents = computed(() =>
     this.material.hasValue() ? (this.material.value()?.items ?? []) : [],
   );
+
+  private suggestedApplied = false;
+  private readonly applySuggestedDocuments = effect(() => {
+    if (this.suggestedApplied || !this.open()) return;
+    const ids = new Set(this.suggestedDocumentIds());
+    const names = new Set(this.suggestedDocumentNames().map(normalizeDocumentName));
+    if ((ids.size === 0 && names.size === 0) || !this.material.hasValue()) return;
+    const known = this.documents().filter(
+      document => ids.has(document.id) || names.has(normalizeDocumentName(document.name)),
+    );
+    if (known.length === 0) return;
+    this.suggestedApplied = true;
+    untracked(() =>
+      this.form.update(value => ({
+        ...value,
+        documents: known.map(document => ({
+          documentId: document.id,
+          pageFrom: null,
+          pageTo: null,
+        })),
+      })),
+    );
+  });
+
+  private readonly resetSuggestedDocuments = effect(() => {
+    if (!this.open()) this.suggestedApplied = false;
+  });
 
   private readonly formSource = computed(() => ({
     cohortId: this.cohortId(),

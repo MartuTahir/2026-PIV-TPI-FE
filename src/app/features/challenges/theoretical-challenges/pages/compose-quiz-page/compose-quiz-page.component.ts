@@ -507,6 +507,12 @@ export class ComposeQuizPageComponent {
   readonly hostCourseCohortId = input<string | null>(null);
   /** Embedded: the challenge the page that holds the composer is writing, for "Crear con IA". */
   readonly hostChallenge = input<AiQuizContext | null>(null);
+  /** Documents the generator should start with, e.g. the contents of the section being recovered. */
+  readonly suggestedDocumentIds = input<readonly string[]>([]);
+  /** Titles of those documents, to match when the generator catalog uses other ids. */
+  readonly suggestedDocumentNames = input<readonly string[]>([]);
+  /** Opens «Crear con IA» once the course allows it, for the guided recovery flow. */
+  readonly autoOpenAi = input(false);
   /** Embedded: the quiz of this challenge was saved. */
   readonly saved = output<string>();
   /** Embedded: the save stopped (failed or cancelled); its reason is shown here as always. */
@@ -638,6 +644,13 @@ export class ComposeQuizPageComponent {
 
   /** Whether the "Crear con IA" dialog is open. */
   readonly aiQuizOpen = signal(false);
+  private autoOpenAiHandled = false;
+  private readonly autoOpenAiWhenReady = effect(() => {
+    if (this.autoOpenAiHandled || !this.autoOpenAi() || this.aiQuizOpen()) return;
+    if (!this.canCreateAiQuiz()) return;
+    this.autoOpenAiHandled = true;
+    untracked(() => this.aiQuizOpen.set(true));
+  });
   private readonly queryParamMap = toSignal(this.route?.queryParamMap ?? EMPTY, {
     initialValue: this.route?.snapshot.queryParamMap ?? convertToParamMap({}),
   });

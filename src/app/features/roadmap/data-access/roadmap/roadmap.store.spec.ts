@@ -2736,6 +2736,90 @@ describe('RoadmapStore', () => {
       expect(store.needsRecoveryNode()).toBe(true);
     });
 
+    it('stays quiet until the roadmap has a challenge that can spend a life', () => {
+      store.open(COURSE_SEED_ID);
+      const current = store.roadmap();
+      if (!current) throw new Error('The seed course has no roadmap');
+      const theory = {
+        ...current.sections[0].activities[0],
+        type: 'theory' as const,
+        challengeId: undefined,
+        livesPolicy: undefined,
+      };
+      vi.spyOn(port, 'syncSections').mockReturnValue(
+        of({
+          ...current,
+          sections: current.sections.map(section => ({ ...section, activities: [theory] })),
+        }),
+      );
+      store.syncSections();
+
+      expect(store.hasLifeSpendingChallenge()).toBe(false);
+      expect(store.needsRecoveryNode()).toBe(false);
+      expect(store.sectionsMissingRecovery().length).toBe(store.sections().length);
+    });
+
+    it('counts a life-spending challenge in a subsection', () => {
+      store.open(COURSE_SEED_ID);
+      const current = store.roadmap();
+      if (!current) throw new Error('The seed course has no roadmap');
+      const theory = {
+        ...current.sections[0].activities[0],
+        type: 'theory' as const,
+        challengeId: undefined,
+        livesPolicy: undefined,
+      };
+      const challenge = {
+        ...theory,
+        type: 'practical-challenge' as const,
+        challengeId: 'challenge-standard',
+        livesPolicy: 'STANDARD' as const,
+      };
+      vi.spyOn(port, 'syncSections').mockReturnValue(
+        of({
+          ...current,
+          sections: current.sections.map((section, index) =>
+            index === 0
+              ? {
+                  ...section,
+                  activities: [theory],
+                  subsections: [{ ...section, id: 'zone-life', activities: [challenge] }],
+                }
+              : { ...section, activities: [theory] },
+          ),
+        }),
+      );
+      store.syncSections();
+
+      expect(store.hasLifeSpendingChallenge()).toBe(true);
+      expect(store.needsRecoveryNode()).toBe(true);
+    });
+
+    it('does not count an exam, a recovery or a no-life profile as spending a life', () => {
+      store.open(COURSE_SEED_ID);
+      const current = store.roadmap();
+      if (!current) throw new Error('The seed course has no roadmap');
+      const base = {
+        ...current.sections[0].activities[0],
+        challengeId: 'challenge-any',
+      };
+      const nodes = [
+        { ...base, type: 'boss' as const, livesPolicy: undefined },
+        { ...base, type: 'practical-challenge' as const, livesPolicy: 'RECOVERY' as const },
+        { ...base, type: 'theoretical-challenge' as const, livesPolicy: 'LLM' as const },
+      ];
+      vi.spyOn(port, 'syncSections').mockReturnValue(
+        of({
+          ...current,
+          sections: current.sections.map(section => ({ ...section, activities: nodes })),
+        }),
+      );
+      store.syncSections();
+
+      expect(store.hasLifeSpendingChallenge()).toBe(false);
+      expect(store.needsRecoveryNode()).toBe(false);
+    });
+
     it('does not count a recovery node that lives in a subsection of the unit', () => {
       store.open(COURSE_SEED_ID);
       const current = store.roadmap();

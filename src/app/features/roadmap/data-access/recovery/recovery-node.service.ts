@@ -2,10 +2,11 @@ import { inject, Injectable, signal } from '@angular/core';
 
 import { I18nPort } from '../../../../core/i18n';
 import { ChallengePoolStore } from '../challenge-pool/challenge-pool.store';
-import type { ChallengePoolItem } from '../challenge-pool/challenge-pool.models';
+import type { ChallengePoolItem, ChallengePoolType } from '../challenge-pool/challenge-pool.models';
+import { toNodeDifficulty } from '../challenge-pool/challenge-pool-mapper';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { isEditableActivity } from '../roadmap/roadmap.models';
-import type { NewActivity, Section } from '../roadmap/roadmap.models';
+import type { EditableActivity, NewActivity, Section } from '../roadmap/roadmap.models';
 import { RoadmapStore } from '../roadmap/roadmap.store';
 
 /** Longest node name the backend accepts; the challenge title is cut to it. */
@@ -15,10 +16,11 @@ const NAME_MAX = 80;
 export type RecoveryCreationOutcome = 'created' | 'manual' | 'busy' | 'loading';
 
 /**
- * Creates the recovery node every unit owes the course (v1.13). When the Motor catalog has
- * challenges, one is picked at random for each unit that has none, in a random position of the
- * unit, so the teacher can fix the whole roadmap in one click. Without challenges, the screen
- * opens the node editor of each unit in turn (`manual`).
+ * Creates the recovery node every unit owes the course (v1.13) from the challenges already linked
+ * in that unit. Reusing one of the unit's challenges keeps the recovery node on the same content
+ * as the rest of the section; only when the unit has no challenge does it fall back to the pool,
+ * matching the modality and difficulty of what the unit does have. Without any challenge, the
+ * screen opens the node editor of each unit in turn (`manual`).
  */
 @Injectable()
 export class RecoveryNodeService {
@@ -49,19 +51,18 @@ export class RecoveryNodeService {
     if (challenges.length === 0) return 'manual';
 
     this.creating.set(true);
-    // One shuffled pass per unit: no challenge repeats while the catalog has enough of them.
-    const bag = shuffleCopy(challenges, random);
-    let cursor = 0;
+    const used = new Set<string>();
+    const pick = (unit: Section): ChallengePoolItem | null => {
+      const candidates = recoveryCandidatesFor(unit, challenges);
+      if (candidates.length === 0) return null;
+      const unused = candidates.filter(candidate => !used.has(candidate.challengeId));
+      const pool = unused.length > 0 ? unused : candidates;
+      const chosen = pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))];
+      used.add(chosen.challengeId);
+      return chosen;
+    };
     let created = 0;
     let failed = 0;
-    const nextChallenge = (): ChallengePoolItem => {
-      if (cursor >= bag.length) {
-        cursor = 0;
-        const again = shuffleCopy(challenges, random);
-        bag.splice(0, bag.length, ...again);
-      }
-      return bag[cursor++];
-    };
     const finish = (): void => {
       this.creating.set(false);
       if (created > 0)
@@ -76,9 +77,15 @@ export class RecoveryNodeService {
         return;
       }
       const unit = units[index];
+      const challenge = pick(unit);
+      if (!challenge) {
+        failed++;
+        step(index + 1);
+        return;
+      }
       this.store.addActivityAt(
         unit.id,
-        recoveryNodeOf(nextChallenge(), unit, this.i18n.t('recoveryRequired.defaultName')),
+        recoveryNodeOf(challenge, unit, this.i18n.t('recoveryRequired.defaultName')),
         recoveryPositionOf(unit, random),
         () => {
           created++;
@@ -107,6 +114,42 @@ export class RecoveryNodeService {
     const catalog = this.pool.catalog();
     return catalog.PRACTICAL.status === 'loading' || catalog.THEORETICAL.status === 'loading';
   }
+}
+
+/** Challenges a recovery node of this unit may reuse, best match first. */
+export function recoveryCandidatesFor(
+  section: Section,
+  challenges: readonly ChallengePoolItem[],
+): ChallengePoolItem[] {
+  const nodes = section.activities.filter(isEditableActivity).filter(isChallengeNode);
+  const linkedIds = new Set(nodes.map(node => node.challengeId).filter((id): id is string => !!id));
+  const linked = challenges.filter(challenge => linkedIds.has(challenge.challengeId));
+  if (linked.length > 0) return linked;
+
+  const types = new Set(nodes.map(poolTypeOf).filter((type): type is ChallengePoolType => !!type));
+  const difficulties = new Set(
+    nodes.map(node => node.difficulty).filter((difficulty): difficulty is string => !!difficulty),
+  );
+  const sameType =
+    types.size === 0 ? [...challenges] : challenges.filter(challenge => types.has(challenge.type));
+  const aligned = sameType.filter(
+    challenge =>
+      difficulties.size === 0 || difficulties.has(toNodeDifficulty(challenge.difficulty)),
+  );
+  if (aligned.length > 0) return aligned;
+  return sameType.length > 0 ? sameType : [...challenges];
+}
+
+/** A theoretical or practical challenge node, the only ones a recovery node can mirror. */
+function isChallengeNode(node: EditableActivity): boolean {
+  return node.type === 'theoretical-challenge' || node.type === 'practical-challenge';
+}
+
+/** Pool modality of a node type, or undefined for a node that is not a challenge. */
+function poolTypeOf(node: EditableActivity): ChallengePoolType | undefined {
+  if (node.type === 'practical-challenge') return 'PRACTICAL';
+  if (node.type === 'theoretical-challenge') return 'THEORETICAL';
+  return undefined;
 }
 
 /** Copy of the list in random order, without mutating the catalog. */
@@ -155,6 +198,7 @@ export function recoveryNodeOf(
     type: challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge',
     isMandatory: true,
     challengeId: challenge.challengeId,
+    difficulty: toNodeDifficulty(challenge.difficulty),
     livesPolicy: 'RECOVERY',
   };
 }

@@ -16,10 +16,10 @@ challenge: a student may have already passed the one the node links.
 ## How it works now
 
 - **Roadmap picks the challenge.** `RecoveryChallengeResolver` (`services/RecoveryChallengeResolver.java`)
-  builds the pool from the challenges the cohort links on nodes of the same modality, including the
-  ones the student already completed, and picks one for the student. The first pick is stable per
-  (student, node) and prefers a challenge other than the node's own when the pool has more than
-  one. `GateService` returns it as `challenge_id` of the eligibility answer.
+  builds the pool from the challenges the recovery node's **section** links on nodes of the same
+  modality, including the ones the student already completed, and picks one for the student. The
+  first pick is stable per (student, node) and prefers a challenge other than the node's own when
+  the pool has more than one. `GateService` returns it as `challenge_id` of the eligibility answer.
 - **Every closed attempt rotates it.** `RecoveryChallengeRotationService` records the challenge of
   each closed `LIVES` attempt (`CHALLENGE_COMPLETED`, approved or disapproved, and
   `CHALLENGE_ABORTED`) in `recovery_challenge_use`, idempotent by event and attempt. The next gate
@@ -41,15 +41,16 @@ challenge: a student may have already passed the one the node links.
 - The rotation is event-driven: if the student opens the next attempt before the closure event of
   the previous one is consumed, that attempt may repeat the previous challenge. The following one
   always rotates. Passing it is not a blocker, because `LIVES` attempts are not capped.
-- The pool is the cohort's roadmap links; a course with a single challenge always opens that one.
+- The pool is the section's roadmap links; a section with a single challenge always opens that one.
 - Challenges the Motor archived or the teacher removed are skipped by the pool query
   (`available = true`, `challengeUnavailable = false`).
 
 ## Test coverage in this repository
 
 - `RecoveryChallengeResolverTest` (tpi-roadmap): non-recovery nodes keep their challenge, the pool
-  pick prefers another challenge and is stable, a closed attempt advances to the next one with
-  wrap-around, and a single challenge or an empty pool keeps the node's own.
+  stays in the node's section, the pick prefers another challenge and is stable, a closed attempt
+  advances to the next one with wrap-around, and a single challenge or an empty pool keeps the
+  node's own.
 - `RecoveryChallengeRotationServiceTest` and `ChallengeClosureEventListenerTest` (tpi-roadmap):
   `LIVES` closures are recorded (approved, disapproved or aborted), `NORMAL`/`LLM` and duplicate
   events are ignored.

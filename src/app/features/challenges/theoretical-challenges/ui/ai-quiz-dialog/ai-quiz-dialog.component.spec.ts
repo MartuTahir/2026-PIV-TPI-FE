@@ -94,6 +94,15 @@ describe('AiQuizDialogComponent', () => {
     fixture.componentRef.setInput('open', true);
     fixture.detectChanges();
   };
+
+  it('starts with the documents the recovery section suggested', () => {
+    fixture.componentRef.setInput('suggestedDocumentIds', ['doc-2', 'not-in-the-course']);
+    openDialog();
+
+    expect(requestForm().value().documents).toEqual([
+      { documentId: 'doc-2', pageFrom: null, pageTo: null },
+    ]);
+  });
   const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
   const requestForm = (): GenerationRequestFormComponent =>
     fixture.debugElement.query(By.directive(GenerationRequestFormComponent))

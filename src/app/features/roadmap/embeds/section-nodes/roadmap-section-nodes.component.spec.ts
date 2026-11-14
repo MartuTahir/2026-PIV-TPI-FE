@@ -1490,6 +1490,22 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       fixture.detectChanges();
     }
 
+    it('marks a hovered recovery node with the danger outline class', () => {
+      const { fixture, section, node } = firstNodeWhere(
+        activity => activity.type === 'practical-challenge',
+      );
+      store().editActivity(section.id, node.id, { ...node, livesPolicy: 'RECOVERY' });
+      fixture.detectChanges();
+
+      const rows = rowsOf(fixture);
+      const recoveryRow = rows.find(row => row.textContent?.includes(node.name));
+      if (!recoveryRow) throw new Error('the recovery row is not in the list');
+      hover(fixture, recoveryRow);
+
+      expect(recoveryRow.classList).toContain('dep-focus');
+      expect(recoveryRow.classList).toContain('dep-focus-recovery');
+    });
+
     it('only reacts to the pointer when it moves to another row, not across one row', () => {
       const { fixture, section, rows } = unitWithRule();
       const [first, , third] = section.activities;

@@ -38934,6 +38934,12 @@
     "backToRoadmap": "Volver al roadmap"
   },
   "recoveryRequired": {
+    "short": "{{ count }} secciones necesitan un nodo de recuperación",
+    "shortAction": "Crear",
+    "generatedTitle": "Recuperación: {{ unit }}",
+    "generatedDescription": "Desafío de recuperación de la sección «{{ unit }}». Contenidos: {{ topics }}.",
+    "practicalInstruction": "Creá el desafío práctico de recuperación de la sección «{{ unit }}» a partir de estos contenidos: {{ topics }}. Incluí la consigna, el código inicial, las pruebas y la rúbrica.",
+    "noTopics": "los contenidos de la sección",
     "createHeading": "Nuevo nodo de recuperación",
     "manualHeading": "Nuevo nodo de recuperación en «{{ unit }}»",
     "created": "Se crearon {{ count }} nodos de recuperación",

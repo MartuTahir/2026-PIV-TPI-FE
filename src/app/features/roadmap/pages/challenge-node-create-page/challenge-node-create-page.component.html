@@ -1286,6 +1286,9 @@
                 [edit]="nodeId() ? '1' : undefined"
                 [hostCourseCohortId]="cohortId()"
                 [hostChallenge]="quizChallenge()"
+                [suggestedDocumentIds]="recoverySuggestedDocumentIds()"
+                [suggestedDocumentNames]="recoverySuggestedDocumentNames()"
+                [autoOpenAi]="recoveryIsGuided() && !!recoveryGeneratedTitle()"
                 (saved)="onContentSaved()"
                 (saveFailed)="onContentFailed()"
               />

@@ -38934,6 +38934,12 @@
     "backToRoadmap": "Back to the roadmap"
   },
   "recoveryRequired": {
+    "short": "{{ count }} sections need a recovery node",
+    "shortAction": "Create",
+    "generatedTitle": "Recovery: {{ unit }}",
+    "generatedDescription": "Recovery challenge for “{{ unit }}”. Contents: {{ topics }}.",
+    "practicalInstruction": "Create the practical recovery challenge for “{{ unit }}” from these contents: {{ topics }}. Include the statement, the starter code, the tests and the rubric.",
+    "noTopics": "the section contents",
     "createHeading": "New recovery node",
     "manualHeading": "New recovery node in “{{ unit }}”",
     "created": "{{ count }} recovery nodes created",

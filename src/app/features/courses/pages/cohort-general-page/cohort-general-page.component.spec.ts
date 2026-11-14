@@ -1619,17 +1619,36 @@ describe('CohortGeneralPageComponent', () => {
       expect(compiled.querySelector('.roadmap-select')).toBeNull();
     });
 
-    it('shows the roadmap selector beside "Nueva sección" when there are 2 roadmaps', () => {
+    it('shows the roadmap selector in the header when there are 2 roadmaps', () => {
       roadmapsList.set([PRIMARY_ROADMAP, PRACTICE_ROADMAP]);
       fixture.detectChanges();
 
       const compiled = fixture.nativeElement as HTMLElement;
-      const filters = compiled.querySelector('.content-toolbar-filters');
-      expect(filters).toBeTruthy();
-      const select = filters?.querySelector('.roadmap-select');
+      const header = compiled.querySelector('.tab-header-title-row');
+      expect(header).toBeTruthy();
+      const select = header?.querySelector('.roadmap-select');
       expect(select).toBeTruthy();
       expect(select?.textContent).toContain('Roadmap principal (principal)');
       expect(select?.textContent).toContain('Práctico');
+      expect(compiled.querySelector('.content-toolbar-filters .roadmap-select')).toBeNull();
+    });
+
+    it('moves the roadmap selector to the header for a student too', () => {
+      facade.setCohort({ ...mockCohort, professorRole: undefined });
+      facade.setMembership({
+        courseCohortId: mockCohort.id,
+        role: 'STUDENT',
+        canRead: true,
+        canWrite: false,
+      });
+      roadmapsList.set([PRIMARY_ROADMAP, PRACTICE_ROADMAP]);
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      const select = compiled.querySelector('.tab-header-title-row .roadmap-select');
+      expect(select).toBeTruthy();
+      expect(select?.textContent).toContain('Práctico');
+      expect(compiled.querySelector('.content-toolbar-filters')).toBeNull();
     });
 
     it('navigates with ?roadmap=<rid> when choosing a non-primary roadmap', () => {
@@ -2151,6 +2170,32 @@ describe('CohortGeneralPageComponent', () => {
   });
 
   describe('recovery nodes of the sections list', () => {
+    it('shows a compact recovery hint instead of a large callout', () => {
+      const store = TestBed.inject(RoadmapStore);
+      store.open(COURSE_SEED_ID);
+      fixture.detectChanges();
+
+      const root = fixture.nativeElement as HTMLElement;
+      const hint = root.querySelector('.recovery-hint');
+      expect(hint).toBeTruthy();
+      expect(hint?.textContent).toContain('secciones necesitan un nodo de recuperación');
+      expect(root.querySelector('generic-callout[data-recovery]')).toBeNull();
+    });
+
+    it('starts the guided generation when the course can generate challenges', () => {
+      facade.setCohort({ ...mockCohort, aiEnabled: true, authoringEnabled: true });
+      const store = TestBed.inject(RoadmapStore);
+      store.open(COURSE_SEED_ID);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      fixture.componentInstance.openRecoveryNode();
+
+      const [, options] = navigate.mock.calls[0];
+      expect(options?.queryParams?.['recoveryGenerate']).toBe('1');
+      expect(['THEORETICAL', 'PRACTICAL']).toContain(options?.queryParams?.['recoveryType']);
+      expect(options?.queryParams?.['recoveryRemaining']).toContain(':');
+    });
+
     it('opens the recovery creation page for the first missing unit', () => {
       const store = TestBed.inject(RoadmapStore);
       store.open(COURSE_SEED_ID);

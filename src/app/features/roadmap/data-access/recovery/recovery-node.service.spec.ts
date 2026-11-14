@@ -10,6 +10,7 @@ import type { NewActivity, Section } from '../roadmap/roadmap.models';
 import { RoadmapStore } from '../roadmap/roadmap.store';
 import {
   RecoveryNodeService,
+  recoveryCandidatesFor,
   recoveryNameOf,
   recoveryNodeOf,
   recoveryPositionOf,
@@ -64,7 +65,73 @@ describe('recovery node helpers', () => {
       type: 'theoretical-challenge',
       livesPolicy: 'RECOVERY',
       challengeId: 'c1',
+      difficulty: 'easy',
     });
+  });
+
+  it('prefers a challenge already linked in the section', () => {
+    const section = unit('u1', 2);
+    section.activities[0] = {
+      ...section.activities[0],
+      type: 'practical-challenge',
+      challengeId: 'section-challenge',
+      difficulty: 'hard',
+    };
+
+    const candidates = recoveryCandidatesFor(section, [
+      {
+        challengeId: 'other',
+        type: 'PRACTICAL',
+        title: 'Otra',
+        difficulty: 'BASIC',
+        authorId: 'a1',
+      },
+      {
+        challengeId: 'section-challenge',
+        type: 'PRACTICAL',
+        title: 'La de la sección',
+        difficulty: 'ADVANCED',
+        authorId: 'a1',
+      },
+    ]);
+
+    expect(candidates.map(candidate => candidate.challengeId)).toEqual(['section-challenge']);
+  });
+
+  it('falls back to the pool with the section modality and difficulty', () => {
+    const section = unit('u1', 1);
+    section.activities[0] = {
+      ...section.activities[0],
+      type: 'practical-challenge',
+      challengeId: undefined,
+      difficulty: 'hard',
+    };
+
+    const candidates = recoveryCandidatesFor(section, [
+      {
+        challengeId: 'easy-practical',
+        type: 'PRACTICAL',
+        title: 'Fácil',
+        difficulty: 'BASIC',
+        authorId: 'a1',
+      },
+      {
+        challengeId: 'hard-practical',
+        type: 'PRACTICAL',
+        title: 'Difícil',
+        difficulty: 'ADVANCED',
+        authorId: 'a1',
+      },
+      {
+        challengeId: 'hard-theoretical',
+        type: 'THEORETICAL',
+        title: 'Teórica',
+        difficulty: 'ADVANCED',
+        authorId: 'a1',
+      },
+    ]);
+
+    expect(candidates.map(candidate => candidate.challengeId)).toEqual(['hard-practical']);
   });
 
   it('shuffles a copy without touching the catalog', () => {
@@ -144,6 +211,44 @@ describe('RecoveryNodeService', () => {
     expect(new Set(created.map(entry => entry.node.challengeId)).size).toBe(2);
     expect(created.every(entry => entry.node.livesPolicy === 'RECOVERY')).toBe(true);
     expect(feedback.ok).toHaveBeenCalledWith('Se crearon 2 nodos de recuperación');
+  });
+
+  it('reuses the challenge already linked in the section', () => {
+    const section = unit('u1', 1);
+    section.activities[0] = {
+      ...section.activities[0],
+      type: 'practical-challenge',
+      challengeId: 'section-challenge',
+      difficulty: 'hard',
+    };
+    missing.set([section]);
+    catalog.set({
+      PRACTICAL: {
+        status: 'ready',
+        challenges: [
+          {
+            challengeId: 'other-challenge',
+            type: 'PRACTICAL',
+            title: 'Otra',
+            difficulty: 'BASIC',
+            authorId: 'a1',
+          },
+          {
+            challengeId: 'section-challenge',
+            type: 'PRACTICAL',
+            title: 'La de la sección',
+            difficulty: 'ADVANCED',
+            authorId: 'a1',
+          },
+        ],
+      },
+      THEORETICAL: { status: 'empty', challenges: [] },
+    });
+
+    service.createForMissingSections(() => 0.5);
+
+    expect(created[0]?.node.challengeId).toBe('section-challenge');
+    expect(created[0]?.node.difficulty).toBe('hard');
   });
 
   it('asks the screen for the editor when the catalog has no challenge', () => {

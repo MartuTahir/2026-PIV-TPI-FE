@@ -1247,6 +1247,7 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
                 <app-practical-authoring-panel
                   [showActivator]="false"
                   [(open)]="copilotOpen"
+                  [initialInstruction]="copilotInitialInstruction()"
                   [enabled]="copilotEnabled()"
                   [disabledReason]="copilotGateReason() ?? ''"
                   [phase]="copilotPhase()"
@@ -2064,6 +2065,17 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private readonly practicalAuthoring = inject(PracticalAuthoringService);
   private readonly practicalAuthoringPoller = inject(PracticalAuthoringPoller);
   readonly copilotOpen = signal(false);
+  /** Instruction the flow already knows, e.g. the recovery unit contents; it only prefills the panel. */
+  readonly copilotInitialInstruction = computed(
+    () => this.authoringContext().copilotInstruction ?? '',
+  );
+  private copilotAutoOpened = false;
+  private readonly openCopilotFromContext = effect(() => {
+    if (this.copilotAutoOpened || !this.copilotInitialInstruction() || !this.copilotOffered())
+      return;
+    this.copilotAutoOpened = true;
+    untracked(() => this.copilotOpen.set(true));
+  });
   readonly copilotPhase = signal<AuthoringCopilotPhase>('idle');
   readonly copilotProposal = signal<PracticalAuthoringProposal | null>(null);
   readonly copilotStatus = signal('');

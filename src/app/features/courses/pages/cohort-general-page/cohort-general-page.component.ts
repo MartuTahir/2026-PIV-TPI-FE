@@ -33,6 +33,7 @@ import {
   GenericSelect,
   type GenericSelectOption,
   GenericSpinner,
+  GenericStatusLabel,
 } from '@2026-p4-fe/ui';
 
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
@@ -90,6 +91,12 @@ import {
   type Section as RoadmapSection,
 } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { RecoveryNodeService } from '../../../roadmap/data-access/recovery/recovery-node.service';
+import {
+  decodeRecoveryPlan,
+  encodeRecoveryPlan,
+  recoveryPlanFor,
+  type RecoverySectionPlan,
+} from '../../../roadmap/data-access/recovery/recovery-plan';
 import {
   CreateTypeChooserComponent,
   type CreateChoice,
@@ -151,6 +158,7 @@ const STUDENT_REVALIDATION_MS = 45_000;
     GenericIcon,
     GenericSelect,
     GenericSpinner,
+    GenericStatusLabel,
     CourseImportRunComponent,
     CourseTabHeaderComponent,
     SectionDeleteConfirmModalComponent,
@@ -174,7 +182,17 @@ const STUDENT_REVALIDATION_MS = 45_000;
           "
           [description]="isStudent() ? '' : contentSummary()"
         >
-          <span titleExtra>
+          <span titleExtra class="title-extra">
+            @if (hasMultipleRoadmaps()) {
+              <generic-select
+                class="roadmap-select"
+                [label]="isStudent() ? ('courseEditor.roadmapSelect.label' | t) : ''"
+                [ariaLabel]="'courseEditor.roadmapSelect.label' | t"
+                [options]="roadmapOptions()"
+                [value]="selectedRoadmapId()"
+                (valueChange)="onRoadmapChange($event)"
+              />
+            }
             @if (!isStudent()) {
               <app-help-hint [topic]="help.sectionVisibility" />
             }
@@ -202,28 +220,15 @@ const STUDENT_REVALIDATION_MS = 45_000;
               }}
             </generic-button>
           </div>
-          @if (
-            (canWrite() || isStudent()) && (commissionOptions().length > 1 || hasMultipleRoadmaps())
-          ) {
+          @if (canWrite() && commissionOptions().length > 1) {
             <div class="content-toolbar-filters">
-              @if (canWrite() && commissionOptions().length > 1) {
-                <generic-select
-                  class="commission-select"
-                  [ariaLabel]="'courseEditor.commissionSelect.label' | t"
-                  [options]="commissionOptions()"
-                  [value]="selectedGroupId() ?? ''"
-                  (valueChange)="onGroupChange($event)"
-                />
-              }
-              @if (hasMultipleRoadmaps()) {
-                <generic-select
-                  class="roadmap-select"
-                  [ariaLabel]="'courseEditor.roadmapSelect.label' | t"
-                  [options]="roadmapOptions()"
-                  [value]="selectedRoadmapId()"
-                  (valueChange)="onRoadmapChange($event)"
-                />
-              }
+              <generic-select
+                class="commission-select"
+                [ariaLabel]="'courseEditor.commissionSelect.label' | t"
+                [options]="commissionOptions()"
+                [value]="selectedGroupId() ?? ''"
+                (valueChange)="onGroupChange($event)"
+              />
             </div>
           }
         </app-course-tab-header>
@@ -271,6 +276,21 @@ const STUDENT_REVALIDATION_MS = 45_000;
         }
 
         <p class="sr-only" role="status" aria-live="polite">{{ sectionStatus() }}</p>
+
+        @if (canWrite() && roadmapStore.needsRecoveryNode()) {
+          <div class="recovery-hint">
+            <generic-status-label
+              tone="warning"
+              [label]="
+                'recoveryRequired.short'
+                  | t: { count: roadmapStore.sectionsMissingRecovery().length }
+              "
+            />
+            <generic-button variant="link" size="sm" (click)="openRecoveryNode()">
+              {{ 'recoveryRequired.shortAction' | t }}
+            </generic-button>
+          </div>
+        }
 
         @if (sectionPrerequisitesPending()) {
           <generic-callout
@@ -434,11 +454,25 @@ const STUDENT_REVALIDATION_MS = 45_000;
     .roadmap-select {
       min-width: 14rem;
     }
+    .title-extra {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2);
+      min-width: 0;
+    }
     .content-toolbar-filters {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: var(--space-2);
+    }
+    .recovery-hint {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2);
+      color: var(--tpi-text-secondary);
     }
     .content-toolbar-actions {
       display: flex;
@@ -1036,6 +1070,14 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
     effect(() => {
       if (recoveryResumed || !recoveryRemaining || this.roadmapStore.roadmapStatus() !== 'ready')
         return;
+      if (recoveryRemaining.includes(':')) {
+        const plan = decodeRecoveryPlan(recoveryRemaining).filter(entry =>
+          this.roadmapStore.sectionById(entry.sectionId),
+        );
+        recoveryResumed = true;
+        if (plan.length) untracked(() => this.openRecoveryPlan(plan));
+        return;
+      }
       const units = recoveryRemaining.split(',').filter(id => !!this.roadmapStore.sectionById(id));
       recoveryResumed = true;
       if (units.length) untracked(() => this.openRecoveryPage(units));
@@ -1428,11 +1470,19 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   }
 
   /**
-   * Creates the recovery node every unit owes, at random. Without challenges to assign, it opens
-   * the node editor of each unit in turn so the teacher adds one.
+   * Starts the recovery batch. When the course can generate both modalities, it walks the units
+   * with a challenge generated from their content; otherwise it reuses a challenge already linked
+   * in each unit. With no challenge at all, it opens the node editor of each unit in turn.
    */
   openRecoveryNode(): void {
     if (!this.canWrite()) return;
+    const missing = this.roadmapStore.sectionsMissingRecovery();
+    if (missing.length === 0) return;
+    const plan = recoveryPlanFor(missing);
+    if (this.recoveryGenerationAvailable(plan)) {
+      this.openRecoveryPlan(plan);
+      return;
+    }
     const outcome = this.recoveryNodes.createForMissingSections();
     if (outcome === 'loading') {
       // The catalog is on its way: the same click runs once it arrives.
@@ -1440,7 +1490,21 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
       return;
     }
     if (outcome !== 'manual') return;
-    this.openRecoveryPage(this.roadmapStore.sectionsMissingRecovery().map(unit => unit.id));
+    this.openRecoveryPage(missing.map(unit => unit.id));
+  }
+
+  /**
+   * Whether every section of the plan can generate its challenge: theoretical questions need the
+   * course AI and the generator permission; practical authoring also needs the authoring switch.
+   */
+  private recoveryGenerationAvailable(plan: readonly RecoverySectionPlan[]): boolean {
+    if (this.cohort()?.aiEnabled !== true) return false;
+    const canGenerateQuestions = this.permissions.can('generateQuestions');
+    const canAuthorPractical =
+      this.permissions.can('authorChallenges') && this.cohort()?.authoringEnabled === true;
+    return plan.every(entry =>
+      entry.type === 'THEORETICAL' ? canGenerateQuestions : canAuthorPractical,
+    );
   }
 
   /** The click that found the catalog loading, waiting for it to run. */
@@ -1456,6 +1520,39 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
     });
   });
 
+  /** Opens the challenge creation page of the first section, with the rest of the plan in the URL. */
+  private openRecoveryPlan(plan: readonly RecoverySectionPlan[]): void {
+    const [first, ...remaining] = plan;
+    const cohortId = this.cohortId();
+    if (!first || !cohortId) return;
+    const sectionId = this.roadmapStore.sectionById(first.sectionId)?.courseSectionId;
+    const returnTree = this.router.parseUrl(this.router.url);
+    delete returnTree.queryParams['recoveryRemaining'];
+    void this.router.navigate(
+      [
+        '/courses',
+        cohortId,
+        'general',
+        ...(sectionId ? ['sections', sectionId] : []),
+        'challenge',
+        'new',
+      ],
+      {
+        queryParams: {
+          nodeUnitId: first.sectionId,
+          roadmapId: this.roadmapStore.roadmapId(),
+          group: this.roadmapStore.selectedGroupId(),
+          returnUrl: this.router.serializeUrl(returnTree),
+          recoveryOnly: '1',
+          recoveryGenerate: '1',
+          recoveryType: first.type,
+          ...(remaining.length > 0 ? { recoveryRemaining: encodeRecoveryPlan(remaining) } : {}),
+        },
+      },
+    );
+  }
+
+  /** Opens the plain node editor for the units, for a course that cannot generate challenges. */
   private openRecoveryPage(units: readonly string[]): void {
     const [unitId, ...remaining] = units;
     const cohortId = this.cohortId();

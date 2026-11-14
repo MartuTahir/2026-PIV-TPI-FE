@@ -24,6 +24,9 @@
           #rowItem
           [class.pending]="!node"
           [class.dep-focus]="role === 'focus'"
+          [class.dep-focus-recovery]="
+            role === 'focus' && row.kind === 'node' && row.node.livesPolicy === 'RECOVERY'
+          "
           [class.dep-prerequisite]="role === 'prerequisite'"
           [class.dep-dimmed]="role === 'dimmed'"
           [class.dragging]="canWrite() && !!dragRow() && rowKey(dragRow()!) === rowKey(row)"

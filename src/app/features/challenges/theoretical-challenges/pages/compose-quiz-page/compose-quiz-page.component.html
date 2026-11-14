@@ -777,6 +777,8 @@
   <app-ai-quiz-dialog
     [cohortId]="aiCohortId"
     [context]="aiQuizContext()"
+    [suggestedDocumentIds]="suggestedDocumentIds()"
+    [suggestedDocumentNames]="suggestedDocumentNames()"
     [(open)]="aiQuizOpen"
     (generated)="onAiDraftGenerated($event)"
     (reviewDraft)="onAiQuizReviewDraft($event)"
