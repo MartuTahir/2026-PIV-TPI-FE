@@ -15332,10 +15332,23 @@
           "credential": "Credencial de API",
           "limit": "Límite de gasto",
           "noLimit": "Sin límite",
-          "limitValue": "USD {{ amount }} {{ period }}",
+          "limitValue": "USD {{ amount }}",
           "customCourses": "Cursos personalizados",
-          "courseCount": "{{ count }} de {{ total }}",
-          "followsTutor": "Sigue al Tutor"
+          "followsTutor": "Sigue al Tutor",
+          "limitPeriod": "{{ period }}, del respaldo",
+          "limitOfFallback": "Del respaldo con la API key de la organización",
+          "notApplicable": "No aplica",
+          "limitOnlyTeacher": "Solo con la API key del docente y respaldo activado",
+          "courseTotal": "de {{ total }}",
+          "viewCourses": "Ver cursos →",
+          "followsTutorDetail": "Usa la credencial del Tutor en cada curso",
+          "fallbackOn": "Respaldo con la API key de la organización: activado",
+          "fallbackOff": "Sin respaldo con la API key de la organización",
+          "pending": "Cambia a {{ mode }} el {{ date }}",
+          "credentialDetail": {
+            "ORGANIZATION": "Si un docente activa la suya, se usa la de él",
+            "OFF": "Ningún curso usa IA en esta función"
+          }
         },
         "saveBar": {
           "label": "Cambios sin guardar",

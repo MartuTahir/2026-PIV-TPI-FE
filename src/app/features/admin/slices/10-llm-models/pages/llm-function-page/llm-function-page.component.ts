@@ -25,6 +25,7 @@ import {
   GenericDateTimeField,
   GenericModal,
   GenericEmptyState,
+  GenericIcon,
   GenericInput,
   GenericNavTabs,
   GenericPagination,
@@ -73,12 +74,25 @@ type CourseFilter = 'all' | 'overrides' | 'inherits';
 const MAX_BULK_COURSES = 200;
 const PAGE_SIZE = 20;
 
+/** One tile of the summary of the Configuración tab. */
+interface SummaryTile {
+  readonly id: 'model' | 'credential' | 'limit' | 'courses';
+  readonly icon: 'bot' | 'key' | 'coin' | 'book';
+  readonly label: string;
+  readonly value: string;
+  readonly total?: string;
+  readonly detail?: string;
+  readonly pending?: string;
+  readonly muted?: boolean;
+}
+
 @Component({
   selector: 'app-llm-function-page',
   imports: [
     DatePipe,
     RouterLink,
     GenericBadge,
+    GenericIcon,
     BackLinkComponent,
     GenericButton,
     GenericCallout,
@@ -209,35 +223,80 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
         }
       : this.modeBadgeOf(this.policyOfFunction()),
   );
-  /** The summary strip: what is saved, read only. */
-  readonly summary = computed(() => {
+  /**
+   * The summary tiles: what is saved, read only. Each one has a main value and a muted detail; the
+   * spending limit only exists for the teacher key with the organization fallback, so elsewhere it
+   * says it does not apply instead of a misleading "no limit".
+   */
+  readonly summary = computed<SummaryTile[]>(() => {
     const key = this.functionKey();
     const t = (k: string, params?: Record<string, string | number>): string =>
       this.i18n.t(k, params);
     const follows = key === 'AGENT';
     const policy = summarizePolicy(this.policyOfFunction());
-    const capped = policy.mode === 'TEACHER_KEY_ONLY' && policy.fallback ? policy.cap : null;
-    const hasCourses = key !== 'AGENT' && COURSE_FUNCTIONS.some(item => item.key === key);
-    return {
-      model: this.modelPanel()?.principalLabel() ?? '',
-      credential: follows
-        ? t('admin.llm.functionPage.summary.followsTutor')
-        : t(`admin.llm.policy.short.${policy.mode}`),
-      limit: follows
-        ? t('admin.llm.functionPage.summary.followsTutor')
-        : capped
-          ? t('admin.llm.functionPage.summary.limitValue', {
-              amount: capped.amount,
-              period: t(`admin.llm.policy.period.${capped.period}`),
+    const [model, ...provider] = (this.modelPanel()?.principalLabel() ?? '').split(' · ');
+    const limitApplies = !follows && policy.mode === 'TEACHER_KEY_ONLY' && policy.fallback;
+    const tiles: SummaryTile[] = [
+      {
+        id: 'model',
+        icon: 'bot',
+        label: t('admin.llm.functionPage.summary.model'),
+        value: model || t('admin.llm.functions.none'),
+        detail: provider.join(' · '),
+      },
+      {
+        id: 'credential',
+        icon: 'key',
+        label: t('admin.llm.functionPage.summary.credential'),
+        value: follows
+          ? t('admin.llm.functionPage.summary.followsTutor')
+          : t(`admin.llm.policy.short.${policy.mode}`),
+        detail: follows
+          ? t('admin.llm.functionPage.summary.followsTutorDetail')
+          : policy.mode === 'TEACHER_KEY_ONLY'
+            ? t(
+                policy.fallback
+                  ? 'admin.llm.functionPage.summary.fallbackOn'
+                  : 'admin.llm.functionPage.summary.fallbackOff',
+              )
+            : t(`admin.llm.functionPage.summary.credentialDetail.${policy.mode}`),
+        pending: policy.pending
+          ? t('admin.llm.functionPage.summary.pending', {
+              mode: t(`admin.llm.policy.short.${policy.pending.mode}`),
+              date: policy.pending.date,
             })
-          : t('admin.llm.functionPage.summary.noLimit'),
-      courses: hasCourses
-        ? t('admin.llm.functionPage.summary.courseCount', {
-            count: this.exceptions.value().length,
-            total: this.catalog.entries().length,
-          })
-        : null,
-    };
+          : '',
+      },
+      {
+        id: 'limit',
+        icon: 'coin',
+        label: t('admin.llm.functionPage.summary.limit'),
+        value: !limitApplies
+          ? t('admin.llm.functionPage.summary.notApplicable')
+          : policy.cap
+            ? t('admin.llm.functionPage.summary.limitValue', { amount: policy.cap.amount })
+            : t('admin.llm.functionPage.summary.noLimit'),
+        detail: !limitApplies
+          ? t('admin.llm.functionPage.summary.limitOnlyTeacher')
+          : policy.cap
+            ? t('admin.llm.functionPage.summary.limitPeriod', {
+                period: t(`admin.llm.policy.period.${policy.cap.period}`),
+              })
+            : t('admin.llm.functionPage.summary.limitOfFallback'),
+        muted: !limitApplies,
+      },
+    ];
+    if (!follows && COURSE_FUNCTIONS.some(item => item.key === key))
+      tiles.push({
+        id: 'courses',
+        icon: 'book',
+        label: t('admin.llm.functionPage.summary.customCourses'),
+        value: String(this.exceptions.value().length),
+        total: t('admin.llm.functionPage.summary.courseTotal', {
+          total: this.catalog.entries().length,
+        }),
+      });
+    return tiles;
   });
   /** Every change of the Configuración tab, model first: the bar and the review list them. */
   readonly changes = computed(() => [

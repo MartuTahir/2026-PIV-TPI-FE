@@ -293,23 +293,53 @@ describe('LlmFunctionPageComponent', () => {
     return { harness, page, stub, root: harness.routeNativeElement! };
   };
 
+  const tile = (page: LlmFunctionPageComponent, id: string) =>
+    page.summary().find(item => item.id === id);
+
   it('summarizesTheFourSavedValuesAndLinksToTheCoursesTab', async () => {
     const { page, root } = await settings();
-    const summary = page.summary();
-    expect(summary.model).toBe('llama-3.3-70b');
-    expect(summary.credential).toBe('admin.llm.policy.short.OFF');
-    expect(summary.limit).toBe('admin.llm.functionPage.summary.noLimit');
-    expect(summary.courses).toBe('admin.llm.functionPage.summary.courseCount');
-    expect(root.querySelectorAll('.summary-item')).toHaveLength(4);
+    expect(tile(page, 'model')?.value).toBe('llama-3.3-70b');
+    expect(tile(page, 'credential')?.value).toBe('admin.llm.policy.short.OFF');
+    expect(tile(page, 'credential')?.detail).toBe(
+      'admin.llm.functionPage.summary.credentialDetail.OFF',
+    );
+    expect(tile(page, 'courses')?.value).toBe('1');
+    expect(tile(page, 'courses')?.total).toBe('admin.llm.functionPage.summary.courseTotal');
+    expect(root.querySelectorAll('.summary-tile')).toHaveLength(4);
     expect(root.querySelector('.summary a')?.getAttribute('href')).toBe(
       '/admin/llm/models/tutor?tab=courses',
     );
   });
 
+  it('saysTheSpendingLimitDoesNotApplyOutsideTheTeacherKeyWithFallback', async () => {
+    const { page } = await settings();
+    expect(tile(page, 'limit')?.value).toBe('admin.llm.functionPage.summary.notApplicable');
+    expect(tile(page, 'limit')?.muted).toBe(true);
+  });
+
+  it('showsTheFallbackLimitForTheTeacherKey', async () => {
+    models.policiesResource.mockReturnValueOnce(
+      resource([
+        {
+          function: 'TUTOR',
+          mode: 'TEACHER_KEY_ONLY',
+          version: 3,
+          fallbackToOrganization: true,
+          fallbackCapUsd: 50,
+          fallbackCapPeriod: 'MONTH',
+        },
+      ]),
+    );
+    const { page } = await settings();
+    expect(tile(page, 'credential')?.detail).toBe('admin.llm.functionPage.summary.fallbackOn');
+    expect(tile(page, 'limit')?.value).toBe('admin.llm.functionPage.summary.limitValue');
+    expect(tile(page, 'limit')?.muted).toBe(false);
+  });
+
   const hidesCoursesSummary = async (fn: string): Promise<void> => {
     const { page, root } = await settings(`/admin/llm/models/${fn}`);
-    expect(page.summary().courses).toBeNull();
-    expect(root.querySelectorAll('.summary-item')).toHaveLength(3);
+    expect(tile(page, 'courses')).toBeUndefined();
+    expect(root.querySelectorAll('.summary-tile')).toHaveLength(3);
     expect(root.querySelector('.summary a')).toBeNull();
   };
   it('hidesTheCoursesSummaryForAgent', () => hidesCoursesSummary('agent'));

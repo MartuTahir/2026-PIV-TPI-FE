@@ -42,35 +42,42 @@
       class="tab-panel settings-panel"
       [attr.aria-label]="'admin.llm.functionPage.tabs.settings' | t"
     >
-      <generic-card class="summary-card">
-        <dl class="summary" [attr.aria-label]="'admin.llm.functionPage.summary.label' | t">
-          <div class="summary-item">
-            <dt>{{ 'admin.llm.functionPage.summary.model' | t }}</dt>
-            <dd>{{ summary().model }}</dd>
-          </div>
-          <div class="summary-item">
-            <dt>{{ 'admin.llm.functionPage.summary.credential' | t }}</dt>
-            <dd>{{ summary().credential }}</dd>
-          </div>
-          <div class="summary-item">
-            <dt>{{ 'admin.llm.functionPage.summary.limit' | t }}</dt>
-            <dd>{{ summary().limit }}</dd>
-          </div>
-          @if (summary().courses; as courses) {
-            <div class="summary-item">
-              <dt>{{ 'admin.llm.functionPage.summary.customCourses' | t }}</dt>
-              <dd>
-                <a
-                  [routerLink]="['/admin/llm/models', functionKey().toLowerCase()]"
-                  [queryParams]="{ tab: 'courses' }"
-                >
-                  {{ courses }}
-                </a>
+      <dl class="summary" [attr.aria-label]="'admin.llm.functionPage.summary.label' | t">
+        @for (tile of summary(); track tile.id) {
+          <div class="summary-tile" [class.is-muted]="tile.muted">
+            <span class="summary-icon" aria-hidden="true">
+              <generic-icon [name]="tile.icon" [size]="20" />
+            </span>
+            <div class="summary-body">
+              <dt>{{ tile.label }}</dt>
+              <dd class="summary-value">
+                {{ tile.value }}
+                @if (tile.total) {
+                  <span class="summary-total">{{ tile.total }}</span>
+                }
               </dd>
+              @if (tile.detail) {
+                <dd class="summary-detail">{{ tile.detail }}</dd>
+              }
+              @if (tile.pending) {
+                <dd class="summary-pending">
+                  <generic-badge tone="gold" size="sm">{{ tile.pending }}</generic-badge>
+                </dd>
+              }
+              @if (tile.id === 'courses') {
+                <dd class="summary-detail">
+                  <a
+                    [routerLink]="['/admin/llm/models', functionKey().toLowerCase()]"
+                    [queryParams]="{ tab: 'courses' }"
+                  >
+                    {{ 'admin.llm.functionPage.summary.viewCourses' | t }}
+                  </a>
+                </dd>
+              }
             </div>
-          }
-        </dl>
-      </generic-card>
+          </div>
+        }
+      </dl>
 
       <section class="settings-section" aria-labelledby="function-model-heading">
         <div class="section-intro">

@@ -15259,10 +15259,23 @@
           "credential": "Credencial de API",
           "limit": "Limite de gasto",
           "noLimit": "Sem limite",
-          "limitValue": "USD {{ amount }} {{ period }}",
+          "limitValue": "USD {{ amount }}",
           "customCourses": "Cursos personalizados",
-          "courseCount": "{{ count }} de {{ total }}",
-          "followsTutor": "Segue o Tutor"
+          "followsTutor": "Segue o Tutor",
+          "limitPeriod": "{{ period }}, da reserva",
+          "limitOfFallback": "Da reserva com a API key da organização",
+          "notApplicable": "Não se aplica",
+          "limitOnlyTeacher": "Só com a API key do docente e reserva ativada",
+          "courseTotal": "de {{ total }}",
+          "viewCourses": "Ver cursos →",
+          "followsTutorDetail": "Usa a credencial do Tutor em cada curso",
+          "fallbackOn": "Reserva com a API key da organização: ativada",
+          "fallbackOff": "Sem reserva com a API key da organização",
+          "pending": "Muda para {{ mode }} em {{ date }}",
+          "credentialDetail": {
+            "ORGANIZATION": "Se um docente ativar a sua, usa-se a dele",
+            "OFF": "Nenhum curso usa IA nesta função"
+          }
         },
         "saveBar": {
           "label": "Alterações não salvas",
