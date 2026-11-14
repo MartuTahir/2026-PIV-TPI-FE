@@ -93,6 +93,8 @@ describe('HelpStepsCarouselComponent', () => {
   let host: HTMLElement;
   let sources: ReturnType<typeof signal<ReadonlyMap<string, HelpStepImageState>>>;
   const preload = vi.fn();
+  const release = vi.fn();
+  const retain = vi.fn(() => release);
 
   const q = <T extends HTMLElement = HTMLElement>(selector: string): T | null =>
     host.querySelector<T>(selector);
@@ -154,11 +156,13 @@ describe('HelpStepsCarouselComponent', () => {
 
   beforeEach(() => {
     preload.mockReset();
+    retain.mockClear();
+    release.mockClear();
     sources = signal(ready(GUIDE.steps.flatMap(item => (item.image ? [item.image] : []))));
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(COPY),
-        { provide: HelpStepImageService, useValue: { sources, preload } },
+        { provide: HelpStepImageService, useValue: { sources, preload, retain } },
       ],
     });
     fixture = TestBed.createComponent(HelpStepsCarouselComponent);
@@ -558,6 +562,30 @@ describe('HelpStepsCarouselComponent', () => {
       fixture.detectChanges();
       expect(dialog()).not.toBeNull();
       expect(text('app-help-step-viewer .position')).toBe('3 de 9');
+    });
+
+    it('FR-028 tap: the click that follows a swipe does not open the viewer', async () => {
+      render();
+      const stage = el('.stage');
+      pointer(stage, 'pointerdown', 200);
+      pointer(stage, 'pointerup', 100);
+      stage.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(dialog()).toBeNull();
+      stage.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(dialog()).not.toBeNull();
+    });
+
+    it('FR-029: holds the screenshots of the guide while the card lives and lets them go on destroy', () => {
+      render();
+      const ids = GUIDE.steps.flatMap(item => (item.image ? [item.image.id] : []));
+      expect(retain).toHaveBeenLastCalledWith(expect.arrayContaining(ids));
+      expect(release).not.toHaveBeenCalled();
+      fixture.destroy();
+      expect(release).toHaveBeenCalledTimes(1);
     });
 
     it('FR-028 button: "Ver grande" opens it too', async () => {

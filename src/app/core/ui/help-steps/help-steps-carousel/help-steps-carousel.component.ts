@@ -207,12 +207,20 @@ export class HelpStepsCarouselComponent {
   );
 
   private swipeStart: number | null = null;
+  /** A swipe just moved the carousel: the click the browser sends after it must not open the viewer. */
+  private swiped = false;
   private celebrationTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** Warms the image of the next entry, so moving forward does not wait for the download. */
   protected readonly preloadNext = effect(() => {
     const next = this.steps()[this.index() + 1]?.image;
     if (next) this.images.preload(next.id);
+  });
+
+  /** Keeps the screenshots of this guide in memory while the card lives (FR-029). */
+  protected readonly holdImages = effect(onCleanup => {
+    const ids = this.steps().flatMap(step => (step.image ? [step.image.id] : []));
+    onCleanup(this.images.retain(ids));
   });
 
   constructor() {
@@ -241,6 +249,14 @@ export class HelpStepsCarouselComponent {
     this.viewerOpen.set(true);
   }
 
+  protected onStageClick(): void {
+    if (this.swiped) {
+      this.swiped = false;
+      return;
+    }
+    this.openViewer();
+  }
+
   protected onKeydown(event: KeyboardEvent): void {
     if (event.key === 'ArrowRight') {
       event.preventDefault();
@@ -255,6 +271,7 @@ export class HelpStepsCarouselComponent {
   }
 
   protected onPointerDown(event: PointerEvent): void {
+    this.swiped = false;
     this.swipeStart = event.pointerType === 'mouse' ? null : event.clientX;
   }
 
@@ -262,7 +279,10 @@ export class HelpStepsCarouselComponent {
     if (this.swipeStart === null) return;
     const distance = event.clientX - this.swipeStart;
     this.swipeStart = null;
-    if (Math.abs(distance) > SWIPE_DISTANCE) this.goTo(this.index() + (distance < 0 ? 1 : -1));
+    if (Math.abs(distance) > SWIPE_DISTANCE) {
+      this.swiped = true;
+      this.goTo(this.index() + (distance < 0 ? 1 : -1));
+    }
   }
 
   protected onSlideEnd(event: AnimationEvent, slide: Slide): void {
