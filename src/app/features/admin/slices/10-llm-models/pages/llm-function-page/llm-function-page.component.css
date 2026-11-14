@@ -10,8 +10,6 @@
 
 .page-heading,
 .heading-row,
-.toolbar,
-.bulk-bar,
 .dialog-actions {
   display: flex;
   flex-wrap: wrap;
@@ -38,35 +36,15 @@
   display: none;
 }
 
-.courses-panel {
-  width: 100%;
-  max-width: 75rem;
-  margin-inline: auto;
-
-  /* The help button floats over the last column: keep it clear. */
-  padding-inline-end: var(--space-7);
-  padding-bottom: var(--space-7);
-}
-
-.lede,
-.muted,
-.bulk-hint,
-.toolbar-count {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-}
-
 .muted {
   display: block;
+  margin: 0;
+  color: var(--tpi-text-secondary);
 }
 
 .course-name {
   display: block;
   font-weight: 600;
-}
-
-.toolbar {
-  align-items: flex-end;
 }
 
 .toolbar-search {
@@ -80,20 +58,6 @@
   display: block;
   width: 100%;
   margin-block: var(--space-2);
-}
-
-.bulk-bar {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  padding: var(--space-3) var(--space-4);
-  background: var(--tpi-surface);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
-}
-
-.bulk-count {
-  font-weight: 600;
 }
 
 .row-actions {
@@ -157,6 +121,15 @@
 .editors {
   display: grid;
   gap: var(--space-4);
+}
+
+/* The exceptions card: its own rhythm, and the anchor lands below the top of the viewport. */
+.exceptions-card {
+  scroll-margin-top: var(--space-4);
+}
+
+.exceptions-card > * + * {
+  margin-top: var(--space-3);
 }
 
 .card-title {

@@ -15060,15 +15060,16 @@
           "title": "Reserva com a API key da organização",
           "yes": "Sim, usar a API key da organização como reserva",
           "no": "Não, interromper a função se a API key do docente falhar",
-          "help": "Vale para a API key da organização e a do docente. Sem reserva, se a API key do docente falhar a função é interrompida."
+          "help": "Vale para a API key da organização e a do docente. Sem reserva, se a API key do docente falhar a função é interrompida.",
+          "useOrganization": "Usar a API key da organização"
         },
         "cap": {
-          "title": "Limite de gasto da reserva",
           "amount": "Limite em USD por curso",
           "period": "Período do limite",
           "none": "Sem limite",
           "help": "Opcional. Ao atingir o limite, a reserva é interrompida até o próximo período.",
-          "invalid": "Informe um valor maior que zero ou deixe o limite vazio."
+          "invalid": "Informe um valor maior que zero ou deixe o limite vazio.",
+          "organizationTitle": "Limite de gasto da organização"
         },
         "period": {
           "MONTH": "Mês",
@@ -15168,6 +15169,16 @@
           "ORGANIZATION": "Organização",
           "TEACHER_KEY_ONLY": "Docente",
           "OFF": "Desativada"
+        },
+        "limits": {
+          "TEACHER_KEY_ONLY": {
+            "title": "Quando o docente não tem API key",
+            "description": "Cada docente usa a sua própria API key nos seus cursos. Escolha o que acontece se não a cadastrou ou se ela falhar."
+          },
+          "OFF": {
+            "title": "Enquanto está desativada",
+            "description": "Com a função desativada não há IA para corrigir: o trabalho espera este tempo e depois passa para correção manual."
+          }
         }
       },
       "functionPage": {
@@ -15176,27 +15187,17 @@
         "tabs": {
           "label": "Seções da função",
           "settings": "Configuração",
-          "courses": "Cursos",
           "history": "Histórico"
         },
         "course": "Curso",
         "effectiveMode": "Credencial de API",
-        "filters": {
-          "label": "Filtrar cursos",
-          "all": "Todos",
-          "overrides": "Personalizados",
-          "inherits": "Usam a configuração geral"
-        },
         "search": "Buscar cursos",
-        "selected": "{{ count }} selecionados",
         "reason": "Motivo da ação",
         "reasonRequired": "Informe o motivo e a data programada, se necessário.",
         "scheduledRemoval": "remoção agendada {{ date }}",
         "selectVisible": "Selecionar todos os cursos visíveis",
         "tableCaption": "Cursos e credencial de API para esta função",
         "empty": "Nenhum curso corresponde à busca.",
-        "emptyTitle": "Não há cursos disponíveis.",
-        "emptyDescription": "Os cursos aparecerão aqui quando forem adicionados à organização.",
         "filteredEmptyTitle": "Nenhum curso corresponde a estes filtros.",
         "filteredEmptyDescription": "Tente outra busca ou limpe os filtros para ver todos os cursos.",
         "coursesCatalogError": "Não foi possível carregar os cursos da organização.",
@@ -15226,33 +15227,21 @@
         },
         "saved": "Os cursos foram personalizados.",
         "removed": "Os cursos voltam à configuração geral.",
-        "coursesLoading": "Carregando políticas e cursos…",
         "modeBadge": "Credencial: {{ mode }}",
         "modes": {
           "ORGANIZATION": "API key da organização"
         },
-        "coursesHelp": "Cada curso usa a configuração geral da organização, a menos que você o personalize.",
-        "countCourses": "{{ count }} cursos",
-        "selectedOne": "{{ count }} selecionado",
-        "bulkBar": "Ações para os cursos selecionados",
-        "clearSelection": "Limpar seleção",
-        "applyOwn": "Personalizar…",
-        "backToGeneral": "Voltar à configuração geral",
-        "backToGeneralDisabled": "Nenhum dos cursos selecionados está personalizado.",
         "sourceGeneral": "Configuração geral",
         "sourceOwn": "Personalizada",
-        "rowSet": "Personalizar",
         "actions": "Ações",
         "applyTitleOne": "Personalizar {{ course }}",
         "applyTitleMany": "Personalizar {{ count }} cursos",
         "applyConfirm": "Aplicar",
         "removeDialogTitle": "Voltar à configuração geral",
         "removeDialogOne": "A personalização de {{ course }} é removida: o curso volta a usar a configuração geral.",
-        "removeDialogMany": "A personalização é removida de {{ count }} dos {{ total }} cursos selecionados. Os demais já usam a configuração geral.",
         "removeConfirm": "Voltar à geral",
         "sections": {
-          "model": "Modelo",
-          "credentialOptions": "Opções da credencial"
+          "model": "Modelo"
         },
         "agentFollowsTutor": "O Agente não tem credenciais próprias: em cada curso usa as do Tutor (as do curso, se personalizadas, ou a configuração geral).",
         "goToTutorCourses": "Alterar em Tutor → Cursos",
@@ -15285,9 +15274,7 @@
           "change": "{{ label }}: {{ before }} → {{ after }}",
           "confirm": "Salvar as alterações",
           "saving": "Salvando…",
-          "cancel": "Voltar",
-          "policyChanged": "Credenciais e limites",
-          "modelChanged": "Modelo"
+          "cancel": "Voltar"
         },
         "leave": {
           "title": "Sair sem salvar?",
@@ -15295,7 +15282,25 @@
           "confirm": "Sair sem salvar",
           "stay": "Continuar editando"
         },
-        "savedSettings": "As alterações foram salvas."
+        "savedSettings": "As alterações foram salvas.",
+        "exceptions": {
+          "title": "Cursos com configuração própria ({{ count }})",
+          "allUse": "Todos os cursos usam esta configuração.",
+          "otherUse": "Os outros {{ count }} cursos usam esta configuração.",
+          "otherUsesOne": "O outro curso usa esta configuração."
+        },
+        "customize": {
+          "open": "Personalizar cursos",
+          "title": "Escolha os cursos a personalizar",
+          "help": "Estes cursos usam hoje a configuração geral. Escolha os que terão a sua própria.",
+          "next": "Próximo ({{ count }})",
+          "back": "Voltar",
+          "noneTitle": "Todos os cursos já têm configuração própria.",
+          "noneDescription": "Não há mais cursos para personalizar.",
+          "tableCaption": "Cursos que usam a configuração geral"
+        },
+        "affects": "Afeta {{ count }} cursos",
+        "affectsOne": "Afeta 1 curso"
       }
     },
     "calibration": {

@@ -295,10 +295,11 @@
 <ng-template #sideLimits>
   @if (sideLimitsVisible()) {
     <section class="side-limits">
+      <p class="policy-help">{{ 'admin.llm.policy.limits.' + mode() + '.description' | t }}</p>
       @if (fallbackEditable() && mode() === 'TEACHER_KEY_ONLY') {
         <div class="side-row side-switch-row">
           <generic-switch
-            [label]="'admin.llm.policy.fallback.label' | t"
+            [label]="'admin.llm.policy.fallback.useOrganization' | t"
             [hint]="fallbackBlocked() ? ('admin.llm.policy.fallback.noOrganizationModel' | t) : ''"
             [disabled]="fallbackBlocked()"
             [checked]="fallbackOn()"
@@ -323,7 +324,7 @@
         @if (fallbackOn()) {
           <div class="side-row" role="group" [attr.aria-labelledby]="'policy-cap-' + fn()">
             <span class="side-label" [id]="'policy-cap-' + fn()">
-              {{ 'admin.llm.policy.cap.title' | t }}
+              {{ 'admin.llm.policy.cap.organizationTitle' | t }}
             </span>
             <div class="side-control cap-row">
               <generic-input
@@ -362,6 +363,9 @@
             [error]="submitted() ? errors().hold : ''"
             [(value)]="holdHours"
           />
+          @if (mode() === 'TEACHER_KEY_ONLY') {
+            <p class="policy-help">{{ 'admin.llm.policy.hold.subtitle' | t }}</p>
+          }
         </div>
       }
     </section>

@@ -15071,16 +15071,17 @@
           "noOrganizationModel": "The organization has no saved model for this function. Assign one and save it to use the fallback.",
           "subtitle": "What happens if the teacher API key fails.",
           "info": "If the teacher API key fails or runs out of balance, the function keeps working with the organization API key. The organization pays for that use, up to the spending limit if you set one.",
-          "infoLabel": "How the backup works"
+          "infoLabel": "How the backup works",
+          "useOrganization": "Use the organization's API key"
         },
         "cap": {
-          "title": "Backup spending limit",
           "row": "Spending limit",
           "amount": "Maximum amount in USD",
           "period": "Limit period",
           "none": "No limit",
           "help": "Per course. It only counts what the backup spends.",
-          "invalid": "Enter an amount greater than zero or leave the limit empty."
+          "invalid": "Enter an amount greater than zero or leave the limit empty.",
+          "organizationTitle": "Organization spending limit"
         },
         "period": {
           "MONTH": "per month",
@@ -15241,6 +15242,16 @@
           "ORGANIZATION": "Organization",
           "TEACHER_KEY_ONLY": "Teacher",
           "OFF": "Disabled"
+        },
+        "limits": {
+          "TEACHER_KEY_ONLY": {
+            "title": "When the teacher has no API key",
+            "description": "Each teacher uses their own API key in their courses. Choose what happens if they did not add one or it fails."
+          },
+          "OFF": {
+            "title": "While it is turned off",
+            "description": "While the function is off there is no AI to grade: the job waits this long and then moves to manual grading."
+          }
         }
       },
       "functionPage": {
@@ -15249,27 +15260,17 @@
         "tabs": {
           "label": "Function sections",
           "settings": "Settings",
-          "courses": "Courses",
           "history": "History"
         },
         "course": "Course",
         "effectiveMode": "API credential",
-        "filters": {
-          "label": "Filter courses",
-          "all": "All",
-          "overrides": "Customized",
-          "inherits": "Using the general settings"
-        },
         "search": "Search courses",
-        "selected": "{{ count }} selected",
         "reason": "Action reason",
         "reasonRequired": "Enter the reason and the scheduled date, when required.",
         "scheduledRemoval": "removal scheduled {{ date }}",
         "selectVisible": "Select all visible courses",
         "tableCaption": "Courses and API credential for this function",
         "empty": "No matching courses.",
-        "emptyTitle": "There are no courses available.",
-        "emptyDescription": "Courses will appear here when they are added to the organization.",
         "filteredEmptyTitle": "No courses match these filters.",
         "filteredEmptyDescription": "Try another search or clear the filters to see all courses.",
         "coursesCatalogError": "We could not load the organization's courses.",
@@ -15299,33 +15300,21 @@
         },
         "saved": "The courses were customized.",
         "removed": "The courses go back to the general settings.",
-        "coursesLoading": "Loading policies and courses…",
         "modeBadge": "Credential: {{ mode }}",
         "modes": {
           "ORGANIZATION": "Organization API key"
         },
-        "coursesHelp": "Each course uses the organization’s general settings unless you customize it.",
-        "countCourses": "{{ count }} courses",
-        "selectedOne": "{{ count }} selected",
-        "bulkBar": "Actions for the selected courses",
-        "clearSelection": "Clear selection",
-        "applyOwn": "Customize…",
-        "backToGeneral": "Back to the general settings",
-        "backToGeneralDisabled": "None of the selected courses is customized.",
         "sourceGeneral": "General settings",
         "sourceOwn": "Customized",
-        "rowSet": "Customize",
         "actions": "Actions",
         "applyTitleOne": "Customize {{ course }}",
         "applyTitleMany": "Customize {{ count }} courses",
         "applyConfirm": "Apply",
         "removeDialogTitle": "Back to the general settings",
         "removeDialogOne": "The customization of {{ course }} is removed: the course goes back to the general settings.",
-        "removeDialogMany": "The customization is removed from {{ count }} of the {{ total }} selected courses. The others already use the general settings.",
         "removeConfirm": "Back to general",
         "sections": {
-          "model": "Model",
-          "credentialOptions": "Credential options"
+          "model": "Model"
         },
         "agentFollowsTutor": "The Agent has no credentials of its own: in each course it uses the Tutor’s (the course’s, if customized, or the general settings).",
         "goToTutorCourses": "Change it in Tutor → Courses",
@@ -15358,9 +15347,7 @@
           "change": "{{ label }}: {{ before }} → {{ after }}",
           "confirm": "Save the changes",
           "saving": "Saving…",
-          "cancel": "Back",
-          "policyChanged": "Credentials and limits",
-          "modelChanged": "Model"
+          "cancel": "Back"
         },
         "leave": {
           "title": "Leave without saving?",
@@ -15368,7 +15355,25 @@
           "confirm": "Leave without saving",
           "stay": "Keep editing"
         },
-        "savedSettings": "The changes were saved."
+        "savedSettings": "The changes were saved.",
+        "exceptions": {
+          "title": "Courses with their own configuration ({{ count }})",
+          "allUse": "All courses use this configuration.",
+          "otherUse": "The other {{ count }} courses use this configuration.",
+          "otherUsesOne": "The other course uses this configuration."
+        },
+        "customize": {
+          "open": "Customize courses",
+          "title": "Choose the courses to customize",
+          "help": "These courses use the general configuration today. Choose the ones that will get their own.",
+          "next": "Next ({{ count }})",
+          "back": "Back",
+          "noneTitle": "Every course already has its own configuration.",
+          "noneDescription": "There are no courses left to customize.",
+          "tableCaption": "Courses that use the general configuration"
+        },
+        "affects": "Affects {{ count }} courses",
+        "affectsOne": "Affects 1 course"
       }
     },
     "calibration": {
