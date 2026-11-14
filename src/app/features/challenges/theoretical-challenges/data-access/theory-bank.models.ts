@@ -266,6 +266,29 @@ export interface OpenAnswerCriterion {
   criteria?: OpenAnswerGradingCriterion[];
   /** The saved rubric of the course library the criteria were copied from (T-R4); provenance only. */
   savedRubricRef?: RubricRef;
+  /** The penalties (left out when there are none, never `[]`); only with AI correction. */
+  penalties?: OpenAnswerPenalty[];
+  /** The saved penalty set of the course library the penalties were copied from; provenance only. */
+  savedPenaltySetRef?: RubricRef;
+}
+
+/**
+ * One penalty of an open question: a rule the answer has to keep. When the AI finds it broken it
+ * takes up to `weight` % of the question's points off what the rubric gave, never below 0. It never
+ * reaches the student. Same limits as a criterion, but the weights of all the penalties add up to
+ * at most 100, not exactly 100.
+ */
+export interface OpenAnswerPenalty {
+  /** `^[\p{Ll}\p{Nd}_]{1,40}$`, unique among the penalties and the criteria of the question. */
+  key: string;
+  /** 1 to 100 code points. */
+  name: string;
+  /** 1 to 1000 code points: what the answer has to keep. */
+  description: string;
+  /** The share of the question's points it can take off: more than 0 and up to 100, 2 decimals. */
+  weight: number;
+  /** The saved penalty of the course library it was copied from; provenance only. */
+  savedPenaltyRef?: RubricRef;
 }
 
 /** The subtypes a blank of a `CLOZE` question can have in this front (the service accepts more). */
