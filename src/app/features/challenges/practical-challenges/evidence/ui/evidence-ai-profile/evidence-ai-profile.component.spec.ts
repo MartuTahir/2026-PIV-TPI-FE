@@ -174,6 +174,32 @@ describe('EvidenceAiProfileComponent', () => {
     expect(text).toContain('1.5 min');
   });
 
+  it('never paints a low share of own code as critical nor the accepted agent changes as danger', async () => {
+    const indicators = PROFILE.indicators;
+    await answer({
+      ...PROFILE,
+      indicators: {
+        ...indicators,
+        ownership: {
+          ...indicators.ownership,
+          code_origin: {
+            human_lines: 2,
+            agent_applied_lines: 98,
+            agent_applied_then_edited_lines: 0,
+            ai_pasted_lines: 0,
+            unknown_lines: 0,
+          },
+        },
+      },
+    });
+
+    const tile = root().querySelector('[data-metric="ownCode"]');
+    expect(tile?.textContent).toContain('2 %');
+    expect(tile?.getAttribute('data-state')).toBe('warning');
+    const accepted = root().querySelector('app-evidence-ai-breakdown [data-part="accepted"]');
+    expect(accepted?.outerHTML ?? '').not.toContain('danger');
+  });
+
   it('draws the intents and the agent changes as stacked bars, without the empty parts', async () => {
     await answer(PROFILE);
 
@@ -284,7 +310,7 @@ describe('EvidenceAiProfileComponent', () => {
     http.expectOne(turnUrl).flush(TURN);
     await settle();
 
-    expect(root().querySelector('app-evidence-ai-turn')?.textContent).toContain('apply_patch');
+    expect(root().querySelector('app-evidence-ai-turn')?.textContent).toContain('Editó');
   });
 
   it('clicking the selected pattern again closes its turns', async () => {

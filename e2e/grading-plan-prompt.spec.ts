@@ -1,7 +1,8 @@
 /**
  * The prompt of the AI criteria in the grading plan: one document for the whole plan, opened in a
- * drawer from the summary (or from any AI row), the platform rules editable and the rest locked,
- * and an explicit approval confirmed inline inside the drawer.
+ * drawer from the summary (or from any AI row). "Editar" edits the private guidance of the rubric
+ * (sections with a title and a content); the platform rules are read-only and the criteria locked.
+ * The approval is explicit and confirmed inline inside the drawer.
  *
  * Browser flow with a simulated backend (auth mock plus `page.route`); it needs the dev server with
  * the grading plan on (`npm run dev:grading-plan`-style configuration).
@@ -91,22 +92,42 @@ const TECHNOLOGY_CATALOG = {
   ],
 };
 
+interface WireSection {
+  section_id: string;
+  title: string;
+  content: string;
+}
+
+interface WireItem {
+  item_id: string;
+  configuration: { label: string; description: string; params: Record<string, unknown> };
+}
+
+interface WireDocument {
+  items?: WireItem[];
+  prompt_instructions?: string | null;
+  instruction_sections?: WireSection[];
+}
+
 interface FakeState {
   promptInstructions: string | null;
+  instructionSections: WireSection[];
+  /** The AI item as the backend stores it; a save replaces it. */
+  aiItem: typeof AI_ITEM;
   approved: boolean;
   saves: unknown[];
   previews: unknown[];
   approvals: unknown[];
 }
 
-function documentOf(promptInstructions: string | null): Record<string, unknown> {
+function documentOf(state: FakeState): Record<string, unknown> {
   return {
     schema_version: 1,
     language: 'JAVA',
     passing_threshold: 60,
-    items: [SYSTEM_ITEM, AI_ITEM],
-    instruction_sections: [],
-    ...(promptInstructions ? { prompt_instructions: promptInstructions } : {}),
+    items: [SYSTEM_ITEM, state.aiItem],
+    instruction_sections: state.instructionSections,
+    ...(state.promptInstructions ? { prompt_instructions: state.promptInstructions } : {}),
   };
 }
 
@@ -115,7 +136,7 @@ function planState(state: FakeState): Record<string, unknown> {
     plan_version_id: PLAN_ID,
     version: 1,
     created_at: '2026-10-27T00:00:00Z',
-    document: documentOf(state.promptInstructions),
+    document: documentOf(state),
   };
   return {
     candidate: version,
@@ -134,7 +155,7 @@ function promptOf(state: FakeState, approvalStatus: string): Record<string, unkn
       : PLATFORM_TEXT,
     input_json: JSON.stringify({
       criteria: [{ criterion_id: 'hola', label: 'hola', description: 'hola mundo', weight: 100 }],
-      private_instruction_sections: [],
+      private_instruction_sections: state.instructionSections,
       submission: { language: '{{attempt.language}}' },
     }),
     output_schema_json: JSON.stringify({ required: ['criteria', 'summary'] }),
@@ -184,17 +205,18 @@ async function installBackend(page: Page, state: FakeState, seen: string[]): Pro
     if (pathname === `${PRACTICAL}/template/files`) return route.fulfill(json([]));
     if (pathname === `${PRACTICAL}/grading-plan`) {
       if (method === 'PUT') {
-        const body = request.postDataJSON() as {
-          document?: { prompt_instructions?: string | null };
-        };
+        const body = request.postDataJSON() as { document?: WireDocument };
         state.saves.push(body);
         state.promptInstructions = body.document?.prompt_instructions ?? null;
+        state.instructionSections = body.document?.instruction_sections ?? [];
+        const savedAi = body.document?.items?.find(item => item.item_id === 'hola');
+        if (savedAi) state.aiItem = { ...state.aiItem, configuration: savedAi.configuration };
         state.approved = false;
       }
       return route.fulfill(json(planState(state)));
     }
     if (pathname === `${PRACTICAL}/grading-plan/prompt-previews`) {
-      const body = request.postDataJSON() as { document?: { prompt_instructions?: string | null } };
+      const body = request.postDataJSON() as { document?: WireDocument };
       state.previews.push(body);
       const custom = body.document?.prompt_instructions ?? null;
       return route.fulfill(
@@ -239,14 +261,17 @@ async function installBackend(page: Page, state: FakeState, seen: string[]): Pro
 
 const editUrl = `/challenges/practical/edit/${CHALLENGE_ID}?origin=course&courseCohortId=${COHORT_ID}&usesAi=true&aiEvaluator=LLM`;
 
-async function openPlan(page: Page): Promise<FakeState> {
+async function openPlan(page: Page, initial: Partial<FakeState> = {}): Promise<FakeState> {
   await loginAsTeacher(page);
   const state: FakeState = {
     promptInstructions: null,
+    instructionSections: [],
+    aiItem: AI_ITEM,
     approved: false,
     saves: [],
     previews: [],
     approvals: [],
+    ...initial,
   };
   await installBackend(page, state, []);
   await page.goto(editUrl, { waitUntil: 'domcontentloaded' });
@@ -275,6 +300,23 @@ const shot = (name: string): string => test.info().outputPath(name);
 const panel = (page: Page) => page.locator('app-grading-plan-prompt');
 const approve = (page: Page) => page.getByTestId('prompt-approve').locator('button');
 const edit = (page: Page) => page.getByTestId('prompt-edit').locator('button');
+const guidanceSections = (page: Page) => page.getByTestId('prompt-guidance-section');
+
+const criterionFields = (page: Page) => page.getByTestId('prompt-criterion');
+
+/** Opens the prompt for editing and rewrites the description of the AI criterion in place. */
+async function editCriterion(page: Page, description: string): Promise<void> {
+  await edit(page).click();
+  await expect(page.getByTestId('prompt-criteria-editor')).toBeVisible();
+  await criterionFields(page).first().locator('textarea').fill(description);
+}
+
+const NEW_DESCRIPTION = 'Los nombres dicen qué guardan, sin abreviaturas.';
+const SECTION = { section_id: 'tone', title: 'Devolución', content: 'Explicá cada descuento.' };
+
+/** The description of the AI criterion in a document sent to the backend. */
+const descriptionIn = (document: WireDocument | undefined): string | undefined =>
+  document?.items?.find(item => item.item_id === 'hola')?.configuration.description;
 
 test.describe('the prompt of the AI criteria', () => {
   test.setTimeout(180_000);
@@ -293,6 +335,8 @@ test.describe('the prompt of the AI criteria', () => {
     await expect(panel(page).locator('.locked')).toContainText('hola');
     await expect(panel(page).locator('.locked textarea')).toHaveCount(0);
     await expect(panel(page).locator('.frame textarea')).toHaveCount(0);
+    // The private guidance is part of the document the teacher reads.
+    await expect(page.getByTestId('prompt-guidance')).toContainText('Guía privada de la rúbrica');
     await expect(approve(page)).toBeEnabled();
     await expect(page.getByTestId('prompt-approve-hint')).toHaveCount(0);
 
@@ -300,53 +344,71 @@ test.describe('the prompt of the AI criteria', () => {
     await panel(page).screenshot({ path: shot('prompt-saved.png') });
   });
 
-  test('editing the rules makes a draft that can be approved at once', async ({ page }) => {
-    const state = await openPlan(page);
+  test('editing opens what is written in place and makes a draft that can be approved at once', async ({
+    page,
+  }) => {
+    const state = await openPlan(page, { instructionSections: [SECTION] });
 
     await edit(page).click();
-    const editor = panel(page).locator('.frame textarea');
-    // The platform rules open in the language of the screen, without the contract with the model.
-    await expect(editor).toHaveValue(/Evaluás soluciones de programación en repositorios/);
-    await expect(editor).not.toHaveValue(/Devolvé solo el objeto JSON/);
-    // Only the rules are a field: the locked part has none.
-    await expect(panel(page).locator('.frame textarea')).toHaveCount(1);
-    await expect(panel(page).locator('.locked textarea')).toHaveCount(0);
+    // The platform rules stay read-only text, in the language of the screen: no field, no restore.
+    const rules = panel(page).locator('.frame .rules');
+    await expect(rules).toContainText('Evaluás soluciones de programación en repositorios');
+    await expect(rules).not.toContainText('Devolvé solo el objeto JSON');
+    await expect(panel(page).getByText('Restaurar texto de la plataforma')).toHaveCount(0);
+    // What is already written opens as fields with its text; nothing can be added or removed.
+    const criterion = criterionFields(page).first();
+    await expect(criterion.locator('input')).toHaveValue('hola');
+    await expect(criterion.locator('textarea')).toHaveValue('hola mundo');
+    const section = guidanceSections(page).first();
+    await expect(section.locator('input')).toHaveValue(SECTION.title);
+    await expect(section.locator('textarea')).toHaveValue(SECTION.content);
+    await expect(page.getByTestId('prompt-guidance-add')).toHaveCount(0);
+    await expect(page.getByTestId('prompt-guidance-remove')).toHaveCount(0);
 
-    await editor.fill('Grade only the supplied criteria and be strict.');
+    await criterion.locator('textarea').fill(NEW_DESCRIPTION);
 
     await expect(panel(page)).toContainText('Borrador');
     await expect(approve(page)).toBeEnabled();
     await expect(page.getByTestId('prompt-approve-hint')).toHaveCount(0);
-    // The draft still shows the criteria the AI will read, locked, under the rules being written.
-    await expect(panel(page).locator('.locked')).toContainText('Criterios que lee la IA');
-    await expect(panel(page).locator('.locked textarea')).toHaveCount(0);
-    await expect(panel(page)).toContainText('Reglas propias');
-    await expect.poll(() => state.previews.length, { timeout: 15_000 }).toBeGreaterThan(0);
-    const last = state.previews.at(-1) as { document: { prompt_instructions: string } };
-    expect(last.document.prompt_instructions).toBe(
-      'Grade only the supplied criteria and be strict.',
-    );
+    await expect(panel(page)).not.toContainText('Reglas propias');
+    await expect
+      .poll(
+        () =>
+          descriptionIn(
+            (state.previews.at(-1) as { document?: WireDocument } | undefined)?.document,
+          ),
+        { timeout: 15_000 },
+      )
+      .toBe(NEW_DESCRIPTION);
+    const last = state.previews.at(-1) as { document: WireDocument };
+    expect(last.document.prompt_instructions ?? null).toBeNull();
+    expect(last.document.instruction_sections).toEqual([SECTION]);
 
     await panel(page).scrollIntoViewIfNeeded();
     await panel(page).screenshot({ path: shot('prompt-draft-editing.png') });
   });
 
+  test('a section left with no title shows its error on the field', async ({ page }) => {
+    await openPlan(page, { instructionSections: [SECTION] });
+    await edit(page).click();
+
+    await guidanceSections(page).first().locator('input').fill('');
+
+    await expect(guidanceSections(page).first()).toContainText('Falta el título de la sección.');
+  });
+
   test('save, then approve for good after confirming', async ({ page }) => {
     const state = await openPlan(page);
-    await edit(page).click();
-    await panel(page)
-      .locator('.frame textarea')
-      .fill('Grade only the supplied criteria and be strict.');
+    await editCriterion(page, NEW_DESCRIPTION);
     // A draft can be approved at once (one request saves and approves); here it is saved first.
     await expect(approve(page)).toBeEnabled();
 
     await closePrompt(page);
     await page.getByRole('button', { name: 'Guardar cambios' }).first().click();
     await expect.poll(() => state.saves.length, { timeout: 15_000 }).toBe(1);
-    const saved = state.saves[0] as { document: { prompt_instructions: string } };
-    expect(saved.document.prompt_instructions).toBe(
-      'Grade only the supplied criteria and be strict.',
-    );
+    const saved = state.saves[0] as { document: WireDocument };
+    expect(descriptionIn(saved.document)).toBe(NEW_DESCRIPTION);
+    expect(saved.document.prompt_instructions ?? null).toBeNull();
 
     // Saved: the prompt now offers the approval, and nothing was approved by the save itself.
     await openPrompt(page);
@@ -369,6 +431,24 @@ test.describe('the prompt of the AI criteria', () => {
 
     await panel(page).scrollIntoViewIfNeeded();
     await panel(page).screenshot({ path: shot('prompt-approved.png') });
+  });
+
+  test('own rules a stored plan carries stay read-only and are sent unchanged', async ({
+    page,
+  }) => {
+    const state = await openPlan(page, { promptInstructions: 'Reglas propias guardadas.' });
+
+    await expect(panel(page)).toContainText('Reglas propias');
+    await expect(panel(page).locator('.frame .rules')).toContainText('Reglas propias guardadas.');
+    await editCriterion(page, NEW_DESCRIPTION);
+    await expect(panel(page).getByText('Restaurar texto de la plataforma')).toHaveCount(0);
+
+    await closePrompt(page);
+    await page.getByRole('button', { name: 'Guardar cambios' }).first().click();
+    await expect.poll(() => state.saves.length, { timeout: 15_000 }).toBe(1);
+    const saved = state.saves[0] as { document: WireDocument };
+    expect(saved.document.prompt_instructions).toBe('Reglas propias guardadas.');
+    expect(descriptionIn(saved.document)).toBe(NEW_DESCRIPTION);
   });
 
   test('backing out of the confirmation approves nothing', async ({ page }) => {

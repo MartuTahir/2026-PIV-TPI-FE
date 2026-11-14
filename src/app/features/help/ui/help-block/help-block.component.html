@@ -18,13 +18,30 @@
         <ol class="steps">
           @for (step of group.steps; track $index) {
             <li>
-              <span>{{ step.text }}</span>
+              @if (step.richText; as rich) {
+                <app-help-rich-text [text]="rich" />
+              } @else {
+                <span>{{ step.text }}</span>
+              }
               @if (step.children.length) {
                 <ul>
                   @for (child of step.children; track $index) {
                     <li>{{ child }}</li>
                   }
                 </ul>
+              }
+              @if (step.image; as image) {
+                <button
+                  genericButton
+                  variant="quiet"
+                  type="button"
+                  class="image"
+                  [attr.aria-label]="('helpSteps.viewLarge' | t) + ': ' + image.alt"
+                  (click)="openImage(image, $event)"
+                  (keydown.enter)="openImage(image, $event); $event.preventDefault()"
+                >
+                  <app-help-step-image [image]="image" mode="full" />
+                </button>
               }
             </li>
           }

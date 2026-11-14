@@ -56,6 +56,14 @@
         </ng-template>
         <ng-template genericTableCell="version" let-row>
           {{ row['version'] }}
+          @if (activatedAtFor(row); as activatedAt) {
+            <span class="file-size">
+              {{
+                'organization.helpManuals.status.activeSince'
+                  | t: { date: (activatedAt | appDateTime) }
+              }}
+            </span>
+          }
         </ng-template>
         <ng-template genericTableCell="status" let-row>
           <div class="status-cell">
@@ -72,6 +80,14 @@
             </span>
             @if (row['hasFile']) {
               <span class="file-size">{{ row['fileSize'] }}</span>
+            }
+            @if (row['isMarkdown']) {
+              <span class="file-size">
+                {{ 'organization.helpManuals.file.formatMarkdown' | t }}
+              </span>
+            }
+            @if (reportFor(row); as report) {
+              <app-help-manual-report [report]="report" />
             }
           </div>
         </ng-template>
@@ -104,7 +120,17 @@
                 <dl class="card-facts">
                   <div>
                     <dt>{{ 'organization.helpManuals.table.version' | t }}</dt>
-                    <dd>{{ row['version'] }}</dd>
+                    <dd>
+                      {{ row['version'] }}
+                      @if (activatedAtFor(row); as activatedAt) {
+                        <span class="file-size">
+                          {{
+                            'organization.helpManuals.status.activeSince'
+                              | t: { date: (activatedAt | appDateTime) }
+                          }}
+                        </span>
+                      }
+                    </dd>
                   </div>
                   <div>
                     <dt>{{ 'organization.helpManuals.table.file' | t }}</dt>
@@ -113,9 +139,17 @@
                       @if (row['hasFile']) {
                         <span class="file-size">{{ row['fileSize'] }}</span>
                       }
+                      @if (row['isMarkdown']) {
+                        <span class="file-size">
+                          {{ 'organization.helpManuals.file.formatMarkdown' | t }}
+                        </span>
+                      }
                     </dd>
                   </div>
                 </dl>
+                @if (reportFor(row); as report) {
+                  <app-help-manual-report [report]="report" />
+                }
                 <ng-container
                   [ngTemplateOutlet]="rowActions"
                   [ngTemplateOutletContext]="{ $implicit: row }"
@@ -132,7 +166,16 @@
 <!-- Actions of one row, shared by the table cell and the cards so both views stay equal. -->
 <ng-template #rowActions let-row>
   <div class="actions-cell">
-    @if (row['hasFile']) {
+    @if (row['hasFile'] && row['isMarkdown']) {
+      <generic-button
+        variant="secondary"
+        [disabled]="downloading()"
+        [attr.aria-label]="downloadLabel(row)"
+        (click)="downloadMarkdown(row)"
+      >
+        {{ 'organization.helpManuals.actions.downloadMarkdown' | t }}
+      </generic-button>
+    } @else if (row['hasFile']) {
       <generic-button variant="secondary" (click)="openPreview(row)">
         {{ 'organization.helpManuals.actions.preview' | t }}
       </generic-button>
@@ -177,6 +220,7 @@
     [manual]="uploadManual()"
     [uploading]="uploading()"
     [uploadError]="uploadError()"
+    [uploadProgress]="uploadProgress()"
     (uploadRequested)="onUploadRequested($event)"
     (previewRequested)="onPreviewFile($event)"
   />

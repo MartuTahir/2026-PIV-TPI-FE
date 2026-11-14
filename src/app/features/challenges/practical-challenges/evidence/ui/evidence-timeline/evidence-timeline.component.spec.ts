@@ -141,6 +141,19 @@ describe('EvidenceTimelineComponent', () => {
     expect(qualifier?.textContent).toContain('Key del alumno');
   });
 
+  it('says in the row of a terminal command whether the student or the agent ran it', async () => {
+    render([
+      item({
+        type: 'PTY_COMMAND',
+        preview: { ...preview, subject: 'tpi-run dotnet run', launchedBy: 'AGENT' },
+      }),
+    ]);
+    await renderRows();
+
+    const qualifier = (fixture.nativeElement as HTMLElement).querySelector('.timeline__qualifier');
+    expect(qualifier?.textContent).toContain('Agente');
+  });
+
   it('shows the skipped key, the classifier mark and the token cap in the row', async () => {
     render([
       item({
