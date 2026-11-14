@@ -43,34 +43,47 @@
       [attr.aria-label]="'admin.llm.functionPage.tabs.settings' | t"
     >
       <div class="settings-layout">
-        <dl class="summary" [attr.aria-label]="'admin.llm.functionPage.summary.label' | t">
-          @for (tile of summary(); track tile.id) {
-            <div class="summary-tile" [class.is-muted]="tile.muted" [title]="tile.detail ?? ''">
-              <dt>
-                <generic-icon [name]="tile.icon" [size]="14" />
-                {{ tile.label }}
-              </dt>
-              <dd class="summary-value">
-                @if (tile.id === 'courses') {
-                  <a
-                    [routerLink]="['/admin/llm/models', functionKey().toLowerCase()]"
-                    [queryParams]="{ tab: 'courses' }"
-                    [attr.aria-label]="'admin.llm.functionPage.summary.viewCourses' | t"
-                  >
+        <aside class="summary-col">
+          <dl class="summary" [attr.aria-label]="'admin.llm.functionPage.summary.label' | t">
+            @for (tile of summary(); track tile.id) {
+              <div class="summary-tile" [class.is-muted]="tile.muted" [title]="tile.detail ?? ''">
+                <dt>
+                  <generic-icon [name]="tile.icon" [size]="14" />
+                  {{ tile.label }}
+                </dt>
+                <dd class="summary-value">
+                  @if (tile.id === 'courses') {
+                    <a
+                      [routerLink]="['/admin/llm/models', functionKey().toLowerCase()]"
+                      [queryParams]="{ tab: 'courses' }"
+                      [attr.aria-label]="'admin.llm.functionPage.summary.viewCourses' | t"
+                    >
+                      {{ tile.value }}
+                      <span class="summary-total">{{ tile.total }}</span>
+                    </a>
+                  } @else {
                     {{ tile.value }}
-                    <span class="summary-total">{{ tile.total }}</span>
-                  </a>
-                } @else {
-                  {{ tile.value }}
-                }
-                @if (tile.pending) {
-                  <generic-badge tone="gold" size="sm">{{ tile.pending }}</generic-badge>
-                }
-              </dd>
-            </div>
-          }
-        </dl>
+                  }
+                  @if (tile.pending) {
+                    <generic-badge tone="gold" size="sm">{{ tile.pending }}</generic-badge>
+                  }
+                </dd>
+              </div>
+            }
+          </dl>
+        </aside>
         <div class="editors">
+          <generic-card class="editor-card">
+            <h2 class="card-title" id="function-model-heading">
+              {{ 'admin.llm.functionPage.sections.model' | t }}
+            </h2>
+            <app-llm-functions-panel
+              [scope]="scope"
+              [functionFilter]="functionKey()"
+              [inlineModelEditor]="true"
+              (modelSaved)="onModelSaved($event)"
+            />
+          </generic-card>
           <generic-card class="editor-card">
             <h2 class="card-title" id="function-policy-heading">
               {{ 'admin.llm.functionPage.sections.policy' | t }}
@@ -97,17 +110,6 @@
                 (saveDone)="onPolicySaveDone($event)"
               />
             }
-          </generic-card>
-          <generic-card class="editor-card">
-            <h2 class="card-title" id="function-model-heading">
-              {{ 'admin.llm.functionPage.sections.model' | t }}
-            </h2>
-            <app-llm-functions-panel
-              [scope]="scope"
-              [functionFilter]="functionKey()"
-              [inlineModelEditor]="true"
-              (modelSaved)="onModelSaved($event)"
-            />
           </generic-card>
         </div>
       </div>
