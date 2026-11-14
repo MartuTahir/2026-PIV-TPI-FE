@@ -57,7 +57,7 @@
         <h3 class="policy-heading limits-heading">{{ 'admin.llm.policy.limits.title' | t }}</h3>
       }
 
-      @if (holdApplies() && (layout() === 'cards' || mode() === 'TEACHER_KEY_ONLY')) {
+      @if (holdApplies() && (layout() === 'cards' || mode() !== 'ORGANIZATION')) {
         <div class="setting-row">
           <generic-icon class="setting-icon" name="clock" [size]="20" />
           <div class="setting-text">
