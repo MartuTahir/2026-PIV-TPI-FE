@@ -448,8 +448,11 @@
           [approving]="approving() !== null"
           [draft]="!showReview()"
           [instructions]="doc.promptInstructions ?? null"
+          [sections]="doc.instructionSections"
+          [issues]="promptIssues()"
           [criteria]="promptCriteria()"
-          (instructionsChange)="changePromptInstructions($event)"
+          (sectionsChange)="changeInstructionSections($event)"
+          (criterionChange)="changeCriterionText($event)"
           (approve)="approvePrompts($event)"
           (retry)="showReview() ? retryPrompts() : refreshDraftPrompts()"
         />

@@ -30078,8 +30078,10 @@
         "approved": "Aprovado",
         "review": "Revisar prompt",
         "criteriaTitle": "Critérios que a IA lê",
-        "guidanceNote": "A orientação privada da rubrica também viaja no prompt; aqui você vê as regras que escreve e os critérios que a IA corrige.",
-        "note": "Isto é o que a IA recebe para corrigir. Revise: ao aprová-lo, aprova-se exatamente esta versão.",
+        "guidanceNote": "A orientação privada da rubrica viaja no prompt junto com estes critérios; os alunos nunca a veem.",
+        "guidanceTitle": "Orientação privada da rubrica",
+        "guidanceHint": "A IA a lê junto com os critérios para corrigir. Só a equipe docente a vê: os alunos nunca a veem.",
+        "note": "Isto é o que a IA recebe para corrigir. Revise: ao aprová-lo, aprova-se exatamente esta versão. Você pode editar os critérios e a orientação da rubrica com «Editar»; as regras da plataforma são definidas pelo sistema.",
         "perItemNote": "Cada critério é corrigido separadamente: a IA vê apenas o seu, não os outros. Aqui você os lê juntos e os aprova de uma só vez.",
         "system": "Instruções do sistema",
         "input": "Dados de entrada",
@@ -30089,19 +30091,16 @@
         "approve": "Aprovar prompt",
         "approving": "Aprovando…",
         "draft": "Rascunho",
-        "draftNote": "Este é o prompt completo. Você pode editar as regras com «Editar»; o resto é preenchido pelo sistema. Salve as alterações e depois aprove.",
+        "draftNote": "Este é o prompt completo. Você pode editar os critérios e a orientação da rubrica com «Editar»; as regras da plataforma são definidas pelo sistema. Salve as alterações e depois aprove.",
         "edit": "Editar",
         "doneEditing": "Terminar de editar",
-        "restore": "Restaurar o texto da plataforma",
         "custom": "Regras próprias",
         "locked": "Esta parte é preenchida pelo sistema e não pode ser editada: a resposta da IA é lida contra ela.",
         "lockedLabel": "Parte do prompt que o sistema preenche",
-        "editRules": "Regras do prompt",
-        "editRulesHint": "Se você mudar, o modelo recebe o seu texto tal como está, no seu idioma. Os critérios vêm depois e o formato da resposta é adicionado pelo sistema.",
         "approveAfterSave": "Salve as alterações para poder aprovar este prompt.",
         "notStored": "O servidor não guardou o texto do seu prompt: ainda não aceita regras próprias. Suas alterações continuam aqui, sem salvar.",
         "confirmTitle": "Aprovar o prompt definitivamente",
-        "confirmBody": "As novas tentativas serão corrigidas com este prompt assim que a versão salva do plano estiver ativa. Se você mudar o critério ou as regras, terá de aprová-lo novamente.",
+        "confirmBody": "As novas tentativas serão corrigidas com este prompt assim que a versão salva do plano estiver ativa. Se você mudar o critério ou a orientação da rubrica, terá de aprová-lo novamente.",
         "confirmYes": "Aprovar",
         "confirmNo": "Continuar revisando",
         "approvedToast": "Prompt aprovado",
@@ -38718,13 +38717,15 @@
         "failed": "Erro ao carregar",
         "none": "Sem manual",
         "noneDescription": "Este público ainda não tem nenhum manual carregado.",
-        "failedTooltip": "A versão ativa continua em uso. O último upload falhou: {{ reason }}"
+        "failedTooltip": "A versão ativa continua em uso. O último upload falhou: {{ reason }}",
+        "activeSince": "Ativa desde {{ date }}"
       },
       "file": {
         "name": "{{ name }}",
         "size": "{{ size }}",
         "none": "Nenhum arquivo carregado",
-        "loadError": "Erro ao carregar."
+        "loadError": "Erro ao carregar.",
+        "formatMarkdown": "Markdown (convertido do Google Docs)"
       },
       "actions": {
         "upload": "Enviar manual",
@@ -38732,7 +38733,9 @@
         "previewDisabled": "Não há arquivo para pré-visualizar",
         "menu": "Ações de {{ audience }}",
         "discard": "Excluir",
-        "update": "Atualizar"
+        "update": "Atualizar",
+        "downloadMarkdown": "Baixar Markdown",
+        "downloadMarkdownFor": "Baixar Markdown de {{ audience }}"
       },
       "empty": {
         "title": "Não foi possível carregar os manuais",
@@ -38747,15 +38750,15 @@
           "hint": "Para quem o chatbot que usa este manual fala."
         },
         "file": {
-          "label": "Arquivo PDF",
-          "dropzone": "Arraste um PDF aqui ou clique para escolher",
-          "format": "Formato: PDF",
+          "label": "Arquivo PDF ou ZIP",
+          "dropzone": "Arraste um PDF ou um ZIP do Google Docs aqui, ou clique para escolher",
+          "format": "Formato: PDF, ou ZIP do Google Docs («Página da Web (.zip)»)",
           "limit": "Limite: 25 MB.",
           "ready": "Pronto para enviar",
           "chooseAnother": "Escolher outro arquivo",
           "errors": {
             "empty": "O arquivo está vazio.",
-            "invalidType": "O arquivo deve ser um PDF.",
+            "invalidType": "O arquivo deve ser um PDF ou um ZIP do Google Docs.",
             "tooLarge": "O PDF excede 25 MB. Escolha um arquivo mais leve."
           }
         },
@@ -38774,13 +38777,52 @@
           "conflict": "Já há uma indexação em andamento para esta audiência. Aguarde terminar e tente novamente.",
           "unprocessable": "Não foi possível extrair texto do PDF. Está digitalizado? Envie um PDF com texto selecionável.",
           "forbidden": "Você não tem permissão para enviar manuais de ajuda.",
-          "serverError": "Não foi possível enviar o manual. Tente novamente em alguns minutos."
+          "serverError": "Não foi possível enviar o manual. Tente novamente em alguns minutos.",
+          "rejected": "O servidor não aceitou o pacote. Confira se o ZIP é a exportação «Página da Web (.zip)» do Google Docs e tente novamente.",
+          "sessionExpired": "Sua sessão expirou. Entre novamente e envie o manual de novo."
         },
         "confirm": {
           "title": "Publicar o manual?",
           "messageReplace": "Você vai publicar «{{ file }}» para {{ audience }}. Substitui o manual atual. Confirma?",
           "messageNew": "Você vai publicar «{{ file }}» para {{ audience }}. Confirma?",
           "confirm": "Publicar"
+        },
+        "zip": {
+          "converting": "Convertendo o ZIP do Google Docs…",
+          "packageSize": "Pacote a enviar: {{ size }}",
+          "preview": {
+            "title": "Isto será publicado",
+            "areas": "{{ count }} áreas",
+            "features": "{{ count }} funcionalidades",
+            "withoutNumber": "{{ count }} sem número: serão omitidas",
+            "images": "{{ count }} imagens",
+            "problemsTitle": "Avisos da conversão ({{ count }})",
+            "noProblems": "A conversão não encontrou problemas."
+          },
+          "errors": {
+            "ZIP_UNREADABLE": "Não conseguimos ler o ZIP. Baixe-o novamente do Google Docs.",
+            "ZIP_UNSUPPORTED": "Este ZIP usa um formato que não suportamos (criptografado ou outro método). Baixe-o novamente do Google Docs.",
+            "ZIP_CORRUPT": "O ZIP está danificado. Baixe-o novamente do Google Docs.",
+            "DECOMPRESSION_UNAVAILABLE": "Este navegador não consegue abrir o ZIP. Use uma versão recente do Chrome, Edge ou Firefox.",
+            "WEBP_UNAVAILABLE": "Este navegador não consegue converter imagens para WebP. Use uma versão recente do Chrome, Edge ou Firefox.",
+            "EXPORT_WITHOUT_HTML": "Este ZIP não é uma exportação do Google Docs. No Docs escolha Arquivo › Fazer download › «Página da Web (.zip)».",
+            "EXPORT_WITHOUT_IMAGES": "O ZIP não tem a pasta de imagens. Baixe-o novamente do Google Docs como «Página da Web (.zip)».",
+            "ZIP_TOO_LARGE": "O ZIP é grande demais ou tem arquivos demais. Exporte o manual novamente do Google Docs como «Página da Web (.zip)».",
+            "packageTooLarge": "O pacote convertido pesa {{ size }} e passa do limite de 25 MB. Nada foi enviado.",
+            "unknown": "Não conseguimos converter o arquivo. Nada foi enviado."
+          },
+          "problems": {
+            "ELEMENT_DISCARDED": "Um elemento que não pode ser publicado foi descartado ({{ detail }}).",
+            "IMAGE_NOT_IN_ZIP": "Uma imagem não está no ZIP e é publicada sem ela ({{ detail }}).",
+            "IMAGE_CONVERSION_FAILED": "Não foi possível converter uma imagem e ela é publicada sem ela ({{ detail }}).",
+            "FEATURE_NUMBER_MISSING": "A funcionalidade «{{ detail }}» não tem número e será omitida.",
+            "unknown": "A conversão avisou de um problema."
+          }
+        },
+        "progress": {
+          "label": "Enviando o manual",
+          "sending": "Enviando o arquivo… {{ percent }} %",
+          "processing": "Arquivo enviado. O servidor está validando…"
         }
       },
       "preview": {
@@ -38814,6 +38856,26 @@
           "success": "A tentativa com falha de {{ audience }} foi excluída.",
           "error": "Não conseguimos excluir a tentativa. Tente novamente."
         }
+      },
+      "download": {
+        "error": "Não conseguimos baixar o Markdown. Tente novamente em alguns minutos.",
+        "notFound": "O manual não existe mais. A lista foi atualizada."
+      },
+      "report": {
+        "title": "Relatório de publicação",
+        "published": "{{ count }} funcionalidades publicadas",
+        "skipped": "{{ count }} omitidas",
+        "warnings": "{{ count }} avisos",
+        "images": "{{ count }} imagens",
+        "detailTitle": "Funcionalidades omitidas e avisos",
+        "severity": {
+          "skipped": "Omitida",
+          "warning": "Aviso"
+        },
+        "noTitle": "Sem título",
+        "line": "Linha {{ line }} do manual",
+        "truncated": "A lista mostra apenas as primeiras entradas. Os totais acima são os reais.",
+        "allPublished": "Todas as funcionalidades foram publicadas, sem avisos."
       }
     },
     "platformAccounts": {
@@ -41868,7 +41930,34 @@
       }
     }
   },
+  "helpSteps": {
+    "accessibleName": "Passo a passo com imagens",
+    "carousel": "carrossel",
+    "whereToFind": "Onde encontrar",
+    "stepByStep": "Passo a passo",
+    "stepProgress": "Passo {{n}} de {{total}}",
+    "locationProgress": "Chegar à tela · {{n}} de {{total}}",
+    "stepCount": "{{count}} passos",
+    "oneStep": "1 passo",
+    "where": "Onde",
+    "previous": "Anterior",
+    "previousStep": "Passo anterior",
+    "next": "Próximo",
+    "nextStep": "Próximo passo",
+    "done": "Concluído",
+    "completed": "Tudo pronto!",
+    "viewLarge": "Ampliar",
+    "viewAllText": "Ver todos os passos em texto",
+    "hideList": "Ocultar a lista",
+    "stepNumber": "Passo {{n}}",
+    "locationNumber": "Onde encontrar {{n}}",
+    "loadingImage": "Carregando imagem",
+    "imageFailed": "Não foi possível carregar a imagem",
+    "close": "Fechar",
+    "progress": "{{n}} de {{total}}"
+  },
   "assistantChat": {
+    "typing": "Digitando…",
     "agentLabel": "Material",
     "open": "Abrir o assistente",
     "close": "Fechar o assistente",
@@ -41878,6 +41967,8 @@
     "send": "Enviar"
   },
   "helpAssistant": {
+    "openScreen": "Abrir a tela",
+    "viewInHelpCenter": "Ver na Central de ajuda",
     "label": "Ajuda",
     "title": "Ajuda da plataforma",
     "legend": "Eu explico como usar a plataforma.",

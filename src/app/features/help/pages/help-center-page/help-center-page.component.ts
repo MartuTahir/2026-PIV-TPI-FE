@@ -236,8 +236,11 @@ export class HelpCenterPageComponent {
 
   /** How the guides are shown; the list reads better for a long manual. */
   readonly layout = signal<ViewMode>('list');
-  /** Chapters the person closed. Searching never writes here, so clearing the search restores it. */
-  private readonly closedChapters = signal<ReadonlySet<string>>(new Set());
+  /**
+   * Chapters the person opened: the list starts closed, so a long manual reads as an index.
+   * Searching never writes here, so clearing the search restores it.
+   */
+  private readonly openedChapters = signal<ReadonlySet<string>>(new Set());
   /** Chapters closed during one search; a new search opens every match again. */
   private readonly closedWhileSearching = signal<{
     readonly query: string;
@@ -324,20 +327,20 @@ export class HelpCenterPageComponent {
     this.manualMode ? this.manualState() === 'ready' : this.guides().length > 0,
   );
 
-  /** A search opens every chapter that has a match; closing one lasts until the search changes. */
+  /**
+   * Without a search, only the chapters the person opened. A search opens every chapter that has a
+   * match; closing one lasts until the search changes.
+   */
   readonly openChapterKeys = computed<ReadonlySet<string>>(() => {
+    const keys = this.chapters().map(chapter => chapter.key);
     const query = this.query().trim();
+    if (!query) {
+      const opened = this.openedChapters();
+      return new Set(keys.filter(key => opened.has(key)));
+    }
     const searched = this.closedWhileSearching();
-    const closed = query
-      ? searched.query === query
-        ? searched.keys
-        : new Set<string>()
-      : this.closedChapters();
-    return new Set(
-      this.chapters()
-        .map(chapter => chapter.key)
-        .filter(key => !closed.has(key)),
-    );
+    const closed = searched.query === query ? searched.keys : new Set<string>();
+    return new Set(keys.filter(key => !closed.has(key)));
   });
 
   constructor() {
@@ -377,7 +380,12 @@ export class HelpCenterPageComponent {
       }));
       return;
     }
-    this.closedChapters.update(toggle);
+    this.openedChapters.update(opened => {
+      const next = new Set(opened);
+      if (change.open) next.add(change.key);
+      else next.delete(change.key);
+      return next;
+    });
   }
 
   /** True while every chapter shown is open: the single button then offers to collapse. */
@@ -386,8 +394,8 @@ export class HelpCenterPageComponent {
 
   /** One button for both directions: it does the opposite of what the list shows now. */
   toggleAll(): void {
-    this.closedChapters.set(
-      this.allOpen() ? new Set(this.chapters().map(chapter => chapter.key)) : new Set(),
+    this.openedChapters.set(
+      this.allOpen() ? new Set() : new Set(this.chapters().map(chapter => chapter.key)),
     );
   }
 

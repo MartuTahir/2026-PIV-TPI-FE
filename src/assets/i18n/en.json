@@ -30078,8 +30078,10 @@
         "approved": "Approved",
         "review": "Review prompt",
         "criteriaTitle": "Criteria the AI reads",
-        "guidanceNote": "The rubric's private guidance also travels in the prompt; here you see the rules you write and the criteria the AI grades.",
-        "note": "This is what the AI receives to grade. Review it: approving it approves exactly this version.",
+        "guidanceNote": "The rubric's private guidance travels in the prompt with these criteria; students never see it.",
+        "guidanceTitle": "Private rubric guidance",
+        "guidanceHint": "The AI reads it together with the criteria to grade. Only course staff see it: students never do.",
+        "note": "This is what the AI receives to grade. Review it: approving it approves exactly this version. You can edit the criteria and the rubric guidance with \"Edit\"; the platform rules are set by the system.",
         "perItemNote": "Each criterion is graded on its own: the AI sees only its own, not the others. Here you read them together and approve them in one step.",
         "system": "System instructions",
         "input": "Input data",
@@ -30089,19 +30091,16 @@
         "approve": "Approve prompt",
         "approving": "Approving…",
         "draft": "Draft",
-        "draftNote": "This is the full prompt. You can edit the rules with \"Edit\"; the rest is completed by the system. Save the changes and then approve it.",
+        "draftNote": "This is the full prompt. You can edit the criteria and the rubric guidance with \"Edit\"; the platform rules are set by the system. Save the changes and then approve it.",
         "edit": "Edit",
         "doneEditing": "Done editing",
-        "restore": "Restore the platform's text",
         "custom": "Own rules",
         "locked": "The system completes this part and it cannot be edited: the answer of the AI is read against it.",
         "lockedLabel": "Part of the prompt the system completes",
-        "editRules": "Prompt rules",
-        "editRulesHint": "If you change it, the model receives your text as it is, in your language. The criteria follow it and the system adds the format of the answer.",
         "approveAfterSave": "Save the changes to be able to approve this prompt.",
         "notStored": "The server did not store your prompt text: it does not support your own rules yet. Your changes are still here, unsaved.",
         "confirmTitle": "Approve the prompt for good",
-        "confirmBody": "New attempts will be graded with this prompt as soon as the saved version of the plan is active. If you change the criterion or the rules, you will have to approve it again.",
+        "confirmBody": "New attempts will be graded with this prompt as soon as the saved version of the plan is active. If you change the criterion or the rubric guidance, you will have to approve it again.",
         "confirmYes": "Approve",
         "confirmNo": "Keep reviewing",
         "approvedToast": "Prompt approved",
@@ -37744,13 +37743,15 @@
         "failed": "Upload failed",
         "none": "No manual",
         "noneDescription": "This audience has no manual uploaded yet.",
-        "failedTooltip": "The active version is still in use. The last upload failed: {{ reason }}"
+        "failedTooltip": "The active version is still in use. The last upload failed: {{ reason }}",
+        "activeSince": "Active since {{ date }}"
       },
       "file": {
         "name": "{{ name }}",
         "size": "{{ size }}",
         "none": "No file uploaded",
-        "loadError": "Load error."
+        "loadError": "Load error.",
+        "formatMarkdown": "Markdown (converted from Google Docs)"
       },
       "actions": {
         "upload": "Upload manual",
@@ -37758,7 +37759,9 @@
         "previewDisabled": "No file to preview",
         "menu": "Actions for {{ audience }}",
         "discard": "Delete",
-        "update": "Update"
+        "update": "Update",
+        "downloadMarkdown": "Download Markdown",
+        "downloadMarkdownFor": "Download Markdown for {{ audience }}"
       },
       "empty": {
         "title": "We could not load the manuals",
@@ -37773,15 +37776,15 @@
           "hint": "Who the chatbot using this manual talks to."
         },
         "file": {
-          "label": "PDF file",
-          "dropzone": "Drag a PDF here or click to choose one",
-          "format": "Format: PDF",
+          "label": "PDF or ZIP file",
+          "dropzone": "Drag a PDF or a Google Docs ZIP here, or click to choose one",
+          "format": "Format: PDF, or Google Docs ZIP («Web page (.zip)»)",
           "limit": "Limit: 25 MB.",
           "ready": "Ready to upload",
           "chooseAnother": "Choose another file",
           "errors": {
             "empty": "The file is empty.",
-            "invalidType": "The file must be a PDF.",
+            "invalidType": "The file must be a PDF or a Google Docs ZIP.",
             "tooLarge": "The PDF exceeds 25 MB. Choose a lighter file."
           }
         },
@@ -37800,13 +37803,52 @@
           "conflict": "This audience already has an indexing in progress. Wait for it to finish and try again.",
           "unprocessable": "Text could not be extracted from the PDF. Is it scanned? Upload a PDF with selectable text.",
           "forbidden": "You do not have permission to upload help manuals.",
-          "serverError": "We could not upload the manual. Try again in a few minutes."
+          "serverError": "We could not upload the manual. Try again in a few minutes.",
+          "rejected": "The server did not accept the package. Check that the ZIP is the Google Docs «Web page (.zip)» export and try again.",
+          "sessionExpired": "Your session expired. Sign in again and upload the manual again."
         },
         "confirm": {
           "title": "Publish the manual?",
           "messageReplace": "You are about to publish “{{ file }}” for {{ audience }}. It replaces the current manual. Confirm?",
           "messageNew": "You are about to publish “{{ file }}” for {{ audience }}. Confirm?",
           "confirm": "Publish"
+        },
+        "zip": {
+          "converting": "Converting the Google Docs ZIP…",
+          "packageSize": "Package to upload: {{ size }}",
+          "preview": {
+            "title": "This is what will be published",
+            "areas": "{{ count }} areas",
+            "features": "{{ count }} features",
+            "withoutNumber": "{{ count }} without a number: they will be skipped",
+            "images": "{{ count }} images",
+            "problemsTitle": "Conversion warnings ({{ count }})",
+            "noProblems": "The conversion found no problems."
+          },
+          "errors": {
+            "ZIP_UNREADABLE": "We could not read the ZIP. Download it again from Google Docs.",
+            "ZIP_UNSUPPORTED": "This ZIP uses a format we do not support (encrypted or another method). Download it again from Google Docs.",
+            "ZIP_CORRUPT": "The ZIP is damaged. Download it again from Google Docs.",
+            "DECOMPRESSION_UNAVAILABLE": "This browser cannot open the ZIP. Use a recent version of Chrome, Edge or Firefox.",
+            "WEBP_UNAVAILABLE": "This browser cannot convert images to WebP. Use a recent version of Chrome, Edge or Firefox.",
+            "EXPORT_WITHOUT_HTML": "This ZIP is not a Google Docs export. In Docs choose File › Download › «Web page (.zip)».",
+            "EXPORT_WITHOUT_IMAGES": "The ZIP has no images folder. Download it again from Google Docs as «Web page (.zip)».",
+            "ZIP_TOO_LARGE": "The ZIP is too large or has too many files. Export the manual again from Google Docs as «Web page (.zip)».",
+            "packageTooLarge": "The converted package weighs {{ size }}, over the 25 MB limit. Nothing was uploaded.",
+            "unknown": "We could not convert the file. Nothing was uploaded."
+          },
+          "problems": {
+            "ELEMENT_DISCARDED": "An element that cannot be published was dropped ({{ detail }}).",
+            "IMAGE_NOT_IN_ZIP": "An image is missing from the ZIP and is published without it ({{ detail }}).",
+            "IMAGE_CONVERSION_FAILED": "An image could not be converted and is published without it ({{ detail }}).",
+            "FEATURE_NUMBER_MISSING": "The feature «{{ detail }}» has no number and will be skipped.",
+            "unknown": "The conversion reported a problem."
+          }
+        },
+        "progress": {
+          "label": "Uploading the manual",
+          "sending": "Sending the file… {{ percent }} %",
+          "processing": "File sent. The server is validating it…"
         }
       },
       "preview": {
@@ -37840,6 +37882,26 @@
           "success": "The failed attempt for {{ audience }} was deleted.",
           "error": "We couldn't delete the attempt. Try again."
         }
+      },
+      "download": {
+        "error": "We could not download the Markdown. Try again in a few minutes.",
+        "notFound": "The manual no longer exists. The list was refreshed."
+      },
+      "report": {
+        "title": "Publish report",
+        "published": "{{ count }} features published",
+        "skipped": "{{ count }} skipped",
+        "warnings": "{{ count }} warnings",
+        "images": "{{ count }} images",
+        "detailTitle": "Skipped features and warnings",
+        "severity": {
+          "skipped": "Skipped",
+          "warning": "Warning"
+        },
+        "noTitle": "Untitled",
+        "line": "Line {{ line }} of the manual",
+        "truncated": "The list only shows the first entries. The totals above are the real ones.",
+        "allPublished": "Every feature was published, with no warnings."
       }
     },
     "platformAccounts": {
@@ -41868,7 +41930,34 @@
       }
     }
   },
+  "helpSteps": {
+    "accessibleName": "Step-by-step with screenshots",
+    "carousel": "carousel",
+    "whereToFind": "Where to find it",
+    "stepByStep": "Step by step",
+    "stepProgress": "Step {{n}} of {{total}}",
+    "locationProgress": "Getting to the screen · {{n}} of {{total}}",
+    "stepCount": "{{count}} steps",
+    "oneStep": "1 step",
+    "where": "Where",
+    "previous": "Previous",
+    "previousStep": "Previous step",
+    "next": "Next",
+    "nextStep": "Next step",
+    "done": "Done",
+    "completed": "All done!",
+    "viewLarge": "View larger",
+    "viewAllText": "View all steps as text",
+    "hideList": "Hide the list",
+    "stepNumber": "Step {{n}}",
+    "locationNumber": "Where to find it {{n}}",
+    "loadingImage": "Loading image",
+    "imageFailed": "Could not load image",
+    "close": "Close",
+    "progress": "{{n}} of {{total}}"
+  },
   "assistantChat": {
+    "typing": "Typing…",
     "agentLabel": "Course material",
     "open": "Open the assistant",
     "close": "Close the assistant",
@@ -41878,6 +41967,8 @@
     "send": "Send"
   },
   "helpAssistant": {
+    "openScreen": "Open screen",
+    "viewInHelpCenter": "View in Help Center",
     "label": "Help",
     "title": "Platform help",
     "legend": "I explain how to use the platform.",
