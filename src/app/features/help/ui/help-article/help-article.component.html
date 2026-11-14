@@ -36,9 +36,39 @@
           }
         </div>
       }
+      @if (locationSteps().length) {
+        <ol class="location-steps">
+          @for (step of locationSteps(); track $index) {
+            <li>
+              @if (step.richText; as rich) {
+                <app-help-rich-text [text]="rich" />
+              } @else if (step.text) {
+                <span>{{ step.text }}</span>
+              }
+              @if (step.image; as image) {
+                <button
+                  genericButton
+                  variant="quiet"
+                  type="button"
+                  class="image"
+                  [attr.aria-label]="('helpSteps.viewLarge' | t) + ': ' + image.alt"
+                  (click)="openLocationImage(image, $event)"
+                  (keydown.enter)="openLocationImage(image, $event); $event.preventDefault()"
+                >
+                  <app-help-step-image [image]="image" mode="full" />
+                </button>
+              }
+            </li>
+          }
+        </ol>
+      }
     </header>
     @for (section of sections(); track section.id) {
-      <app-help-block [block]="section.block" [headingId]="section.id" />
+      <app-help-block
+        [block]="section.block"
+        [headingId]="section.id"
+        (imageOpened)="openViewer($event)"
+      />
     }
     <footer class="foot">
       @if (guide().references.length) {
@@ -87,3 +117,11 @@
     </ol>
   </nav>
 </div>
+@if (viewerSteps().length) {
+  <app-help-step-viewer
+    [steps]="viewerSteps()"
+    [(index)]="viewerIndex"
+    [(open)]="viewerOpen"
+    (closed)="restoreFocus()"
+  />
+}

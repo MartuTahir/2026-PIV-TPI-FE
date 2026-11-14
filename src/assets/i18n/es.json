@@ -37628,13 +37628,15 @@
         "failed": "Error al cargar",
         "none": "Sin manual",
         "noneDescription": "Esta audiencia todavía no tiene ningún manual cargado.",
-        "failedTooltip": "La versión activa se sigue usando. La última carga falló: {{ reason }}"
+        "failedTooltip": "La versión activa se sigue usando. La última carga falló: {{ reason }}",
+        "activeSince": "Activa desde {{ date }}"
       },
       "file": {
         "name": "{{ name }}",
         "size": "{{ size }}",
         "none": "Sin archivo cargado",
-        "loadError": "Error al cargar."
+        "loadError": "Error al cargar.",
+        "formatMarkdown": "Markdown (convertido desde Google Docs)"
       },
       "actions": {
         "upload": "Subir manual",
@@ -37642,7 +37644,9 @@
         "previewDisabled": "No hay archivo para previsualizar",
         "menu": "Acciones de {{ audience }}",
         "discard": "Borrar",
-        "update": "Actualizar"
+        "update": "Actualizar",
+        "downloadMarkdown": "Descargar Markdown",
+        "downloadMarkdownFor": "Descargar Markdown de {{ audience }}"
       },
       "empty": {
         "title": "No se pudieron cargar los manuales",
@@ -37657,15 +37661,15 @@
           "hint": "A quién le llega el chatbot que usa este manual."
         },
         "file": {
-          "label": "Archivo PDF",
-          "dropzone": "Arrastrá un PDF acá o hacé clic para elegirlo",
-          "format": "Formato: PDF",
+          "label": "Archivo PDF o ZIP",
+          "dropzone": "Arrastrá un PDF o un ZIP de Google Docs acá, o hacé clic para elegirlo",
+          "format": "Formato: PDF, o ZIP de Google Docs («Página web (.zip)»)",
           "limit": "Límite: 25 MB.",
           "ready": "Listo para subir",
           "chooseAnother": "Elegir otro archivo",
           "errors": {
             "empty": "El archivo está vacío.",
-            "invalidType": "El archivo tiene que ser un PDF.",
+            "invalidType": "El archivo tiene que ser un PDF o un ZIP de Google Docs.",
             "tooLarge": "El PDF supera los 25 MB. Elegí un archivo más liviano."
           }
         },
@@ -37684,13 +37688,52 @@
           "conflict": "Ya hay una indexación en curso para esta audiencia. Esperá a que termine y volvé a intentar.",
           "unprocessable": "No se pudo extraer texto del PDF. ¿Está escaneado? Subí un PDF con texto seleccionable.",
           "forbidden": "No tenés permiso para subir manuales de ayuda.",
-          "serverError": "No pudimos subir el manual. Probá de nuevo en unos minutos."
+          "serverError": "No pudimos subir el manual. Probá de nuevo en unos minutos.",
+          "rejected": "El servidor no aceptó el paquete. Revisá que el ZIP sea la exportación «Página web (.zip)» de Google Docs y volvé a intentar.",
+          "sessionExpired": "Tu sesión venció. Iniciá sesión de nuevo y volvé a subir el manual."
         },
         "confirm": {
           "title": "¿Publicar el manual?",
           "messageReplace": "Vas a publicar «{{ file }}» para {{ audience }}. Reemplaza al manual actual. ¿Confirmás?",
           "messageNew": "Vas a publicar «{{ file }}» para {{ audience }}. ¿Confirmás?",
           "confirm": "Publicar"
+        },
+        "zip": {
+          "converting": "Convirtiendo el ZIP de Google Docs…",
+          "packageSize": "Paquete a subir: {{ size }}",
+          "preview": {
+            "title": "Esto se va a publicar",
+            "areas": "{{ count }} áreas",
+            "features": "{{ count }} funcionalidades",
+            "withoutNumber": "{{ count }} sin número: se van a omitir",
+            "images": "{{ count }} imágenes",
+            "problemsTitle": "Avisos de la conversión ({{ count }})",
+            "noProblems": "La conversión no encontró problemas."
+          },
+          "errors": {
+            "ZIP_UNREADABLE": "No pudimos leer el ZIP. Descargalo de nuevo desde Google Docs.",
+            "ZIP_UNSUPPORTED": "Este ZIP usa un formato que no soportamos (cifrado u otro método). Descargalo de nuevo desde Google Docs.",
+            "ZIP_CORRUPT": "El ZIP está dañado. Descargalo de nuevo desde Google Docs.",
+            "DECOMPRESSION_UNAVAILABLE": "Este navegador no puede abrir el ZIP. Usá una versión reciente de Chrome, Edge o Firefox.",
+            "WEBP_UNAVAILABLE": "Este navegador no puede convertir las imágenes a WebP. Usá una versión reciente de Chrome, Edge o Firefox.",
+            "EXPORT_WITHOUT_HTML": "Este ZIP no es una exportación de Google Docs. En Docs elegí Archivo › Descargar › «Página web (.zip)».",
+            "EXPORT_WITHOUT_IMAGES": "El ZIP no trae la carpeta de imágenes. Descargalo de nuevo desde Google Docs con «Página web (.zip)».",
+            "ZIP_TOO_LARGE": "El ZIP es demasiado grande o trae demasiados archivos. Exportá de nuevo el manual desde Google Docs con «Página web (.zip)».",
+            "packageTooLarge": "El paquete convertido pesa {{ size }} y supera los 25 MB. No se subió nada.",
+            "unknown": "No pudimos convertir el archivo. No se subió nada."
+          },
+          "problems": {
+            "ELEMENT_DISCARDED": "Se descartó un elemento que no se puede publicar ({{ detail }}).",
+            "IMAGE_NOT_IN_ZIP": "Una imagen no está en el ZIP y se publica sin ella ({{ detail }}).",
+            "IMAGE_CONVERSION_FAILED": "No se pudo convertir una imagen y se publica sin ella ({{ detail }}).",
+            "FEATURE_NUMBER_MISSING": "La funcionalidad «{{ detail }}» no tiene número y se va a omitir.",
+            "unknown": "La conversión avisó de un problema."
+          }
+        },
+        "progress": {
+          "label": "Subiendo el manual",
+          "sending": "Enviando el archivo… {{ percent }} %",
+          "processing": "Archivo enviado. El servidor lo está validando…"
         }
       },
       "preview": {
@@ -37724,6 +37767,26 @@
           "success": "Se borró el intento fallido de {{ audience }}.",
           "error": "No pudimos borrar el intento. Probá de nuevo."
         }
+      },
+      "download": {
+        "error": "No pudimos descargar el Markdown. Probá de nuevo en unos minutos.",
+        "notFound": "El manual ya no existe. Se actualizó la lista."
+      },
+      "report": {
+        "title": "Reporte de publicación",
+        "published": "{{ count }} funcionalidades publicadas",
+        "skipped": "{{ count }} omitidas",
+        "warnings": "{{ count }} avisos",
+        "images": "{{ count }} imágenes",
+        "detailTitle": "Funcionalidades omitidas y avisos",
+        "severity": {
+          "skipped": "Omitida",
+          "warning": "Aviso"
+        },
+        "noTitle": "Sin título",
+        "line": "Línea {{ line }} del manual",
+        "truncated": "La lista muestra solo las primeras entradas. Los totales de arriba son los reales.",
+        "allPublished": "Se publicaron todas las funcionalidades, sin avisos."
       }
     },
     "platformAccounts": {
@@ -41752,7 +41815,34 @@
       }
     }
   },
+  "helpSteps": {
+    "accessibleName": "Paso a paso con capturas",
+    "carousel": "carrusel",
+    "whereToFind": "Dónde encontrarlo",
+    "stepByStep": "Paso a paso",
+    "stepProgress": "Paso {{n}} de {{total}}",
+    "locationProgress": "Llegar a la pantalla · {{n}} de {{total}}",
+    "stepCount": "{{count}} pasos",
+    "oneStep": "1 paso",
+    "where": "Dónde",
+    "previous": "Anterior",
+    "previousStep": "Paso anterior",
+    "next": "Siguiente",
+    "nextStep": "Paso siguiente",
+    "done": "Listo",
+    "completed": "¡Listo!",
+    "viewLarge": "Ver grande",
+    "viewAllText": "Ver todos los pasos en texto",
+    "hideList": "Ocultar la lista",
+    "stepNumber": "Paso {{n}}",
+    "locationNumber": "Dónde encontrarlo {{n}}",
+    "loadingImage": "Cargando imagen",
+    "imageFailed": "No se pudo cargar la imagen",
+    "close": "Cerrar",
+    "progress": "{{n}} de {{total}}"
+  },
   "assistantChat": {
+    "typing": "Escribiendo…",
     "agentLabel": "Material",
     "open": "Abrir el asistente",
     "close": "Cerrar el asistente",
@@ -41762,6 +41852,8 @@
     "send": "Enviar"
   },
   "helpAssistant": {
+    "openScreen": "Abrir la pantalla",
+    "viewInHelpCenter": "Ver en el Centro de ayuda",
     "label": "Ayuda",
     "title": "Ayuda de la plataforma",
     "legend": "Te explico cómo usar la plataforma.",
