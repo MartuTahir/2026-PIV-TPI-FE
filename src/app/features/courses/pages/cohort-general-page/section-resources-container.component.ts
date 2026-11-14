@@ -327,8 +327,18 @@ export class SectionResourcesContainerComponent {
 
   /** Why a blocked node is blocked, from the student's progress; empty when the server does not say. */
   blockedDetail(node: Activity): string {
-    const reason =
-      this.progressNodesById().get(node.id)?.blockReason ?? this.entryRefusalOf()(node);
+    const progressNode = this.progressNodesById().get(node.id);
+    const reason = progressNode?.blockReason ?? this.entryRefusalOf()(node);
+    // A pure XP gate has no missing element to name: show the XP it still needs, as the world does.
+    if (reason === 'prerequisite_pending' || reason === 'unit_prerequisite_pending') {
+      const missing = progressNode?.missing ?? progressNode?.unitMissing;
+      const xp = missing?.missingXp ?? 0;
+      const elements = missing?.missingElements?.length ?? 0;
+      const groups = missing?.missingGroups?.length ?? 0;
+      if (xp > 0 && elements === 0 && groups === 0) {
+        return this.i18n.t('unitNodeList.missingXp', { xp });
+      }
+    }
     return reason ? this.blockReasonLabel(reason) : '';
   }
 
