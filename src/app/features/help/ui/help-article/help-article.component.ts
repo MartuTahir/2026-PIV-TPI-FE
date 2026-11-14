@@ -6,6 +6,7 @@ import {
   ElementRef,
   inject,
   input,
+  signal,
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -13,13 +14,30 @@ import { RouterLink } from '@angular/router';
 import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { HelpRichTextComponent } from '../../../../core/ui/help-steps/help-rich-text/help-rich-text.component';
+import { HelpStepImageComponent } from '../../../../core/ui/help-steps/help-step-image/help-step-image.component';
+import { HelpStepViewerComponent } from '../../../../core/ui/help-steps/help-step-viewer/help-step-viewer.component';
+import { HelpStep, HelpStepImage } from '../../../../core/ui/help-steps/help-steps.models';
 import { HELP_SECTION_ORDER, HelpFeatureDetail } from '../../data-access/help-manual.models';
-import { HelpBlockComponent } from '../help-block/help-block.component';
+import {
+  groupSteps,
+  HelpBlockComponent,
+  HelpImageOpened,
+} from '../help-block/help-block.component';
 
 /** Open guide of the manual: purpose, where the screen is, its blocks, an index and related guides. */
 @Component({
   selector: 'app-help-article',
-  imports: [RouterLink, GenericButtonStyle, GenericIcon, HelpBlockComponent, TPipe],
+  imports: [
+    RouterLink,
+    GenericButtonStyle,
+    GenericIcon,
+    HelpBlockComponent,
+    HelpRichTextComponent,
+    HelpStepImageComponent,
+    HelpStepViewerComponent,
+    TPipe,
+  ],
   templateUrl: './help-article.component.html',
   styleUrl: './help-article.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -41,6 +59,49 @@ export class HelpArticleComponent {
     }),
   );
 
+  /**
+   * Location steps (unlabelled items of the `UBICACION` block) that carry an image, shown under the
+   * location strip. Those without one are already part of the strip.
+   */
+  readonly locationSteps = computed(() => {
+    const block = this.guide().blocks.find(candidate => candidate.type === 'UBICACION');
+    return (block?.items ?? []).filter(item => !item.label && item.image);
+  });
+
+  /** What the viewer pages through: the location and procedure steps that have an image. */
+  readonly viewerSteps = computed<readonly HelpStep[]>(() => {
+    const steps: HelpStep[] = [];
+    this.locationSteps().forEach((item, position) => {
+      if (!item.image) return;
+      steps.push({
+        kind: 'LOCATION',
+        number: position + 1,
+        text: item.richText ?? (item.text || item.image.alt),
+        image: item.image,
+      });
+    });
+    const procedure = this.guide().blocks.find(candidate => candidate.type === 'PROCEDIMIENTO');
+    let number = 0;
+    for (const group of groupSteps(procedure?.items ?? [])) {
+      for (const item of group.steps) {
+        number += 1;
+        if (!item.image) continue;
+        steps.push({
+          kind: 'STEP',
+          number,
+          text: item.richText ?? item.text,
+          ...(item.children.length ? { details: item.children } : {}),
+          image: item.image,
+        });
+      }
+    }
+    return steps;
+  });
+
+  readonly viewerOpen = signal(false);
+  readonly viewerIndex = signal(0);
+  private viewerTrigger: HTMLElement | null = null;
+
   constructor() {
     // Opening a guide (or following a related one) moves the focus to its title, as the hand-written
     // guides do: the link that was clicked is gone once the article renders.
@@ -51,6 +112,23 @@ export class HelpArticleComponent {
         this.heading().nativeElement.focus();
       }
     });
+  }
+
+  /** Opens the viewer on the clicked image; the control that asked gets the focus back on close. */
+  openViewer(opened: HelpImageOpened): void {
+    const index = this.viewerSteps().findIndex(step => step.image === opened.image);
+    if (index < 0) return;
+    this.viewerTrigger = opened.trigger;
+    this.viewerIndex.set(index);
+    this.viewerOpen.set(true);
+  }
+
+  protected openLocationImage(image: HelpStepImage, event: Event): void {
+    this.openViewer({ image, trigger: event.currentTarget as HTMLElement });
+  }
+
+  protected restoreFocus(): void {
+    this.viewerTrigger?.focus();
   }
 
   /** Moves the keyboard focus with the scroll, so the index works without a mouse. */
