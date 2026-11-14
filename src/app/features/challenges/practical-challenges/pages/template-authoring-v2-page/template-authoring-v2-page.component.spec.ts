@@ -9046,6 +9046,57 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(coursesApi.getCohortById).toHaveBeenCalledWith(COHORT_ID, { quiet: true });
     });
 
+    const bugFixFrontendNotice = (): string | null =>
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('[data-testid="bug-fix-frontend-callout"]')
+        ?.textContent?.trim() ?? null;
+
+    it('tells the author of a bug-fixing challenge with a frontend that only the Java project is tested', () => {
+      renderWithChallenge({ type: 'BUG_FIXING', frontendKind: 'angular' }, [
+        { path: 'Main.java', content: 'class Main {}' },
+        { path: 'frontend/src/main.ts', content: 'bootstrap();' },
+      ]);
+
+      expect(bugFixFrontendNotice()).toContain('Solo se corren los tests del proyecto Java');
+    });
+
+    it('tells the author that the bug can be in either project when the composition grades the frontend', () => {
+      renderWithChallenge({ type: 'BUG_FIXING', frontendKind: 'typescript' }, [
+        { path: 'Main.java', content: 'class Main {}' },
+        { path: 'frontend/src/main.ts', content: 'export {};' },
+        {
+          path: '.tpi/composition.json',
+          content: JSON.stringify({
+            composition_version: 2,
+            components: [
+              { id: 'api', function: 'BACKEND', root: '.' },
+              {
+                id: 'web',
+                function: 'FRONTEND',
+                root: 'frontend',
+                stack_id: 'typescript-frontend',
+              },
+            ],
+          }),
+        },
+      ]);
+
+      expect(bugFixFrontendNotice()).toContain('el bug puede estar en cualquiera de los dos');
+    });
+
+    it('shows no bug-fixing frontend notice for another type or without a frontend', () => {
+      renderWithChallenge({ type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS', frontendKind: 'angular' }, [
+        { path: 'frontend/src/main.ts', content: 'bootstrap();' },
+      ]);
+      expect(bugFixFrontendNotice()).toBeNull();
+      fixture.destroy();
+
+      renderWithChallenge({ type: 'BUG_FIXING', frontendKind: 'none' }, [
+        { path: 'Main.java', content: 'class Main {}' },
+      ]);
+      expect(bugFixFrontendNotice()).toBeNull();
+    });
+
     it('shows the badge with "Frontend: Angular" when challenge has frontendKind angular', () => {
       renderWithChallenge({ frontendKind: 'angular' }, [
         { path: 'Main.java', content: 'class Main {}' },

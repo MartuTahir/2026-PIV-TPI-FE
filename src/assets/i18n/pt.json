@@ -30993,6 +30993,10 @@
       "sandboxDispatch": "Não foi possível enviar o rascunho ao ambiente de execução. Tente novamente; não há resultado de avaliação disponível.",
       "localDraftUnsupported": "Este ambiente não consegue executar rascunhos completos. Use um ambiente conectado ao Sandbox para testá-los. Nada foi salvo e não há resultado de avaliação.",
       "compilationFailed": "O rascunho não compila: há um erro no código ou nos testes. Corrija e tente novamente. Não é uma falha do servidor e não há resultado de avaliação."
+    },
+    "bugFixFrontend": {
+      "javaOnly": "Só os testes do projeto Java são executados: coloque o bug no Java. O frontend acompanha o desafio, mas não é corrigido.",
+      "eitherProject": "Os testes do projeto Java e os do frontend são executados: o bug pode estar em qualquer um dos dois. Basta um teste privado falhar em um deles."
     }
   },
   "sokoban": {

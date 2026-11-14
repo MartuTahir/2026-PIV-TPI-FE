@@ -189,6 +189,8 @@ import {
   bugFixAuthoringReadProblem,
   bugFixAuthoringRequestProblem,
 } from '../../data-access/bug-fix-baseline-notice';
+import { bugFixFrontendScope } from '../../data-access/bug-fix-frontend-scope';
+import { fitSampleToGradedFrontend } from '../../data-access/bug-fix-graded-frontend-sample';
 import { bugFixTestMarks } from '../../data-access/bug-fix-test-marks';
 import {
   REFACTORING_BASELINE_DELAY_MS,
@@ -909,6 +911,15 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
               [title]="'practicalAuthoringV2.loadSample.untouchedTitle' | t"
             >
               <p>{{ untouched }}</p>
+            </generic-callout>
+          }
+          @if (bugFixFrontendNotice(); as notice) {
+            <generic-callout
+              class="bug-fix-frontend-callout"
+              tone="info"
+              data-testid="bug-fix-frontend-callout"
+            >
+              <p>{{ notice | t }}</p>
             </generic-callout>
           }
           @if (emptyFrontendWarning(); as warning) {
@@ -3190,6 +3201,16 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     ),
   );
 
+  /**
+   * Where the bug of a bug-fixing challenge with a frontend can be planted: in the Java project alone, or in either
+   * project when the composition grades the frontend too. Null for any other challenge.
+   */
+  readonly bugFixFrontendNotice = computed<string | null>(() => {
+    if (!this.isBugFixing()) return null;
+    const scope = bugFixFrontendScope(this.frontendKind(), this.draftFiles());
+    return scope ? `practicalAuthoringV2.bugFixFrontend.${scope}` : null;
+  });
+
   readonly emptyFrontendWarning = computed<string | null>(() => {
     this.i18n.lang();
     const kind = this.frontendKind();
@@ -5275,7 +5296,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.service.clearRefactoringPreview();
     }
     // A challenge with a frontend keeps the project under `frontend/`: the sample is the Java side only, and
-    // dropping that folder leaves a composition that cannot be saved.
+    // dropping that folder leaves a composition that cannot be saved. When the frontend is graded too, the sample
+    // also keeps the composition, the evaluation and the frontend's private tests, and grades both projects.
+    if (kind === 'bugFixing' && this.frontendKind()) {
+      files = fitSampleToGradedFrontend(this.draftFiles(), files);
+    }
     const samplePaths = new Set(files.map(file => file.path));
     const frontendFiles = this.frontendKind()
       ? this.draftFiles().filter(

@@ -30856,6 +30856,10 @@
       "sandboxDispatch": "The draft could not be sent to the execution environment. Try again; no evaluation result is available.",
       "localDraftUnsupported": "This environment cannot run complete drafts. Use an environment connected to Sandbox to test them. Nothing was saved and no evaluation result is available.",
       "compilationFailed": "The draft does not compile: there is an error in the code or in the tests. Fix it and try again. This is not a server failure and no evaluation result is available."
+    },
+    "bugFixFrontend": {
+      "javaOnly": "Only the tests of the Java project run: plant the bug in Java. The frontend comes with the challenge but is not graded.",
+      "eitherProject": "The tests of the Java project and of the frontend run: the bug can be in either of them. One private test failing in one of them is enough."
     }
   },
   "sokoban": {

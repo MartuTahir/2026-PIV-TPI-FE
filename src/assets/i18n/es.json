@@ -30856,6 +30856,10 @@
       "sandboxDispatch": "No se pudo enviar el borrador al entorno de ejecución. Volvé a intentarlo; no hay un resultado de evaluación disponible.",
       "localDraftUnsupported": "Este entorno no puede ejecutar borradores completos. Usá un entorno conectado a Sandbox para probarlos. No se guardó nada y no hay resultado de evaluación.",
       "compilationFailed": "El borrador no compila: hay un error en el código o en los tests. Corregilo y volvé a probar. No es una falla del servidor y no hay resultado de evaluación."
+    },
+    "bugFixFrontend": {
+      "javaOnly": "Solo se corren los tests del proyecto Java: plantá el bug en Java. El frontend acompaña al desafío pero no se corrige.",
+      "eitherProject": "Se corren los tests del proyecto Java y los del frontend: el bug puede estar en cualquiera de los dos. Alcanza con que un test privado falle en uno de ellos."
     }
   },
   "sokoban": {
