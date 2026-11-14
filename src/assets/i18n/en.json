@@ -39100,7 +39100,7 @@
         "MANUAL_UPDATE": "Question points",
         "TOTAL_ADJUSTMENT": "Total grade adjusted",
         "RECALCULATION": "Recalculated",
-        "INTEGRITY": "Automatic zero grade for integrity",
+        "INTEGRITY": "Integrity",
         "OTHER": "Grade change"
       }
     },

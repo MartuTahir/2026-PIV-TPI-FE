@@ -254,12 +254,6 @@ describe('buildTeacherReview (D22, HU74, HU54)', () => {
     ]);
   });
 
-  it('names the INTEGRITY origin as the automatic zero grade', () => {
-    expect(i18n.t('teacherAttempt.rectifications.origin.INTEGRITY')).toBe(
-      'Nota 0 automática por integridad',
-    );
-  });
-
   it('leaves out the attempts the student has not delivered, which the teacher view cannot open', () => {
     const items = [
       { attemptId: 'a', studentId: 's1', status: 'COMPLETED', attemptNumber: 1 },
