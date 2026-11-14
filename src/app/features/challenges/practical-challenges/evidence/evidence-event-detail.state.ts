@@ -6,7 +6,12 @@
  * without the UI kit.
  */
 
-import { ErasedPayloadMarker, EvidenceSkippedKey, EvidenceTokenCap } from './evidence-panel.models';
+import {
+  ErasedPayloadMarker,
+  EvidenceSkippedKey,
+  EvidenceTokenCap,
+  TimelineItem,
+} from './evidence-panel.models';
 import { ACCESS_DENIED, ASSESSMENT_DISABLED, ATTEMPT_NOT_FOUND } from './evidence-panel.state';
 
 /** CON-600 slug of an event that does not exist, or is outside the attempt. */
@@ -138,6 +143,8 @@ export interface TerminalCommandEventDetail {
 /** `PTY_OUTPUT` — a bounded chunk of terminal output. */
 export interface TerminalOutputEventDetail {
   readonly kind: 'terminal-output';
+  /** The `eventId` of the `PTY_COMMAND` this chunk belongs to (signed in the payload). */
+  readonly commandEventId?: string;
   readonly chunk?: string;
   readonly truncated?: boolean;
 }
@@ -573,6 +580,72 @@ export type EventDetail =
   | EditorInsertionEventDetail
   | FieldsEventDetail;
 
+/** The most `PTY_OUTPUT` payloads read to show the output of one command. */
+export const COMMAND_OUTPUT_LIMIT = 20;
+
+/**
+ * The `PTY_OUTPUT` items of the loaded timeline that can belong to a command: the ones after it
+ * and before the next `PTY_COMMAND`, oldest first, at most {@link COMMAND_OUTPUT_LIMIT}. They are
+ * only candidates: the payload `commandEventId` decides which ones really are its output.
+ * @param items the loaded timeline items, in any order
+ * @param commandEventId the `eventId` of the `PTY_COMMAND`
+ * @returns the event ids of the candidate chunks, in time order
+ */
+export const commandOutputCandidates = (
+  items: readonly TimelineItem[],
+  commandEventId: string,
+): string[] => {
+  const time = (item: TimelineItem): number => Date.parse(item.serverTs) || 0;
+  const ordered = items
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => time(a.item) - time(b.item) || a.index - b.index)
+    .map(entry => entry.item);
+  const start = ordered.findIndex(item => item.eventId === commandEventId);
+  if (start < 0) {
+    return [];
+  }
+  const candidates: string[] = [];
+  for (const item of ordered.slice(start + 1)) {
+    if (item.type === 'PTY_COMMAND') {
+      break;
+    }
+    if (item.type === 'PTY_OUTPUT' && candidates.length < COMMAND_OUTPUT_LIMIT) {
+      candidates.push(item.eventId);
+    }
+  }
+  return candidates;
+};
+
+/** The output of one command: its chunks in order, and whether any of them was cut. */
+export interface CommandOutput {
+  readonly chunks: readonly string[];
+  readonly truncated: boolean;
+}
+
+/**
+ * Keeps, among the payloads of the candidate chunks, only the ones that name this command:
+ * `payload.commandEventId` is the exact link, not a guess. Order is the one of the candidates.
+ * @param commandEventId the `eventId` of the `PTY_COMMAND`
+ * @param payloads the payloads read, in candidate order; an unreadable one is `undefined`
+ * @returns the chunks of the command, or none
+ */
+export const commandOutputOf = (
+  commandEventId: string,
+  payloads: readonly unknown[],
+): CommandOutput => {
+  const own = payloads.flatMap(payload => {
+    const record = asRecord(payload);
+    return record?.['commandEventId'] === commandEventId ? [record] : [];
+  });
+  return {
+    chunks: own.flatMap(record => {
+      const chunk = asString(record['chunk']);
+      return chunk === undefined ? [] : [chunk];
+    }),
+    truncated: own.some(record => record['truncated'] === true),
+  };
+};
+
 /** Reads a string field, or undefined when it is missing or wrongly typed. */
 const asString = (value: unknown): string | undefined =>
   typeof value === 'string' ? value : undefined;
@@ -833,6 +906,7 @@ export const toEventDetail = (type: string, payload: unknown): EventDetail => {
     case 'PTY_OUTPUT':
       return {
         kind: 'terminal-output',
+        commandEventId: asString(record['commandEventId']),
         chunk: asString(record['chunk']),
         truncated: asBoolean(record['truncated']),
       };

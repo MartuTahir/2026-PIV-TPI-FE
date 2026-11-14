@@ -2,6 +2,9 @@ import { expect } from 'vitest';
 
 import {
   AiResponseEventDetail,
+  COMMAND_OUTPUT_LIMIT,
+  commandOutputCandidates,
+  commandOutputOf,
   EVENT_NOT_FOUND,
   EvidenceDetailStateInput,
   isErasedPayloadMarker,
@@ -9,6 +12,7 @@ import {
   toEventDetail,
 } from './evidence-event-detail.state';
 import { EVIDENCE_EVENT_CATALOG } from './evidence-catalog';
+import { TimelineItem } from './evidence-panel.models';
 
 /**
  * Builds a valid detail input, overridable per test.
@@ -762,5 +766,79 @@ describe('Event detail view model', () => {
       kind: 'run-started',
       command: 'dotnet test',
     });
+  });
+
+  it('keeps the command a PTY_OUTPUT chunk belongs to', () => {
+    expect(toEventDetail('PTY_OUTPUT', { commandEventId: 'cmd-1', chunk: 'ok' })).toMatchObject({
+      kind: 'terminal-output',
+      commandEventId: 'cmd-1',
+    });
+  });
+});
+
+/** A minimal timeline item of a terminal event. */
+const termItem = (eventId: string, type: string, second: number): TimelineItem => ({
+  eventId,
+  sessionId: 's-1',
+  type,
+  serverTs: `2026-01-01T00:00:${String(second).padStart(2, '0')}Z`,
+  clientTs: null,
+  confidence: 'ATTESTED',
+  confidenceExplanation: '',
+  confidenceReferences: [],
+  source: 'CLIENT',
+  summary: '',
+  payloadAvailable: true,
+  payloadErased: false,
+  flagCodes: [],
+});
+
+describe('the output of a terminal command', () => {
+  const timeline = [
+    termItem('cmd-1', 'PTY_COMMAND', 1),
+    termItem('out-1a', 'PTY_OUTPUT', 2),
+    termItem('other', 'FILE_CHANGED', 3),
+    termItem('out-1b', 'PTY_OUTPUT', 4),
+    termItem('cmd-2', 'PTY_COMMAND', 5),
+    termItem('out-2a', 'PTY_OUTPUT', 6),
+  ];
+
+  it('takes the chunks after the command and before the next command, oldest first', () => {
+    expect(commandOutputCandidates([...timeline].reverse(), 'cmd-1')).toEqual(['out-1a', 'out-1b']);
+    expect(commandOutputCandidates(timeline, 'cmd-2')).toEqual(['out-2a']);
+  });
+
+  it('has no candidates for a command that is not in the loaded page', () => {
+    expect(commandOutputCandidates(timeline, 'missing')).toEqual([]);
+  });
+
+  it('caps the candidates', () => {
+    const many = [
+      termItem('cmd', 'PTY_COMMAND', 0),
+      ...Array.from({ length: COMMAND_OUTPUT_LIMIT + 5 }, (_, i) =>
+        termItem(`o${i}`, 'PTY_OUTPUT', i + 1),
+      ),
+    ];
+    expect(commandOutputCandidates(many, 'cmd')).toHaveLength(COMMAND_OUTPUT_LIMIT);
+  });
+
+  it('shows only the two chunks of the command, in order, not the one of another command', () => {
+    const output = commandOutputOf('cmd-1', [
+      { commandEventId: 'cmd-1', chunk: 'first ', truncated: false },
+      { commandEventId: 'cmd-2', chunk: 'someone else', truncated: true },
+      { commandEventId: 'cmd-1', chunk: 'second', truncated: false },
+      undefined,
+      { chunk: 'no link' },
+    ]);
+    expect(output).toEqual({ chunks: ['first ', 'second'], truncated: false });
+  });
+
+  it('states the truncation when one of its chunks was cut', () => {
+    expect(
+      commandOutputOf('cmd-1', [
+        { commandEventId: 'cmd-1', chunk: 'a' },
+        { commandEventId: 'cmd-1', chunk: 'b', truncated: true },
+      ]).truncated,
+    ).toBe(true);
   });
 });

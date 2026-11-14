@@ -3238,12 +3238,14 @@
           "command": "Comando",
           "cwd": "Diretório",
           "startedAt": "Página inicial",
+          "outputMissing": "A saída não está nesta página do registro",
           "launchedByBadge": {
             "STUDENT": "Aluno",
             "AGENT": "Agente"
           }
         },
         "terminalOutput": {
+          "viewCommand": "Ver o comando",
           "chunk": "Saída",
           "truncatedNote": "Esta saída está truncada: apenas parte dela foi salva."
         },

@@ -30,6 +30,7 @@ import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import {
   EvidenceDetailState,
+  commandOutputCandidates,
   toEventDetail,
   type ConsoleLogEntryDetail,
 } from '../../evidence-event-detail.state';
@@ -45,6 +46,7 @@ import {
   evidenceValueText,
 } from '../../evidence-catalog';
 import { EvidenceAiTurnComponent } from '../evidence-ai-turn/evidence-ai-turn.component';
+import { EvidenceCommandOutputComponent } from '../evidence-command-output/evidence-command-output.component';
 import { EvidenceEventHelpComponent } from '../evidence-event-help/evidence-event-help.component';
 import { AI_POLICIES } from '../../data-access/evidence-ai-usage';
 import { evidenceFlagReasonsOf } from '../../data-access/evidence-flag-reasons';
@@ -198,6 +200,7 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
     GenericText,
     TPipe,
     EvidenceAiTurnComponent,
+    EvidenceCommandOutputComponent,
     EvidenceEventHelpComponent,
   ],
   template: `
@@ -316,10 +319,31 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                   }
                 </dl>
                 @if (d.command; as command) {
-                  <generic-code-block [code]="terminalText(command)" />
+                  @if (attemptId(); as attempt) {
+                    <app-evidence-command-output
+                      [attemptId]="attempt"
+                      [commandEventId]="item().eventId"
+                      [command]="command"
+                      [candidateIds]="outputCandidates()"
+                    />
+                  } @else {
+                    <generic-code-block [code]="terminalText(command)" />
+                  }
                 }
               }
               @case ('terminal-output') {
+                @if (d.commandEventId; as commandId) {
+                  @if (hasItem(commandId)) {
+                    <generic-button
+                      variant="link"
+                      size="sm"
+                      data-testid="view-command"
+                      (click)="eventSelected.emit(commandId)"
+                    >
+                      {{ 'evidencePanel.detail.families.terminalOutput.viewCommand' | t }}
+                    </generic-button>
+                  }
+                }
                 @if (d.chunk; as chunk) {
                   <generic-code-block [code]="terminalText(chunk)" />
                 }
@@ -1156,6 +1180,22 @@ export class EvidenceEventDetailComponent {
 
   /** The attempt of the item; without it the conversation of the turn cannot be read. */
   readonly attemptId = input<string>();
+
+  /** The loaded timeline items: where the output chunks of a command are looked for. */
+  readonly timelineItems = input<readonly TimelineItem[]>([]);
+
+  /** Emitted with the event a link of the detail points at (the command of an output chunk). */
+  readonly eventSelected = output<string>();
+
+  /** The `PTY_OUTPUT` events of the loaded page that can belong to the open command. */
+  protected readonly outputCandidates = computed(() =>
+    commandOutputCandidates(this.timelineItems(), this.item().eventId),
+  );
+
+  /** Whether an event is in the loaded timeline, so a link to it can open it. */
+  protected hasItem(eventId: string): boolean {
+    return this.timelineItems().some(entry => entry.eventId === eventId);
+  }
 
   /** Whether the conversation of the agent turn is open under the detail. */
   protected readonly turnOpen = signal(false);

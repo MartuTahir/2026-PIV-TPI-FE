@@ -158,6 +158,30 @@ describe('EvidenceEventDetailComponent', () => {
     expect(text()).toContain('Esta salida está truncada');
   });
 
+  it('links an output chunk to its command when the command is in the loaded timeline', () => {
+    const selected: string[] = [];
+    component.eventSelected.subscribe(id => selected.push(id));
+    fixture.componentRef.setInput('timelineItems', [
+      item({ eventId: 'cmd-1', type: 'PTY_COMMAND' }),
+    ]);
+    render('ready', { commandEventId: 'cmd-1', chunk: 'ok' }, null, { type: 'PTY_OUTPUT' });
+
+    const link = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="view-command"]',
+    );
+    expect(link?.textContent).toContain('Ver el comando');
+    (link?.querySelector('button') ?? (link as HTMLElement)).click();
+    expect(selected).toEqual(['cmd-1']);
+  });
+
+  it('offers no link to a command that is not in the loaded timeline', () => {
+    render('ready', { commandEventId: 'cmd-1', chunk: 'ok' }, null, { type: 'PTY_OUTPUT' });
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="view-command"]'),
+    ).toBeNull();
+  });
+
   it('does not claim truncation when the output is not truncated', () => {
     render('ready', { chunk: 'BUILD OK', truncated: false }, null, { type: 'PTY_OUTPUT' });
 

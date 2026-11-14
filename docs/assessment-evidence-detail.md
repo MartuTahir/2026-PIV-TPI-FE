@@ -167,10 +167,15 @@ payloads remain original data, not translated labels.
 
 ### Terminal
 
-- `PTY_COMMAND` — `command`, `cwd`, `startedAt`. Renders the command in a code block plus
-  `cwd` and `startedAt`.
-- `PTY_OUTPUT` — `chunk`, `truncated`. Renders the chunk in a code block and an explicit
-  "truncated" note when `truncated` is true.
+- `PTY_COMMAND` — `command`, `cwd`, `startedAt`. Renders `cwd` and `startedAt`, and the command
+  together with its output in one code block (`$ <command>` + the chunks). The output is the
+  `PTY_OUTPUT` items of the loaded timeline after the command and before the next `PTY_COMMAND` (at
+  most 20), whose lazily-read payload has `commandEventId` equal to the command `eventId`; the others
+  are discarded. With none, only the command shows, plus "The output is not on this page of the
+  record". The "truncated" note appears when any of its chunks is truncated.
+- `PTY_OUTPUT` — `commandEventId`, `chunk`, `truncated`. Renders the chunk in a code block and an
+  explicit "truncated" note when `truncated` is true, and a "View the command" link when the command
+  is in the loaded timeline.
 
 ### AI tutor
 

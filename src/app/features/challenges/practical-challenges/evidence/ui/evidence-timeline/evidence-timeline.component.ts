@@ -585,6 +585,8 @@ const PREFETCH_THRESHOLD_ROWS = 10;
                   <app-evidence-event-detail
                     [embedded]="true"
                     [attemptId]="attemptId()"
+                    [timelineItems]="items()"
+                    (eventSelected)="openDetailById($event)"
                     [item]="item"
                     [state]="detailState()"
                     [payload]="detailPayload()"
@@ -1620,6 +1622,12 @@ export class EvidenceTimelineComponent {
     );
     if (index >= 0) this.selectedTimelineRow.set(index);
     this.detailRequested.emit(item);
+  }
+
+  /** Opens the detail of another loaded event, the one a link of the open detail points at. */
+  openDetailById(eventId: string): void {
+    const target = this.items().find(entry => entry.eventId === eventId);
+    if (target) this.openDetail(target);
   }
 
   /** Empties the inspector: no row stays picked and any open detail closes. */

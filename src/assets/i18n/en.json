@@ -3238,12 +3238,14 @@
           "command": "Command",
           "cwd": "Directory",
           "startedAt": "Started at",
+          "outputMissing": "The output is not on this page of the record",
           "launchedByBadge": {
             "STUDENT": "Student",
             "AGENT": "Agent"
           }
         },
         "terminalOutput": {
+          "viewCommand": "View the command",
           "chunk": "Output",
           "truncatedNote": "This output is truncated: only part of it was stored."
         },
