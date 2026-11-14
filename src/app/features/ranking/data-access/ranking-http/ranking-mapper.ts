@@ -162,11 +162,11 @@ export function toRankingView(
       roadmapId: view.roadmapId,
     };
   }
-  // In the student view the only identified row is the caller's own one: `toRow` enforces it.
+  // In the student view the only identified row is the caller's own one: `toRow` enforces it
+  // even when the backend sends the whole list identified and the visibility is COMPACT or FULL.
   const own: SelfProfile = { ...self, id: view.me?.studentId ?? self.id };
   const order = view.rankingOrder ?? 'XP';
-  const mapRow = (row: BackendRankingRow): RankingRow | RankingAnonRow =>
-    view.visibility && row.studentId ? toIdentified(row, row.studentId, own) : toRow(row, own);
+  const mapRow = (row: BackendRankingRow): RankingRow | RankingAnonRow => toRow(row, own);
   return {
     role: 'STUDENT',
     visibility: view.visibility,

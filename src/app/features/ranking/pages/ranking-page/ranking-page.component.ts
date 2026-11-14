@@ -1050,9 +1050,6 @@ export class RankingPageComponent {
               const name = `${r.name} ${r.lastName}`.trim();
               return this.toLine(r, name || this.i18n.t('ranking.page.you'), true);
             }
-            if (v.visibility && 'studentId' in r) {
-              return this.toLine(r, `${r.name} ${r.lastName}`.trim(), false);
-            }
             // The others get a programming name by their place in the list, so tied rows (same
             // position) still get one each; the row carries it too, for the detail.
             const pseudonym =
