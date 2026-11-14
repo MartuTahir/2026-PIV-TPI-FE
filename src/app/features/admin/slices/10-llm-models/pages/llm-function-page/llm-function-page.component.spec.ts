@@ -7,6 +7,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { expect, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { FunctionModelsService } from '../../data-access/function-models.service';
 import { LlmFunctionPolicyComponent } from '../../ui/llm-function-card/llm-function-policy.component';
@@ -116,6 +117,7 @@ describe('LlmFunctionPageComponent', () => {
         ]),
         { provide: AdminCourseCatalogService, useValue: catalog },
         { provide: FunctionModelsService, useValue: models },
+        { provide: PermissionsService, useValue: { can: (): boolean => true } },
       ],
     });
     TestBed.overrideComponent(LlmFunctionPageComponent, {
@@ -344,6 +346,27 @@ describe('LlmFunctionPageComponent', () => {
   };
   it('hidesTheCoursesSummaryForAgent', () => hidesCoursesSummary('agent'));
   it('hidesTheCoursesSummaryForGenerator', () => hidesCoursesSummary('generator'));
+
+  it('rendersTheSummaryAsAVerticalListNextToTheEditors', async () => {
+    const { root } = await settings();
+    expect(root.querySelector('.settings-layout > .summary-col dl.summary')).toBeTruthy();
+    expect(root.querySelectorAll('.summary .summary-tile')).toHaveLength(4);
+    expect(root.querySelector('.editors app-llm-function-policy')).toBeTruthy();
+    expect(root.querySelector('app-llm-function-policy generic-segmented')).toBeTruthy();
+    expect(root.querySelector('app-llm-function-policy generic-option-cards')).toBeNull();
+  });
+
+  it('changingTheCredentialSegmentedControlMarksThePolicyDirtyAndShowsTheBar', async () => {
+    const { harness, page, root } = await settings();
+    expect(root.querySelector('.save-bar')).toBeNull();
+    const segmented = root.querySelector('app-llm-function-policy generic-segmented');
+    const buttons = Array.from(segmented?.querySelectorAll('button') ?? []);
+    buttons[1].click();
+    harness.detectChanges();
+    expect(editorOf(page).mode()).toBe('TEACHER_KEY_ONLY');
+    expect(page.settingsDirty()).toBe(true);
+    expect(root.querySelector('.save-bar')).toBeTruthy();
+  });
 
   it('showsTheSaveBarOnlyWhenDirtyAndDiscardResetsBothEditors', async () => {
     const { harness, page, stub, root } = await settings();

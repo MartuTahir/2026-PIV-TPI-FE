@@ -15236,6 +15236,14 @@
           "no": "No",
           "capValue": "USD {{ amount }} {{ period }}",
           "hours": "{{ count }} h"
+        },
+        "segment": {
+          "ORGANIZATION": "Organization",
+          "TEACHER_KEY_ONLY": "Teacher",
+          "OFF": "Disabled"
+        },
+        "limits": {
+          "title": "Limits"
         }
       },
       "functionPage": {
@@ -15320,9 +15328,7 @@
         "removeConfirm": "Back to general",
         "sections": {
           "model": "Model",
-          "policy": "Credentials and limits",
-          "modelHelp": "Which model answers in this function.",
-          "policyHelp": "Which API key the calls run with and how much can be spent."
+          "policy": "API credential"
         },
         "agentFollowsTutor": "The Agent has no credentials of its own: in each course it uses the Tutor’s (the course’s, if customized, or the general settings).",
         "goToTutorCourses": "Change it in Tutor → Courses",

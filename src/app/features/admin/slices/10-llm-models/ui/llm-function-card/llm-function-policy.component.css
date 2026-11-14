@@ -196,3 +196,13 @@
   line-height: 1.5;
   color: var(--tpi-text-secondary);
 }
+
+.mode-description {
+  margin: var(--space-2) 0 0;
+}
+
+.limits-heading {
+  margin: var(--space-2) 0 0;
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--tpi-border);
+}

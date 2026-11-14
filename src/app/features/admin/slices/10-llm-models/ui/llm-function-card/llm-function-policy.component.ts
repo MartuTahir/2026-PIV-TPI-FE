@@ -134,6 +134,11 @@ export class LlmFunctionPolicyComponent {
   readonly versions = input<Readonly<Record<string, number>>>({});
   /** Shows the whole form (reason and date) at once, as in a dialog that only edits a rule. */
   readonly dialogMode = input(false);
+  /**
+   * `cards` (drawer, bulk dialog): one card per credential. `compact` (function screen): a
+   * segmented control with one line, and the limits block only for the teacher key.
+   */
+  readonly layout = input<'cards' | 'compact'>('cards');
   /** Hides the reason and the date: the screen asks for them in its own review dialog. */
   readonly deferConfirm = input(false);
   /** Words for a failed save; `null` falls back to the generic message. */
@@ -293,6 +298,14 @@ export class LlmFunctionPolicyComponent {
       title: this.i18n.t(`admin.llm.policy.who.${value}.label`),
       description: this.i18n.t(`admin.llm.policy.who.${value}.description`),
       icon: MODE_ICONS[value],
+    })),
+  );
+
+  /** The credential as short labels: the line under the control says the rest. */
+  readonly modeSegmentOptions = computed<GenericSegmentedOption[]>(() =>
+    FUNCTION_MODES.map(value => ({
+      value,
+      label: this.i18n.t(`admin.llm.policy.segment.${value}`),
     })),
   );
 

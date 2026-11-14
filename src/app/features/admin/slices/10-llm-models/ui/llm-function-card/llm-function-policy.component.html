@@ -31,17 +31,33 @@
       }
 
       <section class="policy-section">
-        <generic-option-cards
-          [name]="'policy-mode-' + fn()"
-          [label]="'admin.llm.policy.who.title' | t"
-          density="compact"
-          [options]="modeOptions()"
-          [value]="mode()"
-          (valueChange)="onMode($event)"
-        />
+        @if (layout() === 'compact') {
+          <generic-segmented
+            [label]="'admin.llm.policy.who.title' | t"
+            [options]="modeSegmentOptions()"
+            [value]="mode()"
+            (valueChange)="onMode($event)"
+          />
+          <p class="policy-help mode-description">
+            {{ 'admin.llm.policy.who.' + mode() + '.description' | t }}
+          </p>
+        } @else {
+          <generic-option-cards
+            [name]="'policy-mode-' + fn()"
+            [label]="'admin.llm.policy.who.title' | t"
+            density="compact"
+            [options]="modeOptions()"
+            [value]="mode()"
+            (valueChange)="onMode($event)"
+          />
+        }
       </section>
 
-      @if (holdApplies()) {
+      @if (layout() === 'compact' && mode() === 'TEACHER_KEY_ONLY') {
+        <h3 class="policy-heading limits-heading">{{ 'admin.llm.policy.limits.title' | t }}</h3>
+      }
+
+      @if (holdApplies() && (layout() === 'cards' || mode() === 'TEACHER_KEY_ONLY')) {
         <div class="setting-row">
           <generic-icon class="setting-icon" name="clock" [size]="20" />
           <div class="setting-text">

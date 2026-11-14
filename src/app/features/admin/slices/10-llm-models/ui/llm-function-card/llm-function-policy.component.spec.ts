@@ -174,6 +174,33 @@ describe('LlmFunctionPolicyComponent', () => {
     expect(text(host)).toContain('Otra persona cambió esta personalización');
   });
 
+  it('compactLayoutRendersTheSegmentedControlInsteadOfTheOptionCards', () => {
+    const host = render('TUTOR');
+    expect(host.querySelector('generic-option-cards')).not.toBeNull();
+    expect(host.querySelector('generic-segmented')).toBeNull();
+    fixture.componentRef.setInput('layout', 'compact');
+    fixture.detectChanges();
+    expect(host.querySelector('generic-option-cards')).toBeNull();
+    expect(host.querySelector('generic-segmented')).not.toBeNull();
+    expect(text(host)).toContain('Las llamadas usan la API key de la organización.');
+  });
+
+  it('compactLayoutShowsTheLimitsBlockOnlyForTheTeacherKey', () => {
+    const host = render('EVALUATOR');
+    fixture.componentRef.setInput('layout', 'compact');
+    fixture.detectChanges();
+    expect(host.querySelector('.limits-heading')).toBeNull();
+    expect(host.querySelector('generic-switch')).toBeNull();
+    cmp.onMode('TEACHER_KEY_ONLY');
+    fixture.detectChanges();
+    expect(host.querySelector('.limits-heading')).not.toBeNull();
+    expect(host.querySelector('generic-switch')).not.toBeNull();
+    expect(cmp.dirty()).toBe(true);
+    cmp.onMode('OFF');
+    fixture.detectChanges();
+    expect(host.querySelector('.limits-heading')).toBeNull();
+  });
+
   it('theFallbackSubsectionAppearsOnlyInTeacherMode', () => {
     const host = render('TUTOR');
     expect(text(host)).not.toContain('Respaldo con la API key de la organización');
