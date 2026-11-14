@@ -70,6 +70,22 @@ describe('readZip', () => {
     expect(await failureOf(readZip(bytes))).toBe('ZIP_CORRUPT');
   });
 
+  it('stops inflating an entry as soon as it passes its declared size', async () => {
+    const bytes = manualTestAlumnoExportBytes().slice();
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const directoryOffset = view.getUint32(bytes.length - 22 + 16, true);
+    // The first entry (the 1 MB HTML) now claims to expand to 1 KB only.
+    view.setUint32(directoryOffset + 24, 1024, true);
+    try {
+      await readZip(bytes);
+      expect.unreachable();
+    } catch (error) {
+      expect(error).toBeInstanceOf(HelpManualImportError);
+      expect((error as HelpManualImportError).code).toBe('ZIP_CORRUPT');
+      expect((error as HelpManualImportError).detail).toBe('entry larger than declared');
+    }
+  });
+
   it('reports ZIP_CORRUPT when a local header is missing', async () => {
     const bytes = writeZip([{ name: 'manual.md', data: Uint8Array.of(1, 2) }]);
     bytes[0] = 0;

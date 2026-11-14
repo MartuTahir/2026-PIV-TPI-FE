@@ -19,8 +19,12 @@ const METHOD_DEFLATE = 8;
 const FLAG_ENCRYPTED = 0x0001;
 const ZIP64_MARKER = 0xffffffff;
 
-/** Inflates a raw deflate stream (the payload of a ZIP entry) with the platform decompressor. */
-async function inflateRaw(compressed: Uint8Array): Promise<Uint8Array> {
+/**
+ * Inflates a raw deflate stream (the payload of a ZIP entry) with the platform decompressor.
+ * It stops as soon as the output passes the size the archive declares, so a tiny entry cannot
+ * expand without limit in the tab.
+ */
+async function inflateRaw(compressed: Uint8Array, maxSize: number): Promise<Uint8Array> {
   if (typeof DecompressionStream === 'undefined') {
     throw new HelpManualImportError('DECOMPRESSION_UNAVAILABLE');
   }
@@ -34,8 +38,12 @@ async function inflateRaw(compressed: Uint8Array): Promise<Uint8Array> {
   const chunks: Uint8Array[] = [];
   let total = 0;
   for (let part = await reader.read(); !part.done; part = await reader.read()) {
-    chunks.push(part.value);
     total += part.value.length;
+    if (total > maxSize) {
+      await reader.cancel();
+      throw new HelpManualImportError('ZIP_CORRUPT', 'entry larger than declared');
+    }
+    chunks.push(part.value);
   }
   const out = new Uint8Array(total);
   let offset = 0;
@@ -132,7 +140,7 @@ export async function readZip(bytes: Uint8Array): Promise<ZipEntry[]> {
       data = stored.slice();
     } else {
       try {
-        data = await inflateRaw(stored);
+        data = await inflateRaw(stored, size);
       } catch (error) {
         if (error instanceof HelpManualImportError) {
           throw error;
