@@ -104,6 +104,14 @@ Roadmap muestra la racha de `daily_activity` (HUD y “Mi progreso”). El bloqu
 
 `NodeProgressService` no aplica restricciones de fecha/grupo ni excepciones por alumno como el Gate. No se ejercitó en este E2E; queda documentado.
 
+### F-13 — Documentación de flags desactualizada (bajo)
+
+- `src/app/features/roadmap/README.md:99` declara `app.features.streak.enabled=${STREAK_ENABLED:false}`; el backend eliminó los flags en `414e148d` y la racha de Roadmap se expone siempre.
+- `RankingDtos.java:283,328` documenta `available_groups` como vacío “si el flag está apagado”; no existe tal flag.
+- `GateReason.java:9` menciona un “flag de comisiones encendido”; las reglas de comisión están siempre activas.
+
+Ninguna de las cuatro features está detrás de un flag de Roadmap; es deuda de documentación, no un toggle funcional.
+
 ## Tests y commits
 
 - `ranking-mapper.spec.ts`: 29/29.
