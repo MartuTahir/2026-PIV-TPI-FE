@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -14,7 +15,7 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { catchError, of } from 'rxjs';
+import { catchError, fromEvent, of } from 'rxjs';
 import {
   BreadcrumbService,
   PageCrumb,
@@ -42,6 +43,7 @@ import {
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
@@ -116,6 +118,7 @@ export class RectifyAnswersPageComponent {
   });
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly document = inject(DOCUMENT);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   readonly i18n = inject(I18nPort);
@@ -186,6 +189,11 @@ export class RectifyAnswersPageComponent {
     }),
   );
   readonly resource = this.service.resource(this.contentId, () => this.cohortId);
+  /** The server refused the read: a missing permission, not a failure to retry. */
+  readonly forbidden = computed(
+    () =>
+      httpStatusOf(this.versions.error()) === 403 || httpStatusOf(this.resource.error()) === 403,
+  );
   readonly items = computed(() => this.resource.value() ?? []);
   readonly filters = computed(() =>
     readSettledCorrectionFilters(
@@ -374,6 +382,18 @@ export class RectifyAnswersPageComponent {
       this.bulkBatchError.set(null);
       this.bulkRemainingIds.set(null);
     });
+    // No timer: the answers reload when the professor comes back to the tab (the refresh button covers the rest).
+    fromEvent(this.document, 'visibilitychange')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.refreshWhenIdle());
+  }
+
+  /** Quiet reload on returning to the tab: skipped while hidden, loading, or the professor is typing a rectification. */
+  private refreshWhenIdle(): void {
+    if (this.document.hidden || !this.contentId() || this.status() === 'appealed') return;
+    if (this.answersLoading() || this.selected() !== null) return;
+    if (this.bulkDrawerOpen() || this.bulkConfirmOpen()) return;
+    this.resource.reload();
   }
 
   reloadContent(): void {

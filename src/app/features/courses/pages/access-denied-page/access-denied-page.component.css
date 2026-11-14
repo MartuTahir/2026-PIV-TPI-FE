@@ -34,3 +34,9 @@ p {
 .actions {
   margin-top: 1rem;
 }
+
+/* The heading takes focus by script on arrival: keep a visible indicator (a11y skill 1.2). */
+h1:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 4px;
+}

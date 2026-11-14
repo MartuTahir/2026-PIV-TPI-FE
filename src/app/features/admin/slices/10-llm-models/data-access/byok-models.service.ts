@@ -6,7 +6,10 @@ import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { ByokModel, byokListOf, ByokModelsRequest } from './byok-models.models';
 
-type ByokList = readonly ByokModel[] | { readonly items: readonly ByokModel[] };
+type ByokList =
+  | readonly ByokModel[]
+  | { readonly items: readonly ByokModel[] }
+  | { readonly models: readonly ByokModel[] };
 
 const BYOK_MODELS_URL = '/llm/admin/byok-models';
 

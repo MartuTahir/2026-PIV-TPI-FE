@@ -281,7 +281,9 @@
 }
 
 .create-page .actions {
-  padding: var(--space-2) var(--space-5);
+  /* The floating help button sits at the bottom-right corner: keep the last action out from under it. */
+  padding: var(--space-2) max(var(--space-5), var(--floating-help-clearance)) var(--space-2)
+    var(--space-5);
 }
 
 .create-page .actions .errs {

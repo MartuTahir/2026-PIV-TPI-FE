@@ -158,6 +158,30 @@ describe('EvidenceEventDetailComponent', () => {
     expect(text()).toContain('Esta salida está truncada');
   });
 
+  it('links an output chunk to its command when the command is in the loaded timeline', () => {
+    const selected: string[] = [];
+    component.eventSelected.subscribe(id => selected.push(id));
+    fixture.componentRef.setInput('timelineItems', [
+      item({ eventId: 'cmd-1', type: 'PTY_COMMAND' }),
+    ]);
+    render('ready', { commandEventId: 'cmd-1', chunk: 'ok' }, null, { type: 'PTY_OUTPUT' });
+
+    const link = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="view-command"]',
+    );
+    expect(link?.textContent).toContain('Ver el comando');
+    (link?.querySelector('button') ?? (link as HTMLElement)).click();
+    expect(selected).toEqual(['cmd-1']);
+  });
+
+  it('offers no link to a command that is not in the loaded timeline', () => {
+    render('ready', { commandEventId: 'cmd-1', chunk: 'ok' }, null, { type: 'PTY_OUTPUT' });
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="view-command"]'),
+    ).toBeNull();
+  });
+
   it('does not claim truncation when the output is not truncated', () => {
     render('ready', { chunk: 'BUILD OK', truncated: false }, null, { type: 'PTY_OUTPUT' });
 
@@ -453,6 +477,65 @@ describe('EvidenceEventDetailComponent', () => {
     expect(text()).not.toContain('e5e00000');
   });
 
+  it('lists only the facts a HEARTBEAT carries and says it is not student activity', () => {
+    render('ready', { intervalSec: 20, bufferedEvents: 32 }, null, { type: 'HEARTBEAT' });
+
+    expect(text()).not.toContain('todavía no tiene una vista de contenido');
+    expect(text()).toContain('Intervalo');
+    expect(text()).toContain('20 s');
+    expect(text()).toContain('Eventos en cola');
+    expect(text()).toContain('no es actividad del alumno');
+  });
+
+  it('offers the conversation of the turn only when the event has a turn and the attempt is known', () => {
+    const payload = { toolName: 'read_file', path: 'a.cs', turnId: 't-1' };
+    render('ready', payload, null, { type: 'AI_TOOL_CALL' });
+    expect(text()).not.toContain('Ver conversación del turno');
+
+    fixture.componentRef.setInput('attemptId', 'a1');
+    fixture.detectChanges();
+    expect(text()).toContain('Ver conversación del turno');
+
+    render('ready', { toolName: 'read_file' }, null, { type: 'AI_TOOL_CALL' });
+    expect(text()).not.toContain('Ver conversación del turno');
+  });
+
+  it('badges a terminal command with who ran it and offers the turn of the agent', () => {
+    fixture.componentRef.setInput('attemptId', 'a1');
+    render('ready', { command: 'tpi-run dotnet run', launchedBy: 'AGENT', turnId: 't-1' }, null, {
+      type: 'PTY_COMMAND',
+    });
+    const badge = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="command-launcher"]',
+    );
+    expect(badge?.textContent).toContain('Agente');
+    expect(text()).toContain('Ver conversación del turno');
+
+    render('ready', { command: 'ls', launchedBy: 'STUDENT' }, null, { type: 'PTY_COMMAND' });
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="command-launcher"]')
+        ?.textContent,
+    ).toContain('Alumno');
+    expect(text()).not.toContain('Ver conversación del turno');
+
+    render('ready', { command: 'ls' }, null, { type: 'PTY_COMMAND' });
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="command-launcher"]'),
+    ).toBeNull();
+  });
+
+  it('keeps the hashes of ENV_REPORTED in the collapsed technical detail', () => {
+    render('ready', { os: 'Linux', dockerVersion: '29.7.2', stackHash: 'c24e8415' }, null, {
+      type: 'ENV_REPORTED',
+    });
+
+    expect(text()).toContain('Linux');
+    expect(text()).toContain('29.7.2');
+    const disclosure = (fixture.nativeElement as HTMLElement).querySelector('generic-disclosure');
+    expect(disclosure).not.toBeNull();
+    expect(disclosure?.textContent).toContain('stackHash');
+  });
+
   it('renders an EDITOR_PASTE with the pasted text and where it went', () => {
     render(
       'ready',
@@ -621,6 +704,26 @@ describe('EvidenceEventDetailComponent', () => {
     expect(text()).toContain('Info');
     expect(text()).toContain('5 mensajes más');
     expect(text()).toContain('no se registra si no hace que la página imprima algo');
+  });
+
+  it('shows the console of the preview as the text of a terminal, with the table behind a disclosure', () => {
+    render(
+      'ready',
+      {
+        entries: [
+          { level: 'error', message: 'TypeError: x', count: 3, sourcePath: '/main.js', line: 42 },
+        ],
+      },
+      null,
+      { type: 'BROWSER_CONSOLE_LOG' },
+    );
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('generic-code-block')?.textContent).toContain(
+      '[error] /main.js:42  TypeError: x (×3)',
+    );
+    expect(root.querySelector('generic-disclosure generic-table')).not.toBeNull();
+    expect(text()).toContain('Ver como tabla');
   });
 
   it('does not mention dropped messages when none were dropped', () => {

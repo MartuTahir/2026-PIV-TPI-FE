@@ -852,9 +852,9 @@ describe('QuestionEditorPageComponent', () => {
 
         expect(query('.editor-body', card).querySelector('app-theory-item-form')).not.toBeNull();
         expect(foot.querySelector('app-theory-item-form')).toBeNull();
-        // Cancel and, when editing, the retirement on the left; on the right the save, which a new
-        // question has beside "save and create another".
-        expect(foot.querySelectorAll('button')).toHaveLength(3);
+        // On the left the cancel and, when editing, the retirement; on the right the save, which
+        // creating a question names "save and create another" (it is the only way to create).
+        expect(foot.querySelectorAll('button')).toHaveLength(mode === 'edit' ? 3 : 2);
       });
 
       it(`puts the statement full width above the answer, with no type select (${mode})`, () => {

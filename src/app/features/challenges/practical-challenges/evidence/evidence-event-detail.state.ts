@@ -6,7 +6,12 @@
  * without the UI kit.
  */
 
-import { ErasedPayloadMarker, EvidenceSkippedKey, EvidenceTokenCap } from './evidence-panel.models';
+import {
+  ErasedPayloadMarker,
+  EvidenceSkippedKey,
+  EvidenceTokenCap,
+  TimelineItem,
+} from './evidence-panel.models';
 import { ACCESS_DENIED, ASSESSMENT_DISABLED, ATTEMPT_NOT_FOUND } from './evidence-panel.state';
 
 /** CON-600 slug of an event that does not exist, or is outside the attempt. */
@@ -128,11 +133,18 @@ export interface TerminalCommandEventDetail {
   readonly command?: string;
   readonly cwd?: string;
   readonly startedAt?: string;
+  /** STUDENT or AGENT; absent on the commands recorded before the agent had a terminal. */
+  readonly launchedBy?: string;
+  /** The agent turn and tool call that ran the command, when the agent did. */
+  readonly turnId?: string;
+  readonly toolCallId?: string;
 }
 
 /** `PTY_OUTPUT` — a bounded chunk of terminal output. */
 export interface TerminalOutputEventDetail {
   readonly kind: 'terminal-output';
+  /** The `eventId` of the `PTY_COMMAND` this chunk belongs to (signed in the payload). */
+  readonly commandEventId?: string;
   readonly chunk?: string;
   readonly truncated?: boolean;
 }
@@ -185,32 +197,13 @@ export interface AiRequestEventDetail {
   readonly contextFiles?: readonly string[];
   readonly message?: string;
   readonly contextDigest?: string;
-  /** The agent turn this request belongs to; absent from evidence recorded before turns were linked. */
+  /** The agent turn this request belongs to. */
   readonly turnId?: string;
   /**
    * A later step of an agent turn: it carries no text of the student, who asked in the first request of the
    * turn. Absent (false) for the question itself and for every request recorded before this field existed.
    */
   readonly continuation?: boolean;
-}
-
-/**
- * `AI_TOOL_CALL` — one tool the agent called. An edit carries its diff and a terminal call its command, as the
- * agent proxy stored them (secrets redacted, the diff cut at a limit).
- */
-export interface AiToolCallEventDetail {
-  readonly kind: 'ai-tool-call';
-  readonly toolName?: string;
-  readonly path?: string;
-  readonly linesAdded?: number;
-  readonly linesRemoved?: number;
-  /** Unified diff of an edit, or the content of a created file. */
-  readonly patch?: string;
-  /** The stored diff was cut at the limit, so it is not the whole edit. */
-  readonly patchTruncated?: boolean;
-  /** The command of a terminal call. */
-  readonly command?: string;
-  readonly turnId?: string;
 }
 
 /** `AI_RESPONSE` — the tutor's answer, with its state and model metadata. */
@@ -228,11 +221,12 @@ export interface AiResponseEventDetail {
   readonly credentialScope?: string;
   readonly tokens?: number;
   readonly guardAction?: string;
-  readonly turnId?: string;
   /** Student keys skipped to decide the turn: provider and reason only, never the key nor its mask. */
   readonly skippedKeys?: readonly EvidenceSkippedKey[];
   /** How the intent classifier went: OK, UNAVAILABLE or UNREADABLE. */
   readonly classifierStatus?: string;
+  /** The agent turn this answer belongs to. */
+  readonly turnId?: string;
 }
 
 /**
@@ -364,7 +358,213 @@ export interface ConsoleLogEventDetail {
   readonly dropped: number;
 }
 
-/** Any other type: the generic field list, with an unknown type never breaking the drawer. */
+/** A hash, digest or identifier the professor rarely needs: it goes to the collapsed technical detail. */
+export interface EventDetailTechnical {
+  readonly key: string;
+  readonly value: string;
+}
+
+/** `AI_TOOL_CALL` — one tool the agent called inside a turn. */
+export interface AiToolCallEventDetail {
+  readonly kind: 'ai-tool-call';
+  readonly toolName?: string;
+  /** READ, LIST, EDIT, COMMAND or OTHER; absent on the events recorded before the typed tools. */
+  readonly toolKind?: string;
+  readonly path?: string;
+  readonly command?: string;
+  readonly linesAdded?: number;
+  readonly linesRemoved?: number;
+  /** Unified diff of an edit, or the content of a created file (secrets redacted). */
+  readonly patch?: string;
+  /** The stored diff was cut at the limit, so it is not the whole edit. */
+  readonly patchTruncated?: boolean;
+  readonly allowed?: boolean;
+  readonly turnId?: string;
+  readonly toolCallId?: string;
+  readonly technical: readonly EventDetailTechnical[];
+}
+
+/** `AI_TURN_FINISHED` — the closing summary of one agent turn. */
+export interface AiTurnFinishedEventDetail {
+  readonly kind: 'ai-turn-finished';
+  readonly steps?: number;
+  readonly toolCalls?: number;
+  readonly durationMs?: number;
+  readonly promptTokens?: number;
+  readonly completionTokens?: number;
+  readonly reason?: string;
+  readonly turnId?: string;
+}
+
+/** `AGENT_EDIT_PROPOSED` / `RESOLVED` / `APPLIED` / `REVERTED` — the life of one edit the agent proposed. */
+export interface AgentEditEventDetail {
+  readonly kind: 'agent-edit';
+  readonly stage: 'proposed' | 'resolved' | 'applied' | 'reverted';
+  readonly path?: string;
+  readonly linesAdded?: number;
+  readonly linesRemoved?: number;
+  readonly linesKept?: number;
+  /** ACCEPTED, REJECTED or MODIFIED. */
+  readonly resolution?: string;
+  readonly hunksAccepted?: number;
+  readonly hunksRejected?: number;
+  /** How the edit was reverted: `undo` or `manual` (the `via` of `AGENT_EDIT_REVERTED`). */
+  readonly revertedVia?: string;
+  /** Lines the student removed again (`AGENT_EDIT_REVERTED`). */
+  readonly linesRemovedAgain?: number;
+  readonly turnId?: string;
+  readonly technical: readonly EventDetailTechnical[];
+}
+
+/** `IDE_AI_SETTINGS_CHANGED` — an AI setting of the IDE changed; the values are never recorded. */
+export interface AiSettingsEventDetail {
+  readonly kind: 'ai-settings';
+  readonly settingKey?: string;
+  readonly scope?: string;
+  readonly changed: boolean;
+  readonly technical: readonly EventDetailTechnical[];
+}
+
+/** `AI_REJECTED` — a request the AI proxy refused. */
+export interface AiRejectedEventDetail {
+  readonly kind: 'ai-rejected';
+  readonly reasonCode?: string;
+}
+
+/** `TUTOR_INTERACTION` — one exchange with the Socratic tutor. */
+export interface TutorInteractionEventDetail {
+  readonly kind: 'tutor-interaction';
+  readonly modality?: string;
+  readonly outcome?: string;
+  readonly risk?: string;
+}
+
+/** The session events: start, end, revoke, supersede, state change, logout and quit. */
+export interface SessionEventDetail {
+  readonly kind: 'session';
+  readonly event:
+    'started' | 'ended' | 'revoked' | 'superseded' | 'stateChanged' | 'logout' | 'quit';
+  readonly os?: string;
+  readonly appVersion?: string;
+  readonly deviceKeyId?: string;
+  readonly reason?: string;
+  readonly actor?: string;
+  readonly previousState?: string;
+  readonly newState?: string;
+  readonly deviceChanged?: boolean;
+  /** `APP_QUIT`: whether the student quit during the attempt or the setup. */
+  readonly during?: string;
+  /** `APP_QUIT`: when the student quit. */
+  readonly quitAt?: string;
+}
+
+/** `HEARTBEAT` — the client's sign of life, not student activity. */
+export interface HeartbeatEventDetail {
+  readonly kind: 'heartbeat';
+  readonly intervalSec?: number;
+  readonly bufferedEvents?: number;
+}
+
+/** `ATTEMPT_FROZEN` — the attempt was closed to changes. */
+export interface AttemptFrozenEventDetail {
+  readonly kind: 'attempt-frozen';
+  /** MANUAL or AUTO_DEADLINE. */
+  readonly mode?: string;
+  /** The commit that was frozen (`submittedSha`); absent when the attempt closed without a delivery. */
+  readonly submittedSha?: string;
+  /** When it was frozen; only a manual submit carries it. */
+  readonly frozenAt?: string;
+}
+
+/** `GIT_FETCH` — a fetch observed by the git proxy; its payload is empty, only the fact is recorded. */
+export interface GitFetchEventDetail {
+  readonly kind: 'git-fetch';
+}
+
+/** `SESSION_CONSENT_RECORDED` — the student accepted a consent text. */
+export interface ConsentEventDetail {
+  readonly kind: 'consent';
+  readonly consentVersion?: string;
+  readonly acceptedAt?: string;
+  readonly technical: readonly EventDetailTechnical[];
+}
+
+/** `CAPTURE_INTERRUPTED` / `CAPTURE_RESUMED` / `BUFFER_RESUMED` / `REDACTION_APPLIED` — how well the capture went. */
+export interface CaptureHealthEventDetail {
+  readonly kind: 'capture-health';
+  readonly event: 'interrupted' | 'resumed' | 'bufferResumed' | 'redaction';
+  readonly component?: string;
+  readonly reason?: string;
+  /** Events held back (`BUFFER_RESUMED.bufferedCount`) or redactions made (`REDACTION_APPLIED.count`). */
+  readonly count?: number;
+  /** `BUFFER_RESUMED`: when the outage started and ended. */
+  readonly outageStart?: string;
+  readonly outageEnd?: string;
+  /** `BUFFER_RESUMED`: NETWORK, BUFFER_FULL or DISK_FULL. */
+  readonly cause?: string;
+  /** `REDACTION_APPLIED`: the redaction patterns that matched. */
+  readonly patternIds?: readonly string[];
+}
+
+/** A count the integrity events carry, shown under its raw payload key. */
+export interface IntegrityCount {
+  readonly key: string;
+  readonly value: number;
+}
+
+/** The integrity and ingestion events: anchors, verdicts, rejections and erasures. */
+export interface IntegrityVerdictEventDetail {
+  readonly kind: 'integrity-verdict';
+  readonly event:
+    | 'anchorPublished'
+    | 'chainVerdict'
+    | 'gapVerdict'
+    | 'batchRejected'
+    | 'ingestionRejected'
+    | 'payloadErased';
+  readonly day?: string;
+  readonly verdict?: string;
+  readonly reason?: string;
+  /** `GAP_VERDICT.kind`: SEQ_GAP or HEARTBEAT_GAP. */
+  readonly gapKind?: string;
+  /** The sequence range of a gap (`from`, `to`) or of a rejected batch (`firstSeq`, `lastSeq`). */
+  readonly firstSeq?: number;
+  readonly lastSeq?: number;
+  /** `PAYLOAD_ERASED`: who erased and when, and how many events. */
+  readonly actorId?: string;
+  readonly erasedAt?: string;
+  readonly erasedCount?: number;
+  readonly counts: readonly IntegrityCount[];
+  readonly technical: readonly EventDetailTechnical[];
+}
+
+/** `APP_FOCUS_LOST` / `APP_FOCUS_GAINED` — the app lost or regained the window focus. */
+export interface FocusEventDetail {
+  readonly kind: 'focus';
+  readonly gained: boolean;
+  readonly lostAt?: string;
+  readonly observedAt?: string;
+  readonly durationMs?: number;
+}
+
+/** `ENV_REPORTED` — the environment of the student's machine. */
+export interface EnvironmentEventDetail {
+  readonly kind: 'environment';
+  readonly os?: string;
+  readonly appVersion?: string;
+  readonly dockerVersion?: string;
+  readonly technical: readonly EventDetailTechnical[];
+}
+
+/** `EDITOR_INSERTION` — text inserted in the editor. */
+export interface EditorInsertionEventDetail {
+  readonly kind: 'editor-insertion';
+  readonly file?: string;
+  readonly lines?: number;
+  readonly characters?: number;
+}
+
+/** A type the front does not know yet: the generic field list, so a new type never breaks the drawer. */
 export interface FieldsEventDetail {
   readonly kind: 'fields';
   readonly fields: readonly EventDetailField[];
@@ -384,7 +584,6 @@ export type EventDetail =
   | RunFinishedEventDetail
   | AiRequestEventDetail
   | AiResponseEventDetail
-  | AiToolCallEventDetail
   | AiPolicyDeniedEventDetail
   | PushAcceptedEventDetail
   | PushRejectedEventDetail
@@ -395,7 +594,89 @@ export type EventDetail =
   | DevtoolsEventDetail
   | ConsoleSummaryEventDetail
   | ConsoleLogEventDetail
+  | AiToolCallEventDetail
+  | AiTurnFinishedEventDetail
+  | AgentEditEventDetail
+  | AiSettingsEventDetail
+  | AiRejectedEventDetail
+  | TutorInteractionEventDetail
+  | SessionEventDetail
+  | HeartbeatEventDetail
+  | AttemptFrozenEventDetail
+  | GitFetchEventDetail
+  | ConsentEventDetail
+  | CaptureHealthEventDetail
+  | IntegrityVerdictEventDetail
+  | FocusEventDetail
+  | EnvironmentEventDetail
+  | EditorInsertionEventDetail
   | FieldsEventDetail;
+
+/** The most `PTY_OUTPUT` payloads read to show the output of one command. */
+export const COMMAND_OUTPUT_LIMIT = 20;
+
+/**
+ * The `PTY_OUTPUT` items of the loaded timeline that can belong to a command: the ones after it
+ * and before the next `PTY_COMMAND`, oldest first, at most {@link COMMAND_OUTPUT_LIMIT}. They are
+ * only candidates: the payload `commandEventId` decides which ones really are its output.
+ * @param items the loaded timeline items, in any order
+ * @param commandEventId the `eventId` of the `PTY_COMMAND`
+ * @returns the event ids of the candidate chunks, in time order
+ */
+export const commandOutputCandidates = (
+  items: readonly TimelineItem[],
+  commandEventId: string,
+): string[] => {
+  const time = (item: TimelineItem): number => Date.parse(item.serverTs) || 0;
+  const ordered = items
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => time(a.item) - time(b.item) || a.index - b.index)
+    .map(entry => entry.item);
+  const start = ordered.findIndex(item => item.eventId === commandEventId);
+  if (start < 0) {
+    return [];
+  }
+  const candidates: string[] = [];
+  for (const item of ordered.slice(start + 1)) {
+    if (item.type === 'PTY_COMMAND') {
+      break;
+    }
+    if (item.type === 'PTY_OUTPUT' && candidates.length < COMMAND_OUTPUT_LIMIT) {
+      candidates.push(item.eventId);
+    }
+  }
+  return candidates;
+};
+
+/** The output of one command: its chunks in order, and whether any of them was cut. */
+export interface CommandOutput {
+  readonly chunks: readonly string[];
+  readonly truncated: boolean;
+}
+
+/**
+ * Keeps, among the payloads of the candidate chunks, only the ones that name this command:
+ * `payload.commandEventId` is the exact link, not a guess. Order is the one of the candidates.
+ * @param commandEventId the `eventId` of the `PTY_COMMAND`
+ * @param payloads the payloads read, in candidate order; an unreadable one is `undefined`
+ * @returns the chunks of the command, or none
+ */
+export const commandOutputOf = (
+  commandEventId: string,
+  payloads: readonly unknown[],
+): CommandOutput => {
+  const own = payloads.flatMap(payload => {
+    const record = asRecord(payload);
+    return record?.['commandEventId'] === commandEventId ? [record] : [];
+  });
+  return {
+    chunks: own.flatMap(record => {
+      const chunk = asString(record['chunk']);
+      return chunk === undefined ? [] : [chunk];
+    }),
+    truncated: own.some(record => record['truncated'] === true),
+  };
+};
 
 /** Reads a string field, or undefined when it is missing or wrongly typed. */
 const asString = (value: unknown): string | undefined =>
@@ -511,6 +792,131 @@ const toTestSummary = (value: unknown): RunTestSummary | undefined => {
   return hasAny ? summary : undefined;
 };
 
+/** Keys whose value is a hash, a digest, a signature or a key id: only for the technical detail. */
+const TECHNICAL_KEY = /(hash|digest|sha256?|signature|fingerprint|keyid)/i;
+
+/** Builds the technical rows of the listed keys, keeping only the ones the payload carries. */
+const technicalOf = (
+  record: Record<string, unknown>,
+  keys: readonly string[],
+): EventDetailTechnical[] =>
+  keys.flatMap((key): EventDetailTechnical[] => {
+    const value = record[key];
+    if (typeof value === 'string' && value !== '') return [{ key, value }];
+    if (Array.isArray(value)) {
+      const items = value.filter((item): item is string => typeof item === 'string');
+      return items.length > 0 ? [{ key, value: items.join('\n') }] : [];
+    }
+    return [];
+  });
+
+/** First non-empty string among the candidate keys. */
+const firstString = (record: Record<string, unknown>, ...keys: string[]): string | undefined =>
+  keys.map(key => asString(record[key])).find(value => value !== undefined && value !== '');
+
+/** First finite number among the candidate keys. */
+const firstNumber = (record: Record<string, unknown>, ...keys: string[]): number | undefined =>
+  keys.map(key => asNumber(record[key])).find(value => value !== undefined);
+
+/** The detail of the four stages of an agent edit, one `kind` for all of them. */
+const toAgentEdit = (
+  stage: AgentEditEventDetail['stage'],
+  record: Record<string, unknown>,
+): AgentEditEventDetail => ({
+  kind: 'agent-edit',
+  stage,
+  path: asString(record['path']),
+  linesAdded: asNumber(record['linesAdded']),
+  linesRemoved: stage === 'reverted' ? undefined : asNumber(record['linesRemoved']),
+  linesKept: asNumber(record['linesKept']),
+  resolution: asString(record['resolution']),
+  hunksAccepted: asNumber(record['hunksAccepted']),
+  hunksRejected: asNumber(record['hunksRejected']),
+  revertedVia: asString(record['via']),
+  linesRemovedAgain: stage === 'reverted' ? asNumber(record['linesRemoved']) : undefined,
+  turnId: asString(record['turnId']),
+  technical: technicalOf(record, ['patchSha256', 'finalSha256', 'fingerprint']),
+});
+
+/** The detail of the session events. */
+const toSession = (
+  event: SessionEventDetail['event'],
+  record: Record<string, unknown>,
+): SessionEventDetail => ({
+  kind: 'session',
+  event,
+  os: asString(record['os']),
+  appVersion: asString(record['appVersion']),
+  deviceKeyId: asString(record['deviceKeyId']),
+  reason: asString(record['reason']),
+  actor: asString(record['actorId']),
+  previousState: asString(record['from']),
+  newState: asString(record['to']),
+  deviceChanged: asBoolean(record['deviceChanged']),
+  during: asString(record['during']),
+  quitAt: asString(record['quitAt']),
+});
+
+/** The detail of the capture health events. */
+const toCaptureHealth = (
+  event: CaptureHealthEventDetail['event'],
+  record: Record<string, unknown>,
+): CaptureHealthEventDetail => ({
+  kind: 'capture-health',
+  event,
+  component: asString(record['component']),
+  reason: asString(record['reason']),
+  count: asNumber(record[event === 'bufferResumed' ? 'bufferedCount' : 'count']),
+  outageStart: asString(record['outageStart']),
+  outageEnd: asString(record['outageEnd']),
+  cause: asString(record['cause']),
+  patternIds: asStringList(record['patternIds']),
+});
+
+/** Payload keys the integrity view reads by name; the other numbers show as counts. */
+const INTEGRITY_NAMED_KEYS: ReadonlySet<string> = new Set([
+  'day',
+  'status',
+  'verdict',
+  'reason',
+  'reasonCode',
+  'from',
+  'to',
+  'firstSeq',
+  'lastSeq',
+]);
+
+/** The detail of the integrity and ingestion events. */
+const toIntegrity = (
+  event: IntegrityVerdictEventDetail['event'],
+  record: Record<string, unknown>,
+): IntegrityVerdictEventDetail => ({
+  kind: 'integrity-verdict',
+  event,
+  day: asString(record['day']),
+  // GAP_VERDICT carries `status`; the other verdicts have no emitter yet, so both keys are read.
+  verdict:
+    event === 'gapVerdict' ? asString(record['status']) : firstString(record, 'verdict', 'status'),
+  // BATCH_REJECTED carries `reasonCode`; PAYLOAD_ERASED carries `reason`.
+  reason: event === 'payloadErased' ? asString(record['reason']) : asString(record['reasonCode']),
+  gapKind: asString(record['kind']),
+  firstSeq: asNumber(event === 'gapVerdict' ? record['from'] : record['firstSeq']),
+  lastSeq: asNumber(event === 'gapVerdict' ? record['to'] : record['lastSeq']),
+  actorId: asString(record['actorId']),
+  erasedAt: asString(record['erasedAt']),
+  erasedCount: Array.isArray(record['targetEventIds'])
+    ? record['targetEventIds'].length
+    : undefined,
+  counts: Object.entries(record).flatMap(([key, value]): IntegrityCount[] =>
+    !INTEGRITY_NAMED_KEYS.has(key) && !TECHNICAL_KEY.test(key) && typeof value === 'number'
+      ? [{ key, value }]
+      : [],
+  ),
+  technical: Object.entries(record).flatMap(([key, value]): EventDetailTechnical[] =>
+    TECHNICAL_KEY.test(key) && typeof value === 'string' && value !== '' ? [{ key, value }] : [],
+  ),
+});
+
 /**
  * Builds the per-type view model of one payload (#6579).
  *
@@ -547,10 +953,14 @@ export const toEventDetail = (type: string, payload: unknown): EventDetail => {
         command: asString(record['command']),
         cwd: asString(record['cwd']),
         startedAt: asString(record['startedAt']),
+        launchedBy: asString(record['launchedBy']),
+        turnId: asString(record['turnId']),
+        toolCallId: asString(record['toolCallId']),
       };
     case 'PTY_OUTPUT':
       return {
         kind: 'terminal-output',
+        commandEventId: asString(record['commandEventId']),
         chunk: asString(record['chunk']),
         truncated: asBoolean(record['truncated']),
       };
@@ -594,18 +1004,6 @@ export const toEventDetail = (type: string, payload: unknown): EventDetail => {
         turnId: asString(record['turnId']),
         continuation: asBoolean(record['continuation']),
       };
-    case 'AI_TOOL_CALL':
-      return {
-        kind: 'ai-tool-call',
-        toolName: asString(record['toolName']),
-        path: asString(record['path']),
-        linesAdded: asNumber(record['linesAdded']),
-        linesRemoved: asNumber(record['linesRemoved']),
-        patch: asString(record['patch']),
-        patchTruncated: asBoolean(record['patchTruncated']),
-        command: asString(record['command']),
-        turnId: asString(record['turnId']),
-      };
     case 'AI_RESPONSE':
       return {
         kind: 'ai-response',
@@ -620,9 +1018,9 @@ export const toEventDetail = (type: string, payload: unknown): EventDetail => {
         credentialScope: asString(readEither(record, 'credential_scope', 'credentialScope')),
         tokens: asNumber(record['tokens']),
         guardAction: asString(record['guardAction']),
-        turnId: asString(record['turnId']),
         skippedKeys: toSkippedKeys(readEither(record, 'skipped_keys', 'skippedKeys')),
         classifierStatus: asString(readEither(record, 'classifier_status', 'classifierStatus')),
+        turnId: asString(record['turnId']),
       };
     case 'AI_POLICY_DENIED':
       return {
@@ -731,6 +1129,144 @@ export const toEventDetail = (type: string, payload: unknown): EventDetail => {
           };
         }),
         dropped: asNumber(record['dropped']) ?? 0,
+      };
+    case 'AI_TOOL_CALL':
+      return {
+        kind: 'ai-tool-call',
+        toolName: asString(record['toolName']),
+        toolKind: asString(record['kind']),
+        path: asString(record['path']),
+        command: asString(record['command']),
+        linesAdded: asNumber(record['linesAdded']),
+        linesRemoved: asNumber(record['linesRemoved']),
+        patch: asString(record['patch']),
+        patchTruncated: asBoolean(record['patchTruncated']),
+        allowed: asBoolean(record['allowed']),
+        turnId: asString(record['turnId']),
+        toolCallId: asString(record['toolCallId']),
+        technical: technicalOf(record, ['patchSha256']),
+      };
+    case 'AI_TURN_FINISHED':
+      return {
+        kind: 'ai-turn-finished',
+        steps: asNumber(record['steps']),
+        toolCalls: asNumber(record['toolCalls']),
+        durationMs: asNumber(record['durationMs']),
+        promptTokens: asNumber(record['promptTokens']),
+        completionTokens: asNumber(record['completionTokens']),
+        reason: asString(record['reason']),
+        turnId: asString(record['turnId']),
+      };
+    case 'AGENT_EDIT_PROPOSED':
+      return toAgentEdit('proposed', record);
+    case 'AGENT_EDIT_RESOLVED':
+      return toAgentEdit('resolved', record);
+    case 'AGENT_EDIT_APPLIED':
+      return toAgentEdit('applied', record);
+    case 'AGENT_EDIT_REVERTED':
+      return toAgentEdit('reverted', record);
+    case 'IDE_AI_SETTINGS_CHANGED':
+      return {
+        kind: 'ai-settings',
+        settingKey: asString(record['settingKey']),
+        scope: asString(record['scope']),
+        changed:
+          asString(record['newValueHash']) !== asString(record['oldValueHash']) ||
+          record['changed'] === true,
+        technical: technicalOf(record, ['oldValueHash', 'newValueHash']),
+      };
+    case 'AI_REJECTED':
+      return { kind: 'ai-rejected', reasonCode: firstString(record, 'reasonCode', 'reason') };
+    case 'TUTOR_INTERACTION':
+      return {
+        kind: 'tutor-interaction',
+        modality: asString(record['modality']),
+        outcome: asString(record['outcome']),
+        risk: asString(readEither(record, 'risk_level', 'riskLevel')),
+      };
+    case 'SESSION_STARTED':
+      return toSession('started', record);
+    case 'SESSION_ENDED':
+      return toSession('ended', record);
+    case 'SESSION_REVOKED':
+      return toSession('revoked', record);
+    case 'SESSION_SUPERSEDED':
+      return toSession('superseded', record);
+    case 'SESSION_STATE_CHANGED':
+      return toSession('stateChanged', record);
+    case 'CLIENT_LOGOUT':
+      return toSession('logout', record);
+    case 'APP_QUIT':
+      return toSession('quit', record);
+    case 'HEARTBEAT':
+      return {
+        kind: 'heartbeat',
+        intervalSec: asNumber(record['intervalSec']),
+        bufferedEvents: firstNumber(record, 'bufferedEvents', 'bufferedCount'),
+      };
+    case 'ATTEMPT_FROZEN':
+      return {
+        kind: 'attempt-frozen',
+        mode: asString(record['mode']),
+        submittedSha: asString(record['submittedSha']),
+        frozenAt: asString(record['frozenAt']),
+      };
+    case 'PUSH_ACCEPTED':
+      return toEventDetail('GIT_PUSH_ACCEPTED', payload);
+    case 'GIT_FETCH':
+      return { kind: 'git-fetch' };
+    case 'RUN_OBSERVED':
+      return toEventDetail('RUN_STARTED', payload);
+    case 'SESSION_CONSENT_RECORDED':
+      return {
+        kind: 'consent',
+        consentVersion: asString(record['consentVersion']),
+        acceptedAt: asString(record['acceptedAt']),
+        technical: technicalOf(record, ['textHash']),
+      };
+    case 'CAPTURE_INTERRUPTED':
+      return toCaptureHealth('interrupted', record);
+    case 'CAPTURE_RESUMED':
+      return toCaptureHealth('resumed', record);
+    case 'BUFFER_RESUMED':
+      return toCaptureHealth('bufferResumed', record);
+    case 'REDACTION_APPLIED':
+      return toCaptureHealth('redaction', record);
+    case 'ANCHOR_PUBLISHED':
+      return toIntegrity('anchorPublished', record);
+    case 'CHAIN_VERDICT':
+      return toIntegrity('chainVerdict', record);
+    case 'GAP_VERDICT':
+      return toIntegrity('gapVerdict', record);
+    case 'BATCH_REJECTED':
+      return toIntegrity('batchRejected', record);
+    case 'INGESTION_REJECTED':
+      return toIntegrity('ingestionRejected', record);
+    case 'PAYLOAD_ERASED':
+      return toIntegrity('payloadErased', record);
+    case 'APP_FOCUS_LOST':
+    case 'APP_FOCUS_GAINED':
+      return {
+        kind: 'focus',
+        gained: type === 'APP_FOCUS_GAINED',
+        lostAt: asString(record['lostAt']),
+        observedAt: asString(record['observedAt']),
+        durationMs: asNumber(record['durationMs']),
+      };
+    case 'ENV_REPORTED':
+      return {
+        kind: 'environment',
+        os: asString(record['os']),
+        appVersion: asString(record['appVersion']),
+        dockerVersion: asString(record['dockerVersion']),
+        technical: technicalOf(record, ['stackHash', 'ideImageDigest', 'toolchainImageDigests']),
+      };
+    case 'EDITOR_INSERTION':
+      return {
+        kind: 'editor-insertion',
+        file: firstString(record, 'file', 'path'),
+        lines: asNumber(record['lines']),
+        characters: firstNumber(record, 'characters', 'chars'),
       };
     default:
       return { kind: 'fields', fields: genericFields(payload) };

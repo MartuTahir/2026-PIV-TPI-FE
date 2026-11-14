@@ -284,7 +284,7 @@ describe('EvidenceAiProfileComponent', () => {
     http.expectOne(turnUrl).flush(TURN);
     await settle();
 
-    expect(root().querySelector('app-evidence-ai-turn')?.textContent).toContain('apply_patch');
+    expect(root().querySelector('app-evidence-ai-turn')?.textContent).toContain('Editó');
   });
 
   it('clicking the selected pattern again closes its turns', async () => {

@@ -1186,6 +1186,25 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       );
   }
 
+  it('keeps a start refused as outside the audience for its screen, without a global toast', () => {
+    openConfirmed(theoretical);
+    skipTheGate();
+    const errorsBeforeMotor = toastError.mock.calls.length;
+
+    httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos').flush(
+      {
+        type: '/errors/challenge-not-available-for-student',
+        title: 'Challenge not available',
+        status: 403,
+        code: 'CHALLENGE_NOT_AVAILABLE_FOR_STUDENT',
+      },
+      { status: 403, statusText: 'Forbidden' },
+    );
+
+    expect(service.notAvailableFor()).toEqual({ challengeId: 'chal-1' });
+    expect(toastError.mock.calls.length).toBe(errorsBeforeMotor);
+  });
+
   it('shows the gate reason the Motor forwards on student-not-eligible, without a global toast', () => {
     openConfirmed(theoretical);
     skipTheGate();
