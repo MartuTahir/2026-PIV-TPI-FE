@@ -6,7 +6,7 @@ import { TPipe } from '../../../i18n';
 import { HelpStepImageService } from '../help-step-image.service';
 import { HelpStepImage } from '../help-steps.models';
 
-// TODO(ui-kit#PENDING): replace with a kit component
+// TODO(ui-kit#445): replace with a kit component
 @Component({
   selector: 'app-help-step-image',
   standalone: true,

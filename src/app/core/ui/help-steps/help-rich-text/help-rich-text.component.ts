@@ -1,6 +1,6 @@
 ﻿import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-// TODO(ui-kit#PENDING): replace with a kit component
+// TODO(ui-kit#445): replace with a kit component
 @Component({
   selector: 'app-help-rich-text',
   standalone: true,

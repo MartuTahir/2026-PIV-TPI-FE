@@ -78,7 +78,7 @@ function thumbnailRatio(image: HelpStepImage): number {
 
 let nextListId = 0;
 
-// TODO(ui-kit#PENDING): replace with a kit component
+// TODO(ui-kit#445): replace with a kit component
 /**
  * The answer of the help assistant to "how do I do X": title, purpose, where to find the screen and
  * one carousel card that walks through the steps (first the screenshots that lead to the screen, then

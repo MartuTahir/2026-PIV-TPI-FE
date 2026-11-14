@@ -47,7 +47,7 @@ export function stepSymbol(step: HelpStep): string {
   return step.kind === 'LOCATION' ? '📍' : String(step.number);
 }
 
-// TODO(ui-kit#PENDING): replace with a kit component
+// TODO(ui-kit#445): replace with a kit component
 /**
  * Full-screen viewer of a list of steps, shared by the assistant chat and the Help Center.
  * It sits on `GenericModal`, which closes on Esc and on the backdrop; `OverlayFocusDirective`
