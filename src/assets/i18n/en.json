@@ -2387,6 +2387,11 @@
             "why": "The records of that stretch may be incomplete or altered, so they should be taken with caution.",
             "limit": "It is a data integrity problem, not a conclusion about the content or the student’s conduct."
           },
+          "captureDisabled": {
+            "what": "The extension that records the student's activity in the editor stopped being enabled.",
+            "why": "This is firm proof: it was detected through a path independent of the extension. Without that record there is no evidence of what the student did in that span.",
+            "limit": "It does not say what the student did meanwhile and does not prove intent by itself; the teacher can correct the grade with a manual adjustment."
+          },
           "imageDigestMismatch": {
             "what": "The runtime environment reported by the application does not match the one configured for the challenge.",
             "why": "The results of the runs in that stretch may not be comparable with other students’.",
@@ -2454,6 +2459,10 @@
           }
         },
         "facts": {
+          "captureDisabled": {
+            "extensionDisabled": "Another extension in the environment saw the extension that records their activity disabled.",
+            "heartbeatLostWhileEditing": "It stopped recording while files kept changing."
+          },
           "pasteBurstVsAi": "Pasted {{ chars }} characters, {{ similarity }}% similar to the AI response, within {{ window }} s of it.",
           "externalPaste": "Pasted {{ chars }} characters into {{ file }}.",
           "pasteAfterFocusLoss": "Was out of the application for {{ absence }} s and pasted {{ chars }} characters {{ after }} s after returning.",
@@ -2479,6 +2488,7 @@
           "clockSkew": "Difference between sending and recording times",
           "unexplainedDiffLines": "Changes without recorded editing",
           "imageDigestMismatch": "Environment differs from configuration",
+          "captureDisabled": "Disabled the extension that records their activity",
           "deviceChanged": "Device change",
           "egressBlocked": "Blocked unauthorized connection",
           "externalPaste": "Large paste from outside the editor",
@@ -3027,6 +3037,7 @@
         "clockSkew": "Declared send time differs from recording time. Network delay, waiting or retries can also contribute; this does not prove a clock change.",
         "unexplainedDiffLines": "The push contains lines not explained by edit events.",
         "imageDigestMismatch": "A reported image is not in the challenge configuration.",
+        "captureDisabled": "Disabled the extension that records their activity.",
         "deviceChanged": "The attempt continued on another device (the installation changed).",
         "egressBlocked": "Connection attempts to a disallowed host were blocked.",
         "externalPaste": "A large block that did not come from the editor was pasted.",
@@ -3491,6 +3502,14 @@
               "TECHNICAL_ABORT": "The attempt was aborted for a technical problem",
               "SUBMIT": "The student submitted",
               "EXPIRED": "The deadline expired"
+            },
+            "captureComponent": {
+              "ide-capture-extension": "Editor capture extension"
+            },
+            "captureReason": {
+              "extension-disabled": "Another extension in the environment saw it disabled",
+              "heartbeat-lost-while-editing": "It stopped recording while files kept changing",
+              "heartbeat-lost": "It stopped sending its heartbeat (it may be a hang or a reload)"
             },
             "bufferCause": {
               "NETWORK": "No network",
@@ -39081,7 +39100,7 @@
         "MANUAL_UPDATE": "Question points",
         "TOTAL_ADJUSTMENT": "Total grade adjusted",
         "RECALCULATION": "Recalculated",
-        "INTEGRITY": "Integrity",
+        "INTEGRITY": "Automatic zero grade for integrity",
         "OTHER": "Grade change"
       }
     },

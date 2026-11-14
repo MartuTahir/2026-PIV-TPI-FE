@@ -1,5 +1,14 @@
 import { EvidenceFlag } from '../evidence-panel.models';
+import es from '../../../../../../assets/i18n/es.json';
 import { evidenceFlagReasons, evidenceFlagReasonsOf } from './evidence-flag-reasons';
+import { evidenceFlagTone } from './evidence-review-signals';
+
+/** Looks a dotted key up in the real Spanish dictionary. */
+const lookup = (key: string): string | undefined =>
+  key
+    .split('.')
+    .reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], es) as
+    string | undefined;
 
 const flag = (code: string, ids: string[], detail: unknown = null): EvidenceFlag => ({
   code,
@@ -49,5 +58,40 @@ describe('evidenceFlagReasons for AI signals', () => {
     const [reason] = evidenceFlagReasons([flag('SOME_FUTURE_FLAG', ['e1'])]);
     expect(reason.verbatimTitle).toBe('SOME_FUTURE_FLAG');
     expect(reason.category).toBe('REVIEW_SIGNAL');
+  });
+});
+
+describe('evidenceFlagReasons for CAPTURE_DISABLED', () => {
+  it('is an integrity signal with the strongest tone', () => {
+    const [reason] = evidenceFlagReasons([flag('CAPTURE_DISABLED', ['e1'])]);
+    expect(reason.category).toBe('EVIDENCE_INTEGRITY');
+    expect(reason.verbatimTitle).toBeNull();
+    expect(reason.titleKey).toBe('evidencePanel.charts.reviewSignals.types.captureDisabled');
+    expect(evidenceFlagTone('CAPTURE_DISABLED')).toBe('danger');
+    expect(evidenceFlagTone('CHAIN_BREAK')).toBe('neutral');
+  });
+
+  const REASONS: readonly (readonly [string, string, string])[] = [
+    ['extension-disabled', 'extensionDisabled', 'otra extensión del entorno'],
+    ['heartbeat-lost-while-editing', 'heartbeatLostWhileEditing', 'seguía modificando archivos'],
+  ];
+
+  for (const [reasonCode, suffix, words] of REASONS) {
+    it(`gives the sentence of the reason ${reasonCode}`, () => {
+      const [reason] = evidenceFlagReasons([
+        flag('CAPTURE_DISABLED', ['e1'], { reason: reasonCode }),
+      ]);
+      expect(reason.factsKey).toBe(
+        `evidencePanel.charts.reviewSignals.facts.captureDisabled.${suffix}`,
+      );
+      expect(lookup(reason.factsKey ?? '')?.toLowerCase()).toContain(words);
+      expect(lookup(reason.titleKey)).toBe('Deshabilitó la extensión que registra su actividad');
+    });
+  }
+
+  it('falls back to the general explanation for a reason it does not know', () => {
+    const [reason] = evidenceFlagReasons([flag('CAPTURE_DISABLED', ['e1'], { reason: 'other' })]);
+    expect(reason.factsKey).toBeNull();
+    expect(lookup(reason.whyKey)).toBeDefined();
   });
 });

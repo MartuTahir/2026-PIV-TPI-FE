@@ -224,8 +224,11 @@ export function eventFacts(detail: EventDetail, ctx: EventFactsContext): EventFa
     case 'capture-health':
       return {
         rows: present([
-          ['component', detail.component],
-          ['reason', detail.reason],
+          [
+            'component',
+            detail.component ? enumText('captureComponent', detail.component) : undefined,
+          ],
+          ['reason', detail.reason ? enumText('captureReason', detail.reason) : undefined],
           ['count', detail.count?.toString()],
           ['outageStart', detail.outageStart ? ctx.time(detail.outageStart) : undefined],
           ['outageEnd', detail.outageEnd ? ctx.time(detail.outageEnd) : undefined],

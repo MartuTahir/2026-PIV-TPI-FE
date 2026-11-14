@@ -2387,6 +2387,11 @@
             "why": "Os registros desse trecho podem estar incompletos ou alterados, então convém tratá-los com cautela.",
             "limit": "É um problema de integridade dos dados, não uma conclusão sobre o conteúdo nem sobre a conduta do aluno."
           },
+          "captureDisabled": {
+            "what": "A extensão que registra a atividade do aluno no editor deixou de estar habilitada.",
+            "why": "É uma prova firme: foi detectada por uma via independente da extensão. Sem esse registro não há evidência do que o aluno fez nesse trecho.",
+            "limit": "Não diz o que o aluno fez nesse meio tempo nem prova intenção por si só; o docente pode corrigir a nota com um ajuste manual."
+          },
           "imageDigestMismatch": {
             "what": "O ambiente de execução informado pela aplicação não coincide com o configurado para o desafio.",
             "why": "Os resultados das execuções desse trecho podem não ser comparáveis com os de outros alunos.",
@@ -2454,6 +2459,10 @@
           }
         },
         "facts": {
+          "captureDisabled": {
+            "extensionDisabled": "Outra extensão do ambiente viu desabilitada a extensão que registra sua atividade.",
+            "heartbeatLostWhileEditing": "Parou de registrar enquanto continuava modificando arquivos."
+          },
           "pasteBurstVsAi": "Colou {{ chars }} caracteres, com {{ similarity }}% de similaridade com a resposta da IA, dentro de {{ window }} s depois.",
           "externalPaste": "Colou {{ chars }} caracteres em {{ file }}.",
           "pasteAfterFocusLoss": "Ficou {{ absence }} s fora da aplicação e colou {{ chars }} caracteres {{ after }} s depois de voltar.",
@@ -2479,6 +2488,7 @@
           "clockSkew": "Diferença entre tempo de envio e registro",
           "unexplainedDiffLines": "Alterações sem edição registrada",
           "imageDigestMismatch": "Ambiente diferente do configurado",
+          "captureDisabled": "Desabilitou a extensão que registra sua atividade",
           "deviceChanged": "Mudança de equipe",
           "egressBlocked": "Conexão não permitida bloqueada",
           "externalPaste": "Colagem grande vinda de fora do editor",
@@ -3027,6 +3037,7 @@
         "clockSkew": "Há diferenças entre a hora de envio declarada e a de registro. A rede, a espera ou as novas tentativas também podem contribuir; isso não demonstra uma mudança do relógio.",
         "unexplainedDiffLines": "O push traz linhas que não explicam os eventos de edição.",
         "imageDigestMismatch": "Uma imagem denunciada não está na configuração do desafio.",
+        "captureDisabled": "Desabilitou a extensão que registra sua atividade.",
         "deviceChanged": "A tentativa continuou em outro dispositivo (a instalação mudou).",
         "egressBlocked": "As tentativas de conexão com um host não autorizado foram bloqueadas.",
         "externalPaste": "Foi colado um bloco grande que não veio do editor.",
@@ -3491,6 +3502,14 @@
               "TECHNICAL_ABORT": "A tentativa foi abortada por um problema técnico",
               "SUBMIT": "O aluno entregou",
               "EXPIRED": "O prazo venceu"
+            },
+            "captureComponent": {
+              "ide-capture-extension": "Extensão de captura do editor"
+            },
+            "captureReason": {
+              "extension-disabled": "Outra extensão do ambiente viu que estava desabilitada",
+              "heartbeat-lost-while-editing": "Parou de registrar enquanto continuava modificando arquivos",
+              "heartbeat-lost": "Parou de dar sinal de vida (pode ser travamento ou recarga)"
             },
             "bufferCause": {
               "NETWORK": "Sem rede",
@@ -39081,7 +39100,7 @@
         "MANUAL_UPDATE": "Pontuação de uma pergunta",
         "TOTAL_ADJUSTMENT": "Nota total ajustada",
         "RECALCULATION": "Recalculada",
-        "INTEGRITY": "Por integridade",
+        "INTEGRITY": "Nota 0 automática por integridade",
         "OTHER": "Alteração de nota"
       }
     },
