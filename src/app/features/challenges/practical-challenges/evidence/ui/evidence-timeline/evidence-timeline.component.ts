@@ -584,6 +584,7 @@ const PREFETCH_THRESHOLD_ROWS = 10;
                 @if (selectedItem()?.eventId === item.eventId) {
                   <app-evidence-event-detail
                     [embedded]="true"
+                    [attemptId]="attemptId()"
                     [item]="item"
                     [state]="detailState()"
                     [payload]="detailPayload()"
@@ -1586,6 +1587,9 @@ export class EvidenceTimelineComponent {
 
   /** The fact whose detail is open beside the list, or null while none is open. */
   readonly selectedItem = input<TimelineItem | null>(null);
+
+  /** The attempt of the timeline, so the open event can show the conversation of its turn. */
+  readonly attemptId = input<string>();
 
   /** The detail state resolved by the container from the lazy payload read. */
   readonly detailState = input<EvidenceDetailState>('loading');

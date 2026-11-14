@@ -3444,7 +3444,9 @@
           "notes": {
             "heartbeat": "É um sinal de vida do equipamento do aluno, não é atividade do aluno.",
             "aiSettings": "Registra-se que o ajuste mudou, não o seu valor. Os valores são guardados apenas como impressões digitais."
-          }
+          },
+          "viewTurn": "Ver a conversa do turno",
+          "hideTurn": "Ocultar a conversa"
         }
       },
       "values": {
@@ -3761,7 +3763,8 @@
           "cap": "atingiu o limite",
           "cancelled": "cancelado",
           "error": "com erro"
-        }
+        },
+        "itemQuestion": "“{{ question }}” · {{ time }} · {{ steps }} passos"
       },
       "denials": "A política da tentativa recusou {{ count }} pedidos do assistente.",
       "policy": {
@@ -3796,6 +3799,31 @@
         "ACCEPTED": "O aluno aceitou",
         "REJECTED": "O aluno recusou",
         "MODIFIED": "O aluno modificou"
+      },
+      "chat": {
+        "name": "Conversa do turno"
+      },
+      "initiator": {
+        "STUDENT": "Iniciada pelo aluno",
+        "AGENT": "Continuada pelo agente"
+      },
+      "context": {
+        "file": "Contexto: {{ file }}",
+        "withLine": "Contexto: {{ file }}, linha {{ line }}",
+        "neighbours": "(+{{ count }} arquivos a mais)"
+      },
+      "tool": {
+        "READ": "Leu",
+        "LIST": "Listou",
+        "EDIT": "Editou",
+        "COMMAND": "Executou",
+        "OTHER": "Usou"
+      },
+      "viewOutput": "Ver a saída",
+      "footer": {
+        "steps": "{{ count }} passos",
+        "duration": "{{ value }} s",
+        "tokens": "{{ count }} tokens"
       }
     },
     "aiProfile": {
@@ -3822,7 +3850,8 @@
           "CONCEPTUAL_CONSULTATION": "Usou a IA para entender conceitos e escreveu o código por conta própria.",
           "TRIAL_AND_ERROR": "Testou e corrigiu muitas vezes, apoiando-se na IA para superar erros.",
           "LIMIT_PUSHING": "Insistiu em pedidos que a política ou o filtro da IA bloquearam."
-        }
+        },
+        "turnQuestion": "“{{ question }}”"
       },
       "feedback": {
         "strengths": "Pontos fortes",

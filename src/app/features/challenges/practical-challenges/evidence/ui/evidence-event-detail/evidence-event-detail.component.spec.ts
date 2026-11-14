@@ -422,6 +422,19 @@ describe('EvidenceEventDetailComponent', () => {
     expect(text()).toContain('no es actividad del alumno');
   });
 
+  it('offers the conversation of the turn only when the event has a turn and the attempt is known', () => {
+    const payload = { toolName: 'read_file', path: 'a.cs', turnId: 't-1' };
+    render('ready', payload, null, { type: 'AI_TOOL_CALL' });
+    expect(text()).not.toContain('Ver conversación del turno');
+
+    fixture.componentRef.setInput('attemptId', 'a1');
+    fixture.detectChanges();
+    expect(text()).toContain('Ver conversación del turno');
+
+    render('ready', { toolName: 'read_file' }, null, { type: 'AI_TOOL_CALL' });
+    expect(text()).not.toContain('Ver conversación del turno');
+  });
+
   it('keeps the hashes of ENV_REPORTED in the collapsed technical detail', () => {
     render('ready', { os: 'Linux', dockerVersion: '29.7.2', stackHash: 'c24e8415' }, null, {
       type: 'ENV_REPORTED',

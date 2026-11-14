@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 import {
   GenericButton,
@@ -35,6 +43,7 @@ import {
   evidenceText,
   evidenceValueText,
 } from '../../evidence-catalog';
+import { EvidenceAiTurnComponent } from '../evidence-ai-turn/evidence-ai-turn.component';
 import { EvidenceEventHelpComponent } from '../evidence-event-help/evidence-event-help.component';
 import { AI_POLICIES } from '../../data-access/evidence-ai-usage';
 import { evidenceFlagReasonsOf } from '../../data-access/evidence-flag-reasons';
@@ -186,6 +195,7 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
     GenericTable,
     GenericText,
     TPipe,
+    EvidenceAiTurnComponent,
     EvidenceEventHelpComponent,
   ],
   template: `
@@ -885,6 +895,25 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
         }
       }
 
+      @if (state() === 'ready' && attemptId() && turnId()) {
+        <generic-button
+          variant="secondary"
+          size="sm"
+          [attr.aria-expanded]="turnOpen()"
+          (click)="turnOpen.set(!turnOpen())"
+        >
+          {{
+            (turnOpen()
+              ? 'evidencePanel.detail.families.facts.hideTurn'
+              : 'evidencePanel.detail.families.facts.viewTurn'
+            ) | t
+          }}
+        </generic-button>
+        @if (turnOpen()) {
+          <app-evidence-ai-turn [attemptId]="attemptId() ?? ''" [turnId]="turnId() ?? ''" />
+        }
+      }
+
       @if (!contextual()) {
         <app-evidence-event-help [type]="item().type" helpId="evidence-detail-help" />
       }
@@ -1093,6 +1122,12 @@ export class EvidenceEventDetailComponent {
 
   /** The timeline item whose detail is open. */
   readonly item = input.required<TimelineItem>();
+
+  /** The attempt of the item; without it the conversation of the turn cannot be read. */
+  readonly attemptId = input<string>();
+
+  /** Whether the conversation of the agent turn is open under the detail. */
+  protected readonly turnOpen = signal(false);
   readonly inDrawer = input(false);
   readonly embedded = input(false);
   readonly contextual = computed(() => this.inDrawer() || this.embedded());
@@ -1140,6 +1175,12 @@ export class EvidenceEventDetailComponent {
       ? this.i18n.t(`evidencePanel.detail.families.preview.logLevels.${level}`)
       : (level ?? '');
   }
+
+  /** The agent turn the event belongs to, when its payload says so. */
+  protected readonly turnId = computed(() => {
+    const d = this.detail();
+    return 'turnId' in d && d.turnId ? d.turnId : undefined;
+  });
 
   /** The rows of the views that list facts; null for the kinds with their own template. */
   protected readonly facts = computed(() => {

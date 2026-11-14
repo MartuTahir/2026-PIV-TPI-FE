@@ -61,6 +61,58 @@ const TURN = {
   ],
 };
 
+/** A turn with the conversation of the new wire: question, texts, a command, the answer. */
+const CONVERSATION = {
+  turn_id: 'turn-1',
+  started_at: '2026-11-09T12:00:00Z',
+  reason: 'end',
+  prompt_tokens: 900,
+  completion_tokens: 120,
+  question: 'why does it not compile?',
+  initiator: 'STUDENT',
+  intent: 'asks_debug',
+  editor_context: {
+    active_path: 'components/api/src/StudentService.cs',
+    line: 22,
+    neighbour_files: ['a.cs', 'b.cs'],
+  },
+  answer: 'The method is missing a return.',
+  model: 'deepseek-v4.1-flash',
+  duration_ms: 24166,
+  steps: [
+    {
+      step_id: 'step_1',
+      text: 'I will check the project first.',
+      tool_calls: [
+        { tool_call_id: 'c1', tool_name: 'read_file', kind: 'READ', path: 'src/A.cs' },
+        { tool_call_id: 'c2', tool_name: 'list_dir', kind: 'LIST', path: 'src' },
+      ],
+    },
+    {
+      step_id: 'step_2',
+      tool_calls: [
+        {
+          tool_call_id: 'c3',
+          tool_name: 'apply_patch',
+          kind: 'EDIT',
+          path: 'src/A.cs',
+          lines_added: 12,
+          lines_removed: 3,
+          resolution: 'ACCEPTED',
+        },
+        {
+          tool_call_id: 'c4',
+          tool_name: 'run_in_terminal',
+          kind: 'COMMAND',
+          command: 'tpi-run dotnet run',
+          output_event_id: 'e-out-1',
+        },
+      ],
+    },
+    { step_id: 'step_3', text: 'The method is missing a return.' },
+  ],
+};
+
 describe('EvidenceAiUsageComponent', () => {
   let fixture: ComponentFixture<EvidenceAiUsageComponent>;
   let http: HttpTestingController;
@@ -203,10 +255,76 @@ describe('EvidenceAiUsageComponent', () => {
     await settle();
 
     const turn = root.querySelector('app-evidence-ai-turn');
-    expect(turn?.textContent).toContain('apply_patch');
+    expect(turn?.textContent).toContain('Editó');
     expect(turn?.textContent).toContain('src/Main.java');
     expect(turn?.textContent).toContain('Aplicado y luego editado');
     expect(turn?.textContent).toContain('asks_how_to');
+  });
+
+  it('lists a turn by the question the student asked when the read says it', async () => {
+    const root = await answer({
+      ...USAGE,
+      turns: [
+        { ...USAGE.turns[0], question_preview: 'why does it not compile?', initiator: 'STUDENT' },
+      ],
+    });
+
+    const label = root.querySelector('.usage__turns generic-button')?.textContent ?? '';
+    expect(label).toContain('why does it not compile?');
+    expect(label).toContain('3 pasos');
+  });
+
+  it('shows a turn as the ordered conversation the student had', async () => {
+    const root = await answer(USAGE);
+
+    root.querySelector<HTMLElement>('.usage__turns generic-button')?.click();
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne(turnUrl).flush(CONVERSATION);
+    await settle();
+
+    const turn = root.querySelector('app-evidence-ai-turn')!;
+    const text = turn.textContent ?? '';
+    expect(turn.querySelector('[data-testid="turn-context"]')?.textContent).toContain(
+      'Contexto: StudentService.cs, línea 22',
+    );
+    const order = [
+      'why does it not compile?',
+      'I will check the project first.',
+      'Leyó',
+      'Listó',
+      'Editó',
+      'Ejecutó',
+      'The method is missing a return.',
+    ].map(part => text.indexOf(part));
+    expect(order.every(index => index >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(text).toContain('+12 / −3');
+    expect(text).toContain('El alumno lo aceptó');
+    expect(text).toContain('tpi-run dotnet run');
+    expect(text).toContain('Ver la salida');
+    expect(text.split('The method is missing a return.').length - 1).toBe(1);
+    expect(text).toContain('3 pasos');
+    expect(text).toContain('24.2 s');
+    expect(text).toContain('deepseek-v4.1-flash');
+  });
+
+  it('emits the event of the output of a command row', async () => {
+    const root = await answer(USAGE);
+    const selected: string[] = [];
+    fixture.componentInstance.eventSelected.subscribe(id => selected.push(id));
+
+    root.querySelector<HTMLElement>('.usage__turns generic-button')?.click();
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne(turnUrl).flush(CONVERSATION);
+    await settle();
+    const link = Array.from(
+      root.querySelectorAll<HTMLElement>('app-evidence-ai-turn generic-button'),
+    ).find(button => button.textContent?.includes('Ver la salida'));
+    link?.click();
+
+    expect(selected).toEqual(['e-out-1']);
   });
 
   it('offers a retry when the read fails', async () => {

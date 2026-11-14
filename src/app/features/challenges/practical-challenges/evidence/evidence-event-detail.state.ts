@@ -185,6 +185,8 @@ export interface AiRequestEventDetail {
   readonly contextFiles?: readonly string[];
   readonly message?: string;
   readonly contextDigest?: string;
+  /** The agent turn this request belongs to. */
+  readonly turnId?: string;
 }
 
 /** `AI_RESPONSE` — the tutor's answer, with its state and model metadata. */
@@ -206,6 +208,8 @@ export interface AiResponseEventDetail {
   readonly skippedKeys?: readonly EvidenceSkippedKey[];
   /** How the intent classifier went: OK, UNAVAILABLE or UNREADABLE. */
   readonly classifierStatus?: string;
+  /** The agent turn this answer belongs to. */
+  readonly turnId?: string;
 }
 
 /**
@@ -861,6 +865,7 @@ export const toEventDetail = (type: string, payload: unknown): EventDetail => {
         contextFiles: contextFilePaths(record['contextFiles']),
         message: asString(record['message']),
         contextDigest: asString(record['contextDigest']),
+        turnId: asString(record['turnId']),
       };
     case 'AI_RESPONSE':
       return {
@@ -878,6 +883,7 @@ export const toEventDetail = (type: string, payload: unknown): EventDetail => {
         guardAction: asString(record['guardAction']),
         skippedKeys: toSkippedKeys(readEither(record, 'skipped_keys', 'skippedKeys')),
         classifierStatus: asString(readEither(record, 'classifier_status', 'classifierStatus')),
+        turnId: asString(record['turnId']),
       };
     case 'AI_POLICY_DENIED':
       return {

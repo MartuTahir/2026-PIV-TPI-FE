@@ -3444,7 +3444,9 @@
           "notes": {
             "heartbeat": "A sign of life from the student's computer, not student activity.",
             "aiSettings": "Only the fact that the setting changed is recorded, not its value. Values are kept as fingerprints only."
-          }
+          },
+          "viewTurn": "View the turn conversation",
+          "hideTurn": "Hide the conversation"
         }
       },
       "values": {
@@ -3761,7 +3763,8 @@
           "cap": "hit the cap",
           "cancelled": "cancelled",
           "error": "with an error"
-        }
+        },
+        "itemQuestion": "“{{ question }}” · {{ time }} · {{ steps }} steps"
       },
       "denials": "The attempt policy rejected {{ count }} assistant requests.",
       "policy": {
@@ -3796,6 +3799,31 @@
         "ACCEPTED": "The student accepted it",
         "REJECTED": "The student rejected it",
         "MODIFIED": "The student modified it"
+      },
+      "chat": {
+        "name": "Turn conversation"
+      },
+      "initiator": {
+        "STUDENT": "Started by the student",
+        "AGENT": "Continued by the agent"
+      },
+      "context": {
+        "file": "Context: {{ file }}",
+        "withLine": "Context: {{ file }}, line {{ line }}",
+        "neighbours": "(+{{ count }} more files)"
+      },
+      "tool": {
+        "READ": "Read",
+        "LIST": "Listed",
+        "EDIT": "Edited",
+        "COMMAND": "Ran",
+        "OTHER": "Used"
+      },
+      "viewOutput": "View the output",
+      "footer": {
+        "steps": "{{ count }} steps",
+        "duration": "{{ value }} s",
+        "tokens": "{{ count }} tokens"
       }
     },
     "aiProfile": {
@@ -3822,7 +3850,8 @@
           "CONCEPTUAL_CONSULTATION": "Used the AI to understand concepts and wrote the code alone.",
           "TRIAL_AND_ERROR": "Tried and fixed many times, leaning on the AI to get past errors.",
           "LIMIT_PUSHING": "Kept sending requests that the AI policy or filter stopped."
-        }
+        },
+        "turnQuestion": "“{{ question }}”"
       },
       "feedback": {
         "strengths": "Strengths",
