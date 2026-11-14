@@ -35,7 +35,7 @@ La diferencia entre lo desplegado y `origin/develop` se marca en los hallazgos: 
 6. Roadmap: `xp_movement.xp=100`, `status=APPROVED`; `student_course.total_xp=100`.
 7. `GET /progress` con 100 XP: nodo `5794b1b3…` y Unidad 2 `enabled`. El nodo de recuperación sigue bloqueado con `lives_available`, que es su política esperada.
 
-El único desvío fue el botón “Empezar desafío”: quedó deshabilitado por el 404 de elegibilidad teórica (F-04). El intento se creó con el mismo endpoint del Motor que usa la UI (`POST /engine-challenge/challenges/{id}/intentos`) y el resto del flujo se hizo en la pantalla real del intento.
+El único desvío fue el flujo de inicio del desafío teórico: el 404 de elegibilidad del servicio teórico (F-04) rompía la confirmación de entrada. El intento se creó con el mismo endpoint del Motor que usa la UI (`POST /engine-challenge/challenges/{id}/intentos`) y el resto del flujo se hizo en la pantalla real del intento.
 
 ## Hallazgos
 
@@ -62,12 +62,14 @@ El nodo con regla pura de XP mostraba “Te falta completar un nodo previo”; e
 - Fix: `section-resources-container.component.ts` muestra `unitNodeList.missingXp` cuando el bloqueo es solo por XP.
 - Tests: el spec del componente pasa (167 casos junto con el de ranking).
 
-### F-04 — Elegibilidad teórica 404 y botón de inicio deshabilitado (alto, abierto/cross-service)
+### F-04 — Elegibilidad teórica 404 bloqueaba la confirmación de entrada (alto, frontend corregido; ruta cross-service pendiente)
 
-El intro del desafío teórico llama a `GET /api/theoretical-challenge/contents/by-challenge/{id}/eligibility`; el servicio desplegado responde **404 ROUTE_NOT_FOUND**. La página muestra el desafío y el botón “Empezar desafío”, pero el botón queda deshabilitado y no crea intento. El comentario del propio componente dice que una lectura fallida no debería bloquear.
+El intro del desafío teórico llama a `GET /api/theoretical-challenge/contents/by-challenge/{id}/eligibility`; el servicio desplegado responde **404 ROUTE_NOT_FOUND**. La primera corrida mostró “Empezar desafío” deshabilitado. La re-verificación aislada con intercepts (404 real vs 200 simulado) precisó el mecanismo: el botón quedaba habilitado, pero el modal “¿Entrás al desafío?” no abría con 404, así que nunca salía el `POST /intentos`.
 
-- Workaround usado: crear el intento contra el Motor; el intento, las preguntas, el envío y la corrección funcionaron.
-- Opciones: desplegar el servicio teórico con la ruta o hacer que el frontend trate un endpoint ausente como “sin restricción adicional” solo si el contrato lo autoriza. Requiere decisión cross-team.
+- Causa: `notEnabled()` leía `eligibility.value()` sobre un recurso en error y el flujo de `ChallengeAttemptService.open()` se cortaba antes de dejar la confirmación pendiente. La lectura fallida se estaba tratando como bloqueo, aunque el comentario del componente decía lo contrario.
+- Fix frontend: `ChallengeAudienceService.getEligibility` captura el error y devuelve `{ eligible: true, reason: null }`; el gate del Motor sigue siendo la autoridad y responde al crear el intento. `notEnabled()` usa `hasValue()` para no leer un recurso errorado.
+- Verificación en vivo con el fix: con 404 y con 200 el modal abre y al confirmar sale `POST /intentos` (`{course_id, node_id, attempt_type: NORMAL}`), interceptado para no crear intentos. Tests: `challenge-audience.service.spec.ts` 8/8 y `challenge-intro-page.component.spec.ts` 181/181.
+- Pendiente cross-service: desplegar la ruta de elegibilidad en el servicio teórico. El frontend ya degrada sin bloquear, pero la audiencia del desafío no se puede pre-chequear hasta que la ruta exista.
 
 ### F-05 — Nodos con desafíos DRAFT mostrados como disponibles (medio, deploy)
 
