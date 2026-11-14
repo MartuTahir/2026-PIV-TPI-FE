@@ -35,7 +35,7 @@ import {
 } from '../../data-access/auction-form';
 import {
   AI_CREDITS_MOCK_ENABLED,
-  AI_CREDITS_MOCK_TEMPLATE,
+  AI_CREDITS_MOCK_TEMPLATE_ID,
   withAiCreditsMock,
 } from '../../data-access/ai-credits-mock.flag';
 import { AuctionResponse } from '../../data-access/auction-manage.models';
@@ -254,7 +254,8 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
     const listed = (this.templates.error() ? [] : (this.templates.value() ?? [])).filter(
       template => template.itemType !== 'LIFE' && template.itemType !== 'AI_CREDITS',
     );
-    return withAiCreditsMock(listed, this.aiCreditsMockEnabled).map(template => ({
+    this.i18n.lang();
+    return withAiCreditsMock(listed, this.aiCreditsMockEnabled, this.i18n).map(template => ({
       templateId: template.templateId,
       itemType: template.itemType,
       name: template.name,
@@ -323,7 +324,7 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
 
   save(value: AuctionFormValue): void {
     if (this.saving() || !this.canMutate()) return;
-    if (this.aiCreditsMockEnabled && value.templateId === AI_CREDITS_MOCK_TEMPLATE.templateId) {
+    if (this.aiCreditsMockEnabled && value.templateId === AI_CREDITS_MOCK_TEMPLATE_ID) {
       // shortcut: the mock AI credits auction is not saved and never shows in the list (tpi-market
       // would reject the lot); delete the mock when tpi-market turns market.ai-credits.enabled and
       // market.ai-credits.auctions.enabled on.

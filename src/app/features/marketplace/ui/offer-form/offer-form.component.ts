@@ -582,12 +582,21 @@ let nextLegendGroup = 0;
                         (valueChange)="onIntFieldChange('creditsQuantity', creditsQuantity, $event)"
                         [error]="visibleError('creditsQuantity', creditsQuantityRawError())"
                       />
-                      <generic-callout
-                        tone="info"
-                        [title]="'marketplace.offerForm.aiCreditsPoolTitle' | t"
-                      >
-                        {{ 'marketplace.offerForm.aiCreditsPool' | t }}
-                      </generic-callout>
+                      @if (aiCreditsSimulated()) {
+                        <generic-callout
+                          tone="info"
+                          [title]="'marketplace.offerForm.aiCreditsMockPoolTitle' | t"
+                        >
+                          {{ 'marketplace.offerForm.aiCreditsMockPool' | t }}
+                        </generic-callout>
+                      } @else {
+                        <generic-callout
+                          tone="info"
+                          [title]="'marketplace.offerForm.aiCreditsPoolTitle' | t"
+                        >
+                          {{ 'marketplace.offerForm.aiCreditsPool' | t }}
+                        </generic-callout>
+                      }
                     }
                     @default {
                       <generic-input
@@ -814,6 +823,11 @@ export class OfferFormComponent {
   readonly serverErrors = input<Record<string, string>>({});
   /** A publish or save request is in flight: the final action waits for it. */
   readonly saving = input(false);
+  /**
+   * The AI credits template on screen is the mock of a review build: saving it creates nothing, so
+   * the pool notice says that instead of "saved paused".
+   */
+  readonly aiCreditsSimulated = input(false);
   /** The professor left the editor from the first step. */
   readonly cancelled = output<void>();
   readonly formSubmit = output<CatalogOfferPublishRequest | CatalogOfferUpdateRequest>();
@@ -1554,11 +1568,7 @@ export class OfferFormComponent {
     if (this.isEdit() || this.itemType() !== 'AI_CREDITS') return '';
     const raw = this.creditsQuantity().trim();
     if (!raw) return this.i18n.t('marketplace.offerForm.error.aiCreditsRequired');
-    const value = Number(raw);
-    return Number.isInteger(value) &&
-      value > 0 &&
-      value % AI_CREDITS_STEP === 0 &&
-      value <= MAX_AI_CREDITS_PACKAGE
+    return aiCreditsPackageOf(raw) !== null
       ? ''
       : this.i18n.t('marketplace.offerForm.error.aiCreditsInvalid', {
           step: AI_CREDITS_STEP,

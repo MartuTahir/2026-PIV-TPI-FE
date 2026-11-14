@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+
 import { vi } from 'vitest';
 
 import { AutoDismiss } from './auto-dismiss';
@@ -21,6 +22,12 @@ describe('AutoDismiss', () => {
     TestBed.tick();
   }
 
+  function focusEvent(relatedTarget: EventTarget | null, currentTarget?: EventTarget): FocusEvent {
+    const event = new FocusEvent('focusout', { relatedTarget });
+    if (currentTarget) Object.defineProperty(event, 'currentTarget', { value: currentTarget });
+    return event;
+  }
+
   it('clears the notice once the delay passes', () => {
     show('failed');
     vi.advanceTimersByTime(999);
@@ -40,15 +47,62 @@ describe('AutoDismiss', () => {
     expect(notice()).toBe('failed again');
   });
 
-  it('waits while paused and starts over on resume', () => {
+  it('waits while the pointer is on the notice and starts over when it leaves', () => {
     show('failed');
-    autoDismiss.pause();
+    autoDismiss.pointerEnter();
     TestBed.tick();
     vi.advanceTimersByTime(5000);
     expect(notice()).toBe('failed');
 
-    autoDismiss.resume();
+    autoDismiss.pointerLeave();
     TestBed.tick();
+    vi.advanceTimersByTime(1000);
+    expect(notice()).toBeUndefined();
+  });
+
+  it('keeps waiting when the pointer leaves but the focus stays on the notice', () => {
+    show('failed');
+    autoDismiss.focusIn();
+    autoDismiss.pointerEnter();
+    autoDismiss.pointerLeave();
+    TestBed.tick();
+    vi.advanceTimersByTime(5000);
+    expect(notice()).toBe('failed');
+
+    autoDismiss.focusOut(focusEvent(null));
+    TestBed.tick();
+    vi.advanceTimersByTime(1000);
+    expect(notice()).toBeUndefined();
+  });
+
+  it('keeps waiting when the focus leaves but the pointer stays on the notice', () => {
+    show('failed');
+    autoDismiss.pointerEnter();
+    autoDismiss.focusIn();
+    autoDismiss.focusOut(focusEvent(null));
+    TestBed.tick();
+    vi.advanceTimersByTime(5000);
+    expect(notice()).toBe('failed');
+  });
+
+  it('ignores a focus move between controls inside the notice', () => {
+    const host = document.createElement('div');
+    const inner = document.createElement('button');
+    host.append(inner);
+    show('failed');
+    autoDismiss.focusIn();
+    autoDismiss.focusOut(focusEvent(inner, host));
+    TestBed.tick();
+    vi.advanceTimersByTime(5000);
+    expect(notice()).toBe('failed');
+  });
+
+  it('starts the next notice unpaused after one that left while hovered and focused', () => {
+    show('failed');
+    autoDismiss.pointerEnter();
+    autoDismiss.focusIn();
+    show(undefined);
+    show('failed again');
     vi.advanceTimersByTime(1000);
     expect(notice()).toBeUndefined();
   });

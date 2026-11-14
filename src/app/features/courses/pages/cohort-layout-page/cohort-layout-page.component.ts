@@ -93,7 +93,8 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
  * course: the list of the section, since an offer, auction, goal or chest belongs to one course.
  */
 function staffMarketSection(url: string): string {
-  const segments = url.split(/[?#]/, 1)[0].split('/');
+  // Without the `/o/:slug` prefix: an organization whose slug is "market" must not pass for the section.
+  const segments = withoutOrganizationPrefix(url.split(/[?#]/, 1)[0]).split('/');
   const section = segments[segments.indexOf('market') + 1];
   // `edit/:offerId` is a catalog screen with no list of its own.
   return section && section !== 'edit' ? `market/${section}` : 'market';

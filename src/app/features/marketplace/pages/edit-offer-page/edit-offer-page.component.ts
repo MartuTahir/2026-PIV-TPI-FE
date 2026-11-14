@@ -19,6 +19,7 @@ import {
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { OfferEditorHeadComponent } from '../../ui/offer-editor-head/offer-editor-head.component';
@@ -28,7 +29,7 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { FormLeave } from '../../data-access/form-leave';
 import { AutoDismiss } from '../../data-access/auto-dismiss';
-import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
+
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import {
   ApiFieldErrors,
@@ -89,17 +90,17 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
             class="publish-error"
             tone="danger"
             [title]="'marketplace.manage.editFailedTitle' | t"
-            (mouseenter)="errorAutoDismiss.pause()"
-            (mouseleave)="errorAutoDismiss.resume()"
-            (focusin)="errorAutoDismiss.pause()"
-            (focusout)="errorAutoDismiss.resume()"
+            (mouseenter)="errorAutoDismiss.pointerEnter()"
+            (mouseleave)="errorAutoDismiss.pointerLeave()"
+            (focusin)="errorAutoDismiss.focusIn()"
+            (focusout)="errorAutoDismiss.focusOut($event)"
           >
             <p>{{ message }}</p>
             <div class="publish-error-actions">
               <generic-button variant="ghost" size="sm" (click)="retry()">
                 {{ 'marketplace.manage.retry' | t }}
               </generic-button>
-              <generic-button variant="ghost" size="sm" (click)="errorAutoDismiss.dismiss()">
+              <generic-button variant="ghost" size="sm" (click)="closeError()">
                 {{ 'marketplace.manage.dismissError' | t }}
               </generic-button>
             </div>
@@ -255,6 +256,7 @@ export class EditOfferPageComponent implements LeaveConfirmable {
   });
 
   private readonly form = viewChild(OfferFormComponent);
+  private readonly head = viewChild(OfferEditorHeadComponent);
   /** Asks before the form is discarded; also arms the browser's own prompt. */
   readonly leave = new FormLeave(() => this.form()?.isDirty() ?? false);
 
@@ -295,9 +297,17 @@ export class EditOfferPageComponent implements LeaveConfirmable {
     this.sendUpdate(request);
   }
 
+  /** Closes the failure notice and keeps the keyboard focus on the page: the button that held it is gone. */
+  closeError(): void {
+    this.errorAutoDismiss.dismiss();
+    this.head()?.focusTitle();
+  }
+
+  /** Sends the last request again; the notice goes away, so the focus moves to the page heading. */
   retry(): void {
     if (this.lastPayload && !this.isSubmitting()) {
       this.sendUpdate(this.lastPayload);
+      this.head()?.focusTitle();
     }
   }
 

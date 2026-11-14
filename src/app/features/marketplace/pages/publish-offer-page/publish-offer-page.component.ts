@@ -7,6 +7,7 @@ import {
   inject,
   input,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
@@ -18,6 +19,7 @@ import {
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { OfferEditorHeadComponent } from '../../ui/offer-editor-head/offer-editor-head.component';
@@ -27,10 +29,10 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { FormLeave } from '../../data-access/form-leave';
 import { AutoDismiss } from '../../data-access/auto-dismiss';
-import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import {
   AI_CREDITS_MOCK_ENABLED,
-  AI_CREDITS_MOCK_TEMPLATE,
+  AI_CREDITS_MOCK_TEMPLATE_ID,
+  aiCreditsMockListed,
   withAiCreditsMock,
 } from '../../data-access/ai-credits-mock.flag';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
@@ -90,17 +92,17 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
             class="publish-error"
             tone="danger"
             [title]="'marketplace.manage.publishFailedTitle' | t"
-            (mouseenter)="errorAutoDismiss.pause()"
-            (mouseleave)="errorAutoDismiss.resume()"
-            (focusin)="errorAutoDismiss.pause()"
-            (focusout)="errorAutoDismiss.resume()"
+            (mouseenter)="errorAutoDismiss.pointerEnter()"
+            (mouseleave)="errorAutoDismiss.pointerLeave()"
+            (focusin)="errorAutoDismiss.focusIn()"
+            (focusout)="errorAutoDismiss.focusOut($event)"
           >
             <p>{{ message }}</p>
             <div class="publish-error-actions">
               <generic-button variant="ghost" size="sm" (click)="retry()">
                 {{ 'marketplace.manage.retry' | t }}
               </generic-button>
-              <generic-button variant="ghost" size="sm" (click)="errorAutoDismiss.dismiss()">
+              <generic-button variant="ghost" size="sm" (click)="closeError()">
                 {{ 'marketplace.manage.dismissError' | t }}
               </generic-button>
             </div>
@@ -145,6 +147,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
             [templates]="formTemplates()"
             [serverErrors]="fieldErrors()"
             [saving]="isSubmitting()"
+            [aiCreditsSimulated]="aiCreditsSimulated()"
             [cohortEndDate]="cohortEndDate()"
             [cohortName]="courseName()"
             (formSubmit)="onSubmit($event)"
@@ -222,8 +225,14 @@ export class PublishOfferPageComponent implements LeaveConfirmable {
   private readonly aiCreditsMockEnabled = inject(AI_CREDITS_MOCK_ENABLED);
 
   /** Templates the form offers: the ones of tpi-market plus, in a review build, the AI credits mock. */
-  readonly formTemplates = computed(() =>
-    withAiCreditsMock(this.templates.value() ?? [], this.aiCreditsMockEnabled),
+  readonly formTemplates = computed(() => {
+    this.i18n.lang();
+    return withAiCreditsMock(this.templates.value() ?? [], this.aiCreditsMockEnabled, this.i18n);
+  });
+
+  /** The AI credits template on offer is the mock, whose save creates nothing. */
+  readonly aiCreditsSimulated = computed(() =>
+    aiCreditsMockListed(this.templates.value() ?? [], this.aiCreditsMockEnabled),
   );
 
   /** Set when the publish submission itself comes back 403, not just the load. */
@@ -256,6 +265,7 @@ export class PublishOfferPageComponent implements LeaveConfirmable {
   protected readonly errorAutoDismiss = new AutoDismiss(this.errorDetail);
 
   private readonly form = viewChild(OfferFormComponent);
+  private readonly head = viewChild(OfferEditorHeadComponent);
   /** Asks before the form is discarded; also arms the browser's own prompt. */
   readonly leave = new FormLeave(() => this.form()?.isDirty() ?? false);
 
@@ -265,11 +275,17 @@ export class PublishOfferPageComponent implements LeaveConfirmable {
   }
 
   constructor() {
-    // Reset a sticky forbidden state whenever the route navigates to a different course.
+    // The route keeps this page for another course: drop sticky states and the failure of the
+    // previous one, so Retry cannot send its payload to the new course.
     effect(() => {
       this.courseId();
-      this.submitForbidden.set(false);
-      this.closedByServer.set(false);
+      untracked(() => {
+        this.submitForbidden.set(false);
+        this.closedByServer.set(false);
+        this.errorDetail.set(undefined);
+        this.fieldErrors.set({});
+        this.lastPayload = undefined;
+      });
     });
   }
 
@@ -285,10 +301,7 @@ export class PublishOfferPageComponent implements LeaveConfirmable {
       return;
     }
     const request = payload as CatalogOfferPublishRequest;
-    if (
-      request.templateId === AI_CREDITS_MOCK_TEMPLATE.templateId &&
-      this.formTemplates().includes(AI_CREDITS_MOCK_TEMPLATE)
-    ) {
+    if (request.templateId === AI_CREDITS_MOCK_TEMPLATE_ID && this.aiCreditsSimulated()) {
       // shortcut: the mock offer is not saved and never shows in the catalog (tpi-market would answer
       // 400); delete the mock when tpi-market turns market.ai-credits.enabled on.
       this.toast.info(
@@ -303,9 +316,17 @@ export class PublishOfferPageComponent implements LeaveConfirmable {
     this.sendPublish(request);
   }
 
+  /** Closes the failure notice and keeps the keyboard focus on the page: the button that held it is gone. */
+  closeError(): void {
+    this.errorAutoDismiss.dismiss();
+    this.head()?.focusTitle();
+  }
+
+  /** Sends the last request again; the notice goes away, so the focus moves to the page heading. */
   retry(): void {
     if (this.lastPayload && !this.isSubmitting()) {
       this.sendPublish(this.lastPayload);
+      this.head()?.focusTitle();
     }
   }
 
@@ -318,8 +339,11 @@ export class PublishOfferPageComponent implements LeaveConfirmable {
     this.isSubmitting.set(true);
     this.errorDetail.set(undefined);
     this.fieldErrors.set({});
+    // The course may change before the answer: the route keeps this page for another course.
+    const sentCourseId = this.courseId();
+    const sentCohort = this.inCohort();
 
-    this.manageService.publish(this.courseId(), payload).subscribe({
+    this.manageService.publish(sentCourseId, payload).subscribe({
       next: offer => {
         this.isSubmitting.set(false);
         this.toast.success(
@@ -329,12 +353,13 @@ export class PublishOfferPageComponent implements LeaveConfirmable {
               : 'marketplace.manage.published',
             {
               name: offer.customName,
-              cohort: this.inCohort(),
+              cohort: sentCohort,
             },
           ),
         );
+        if (this.courseId() !== sentCourseId) return;
         this.form()?.markSaved();
-        this.leave.leaveAfterSave(this.link(this.courseId()));
+        this.leave.leaveAfterSave(this.link(sentCourseId));
       },
       error: (error: unknown) => {
         if (isAiCreditsSavedPaused(payload, error)) {
@@ -342,11 +367,24 @@ export class PublishOfferPageComponent implements LeaveConfirmable {
           // pool yet: a retry would publish it twice, so the form leaves as after a save.
           this.isSubmitting.set(false);
           this.toast.warning(
-            this.i18n.t('marketplace.manage.aiCreditsPausedTitle', { name: payload.customName }),
+            this.i18n.t('marketplace.manage.aiCreditsPausedTitle', {
+              name: payload.customName,
+              cohort: sentCohort,
+            }),
             this.i18n.t('marketplace.manage.aiCreditsPausedDetail'),
           );
+          if (this.courseId() !== sentCourseId) return;
           this.form()?.markSaved();
-          this.leave.leaveAfterSave(this.link(this.courseId()));
+          this.leave.leaveAfterSave(this.link(sentCourseId));
+          return;
+        }
+        if (this.courseId() !== sentCourseId) {
+          // The form on screen belongs to another course: tell the failure with a toast instead.
+          this.isSubmitting.set(false);
+          this.toast.error(
+            this.i18n.t('marketplace.manage.publishFailedTitle'),
+            marketErrorMessage(this.i18n, error, this.i18n.t('marketplace.manage.publishFallback')),
+          );
           return;
         }
         if (isCourseClosedError(error)) {

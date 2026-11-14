@@ -7,7 +7,13 @@ import { Router, provideRouter } from '@angular/router';
 
 import { vi } from 'vitest';
 
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../core/i18n';
+import {
+  provideEnglishI18n,
+  provideSpanishI18n,
+  spanishI18n,
+  switchableI18n,
+} from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -16,7 +22,7 @@ import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
 import {
   AI_CREDITS_MOCK_ENABLED,
-  AI_CREDITS_MOCK_TEMPLATE,
+  aiCreditsMockTemplate,
 } from '../../data-access/ai-credits-mock.flag';
 import {
   AuctionFormValue,
@@ -77,13 +83,19 @@ describe('AuctionFormPageComponent', () => {
   const contextResolved = signal(true);
   const retryCourse = vi.fn();
   let aiCreditsMock = false;
+  let english = false;
+  let switchable: ReturnType<typeof switchableI18n> | undefined;
 
   async function render(auctionId?: string, flushTemplates = true): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [AuctionFormPageComponent],
       providers: [
         provideRouter([]),
-        provideSpanishI18n(),
+        switchable
+          ? { provide: I18nPort, useValue: switchable }
+          : english
+            ? provideEnglishI18n()
+            : provideSpanishI18n(),
         { provide: AI_CREDITS_MOCK_ENABLED, useValue: aiCreditsMock },
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
@@ -123,6 +135,8 @@ describe('AuctionFormPageComponent', () => {
     contextResolved.set(true);
     retryCourse.mockClear();
     aiCreditsMock = false;
+    english = false;
+    switchable = undefined;
   });
 
   afterEach(() => {
@@ -183,8 +197,33 @@ describe('AuctionFormPageComponent', () => {
       const templates = form().templates();
       expect(templates.map(template => template.templateId)).toEqual(['shield', 'tpl-ai-credits']);
       expect(templates[1].defaultCreditsQuantity).toBe(
-        AI_CREDITS_MOCK_TEMPLATE.defaultConfiguration.creditsQuantity,
+        aiCreditsMockTemplate(spanishI18n()).defaultConfiguration.creditsQuantity,
       );
+    });
+
+    it('names the mock in the language of the session', async () => {
+      await render();
+      await settle();
+      expect(form().templates()[1].name).toBe('Paquete de Créditos de IA');
+
+      TestBed.resetTestingModule();
+      english = true;
+      await render();
+      await settle();
+
+      expect(form().templates()[1].name).toBe('AI Credits Package');
+    });
+
+    it('renames the mock when the language changes on the same page', async () => {
+      switchable = switchableI18n();
+      await render();
+      await settle();
+      expect(form().templates()[1].name).toBe('Paquete de Créditos de IA');
+
+      await switchable.setLang('en');
+      await settle();
+
+      expect(form().templates()[1].name).toBe('AI Credits Package');
     });
 
     it('simulates the save of an AI credits lot: no request, a toast and back to the list', async () => {

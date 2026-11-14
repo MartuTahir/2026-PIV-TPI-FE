@@ -884,20 +884,19 @@ describe('CohortLayoutPageComponent', () => {
         value: (): object => ({ content }),
         isLoading: (): boolean => false,
       });
-      router.resetConfig([
-        {
-          path: 'courses/:cohortId/market',
-          data: { staffCourseSwitcher: true },
-          children: [
-            {
-              path: 'movements',
-              data: { staffCourseSwitcher: false },
-              component: BlankMarketComponent,
-            },
-            { path: '**', component: BlankMarketComponent },
-          ],
-        },
-      ]);
+      const marketRoute = {
+        path: 'courses/:cohortId/market',
+        data: { staffCourseSwitcher: true },
+        children: [
+          {
+            path: 'movements',
+            data: { staffCourseSwitcher: false },
+            component: BlankMarketComponent,
+          },
+          { path: '**', component: BlankMarketComponent },
+        ],
+      };
+      router.resetConfig([marketRoute, { path: 'o/:orgSlug', children: [marketRoute] }]);
       await router.navigateByUrl(url);
       const layout = TestBed.createComponent(CohortLayoutPageComponent);
       facade.isLoading.set(false);
@@ -937,6 +936,12 @@ describe('CohortLayoutPageComponent', () => {
       ['market/edit/o-1', 'market'],
     ])('opens the same section of the picked course from %s', async (from, to) => {
       expect(await switchFrom(`/courses/${mockCohort.id}/${from}`)).toBe(`/courses/taught/${to}`);
+    });
+
+    it('keeps the organization and the section when the organization slug is "market"', async () => {
+      expect(await switchFrom(`/o/market/courses/${mockCohort.id}/market/auctions`)).toBe(
+        '/o/market/courses/taught/market/auctions',
+      );
     });
 
     it('leaves the movements to their own switcher', async () => {
