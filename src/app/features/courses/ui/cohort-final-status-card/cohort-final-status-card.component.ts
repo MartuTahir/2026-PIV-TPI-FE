@@ -1,12 +1,14 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   computed,
   inject,
   input,
   linkedSignal,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -132,6 +134,15 @@ export class CohortFinalStatusCardComponent {
   submit(): void {
     const items = this.changes();
     if (items.length > 0 && !this.saveDisabled()) this.save.emit(items);
+  }
+
+  private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
+
+  /** Brings the card into view and moves the focus to its title, from the archive refusal. */
+  reveal(): void {
+    const heading = this.heading()?.nativeElement;
+    heading?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+    heading?.focus();
   }
 
   /**

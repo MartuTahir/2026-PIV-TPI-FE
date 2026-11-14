@@ -27,6 +27,7 @@ import {
   CourseCohortResponse,
 } from '../../data-access/course-cohort.models';
 import { UpdateCohortConfigurationRequest } from '../../data-access/cohort-settings.models';
+import { EnrollmentResponse, FinalAcademicStatusItem } from '../../data-access/enrollment.models';
 import type { CohortRosterPageResponse } from '../../data-access/roster.models';
 import { nameConflict } from '../../data-access/http-error.testing';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
@@ -69,6 +70,9 @@ class CoursesServiceStub {
       (id: string, payload: UpdateCohortConfigurationRequest) => Observable<CourseCohortDetail>
     >();
   deactivateCourseCohort = vi.fn<(id: string) => Observable<void>>(() => of(undefined));
+  getValidatedEnrollments = vi.fn<(id: string) => Observable<EnrollmentResponse[]>>(() => of([]));
+  setFinalAcademicStatuses =
+    vi.fn<(id: string, items: FinalAcademicStatusItem[]) => Observable<EnrollmentResponse[]>>();
   readonly rosterValue = signal<CohortRosterPageResponse | undefined>({
     content: [],
     page: 0,
@@ -1392,6 +1396,160 @@ describe('CohortSettingsPageComponent', () => {
     expect(facade.cohort()?.status).toBe('ACTIVE');
     expect(component.isArchiveConfirmationOpen()).toBe(true);
     expect(cohortList.reload).not.toHaveBeenCalled();
+  });
+
+  describe('final academic status', () => {
+    const enrollment = (
+      id: string,
+      extra: Partial<EnrollmentResponse> = {},
+    ): EnrollmentResponse => ({
+      id,
+      courseCohortId: 'cohort-1',
+      studentId: `student-${id}`,
+      studentNumber: `4${id}`,
+      status: 'VALIDATED',
+      enrollmentType: 'INVITATION',
+      active: true,
+      createdAt: '2026-03-01T00:00:00Z',
+      ...extra,
+    });
+
+    function renderWith(rows: EnrollmentResponse[]): void {
+      service.getValidatedEnrollments.mockReturnValue(of(rows));
+      component.finalStatusEnrollments.reload();
+      fixture.detectChanges();
+    }
+
+    function card(): HTMLElement | null {
+      return (fixture.nativeElement as HTMLElement).querySelector('app-cohort-final-status-card');
+    }
+
+    it('reads the validated students of an active course and lists them', () => {
+      renderWith([enrollment('a'), enrollment('b', { finalAcademicStatus: 'REGULAR' })]);
+
+      expect(service.getValidatedEnrollments).toHaveBeenCalledWith('cohort-1');
+      expect(card()).toBeTruthy();
+      expect(card()?.textContent).toContain('Faltan 1 de 2 alumnos.');
+    });
+
+    it('is not shown, nor read, without write access', () => {
+      service.getValidatedEnrollments.mockClear();
+      withMembership(false);
+      fixture.detectChanges();
+
+      expect(card()).toBeNull();
+      expect(service.getValidatedEnrollments).not.toHaveBeenCalled();
+    });
+
+    it('is not shown once the course is archived', () => {
+      facade.setCohort({ ...cohort, status: 'ARCHIVED' });
+      fixture.detectChanges();
+
+      expect(card()).toBeNull();
+    });
+
+    it('shows the load failure with the page text', () => {
+      service.getValidatedEnrollments.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 0 })),
+      );
+      component.finalStatusEnrollments.reload();
+      fixture.detectChanges();
+
+      expect(card()?.textContent).toContain('No pudimos leer los alumnos del curso');
+    });
+
+    it('saves, patches the list in place and clears the stale archive refusal', () => {
+      renderWith([enrollment('a'), enrollment('b')]);
+      component.archiveError.set('Hay alumnos sin situación académica final.');
+      component.archiveMissingFinalStatus.set(true);
+      service.setFinalAcademicStatuses.mockReturnValueOnce(
+        of([enrollment('a', { finalAcademicStatus: 'PROMOTED' })]),
+      );
+      service.getValidatedEnrollments.mockClear();
+
+      component.saveFinalStatuses('cohort-1', [
+        { enrollmentId: 'a', finalAcademicStatus: 'PROMOTED' },
+      ]);
+      fixture.detectChanges();
+
+      expect(service.setFinalAcademicStatuses).toHaveBeenCalledWith('cohort-1', [
+        { enrollmentId: 'a', finalAcademicStatus: 'PROMOTED' },
+      ]);
+      expect(component.finalStatusRows().map(row => row.finalAcademicStatus)).toEqual([
+        'PROMOTED',
+        undefined,
+      ]);
+      // The answer carries the updated rows: no second read.
+      expect(service.getValidatedEnrollments).not.toHaveBeenCalled();
+      expect(toastMessages().join(' ')).toContain('Se guardó la situación final.');
+      expect(component.archiveError()).toBe('');
+      expect(component.archiveMissingFinalStatus()).toBe(false);
+      expect(component.isSavingFinalStatus()).toBe(false);
+    });
+
+    it('keeps the refusal of the save next to the list', () => {
+      renderWith([enrollment('a')]);
+      service.setFinalAcademicStatuses.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: { status: 409, code: 'COURSE_COHORT_NOT_ACTIVE' },
+            }),
+        ),
+      );
+
+      component.saveFinalStatuses('cohort-1', [
+        { enrollmentId: 'a', finalAcademicStatus: 'REGULAR' },
+      ]);
+      fixture.detectChanges();
+
+      expect(component.finalStatusSaveError()).toBe(
+        'Esto solo se puede hacer mientras el curso está activo.',
+      );
+      expect(card()?.textContent).toContain('No se guardó la situación final');
+      expect(component.isSavingFinalStatus()).toBe(false);
+    });
+
+    it('offers the way to the card when the archive lacks final statuses', () => {
+      renderWith([enrollment('a')]);
+      service.archiveCourseCohort.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: { status: 409, code: 'MISSING_FINAL_ACADEMIC_STATUS' },
+            }),
+        ),
+      );
+      component.isArchiveConfirmationOpen.set(true);
+
+      component.archiveCohort();
+      fixture.detectChanges();
+      expect(component.archiveMissingFinalStatus()).toBe(true);
+
+      component.openFinalStatus();
+      fixture.detectChanges();
+
+      expect(component.isArchiveConfirmationOpen()).toBe(false);
+      expect(document.activeElement?.textContent?.trim()).toBe('Situación académica final');
+    });
+
+    it('does not offer the way to the card for another refusal', () => {
+      service.archiveCourseCohort.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: { status: 409, code: 'PENDING_ENROLLMENTS' },
+            }),
+        ),
+      );
+
+      component.archiveCohort();
+
+      expect(component.archiveMissingFinalStatus()).toBe(false);
+    });
   });
 
   it('shows how many evaluations block the archive when the evaluator rejects it', () => {

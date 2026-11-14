@@ -1,7 +1,7 @@
-<article class="side-card final-status-card" id="final-status">
+<article class="side-card final-status-card">
   <div class="card-title">
     <generic-icon name="users" [size]="20" [label]="'courses.finalStatus.title' | t" />
-    <h3>{{ 'courses.finalStatus.title' | t }}</h3>
+    <h3 #heading tabindex="-1">{{ 'courses.finalStatus.title' | t }}</h3>
   </div>
 
   <p class="card-desc">{{ 'courses.finalStatus.description' | t }}</p>
