@@ -7,7 +7,7 @@ import {
   type WebpImage,
 } from './help-manual-import.models';
 import { convertImageToWebp } from './image-to-webp';
-import { readZip, type ZipEntry } from './zip-reader';
+import { MAX_ZIP_BYTES, readZip, type ZipEntry } from './zip-reader';
 import { writeZip } from './zip-writer';
 
 /** Options of `importHelpManualZip`. */
@@ -63,6 +63,10 @@ export async function importHelpManualZip(
 }
 
 async function buildPackage(file: Blob, encode: WebpEncoder): Promise<HelpManualImportResult> {
+  // Refuse an oversized ZIP before copying it into memory: readZip would only see it once read.
+  if (file.size > MAX_ZIP_BYTES) {
+    throw new HelpManualImportError('ZIP_TOO_LARGE', 'archive');
+  }
   const entries = await readZip(new Uint8Array(await file.arrayBuffer()));
 
   const htmlEntry = findHtml(entries);

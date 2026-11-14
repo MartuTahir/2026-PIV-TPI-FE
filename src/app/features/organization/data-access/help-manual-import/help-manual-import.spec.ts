@@ -9,7 +9,7 @@ import {
 import { importHelpManualZip } from './help-manual-import';
 import { MANUAL_15_20_CANONICAL } from './manual-15-20.canonical.fixture';
 import { manualTestAlumnoExportBytes } from './manual-test-alumno-export.fixture';
-import { readZip } from './zip-reader';
+import { MAX_ZIP_BYTES, readZip } from './zip-reader';
 import { writeZip } from './zip-writer';
 
 /** Fake encoder: the test environment cannot encode WebP. Output depends on the input length. */
@@ -132,6 +132,15 @@ describe('importHelpManualZip with the real Docs export', () => {
 });
 
 describe('importHelpManualZip with errors', () => {
+  it('refuses an oversized ZIP without reading it into memory', async () => {
+    const file = new File([], 'huge.zip');
+    Object.defineProperty(file, 'size', { value: MAX_ZIP_BYTES + 1 });
+    const read = vi.spyOn(file, 'arrayBuffer');
+    const result = await importHelpManualZip(file, { encoder: fakeEncoder });
+    expect(result).toMatchObject({ ok: false, error: { code: 'ZIP_TOO_LARGE' } });
+    expect(read).not.toHaveBeenCalled();
+  });
+
   it('rejects bytes that are not a ZIP', async () => {
     const result = await importHelpManualZip(new Blob([text('hola, no soy un zip'.repeat(5))]), {
       encoder: fakeEncoder,

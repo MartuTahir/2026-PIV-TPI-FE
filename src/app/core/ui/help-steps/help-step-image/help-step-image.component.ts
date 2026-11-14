@@ -21,11 +21,19 @@ export class HelpStepImageComponent {
   private readonly images = inject(HelpStepImageService);
   protected readonly source = computed(() => this.images.sources().get(this.image().id));
   protected readonly crop = computed(() => thumbnailCrop(this.image(), this.mode() === 'full'));
+  /** Id the effect last ran for: a failed download is retried once per new id, never in a loop. */
+  private shownId: string | null = null;
   /**
-   * Downloads the image, and again when the service forgets it while it is still shown (its last
-   * other holder let go): the effect follows only this image's state, not the whole map.
+   * Downloads the image when the component starts showing it, retrying a download that failed
+   * before (the person may be opening it again), and again when the service forgets it while it is
+   * still shown. A failure that happens while it is shown is not retried here, so a persistent 500
+   * cannot loop. The effect follows only this image's state, not the whole map.
    */
   protected readonly preload = effect(() => {
-    if (this.source() === undefined) this.images.preload(this.image().id);
+    const id = this.image().id;
+    const source = this.source();
+    const isNewId = id !== this.shownId;
+    this.shownId = id;
+    if (source === undefined || (isNewId && source.status === 'failed')) this.images.preload(id);
   });
 }
