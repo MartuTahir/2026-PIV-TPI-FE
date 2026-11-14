@@ -16,6 +16,14 @@ export const BUG_FIX_GRADING_PATH = 'tests/grading.yml';
 /** Source root of the private Java tests, inside the wrapper. */
 const PRIVATE_JAVA_ROOT = 'tests/src/test/java/';
 
+/**
+ * Private tests of one component of a composed draft (`tests/components/<id>/...`): the Java tests of a stack or
+ * console backend under `src/test/java/`, and the Vitest files of a graded frontend under `tests/hidden/`. The
+ * backend moves the classic hidden tests of a stack template here and accepts them in a draft preview.
+ */
+const PRIVATE_COMPONENT_TEST =
+  /^tests\/components\/[^/]+\/(?:src\/test\/java\/.+\.java|tests\/hidden\/.+\.(?:test|spec)\.[mc]?[jt]s)$/i;
+
 /** Source root of the private TypeScript tests, inside the wrapper. */
 const PRIVATE_TYPESCRIPT_ROOT = 'tests/hidden/';
 
@@ -268,7 +276,8 @@ const JAVA_SHAPE: DraftShape = {
   isProduction: path =>
     normalizePath(path).endsWith('.java') && !isPrivatePath(path) && !isVisibleTestPath(path),
   isPrivateTest: path =>
-    normalizePath(path).startsWith(PRIVATE_JAVA_ROOT) && normalizePath(path).endsWith('.java'),
+    (normalizePath(path).startsWith(PRIVATE_JAVA_ROOT) && normalizePath(path).endsWith('.java')) ||
+    PRIVATE_COMPONENT_TEST.test(normalizePath(path)),
   sourceKey: 'java',
   privateTestsKey: 'privateTests',
 };

@@ -383,6 +383,37 @@ describe('bugFixPreviewProblem', () => {
       'practicalAuthoringV2.bugFixBaseline.previewLimits.grading',
     );
   });
+
+  it('accepts the private tests of a Spring Boot component, where the backend moves them', () => {
+    expect(
+      bugFixPreviewProblem([
+        file('components/api/src/main/java/ar/edu/utn/shipping/ShippingCalculator.java'),
+        file('tests/components/api/src/test/java/ar/edu/utn/hidden/ShippingRulesTest.java'),
+        file('tests/grading.yml', 'version: 1'),
+      ]),
+    ).toBeNull();
+  });
+
+  it('accepts the hidden Vitest file of a graded frontend next to a Java backend', () => {
+    expect(
+      bugFixPreviewProblem([
+        COMPLETE[0],
+        file('tests/components/web/tests/hidden/bug-fix.test.ts', 'it()'),
+        COMPLETE[3],
+      ]),
+    ).toBeNull();
+  });
+
+  it('does not take a component file that is not a test as a private test', () => {
+    expect(
+      bugFixPreviewProblem([
+        COMPLETE[0],
+        file('tests/components/api/src/main/java/Helper.java'),
+        file('tests/components/web/tests/hidden/helper.ts', ''),
+        COMPLETE[3],
+      ]),
+    ).toBe('practicalAuthoringV2.bugFixBaseline.previewLimits.privateTests');
+  });
 });
 
 describe('bugFixPreviewProblem for a TypeScript draft', () => {
