@@ -98,7 +98,13 @@ interface WireSection {
   content: string;
 }
 
+interface WireItem {
+  item_id: string;
+  configuration: { label: string; description: string; params: Record<string, unknown> };
+}
+
 interface WireDocument {
+  items?: WireItem[];
   prompt_instructions?: string | null;
   instruction_sections?: WireSection[];
 }
@@ -106,6 +112,8 @@ interface WireDocument {
 interface FakeState {
   promptInstructions: string | null;
   instructionSections: WireSection[];
+  /** The AI item as the backend stores it; a save replaces it. */
+  aiItem: typeof AI_ITEM;
   approved: boolean;
   saves: unknown[];
   previews: unknown[];
@@ -117,7 +125,7 @@ function documentOf(state: FakeState): Record<string, unknown> {
     schema_version: 1,
     language: 'JAVA',
     passing_threshold: 60,
-    items: [SYSTEM_ITEM, AI_ITEM],
+    items: [SYSTEM_ITEM, state.aiItem],
     instruction_sections: state.instructionSections,
     ...(state.promptInstructions ? { prompt_instructions: state.promptInstructions } : {}),
   };
@@ -201,6 +209,8 @@ async function installBackend(page: Page, state: FakeState, seen: string[]): Pro
         state.saves.push(body);
         state.promptInstructions = body.document?.prompt_instructions ?? null;
         state.instructionSections = body.document?.instruction_sections ?? [];
+        const savedAi = body.document?.items?.find(item => item.item_id === 'hola');
+        if (savedAi) state.aiItem = { ...state.aiItem, configuration: savedAi.configuration };
         state.approved = false;
       }
       return route.fulfill(json(planState(state)));
@@ -256,6 +266,7 @@ async function openPlan(page: Page, initial: Partial<FakeState> = {}): Promise<F
   const state: FakeState = {
     promptInstructions: null,
     instructionSections: [],
+    aiItem: AI_ITEM,
     approved: false,
     saves: [],
     previews: [],
@@ -291,21 +302,21 @@ const approve = (page: Page) => page.getByTestId('prompt-approve').locator('butt
 const edit = (page: Page) => page.getByTestId('prompt-edit').locator('button');
 const guidanceSections = (page: Page) => page.getByTestId('prompt-guidance-section');
 
-/** Opens the editor of the guidance and writes one new section. */
-async function writeSection(page: Page, title: string, content: string): Promise<void> {
+const criterionFields = (page: Page) => page.getByTestId('prompt-criterion');
+
+/** Opens the prompt for editing and rewrites the description of the AI criterion in place. */
+async function editCriterion(page: Page, description: string): Promise<void> {
   await edit(page).click();
-  await expect(page.getByTestId('prompt-guidance-editor')).toBeVisible();
-  await page.getByTestId('prompt-guidance-add').locator('button').click();
-  const section = guidanceSections(page).last();
-  await section.locator('input').fill(title);
-  await section.locator('textarea').fill(content);
+  await expect(page.getByTestId('prompt-criteria-editor')).toBeVisible();
+  await criterionFields(page).first().locator('textarea').fill(description);
 }
 
-const NEW_SECTION = {
-  section_id: 'section_new',
-  title: 'Devolución',
-  content: 'Explicá cada descuento con un ejemplo.',
-};
+const NEW_DESCRIPTION = 'Los nombres dicen qué guardan, sin abreviaturas.';
+const SECTION = { section_id: 'tone', title: 'Devolución', content: 'Explicá cada descuento.' };
+
+/** The description of the AI criterion in a document sent to the backend. */
+const descriptionIn = (document: WireDocument | undefined): string | undefined =>
+  document?.items?.find(item => item.item_id === 'hola')?.configuration.description;
 
 test.describe('the prompt of the AI criteria', () => {
   test.setTimeout(180_000);
@@ -333,57 +344,62 @@ test.describe('the prompt of the AI criteria', () => {
     await panel(page).screenshot({ path: shot('prompt-saved.png') });
   });
 
-  test('editing the guidance makes a draft that can be approved at once', async ({ page }) => {
-    const state = await openPlan(page);
+  test('editing opens what is written in place and makes a draft that can be approved at once', async ({
+    page,
+  }) => {
+    const state = await openPlan(page, { instructionSections: [SECTION] });
 
     await edit(page).click();
     // The platform rules stay read-only text, in the language of the screen: no field, no restore.
     const rules = panel(page).locator('.frame .rules');
     await expect(rules).toContainText('Evaluás soluciones de programación en repositorios');
     await expect(rules).not.toContainText('Devolvé solo el objeto JSON');
-    await expect(panel(page).locator('.frame textarea')).toHaveCount(0);
     await expect(panel(page).getByText('Restaurar texto de la plataforma')).toHaveCount(0);
-    await expect(panel(page).locator('.locked textarea')).toHaveCount(0);
+    // What is already written opens as fields with its text; nothing can be added or removed.
+    const criterion = criterionFields(page).first();
+    await expect(criterion.locator('input')).toHaveValue('hola');
+    await expect(criterion.locator('textarea')).toHaveValue('hola mundo');
+    const section = guidanceSections(page).first();
+    await expect(section.locator('input')).toHaveValue(SECTION.title);
+    await expect(section.locator('textarea')).toHaveValue(SECTION.content);
+    await expect(page.getByTestId('prompt-guidance-add')).toHaveCount(0);
+    await expect(page.getByTestId('prompt-guidance-remove')).toHaveCount(0);
 
-    await page.getByTestId('prompt-guidance-add').locator('button').click();
-    const section = guidanceSections(page).last();
-    await section.locator('input').fill(NEW_SECTION.title);
-    await section.locator('textarea').fill(NEW_SECTION.content);
-    // Only the guidance is a field.
-    await expect(panel(page).locator('.frame textarea')).toHaveCount(1);
+    await criterion.locator('textarea').fill(NEW_DESCRIPTION);
 
     await expect(panel(page)).toContainText('Borrador');
     await expect(approve(page)).toBeEnabled();
     await expect(page.getByTestId('prompt-approve-hint')).toHaveCount(0);
-    await expect(panel(page).locator('.locked')).toContainText('Criterios que lee la IA');
     await expect(panel(page)).not.toContainText('Reglas propias');
     await expect
       .poll(
         () =>
-          (state.previews.at(-1) as { document?: WireDocument } | undefined)?.document
-            ?.instruction_sections,
+          descriptionIn(
+            (state.previews.at(-1) as { document?: WireDocument } | undefined)?.document,
+          ),
         { timeout: 15_000 },
       )
-      .toEqual([NEW_SECTION]);
+      .toBe(NEW_DESCRIPTION);
     const last = state.previews.at(-1) as { document: WireDocument };
     expect(last.document.prompt_instructions ?? null).toBeNull();
+    expect(last.document.instruction_sections).toEqual([SECTION]);
 
     await panel(page).scrollIntoViewIfNeeded();
     await panel(page).screenshot({ path: shot('prompt-draft-editing.png') });
   });
 
-  test('a section with no title shows its error on the field', async ({ page }) => {
-    await openPlan(page);
-    await writeSection(page, NEW_SECTION.title, NEW_SECTION.content);
+  test('a section left with no title shows its error on the field', async ({ page }) => {
+    await openPlan(page, { instructionSections: [SECTION] });
+    await edit(page).click();
 
-    await guidanceSections(page).last().locator('input').fill('');
+    await guidanceSections(page).first().locator('input').fill('');
 
-    await expect(guidanceSections(page).last()).toContainText('Falta el título de la sección.');
+    await expect(guidanceSections(page).first()).toContainText('Falta el título de la sección.');
   });
 
   test('save, then approve for good after confirming', async ({ page }) => {
     const state = await openPlan(page);
-    await writeSection(page, NEW_SECTION.title, NEW_SECTION.content);
+    await editCriterion(page, NEW_DESCRIPTION);
     // A draft can be approved at once (one request saves and approves); here it is saved first.
     await expect(approve(page)).toBeEnabled();
 
@@ -391,13 +407,12 @@ test.describe('the prompt of the AI criteria', () => {
     await page.getByRole('button', { name: 'Guardar cambios' }).first().click();
     await expect.poll(() => state.saves.length, { timeout: 15_000 }).toBe(1);
     const saved = state.saves[0] as { document: WireDocument };
-    expect(saved.document.instruction_sections).toEqual([NEW_SECTION]);
+    expect(descriptionIn(saved.document)).toBe(NEW_DESCRIPTION);
     expect(saved.document.prompt_instructions ?? null).toBeNull();
 
     // Saved: the prompt now offers the approval, and nothing was approved by the save itself.
     await openPrompt(page);
     await expect(panel(page)).toContainText('Falta aprobar');
-    await expect(page.getByTestId('prompt-guidance')).toContainText(NEW_SECTION.content);
     await expect(approve(page)).toBeEnabled();
     expect(state.approvals).toHaveLength(0);
 
@@ -425,7 +440,7 @@ test.describe('the prompt of the AI criteria', () => {
 
     await expect(panel(page)).toContainText('Reglas propias');
     await expect(panel(page).locator('.frame .rules')).toContainText('Reglas propias guardadas.');
-    await writeSection(page, NEW_SECTION.title, NEW_SECTION.content);
+    await editCriterion(page, NEW_DESCRIPTION);
     await expect(panel(page).getByText('Restaurar texto de la plataforma')).toHaveCount(0);
 
     await closePrompt(page);
@@ -433,7 +448,7 @@ test.describe('the prompt of the AI criteria', () => {
     await expect.poll(() => state.saves.length, { timeout: 15_000 }).toBe(1);
     const saved = state.saves[0] as { document: WireDocument };
     expect(saved.document.prompt_instructions).toBe('Reglas propias guardadas.');
-    expect(saved.document.instruction_sections).toEqual([NEW_SECTION]);
+    expect(descriptionIn(saved.document)).toBe(NEW_DESCRIPTION);
   });
 
   test('backing out of the confirmation approves nothing', async ({ page }) => {

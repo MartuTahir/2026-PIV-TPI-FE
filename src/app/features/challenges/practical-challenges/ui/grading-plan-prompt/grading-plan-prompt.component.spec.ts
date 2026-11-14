@@ -2,11 +2,13 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
-import { PLAN_MAX_SECTIONS } from '../../data-access/grading-plan-draft';
 import { PlanPromptEntry } from '../../data-access/grading-plan.models';
 import { POLICY_ORIGINAL } from '../../data-access/llm-grading-prompt.policy';
 import { LlmGradingInstructionSection } from '../../data-access/llm-grading-rubric.models';
-import { GradingPlanPromptComponent } from './grading-plan-prompt.component';
+import {
+  GradingPlanPromptComponent,
+  PlanPromptCriterionChange,
+} from './grading-plan-prompt.component';
 
 describe('GradingPlanPromptComponent', () => {
   let fixture: ComponentFixture<GradingPlanPromptComponent>;
@@ -285,8 +287,16 @@ describe('GradingPlanPromptComponent', () => {
       expect(root().querySelector('[data-testid="prompt-guidance-editor"]')).toBeNull();
     });
 
+    const criterion = {
+      itemId: 'ai-1',
+      index: 2,
+      label: 'Comentarios útiles',
+      description: 'Explican el porqué.',
+      weight: 10,
+    };
     const renderGuidance = (sections: readonly LlmGradingInstructionSection[]): void => {
-      renderOne(false);
+      renderOne(true);
+      fixture.componentRef.setInput('criteria', [criterion]);
       fixture.componentRef.setInput('sections', sections);
       fixture.detectChanges();
       button('prompt-edit').click();
@@ -297,19 +307,51 @@ describe('GradingPlanPromptComponent', () => {
       fixture.componentInstance.sectionsChange.subscribe(value => values.push(value));
       return values;
     };
+    const criterionEditor = (): Element =>
+      root().querySelector('[data-testid="prompt-criteria-editor"]')!;
 
-    it('opens the guidance for editing, never the rules or the criteria', () => {
+    it('opens what is already written for editing in place, never the rules', () => {
       renderGuidance([{ sectionId: 'tone', title: 'Tono', content: 'Sé amable.' }]);
 
-      const editor = root().querySelector('[data-testid="prompt-guidance-editor"]');
-      expect(editor).not.toBeNull();
-      expect(editor?.querySelector<HTMLInputElement>('input')?.value).toBe('Tono');
-      expect(editor?.querySelector<HTMLTextAreaElement>('textarea')?.value).toBe('Sé amable.');
-      expect(root().querySelectorAll('.frame textarea').length).toBe(1);
-      // The rules and the criteria stay read-only text beside the editor.
+      const criteria = criterionEditor();
+      expect(criteria.querySelector<HTMLInputElement>('input')?.value).toBe('Comentarios útiles');
+      expect(criteria.querySelector<HTMLTextAreaElement>('textarea')?.value).toBe(
+        'Explican el porqué.',
+      );
+      const guidance = root().querySelector('[data-testid="prompt-guidance-editor"]');
+      expect(guidance?.querySelector<HTMLInputElement>('input')?.value).toBe('Tono');
+      expect(guidance?.querySelector<HTMLTextAreaElement>('textarea')?.value).toBe('Sé amable.');
+      // The rules stay read-only text, and nothing new can be added or removed here.
       expect(root().querySelector('.frame .rules')?.textContent).toContain('PLATFORM RULES');
-      expect(root().querySelector('.frame .locked textarea')).toBeNull();
-      expect(root().querySelector('.frame .locked')?.textContent).toContain('1. **Funcionalidad**');
+      expect(root().querySelectorAll('.frame textarea').length).toBe(2);
+      expect(root().querySelector('[data-testid="prompt-guidance-add"]')).toBeNull();
+      expect(root().querySelector('[data-testid="prompt-guidance-remove"]')).toBeNull();
+    });
+
+    it('opens no guidance editor when the rubric has no guidance', () => {
+      renderGuidance([]);
+
+      expect(criterionEditor()).not.toBeNull();
+      expect(root().querySelector('[data-testid="prompt-guidance-editor"]')).toBeNull();
+      expect(root().querySelector('[data-testid="prompt-guidance"]')).toBeNull();
+    });
+
+    it('sends the name and the description of a criterion as the teacher edits them', () => {
+      renderGuidance([]);
+      const values: PlanPromptCriterionChange[] = [];
+      fixture.componentInstance.criterionChange.subscribe(value => values.push(value));
+
+      const label = criterionEditor().querySelector<HTMLInputElement>('input')!;
+      label.value = 'Comentarios claros';
+      label.dispatchEvent(new Event('input'));
+      const description = criterionEditor().querySelector<HTMLTextAreaElement>('textarea')!;
+      description.value = 'Explican las partes difíciles.';
+      description.dispatchEvent(new Event('input'));
+
+      expect(values).toEqual([
+        { itemId: 'ai-1', label: 'Comentarios claros' },
+        { itemId: 'ai-1', description: 'Explican las partes difíciles.' },
+      ]);
     });
 
     it('sends the whole guidance as the teacher edits the title and the content', () => {
@@ -330,53 +372,23 @@ describe('GradingPlanPromptComponent', () => {
       ]);
     });
 
-    it('adds an empty section with a new identifier and removes a section', () => {
-      renderGuidance([{ sectionId: 'section_new', title: 'Tono', content: 'Sé amable.' }]);
-      const values = sent();
-
-      button('prompt-guidance-add').click();
-      button('prompt-guidance-remove').click();
-
-      expect(values).toEqual([
-        [
-          { sectionId: 'section_new', title: 'Tono', content: 'Sé amable.' },
-          { sectionId: 'section_new_2', title: '', content: '' },
-        ],
-        [],
-      ]);
-    });
-
-    it('stops adding sections at the limit of the backend', () => {
-      renderGuidance(
-        Array.from({ length: PLAN_MAX_SECTIONS }, (_, index) => ({
-          sectionId: `s${index}`,
-          title: 'T',
-          content: 'C',
-        })),
-      );
-
-      expect(button('prompt-guidance-add').disabled).toBe(true);
-    });
-
-    it('shows each issue of the guidance on its field', () => {
+    it('shows each issue of the criteria and the guidance on its field', () => {
       renderGuidance([{ sectionId: 'tone', title: '', content: '' }]);
       fixture.componentRef.setInput('issues', [
+        { target: 'item', index: 2, field: 'description', key: 'descriptionTooLong' },
+        { target: 'item', index: 0, field: 'label', key: 'labelTooLong' },
         { target: 'section', index: 0, field: 'title', key: 'sectionTitleRequired' },
         { target: 'section', index: 0, field: 'content', key: 'sectionContentRequired' },
-        {
-          target: 'section',
-          index: null,
-          field: null,
-          key: 'tooManySections',
-          params: { max: 16 },
-        },
       ]);
       fixture.detectChanges();
 
+      const criteria = criterionEditor().textContent;
+      expect(criteria).toContain('La descripción puede tener hasta 8000 caracteres.');
+      // An issue of another item of the plan is not this criterion's.
+      expect(criteria).not.toContain('El nombre puede tener hasta 160 caracteres.');
       const editor = root().querySelector('[data-testid="prompt-guidance-editor"]')?.textContent;
       expect(editor).toContain('Falta el título de la sección.');
       expect(editor).toContain('Falta el contenido de la sección.');
-      expect(editor).toContain('Podés tener hasta 16 secciones en la guía de la rúbrica.');
     });
 
     it("says when the rules are the plan's own, and never offers to restore them", () => {
@@ -398,7 +410,7 @@ describe('GradingPlanPromptComponent', () => {
     it('shows the draft criteria while the prompt is still being written', () => {
       renderOne(true);
       fixture.componentRef.setInput('criteria', [
-        { itemId: 'names', label: 'Nombres', description: 'Claros.', weight: 60 },
+        { itemId: 'names', index: 0, label: 'Nombres', description: 'Claros.', weight: 60 },
       ]);
       fixture.detectChanges();
 

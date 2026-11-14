@@ -1,5 +1,4 @@
 import {
-  PLAN_MAX_SECTIONS,
   countPlanChanges,
   evaluationOrder,
   locateServerIssues,
@@ -99,24 +98,6 @@ describe('validatePlan', () => {
     ]);
   });
 
-  it('flags more guidance sections than the backend accepts', () => {
-    const sections = Array.from({ length: PLAN_MAX_SECTIONS + 1 }, (_, index) => ({
-      sectionId: `s${index}`,
-      title: 'T',
-      content: 'C',
-    }));
-    expect(keysOf(documentOf([system('a', 100)], { instructionSections: sections }))).toEqual([
-      'section:null:null:tooManySections',
-    ]);
-    expect(
-      keysOf(
-        documentOf([system('a', 100)], {
-          instructionSections: sections.slice(0, PLAN_MAX_SECTIONS),
-        }),
-      ),
-    ).toEqual([]);
-  });
-
   it('flags a priority that is not a whole number from 1', () => {
     expect(
       keysOf(documentOf([system('a', 50, { priority: 0 }), system('b', 50, { priority: 1.5 })])),
@@ -137,7 +118,6 @@ describe('locateServerIssues', () => {
       { field: 'document.items[0].configuration.label', code: 'VALIDATION_REQUIRED' },
       { field: 'document.passing_threshold', code: 'VALIDATION_OUT_OF_RANGE' },
       { field: 'document.instruction_sections[1].title', code: 'VALIDATION_REQUIRED' },
-      { field: 'document.instructionSections', code: 'VALIDATION_OUT_OF_RANGE' },
       { field: 'document', code: 'VALIDATION_INVALID_VALUE' },
     ]);
     expect(
@@ -147,7 +127,6 @@ describe('locateServerIssues', () => {
       'item:0:label:VALIDATION_REQUIRED',
       'threshold:null:null:VALIDATION_OUT_OF_RANGE',
       'section:1:title:VALIDATION_REQUIRED',
-      'section:null:null:VALIDATION_OUT_OF_RANGE',
       'plan:null:null:VALIDATION_INVALID_VALUE',
     ]);
     expect(located.every(issue => issue.key === 'server')).toBe(true);

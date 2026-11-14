@@ -32,8 +32,6 @@ const inRange = (value: number): boolean => Number.isFinite(value) && value >= 0
 const MAX_LABEL_LENGTH = 160;
 const MAX_DESCRIPTION_LENGTH = 8000;
 const MAX_PARAMS = 32;
-/** Most private guidance sections a plan may carry (`GradingPlanLimits.MAX_SECTIONS`). */
-export const PLAN_MAX_SECTIONS = 16;
 
 /** What the checks know about the challenge: its language and the catalog of criteria. */
 export interface PlanContext {
@@ -166,9 +164,6 @@ export function validatePlan(
   const total = planWeightsTotal(document.items);
   if (document.items.length > 0 && total !== 100) add('plan', null, null, 'weightTotal', { total });
 
-  if (document.instructionSections.length > PLAN_MAX_SECTIONS) {
-    add('section', null, null, 'tooManySections', { max: PLAN_MAX_SECTIONS });
-  }
   document.instructionSections.forEach((section, index) => {
     if (!section.title.trim()) add('section', index, 'title', 'sectionTitleRequired');
     if (!section.content.trim()) add('section', index, 'content', 'sectionContentRequired');
@@ -193,8 +188,6 @@ function checkLimits(entry: GradingPlanItem, index: number, add: AddIssue): void
 const ITEM_PATH = /^document\.items\[(\d+)\](?:\.(.+))?$/;
 // The backend sends the Java property path (camelCase); snake_case is accepted too.
 const SECTION_PATH = /^document\.(?:instructionSections|instruction_sections)\[(\d+)\](?:\.(.+))?$/;
-// The list itself, e.g. too many sections.
-const SECTIONS_PATH = /^document\.(?:instructionSections|instruction_sections)$/;
 const PARAM_PATH = /^configuration\.params(?:\.|\[)([^\].[]+)\]?/;
 
 /** The field a path remainder names: `configuration.label` is the `label` field. */
@@ -220,9 +213,6 @@ export function locateServerIssues(errors: readonly RubricIssue[]): readonly Pla
     const section = SECTION_PATH.exec(error.field);
     if (section) {
       return { ...base, target: 'section', index: Number(section[1]), field: fieldOf(section[2]) };
-    }
-    if (SECTIONS_PATH.test(error.field)) {
-      return { ...base, target: 'section', index: null, field: null };
     }
     if (
       error.field === 'document.passingThreshold' ||

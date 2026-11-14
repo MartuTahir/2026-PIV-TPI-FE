@@ -449,9 +449,10 @@
           [draft]="!showReview()"
           [instructions]="doc.promptInstructions ?? null"
           [sections]="doc.instructionSections"
-          [issues]="sectionIssues()"
+          [issues]="promptIssues()"
           [criteria]="promptCriteria()"
           (sectionsChange)="changeInstructionSections($event)"
+          (criterionChange)="changeCriterionText($event)"
           (approve)="approvePrompts($event)"
           (retry)="showReview() ? retryPrompts() : refreshDraftPrompts()"
         />

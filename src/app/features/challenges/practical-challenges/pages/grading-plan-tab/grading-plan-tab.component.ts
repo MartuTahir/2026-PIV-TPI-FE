@@ -104,7 +104,10 @@ import {
   PlanParamChange,
   PlanPromptState,
 } from '../../ui/grading-plan-item-body/grading-plan-item-body.component';
-import { GradingPlanPromptComponent } from '../../ui/grading-plan-prompt/grading-plan-prompt.component';
+import {
+  GradingPlanPromptComponent,
+  PlanPromptCriterionChange,
+} from '../../ui/grading-plan-prompt/grading-plan-prompt.component';
 import { GradingPlanRowComponent } from '../../ui/grading-plan-row/grading-plan-row.component';
 import { GradingPlanSimulationComponent } from '../../ui/grading-plan-simulation/grading-plan-simulation.component';
 import {
@@ -1499,7 +1502,7 @@ export class GradingPlanTabComponent {
   );
 
   /**
-   * An edit of the private guidance of the rubric, made in the prompt itself. The platform rules are
+   * An edit of the existing sections of the private guidance, made in the prompt itself. The platform rules are
    * not editable: own rules a stored plan already carries travel unchanged.
    */
   changeInstructionSections(sections: readonly LlmGradingInstructionSection[]): void {
@@ -1507,9 +1510,24 @@ export class GradingPlanTabComponent {
     if (draft && !this.saving()) this.edit({ ...draft, instructionSections: sections });
   }
 
-  /** The issues of the private guidance, which the prompt shows on its fields. */
-  readonly sectionIssues = computed(() =>
-    this.issues().filter(issue => issue.target === 'section'),
+  /** An edit of the teacher's text of an AI criterion, made in the prompt itself. */
+  changeCriterionText(change: PlanPromptCriterionChange): void {
+    const draft = this.draft();
+    if (!draft || this.saving()) return;
+    const { itemId, ...text } = change;
+    this.edit({
+      ...draft,
+      items: draft.items.map(item =>
+        item.itemId === itemId
+          ? { ...item, configuration: { ...item.configuration, ...text } }
+          : item,
+      ),
+    });
+  }
+
+  /** The issues of the guidance and of the items, which the prompt shows on its fields. */
+  readonly promptIssues = computed(() =>
+    this.issues().filter(issue => issue.target === 'section' || issue.target === 'item'),
   );
 
   /** The prompts of the AI items, in the order of the plan. */
@@ -1528,6 +1546,7 @@ export class GradingPlanTabComponent {
   readonly promptCriteria = computed(() =>
     this.reviewItems().map(item => ({
       itemId: item.itemId,
+      index: this.draft()?.items.indexOf(item) ?? -1,
       label: item.configuration.label || item.itemId,
       description: item.configuration.description,
       weight: item.weight,

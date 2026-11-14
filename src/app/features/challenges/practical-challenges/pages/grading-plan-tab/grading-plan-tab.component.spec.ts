@@ -857,9 +857,29 @@ describe('GradingPlanTabComponent', () => {
 
       expect(
         tab()
-          .sectionIssues()
+          .promptIssues()
           .map(issue => `${issue.target}:${issue.index}:${issue.field}:${issue.key}`),
       ).toEqual(['section:0:title:sectionTitleRequired']);
+    });
+
+    it('edits the name and the description of an AI criterion in place from the prompt', () => {
+      render(pendingState());
+
+      tab().changeCriterionText({ itemId: 'names', description: 'Nombres que dicen qué guardan.' });
+      tab().changeCriterionText({ itemId: 'names', label: 'Nombres claros' });
+
+      const edited = tab()
+        .draft()
+        ?.items.find(item => item.itemId === 'names');
+      expect(edited?.configuration.label).toBe('Nombres claros');
+      expect(edited?.configuration.description).toBe('Nombres que dicen qué guardan.');
+      expect(tab().isDirty()).toBe(true);
+      const criterion = tab().promptCriteria()[0];
+      expect([criterion.itemId, criterion.index, criterion.label]).toEqual([
+        'names',
+        0,
+        'Nombres claros',
+      ]);
     });
 
     it('keeps the text and says so when the backend answers a plan without the rules that were sent', () => {

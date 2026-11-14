@@ -25,30 +25,40 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
-import { PLAN_MAX_SECTIONS, PlanIssue } from '../../data-access/grading-plan-draft';
+import { PlanIssue } from '../../data-access/grading-plan-draft';
 import { planIssueText } from '../../data-access/grading-plan-issue-text';
 import { PlanPromptEntry } from '../../data-access/grading-plan.models';
 import { promptsMarkdownParts } from '../../data-access/llm-grading-prompt.markdown';
 import { POLICY_ORIGINAL } from '../../data-access/llm-grading-prompt.policy';
-import {
-  LlmGradingInstructionSection,
-  uniqueIdentifier,
-} from '../../data-access/llm-grading-rubric.models';
+import { LlmGradingInstructionSection } from '../../data-access/llm-grading-rubric.models';
 
 /** Whitespace does not make the rules different from the platform's. */
 const collapse = (text: string): string => text.replace(/\s+/g, ' ').trim();
 
+/** Longest description of a criterion the backend accepts. */
+const CRITERION_DESCRIPTION_MAX_LENGTH = 8000;
+
+/** An edit of the teacher's text of one AI criterion. */
+export interface PlanPromptCriterionChange {
+  readonly itemId: string;
+  readonly label?: string;
+  readonly description?: string;
+}
+
 /** One AI criterion of the plan as the prompt document lists it. */
 export interface PlanPromptCriterion {
   readonly itemId: string;
+  /** Position of the item in the plan, which its issues carry. */
+  readonly index: number;
   readonly label: string;
   readonly description: string;
   readonly weight: number;
 }
 
 /**
- * The prompt the AI items of a plan will send, as one document. The teacher edits the private
- * guidance of the rubric (Edit): a list of sections, each with a title and its content. The platform
+ * The prompt the AI items of a plan will send, as one document. Edit makes the teacher's own parts
+ * editable in place: the name and description of each AI criterion and the existing sections of the
+ * private guidance (nothing is added or removed here). The platform
  * rules are set by the system and stay read-only (a plan that already carries its own rules keeps
  * showing them); the criteria, the data of each correction and the shape of the answer are completed
  * by the system and stay locked, because the model's answer is read against them. The
@@ -135,8 +145,85 @@ export interface PlanPromptCriterion {
           [attr.aria-label]="'llmPromptApproval.document.label' | t"
         >
           <div class="text rules" [textContent]="rulesView()"></div>
-          @if (draft()) {
+          @if (editing()) {
             @if (criteria().length > 0) {
+              <fieldset class="guidance" data-testid="prompt-criteria-editor">
+                <legend class="guidance-title">
+                  {{ 'rubricAuthoring.gradingPlan.prompt.criteriaTitle' | t }}
+                </legend>
+                @for (criterion of criteria(); track criterion.itemId) {
+                  <article
+                    class="section"
+                    data-testid="prompt-criterion"
+                    [attr.data-item]="criterion.itemId"
+                  >
+                    <generic-input
+                      [label]="'rubricAuthoring.gradingPlan.row.aiLabel' | t"
+                      [value]="criterion.label"
+                      [required]="true"
+                      [error]="criterionError(criterion.index, 'label')"
+                      (valueChange)="changeCriterion(criterion.itemId, { label: $event })"
+                    />
+                    <generic-textarea
+                      [label]="'rubricAuthoring.gradingPlan.row.aiDescription' | t"
+                      [value]="criterion.description"
+                      [rows]="4"
+                      [maxLength]="maxDescriptionLength"
+                      [required]="true"
+                      [error]="criterionError(criterion.index, 'description')"
+                      (valueChange)="changeCriterion(criterion.itemId, { description: $event })"
+                    />
+                  </article>
+                }
+              </fieldset>
+            }
+            @if (sections().length > 0) {
+              <fieldset class="guidance" data-testid="prompt-guidance-editor">
+                <legend class="guidance-title">
+                  {{ 'rubricAuthoring.gradingPlan.prompt.guidanceTitle' | t }}
+                </legend>
+                <p class="note">{{ 'rubricAuthoring.gradingPlan.prompt.guidanceHint' | t }}</p>
+                @for (section of sections(); track section.sectionId; let index = $index) {
+                  <article
+                    class="section"
+                    data-testid="prompt-guidance-section"
+                    [attr.data-section]="section.sectionId"
+                  >
+                    <generic-input
+                      [label]="'llmGradingRubric.sections.titleLabel' | t"
+                      [value]="section.title"
+                      [required]="true"
+                      [error]="sectionError(index, 'title')"
+                      (valueChange)="changeTitle(index, $event)"
+                    />
+                    <generic-textarea
+                      [label]="'llmGradingRubric.sections.content' | t"
+                      [value]="section.content"
+                      [rows]="4"
+                      [required]="true"
+                      [error]="sectionError(index, 'content')"
+                      (valueChange)="changeContent(index, $event)"
+                    />
+                  </article>
+                }
+              </fieldset>
+            }
+          } @else {
+            @if (draft()) {
+              @if (criteria().length > 0) {
+                <div
+                  class="locked"
+                  [attr.aria-label]="'rubricAuthoring.gradingPlan.prompt.criteriaTitle' | t"
+                >
+                  <p class="locked-note">
+                    <generic-icon name="bot" [size]="14" />
+                    {{ 'rubricAuthoring.gradingPlan.prompt.criteriaTitle' | t }}
+                  </p>
+                  <div class="text" [textContent]="draftCriteriaView()"></div>
+                  <p class="note">{{ 'rubricAuthoring.gradingPlan.prompt.guidanceNote' | t }}</p>
+                </div>
+              }
+            } @else {
               <div
                 class="locked"
                 [attr.aria-label]="'rubricAuthoring.gradingPlan.prompt.criteriaTitle' | t"
@@ -145,95 +232,19 @@ export interface PlanPromptCriterion {
                   <generic-icon name="bot" [size]="14" />
                   {{ 'rubricAuthoring.gradingPlan.prompt.criteriaTitle' | t }}
                 </p>
-                <div class="text" [textContent]="draftCriteriaView()"></div>
+                <div class="text" [textContent]="parts().rest"></div>
                 <p class="note">{{ 'rubricAuthoring.gradingPlan.prompt.guidanceNote' | t }}</p>
               </div>
             }
-          } @else {
-            <div
-              class="locked"
-              [attr.aria-label]="'rubricAuthoring.gradingPlan.prompt.criteriaTitle' | t"
-            >
-              <p class="locked-note">
-                <generic-icon name="bot" [size]="14" />
-                {{ 'rubricAuthoring.gradingPlan.prompt.criteriaTitle' | t }}
-              </p>
-              <div class="text" [textContent]="parts().rest"></div>
-              <p class="note">{{ 'rubricAuthoring.gradingPlan.prompt.guidanceNote' | t }}</p>
-            </div>
-          }
-
-          @if (editing()) {
-            <fieldset class="guidance" data-testid="prompt-guidance-editor">
-              <legend class="guidance-title">
-                {{ 'rubricAuthoring.gradingPlan.prompt.guidanceTitle' | t }}
-              </legend>
-              <p class="note">{{ 'rubricAuthoring.gradingPlan.prompt.guidanceHint' | t }}</p>
-              @if (sections().length === 0) {
-                <p class="note">{{ 'llmGradingRubric.sections.empty' | t }}</p>
-              }
-              @for (section of sections(); track section.sectionId; let index = $index) {
-                <article
-                  class="section"
-                  data-testid="prompt-guidance-section"
-                  [attr.data-section]="section.sectionId"
-                >
-                  <generic-input
-                    [label]="'llmGradingRubric.sections.titleLabel' | t"
-                    [placeholder]="'llmGradingRubric.sections.titlePlaceholder' | t"
-                    [value]="section.title"
-                    [required]="true"
-                    [error]="errorOf(index, 'title')"
-                    (valueChange)="changeTitle(index, $event)"
-                  />
-                  <generic-textarea
-                    [label]="'llmGradingRubric.sections.content' | t"
-                    [placeholder]="'llmGradingRubric.sections.contentPlaceholder' | t"
-                    [value]="section.content"
-                    [rows]="4"
-                    [required]="true"
-                    [error]="errorOf(index, 'content')"
-                    (valueChange)="changeContent(index, $event)"
-                  />
-                  <div class="section-foot">
-                    <generic-button
-                      type="button"
-                      variant="quiet"
-                      size="sm"
-                      data-testid="prompt-guidance-remove"
-                      (click)="removeSection(index)"
-                    >
-                      {{ 'llmGradingRubric.sections.remove' | t }}
-                    </generic-button>
-                  </div>
-                </article>
-              }
-              @if (listError()) {
-                <generic-callout tone="danger" density="compact">
-                  <p>{{ listError() }}</p>
-                </generic-callout>
-              }
-              <div class="section-foot">
-                <generic-button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  data-testid="prompt-guidance-add"
-                  [disabled]="sections().length >= maxSections"
-                  (click)="addSection()"
-                >
-                  {{ 'llmGradingRubric.sections.add' | t }}
-                </generic-button>
+            @if (sections().length > 0) {
+              <div
+                class="guidance"
+                data-testid="prompt-guidance"
+                [attr.aria-label]="'rubricAuthoring.gradingPlan.prompt.guidanceTitle' | t"
+              >
+                <div class="text" [textContent]="guidanceView()"></div>
               </div>
-            </fieldset>
-          } @else {
-            <div
-              class="guidance"
-              data-testid="prompt-guidance"
-              [attr.aria-label]="'rubricAuthoring.gradingPlan.prompt.guidanceTitle' | t"
-            >
-              <div class="text" [textContent]="guidanceView()"></div>
-            </div>
+            }
           }
         </div>
 
@@ -351,7 +362,7 @@ export class GradingPlanPromptComponent {
   readonly instructions = input<string | null>(null);
   /** The private guidance of the rubric, as the draft holds it; Edit changes it. */
   readonly sections = input<readonly LlmGradingInstructionSection[]>([]);
-  /** The issues of the guidance (`target: 'section'`), from the checks of the plan or the backend. */
+  /** The issues of the guidance and of the AI criteria, from the checks of the plan or the backend. */
   readonly issues = input<readonly PlanIssue[]>([]);
   /** The AI criteria of the plan, to show them while the prompt is still a draft preview. */
   readonly criteria = input<readonly PlanPromptCriterion[]>([]);
@@ -360,8 +371,10 @@ export class GradingPlanPromptComponent {
 
   /** The prompts that still wait for approval, which the button approves together. */
   readonly approve = output<readonly PlanPromptEntry[]>();
-  /** The whole guidance after an edit of any of its sections. */
+  /** The whole guidance after an edit of any of its existing sections. */
   readonly sectionsChange = output<readonly LlmGradingInstructionSection[]>();
+  /** The teacher's text of an AI criterion after an edit. */
+  readonly criterionChange = output<PlanPromptCriterionChange>();
   readonly retry = output<void>();
 
   private readonly i18n = inject(I18nPort);
@@ -369,7 +382,8 @@ export class GradingPlanPromptComponent {
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly maxSections = PLAN_MAX_SECTIONS;
+  /** Longest description of a criterion the backend accepts. */
+  protected readonly maxDescriptionLength = CRITERION_DESCRIPTION_MAX_LENGTH;
   readonly editing = signal(false);
   readonly confirmOpen = signal(false);
   /** The panel is being revealed after the teacher followed the prompt action: it flashes once. */
@@ -522,32 +536,33 @@ export class GradingPlanPromptComponent {
   readonly guidanceView = computed(() => {
     this.i18n.lang();
     const heading = '# ' + this.i18n.t('rubricAuthoring.gradingPlan.prompt.guidanceTitle');
-    const sections = this.sections();
-    if (sections.length === 0) {
-      return heading + '\n\n' + this.i18n.t('llmGradingRubric.sections.empty');
-    }
     return [
       heading,
-      ...sections.map(section => `## ${section.title}\n\n${section.content.trim()}`),
+      ...this.sections().map(section => `## ${section.title}\n\n${section.content.trim()}`),
     ].join('\n\n');
   });
 
-  /** An issue of the whole guidance (e.g. too many sections), shown under the list. */
-  readonly listError = computed(() => {
-    this.i18n.lang();
-    const issue = this.issues().find(
-      candidate => candidate.target === 'section' && candidate.index === null,
-    );
-    return issue ? planIssueText(this.i18n, issue) : '';
-  });
-
   /** The text of the first issue of a field of a section; an issue without a field shows on its title. */
-  errorOf(index: number, field: 'title' | 'content'): string {
+  sectionError(index: number, field: 'title' | 'content'): string {
+    return this.issueText('section', index, field, 'title');
+  }
+
+  /** The text of the first issue of a field of a criterion; an issue without a field shows on its name. */
+  criterionError(index: number, field: 'label' | 'description'): string {
+    return this.issueText('item', index, field, 'label');
+  }
+
+  private issueText(
+    target: 'item' | 'section',
+    index: number,
+    field: string,
+    fallbackField: string,
+  ): string {
     const issue = this.issues().find(
       candidate =>
-        candidate.target === 'section' &&
+        candidate.target === target &&
         candidate.index === index &&
-        (candidate.field === field || (field === 'title' && candidate.field === null)),
+        (candidate.field === field || (field === fallbackField && candidate.field === null)),
     );
     return issue ? planIssueText(this.i18n, issue) : '';
   }
@@ -556,19 +571,9 @@ export class GradingPlanPromptComponent {
     this.editing.update(open => !open);
   }
 
-  /** Adds an empty section, with an identifier unique in the guidance that never changes after. */
-  addSection(): void {
-    const current = this.sections();
-    if (current.length >= PLAN_MAX_SECTIONS) return;
-    const used = current.map(section => section.sectionId);
-    this.sectionsChange.emit([
-      ...current,
-      { sectionId: uniqueIdentifier('section_new', used), title: '', content: '' },
-    ]);
-  }
-
-  removeSection(index: number): void {
-    this.sectionsChange.emit(this.sections().filter((_, position) => position !== index));
+  /** An edit of the name or the description of an AI criterion, in place. */
+  changeCriterion(itemId: string, change: Omit<PlanPromptCriterionChange, 'itemId'>): void {
+    this.criterionChange.emit({ itemId, ...change });
   }
 
   changeTitle(index: number, title: string): void {
