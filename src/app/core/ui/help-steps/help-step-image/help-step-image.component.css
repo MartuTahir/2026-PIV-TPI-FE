@@ -20,7 +20,9 @@
 
 .zone {
   position: absolute;
-  border: 2px solid var(--tpi-primary);
+
+  /* Red, as in the approved mockup: it stands out on screenshots of any theme. */
+  border: 2px solid var(--accent-danger-fill);
   border-radius: var(--radius-md);
   animation: pulse 1.5s ease-in-out infinite;
 }
