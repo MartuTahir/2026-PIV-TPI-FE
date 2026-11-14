@@ -1,6 +1,7 @@
 @if (studentView()) {
   <div class="student-section" [attr.data-section-title]="section().title" tabindex="-1">
     <generic-disclosure
+      class="student-section-disclosure"
       flush
       [title]="section().title"
       [order]="section().isCompleted || isLocked(section()) ? undefined : position() + 1"
@@ -65,7 +66,7 @@
     [class.compact]="section().settings.presentation.displayStyle === 'COMPACT'"
     [class.banner]="section().settings.presentation.displayStyle === 'BANNER'"
     [class.painted]="section().settings.presentation.displayStyle === 'PAINTED'"
-    [style.--section-accent]="section().settings.presentation.accentColor | visionColor"
+    [style.--section-accent]="accentColor() ? (accentColor() | visionColor) : null"
   >
     <!-- ui-kit#397: Forward the Alt+Arrow reorder shortcut metadata to the focusable toggle. -->
     <generic-disclosure

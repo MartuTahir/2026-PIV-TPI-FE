@@ -272,7 +272,7 @@ describe('CourseGoalsManagePageComponent', () => {
     pickFilter('Beneficio', 'Beneficio externo');
     const benefit = http.expectOne(isGoalsPageRequest);
     expect(benefit.request.params.get('benefit_type')).toBe('EXTERNAL');
-    expect(benefit.request.params.get('size')).toBe('6');
+    expect(benefit.request.params.get('size')).toBe('12');
     benefit.flush({
       content: [sampleGoals[1]],
       page: { size: 6, number: 0, totalElements: 1, totalPages: 1 },
@@ -330,7 +330,7 @@ describe('CourseGoalsManagePageComponent', () => {
     const last = http.expectOne(isGoalsPageRequest);
     expect(last.request.params.get('q')).toBe('meta');
     expect(last.request.params.get('page')).toBe('20');
-    expect(last.request.params.get('size')).toBe('6');
+    expect(last.request.params.get('size')).toBe('12');
     last.flush({
       content: [{ ...sampleGoals[0], goalId: 121, title: 'Meta 121' }],
       page: { size: 6, number: 20, totalElements: 121, totalPages: 21 },
@@ -351,6 +351,36 @@ describe('CourseGoalsManagePageComponent', () => {
     await settle();
     expect(page.shownPage()).toBe(0);
     expect(page.listTotal()).toBe(1);
+  });
+
+  it('asks for the size the professor picks, from the first page', async () => {
+    await renderAs('PROFESSOR');
+    http.expectOne(isGoalsPageRequest).flush({
+      content: sampleGoals,
+      page: { size: 6, number: 0, totalElements: 121, totalPages: 21 },
+    });
+    await settle();
+    const page = fixture.componentInstance;
+    expect(page.pageSizeOptions()).toEqual([12, 24, 48]);
+    page.onPageChange(4);
+    fixture.detectChanges();
+    http.expectOne(isGoalsPageRequest).flush({
+      content: sampleGoals,
+      page: { size: 6, number: 4, totalElements: 121, totalPages: 21 },
+    });
+    await settle();
+
+    page.setPageSize(24);
+    fixture.detectChanges();
+    const picked = http.expectOne(isGoalsPageRequest);
+    expect(picked.request.params.get('size')).toBe('24');
+    expect(picked.request.params.get('page')).toBe('0');
+    picked.flush({
+      content: sampleGoals,
+      page: { size: 24, number: 0, totalElements: 121, totalPages: 6 },
+    });
+    await settle();
+    expect(page.pageSize()).toBe(24);
   });
 
   it('filters by status from the filters popover on the server', async () => {
@@ -644,12 +674,12 @@ describe('CourseGoalsManagePageComponent', () => {
 
     fixture.componentInstance.onViewModeChange('list');
     fixture.detectChanges();
-    // Rows page by 8 and cards by 6: the list asks again for its first page.
+    // Rows page by 10 and cards by 12: the list asks again for its first page.
     http
-      .expectOne(r => isGoalsPageRequest(r) && r.params.get('size') === '8')
+      .expectOne(r => isGoalsPageRequest(r) && r.params.get('size') === '10')
       .flush({
         content: sampleGoals,
-        page: { size: 8, number: 0, totalElements: 2, totalPages: 1 },
+        page: { size: 10, number: 0, totalElements: 2, totalPages: 1 },
       });
     await settle();
 
@@ -686,48 +716,48 @@ describe('CourseGoalsManagePageComponent', () => {
       await settle();
     }
 
-    it('asks for six goals per page and pages by six in the cards view', async () => {
+    it('asks for twelve goals per page and pages by twelve in the cards view', async () => {
       await renderAs('PROFESSOR');
-      await answerPage(0, 6);
+      await answerPage(0, 12);
 
-      expect(element().querySelectorAll('app-goal-card').length).toBe(6);
-      expect(pagerSize()).toBe(6);
+      expect(element().querySelectorAll('app-goal-card').length).toBe(12);
+      expect(pagerSize()).toBe(12);
     });
 
-    it('asks for eight goals per page and pages by eight in the list view', async () => {
+    it('asks for ten goals per page and pages by ten in the list view', async () => {
       localStorage.setItem(VIEW_KEY, 'list');
       await renderAs('PROFESSOR');
-      await answerPage(0, 8);
+      await answerPage(0, 10);
 
-      expect(element().querySelectorAll('app-goal-row').length).toBe(8);
-      expect(pagerSize()).toBe(8);
+      expect(element().querySelectorAll('app-goal-row').length).toBe(10);
+      expect(pagerSize()).toBe(10);
     });
 
     it('goes back to the first page with the new size when the view changes', async () => {
       await renderAs('PROFESSOR');
-      await answerPage(0, 6);
+      await answerPage(0, 12, 30);
       fixture.componentInstance.onPageChange(2);
       fixture.detectChanges();
-      await answerPage(2, 6);
+      await answerPage(2, 12, 30);
 
       fixture.componentInstance.onViewModeChange('list');
       fixture.detectChanges();
 
       expect(fixture.componentInstance.page()).toBe(0);
-      await answerPage(0, 8);
-      expect(element().querySelectorAll('app-goal-row').length).toBe(8);
+      await answerPage(0, 10, 30);
+      expect(element().querySelectorAll('app-goal-row').length).toBe(10);
     });
 
-    it('keeps the search and asks once for the first page of eight when the view changes', async () => {
+    it('keeps the search and asks once for the first page of ten when the view changes', async () => {
       await renderAs('PROFESSOR');
-      await answerPage(0, 6);
+      await answerPage(0, 12);
       const page = fixture.componentInstance;
       page.searchQuery.set('meta');
       fixture.detectChanges();
-      await answerPage(0, 6, 30);
-      page.onPageChange(3);
+      await answerPage(0, 12, 30);
+      page.onPageChange(2);
       fixture.detectChanges();
-      await answerPage(3, 6, 30);
+      await answerPage(2, 12, 30);
 
       page.onViewModeChange('list');
       fixture.detectChanges();
@@ -737,32 +767,32 @@ describe('CourseGoalsManagePageComponent', () => {
       expect(pending.length).toBe(1);
       expect(pending[0].request.params.get('q')).toBe('meta');
       expect(pending[0].request.params.get('page')).toBe('0');
-      expect(pending[0].request.params.get('size')).toBe('8');
+      expect(pending[0].request.params.get('size')).toBe('10');
       pending[0].flush({
-        content: manyGoals.slice(0, 8),
-        page: { size: 8, number: 0, totalElements: 30, totalPages: 4 },
+        content: manyGoals.slice(0, 10),
+        page: { size: 10, number: 0, totalElements: 30, totalPages: 3 },
       });
       await settle();
       expect(page.displayedGoals().map(goal => goal.title)).toEqual(
-        manyGoals.slice(0, 8).map(goal => goal.title),
+        manyGoals.slice(0, 10).map(goal => goal.title),
       );
-      expect(pagerSize()).toBe(8);
+      expect(pagerSize()).toBe(10);
     });
 
     it('shows one card skeleton per goal of a page while loading the cards', async () => {
       await renderAs('PROFESSOR');
 
-      expect(element().querySelectorAll('[aria-busy="true"] .tpi-skeleton-card').length).toBe(6);
-      await answerPage(0, 6);
+      expect(element().querySelectorAll('[aria-busy="true"] .tpi-skeleton-card').length).toBe(12);
+      await answerPage(0, 12);
     });
 
     it('shows one row skeleton per goal of a page while loading the list', async () => {
       localStorage.setItem(VIEW_KEY, 'list');
       await renderAs('PROFESSOR');
 
-      expect(element().querySelectorAll('[aria-busy="true"] generic-skeleton').length).toBe(8);
+      expect(element().querySelectorAll('[aria-busy="true"] generic-skeleton').length).toBe(10);
       expect(element().querySelector('.tpi-skeleton-card')).toBeNull();
-      await answerPage(0, 8);
+      await answerPage(0, 10);
     });
   });
 

@@ -9,20 +9,94 @@
   [subtitle]="'courses.import.ui.drawer.subtitle' | t"
   [closeLabel]="'common.actions.close' | t"
 >
-  <generic-tabs
-    #importTabs
-    idPrefix="course-import"
-    [tabs]="tabs()"
-    [activeId]="activeTab()"
-    (activeIdChange)="selectTab($any($event))"
+  <generic-stepper
+    class="import-stepper"
+    [steps]="steps()"
+    [currentIndex]="currentStep()"
+    (stepClick)="onStepClick($event)"
   />
 
   <section
-    class="tab-panel"
-    role="tabpanel"
-    [id]="importTabs.panelId('load')"
-    [attr.aria-labelledby]="importTabs.tabId('load')"
-    [hidden]="activeTab() !== 'load'"
+    class="step-panel fill"
+    [attr.aria-label]="'courses.import.ui.steps.prompt' | t"
+    [hidden]="activeStep() !== 'prompt'"
+  >
+    <p class="lead">{{ 'courses.import.ui.prompt.description' | t }}</p>
+    <!-- Editable viewer: the teacher may adapt the text, at the risk the warning names. -->
+    <generic-textarea
+      class="viewer"
+      id="promptViewer"
+      [label]="'courses.import.ui.ai.promptViewerLabel' | t"
+      [value]="promptText()"
+      [disabled]="!promptText()"
+      (beforeinput)="guardEdit($event, 'prompt')"
+      (valueChange)="onPromptEdit($event)"
+    />
+    <div class="row">
+      <generic-button id="copyPrompt" variant="secondary" size="md" (click)="copyPrompt()">
+        {{ 'courses.import.ui.ai.copyPrompt' | t }}
+      </generic-button>
+      <generic-button
+        class="push-end"
+        id="restorePrompt"
+        variant="secondary"
+        size="md"
+        [disabled]="!promptEdited()"
+        (click)="restorePrompt()"
+      >
+        {{ 'courses.import.ui.ai.restore' | t }}
+      </generic-button>
+      <span class="feedback" role="status">{{ feedback() }}</span>
+    </div>
+  </section>
+
+  <section
+    class="step-panel fill"
+    [attr.aria-label]="'courses.import.ui.steps.template' | t"
+    [hidden]="activeStep() !== 'template'"
+  >
+    <p class="lead">{{ 'courses.import.ui.template.description' | t }}</p>
+    <!-- Editable viewer: the teacher may adapt the text, at the risk the warning names. -->
+    <generic-textarea
+      class="viewer"
+      id="templateViewer"
+      [label]="'courses.import.ui.ai.templateViewerLabel' | t"
+      [value]="templateText()"
+      [disabled]="!templateText()"
+      (beforeinput)="guardEdit($event, 'template')"
+      (valueChange)="onTemplateEdit($event)"
+    />
+    <div class="row">
+      <generic-button
+        id="downloadTemplate"
+        variant="secondary"
+        size="md"
+        (click)="downloadTemplate()"
+      >
+        {{ 'courses.import.ui.ai.downloadTemplate' | t }}
+      </generic-button>
+      <generic-button id="copyTemplate" variant="secondary" size="md" (click)="copyTemplate()">
+        {{ 'courses.import.ui.ai.copyTemplate' | t }}
+      </generic-button>
+      <generic-button
+        class="push-end"
+        id="restoreTemplate"
+        variant="secondary"
+        size="md"
+        [disabled]="!templateEdited()"
+        (click)="restoreTemplate()"
+      >
+        {{ 'courses.import.ui.ai.restore' | t }}
+      </generic-button>
+    </div>
+    <p class="hint">{{ 'courses.import.ui.ai.fallbackHint' | t }}</p>
+    <p class="feedback" role="status">{{ feedback() }}</p>
+  </section>
+
+  <section
+    class="step-panel fill"
+    [attr.aria-label]="'courses.import.ui.steps.load' | t"
+    [hidden]="activeStep() !== 'load'"
   >
     <p class="lead">{{ 'courses.import.ui.load.description' | t }}</p>
 
@@ -42,12 +116,15 @@
 
     <!-- Always visible: after a review with errors the teacher fixes the text here and reviews again. -->
     <generic-textarea
+      class="viewer"
       id="importJson"
       [label]="'courses.import.ui.load.pasteLabel' | t"
       [placeholder]="'courses.import.ui.load.pastePlaceholder' | t"
-      [rows]="10"
       [value]="rawJson()"
       (valueChange)="onJsonChange($event)"
+      (keyup)="updateCursor($event)"
+      (click)="updateCursor($event)"
+      (input)="updateCursor($event)"
     />
     <div class="row">
       <generic-button
@@ -59,6 +136,9 @@
       >
         {{ 'courses.import.ui.load.review' | t }}
       </generic-button>
+      <span class="cursor-pos push-end" id="cursorPosition">
+        {{ 'courses.import.ui.load.cursor' | t: { line: cursor().line, column: cursor().column } }}
+      </span>
     </div>
 
     @if (readError()) {
@@ -91,11 +171,26 @@
           }
         } @else {
           <generic-callout tone="danger" [title]="'courses.import.ui.report.invalid' | t">
-            <ul class="issues" [attr.aria-label]="'courses.import.ui.report.errorsList' | t">
+            <ul
+              class="issues issues-errors"
+              [attr.aria-label]="'courses.import.ui.report.errorsList' | t"
+            >
               @for (row of errorRows(); track $index) {
                 <li class="issue">
-                  <code class="issue-path">{{ row.path }}</code>
+                  @if (row.path) {
+                    <code class="issue-path">{{ row.path }}</code>
+                  }
                   <span class="issue-message">{{ row.message }}</span>
+                  @if (row.line) {
+                    <generic-button
+                      class="issue-goto"
+                      variant="secondary"
+                      size="sm"
+                      (click)="goToPosition(row.line, row.column ?? 1)"
+                    >
+                      {{ 'courses.import.ui.load.goToLine' | t: { line: row.line } }}
+                    </generic-button>
+                  }
                 </li>
               }
               @if (hiddenErrorCount() > 0) {
@@ -111,47 +206,57 @@
     }
   </section>
 
-  <section
-    class="tab-panel"
-    role="tabpanel"
-    [id]="importTabs.panelId('ai')"
-    [attr.aria-labelledby]="importTabs.tabId('ai')"
-    [hidden]="activeTab() !== 'ai'"
-  >
-    <p class="lead">{{ 'courses.import.ui.ai.description' | t }}</p>
-    <ol class="ai-steps">
-      <li>{{ 'courses.import.ui.ai.stepOne' | t }}</li>
-      <li>{{ 'courses.import.ui.ai.stepTwo' | t }}</li>
-      <li>{{ 'courses.import.ui.ai.stepThree' | t }}</li>
-    </ol>
-    <div class="row">
-      <generic-button id="copyPrompt" variant="secondary" size="sm" (click)="copyPrompt()">
-        {{ 'courses.import.ui.ai.copyPrompt' | t }}
-      </generic-button>
-      <generic-button
-        id="downloadTemplate"
-        variant="secondary"
-        size="sm"
-        (click)="downloadTemplate()"
-      >
-        {{ 'courses.import.ui.ai.downloadTemplate' | t }}
-      </generic-button>
-      <generic-button id="copyTemplate" variant="secondary" size="sm" (click)="copyTemplate()">
-        {{ 'courses.import.ui.ai.copyTemplate' | t }}
-      </generic-button>
-    </div>
-    <p class="hint">{{ 'courses.import.ui.ai.fallbackHint' | t }}</p>
-    <p class="feedback" role="status">{{ feedback() }}</p>
-  </section>
-
   <div footer class="drawer-footer">
-    <generic-button variant="ghost" size="sm" (click)="close()">
+    <!-- Standard footer: Cancel (red) on the left; Back then Next/Apply on the right. -->
+    <generic-button
+      class="cancel-action"
+      variant="ghost"
+      size="md"
+      [destructive]="true"
+      (click)="close()"
+    >
       {{ 'common.actions.cancel' | t }}
     </generic-button>
-    @if (activeTab() === 'load' && canApply()) {
-      <generic-button variant="primary" size="sm" id="applyImport" (click)="applyImport()">
-        {{ 'courses.import.ui.load.apply' | t }}
+    @if (!isFirstStep()) {
+      <generic-button variant="secondary" size="md" id="previousStep" (click)="previousStep()">
+        {{ 'courses.import.ui.steps.previous' | t }}
+      </generic-button>
+    }
+    @if (!isLastStep()) {
+      <generic-button variant="primary" size="md" id="nextStep" (click)="nextStep()">
+        {{ 'courses.import.ui.steps.next' | t }}
+      </generic-button>
+    } @else {
+      <generic-button
+        variant="primary"
+        size="md"
+        id="applyImport"
+        [disabled]="!canApply()"
+        (click)="applyImport()"
+      >
+        {{ 'courses.import.ui.steps.finish' | t }}
       </generic-button>
     }
   </div>
 </generic-drawer>
+
+<!-- Asked on the first attempt to write in the prompt or template viewer. -->
+<generic-modal
+  size="sm"
+  [describedByBody]="true"
+  [open]="editConfirmOpen()"
+  (openChange)="editConfirmOpen.set($event)"
+  [title]="editConfirmTitle()"
+  [closeLabel]="'common.actions.close' | t"
+>
+  <p class="confirm-message">{{ editConfirmMessage() }}</p>
+  <!-- Same footer as the drawer: Cancel (red) on the left, the action on the right. -->
+  <div footer class="confirm-footer">
+    <generic-button variant="ghost" size="md" [destructive]="true" (click)="cancelEdit()">
+      {{ 'common.actions.cancel' | t }}
+    </generic-button>
+    <generic-button id="confirmEdit" variant="primary" size="md" (click)="confirmEdit()">
+      {{ 'courses.import.ui.ai.editContinue' | t }}
+    </generic-button>
+  </div>
+</generic-modal>

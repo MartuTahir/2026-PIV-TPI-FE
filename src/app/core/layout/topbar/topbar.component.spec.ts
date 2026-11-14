@@ -1,5 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { Router, provideRouter } from '@angular/router';
@@ -226,6 +226,47 @@ describe('TopbarComponent', () => {
 
     expect(menu()!.querySelector('a[href="/profile/git-credentials"]')).toBeNull();
     expect(menu()!.querySelector('a[href="/profile/ai-keys"]')).toBeNull();
+  });
+
+  it('offers "Mi key de IA" to a student and not to a professor', () => {
+    trigger().click();
+    fixture.detectChanges();
+    expect(menu()!.querySelector('a[href="/profile/assistant-key"]')).toBeNull();
+
+    TestBed.inject(TokenStoreService).setFromMe({
+      ...meWithRole('STUDENT'),
+      organizationId: 'org-tup',
+      organizationSlug: 'tup',
+    });
+    fixture.componentRef.setInput('user', {
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+      role: 'STUDENT',
+    });
+    fixture.detectChanges();
+
+    expect(menu()!.querySelector('a[href="/profile/assistant-key"]')).not.toBeNull();
+  });
+
+  it('hides the student key entry after a 404', () => {
+    TestBed.inject(TokenStoreService).setFromMe({
+      ...meWithRole('STUDENT'),
+      organizationId: 'org-tup',
+      organizationSlug: 'tup',
+    });
+    fixture.componentRef.setInput('user', {
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+      role: 'STUDENT',
+    });
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    const request = http.expectOne(req => req.url.endsWith('/llm/me/assistant-key'));
+    request.flush({}, { status: 404, statusText: 'Not Found' });
+    fixture.detectChanges();
+    trigger().click();
+    fixture.detectChanges();
+    expect(menu()!.querySelector('a[href="/profile/assistant-key"]')).toBeNull();
   });
 
   it('offers the light and dark theme in the account menu, with no color blind or dyslexia switch', () => {

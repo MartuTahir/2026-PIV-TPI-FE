@@ -107,6 +107,14 @@ h6 {
 
   /* Height of the bottom navigation of narrow screens; floating controls sit above it. */
   --shell-bottom-nav-height: 60px;
+
+  /* Room a bar of actions keeps at its end so the floating help bubble (3.5rem plus its gutter)
+     never covers the last action. */
+  --floating-help-clearance: 5.5rem;
+
+  /* Room a panel leaves at the bottom-right for the assistant chat launcher, so its last lines are
+     not under it. */
+  --assistant-chat-reserve: 5rem;
 }
 
 @media (width <= 820px) {
@@ -140,6 +148,21 @@ generic-search-field .tpi-search-bar .tpi-search-input {
    decoration (aria-hidden), so it lets the click through to the button. */
 generic-disclosure .chevron {
   pointer-events: none;
+}
+
+/* TODO(ui-kit#401): Student section titles share the disclosure header with status content. Let
+   the title column shrink and break long words instead of forcing the row wider than the viewport
+   (drop once GenericDisclosure wraps its own title). */
+generic-disclosure.student-section-disclosure .title {
+  min-width: 0;
+}
+
+generic-disclosure.student-section-disclosure .toggle,
+generic-disclosure.student-section-disclosure .title-text {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* TODO(ui-kit): a dropdown trigger is as wide as its label and the menu that matches it is as wide

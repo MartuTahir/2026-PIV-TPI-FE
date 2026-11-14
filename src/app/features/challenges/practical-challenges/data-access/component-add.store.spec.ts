@@ -62,6 +62,29 @@ describe('ComponentAddStore', () => {
     expect(store.needsInitial()).toBe(false);
   });
 
+  it('reads the composition status again when asked, so a saved composition stops asking for a first one', async () => {
+    await open('ABSENT', 1);
+    expect(store.needsInitial()).toBe(true);
+
+    store.refreshStatus();
+    await settle();
+    http.expectOne(`${CHALLENGE}/composition`).flush({ status: 'PRESENT' });
+    await settle();
+
+    expect(store.needsInitial()).toBe(false);
+  });
+
+  it('asks nothing more when the status is refreshed before the first read answered', async () => {
+    store.open(ID, 1);
+    store.refreshStatus();
+    await settle();
+
+    http.expectOne(CAPABILITIES).flush({ max_components: 4, capabilities: [] });
+    http.expectOne(`${CHALLENGE}/composition`).flush({ status: 'ABSENT' });
+    await settle();
+    expect(store.needsInitial()).toBe(true);
+  });
+
   it('posts the initial preview to its own endpoint with snake_case refs and no intent', async () => {
     await open('ABSENT', 1);
     let answer: unknown;
@@ -81,7 +104,7 @@ describe('ComponentAddStore', () => {
         { ref: 'refs/heads/main', sha: 'a'.repeat(40) },
         { ref: 'refs/heads/tests', sha: ZERO },
       ],
-      draft: { paths: ['Main.java'] },
+      draft: { paths: ['Main.java'], files: [{ path: 'Main.java', content: 'class Main {}' }] },
     });
     request.flush({
       status: 'PROPOSED',
@@ -189,7 +212,7 @@ describe('ComponentAddStore', () => {
     expect(request.request.body).toEqual({
       expected_refs: [{ ref: 'refs/heads/main', sha: 'a'.repeat(40) }],
       intent: { technology_id: 'java', function: 'BACKEND', name: 'api', root_path: 'api' },
-      draft: { paths: ['Main.java'] },
+      draft: { paths: ['Main.java'], files: [{ path: 'Main.java', content: 'class Main {}' }] },
       stack_id: 'java-spring-boot-h2',
       include_examples: true,
     });
@@ -206,10 +229,25 @@ describe('ComponentAddStore', () => {
     expect(body).toEqual({
       expected_refs: [],
       intent: { technology_id: 'java', function: 'BACKEND', name: 'api', root_path: 'api' },
-      draft: { paths: [] },
+      draft: { paths: [], files: [] },
     });
     expect('stack_id' in body).toBe(false);
     expect('include_examples' in body).toBe(false);
     request.flush({ status: 'REJECTED', diagnostics: [] });
+  });
+
+  it('restoreAdded puts back the pending list of the snapshot', async () => {
+    await open('PRESENT', 1);
+    const before = store.addedComponents();
+    store.markAdded({ id: 'web', rootPath: 'web' });
+    store.markAdded({ id: 'worker', rootPath: 'worker' });
+    expect(store.addedComponents().map(item => item.id)).toEqual(['web', 'worker']);
+
+    store.restoreAdded(before);
+    expect(store.addedComponents()).toEqual([]);
+
+    store.restoreAdded([{ id: 'web', rootPath: 'web' }]);
+    expect(store.existing().map(item => item.id)).toContain('web');
+    expect(store.addedComponents()).toEqual([{ id: 'web', rootPath: 'web' }]);
   });
 });

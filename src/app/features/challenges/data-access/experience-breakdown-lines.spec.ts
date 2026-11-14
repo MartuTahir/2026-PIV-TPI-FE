@@ -189,4 +189,23 @@ describe('experienceBreakdownLines', () => {
 
     expect(bonus.label).toBe('Meta diaria (3): +50 XP, +100 monedas');
   });
+
+  it('does not cap XP, AI scores, coins or streaks at the display limit', () => {
+    const [base, ai, bonus] = experienceBreakdownLines(
+      breakdown(
+        [
+          { type: 'AI_ADJUSTMENT', aiUsageScore: 150, bonusXp: 1 },
+          { type: 'DAILY_GOAL', bonusXp: 250, streakLength: 150, bonusCoins: 250 },
+        ],
+        250,
+      ),
+      TestBed.inject(I18nPort),
+      TestBed.inject(RegionalFormatService),
+    );
+
+    expect(base.label).toContain('250');
+    expect(ai.label).toContain('150');
+    expect(bonus.label).toContain('(150)');
+    expect(bonus.label).toContain('+250 monedas');
+  });
 });

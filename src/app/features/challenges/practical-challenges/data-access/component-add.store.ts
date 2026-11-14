@@ -74,6 +74,9 @@ export class ComponentAddStore {
     return toWebStacks(this.capabilities.hasValue() ? this.capabilities.value() : undefined, names);
   });
 
+  /** Components added to the draft and not saved yet. */
+  readonly addedComponents = this.pending.asReadonly();
+
   /** Components of the composition plus those added to the draft and not saved yet. */
   readonly existing = computed(() =>
     toExistingComponents(
@@ -127,6 +130,18 @@ export class ComponentAddStore {
   /** Reads the composition again, after a save or a rebase moved the baseline. */
   refresh(): void {
     if (this.started()) this.composition.reload();
+  }
+
+  /**
+   * Reads the composition status again when the dialog opens, so whether the first composition is
+   * still needed follows the repository instead of the read the page made on arrival. A read that
+   * is still under way (the first one, right after {@link open}) already is that fresh read.
+   */
+  refreshStatus(): void {
+    if (!this.started()) return;
+    untracked(() => {
+      if (!this.composition.isLoading()) this.composition.reload();
+    });
   }
 
   /**
@@ -196,5 +211,13 @@ export class ComponentAddStore {
   /** Forgets the unsaved components: the draft was saved, discarded or replaced. */
   clearAdded(): void {
     this.pending.set([]);
+  }
+
+  /**
+   * Puts back the unsaved components a snapshot held, when an addition is undone.
+   * @param list components that were pending before the addition
+   */
+  restoreAdded(list: readonly ExistingComponentRef[]): void {
+    this.pending.set([...list]);
   }
 }

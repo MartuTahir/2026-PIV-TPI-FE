@@ -46,6 +46,7 @@ export interface AuctionLotConfiguration {
   readonly boostMode?: BoostMode | null;
   readonly durationMinutes?: number | null;
   readonly consumptionRule?: ConsumptionRule | null;
+  readonly livesGranted?: number | null;
 }
 
 /** Swagger `Lot`: the unit lot auctioned, frozen from a base template. */
@@ -77,6 +78,8 @@ export interface AuctionResponse {
   readonly snapshotFrozen?: boolean;
   readonly durationMinutes?: number | null;
   readonly scheduledStartAt?: string | null;
+  /** Blind auctions only: a student who withdrew can bid again once the coins are released. */
+  readonly allowRebidAfterWithdrawal?: boolean;
 }
 
 /** Swagger `AuctionListItemDto`: the open list adds the best confirmed bid and the phase. */
@@ -140,6 +143,10 @@ export interface AuctionBoostTtlConfiguration {
   readonly multiplier?: number;
   readonly boostMode?: 'TTL';
   readonly durationMinutes?: number;
+  /** Absent: tpi-market takes the template's. */
+  readonly applicableChallenges?: ApplicableChallenges;
+  /** Absent: tpi-market takes the template's. */
+  readonly usableInExams?: boolean;
 }
 
 /** Swagger `AuctionLaunchBoostPerExamConfiguration`. */
@@ -148,6 +155,10 @@ export interface AuctionBoostPerExamConfiguration {
   readonly attempts?: number;
   readonly boostMode?: 'PER_EXAM';
   readonly consumptionRule?: ConsumptionRule;
+  /** Absent: tpi-market takes the template's. */
+  readonly applicableChallenges?: ApplicableChallenges;
+  /** Absent: tpi-market takes the template's. */
+  readonly usableInExams?: boolean;
 }
 
 /** Swagger `AuctionLaunchLot`: base template plus a strict override for this auction only. */
@@ -157,6 +168,9 @@ export interface AuctionLaunchLot {
   readonly name?: string;
   /** Up to 500 characters. */
   readonly description?: string;
+  /** Icon picked for a template lot; a lot from an offer keeps the offer's. */
+  readonly iconShape?: number;
+  readonly iconVariant?: string;
   readonly configuration?:
     AuctionShieldConfiguration | AuctionBoostTtlConfiguration | AuctionBoostPerExamConfiguration;
 }
@@ -173,6 +187,8 @@ export interface AuctionLaunchRequest {
   readonly finalPhaseMinutes?: number;
   readonly minIncrement?: number;
   readonly baseAmount?: number;
+  /** Only valid for a blind auction; absent means `false`. */
+  readonly allowRebidAfterWithdrawal?: boolean;
 }
 
 /** The lot of a merge patch: `null` clears an emptied name or description, absent keeps it. */
@@ -195,6 +211,8 @@ export interface AuctionPatchRequest {
   readonly minIncrement?: number | null;
   readonly baseAmount?: number | null;
   readonly scheduledStartAt?: string | null;
+  /** `null` resets it to `false`. */
+  readonly allowRebidAfterWithdrawal?: boolean | null;
 }
 
 /** Swagger `AuctionScheduleRequestDto`: opening strictly in the future, local date-time. */

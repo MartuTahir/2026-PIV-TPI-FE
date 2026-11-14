@@ -36,6 +36,7 @@ export interface CohortParticipantUser {
 export interface CohortParticipant {
   /** Enrollment identifier. This is the value required by membership mutations. */
   id?: string;
+  /** User identifier (token id, Cursos `user_id`). The id a challenge audience names. */
   userId?: string;
   firstName?: string | null;
   firstNames?: string | null;

@@ -1,4 +1,4 @@
-import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpClient, HttpContext, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { OrganizationContextService } from '../organization/organization-context.service';
 import { TokenStoreService } from '../services/token-store.service';
 import { authOrganizationInterceptor } from './auth-organization.interceptor';
+import { REQUEST_SESSION_NAMESPACE } from './auth-context.tokens';
 
 describe('authOrganizationInterceptor', () => {
   let http: HttpClient;
@@ -75,4 +76,25 @@ describe('authOrganizationInterceptor', () => {
     expect(refresh.request.body).toEqual({ organizationSlug: 'tup' });
     refresh.flush({});
   });
+
+  it.each(['/platform/login', '/o/other/dashboard'])(
+    'preserves an explicit organization refresh while the router still shows %s',
+    url => {
+      router.url = url;
+      contextSlug = 'other';
+      tokenSlug = 'other';
+      http
+        .post(
+          '/api/users/public/auth/refresh',
+          { organizationSlug: 'academy' },
+          {
+            context: new HttpContext().set(REQUEST_SESSION_NAMESPACE, 'organization'),
+          },
+        )
+        .subscribe();
+      const refresh = controller.expectOne('/api/users/public/auth/refresh');
+      expect(refresh.request.body).toEqual({ organizationSlug: 'academy' });
+      refresh.flush({});
+    },
+  );
 });

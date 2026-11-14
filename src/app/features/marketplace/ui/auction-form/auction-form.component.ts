@@ -36,7 +36,12 @@ import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CodeFieldDirective } from '../../../../core/ui/code-field/code-field.directive';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
-import { ItemType } from '../../data-access/catalog-manage.models';
+import { ApplicableChallenges, ItemType } from '../../data-access/catalog-manage.models';
+import {
+  LOT_ICON_CHOICE_AVAILABLE,
+  MAX_ICON_SHAPE,
+  pickableIconVariants,
+} from '../../data-access/item-icon';
 import {
   AUCTION_FORM_STEPS,
   AuctionFormErrors,
@@ -61,6 +66,7 @@ import {
 import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import { FieldTipComponent } from '../field-tip/field-tip.component';
 import { AuctionCardComponent } from '../auction-card/auction-card.component';
+import { ItemIconPickerComponent } from '../item-icon-picker/item-icon-picker.component';
 
 /** A base template the professor can auction (lives are left out by the page). */
 export interface AuctionTemplateOption {
@@ -68,7 +74,9 @@ export interface AuctionTemplateOption {
   readonly itemType: ItemType;
   readonly name: string;
   readonly description?: string;
-  /** Exam eligibility the template starts a shield from; absent or null falls back to allowed. */
+  /** Where the template's shield or boost applies; absent or null falls back to all challenges. */
+  readonly defaultApplicableChallenges?: ApplicableChallenges | null;
+  /** Exam eligibility the template starts a shield or boost from; absent or null: allowed. */
   readonly defaultUsableInExams?: boolean | null;
 }
 
@@ -99,6 +107,7 @@ let nextLegendGroup = 0;
     FieldTipComponent,
     HelpHintComponent,
     AuctionCardComponent,
+    ItemIconPickerComponent,
     CodeFieldDirective,
     GenericButton,
     GenericCallout,
@@ -148,12 +157,30 @@ let nextLegendGroup = 0;
               </fieldset>
             }
             @case (1) {
-              <fieldset class="pane" tabindex="-1" [attr.aria-labelledby]="legendId('2')">
+              <fieldset
+                class="pane"
+                tabindex="-1"
+                [class.has-aside]="!!value().itemType"
+                [attr.aria-labelledby]="legendId('2')"
+              >
                 <legend class="pane-title">
                   <span [id]="legendId('2')">{{ t('infoTitle') }}</span>
                   <app-help-hint [topic]="helpTopics.auctionInfo" />
                 </legend>
                 <p class="pane-sub">{{ t('requiredNote') }}</p>
+                <!-- The icon tile sits in the pane's top corner, beside the title (as in the offer form). -->
+                @if (iconChoice && value().itemType; as itemType) {
+                  <app-item-icon-picker
+                    class="pane-aside"
+                    [kind]="itemKind()"
+                    [maxShape]="maxIconShape(itemType)"
+                    [variants]="iconVariants(itemType)"
+                    [shape]="value().iconShape"
+                    [variant]="value().iconVariant"
+                    (shapeSelect)="patch({ iconShape: $event })"
+                    (variantSelect)="patch({ iconVariant: $event })"
+                  />
+                }
                 <div class="grid">
                   <generic-input
                     class="full"
@@ -193,18 +220,6 @@ let nextLegendGroup = 0;
                         [error]="error('charges')"
                         [value]="value().charges"
                         (valueChange)="patch({ charges: $event })"
-                      />
-                      <generic-select
-                        [label]="t('applies')"
-                        [options]="appliesOptions()"
-                        [value]="value().applies"
-                        (valueChange)="patchApplies($event)"
-                      />
-                      <generic-switch
-                        [label]="i18n.t('marketplace.offerForm.usableInExamsTerm')"
-                        [hint]="i18n.t('marketplace.offerForm.usableInExamsHint')"
-                        [checked]="value().usableInExams"
-                        (checkedChange)="patch({ usableInExams: $event })"
                       />
                     } @else {
                       <generic-input
@@ -264,6 +279,19 @@ let nextLegendGroup = 0;
                         />
                       }
                     }
+                    <!-- Shields and boosts both choose where they apply and whether in exams. -->
+                    <generic-select
+                      [label]="t('applies')"
+                      [options]="appliesOptions()"
+                      [value]="value().applies"
+                      (valueChange)="patchApplies($event)"
+                    />
+                    <generic-switch
+                      [label]="i18n.t('marketplace.offerForm.usableInExamsTerm')"
+                      [hint]="i18n.t('marketplace.offerForm.usableInExamsHint')"
+                      [checked]="value().usableInExams"
+                      (checkedChange)="patch({ usableInExams: $event })"
+                    />
                   </div>
                 </fieldset>
               </fieldset>
@@ -381,6 +409,16 @@ let nextLegendGroup = 0;
                       </div>
                     }
                   </div>
+                  @if (value().mode === 'BLIND') {
+                    <div class="switch-help">
+                      <generic-switch
+                        [label]="t('rebidAfterWithdrawalTerm')"
+                        [checked]="value().allowRebidAfterWithdrawal"
+                        (checkedChange)="patch({ allowRebidAfterWithdrawal: $event })"
+                      />
+                      <app-help-hint [topic]="helpTopics.auctionRebid" />
+                    </div>
+                  }
                   <generic-callout tone="info" [title]="t('reservedTitle')" [live]="false">
                     <p>{{ t('reservedBody') }}</p>
                   </generic-callout>
@@ -534,6 +572,18 @@ export class AuctionFormComponent {
     })),
   );
 
+  /** Kit sprite of the picked template's item type, whose shapes and colours the picker offers. */
+  protected readonly itemKind = computed(() => auctionItemKind(this.value().itemType || undefined));
+  /** Whether the lot icon can be picked; off until tpi-market stores it. */
+  protected readonly iconChoice = LOT_ICON_CHOICE_AVAILABLE;
+
+  protected maxIconShape(itemType: ItemType): number {
+    return MAX_ICON_SHAPE[itemType];
+  }
+  protected iconVariants(itemType: ItemType): ReturnType<typeof pickableIconVariants> {
+    return pickableIconVariants(itemType);
+  }
+
   protected readonly templateName = computed(
     () =>
       this.templates().find(template => template.templateId === this.value().templateId)?.name ??
@@ -620,9 +670,12 @@ export class AuctionFormComponent {
         itemType: value.itemType || undefined,
         name: value.name.trim() || this.templateName(),
         configuration: request.lot.configuration,
+        iconShape: value.iconShape,
+        iconVariant: value.iconVariant,
       },
       baseAmount: request.baseAmount ?? null,
       minIncrement: request.minIncrement ?? null,
+      allowRebidAfterWithdrawal: value.allowRebidAfterWithdrawal,
       bestBid: null,
       inFinalPhase: false,
     });
@@ -656,6 +709,9 @@ export class AuctionFormComponent {
       this.patch({
         templateId: template.templateId,
         itemType: template.itemType,
+        iconShape: 1,
+        iconVariant: 'default',
+        applies: template.defaultApplicableChallenges ?? 'ALL',
         usableInExams: template.defaultUsableInExams ?? true,
       });
     }

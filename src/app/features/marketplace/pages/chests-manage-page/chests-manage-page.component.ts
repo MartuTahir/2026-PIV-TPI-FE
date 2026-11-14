@@ -42,6 +42,7 @@ import {
   readPersistedViewMode,
 } from '../../../../core/utils/persisted-view-mode.util';
 import { SEARCH_DEBOUNCE_MS, lastLoaded } from '../../data-access/catalog-paging';
+import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { ChestManageService } from '../../data-access/chest-manage.service';
 import { chestCountText } from '../../data-access/chest-count.text';
@@ -58,7 +59,6 @@ import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav
 import { ChestManageCardComponent } from '../../ui/chest-manage-card/chest-manage-card.component';
 import { ChestManageRowComponent } from '../../ui/chest-manage-row/chest-manage-row.component';
 
-const PAGE_SIZE: Record<ViewMode, number> = { cards: 6, list: 8 };
 const VIEW_STORAGE_KEY = 'tpi.view.marketplace.chests';
 const STATUS_OPTIONS: (ChestStatus | 'ALL')[] = ['ALL', 'DRAFT', 'PUBLISHED', 'DEACTIVATED'];
 
@@ -151,14 +151,18 @@ export class ChestsManagePageComponent {
   protected readonly searchTruncated = computed(
     () => this.searchQuery().trim().length > SEARCH_MAX_LENGTH,
   );
-  /** Another search starts again from the first page, in the same request. */
+  /** Another search or page size starts again from the first page, in the same request. */
   readonly page = linkedSignal<string, number>({
-    source: () => this.appliedSearch(),
+    source: () => `${this.appliedSearch()}|${this.pageSize()}`,
     computation: () => 0,
   });
   readonly viewMode = signal<ViewMode>(readPersistedViewMode(VIEW_STORAGE_KEY, 'cards'));
 
-  protected readonly pageSize = computed(() => PAGE_SIZE[this.viewMode()]);
+  /** The shared options of the active view; the size goes back to its default when the view changes. */
+  protected readonly pageSizeOptions = computed(() =>
+    this.viewMode() === 'list' ? PAGE_SIZE_OPTIONS.list : PAGE_SIZE_OPTIONS.cards,
+  );
+  protected readonly pageSize = persistedViewPageSize(() => this.viewMode());
 
   // Chests resource
   readonly chestsResource = this.chestService.chests(() => this.courseId(), {
@@ -194,10 +198,6 @@ export class ChestsManagePageComponent {
 
   protected readonly totalElements = computed(() => {
     return this.loaded()?.page.totalElements ?? 0;
-  });
-
-  protected readonly totalPages = computed(() => {
-    return this.loaded()?.page.totalPages ?? 0;
   });
 
   protected readonly activeFiltersCount = computed(() => {
@@ -281,6 +281,11 @@ export class ChestsManagePageComponent {
   protected onStatusChange(status: string): void {
     this.selectedStatus.set(status as ChestStatus | 'ALL');
     this.page.set(0);
+  }
+
+  protected setPageSize(size: number): void {
+    // The page goes back to the first one by itself: the page size is part of its source.
+    this.pageSize.set(size);
   }
 
   protected onPageChange(newPage: number): void {

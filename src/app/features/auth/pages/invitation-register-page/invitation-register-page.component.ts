@@ -19,6 +19,8 @@ import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
 import {
   LEGAJO_MAX_LENGTH,
   NAMES_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_PATTERN,
   passwordFitsLimit,
 } from '../../data-access/account-field-limits';
 import { InvitationFlowState } from '../../data-access/invitation-flow-state.service';
@@ -31,11 +33,11 @@ import { InvitationPhotoComponent } from '../../ui/invitation-photo/invitation-p
 import { PasswordStrength } from '../../ui/password-strength/password-strength';
 import { TermsAcceptanceComponent } from '../../ui/terms-acceptance/terms-acceptance.component';
 
-/** Mirrors PasswordPolicy.MIN_CHARACTERS in users-service — keep both in sync. */
+/** The users-service password policy, read from `account-field-limits`. */
 const PASSWORD_VALIDATORS = [
   Validators.required,
-  Validators.minLength(12),
-  Validators.pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/),
+  Validators.minLength(PASSWORD_MIN_LENGTH),
+  Validators.pattern(PASSWORD_PATTERN),
   passwordFitsLimit,
 ];
 
@@ -94,6 +96,8 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
   protected readonly courseName = computed(() => this.peek()?.courseName ?? '');
 
   protected readonly namesMaxLength = NAMES_MAX_LENGTH;
+  /** Shortest password the service accepts, for the hint under the field. */
+  protected readonly passwordMinLength = PASSWORD_MIN_LENGTH;
 
   /** Tells the limit once a name field is full, since the input stops accepting letters. */
   protected nameLimitHint(value: string): string {

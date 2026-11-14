@@ -66,6 +66,7 @@ describe('AdminDashboardsPageComponent', () => {
   let i18n: I18nPort;
   let catalogStateSignal: ReturnType<typeof signal<'idle' | 'loading' | 'ready' | 'error'>>;
   let settingsSignal: WritableSignal<SystemSettings>;
+  let settingsLoaded: WritableSignal<boolean>;
 
   // A fresh fake per test: a test that makes a read fail must not leak into the next one.
   const createFakeDashboardsService = (): FakeDashboardsService & {
@@ -143,6 +144,7 @@ describe('AdminDashboardsPageComponent', () => {
     catalogStateSignal = signal<'idle' | 'loading' | 'ready' | 'error'>('ready');
     const systemSettingsStub = createSystemSettingsStub();
     settingsSignal = systemSettingsStub.settings;
+    settingsLoaded = systemSettingsStub.isLoaded;
     fakeDashboardsService = createFakeDashboardsService();
     fakeDashboardsService.courseCatalogState = catalogStateSignal;
     fakeDashboardsService.hasAccountingSource = true;
@@ -776,7 +778,9 @@ describe('AdminDashboardsPageComponent', () => {
 
     it('userSignupsChart_startsAsALineWithAValueAxisAndTheBarePeriodAsLabel', () => {
       // GIVEN the default metrics, with the signups of one period
-      // WHEN the users tab is shown
+      // WHEN the users tab is shown before the system settings are loaded: once they are, their
+      // default chart type (SYS-09) replaces the view the chart starts with
+      settingsLoaded.set(false);
       component.onTabSelected('users');
       fixture.detectChanges();
 

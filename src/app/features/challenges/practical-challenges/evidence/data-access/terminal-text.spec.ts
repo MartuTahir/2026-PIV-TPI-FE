@@ -1,4 +1,4 @@
-import { cleanTerminalText } from './terminal-text';
+import { cleanTerminalText, consoleText } from './terminal-text';
 
 describe('cleanTerminalText', () => {
   it('drops the shell-integration mark that the backend stored with its control pictures', () => {
@@ -39,5 +39,30 @@ describe('cleanTerminalText', () => {
   it('leaves plain text, and the empty text, as they are', () => {
     expect(cleanTerminalText('mvn -B verify')).toBe('mvn -B verify');
     expect(cleanTerminalText('')).toBe('');
+  });
+});
+
+describe('consoleText', () => {
+  it('writes one line per message with its level, origin and repetitions', () => {
+    expect(
+      consoleText([
+        { level: 'error', message: 'boom', count: 3, sourcePath: 'main.js', line: 42 },
+        { level: 'warn', message: 'careful', count: 1, sourcePath: 'app.js' },
+        { level: 'info', message: 'started' },
+        { message: 'no level' },
+      ]),
+    ).toBe(
+      [
+        '[error] main.js:42  boom (×3)',
+        '[warn] app.js  careful',
+        '[info] started',
+        '[log] no level',
+      ].join('\n'),
+    );
+  });
+
+  it('cleans the control sequences of a message and has no text for no messages', () => {
+    expect(consoleText([{ level: 'log', message: '\u001b[31mred\u001b[0m' }])).toBe('[log] red');
+    expect(consoleText([])).toBe('');
   });
 });

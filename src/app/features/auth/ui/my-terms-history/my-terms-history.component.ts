@@ -22,7 +22,7 @@ import { TPipe } from '../../../../core/i18n';
 import { TermsAcceptanceEventType } from '../../../../core/models/auth.model';
 import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
-import { PAGE_SIZE } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { TermsNoticeSyncService } from '../../data-access/terms-notice-sync.service';
 import { TermsService } from '../../data-access/terms.service';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
@@ -53,7 +53,8 @@ export class MyTermsHistoryComponent {
   private readonly termsService = inject(TermsService);
   private readonly termsSync = inject(TermsNoticeSyncService);
 
-  protected readonly pageSize = PAGE_SIZE.list;
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   protected readonly page = signal(0);
   /** Badge colour of an event: accepted is good, withdrawn is not, and a voided one is neither. */
   protected tone(type: TermsAcceptanceEventType): 'success' | 'danger' | 'neutral' {
@@ -62,13 +63,18 @@ export class MyTermsHistoryComponent {
   }
 
   /** First event on the page being shown, 1-based. */
+  protected setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(0);
+  }
+
   protected rangeFrom(): number {
-    return this.page() * this.pageSize + 1;
+    return this.page() * this.pageSize() + 1;
   }
 
   /** Last event on the page being shown, 1-based. */
   protected rangeTo(total: number): number {
-    return Math.min((this.page() + 1) * this.pageSize, total);
+    return Math.min((this.page() + 1) * this.pageSize(), total);
   }
 
   protected readonly historyResource = this.termsService.myHistoryResource(

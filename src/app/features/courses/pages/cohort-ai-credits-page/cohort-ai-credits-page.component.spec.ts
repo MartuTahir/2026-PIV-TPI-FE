@@ -518,10 +518,10 @@ describe('CohortAiCreditsPageComponent', () => {
     const byId = new Map(fixture.componentInstance.filtered().map(row => [row.id, row]));
     expect(byId.get('student-without-records')).toMatchObject({ allocated: '—', alert: '' });
   });
-  it('pages the credit table ten students at a time and goes back to the first page on search', async () => {
+  it('pages the credit table twenty students at a time and goes back to the first page on search', async () => {
     tick();
     request(BASE).flush(summary);
-    const many = Array.from({ length: 12 }, (_, index) => ({
+    const many = Array.from({ length: 24 }, (_, index) => ({
       ...students.items[0],
       student_id: 'student-' + String(index).padStart(2, '0'),
     }));
@@ -529,14 +529,14 @@ describe('CohortAiCreditsPageComponent', () => {
     await settle();
     const page = fixture.componentInstance;
     // Ana and Bruno are roster students without records here.
-    expect(page.filtered()).toHaveLength(14);
-    expect(page.rows()).toHaveLength(10);
+    expect(page.filtered()).toHaveLength(26);
+    expect(page.rows()).toHaveLength(20);
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('generic-pagination'),
     ).not.toBeNull();
     page.page.set(1);
     tick();
-    expect(page.rows()).toHaveLength(4);
+    expect(page.rows()).toHaveLength(6);
     page.search.set('bruno');
     tick();
     expect(page.page()).toBe(0);

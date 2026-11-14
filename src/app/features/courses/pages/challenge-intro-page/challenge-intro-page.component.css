@@ -422,3 +422,8 @@
     animation: none;
   }
 }
+
+.practical-text {
+  margin: 0;
+  white-space: pre-line;
+}

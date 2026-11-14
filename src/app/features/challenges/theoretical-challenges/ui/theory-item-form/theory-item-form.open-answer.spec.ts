@@ -41,7 +41,7 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
     });
   });
 
-  // The criterion is shown only when the AI corrects the question, so the course has AI by default.
+  // The AI switch is available by default; manual correction still uses the same rubric editor.
   const render = (
     type: TheoryItemType,
     item: TheoryItem | null = null,
@@ -58,29 +58,56 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
   const element = (fixture: ComponentFixture<TheoryItemFormComponent>): HTMLElement =>
     fixture.nativeElement as HTMLElement;
 
-  describe('only when the AI corrects the question', () => {
+  describe('rubrics with or without AI correction', () => {
     const criterionOf = (fixture: ComponentFixture<TheoryItemFormComponent>): Element | null =>
       element(fixture).querySelector('app-open-answer-criterion');
 
-    it('hides the criterion and its library when the professor turns the AI correction off', () => {
+    it('shows what the AI looks at only while the AI corrects the question', () => {
       const fixture = render('OPEN_ANSWER');
+      expect(criterionOf(fixture)).toBeNull();
+
       fixture.componentInstance.aiCorrection.set(true);
       fixture.detectChanges();
       expect(criterionOf(fixture)).not.toBeNull();
+      const block = fixture.debugElement.query(By.css('app-open-answer-criterion'));
+      expect((block.componentInstance as { view: () => string }).view()).toBe('instruction');
 
       fixture.componentInstance.aiCorrection.set(false);
       fixture.detectChanges();
-
       expect(criterionOf(fixture)).toBeNull();
       expect(element(fixture).querySelector('app-open-answer-criteria-library')).toBeNull();
     });
 
-    it('hides the criterion in a course without AI, where nothing corrects with AI', () => {
-      expect(criterionOf(render('OPEN_ANSWER', null, false))).toBeNull();
+    it('offers the default rubric once: turning the AI off and on does not fill it again', () => {
+      const fixture = render('OPEN_ANSWER');
+      fixture.componentInstance.aiCorrection.set(true);
+      fixture.detectChanges();
+      interface Block {
+        applyDefault: () => boolean;
+        defaultApplied: { emit: () => void };
+      }
+      const block = (): Block =>
+        fixture.debugElement.query(By.css('app-open-answer-criterion')).componentInstance as Block;
+      expect(block().applyDefault()).toBe(true);
+      block().defaultApplied.emit();
+
+      fixture.componentInstance.aiCorrection.set(false);
+      fixture.detectChanges();
+      fixture.componentInstance.aiCorrection.set(true);
+      fixture.detectChanges();
+
+      expect(block().applyDefault()).toBe(false);
     });
 
-    it('keeps the hidden criterion: turning the AI back on shows it, and it is still sent', () => {
-      const fixture = render('OPEN_ANSWER', aiOpenAnswer());
+    it('shows no AI rubric and no switch in a course without AI', () => {
+      const fixture = render('OPEN_ANSWER', null, false);
+
+      expect(criterionOf(fixture)).toBeNull();
+      expect(element(fixture).querySelector('generic-switch')).toBeNull();
+    });
+
+    it('keeps the rubric while switching correction modes and sends manual edits', () => {
+      const fixture = render('OPEN_ANSWER', { ...aiOpenAnswer(), aiCorrection: true });
       const form = fixture.componentInstance;
       form.aiCorrection.set(false);
       fixture.detectChanges();
@@ -89,11 +116,50 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
         expect.objectContaining({ gradingInstructions: 'Mentions abstractions' }),
       );
 
+      form.openCriteria.set([
+        { key: 'concept', name: 'Concept', description: 'Explains it', weight: 100 },
+      ]);
+      expect(form.buildRequest()).toMatchObject({
+        aiCorrection: false,
+        criterion: {
+          criteria: [{ key: 'concept', name: 'Concept', description: 'Explains it', weight: 100 }],
+        },
+      });
+
       form.aiCorrection.set(true);
       fixture.detectChanges();
       expect(criterionOf(fixture)).not.toBeNull();
       expect(form.openGradingInstructions()).toBe('Mentions abstractions');
+      expect(form.openCriteria()[0].key).toBe('concept');
     });
+
+    for (const savedAiCorrection of [true, false]) {
+      it(`restores the saved AI switch (${savedAiCorrection}) when reopening a question with criteria`, () => {
+        const saved: TheoryItem = {
+          ...aiOpenAnswer(),
+          aiCorrection: savedAiCorrection,
+          criterion: {
+            criteria: [
+              { key: 'concept', name: 'Concept', description: 'Explains it', weight: 100 },
+            ],
+          },
+        };
+        const fixture = render('OPEN_ANSWER', saved);
+        fixture.componentInstance.aiCorrection.set(!savedAiCorrection);
+        fixture.componentInstance.openCriteria.set([]);
+        fixture.componentRef.setInput('item', { ...saved });
+        fixture.detectChanges();
+
+        const control = fixture.debugElement.query(By.css('generic-switch'));
+        expect((control.componentInstance as { checked: () => boolean }).checked()).toBe(
+          savedAiCorrection,
+        );
+        expect(fixture.componentInstance.buildRequest()).toMatchObject({
+          aiCorrection: savedAiCorrection,
+          criterion: saved.criterion,
+        });
+      });
+    }
   });
 
   describe('made by hand', () => {
@@ -469,12 +535,52 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
       );
     });
 
-    it('does not check the criteria while the AI does not correct the question', () => {
+    it('still blocks invalid criteria hidden with the AI off, saying where to fix them', () => {
+      // They are still sent, and the backend checks them with the AI off too.
       const fixture = stepped();
       fixture.componentInstance.openCriteria.set([criterion({ weight: 70 })]);
+      expect(fixture.componentInstance.validationError()).toContain('suman 70');
+
       fixture.componentInstance.aiCorrection.set(false);
 
-      expect(fixture.componentInstance.problems()).toEqual([]);
+      expect(fixture.componentInstance.isComplete()).toBe(false);
+      expect(fixture.componentInstance.criteriaProblems()).toEqual([
+        'Los criterios de la corrección con IA tienen errores. Activá «Corregir con IA» para revisarlos antes de guardar la pregunta.',
+      ]);
+      expect(fixture.componentInstance.validationError() ?? '').not.toContain('suman 70');
+    });
+
+    it('shows saved criteria to fix in a course without AI, naming each problem', () => {
+      const saved = { ...aiOpenAnswer(), aiCorrection: false };
+      saved.criterion = {
+        ...(saved.criterion as OpenAnswerCriterion),
+        criteria: [criterion({ weight: 70 })],
+      };
+      const fixture = render('OPEN_ANSWER', saved, false);
+
+      expect(element(fixture).querySelector('generic-switch')).toBeNull();
+      const block = fixture.debugElement.query(By.css('app-open-answer-criterion'));
+      expect(block).not.toBeNull();
+      expect((block.componentInstance as { view: () => string }).view()).toBe('all');
+      expect(fixture.componentInstance.isComplete()).toBe(false);
+      expect(fixture.componentInstance.criteriaProblems().join(' ')).toContain('suman 70');
+      expect(fixture.componentInstance.criteriaProblems().join(' ')).not.toContain(
+        'Corregir con IA',
+      );
+
+      fixture.componentInstance.openCriteria.set([criterion({ weight: 100 })]);
+      fixture.detectChanges();
+      expect(fixture.componentInstance.criteriaProblems()).toEqual([]);
+      expect(element(fixture).querySelector('app-open-answer-criterion')).not.toBeNull();
+    });
+
+    it('does not block on valid criteria hidden with the AI off', () => {
+      const fixture = stepped();
+      fixture.componentInstance.openCriteria.set([criterion({ weight: 100 })]);
+
+      fixture.componentInstance.aiCorrection.set(false);
+
+      expect(fixture.componentInstance.criteriaProblems()).toEqual([]);
     });
   });
 
@@ -552,8 +658,34 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
       expect((block.componentInstance as { view: () => string }).view()).toBe('criteria');
     });
 
-    it('drops the criterion left blank: no problem, no change and nothing sent', () => {
+    it('starts the criteria step with the rubric text of the question as its description', () => {
       const fixture = render('OPEN_ANSWER', { ...aiOpenAnswer(), aiCorrection: true });
+
+      go(fixture, 2);
+
+      expect(fixture.componentInstance.openCriteria()).toEqual([
+        { key: '', name: '', description: 'Look at the example', weight: 100 },
+      ]);
+    });
+
+    it('cuts the rubric text it starts the criterion with to what the description takes', () => {
+      const fixture = render('OPEN_ANSWER', {
+        ...aiOpenAnswer(),
+        aiCorrection: true,
+        criterion: { rubric: 'a'.repeat(1200) },
+      });
+
+      go(fixture, 2);
+
+      expect(fixture.componentInstance.openCriteria()[0].description).toHaveLength(1000);
+    });
+
+    it('drops the criterion left blank: no problem, no change and nothing sent', () => {
+      const fixture = render('OPEN_ANSWER', {
+        ...aiOpenAnswer(),
+        aiCorrection: true,
+        criterion: null,
+      });
 
       go(fixture, 2);
       const form = fixture.componentInstance;

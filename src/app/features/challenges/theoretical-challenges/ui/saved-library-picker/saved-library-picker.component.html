@@ -84,13 +84,15 @@
           </li>
         }
       </ul>
-      @if (total() > pageSize) {
+      @if (total() > pageSizeOptions[0]) {
         <generic-pagination
           appAnnouncePagination
           [noun]="'theoretical.rubric.library.noun' | t"
           [total]="total()"
-          [pageSize]="pageSize"
-          [pageSizeOptions]="noPageSizeChoices"
+          [pageSize]="pageSize()"
+          [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
+          (pageSizeChange)="onPageSizeChange($event)"
           [page]="page()"
           [showingLabel]="'common.pagination.showing' | t"
           [ofLabel]="'common.pagination.of' | t"

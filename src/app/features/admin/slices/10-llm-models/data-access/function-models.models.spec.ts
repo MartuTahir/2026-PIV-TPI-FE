@@ -1,3 +1,5 @@
+import { HttpErrorResponse } from '@angular/common/http';
+
 import { ANTHROPIC_CARD, GROQ_CARD } from '../../09-llm-providers/data-access/llm-provider.fixture';
 import {
   choiceRef,
@@ -9,6 +11,7 @@ import {
   fitsKind,
   FUNCTIONS,
   holds,
+  isCodeAgentUnassigned,
   ModelChoice,
   recommendedFunctions,
   sameDraft,
@@ -16,6 +19,14 @@ import {
 } from './function-models.models';
 
 describe('function models', () => {
+  it('theCodeAgentWithoutAModelAnswers404Only', () => {
+    const http = (status: number): HttpErrorResponse => new HttpErrorResponse({ status });
+    expect(isCodeAgentUnassigned(http(404))).toBe(true);
+    expect(isCodeAgentUnassigned(http(409))).toBe(false);
+    expect(isCodeAgentUnassigned(http(500))).toBe(false);
+    expect(isCodeAgentUnassigned(null)).toBe(false);
+  });
+
   const discovered = {
     p1: [
       { modelId: 'llama-3.3-70b-versatile', kind: 'chat' as const },
@@ -27,6 +38,7 @@ describe('function models', () => {
     expect(FUNCTIONS.map(fn => fn.key)).toEqual([
       'TUTOR',
       'AGENT',
+      'CODE_AGENT',
       'MODERATOR',
       'EVALUATOR',
       'OPEN_ANSWER_GRADER',
@@ -40,6 +52,7 @@ describe('function models', () => {
     expect(COURSE_FUNCTIONS.map(fn => fn.key)).toEqual([
       'TUTOR',
       'AGENT',
+      'CODE_AGENT',
       'MODERATOR',
       'EVALUATOR',
       'OPEN_ANSWER_GRADER',

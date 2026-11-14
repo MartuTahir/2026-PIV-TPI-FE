@@ -48,7 +48,7 @@
               <h2 id="intro-statement-title" class="visually-hidden">
                 {{ 'courses.challengeIntro.statement' | t }}
               </h2>
-              @if (challenge.description?.trim()) {
+              @if (motorStatement(); as statement) {
                 <!-- The statement scrolls inside its card; the rules stay in view beside it. -->
                 <div
                   #statementScroll
@@ -59,7 +59,54 @@
                   aria-labelledby="intro-statement-title"
                   data-testid="intro-statement"
                 >
-                  <app-challenge-description [description]="challenge.description" />
+                  <app-challenge-description [description]="statement" />
+                </div>
+              } @else if (practicalStatement(); as practical) {
+                <div
+                  class="statement-scroll"
+                  role="region"
+                  tabindex="0"
+                  aria-labelledby="intro-statement-title"
+                >
+                  @if (practical.markdown) {
+                    <app-markdown-viewer
+                      data-testid="practical-statement"
+                      [source]="practical.text"
+                    />
+                  } @else {
+                    <p class="practical-text" data-testid="practical-statement">
+                      {{ practical.text }}
+                    </p>
+                  }
+                </div>
+              } @else if (statementLoading()) {
+                <div
+                  class="loading statement-empty"
+                  aria-busy="true"
+                  data-testid="statement-loading"
+                >
+                  <p class="visually-hidden" role="status">
+                    {{ 'courses.challengeIntro.statementLoading' | t }}
+                  </p>
+                  <generic-skeleton variant="text" [lines]="4" aria-hidden="true" />
+                </div>
+              } @else if (statementFailed()) {
+                <div class="statement-empty">
+                  <generic-callout
+                    tone="warning"
+                    [title]="'courses.challengeIntro.statementErrorTitle' | t"
+                    data-testid="statement-error"
+                  >
+                    <p>{{ 'courses.challengeIntro.statementErrorBody' | t }}</p>
+                    <button
+                      type="button"
+                      genericButton
+                      variant="secondary"
+                      (click)="retryStatement()"
+                    >
+                      {{ 'courses.challengeIntro.retry' | t }}
+                    </button>
+                  </generic-callout>
                 </div>
               } @else {
                 <p class="muted statement-empty">{{ 'courses.challengeIntro.noStatement' | t }}</p>
@@ -104,15 +151,15 @@
                         </div>
                       }
                     </dl>
-                    @if (itemsAllowed() || llmAllowed()) {
+                    @if (itemsAllowed() || llmHelperKey()) {
                       <ul class="helpers">
                         @if (itemsAllowed()) {
                           <li data-helper="items">
                             {{ 'courses.challengeIntro.itemsAllowed' | t }}
                           </li>
                         }
-                        @if (llmAllowed()) {
-                          <li data-helper="llm">{{ 'courses.challengeIntro.llmAllowed' | t }}</li>
+                        @if (llmHelperKey(); as llmKey) {
+                          <li data-helper="llm">{{ llmKey | t }}</li>
                         }
                       </ul>
                     }
@@ -238,12 +285,21 @@
               </generic-card>
 
               <div class="actions">
-                @if (gateRefusal(); as refusal) {
+                @if (notEnabled()) {
+                  <p class="notice" role="status" data-testid="not-enabled">
+                    {{ 'challengeAudience.notEnabled' | t }}
+                  </p>
+                } @else if (gateRefusal(); as refusal) {
                   <!-- The Motor refuses the entry: the page says why instead of letting the
                        student press «Comenzar» for an attempt that cannot open. -->
                   <p class="notice" role="alert">{{ refusal }}</p>
                 } @else if (exhausted()) {
                   <p class="notice" role="status">{{ 'courses.challengeIntro.exhausted' | t }}</p>
+                } @else if (locatingNode()) {
+                  <!-- Opened by address without its node: the course map is read to find it. -->
+                  <p class="notice" role="status">
+                    {{ 'courses.challengeIntro.locatingNode' | t }}
+                  </p>
                 } @else if (!canStart()) {
                   <p class="notice" role="status">{{ 'courses.challengeIntro.openFromMap' | t }}</p>
                   <a
@@ -269,6 +325,7 @@
                   variant="primary"
                   class="start"
                   [disabled]="
+                    notEnabled() ||
                     !!gateRefusal() ||
                     exhausted() ||
                     correctionBlocksStart() ||
@@ -276,7 +333,7 @@
                     opening() ||
                     entryLocked()
                   "
-                  [attr.aria-busy]="opening() || checkingEntry() || null"
+                  [attr.aria-busy]="opening() || checkingEntry() || locatingNode() || null"
                   (click)="start()"
                 >
                   <generic-icon
@@ -307,9 +364,12 @@
   [open]="entryConfirmation() !== null"
   [items]="entryItems()"
   [blocked]="entryBlocked()"
+  [otherRow]="entryConfirmation()?.otherRow ?? []"
+  [row]="entryConfirmation()?.row ?? null"
   [acceptsItems]="entryConfirmation()?.acceptsItems ?? true"
   [exact]="entryConfirmation()?.exact ?? false"
   [courseId]="entryConfirmation()?.command?.courseId ?? ''"
   (confirmed)="confirmEntry()"
+  (enteredWithoutItems)="enterWithoutItems()"
   (cancelled)="cancelEntry()"
 />

@@ -157,6 +157,43 @@ describe('auction-manage-view', () => {
       ).toBe('x2 · Por intento: 1 · Solo si aprueba');
     });
 
+    it('says where a booster applies and whether it works in exams', () => {
+      expect(
+        auctionLotSummary(i18n, {
+          itemType: 'BOOST_XP',
+          configuration: {
+            multiplier: 1.5,
+            boostMode: 'TTL',
+            durationMinutes: 60,
+            applicableChallenges: 'PRACTICAL_ONLY',
+            usableInExams: false,
+          },
+        }),
+      ).toBe(
+        [
+          'x1,5',
+          'Por tiempo: 60 min',
+          i18n.t('marketplace.professor.auctions.lot.applies.PRACTICAL_ONLY'),
+          i18n.t('marketplace.effect.usableInExams.no'),
+        ].join(' · '),
+      );
+    });
+
+    it('says the lives granted for a life item', () => {
+      expect(
+        auctionLotSummary(i18n, {
+          itemType: 'LIFE',
+          configuration: { livesGranted: 1 },
+        }),
+      ).toBe('Te da 1 vida extra');
+      expect(
+        auctionLotSummary(i18n, {
+          itemType: 'LIFE',
+          configuration: { livesGranted: 3 },
+        }),
+      ).toBe('Te da 3 vidas extra');
+    });
+
     it('says nothing for a lot without configuration', () => {
       expect(auctionLotSummary(i18n, undefined)).toBe('');
     });
@@ -395,6 +432,22 @@ describe('auction-manage-view', () => {
       expect(named(undefined)).toBe('Lote sin nombre');
     });
 
+    it('populates lot description from auction lot', () => {
+      const view = toAuctionCardView(
+        i18n,
+        format,
+        auction({
+          lot: {
+            templateId: 't',
+            itemType: 'SHIELD',
+            name: 'Escudo',
+            description: 'Protege contra fallas',
+          },
+        }),
+      );
+      expect(view.description).toBe('Protege contra fallas');
+    });
+
     it('never falls back to the internal template id for the lot name', () => {
       expect(auctionLotName(i18n, { templateId: 'tpl-123', name: '  ' })).toBe('Lote sin nombre');
       expect(auctionLotName(i18n, { templateId: 'tpl-123', itemType: 'SHIELD', name: '' })).toBe(
@@ -421,6 +474,25 @@ describe('auction-manage-view', () => {
       expect(blind.minIncrement).toBeNull();
       expect(blind.baseText).toBe('Sin base');
       expect(blind.incrementText).toBe('');
+    });
+
+    it('tells the re-bid after withdrawal rule of a blind auction only', () => {
+      const rebid = toAuctionCardView(
+        i18n,
+        format,
+        auction({ mode: 'BLIND', allowRebidAfterWithdrawal: true }),
+      );
+      expect(rebid.rebidText).toBe('Se puede volver a ofertar tras retirar');
+
+      const final = toAuctionCardView(i18n, format, auction({ mode: 'BLIND' }));
+      expect(final.rebidText).toBe('Retirar la oferta es definitivo');
+
+      const visible = toAuctionCardView(
+        i18n,
+        format,
+        auction({ mode: 'VISIBLE', allowRebidAfterWithdrawal: true }),
+      );
+      expect(visible.rebidText).toBe('');
     });
   });
 });

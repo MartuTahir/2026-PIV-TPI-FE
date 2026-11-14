@@ -29,6 +29,19 @@
   background: var(--bg-app);
 }
 
+/* While an action is in progress, the back link keeps its place but is hidden and inert. */
+app-back-link.waiting {
+  visibility: hidden;
+}
+
+.head:has(.title-row.title-hidden:not(:has(generic-subtitle, [titleAside], .actions:not(:empty)))) {
+  gap: 0;
+}
+
+.title-row.title-hidden:not(:has(generic-subtitle, [titleAside], .actions:not(:empty))) {
+  display: contents;
+}
+
 .title-row {
   display: flex;
   flex-wrap: wrap;
@@ -79,6 +92,7 @@
   }
 }
 
+/* The app focuses the title by script on navigation: keep a visible indicator (a11y skill 1.2). */
 generic-title:focus-visible {
   outline: 2px solid var(--tpi-primary);
   outline-offset: 4px;

@@ -59,7 +59,7 @@ import type {
   BagSlot,
   ItemFit,
 } from '../../../accounting/data-access/equip-layout';
-import { unitsBlockedByChallenge } from '../../../accounting/data-access/item-use';
+import { itemSelection } from '../../../accounting/data-access/item-use';
 import type { OwnedUnit } from '../../../accounting/data-access/item-use';
 import { ChallengeIntroBackpackStageComponent } from '../challenge-intro-backpack-stage/challenge-intro-backpack-stage.component';
 
@@ -255,7 +255,7 @@ export class ChallengeIntroBackpackComponent {
         });
       }
     }
-    const blocked = unitsBlockedByChallenge(units, this.content(), this.exam(), {
+    const { blocked } = itemSelection(units, this.content(), this.exam(), {
       itemsAllowed: this.itemsAllowed(),
       allowedEffects: this.allowedEffects(),
     });

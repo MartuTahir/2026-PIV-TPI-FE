@@ -49,6 +49,14 @@
   transform: translate(-50%, -50%);
 }
 
+/* The centered search reaches under the chat and bell icons on a bar this narrow, and its "Ctrl K"
+   hint sits at the far end of the field: the hint goes, the search stays. */
+@container (width < 1200px) {
+  .quick-search ::ng-deep .tpi-search-kbd {
+    display: none;
+  }
+}
+
 .brand {
   --brand-logo-max-height: 2rem;
   --brand-align: flex-start;

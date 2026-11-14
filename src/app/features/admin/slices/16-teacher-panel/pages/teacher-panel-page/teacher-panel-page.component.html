@@ -216,7 +216,9 @@
           [actions]="actions()"
           actionsMode="menu"
           actionsLabelKey="studentText"
-          [pageSize]="pageSize"
+          [(pageSize)]="pageSize"
+          [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
           [searchable]="false"
           [caption]="'admin.teacherPanel.tableCaption' | t"
           (actionClick)="onTableAction($event)"
@@ -236,8 +238,10 @@
                   [max]="student.progressMax"
                   [tone]="student.progressTone"
                   [label]="
-                    'admin.teacherPanel.attemptsPassedRatio'
-                      | t: { passed: student.passed, total: student.attempts }
+                    (student.attempts === 1
+                      ? 'admin.teacherPanel.attemptsPassedRatioOne'
+                      : 'admin.teacherPanel.attemptsPassedRatio'
+                    ) | t: { passed: student.passed, total: student.attempts }
                   "
                   [showPercent]="true"
                 />

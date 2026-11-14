@@ -88,6 +88,16 @@ describe('users-audit.labels', () => {
     expect(withoutResult.length).toBeGreaterThan(0);
   });
 
+  it('userAuditActionLabel_prefersTheWireActionAndOtherwiseDerivesIt', () => {
+    const removed = { ...baseEntry, action: 'REMOVED' as const };
+    expect(userAuditActionLabel(i18n, removed)).toBe(
+      i18n.t('admin.backoffice.audit.users.actions.removed'),
+    );
+    expect(userAuditActionLabel(i18n, { ...baseEntry, changedFields: [] })).toBe(
+      i18n.t('admin.backoffice.audit.users.actions.unchanged'),
+    );
+  });
+
   it('userAuditActorLabel_handlesUser_service_andNoActor', () => {
     // GIVEN
     const naming = {

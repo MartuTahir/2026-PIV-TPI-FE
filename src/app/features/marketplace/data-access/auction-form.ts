@@ -12,6 +12,7 @@ import {
   AuctionResponse,
 } from './auction-manage.models';
 import { toLocalDateTimeInput, toMarketDateTime } from './goal-closes-at';
+import { LOT_ICON_CHOICE_AVAILABLE, type ItemIconColor, itemIconOf } from './item-icon';
 import {
   isBoostMultiplierWithinCap,
   MAX_AUCTION_AMOUNT,
@@ -36,6 +37,10 @@ export interface AuctionFormValue {
   readonly itemType: ItemType | '';
   readonly name: string;
   readonly description: string;
+  /** Icon shape the professor picked for the lot (the kit `tier`). */
+  readonly iconShape: number;
+  /** Icon colour the professor picked for the lot. */
+  readonly iconVariant: ItemIconColor;
   readonly charges: string;
   readonly applies: ApplicableChallenges;
   readonly usableInExams: boolean;
@@ -45,6 +50,8 @@ export interface AuctionFormValue {
   readonly attempts: string;
   readonly consumption: ConsumptionRule;
   readonly mode: AuctionMode;
+  /** Blind auctions only: a student who withdrew can bid again once the coins are released. */
+  readonly allowRebidAfterWithdrawal: boolean;
   /** Close of the auction, `yyyy-MM-ddTHH:mm`: the duration runs from the opening to it. */
   readonly closes: string;
   readonly base: string;
@@ -67,6 +74,8 @@ export function emptyAuctionForm(): AuctionFormValue {
     itemType: '',
     name: '',
     description: '',
+    iconShape: 1,
+    iconVariant: 'default',
     charges: '1',
     applies: 'ALL',
     usableInExams: true,
@@ -76,6 +85,7 @@ export function emptyAuctionForm(): AuctionFormValue {
     attempts: '1',
     consumption: 'ALWAYS_CONSUME',
     mode: 'VISIBLE',
+    allowRebidAfterWithdrawal: false,
     closes: closesOf(now.getTime(), 3 * 1440),
     base: '',
     increment: '',
@@ -200,29 +210,33 @@ export function auctionFormErrors(value: AuctionFormValue, step: number): Auctio
 function lotOf(value: AuctionFormValue): AuctionLaunchLot {
   const name = value.name.trim();
   const description = value.description.trim();
+  // Shields and boosts share where they apply and whether they work in exams.
+  const scope = { applicableChallenges: value.applies, usableInExams: value.usableInExams };
   const configuration =
     value.itemType === 'SHIELD'
-      ? {
-          charges: numberOf(value.charges) ?? 1,
-          applicableChallenges: value.applies,
-          usableInExams: value.usableInExams,
-        }
+      ? { charges: numberOf(value.charges) ?? 1, ...scope }
       : value.boostMode === 'TTL'
         ? {
             multiplier: numberOf(value.multiplier) ?? undefined,
             boostMode: 'TTL' as const,
             durationMinutes: numberOf(value.boostDuration) ?? undefined,
+            ...scope,
           }
         : {
             multiplier: numberOf(value.multiplier) ?? undefined,
             boostMode: 'PER_EXAM' as const,
             attempts: numberOf(value.attempts) ?? undefined,
             consumptionRule: value.consumption,
+            ...scope,
           };
   return {
     templateId: value.templateId,
     ...(name ? { name } : {}),
     ...(description ? { description } : {}),
+    // tpi-market rejects the lot icon fields until it stores them (LOT_ICON_CHOICE_AVAILABLE).
+    ...(LOT_ICON_CHOICE_AVAILABLE && (value.iconShape !== 1 || value.iconVariant !== 'default')
+      ? { iconShape: value.iconShape, iconVariant: value.iconVariant }
+      : {}),
     configuration,
   };
 }
@@ -240,6 +254,8 @@ export function toLaunchRequest(value: AuctionFormValue): AuctionLaunchRequest {
     ...(visible && finalPhase !== null ? { finalPhaseMinutes: finalPhase } : {}),
     ...(visible && increment !== null ? { minIncrement: increment } : {}),
     ...(base !== null ? { baseAmount: base } : {}),
+    // tpi-market only accepts it for a blind auction; absent means false.
+    ...(!visible && value.allowRebidAfterWithdrawal ? { allowRebidAfterWithdrawal: true } : {}),
     lot: lotOf(value),
   };
 }
@@ -272,6 +288,8 @@ export function toAuctionPatch(
     finalPhaseMinutes: visible ? (launch.finalPhaseMinutes ?? null) : null,
     minIncrement: visible ? (launch.minIncrement ?? null) : null,
     baseAmount: launch.baseAmount ?? null,
+    // Always sent, so a switch to a visible auction resets a stored true.
+    allowRebidAfterWithdrawal: !visible && value.allowRebidAfterWithdrawal,
     // A cleared name or description is `null` (clear); `lotOf` leaves them out when empty.
     lot: {
       ...launch.lot,
@@ -292,12 +310,15 @@ export function formFromAuction(auction: AuctionResponse): AuctionFormValue {
   const config = auction.lot?.configuration;
   const start = toLocalDateTimeInput(auction.scheduledStartAt);
   const opening = start ? new Date(start).getTime() : Date.now();
+  const icon = itemIconOf(auction.lot?.itemType, auction.lot, config);
   return {
     ...empty,
     templateId: auction.lot?.templateId ?? '',
     itemType: auction.lot?.itemType ?? '',
     name: auction.lot?.name ?? '',
     description: auction.lot?.description ?? '',
+    iconShape: icon.shape,
+    iconVariant: icon.variant,
     charges: text(config?.charges, empty.charges),
     applies: config?.applicableChallenges ?? empty.applies,
     usableInExams: config?.usableInExams ?? empty.usableInExams,
@@ -307,6 +328,7 @@ export function formFromAuction(auction: AuctionResponse): AuctionFormValue {
     attempts: text(config?.attempts, empty.attempts),
     consumption: config?.consumptionRule ?? empty.consumption,
     mode: auction.mode,
+    allowRebidAfterWithdrawal: auction.allowRebidAfterWithdrawal ?? empty.allowRebidAfterWithdrawal,
     closes: auction.durationMinutes ? closesOf(opening, auction.durationMinutes) : '',
     base: text(auction.baseAmount, ''),
     increment: text(auction.minIncrement, ''),

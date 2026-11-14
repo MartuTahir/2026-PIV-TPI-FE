@@ -162,9 +162,9 @@ generic-tabs,
   overflow-wrap: anywhere;
 }
 
-.feedback {
-  border-block: 1px solid var(--tpi-border);
-  padding-block: var(--space-5);
+app-grading-feedback,
+app-review-metrics {
+  display: block;
 }
 
 .delivery {

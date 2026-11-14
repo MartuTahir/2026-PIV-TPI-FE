@@ -83,6 +83,8 @@ export function auctionItemKind(type: ItemType | undefined): ItemKind {
       return 'coins-boost';
     case 'LIFE':
       return 'heart';
+    case 'AI_CREDITS':
+      return 'ai-token';
     default:
       return 'chest';
   }
@@ -136,14 +138,16 @@ export function auctionLotSummary(
     if (config.charges != null) {
       parts.push(i18n.t('marketplace.professor.auctions.lot.charges', { n: config.charges }));
     }
-    if (config.applicableChallenges) {
+    parts.push(...scopeParts(i18n, config));
+    return parts.join(' · ');
+  }
+  if (lot?.itemType === 'LIFE') {
+    if (config.livesGranted != null) {
       parts.push(
-        i18n.t(`marketplace.professor.auctions.lot.applies.${config.applicableChallenges}`),
+        config.livesGranted === 1
+          ? i18n.t('marketplace.effect.livesOne', { n: 1 })
+          : i18n.t('marketplace.effect.livesMany', { n: config.livesGranted }),
       );
-    }
-    // A missing flag is never shown as "allowed": tpi-market treats it as not usable.
-    if (config.usableInExams != null) {
-      parts.push(i18n.t(`marketplace.effect.usableInExams.${config.usableInExams ? 'yes' : 'no'}`));
     }
     return parts.join(' · ');
   }
@@ -163,7 +167,24 @@ export function auctionLotSummary(
       parts.push(i18n.t('marketplace.professor.auctions.lot.onPassOnly'));
     }
   }
+  parts.push(...scopeParts(i18n, config));
   return parts.join(' · ');
+}
+
+/** Where a shield or boost lot applies and whether it works in exams, as stored. */
+function scopeParts(
+  i18n: I18nPort,
+  config: Pick<NonNullable<AuctionLot['configuration']>, 'applicableChallenges' | 'usableInExams'>,
+): string[] {
+  const parts: string[] = [];
+  if (config.applicableChallenges) {
+    parts.push(i18n.t(`marketplace.professor.auctions.lot.applies.${config.applicableChallenges}`));
+  }
+  // A missing flag is shown as nothing, never guessed: it depends on the item and its template.
+  if (config.usableInExams != null) {
+    parts.push(i18n.t(`marketplace.effect.usableInExams.${config.usableInExams ? 'yes' : 'no'}`));
+  }
+  return parts;
 }
 
 /**
@@ -208,6 +229,7 @@ export function formatAuctionDuration(i18n: I18nPort, minutes: number | null | u
 export interface AuctionCardView {
   readonly id: string;
   readonly name: string;
+  readonly description?: string | null;
   readonly itemKind: ItemKind;
   /** Icon frozen in the lot: shape (the kit `tier`) and colour. */
   readonly itemIcon: ItemIcon;
@@ -233,6 +255,8 @@ export interface AuctionCardView {
   readonly minIncrement: number | null;
   readonly baseText: string;
   readonly incrementText: string;
+  /** Whether a student who withdraws may bid again; blind auctions only, empty otherwise. */
+  readonly rebidText: string;
   /** Close of an open auction, for the countdown. */
   readonly endsAt: string | null;
   readonly durationMinutes?: number | null;
@@ -304,6 +328,7 @@ export function toAuctionCardView(
   return {
     id: auction.id,
     name: auctionLotName(i18n, auction.lot),
+    description: auction.lot?.description ?? null,
     itemKind: auctionItemKind(itemType),
     itemIcon: itemIconOf(itemType, auction.lot, auction.lot?.configuration),
     typeLabel,
@@ -329,6 +354,9 @@ export function toAuctionCardView(
       auction.mode === 'VISIBLE' && auction.minIncrement
         ? t('increment', { amount: number.format(auction.minIncrement) })
         : '',
+    rebidText: blind
+      ? t(auction.allowRebidAfterWithdrawal === true ? 'rebid.allowed' : 'rebid.final')
+      : '',
     endsAt: open ? auctionInstant(auction.endsAt) : null,
     durationMinutes: auction.durationMinutes,
     timeText,

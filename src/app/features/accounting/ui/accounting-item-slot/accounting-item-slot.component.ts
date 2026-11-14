@@ -82,6 +82,12 @@ export class AccountingItemSlotComponent {
 
   protected readonly scope = computed(() => tileScope(this.item().scope));
 
+  /** Translated scope name, e.g. "Prácticos": the kit marker has a shape and a colour per scope, the name says it too. */
+  protected readonly scopeLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(`accounting.scopes.${this.item().scope}.label`);
+  });
+
   protected readonly unitsLabel = computed(() => {
     this.i18n.lang();
     return this.i18n.t('accounting.slot.units');

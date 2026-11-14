@@ -31,7 +31,7 @@ describe('Approved attempt review and evidence help', () => {
     })),
   ];
 
-  it('includes the six approved concepts and their sources', () => {
+  it('includes the five approved concepts and their sources', () => {
     const reviewKeys = ['aiEvaluation', 'grade', 'review', 'technicalRubric'];
     expect(Object.keys(PRACTICAL_REVIEW_HELP_TOPICS).sort()).toEqual(reviewKeys);
     expect(Object.keys(EVIDENCE_HELP_TOPICS)).toEqual(['capture', 'reviewMarks']);

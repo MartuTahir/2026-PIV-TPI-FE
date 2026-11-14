@@ -12,6 +12,7 @@ import {
   isDefaultMissing,
   modelOptionLabel,
   modelOptionsOf,
+  onlyCandidates,
   startingModelId,
 } from './calibration-models';
 import {
@@ -194,7 +195,7 @@ function courseScope(): AuthoringScope {
       CANDIDATE: i18n.t('calibrationFlow.model.source.candidate'),
     } as const;
     return modelOptionsOf(
-      (models.value()?.items ?? []).map(item => ({
+      onlyCandidates(models.value()?.items ?? []).map(item => ({
         id: item.id,
         label: modelOptionLabel(item, sourceLabels),
         credential: item.credential_name,

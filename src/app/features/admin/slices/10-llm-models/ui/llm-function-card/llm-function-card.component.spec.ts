@@ -15,6 +15,7 @@ import {
   FUNCTIONS,
   FunctionSpec,
 } from '../../data-access/function-models.models';
+import { FunctionMode, FunctionModeValue } from '../../data-access/function-modes.models';
 import { FunctionChatState } from '../llm-chat-probe/llm-chat-probe.component';
 import { LlmFunctionCardComponent } from './llm-function-card.component';
 
@@ -64,6 +65,22 @@ describe('LlmFunctionCardComponent', () => {
   }
 
   const text = (host: HTMLElement): string => host.textContent?.replace(/\s+/g, ' ') ?? '';
+
+  it('cannot save while the chain is loading', () => {
+    const host = render('CODE_AGENT', { loading: true });
+    const saved: FunctionDraft[] = [];
+    card.saveRequested.subscribe(value => saved.push(value));
+    card.drawerOpen.set(true);
+    card.pick(0, 'p1|llama-3.3-70b-versatile');
+    fixture.detectChanges();
+    const save = Array.from(host.querySelectorAll('button')).find(button =>
+      button.textContent?.includes('Guardar'),
+    );
+    expect(save?.disabled).toBe(true);
+    save?.click();
+    card.save();
+    expect(saved).toEqual([]);
+  });
 
   it('tutorOffersChatModelsGroupedAsProviderAndModel', () => {
     const host = render('TUTOR', {
@@ -250,49 +267,86 @@ describe('LlmFunctionCardComponent', () => {
     ]);
   });
 
-  it('tutorChain_reordersByDragOrArrowKeys_andTheTopOneBecomesThePrincipal', () => {
-    const host = render('TUTOR', {
-      saved: { principal: 'a', backups: ['b', 'c'] },
+  it('codeAgentBackups_upToTwoFromDifferentProviders_withoutAnyInheritanceNote', () => {
+    const host = render('CODE_AGENT', {
+      saved: { principal: 'p1|llama-3.3-70b-versatile', backups: [] },
     });
     card.drawerOpen.set(true);
+    const saved: FunctionDraft[] = [];
+    card.saveRequested.subscribe(draft => saved.push(draft));
+
+    card.addBackup();
+    card.addBackup();
+    card.addBackup();
+    expect(card.draft().backups.length).toBe(2);
+    card.removeBackup(2);
+
+    card.pick(1, 'p1|llama-3.1-8b-instant');
     fixture.detectChanges();
+    expect(card.problem()).toBe('sameProvider');
+    card.save();
+    expect(saved).toEqual([]);
 
-    const handles = (): HTMLButtonElement[] =>
-      Array.from(document.querySelectorAll<HTMLButtonElement>('.drag-handle'));
-    expect(handles().length).toBe(3);
-    expect(handles()[0].getAttribute('aria-label')).toContain('Mover Principal');
-
-    // The titles stay put: they are not inside the boxes that travel when dragged.
-    const boxes = Array.from(document.querySelectorAll('.tier-card'));
-    expect(boxes.length).toBe(3);
-    expect(boxes.every(box => box.querySelector('.tier-label') === null)).toBe(true);
-    expect(document.querySelectorAll('.tier-title .tier-label').length).toBe(3);
-
-    // "Quitar" sits with the other actions of the box, and only the backups have it.
-    expect(boxes[0].querySelector('.slot-actions .tier-remove-btn')).toBeNull();
-    expect(boxes[1].querySelector('.slot-actions .tier-remove-btn')).not.toBeNull();
-    expect(boxes[2].querySelector('.slot-actions .tier-remove-btn')).not.toBeNull();
-
-    // Dropping the second backup on top makes it the principal; the rest keep their order.
-    card.dropSlot({ previousIndex: 2, currentIndex: 0 } as never);
-    expect(card.draft()).toEqual({ principal: 'c', backups: ['a', 'b'] });
-    expect(card.dirty()).toBe(true);
-
-    // Arrow down on the principal swaps it with the first backup; the ends do not move.
-    handles()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
-    expect(card.draft()).toEqual({ principal: 'a', backups: ['c', 'b'] });
-    handles()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
-    expect(card.draft()).toEqual({ principal: 'a', backups: ['c', 'b'] });
-
-    // Two quick arrows, before any render, keep moving the same model: the focus follows it.
-    handles()[0].focus();
-    for (let press = 0; press < 2; press++) {
-      document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
-    }
-    expect(card.draft()).toEqual({ principal: 'c', backups: ['b', 'a'] });
-    expect(document.activeElement).toBe(handles()[2]);
-    expect(host).toBeTruthy();
+    card.pick(1, 'p2|claude-haiku-5-5');
+    card.save();
+    expect(saved).toEqual([
+      { principal: 'p1|llama-3.3-70b-versatile', backups: ['p2|claude-haiku-5-5'] },
+    ]);
+    expect(card.helpTopic().titleKey).toBe('admin.llm.functions.CODE_AGENT.name');
+    expect(text(host)).not.toContain('Tutor');
   });
+
+  it('codeAgentWithoutModel_saysItIsDisabled', () => {
+    const host = render('CODE_AGENT');
+
+    expect(text(host)).toContain('Sin modelo asignado: el agente de código está deshabilitado');
+  });
+
+  for (const key of ['TUTOR', 'CODE_AGENT'] as const) {
+    it(`${key}Chain_reordersByDragOrArrowKeys_andTheTopOneBecomesThePrincipal`, () => {
+      const host = render(key, {
+        saved: { principal: 'a', backups: ['b', 'c'] },
+      });
+      card.drawerOpen.set(true);
+      fixture.detectChanges();
+
+      const handles = (): HTMLButtonElement[] =>
+        Array.from(document.querySelectorAll<HTMLButtonElement>('.drag-handle'));
+      expect(handles().length).toBe(3);
+      expect(handles()[0].getAttribute('aria-label')).toContain('Mover Principal');
+
+      // The titles stay put: they are not inside the boxes that travel when dragged.
+      const boxes = Array.from(document.querySelectorAll('.tier-card'));
+      expect(boxes.length).toBe(3);
+      expect(boxes.every(box => box.querySelector('.tier-label') === null)).toBe(true);
+      expect(document.querySelectorAll('.tier-title .tier-label').length).toBe(3);
+
+      // "Quitar" sits with the other actions of the box, and only the backups have it.
+      expect(boxes[0].querySelector('.slot-actions .tier-remove-btn')).toBeNull();
+      expect(boxes[1].querySelector('.slot-actions .tier-remove-btn')).not.toBeNull();
+      expect(boxes[2].querySelector('.slot-actions .tier-remove-btn')).not.toBeNull();
+
+      // Dropping the second backup on top makes it the principal; the rest keep their order.
+      card.dropSlot({ previousIndex: 2, currentIndex: 0 } as never);
+      expect(card.draft()).toEqual({ principal: 'c', backups: ['a', 'b'] });
+      expect(card.dirty()).toBe(true);
+
+      // Arrow down on the principal swaps it with the first backup; the ends do not move.
+      handles()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+      expect(card.draft()).toEqual({ principal: 'a', backups: ['c', 'b'] });
+      handles()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
+      expect(card.draft()).toEqual({ principal: 'a', backups: ['c', 'b'] });
+
+      // Two quick arrows, before any render, keep moving the same model: the focus follows it.
+      handles()[0].focus();
+      for (let press = 0; press < 2; press++) {
+        document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+      }
+      expect(card.draft()).toEqual({ principal: 'c', backups: ['b', 'a'] });
+      expect(document.activeElement).toBe(handles()[2]);
+      expect(host).toBeTruthy();
+    });
+  }
 
   it('tutorChain_withASingleModelHasNothingToReorder', () => {
     render('TUTOR', { saved: { principal: 'a', backups: [] } });
@@ -442,14 +496,14 @@ describe('LlmFunctionCardComponent', () => {
     card.drawerOpen.set(true);
     fixture.detectChanges();
 
-    expect(text(host)).toContain('Usa la configuración global');
+    expect(text(host)).toContain('Usa la configuración de la organización');
     expect(text(host)).toContain('Groq · llama-guard');
     expect(card.showSelectors()).toBe(false);
 
     card.personalize();
     fixture.detectChanges();
     expect(card.showSelectors()).toBe(true);
-    expect(card.label(CHOICES[0])).toBe('Plataforma · llama-3.3-70b-versatile');
+    expect(card.label(CHOICES[0])).toBe('Organización · llama-3.3-70b-versatile');
     expect(card.label({ ...CHOICES[0], origin: 'course' })).toBe(
       'Este curso · Groq · llama-3.3-70b-versatile',
     );
@@ -470,7 +524,7 @@ describe('LlmFunctionCardComponent', () => {
     expect(text(host)).toContain('Anthropic · claude-haiku-5-5');
     expect(text(host)).toContain('Pendiente de calibración del curso');
     const reset = Array.from(host.querySelectorAll('generic-button')).find(button =>
-      button.textContent?.includes('Volver a la configuración global'),
+      button.textContent?.includes('Volver a la configuración de la organización'),
     );
     (reset as HTMLElement)?.click();
     expect(resets).toBe(1);
@@ -525,7 +579,7 @@ describe('LlmFunctionCardComponent', () => {
     (back as HTMLElement)?.click();
 
     expect(resets).toBe(1);
-    expect(text(host)).not.toContain('Volver a la configuración global');
+    expect(text(host)).not.toContain('Volver a la configuración de la organización');
   });
 
   it('theOpenAnswerGraderIsAChatFunctionWithItsOwnNameAndHelp', () => {
@@ -678,7 +732,7 @@ describe('LlmFunctionCardComponent', () => {
       });
 
       expect(text(host)).toContain('Definido por la administración');
-      expect(text(host)).not.toContain('Usa la configuración global');
+      expect(text(host)).not.toContain('Usa la configuración de la organización');
     });
 
     it('aCardWithTheKeyControlsOffersThemInItsDrawer_andSaysTheKeyCanBeUsed', () => {
@@ -689,7 +743,7 @@ describe('LlmFunctionCardComponent', () => {
       fixture.detectChanges();
 
       // The card is the button: its foot says who answers, not a second "Usar mi key" link.
-      expect(text(host)).toContain('Plataforma');
+      expect(text(host)).toContain('Organización');
       expect(text(host)).not.toContain('Usar mi key');
       expect(text(host)).not.toContain('Controles de tu key');
       card.drawerOpen.set(true);
@@ -737,7 +791,7 @@ describe('LlmFunctionCardComponent', () => {
     it('aCoursePickedFunctionHasNoWayBackToTheGlobalOne', () => {
       const host = renderReadOnly('MODERATOR', { ...COURSE, source: 'COURSE' });
 
-      expect(text(host)).not.toContain('Volver a la configuración global');
+      expect(text(host)).not.toContain('Volver a la configuración de la organización');
     });
 
     it('aPendingCalibrationIsExplainedWithoutOfferingTheCalibrationPage', () => {
@@ -746,5 +800,143 @@ describe('LlmFunctionCardComponent', () => {
       expect(text(host)).toContain('Pendiente de calibración del curso');
       expect(text(host)).not.toContain('Ir a Calibración');
     });
+  });
+  describe('evaluator places', () => {
+    const places = [
+      { id: 'a', label: 'm-a · Groq', role: 'inUse', slot: 1, chatVerified: true, chosen: false },
+      {
+        id: 'b',
+        label: 'm-b · Groq',
+        role: 'candidate',
+        slot: 2,
+        chatVerified: false,
+        chosen: false,
+      },
+      {
+        id: 'c',
+        label: 'm-c · Groq',
+        role: 'candidate',
+        slot: 3,
+        chatVerified: false,
+        chosen: false,
+      },
+    ];
+    const evaluator = { activeLabel: 'm-a · Groq', candidateId: null, candidateLabel: null };
+
+    it('withThreePlacesTaken_theSelectorAndSaveWaitWithTheReason', () => {
+      const host = render('EVALUATOR', { evaluator, places, placesFull: true });
+      card.drawerOpen.set(true);
+      card.pick(0, 'p2|claude-haiku-5-5');
+      fixture.detectChanges();
+
+      expect(card.proposalBlocked()).toBe(true);
+      expect(text(host)).toContain('Candidatos (3 de 3)');
+      expect(text(host)).toContain('Los 3 lugares están ocupados: descartá un candidato');
+      const save = Array.from(host.querySelectorAll('generic-button')).find(
+        button => button.textContent?.trim() === 'Guardar',
+      );
+      expect(save?.querySelector('button')?.disabled).toBe(true);
+    });
+
+    it('withAFreePlace_savingIsNotBlocked', () => {
+      const host = render('EVALUATOR', {
+        evaluator,
+        places: places.slice(0, 2),
+        placesFull: false,
+      });
+      card.drawerOpen.set(true);
+      fixture.detectChanges();
+
+      expect(card.proposalBlocked()).toBe(false);
+      expect(text(host)).not.toContain('Los 3 lugares están ocupados');
+    });
+
+    it('whenAnotherAdministratorTakesTheLastPlace_theDrawerSaysSo', () => {
+      const host = render('EVALUATOR', { evaluator, places, placesFull: true, slotRace: true });
+      card.drawerOpen.set(true);
+      fixture.detectChanges();
+
+      expect(text(host)).toContain('Otro administrador ocupó el último lugar');
+      expect(host.querySelector('generic-callout[role="alert"]')).not.toBeNull();
+    });
+
+    it('theTeacherSeesThePlacesReadOnly_withoutDiscardOrSelector', () => {
+      const host = render('EVALUATOR', {
+        scopeKind: 'course',
+        readOnly: true,
+        course: { source: 'GLOBAL', pending: false, currentLabel: 'Groq · m-a' },
+        places,
+      });
+      card.drawerOpen.set(true);
+      fixture.detectChanges();
+
+      expect(text(host)).toContain('Candidatos (3 de 3)');
+      expect(text(host)).toContain('Los cambia el administrador de la plataforma');
+      expect(text(host)).not.toContain('Descartar');
+      expect(card.proposalBlocked()).toBe(false);
+    });
+  });
+});
+
+describe('LlmFunctionCardComponent platform mode', () => {
+  const modeOf = (fn: 'tutor' | 'moderator', mode = 'ORGANIZATION'): FunctionMode => ({
+    function: fn,
+    mode: mode as FunctionModeValue,
+    updatedAt: null,
+    updatedBy: null,
+  });
+
+  function create(
+    key: FunctionSpec['key'],
+    inputs: Record<string, unknown> = {},
+  ): ComponentFixture<LlmFunctionCardComponent> {
+    TestBed.configureTestingModule({
+      imports: [LlmFunctionCardComponent],
+      providers: [provideSpanishI18n()],
+    });
+    const fixture = TestBed.createComponent(LlmFunctionCardComponent);
+    fixture.componentRef.setInput(
+      'spec',
+      FUNCTIONS.find(fn => fn.key === key)!,
+    );
+    fixture.componentRef.setInput('choices', CHOICES);
+    for (const [name, value] of Object.entries(inputs)) {
+      fixture.componentRef.setInput(name, value);
+    }
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  it('showsNoModeSelectorWithoutTheInput', () => {
+    const fixture = create('TUTOR');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.mode-row')).toBeNull();
+    expect(fixture.componentInstance.modeOptions()).toEqual([]);
+  });
+
+  it('offersTheThreeModesToTheTutor_andEmitsTheChosenOne', () => {
+    const fixture = create('TUTOR', { mode: modeOf('tutor') });
+    const card = fixture.componentInstance;
+    expect((fixture.nativeElement as HTMLElement).querySelector('.mode-row')).not.toBeNull();
+    expect(card.modeOptions().map(option => option.value)).toEqual([
+      'ORGANIZATION',
+      'TEACHER_KEY_ONLY',
+      'OFF',
+    ]);
+    const emitted: string[] = [];
+    card.modeChange.subscribe(value => emitted.push(value));
+    card.onModePick('ORGANIZATION');
+    card.onModePick('OFF');
+    card.onModePick('nope');
+    expect(emitted).toEqual(['OFF']);
+  });
+
+  it('theModeratorDoesNotOfferTeacherKeyOnly', () => {
+    const fixture = create('MODERATOR', { mode: modeOf('moderator') });
+    const card = fixture.componentInstance;
+    expect(card.modeOptions().map(option => option.value)).toEqual(['ORGANIZATION', 'OFF']);
+    const emitted: string[] = [];
+    card.modeChange.subscribe(value => emitted.push(value));
+    card.onModePick('TEACHER_KEY_ONLY');
+    expect(emitted).toEqual([]);
   });
 });

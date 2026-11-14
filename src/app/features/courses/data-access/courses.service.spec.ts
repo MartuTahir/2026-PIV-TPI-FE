@@ -11,7 +11,7 @@ import { vi } from 'vitest';
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
-import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
+import { CourseCohortDetail } from './cohort-detail.models';
 import { CohortTeachingStaff } from './cohort-tutors.util';
 import { CourseCohortPageResponse } from './course-cohort.models';
 import { CourseCohortProfessorItem } from './professor-assignment.models';
@@ -770,47 +770,6 @@ describe('CoursesService', () => {
     });
     expect(httpService.patchOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(result?.settings).toEqual({ displayName: 'Comisión 1' });
-  });
-
-  it('queries membership directly by cohort ID when available', () => {
-    const mockMembership: CohortMembershipResponse = {
-      courseCohortId: 'cohort-99',
-      role: 'PROFESSOR',
-      canRead: true,
-      canWrite: true,
-    };
-    httpService.getResponses.set('/course/course-cohorts/cohort-99/membership', of(mockMembership));
-
-    let result: CohortMembershipResponse | undefined;
-    service.getMembership('cohort-99').subscribe(m => (result = m));
-
-    expect(result).toEqual(mockMembership);
-  });
-
-  it('falls back to deriving membership from cohort data when /membership is not exposed', () => {
-    httpService.getResponses.set(
-      '/course/course-cohorts/cohort-derivation/membership',
-      throwError(() => new Error('404 Not Found')),
-    );
-
-    const mockDetail: CourseCohortDetail = {
-      id: 'cohort-derivation',
-      courseBaseId: 'base-2',
-      courseBaseName: 'Bases de Datos',
-      status: 'ACTIVE',
-      startDate: '2026-03-01',
-      endDate: '2026-07-01',
-      professorRole: 'PROFESSOR_READ_ONLY',
-    };
-    httpService.getResponses.set('/course/course-cohorts/cohort-derivation', of(mockDetail));
-
-    let result: CohortMembershipResponse | undefined;
-    service.getMembership('cohort-derivation').subscribe(m => (result = m));
-
-    expect(result?.courseCohortId).toBe('cohort-derivation');
-    expect(result?.role).toBe('PROFESSOR_READ_ONLY');
-    expect(result?.canRead).toBe(true);
-    expect(result?.canWrite).toBe(false);
   });
 
   it('builds the enrollments query resource with the PENDING status filter', () => {

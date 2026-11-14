@@ -21,7 +21,10 @@ import { TechnologySelectionStore } from '../practical-challenges/data-access/te
 import {
   CHALLENGE_SETTINGS_DEFAULTS,
   type ChallengeSettings,
+  DEFAULT_TUTOR_MODE,
   allowsSingleAttempt,
+  resolveChallengeSettings,
+  withoutRetiredAiCeiling,
   withoutRetryOptions,
 } from '../types/challenge-settings';
 import type {
@@ -384,9 +387,23 @@ export function createChallengeDraftForm() {
     approvalThreshold: approvalThreshold(),
   });
 
+  /**
+   * Puts the settings of a saved challenge (or of a kept draft) in the form. One saved before
+   * `tutor_mode` loads its tutor from the deprecated ceiling, and the retired "no AI" one loads
+   * with the AI off, which is what it meant.
+   */
+  const loadSettings = (loaded: ChallengeSettings | undefined): void => {
+    settings.set(withoutRetiredAiCeiling(resolveChallengeSettings(loaded)));
+  };
+
   /** The chosen settings with the AI decision applied; with one attempt, no retry-only options. */
   const settingsToSend = (llmAllowed: boolean): ChallengeSettings => {
-    const chosen: ChallengeSettings = { ...settings(), llmAllowed };
+    const chosen: ChallengeSettings = {
+      ...settings(),
+      llmAllowed,
+      // The tutor type only exists with the AI on; none chosen means the one the engine applies anyway.
+      tutorMode: llmAllowed ? (settings().tutorMode ?? DEFAULT_TUTOR_MODE) : null,
+    };
     return allowsSingleAttempt(context()) ? withoutRetryOptions(chosen) : chosen;
   };
 
@@ -504,6 +521,7 @@ export function createChallengeDraftForm() {
     evaluatorAvailable,
     evaluatorReason,
     sentValues,
+    loadSettings,
     settingsToSend,
     createRequest,
     creationArguments,

@@ -85,7 +85,7 @@
       <generic-table
         [columns]="columns()"
         [rows]="rows()"
-        [pageSize]="pageSize"
+        [pageSize]="pageSize()"
         rowKey="id"
         [searchable]="false"
         [caption]="'courses.calibration.history.caption' | t"
@@ -116,8 +116,10 @@
     <generic-pagination
       appAnnouncePagination
       [page]="page()"
-      [pageSize]="pageSize"
-      [pageSizeOptions]="[]"
+      [pageSize]="pageSize()"
+      (pageSizeChange)="setPageSize($event)"
+      [pageSizeOptions]="pageSizeOptions"
+      allowCustomPageSize
       [total]="total()"
       [noun]="'courses.calibration.history.noun' | t"
       [showingLabel]="'courses.calibration.history.showing' | t"

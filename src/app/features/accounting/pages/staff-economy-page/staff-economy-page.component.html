@@ -14,14 +14,6 @@
             {{ 'accounting.coinAdjustment.open' | t }}
           </generic-button>
         }
-        <generic-button
-          variant="ghost"
-          iconOnly
-          [ariaLabel]="'accounting.staffEconomy.reload' | t"
-          (click)="reload()"
-        >
-          <generic-icon name="redo" [size]="16" />
-        </generic-button>
       </div>
     </div>
 
@@ -128,10 +120,11 @@
               </div>
             </div>
           </generic-popover>
+          <!-- The same size as "Limpiar filtros" beside it. -->
           <generic-button
             end
             variant="secondary"
-            size="md"
+            size="sm"
             [disabled]="!canExport()"
             (click)="exportCsv()"
           >
@@ -214,7 +207,7 @@
             />
           } @else if (firstLoad()) {
             <div aria-hidden="true">
-              <generic-skeleton variant="text" [lines]="pageSize" />
+              <generic-skeleton variant="text" [lines]="pageSize()" />
             </div>
           } @else if (!view().rows.length) {
             <generic-empty-state
@@ -244,7 +237,7 @@
                 (studentPicked)="openHistory($event)"
               />
             </div>
-            @if (view().total > pageSize) {
+            @if (view().total > pageSizeOptions[0]) {
               <generic-pagination
                 appAnnouncePagination
                 class="pager"
@@ -257,10 +250,12 @@
                 [nextLabel]="'accounting.movements.pagination.next' | t"
                 [pageLabel]="'accounting.movements.pagination.page' | t"
                 [page]="shownPage()"
-                [pageSize]="pageSize"
-                [pageSizeOptions]="[]"
+                [pageSize]="pageSize()"
+                [pageSizeOptions]="pageSizeOptions"
+                allowCustomPageSize
                 [total]="view().total"
                 (pageChange)="page.set($event)"
+                (pageSizeChange)="setPageSize($event)"
               />
             }
           }
@@ -293,7 +288,7 @@
     @if (historyStudent()) {
       <div class="history" [attr.aria-busy]="historyLoading()">
         @if (canAdjust()) {
-          <!-- Straight to the adjustment, with this student already picked. -->
+          <!-- Straight to the adjustment, for this student only. -->
           <div class="history-actions">
             <generic-button variant="secondary" size="sm" (click)="adjustHistoryStudent()">
               <generic-icon name="coin" [size]="16" aria-hidden="true" />
@@ -339,7 +334,7 @@
           />
         } @else if (historyFirstLoad()) {
           <div aria-hidden="true">
-            <generic-skeleton variant="text" [lines]="pageSize" />
+            <generic-skeleton variant="text" [lines]="pageSize()" />
           </div>
         } @else if (!historyView().rows.length) {
           <generic-empty-state
@@ -372,7 +367,7 @@
               (opened)="onOpened($event)"
             />
           </div>
-          @if (historyView().total > pageSize) {
+          @if (historyView().total > pageSizeOptions[0]) {
             <generic-pagination
               appAnnouncePagination
               class="pager"
@@ -385,10 +380,12 @@
               [nextLabel]="'accounting.movements.pagination.next' | t"
               [pageLabel]="'accounting.movements.pagination.page' | t"
               [page]="historyShownPage()"
-              [pageSize]="pageSize"
-              [pageSizeOptions]="[]"
+              [pageSize]="pageSize()"
+              [pageSizeOptions]="pageSizeOptions"
+              allowCustomPageSize
               [total]="historyView().total"
               (pageChange)="historyPage.set($event)"
+              (pageSizeChange)="setPageSize($event)"
             />
           }
         }
@@ -413,6 +410,7 @@
         <app-coin-adjustment-panel
           [policy]="policy"
           [preselected]="adjustPreselected()"
+          [locked]="adjustLocked()"
           [students]="adjustStudents()"
           [rosterLoading]="adjustListLoading()"
           [rosterFailed]="adjustListFailed()"

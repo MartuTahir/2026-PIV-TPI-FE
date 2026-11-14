@@ -1444,9 +1444,9 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
     second.flush({ ...RESPONSE, rows: rowsOf(101, 20), page: 1, size: 100, totalElements: 120 });
     await settle();
 
-    // THEN the table pages the whole report by itself: ten rows, under the table
-    expect(text()).toContain('Mostrando 1–10 de 120 filas');
-    expect(element().querySelector('generic-table')!.querySelectorAll('tbody tr').length).toBe(10);
+    // THEN the table pages the whole report by itself: twenty rows, under the table
+    expect(text()).toContain('Mostrando 1–20 de 120 filas');
+    expect(element().querySelector('generic-table')!.querySelectorAll('tbody tr').length).toBe(20);
   });
 
   it('run_withCaseConverterInterceptor_sendsSnakeCaseKeys', async () => {

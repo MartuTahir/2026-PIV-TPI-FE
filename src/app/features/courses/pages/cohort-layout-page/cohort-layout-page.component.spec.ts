@@ -12,7 +12,7 @@ import { Role } from '../../../../core/models/auth.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
-import { AgentChat } from '../../data-access/agent-chat.models';
+import { AgentChat, AgentChatSources } from '../../data-access/agent-chat.models';
 import { AgentChatService } from '../../data-access/agent-chat.service';
 import { COURSE_LAST_ACCESS_KEY, lastAccessedCourseId } from '../../data-access/course-access.util';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -121,8 +121,20 @@ describe('CohortLayoutPageComponent', () => {
     chat: (): HttpResourceRef<AgentChat | undefined> =>
       ({
         value: signal<AgentChat>({ available: true, remainingQuestions: 3, messages: [] }),
+        hasValue: (): boolean => true,
         reload: vi.fn<() => void>(),
       }) as unknown as HttpResourceRef<AgentChat | undefined>,
+    // The course material the agent answers from, already loaded.
+    sources: (): HttpResourceRef<AgentChatSources | undefined> =>
+      ({
+        value: signal<AgentChatSources>({
+          items: [{ id: 'doc-1', name: 'Apunte de la unidad 1', unit: 'Unidad 1' }],
+        }),
+        hasValue: (): boolean => true,
+        status: signal('resolved'),
+        error: signal(undefined),
+        reload: vi.fn<() => void>(),
+      }) as unknown as HttpResourceRef<AgentChatSources | undefined>,
     ask: vi.fn(),
   };
 
@@ -176,6 +188,40 @@ describe('CohortLayoutPageComponent', () => {
     ]);
     expect(can).toHaveBeenCalledWith('readCourseContent');
     expect(can).toHaveBeenCalledWith('configureCohortParameters');
+  });
+
+  it('hides the parameters tab when the user is a student of the cohort even with configureCohortParameters capability', () => {
+    can.mockReturnValue(true);
+    facade.membership.set({
+      courseCohortId: 'cohort-300',
+      role: 'STUDENT',
+      canRead: true,
+      canWrite: false,
+    });
+    expect(fixture.componentInstance.isStudent()).toBe(true);
+    expect(fixture.componentInstance.hiddenTabs()).toContain('parameters');
+  });
+
+  it('hides the parameters tab when the user lacks a write role in the cohort (read-only professor)', () => {
+    can.mockReturnValue(true);
+    facade.membership.set({
+      courseCohortId: 'cohort-300',
+      role: 'PROFESSOR_READ_ONLY',
+      canRead: true,
+      canWrite: false,
+    });
+    expect(fixture.componentInstance.hiddenTabs()).toContain('parameters');
+  });
+
+  it('keeps the parameters tab visible for a TA (global STUDENT role but PROFESSOR cohort membership with can_write)', () => {
+    can.mockReturnValue(true);
+    facade.membership.set({
+      courseCohortId: 'cohort-300',
+      role: 'PROFESSOR',
+      canRead: true,
+      canWrite: true,
+    });
+    expect(fixture.componentInstance.hiddenTabs()).not.toContain('parameters');
   });
 
   it('offers the teacher panel tab on the course capability, never on the Backoffice one', () => {

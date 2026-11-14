@@ -38,6 +38,11 @@ import {
   SystemSettingsService,
 } from '../../../../../../core/config/system-settings';
 import { RegionalFormatService } from '../../../../../../core/format';
+import { persistedPageSize } from '../../../../../../core/pagination';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../../../core/utils/persisted-view-mode.util';
 import { valueOr } from '../../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { httpStatusOf } from '../../../../../../core/models/problem-details.model';
@@ -91,6 +96,8 @@ const PEOPLE_SEARCH_DEBOUNCE_MS = 300;
 
 /** Fewest characters the people search asks for: one letter matches half the directory. */
 const PEOPLE_SEARCH_MIN_CHARS = 2;
+
+export const COIN_GRANTS_AUDIT_VIEW_KEY = 'tpi.adminAudit.coinGrants.viewMode';
 
 /**
  * A course that takes an adjustment: active in Cursos and running today. One not started yet, or
@@ -177,8 +184,14 @@ export class CoinGrantsAuditPanelComponent {
 
   // --- Filters ---
 
-  readonly view = signal<ViewMode>('list');
-  readonly pageSize = signal(COIN_GRANTS_AUDIT_PAGE_SIZE);
+  readonly view = signal<ViewMode>(readPersistedViewMode(COIN_GRANTS_AUDIT_VIEW_KEY, 'list'));
+
+  protected setView(mode: ViewMode): void {
+    this.view.set(mode);
+    persistViewMode(COIN_GRANTS_AUDIT_VIEW_KEY, mode);
+  }
+  /** Rows per page the ADMIN picked, remembered across reloads. */
+  readonly pageSize = persistedPageSize(COIN_GRANTS_AUDIT_PAGE_SIZE, 'admin.audit.coinGrants');
   readonly pageSizeOptions = AUDIT_PAGE_SIZE_OPTIONS;
   readonly courseId = linkedSignal({ source: this.scope, computation: () => '' });
   readonly responsibleId = linkedSignal({ source: this.scope, computation: () => '' });

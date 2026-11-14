@@ -76,6 +76,8 @@ function hasDeliveryConfiguration(offer: ChestPrizeOfferSource): boolean {
       return positive(config.charges) && config.applicableChallenges != null;
     case 'BOOST_XP':
     case 'BOOST_COINS':
+      // The scope and exam flag travel with the copy but are not required: tpi-market falls
+      // back to all challenges, usable in exams.
       if (config.multiplier == null || config.boostMode == null) return false;
       return config.boostMode === 'TTL'
         ? positive(config.durationMinutes)

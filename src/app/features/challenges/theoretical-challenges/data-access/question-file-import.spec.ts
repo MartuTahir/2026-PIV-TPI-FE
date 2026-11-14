@@ -1,9 +1,11 @@
+import { ApplicationRef } from '@angular/core';
 import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../../core/http/http-context-tokens';
 import { englishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { ApiError } from '../../../../core/models/problem-details.model';
@@ -17,6 +19,8 @@ import {
   normalizeImportResult,
   questionImportSource,
   rowReasonKey,
+  parseRowRanges,
+  QUESTION_IMPORT_TEMPLATE_FORMATS,
 } from './question-file-import.models';
 import {
   QUESTION_IMPORT_FILE_FIELD,
@@ -149,6 +153,8 @@ describe('HU108 - question file import rules', () => {
   });
 
   it.each([
+    ['rows: item_import.rows.empty', 'rowsEmpty', {}],
+    ['rows: item_import.rows.unknown; rows: 9', 'rowsUnknown', {}],
     ['file: item_import.file.empty', 'empty', {}],
     ['file: item_import.format.unsupported; allowed: csv', 'format', { allowed: 'csv' }],
     ['file: item_import.file.too_large; max_bytes: 1048576', 'tooLarge', { max: '1 MB' }],
@@ -175,6 +181,35 @@ describe('HU108 - question file import rules', () => {
 
     expect(failure.key).toBe(`theoryBankUi.import.failure.${key}`);
     expect(failure.params).toMatchObject(params);
+  });
+
+  it.each([
+    ['preguntas.csv', 'file: item_import.file.malformed; row: 3', 'malformedCsvRow', { row: '3' }],
+    ['preguntas.CSV', 'file: item_import.file.malformed', 'malformedSheet', {}],
+    ['preguntas.xlsx', 'file: item_import.file.malformed', 'malformedSheet', {}],
+    ['respaldo.json', 'file: item_import.file.malformed', 'malformedJson', {}],
+    ['moodle.txt', 'file: item_import.file.malformed', 'malformedMoodle', {}],
+    ['sin-extension', 'file: item_import.file.malformed', 'malformed', {}],
+    ['preguntas.csv', 'file: item_import.file.empty', 'empty', {}],
+  ])('explains an unreadable %s only in its own format (%s)', (name, detail, key, params) => {
+    const failure = importFailureOf(problem(400, detail), name);
+
+    expect(failure.key).toBe(`theoryBankUi.import.failure.${key}`);
+    expect(failure.params).toMatchObject(params);
+  });
+
+  it('reads the row of an unreadable CSV from the structured params', () => {
+    const response = new HttpErrorResponse({
+      status: 400,
+      error: {
+        errors: [{ field: 'file', params: { rule: 'item_import.file.malformed', row: 3 } }],
+      },
+    });
+
+    expect(importFailureOf(response, 'test.csv')).toMatchObject({
+      key: 'theoryBankUi.import.failure.malformedCsvRow',
+      params: { row: '3' },
+    });
   });
 
   it.each([
@@ -261,7 +296,7 @@ describe('HU108 - question file import wire contract', () => {
 
   afterEach(() => controller.verify());
 
-  it.each(['xlsx', 'csv'] as const)(
+  it.each(QUESTION_IMPORT_TEMPLATE_FORMATS)(
     'downloads the %s template from the backend as a file, untouched by the interceptor',
     async format => {
       const file = new Blob(['plantilla'], { type: 'application/octet-stream' });
@@ -279,6 +314,98 @@ describe('HU108 - question file import wire contract', () => {
     },
   );
 
+  it.each(['item_import.rows.empty', 'item_import.rows.unknown'])(
+    'explains structured rows failure %s',
+    rule => {
+      expect(
+        importFailureOf(
+          new HttpErrorResponse({
+            status: 400,
+            error: { errors: [{ field: 'rows', params: { rule } }] },
+          }),
+        ).key,
+      ).toBe(`theoryBankUi.import.failure.${rule.endsWith('empty') ? 'rowsEmpty' : 'rowsUnknown'}`);
+    },
+  );
+
+  it('reads the format catalogue as an array, including GIFT without ordering', async () => {
+    const resource = TestBed.runInInjectionContext(() => service.formatsResource());
+    TestBed.tick();
+    const request = controller.expectOne(req => req.url.endsWith('/imports/formats'));
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    const formats = [{ format: 'gift', extensions: ['gift', 'txt'], types: ['MATCHING'] }];
+    request.flush(formats);
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(resource.value()).toEqual(formats);
+  });
+
+  it('loads formats as an optional quiet resource and survives its failure', async () => {
+    const resource = TestBed.runInInjectionContext(() => service.formatsResource());
+    TestBed.tick();
+    const request = controller.expectOne(req => req.url.endsWith('/imports/formats'));
+    expect(request.request.method).toBe('GET');
+    request.flush({}, { status: 503, statusText: 'Unavailable' });
+    TestBed.tick();
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(resource.error()).toBeDefined();
+    expect(resource.hasValue()).toBe(false);
+  });
+
+  it('previews a multipart file and converts row and category names from the wire', async () => {
+    const file = fileOf('questions.json');
+    const pending = firstValueFrom(service.previewFile('course-1', file));
+    const request = controller.expectOne(req => req.url.endsWith('/imports/preview'));
+    expect(request.request.method).toBe('POST');
+    expect(request.request.params.get('cohortId')).toBe('course-1');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(((request.request.body as FormData).get('file') as File).name).toBe(file.name);
+    request.flush({
+      processed_count: 1,
+      valid_count: 1,
+      duplicate_count: 0,
+      invalid_count: 0,
+      rows: [
+        {
+          row_number: 2,
+          question_name: null,
+          status: 'VALID',
+          type: 'TRUE_FALSE',
+          statement: 'Q',
+          payload: {},
+          criterion: {},
+          categories: [
+            { category: 'C', subcategory: null, category_status: 'NEW', subcategory_status: null },
+          ],
+          errors: [],
+          warnings: [
+            {
+              row_number: 2,
+              field: 'category',
+              code: 'VALIDATION_INVALID_VALUE',
+              params: { rule: 'item.category.limit_reached' },
+            },
+          ],
+        },
+      ],
+    });
+    const preview = await pending;
+    expect(preview.validCount).toBe(1);
+    expect(preview.rows[0].rowNumber).toBe(2);
+    expect(preview.rows[0].categories[0].categoryStatus).toBe('NEW');
+    expect(preview.rows[0].warnings[0].rule).toBe('item.category.limit_reached');
+  });
+
+  it.each([{ rows: [2, 5, 8] }, { rows: [] }])(
+    'sends explicit selected rows: $rows',
+    async ({ rows }) => {
+      const pending = firstValueFrom(service.importFile('course-1', fileOf('questions.csv'), rows));
+      const request = controller.expectOne(req => req.url.endsWith('/imports'));
+      expect(request.request.params.get('rows')).toBe(rows.join(','));
+      request.flush({});
+      await pending;
+    },
+  );
+
   it('posts the file as multipart with the course as the cohortId query parameter', async () => {
     const file = fileOf('preguntas.csv');
     const pending = firstValueFrom(service.importFile('course-1', file));
@@ -288,6 +415,7 @@ describe('HU108 - question file import wire contract', () => {
     );
     expect(request.request.method).toBe('POST');
     expect(request.request.params.get('cohortId')).toBe('course-1');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     const body = request.request.body as FormData;
     expect(body).toBeInstanceOf(FormData);
     expect((body.get(QUESTION_IMPORT_FILE_FIELD) as File).name).toBe('preguntas.csv');
@@ -341,4 +469,18 @@ describe('HU108 - question file import wire contract', () => {
       ],
     });
   });
+});
+
+describe('HU108 - rows typed to mark them at once', () => {
+  it('reads single rows and ranges separated by commas', () => {
+    expect(parseRowRanges('12-16')).toEqual([12, 13, 14, 15, 16]);
+    expect(parseRowRanges(' 2, 5 ,8 - 10, 5')).toEqual([2, 5, 8, 9, 10]);
+  });
+
+  it.each(['', 'a', '5-2', '1-', '3,,x', '1-5000', '0-3', '9007199254740992', '9'.repeat(400)])(
+    'rejects %j',
+    text => {
+      expect(parseRowRanges(text)).toBeUndefined();
+    },
+  );
 });

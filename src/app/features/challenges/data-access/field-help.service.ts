@@ -56,7 +56,7 @@ const LABEL_KEYS: Record<HelpField, string> = {
   itemsAllowed: 'challengeSettings.items.itemsAllowed',
   allowedItemEffects: 'challengeSettings.items.allowedItemEffects',
   maxItemsPerAttempt: 'challengeSettings.items.maxItemsPerAttempt',
-  llmAllowed: 'challengeSettings.lives.llmAllowed',
+  llmAllowed: 'challengeCreate.rules.aiLabel',
   resultsVisibility: 'challengeSettings.visibility.resultsVisibility',
   modality: 'challengeCreate.ui.definition.modality',
   language: 'contentPage.language',
@@ -131,12 +131,6 @@ export class FieldHelpService {
         return t('quality', { percent: parameters.qualityVariationPercent });
       case 'aiAdjustmentEnabled':
         return t('ai', { percent: parameters.aiAdjustmentPercent });
-      case 'llmAllowed':
-        return t('llm', {
-          low: parameters.xpByComplexity?.['low'] ?? '—',
-          medium: parameters.xpByComplexity?.['medium'] ?? '—',
-          high: parameters.xpByComplexity?.['high'] ?? '—',
-        });
       default:
         return '';
     }
