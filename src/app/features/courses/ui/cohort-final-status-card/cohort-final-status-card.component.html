@@ -1,0 +1,90 @@
+<article class="side-card final-status-card" id="final-status">
+  <div class="card-title">
+    <generic-icon name="users" [size]="20" [label]="'courses.finalStatus.title' | t" />
+    <h3>{{ 'courses.finalStatus.title' | t }}</h3>
+  </div>
+
+  <p class="card-desc">{{ 'courses.finalStatus.description' | t }}</p>
+
+  @if (loading()) {
+    <div class="loading-state" role="status">
+      <generic-spinner size="sm" />
+      <span>{{ 'courses.finalStatus.loading' | t }}</span>
+    </div>
+  } @else if (loadError()) {
+    <generic-callout tone="danger" [title]="'courses.finalStatus.loadErrorTitle' | t">
+      <p>{{ loadError() }}</p>
+      <generic-button variant="secondary" size="sm" (click)="retry.emit()">
+        {{ 'courses.common.retry' | t }}
+      </generic-button>
+    </generic-callout>
+  } @else if (total() === 0) {
+    <p class="card-desc">{{ 'courses.finalStatus.empty' | t }}</p>
+  } @else {
+    <p class="summary" role="status">
+      @if (missing() === 0) {
+        {{ 'courses.finalStatus.allSet' | t }}
+      } @else {
+        {{ 'courses.finalStatus.missing' | t: { missing: missing(), total: total() } }}
+      }
+    </p>
+
+    @if (canEdit() && missing() > 0) {
+      <div class="bulk">
+        <generic-select
+          size="md"
+          [label]="'courses.finalStatus.bulkLabel' | t"
+          [options]="statusOptions()"
+          [value]="bulkStatus()"
+          [disabled]="saving()"
+          (valueChange)="bulkStatus.set($event)"
+        />
+        <generic-button
+          variant="secondary"
+          size="sm"
+          [disabled]="fillDisabled()"
+          (click)="fillMissing()"
+        >
+          {{ 'courses.finalStatus.bulkApply' | t }}
+        </generic-button>
+      </div>
+    }
+
+    <ul class="students" [attr.aria-label]="'courses.finalStatus.listAria' | t">
+      @for (row of rows(); track row.id) {
+        <li class="student">
+          <span class="student-name">{{ row.name }}</span>
+          <generic-select
+            size="md"
+            labelHidden
+            [label]="row.label"
+            [placeholder]="'courses.finalStatus.notSet' | t"
+            [options]="statusOptions()"
+            [value]="row.value"
+            [disabled]="!canEdit() || saving()"
+            (valueChange)="choose(row.id, $event)"
+          />
+        </li>
+      }
+    </ul>
+
+    @if (saveError()) {
+      <generic-callout tone="danger" [title]="'courses.finalStatus.saveErrorTitle' | t">
+        <p>{{ saveError() }}</p>
+      </generic-callout>
+    }
+
+    <div class="card-footer-action">
+      <generic-button variant="primary" size="sm" [disabled]="saveDisabled()" (click)="submit()">
+        {{ (saving() ? 'courses.finalStatus.saving' : 'courses.finalStatus.save') | t }}
+      </generic-button>
+      @if (!canEdit()) {
+        <span class="action-hint">{{ 'courses.finalStatus.readOnly' | t }}</span>
+      } @else if (changes().length > 0) {
+        <span class="action-hint">
+          {{ 'courses.finalStatus.pendingChanges' | t: { count: changes().length } }}
+        </span>
+      }
+    </div>
+  }
+</article>

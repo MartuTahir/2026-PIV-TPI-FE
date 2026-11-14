@@ -19757,6 +19757,36 @@
       },
       "rankingAria": "Ver o ranking de {{ name }}"
     },
+    "finalStatus": {
+      "title": "Situação acadêmica final",
+      "description": "Antes de arquivar, cada aluno com a inscrição aprovada precisa da situação final: aprovado por média, regular, livre ou desistente.",
+      "status": {
+        "PROMOTED": "Aprovado por média",
+        "REGULAR": "Regular",
+        "NOT_REGULAR": "Livre",
+        "DROPPED_OUT": "Desistente"
+      },
+      "loading": "Carregando alunos...",
+      "loadErrorTitle": "Não conseguimos ler os alunos do curso",
+      "loadError": "Verifique sua conexão e toque em Tentar novamente.",
+      "empty": "Não há alunos com a inscrição aprovada neste curso.",
+      "allSet": "Todos os alunos têm a situação final registrada.",
+      "missing": "Faltam {{ missing }} de {{ total }} alunos.",
+      "bulkLabel": "Completar os que faltam com",
+      "bulkApply": "Completar",
+      "listAria": "Situação final de cada aluno",
+      "rowAria": "Situação final de {{ name }}",
+      "notSet": "Não registrada",
+      "unnamedStudent": "Aluno {{ n }}",
+      "pendingChanges": "Alterações não salvas: {{ count }}.",
+      "save": "Salvar situação final",
+      "saving": "Salvando...",
+      "saved": "A situação final foi salva.",
+      "saveErrorTitle": "A situação final não foi salva",
+      "saveError": "Não foi possível salvar. Tente novamente em alguns minutos.",
+      "readOnly": "Só um gestor ou um docente com permissão de edição a registra, enquanto o curso está ativo.",
+      "goTo": "Registrar situação final"
+    },
     "archive": {
       "title": "Arquivar curso",
       "description": "Encerra formalmente o curso, passando-o para somente leitura. Não é possível desfazer.",
