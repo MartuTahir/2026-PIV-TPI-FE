@@ -1,0 +1,33 @@
+@if (cohortId()) {
+  @if (showSummary()) {
+    <app-final-status-summary
+      [missing]="missing()"
+      [total]="total()"
+      [link]="link()"
+      [linkQueryParams]="link() ? linkQueryParams : null"
+      (act)="panelOpen.set(true)"
+    />
+  }
+
+  @if (mode() === 'panel') {
+    <generic-drawer
+      side="right"
+      size="lg"
+      [(open)]="panelOpen"
+      [title]="'courses.finalStatus.title' | t"
+      [subtitle]="'courses.finalStatus.panelSubtitle' | t"
+      [closeLabel]="'courses.common.close' | t"
+    >
+      <app-cohort-final-status-card
+        [enrollments]="rows()"
+        [loading]="enrollments.isLoading()"
+        [loadError]="loadError()"
+        [canEdit]="true"
+        [saving]="saving()"
+        [saveError]="saveError()"
+        (save)="save($event)"
+        (retry)="enrollments.reload()"
+      />
+    </generic-drawer>
+  }
+}

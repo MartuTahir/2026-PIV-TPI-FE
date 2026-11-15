@@ -19794,7 +19794,11 @@
       "saveErrorTitle": "A situação final não foi salva",
       "saveError": "Não foi possível salvar. Tente novamente em alguns minutos.",
       "readOnly": "Só um gestor ou um docente com permissão de edição a registra, enquanto o curso está ativo.",
-      "goTo": "Registrar situação final"
+      "goTo": "Registrar situação final",
+      "summaryMissing": "Situação final: faltam {{ missing }} de {{ total }} alunos. É necessária para arquivar o curso.",
+      "summaryDone": "Situação final registrada para os {{ total }} alunos.",
+      "summaryUnknown": "Não conseguimos saber quantos alunos têm a situação final registrada.",
+      "panelSubtitle": "É necessária para arquivar o curso."
     },
     "archive": {
       "title": "Arquivar curso",

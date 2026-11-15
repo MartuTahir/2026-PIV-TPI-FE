@@ -1,20 +1,17 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  ElementRef,
   computed,
   inject,
   input,
   linkedSignal,
   output,
   signal,
-  viewChild,
 } from '@angular/core';
 
 import {
   GenericButton,
   GenericCallout,
-  GenericIcon,
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
@@ -47,12 +44,13 @@ interface FinalStatusRow {
 /**
  * Final academic status of the validated students of a cohort, which the archive requires on
  * every one of them. The professor picks a status per student (or fills the missing ones at
- * once) and saves; only the changed rows are sent. Presentational: the page reads and saves.
+ * once) and saves; only the changed rows are sent. Presentational: the page reads and saves,
+ * and hosts it in a panel that carries the title.
  */
 @Component({
   selector: 'app-cohort-final-status-card',
   standalone: true,
-  imports: [GenericButton, GenericCallout, GenericIcon, GenericSelect, GenericSpinner, TPipe],
+  imports: [GenericButton, GenericCallout, GenericSelect, GenericSpinner, TPipe],
   templateUrl: './cohort-final-status-card.component.html',
   styleUrl: './cohort-final-status-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -134,15 +132,6 @@ export class CohortFinalStatusCardComponent {
   submit(): void {
     const items = this.changes();
     if (items.length > 0 && !this.saveDisabled()) this.save.emit(items);
-  }
-
-  private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
-
-  /** Brings the card into view and moves the focus to its title, from the archive refusal. */
-  reveal(): void {
-    const heading = this.heading()?.nativeElement;
-    heading?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
-    heading?.focus();
   }
 
   /**

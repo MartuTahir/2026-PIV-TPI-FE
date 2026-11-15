@@ -1,0 +1,33 @@
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { Params, RouterLink } from '@angular/router';
+
+import { GenericButton, GenericButtonStyle, GenericStatusIcon } from '@2026-p4-fe/ui';
+
+import { TPipe } from '../../../../core/i18n';
+
+/**
+ * One line with how many validated students still lack a final academic status, and the way to
+ * set it: a button (the grades page opens its panel) or a link (other pages send the professor to
+ * the grades page). Presentational: the page counts.
+ */
+@Component({
+  selector: 'app-final-status-summary',
+  standalone: true,
+  imports: [GenericButton, GenericButtonStyle, GenericStatusIcon, RouterLink, TPipe],
+  templateUrl: './final-status-summary.component.html',
+  styleUrl: './final-status-summary.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class FinalStatusSummaryComponent {
+  /** Students without a final status; null while it is unknown (not read, or the read failed). */
+  readonly missing = input<number | null>(null);
+  /** Validated students of the cohort. */
+  readonly total = input(0);
+  /** Route to the place where the status is set; without it the action is a button. */
+  readonly link = input<readonly unknown[] | null>(null);
+  /** Query parameters of {@link link}. */
+  readonly linkQueryParams = input<Params | null>(null);
+
+  /** Emitted by the button form of the action. */
+  readonly act = output<void>();
+}

@@ -19794,7 +19794,11 @@
       "saveErrorTitle": "No se guardó la situación final",
       "saveError": "No se pudo guardar. Intentá de nuevo en unos minutos.",
       "readOnly": "Solo la cargan un gestor o un docente con permiso de edición, mientras el curso está activo.",
-      "goTo": "Cargar situación final"
+      "goTo": "Cargar situación final",
+      "summaryMissing": "Situación final: faltan {{ missing }} de {{ total }} alumnos. Hace falta para archivar el curso.",
+      "summaryDone": "Situación final cargada para los {{ total }} alumnos.",
+      "summaryUnknown": "No pudimos saber cuántos alumnos tienen la situación final cargada.",
+      "panelSubtitle": "Hace falta para archivar el curso."
     },
     "archive": {
       "title": "Archivar curso",

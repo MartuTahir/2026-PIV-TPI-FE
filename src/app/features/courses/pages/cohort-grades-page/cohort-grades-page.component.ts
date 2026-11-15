@@ -74,6 +74,7 @@ import {
 import { CohortGradesCardsComponent } from '../../ui/cohort-grades-cards/cohort-grades-cards.component';
 import { CohortGradesTableComponent } from '../../ui/cohort-grades-table/cohort-grades-table.component';
 import { CohortGradesToolbarComponent } from '../../ui/cohort-grades-toolbar/cohort-grades-toolbar.component';
+import { FinalStatusSectionComponent } from '../final-status-section/final-status-section.component';
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -145,6 +146,7 @@ function isArrowKeyField(target: EventTarget | null): boolean {
     CohortGradesCardsComponent,
     CohortGradesTableComponent,
     CohortGradesToolbarComponent,
+    FinalStatusSectionComponent,
     TPipe,
   ],
   templateUrl: './cohort-grades-page.component.html',
@@ -178,6 +180,8 @@ export class CohortGradesPageComponent {
 
   readonly studentId = input<string>();
   readonly challengeId = input<string>();
+  /** `?finalStatus=open` opens the final academic status panel (link from the archive). */
+  readonly finalStatus = input<string>();
 
   /**
    * Challenge filter of the toolbar and of the student drawer, which expands that challenge. It

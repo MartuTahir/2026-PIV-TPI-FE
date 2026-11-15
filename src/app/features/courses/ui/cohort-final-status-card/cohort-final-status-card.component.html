@@ -1,9 +1,4 @@
-<article class="side-card final-status-card">
-  <div class="card-title">
-    <generic-icon name="users" [size]="20" [label]="'courses.finalStatus.title' | t" />
-    <h3 #heading tabindex="-1">{{ 'courses.finalStatus.title' | t }}</h3>
-  </div>
-
+<div class="final-status-card">
   <p class="card-desc">{{ 'courses.finalStatus.description' | t }}</p>
 
   @if (loading()) {
@@ -87,4 +82,4 @@
       }
     </div>
   }
-</article>
+</div>

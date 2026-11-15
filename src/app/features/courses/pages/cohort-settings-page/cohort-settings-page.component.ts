@@ -62,15 +62,12 @@ import {
   selectedCourseSectionIds,
   type CourseRoadmapClonePort,
 } from '../../data-access/course-roadmap-clone.orchestrator';
-import { EnrollmentResponse, FinalAcademicStatusItem } from '../../data-access/enrollment.models';
-import {
-  courseCodeMessage,
-  courseErrorMessage,
-  errorCode,
-  errorStatus,
-} from '../../data-access/http-error.utils';
+import { courseCodeMessage, errorCode, errorStatus } from '../../data-access/http-error.utils';
 import { CohortArchiveCardComponent } from '../../ui/cohort-archive-card/cohort-archive-card.component';
-import { CohortFinalStatusCardComponent } from '../../ui/cohort-final-status-card/cohort-final-status-card.component';
+import {
+  FINAL_STATUS_QUERY_PARAM,
+  FinalStatusSectionComponent,
+} from '../final-status-section/final-status-section.component';
 import {
   CohortGitIntegrationComponent,
   GitLinkResult,
@@ -166,7 +163,7 @@ function deleteCohortErrorKey(status: number): string {
   standalone: true,
   imports: [
     CohortArchiveCardComponent,
-    CohortFinalStatusCardComponent,
+    FinalStatusSectionComponent,
     CohortGitIntegrationComponent,
     CohortStreakSettingsPanelComponent,
     CourseCohortFormModalComponent,
@@ -277,18 +274,8 @@ function deleteCohortErrorKey(status: number): string {
           />
 
           <div settingsDanger class="slot-stack">
-            @if (current.status === 'ACTIVE' && facade.canWrite()) {
-              <app-cohort-final-status-card
-                [enrollments]="finalStatusRows()"
-                [loading]="finalStatusEnrollments.isLoading()"
-                [loadError]="finalStatusLoadError()"
-                [canEdit]="true"
-                [saving]="isSavingFinalStatus()"
-                [saveError]="finalStatusSaveError()"
-                (save)="saveFinalStatuses(current.id, $event)"
-                (retry)="finalStatusEnrollments.reload()"
-              />
-            }
+            <!-- The status is set in Calificaciones, next to the grades; here only how many lack it. -->
+            <app-final-status-section mode="link" />
 
             <app-cohort-archive-card
               [status]="current.status"
@@ -560,28 +547,6 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   readonly archiveError = signal('');
   /** Whether the last archive was refused for students without a final academic status. */
   readonly archiveMissingFinalStatus = signal(false);
-
-  // Final academic status, which the archive requires on every validated enrollment
-  private readonly finalStatusCard = viewChild(CohortFinalStatusCardComponent);
-  /** Only read while it can be set: an ACTIVE cohort and write access. */
-  readonly finalStatusEnrollments = rxResource({
-    params: () => {
-      const current = this.cohort();
-      return current?.status === 'ACTIVE' && this.facade.canWrite() ? current.id : undefined;
-    },
-    stream: ({ params: cohortId }) => this.service.getValidatedEnrollments(cohortId),
-  });
-  readonly finalStatusRows = computed<readonly EnrollmentResponse[]>(() =>
-    this.finalStatusEnrollments.hasValue() ? this.finalStatusEnrollments.value() : [],
-  );
-  readonly finalStatusLoadError = computed(() => {
-    const error = this.finalStatusEnrollments.error();
-    return error
-      ? courseErrorMessage(error, this.i18n, { fallbackKey: 'courses.finalStatus.loadError' })
-      : '';
-  });
-  readonly isSavingFinalStatus = signal(false);
-  readonly finalStatusSaveError = signal('');
 
   // Clone modal state
   readonly isCloneModalOpen = signal(false);
@@ -890,40 +855,17 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
       });
   }
 
-  /** From the archive refusal: closes the confirmation and takes the user to the status card. */
-  openFinalStatus(): void {
-    this.isArchiveConfirmationOpen.set(false);
-    this.finalStatusCard()?.reveal();
-  }
-
   /**
-   * Saves the chosen final academic statuses. The answer carries the updated enrollments, so the
-   * list is patched in place instead of read again; a refusal stays next to the list.
+   * From the archive refusal: closes the confirmation and opens the final status panel of the
+   * grades page, where the professor sets it next to the grades.
    */
-  saveFinalStatuses(cohortId: string, items: FinalAcademicStatusItem[]): void {
-    if (items.length === 0 || this.isSavingFinalStatus()) return;
-    this.isSavingFinalStatus.set(true);
-    this.finalStatusSaveError.set('');
-
-    this.service
-      .setFinalAcademicStatuses(cohortId, items)
-      .pipe(finalize(() => this.isSavingFinalStatus.set(false)))
-      .subscribe({
-        next: updated => {
-          const byId = new Map(updated.map(enrollment => [enrollment.id, enrollment]));
-          this.finalStatusEnrollments.update(rows =>
-            rows?.map(enrollment => byId.get(enrollment.id) ?? enrollment),
-          );
-          this.toast.success(this.i18n.t('courses.finalStatus.saved'));
-          // The refusal is stale once the statuses changed: the next archive tells again.
-          this.archiveError.set('');
-          this.archiveMissingFinalStatus.set(false);
-        },
-        error: (error: unknown) =>
-          this.finalStatusSaveError.set(
-            courseErrorMessage(error, this.i18n, { fallbackKey: 'courses.finalStatus.saveError' }),
-          ),
-      });
+  openFinalStatus(): void {
+    const cohortId = this.cohort()?.id;
+    if (!cohortId) return;
+    this.isArchiveConfirmationOpen.set(false);
+    void this.router.navigate(['/courses', cohortId, 'grades'], {
+      queryParams: { [FINAL_STATUS_QUERY_PARAM]: 'open' },
+    });
   }
 
   openCloneModal(): void {
