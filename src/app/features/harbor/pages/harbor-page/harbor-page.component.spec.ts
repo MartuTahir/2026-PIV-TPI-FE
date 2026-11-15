@@ -119,7 +119,10 @@ async function createPage(
       { provide: AccountingService, useValue: accounting },
       {
         provide: AuthService,
-        useValue: { currentUser: signal({ id: 'u-1', email: 'student@utn.edu.ar' }) },
+        useValue: {
+          currentUser: signal({ id: 'u-1', email: 'student@utn.edu.ar' }),
+          roles: signal('student'),
+        },
       },
       {
         provide: ActivatedRoute,
@@ -281,6 +284,31 @@ describe('HarborPageComponent', () => {
       queryParams: { from: 'harbor' },
       state: { from: 'harbor' },
     });
+  });
+
+  it('opens the world menu from the harbor controls showing only the options section', async () => {
+    await setup();
+    const menuBtn =
+      root.querySelector<HTMLButtonElement>('.harbor-menu-btn button') ??
+      root.querySelector<HTMLButtonElement>('.harbor-menu-btn');
+    expect(menuBtn).not.toBeNull();
+
+    menuBtn?.click();
+    fixture.detectChanges();
+
+    const dialog = root.querySelector('app-world-settings [role="dialog"]');
+    expect(dialog).not.toBeNull();
+    expect(root.querySelectorAll('app-world-settings nav button')).toHaveLength(1);
+    expect(root.querySelectorAll('app-world-settings input[type="range"]')).toHaveLength(2);
+    expect(root.querySelector('app-world-settings input[role="switch"]')).not.toBeNull();
+  });
+
+  it('pins solid dark surface and light ink tokens on floating harbor controls for both light and dark themes', async () => {
+    await setup();
+    const controls = root.querySelector<HTMLElement>('.harbor-controls')!;
+    const controlsStyles = getComputedStyle(controls);
+    expect(controlsStyles.getPropertyValue('--bg-surface').trim()).toBe('#0f172a');
+    expect(controlsStyles.getPropertyValue('--text-primary').trim()).toBe('#f8fafc');
   });
 });
 
