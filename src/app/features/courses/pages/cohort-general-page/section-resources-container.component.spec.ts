@@ -4,6 +4,7 @@ import { type WritableSignal, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
+import { SectionResourceListComponent } from '../../ui/section-resource-list/section-resource-list.component';
 
 import { Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
@@ -506,6 +507,17 @@ describe('SectionResourcesContainerComponent', () => {
 
     expect(host.querySelector('app-section-resource-list')).not.toBeNull();
     expect(host.querySelector('app-roadmap-section-nodes')).toBeNull();
+  });
+
+  it('turns the AI tutor notice on in every resource list of the read-only view', () => {
+    const lists = fixture.debugElement.queryAll(By.directive(SectionResourceListComponent));
+
+    expect(lists.length).toBeGreaterThan(0);
+    for (const list of lists) {
+      expect((list.componentInstance as SectionResourceListComponent).showIndexingNotice()).toBe(
+        true,
+      );
+    }
   });
 
   it('opens the cohort roadmap for a read-only viewer so the unit challenges can be listed', () => {

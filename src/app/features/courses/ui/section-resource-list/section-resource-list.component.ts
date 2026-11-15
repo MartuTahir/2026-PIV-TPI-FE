@@ -19,6 +19,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { contentPreviewKindOf } from '../../data-access/content-preview';
+import { hasStudentNotice, indexingOf } from '../../data-access/course-content-indexing';
 import {
   CourseContent,
   isPrivateRepository,
@@ -143,6 +144,12 @@ export interface ResourceEntry {
                   }
                 </span>
                 <span class="resource-details">{{ detailsOf(row) }}</span>
+                @if (showIndexingNotice() && unavailableToTutor(content)) {
+                  <span class="resource-indexing">
+                    <generic-icon name="bot" [size]="14" aria-hidden="true" />
+                    {{ 'courses.indexing.student.unavailable' | t }}
+                  </span>
+                }
                 @if (info?.availability; as availability) {
                   <span
                     class="resource-availability"
@@ -354,6 +361,13 @@ export interface ResourceEntry {
       color: var(--tpi-text-secondary);
       font-size: 0.75rem;
     }
+    .resource-indexing {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      color: var(--tpi-text-secondary);
+      font-size: var(--fs-small);
+    }
     .resource-availability {
       display: inline-flex;
       align-items: center;
@@ -420,6 +434,11 @@ export class SectionResourceListComponent {
     const row = event.currentTarget as HTMLElement;
     if (!row.contains(event.relatedTarget as Node | null)) this.rowFocused.emit(null);
   }
+  /**
+   * Whether a row says the AI tutor cannot use its material yet (only when it failed, without the
+   * reason). Off by default: the list is shared, and only the general view of a course turns it on.
+   */
+  readonly showIndexingNotice = input(false);
   readonly showCompletion = input(false);
   readonly completionLabel = input('');
   readonly completionDescription = input('');
@@ -462,6 +481,10 @@ export class SectionResourceListComponent {
       content.type === 'GITHUB_REPO' ||
       contentPreviewKindOf(content) === 'video'
     );
+  }
+
+  protected unavailableToTutor(content: CourseContent): boolean {
+    return hasStudentNotice(indexingOf(content));
   }
 
   /** Accessible name of the open action: what kind of thing it opens. */
