@@ -43,8 +43,8 @@ const VISIBLE_LINES = 4;
 const KEY = 'practicalReview.resultBreakdown';
 
 /** Columns of the table, in order; the numeric ones are right-aligned. */
-const COLUMNS = ['name', 'weight', 'score', 'contribution'] as const;
-const NUMERIC_COLUMNS: ReadonlySet<string> = new Set(['weight', 'contribution']);
+const COLUMNS = ['name', 'weight', 'score', 'contribution', 'xp'] as const;
+const NUMERIC_COLUMNS: ReadonlySet<string> = new Set(['weight', 'contribution', 'xp']);
 
 const SEVERITY_TONES: Readonly<Record<string, 'danger' | 'gold' | 'primary'>> = {
   ERROR: 'danger',
@@ -104,6 +104,7 @@ interface RowView {
   readonly weightText: string | null;
   readonly contributionText: string | null;
   readonly experienceText: string | null;
+  readonly experienceSuppressed: boolean;
   readonly lines: readonly LineView[];
   /** Components of the run, when the correction graded it in parts. */
   readonly components: readonly ComponentView[];
@@ -145,6 +146,7 @@ export class ResultBreakdownComponent {
   readonly activeRowId = input<string | null>(null);
   readonly hoveredBarRowId = input<string | null>(null);
   readonly selectionControlled = input(false);
+  readonly focusRowRequest = input<{ id: string; seq: number } | null>(null);
   readonly rowToggled = output<string | null>();
   readonly rowHovered = output<string | null>();
   /** Whether the grade was rectified after this correction, so the rows no longer add up to it. */
@@ -172,13 +174,20 @@ export class ResultBreakdownComponent {
         row.contribution !== null || row.cappedByCorrectness || this.experienceRow(row) !== null,
     ),
   );
+  /** The XP the backend split per criterion, only for the result (the AI use has no XP). */
+  readonly showXp = computed(
+    () =>
+      this.variant() === 'result' &&
+      (this.experienceRows() ?? []).some(entry => entry.xpAwarded !== undefined),
+  );
 
   readonly columns = computed<ColumnView[]>(() => {
     this.i18n.lang();
     return COLUMNS.filter(
       key =>
         (key !== 'weight' || this.showWeight()) &&
-        (key !== 'contribution' || this.showContribution()),
+        (key !== 'contribution' || this.showContribution()) &&
+        (key !== 'xp' || this.showXp()),
     ).map(key => ({
       key,
       header: this.t(`columns.${key}`),
@@ -209,9 +218,23 @@ export class ResultBreakdownComponent {
   private readonly scrollToSelectedRow = afterRenderEffect(() => {
     const selected = this.selectedRowId();
     if (!selected) return;
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     this.criterionRows()
       .find(row => row.nativeElement.dataset['rowId'] === selected)
-      ?.nativeElement.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+      ?.nativeElement.scrollIntoView?.({
+        behavior: reduced ? 'auto' : 'smooth',
+        block: 'start',
+      });
+  });
+  private readonly focusSelectedRow = afterRenderEffect(() => {
+    const req = this.focusRowRequest();
+    if (!req) return;
+    const rowEl = this.criterionRows().find(
+      row => row.nativeElement.dataset['rowId'] === req.id,
+    )?.nativeElement;
+    rowEl?.querySelector<HTMLButtonElement>('button.row-toggle')?.focus({ preventScroll: true });
   });
 
   /** Rows whose whole evidence list is open. */
@@ -220,6 +243,15 @@ export class ResultBreakdownComponent {
   readonly totalText = computed(() => {
     const total = this.breakdown().total;
     return total === null ? null : this.regional.number(total, '1.0-1');
+  });
+
+  readonly experienceTotalText = computed(() => {
+    if (!this.showXp()) return null;
+    const total = this.views().reduce<number>(
+      (sum, view) => sum + (this.experienceRow(view.row)?.xpAwarded ?? 0),
+      0,
+    );
+    return this.t('xpTotal', { value: this.regional.number(total, '1.0-2') });
   });
 
   readonly totalLabelKey = computed(() => {
@@ -270,6 +302,8 @@ export class ResultBreakdownComponent {
       value === null ? null : this.regional.number(value, '1.0-1');
     const graderText = row.grader ? this.t(`grader.${row.grader}`) : null;
     const rowExperience = this.experienceRow(row)?.xpAwarded;
+    const experienceSuppressed =
+      row.belowMinimum && (rowExperience === undefined || rowExperience <= 0);
     return {
       id: row.id,
       name,
@@ -284,7 +318,10 @@ export class ResultBreakdownComponent {
         row.weight === null ? null : this.t('percent', { value: number(row.weight) ?? '' }),
       contributionText: number(row.contribution),
       experienceText:
-        rowExperience === undefined ? null : this.regional.number(rowExperience, '1.0-1'),
+        experienceSuppressed || rowExperience === undefined
+          ? null
+          : this.regional.number(rowExperience, '1.0-2'),
+      experienceSuppressed,
       lines: this.linesOf(row),
       components: this.componentsOf(row),
       facts: this.factsOf(row, name),
@@ -459,7 +496,7 @@ export class ResultBreakdownComponent {
     return facts;
   }
 
-  /** "80 × 30 % = 24 points", or why the row does not add anything yet. */
+  /** "80 × 30 % = 24 points · +30 XP", or why the row does not add anything yet. */
   private accountOf(row: BreakdownRow): string {
     const weight = row.weight === null ? null : this.regional.number(row.weight, '1.0-1');
     if (row.cappedByCorrectness) return this.t('account.capped');
@@ -468,11 +505,17 @@ export class ResultBreakdownComponent {
         ? this.stateText(row.state)
         : this.t('account.notGraded', { state: this.stateText(row.state), weight });
     }
-    return this.t('account.graded', {
+    const base = this.t('account.graded', {
       score: this.regional.number(row.score, '1.0-1'),
       weight: weight ?? '',
       contribution: this.regional.number(row.contribution, '1.0-1'),
     });
+    if (this.variant() !== 'result') return base;
+    const rowXp = this.experienceRow(row)?.xpAwarded;
+    if (rowXp === undefined || (row.belowMinimum && rowXp <= 0)) return base;
+    return `${base} · ${this.i18n.t('practicalReview.resultSummary.xpRow', {
+      value: this.regional.number(rowXp, '1.0-2'),
+    })}`;
   }
 
   private styleCheckLabel(check: string): string {

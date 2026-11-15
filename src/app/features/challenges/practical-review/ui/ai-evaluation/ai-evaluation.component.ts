@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import { AiEvaluation, AiEvaluationDimension } from '../../data-access/ai-evaluation.models';
@@ -26,13 +25,8 @@ const KNOWN_DIMENSIONS: ReadonlySet<string> = new Set([
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AiEvaluationComponent {
-  private readonly regional = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   readonly evaluation = input.required<AiEvaluation>();
-  readonly evaluatedAt = computed(() => {
-    const date = new Date(this.evaluation().evaluatedAt);
-    return Number.isNaN(date.getTime()) ? null : this.regional.dateTime(date);
-  });
 
   /**
    * The criteria as the table of the result shows them, so the student reads the evaluation of the

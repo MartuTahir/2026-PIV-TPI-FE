@@ -1,0 +1,404 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  afterRenderEffect,
+  computed,
+  effect,
+  inject,
+  input,
+  linkedSignal,
+  output,
+  signal,
+  viewChildren,
+} from '@angular/core';
+
+import {
+  GenericButton,
+  GenericCallout,
+  GenericCard,
+  GenericIcon,
+  GenericItemIcon,
+  GenericSkeleton,
+  GenericSpinner,
+  GenericStatusIcon,
+} from '@2026-p4-fe/ui';
+
+import { RegionalFormatService } from '../../../../../core/format';
+import { I18nParams, I18nPort, TPipe } from '../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
+
+import { BreakdownRow, ResultBreakdown } from '../../data-access/attempt-feedback.rules';
+import {
+  ExperienceModifier,
+  MotorExperienceBreakdown,
+  isStreakBonus,
+  isStreakBoost,
+} from '../../data-access/attempt-feedback.models';
+import { buildOutcomeXpBar } from '../../data-access/xp-bar.rules';
+import { ResultBreakdownComponent } from '../result-breakdown/result-breakdown.component';
+import { XpBarComponent, XpBarTarget } from '../xp-bar/xp-bar.component';
+
+/** Prefix of every text of the card. */
+const KEY = 'practicalReview.outcome';
+
+/** Which sections start open for each verdict; the person can still fold them. */
+const INITIAL_OPEN: Readonly<Record<'passed' | 'failed', { criteria: boolean; boosts: boolean }>> =
+  {
+    passed: { criteria: true, boosts: true },
+    failed: { criteria: true, boosts: false },
+  };
+
+/** One signed adjustment or bonus modifier from the backend ledger. */
+interface AdjustmentView {
+  readonly id: string;
+  readonly label: string;
+  readonly xp: number;
+  readonly xpText: string;
+}
+
+/**
+ * How the attempt ended, in one card: the verdict, the result, the reward and the coins, the XP
+ * bar where each criterion and each boost is a segment, and two sections that open in place (the
+ * criteria and the boosts). Every number is the backend's.
+ */
+@Component({
+  selector: 'app-result-outcome',
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericCard,
+    GenericIcon,
+    GenericItemIcon,
+    GenericSkeleton,
+    GenericSpinner,
+    GenericStatusIcon,
+    HelpHintComponent,
+    ResultBreakdownComponent,
+    TPipe,
+    XpBarComponent,
+  ],
+  templateUrl: './result-outcome.component.html',
+  styleUrl: './result-outcome.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ResultOutcomeComponent {
+  private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
+
+  readonly breakdown = input<ResultBreakdown | null>(null);
+  readonly verdict = input<string | null>(null);
+  readonly score = input<number | null>(null);
+  readonly maxScore = input<number | null>(null);
+  readonly experience = input<number | null>(null);
+  readonly maxExperience = input<number | null>(null);
+  readonly coins = input<number | null>(null);
+  readonly experienceBreakdown = input<MotorExperienceBreakdown | null>(null);
+  readonly rectified = input(false);
+  readonly breakdownLoading = input(false);
+  readonly breakdownFailed = input(false);
+  readonly labelsLoading = input(false);
+  readonly labelsFailed = input(false);
+  /** Reproduces the bar animation when the review tab comes into view. */
+  readonly animationActive = input(false);
+  /** Changes when a new attempt loads so the bar animation replays cleanly. */
+  readonly animationKey = input<string | null>(null);
+  /** Target criterion or boost requested when navigating from the Summary tab's XP bar. */
+  readonly pendingTarget = input<(XpBarTarget & { readonly seq: number }) | null>(null);
+  readonly retryBreakdown = output<void>();
+  readonly retryLabels = output<void>();
+
+  readonly selectedCriterionId = signal<string | null>(null);
+  readonly activeBoostId = signal<string | null>(null);
+  private readonly activeBoostRequest = signal<{ id: string; seq: number } | null>(null);
+  readonly focusRowRequest = signal<{ id: string; seq: number } | null>(null);
+  private focusSeq = 0;
+
+  private readonly boostItems = viewChildren<ElementRef<HTMLLIElement>>('boostItem');
+  private readonly scrollToBoostEffect = afterRenderEffect(() => {
+    const request = this.activeBoostRequest();
+    if (!request) return;
+    const item = this.boostItems().find(
+      el => el.nativeElement.dataset['boostId'] === request.id,
+    )?.nativeElement;
+    if (!item) return;
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    item.scrollIntoView?.({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+    item.focus?.({ preventScroll: true });
+  });
+
+  private readonly attemptResetEffect = effect(() => {
+    this.animationKey();
+    this.selectedCriterionId.set(null);
+    this.activeBoostId.set(null);
+    this.activeBoostRequest.set(null);
+    this.focusRowRequest.set(null);
+  });
+
+  private readonly pendingTargetEffect = effect(() => {
+    const target = this.pendingTarget();
+    if (!target) return;
+    this.onSegmentActivated({ id: target.id, kind: target.kind });
+  });
+
+  readonly passed = computed(() => this.verdict() === 'PASSED');
+  readonly failed = computed(() => this.verdict() === 'FAILED');
+
+  readonly criteriaOpen = linkedSignal<boolean, boolean>({
+    source: this.passed,
+    computation: passed => INITIAL_OPEN[passed ? 'passed' : 'failed'].criteria,
+  });
+  readonly boostsOpen = linkedSignal<boolean, boolean>({
+    source: this.passed,
+    computation: passed => INITIAL_OPEN[passed ? 'passed' : 'failed'].boosts,
+  });
+
+  private readonly visibleRows = computed<readonly BreakdownRow[]>(() =>
+    (this.breakdown()?.rows ?? []).filter(row => row.state !== 'notApplicable' && row.weight !== 0),
+  );
+
+  readonly verdictLabel = computed(() => {
+    this.i18n.lang();
+    const key = this.passed() ? 'passed' : this.failed() ? 'failed' : 'pending';
+    return this.t(`verdict.${key}`);
+  });
+
+  readonly criteriaHelpSteps = computed<readonly string[]>(() => {
+    this.i18n.lang();
+    const steps = [this.i18n.t('practicalReview.resultBreakdown.hint')];
+    if ((this.experienceBreakdown()?.rows?.length ?? 0) > 0) {
+      steps.push(this.i18n.t('practicalReview.resultBreakdown.xpExact'));
+    }
+    return steps;
+  });
+
+  readonly resultText = computed(() => {
+    const score = this.score() ?? this.breakdown()?.total ?? null;
+    return score === null ? null : this.regional.number(score, '1.0-1');
+  });
+
+  readonly maxScoreText = computed(() => this.regional.number(this.maxScore() ?? 100, '1.0-0'));
+
+  readonly experienceText = computed(() => {
+    const value = this.awardedExperience();
+    return value === null || value <= 0 ? null : `+${this.formatXp(value)}`;
+  });
+
+  readonly coinsText = computed(() => {
+    const coins = this.coins();
+    return coins === null || coins <= 0 ? null : `+${this.regional.number(coins, '1.0-0')}`;
+  });
+
+  /** The backend's final award: the result field, else the breakdown total. */
+  private readonly awardedExperience = computed<number | null>(() => {
+    const experience = this.experience();
+    if (experience !== null) return experience;
+    return this.experienceBreakdown()?.totalAwarded ?? null;
+  });
+
+  private readonly belowMinimumRows = computed(() =>
+    this.visibleRows().filter(row => row.belowMinimum),
+  );
+
+  private readonly minimumRows = computed(() =>
+    this.visibleRows().filter(row => row.minimum !== null),
+  );
+
+  readonly criteriaSummary = computed(() => {
+    this.i18n.lang();
+    const rows = this.visibleRows();
+    if (this.failed()) {
+      return this.t('criteria.below', {
+        below: this.regional.number(this.belowMinimumRows().length, '1.0-0'),
+        total: this.regional.number(this.minimumRows().length || rows.length, '1.0-0'),
+      });
+    }
+    if (this.minimumRows().length === 0) {
+      return this.t('criteria.count', { count: this.regional.number(rows.length, '1.0-0') });
+    }
+    return this.t('criteria.over', {
+      met: this.regional.number(
+        this.minimumRows().length - this.belowMinimumRows().length,
+        '1.0-0',
+      ),
+      total: this.regional.number(this.minimumRows().length, '1.0-0'),
+    });
+  });
+
+  readonly criteriaSubtotal = computed(() => {
+    this.i18n.lang();
+    if (this.failed()) {
+      const score = this.resultText();
+      return score === null
+        ? null
+        : this.t('criteria.scoreTotal', { score, max: this.maxScoreText() });
+    }
+    const xp = this.criteriaXp();
+    return xp === null ? null : this.t('criteria.xpTotal', { xp: this.formatXp(xp) });
+  });
+
+  private readonly xpBarModel = computed(() => {
+    this.i18n.lang();
+    return buildOutcomeXpBar({
+      breakdown: this.breakdown(),
+      verdict: this.verdict(),
+      experience: this.experience(),
+      experienceBreakdown: this.experienceBreakdown(),
+      maxExperience: this.maxExperience(),
+      i18n: this.i18n,
+      regional: this.regional,
+    });
+  });
+
+  /** Sum of the per-criterion XP the backend split; null if any visible row lacks an entry. */
+  private readonly criteriaXp = computed<number | null>(() => this.xpBarModel().criteriaXp);
+  readonly boosts = computed(() => this.xpBarModel().boosts);
+  readonly otherModifiers = computed(() => this.xpBarModel().otherModifiers);
+  readonly exactBarMatch = computed(() => this.xpBarModel().exactBarMatch);
+  readonly rewardDiscrepancy = computed(() => this.xpBarModel().discrepancy);
+  readonly segments = computed(() => this.xpBarModel().segments);
+  readonly barGroups = computed(() => this.xpBarModel().groups);
+  readonly fillPercent = computed(() => this.xpBarModel().fillPercent);
+  readonly barAria = computed(() => this.xpBarModel().ariaLabel);
+
+  private readonly hasUnappliedBoostModifier = computed(() =>
+    (this.experienceBreakdown()?.modifiers ?? []).some(
+      modifier =>
+        (modifier.type === 'ITEM_XP_BOOST' || isStreakBoost(modifier) || isStreakBonus(modifier)) &&
+        modifier.bonusXp === 0,
+    ),
+  );
+
+  readonly boostsLocked = computed(() => this.failed() && this.boosts().length === 0);
+
+  readonly adjustmentLines = computed<AdjustmentView[]>(() => {
+    this.i18n.lang();
+    return this.otherModifiers().map((modifier, index) => ({
+      id: `${modifier.type}-${index}`,
+      label: this.modifierLabel(modifier),
+      xp: modifier.bonusXp,
+      xpText: this.signedXp(modifier.bonusXp),
+    }));
+  });
+
+  readonly boostSubtotal = computed(() => {
+    const boosts = this.boosts();
+    if (boosts.length === 0) return this.failed() ? '—' : null;
+    const total = boosts.reduce((sum, boost) => sum + boost.xp, 0);
+    return `+${this.formatXp(total)} XP`;
+  });
+
+  readonly boostsSummary = computed(() => {
+    this.i18n.lang();
+    const count = this.boosts().length;
+    if (count > 0) {
+      return this.t(count === 1 ? 'boosts.activeOne' : 'boosts.activeMany', {
+        count: this.regional.number(count, '1.0-0'),
+      });
+    }
+    if (this.failed()) {
+      return this.t(
+        this.hasUnappliedBoostModifier() ? 'boosts.notAppliedFailed' : 'boosts.lockedFailed',
+      );
+    }
+    return this.t('boosts.none');
+  });
+
+  /** "60 XP de criterios + 40 XP de boosts = 100 XP", only when it matches the backend total. */
+  readonly rewardFormula = computed(() => {
+    this.i18n.lang();
+    if (!this.exactBarMatch()) return null;
+    const criteria = this.criteriaXp();
+    const total = this.awardedExperience();
+    if (criteria === null || total === null) return null;
+    const boosts = this.boosts().reduce((sum, boost) => sum + boost.xp, 0);
+    if (boosts === 0) {
+      return this.t('boosts.formulaNoBoosts', {
+        criteria: this.formatXp(criteria),
+        total: this.formatXp(total),
+      });
+    }
+    return this.t('boosts.formula', {
+      criteria: this.formatXp(criteria),
+      boosts: this.formatXp(boosts),
+      total: this.formatXp(total),
+    });
+  });
+
+  onSegmentActivated(target: XpBarTarget): void {
+    if (target.kind === 'boost') {
+      this.boostsOpen.set(true);
+      this.selectedCriterionId.set(null);
+      this.activeBoostId.set(target.id);
+      this.activeBoostRequest.set({ id: target.id, seq: ++this.focusSeq });
+      return;
+    }
+    this.criteriaOpen.set(true);
+    this.activeBoostId.set(null);
+    this.activeBoostRequest.set(null);
+    this.selectedCriterionId.set(target.id);
+    this.focusRowRequest.set({ id: target.id, seq: ++this.focusSeq });
+  }
+
+  onCriterionToggled(rowId: string | null): void {
+    this.selectedCriterionId.set(rowId);
+  }
+
+  private modifierLabel(modifier: ExperienceModifier): string {
+    const delta = this.signedXp(modifier.bonusXp);
+    const count = (value: number): string => this.regional.number(value, '1.0-0');
+    switch (modifier.type) {
+      case 'AI_ADJUSTMENT':
+        return this.i18n.t('practicalReview.resultSummary.aiAdjustment', {
+          score: count(modifier.aiUsageScore),
+          delta,
+        });
+      case 'CAP':
+        return this.i18n.t('practicalReview.resultSummary.capAdjustment', { delta });
+      case 'DAILY_GOAL':
+        return this.i18n.t('practicalReview.resultSummary.dailyGoalBonus', {
+          count: count(modifier.streakLength),
+          delta,
+          coins: count(modifier.bonusCoins),
+        });
+      case 'DAILY_STREAK':
+        return this.i18n.t('practicalReview.resultSummary.dailyStreakBonus', {
+          count: count(modifier.streakLength),
+          delta,
+          coins: count(modifier.bonusCoins),
+        });
+      case 'CHALLENGE_STREAK':
+        return this.i18n.t('practicalReview.resultSummary.challengeStreakBonus', {
+          count: count(modifier.streakLength),
+          delta,
+          coins: count(modifier.bonusCoins),
+        });
+      default:
+        return this.t('boosts.otherAdjustment', { delta });
+    }
+  }
+
+  private signedXp(value: number): string {
+    const formatted = this.formatXp(value);
+    return value > 0 ? `+${formatted}` : formatted;
+  }
+
+  private experienceRow(row: BreakdownRow): number | null {
+    const prefixedId =
+      row.dimension === null ? `criterion-${row.id}` : `dimension-${row.dimension}`;
+    const entry = this.experienceBreakdown()?.rows.find(
+      item => item.rowId === prefixedId || item.rowId === row.id,
+    );
+    return entry?.xpAwarded ?? null;
+  }
+
+  private formatXp(value: number): string {
+    return this.regional.number(value, '1.0-2');
+  }
+
+  private t(key: string, params?: I18nParams): string {
+    return this.i18n.t(`${KEY}.${key}`, params);
+  }
+}

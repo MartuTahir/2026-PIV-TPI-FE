@@ -165,7 +165,7 @@ export class ChallengeIntroPageComponent {
   );
   /** The student is outside the audience: from the eligibility read, or from a start the Motor refused. */
   readonly notEnabled = computed(() => {
-    if (this.eligibility.value()?.eligible === false) return true;
+    if (this.eligibility.hasValue() && this.eligibility.value()?.eligible === false) return true;
     const refused = this.attempts.notAvailableFor();
     return refused !== null && refused.challengeId === this.challengeId();
   });

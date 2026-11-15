@@ -1018,27 +1018,28 @@ describe('PracticalReviewPageComponent', () => {
         '[data-testid="ai-usage-feedback"]',
       );
       expect(section).not.toBeNull();
-      expect(section?.textContent).toContain('No cambia tu nota');
+      expect(section?.querySelector('p.muted')).toBeNull();
       expect(section?.querySelector('app-ai-usage-feedback')).not.toBeNull();
       // Same heading pattern as the AI-use evaluation above it: a title with its help hint.
       const title = section?.querySelector('generic-title#ai-usage-feedback-title');
       expect(title?.textContent).toContain('Cómo usaste la IA');
-      // La ayuda de este tema queda fuera hasta que la persona apruebe el texto
-      expect(section?.querySelector('.title-row app-help-hint')).toBeNull();
+      const helpButton = section?.querySelector<HTMLButtonElement>(
+        '.title-row app-help-hint button',
+      );
+      expect(helpButton).not.toBeNull();
+      helpButton?.click();
+      fixture.detectChanges();
+      expect(document.body.textContent).toContain('No cambia tu nota');
       expect(section?.classList.contains('subsection')).toBe(true);
       expect(section?.closest('section[aria-labelledby="ai-evaluation-title"]')).toBeNull();
     });
 
-    it('tells the AI usage verdict in the result summary and hides it without feedback', async () => {
+    it('tells the AI usage verdict and hides it without feedback', async () => {
       await openDetails();
       http.expectOne(PRACTICAL('a1', 'ai-usage-feedback')).flush(feedbackBody());
       await tick();
-
-      const verdict = (): HTMLElement | null =>
-        (fixture.nativeElement as HTMLElement).querySelector(
-          'app-result-summary [data-testid="result-ai-usage"]',
-        );
-      expect(verdict()?.dataset['verdict']).toBe('improve');
+      fixture.componentInstance.selectTab('summary');
+      await tick();
 
       expect(fixture.componentInstance.aiUsageVerdict()).toBe('improve');
     });
@@ -1157,7 +1158,7 @@ describe('PracticalReviewPageComponent', () => {
       expect(button?.closest('h1, h2, h3, [role="heading"], generic-title')).toBeNull();
       expect(button?.closest('.title-row')?.querySelector('generic-title')).not.toBeNull();
     }
-    expect(host.querySelectorAll('app-help-hint').length).toBe(4);
+    expect(host.querySelectorAll('app-help-hint').length).toBe(5);
     expect(host.querySelectorAll('.tab-intro p').length).toBe(0);
     expect(host.querySelectorAll('.tab-intro app-help-hint button').length).toBe(2);
     expect(host.querySelector('.head [role="heading"][aria-level="1"]')?.textContent).toContain(
@@ -1188,9 +1189,8 @@ describe('PracticalReviewPageComponent', () => {
       );
       expect(button).not.toBeNull();
       expect(button?.closest('h1, h2, h3, [role="heading"], generic-title')).toBeNull();
-      expect(button?.closest('.title-row')?.querySelector('generic-title')).not.toBeNull();
     }
-    expect(host.querySelectorAll('app-help-hint').length).toBe(4);
+    expect(host.querySelectorAll('app-help-hint').length).toBe(5);
   });
 
   it('shows only the selected attempt even when the challenge has six attempts', async () => {
@@ -1459,7 +1459,7 @@ describe('PracticalReviewPageComponent', () => {
       .expectOne(PRACTICAL('a1', 'submission'))
       .flush({ attempt_id: 'a1', files_available: true });
     await tick();
-    expect(text()).toContain('practicalReview.breakdown.title');
+    expect(text()).toContain('practicalReview.outcome.eyebrow');
     expect(text()).toContain('practicalReview.telemetry.title');
     expect(text()).toContain('practicalReview.resultBreakdown.found');
     expect(text()).not.toContain('practicalReview.rubric.title');
@@ -3175,7 +3175,7 @@ describe('PracticalReviewPageComponent', () => {
     http.expectNone(req => !req.url.endsWith(LIFE_OUTCOME_SUFFIX));
   });
 
-  it('shows selected grade and verdict without duplicate counted grades or nested disclosures', async () => {
+  it('shows selected grade and verdict without duplicate counted grades or review metrics', async () => {
     await openReady([listRow('a1', 1, 75), listRow('a2', 2, 60)]);
 
     http
@@ -3183,15 +3183,10 @@ describe('PracticalReviewPageComponent', () => {
       .flush({ attempt_id: 'a1', files_available: true });
     await tick();
     const host = fixture.nativeElement as HTMLElement;
-    const summary = host.querySelector('.summary-attempt');
-    expect(summary?.textContent).toContain('practicalReview.metrics.attempt.label');
-    expect(summary?.textContent).toContain('75');
+    expect(host.querySelector('app-review-metrics')).toBeNull();
+    expect(host.querySelector('app-result-outcome')).not.toBeNull();
+    expect(host.textContent).toContain('75');
     expect(host.textContent).toContain('attemptResult.verdict.passed');
-    const disclosures = Array.from(
-      host.querySelectorAll<HTMLDetailsElement>('generic-disclosure details'),
-    );
-    expect(disclosures).toHaveLength(0);
-    expect(host.querySelector('generic-stat')).not.toBeNull();
     expect(host.querySelector('[data-metric="counted"]')).toBeNull();
     expect(host.querySelector('app-attempt-timeline')).toBeNull();
     http.expectNone(PRACTICAL('a1', 'submission/files'));
@@ -3348,7 +3343,7 @@ describe('PracticalReviewPageComponent', () => {
         .flush({ attempt_id: 'a1', files_available: false });
       await tick();
       expect(fixture.componentInstance.dimensions()).toHaveLength(4);
-      expect(text()).toContain('practicalReview.breakdown.title');
+      expect(text()).toContain('practicalReview.outcome.eyebrow');
       await drain();
     });
   });
@@ -3591,7 +3586,7 @@ describe('PracticalReviewPageComponent', () => {
       await tick();
     };
 
-    it('shows the latest published feedback to the student, with no draft controls', async () => {
+    it('keeps published feedback state for the student without rendering the automatic feedback card', async () => {
       await openReady();
       await answerStudentDelivery();
       await openReviewTab({
@@ -3600,13 +3595,18 @@ describe('PracticalReviewPageComponent', () => {
         grading_feedback: { published: WIRE_FEEDBACK, draft: null },
       });
 
-      expect(text()).toContain('Devolución automática');
-      expect(text()).toContain('Buen trabajo en general.');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-grading-feedback'),
+      ).toBeNull();
+      expect(text()).not.toContain('Devolución automática');
+      expect(fixture.componentInstance.gradingFeedback().published?.content.summary).toBe(
+        'Buen trabajo en general.',
+      );
+      expect(fixture.componentInstance.gradingFeedback().draft).toBeNull();
       // The rows are engine dimensions, which do not carry the explanation of each criterion.
-      expect(text()).toContain('Calidad de código');
-      expect(text()).toContain('Mejorar los nombres.');
-      expect(text()).toContain('src/Calculator.java:10-12');
-      expect(text()).toContain('Extraé la constante repetida.');
+      expect(
+        fixture.componentInstance.gradingFeedback().published?.content.criteria[0].feedback,
+      ).toBe('Mejorar los nombres.');
       expect(text()).not.toContain('Abrir borrador');
       expect(text()).not.toContain('Editar la devolución');
     });
@@ -3633,7 +3633,9 @@ describe('PracticalReviewPageComponent', () => {
       });
 
       expect(fixture.componentInstance.showTechnical()).toBe(false);
-      expect(text().split('Resumen publicado.').length).toBe(2);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-grading-feedback'),
+      ).toBeNull();
     });
 
     it('does not show the fixed summary of a plan publication, nor its copy in the technical block', async () => {
@@ -3677,7 +3679,12 @@ describe('PracticalReviewPageComponent', () => {
       });
 
       expect(fixture.componentInstance.showGradingFeedback()).toBe(true);
-      expect(text()).toContain('Resumen del evaluador.');
+      expect(fixture.componentInstance.gradingFeedback().published?.content.summary).toBe(
+        'Resumen del evaluador.',
+      );
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-grading-feedback'),
+      ).toBeNull();
     });
 
     it('hides the automatic feedback block from the student when the publication has nothing else to say', async () => {
@@ -3714,11 +3721,8 @@ describe('PracticalReviewPageComponent', () => {
       });
       const host = fixture.nativeElement as HTMLElement;
       const table = host.querySelector('app-result-breakdown');
-      const narrative = host.querySelector('app-grading-feedback');
       expect(table).not.toBeNull();
-      expect(
-        table!.compareDocumentPosition(narrative!) & Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy();
+      expect(host.querySelector('app-grading-feedback')).toBeNull();
       expect(fixture.componentInstance.breakdown()?.rows[0]).toMatchObject({
         label: WIRE_CRITERIA.criteria[0].label,
         weight: 100,
@@ -3727,8 +3731,9 @@ describe('PracticalReviewPageComponent', () => {
         state: 'unavailable',
       });
       expect(host.querySelector('[data-metric="quality"]')).toBeNull();
-      expect(text()).toContain(WIRE_FEEDBACK.content.summary);
-      expect(text()).toContain(WIRE_FEEDBACK.content.comments[0].body);
+      expect(fixture.componentInstance.gradingFeedback().published?.content.summary).toBe(
+        WIRE_FEEDBACK.content.summary,
+      );
       // The rows are the criteria of the grade and carry their explanation, so the list is not repeated.
       expect(fixture.componentInstance.criteriaInTable()).toBe(true);
       expect(host.querySelector('#grading-criteria-title')).toBeNull();
@@ -3746,7 +3751,12 @@ describe('PracticalReviewPageComponent', () => {
       });
       expect(fixture.componentInstance.breakdown()?.kind).toBe('dimensions');
       expect(text()).not.toContain('practicalReview.technical.evaluatedAt');
-      expect(text()).toContain(WIRE_FEEDBACK.content.summary);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-grading-feedback'),
+      ).toBeNull();
+      expect(fixture.componentInstance.gradingFeedback().published?.content.summary).toBe(
+        WIRE_FEEDBACK.content.summary,
+      );
     });
 
     it('keeps mixed criteria and resolves missing labels from the pinned rubric', async () => {
@@ -3788,7 +3798,9 @@ describe('PracticalReviewPageComponent', () => {
         score: 80,
         contribution: 40,
       });
-      expect(text()).toContain(WIRE_FEEDBACK.content.comments[0].body);
+      expect(fixture.componentInstance.gradingFeedback().published?.content.comments[0].body).toBe(
+        WIRE_FEEDBACK.content.comments[0].body,
+      );
     });
 
     it('shows the explanation the teacher edited, not the original Motor kept', async () => {
@@ -3845,7 +3857,9 @@ describe('PracticalReviewPageComponent', () => {
       });
 
       expect(fixture.componentInstance.criteriaInTable()).toBe(false);
-      expect(text()).toContain('Mejorar los nombres.');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-grading-feedback'),
+      ).toBeNull();
     });
 
     it('shows loading, failure and retry for pinned names without hiding result rows', async () => {
@@ -3935,10 +3949,13 @@ describe('PracticalReviewPageComponent', () => {
         },
       });
 
-      expect(text()).toContain('Revisada por la cátedra');
-      expect(text()).toContain('Borrador sin publicar');
-      expect(text()).toContain('El alumno sigue viendo la última publicación');
-      expect(text()).toContain('Guardar cambios');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-grading-feedback'),
+      ).toBeNull();
+      expect(fixture.componentInstance.gradingFeedback().published?.teacherModified).toBe(true);
+      expect(fixture.componentInstance.gradingFeedback().draft?.content.summary).toBe(
+        WIRE_DRAFT.content.summary,
+      );
     });
 
     it('opens the teacher draft when asked', async () => {
@@ -4493,6 +4510,134 @@ describe('PracticalReviewPageComponent', () => {
       http
         .match(PRACTICAL('a1', 'submission'))
         .forEach(request => request.flush({ attempt_id: 'a1', files_available: true }));
+    });
+  });
+
+  describe('summary XP bar navigation and availability', () => {
+    const detailedPatch: Record<string, unknown> = {
+      experience: 190,
+      max_experience: 250,
+      experience_breakdown: {
+        total_awarded: 190,
+        rows: [{ row_id: 'dimension-CORRECTNESS', xp_awarded: 140 }],
+        modifiers: [{ type: 'ITEM_XP_BOOST', effect: 'XP_BOOST', multiplier: 1.5, bonus_xp: 50 }],
+      },
+      technical_detail: {
+        kind: 'EVALUATED',
+        dimension_results: [
+          {
+            dimension: 'CORRECTNESS',
+            weight: 100,
+            score: 100,
+            minimum: 60,
+            below_minimum: false,
+            contribution: 100,
+          },
+        ],
+      },
+    };
+    const detailedReview = (): Record<string, unknown> => review(detailedPatch);
+
+    const flushReviewReads = (): void => {
+      http
+        .match(PRACTICAL('a1', 'submission'))
+        .forEach(request => request.flush({ attempt_id: 'a1', files_available: true }));
+      http
+        .match(req => req.url.endsWith('/ai-evaluation'))
+        .forEach(req => req.flush({}, { status: 404, statusText: 'Not Found' }));
+      http
+        .match(req => req.url.endsWith('/code-reviews/published'))
+        .forEach(req => req.flush({}, { status: 404, statusText: 'Not Found' }));
+    };
+
+    it('navigates from Summary active criterion label to Review tab and focuses the criterion row', async () => {
+      await openReady([], detailedReview());
+      const host = fixture.nativeElement as HTMLElement;
+      const fill = host.querySelector<HTMLElement>('app-xp-bar.summary-xp-bar .bar-fill');
+      expect(fill?.style.width).toBe('76%');
+
+      const criterionSegment = host.querySelector<HTMLButtonElement>(
+        'app-xp-bar.summary-xp-bar .segment:not(.is-boost)',
+      );
+      criterionSegment?.dispatchEvent(new FocusEvent('focus'));
+      fixture.detectChanges();
+
+      host
+        .querySelector<HTMLButtonElement>('app-xp-bar.summary-xp-bar .bar-active-trigger')
+        ?.click();
+      await tick();
+
+      expect(fixture.componentInstance.activeTab()).toBe('review');
+      const rowToggle = host.querySelector<HTMLButtonElement>(
+        'app-result-outcome tr[data-row-id="CORRECTNESS"] button.row-toggle',
+      );
+      expect(rowToggle).not.toBeNull();
+      expect(document.activeElement).toBe(rowToggle);
+
+      flushReviewReads();
+    });
+
+    it('navigates from Summary active boost label to Review tab and focuses the boost entry', async () => {
+      await openReady([], detailedReview());
+      const host = fixture.nativeElement as HTMLElement;
+
+      const boostSegment = host.querySelector<HTMLButtonElement>(
+        'app-xp-bar.summary-xp-bar .segment.is-boost',
+      );
+      boostSegment?.dispatchEvent(new FocusEvent('focus'));
+      fixture.detectChanges();
+
+      host
+        .querySelector<HTMLButtonElement>('app-xp-bar.summary-xp-bar .bar-active-trigger')
+        ?.click();
+      await tick();
+
+      expect(fixture.componentInstance.activeTab()).toBe('review');
+      const boostEl = host.querySelector<HTMLElement>(
+        'app-result-outcome .boost[data-boost-id="item-xp-boost"]',
+      );
+      expect(boostEl).not.toBeNull();
+      expect(document.activeElement).toBe(boostEl);
+
+      flushReviewReads();
+    });
+
+    it('offers no inert link and explains unavailability when Review destination does not exist', async () => {
+      await openTeacher({ ...detailedPatch, submitted_at: null });
+      await answerSummary();
+      await answerName();
+      http
+        .match(PRACTICAL('a1', 'submission'))
+        .forEach(req => req.flush({ attempt_id: 'a1', files_available: false }));
+      const host = fixture.nativeElement as HTMLElement;
+
+      const segment = host.querySelector<HTMLButtonElement>('app-xp-bar.summary-xp-bar .segment');
+      segment?.dispatchEvent(new FocusEvent('focus'));
+      fixture.detectChanges();
+
+      expect(host.querySelector('app-xp-bar.summary-xp-bar .bar-active-trigger')).toBeNull();
+      expect(
+        host.querySelector('app-xp-bar.summary-xp-bar .bar-active-static')?.textContent,
+      ).toContain('practicalReview.outcome.bar.detailUnavailable');
+    });
+
+    it('navigates directly from Summary segment click to Review tab and focuses the criterion row', async () => {
+      await openReady([], detailedReview());
+      const host = fixture.nativeElement as HTMLElement;
+
+      host
+        .querySelector<HTMLButtonElement>('app-xp-bar.summary-xp-bar .segment:not(.is-boost)')
+        ?.click();
+      await tick();
+
+      expect(fixture.componentInstance.activeTab()).toBe('review');
+      const rowToggle = host.querySelector<HTMLButtonElement>(
+        'app-result-outcome tr[data-row-id="CORRECTNESS"] button.row-toggle',
+      );
+      expect(rowToggle).not.toBeNull();
+      expect(document.activeElement).toBe(rowToggle);
+
+      flushReviewReads();
     });
   });
 });

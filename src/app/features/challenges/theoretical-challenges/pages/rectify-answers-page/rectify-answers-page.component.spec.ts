@@ -487,7 +487,7 @@ describe('RectifyAnswersPageComponent', () => {
       const back = (): void => {
         document.dispatchEvent(new Event('visibilitychange'));
       };
-      expect(fixture.nativeElement.textContent).toContain('Actualizar estado');
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Actualizar estado');
       reload.mockClear();
       back();
       expect(reload).toHaveBeenCalledTimes(1);

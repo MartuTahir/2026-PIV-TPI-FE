@@ -1454,11 +1454,14 @@
         "name": "Evaluation",
         "weight": "Weight",
         "score": "Score",
-        "contribution": "Points it adds"
+        "contribution": "Points it adds",
+        "xp": "XP"
       },
       "percent": "{{ value }}%",
       "scoreOf": "{{ score }} / 100",
       "belowMinimum": "Below the minimum",
+      "xpMissing": "XP not reported",
+      "xpTotal": "{{ value }} XP",
       "meetsMinimumMarker": "Meets the minimum:",
       "capped": "Adds nothing",
       "state": {
@@ -1535,7 +1538,8 @@
       "rectified": {
         "title": "The grade was corrected after this correction",
         "body": "The breakdown shows the original correction; the current grade is the one in the header."
-      }
+      },
+      "xpBelowMinimum": "No XP for scoring below minimum"
     },
     "resultSummary": {
       "checksLabel": "Reasons for the result",
@@ -1621,6 +1625,70 @@
           "label": "AI use to improve",
           "hint": "You have concrete tips to get more out of the assistant."
         }
+      }
+    },
+    "outcome": {
+      "eyebrow": "Result of the correction",
+      "resultLabel": "Result",
+      "rewardLabel": "Reward",
+      "coinsLabel": "Coins",
+      "verdict": {
+        "passed": "You passed the challenge.",
+        "passedOver": "You went past {{ value }} points.",
+        "passedDetail": "You met every condition.",
+        "failed": "You did not pass the challenge.",
+        "failedUnder": "You did not reach {{ value }} points.",
+        "failedDetail": "You did not meet the conditions to pass.",
+        "failedMinimum": "You went past {{ value }} points, but some criteria are below their minimum: {{ names }}.",
+        "failedMinimumOnly": "Some criteria are below their minimum: {{ names }}.",
+        "pending": "Correction pending",
+        "pendingDetail": "We cannot show this attempt's result yet."
+      },
+      "criteria": {
+        "title": "Criteria",
+        "count": "{{ count }} criteria",
+        "over": "{{ met }} of {{ total }} over the minimum",
+        "below": "{{ below }} of {{ total }} below the minimum",
+        "scoreTotal": "{{ score }} / {{ max }} pts",
+        "xpTotal": "{{ xp }} XP"
+      },
+      "boosts": {
+        "title": "Boosts",
+        "none": "No active boosts",
+        "activeOne": "{{ count }} active",
+        "activeMany": "{{ count }} active",
+        "itemName": "Elixir of Wisdom",
+        "itemDetail": "XP boost · x{{ multiplier }}",
+        "dailyName": "Daily streak",
+        "dailyDetail": "{{ count }} {{ unit }} · +{{ percent }} %",
+        "challengeName": "Challenge streak",
+        "challengeDetail": "{{ count }} {{ unit }} · +{{ percent }} %",
+        "formula": "{{ criteria }} XP from criteria + {{ boosts }} XP from boosts = {{ total }} XP",
+        "formulaNoBoosts": "{{ criteria }} XP from criteria = {{ total }} XP",
+        "reward": "Reward",
+        "lockedFailed": "Not applied when failing",
+        "notAppliedFailed": "Boosts not applied when failing",
+        "notAppliedLabel": "No boosts applied",
+        "discrepancy": "The awarded total ({{ total }} XP) includes adjustments or differences that cannot be represented as individual segments.",
+        "otherAdjustment": "Other XP adjustment: {{ delta }} XP",
+        "dailyGoalName": "Daily goal",
+        "bonusDetail": "{{ count }} {{ unit }} · +{{ coins }} coins"
+      },
+      "streakDayOne": "day",
+      "streakDayOther": "days",
+      "streakChallengeOne": "challenge",
+      "streakChallengeOther": "challenges",
+      "bar": {
+        "criteria": "Criteria",
+        "boosts": "Boosts",
+        "total": "Total: {{ value }} XP",
+        "totalOfMax": "Total: {{ value }} of {{ max }} XP",
+        "aria": "Reward: {{ parts }}",
+        "miniOne": "{{ name }}: {{ score }} points, minimum {{ minimum }}",
+        "miniAria": "Attempt criteria. {{ parts }}",
+        "goToCriterion": "Go to criterion {{ name }} ({{ xp }} XP)",
+        "goToBoost": "Go to boost {{ name }} (+{{ xp }} XP)",
+        "detailUnavailable": "Detail unavailable"
       }
     },
     "inline": {
