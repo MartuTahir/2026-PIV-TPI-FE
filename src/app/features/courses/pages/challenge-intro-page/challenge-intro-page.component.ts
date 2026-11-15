@@ -198,15 +198,19 @@ export class ChallengeIntroPageComponent {
       // so both start at the same height.
       el.style.removeProperty('margin-block-start');
       const fullPage = el.closest('.full-page');
-      if (fullPage) {
+      const layout = el.closest('.layout');
+      if (layout && (fullPage || el.classList.contains('framed'))) {
         const first = el.querySelector<HTMLElement>('.challenge-description-html > :first-child');
-        const side = fullPage.querySelector<HTMLElement>('.side');
+        const side = layout.querySelector<HTMLElement>('.side');
         // The page's own space above its first line: its padding and the margin it sets on itself
         // (a `margin: 20px auto` on the root is common), since the scroll container does not let
         // that margin collapse through it.
         const firstStyle = first ? getComputedStyle(first) : null;
+        // Framed (a page with its own background but not edge to edge): only the margin counts,
+        // since the page's own box is what has to line up with the card of the attempt.
         const padding = firstStyle
-          ? (parseFloat(firstStyle.paddingTop) || 0) + (parseFloat(firstStyle.marginTop) || 0)
+          ? (fullPage ? parseFloat(firstStyle.paddingTop) || 0 : 0) +
+            (parseFloat(firstStyle.marginTop) || 0)
           : 0;
         const sideOffset = side ? parseFloat(getComputedStyle(side).marginTop) || 0 : 0;
         const lift = Math.max(0, Math.round(padding - sideOffset));
