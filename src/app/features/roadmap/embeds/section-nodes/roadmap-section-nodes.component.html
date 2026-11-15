@@ -93,6 +93,12 @@
             } @else if (resource?.kindLabel; as kind) {
               <span class="node-type node-kind">{{ kind }}</span>
             }
+            @if (resource && indexingNotices().get(resource.id); as indexing) {
+              <app-content-indexing-notice
+                [notice]="indexing.notice"
+                [repositoryLink]="indexing.link"
+              />
+            }
             <!-- A file or link of the section that no node reads yet: not a node, so it says so. -->
             @if (!node) {
               <generic-badge class="node-flag" tone="gold" size="sm">

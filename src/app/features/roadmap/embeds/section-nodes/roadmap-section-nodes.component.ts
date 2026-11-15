@@ -43,6 +43,10 @@ import { TokenStoreService } from '../../../../core/services/token-store.service
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { withFragment } from '../../../../core/utils/with-fragment';
+import {
+  teacherNoticeOf,
+  type TeacherIndexingNotice,
+} from '../../../courses/data-access/course-content-indexing';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import {
   CatalogManageService,
@@ -105,6 +109,10 @@ import {
 } from '../../domain/unlock-rules';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
+import {
+  ContentIndexingNoticeComponent,
+  type IndexingRepositoryLink,
+} from '../../ui/content-indexing-notice/content-indexing-notice.component';
 import { newNodeFromEditor } from '../../ui/entity-editor-dialog/editor-mappers';
 import {
   type EditChallengeRequest,
@@ -250,6 +258,7 @@ export type ResourceTarget = 'file' | 'html' | 'repository';
   selector: 'app-roadmap-section-nodes',
   standalone: true,
   imports: [
+    ContentIndexingNoticeComponent,
     ContentReplaceDialogComponent,
     OverlayFocusDirective,
     PrerequisiteChipsComponent,
@@ -1063,6 +1072,43 @@ export class RoadmapSectionNodesComponent {
   readonly dependencyFocus = computed<Dependencies | null>(() => {
     const nodeId = this.focusedNodeId();
     return nodeId ? this.dependenciesOf(nodeId, this.dependencyIndex()) : null;
+  });
+
+  /**
+   * What the teacher is told under each resource the AI tutor cannot use yet, by resource id. A
+   * repository also gets the way to edit its file selection: under its section, or course-wide in
+   * a roadmap-only unit, and back to this section afterwards.
+   */
+  readonly indexingNotices = computed(() => {
+    const byResource = new Map<
+      string,
+      { readonly notice: TeacherIndexingNotice; readonly link: IndexingRepositoryLink | null }
+    >();
+    const cohortId = this.store.courseCohortId();
+    const courseSectionId = this.roadmapOnly() ? '' : this.courseSectionId();
+    const anchor = `section-${courseSectionId || (this.unit()?.id ?? '')}`;
+    for (const resource of this.resources()) {
+      const notice = teacherNoticeOf(resource.indexing, resource);
+      if (!notice) continue;
+      const link: IndexingRepositoryLink | null =
+        resource.repository && cohortId
+          ? {
+              commands: [
+                '/courses',
+                cohortId,
+                'general',
+                ...(courseSectionId ? ['sections', courseSectionId] : []),
+                'repository',
+              ],
+              queryParams: {
+                contentId: resource.id,
+                returnUrl: withFragment(this.router.url, anchor),
+              },
+            }
+          : null;
+      byResource.set(resource.id, { notice, link });
+    }
+    return byResource;
   });
 
   /** Chips of every node of the list, built once per change so the inputs stay stable. */
