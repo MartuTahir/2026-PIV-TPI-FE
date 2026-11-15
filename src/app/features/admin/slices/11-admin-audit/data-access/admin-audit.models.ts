@@ -28,6 +28,10 @@ export interface AuditEntry {
   occurredAt: string;
   correlationId?: string | null;
   actorId?: string | null;
+  /** Author name as it was when the action happened. */
+  actorName?: string | null;
+  reason?: string | null;
+  courseId?: string | null;
   role?: string | null;
   source?: string | null;
   payload?: Record<string, unknown> | null;
@@ -35,7 +39,7 @@ export interface AuditEntry {
   entityType?: string | null;
   /** Readable key of the entity (e.g. `PAR-13`), never a UUID. */
   entityKey?: string | null;
-  /** Current name of the entity (not the one it had then), else its key. */
+  /** Entity name as it was when the action happened, else its key. */
   summaryLabel?: string | null;
   /** Value before the change, as JSON; null when the entity was created. */
   oldValue?: unknown;
@@ -66,6 +70,9 @@ export interface AuditEntryWire {
   occurred_at?: string | null;
   correlation_id?: string | null;
   actor_id?: string | null;
+  actor_name?: string | null;
+  reason?: string | null;
+  course_id?: string | null;
   role?: string | null;
   source?: string | null;
   payload?: Record<string, unknown> | null;
@@ -97,6 +104,9 @@ export interface AuditFilters {
   eventType: string;
   /** UI entity / topic grouping; optional for backward compatibility with dashboard widgets. */
   entity?: string;
+  /** Exact entity types, as a comma-separated list; independent of the UI grouping. */
+  entityType?: string;
+  courseId?: string;
   from: string;
   to: string;
 }
@@ -107,6 +117,8 @@ export const EMPTY_AUDIT_FILTERS: AuditFilters = {
   actorId: '',
   eventType: '',
   entity: '',
+  entityType: '',
+  courseId: '',
   from: '',
   to: '',
 };

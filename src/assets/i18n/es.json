@@ -15115,8 +15115,7 @@
           "title": "Últimos cambios",
           "link": "Ver auditoría",
           "empty": "Todavía no hay cambios registrados.",
-          "parameterChanged": "Actualización de parámetro {{ key }}",
-          "parameterConfirmed": "Parámetro {{ key }} confirmado"
+          "parameterChanged": "Actualización de parámetro {{ key }}"
         },
         "riskChart": {
           "title": "Riesgo académico de los alumnos",
@@ -15217,26 +15216,15 @@
         },
         "events": {
           "parameterChanged": "Actualización de parámetro",
-          "parameterConfirmed": "Parámetro confirmado",
           "parameterDefinitionCreated": "Creación de parámetro",
           "systemSettingChanged": "Cambio de configuración del sistema",
-          "adminAssigned": "Alta de administrador",
-          "adminRevoked": "Baja de administrador",
-          "accessApproved": "Acceso aprobado",
-          "accessRejected": "Acceso rechazado",
-          "emailEnabled": "Email habilitado",
-          "emailRemoved": "Email quitado",
-          "credentialCreated": "Credencial creada",
-          "credentialEnabled": "Credencial activada",
-          "credentialDisabled": "Credencial desactivada",
-          "modelsDiscovered": "Modelos descubiertos",
-          "dltReplayed": "Reproceso desde DLT"
+          "parameterDeleted": "Eliminación de parámetro"
         },
         "eventGroups": {
           "parameters": "Parámetros",
           "security": "Seguridad y accesos",
           "credentials": "Credenciales",
-          "system": "Sistema y DLT"
+          "system": "Sistema"
         },
         "roles": {
           "service": "Servicio"
@@ -15284,7 +15272,20 @@
           "exporting": "Exportando…",
           "groupLabel": "Exportar la auditoría filtrada; JSON y CSV hasta {{ max }} registros",
           "pdfFailed": "No se pudo generar el PDF de la auditoría. Reintentá en unos minutos.",
-          "pdfTimeout": "El PDF está tardando más de lo esperado. Reintentá en unos minutos."
+          "pdfTimeout": "El PDF está tardando más de lo esperado. Reintentá en unos minutos.",
+          "columns": {
+            "occurredAt": "Fecha",
+            "actor": "Actor",
+            "role": "Rol",
+            "action": "Acción",
+            "resource": "Recurso",
+            "source": "Origen",
+            "entityType": "Tipo de recurso",
+            "reason": "Motivo",
+            "before": "Antes",
+            "after": "Después",
+            "detail": "Detalle"
+          }
         },
         "table": {
           "caption": "Historial de auditoría administrativa",
@@ -15298,7 +15299,9 @@
             "resource": "Registro afectado",
             "resourceKey": "Clave",
             "change": "Cambio",
-            "actions": "Acciones"
+            "actions": "Acciones",
+            "kind": "Tipo de recurso",
+            "reason": "Motivo"
           },
           "emptyTitle": "Sin registros de auditoría",
           "emptyDescription": "No hay acciones administrativas para los filtros elegidos.",
@@ -15447,7 +15450,6 @@
             "changed": "{{ actor }} actualizó «{{ name }}».",
             "changedNoActor": "«{{ name }}» se actualizó."
           },
-          "currentNameNote": "Es el nombre actual: pudo ser otro cuando se registró el cambio.",
           "heading": "Antes y después",
           "caption": "Comparación antes y después",
           "captionOf": "Comparación antes y después de {{ name }}",
@@ -15524,7 +15526,8 @@
           "reasons": {
             "initialDefinition": "Alta inicial del parámetro dinámico"
           },
-          "close": "Cerrar"
+          "close": "Cerrar",
+          "historicActorNameNote": "Nombre del responsable al momento del evento."
         },
         "filters": {
           "label": "Filtros de la auditoría",
@@ -15552,7 +15555,9 @@
           "invertedRange": "La fecha \"desde\" debe ser anterior a la fecha \"hasta\".",
           "futureDate": "No podés elegir una fecha futura.",
           "entity": "Entidad / Tema",
-          "allEntities": "Todos los temas"
+          "allEntities": "Todos los temas",
+          "entityType": "Tipo de recurso",
+          "allEntityTypes": "Todos los recursos"
         },
         "coinGrants": {
           "intro": "Acreditaciones y descuentos de monedas que hicieron a mano docentes y administradores.",
@@ -15659,6 +15664,11 @@
             "pickCourse": "Elegí un curso para ver a sus alumnos.",
             "loading": "Cargando lo que podés ajustar en este curso…"
           }
+        },
+        "entityTypes": {
+          "globalParameter": "Parámetro global",
+          "parameterDefinition": "Definición de parámetro",
+          "systemSetting": "Configuración del sistema"
         }
       },
       "notifications": {

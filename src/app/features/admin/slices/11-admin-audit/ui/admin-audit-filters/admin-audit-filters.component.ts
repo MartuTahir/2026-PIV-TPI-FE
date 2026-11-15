@@ -36,7 +36,7 @@ import {
   weekAgoIsoDate,
 } from '../../../../utils/date-range.util';
 import { AuditFilters } from '../../data-access/admin-audit.models';
-import { GROUPED_EVENT_CATEGORIES } from '../../data-access/audit-event-types';
+import { ENTITY_TYPES, GROUPED_EVENT_CATEGORIES } from '../../data-access/audit-event-types';
 
 /** i18n prefix of the filter texts. */
 const FILTER_KEYS = 'admin.backoffice.audit.filters';
@@ -141,6 +141,11 @@ export class AdminAuditFiltersComponent {
 
   readonly search = signal('');
   readonly selectedEvents = signal<string[]>([]);
+  readonly selectedEntityTypes = signal<string[]>([]);
+  readonly entityTypeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return ENTITY_TYPES.map(({ value, labelKey }) => ({ value, label: this.i18n.t(labelKey) }));
+  });
   readonly period = signal(DEFAULT_PERIOD);
   /** Period the filter falls back to if its dropdown reports no choice. */
   protected readonly defaultPeriod = DEFAULT_PERIOD;
@@ -201,7 +206,14 @@ export class AdminAuditFiltersComponent {
     const hasEvents = this.selectedEvents().length > 0;
     const hasNonDefaultPeriod = this.period() !== DEFAULT_PERIOD && this.period() !== '';
     const hasCustomDates = this.customFrom() !== '' || this.customTo() !== '';
-    return hasSearch || hasEntity || hasEvents || hasNonDefaultPeriod || hasCustomDates;
+    return (
+      hasSearch ||
+      hasEntity ||
+      hasEvents ||
+      this.selectedEntityTypes().length > 0 ||
+      hasNonDefaultPeriod ||
+      hasCustomDates
+    );
   });
 
   @HostListener('document:click', ['$event'])
@@ -289,6 +301,7 @@ export class AdminAuditFiltersComponent {
       q: this.search().trim(),
       actorId: '',
       eventType: this.eventTypesFor(entity),
+      entityType: this.selectedEntityTypes().join(','),
       entity,
       from,
       to,
@@ -326,6 +339,7 @@ export class AdminAuditFiltersComponent {
     this.search.set('');
     this.entity.set('all');
     this.selectedEvents.set([]);
+    this.selectedEntityTypes.set([]);
     this.period.set(DEFAULT_PERIOD);
     this.customRange.clear();
   }
@@ -359,6 +373,7 @@ function sameFilters(a: AuditFilters, b: AuditFilters | null): boolean {
     (a.q ?? '') === (b.q ?? '') &&
     a.actorId === b.actorId &&
     a.eventType === b.eventType &&
+    (a.entityType ?? '') === (b.entityType ?? '') &&
     a.entity === b.entity &&
     a.from === b.from &&
     a.to === b.to

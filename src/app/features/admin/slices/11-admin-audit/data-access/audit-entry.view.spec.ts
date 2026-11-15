@@ -42,6 +42,8 @@ describe('toAuditExportRow', () => {
       action: 'PARAMETER_CHANGED',
       resource: 'PAR-13',
       source: 'backoffice-service',
+      reason: MISSING_VALUE,
+      entityType: MISSING_VALUE,
       before: null,
       after: null,
       detail: { resource: 'PAR-13', version: 3, reason: 'Meeting adjustment' },
@@ -62,8 +64,12 @@ describe('toAuditExportRow', () => {
     // THEN
     expect(row.before).toEqual({ initialLives: 3, max_lives: 3 });
     expect(row.after).toEqual({ initialLives: 3, max_lives: 5 });
-    expect(AUDIT_CSV_COLUMNS.map(column => column.header)).toContain('Antes');
-    expect(AUDIT_CSV_COLUMNS.map(column => column.header)).toContain('Después');
+    expect(AUDIT_CSV_COLUMNS.map(column => column.header)).toContain(
+      'admin.backoffice.audit.export.columns.before',
+    );
+    expect(AUDIT_CSV_COLUMNS.map(column => column.header)).toContain(
+      'admin.backoffice.audit.export.columns.after',
+    );
   });
 
   it('toAuditExportRow_minimalEntry_usesPlaceholdersAndNullDetail', () => {
@@ -165,6 +171,32 @@ describe('resourceOf', () => {
 });
 
 describe('toAuditExportRow with names', () => {
+  it('toAuditExportRow_historicalActorAndReason_prefersStoredNameAndEscapesText', () => {
+    const row = toAuditExportRow(
+      {
+        ...entry,
+        actorId: ACTOR_UUID,
+        actorName: '=Historical author',
+        reason: '+Policy adjustment',
+        entityType: 'GLOBAL_PARAMETER',
+      },
+      'en-US',
+      { names: new Map([[ACTOR_UUID, 'Current author']]), unnamed: 'Unnamed' },
+    );
+    expect(row.actor).toBe("'=Historical author");
+    expect(row.reason).toBe("'+Policy adjustment");
+    expect(row.entityType).toBe('GLOBAL_PARAMETER');
+  });
+
+  it('toAuditExportRow_blankStoredName_usesCurrentNameResolution', () => {
+    expect(
+      toAuditExportRow({ ...entry, actorId: ACTOR_UUID, actorName: ' ' }, 'en-US', {
+        names: new Map([[ACTOR_UUID, 'Current author']]),
+        unnamed: 'Unnamed',
+      }).actor,
+    ).toBe('Current author');
+  });
+
   it('toAuditExportRow_uuidActor_namesThemAndNeverExportsTheId', () => {
     const row = toAuditExportRow({ ...entry, actorId: ACTOR_UUID }, 'en-US', {
       names: new Map([[ACTOR_UUID, 'Ana Pérez']]),
@@ -212,15 +244,17 @@ describe('AUDIT_CSV_COLUMNS', () => {
 
     // THEN
     expect(headers).toEqual([
-      'Fecha',
-      'Actor',
-      'Rol',
-      'Acción',
-      'Recurso',
-      'Origen',
-      'Antes',
-      'Después',
-      'Detalle',
+      'admin.backoffice.audit.export.columns.occurredAt',
+      'admin.backoffice.audit.export.columns.actor',
+      'admin.backoffice.audit.export.columns.role',
+      'admin.backoffice.audit.export.columns.action',
+      'admin.backoffice.audit.export.columns.resource',
+      'admin.backoffice.audit.export.columns.source',
+      'admin.backoffice.audit.export.columns.entityType',
+      'admin.backoffice.audit.export.columns.reason',
+      'admin.backoffice.audit.export.columns.before',
+      'admin.backoffice.audit.export.columns.after',
+      'admin.backoffice.audit.export.columns.detail',
     ]);
   });
 });
