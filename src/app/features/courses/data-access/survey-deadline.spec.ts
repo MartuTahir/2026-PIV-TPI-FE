@@ -2,6 +2,7 @@ import {
   SURVEY_GRACE_DAYS,
   firstOverdueSurvey,
   isSurveyOverdue,
+  pickPendingSurvey,
   surveyDaysLeft,
   surveyReminderKey,
 } from './survey-deadline';
@@ -61,6 +62,50 @@ describe('survey deadline', () => {
     expect(surveyReminderKey(2)).toBe('surveys.banner.descriptionSoon');
     expect(surveyReminderKey(1)).toBe('surveys.banner.descriptionSoonOne');
     expect(surveyReminderKey(0)).toBe('surveys.banner.description');
-    expect(surveyReminderKey(null)).toBe('surveys.banner.description');
+    // Without a date nothing is promised or enforced: the line is neutral, not "mandatory".
+    expect(surveyReminderKey(null)).toBe('surveys.banner.descriptionNoDeadline');
+  });
+
+  describe('pickPendingSurvey', () => {
+    const now = at('2026-11-15T12:00:00Z');
+    const survey = (
+      id: string,
+      archivedAt?: string | null,
+    ): { id: string; archivedAt?: string | null } => ({
+      id,
+      archivedAt,
+    });
+
+    it('is nothing without pending surveys', () => {
+      expect(pickPendingSurvey([], now)).toBeUndefined();
+      expect(pickPendingSurvey(null, now)).toBeUndefined();
+    });
+
+    it('puts an overdue survey before the others, whatever the order of the backend', () => {
+      const picked = pickPendingSurvey(
+        [survey('recent', '2026-11-14T12:00:00Z'), survey('old', '2026-11-01T12:00:00Z')],
+        now,
+      );
+      expect(picked?.id).toBe('old');
+    });
+
+    it('takes the oldest one while none is overdue', () => {
+      const picked = pickPendingSurvey(
+        [survey('newer', '2026-11-14T12:00:00Z'), survey('older', '2026-11-12T12:00:00Z')],
+        now,
+      );
+      expect(picked?.id).toBe('older');
+    });
+
+    it('leaves a survey without a valid date for last, and never throws on it', () => {
+      const surveys = [
+        survey('none'),
+        survey('null', null),
+        survey('bad', 'not a date'),
+        survey('dated', '2026-11-14T12:00:00Z'),
+      ];
+      expect(pickPendingSurvey(surveys, now)?.id).toBe('dated');
+      expect(pickPendingSurvey(surveys.slice(0, 3), now)?.id).toBe('none');
+    });
   });
 });

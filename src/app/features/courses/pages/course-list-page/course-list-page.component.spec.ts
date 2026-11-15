@@ -1710,6 +1710,42 @@ describe('CourseListPageComponent pending survey', () => {
     expect(component.isSurveyModalOpen()).toBe(true);
   });
 
+  it('names the oldest survey while none is overdue, the same one the student home picks', () => {
+    const day = 24 * 60 * 60 * 1000;
+    component.isSurveyModalOpen.set(false);
+    surveys.pendingResponse = of([
+      {
+        ...surveys.pending,
+        surveyId: 's-new',
+        cohortId: 'cohort-new',
+        archivedAt: new Date(Date.now() - day).toISOString(),
+      },
+      {
+        ...surveys.pending,
+        surveyId: 's-old',
+        cohortId: 'cohort-old',
+        archivedAt: new Date(Date.now() - 3 * day).toISOString(),
+      },
+    ]);
+
+    component.checkPendingSurveys();
+
+    expect(component.pendingSurvey()?.surveyId).toBe('s-old');
+    expect(component.isSurveyModalOpen()).toBe(false);
+  });
+
+  it('is neutral and does not open the modal for a survey without an archive date', () => {
+    component.isSurveyModalOpen.set(false);
+    surveys.pendingResponse = of([{ ...surveys.pending, archivedAt: null }]);
+
+    component.checkPendingSurveys();
+
+    expect(component.isSurveyModalOpen()).toBe(false);
+    expect(component.surveyOverdue()).toBe(false);
+    expect(component.surveyBannerText()).toContain('Es anónima.');
+    expect(component.surveyBannerText()).not.toContain('obligatoria');
+  });
+
   it('shows the shared status text, never the backend detail, when the form fails to load', () => {
     surveys.formError.set(serviceDown());
 

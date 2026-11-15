@@ -39,11 +39,35 @@ export function firstOverdueSurvey<T extends Pick<PendingSurvey, 'archivedAt'>>(
 }
 
 /**
+ * The one pending survey every screen talks about: the first one past its grace period, else the
+ * oldest, and one without a valid archive date last. Courses list and student home share it, so
+ * both name the same course.
+ *
+ * @param surveys the pending surveys of the student
+ * @param now instant to measure from
+ */
+export function pickPendingSurvey<T extends Pick<PendingSurvey, 'archivedAt'>>(
+  surveys: readonly T[] | null | undefined,
+  now: Date,
+): T | undefined {
+  if (!surveys?.length) return undefined;
+  const overdue = firstOverdueSurvey(surveys, now);
+  if (overdue) return overdue;
+  const archivedAt = (survey: T): number => {
+    const time = survey.archivedAt ? Date.parse(survey.archivedAt) : Number.NaN;
+    return Number.isNaN(time) ? Number.POSITIVE_INFINITY : time;
+  };
+  // Compared, not subtracted: two undated surveys are both Infinity, and Infinity - Infinity is NaN.
+  return [...surveys].sort((a, b) => Math.sign(archivedAt(a) - archivedAt(b) || 0))[0];
+}
+
+/**
  * i18n key of the sentence that tells the student about a pending survey: the reminder with the
- * days left (singular on the last day), or the mandatory wording once the period is over or cannot
- * be measured.
+ * days left (singular on the last day), the mandatory wording once the period is over, or a plain
+ * line when the archive date is unknown (nothing is measured, so nothing is promised or enforced).
  */
 export function surveyReminderKey(daysLeft: number | null): string {
-  if (daysLeft === null || daysLeft === 0) return 'surveys.banner.description';
+  if (daysLeft === null) return 'surveys.banner.descriptionNoDeadline';
+  if (daysLeft === 0) return 'surveys.banner.description';
   return daysLeft === 1 ? 'surveys.banner.descriptionSoonOne' : 'surveys.banner.descriptionSoon';
 }

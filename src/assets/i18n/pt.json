@@ -35097,6 +35097,7 @@
       "description": "Você tem uma pesquisa obrigatória pendente para {{ course }}.",
       "descriptionSoon": "Você tem uma pesquisa pendente de {{ course }}. Ela é anônima e restam {{ days }} dias para responder.",
       "descriptionSoonOne": "Você tem uma pesquisa pendente de {{ course }}. Ela é anônima e hoje é o último dia para responder.",
+      "descriptionNoDeadline": "Você tem uma pesquisa pendente de {{ course }}. Ela é anônima.",
       "reminderAction": "Responder pesquisa",
       "reminderDismiss": "Ocultar o aviso da pesquisa",
       "action": "Concluir avaliação"

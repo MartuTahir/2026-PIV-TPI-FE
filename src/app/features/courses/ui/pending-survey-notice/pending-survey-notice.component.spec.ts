@@ -65,6 +65,16 @@ describe('PendingSurveyNoticeComponent', () => {
     expect(host.querySelector('generic-callout')).toBeNull();
   });
 
+  it('is neutral and does not enforce anything without an archive date', () => {
+    const host = render({ ...survey(daysAgo(1)), archivedAt: null });
+
+    expect(host.textContent).toContain('Es anónima.');
+    expect(host.textContent).not.toContain('obligatoria');
+    expect(host.textContent).not.toContain('te quedan');
+    expect(fixture.componentInstance.overdue()).toBe(false);
+    expect(dismissButton(host)).not.toBeNull();
+  });
+
   it('stays, mandatory and without a hide button, once the period is over', () => {
     const host = render(survey(daysAgo(8)));
 

@@ -95,7 +95,8 @@ import {
 import { StudentCoursesComponent } from '../../ui/student-courses/student-courses.component';
 import { AnswerSubmission, PendingSurvey } from '../../data-access/survey.models';
 import {
-  firstOverdueSurvey,
+  isSurveyOverdue,
+  pickPendingSurvey,
   surveyDaysLeft,
   surveyReminderKey,
 } from '../../data-access/survey-deadline';
@@ -786,11 +787,12 @@ export class CourseListPageComponent implements LeaveConfirmable {
       next: surveys => {
         this.surveyLoadError.set(false);
         if (surveys && surveys.length > 0) {
-          // An overdue survey comes first and opens by itself; within the grace period the
-          // student is only reminded, and opens it from the banner when ready.
-          const overdue = firstOverdueSurvey(surveys, new Date());
-          this.pendingSurvey.set(overdue ?? surveys[0]);
-          if (overdue) this.isSurveyModalOpen.set(true);
+          // The same survey the student home names. An overdue one opens by itself; within the
+          // grace period the student is only reminded, and opens it from the banner when ready.
+          const now = new Date();
+          const picked = pickPendingSurvey(surveys, now) ?? null;
+          this.pendingSurvey.set(picked);
+          if (picked && isSurveyOverdue(picked, now)) this.isSurveyModalOpen.set(true);
         } else {
           this.pendingSurvey.set(null);
         }

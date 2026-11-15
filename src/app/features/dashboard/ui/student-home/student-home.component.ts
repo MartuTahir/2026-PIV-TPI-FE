@@ -69,6 +69,7 @@ import {
   xpPercent,
 } from '../../../courses/data-access/student-courses.models';
 import { SurveysService } from '../../../courses/data-access/surveys.service';
+import { pickPendingSurvey } from '../../../courses/data-access/survey-deadline';
 import { PendingSurveyNoticeComponent } from '../../../courses/ui/pending-survey-notice/pending-survey-notice.component';
 import {
   HOME_WIDGET_KINDS,
@@ -522,10 +523,10 @@ export class StudentHomeComponent {
 
   // Always read: the reminder at the top shows even when the surveys widget is not on the home.
   private readonly pendingSurveys = inject(SurveysService).pendingSurveysResource(() => true);
-  /** The survey the reminder talks about: the oldest one, which is the closest to its deadline. */
+  /** The survey the reminder talks about: the same one "Mis cursos" picks (see survey-deadline). */
   protected readonly surveyNotice = computed(() => {
     const pending = this.pendingSurveys.hasValue() ? (this.pendingSurveys.value() ?? []) : [];
-    return [...pending].sort((a, b) => a.archivedAt.localeCompare(b.archivedAt))[0] ?? null;
+    return pickPendingSurvey(pending, new Date()) ?? null;
   });
   protected readonly surveys = computed<GenericPendingSurvey[]>(() =>
     (this.pendingSurveys.hasValue() ? (this.pendingSurveys.value() ?? []) : []).map(survey => ({
