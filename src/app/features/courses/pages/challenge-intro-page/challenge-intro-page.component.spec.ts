@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BehaviorSubject, NEVER, Observable, of, throwError } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import {
@@ -119,6 +120,7 @@ describe('ChallengeIntroPageComponent', () => {
   const checkingEntry = signal(false);
   const open = vi.fn<(command: OpenAttemptCommand) => void>(() => checkingEntry.set(true));
   const markAttemptOpened = vi.fn();
+  const replaceMyEquipment = vi.fn();
   /** The question «enter with these items?» the shared attempt service keeps. */
   const entryConfirmation = signal<EntryConfirmation | null>(null);
   const confirmEntry = vi.fn(() => entryConfirmation.set(null));
@@ -189,6 +191,7 @@ describe('ChallengeIntroPageComponent', () => {
   };
 
   beforeEach(async () => {
+    replaceMyEquipment.mockReset();
     accounting.set({
       courses: [{ courseId: 'course-1', lives: 2, maxLives: 3, coins: 1250 }],
     });
@@ -307,6 +310,9 @@ describe('ChallengeIntroPageComponent', () => {
         { provide: RoadmapDataPort, useValue: { getRoadmap } },
       ],
     }).compileComponents();
+    vi.spyOn(TestBed.inject(AccountingApiService), 'replaceMyEquipment').mockImplementation(
+      replaceMyEquipment,
+    );
     fixture = TestBed.createComponent(ChallengeIntroPageComponent);
     fixture.componentRef.setInput('challengeId', 'challenge-1');
     fixture.componentRef.setInput('nodeId', 'node-1');
@@ -357,6 +363,66 @@ describe('ChallengeIntroPageComponent', () => {
       expect(backpack.getAttribute('aria-expanded')).toBe('true');
       expect(backpackView.getAttribute('aria-hidden')).toBeNull();
       expect(roadmap.getAttribute('href')).toBe('/roadmap/play/course-1');
+    });
+
+    describe('saving the backpack equipment', () => {
+      const request = {
+        id: 7,
+        courseId: 'course-1',
+        items: [{ itemInstanceId: 'u1', row: 'PRACTICAL' as const }],
+      };
+      const backpack = () =>
+        fixture.debugElement.query(By.directive(ChallengeIntroBackpackComponent))
+          .componentInstance as ChallengeIntroBackpackComponent;
+
+      it('stores the equipment, refreshes the inventory and answers accepted', () => {
+        const applyEquipped = vi.spyOn(fixture.componentInstance.courseAccounting, 'applyEquipped');
+        replaceMyEquipment.mockReturnValue(
+          of({
+            equipped: ['u1'],
+            items: [{ itemInstanceId: 'u1', row: 'PRACTICAL' }],
+            unequipped: [],
+            rejected: [],
+          }),
+        );
+        backpack().equipmentSave.emit(request);
+
+        expect(replaceMyEquipment).toHaveBeenCalledWith('course-1', request.items);
+        expect(applyEquipped).toHaveBeenCalledWith([{ itemInstanceId: 'u1', row: 'PRACTICAL' }]);
+        expect(fixture.componentInstance.backpackSaveResult()).toEqual({
+          id: 7,
+          courseId: 'course-1',
+          accepted: true,
+          errorKey: null,
+        });
+      });
+
+      it('answers with the refusal key when the Motor rejects an item', () => {
+        replaceMyEquipment.mockReturnValue(
+          of({
+            equipped: [],
+            items: [],
+            unequipped: [],
+            rejected: [{ itemInstanceId: 'u1', reason: 'ITEM_NOT_AVAILABLE' }],
+          }),
+        );
+        backpack().equipmentSave.emit(request);
+
+        const result = fixture.componentInstance.backpackSaveResult();
+        expect(result?.accepted).toBe(false);
+        expect(result?.errorKey).toEqual(expect.any(String));
+      });
+
+      it('reloads the inventory and answers with an error key when the request fails', () => {
+        const reloadItems = vi.spyOn(fixture.componentInstance.courseAccounting, 'reloadItems');
+        replaceMyEquipment.mockReturnValue(throwError(() => new Error('boom')));
+        backpack().equipmentSave.emit(request);
+
+        expect(reloadItems).toHaveBeenCalled();
+        const result = fixture.componentInstance.backpackSaveResult();
+        expect(result).toMatchObject({ id: 7, courseId: 'course-1', accepted: false });
+        expect(result?.errorKey).toEqual(expect.any(String));
+      });
     });
 
     it('shows equipped items in the backpack badge independently of pending items', () => {

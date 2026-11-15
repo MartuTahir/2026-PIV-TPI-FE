@@ -260,9 +260,7 @@ export function safeChallengeUrl(value: string): string {
   }
 }
 
-/** Sanitize untrusted description markup and enforce the link policy after parsing. */
-export function sanitizeDescriptionHtml(html: string): string {
-  if (!html.trim()) return '';
+function sanitizeOnce(html: string): string {
   const safe = purifier.sanitize(unwrapDocument(html), config);
   const body = new DOMParser().parseFromString(safe, 'text/html').body;
   for (const link of Array.from(body.querySelectorAll('a'))) {
@@ -276,6 +274,22 @@ export function sanitizeDescriptionHtml(html: string): string {
     }
   }
   return body.innerHTML.trim();
+}
+
+/**
+ * Sanitize untrusted description markup and enforce the link policy after parsing.
+ *
+ * The result is bound as trusted HTML (see ChallengeDescriptionComponent), so it is checked
+ * against mutation XSS: a sanitized string that changes when it is sanitized again is one the
+ * browser reads differently the second time (the mXSS pattern: namespace confusion, `noscript`,
+ * `style` and the like), so it is not trusted and only its text is shown.
+ */
+export function sanitizeDescriptionHtml(html: string): string {
+  if (!html.trim()) return '';
+  const once = sanitizeOnce(html);
+  if (sanitizeOnce(once) === once) return once;
+  const text = new DOMParser().parseFromString(once, 'text/html').body.textContent ?? '';
+  return legacyPlainToHtml(text);
 }
 
 function squash(text: string): string {
@@ -470,24 +484,34 @@ function luminance(color: string): number {
   return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
 }
 
-function hasThemeTextContrast(color: string): boolean {
+/** Kit text-primary of each theme: the shell keeps this text while the page is repainted. */
+const THEME_TEXT = { light: '#1e293b', dark: '#f8fafc' } as const;
+export type PageTheme = keyof typeof THEME_TEXT;
+
+/**
+ * Whether the text of the ACTIVE theme stays readable (4.5:1) on this background. Both themes at
+ * once is impossible (it would need a luminance of at least 0.29 and at most 0.17), so the check
+ * is against the theme in use and the caller re-evaluates when the theme changes.
+ */
+function hasThemeTextContrast(color: string, theme: PageTheme): boolean {
   const background = luminance(color);
-  // Kit text-primary in light and dark themes. Check both for live theme changes.
-  return ['#1e293b', '#f8fafc'].every(text => {
-    const foreground = luminance(text);
-    return (
-      (Math.max(background, foreground) + 0.05) / (Math.min(background, foreground) + 0.05) >= 4.5
-    );
-  });
+  const foreground = luminance(THEME_TEXT[theme]);
+  return (
+    (Math.max(background, foreground) + 0.05) / (Math.min(background, foreground) + 0.05) >= 4.5
+  );
 }
 
 /**
  * The solid background color the professor's page sets on its first element, or null when there is
  * none or it is a gradient or an image. A screen that lets the statement span the whole page paints
  * this color behind it, so the page and the statement have no seam. The value goes through the
- * same style sanitizer as the statement itself.
+ * same style sanitizer as the statement itself. Only a color the active theme's text can be read
+ * on is returned, so the breadcrumb and the header stay legible over it.
  */
-export function ownBackgroundColor(description: string | null | undefined): string | null {
+export function ownBackgroundColor(
+  description: string | null | undefined,
+  theme: PageTheme,
+): string | null {
   const style = /^\s*<[a-z][a-z0-9]*\b[^>]*\sstyle\s*=\s*(["'])(.*?)\1/is.exec(
     description ?? '',
   )?.[2];
@@ -500,7 +524,7 @@ export function ownBackgroundColor(description: string | null | undefined): stri
     if (
       (property === 'background' || property === 'background-color') &&
       SOLID_COLOR.test(value) &&
-      hasThemeTextContrast(value)
+      hasThemeTextContrast(value, theme)
     ) {
       return value;
     }

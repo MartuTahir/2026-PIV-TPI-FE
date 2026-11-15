@@ -13,10 +13,9 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CdkDrag, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
 import type { CdkDragDrop } from '@angular/cdk/drag-drop';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
@@ -36,19 +35,14 @@ import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
 import { nextPhraseIndex } from '../../../challenges/practical-challenges/data-access/launch-forge';
-import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
-import {
-  equipmentRejectionKey,
-  equipmentSaveErrorKey,
-} from '../../../accounting/data-access/accounting-error';
 import type { CourseAccountingRef } from '../../../accounting/data-access/course-accounting.service';
 import { sectionOfRow } from '../../../accounting/data-access/accounting.models';
 import type { AccountingItem } from '../../../accounting/data-access/accounting.models';
 import { tileScope } from '../../../accounting/data-access/item-art';
 import {
   buildLayout,
-  canEquipIn,
   layoutSelection,
+  canEquipIn,
   placeUnit,
   removeUnit,
   unitIds,
@@ -61,6 +55,10 @@ import type {
 } from '../../../accounting/data-access/equip-layout';
 import { itemSelection } from '../../../accounting/data-access/item-use';
 import type { OwnedUnit } from '../../../accounting/data-access/item-use';
+import type {
+  EquipmentSaveRequest,
+  EquipmentSaveResult,
+} from '../../data-access/challenge-intro-equipment';
 import { ChallengeIntroBackpackStageComponent } from '../challenge-intro-backpack-stage/challenge-intro-backpack-stage.component';
 
 const SHOWN_ROWS: readonly BagRow[] = ['PRACTICAL', 'ALL_CHALLENGES'];
@@ -116,6 +114,10 @@ export class ChallengeIntroBackpackComponent {
   };
 
   readonly courseId = input.required<string>();
+  /** Address of the page the backpack lives in; the full inventory returns the student there. */
+  readonly returnTo = input.required<string>();
+  /** Answer of the page to the last `equipmentSave` request. */
+  readonly saveResult = input<EquipmentSaveResult | null>(null);
   readonly accounting = input.required<CourseAccountingRef>();
   readonly active = input(false);
   readonly content = input<'PRACTICAL' | 'THEORETICAL'>('PRACTICAL');
@@ -161,6 +163,8 @@ export class ChallengeIntroBackpackComponent {
   readonly back = output<void>();
   readonly pendingCountChange = output<number>();
   readonly equippedCountChange = output<number>();
+  /** Asks the page to store the new equipment; it answers through `saveResult`. */
+  readonly equipmentSave = output<EquipmentSaveRequest>();
   private readonly publishEquippedCount = effect(() =>
     this.equippedCountChange.emit(
       Object.values(this.layout()).reduce(
@@ -174,8 +178,6 @@ export class ChallengeIntroBackpackComponent {
   );
 
   private readonly i18n = inject(I18nPort);
-  private readonly router = inject(Router);
-  private readonly api = inject(AccountingApiService);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly saving = signal(false);
@@ -211,12 +213,15 @@ export class ChallengeIntroBackpackComponent {
     );
     onCleanup(() => clearInterval(timer));
   });
-  private equipTimer: ReturnType<typeof setTimeout> | undefined;
-
-  protected readonly returnTo = computed(() => {
-    this.courseId();
-    return this.router.url;
+  private saveRequestId = 0;
+  private pendingSave:
+    | { id: number; equippedUnit?: string; onAccepted?: () => void; onRejected?: () => void }
+    | undefined;
+  private readonly settleSave = effect(() => {
+    const result = this.saveResult();
+    if (result) untracked(() => this.settle(result));
   });
+  private equipTimer: ReturnType<typeof setTimeout> | undefined;
 
   protected readonly inventoryPath = computed(() =>
     scopeOrganizationPath(organizationPathPrefix(this.returnTo()), '/accounting/inventory'),
@@ -452,35 +457,26 @@ export class ChallengeIntroBackpackComponent {
     this.saveError.set(null);
     this.layout.set(next);
     if (equippedUnit) this.playEquip(equippedUnit);
-    this.api
-      .replaceMyEquipment(courseId, layoutSelection(next))
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: result => {
-          this.saving.set(false);
-          if (this.courseId() !== courseId) return;
-          this.saveError.set(
-            result.rejected.length ? equipmentRejectionKey(result.rejected) : null,
-          );
-          this.accounting().applyEquipped(result.items);
-          if (result.rejected.length > 0) {
-            this.layout.set(buildLayout(this.accounting().value()?.equippedItems ?? []));
-            if (equippedUnit) this.clearEquip(equippedUnit);
-            onRejected?.();
-          } else {
-            onAccepted?.();
-          }
-        },
-        error: (error: unknown) => {
-          this.saving.set(false);
-          if (this.courseId() !== courseId) return;
-          this.saveError.set(equipmentSaveErrorKey(error));
-          this.accounting().reloadItems();
-          this.layout.set(buildLayout(this.accounting().value()?.equippedItems ?? []));
-          if (equippedUnit) this.clearEquip(equippedUnit);
-          onRejected?.();
-        },
-      });
+    const id = ++this.saveRequestId;
+    this.pendingSave = { id, equippedUnit, onAccepted, onRejected };
+    this.equipmentSave.emit({ id, courseId, items: layoutSelection(next) });
+  }
+
+  private settle(result: EquipmentSaveResult): void {
+    const pending = this.pendingSave;
+    if (!pending) return;
+    if (pending.id !== result.id) return;
+    this.pendingSave = undefined;
+    this.saving.set(false);
+    if (this.courseId() !== result.courseId) return;
+    this.saveError.set(result.errorKey);
+    if (result.accepted) {
+      pending.onAccepted?.();
+      return;
+    }
+    this.layout.set(buildLayout(this.accounting().value()?.equippedItems ?? []));
+    if (pending.equippedUnit) this.clearEquip(pending.equippedUnit);
+    pending.onRejected?.();
   }
 
   private playEquip(unitId: string): void {

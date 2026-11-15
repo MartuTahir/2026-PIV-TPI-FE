@@ -265,6 +265,8 @@
                     >
                       <app-challenge-intro-backpack
                         [courseId]="courseId"
+                        [returnTo]="backpackReturnTo()"
+                        [saveResult]="backpackSaveResult()"
                         [accounting]="courseAccounting"
                         [active]="backpackOpen()"
                         [content]="
@@ -277,6 +279,7 @@
                         [allowedEffects]="allowedItemEffects()"
                         (pendingCountChange)="backpackPendingCount.set($event)"
                         (equippedCountChange)="backpackEquippedCount.set($event)"
+                        (equipmentSave)="saveBackpackEquipment($event)"
                         (back)="backpackOpen.set(false)"
                       />
                     </section>

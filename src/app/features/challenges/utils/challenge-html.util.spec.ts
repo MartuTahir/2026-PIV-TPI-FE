@@ -231,24 +231,65 @@ describe('rich HTML descriptions', () => {
     }
   });
 
+  it('returns a dark page background when the light theme text cannot read on it but the dark one can', () => {
+    expect(ownBackgroundColor('<div style="background:#1a2a6c">x</div>', 'dark')).toBe('#1a2a6c');
+    expect(ownBackgroundColor('<div style="background-color:#080816">x</div>', 'dark')).toBe(
+      '#080816',
+    );
+    expect(ownBackgroundColor('<div style="background:#000">x</div>', 'dark')).toBe('#000');
+  });
+
+  it('returns a light page background for the light theme', () => {
+    expect(ownBackgroundColor('<div style="background:#ffffff">x</div>', 'light')).toBe('#ffffff');
+    expect(ownBackgroundColor('<div style="background:#f1f5f9">x</div>', 'light')).toBe('#f1f5f9');
+  });
+
+  it('rejects a background the active theme text cannot be read on', () => {
+    expect(ownBackgroundColor('<div style="background:#1a2a6c">x</div>', 'light')).toBeNull();
+    expect(ownBackgroundColor('<div style="background:#ffffff">x</div>', 'dark')).toBeNull();
+  });
+
   it('never paints the shell with transparent, invalid, or insufficient-contrast colors', () => {
-    for (const color of [
-      'transparent',
-      'inherit',
-      'initial',
-      'unset',
-      'revert',
-      'revert-layer',
-      'currentcolor',
-      'notacolor',
-      '#12345',
-      '#fff8',
-      '#ffffff',
-      '#000000',
-      '#888888',
-      'rgba(0,0,0,0.5)',
-    ]) {
-      expect(ownBackgroundColor(`<div style="background:${color}">x</div>`)).toBeNull();
+    for (const theme of ['light', 'dark'] as const) {
+      for (const color of [
+        'transparent',
+        'inherit',
+        'initial',
+        'unset',
+        'revert',
+        'revert-layer',
+        'currentcolor',
+        'notacolor',
+        '#12345',
+        '#fff8',
+        '#888888',
+        'rgba(0,0,0,0.5)',
+        'white',
+        'navy',
+        'linear-gradient(#000,#111)',
+      ]) {
+        expect(ownBackgroundColor(`<div style="background:${color}">x</div>`, theme)).toBeNull();
+      }
+    }
+  });
+
+  it('survives known mXSS payloads: the output is stable and has no active markup', () => {
+    const payloads = [
+      '<noscript><p title="</noscript><img src=x onerror=alert(1)>">x</p></noscript>',
+      '<style><a title="</style><img src=x onerror=alert(1)>">x</a></style>',
+      '<svg><style><a title="</style><img src=x onerror=alert(1)>"></style></svg>',
+      '<math><mtext><table><mglyph><style><img src=x onerror=alert(1)>',
+      '<form><math><mtext></form><form><mglyph><style></math><img src onerror=alert(1)>',
+      '<svg></p><style><a id="</style><img src=1 onerror=alert(1)>">',
+      '<p><template><img src=x onerror=alert(1)></template></p>',
+      '<div style="background:url(javascript:alert(1))">x</div>',
+    ];
+    for (const payload of payloads) {
+      const out = sanitizeDescriptionHtml(payload);
+      const doc = new DOMParser().parseFromString(out, 'text/html');
+      expect(doc.querySelector('img,svg,math,style,script,noscript,template,form')).toBeNull();
+      expect(doc.querySelector('[onerror],[onclick]')).toBeNull();
+      expect(sanitizeDescriptionHtml(out)).toBe(out);
     }
   });
 

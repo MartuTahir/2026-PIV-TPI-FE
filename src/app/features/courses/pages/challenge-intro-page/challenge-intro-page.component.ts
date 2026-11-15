@@ -14,7 +14,7 @@ import {
   untracked,
 } from '@angular/core';
 
-import { rxResource } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, map, of } from 'rxjs';
 
 import {
@@ -31,6 +31,11 @@ import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
+import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
+import {
+  equipmentRejectionKey,
+  equipmentSaveErrorKey,
+} from '../../../accounting/data-access/accounting-error';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CourseAccountingService } from '../../../accounting/data-access/course-accounting.service';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
@@ -41,6 +46,7 @@ import {
   descriptionToPlain,
   hasOwnBackground,
   ownBackgroundColor,
+  PageTheme,
 } from '../../../challenges/utils/challenge-html.util';
 import { rendersStatementAsMarkdown } from '../../../challenges/practical-challenges/data-access/statement-preview';
 import { withoutInternalSections } from '../../../challenges/practical-challenges/data-access/statement-internal-sections';
@@ -62,6 +68,10 @@ import {
   LivesPolicy,
   type Section,
 } from '../../../roadmap/data-access/roadmap/roadmap.models';
+import type {
+  EquipmentSaveRequest,
+  EquipmentSaveResult,
+} from '../../data-access/challenge-intro-equipment';
 import { IntroFact, IntroRules, introFacts } from '../../data-access/challenge-intro-facts';
 import { ChallengeIntroBackpackComponent } from '../../ui/challenge-intro-backpack/challenge-intro-backpack.component';
 import { roadmapReturnTarget } from '../../../challenges/data-access/roadmap-return-context';
@@ -170,6 +180,19 @@ export class ChallengeIntroPageComponent {
    * background (layout, breadcrumb row and page header) is repainted and restored on leaving.
    */
   private readonly document = inject(DOCUMENT);
+  /** Theme in use (`data-theme` of <html>); the page color is only valid for its text color. */
+  private readonly theme = signal<PageTheme>(
+    this.document.documentElement.dataset['theme'] === 'dark' ? 'dark' : 'light',
+  );
+  private readonly watchTheme = effect(onCleanup => {
+    if (typeof MutationObserver === 'undefined') return;
+    const root = this.document.documentElement;
+    const observer = new MutationObserver(() =>
+      this.theme.set(root.dataset['theme'] === 'dark' ? 'dark' : 'light'),
+    );
+    observer.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+    onCleanup(() => observer.disconnect());
+  });
   private readonly paintPage = effect(onCleanup => {
     const color = this.pageColor();
     if (!color) return;
@@ -266,6 +289,14 @@ export class ChallengeIntroPageComponent {
   readonly backpackOpen = signal(false);
   readonly backpackPendingCount = signal(0);
   readonly backpackEquippedCount = signal(0);
+  readonly backpackSaveResult = signal<EquipmentSaveResult | null>(null);
+  /** Address the full inventory sends the student back to; read once, like the page's own route. */
+  readonly backpackReturnTo = computed(() => {
+    this.cohortId();
+    return this.router.url;
+  });
+  private readonly accountingApi = inject(AccountingApiService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly backpackTrigger = viewChild<ElementRef<HTMLButtonElement>>('backpackTrigger');
   private previousBackpackOpen = false;
   private readonly focusBackpackTransition = effect(() => {
@@ -382,7 +413,7 @@ export class ChallengeIntroPageComponent {
    */
   readonly framed = computed(() => hasOwnBackground(this.data()?.description));
   /** Solid color of the professor's page: with it the statement spans the whole page. */
-  readonly pageColor = computed(() => ownBackgroundColor(this.data()?.description));
+  readonly pageColor = computed(() => ownBackgroundColor(this.data()?.description, this.theme()));
 
   /** What the lives policy of the challenge asks of the student, in the catalog's own words. */
   readonly livesCaption = computed(() => {
@@ -770,6 +801,30 @@ export class ChallengeIntroPageComponent {
   cancelEntry(): void {
     const asked = this.askedEntry();
     if (asked) this.attempts.cancelEntry(asked);
+  }
+
+  /** Stores the equipment the backpack asked for and tells it how that went. */
+  saveBackpackEquipment(request: EquipmentSaveRequest): void {
+    const { id, courseId } = request;
+    const answer = (accepted: boolean, errorKey: string | null): void =>
+      this.backpackSaveResult.set({ id, courseId, accepted, errorKey });
+    this.accountingApi
+      .replaceMyEquipment(courseId, request.items)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: result => {
+          const current = this.cohortId() === courseId;
+          if (current) this.courseAccounting.applyEquipped(result.items);
+          answer(
+            result.rejected.length === 0,
+            result.rejected.length ? equipmentRejectionKey(result.rejected) : null,
+          );
+        },
+        error: (error: unknown) => {
+          if (this.cohortId() === courseId) this.courseAccounting.reloadItems();
+          answer(false, equipmentSaveErrorKey(error));
+        },
+      });
   }
 
   /** Close the backpack with Escape and restore focus to its trigger. */
