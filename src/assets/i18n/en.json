@@ -27963,7 +27963,7 @@
         "generic": "Try changing it or contact support."
       },
       "reason": {
-        "invalidFile": "The file is damaged or was not fully uploaded. Upload it again.",
+        "invalidFile": "The file could not be read: it may be damaged or password-protected. Replace it with another version.",
         "hashMismatch": "The file is damaged or was not fully uploaded. Upload it again.",
         "unsupportedMediaType": "The AI tutor does not support this format. Replace it with another one.",
         "sizeLimitExceeded": "It exceeds 20 MB. Make it smaller or split it.",

@@ -27963,7 +27963,7 @@
         "generic": "Tente alterá-lo ou avise o suporte."
       },
       "reason": {
-        "invalidFile": "O arquivo está corrompido ou não foi enviado por completo. Envie novamente.",
+        "invalidFile": "Não foi possível ler o arquivo: ele pode estar corrompido ou protegido por senha. Substitua por outra versão.",
         "hashMismatch": "O arquivo está corrompido ou não foi enviado por completo. Envie novamente.",
         "unsupportedMediaType": "O tutor de IA não aceita este formato. Substitua por outro.",
         "sizeLimitExceeded": "Ultrapassa 20 MB. Reduza ou divida o arquivo.",

@@ -27963,7 +27963,7 @@
         "generic": "Probá cambiarlo o avisá a soporte."
       },
       "reason": {
-        "invalidFile": "El archivo está dañado o no se cargó completo. Subilo de nuevo.",
+        "invalidFile": "No se pudo leer el archivo: puede estar dañado o protegido con contraseña. Reemplazalo por otra versión.",
         "hashMismatch": "El archivo está dañado o no se cargó completo. Subilo de nuevo.",
         "unsupportedMediaType": "El tutor IA no admite este formato. Reemplazalo por otro.",
         "sizeLimitExceeded": "Supera los 20 MB. Reducilo o dividilo.",
