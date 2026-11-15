@@ -33,7 +33,9 @@ class Blank {}
 function blankRoutes(routes: Routes): Routes {
   return routes.map(route => ({
     ...route,
-    ...(route.component ? { component: Blank } : {}),
+    ...(route.component || route.loadComponent
+      ? { component: Blank, loadComponent: undefined }
+      : {}),
     ...(route.children ? { children: blankRoutes(route.children) } : {}),
   }));
 }
