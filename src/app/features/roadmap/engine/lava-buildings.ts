@@ -7,7 +7,19 @@ const FOOTPRINTS = new Map<string, number>([
   [LAVA_KIT.castle, 4.48],
 ]);
 
+const DETACHED_SCENERY_NAME = /^(Isla|Puente|Plinto|Anclaje)_/;
+const ARCHITECTURAL_ANCESTOR_NAME = /^(Edificio|Casa|Torre|Santuario|Muralla|Portal)_/;
+
 export const isLavaBuilding = (model: string): boolean => FOOTPRINTS.has(model);
+
+function hasArchitecturalAncestor(object: THREE.Object3D, root: THREE.Object3D): boolean {
+  for (let parent = object.parent; parent && parent !== root; parent = parent.parent) {
+    if (ARCHITECTURAL_ANCESTOR_NAME.test(parent.name)) {
+      return true;
+    }
+  }
+  return false;
+}
 
 /** Remove the source diorama's detached supports before batching erases mesh names.
  * Shared GLTF resources remain owned by the asset cache, as with the snow buildings.
@@ -16,9 +28,9 @@ export function stripLavaBuildingScenery(group: THREE.Group, model: string): voi
   if (!isLavaBuilding(model)) return;
   const scenery: THREE.Object3D[] = [];
   group.traverse(object => {
-    if (!/^(Isla|Puente|Plinto|Anclaje)_/.test(object.name)) return;
-    for (let parent = object.parent; parent && parent !== group; parent = parent.parent)
-      if (/^(Edificio|Casa|Torre|Santuario|Muralla|Portal)_/.test(parent.name)) return;
+    if (!DETACHED_SCENERY_NAME.test(object.name) || hasArchitecturalAncestor(object, group)) {
+      return;
+    }
     scenery.push(object);
   });
   scenery.forEach(object => object.removeFromParent());

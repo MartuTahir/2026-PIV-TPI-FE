@@ -737,7 +737,8 @@ export function genSectionWorld(
   }
 
   // 6. Surround every road and building, including districts added after the first generation.
-  // Grow one ring from the road snapshot: a global tile cap leaves later districts bare.
+  // ponytail: no fixed 260-tile cap; the ceiling is one 6-neighbor ring around the deduplicated
+  // corePlots snapshot (bounded by the unit's road and building footprint), plus <= 3 peninsulas (<= 27 tiles).
   const roadKeySet = new Set(roadEdges.keys());
   const corePlots = [
     ...tiles.values(),
@@ -862,6 +863,8 @@ export function genSectionWorld(
 
   const waters: TileRef[] = [];
   const wseen = new Set<string>();
+  // ponytail: no fixed 260-water cap; wseen deduplicates coordinates so waters are bounded by the
+  // 1-ring shoreline around tiles/roads/islets, <= 8 islet bridges (<= 32 steps each), and 4 row endcaps.
   const wput = (q: number, r: number): void => {
     const k = key(q, r);
     if (!isLand(q, r) && !wseen.has(k)) {
@@ -1112,12 +1115,14 @@ export function genSectionWorld(
                         `${G}/decoration/nature/rock_single_A.gltf`,
                         `${G}/decoration/nature/rock_single_B.gltf`,
                       ];
-  // Keep the same density as the island grows instead of sharing forty props across all nodes.
+  // ponytail: no fixed 40-prop cap; decorCap is bounded at 1/3 of free grass tiles (further thinned in zombie)
+  // so decoration density stays constant as districts grow. Existing worlds with > 120 free tiles
+  // intentionally consume additional rand() draws here, which shifts only downstream clouds and
+  // peninsula blobDecor (all roads, districts, buildings, and islets are already placed above).
   const decorCap = Math.floor(free.length / 3);
   const decor: Placed[] = free.slice(0, zombie ? zombieThin(decorCap) : decorCap).map((t, i) => {
     const model = decorModels[i % decorModels.length];
-    // Same rand() consumption as before (layout must not move): jitter first,
-    // then pin the red X marks to the hex center.
+    // Draw jitter before centering pirate red_x so every prop consumes 3 rand() calls.
     const ox = (rand() - 0.5) * 0.5;
     const oz = (rand() - 0.5) * 0.5;
     const centered = model.endsWith('/red_x.glb');

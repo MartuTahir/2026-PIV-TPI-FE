@@ -94,6 +94,34 @@ describe('character-controller click-to-move', () => {
     }
   });
 
+  it('cancels an active route when pressing a HUD button over the map, while allowing its click handler to assign a new route', () => {
+    const c = ctrl();
+    c.char = new THREE.Group();
+    const canvas = document.createElement('canvas');
+    const hudButton = document.createElement('button');
+    document.body.append(canvas, hudButton);
+    c.bindInput(canvas);
+    try {
+      c.setRoute([
+        { x: 10, z: 0 },
+        { x: 20, z: 0 },
+      ]);
+      hudButton.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      expect(c.hasTarget()).toBe(false);
+
+      hudButton.addEventListener('click', () => c.setRoute([{ x: 6, z: 0 }]), { once: true });
+      hudButton.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      hudButton.click();
+      expect(c.hasTarget()).toBe(true);
+      step(c, 5);
+      expect(c.char.position.x).toBeGreaterThan(0);
+    } finally {
+      c.dispose();
+      canvas.remove();
+      hudButton.remove();
+    }
+  });
+
   it('preserves Space activation when a HUD button keeps focus', () => {
     const c = ctrl();
     c.char = new THREE.Group();

@@ -91,6 +91,9 @@ export class CharacterController {
     const visibility = (): void => {
       if (document.visibilityState !== 'visible') stop();
     };
+    // ponytail: pressing any control outside the canvas (including HUD buttons over the map) intentionally
+    // cancels the active walk so the avatar does not enter a tower, chest, or portal while the user
+    // interacts with the HUD; HUD node-navigation actions assign their new route on the subsequent click.
     const outside = (event: Event): void => {
       if (canvas && event.target instanceof Node && !canvas.contains(event.target)) stop();
     };
