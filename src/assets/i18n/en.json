@@ -1372,8 +1372,8 @@
             }
           },
           "integrity": {
-            "title": "Automatic grade 0 for integrity.",
-            "message": "The platform proved the student disabled the extension that records their activity and failed the attempt. Review the grave signal in the evidence and, if warranted, correct the grade with “Adjust grade”."
+            "title": "Automatic grade 0 after a capture interruption.",
+            "message": "An automatic grade 0 was applied because another extension in the environment saw the extension that records the activity disabled. Review the evidence and, if warranted, correct the grade with “Adjust grade”."
           }
         }
       }
@@ -2402,8 +2402,8 @@
           },
           "captureDisabled": {
             "what": "The extension that records the student's activity in the editor stopped being enabled.",
-            "why": "This is firm proof: it was detected through a path independent of the extension. Without that record there is no evidence of what the student did in that span.",
-            "limit": "It does not say what the student did meanwhile and does not prove intent by itself; the teacher can correct the grade with a manual adjustment."
+            "why": "Another extension in the environment saw it disabled, a path independent of the extension itself. While it was disabled, the terminal and the clipboard were not recorded in that span.",
+            "limit": "It describes what was observed, not who disabled it or why. If it produced the automatic grade 0, review the evidence and, if warranted, correct the grade with a manual adjustment."
           },
           "imageDigestMismatch": {
             "what": "The runtime environment reported by the application does not match the one configured for the challenge.",
@@ -2505,7 +2505,7 @@
           "clockSkew": "Difference between sending and recording times",
           "unexplainedDiffLines": "Changes without recorded editing",
           "imageDigestMismatch": "Environment differs from configuration",
-          "captureDisabled": "Disabled the extension that records their activity",
+          "captureDisabled": "The extension that records the activity was disabled",
           "deviceChanged": "Device change",
           "egressBlocked": "Blocked unauthorized connection",
           "externalPaste": "Large paste from outside the editor",
@@ -3055,7 +3055,7 @@
         "clockSkew": "Declared send time differs from recording time. Network delay, waiting or retries can also contribute; this does not prove a clock change.",
         "unexplainedDiffLines": "The push contains lines not explained by edit events.",
         "imageDigestMismatch": "A reported image is not in the challenge configuration.",
-        "captureDisabled": "Disabled the extension that records their activity.",
+        "captureDisabled": "The extension that records the activity was disabled.",
         "deviceChanged": "The attempt continued on another device (the installation changed).",
         "egressBlocked": "Connection attempts to a disallowed host were blocked.",
         "externalPaste": "A large block that did not come from the editor was pasted.",
@@ -3383,7 +3383,7 @@
           "windowOpen": "Opened",
           "windowClosed": "Closed",
           "port": "Server port",
-          "windowNote": "Only the fact that the preview was open, and for how long, is recorded. What the student types or runs in the developer tools is not recorded; the messages the page writes to its console show in their own event when the student accepted consent version 5 or later.",
+          "windowNote": "Only the fact that the preview was open, and for how long, is recorded. The messages the page writes to its console show in their own event from consent version 5, and what the student types in the developer tools console, with its result, from consent version 7. Nothing else done in those tools is recorded.",
           "logTitle": "Console messages",
           "logNote": "Since consent version 7, what the student types in the console of the developer tools shows in its own events, with the expression and its result.",
           "devtoolsTitle": "DevTools console",

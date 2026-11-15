@@ -54,7 +54,7 @@ describe('EvidenceFlagsPanelComponent', () => {
     ] satisfies EvidenceFlag[]);
     fixture.detectChanges();
 
-    expect(text()).toContain('Deshabilitó la extensión que registra su actividad');
+    expect(text()).toContain('La extensión que registra la actividad quedó deshabilitada');
     expect(component.tone('CAPTURE_DISABLED')).toBe('danger');
     expect(component.tone('CHAIN_BREAK')).toBe('neutral');
   });

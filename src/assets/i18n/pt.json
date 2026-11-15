@@ -1372,8 +1372,8 @@
             }
           },
           "integrity": {
-            "title": "Nota 0 automática por integridade.",
-            "message": "A plataforma comprovou que o aluno desativou a extensão que registra sua atividade e reprovou a tentativa. Revise o sinal grave na evidência e, se for o caso, corrija a nota com “Ajustar nota”."
+            "title": "Nota 0 automática por uma interrupção da captura.",
+            "message": "Foi aplicada uma nota 0 automática porque outra extensão do ambiente viu desabilitada a extensão que registra a atividade. Revise a evidência e, se for o caso, corrija a nota com “Ajustar nota”."
           }
         }
       }
@@ -2402,8 +2402,8 @@
           },
           "captureDisabled": {
             "what": "A extensão que registra a atividade do aluno no editor deixou de estar habilitada.",
-            "why": "É uma prova firme: foi detectada por uma via independente da extensão. Sem esse registro não há evidência do que o aluno fez nesse trecho.",
-            "limit": "Não diz o que o aluno fez nesse meio tempo nem prova intenção por si só; o docente pode corrigir a nota com um ajuste manual."
+            "why": "Outra extensão do ambiente a viu desabilitada, uma via independente da própria extensão. Enquanto esteve desabilitada não houve registro do terminal nem da área de transferência nesse trecho.",
+            "limit": "Descreve o que foi observado, não quem a desabilitou nem com que intenção. Se gerou a nota 0 automática, revise a evidência e, se for o caso, corrija a nota com um ajuste manual."
           },
           "imageDigestMismatch": {
             "what": "O ambiente de execução informado pela aplicação não coincide com o configurado para o desafio.",
@@ -2505,7 +2505,7 @@
           "clockSkew": "Diferença entre tempo de envio e registro",
           "unexplainedDiffLines": "Alterações sem edição registrada",
           "imageDigestMismatch": "Ambiente diferente do configurado",
-          "captureDisabled": "Desabilitou a extensão que registra sua atividade",
+          "captureDisabled": "A extensão que registra a atividade ficou desabilitada",
           "deviceChanged": "Mudança de equipe",
           "egressBlocked": "Conexão não permitida bloqueada",
           "externalPaste": "Colagem grande vinda de fora do editor",
@@ -3055,7 +3055,7 @@
         "clockSkew": "Há diferenças entre a hora de envio declarada e a de registro. A rede, a espera ou as novas tentativas também podem contribuir; isso não demonstra uma mudança do relógio.",
         "unexplainedDiffLines": "O push traz linhas que não explicam os eventos de edição.",
         "imageDigestMismatch": "Uma imagem denunciada não está na configuração do desafio.",
-        "captureDisabled": "Desabilitou a extensão que registra sua atividade.",
+        "captureDisabled": "A extensão que registra a atividade ficou desabilitada.",
         "deviceChanged": "A tentativa continuou em outro dispositivo (a instalação mudou).",
         "egressBlocked": "As tentativas de conexão com um host não autorizado foram bloqueadas.",
         "externalPaste": "Foi colado um bloco grande que não veio do editor.",
@@ -3383,7 +3383,7 @@
           "windowOpen": "Aberta",
           "windowClosed": "Fechada",
           "port": "Porta do servidor",
-          "windowNote": "Só se registra que a pré-visualização esteve aberta e por quanto tempo. O que o aluno digita ou executa nas ferramentas de desenvolvimento não é registrado; as mensagens que a página escreve no console aparecem no seu próprio evento quando o aluno aceitou o consentimento 5 ou posterior.",
+          "windowNote": "Só se registra que a pré-visualização esteve aberta e por quanto tempo. As mensagens que a página escreve no console aparecem no seu próprio evento a partir do consentimento 5, e o que o aluno digita no console das ferramentas de desenvolvimento, com o seu resultado, a partir do consentimento 7. O resto que ele faz nessas ferramentas não é registrado.",
           "logTitle": "Mensagens do console",
           "logNote": "Desde o consentimento 7, o que o aluno digita no console das ferramentas de desenvolvimento aparece em seus próprios eventos, com a expressão e seu resultado.",
           "devtoolsTitle": "Console do DevTools",

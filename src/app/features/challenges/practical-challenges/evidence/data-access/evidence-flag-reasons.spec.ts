@@ -97,7 +97,9 @@ describe('evidenceFlagReasons for CAPTURE_DISABLED', () => {
         `evidencePanel.charts.reviewSignals.facts.captureDisabled.${suffix}`,
       );
       expect(lookup(reason.factsKey ?? '')?.toLowerCase()).toContain(words);
-      expect(lookup(reason.titleKey)).toBe('Deshabilitó la extensión que registra su actividad');
+      expect(lookup(reason.titleKey)).toBe(
+        'La extensión que registra la actividad quedó deshabilitada',
+      );
     });
   }
 
