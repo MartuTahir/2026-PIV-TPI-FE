@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   hasStudentNotice,
+  indexingOf,
   teacherNoticeOf,
   type ContentIndexing,
   type IndexingResourceKind,
@@ -110,5 +111,28 @@ describe('hasStudentNotice', () => {
     expect(hasStudentNotice({ status: 'pending', reason: null })).toBe(false);
     expect(hasStudentNotice(undefined)).toBe(false);
     expect(hasStudentNotice(null)).toBe(false);
+  });
+});
+
+describe('indexingOf', () => {
+  it('maps PENDING without a reason', () => {
+    expect(indexingOf({ indexingStatus: 'PENDING', indexingFailureReason: 'IGNORED' })).toEqual({
+      status: 'pending',
+      reason: null,
+    });
+  });
+
+  it('maps FAILED with its reason, or null when it has none', () => {
+    expect(indexingOf({ indexingStatus: 'FAILED', indexingFailureReason: 'INVALID_FILE' })).toEqual(
+      { status: 'failed', reason: 'INVALID_FILE' },
+    );
+    expect(indexingOf({ indexingStatus: 'FAILED' })).toEqual({ status: 'failed', reason: null });
+  });
+
+  it('maps nothing for INDEXED, null, absent or an unknown status', () => {
+    expect(indexingOf({ indexingStatus: 'INDEXED' })).toBeUndefined();
+    expect(indexingOf({ indexingStatus: null })).toBeUndefined();
+    expect(indexingOf({})).toBeUndefined();
+    expect(indexingOf({ indexingStatus: 'SOMETHING_NEW' as never })).toBeUndefined();
   });
 });

@@ -5,6 +5,8 @@
  * the same answer. The texts live in the dictionaries; here only their keys are chosen.
  */
 
+import type { CourseContent } from './course-content.models';
+
 /** Indexing state of a resource as the embedded lists receive it. */
 export interface ContentIndexing {
   readonly status: 'pending' | 'failed';
@@ -52,6 +54,23 @@ const SUPPORT_CODES: ReadonlySet<string> = new Set([
   'OBJECT_ACCESS_DENIED',
   'EMBEDDING_UNAVAILABLE',
 ]);
+
+/**
+ * The indexing state a list row carries, or undefined when there is nothing to tell: the content
+ * is not announced, is already indexed, or the backend sent a status this app does not know.
+ */
+export function indexingOf(
+  content: Pick<CourseContent, 'indexingStatus' | 'indexingFailureReason'>,
+): ContentIndexing | undefined {
+  switch (content.indexingStatus) {
+    case 'PENDING':
+      return { status: 'pending', reason: null };
+    case 'FAILED':
+      return { status: 'failed', reason: content.indexingFailureReason ?? null };
+    default:
+      return undefined;
+  }
+}
 
 /**
  * Notice for the teacher, or null when the resource is not announced (`indexing` absent).

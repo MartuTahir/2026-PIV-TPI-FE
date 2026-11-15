@@ -316,6 +316,29 @@ describe('SectionResourcesContainerComponent', () => {
     expect(fixture.componentInstance.contents()).toEqual([FILE_CONTENT]);
   });
 
+  it('carries the indexing state only while the material is pending or failed', () => {
+    service.contentsValue.set([
+      { ...FILE_CONTENT, id: 'pending', indexingStatus: 'PENDING' },
+      {
+        ...FILE_CONTENT,
+        id: 'failed',
+        indexingStatus: 'FAILED',
+        indexingFailureReason: 'INVALID_FILE',
+      },
+      { ...FILE_CONTENT, id: 'indexed', indexingStatus: 'INDEXED' },
+      { ...FILE_CONTENT, id: 'none' },
+    ]);
+
+    const indexingById = new Map(
+      fixture.componentInstance.resources().map(resource => [resource.id, resource.indexing]),
+    );
+    expect(indexingById.get('pending')).toEqual({ status: 'pending', reason: null });
+    expect(indexingById.get('failed')).toEqual({ status: 'failed', reason: 'INVALID_FILE' });
+    expect(indexingById.get('indexed')).toBeUndefined();
+    expect(indexingById.get('none')).toBeUndefined();
+    expect(indexingById.has('indexed')).toBe(true);
+  });
+
   it('opens a file in the viewer page, with the way back to this page', () => {
     const router = TestBed.inject(Router);
     vi.spyOn(router, 'url', 'get').mockReturnValue('/courses/cohort-1/general');

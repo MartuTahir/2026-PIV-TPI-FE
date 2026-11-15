@@ -33,6 +33,7 @@ import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { contentPreviewKindOf } from '../../data-access/content-preview';
 import { ChallengeIntroService } from '../../data-access/challenge-intro.service';
 import { CourseContent } from '../../data-access/course-content.models';
+import { indexingOf } from '../../data-access/course-content-indexing';
 import { CourseContentService } from '../../data-access/course-content.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { errorStatus } from '../../data-access/http-error.utils';
@@ -862,6 +863,7 @@ export class SectionResourcesContainerComponent {
         : contentPreviewKindOf(content) === 'markdown'
           ? 'markdown'
           : undefined;
+      const indexing = indexingOf(content);
       return {
         id: content.id,
         courseSectionId: content.courseSectionId,
@@ -873,6 +875,7 @@ export class SectionResourcesContainerComponent {
           : contentDetails(this.i18n, content),
         url: opensThroughCourses(content) ? null : content.externalUrl,
         ...(richContentFormat ? { richContentFormat } : {}),
+        ...(indexing ? { indexing } : {}),
         // A repository opens its folders under its own row, without leaving the page.
         ...(content.type === 'GITHUB_REPO'
           ? {
