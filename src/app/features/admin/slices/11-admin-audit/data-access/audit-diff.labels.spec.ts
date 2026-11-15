@@ -145,6 +145,18 @@ describe('audit diff labels', () => {
     },
   );
 
+  it.each([
+    [spanishI18n, 'PARAMETERS', 'Parámetros'],
+    [spanishI18n, 'CSAT', 'Satisfacción CSAT'],
+    [portugueseI18n, 'PARAMETERS', 'Parâmetros'],
+    [portugueseI18n, 'CSAT', 'Satisfação CSAT'],
+  ] as const)(
+    'renders synchronous export %s %s with exact localized characters',
+    (createI18n, type, expected) => {
+      expect(auditValueLabel(createI18n(), 'export_type', type, type)).toBe(expected);
+    },
+  );
+
   it('names identifiers only from matching names in the same snapshot', () => {
     const id = '550e8400-e29b-41d4-a716-446655440000';
     expect(auditValueLabel(i18n, 'credential_id', id, id, { display_name: 'Primary key' })).toBe(
