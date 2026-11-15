@@ -153,7 +153,7 @@ describe('AdminAuditFiltersComponent', () => {
     expect(buttons()).toEqual([]);
   });
 
-  it('eventFilter_phaseTwoGroups_rendersLocalizedGroupsAndEvents', () => {
+  it('eventFilter_integratedPhases_rendersLocalizedGroupsAndEvents', () => {
     component.toggleEventMenu();
     settle();
     const element = fixture.nativeElement as HTMLElement;
@@ -168,6 +168,7 @@ describe('AdminAuditFiltersComponent', () => {
       '── Alertas ──',
       '── Reportes ──',
       '── Integraciones ──',
+      '── Cursos ──',
     ]);
     expect(element.textContent).toContain('Creación de modelo de IA');
     expect(element.textContent).toContain('Resolución de alerta');
@@ -175,7 +176,7 @@ describe('AdminAuditFiltersComponent', () => {
     expect(element.textContent).toContain('Cambio de integración con Git');
   });
 
-  it('entityTypeOptions_phaseTwoResources_haveLocalizedNames', () => {
+  it('entityTypeOptions_integratedPhases_haveLocalizedNames', () => {
     expect(component.entityTypeOptions().slice(3)).toEqual([
       { value: 'LLM_MODEL', label: 'Modelo de IA' },
       { value: 'LLM_CREDENTIAL', label: 'Credencial de IA' },
@@ -184,6 +185,7 @@ describe('AdminAuditFiltersComponent', () => {
       { value: 'MANUAL_ALERT', label: 'Alerta manual' },
       { value: 'REPORT_EXPORT', label: 'Exportación de reporte' },
       { value: 'GIT_INTEGRATION', label: 'Integración con Git' },
+      { value: 'COURSE_COHORT', label: 'Comisión de curso' },
     ]);
   });
 
