@@ -1,8 +1,10 @@
 import { ActivatedRouteSnapshot, ViewTransitionInfo } from '@angular/router';
 
 const INTRO_SEGMENT = /\/challenges\/[^/]+\/intro$/;
-const LAUNCH_SEGMENT = /\/challenges\/practical\/launch\/[^/]+$/;
-const ATTEMPT_SEGMENT = /\/challenges\/practical\/attempts\/[^/]+$/;
+/** The preparing screen: the legacy `launch/:id` link and the `attempts/pending` URL new attempts open. */
+const LAUNCH_SEGMENT = /\/challenges\/practical\/(?:launch\/[^/]+|attempts\/pending)$/;
+/** An attempt that already has its identity, whether it was just created or opened from the intro. */
+const ATTEMPT_SEGMENT = /\/challenges\/practical\/attempts\/(?!pending$)[^/]+$/;
 
 /**
  * Path of a navigation, from the root. The router hands over the root snapshot of each state, so
@@ -20,13 +22,17 @@ function pathOf(snapshot: ActivatedRouteSnapshot): string {
 
 /**
  * Whether a navigation is the one that animates: from the introduction of a challenge to the
- * launch wizard of a practical one. Every other navigation of the app stays as it was.
+ * launch wizard of a practical one: the preparing screen of a new attempt, or the attempt itself when it already exists. Every other navigation of the app stays as it was.
  * @param from route the student leaves
  * @param to route the student enters
  * @returns true for introduction → launch wizard
  */
 export function isIntroToLaunch(from: ActivatedRouteSnapshot, to: ActivatedRouteSnapshot): boolean {
-  return INTRO_SEGMENT.test(pathOf(from)) && LAUNCH_SEGMENT.test(pathOf(to));
+  const target = pathOf(to);
+  return (
+    INTRO_SEGMENT.test(pathOf(from)) &&
+    (LAUNCH_SEGMENT.test(target) || ATTEMPT_SEGMENT.test(target))
+  );
 }
 
 /**

@@ -16,12 +16,23 @@ function snapshot(path: string): ActivatedRouteSnapshot {
 describe('launch view transition', () => {
   const intro = snapshot('/courses/c-1/challenges/ch-1/intro');
   const launch = snapshot('/challenges/practical/launch/ch-1');
+  const pending = snapshot('/challenges/practical/attempts/pending');
+  const attempt = snapshot('/challenges/practical/attempts/a-1');
 
   it('animates only the introduction to the launch wizard', () => {
     expect(isIntroToLaunch(intro, launch)).toBe(true);
-    expect(isIntroToLaunch(launch, snapshot('/challenges/practical/attempts/a-1'))).toBe(false);
+    expect(isIntroToLaunch(launch, attempt)).toBe(false);
     expect(isIntroToLaunch(snapshot('/courses'), launch)).toBe(false);
     expect(isIntroToLaunch(intro, snapshot('/challenges/theoretical/attempts/a-1'))).toBe(false);
+    expect(isIntroToLaunch(intro, snapshot('/challenges/practical/attempts/a-1/review'))).toBe(
+      false,
+    );
+  });
+
+  it('animates the real flow: intro to attempts/pending, and intro to an existing attempt', () => {
+    expect(isIntroToLaunch(intro, pending)).toBe(true);
+    expect(isIntroToLaunch(intro, attempt)).toBe(true);
+    expect(isIntroToLaunch(pending, intro)).toBe(false);
   });
 
   it('skips the transition of every other navigation', () => {
@@ -32,16 +43,21 @@ describe('launch view transition', () => {
     limitViewTransition(info(intro, launch));
     expect(skipTransition).not.toHaveBeenCalled();
 
-    limitViewTransition(info(launch, snapshot('/challenges/practical/attempts/a-1')));
+    limitViewTransition(info(launch, attempt));
+    limitViewTransition(info(intro, pending));
+    limitViewTransition(info(pending, attempt));
+    limitViewTransition(info(intro, attempt));
     expect(skipTransition).not.toHaveBeenCalled();
 
-    limitViewTransition(info(snapshot('/courses'), snapshot('/challenges/practical/attempts/a-1')));
-    expect(skipTransition).toHaveBeenCalledTimes(1);
+    limitViewTransition(info(snapshot('/courses'), attempt));
+    limitViewTransition(info(pending, pending));
+    expect(skipTransition).toHaveBeenCalledTimes(2);
   });
 
   it('keeps the wizard in place from the preparing screen to the attempt it created', () => {
-    const attempt = snapshot('/challenges/practical/attempts/a-1');
     expect(isLaunchToAttempt(launch, attempt)).toBe(true);
+    expect(isLaunchToAttempt(pending, attempt)).toBe(true);
+    expect(isLaunchToAttempt(pending, pending)).toBe(false);
     expect(isLaunchToAttempt(intro, attempt)).toBe(false);
     expect(isLaunchToAttempt(launch, snapshot('/courses'))).toBe(false);
   });
