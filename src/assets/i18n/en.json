@@ -27955,7 +27955,6 @@
     "editLink": "Edit link or video",
     "indexing": {
       "title": "The AI tutor won't be able to use this material.",
-      "pending": "Preparing the material for the AI tutor…",
       "editSelection": "Edit selection",
       "action": {
         "changeLink": "Change the link.",

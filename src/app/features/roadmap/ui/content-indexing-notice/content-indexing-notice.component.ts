@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { GenericButtonStyle, GenericCallout, GenericText } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericCallout } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import type { TeacherIndexingNotice } from '../../../courses/data-access/course-content-indexing';
@@ -13,8 +13,8 @@ export interface IndexingRepositoryLink {
 }
 
 /**
- * Tells the teacher that the AI tutor cannot use a material yet: a quiet line while it is being
- * prepared, and an inline notice with the reason and the fix when it failed.
+ * Tells the teacher that the AI tutor cannot use a material: an inline notice with the reason and
+ * the fix. Only a failed material gets one; a pending one needs nothing from the teacher.
  *
  * The texts follow the kind of material: a file explains the reason with its own fix, a link or a
  * repository only says what to change, and a platform problem names the reason and asks for support.
@@ -22,7 +22,7 @@ export interface IndexingRepositoryLink {
 @Component({
   selector: 'app-content-indexing-notice',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GenericButtonStyle, GenericCallout, GenericText, RouterLink, TPipe],
+  imports: [GenericButtonStyle, GenericCallout, RouterLink, TPipe],
   templateUrl: './content-indexing-notice.component.html',
   styleUrl: './content-indexing-notice.component.css',
 })
@@ -39,7 +39,7 @@ export class ContentIndexingNoticeComponent {
 
   readonly actionKey = computed(() => {
     const { action } = this.notice();
-    return !action || action === 'reupload' ? null : `roadmapNodes.indexing.action.${action}`;
+    return action === 'reupload' ? null : `roadmapNodes.indexing.action.${action}`;
   });
 
   readonly link = computed(() =>

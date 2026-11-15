@@ -2342,9 +2342,16 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(noticesOf(mountWith([FILE]))).toHaveLength(0);
     });
 
-    it('tells the teacher the material is being prepared', () => {
+    it('draws nothing while the material is being prepared', () => {
       const fixture = mountWith([{ ...FILE, indexing: { status: 'pending', reason: null } }]);
-      expect(fixture.componentInstance.indexingNotices().get(FILE.id)?.notice.pending).toBe(true);
+      expect(fixture.componentInstance.indexingNotices().has(FILE.id)).toBe(false);
+      expect(noticesOf(fixture)).toHaveLength(0);
+    });
+
+    it('draws the notice when the material failed', () => {
+      const fixture = mountWith([
+        { ...FILE, indexing: { status: 'failed', reason: 'INVALID_FILE' } },
+      ]);
       expect(noticesOf(fixture)).toHaveLength(1);
     });
 

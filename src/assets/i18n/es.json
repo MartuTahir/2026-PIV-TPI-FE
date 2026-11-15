@@ -27955,7 +27955,6 @@
     "editLink": "Editar enlace o video",
     "indexing": {
       "title": "El tutor IA no podrá usar este material.",
-      "pending": "Preparando el material para el tutor IA…",
       "editSelection": "Editar selección",
       "action": {
         "changeLink": "Cambiá el enlace.",

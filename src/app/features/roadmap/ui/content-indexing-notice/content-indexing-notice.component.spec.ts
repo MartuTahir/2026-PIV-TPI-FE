@@ -44,12 +44,6 @@ describe('ContentIndexingNoticeComponent', () => {
 
   const failed = (reason: string | null): ContentIndexing => ({ status: 'failed', reason });
 
-  it('shows only the preparing line while pending', () => {
-    const host = render({ status: 'pending', reason: null }, FILE);
-    expect(host.textContent).toContain('roadmapNodes.indexing.pending');
-    expect(host.querySelector('generic-callout')).toBeNull();
-  });
-
   it('explains a broken file with its own fix', () => {
     const host = render(failed('INVALID_FILE'), FILE);
     expect(host.textContent).toContain('roadmapNodes.indexing.title');

@@ -68,7 +68,6 @@ describe('teacherNoticeOf', () => {
 
   it('falls back to the generic message for an unknown code', () => {
     expect(teacherNoticeOf(failed('SOMETHING_NEW'), file)).toEqual({
-      pending: false,
       reasonKey: 'roadmapNodes.indexing.reason.unknown',
       action: 'generic',
     });
@@ -84,18 +83,13 @@ describe('teacherNoticeOf', () => {
   it('uses the generic message for a rich content page, even with a known code', () => {
     const page: IndexingResourceKind = { kind: 'FILE', richContentFormat: 'html' };
     expect(teacherNoticeOf(failed('INVALID_FILE'), page)).toEqual({
-      pending: false,
       reasonKey: 'roadmapNodes.indexing.reason.unknown',
       action: 'generic',
     });
   });
 
-  it('says it is being prepared, without reason or action, while pending', () => {
-    expect(teacherNoticeOf({ status: 'pending', reason: null }, file)).toEqual({
-      pending: true,
-      reasonKey: null,
-      action: null,
-    });
+  it('tells the teacher nothing while the material is being prepared', () => {
+    expect(teacherNoticeOf({ status: 'pending', reason: null }, file)).toBeNull();
   });
 
   it('gives nothing when the resource is not announced', () => {

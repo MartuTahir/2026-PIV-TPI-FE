@@ -25,14 +25,12 @@ export interface IndexingResourceKind {
 export type IndexingAction =
   'reupload' | 'changeLink' | 'changeRepositorySelection' | 'contactSupport' | 'generic';
 
-/** What the teacher sees under a resource that is not indexed. */
+/** What the teacher sees under a resource the AI tutor could not use. */
 export interface TeacherIndexingNotice {
-  /** True while the material is being prepared: there is no reason and no action yet. */
-  readonly pending: boolean;
-  /** Dictionary key of the reason; null while pending. */
-  readonly reasonKey: string | null;
-  /** The fix to suggest; null while pending. */
-  readonly action: IndexingAction | null;
+  /** Dictionary key of the reason. */
+  readonly reasonKey: string;
+  /** The fix to suggest. */
+  readonly action: IndexingAction;
 }
 
 /** The reasons llm-service reports, closed on purpose: a new code falls back to `unknown`. */
@@ -73,7 +71,8 @@ export function indexingOf(
 }
 
 /**
- * Notice for the teacher, or null when the resource is not announced (`indexing` absent).
+ * Notice for the teacher, only when the material failed: null when it is not announced
+ * (`indexing` absent) or still being prepared, since a pending material needs nothing from them.
  *
  * A resource with a rich-content format gets the generic message: the backend does not announce
  * HTML or Markdown today, so this is a defensive fallback.
@@ -82,15 +81,14 @@ export function teacherNoticeOf(
   indexing: ContentIndexing | null | undefined,
   resource: IndexingResourceKind,
 ): TeacherIndexingNotice | null {
-  if (!indexing) return null;
-  if (indexing.status === 'pending') return { pending: true, reasonKey: null, action: null };
+  if (indexing?.status !== 'failed') return null;
 
   const code = indexing.reason ?? '';
   const reasonKey = REASON_KEY_BY_CODE[code];
   if (resource.richContentFormat || !reasonKey) {
-    return { pending: false, reasonKey: UNKNOWN_REASON_KEY, action: 'generic' };
+    return { reasonKey: UNKNOWN_REASON_KEY, action: 'generic' };
   }
-  return { pending: false, reasonKey, action: actionOf(code, resource) };
+  return { reasonKey, action: actionOf(code, resource) };
 }
 
 /** Whether the student list says the material is not available: only when it failed. */
