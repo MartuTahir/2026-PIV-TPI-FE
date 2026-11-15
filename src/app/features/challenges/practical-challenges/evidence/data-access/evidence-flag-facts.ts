@@ -5,10 +5,12 @@ export type EvidenceFlagFactParams = Readonly<Record<string, string | number>>;
 const SECONDS_PER_MINUTE = 60;
 const PERCENT = 100;
 
-/** The firm reasons the capture was found disabled, by the key of their sentence. */
+/**
+ * The firm reasons the capture was found disabled, by the key of their sentence. Files changing while
+ * the capture is silent is not one: it is the review signal CAPTURE_LOST_WHILE_FILES_CHANGED.
+ */
 export const CAPTURE_DISABLED_REASON_KEYS: Readonly<Record<string, string>> = {
   'extension-disabled': 'extensionDisabled',
-  'heartbeat-lost-while-editing': 'heartbeatLostWhileEditing',
 };
 
 function field(flag: EvidenceFlag, name: string): unknown {

@@ -9,6 +9,7 @@ const SIGNAL_KEYS: Readonly<Record<string, string>> = {
   UNEXPLAINED_DIFF_LINES: 'unexplainedDiffLines',
   IMAGE_DIGEST_MISMATCH: 'imageDigestMismatch',
   CAPTURE_DISABLED: 'captureDisabled',
+  CAPTURE_LOST_WHILE_FILES_CHANGED: 'captureLostWhileFilesChanged',
   DEVICE_CHANGED: 'deviceChanged',
   EGRESS_BLOCKED: 'egressBlocked',
   EXTERNAL_PASTE: 'externalPaste',

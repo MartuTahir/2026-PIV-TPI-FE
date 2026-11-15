@@ -73,8 +73,20 @@ describe('evidenceFlagReasons for CAPTURE_DISABLED', () => {
 
   const REASONS: readonly (readonly [string, string, string])[] = [
     ['extension-disabled', 'extensionDisabled', 'otra extensión del entorno'],
-    ['heartbeat-lost-while-editing', 'heartbeatLostWhileEditing', 'seguía modificando archivos'],
   ];
+
+  it('shows files changing during a silent capture as a review signal, never as the grave one', () => {
+    const [reason] = evidenceFlagReasons([
+      flag('CAPTURE_LOST_WHILE_FILES_CHANGED', ['e2'], { reason: 'heartbeat-lost-while-editing' }),
+    ]);
+    expect(reason.category).toBe('REVIEW_SIGNAL');
+    expect(reason.verbatimTitle).toBeNull();
+    expect(lookup(reason.titleKey)).toBe(
+      'Dejó de registrarse la actividad mientras cambiaban archivos',
+    );
+    expect(lookup(reason.limitKey)?.toLowerCase()).toContain('no cambia la nota');
+    expect(evidenceFlagTone('CAPTURE_LOST_WHILE_FILES_CHANGED')).not.toBe('danger');
+  });
 
   for (const [reasonCode, suffix, words] of REASONS) {
     it(`gives the sentence of the reason ${reasonCode}`, () => {
