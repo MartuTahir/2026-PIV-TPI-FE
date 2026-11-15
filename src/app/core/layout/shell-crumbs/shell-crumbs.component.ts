@@ -23,7 +23,8 @@ import { injectCurrentUrl } from '../navigation/navigation';
  * First line under the top bar: the trail from `BreadcrumbService`, whose "Mis cursos" crumb opens
  * the person's courses when they are inside one. Nothing shows on the role's home, whose trail is
  * empty.
- * TODO(ui-kit#304): replace the trail with `GenericBreadcrumb` once its items can carry a menu.
+ * TODO(ui-kit#504): replace the trail with `GenericBreadcrumb` once its crumbs, home and menu
+ * entries navigate with the router (today they reload the page or are buttons).
  */
 @Component({
   selector: 'app-shell-crumbs',
