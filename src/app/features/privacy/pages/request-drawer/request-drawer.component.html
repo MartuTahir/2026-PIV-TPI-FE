@@ -28,8 +28,11 @@
         <generic-badge tone="gold">{{ 'privacy.drawer.needsOtherSuperAdmin' | t }}</generic-badge>
       }
     </div>
+    <generic-stepper [steps]="progressSteps()" [currentIndex]="progressIndex()" [readonly]="true" />
     @if (!canAct()) {
-      <generic-callout tone="warning">{{ 'privacy.drawer.own' | t }}</generic-callout>
+      <generic-callout tone="warning">
+        {{ (req.isOwn ? 'privacy.drawer.own' : 'privacy.drawer.noPermission') | t }}
+      </generic-callout>
     }
     <generic-data-list [items]="summary()" [columns]="2" [dense]="true" />
 
@@ -280,6 +283,14 @@
               (valueChange)="justification.set($event)"
             />
             <div class="actions">
+              @if (canAct() && !decisionReady()) {
+                <p class="reason">
+                  {{
+                    (decision() ? 'privacy.reasons.decisionNorm' : 'privacy.reasons.decisionChoose')
+                      | t
+                  }}
+                </p>
+              }
               <generic-button
                 variant="primary"
                 [disabled]="!canAct() || !decisionReady()"
@@ -384,6 +395,9 @@
               (valueChange)="justifyNote.set($event)"
             />
             <div class="actions">
+              @if (canAct() && (!justifyCode() || justifyNote().trim().length < 5)) {
+                <p class="reason">{{ 'privacy.reasons.justify' | t }}</p>
+              }
               <generic-button variant="ghost" (click)="justifying.set(null)">
                 {{ 'common.actions.cancel' | t }}
               </generic-button>
@@ -410,6 +424,9 @@
         (valueChange)="stepNote.set($event)"
       />
       <div class="actions">
+        @if (canAct() && stepNote().trim().length < 5) {
+          <p class="reason">{{ 'privacy.reasons.stepNote' | t }}</p>
+        }
         <generic-button
           variant="secondary"
           [disabled]="!canAct() || stepNote().trim().length < 5"

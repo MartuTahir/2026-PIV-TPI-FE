@@ -119,6 +119,9 @@ const MAX_HOURS = 720;
           [value]="hours()"
           (valueChange)="hours.set($event)"
         />
+        @if (canWrite() && (!selected() || !hoursValid())) {
+          <p class="reason">{{ 'privacy.reasons.service' | t }}</p>
+        }
         <generic-button
           variant="primary"
           [disabled]="!canWrite() || !selected() || !hoursValid()"

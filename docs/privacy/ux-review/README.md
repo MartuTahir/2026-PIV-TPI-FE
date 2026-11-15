@@ -99,3 +99,15 @@ Captured with `PRIVACY_PLATFORM=1 npm run mock:auth` and `super@utn.edu.ar` / `s
 ## Rows per page (round 5)
 
 Every list that can pass eight rows has the kit's rows-per-page selector (8, 16 or 32, `PrivacyPager.sizes`), and choosing one goes back to the first page. The inbox, the audit log and "Mis solicitudes" are paged by the server: the chosen size is sent as `size` (checked in the browser: 8 rows become 16, `after/1440-bandeja-por-pagina.png`). Pending tasks, the calendar, holds, the other services' hold requests, batches and the published terms are paged in the client with the table's own `pageSizeOptions`. Left without a selector because they never go past a few rows: the expected services (one per micro), the inventory and the dry run of the drawer (one row per service), the restores of the platform, and the responses per micro.
+
+## Clarity pass (round 6, after the merge with develop)
+
+`round6-before/` has the previous state of the drawer, the inbox, batches, calendar and the person tab; `after/` the new one.
+
+- **Every console tab** keeps its title and sentence and gets a fold "¿Cómo funciona?" with the steps in order (`privacy.panes.<tab>.steps`, es/en/pt).
+- **The drawer** opens with a stepper (Recibida → Identidad → Revisión → Decisión → Ejecución → Respondida) that marks what was done and what is waiting now. When the person cannot act, one callout says why (own request, or no permission), instead of the "own request" text for everything.
+- **Every grey button says why**, next to it: batches ("Sumá al menos una persona"), calendar, inactivity, the trim, the services' timeout, the decision, the justification and the manual steps of the drawer.
+- **Every empty state says what to do** so that something shows up (inbox, pending, calendar, holds, batches, audit, services, my requests, published terms, inventory, dry run, responses).
+- **Person side in plain words:** the AAIP legend explains who the AAIP is and says "la base de datos todavía no está inscripta: el trámite está en curso"; the roles read "Responsable (decide para qué se usan tus datos)" and "Encargado (los trata por cuenta de otro)"; "En ejecución" is "Se está haciendo" and "Desistida" is "Retirada". No category letter, tier, hold, scope or data key is shown (a spec walks the catalog; the only technical word left is the one a person types to confirm the sweep, which the screen spells out).
+- **`npm run ui:review:pr`:** the two new findings (a list called "steps" and the initials of a humanized key) were false positives and were renamed; what is left is the justified list of the earlier rounds. **Nielsen:** the scores of the table above hold (all 1 or 2); heuristic 10 (help) improves with the folds, heuristic 3 with the stepper.
+- At 375 px the content of the privacy screens is narrow because develop's shell now keeps a side rail on screen; that is the shell's, not the feature's.

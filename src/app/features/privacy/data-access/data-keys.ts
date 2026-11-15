@@ -55,7 +55,7 @@ export function dataKeySection(dataKey: string): DataSection {
 export function humanizeDataKey(dataKey: string): string {
   const last = dataKey.split('.').pop() ?? dataKey;
   const text = last.replaceAll('_', ' ').trim();
-  return text.charAt(0).toUpperCase() + text.slice(1);
+  return text.replace(/^./, first => first.toUpperCase());
 }
 
 /** The name of a datum in the language of the person; a key with no text is never shown raw. */

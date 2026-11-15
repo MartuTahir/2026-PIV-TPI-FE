@@ -41,6 +41,21 @@ interface ConsoleTab {
  * Batches and inactivity belong to the organization (the platform answers 403); the sweep, the
  * restore and the chain truncation are infrastructure, so only the platform has them.
  */
+/** How many steps each tab explains in its "how does it work" fold. */
+const STEP_COUNT: Readonly<Record<string, number>> = {
+  inbox: 5,
+  pending: 3,
+  templates: 5,
+  calendar: 4,
+  profile: 4,
+  retention: 5,
+  batches: 6,
+  inactivity: 4,
+  audit: 4,
+  services: 3,
+  maintenance: 4,
+};
+
 const TABS: readonly ConsoleTab[] = [
   { id: 'inbox', scopes: ['admin', 'platform'] },
   { id: 'pending', scopes: ['admin', 'platform'] },
@@ -118,6 +133,16 @@ export class PrivacyConsolePageComponent {
   protected readonly activeTab = computed(() =>
     this.visibleTabs().some(item => item.id === this.tab()) ? this.tab() : 'inbox',
   );
+
+  /** The ordered steps of the tab on screen (`privacy.panes.<tab>.steps.1`...). */
+  protected readonly paneSteps = computed(() => {
+    this.i18n.lang();
+    const tab = this.activeTab();
+    const count = STEP_COUNT[tab] ?? 0;
+    return Array.from({ length: count }, (_, index) =>
+      this.i18n.t(`privacy.panes.${tab}.steps.${index + 1}`),
+    );
+  });
 
   protected readonly tabItems = computed<GenericTabItem[]>(() => {
     this.i18n.lang();

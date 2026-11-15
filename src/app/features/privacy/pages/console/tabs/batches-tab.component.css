@@ -48,3 +48,9 @@ generic-table generic-button + generic-button {
 .chosen {
   display: grid;
 }
+
+.reason {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}

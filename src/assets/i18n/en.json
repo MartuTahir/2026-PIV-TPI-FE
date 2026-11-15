@@ -42269,17 +42269,17 @@
     },
     "legend": {
       "title": "Who looks after your data",
-      "lead": "Your data is in a database run by the institution. You can access it for free and complain to the AAIP, the body that enforces Law 25.326.",
+      "lead": "Your data is kept by the institution. If something does not look right, you can complain to the AAIP, the state body that watches how personal data is cared for (Law 25,326).",
       "controller": "Controller",
       "role": "Role",
       "roles": {
-        "controller": "Database controller",
-        "processor": "Processor"
+        "controller": "Controller (decides what your data is used for)",
+        "processor": "Processor (handles it on behalf of another)"
       },
       "address": "Address",
       "contact": "Data contact",
       "registration": "AAIP registration",
-      "notRegistered": "Database not registered with the AAIP (procedure pending)",
+      "notRegistered": "The database is not yet registered with the AAIP: the procedure is under way.",
       "unknown": "Not provided",
       "registered": "Registered with the AAIP, no. {{ number }}"
     },
@@ -42433,7 +42433,7 @@
     },
     "terms": {
       "caption": "What happens to each kind of data",
-      "empty": "No terms published yet.",
+      "empty": "No terms published yet. Your institution publishes them when it finishes defining them.",
       "data": "Data",
       "category": "Category",
       "action": "What we do",
@@ -42519,7 +42519,7 @@
     "requests": {
       "title": "My requests",
       "caption": "My personal data requests",
-      "empty": "You have not made any request yet.",
+      "empty": "You have not made any request yet. Choose what you want to ask for above, in \"Exercise a right\".",
       "loadError": "We could not load your requests.",
       "number": "Number",
       "type": "Request",
@@ -42649,7 +42649,7 @@
       "registered": "Request registered with number {{ number }}.",
       "saved": "We registered the request.",
       "evidence": "Proof (optional)",
-      "evidenceHint": "Attach the file the person handed in: PDF, JPG or PNG up to 5 MB. Type their identifier first.",
+      "evidenceHint": "Attach the file the person handed in: PDF, JPG or PNG up to 5 MB. Choose the person first.",
       "type": "Kind of request",
       "requester": "Who makes it?",
       "channel": "How is it answered?",
@@ -42677,7 +42677,7 @@
     },
     "inbox": {
       "caption": "Personal data requests",
-      "empty": "There are no requests with this filter.",
+      "empty": "No requests with this filter. Try \"All statuses\"; when a person makes a request, or the staff loads one, it shows here.",
       "loadError": "We could not load the inbox.",
       "filter": "Filter by status",
       "allStatuses": "All statuses",
@@ -42692,7 +42692,7 @@
     "pending": {
       "lead": "You have {{ count }} open tasks. Missing the deadline does not close a request: it closes when it is answered.",
       "caption": "My privacy tasks",
-      "empty": "You have no pending tasks.",
+      "empty": "You have no pending tasks. When there is a request to review or carry out, it shows here.",
       "loadError": "We could not load your pending tasks.",
       "task": "Task",
       "urgency": "Urgency",
@@ -42755,7 +42755,7 @@
         "flags": "Attention",
         "hold": "Active hold",
         "caption": "Data by service",
-        "empty": "There is no data for this person.",
+        "empty": "There is no data of this person in the services.",
         "locked": "The inventory shows the person data. Unlock it first.",
         "term": "Term",
         "recipients": "Shared with",
@@ -42873,7 +42873,7 @@
         "lead": "It counts how much data each service would touch. It changes nothing, but the read is recorded.",
         "button": "See preview",
         "failed": "We could not compute the preview. Try again.",
-        "empty": "There is nothing to count.",
+        "empty": "Nothing to count: the person has no data this request reaches.",
         "service": "Service",
         "category": "Category",
         "target": "Data",
@@ -42897,7 +42897,16 @@
         "CONFIRMED_BY_ALL": "tell the person the result (Execution tab).",
         "INFORMED": "nothing else to do: the request is closed.",
         "REJECTED": "nothing else to do: the request was rejected."
-      }
+      },
+      "progress": {
+        "received": "Received",
+        "identity": "Identity",
+        "review": "Review",
+        "decision": "Decision",
+        "execution": "Carry out",
+        "answered": "Answered"
+      },
+      "noPermission": "You can see this request, but you do not have permission to act on it."
     },
     "norms": {
       "LEY_25326_ART_17": "Law 25.326, art. 17 (exceptions)",
@@ -42908,7 +42917,7 @@
     },
     "execution": {
       "caption": "Status by service",
-      "empty": "No service has answered yet.",
+      "empty": "No service has answered yet. When you carry out the request, each one will confirm here.",
       "service": "Service",
       "state": "Status",
       "counts": "Counts",
@@ -43022,7 +43031,7 @@
       "add": "Add",
       "remove": "Remove",
       "caption": "Non-business days",
-      "empty": "No days added.",
+      "empty": "No days loaded. Add a holiday with its day and name.",
       "save": "Save calendar",
       "saveMessage": "The list of non-business days is replaced.",
       "saved": "We saved the calendar."
@@ -43053,7 +43062,7 @@
       "holds": "Active holds",
       "holdsLead": "A hold stops the deletion of a person (for example because of a claim). It is active only when every service confirmed it.",
       "loadError": "We could not load the holds.",
-      "noHolds": "There are no holds.",
+      "noHolds": "No holds. To stop a person's erasure, search them above and place one.",
       "person": "Person",
       "reason": "Reason",
       "state": "Status",
@@ -43073,7 +43082,7 @@
       "released": "We released the hold.",
       "requests": "Hold requests from other services",
       "requestsLead": "A service can ask that something not be deleted. You decide whether to accept.",
-      "noRequests": "No requests.",
+      "noRequests": "No requests from other services. If one asks to keep something, it shows here for you to accept or reject.",
       "accept": "Accept",
       "reject": "Reject",
       "requestStates": {
@@ -43104,7 +43113,7 @@
       "createMessage": "A batch is created for {{ members }} people. Nothing is deleted yet.",
       "created": "We created the batch.",
       "list": "Batches",
-      "empty": "No batches.",
+      "empty": "No batches yet. Build one with the steps above.",
       "loadError": "We could not load the batches.",
       "members": "People",
       "approve": "Approve",
@@ -43186,7 +43195,7 @@
       "exportMessage": "The file has the movements of the whole institution. The export is also recorded.",
       "exportScope": "export",
       "caption": "Privacy movements",
-      "empty": "No movements.",
+      "empty": "No entries. They show up when someone requests, decides or carries out something on personal data.",
       "loadError": "We could not load the audit.",
       "columns": {
         "when": "When",
@@ -43280,7 +43289,7 @@
       "lead": "A request closes when every expected service answers. Those not integrated yet are told to the person as “pending”.",
       "loadError": "We could not load the services.",
       "title": "Expected services",
-      "empty": "No services loaded.",
+      "empty": "No services loaded. They show up when the platform services register.",
       "status": "Status",
       "flows": "Flows",
       "timeout": "Response time",
@@ -43372,48 +43381,118 @@
     "panes": {
       "inbox": {
         "title": "Data requests",
-        "lead": "The requests people make about their data: see, correct, erase or object. Open one to review, decide and carry it out before the deadline."
+        "lead": "The requests people make about their data: see, correct, erase or object. Open one to review, decide and carry it out before the deadline.",
+        "steps": {
+          "1": "The person makes their request from \"My data and privacy\" (or the staff loads it if it came in writing).",
+          "2": "Open the request and verify the person's identity.",
+          "3": "Review it and decide: approve it, approve it in part or reject it citing the rule.",
+          "4": "If you approved it, carry it out: each service does its part and confirms.",
+          "5": "The person is told the result. The deadline runs from the day the request arrived."
+        }
       },
       "pending": {
         "title": "My pending",
-        "lead": "The requests that are yours: review or carry out. A passed deadline does not close a request; it closes when it is answered."
+        "lead": "The requests that are yours: review or carry out. A passed deadline does not close a request; it closes when it is answered.",
+        "steps": {
+          "1": "Here are the requests that are yours: review or carry out.",
+          "2": "Open one to see what is missing and do it.",
+          "3": "When you resolve it, it leaves the list."
+        }
       },
       "templates": {
         "title": "Retention terms",
-        "lead": "How long each kind of data is kept before it is erased. The floors are set by the platform and cannot be lowered."
+        "lead": "How long each kind of data is kept before it is erased. The floors are set by the platform and cannot be lowered.",
+        "steps": {
+          "1": "Change the days of each datum; the ones that are \"erased at once\" cannot be touched.",
+          "2": "If you lower or lengthen a term, write why.",
+          "3": "Save the draft.",
+          "4": "Publish it. If you lowered the term of data the law requires to keep, another admin has to approve it.",
+          "5": "The new terms apply from the day they are published."
+        }
       },
       "calendar": {
         "title": "Business calendar",
-        "lead": "The days you add here (holidays) do not count toward the 5 business days the institution has to answer."
+        "lead": "The days you add here (holidays) do not count toward the 5 business days the institution has to answer.",
+        "steps": {
+          "1": "Pick the day of a holiday and write its name.",
+          "2": "Add it to the list.",
+          "3": "Save the calendar.",
+          "4": "Those days do not count toward the 5 business days to answer."
+        }
       },
       "profile": {
         "title": "Privacy profile",
-        "lead": "Who is responsible for the database and how to reach them. It is what people read in \"Who takes care of your data\"."
+        "lead": "Who is responsible for the database and how to reach them. It is what people read in \"Who takes care of your data\".",
+        "steps": {
+          "1": "Choose whether the institution is controller or processor of the database.",
+          "2": "Fill in the legal name, the address and the contact.",
+          "3": "If it has an AAIP registration number, enter it.",
+          "4": "Save: people read it in \"Who takes care of your data\"."
+        }
       },
       "retention": {
         "title": "Holds",
-        "lead": "A hold stops a person's erasure (for a complaint, a grade review or a court order) until it is lifted."
+        "lead": "A hold stops a person's erasure (for a complaint, a grade review or a court order) until it is lifted.",
+        "steps": {
+          "1": "Search the person and choose the reason.",
+          "2": "Place the hold: that person's erasure is stopped.",
+          "3": "Until every service confirms it, it shows as \"Being placed\".",
+          "4": "When the reason is settled, lift the hold.",
+          "5": "Further down you answer the hold requests of other services."
+        }
       },
       "batches": {
         "title": "Erasure batches",
-        "lead": "A batch erases the data of several people at once. Two different admins approve it and it waits in quarantine before it runs."
+        "lead": "A batch erases the data of several people at once. Two different admins approve it and it waits in quarantine before it runs.",
+        "steps": {
+          "1": "Search and add the people of the batch.",
+          "2": "Look at the preview.",
+          "3": "Write the reason.",
+          "4": "Confirm the creation.",
+          "5": "Another admin has to approve it.",
+          "6": "It waits in quarantine and only then runs; until then it can be cancelled."
+        }
       },
       "inactivity": {
         "title": "Inactive accounts",
-        "lead": "Accounts that have not signed in for a while. They are warned by e-mail before removal: no delivered warning, no removal."
+        "lead": "Accounts that have not signed in for a while. They are warned by e-mail before removal: no delivered warning, no removal.",
+        "steps": {
+          "1": "Choose how many days without signing in to look at.",
+          "2": "See how many accounts there are: it only counts, it changes nothing.",
+          "3": "Send the warnings by e-mail to those people.",
+          "4": "Build the removal batch only with those who got the warning."
+        }
       },
       "services": {
         "title": "Expected services",
-        "lead": "Which services must answer before a request is closed and how long they are waited for."
+        "lead": "Which services must answer before a request is closed and how long they are waited for.",
+        "steps": {
+          "1": "To close a request, the services on the list have to answer.",
+          "2": "You can stop waiting for one that is not integrated yet.",
+          "3": "Set how long a service's answer is waited for."
+        }
       },
       "maintenance": {
         "title": "Maintenance",
-        "lead": "Platform tasks: erase what expired, restore and trim the log. Each one says what it does before it runs."
+        "lead": "Platform tasks: erase what expired, restore and trim the log. Each one says what it does before it runs.",
+        "steps": {
+          "1": "The sweep erases or anonymizes what expired: always do the dry run first.",
+          "2": "The restore applies the erasures again after recovering a backup.",
+          "3": "The trim removes old entries from the log.",
+          "4": "Each action explains what will happen before it runs and asks you to confirm."
+        }
       },
       "audit": {
         "title": "Activity log",
-        "lead": "Who did what with people's data. The log is chained: if someone alters it, it shows."
-      }
+        "lead": "Who did what with people's data. The log is chained: if someone alters it, it shows.",
+        "steps": {
+          "1": "Choose which log you want to see.",
+          "2": "Search the table for what you need.",
+          "3": "If you need it, export it (it asks to unlock the data).",
+          "4": "The green mark says nobody altered the log."
+        }
+      },
+      "how": "How does it work?"
     },
     "choose": "Choose an option",
     "pagination": {
@@ -43442,6 +43521,19 @@
         "ADMIN": "Administrator"
       },
       "failed": "We could not search right now. Try again."
+    },
+    "reasons": {
+      "batchPeople": "Add at least one person to continue.",
+      "batchReason": "Write the reason (at least 5 letters) to continue.",
+      "calendarAdd": "Pick a day and write its name to add it.",
+      "calendarSave": "Add or remove a day to be able to save.",
+      "nobodyToWarn": "There are no accounts to warn with these days.",
+      "truncate": "Choose the log, write whose it is and up to which entry to remove.",
+      "service": "Choose a service and set the hours to be able to save.",
+      "decisionChoose": "Choose a decision to record it.",
+      "decisionNorm": "This decision needs the rule that supports it.",
+      "justify": "Choose a reason and write at least 5 letters.",
+      "stepNote": "Write a note of at least 5 letters to record the step."
     }
   }
 }

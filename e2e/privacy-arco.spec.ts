@@ -72,7 +72,7 @@ test('a student asks for access to their data and sees it in their requests', as
   await expect(page.getByRole('tab', { name: 'Mis datos y privacidad' })).toBeVisible();
 
   // The legend of the institution, with the database not registered.
-  await expect(page.getByText('Base no inscripta en el Registro de la AAIP')).toBeVisible();
+  await expect(page.getByText('La base de datos todavía no está inscripta')).toBeVisible();
 
   // The seeded student already has an open erasure: one open request per type.
   await expect(page.getByRole('radio', { name: /Borrar mis datos/ })).toHaveAttribute(

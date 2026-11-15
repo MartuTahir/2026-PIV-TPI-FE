@@ -46,3 +46,9 @@
 .section {
   margin-top: var(--space-3, 0.75rem);
 }
+
+.reason {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}

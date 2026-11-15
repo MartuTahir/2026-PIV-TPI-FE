@@ -70,6 +70,9 @@ import { PrivacyPager } from '../../../data-access/privacy-pager';
           {{ 'privacy.calendar.add' | t }}
         </generic-button>
       </div>
+      @if (canWrite() && (!newDay() || !newDescription().trim())) {
+        <p class="reason">{{ 'privacy.reasons.calendarAdd' | t }}</p>
+      }
       <generic-table
         [columns]="columns()"
         [rows]="rows()"
@@ -85,6 +88,9 @@ import { PrivacyPager } from '../../../data-access/privacy-pager';
         (actionClick)="remove($any($event).row['day'])"
       />
       <div class="actions">
+        @if (canWrite() && !dirty()) {
+          <p class="reason">{{ 'privacy.reasons.calendarSave' | t }}</p>
+        }
         <generic-button variant="primary" [disabled]="!canWrite() || !dirty()" (click)="save()">
           {{ 'privacy.calendar.save' | t }}
         </generic-button>

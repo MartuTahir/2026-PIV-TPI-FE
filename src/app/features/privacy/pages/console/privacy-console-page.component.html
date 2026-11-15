@@ -29,6 +29,8 @@
     <app-privacy-pane-head
       [title]="'privacy.panes.' + activeTab() + '.title' | t"
       [lead]="'privacy.panes.' + activeTab() + '.lead' | t"
+      [steps]="paneSteps()"
+      [howTitle]="'privacy.panes.how' | t"
     />
     @switch (activeTab()) {
       @case ('inbox') {

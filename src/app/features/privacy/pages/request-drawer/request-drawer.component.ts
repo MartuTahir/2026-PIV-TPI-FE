@@ -21,6 +21,7 @@ import {
   GenericListItem,
   GenericOptionCards,
   GenericSelect,
+  GenericStepper,
   GenericTable,
   GenericTabs,
   GenericTextarea,
@@ -31,6 +32,7 @@ import {
   type GenericTabItem,
   type GenericTableColumn,
   type GenericTableRow,
+  type GenericStep,
 } from '@2026-p4-fe/ui';
 
 import { tap } from 'rxjs';
@@ -67,6 +69,22 @@ export const DECISION_NORMS = [
   'OTHER',
 ] as const;
 
+const PROGRESS = ['received', 'identity', 'review', 'decision', 'execution', 'answered'] as const;
+/** The step each status is waiting on (a closed request sits on its last step). */
+const PROGRESS_INDEX: Readonly<Record<string, number>> = {
+  RECEIVED: 1,
+  IDENTITY_VERIFIED: 2,
+  IN_REVIEW: 3,
+  INFO_REQUESTED: 2,
+  APPROVED: 4,
+  IN_EXECUTION: 4,
+  CONFIRMED_BY_ALL: 5,
+  INFORMED: 5,
+  REJECTED: 3,
+  FAILED: 4,
+  CANCELLED: 0,
+};
+
 const TAB_IDS = ['identity', 'terms', 'inventory', 'decision', 'execution'] as const;
 
 /** Why an answer that is not a clean success may close anyway. */
@@ -94,6 +112,7 @@ const JUSTIFICATION_CODES = ['UNCLASSIFIED_DATA', 'SERVICE_ERROR', 'LEGAL_BASIS'
     GenericListItem,
     GenericOptionCards,
     GenericSelect,
+    GenericStepper,
     GenericTable,
     GenericTabs,
     GenericTextarea,
@@ -223,6 +242,17 @@ export class RequestDrawerComponent {
     elevationMinutesLeft(this.elevationExpiresAt(), this.now()),
   );
   protected readonly status = computed(() => this.request()?.status);
+  /** The path every request follows, in the words of the person. */
+  protected readonly progressSteps = computed<GenericStep[]>(() => {
+    this.i18n.lang();
+    return PROGRESS.map(id => ({ id, label: this.i18n.t(`privacy.drawer.progress.${id}`) }));
+  });
+  /** The step that has to be done now: the ones before it are done. */
+  protected readonly progressIndex = computed(() => {
+    const status = this.status();
+    if (!status) return 0;
+    return PROGRESS_INDEX[status] ?? 1;
+  });
   /** The one thing to do next, in words: the drawer opens with it on every tab. */
   protected readonly nextStep = computed(() => {
     this.i18n.lang();

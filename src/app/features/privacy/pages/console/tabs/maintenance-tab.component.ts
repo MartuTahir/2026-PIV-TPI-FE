@@ -146,6 +146,9 @@ const CHAIN_TABLES = ['audit', 'access_log', 'request_log', 'erasure_ledger'] as
             />
           </div>
           <div class="actions">
+            @if (canWrite() && !canTruncate()) {
+              <p class="reason">{{ 'privacy.reasons.truncate' | t }}</p>
+            }
             <generic-button variant="danger" [disabled]="!canTruncate()" (click)="truncate()">
               {{ 'privacy.maintenance.truncate.run' | t }}
             </generic-button>

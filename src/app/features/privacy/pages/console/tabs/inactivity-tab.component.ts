@@ -67,6 +67,9 @@ const MIN_DAYS = 30;
         <li>{{ 'privacy.inactivity.batchWhat' | t }}</li>
       </ul>
       <div class="actions">
+        @if (canWrite() && accounts().length === 0) {
+          <p class="reason">{{ 'privacy.reasons.nobodyToWarn' | t }}</p>
+        }
         <generic-button
           variant="primary"
           [disabled]="!canWrite() || accounts().length === 0"

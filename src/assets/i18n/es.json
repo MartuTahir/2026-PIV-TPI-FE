@@ -42269,19 +42269,19 @@
     },
     "legend": {
       "title": "Quién cuida tus datos",
-      "lead": "Tus datos están en una base a cargo de la institución. Podés acceder a ellos gratis y reclamar ante la AAIP, el organismo que controla la Ley 25.326.",
+      "lead": "Tus datos están guardados por la institución. Si algo no te cierra, podés reclamar ante la AAIP, el organismo del Estado que controla cómo se cuidan los datos personales (Ley 25.326).",
       "controller": "Responsable",
       "role": "Rol",
       "roles": {
-        "controller": "Responsable de la base",
-        "processor": "Encargado del tratamiento"
+        "controller": "Responsable (decide para qué se usan tus datos)",
+        "processor": "Encargado (los trata por cuenta de otro)"
       },
       "address": "Domicilio",
       "contact": "Contacto de datos",
       "registration": "Inscripción en la AAIP",
-      "notRegistered": "Base no inscripta en el Registro de la AAIP (trámite pendiente)",
+      "notRegistered": "La base de datos todavía no está inscripta en el registro de la AAIP: el trámite está en curso.",
       "unknown": "Sin datos cargados",
-      "registered": "Inscripta en el Registro de la AAIP, n.º {{ number }}"
+      "registered": "Inscripta en el registro de la AAIP, n.º {{ number }}"
     },
     "form": {
       "title": "Ejercer un derecho",
@@ -42382,12 +42382,12 @@
       "IDENTITY_VERIFIED": "Identidad verificada",
       "IN_REVIEW": "En revisión",
       "APPROVED": "Aprobada",
-      "IN_EXECUTION": "En ejecución",
+      "IN_EXECUTION": "Se está haciendo",
       "CONFIRMED_BY_ALL": "Hecha en todos los servicios",
       "INFORMED": "Respondida",
       "REJECTED": "Rechazada",
       "FAILED": "No se pudo completar",
-      "CANCELLED": "Desistida"
+      "CANCELLED": "Retirada"
     },
     "decisions": {
       "APPROVE": "Aprobar",
@@ -42433,7 +42433,7 @@
     },
     "terms": {
       "caption": "Qué pasa con cada tipo de dato",
-      "empty": "Todavía no hay plazos publicados.",
+      "empty": "Todavía no hay plazos publicados. Tu institución los publica cuando termina de definirlos.",
       "data": "Dato",
       "category": "Categoría",
       "action": "Qué hacemos",
@@ -42519,7 +42519,7 @@
     "requests": {
       "title": "Mis solicitudes",
       "caption": "Mis solicitudes de datos personales",
-      "empty": "Todavía no hiciste ningún pedido.",
+      "empty": "Todavía no hiciste ningún pedido. Elegí qué querés pedir arriba, en «Ejercer un derecho».",
       "loadError": "No pudimos cargar tus solicitudes.",
       "number": "Número",
       "type": "Pedido",
@@ -42649,7 +42649,7 @@
       "registered": "Pedido registrado con el número {{ number }}.",
       "saved": "Registramos el pedido.",
       "evidence": "Comprobante (opcional)",
-      "evidenceHint": "Adjuntá el archivo que entregó la persona: PDF, JPG o PNG de hasta 5 MB. Escribí primero su identificador.",
+      "evidenceHint": "Adjuntá el archivo que entregó la persona: PDF, JPG o PNG de hasta 5 MB. Elegí primero a la persona.",
       "type": "Tipo de pedido",
       "requester": "¿Quién lo hace?",
       "channel": "¿Cómo se le responde?",
@@ -42677,7 +42677,7 @@
     },
     "inbox": {
       "caption": "Solicitudes de datos personales",
-      "empty": "No hay solicitudes con este filtro.",
+      "empty": "No hay solicitudes con este filtro. Probá con «Todos los estados»; cuando una persona haga un pedido, o la cátedra lo cargue, aparece acá.",
       "loadError": "No pudimos cargar la bandeja.",
       "filter": "Filtrar por estado",
       "allStatuses": "Todos los estados",
@@ -42692,7 +42692,7 @@
     "pending": {
       "lead": "Tenés {{ count }} tareas abiertas. Vencer el plazo no cierra un pedido: se cierra cuando se responde.",
       "caption": "Mis tareas de privacidad",
-      "empty": "No tenés tareas pendientes.",
+      "empty": "No tenés tareas pendientes. Cuando haya un pedido para revisar o ejecutar, aparece acá.",
       "loadError": "No pudimos cargar tus pendientes.",
       "task": "Tarea",
       "urgency": "Urgencia",
@@ -42755,7 +42755,7 @@
         "flags": "Atención",
         "hold": "Retención activa",
         "caption": "Datos por servicio",
-        "empty": "No hay datos para esta persona.",
+        "empty": "No hay datos de esta persona en los servicios.",
         "locked": "El inventario muestra datos de la persona. Desbloquealo primero.",
         "term": "Plazo",
         "recipients": "Se comparte con",
@@ -42873,7 +42873,7 @@
         "lead": "Cuenta cuántos datos tocaría cada servicio. No cambia nada, pero la lectura queda registrada.",
         "button": "Ver vista previa",
         "failed": "No pudimos calcular la vista previa. Probá de nuevo.",
-        "empty": "No hay nada para contar.",
+        "empty": "No hay nada para contar: la persona no tiene datos que este pedido alcance.",
         "service": "Servicio",
         "category": "Categoría",
         "target": "Dato",
@@ -42897,7 +42897,16 @@
         "CONFIRMED_BY_ALL": "avisale el resultado a la persona (pestaña Ejecución).",
         "INFORMED": "no hay nada más que hacer: el pedido está cerrado.",
         "REJECTED": "no hay nada más que hacer: el pedido se rechazó."
-      }
+      },
+      "progress": {
+        "received": "Recibida",
+        "identity": "Identidad",
+        "review": "Revisión",
+        "decision": "Decisión",
+        "execution": "Ejecución",
+        "answered": "Respondida"
+      },
+      "noPermission": "Podés ver este pedido, pero no tenés permiso para actuar sobre él."
     },
     "norms": {
       "LEY_25326_ART_17": "Ley 25.326, art. 17 (excepciones)",
@@ -42908,7 +42917,7 @@
     },
     "execution": {
       "caption": "Estado por servicio",
-      "empty": "Todavía no respondió ningún servicio.",
+      "empty": "Todavía no respondió ningún servicio. Cuando ejecutes el pedido, cada uno va a confirmar acá.",
       "service": "Servicio",
       "state": "Estado",
       "counts": "Cantidades",
@@ -43022,7 +43031,7 @@
       "add": "Agregar",
       "remove": "Quitar",
       "caption": "Días no hábiles",
-      "empty": "No hay días cargados.",
+      "empty": "No hay días cargados. Agregá un feriado con su día y su nombre.",
       "save": "Guardar calendario",
       "saveMessage": "Se reemplaza la lista de días no hábiles.",
       "saved": "Guardamos el calendario."
@@ -43053,7 +43062,7 @@
       "holds": "Retenciones activas",
       "holdsLead": "Una retención frena el borrado de una persona (por ejemplo, por un reclamo). Solo está activa cuando todos los servicios la confirmaron.",
       "loadError": "No pudimos cargar las retenciones.",
-      "noHolds": "No hay retenciones.",
+      "noHolds": "No hay retenciones. Para frenar el borrado de una persona, buscala arriba y poné una.",
       "person": "Persona",
       "reason": "Motivo",
       "state": "Estado",
@@ -43073,7 +43082,7 @@
       "released": "Levantamos la retención.",
       "requests": "Pedidos de retención de otros servicios",
       "requestsLead": "Un servicio puede pedir que no se borre algo. Decidís si se acepta.",
-      "noRequests": "No hay pedidos.",
+      "noRequests": "No hay pedidos de otros servicios. Si alguno pide retener algo, aparece acá para que lo aceptes o rechaces.",
       "accept": "Aceptar",
       "reject": "Rechazar",
       "requestStates": {
@@ -43104,7 +43113,7 @@
       "createMessage": "Se crea un lote para {{ members }} personas. Todavía no se borra nada.",
       "created": "Creamos el lote.",
       "list": "Lotes",
-      "empty": "No hay lotes.",
+      "empty": "Todavía no hay lotes. Armá uno con los pasos de arriba.",
       "loadError": "No pudimos cargar los lotes.",
       "members": "Personas",
       "approve": "Aprobar",
@@ -43186,7 +43195,7 @@
       "exportMessage": "El archivo tiene movimientos de toda la institución. La exportación también queda registrada.",
       "exportScope": "exportar",
       "caption": "Movimientos de privacidad",
-      "empty": "No hay movimientos.",
+      "empty": "No hay movimientos. Aparecen cuando alguien pide, decide o ejecuta algo sobre datos personales.",
       "loadError": "No pudimos cargar la auditoría.",
       "columns": {
         "when": "Cuándo",
@@ -43280,7 +43289,7 @@
       "lead": "Un pedido se cierra cuando responden todos los servicios esperados. Los que todavía no están integrados se informan a la persona como “pendientes”.",
       "loadError": "No pudimos cargar los servicios.",
       "title": "Servicios esperados",
-      "empty": "No hay servicios cargados.",
+      "empty": "No hay servicios cargados. Aparecen cuando los servicios de la plataforma se registran.",
       "status": "Estado",
       "flows": "Flujos",
       "timeout": "Tiempo de respuesta",
@@ -43372,48 +43381,118 @@
     "panes": {
       "inbox": {
         "title": "Pedidos de datos",
-        "lead": "Los pedidos de las personas sobre sus datos: ver, corregir, borrar u oponerse. Abrí uno para revisarlo, decidir y ejecutarlo antes de que venza el plazo."
+        "lead": "Los pedidos de las personas sobre sus datos: ver, corregir, borrar u oponerse. Abrí uno para revisarlo, decidir y ejecutarlo antes de que venza el plazo.",
+        "steps": {
+          "1": "La persona hace su pedido desde «Mis datos y privacidad» (o la cátedra lo carga si llegó por escrito).",
+          "2": "Abrí el pedido y verificá la identidad de la persona.",
+          "3": "Revisalo y decidí: aprobarlo, aprobarlo en parte o rechazarlo citando la norma.",
+          "4": "Si lo aprobaste, ejecutalo: cada servicio hace su parte y confirma.",
+          "5": "Se le informa el resultado a la persona. El plazo de respuesta corre desde que llegó el pedido."
+        }
       },
       "pending": {
         "title": "Mis pendientes",
-        "lead": "Los pedidos que te tocan a vos: revisar o ejecutar. Vencer el plazo no cierra un pedido; se cierra cuando se responde."
+        "lead": "Los pedidos que te tocan a vos: revisar o ejecutar. Vencer el plazo no cierra un pedido; se cierra cuando se responde.",
+        "steps": {
+          "1": "Acá están los pedidos que te tocan a vos: revisar o ejecutar.",
+          "2": "Abrí uno para ver qué falta y hacerlo.",
+          "3": "Cuando lo resolvés, sale de la lista."
+        }
       },
       "templates": {
         "title": "Plazos de guarda",
-        "lead": "Cuánto tiempo se guarda cada tipo de dato antes de borrarlo. Los pisos los fija la plataforma y no se pueden bajar."
+        "lead": "Cuánto tiempo se guarda cada tipo de dato antes de borrarlo. Los pisos los fija la plataforma y no se pueden bajar.",
+        "steps": {
+          "1": "Cambiá los días de cada dato; los que «se borran al instante» no se pueden tocar.",
+          "2": "Si bajás un plazo o lo alargás, escribí el motivo.",
+          "3": "Guardá el borrador.",
+          "4": "Publicalo. Si bajaste el plazo de un dato que la ley obliga a guardar, lo tiene que aprobar otro admin.",
+          "5": "Los plazos nuevos rigen desde que se publican."
+        }
       },
       "calendar": {
         "title": "Calendario hábil",
-        "lead": "Los días que cargues acá (feriados, asuetos) no cuentan para los 5 días hábiles que tiene la institución para responder."
+        "lead": "Los días que cargues acá (feriados, asuetos) no cuentan para los 5 días hábiles que tiene la institución para responder.",
+        "steps": {
+          "1": "Elegí el día de un feriado y escribí cómo se llama.",
+          "2": "Agregalo a la lista.",
+          "3": "Guardá el calendario.",
+          "4": "Esos días no cuentan para los 5 días hábiles de respuesta."
+        }
       },
       "profile": {
         "title": "Perfil de privacidad",
-        "lead": "Quién es el responsable de la base de datos y cómo contactarlo. Es lo que leen las personas en «Quién cuida tus datos»."
+        "lead": "Quién es el responsable de la base de datos y cómo contactarlo. Es lo que leen las personas en «Quién cuida tus datos».",
+        "steps": {
+          "1": "Elegí si la institución es responsable o encargada de la base.",
+          "2": "Completá el nombre legal, el domicilio y el contacto.",
+          "3": "Si tiene número de inscripción en la AAIP, cargalo.",
+          "4": "Guardá: las personas lo leen en «Quién cuida tus datos»."
+        }
       },
       "retention": {
         "title": "Retenciones",
-        "lead": "Una retención frena el borrado de una persona (por un reclamo, una revisión de nota o una orden judicial) hasta que se levante."
+        "lead": "Una retención frena el borrado de una persona (por un reclamo, una revisión de nota o una orden judicial) hasta que se levante.",
+        "steps": {
+          "1": "Buscá a la persona y elegí el motivo.",
+          "2": "Poné la retención: el borrado de esa persona queda frenado.",
+          "3": "Hasta que todos los servicios lo confirmen, figura «Poniéndose».",
+          "4": "Cuando el motivo se resuelve, levantá la retención.",
+          "5": "Más abajo respondés los pedidos de retención de otros servicios."
+        }
       },
       "batches": {
         "title": "Lotes de borrado",
-        "lead": "Un lote borra los datos de varias personas a la vez. Lo aprueban dos admins distintos y espera una cuarentena antes de ejecutarse."
+        "lead": "Un lote borra los datos de varias personas a la vez. Lo aprueban dos admins distintos y espera una cuarentena antes de ejecutarse.",
+        "steps": {
+          "1": "Buscá y sumá a las personas del lote.",
+          "2": "Mirá la vista previa.",
+          "3": "Escribí el motivo.",
+          "4": "Confirmá la creación.",
+          "5": "Otro admin lo tiene que aprobar.",
+          "6": "Espera una cuarentena y recién entonces se ejecuta; hasta ese momento se puede cancelar."
+        }
       },
       "inactivity": {
         "title": "Cuentas inactivas",
-        "lead": "Las cuentas que no ingresan hace tiempo. Antes de darlas de baja se les avisa por correo: sin aviso entregado no hay baja."
+        "lead": "Las cuentas que no ingresan hace tiempo. Antes de darlas de baja se les avisa por correo: sin aviso entregado no hay baja.",
+        "steps": {
+          "1": "Elegí cuántos días sin ingresar vas a mirar.",
+          "2": "Mirá cuántas cuentas hay: es solo una cuenta, no cambia nada.",
+          "3": "Enviá los avisos por correo a esas personas.",
+          "4": "Armá el lote de baja solo con quienes recibieron el aviso."
+        }
       },
       "services": {
         "title": "Servicios esperados",
-        "lead": "Qué servicios tienen que responder para dar un pedido por cerrado y cuánto se los espera."
+        "lead": "Qué servicios tienen que responder para dar un pedido por cerrado y cuánto se los espera.",
+        "steps": {
+          "1": "Para dar un pedido por cerrado tienen que responder los servicios de la lista.",
+          "2": "Podés dejar de esperar a uno que todavía no está integrado.",
+          "3": "Definí cuánto tiempo se espera la respuesta de un servicio."
+        }
       },
       "maintenance": {
         "title": "Mantenimiento",
-        "lead": "Tareas de la plataforma: borrar lo vencido, restaurar y recortar el registro. Cada una explica qué hace antes de ejecutarse."
+        "lead": "Tareas de la plataforma: borrar lo vencido, restaurar y recortar el registro. Cada una explica qué hace antes de ejecutarse.",
+        "steps": {
+          "1": "El barrido borra o anonimiza lo vencido: hacé siempre antes la corrida de prueba.",
+          "2": "La restauración vuelve a aplicar los borrados después de recuperar una copia de seguridad.",
+          "3": "El recorte quita movimientos viejos del registro.",
+          "4": "Cada acción te explica qué va a pasar antes de ejecutarse y te pide confirmar."
+        }
       },
       "audit": {
         "title": "Registro de movimientos",
-        "lead": "Quién hizo qué con los datos de las personas. El registro está encadenado: si alguien lo altera, se nota."
-      }
+        "lead": "Quién hizo qué con los datos de las personas. El registro está encadenado: si alguien lo altera, se nota.",
+        "steps": {
+          "1": "Elegí qué registro querés ver.",
+          "2": "Buscá en la tabla lo que necesites.",
+          "3": "Si lo necesitás, exportalo (pide desbloquear los datos).",
+          "4": "La marca verde dice que nadie alteró el registro."
+        }
+      },
+      "how": "¿Cómo funciona?"
     },
     "choose": "Elegí una opción",
     "pagination": {
@@ -43442,6 +43521,19 @@
         "ADMIN": "Administrador"
       },
       "failed": "No pudimos buscar en este momento. Probá de nuevo."
+    },
+    "reasons": {
+      "batchPeople": "Sumá al menos una persona para seguir.",
+      "batchReason": "Escribí el motivo (al menos 5 letras) para seguir.",
+      "calendarAdd": "Elegí un día y escribí cómo se llama para poder agregarlo.",
+      "calendarSave": "Agregá o quitá un día para poder guardar.",
+      "nobodyToWarn": "No hay cuentas para avisar con estos días.",
+      "truncate": "Elegí el registro, escribí de quién es y hasta qué movimiento quitar.",
+      "service": "Elegí un servicio y poné las horas para poder guardar.",
+      "decisionChoose": "Elegí una decisión para poder registrarla.",
+      "decisionNorm": "Esta decisión necesita la norma que la fundamenta.",
+      "justify": "Elegí un motivo y escribí al menos 5 letras.",
+      "stepNote": "Escribí una nota de al menos 5 letras para registrar el paso."
     }
   }
 }

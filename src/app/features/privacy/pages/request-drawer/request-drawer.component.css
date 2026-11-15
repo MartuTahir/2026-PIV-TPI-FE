@@ -61,3 +61,9 @@
   gap: var(--space-2, 0.5rem);
   margin: 0 0 var(--space-4, 1rem);
 }
+
+.reason {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}

@@ -125,6 +125,9 @@ const STEP_IDS = ['people', 'preview', 'reason', 'confirm', 'approval', 'quarant
     }
 
     <div class="actions">
+      @if (step() < 3 && nextReason()) {
+        <p class="reason">{{ nextReason() }}</p>
+      }
       <generic-button variant="ghost" [disabled]="step() === 0" (click)="step.set(step() - 1)">
         {{ 'privacy.batches.back' | t }}
       </generic-button>
@@ -240,6 +243,14 @@ export class BatchesTabComponent {
     this.people.update(list => list.filter(person => person.id !== id));
   }
 
+  /** Why "Siguiente" is grey, so the step never stalls without a reason. */
+  protected readonly nextReason = computed(() => {
+    this.i18n.lang();
+    if (this.canNext()) return '';
+    return this.i18n.t(
+      this.step() === 0 ? 'privacy.reasons.batchPeople' : 'privacy.reasons.batchReason',
+    );
+  });
   protected readonly canNext = computed(() => {
     if (this.step() === 0) return this.ids().length > 0;
     if (this.step() === 2) return this.reason().trim().length >= 5;
