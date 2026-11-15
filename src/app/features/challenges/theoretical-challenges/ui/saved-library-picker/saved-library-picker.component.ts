@@ -31,6 +31,8 @@ import {
   SavedCriterion,
   SavedLibraryKind,
   SavedLibraryPage,
+  SavedPenalty,
+  SavedPenaltySet,
   SavedRubric,
 } from '../../data-access/saved-library.models';
 import {
@@ -42,10 +44,25 @@ import {
 /** How long the search waits after the last key, so it does not ask on every letter. */
 const SEARCH_DELAY_MS = 300;
 
-type LibraryEntry = SavedCriterion | SavedRubric;
+type LibraryEntry = SavedCriterion | SavedRubric | SavedPenaltySet;
+
+/** The rows a set shows under its name: the criteria of a rubric or the penalties of a set. */
+interface SetRows {
+  readonly name: string;
+  readonly rows: readonly {
+    readonly key: string;
+    readonly name: string;
+    readonly weight: number;
+  }[];
+}
 
 /** Whether an entry of the library is a rubric (it has criteria) or a loose criterion. */
-const isRubric = (entry: LibraryEntry): entry is SavedRubric => 'criteria' in entry;
+const isSet = (entry: LibraryEntry): entry is SavedRubric | SavedPenaltySet =>
+  'criteria' in entry || 'penalties' in entry;
+
+/** Whether a kind looks for the penalties' library instead of the criteria's. */
+const isPenaltyKind = (kind: SavedLibraryKind): boolean =>
+  kind === 'penalty' || kind === 'penaltySet';
 
 /**
  * The search of the course library (D24 T-R4), in a dialog: the professor looks for a saved
@@ -87,6 +104,19 @@ export class SavedLibraryPickerComponent {
   readonly pickedCriterion = output<SavedCriterion>();
   /** A rubric was picked. */
   readonly pickedRubric = output<SavedRubric>();
+  /** A loose penalty was picked. */
+  readonly pickedPenalty = output<SavedPenalty>();
+  /** A penalty set was picked. */
+  readonly pickedPenaltySet = output<SavedPenaltySet>();
+
+  /** The i18n branch of the texts: the criteria's library or the penalties'. */
+  protected readonly labels = computed(() =>
+    isPenaltyKind(this.kind()) ? 'theoretical.rubric.penaltyLibrary' : 'theoretical.rubric.library',
+  );
+  /** Whether the search lists whole sets (rubrics or penalty sets) instead of loose rows. */
+  protected readonly listsSets = computed(
+    () => this.kind() === 'rubric' || this.kind() === 'penaltySet',
+  );
 
   protected readonly pageSize = persistedPageSize(PAGE_SIZE.list);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
@@ -117,9 +147,16 @@ export class SavedLibraryPickerComponent {
         : undefined,
     stream: ({ params }): Observable<SavedLibraryPage<LibraryEntry>> => {
       const search = { q: params.q, page: params.page, size: params.size };
-      return params.kind === 'rubric'
-        ? this.library.searchRubrics(params.cohortId, search)
-        : this.library.searchCriteria(params.cohortId, search);
+      switch (params.kind) {
+        case 'rubric':
+          return this.library.searchRubrics(params.cohortId, search);
+        case 'penalty':
+          return this.library.searchPenalties(params.cohortId, search);
+        case 'penaltySet':
+          return this.library.searchPenaltySets(params.cohortId, search);
+        default:
+          return this.library.searchCriteria(params.cohortId, search);
+      }
     },
   });
 
@@ -134,22 +171,15 @@ export class SavedLibraryPickerComponent {
     if (!error) {
       return '';
     }
+    const key = this.labels();
     if (httpStatusOf(error) !== 404) {
-      return this.i18n.t('theoretical.rubric.library.searchFailed');
+      return this.i18n.t(`${key}.searchFailed`);
     }
-    return this.i18n.t(
-      isLibraryRouteMissing(error)
-        ? 'theoretical.rubric.library.unavailable'
-        : 'theoretical.rubric.library.notProfessor',
-    );
+    return this.i18n.t(isLibraryRouteMissing(error) ? `${key}.unavailable` : `${key}.notProfessor`);
   });
 
   protected readonly title = computed(() =>
-    this.i18n.t(
-      this.kind() === 'rubric'
-        ? 'theoretical.rubric.library.pickRubricTitle'
-        : 'theoretical.rubric.library.pickCriterionTitle',
-    ),
+    this.i18n.t(`${this.labels()}.${this.listsSets() ? 'pickRubricTitle' : 'pickCriterionTitle'}`),
   );
 
   constructor() {
@@ -168,23 +198,35 @@ export class SavedLibraryPickerComponent {
 
   /** Whether a loose criterion is already in the question (any version of it). */
   protected taken(entry: LibraryEntry): boolean {
-    return !isRubric(entry) && this.takenIds().includes(entry.id);
+    return !isSet(entry) && this.takenIds().includes(entry.id);
   }
 
   protected pick(entry: LibraryEntry): void {
     if (this.taken(entry)) {
       return;
     }
-    if (isRubric(entry)) {
+    if ('penalties' in entry) {
+      this.pickedPenaltySet.emit(entry);
+    } else if ('criteria' in entry) {
       this.pickedRubric.emit(entry);
+    } else if (isPenaltyKind(this.kind())) {
+      this.pickedPenalty.emit(entry);
     } else {
       this.pickedCriterion.emit(entry);
     }
     this.open.set(false);
   }
 
-  protected rubricOf(entry: LibraryEntry): SavedRubric | null {
-    return isRubric(entry) ? entry : null;
+  /**
+   * The rows of a set, to list them under its name.
+   * @param entry one result
+   * @returns its name and rows, or null for a loose criterion or penalty
+   */
+  protected rowsOf(entry: LibraryEntry): SetRows | null {
+    if ('penalties' in entry) {
+      return { name: entry.name, rows: entry.penalties };
+    }
+    return 'criteria' in entry ? { name: entry.name, rows: entry.criteria } : null;
   }
 
   protected retry(): void {

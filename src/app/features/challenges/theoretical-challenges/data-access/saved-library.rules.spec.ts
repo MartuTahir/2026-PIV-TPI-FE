@@ -3,14 +3,21 @@ import { describe, expect, it } from 'vitest';
 
 import {
   libraryCriterionProblems,
+  libraryPenaltyProblems,
   loadCriterion,
+  loadPenalty,
+  loadPenaltySet,
   loadRubric,
+  penaltySetRequest,
   refreshCriterion,
+  refreshPenalty,
   rubricRequest,
   unlinkCriteria,
+  unlinkPenalties,
+  withSavedPenaltyRefs,
   withSavedRefs,
 } from './saved-library.rules';
-import { SavedCriterion, SavedRubric } from './saved-library.models';
+import { SavedCriterion, SavedPenaltySet, SavedRubric } from './saved-library.models';
 import { OpenAnswerGradingCriterion } from './theory-bank.models';
 
 const RUBRIC: SavedRubric = {
@@ -212,6 +219,109 @@ describe('saved library rules (D24 T-R4)', () => {
       description: 'Se entiende sin releer',
       weight: 60,
       savedCriterionRef: { id: 'sc-1', version: 5 },
+    });
+  });
+  describe('penalties', () => {
+    const SET: SavedPenaltySet = {
+      id: 'ps-1',
+      version: 2,
+      name: 'Formato',
+      description: null,
+      penalties: [
+        {
+          savedPenaltyId: 'sp-1',
+          savedPenaltyVersion: 3,
+          key: 'sin_codigo',
+          name: 'Sin código',
+          description: 'No pega código',
+          weight: 30,
+        },
+      ],
+      updatedAt: '2026-11-01T10:00:00Z',
+    };
+
+    it('copies a set with its weights and says where from', () => {
+      expect(loadPenaltySet(SET)).toEqual({
+        penalties: [
+          {
+            key: 'sin_codigo',
+            name: 'Sin código',
+            description: 'No pega código',
+            weight: 30,
+            savedPenaltyRef: { id: 'sp-1', version: 3 },
+          },
+        ],
+        savedPenaltySetRef: { id: 'ps-1', version: 2 },
+      });
+    });
+
+    it('adds a saved penalty with 10 %, or what is left under 100, and a key no criterion has', () => {
+      const added = loadPenalty(SAVED, [row('a', 95)], [row('claridad', 100)]);
+
+      expect(added).toEqual({
+        key: 'claridad_2',
+        name: 'Claridad',
+        description: 'Se entiende sin releer',
+        weight: 5,
+        savedPenaltyRef: { id: 'sc-9', version: 4 },
+      });
+      expect(loadPenalty(SAVED, []).weight).toBe(10);
+      expect(loadPenalty(SAVED, [row('a', 100)]).weight).toBeNaN();
+    });
+
+    it('sends again the saved id and version of the penalties that came from the library', () => {
+      const penalties = loadPenaltySet(SET).penalties;
+      const request = penaltySetRequest({ name: ' Formato ', description: '  ' }, [
+        ...penalties,
+        { key: 'nuevo', name: ' Nuevo ', description: ' Regla ', weight: 10 },
+      ]);
+
+      expect(request).toEqual({
+        name: 'Formato',
+        penalties: [
+          {
+            savedPenaltyId: 'sp-1',
+            savedPenaltyVersion: 3,
+            key: 'sin_codigo',
+            name: 'Sin código',
+            description: 'No pega código',
+            weight: 30,
+          },
+          { key: 'nuevo', name: 'Nuevo', description: 'Regla', weight: 10 },
+        ],
+      });
+    });
+
+    it('points each penalty to what the saved set uses, unlinks and refreshes rows', () => {
+      const penalties = [{ key: 'sin_codigo', name: 'x', description: 'y', weight: 30 }];
+
+      expect(withSavedPenaltyRefs(penalties, SET)[0].savedPenaltyRef).toEqual({
+        id: 'sp-1',
+        version: 3,
+      });
+      const linked = loadPenaltySet(SET).penalties;
+      expect(unlinkPenalties(linked, new Set([0]))[0]).not.toHaveProperty('savedPenaltyRef');
+      expect(refreshPenalty(linked, 0, { ...SAVED, id: 'sp-1', version: 5 })[0]).toMatchObject({
+        key: 'sin_codigo',
+        name: 'Claridad',
+        weight: 30,
+        savedPenaltyRef: { id: 'sp-1', version: 5 },
+      });
+    });
+
+    it('reads the library problems of a penalty set save, by row', () => {
+      const error = conflict(409, [
+        {
+          field: 'penalties[0].saved_penalty_version',
+          code: 'library.penalty.version_stale',
+          params: { currentVersion: 4 },
+        },
+        { field: 'criteria[0].saved_criterion_version', code: 'library.criterion.version_stale' },
+      ]);
+
+      expect(libraryPenaltyProblems(error)).toEqual([
+        { index: 0, code: 'library.penalty.version_stale', currentVersion: 4 },
+      ]);
     });
   });
 });
