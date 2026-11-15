@@ -399,13 +399,20 @@ export class PurchaseConfirmModalComponent {
   });
 
   /**
-   * The effect row of the success receipt, if the item has one. Never the first row blindly: an
-   * item without an effect starts with its availability, which is stale once it was bought.
+   * The effect row of the success receipt: the first fact that describes the item (each type labels
+   * its effect its own way: "Efecto", "Protecciones", "Vidas"...). Never availability, validity or
+   * price: an item without an effect would show its stock from before it was bought.
    */
   protected readonly receiptEffect = computed<OfferEffectLine | null>(() => {
     this.i18n.lang();
-    const effectLabel = this.i18n.t('marketplace.effect.effect');
-    return this.facts().find(row => row.label === effectLabel) ?? null;
+    const notEffect = new Set(
+      [
+        'marketplace.shop.rowAvailability',
+        'marketplace.shop.validityTerm',
+        'marketplace.shop.priceTerm',
+      ].map(key => this.i18n.t(key)),
+    );
+    return this.facts().find(row => !notEffect.has(row.label)) ?? null;
   });
 
   /** What the purchase cost, for the success receipt; it needs no balance, which may have moved. */

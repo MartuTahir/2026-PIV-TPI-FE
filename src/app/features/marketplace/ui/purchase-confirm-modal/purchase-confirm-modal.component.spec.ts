@@ -458,6 +458,14 @@ describe('PurchaseConfirmModalComponent', () => {
       expect(receiptText()).toContain('Absorbe 2 golpes');
     });
 
+    it('lists the effect of an item whose type labels it its own way, without a summary', () => {
+      setOffer({ configuration: { charges: 2 } });
+
+      expect(receiptText()).toContain('Protecciones');
+      expect(receiptText()).toContain('2 protecciones');
+      expect(receiptText()).not.toContain('Disponibilidad');
+    });
+
     it('leaves the effect out of the receipt for an item without one, never its stale stock', () => {
       setOffer({ configuration: undefined });
 
