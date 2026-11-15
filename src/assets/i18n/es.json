@@ -27990,7 +27990,25 @@
     "linkedChallengeReady": "«{{ name }}» está listo en la sección.",
     "linkedChallengeDraft": "«{{ name }}» quedó en borrador: su nodo queda no disponible hasta que lo publiques.",
     "replaceFile": "Reemplazar archivo",
-    "editLink": "Editar enlace o video"
+    "editLink": "Editar enlace o video",
+    "editDetails": "Editar datos",
+    "details": {
+      "title": "Editar datos de «{{ name }}»",
+      "subtitle": "Cambiá el título y la descripción. El archivo o la dirección no se modifican y el nodo del roadmap sigue usando este recurso.",
+      "titleLabel": "Título",
+      "descriptionLabel": "Descripción",
+      "descriptionHint": "Opcional. Una nota para quienes cursan.",
+      "loading": "Cargando el recurso",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "done": "Recurso actualizado",
+      "doneDetail": "«{{ name }}» ya tiene los datos nuevos.",
+      "error": "No pudimos guardar los cambios.",
+      "errorTitle": "No se guardó",
+      "loadError": "No pudimos cargar el recurso.",
+      "titleRequired": "El título no puede quedar vacío.",
+      "conflict": "Otra persona modificó este recurso mientras lo editabas. Revisá los datos y guardá de nuevo."
+    }
   },
   "islandCard": {
     "review": "Repasar isla",

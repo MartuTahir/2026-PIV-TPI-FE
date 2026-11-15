@@ -27990,7 +27990,25 @@
     "linkedChallengeReady": "«{{ name }}» está pronto na seção.",
     "linkedChallengeDraft": "«{{ name }}» ficou como rascunho: seu nó fica indisponível até você publicá-lo.",
     "replaceFile": "Substituir arquivo",
-    "editLink": "Editar link ou vídeo"
+    "editLink": "Editar link ou vídeo",
+    "editDetails": "Editar dados",
+    "details": {
+      "title": "Editar dados de «{{ name }}»",
+      "subtitle": "Altere o título e a descrição. O arquivo ou o endereço não é modificado e o nó do roadmap continua usando este recurso.",
+      "titleLabel": "Título",
+      "descriptionLabel": "Descrição",
+      "descriptionHint": "Opcional. Uma nota para quem cursa.",
+      "loading": "Carregando o recurso",
+      "save": "Salvar",
+      "saving": "Salvando…",
+      "done": "Recurso atualizado",
+      "doneDetail": "«{{ name }}» tem os dados novos.",
+      "error": "Não foi possível salvar as alterações.",
+      "errorTitle": "Não foi salvo",
+      "loadError": "Não foi possível carregar o recurso.",
+      "titleRequired": "O título não pode ficar vazio.",
+      "conflict": "Outra pessoa modificou este recurso enquanto você editava. Revise os dados e salve de novo."
+    }
   },
   "islandCard": {
     "zoneOf": "Zona {{ name }}",

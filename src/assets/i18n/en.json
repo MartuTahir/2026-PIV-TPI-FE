@@ -27990,7 +27990,25 @@
     "linkedChallengeReady": "«{{ name }}» is ready in the section.",
     "linkedChallengeDraft": "«{{ name }}» is a draft: its node stays unavailable until you publish it.",
     "replaceFile": "Replace file",
-    "editLink": "Edit link or video"
+    "editLink": "Edit link or video",
+    "editDetails": "Edit details",
+    "details": {
+      "title": "Edit details of “{{ name }}”",
+      "subtitle": "Change the title and the description. The file or address is not modified and the roadmap node keeps using this resource.",
+      "titleLabel": "Title",
+      "descriptionLabel": "Description",
+      "descriptionHint": "Optional. A note for the students.",
+      "loading": "Loading the resource",
+      "save": "Save",
+      "saving": "Saving…",
+      "done": "Resource updated",
+      "doneDetail": "“{{ name }}” has the new details.",
+      "error": "We could not save the changes.",
+      "errorTitle": "Not saved",
+      "loadError": "We could not load the resource.",
+      "titleRequired": "The title cannot be empty.",
+      "conflict": "Someone else changed this resource while you were editing. Review the details and save again."
+    }
   },
   "islandCard": {
     "review": "Review island",

@@ -1776,7 +1776,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       const labels = (component.rowMenus().get(component.rowKey(row)) ?? []).map(i => i.label);
 
       // A material that is not a node yet has nothing to move.
-      expect(labels).toEqual(['Editar nodo', 'Reemplazar archivo', 'Eliminar']);
+      expect(labels).toEqual(['Editar nodo', 'Editar datos', 'Reemplazar archivo', 'Eliminar']);
       // Rules are edited inside the node dialog now: no separate button on the row.
       expect(rowOf(fixture, FILE.title).querySelector('generic-button')).toBeNull();
     });
@@ -1791,7 +1791,12 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
         return (component.rowMenus().get(component.rowKey(row)) ?? []).map(i => i.label);
       };
 
-      expect(labelsOf(LINK.id)).toEqual(['Editar nodo', 'Editar enlace o video', 'Eliminar']);
+      expect(labelsOf(LINK.id)).toEqual([
+        'Editar nodo',
+        'Editar datos',
+        'Editar enlace o video',
+        'Eliminar',
+      ]);
       expect(labelsOf('repo-1')).toEqual(['Editar nodo', 'Eliminar']);
     });
 

@@ -123,6 +123,7 @@ import {
   RulesWizardComponent,
 } from '../../ui/rules-wizard/rules-wizard.component';
 import type { SectionResource } from './section-resource';
+import { ContentDetailsDialogComponent } from './content-details-dialog/content-details-dialog.component';
 import {
   ContentReplaceDialogComponent,
   replaceActionOf,
@@ -251,6 +252,7 @@ export type ResourceTarget = 'file' | 'html' | 'repository';
   standalone: true,
   imports: [
     ContentReplaceDialogComponent,
+    ContentDetailsDialogComponent,
     OverlayFocusDirective,
     PrerequisiteChipsComponent,
     RulesWizardComponent,
@@ -474,6 +476,8 @@ export class RoadmapSectionNodesComponent {
 
   /** Material getting a new version (a file, a link or a video), or null while none is. */
   readonly replacingResource = signal<SectionResource | null>(null);
+  /** The resource whose title and description are being edited. */
+  readonly editingDetails = signal<SectionResource | null>(null);
 
   /** Whether the node dialog, the assistant, the rules or a removal confirmation are open. */
   readonly dialogOpen = computed(
@@ -496,7 +500,7 @@ export class RoadmapSectionNodesComponent {
   constructor() {
     effect(() => {
       // Replacing a material draws its dialog in the same layer, but offers no challenges.
-      const open = this.dialogOpen() || !!this.replacingResource();
+      const open = this.dialogOpen() || !!this.replacingResource() || !!this.editingDetails();
       untracked(() => this.attachDialogs(open));
     });
     // The pool is only read when a dialog that offers challenges opens: mounting the unit must not
@@ -823,6 +827,9 @@ export class RoadmapSectionNodesComponent {
       const replace = replaceActionOf(row.resource);
       menus.set(this.rowKey(row), [
         { id: 'edit', label: this.i18n.t('roadmapNodes.editNode'), disabled: !inRoadmap },
+        ...(row.resource && !row.resource.repository
+          ? [{ id: 'details', label: this.i18n.t('roadmapNodes.editDetails') }]
+          : []),
         ...(replace
           ? [
               {
@@ -846,8 +853,15 @@ export class RoadmapSectionNodesComponent {
 
   onRowMenuPick(item: GenericMenuItem, row: NodeRow): void {
     if (item.id === 'edit') this.edit(row);
+    else if (item.id === 'details' && row.resource) this.editingDetails.set(row.resource);
     else if (item.id === 'replace' && row.resource) this.replacingResource.set(row.resource);
     else if (item.id === 'delete') this.removeRow(row);
+  }
+
+  /** The title or description changed: the page reads its materials again to show it. */
+  onDetailsSaved(): void {
+    this.editingDetails.set(null);
+    this.resourceUploaded.emit();
   }
 
   /** A new version is available: the page reads its materials again to show it. */

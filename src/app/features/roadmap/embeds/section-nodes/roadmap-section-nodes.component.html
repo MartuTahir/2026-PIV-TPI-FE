@@ -284,6 +284,14 @@
     }
   }
 
+  @if (editingDetails(); as resource) {
+    <app-content-details-dialog
+      [resource]="resource"
+      (saved)="onDetailsSaved()"
+      (closed)="editingDetails.set(null)"
+    />
+  }
+
   @if (replacingResource(); as resource) {
     <app-content-replace-dialog
       [resource]="resource"
