@@ -1,7 +1,8 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, shareReplay, tap } from 'rxjs';
+import { EMPTY, Observable, catchError, filter, shareReplay, tap } from 'rxjs';
 
+import { onSessionReset } from '../../../core/auth/session-reset';
 import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import { EvaluationFormResponse, PendingSurvey, SubmitSurveyRequest } from './survey.models';
 
@@ -17,8 +18,21 @@ export class SurveysService {
   private readonly httpService = inject(HttpGenericService);
   private pendingNavigation: { id: number; request: Observable<PendingSurvey[]> } | null = null;
 
+  constructor() {
+    // Signing out does not reload the app: the next student must not inherit these surveys.
+    onSessionReset(() => this.clearPendingSurveys());
+  }
+
   /** Active list of pending surveys for the current student. */
   readonly pendingSurveys = signal<PendingSurvey[]>([]);
+
+  /**
+   * Whether the pending surveys were read in this session. Until then {@link pendingSurveys} is
+   * empty because nobody asked, not because the student has none.
+   */
+  readonly pendingSurveysKnown = signal(false);
+  /** Navigation whose background check already started, so its guards start a single one. */
+  private watchedNavigationId: number | undefined;
 
   /** Whether the student currently has at least one pending survey blocking progression. */
   readonly hasPendingSurveys = computed(() => this.pendingSurveys().length > 0);
@@ -54,6 +68,7 @@ export class SurveysService {
    */
   keepPendingSurveys(surveys: readonly PendingSurvey[]): void {
     this.pendingSurveys.set([...surveys]);
+    this.pendingSurveysKnown.set(true);
   }
 
   /**
@@ -65,11 +80,33 @@ export class SurveysService {
       return this.pendingNavigation.request;
     }
     const request = this.getPendingSurveys().pipe(
-      tap(surveys => this.pendingSurveys.set(surveys ?? [])),
+      tap(surveys => {
+        this.pendingSurveys.set(surveys ?? []);
+        this.pendingSurveysKnown.set(true);
+      }),
       shareReplay({ bufferSize: 1, refCount: false }),
     );
     this.pendingNavigation = navigationId === undefined ? null : { id: navigationId, request };
     return request;
+  }
+
+  /**
+   * Checks the pending surveys again without holding a navigation back, for a student already
+   * known to have none. It emits only when the check finds a survey; a failure completes in
+   * silence, since the next navigation checks again. The guards of one navigation share a single
+   * check: every call after the first one for the same navigation completes without emitting.
+   *
+   * @param navigationId identifier of the navigation in course, if any
+   */
+  watchForNewPendingSurveys(navigationId?: number): Observable<PendingSurvey[]> {
+    if (navigationId !== undefined && this.watchedNavigationId === navigationId) {
+      return EMPTY;
+    }
+    this.watchedNavigationId = navigationId;
+    return this.refreshPendingSurveys(navigationId).pipe(
+      filter(surveys => surveys.length > 0),
+      catchError(() => EMPTY),
+    );
   }
 
   /**
@@ -112,5 +149,8 @@ export class SurveysService {
    */
   clearPendingSurveys(): void {
     this.pendingSurveys.set([]);
+    this.pendingSurveysKnown.set(false);
+    this.pendingNavigation = null;
+    this.watchedNavigationId = undefined;
   }
 }

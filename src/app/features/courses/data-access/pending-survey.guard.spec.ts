@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import '@angular/compiler';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRouteSnapshot, RouterStateSnapshot, UrlTree } from '@angular/router';
+import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree } from '@angular/router';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { Observable, of, throwError } from 'rxjs';
+import { EMPTY, Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 try {
@@ -13,12 +13,26 @@ try {
 }
 
 import { TokenStoreService } from '../../../core/services/token-store.service';
+import { PendingSurvey } from './survey.models';
 import { SurveysService } from './surveys.service';
 import { pendingSurveyGuard } from './pending-survey.guard';
 
 describe('pendingSurveyGuard', () => {
   let mockTokenStore: { roles: ReturnType<typeof vi.fn> };
-  let mockSurveysService: { refreshPendingSurveys: ReturnType<typeof vi.fn> };
+  let mockSurveysService: {
+    refreshPendingSurveys: ReturnType<typeof vi.fn>;
+    watchForNewPendingSurveys: ReturnType<typeof vi.fn>;
+    pendingSurveysKnown: ReturnType<typeof vi.fn>;
+    hasPendingSurveys: ReturnType<typeof vi.fn>;
+  };
+  const survey: PendingSurvey = {
+    surveyId: 's-1',
+    cohortId: 'cohort-101',
+    subjectName: 'PROGRAMACIÓN III',
+    title: 'Encuesta',
+    description: 'Desc',
+    archivedAt: '2026-10-17',
+  };
 
   const dummyRoute = {} as ActivatedRouteSnapshot;
   const createState = (url: string): RouterStateSnapshot => ({ url }) as RouterStateSnapshot;
@@ -29,6 +43,10 @@ describe('pendingSurveyGuard', () => {
     };
     mockSurveysService = {
       refreshPendingSurveys: vi.fn(),
+      watchForNewPendingSurveys: vi.fn(() => EMPTY),
+      // The first check of a session: nothing is known yet.
+      pendingSurveysKnown: vi.fn(() => false),
+      hasPendingSurveys: vi.fn(() => false),
     };
 
     TestBed.configureTestingModule({
@@ -123,4 +141,67 @@ describe('pendingSurveyGuard', () => {
         done();
       });
     }));
+  describe('once the student is known to have no pending survey', () => {
+    let router: Router;
+    let navigateByUrl: ReturnType<typeof vi.spyOn>;
+    let currentUrl: string;
+
+    beforeEach(() => {
+      mockTokenStore.roles.mockReturnValue(['STUDENT']);
+      mockSurveysService.pendingSurveysKnown.mockReturnValue(true);
+      router = TestBed.inject(Router);
+      navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      currentUrl = '/courses/cohort-200/general';
+      vi.spyOn(router, 'url', 'get').mockImplementation(() => currentUrl);
+    });
+
+    const activate = (url = '/courses/cohort-200/grades'): unknown =>
+      TestBed.runInInjectionContext(() => pendingSurveyGuard(dummyRoute, createState(url)));
+
+    it('lets the navigation through without waiting for the check', () => {
+      const check = new Subject<PendingSurvey[]>();
+      mockSurveysService.watchForNewPendingSurveys.mockReturnValue(check);
+
+      expect(activate()).toBe(true);
+
+      expect(mockSurveysService.refreshPendingSurveys).not.toHaveBeenCalled();
+      expect(check.observed).toBe(true);
+      expect(navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    it('redirects to the survey when the background check finds a new one', () => {
+      const check = new Subject<PendingSurvey[]>();
+      mockSurveysService.watchForNewPendingSurveys.mockReturnValue(check);
+      activate();
+
+      check.next([survey]);
+
+      expect(navigateByUrl).toHaveBeenCalledOnce();
+      const [target] = vi.mocked(router.navigateByUrl).mock.calls[0];
+      expect(String(target)).toBe('/courses/cohort-101/survey');
+    });
+
+    it('does not pull the student back to the survey after leaving the courses', () => {
+      const check = new Subject<PendingSurvey[]>();
+      mockSurveysService.watchForNewPendingSurveys.mockReturnValue(check);
+      activate();
+      currentUrl = '/dashboard';
+
+      check.next([survey]);
+
+      expect(navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    it('waits for the check again while a survey is known to be pending', () =>
+      new Promise<void>(done => {
+        mockSurveysService.hasPendingSurveys.mockReturnValue(true);
+        mockSurveysService.refreshPendingSurveys.mockReturnValue(of([survey]));
+
+        (activate() as Observable<boolean | UrlTree>).subscribe(val => {
+          expect(String(val)).toBe('/courses/cohort-101/survey');
+          expect(mockSurveysService.watchForNewPendingSurveys).not.toHaveBeenCalled();
+          done();
+        });
+      }));
+  });
 });
