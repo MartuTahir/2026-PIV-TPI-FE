@@ -333,35 +333,37 @@ export class PracticalLaunchHandoff {
    * @param attemptId attempt that was created
    */
   finish(attemptId: string): void {
-    const current = this.pending();
     const recent = this.left();
+    if (recent?.attemptId === attemptId) {
+      // The attempt came from the screen just left. A launch that started since (another
+      // challenge) is not this attempt's: its pending state, handlers and staged attempt stay.
+      this.clearLeft();
+      this.codeRequest.set({ attemptId, ownerId: recent.ownerId });
+      this.finished.set({
+        attemptId,
+        challengeId: recent.challengeId,
+        ownerId: recent.ownerId,
+        introRules: recent.introRules,
+        introStatement: recent.introStatement,
+      });
+      return;
+    }
+    const current = this.pending();
     const staged = this.staged();
     this.handlers = null;
     this.pending.set(null);
     this.clearLeft();
     this.staged.set(null);
     this.codeRequest.set({ attemptId, ownerId: current?.ownerId ?? null });
-    // The attempt came from the screen just left when it names it; otherwise from the launch in
-    // flight. Challenge, owner and rules always come from that same origin.
-    const origin: Omit<LaunchedAttempt, 'attemptId'> | null =
-      recent?.attemptId === attemptId
-        ? recent
-        : current && (!staged || staged.attemptId === attemptId)
-          ? {
-              challengeId: current.progress.challengeId,
-              ownerId: current.ownerId,
-              introRules: current.progress.introRules,
-              introStatement: current.progress.introStatement,
-            }
-          : null;
+    // Challenge, owner and rules come from the launch in flight, when it is this attempt's.
     this.finished.set(
-      origin
+      current && (!staged || staged.attemptId === attemptId)
         ? {
             attemptId,
-            challengeId: origin.challengeId,
-            ownerId: origin.ownerId,
-            introRules: origin.introRules,
-            introStatement: origin.introStatement,
+            challengeId: current.progress.challengeId,
+            ownerId: current.ownerId,
+            introRules: current.progress.introRules,
+            introStatement: current.progress.introStatement,
           }
         : null,
     );

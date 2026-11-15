@@ -463,10 +463,47 @@ describe('PracticalLaunchHandoff', () => {
       handoff.begin('ch-b', handlers(), rulesB, 'statement B');
       handoff.finish('a-1');
 
-      expect(handoff.introRulesOf('a-1')).not.toBe(rulesB);
-      expect(handoff.introStatementOf('a-1')).not.toBe('statement B');
-      const challenge = handoff.launchedChallengeOf('a-1');
-      expect(challenge === null || challenge === 'ch-a').toBe(true);
+      expect(handoff.introRulesOf('a-1')).toBe(rulesA);
+      expect(handoff.introStatementOf('a-1')).toBe('statement A');
+      expect(handoff.launchedChallengeOf('a-1')).toBe('ch-a');
+    });
+
+    it('leaves the launch in flight alone when an attempt of the screen just left arrives', () => {
+      const rulesA = { ...RULES, retries: 1 };
+      const rulesB = { ...RULES, retries: 9 };
+      const handoff = new PracticalLaunchHandoff();
+      handoff.begin('ch-a', handlers(), rulesA, 'statement A');
+      handoff.stageAttempt('a-1', 'ch-a');
+      handoff.leave();
+      handoff.begin('ch-b', handlers(), rulesB, 'statement B');
+      handoff.stageAttempt('b-1', 'ch-b');
+
+      handoff.finish('a-1');
+
+      // B keeps its preparing state and its staged attempt.
+      expect(handoff.progress()?.challengeId).toBe('ch-b');
+      expect(handoff.launchedChallengeOf('b-1')).toBe('ch-b');
+      // The code request is A's, not B's.
+      expect(handoff.codeRequestAttemptId()).toBe('a-1');
+
+      handoff.finish('b-1');
+      expect(handoff.launchedChallengeOf('b-1')).toBe('ch-b');
+      expect(handoff.introRulesOf('b-1')).toBe(rulesB);
+      expect(handoff.introStatementOf('b-1')).toBe('statement B');
+    });
+
+    it('keeps the handlers of the launch in flight when an attempt just left arrives', () => {
+      const handlersB = handlers();
+      const handoff = new PracticalLaunchHandoff();
+      handoff.begin('ch-a', handlers());
+      handoff.stageAttempt('a-1', 'ch-a');
+      handoff.leave();
+      handoff.begin('ch-b', handlersB);
+
+      handoff.finish('a-1');
+      handoff.leave();
+
+      expect(handlersB.leave).toHaveBeenCalledTimes(1);
     });
 
     it('names it for the handed-over attempt only, once the preparing screen is done', () => {
