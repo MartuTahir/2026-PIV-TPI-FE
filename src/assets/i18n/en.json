@@ -14418,23 +14418,31 @@
           "parameterChanged": "Parameter update",
           "parameterDefinitionCreated": "Parameter creation",
           "systemSettingChanged": "System setting changed",
-          "parameterDeleted": "Parameter deletion"
+          "parameterDeleted": "Parameter deletion",
+          "courseCohortActivated": "Course cohort activated",
+          "courseCohortArchived": "Course cohort archived",
+          "professorAssigned": "Professor assigned",
+          "professorUnassigned": "Professor unassigned",
+          "courseCohortAiToggled": "Course cohort AI settings"
         },
         "eventGroups": {
           "parameters": "Parameters",
           "security": "Security and access",
           "credentials": "Credentials",
-          "system": "System"
+          "system": "System",
+          "courses": "Courses"
         },
         "roles": {
           "service": "Service"
         },
         "sources": {
           "backoffice": "Backoffice",
-          "users": "Users"
+          "users": "Users",
+          "courses": "Courses"
         },
         "actor": {
-          "system": "System"
+          "system": "System",
+          "noAuthor": "No author reported"
         },
         "help": {
           "overview": {
@@ -14706,12 +14714,18 @@
             "defaultValue": "Initial value",
             "status": "Status",
             "initialLives": "Initial lives",
-            "maxLives": "Maximum lives"
+            "maxLives": "Maximum lives",
+            "professorId": "Professor",
+            "professorName": "Professor",
+            "aiEnabled": "Artificial intelligence",
+            "startDate": "Start date",
+            "endDate": "End date"
           },
           "statuses": {
             "active": "Active",
             "inactive": "Inactive",
-            "deprecated": "Deprecated"
+            "deprecated": "Deprecated",
+            "archived": "Archived"
           },
           "rules": {
             "min": "Minimum",
@@ -14727,9 +14741,21 @@
             "initialDefinition": "Initial creation of the dynamic parameter"
           },
           "close": "Close",
-          "historicActorNameNote": "The author's name at the time of the event."
+          "historicActorNameNote": "The author's name at the time of the event.",
+          "roles": {
+            "manager": "Manager",
+            "professor": "Professor",
+            "professorReadOnly": "Read-only professor"
+          },
+          "ai": {
+            "enabled": "Enabled",
+            "disabled": "Disabled"
+          },
+          "professorNameMissing": "Unknown teacher"
         },
         "filters": {
+          "course": "Course",
+          "allCourses": "All courses",
           "label": "Audit filters",
           "searchLabel": "Search the audit",
           "searchPlaceholder": "Key, name or author, e.g. PAR-13",
@@ -14868,7 +14894,8 @@
         "entityTypes": {
           "globalParameter": "Global parameter",
           "parameterDefinition": "Parameter definition",
-          "systemSetting": "System setting"
+          "systemSetting": "System setting",
+          "courseCohort": "Course cohort"
         }
       },
       "notifications": {

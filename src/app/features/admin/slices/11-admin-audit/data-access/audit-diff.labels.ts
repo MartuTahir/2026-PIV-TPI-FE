@@ -6,6 +6,7 @@ import {
   LocalizedOption,
 } from '../../01-parameters-catalog/data-access/parameter-definition-creation.models';
 import { isPlainObject, valueText } from './audit-diff.view';
+import { isUuid } from './audit-entry.view';
 
 /** i18n prefix of the comparison texts. */
 const DIFF_KEYS = 'admin.backoffice.audit.diff';
@@ -25,6 +26,14 @@ const STATUS_KEYS: ReadonlyMap<string, string> = new Map([
   ['ACTIVE', 'active'],
   ['INACTIVE', 'inactive'],
   ['DEPRECATED', 'deprecated'],
+  ['ARCHIVED', 'archived'],
+]);
+
+/** Course membership roles, distinct from the actor's global role. */
+const ROLE_KEYS: ReadonlyMap<string, string> = new Map([
+  ['MANAGER', 'manager'],
+  ['PROFESSOR', 'professor'],
+  ['PROFESSOR_READ_ONLY', 'professorReadOnly'],
 ]);
 
 /** Reasons the backend writes itself, in English, and the key that translates each one. */
@@ -66,7 +75,18 @@ export function auditValueLabel(
   if (name === 'validationRules' && isPlainObject(value)) {
     return rulesText(i18n, value) ?? text;
   }
+  if (name === 'aiEnabled' && typeof value === 'boolean') {
+    return i18n.t(DIFF_KEYS + '.ai.' + (value ? 'enabled' : 'disabled'));
+  }
+  if (
+    (name === 'professorId' || name === 'professorName') &&
+    isUuid(typeof value === 'string' ? value : null)
+  ) {
+    return i18n.t(DIFF_KEYS + '.professorNameMissing');
+  }
   if (typeof value !== 'string') return text;
+  const roleKey = ROLE_KEYS.get(value);
+  if (name === 'role' && roleKey !== undefined) return i18n.t(DIFF_KEYS + '.roles.' + roleKey);
   const option = CODE_FIELDS.get(name)?.find(candidate => candidate.value === value);
   if (option && i18n.has(option.labelKey)) return i18n.t(option.labelKey);
   const statusKey = STATUS_KEYS.get(value);

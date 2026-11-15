@@ -27,6 +27,31 @@ const EVENT_TYPES: Record<string, { labelKey: string; tone: BadgeTone; group: st
     tone: 'gold',
     group: 'system',
   },
+  COURSE_COHORT_ACTIVATED: {
+    labelKey: AUDIT_KEYS + '.events.courseCohortActivated',
+    tone: 'success',
+    group: 'courses',
+  },
+  COURSE_COHORT_ARCHIVED: {
+    labelKey: AUDIT_KEYS + '.events.courseCohortArchived',
+    tone: 'neutral',
+    group: 'courses',
+  },
+  PROFESSOR_ASSIGNED: {
+    labelKey: AUDIT_KEYS + '.events.professorAssigned',
+    tone: 'success',
+    group: 'courses',
+  },
+  PROFESSOR_UNASSIGNED: {
+    labelKey: AUDIT_KEYS + '.events.professorUnassigned',
+    tone: 'danger',
+    group: 'courses',
+  },
+  COURSE_COHORT_AI_TOGGLED: {
+    labelKey: AUDIT_KEYS + '.events.courseCohortAiToggled',
+    tone: 'gold',
+    group: 'courses',
+  },
 };
 
 /** Resource types served by the backoffice; adding a type requires only one entry and translations. */
@@ -34,6 +59,7 @@ export const ENTITY_TYPES: { value: string; labelKey: string }[] = [
   { value: 'GLOBAL_PARAMETER', labelKey: AUDIT_KEYS + '.entityTypes.globalParameter' },
   { value: 'PARAMETER_DEFINITION', labelKey: AUDIT_KEYS + '.entityTypes.parameterDefinition' },
   { value: 'SYSTEM_SETTING', labelKey: AUDIT_KEYS + '.entityTypes.systemSetting' },
+  { value: 'COURSE_COHORT', labelKey: AUDIT_KEYS + '.entityTypes.courseCohort' },
 ];
 
 /** i18n key of a resource type, or null so unknown types can render their raw code. */
@@ -87,6 +113,7 @@ export function serviceRoleLabelKey(role: string | null | undefined): string | n
 const SOURCE_KEYS: Record<string, string> = {
   'backoffice-service': `${AUDIT_KEYS}.sources.backoffice`,
   'tema-12-backoffice-service': `${AUDIT_KEYS}.sources.backoffice`,
+  'course-service': AUDIT_KEYS + '.sources.courses',
   'users-service': `${AUDIT_KEYS}.sources.users`,
 };
 
@@ -97,6 +124,10 @@ export function auditSourceLabelKey(source: string | null | undefined): string |
 }
 
 /** i18n key for an actor written by the platform itself (`SYSTEM*`); null for an account. */
-export function auditActorLabelKey(actorId: string | null | undefined): string | null {
+export function auditActorLabelKey(
+  actorId: string | null | undefined,
+  actorKind?: string | null,
+): string | null {
+  if (!actorId?.trim() && actorKind === 'SYSTEM') return AUDIT_KEYS + '.actor.noAuthor';
   return isSystemActor(actorId) ? `${AUDIT_KEYS}.actor.system` : null;
 }

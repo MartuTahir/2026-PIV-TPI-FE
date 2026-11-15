@@ -6,6 +6,30 @@ import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { auditFieldLabel, auditReasonLabel, auditValueLabel } from './audit-diff.labels';
 
 describe('audit diff labels', () => {
+  it('courseFieldsAndValues_areNamedWithoutExposingProfessorIds', () => {
+    for (const [field, label] of [
+      ['professor_name', 'Docente'],
+      ['professor_id', 'Docente'],
+      ['ai_enabled', 'Inteligencia artificial'],
+      ['start_date', 'Fecha de inicio'],
+      ['end_date', 'Fecha de fin'],
+    ]) {
+      expect(auditFieldLabel(i18n, field)).toBe(label);
+    }
+    expect(auditValueLabel(i18n, 'status', 'ARCHIVED', 'ARCHIVED')).toBe('Archivado');
+    for (const [role, label] of [
+      ['MANAGER', 'Gestor'],
+      ['PROFESSOR', 'Profesor'],
+      ['PROFESSOR_READ_ONLY', 'Profesor de solo lectura'],
+    ]) {
+      expect(auditValueLabel(i18n, 'role', role, role)).toBe(label);
+    }
+    expect(auditValueLabel(i18n, 'ai_enabled', true, 'true')).toBe('Activada');
+    expect(auditValueLabel(i18n, 'ai_enabled', false, 'false')).toBe('Desactivada');
+    const id = '11111111-2222-4333-8444-555555555555';
+    expect(auditValueLabel(i18n, 'professor_id', id, id)).toBe('Docente desconocido');
+    expect(auditValueLabel(i18n, 'role', 'NEW_ROLE', 'NEW_ROLE')).toBe('NEW_ROLE');
+  });
   let i18n: I18nPort;
 
   beforeEach(() => {

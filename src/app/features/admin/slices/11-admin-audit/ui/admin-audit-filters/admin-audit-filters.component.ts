@@ -26,6 +26,7 @@ import {
 } from '../../../../../../core/config/system-settings';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { MultiSelectDropdownComponent } from '../../../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
+import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import {
   PERIOD_TOO_LONG_KEY,
   PERIOD_TOO_SHORT_KEY,
@@ -97,6 +98,7 @@ export const PERIOD_OPTIONS: { value: string; labelKey: string }[] = [
     GenericButton,
     GenericButtonStyle,
     MultiSelectDropdownComponent,
+    CoursePickerComponent,
     TPipe,
   ],
   templateUrl: './admin-audit-filters.component.html',
@@ -140,6 +142,7 @@ export class AdminAuditFiltersComponent {
   });
 
   readonly search = signal('');
+  readonly courseId = signal('');
   readonly selectedEvents = signal<string[]>([]);
   readonly selectedEntityTypes = signal<string[]>([]);
   readonly entityTypeOptions = computed<GenericSelectOption[]>(() => {
@@ -208,6 +211,7 @@ export class AdminAuditFiltersComponent {
     const hasCustomDates = this.customFrom() !== '' || this.customTo() !== '';
     return (
       hasSearch ||
+      this.courseId() !== '' ||
       hasEntity ||
       hasEvents ||
       this.selectedEntityTypes().length > 0 ||
@@ -300,6 +304,7 @@ export class AdminAuditFiltersComponent {
       resource: '',
       q: this.search().trim(),
       actorId: '',
+      courseId: this.courseId(),
       eventType: this.eventTypesFor(entity),
       entityType: this.selectedEntityTypes().join(','),
       entity,
@@ -337,6 +342,7 @@ export class AdminAuditFiltersComponent {
   /** Goes back to the start: no text, no theme, no events and the last 7 days. */
   clear(): void {
     this.search.set('');
+    this.courseId.set('');
     this.entity.set('all');
     this.selectedEvents.set([]);
     this.selectedEntityTypes.set([]);
@@ -372,6 +378,7 @@ function sameFilters(a: AuditFilters, b: AuditFilters | null): boolean {
     a.resource === b.resource &&
     (a.q ?? '') === (b.q ?? '') &&
     a.actorId === b.actorId &&
+    (a.courseId ?? '') === (b.courseId ?? '') &&
     a.eventType === b.eventType &&
     (a.entityType ?? '') === (b.entityType ?? '') &&
     a.entity === b.entity &&
