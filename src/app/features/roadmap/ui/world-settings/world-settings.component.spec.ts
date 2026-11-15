@@ -18,7 +18,6 @@ import { MenuProfileComponent } from './menu-profile.component';
 @Component({ selector: 'app-menu-profile', template: '<span>{{ draft() }}</span>' })
 class RetainedProfileStub {
   readonly externalActions = input(false);
-  readonly hideAvatarEditor = input(false);
   readonly level = input<unknown>(null);
   readonly dirty = signal(false);
   save(): void {
@@ -211,5 +210,25 @@ describe('WorldSettingsComponent', () => {
     sliders[0].value = '72';
     sliders[0].dispatchEvent(new Event('input', { bubbles: true }));
     expect(TestBed.inject(WorldAudioPreferences).music()).toBe(72);
+  });
+
+  it('shows only the options section when optionsOnly is enabled', async () => {
+    TestBed.configureTestingModule({ providers: [{ provide: I18nPort, useClass: FakeI18nPort }] });
+    TestBed.overrideComponent(WorldSettingsComponent, {
+      set: { styleUrl: undefined, styleUrls: [], styles: [] },
+    });
+    await TestBed.compileComponents();
+    const fixture = TestBed.createComponent(WorldSettingsComponent);
+    fixture.componentRef.setInput('optionsOnly', true);
+    fixture.componentRef.setInput('overview', true);
+    fixture.componentInstance.open.set(true);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const navButtons = root.querySelectorAll('nav button');
+    expect(navButtons).toHaveLength(1);
+    expect(navButtons[0]?.textContent).toContain('worldSettings.title');
+    expect(root.querySelectorAll('input[type=range]')).toHaveLength(2);
+    expect(root.querySelector('generic-segmented')).not.toBeNull();
+    expect(root.querySelector('generic-switch')).not.toBeNull();
   });
 });

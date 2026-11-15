@@ -172,7 +172,6 @@ import { MenuProfileComponent } from './menu-profile.component';
             <div class="world-menu-profile-panel" [hidden]="active() !== 'profile'">
               <app-menu-profile
                 [externalActions]="true"
-                [hideAvatarEditor]="hideAvatarEditor()"
                 [courseId]="courseId()"
                 [xpTotal]="xpTotal()"
                 [level]="level() ?? null"
@@ -193,16 +192,14 @@ import { MenuProfileComponent } from './menu-profile.component';
           <div class="world-settings-profile-feedback">
             <ng-container [ngTemplateOutlet]="profile()?.status() ?? null" />
           </div>
-          @if (!hideAvatarEditor()) {
-            <generic-button
-              size="sm"
-              [disabled]="!profile()?.dirty()"
-              data-world-sound="save"
-              (click)="profile()?.save()"
-            >
-              {{ 'worldMenu.saveAvatar' | t }}
-            </generic-button>
-          }
+          <generic-button
+            size="sm"
+            [disabled]="!profile()?.dirty()"
+            data-world-sound="save"
+            (click)="profile()?.save()"
+          >
+            {{ 'worldMenu.saveAvatar' | t }}
+          </generic-button>
         }
         <generic-button size="sm" variant="secondary" (click)="open.set(false)">
           {{ 'common.actions.close' | t }}
@@ -215,8 +212,8 @@ export class WorldSettingsComponent {
   protected readonly profile = viewChild(MenuProfileComponent);
   readonly open = model(false);
   readonly overview = input(false);
-  /** Hides the embedded avatar editor and its Save button when the host page already edits the avatar. */
-  readonly hideAvatarEditor = input(false);
+  /** Restricts the menu navigation to the Options section when opened outside a course (e.g. Harbor). */
+  readonly optionsOnly = input(false);
   readonly courseId = input('');
   readonly xpTotal = input<number | null>(null);
   readonly level = input<StudentLevel | null | undefined>(null);
@@ -244,11 +241,13 @@ export class WorldSettingsComponent {
         { id: 'inventory', label: 'worldMenu.equipment', icon: 'bag' },
       ] as const
     ).filter(section =>
-      section.id === 'wellbeing'
-        ? this.auth.roles() === 'student'
-        : section.id === 'inventory'
-          ? this.permissions.can('viewOwnInventory')
-          : true,
+      this.optionsOnly()
+        ? section.id === 'options'
+        : section.id === 'wellbeing'
+          ? this.auth.roles() === 'student'
+          : section.id === 'inventory'
+            ? this.permissions.can('viewOwnInventory')
+            : true,
     ),
   );
   protected readonly heading = computed(

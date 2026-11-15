@@ -156,9 +156,8 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
       @if (settingsOpen()) {
         <app-world-settings
           [(open)]="settingsOpen"
-          [courseId]="menuCourseId()"
           [overview]="true"
-          [hideAvatarEditor]="true"
+          [optionsOnly]="true"
           [camera]="optionsTheme.cameraView()"
           [effects]="optionsTheme.effects()"
           (cameraChange)="optionsTheme.setCameraView($event)"
@@ -391,9 +390,6 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
 
   /** Game menu modal open. */
   readonly settingsOpen = signal(false);
-
-  /** Course id passed to the game menu when a cohort route or enrolled course is available. */
-  readonly menuCourseId = computed(() => this.cohortId() ?? this.courses()[0]?.id ?? '');
 
   protected readonly optionsTheme = inject(ThemeService);
 

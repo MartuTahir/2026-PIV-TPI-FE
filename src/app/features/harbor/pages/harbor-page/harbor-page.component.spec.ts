@@ -286,7 +286,7 @@ describe('HarborPageComponent', () => {
     });
   });
 
-  it('opens the world menu from the harbor controls with avatar editing disabled', async () => {
+  it('opens the world menu from the harbor controls showing only the options section', async () => {
     await setup();
     const menuBtn =
       root.querySelector<HTMLButtonElement>('.harbor-menu-btn button') ??
@@ -298,7 +298,9 @@ describe('HarborPageComponent', () => {
 
     const dialog = root.querySelector('app-world-settings [role="dialog"]');
     expect(dialog).not.toBeNull();
+    expect(root.querySelectorAll('app-world-settings nav button')).toHaveLength(1);
     expect(root.querySelectorAll('app-world-settings input[type="range"]')).toHaveLength(2);
+    expect(root.querySelector('app-world-settings input[role="switch"]')).not.toBeNull();
   });
 });
 
