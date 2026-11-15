@@ -84,11 +84,6 @@ app-challenge-description
   overflow: hidden;
 }
 
-app-challenge-description .challenge-description-notice {
-  margin: 0 0 var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  border: var(--border-width) solid var(--border-subtle);
-  border-radius: var(--radius-control);
-  color: var(--text-muted);
-  font-size: var(--fs-ui);
+app-challenge-description generic-callout {
+  margin-block-end: var(--space-3);
 }

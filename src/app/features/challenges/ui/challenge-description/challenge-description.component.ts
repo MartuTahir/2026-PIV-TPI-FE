@@ -9,6 +9,8 @@ import {
 } from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 
+import { GenericCallout } from '@2026-p4-fe/ui';
+
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { TPipe } from '../../../../core/i18n';
 import { normalizeDescriptionChecked } from '../../utils/challenge-html.util';
@@ -37,12 +39,17 @@ import { normalizeDescriptionChecked } from '../../utils/challenge-html.util';
  */
 @Component({
   selector: 'app-challenge-description',
-  imports: [TPipe],
+  imports: [GenericCallout, TPipe],
   template: `
     @if (rejected()) {
-      <p class="challenge-description-notice" role="status" data-testid="description-as-text">
+      <generic-callout
+        tone="warning"
+        density="compact"
+        [live]="true"
+        data-testid="description-as-text"
+      >
         {{ 'challenges.descriptionShownAsText' | t }}
-      </p>
+      </generic-callout>
     }
     <div class="challenge-description-html" [innerHTML]="html()"></div>
   `,
