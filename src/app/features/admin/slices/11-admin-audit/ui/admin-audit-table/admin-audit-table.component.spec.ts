@@ -74,6 +74,26 @@ function openDetailMenu(
 }
 
 describe('AdminAuditTableComponent', () => {
+  it.each(['list', 'cards'])('courseWithoutAuthor_%sView_isNamedAndNeverEmpty', view => {
+    fixture.componentRef.setInput('view', view);
+    fixture.componentRef.setInput('entries', [
+      {
+        ...entry,
+        eventType: 'COURSE_COHORT_AI_TOGGLED',
+        actorId: null,
+        actorName: null,
+        actorKind: 'SYSTEM',
+        entityType: 'COURSE_COHORT',
+        entityKey: 'COH-1A2B3C4D',
+        summaryLabel: 'Programming IV',
+        newValue: { ai_enabled: true },
+      },
+    ]);
+    fixture.detectChanges();
+    expect(component.rows()[0]['actor']).toBe('Sin autor informado');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Sin autor informado');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Programming IV');
+  });
   let fixture: ComponentFixture<AdminAuditTableComponent>;
   let component: AdminAuditTableComponent;
 
@@ -309,9 +329,10 @@ describe('AdminAuditTableComponent', () => {
 
     // THEN
     expect(subLines(fixture)).toEqual([]);
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('.cell-line')?.textContent,
-    ).not.toContain(MISSING_VALUE);
+    const cellLine = (fixture.nativeElement as HTMLElement).querySelector('.cell-line');
+    expect(cellLine?.querySelector('.cell-sub')).toBeNull();
+    expect(cellLine?.textContent?.trim()).toBe('usr-admin-1');
+    expect(cellLine?.textContent).not.toContain(MISSING_VALUE);
   });
 
   it('template_entryWithoutChange_neverShowsTheReportingService', () => {
@@ -362,6 +383,36 @@ describe('AdminAuditTableComponent', () => {
     // THEN
     expect(titles(fixture)[0]).toBe('Sistema');
     expect(subLines(fixture)[0]).toBe('Servicio');
+  });
+
+  it('template_serviceActorKindAndOverrideReason_translateInTableAndPayload', () => {
+    // GIVEN
+    fixture.componentRef.setInput('entries', [
+      {
+        ...entry,
+        actorId: 't02-courses',
+        actorKind: 'SERVICE',
+        role: 'MS',
+        reason: 'OVERRIDE_REMOVED',
+      },
+      {
+        ...entry,
+        eventId: 'evt-2',
+        reason: null,
+        payload: { reason: 'Changed from system setting SYS-06' },
+      },
+    ]);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    const [first, second] = component.rows();
+    expect(first['actor']).toBe('Servicio');
+    expect(first['reason']).toBe(
+      'Restaurado al valor predeterminado (se quitó el ajuste de la organización)',
+    );
+    expect(second['reason']).toBe('Cambio desde la configuración del sistema SYS-06');
   });
 
   it('template_unknownCodes_showsThemAsTheyCame', () => {

@@ -214,6 +214,33 @@ describe('ReportExportService', () => {
       req.flush(wire(job({ exportType: 'PARAMETERS_AUDIT', format: 'PDF', courseId: null })));
     });
 
+    it('keeps entity_type, q and sort intact through the case converter', () => {
+      service
+        .request({
+          exportType: 'PARAMETERS_AUDIT',
+          format: 'PDF',
+          filters: {
+            entity_type: ['GLOBAL_PARAMETER', 'SYSTEM_SETTING'],
+            q: 'PAR-13',
+            sort: 'entity_name,asc',
+          },
+        })
+        .subscribe();
+
+      const req = httpTesting.expectOne(URL);
+      expect(req.request.body).toEqual({
+        language: 'es',
+        export_type: 'PARAMETERS_AUDIT',
+        format: 'PDF',
+        filters: {
+          entity_type: ['GLOBAL_PARAMETER', 'SYSTEM_SETTING'],
+          q: 'PAR-13',
+          sort: 'entity_name,asc',
+        },
+      });
+      req.flush(wire(job({ exportType: 'PARAMETERS_AUDIT', format: 'PDF', courseId: null })));
+    });
+
     it('never sends filters with a report that is not the parameters audit', () => {
       service
         .request({ exportType: 'DYNAMIC_METRICS', filters: { resource: 'PAR-13' } })

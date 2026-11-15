@@ -27,14 +27,148 @@ const EVENT_TYPES: Record<string, { labelKey: string; tone: BadgeTone; group: st
     tone: 'gold',
     group: 'system',
   },
+  LLM_MODEL_CREATED: {
+    labelKey: AUDIT_KEYS + '.events.llmModelCreated',
+    tone: 'success',
+    group: 'ai',
+  },
+  LLM_MODEL_ACTIVATED: {
+    labelKey: AUDIT_KEYS + '.events.llmModelActivated',
+    tone: 'success',
+    group: 'ai',
+  },
+  LLM_MODEL_DELETED: {
+    labelKey: AUDIT_KEYS + '.events.llmModelDeleted',
+    tone: 'danger',
+    group: 'ai',
+  },
+  LLM_CREDENTIAL_CREATED: {
+    labelKey: AUDIT_KEYS + '.events.llmCredentialCreated',
+    tone: 'success',
+    group: 'ai',
+  },
+  LLM_CREDENTIAL_DELETED: {
+    labelKey: AUDIT_KEYS + '.events.llmCredentialDeleted',
+    tone: 'danger',
+    group: 'ai',
+  },
+  ALERT_THRESHOLD_CREATED: {
+    labelKey: AUDIT_KEYS + '.events.alertThresholdCreated',
+    tone: 'success',
+    group: 'alerts',
+  },
+  ALERT_THRESHOLD_UPDATED: {
+    labelKey: AUDIT_KEYS + '.events.alertThresholdUpdated',
+    tone: 'gold',
+    group: 'alerts',
+  },
+  ALERT_THRESHOLD_DELETED: {
+    labelKey: AUDIT_KEYS + '.events.alertThresholdDeleted',
+    tone: 'danger',
+    group: 'alerts',
+  },
+  ALERT_RESOLVED: {
+    labelKey: AUDIT_KEYS + '.events.alertResolved',
+    tone: 'gold',
+    group: 'alerts',
+  },
+  ALERT_DELETED: {
+    labelKey: AUDIT_KEYS + '.events.alertDeleted',
+    tone: 'danger',
+    group: 'alerts',
+  },
+  MANUAL_ALERT_CREATED: {
+    labelKey: AUDIT_KEYS + '.events.manualAlertCreated',
+    tone: 'success',
+    group: 'alerts',
+  },
+  MANUAL_ALERT_DELETED: {
+    labelKey: AUDIT_KEYS + '.events.manualAlertDeleted',
+    tone: 'danger',
+    group: 'alerts',
+  },
+  REPORT_EXPORTED: {
+    labelKey: AUDIT_KEYS + '.events.reportExported',
+    tone: 'neutral',
+    group: 'reports',
+  },
+  GIT_INTEGRATION_CHANGED: {
+    labelKey: AUDIT_KEYS + '.events.gitIntegrationChanged',
+    tone: 'gold',
+    group: 'integrations',
+  },
+  COURSE_COHORT_ACTIVATED: {
+    labelKey: AUDIT_KEYS + '.events.courseCohortActivated',
+    tone: 'success',
+    group: 'courses',
+  },
+  COURSE_COHORT_ARCHIVED: {
+    labelKey: AUDIT_KEYS + '.events.courseCohortArchived',
+    tone: 'neutral',
+    group: 'courses',
+  },
+  PROFESSOR_ASSIGNED: {
+    labelKey: AUDIT_KEYS + '.events.professorAssigned',
+    tone: 'success',
+    group: 'courses',
+  },
+  PROFESSOR_UNASSIGNED: {
+    labelKey: AUDIT_KEYS + '.events.professorUnassigned',
+    tone: 'danger',
+    group: 'courses',
+  },
+  COURSE_COHORT_AI_TOGGLED: {
+    labelKey: AUDIT_KEYS + '.events.courseCohortAiToggled',
+    tone: 'gold',
+    group: 'courses',
+  },
 };
 
 /** Resource types served by the backoffice; adding a type requires only one entry and translations. */
-export const ENTITY_TYPES: { value: string; labelKey: string }[] = [
-  { value: 'GLOBAL_PARAMETER', labelKey: AUDIT_KEYS + '.entityTypes.globalParameter' },
-  { value: 'PARAMETER_DEFINITION', labelKey: AUDIT_KEYS + '.entityTypes.parameterDefinition' },
-  { value: 'SYSTEM_SETTING', labelKey: AUDIT_KEYS + '.entityTypes.systemSetting' },
+export const ENTITY_TYPES: { value: string; labelKey: string; group: string }[] = [
+  {
+    value: 'GLOBAL_PARAMETER',
+    labelKey: AUDIT_KEYS + '.entityTypes.globalParameter',
+    group: 'parameters',
+  },
+  {
+    value: 'PARAMETER_DEFINITION',
+    labelKey: AUDIT_KEYS + '.entityTypes.parameterDefinition',
+    group: 'parameters',
+  },
+  { value: 'SYSTEM_SETTING', labelKey: AUDIT_KEYS + '.entityTypes.systemSetting', group: 'system' },
+  { value: 'LLM_MODEL', labelKey: AUDIT_KEYS + '.entityTypes.llmModel', group: 'ai' },
+  { value: 'LLM_CREDENTIAL', labelKey: AUDIT_KEYS + '.entityTypes.llmCredential', group: 'ai' },
+  {
+    value: 'ALERT_THRESHOLD',
+    labelKey: AUDIT_KEYS + '.entityTypes.alertThreshold',
+    group: 'alerts',
+  },
+  { value: 'ALERT', labelKey: AUDIT_KEYS + '.entityTypes.alert', group: 'alerts' },
+  { value: 'MANUAL_ALERT', labelKey: AUDIT_KEYS + '.entityTypes.manualAlert', group: 'alerts' },
+  { value: 'REPORT_EXPORT', labelKey: AUDIT_KEYS + '.entityTypes.reportExport', group: 'reports' },
+  {
+    value: 'GIT_INTEGRATION',
+    labelKey: AUDIT_KEYS + '.entityTypes.gitIntegration',
+    group: 'integrations',
+  },
+  { value: 'COURSE_COHORT', labelKey: AUDIT_KEYS + '.entityTypes.courseCohort', group: 'courses' },
 ];
+
+/** Returns the resource types allowed when the given topic/entity group is active. */
+export function entityTypesForGroup(
+  group: string | null | undefined,
+): { value: string; labelKey: string; group: string }[] {
+  if (!group || group === 'all') {
+    return ENTITY_TYPES;
+  }
+  return ENTITY_TYPES.filter(option => option.group === group);
+}
+
+/** Serializes selected entity types in canonical `ENTITY_TYPES` order to avoid redundant queries. */
+export function canonicalEntityTypes(selected: readonly string[]): string[] {
+  return ENTITY_TYPES.map(option => option.value).filter(value => selected.includes(value));
+}
 
 /** i18n key of a resource type, or null so unknown types can render their raw code. */
 export function entityTypeLabelKey(type: string): string | null {
@@ -87,6 +221,7 @@ export function serviceRoleLabelKey(role: string | null | undefined): string | n
 const SOURCE_KEYS: Record<string, string> = {
   'backoffice-service': `${AUDIT_KEYS}.sources.backoffice`,
   'tema-12-backoffice-service': `${AUDIT_KEYS}.sources.backoffice`,
+  'course-service': AUDIT_KEYS + '.sources.courses',
   'users-service': `${AUDIT_KEYS}.sources.users`,
 };
 
@@ -96,7 +231,18 @@ export function auditSourceLabelKey(source: string | null | undefined): string |
   return Object.hasOwn(SOURCE_KEYS, value) ? SOURCE_KEYS[value] : null;
 }
 
-/** i18n key for an actor written by the platform itself (`SYSTEM*`); null for an account. */
-export function auditActorLabelKey(actorId: string | null | undefined): string | null {
-  return isSystemActor(actorId) ? `${AUDIT_KEYS}.actor.system` : null;
+/** i18n key for platform/service actors (`SYSTEM*` or `actorKind === 'SERVICE'`); null for an account. */
+export function auditActorLabelKey(
+  actorId: string | null | undefined,
+  actorKind?: string | null,
+): string | null {
+  const kind = actorKind?.trim();
+  if (!actorId?.trim() && kind === 'SYSTEM') return AUDIT_KEYS + '.actor.noAuthor';
+  if (isSystemActor(actorId)) {
+    return `${AUDIT_KEYS}.actor.system`;
+  }
+  if (kind === 'SERVICE') {
+    return `${AUDIT_KEYS}.actor.service`;
+  }
+  return null;
 }

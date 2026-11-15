@@ -15328,31 +15328,56 @@
           "parameterChanged": "Actualización de parámetro",
           "parameterDefinitionCreated": "Creación de parámetro",
           "systemSettingChanged": "Cambio de configuración del sistema",
-          "parameterDeleted": "Eliminación de parámetro"
+          "parameterDeleted": "Eliminación de parámetro",
+          "llmModelCreated": "Creación de modelo de IA",
+          "llmModelActivated": "Activación de modelo de IA",
+          "llmModelDeleted": "Eliminación de modelo de IA",
+          "llmCredentialCreated": "Creación de credencial de IA",
+          "llmCredentialDeleted": "Eliminación de credencial de IA",
+          "alertThresholdCreated": "Creación de umbral de alerta",
+          "alertThresholdUpdated": "Actualización de umbral de alerta",
+          "alertThresholdDeleted": "Eliminación de umbral de alerta",
+          "alertResolved": "Resolución de alerta",
+          "alertDeleted": "Eliminación de alerta",
+          "manualAlertCreated": "Creación de alerta manual",
+          "manualAlertDeleted": "Eliminación de alerta manual",
+          "reportExported": "Exportación de reporte",
+          "gitIntegrationChanged": "Cambio de integración con Git",
+          "courseCohortActivated": "Comisión activada",
+          "courseCohortArchived": "Comisión archivada",
+          "professorAssigned": "Docente asignado",
+          "professorUnassigned": "Docente desasignado",
+          "courseCohortAiToggled": "Configuración de IA de la comisión"
         },
         "eventGroups": {
           "parameters": "Parámetros",
-          "security": "Seguridad y accesos",
-          "credentials": "Credenciales",
-          "system": "Sistema"
+          "system": "Sistema",
+          "ai": "Inteligencia artificial",
+          "alerts": "Alertas",
+          "reports": "Reportes",
+          "integrations": "Integraciones",
+          "courses": "Cursos"
         },
         "roles": {
           "service": "Servicio"
         },
         "sources": {
           "backoffice": "Backoffice",
-          "users": "Usuarios"
+          "users": "Usuarios",
+          "courses": "Cursos"
         },
         "actor": {
-          "system": "Sistema"
+          "system": "Sistema",
+          "service": "Servicio",
+          "noAuthor": "Sin autor informado"
         },
         "help": {
           "overview": {
             "title": "Auditoría",
-            "step1": "Por ahora solo registra los parámetros de tu organización: cada valor que se guardó en ella.",
-            "step2": "«Actualización de parámetro» es cada valor que se guardó en tu organización.",
+            "step1": "Registra los cambios en los parámetros (altas, actualizaciones y bajas) y en la configuración del sistema de tu organización.",
+            "step2": "Usá los filtros por tema, tipo de recurso, tipo de evento o texto para encontrar qué cambió, quién lo hizo y por qué.",
             "step3": "Lo que escribe el propio sistema, y no una persona, figura como «Sistema».",
-            "staff": "Por ahora registra solo los parámetros de tu organización: cada valor guardado. Lo que escribe el sistema y no una persona figura como «Sistema»."
+            "staff": "Registra parámetros (altas, actualizaciones y bajas) y configuración del sistema de tu organización. Lo que escribe el sistema figura como «Sistema»."
           },
           "beforeAfter": {
             "title": "Antes y después",
@@ -15364,7 +15389,7 @@
         },
         "page": {
           "title": "Auditoría",
-          "subtitle": "Los cambios en la configuración de tu organización: qué cambió, quién y cuándo.",
+          "subtitle": "Los cambios en los parámetros y en la configuración del sistema de tu organización: qué cambió, quién y cuándo.",
           "loadErrorTitle": "No se pudo cargar la auditoría",
           "exportPartialTitle": "Exportación parcial",
           "sortUnavailable": "El orden por nombre no está disponible para un historial grande. Reducí el período o aplicá filtros y volvé a intentarlo.",
@@ -15558,7 +15583,44 @@
             "changedValue": "{{ actor }} actualizó «{{ name }}» de {{ before }} a {{ after }}.",
             "changedValueNoActor": "«{{ name }}» se actualizó de {{ before }} a {{ after }}.",
             "changed": "{{ actor }} actualizó «{{ name }}».",
-            "changedNoActor": "«{{ name }}» se actualizó."
+            "changedNoActor": "«{{ name }}» se actualizó.",
+            "modelCreated": "{{ actor }} creó el modelo «{{ name }}».",
+            "modelCreatedNoActor": "Se creó el modelo «{{ name }}».",
+            "modelActivated": "{{ actor }} activó el modelo «{{ name }}».",
+            "modelActivatedNoActor": "Se activó el modelo «{{ name }}».",
+            "modelDeleted": "{{ actor }} eliminó el modelo «{{ name }}».",
+            "modelDeletedNoActor": "Se eliminó el modelo «{{ name }}».",
+            "credentialCreated": "{{ actor }} creó la credencial «{{ name }}».",
+            "credentialCreatedNoActor": "Se creó la credencial «{{ name }}».",
+            "credentialDeleted": "{{ actor }} deshabilitó la credencial «{{ name }}».",
+            "credentialDeletedNoActor": "Se deshabilitó la credencial «{{ name }}».",
+            "thresholdCreated": "{{ actor }} creó el umbral «{{ name }}».",
+            "thresholdCreatedNoActor": "Se creó el umbral «{{ name }}».",
+            "thresholdUpdated": "{{ actor }} actualizó el umbral «{{ name }}».",
+            "thresholdUpdatedNoActor": "Se actualizó el umbral «{{ name }}».",
+            "thresholdDeleted": "{{ actor }} eliminó el umbral «{{ name }}».",
+            "thresholdDeletedNoActor": "Se eliminó el umbral «{{ name }}».",
+            "alertResolved": "{{ actor }} resolvió la alerta «{{ name }}».",
+            "alertResolvedNoActor": "Se resolvió la alerta «{{ name }}».",
+            "alertDeleted": "{{ actor }} eliminó la alerta «{{ name }}».",
+            "alertDeletedNoActor": "Se eliminó la alerta «{{ name }}».",
+            "manualAlertCreated": "{{ actor }} creó la alerta manual «{{ name }}».",
+            "manualAlertCreatedNoActor": "Se creó la alerta manual «{{ name }}».",
+            "manualAlertDeleted": "{{ actor }} eliminó la alerta manual «{{ name }}».",
+            "manualAlertDeletedNoActor": "Se eliminó la alerta manual «{{ name }}».",
+            "reportExported": "{{ actor }} exportó «{{ name }}».",
+            "reportExportedNoActor": "Se exportó «{{ name }}».",
+            "gitIntegrationChanged": "{{ actor }} actualizó la integración de Git de «{{ name }}».",
+            "gitIntegrationChangedNoActor": "Se actualizó la integración de Git de «{{ name }}».",
+            "reportExportedFormat": "{{ actor }} exportó «{{ name }}» en {{ format }}.",
+            "reportExportedFormatNoActor": "Se exportó «{{ name }}» en {{ format }}.",
+            "generic": "{{ actor }} registró una acción sobre «{{ name }}».",
+            "genericNoActor": "Se registró una acción sobre «{{ name }}».",
+            "unnamed": "recurso sin nombre",
+            "parameterDeleted": "{{ actor }} eliminó el parámetro «{{ name }}».",
+            "parameterDeletedNoActor": "Se eliminó el parámetro «{{ name }}».",
+            "settingChanged": "{{ actor }} actualizó la configuración «{{ name }}».",
+            "settingChangedNoActor": "Se actualizó la configuración «{{ name }}»."
           },
           "heading": "Antes y después",
           "caption": "Comparación antes y después",
@@ -15616,12 +15678,60 @@
             "defaultValue": "Valor inicial",
             "status": "Estado",
             "initialLives": "Vidas iniciales",
-            "maxLives": "Vidas máximas"
+            "maxLives": "Vidas máximas",
+            "id": "Identificador",
+            "modelName": "Nombre del modelo",
+            "modelVersion": "Versión del modelo",
+            "function": "Función",
+            "temperature": "Temperatura",
+            "maxTokens": "Máximo de tokens",
+            "credentialId": "Identificador de credencial",
+            "providerKey": "Clave del proveedor",
+            "displayName": "Alias",
+            "credentialsProvided": "Credenciales proporcionadas",
+            "previousActiveModelId": "Identificador del modelo activo anterior",
+            "previousActiveLabel": "Modelo activo anterior",
+            "indicator": "Indicador",
+            "courseId": "Identificador del curso",
+            "minValue": "Valor mínimo",
+            "maxValue": "Valor máximo",
+            "enabled": "Habilitado",
+            "active": "Activo",
+            "durationMinutes": "Duración en minutos",
+            "exportType": "Tipo de exportación",
+            "format": "Formato",
+            "jobId": "Identificador de exportación",
+            "templateId": "Identificador de plantilla",
+            "filters": "Filtros",
+            "period": "Período",
+            "from": "Desde",
+            "to": "Hasta",
+            "coursesCount": "Cantidad de cursos",
+            "requestedFrom": "Solicitado desde",
+            "organization": "Organización",
+            "installationLinked": "Instalación vinculada",
+            "alertId": "Identificador de alerta",
+            "currentValue": "Valor actual",
+            "title": "Título",
+            "category": "Categoría",
+            "recipients": "Destinatarios",
+            "noticesCount": "Cantidad de avisos",
+            "deleted": "Eliminado",
+            "language": "Idioma",
+            "verification": "Verificación",
+            "verified": "Verificado",
+            "repository": "Repositorio",
+            "professorId": "Docente",
+            "professorName": "Docente",
+            "aiEnabled": "Inteligencia artificial",
+            "startDate": "Fecha de inicio",
+            "endDate": "Fecha de fin"
           },
           "statuses": {
             "active": "Activo",
             "inactive": "Inactivo",
-            "deprecated": "En desuso"
+            "deprecated": "En desuso",
+            "archived": "Archivado"
           },
           "rules": {
             "min": "Mínimo",
@@ -15634,12 +15744,68 @@
             "requiredKeys": "Claves obligatorias"
           },
           "reasons": {
-            "initialDefinition": "Alta inicial del parámetro dinámico"
+            "initialDefinition": "Alta inicial del parámetro dinámico",
+            "overrideRemoved": "Restaurado al valor predeterminado (se quitó el ajuste de la organización)",
+            "organizationParameterDeleted": "Baja del parámetro propio de la organización",
+            "initialOrganizationDomains": "Reglas iniciales de dominios de correo de la organización",
+            "changedFromSys06": "Cambio desde la configuración del sistema SYS-06"
           },
           "close": "Cerrar",
-          "historicActorNameNote": "Nombre del responsable al momento del evento."
+          "historicActorNameNote": "Nombre del responsable al momento del evento.",
+          "values": {
+            "yes": "Sí",
+            "no": "No",
+            "indicator": {
+              "FAILURE_RATE": "Tasa de fallos",
+              "INACTIVITY_DAYS": "Días de inactividad",
+              "HIGH_RISK_STUDENTS_RATE": "Tasa de estudiantes en alto riesgo",
+              "DROPOUT_RATE": "Tasa de abandono",
+              "CSAT_SATISFACTION": "Satisfacción CSAT"
+            },
+            "unnamedCourse": "Curso sin nombre",
+            "exportType": {
+              "COHORT_SUMMARY": "Resumen de cohorte",
+              "TEACHER_PANEL": "Panel docente",
+              "DYNAMIC_METRICS": "Métricas dinámicas",
+              "PARAMETERS_AUDIT": "Auditoría de parámetros",
+              "STUDENTS_AT_RISK": "Estudiantes en riesgo",
+              "ORGANIZATION_SUMMARY": "Resumen de organización",
+              "AI_CONSUMPTION_METRICS": "Métricas de consumo de IA",
+              "PARAMETERS": "Parámetros",
+              "CSAT": "Satisfacción CSAT"
+            },
+            "format": {
+              "PDF": "PDF",
+              "CSV": "CSV",
+              "XLSX": "Excel (XLSX)",
+              "JSON": "JSON"
+            },
+            "status": {
+              "APPROVED": "Aprobado",
+              "PENDING_REVIEW": "Pendiente de revisión",
+              "RESOLVED": "Resuelto",
+              "DISABLED": "Deshabilitado"
+            },
+            "language": {
+              "es": "Español",
+              "en": "Inglés",
+              "pt": "Portugués"
+            }
+          },
+          "roles": {
+            "manager": "Gestor",
+            "professor": "Profesor",
+            "professorReadOnly": "Profesor de solo lectura"
+          },
+          "ai": {
+            "enabled": "Activada",
+            "disabled": "Desactivada"
+          },
+          "professorNameMissing": "Docente desconocido"
         },
         "filters": {
+          "course": "Curso",
+          "allCourses": "Todos los cursos",
           "label": "Filtros de la auditoría",
           "searchLabel": "Buscar en la auditoría",
           "searchPlaceholder": "Clave, nombre o responsable, p. ej. PAR-13",
@@ -15778,7 +15944,15 @@
         "entityTypes": {
           "globalParameter": "Parámetro global",
           "parameterDefinition": "Definición de parámetro",
-          "systemSetting": "Configuración del sistema"
+          "systemSetting": "Configuración del sistema",
+          "llmModel": "Modelo de IA",
+          "llmCredential": "Credencial de IA",
+          "alertThreshold": "Umbral de alerta",
+          "alert": "Alerta",
+          "manualAlert": "Alerta manual",
+          "reportExport": "Exportación de reporte",
+          "gitIntegration": "Integración con Git",
+          "courseCohort": "Comisión de curso"
         }
       },
       "notifications": {

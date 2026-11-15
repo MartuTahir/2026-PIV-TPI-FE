@@ -1,9 +1,12 @@
 import { formatDate } from '@angular/common';
 
 import { formatInstant } from '../../../../../core/format';
+import { I18nPort } from '../../../../../core/i18n';
 import { CsvColumn } from '../../../../../core/services/export.service';
 
 import { AuditEntry } from './admin-audit.models';
+import { auditReasonLabel, rawReasonOf } from './audit-diff.labels';
+import { auditActorLabelKey, entityTypeLabelKey, serviceRoleLabelKey } from './audit-event-types';
 
 /** Local-time format of the audit timestamps; largest unit first, so text sort is chronological. */
 export const AUDIT_TIMESTAMP_FORMAT = 'yyyy-MM-dd HH:mm:ss';
@@ -179,6 +182,76 @@ export function csvSafe(value: unknown): unknown {
   return `'${value}`;
 }
 
+/** Options controlling how an audit actor is formatted for table, drawer, or CSV. */
+export interface ActorDisplayOptions {
+  names?: ReadonlyMap<string, string>;
+  naming?: PersonNaming;
+  translate?: (key: string) => string;
+  /** Used for non-system/service entries with an id when the caller supplies the pre-resolved name. */
+  unresolvedPerson?: () => string;
+  /** Value returned when no actor identifier or historic name is present (e.g. '' or MISSING_VALUE). */
+  empty?: string;
+}
+
+/**
+ * Resolves the display label of an audit actor using one precedence across table, drawer, and CSV:
+ * platform/service actor label -> historic actor name -> resolved person name -> empty placeholder.
+ */
+export function auditActorDisplay(
+  entry: Pick<AuditEntry, 'actorId' | 'actorName' | 'actorKind'>,
+  options: ActorDisplayOptions = {},
+): string {
+  const {
+    names = new Map<string, string>(),
+    naming = { unnamed: UNNAMED_PERSON, resolving: false },
+    translate,
+    unresolvedPerson,
+    empty = MISSING_VALUE,
+  } = options;
+  const actorId = entry.actorId?.trim() ?? '';
+  const systemOrServiceKey = auditActorLabelKey(actorId, entry.actorKind);
+  if (systemOrServiceKey) {
+    if (translate) {
+      return translate(systemOrServiceKey);
+    }
+    const kind = entry.actorKind?.trim() ?? '';
+    return actorId !== '' ? actorId : kind !== '' ? kind : empty;
+  }
+  const historicName = entry.actorName?.trim();
+  if (historicName) {
+    return historicName;
+  }
+  if (actorId === '') {
+    return empty;
+  }
+  if (unresolvedPerson) {
+    return unresolvedPerson();
+  }
+  return personLabel(entry.actorId, names, naming);
+}
+
+/** Translates a known entity type when `i18n` is provided, falling back to its raw code or `—`. */
+export function auditEntityTypeDisplay(
+  entityType: string | null | undefined,
+  i18n?: I18nPort,
+): string {
+  const value = entityType?.trim() ?? '';
+  if (value === '') {
+    return MISSING_VALUE;
+  }
+  const key = entityTypeLabelKey(value);
+  return key && i18n?.has(key) ? i18n.t(key) : value;
+}
+
+/** Formats an entry's reason using the shared fallback and translation rules. */
+export function auditReasonDisplay(entry: AuditEntry, i18n?: I18nPort): string {
+  const raw = rawReasonOf(entry);
+  if (raw === null) {
+    return MISSING_VALUE;
+  }
+  return i18n ? auditReasonLabel(i18n, raw) : raw;
+}
+
 /**
  * Flattens one entry into the CSV row: the same values as the table, with the
  * full correlation id and the whole payload as detail. Text cells go through {@link csvSafe}.
@@ -187,31 +260,39 @@ export function csvSafe(value: unknown): unknown {
  * @param locale locale of the app, for the timestamp
  * @param naming names read so far and the unnamed text; without it an account id reads as unnamed
  * @param timeZone zone of SYS-02, so the file shows the hour the table shows
+ * @param i18n optional translator for system/service actors, entity types, and backend reasons
  */
 export function toAuditExportRow(
   entry: AuditEntry,
   locale: string,
-  naming: { names: ReadonlyMap<string, string>; unnamed: string } = {
+  naming: { names: ReadonlyMap<string, string>; unnamed: string; noAuthor?: string } = {
     names: new Map(),
     unnamed: UNNAMED_PERSON,
   },
   timeZone?: string,
+  i18n?: I18nPort,
 ): AuditExportRow {
   const person = { unnamed: naming.unnamed, resolving: false };
-  const actorName = entry.actorName?.trim();
-  let actor = personLabel(entry.actorId, naming.names, person);
-  if (actorName !== undefined && actorName.length > 0) {
-    actor = actorName;
-  }
+  const translate = i18n ? (key: string): string => i18n.t(key) : undefined;
+  const isMissingAuthor =
+    auditActorLabelKey(entry.actorId, entry.actorKind) === 'admin.backoffice.audit.actor.noAuthor';
+  const actor =
+    !i18n && isMissingAuthor && naming.noAuthor
+      ? naming.noAuthor
+      : auditActorDisplay(entry, { names: naming.names, naming: person, translate });
+  const roleServiceKey = i18n ? serviceRoleLabelKey(entry.role) : null;
+  const rawRole = entry.role?.trim() ?? '';
+  const role =
+    i18n && roleServiceKey ? i18n.t(roleServiceKey) : rawRole === '' ? MISSING_VALUE : rawRole;
   return {
     occurredAt: formatAuditTimestamp(entry.occurredAt, locale, timeZone),
     actor: csvSafe(actor) as string,
-    role: csvSafe(entry.role ?? MISSING_VALUE) as string,
+    role: csvSafe(role) as string,
     action: csvSafe(entry.eventType) as string,
     resource: csvSafe(personLabel(resourceOf(entry), naming.names, person)) as string,
     source: csvSafe(entry.source ?? MISSING_VALUE) as string,
-    reason: csvSafe(entry.reason ?? MISSING_VALUE) as string,
-    entityType: csvSafe(entry.entityType ?? MISSING_VALUE) as string,
+    reason: csvSafe(auditReasonDisplay(entry, i18n)) as string,
+    entityType: csvSafe(auditEntityTypeDisplay(entry.entityType, i18n)) as string,
     before: csvSafe(entry.oldValue ?? null),
     after: csvSafe(entry.newValue ?? null),
     detail: entry.payload ?? null,
