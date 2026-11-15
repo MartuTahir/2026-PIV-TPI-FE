@@ -32732,7 +32732,8 @@
         "step3": "Use the search bar and status selector to find students by name or student ID and filter by submission result.",
         "staff": "Record of the attempts started and submitted by students: score, time, attempt number and dates. Filter by name or student ID and by status."
       }
-    }
+    },
+    "descriptionShownAsText": "The statement is shown without formatting because it did not pass the security check. Let your teacher know."
   },
   "autoGrading": {
     "languageFileTests": "Edit test files in the public and private test directories for this language.",

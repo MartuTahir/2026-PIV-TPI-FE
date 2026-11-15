@@ -32732,7 +32732,8 @@
         "step3": "Usá el buscador y el selector de estado para encontrar alumnos por nombre o legajo y filtrar según el resultado de la entrega.",
         "staff": "Registro de los intentos iniciados y entregados por los estudiantes: resultado, tiempo, número de intento y fechas. Se filtra por nombre o legajo y por estado."
       }
-    }
+    },
+    "descriptionShownAsText": "El enunciado se muestra sin formato porque no pasó la verificación de seguridad. Avisale a tu docente."
   },
   "autoGrading": {
     "languageFileTests": "Los tests se editan como archivos en las carpetas públicas y privadas del lenguaje.",

@@ -46,7 +46,6 @@ import {
   descriptionToPlain,
   hasOwnBackground,
   ownBackgroundColor,
-  PageTheme,
 } from '../../../challenges/utils/challenge-html.util';
 import { rendersStatementAsMarkdown } from '../../../challenges/practical-challenges/data-access/statement-preview';
 import { withoutInternalSections } from '../../../challenges/practical-challenges/data-access/statement-internal-sections';
@@ -180,19 +179,22 @@ export class ChallengeIntroPageComponent {
    * background (layout, breadcrumb row and page header) is repainted and restored on leaving.
    */
   private readonly document = inject(DOCUMENT);
-  /** Theme in use (`data-theme` of <html>); the page color is only valid for its text color. */
-  private readonly theme = signal<PageTheme>(
-    this.document.documentElement.dataset['theme'] === 'dark' ? 'dark' : 'light',
-  );
-  private readonly watchTheme = effect(onCleanup => {
+  /**
+   * Color of the text the shell shows over the page, as the browser resolves it: the page color is
+   * only valid if that text stays readable on it. It is read again when <html> changes its
+   * attributes (theme, appearance, vision mode), so it does not depend on one attribute.
+   */
+  private readonly shellText = signal(this.readShellText());
+  private readonly watchShellText = effect(onCleanup => {
     if (typeof MutationObserver === 'undefined') return;
-    const root = this.document.documentElement;
-    const observer = new MutationObserver(() =>
-      this.theme.set(root.dataset['theme'] === 'dark' ? 'dark' : 'light'),
-    );
-    observer.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+    const observer = new MutationObserver(() => this.shellText.set(this.readShellText()));
+    observer.observe(this.document.documentElement, { attributes: true });
     onCleanup(() => observer.disconnect());
   });
+  private readShellText(): string {
+    const view = this.document.defaultView;
+    return view && this.document.body ? view.getComputedStyle(this.document.body).color : '';
+  }
   private readonly paintPage = effect(onCleanup => {
     const color = this.pageColor();
     if (!color) return;
@@ -413,7 +415,9 @@ export class ChallengeIntroPageComponent {
    */
   readonly framed = computed(() => hasOwnBackground(this.data()?.description));
   /** Solid color of the professor's page: with it the statement spans the whole page. */
-  readonly pageColor = computed(() => ownBackgroundColor(this.data()?.description, this.theme()));
+  readonly pageColor = computed(() =>
+    ownBackgroundColor(this.data()?.description, this.shellText()),
+  );
 
   /** What the lives policy of the challenge asks of the student, in the catalog's own words. */
   readonly livesCaption = computed(() => {

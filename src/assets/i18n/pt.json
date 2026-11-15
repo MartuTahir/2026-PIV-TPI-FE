@@ -32869,7 +32869,8 @@
         "step3": "Use o buscador e o seletor de estado para encontrar alunos por nome ou matrícula e filtrar pelo resultado da entrega.",
         "staff": "Registro das tentativas iniciadas e enviadas pelos alunos: resultado, tempo, número da tentativa e datas. Filtre por nome ou matrícula e por estado."
       }
-    }
+    },
+    "descriptionShownAsText": "O enunciado é exibido sem formatação porque não passou na verificação de segurança. Avise seu professor."
   },
   "autoGrading": {
     "languageFileTests": "Os testes são editados como arquivos nas pastas públicas e privadas da linguagem.",

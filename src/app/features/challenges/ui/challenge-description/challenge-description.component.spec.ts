@@ -1,4 +1,8 @@
+import { vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { LoggerService } from '../../../../core/logger/logger.service';
 
 import { ChallengeDescriptionComponent } from './challenge-description.component';
 
@@ -13,7 +17,10 @@ describe('ChallengeDescriptionComponent', () => {
   }
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [ChallengeDescriptionComponent] });
+    TestBed.configureTestingModule({
+      imports: [ChallengeDescriptionComponent],
+      providers: [provideFakeI18n()],
+    });
     fixture = TestBed.createComponent(ChallengeDescriptionComponent);
   });
 
@@ -62,5 +69,43 @@ describe('ChallengeDescriptionComponent', () => {
 
   it('renders nothing for an empty description', () => {
     expect(render(null).innerHTML).toBe('');
+  });
+
+  it('warns the student and logs it, without the content, when the guard refuses the markup', () => {
+    const logger = TestBed.inject(LoggerService);
+    const error = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+    const parse = DOMParser.prototype.parseFromString;
+    let calls = 0;
+    const spy = vi.spyOn(DOMParser.prototype, 'parseFromString').mockImplementation(function (
+      this: DOMParser,
+      text,
+      type,
+    ) {
+      // Each sanitization reads the text twice (DOMPurify, then the link pass): the fourth read is the
+      // body of the second sanitization.
+      const sanitizedRead = text === '<p>secreto del profesor</p>';
+      if (sanitizedRead) calls += 1;
+      return parse.call(this, sanitizedRead && calls === 4 ? '<p>changed</p>' : text, type);
+    });
+    try {
+      render('<p>secreto del profesor</p>');
+      fixture.detectChanges();
+    } finally {
+      spy.mockRestore();
+    }
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('[data-testid="description-as-text"]')).not.toBeNull();
+    expect(host.querySelector('.challenge-description-html')?.textContent).toBe(
+      'secreto del profesor',
+    );
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(error.mock.calls)).not.toContain('secreto');
+  });
+
+  it('shows no notice for a description that passes the guard', () => {
+    render('<p>Hola</p>');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="description-as-text"]'),
+    ).toBeNull();
   });
 });

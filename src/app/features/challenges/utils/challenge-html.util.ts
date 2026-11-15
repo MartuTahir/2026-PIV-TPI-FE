@@ -285,11 +285,23 @@ function sanitizeOnce(html: string): string {
  * `style` and the like), so it is not trusted and only its text is shown.
  */
 export function sanitizeDescriptionHtml(html: string): string {
-  if (!html.trim()) return '';
+  return sanitizeDescriptionHtmlChecked(html).html;
+}
+
+/** A sanitized description, and whether the mXSS guard replaced it with its plain text. */
+export interface CheckedDescription {
+  html: string;
+  /** True when the markup did not survive a second sanitization and only its text is shown. */
+  rejected: boolean;
+}
+
+/** Same as {@link sanitizeDescriptionHtml}, but says when the guard refused the markup. */
+export function sanitizeDescriptionHtmlChecked(html: string): CheckedDescription {
+  if (!html.trim()) return { html: '', rejected: false };
   const once = sanitizeOnce(html);
-  if (sanitizeOnce(once) === once) return once;
+  if (sanitizeOnce(once) === once) return { html: once, rejected: false };
   const text = new DOMParser().parseFromString(once, 'text/html').body.textContent ?? '';
-  return legacyPlainToHtml(text);
+  return { html: legacyPlainToHtml(text), rejected: true };
 }
 
 function squash(text: string): string {
@@ -378,13 +390,19 @@ const markdown = new Marked({
 
 /** Renders a Markdown description into sanitized HTML (same allow-list as an HTML description). */
 export function markdownToHtml(source: string): string {
-  if (!source.trim()) return '';
+  return markdownToChecked(source).html;
+}
+
+function markdownToChecked(source: string): CheckedDescription {
+  if (!source.trim()) return { html: '', rejected: false };
   const delimiters = (source.match(/[*_]/g) ?? []).length;
-  if (delimiters > MAX_EMPHASIS_DELIMITERS) return legacyPlainToHtml(source);
+  if (delimiters > MAX_EMPHASIS_DELIMITERS) {
+    return { html: legacyPlainToHtml(source), rejected: false };
+  }
   try {
-    return sanitizeDescriptionHtml(markdown.parse(source, { async: false }));
+    return sanitizeDescriptionHtmlChecked(markdown.parse(source, { async: false }));
   } catch {
-    return legacyPlainToHtml(source);
+    return { html: legacyPlainToHtml(source), rejected: false };
   }
 }
 
@@ -474,43 +492,56 @@ export function hasOwnBackground(description: string | null | undefined): boolea
 // Only opaque hexadecimal colors can be evaluated independently of the document and theme.
 const SOLID_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 
-function luminance(color: string): number {
-  const hex =
-    color.length === 4 ? [...color.slice(1)].map(char => char + char).join('') : color.slice(1);
-  const channels = [0, 2, 4].map(index => {
-    const value = parseInt(hex.slice(index, index + 2), 16) / 255;
-    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+/** The channels (0 to 255) of a `#rgb`, `#rrggbb` or `rgb()`/`rgba()` color, or null for any other. */
+function colorChannels(color: string): [number, number, number] | null {
+  const value = color.trim().toLowerCase();
+  const hex = /^#(?:([0-9a-f]{3})|([0-9a-f]{6}))$/.exec(value);
+  if (hex) {
+    const digits = hex[1] ? [...hex[1]].map(char => char + char).join('') : hex[2];
+    return [0, 2, 4].map(index => parseInt(digits.slice(index, index + 2), 16)) as [
+      number,
+      number,
+      number,
+    ];
+  }
+  const rgb = /^rgba?\(\s*(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})/.exec(value);
+  return rgb
+    ? ([Number(rgb[1]), Number(rgb[2]), Number(rgb[3])] as [number, number, number])
+    : null;
 }
 
-/** Kit text-primary of each theme: the shell keeps this text while the page is repainted. */
-const THEME_TEXT = { light: '#1e293b', dark: '#f8fafc' } as const;
-export type PageTheme = keyof typeof THEME_TEXT;
+function luminanceOf(channels: readonly number[]): number {
+  const [red, green, blue] = channels.map(channel => {
+    const value = channel / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
 
 /**
- * Whether the text of the ACTIVE theme stays readable (4.5:1) on this background. Both themes at
- * once is impossible (it would need a luminance of at least 0.29 and at most 0.17), so the check
- * is against the theme in use and the caller re-evaluates when the theme changes.
+ * Whether the shell text stays readable (4.5:1) on this background. The text color is the one the
+ * shell really shows, so it follows whatever theme, appearance or accessibility mode is active.
+ * Light and dark text at once is impossible (it would need a luminance of at least 0.29 and at
+ * most 0.17), so the caller re-evaluates when the text color changes.
  */
-function hasThemeTextContrast(color: string, theme: PageTheme): boolean {
-  const background = luminance(color);
-  const foreground = luminance(THEME_TEXT[theme]);
-  return (
-    (Math.max(background, foreground) + 0.05) / (Math.min(background, foreground) + 0.05) >= 4.5
-  );
+function hasShellTextContrast(color: string, textColor: string): boolean {
+  const background = colorChannels(color);
+  const text = colorChannels(textColor);
+  if (!background || !text) return false;
+  const [lighter, darker] = [luminanceOf(background), luminanceOf(text)].sort((x, y) => y - x);
+  return (lighter + 0.05) / (darker + 0.05) >= 4.5;
 }
 
 /**
  * The solid background color the professor's page sets on its first element, or null when there is
  * none or it is a gradient or an image. A screen that lets the statement span the whole page paints
  * this color behind it, so the page and the statement have no seam. The value goes through the
- * same style sanitizer as the statement itself. Only a color the active theme's text can be read
+ * same style sanitizer as the statement itself. Only a color the shell's text can be read
  * on is returned, so the breadcrumb and the header stay legible over it.
  */
 export function ownBackgroundColor(
   description: string | null | undefined,
-  theme: PageTheme,
+  shellTextColor: string,
 ): string | null {
   const style = /^\s*<[a-z][a-z0-9]*\b[^>]*\sstyle\s*=\s*(["'])(.*?)\1/is.exec(
     description ?? '',
@@ -524,7 +555,7 @@ export function ownBackgroundColor(
     if (
       (property === 'background' || property === 'background-color') &&
       SOLID_COLOR.test(value) &&
-      hasThemeTextContrast(value, theme)
+      hasShellTextContrast(value, shellTextColor)
     ) {
       return value;
     }
@@ -552,5 +583,10 @@ export function descriptionToPlain(description: string): string {
  * the ones saved as HTML before that keep rendering as HTML.
  */
 export function normalizeDescription(text: string): string {
-  return isHtmlDescription(text) ? sanitizeDescriptionHtml(text) : markdownToHtml(text);
+  return normalizeDescriptionChecked(text).html;
+}
+
+/** Same as {@link normalizeDescription}, but says when the mXSS guard refused the markup. */
+export function normalizeDescriptionChecked(text: string): CheckedDescription {
+  return isHtmlDescription(text) ? sanitizeDescriptionHtmlChecked(text) : markdownToChecked(text);
 }

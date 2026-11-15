@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import {
   buildPreviewDocument,
   descriptionToPlain,
@@ -10,7 +11,11 @@ import {
   ownBackgroundColor,
   safeChallengeUrl,
   sanitizeDescriptionHtml,
+  sanitizeDescriptionHtmlChecked,
 } from './challenge-html.util';
+
+/** The text color of the shell in each theme, as the page reads it from the browser. */
+const TEXT = { light: '#1e293b', dark: '#f8fafc' } as const;
 
 describe('challenge HTML', () => {
   const kept: [string, string][] = [
@@ -232,25 +237,47 @@ describe('rich HTML descriptions', () => {
   });
 
   it('returns a dark page background when the light theme text cannot read on it but the dark one can', () => {
-    expect(ownBackgroundColor('<div style="background:#1a2a6c">x</div>', 'dark')).toBe('#1a2a6c');
-    expect(ownBackgroundColor('<div style="background-color:#080816">x</div>', 'dark')).toBe(
+    expect(ownBackgroundColor('<div style="background:#1a2a6c">x</div>', TEXT.dark)).toBe(
+      '#1a2a6c',
+    );
+    expect(ownBackgroundColor('<div style="background-color:#080816">x</div>', TEXT.dark)).toBe(
       '#080816',
     );
-    expect(ownBackgroundColor('<div style="background:#000">x</div>', 'dark')).toBe('#000');
+    expect(ownBackgroundColor('<div style="background:#000">x</div>', TEXT.dark)).toBe('#000');
   });
 
   it('returns a light page background for the light theme', () => {
-    expect(ownBackgroundColor('<div style="background:#ffffff">x</div>', 'light')).toBe('#ffffff');
-    expect(ownBackgroundColor('<div style="background:#f1f5f9">x</div>', 'light')).toBe('#f1f5f9');
+    expect(ownBackgroundColor('<div style="background:#ffffff">x</div>', TEXT.light)).toBe(
+      '#ffffff',
+    );
+    expect(ownBackgroundColor('<div style="background:#f1f5f9">x</div>', TEXT.light)).toBe(
+      '#f1f5f9',
+    );
+  });
+
+  it('reads the shell text as the browser reports it, in rgb()', () => {
+    const dark = 'rgb(248, 250, 252)';
+    expect(ownBackgroundColor('<div style="background:#1a2a6c">x</div>', dark)).toBe('#1a2a6c');
+    expect(ownBackgroundColor('<div style="background:#ffffff">x</div>', dark)).toBeNull();
+    expect(ownBackgroundColor('<div style="background:#ffffff">x</div>', 'rgb(30 41 59)')).toBe(
+      '#ffffff',
+    );
+  });
+
+  it('paints nothing when the shell text color cannot be read', () => {
+    for (const text of ['', 'currentcolor', 'transparent', 'red']) {
+      expect(ownBackgroundColor('<div style="background:#1a2a6c">x</div>', text)).toBeNull();
+    }
   });
 
   it('rejects a background the active theme text cannot be read on', () => {
-    expect(ownBackgroundColor('<div style="background:#1a2a6c">x</div>', 'light')).toBeNull();
-    expect(ownBackgroundColor('<div style="background:#ffffff">x</div>', 'dark')).toBeNull();
+    expect(ownBackgroundColor('<div style="background:#1a2a6c">x</div>', TEXT.light)).toBeNull();
+    expect(ownBackgroundColor('<div style="background:#ffffff">x</div>', TEXT.dark)).toBeNull();
   });
 
   it('never paints the shell with transparent, invalid, or insufficient-contrast colors', () => {
     for (const theme of ['light', 'dark'] as const) {
+      const text = TEXT[theme];
       for (const color of [
         'transparent',
         'inherit',
@@ -268,7 +295,7 @@ describe('rich HTML descriptions', () => {
         'navy',
         'linear-gradient(#000,#111)',
       ]) {
-        expect(ownBackgroundColor(`<div style="background:${color}">x</div>`, theme)).toBeNull();
+        expect(ownBackgroundColor(`<div style="background:${color}">x</div>`, text)).toBeNull();
       }
     }
   });
@@ -291,6 +318,38 @@ describe('rich HTML descriptions', () => {
       expect(doc.querySelector('[onerror],[onclick]')).toBeNull();
       expect(sanitizeDescriptionHtml(out)).toBe(out);
     }
+  });
+
+  it('says when the mXSS guard refuses the markup and shows only its text', () => {
+    const parse = DOMParser.prototype.parseFromString;
+    let calls = 0;
+    // The second sanitization reads the markup differently: the pattern the guard looks for.
+    const spy = vi.spyOn(DOMParser.prototype, 'parseFromString').mockImplementation(function (
+      this: DOMParser,
+      text,
+      type,
+    ) {
+      // Each sanitization reads the text twice (DOMPurify, then the link pass): the fourth read is the
+      // body of the second sanitization.
+      const sanitizedRead = text === '<p>Hola <b>mundo</b></p>';
+      if (sanitizedRead) calls += 1;
+      return parse.call(this, sanitizedRead && calls === 4 ? '<p>changed</p>' : text, type);
+    });
+    try {
+      const result = sanitizeDescriptionHtmlChecked('<p>Hola <b>mundo</b></p>');
+      expect(result.rejected).toBe(true);
+      expect(result.html).toBe('<p>Hola mundo</p>');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('does not flag a description that passes the guard', () => {
+    expect(sanitizeDescriptionHtmlChecked('<p>Hola</p>')).toEqual({
+      html: '<p>Hola</p>',
+      rejected: false,
+    });
+    expect(sanitizeDescriptionHtmlChecked('  ')).toEqual({ html: '', rejected: false });
   });
 
   it('keeps headings level one to six', () => {

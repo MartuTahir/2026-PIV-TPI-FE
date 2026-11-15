@@ -3,12 +3,15 @@ import {
   Component,
   ViewEncapsulation,
   computed,
+  effect,
   inject,
   input,
 } from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 
-import { normalizeDescription } from '../../utils/challenge-html.util';
+import { LoggerService } from '../../../../core/logger/logger.service';
+import { TPipe } from '../../../../core/i18n';
+import { normalizeDescriptionChecked } from '../../utils/challenge-html.util';
 
 /**
  * A challenge description as rich text, for the screens that only show it.
@@ -34,7 +37,15 @@ import { normalizeDescription } from '../../utils/challenge-html.util';
  */
 @Component({
   selector: 'app-challenge-description',
-  template: '<div class="challenge-description-html" [innerHTML]="html()"></div>',
+  imports: [TPipe],
+  template: `
+    @if (rejected()) {
+      <p class="challenge-description-notice" role="status" data-testid="description-as-text">
+        {{ 'challenges.descriptionShownAsText' | t }}
+      </p>
+    }
+    <div class="challenge-description-html" [innerHTML]="html()"></div>
+  `,
   styleUrl: './challenge-description.component.css',
   // The markup arrives through [innerHTML], so Angular cannot add this component's scoping
   // attribute to it. Every rule in the stylesheet starts with the host selector instead.
@@ -45,8 +56,23 @@ export class ChallengeDescriptionComponent {
   readonly description = input<string | null | undefined>('');
 
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly logger = inject(LoggerService);
+
+  private readonly rendered = computed(() => normalizeDescriptionChecked(this.description() ?? ''));
 
   readonly html = computed<SafeHtml>(() =>
-    this.sanitizer.bypassSecurityTrustHtml(normalizeDescription(this.description() ?? '')),
+    this.sanitizer.bypassSecurityTrustHtml(this.rendered().html),
   );
+
+  /** The markup did not pass the mXSS guard: the student sees only its text, with a notice. */
+  readonly rejected = computed(() => this.rendered().rejected);
+
+  /** The content is not logged: it is the very thing that was refused. */
+  private readonly reportRejection = effect(() => {
+    if (this.rejected()) {
+      this.logger.error('Challenge description refused by the mXSS guard and shown as text', {
+        length: (this.description() ?? '').length,
+      });
+    }
+  });
 }
