@@ -54,7 +54,7 @@ export interface TopbarUser {
 }
 
 /**
- * Header actions of the shell (projected into `generic-app-shell`): quick search, chat,
+ * Header actions of the shell (projected into `generic-app-shell`): chat,
  * notifications and the account menu with the appearance switches, language, terms and sign out.
  */
 @Component({

@@ -251,7 +251,11 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
       /* The breadcrumb climbs into that band, on the line of the header actions, and leaves their
          corner free (chat, bell and avatar take about 12rem). It stays in normal flow, unpositioned,
          so the floating kit header keeps painting over it and its buttons stay clickable. */
-      .shell-body > app-shell-crumbs {
+      .shell:not(
+          :has([data-shell-mode='fullbleed'], [data-shell-fullbleed], [data-editor-viewport])
+        )
+        .shell-body
+        > app-shell-crumbs {
         margin-top: -56px;
         margin-right: 12rem;
         display: flex;
