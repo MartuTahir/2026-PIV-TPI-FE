@@ -319,6 +319,7 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
                   </div>
                 }
                 <app-evidence-timeline
+                  [attemptId]="data.attemptId"
                   [items]="items()"
                   [gaps]="visibleGaps()"
                   [sessions]="summary()?.sessions ?? []"
@@ -413,7 +414,10 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
             >
               @if (activeTab() === 'origin') {
                 <app-evidence-provenance [attemptId]="data.attemptId" />
-                <app-evidence-ai-usage [attemptId]="data.attemptId" />
+                <app-evidence-ai-usage
+                  [attemptId]="data.attemptId"
+                  (eventSelected)="onTelemetryReference($event)"
+                />
                 <app-evidence-work-profile
                   [attemptId]="data.attemptId"
                   (eventSelected)="onTelemetryReference($event)"

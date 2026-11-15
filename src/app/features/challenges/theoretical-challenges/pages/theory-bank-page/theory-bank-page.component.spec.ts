@@ -272,6 +272,7 @@ describe('TheoryBankPageComponent', () => {
     });
 
     it('paints the new question link primary, last among the header actions', () => {
+      courseCohort.set({ id: 'course-1', aiEnabled: false });
       render();
       const actions = host().querySelectorAll('.tab-header-actions > *');
       const style = fixture.debugElement

@@ -238,8 +238,10 @@
                   [max]="student.progressMax"
                   [tone]="student.progressTone"
                   [label]="
-                    'admin.teacherPanel.attemptsPassedRatio'
-                      | t: { passed: student.passed, total: student.attempts }
+                    (student.attempts === 1
+                      ? 'admin.teacherPanel.attemptsPassedRatioOne'
+                      : 'admin.teacherPanel.attemptsPassedRatio'
+                    ) | t: { passed: student.passed, total: student.attempts }
                   "
                   [showPercent]="true"
                 />

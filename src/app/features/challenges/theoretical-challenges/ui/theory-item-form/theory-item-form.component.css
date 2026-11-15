@@ -63,18 +63,31 @@
   display: contents;
 }
 
+/* Step 4: the penalties and the back's problem about all of them, one under the other. */
+.step-penalties {
+  display: grid;
+  gap: var(--space-3);
+}
+
 /* In steps, each step shows less: a tighter gap keeps the first one without a scroll. */
 :host([data-step]) {
   gap: var(--space-4);
 }
 
 :host([data-step='1']) .step-ai,
+:host([data-step='4']) .step-ai,
+:host([data-step='1']) .step-penalties,
+:host([data-step='2']) .step-penalties,
+:host([data-step='3']) .step-penalties,
 :host([data-step='2']) .item-form-lead,
 :host([data-step='3']) .item-form-lead,
+:host([data-step='4']) .item-form-lead,
 :host([data-step='2']) .step-question,
 :host([data-step='3']) .step-question,
+:host([data-step='4']) .step-question,
 :host([data-step='2']) .open-section > legend,
-:host([data-step='3']) .open-section > legend {
+:host([data-step='3']) .open-section > legend,
+:host([data-step='4']) .open-section > legend {
   display: none;
 }
 

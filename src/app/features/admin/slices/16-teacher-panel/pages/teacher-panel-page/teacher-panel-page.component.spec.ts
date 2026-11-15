@@ -2338,9 +2338,7 @@ describe('TeacherPanelPageComponent', () => {
       // THEN: alphabetical, not running-first; an identifier is never typed nor shown
       expect(pickerOptions()).toEqual(['Bases de Datos', 'Programación IV', 'Redes']);
       expect(element().querySelector('app-teacher-panel-course-form generic-input')).toBeNull();
-      expect(element().textContent).toContain(
-        'Elegí un curso de la lista para ver el panel de sus alumnos.',
-      );
+      expect(element().textContent).toContain('Acá vas a ver a sus alumnos y su nivel de riesgo.');
       expect(element().textContent).not.toContain('identificador');
     });
 

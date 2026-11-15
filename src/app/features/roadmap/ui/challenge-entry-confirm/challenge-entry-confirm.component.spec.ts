@@ -1,7 +1,10 @@
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { GenericConfirmModal } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { EntryItem } from '../../data-access/challenge-attempt/challenge-entry-items.service';
@@ -86,6 +89,87 @@ describe('ChallengeEntryConfirmComponent', () => {
     expect(link?.getAttribute('href')).toContain('/accounting/inventory?course=c-1');
     link?.click();
     expect(cancelled).toHaveBeenCalledOnce();
+  });
+
+  it('enters without the items when the student declines them with «Ahora no»', () => {
+    const entered = vi.fn();
+    const cancelled = vi.fn();
+    fixture.componentInstance.enteredWithoutItems.subscribe(entered);
+    fixture.componentInstance.cancelled.subscribe(cancelled);
+    render([shield]);
+
+    const decline = [...(dialog()?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
+      button => button.textContent?.includes('Ahora no'),
+    );
+    expect(decline).toBeTruthy();
+    decline?.click();
+
+    expect(entered).toHaveBeenCalledOnce();
+    expect(cancelled).not.toHaveBeenCalled();
+  });
+
+  it('declines the entry with Esc, and enters without the items only with «Ahora no»', () => {
+    const entered = vi.fn();
+    const cancelled = vi.fn();
+    fixture.componentInstance.enteredWithoutItems.subscribe(entered);
+    fixture.componentInstance.cancelled.subscribe(cancelled);
+    render([shield]);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+
+    expect(cancelled).toHaveBeenCalledOnce();
+    expect(entered).not.toHaveBeenCalled();
+  });
+
+  it('treats any cancellation that is not the «Ahora no» button as declining the entry', () => {
+    const entered = vi.fn();
+    const cancelled = vi.fn();
+    fixture.componentInstance.enteredWithoutItems.subscribe(entered);
+    fixture.componentInstance.cancelled.subscribe(cancelled);
+    render([shield]);
+    const modal = fixture.debugElement.query(By.directive(GenericConfirmModal))
+      .componentInstance as GenericConfirmModal;
+
+    // A click elsewhere in the dialog, then a cancellation the buttons did not cause.
+    dialog()?.querySelector<HTMLElement>('h2')?.click();
+    modal.cancel();
+
+    expect(cancelled).toHaveBeenCalledOnce();
+    expect(entered).not.toHaveBeenCalled();
+  });
+
+  it('does not let a past «Ahora no» turn the next cancellation into an entry', () => {
+    const entered = vi.fn();
+    const cancelled = vi.fn();
+    fixture.componentInstance.enteredWithoutItems.subscribe(entered);
+    fixture.componentInstance.cancelled.subscribe(cancelled);
+    render([shield]);
+    const modal = fixture.debugElement.query(By.directive(GenericConfirmModal))
+      .componentInstance as GenericConfirmModal;
+
+    [...(dialog()?.querySelectorAll<HTMLButtonElement>('button') ?? [])]
+      .find(button => button.textContent?.includes('Ahora no'))
+      ?.click();
+    modal.open.set(true);
+    modal.cancel();
+
+    expect(entered).toHaveBeenCalledOnce();
+    expect(cancelled).toHaveBeenCalledOnce();
+  });
+
+  it('does not enter without items when the confirm button is used', () => {
+    const entered = vi.fn();
+    const confirmed = vi.fn();
+    fixture.componentInstance.enteredWithoutItems.subscribe(entered);
+    fixture.componentInstance.confirmed.subscribe(confirmed);
+    render([shield]);
+
+    [...(dialog()?.querySelectorAll<HTMLButtonElement>('button') ?? [])]
+      .find(button => !button.textContent?.includes('Ahora no'))
+      ?.click();
+
+    expect(confirmed).toHaveBeenCalledOnce();
+    expect(entered).not.toHaveBeenCalled();
   });
 
   it('says what the inventory is for when there are no items, and that it does not enter', () => {

@@ -700,6 +700,16 @@ describe('COURSES_ROUTES', () => {
     expect(editor('')?.canDeactivate).toBeUndefined();
   });
 
+  it.each(['community', 'progress'])(
+    'shows %s as a tab of the course, with the course header, for every role',
+    path => {
+      const route = (routeAt(':cohortId').children ?? []).find(child => child.path === path);
+
+      expect(route).toBeDefined();
+      expect(route?.data?.['outsideCourse']).toBeUndefined();
+    },
+  );
+
   it('hands the cohort id as courseId to both market screens, each under its own guard', () => {
     // Two routes share the path: the managing one (professor) and the student one, shown outside
     // the course, which the `canMatch` on the catalog capability keeps apart.

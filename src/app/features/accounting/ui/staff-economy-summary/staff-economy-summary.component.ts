@@ -43,9 +43,17 @@ interface SummaryRow {
   value: number | null;
   tone?: 'resource' | 'good' | 'bad';
   help?: HelpTopic;
-  /** An average takes one decimal; every other figure is a whole number. */
-  decimals?: boolean;
+  /**
+   * Most decimals the figure shows, never padded with zeros; 0 when left out. Coins take two, like
+   * the balance they come from; the lives average takes one; every other figure is a whole number.
+   */
+  fractionDigits?: number;
 }
+
+/** Coins are held as `DECIMAL(12,2)`, so a figure in coins shows up to two decimals. */
+const COIN_FRACTION_DIGITS = 2;
+/** Lives are whole, so their average needs only one decimal. */
+const LIVES_AVERAGE_FRACTION_DIGITS = 1;
 
 interface SummaryCard {
   key: 'coins' | 'lives' | 'items' | 'catalog';
@@ -116,14 +124,15 @@ export class StaffEconomySummaryComponent {
         link: text('seeCoins'),
         failed: this.summaryFailed(),
         rows: [
-          row('inCirculation', text('inCirculation'), 'coin', coins?.inCirculation, 'resource'),
-          row('earned', text('earned'), 'trending-up', coins?.earned, 'good'),
-          row('spent', text('spent'), 'arrow-down', coins?.spent, 'bad', help.spent),
-          row('reserved', text('reserved'), 'lock', coins?.reserved, undefined, help.reserved),
-          {
-            ...row('coinsAverage', text('average'), 'users', coins?.averagePerStudent),
-            decimals: true,
-          },
+          inCoins(
+            row('inCirculation', text('inCirculation'), 'coin', coins?.inCirculation, 'resource'),
+          ),
+          inCoins(row('earned', text('earned'), 'trending-up', coins?.earned, 'good')),
+          inCoins(row('spent', text('spent'), 'arrow-down', coins?.spent, 'bad', help.spent)),
+          inCoins(
+            row('reserved', text('reserved'), 'lock', coins?.reserved, undefined, help.reserved),
+          ),
+          inCoins(row('coinsAverage', text('average'), 'users', coins?.averagePerStudent)),
         ],
       },
       {
@@ -137,7 +146,7 @@ export class StaffEconomySummaryComponent {
           row('lost', text('lost'), 'heart', lives?.lostTotal, 'resource', help.lost),
           {
             ...row('livesAverage', text('average'), 'users', lives?.averagePerStudent),
-            decimals: true,
+            fractionDigits: LIVES_AVERAGE_FRACTION_DIGITS,
           },
           row('noLives', text('withoutLives'), 'alert', lives?.studentsWithoutLives, 'bad'),
         ],
@@ -176,13 +185,15 @@ export class StaffEconomySummaryComponent {
             'good',
           ),
           row('sold', this.i18n.t('marketplace.manage.statSold'), 'users', catalog?.unitsSold),
-          row(
-            'coinsSpent',
-            this.i18n.t('marketplace.manage.statCoins'),
-            'coin',
-            catalog?.coinsSpent,
-            undefined,
-            MARKET_CATALOG_HELP_TOPICS.catalogSpent,
+          inCoins(
+            row(
+              'coinsSpent',
+              this.i18n.t('marketplace.manage.statCoins'),
+              'coin',
+              catalog?.coinsSpent,
+              undefined,
+              MARKET_CATALOG_HELP_TOPICS.catalogSpent,
+            ),
           ),
         ],
       },
@@ -192,7 +203,7 @@ export class StaffEconomySummaryComponent {
   protected figure(row: SummaryRow): string {
     if (row.value === null) return '—';
     return new Intl.NumberFormat(this.i18n.locale(), {
-      maximumFractionDigits: row.decimals ? 1 : 0,
+      maximumFractionDigits: row.fractionDigits ?? 0,
     }).format(row.value);
   }
 
@@ -211,4 +222,9 @@ function row(
   help?: HelpTopic,
 ): SummaryRow {
   return { key, label, icon, value: value ?? null, tone, help };
+}
+
+/** The row of a figure in coins, which shows its cents. */
+function inCoins(summaryRow: SummaryRow): SummaryRow {
+  return { ...summaryRow, fractionDigits: COIN_FRACTION_DIGITS };
 }

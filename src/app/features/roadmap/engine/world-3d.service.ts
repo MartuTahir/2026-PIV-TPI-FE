@@ -2557,7 +2557,7 @@ export class World3dService {
     this.applyTheme(initialTheme);
 
     this.charController = this.createCharacterController();
-    this.charController.bindInput();
+    this.charController.bindInput(canvas);
 
     // Click-to-move: right click or tap (dragging does not move)
     {
@@ -2787,7 +2787,7 @@ export class World3dService {
       m.rotation.y = rot;
       if (scale !== 1) m.scale.setScalar(scale);
       fitDesertBuilding(m, model);
-      fitLavaBuilding(m, model);
+      fitLavaBuilding(m, model, this.tileTop);
       fitSnowBuilding(m, model, this.tileTop);
       if (isSpaceProp(model)) this.normalizeSpaceProp(m, model);
       this.fitCyber(m, model);
@@ -2840,7 +2840,7 @@ export class World3dService {
       this.fitCyber(g, m.model);
       this.fitCemetery(g, m.model);
       fitDesertBuilding(g, m.model);
-      fitLavaBuilding(g, m.model);
+      fitLavaBuilding(g, m.model, this.tileTop);
       fitSnowBuilding(g, m.model, this.tileTop);
       shadowed(g);
       this.scene.add(g);
@@ -2938,7 +2938,7 @@ export class World3dService {
       this.fitCyber(g, x.model);
       this.fitCemetery(g, x.model);
       fitDesertBuilding(g, x.model);
-      fitLavaBuilding(g, x.model);
+      fitLavaBuilding(g, x.model, this.tileTop);
       fitSnowBuilding(g, x.model, this.tileTop);
       // Space kit: its models are not the hexagon pack's size and may be off-centre
       if (isSpaceProp(x.model)) {

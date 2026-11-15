@@ -20,7 +20,7 @@ import { MascotVisibilityService } from '../../../../core/mascot/mascot-visibili
 import { OrganizationBrandAccentDirective } from '../../../../core/organization/organization-brand-accent';
 import { OrganizationContextService } from '../../../../core/organization/organization-context.service';
 import { organizationBrandName } from '../../../../core/organization/organization.models';
-import { MascotMood } from '../../../../core/ui/mascot/mascot.component';
+import { MascotMood } from '../../../../core/mascot/mascot.models';
 import { PlatformMascotComponent } from '../../../../core/ui/mascot/platform-mascot.component';
 import { AuthPrefs } from '../auth-prefs/auth-prefs';
 import { AuthStageController } from './auth-stage.controller';
@@ -102,7 +102,7 @@ export class AuthStage {
   protected onFocusIn(event: FocusEvent): void {
     const field = event.target;
     this.syncCover(field);
-    if (!(field instanceof HTMLInputElement) || isPasswordField(field)) return;
+    if (!(field instanceof HTMLInputElement)) return;
     this.mascot()?.lookAtField(field);
   }
 
@@ -112,7 +112,7 @@ export class AuthStage {
 
   protected onInput(event: Event): void {
     const field = event.target;
-    if (field instanceof HTMLInputElement && !isPasswordField(field)) {
+    if (field instanceof HTMLInputElement) {
       this.mascot()?.lookAtField(field);
     }
   }

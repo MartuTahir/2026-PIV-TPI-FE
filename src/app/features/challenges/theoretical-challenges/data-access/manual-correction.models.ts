@@ -74,6 +74,70 @@ export interface CorrectionSuggestion {
    * answers queued before the service sent it.
    */
   readonly criteriaScores?: readonly CriterionScore[] | null;
+  /**
+   * With penalties: what the rubric gave before they took their part off, from 0 to 1 and in
+   * points on 100. `null` without penalties or without `APPLIED`; absent from older answers.
+   */
+  readonly rubricScore?: number | null;
+  readonly rubricPoints?: number | null;
+  /**
+   * The penalties the AI checked, in the question's order; `null` without them or without
+   * `APPLIED`. `suggestedPoints` is already what is left after them, never below 0.
+   */
+  readonly penaltyScores?: readonly PenaltyScore[] | null;
+}
+
+/**
+ * How the AI checked one penalty of the question. Only for the professor: it never reaches the
+ * student's feedback.
+ */
+export interface PenaltyScore {
+  readonly key: string;
+  readonly name: string;
+  /** The most it can take off, on 100 of the question. */
+  readonly weight: number;
+  /** How much the answer breaks the rule, from 0 (keeps it) to 1 (breaks it whole). */
+  readonly breach: number;
+  /** What it takes off, as a share of the question, from 0 to 1. */
+  readonly deduction: number;
+  /** What it takes off, in points on 100, rounded by the back. */
+  readonly deductionPoints: number;
+  readonly justification: string;
+}
+
+/** Where the last new AI analysis the professor asked for stands. */
+export type ReanalysisStatus = 'REQUESTED' | 'COMPLETED' | 'FAILED';
+
+/** Why a new AI analysis cannot be asked for now; only `LIMIT_REACHED` is shown as text. */
+export type ReanalysisUnavailableReason =
+  | 'GRADED'
+  | 'DEADLINE_PASSED'
+  | 'HANDED_TO_AI'
+  | 'NO_SUGGESTION'
+  | 'NO_AI_CORRECTION'
+  | 'NO_AI_RESULT'
+  | 'IN_PROGRESS'
+  | 'LIMIT_REACHED';
+
+/**
+ * The new AI analyses of one answer's suggestion. While one runs the previous suggestion stays;
+ * only a successful one replaces it.
+ */
+export interface Reanalysis {
+  /** Null when none was ever asked for. */
+  readonly status: ReanalysisStatus | null;
+  /** How many count against the limit. It can go down: one the AI did not apply gives its place back. */
+  readonly count: number;
+  readonly max: number;
+  /** Whether one can be asked for now: the only thing that shows the action. */
+  readonly available: boolean;
+  readonly unavailableReason: ReanalysisUnavailableReason | (string & {}) | null;
+}
+
+/** The body of `POST /corrections/{id}/reanalyze`. Without a context the AI gets none. */
+export interface ReanalyzeRequest {
+  /** What the AI should keep in mind, up to 1,000 characters. Never reaches the student. */
+  readonly teacherContext?: string;
 }
 
 /** Datos de una respuesta anónima, compartidos por corrección y rectificación. */
@@ -123,6 +187,8 @@ export interface PendingCorrection extends CorrectionAnswer {
    * none of it, and the service does not say which answers share one (HU56).
    */
   readonly suggestionSettleable?: boolean;
+  /** The new AI analyses of its suggestion; absent from a service that does not offer them. */
+  readonly reanalysis?: Reanalysis | null;
 }
 
 /** How many answers wait for a grade in one content (HU36 extra). */

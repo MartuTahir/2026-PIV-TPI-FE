@@ -1,3 +1,5 @@
+import { HelpGuide } from '../../../core/ui/help-steps/help-steps.models';
+
 import { errorStatus } from '../../../core/http/user-error-message';
 
 /**
@@ -21,6 +23,7 @@ export interface HelpChatRequest {
 export interface HelpChatResponse {
   readonly sessionId: string;
   readonly reply: string;
+  readonly guide?: HelpGuide;
 }
 
 /** One line of the conversation as the panel shows it. */
@@ -28,6 +31,7 @@ export interface HelpChatMessage {
   readonly id: string;
   readonly role: 'student' | 'help';
   readonly text: string;
+  readonly guide?: HelpGuide;
 }
 
 /**

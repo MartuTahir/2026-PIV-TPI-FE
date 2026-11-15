@@ -1,8 +1,12 @@
 import { Injectable, computed, signal } from '@angular/core';
 
+import type { IntroRules } from '../../../courses/data-access/challenge-intro-facts';
+
 /** What the preparing screen shows while the attempt is being created. */
 export interface PracticalLaunchProgress {
   readonly challengeId: string;
+  readonly introRules?: IntroRules;
+  readonly introStatement?: string;
   /** `preparing` while the request is in flight; `failed` once it was refused. */
   readonly phase: 'preparing' | 'failed';
   /** Why it failed, in words for the student; null while preparing. */
@@ -56,6 +60,21 @@ interface OwnedLateAttempt extends LateAttempt {
   readonly ownerId: string | null;
 }
 
+/** The attempt the preparing screen created, with the challenge and rules it was launched from. */
+interface LaunchedAttempt {
+  readonly attemptId: string;
+  readonly challengeId: string;
+  readonly ownerId: string | null;
+  readonly introRules?: IntroRules;
+  readonly introStatement?: string;
+}
+
+/** The introduction fields a launch carries along. */
+interface IntroFields {
+  readonly introRules?: IntroRules;
+  readonly introStatement?: string;
+}
+
 interface CodeRequest {
   readonly attemptId: string;
   readonly ownerId: string | null;
@@ -69,6 +88,9 @@ interface StagedLateOpen extends CodeRequest {
    */
   readonly epoch: number;
 }
+
+/** How long a preparing screen just left still names the challenge of the attempt that follows. */
+const LEFT_WINDOW_MS = 10_000;
 
 /**
  * Hand-over between whoever starts a practical attempt (the roadmap and the course entry points)
@@ -101,6 +123,65 @@ export class PracticalLaunchHandoff {
     const current = this.pending();
     return current && this.belongsToCurrentSession(current.ownerId) ? current.progress : null;
   });
+
+  /**
+   * The preparing screen the student just left, while its attempt was still being created. The
+   * router destroys that screen (which calls `leave`) before the starter hands the attempt over,
+   * so the hand-over reads the challenge from here. It only counts for a few seconds.
+   */
+  private readonly left = signal<LaunchedAttempt | null>(null);
+  private leftTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly staged = signal<LaunchedAttempt | null>(null);
+
+  /** The attempt the preparing screen handed over last, with the challenge it was created for. */
+  private readonly finished = signal<LaunchedAttempt | null>(null);
+
+  /**
+   * Challenge whose preparing screen leads to this attempt: the staged attempt while the router
+   * moves, or the attempt handed over after navigation. Null for an attempt opened another way.
+   * @param attemptId attempt on the screen
+   * @returns the challenge id, or null
+   */
+  launchedChallengeOf(attemptId: string | undefined): string | null {
+    if (!attemptId) return null;
+    const handed = this.finished();
+    if (handed?.attemptId === attemptId && this.belongsToCurrentSession(handed.ownerId)) {
+      return handed.challengeId;
+    }
+    const candidate = this.staged() ?? this.left();
+    return candidate?.attemptId === attemptId && this.belongsToCurrentSession(candidate.ownerId)
+      ? candidate.challengeId
+      : null;
+  }
+
+  /** Rules attached to this launch, scoped to the current session and attempt. */
+  introRulesOf(attemptId?: string): IntroRules | undefined {
+    return this.introOf(attemptId, source => source.introRules);
+  }
+
+  /** Statement attached to this launch, scoped to the current session and attempt. */
+  introStatementOf(attemptId?: string): string | undefined {
+    return this.introOf(attemptId, source => source.introStatement);
+  }
+
+  /**
+   * One field of the introduction for an attempt: from the launch in flight, else from the screen
+   * just left, else from the attempt already handed over, always of the current session.
+   */
+  private introOf<T>(
+    attemptId: string | undefined,
+    pick: (source: IntroFields) => T,
+  ): T | undefined {
+    const progress = this.progress();
+    if (!attemptId || this.staged()?.attemptId === attemptId)
+      return progress ? pick(progress) : undefined;
+    for (const candidate of [this.left(), this.finished()]) {
+      if (candidate?.attemptId === attemptId && this.belongsToCurrentSession(candidate.ownerId)) {
+        return pick(candidate);
+      }
+    }
+    return undefined;
+  }
 
   /** Every late attempt of the current student, oldest first. */
   readonly lateAttempts = computed<readonly LateAttempt[]>(() =>
@@ -147,6 +228,9 @@ export class PracticalLaunchHandoff {
     this.handlers = null;
     this.pending.set(null);
     this.codeRequest.set(null);
+    this.finished.set(null);
+    this.clearLeft();
+    this.staged.set(null);
     this.stagedLateOpen = null;
     if (pending !== null) {
       // The request outlives the session: tell the starter so a late answer is announced
@@ -160,11 +244,43 @@ export class PracticalLaunchHandoff {
    * @param challengeId challenge whose attempt is being created
    * @param handlers how the screen retries or drops the request
    */
-  begin(challengeId: string, handlers: PracticalLaunchHandlers): void {
+  begin(
+    challengeId: string,
+    handlers: PracticalLaunchHandlers,
+    introRules?: IntroRules,
+    introStatement?: string,
+  ): void {
+    // The screen just left is not cleared: its attempt can still arrive and must keep its own
+    // challenge and rules, not the ones of this new launch (the window expires on its own).
+    this.staged.set(null);
     this.handlers = handlers;
     this.pending.set({
       ownerId: this.session().userId,
-      progress: { challengeId, phase: 'preparing', failure: null },
+      progress: {
+        challengeId,
+        phase: 'preparing',
+        failure: null,
+        ...(introRules ? { introRules } : {}),
+        ...(introStatement ? { introStatement } : {}),
+      },
+    });
+  }
+
+  /** Stages the created attempt before navigation, without arming its code request. */
+  stageAttempt(attemptId: string, challengeId: string): void {
+    const current = this.pending();
+    if (
+      current?.progress.phase !== 'preparing' ||
+      current.progress.challengeId !== challengeId ||
+      !this.belongsToCurrentSession(current.ownerId)
+    )
+      return;
+    this.staged.set({
+      attemptId,
+      challengeId,
+      ownerId: current.ownerId,
+      introRules: current.progress.introRules,
+      introStatement: current.progress.introStatement,
     });
   }
 
@@ -217,10 +333,40 @@ export class PracticalLaunchHandoff {
    * @param attemptId attempt that was created
    */
   finish(attemptId: string): void {
+    const recent = this.left();
+    if (recent?.attemptId === attemptId) {
+      // The attempt came from the screen just left. A launch that started since (another
+      // challenge) is not this attempt's: its pending state, handlers and staged attempt stay.
+      this.clearLeft();
+      this.codeRequest.set({ attemptId, ownerId: recent.ownerId });
+      this.finished.set({
+        attemptId,
+        challengeId: recent.challengeId,
+        ownerId: recent.ownerId,
+        introRules: recent.introRules,
+        introStatement: recent.introStatement,
+      });
+      return;
+    }
     const current = this.pending();
+    const staged = this.staged();
     this.handlers = null;
     this.pending.set(null);
+    this.clearLeft();
+    this.staged.set(null);
     this.codeRequest.set({ attemptId, ownerId: current?.ownerId ?? null });
+    // Challenge, owner and rules come from the launch in flight, when it is this attempt's.
+    this.finished.set(
+      current && (!staged || staged.attemptId === attemptId)
+        ? {
+            attemptId,
+            challengeId: current.progress.challengeId,
+            ownerId: current.ownerId,
+            introRules: current.progress.introRules,
+            introStatement: current.progress.introStatement,
+          }
+        : null,
+    );
   }
 
   /** The student asked to try again after a failure. */
@@ -239,9 +385,25 @@ export class PracticalLaunchHandoff {
     const handlers = this.handlers;
     this.handlers = null;
     this.pending.set(null);
+    const staged = this.staged();
+    this.clearLeft();
+    this.staged.set(null);
+    if (
+      current?.progress.phase === 'preparing' &&
+      staged?.challengeId === current.progress.challengeId
+    ) {
+      this.left.set(staged);
+      this.leftTimer = setTimeout(() => this.clearLeft(), LEFT_WINDOW_MS);
+    }
     if (current && this.belongsToCurrentSession(current.ownerId)) {
       handlers?.leave();
     }
+  }
+
+  private clearLeft(): void {
+    if (this.leftTimer !== null) clearTimeout(this.leftTimer);
+    this.leftTimer = null;
+    this.left.set(null);
   }
 
   /**

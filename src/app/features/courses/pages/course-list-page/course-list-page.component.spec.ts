@@ -717,12 +717,13 @@ describe('CourseListPageComponent', () => {
       expect(tabs).toBeTruthy();
     });
 
-    it('renders cohort cards inside the grid', () => {
-      const cards = compiled.querySelectorAll('generic-content-card');
+    it('renders the kit course card for each cohort, without student stats', () => {
+      const cards = compiled.querySelectorAll('.cohorts-grid generic-course-card');
       expect(cards.length).toBe(2);
 
-      const firstCardName = cards[0].textContent;
-      expect(firstCardName).toContain('Programación IV');
+      expect(cards[0].textContent).toContain('Programación IV');
+      // A staff member has no level, progress or lives in the course.
+      expect(cards[0].querySelector('[role="progressbar"]')).toBeNull();
     });
 
     it('updates selectedTab and resets page to 0 when onTabChange is called', () => {

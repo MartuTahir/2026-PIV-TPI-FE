@@ -241,7 +241,33 @@ describe('HelpCenterPageComponent', () => {
     expect(page.openChapterKeys().has(key)).toBe(false);
     page.query.set('crear');
     expect(page.openChapterKeys().has(key)).toBe(true);
+    // AND: clearing the search goes back to the list as the person left it, which starts closed
     page.query.set('');
-    expect(page.openChapterKeys().has(key)).toBe(true);
+    expect(page.openChapterKeys().has(key)).toBe(false);
+  });
+
+  it('starts with every chapter closed, and the single button opens and closes them all', () => {
+    // GIVEN: an account with challenge guides, without a search
+    grants.set(new Set(['authorChallenges']));
+    render();
+    const page = fixture.componentInstance;
+    const keys = page.chapters().map(chapter => chapter.key);
+
+    // THEN: the list reads as an index, with no chapter open
+    expect(keys.length).toBeGreaterThan(0);
+    expect(page.openChapterKeys().size).toBe(0);
+    expect(page.allOpen()).toBe(false);
+
+    // WHEN: the person opens one, it stays open, and closing it leaves the list as it started
+    page.toggleChapter({ key: keys[0], open: true });
+    expect(page.openChapterKeys().has(keys[0])).toBe(true);
+    page.toggleChapter({ key: keys[0], open: false });
+    expect(page.openChapterKeys().size).toBe(0);
+
+    // AND: the single button opens them all, then closes them all
+    page.toggleAll();
+    expect(page.openChapterKeys().size).toBe(keys.length);
+    page.toggleAll();
+    expect(page.openChapterKeys().size).toBe(0);
   });
 });

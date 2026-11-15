@@ -272,15 +272,6 @@ const STUDENT_REVALIDATION_MS = 45_000;
 
         <p class="sr-only" role="status" aria-live="polite">{{ sectionStatus() }}</p>
 
-        @if (canWrite() && roadmapStore.needsRecoveryNode()) {
-          <generic-callout density="compact" tone="warning" [title]="'recoveryRequired.title' | t">
-            {{ 'recoveryRequired.body' | t }}
-            <generic-button action variant="secondary" size="sm" (click)="openRecoveryNode()">
-              {{ 'recoveryRequired.action' | t }}
-            </generic-button>
-          </generic-callout>
-        }
-
         @if (sectionPrerequisitesPending()) {
           <generic-callout
             class="prerequisites-pending"

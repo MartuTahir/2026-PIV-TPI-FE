@@ -392,7 +392,7 @@ describe('CourseCreditAdministrationComponent', () => {
     fixture.componentRef.setInput('students', []);
     fixture.detectChanges();
     const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text()).toContain('Todavía no hay alumnos activos en la cohorte');
+    expect(text()).toContain('Todavía no hay alumnos activos en el curso');
     expect(text()).not.toContain('Ningún alumno activo coincide');
     fixture.componentRef.setInput('students', [{ id: 'a', name: 'Ana' }]);
     fixture.componentInstance.query.set('nadie');

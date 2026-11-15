@@ -18,6 +18,9 @@ export const environment = {
   // Coins prizes in chests (DEC-035 H6): the professor's form offers them. Turn it on together with
   // tpi-market `market.chests.coin-prizes.enabled`; with that one off the backend answers 400.
   chestCoinPrizesEnabled: true,
+  // Mock AI credits template in the publish form while tpi-market keeps `market.ai-credits.enabled`
+  // off: the professor can walk the form, nothing is saved. Remove it when that flag is turned on.
+  aiCreditsMockEnabled: true,
   // Variant pools of a practical challenge: the base editor gets a "variants" tab. Off in production
   // until the pool is validated visually.
   variantsEnabled: true,
