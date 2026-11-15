@@ -50,6 +50,24 @@ describe('AttemptLifeComponent', () => {
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => host().textContent?.replace(/\s+/g, ' ').trim() ?? '';
 
+  it('shows the current course balance in the summary alongside the confirmed outcome', async () => {
+    fixture.componentRef.setInput('summary', true);
+    render(true);
+    http
+      .expectOne('/api/accounting/courses/c-1/accounts/me')
+      .flush({ currentLives: 3, maxLives: 5 });
+    await flushLifeOutcome({
+      attempt_id: 'att-1',
+      status: 'CONFIRMED_LOSS',
+      life_delta: -1,
+      reason: 'ATTEMPT_FAILED',
+      result_revision: 1,
+      confirmed_at: '2026-10-30T07:45:54Z',
+    });
+    expect(host().querySelector('.life-value')?.textContent?.trim()).toBe('3 / 5');
+    expect(text()).toContain('Perdiste 1 vida');
+  });
+
   it('renders nothing and reads nothing before the result', () => {
     render(false);
 

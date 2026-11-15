@@ -284,6 +284,8 @@ describe('ResultBreakdownComponent', () => {
       ],
     });
     fixture.detectChanges();
+    component.toggle(component.views()[0].id);
+    fixture.detectChanges();
   };
 
   it('shows the result of every component with the points it earned and its maximum', () => {
@@ -413,6 +415,8 @@ describe('ResultBreakdownComponent', () => {
     });
     fixture.componentRef.setInput('experienceRows', [{ rowId: 'criterion-c1', xpAwarded: 50 }]);
     fixture.detectChanges();
+    component.toggle('c1');
+    fixture.detectChanges();
 
     const detail = host.querySelector('.detail-row')?.textContent ?? '';
     expect(detail).toContain('+50 XP');
@@ -439,6 +443,8 @@ describe('ResultBreakdownComponent', () => {
     });
     fixture.componentRef.setInput('experienceRows', [{ rowId: 'criterion-c1', xpAwarded: 29.38 }]);
     fixture.detectChanges();
+    component.toggle('c1');
+    fixture.detectChanges();
 
     const xpCell = host.querySelector('tbody .xp-cell')?.textContent ?? '';
     expect(xpCell).toContain('+29,38 XP');
@@ -451,7 +457,7 @@ describe('ResultBreakdownComponent', () => {
     expect(footerXp).toContain('29,38 XP');
   });
 
-  it('scrolls the selected row to the top of the viewport (block: start) and focuses its toggle', () => {
+  it('scrolls only for an explicit row navigation request and focuses its toggle', () => {
     const originalScroll = HTMLElement.prototype.scrollIntoView;
     const scrollCalls: unknown[] = [];
     HTMLElement.prototype.scrollIntoView = function (
@@ -473,6 +479,9 @@ describe('ResultBreakdownComponent', () => {
       });
       fixture.componentRef.setInput('selectionControlled', true);
       fixture.componentRef.setInput('selectedRowId', 'c2');
+      fixture.detectChanges();
+      expect(scrollCalls.length).toBe(0);
+
       fixture.componentRef.setInput('focusRowRequest', { id: 'c2', seq: 1 });
       fixture.detectChanges();
 

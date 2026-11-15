@@ -123,7 +123,10 @@ import {
   isFixedPlanSummary,
 } from '../../data-access/grading-feedback.rules';
 import { LlmGradingRubricService } from '../../../practical-challenges/data-access/llm-grading-rubric.service';
-import { GradingFeedbackSave } from '../../ui/grading-feedback/grading-feedback.component';
+import {
+  GradingFeedbackComponent,
+  GradingFeedbackSave,
+} from '../../ui/grading-feedback/grading-feedback.component';
 import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../help-topics';
 import { AiUsageFeedbackComponent } from '../../ui/ai-usage-feedback/ai-usage-feedback.component';
 import { FindingsListComponent } from '../../ui/findings-list/findings-list.component';
@@ -270,6 +273,7 @@ type SqlFailure = 'retry' | 'forbidden' | 'conflict';
     HelpHintComponent,
     AiEvaluationComponent,
     AiUsageFeedbackComponent,
+    GradingFeedbackComponent,
     ResultOutcomeComponent,
     XpBarComponent,
     FindingsListComponent,

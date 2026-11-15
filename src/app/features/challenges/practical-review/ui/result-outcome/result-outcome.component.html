@@ -27,9 +27,8 @@
         <dt>{{ 'practicalReview.outcome.rewardLabel' | t }}</dt>
         <dd class="metric-reward">
           @if (experienceText(); as xp) {
-            <generic-item-icon kind="xp" [size]="22" aria-hidden="true" />
-            <span class="metric-mid num">{{ xp }}</span>
-            <span class="metric-unit">{{ 'practicalReview.resultSummary.xpUnit' | t }}</span>
+            <generic-item-icon kind="xp" [size]="28" aria-hidden="true" />
+            <span class="metric-mid num" [attr.aria-label]="xp + ' XP'">{{ xp }}</span>
           } @else {
             <span class="metric-muted">{{ 'practicalReview.resultSummary.noExperience' | t }}</span>
           }
@@ -91,16 +90,6 @@
             [steps]="criteriaHelpSteps()"
           />
         </div>
-        <div class="section-meta">
-          <span class="row-summary" [class.is-danger]="failed()" data-testid="criteria-summary">
-            {{ criteriaSummary() }}
-          </span>
-          @if (criteriaSubtotal(); as subtotal) {
-            <span class="row-subtotal num" [class.is-danger]="failed()">
-              {{ subtotal }}
-            </span>
-          }
-        </div>
       </div>
       <div id="outcome-criteria-panel" class="section-panel" [hidden]="!criteriaOpen()">
         <div class="section-body">
@@ -111,7 +100,7 @@
               [experienceRows]="experienceBreakdown()?.rows ?? null"
               [selectedRowId]="selectedCriterionId()"
               [activeRowId]="selectedCriterionId()"
-              [selectionControlled]="selectedCriterionId() !== null"
+              [selectionControlled]="true"
               [focusRowRequest]="focusRowRequest()"
               (rowToggled)="onCriterionToggled($event)"
             />

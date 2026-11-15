@@ -94,7 +94,7 @@
         [hidden]="activeTab() !== tab.id"
         tabindex="0"
       >
-        @if (tab.id !== 'summary') {
+        @if (tab.id !== 'summary' && tab.id !== 'review') {
           <header class="tab-intro">
             <div class="title-row">
               <h2>{{ tab.titleKey | t }}</h2>
@@ -150,6 +150,21 @@
                 <ng-container [ngTemplateOutlet]="reviewMarkContent" />
               }
               <ng-container [ngTemplateOutlet]="evaluationContent" />
+              @if (showGradingFeedback()) {
+                <app-grading-feedback
+                  class="subsection"
+                  [view]="gradingFeedback()"
+                  [criteria]="gradingCriteria()"
+                  [showCriteria]="!criteriaInTable()"
+                  [editable]="isTeacher"
+                  [busy]="feedbackBusy()"
+                  [error]="feedbackError()"
+                  (openDraft)="openFeedbackDraft()"
+                  (saveDraft)="saveFeedback($event)"
+                  (addComment)="addFeedbackComment($event)"
+                  (discardDraft)="discardFeedbackDraft()"
+                />
+              }
               @if (
                 !isSqlReview() &&
                 (correctionData() ||
@@ -399,6 +414,11 @@
                   </span>
                   <span>{{ 'attemptResult.reward.xp.none' | t }}</span>
                 </div>
+              </div>
+            } @else if (current()?.experience && summaryXpBar().segments.length === 0) {
+              <div class="summary-resource">
+                <span class="summary-resource-label">{{ 'attemptResult.reward.xpLabel' | t }}</span>
+                <strong class="summary-resource-value">+{{ current()?.experience }} XP</strong>
               </div>
             }
           </section>

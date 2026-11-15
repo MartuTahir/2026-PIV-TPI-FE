@@ -203,26 +203,19 @@ export class ResultBreakdownComponent {
     );
   });
 
-  /** Non-linked breakdowns retain their original first-row-open behavior. */
-  readonly defaultOpenId = linkedSignal<RowView[], string | null>({
-    source: () => this.views(),
-    computation: views =>
-      (
-        views.find(view => view.row.belowMinimum) ??
-        views.find(view => view.lines.length > 0) ??
-        views[0]
-      )?.id ?? null,
-  });
+  readonly defaultOpenId = linkedSignal(() =>
+    this.variant() === 'aiUse' ? (this.views()[0]?.id ?? null) : null,
+  );
 
   private readonly criterionRows = viewChildren<ElementRef<HTMLTableRowElement>>('criterionRow');
   private readonly scrollToSelectedRow = afterRenderEffect(() => {
-    const selected = this.selectedRowId();
-    if (!selected) return;
+    const request = this.focusRowRequest();
+    if (!request) return;
     const reduced =
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     this.criterionRows()
-      .find(row => row.nativeElement.dataset['rowId'] === selected)
+      .find(row => row.nativeElement.dataset['rowId'] === request.id)
       ?.nativeElement.scrollIntoView?.({
         behavior: reduced ? 'auto' : 'smooth',
         block: 'start',

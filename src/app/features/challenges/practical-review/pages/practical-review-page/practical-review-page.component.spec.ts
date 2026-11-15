@@ -328,10 +328,17 @@ describe('PracticalReviewPageComponent', () => {
     const firstRow = fixture.componentInstance.breakdown()?.rows[0];
     if (firstRow) fixture.componentInstance.syncSelectedCriterion(firstRow.id);
     await tick();
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('app-result-outcome .row-toggle')
+      ?.click();
+    await tick();
   };
 
   afterEach(() => {
     vi.useRealTimers();
+    http
+      .match(req => /\/accounting\/courses\/[^/]+\/accounts\/me$/.test(req.url))
+      .forEach(req => req.cancelled || req.flush({ currentLives: 3 }));
     // The student section asks for its feedback once the details open; tests that do not care get a 404.
     http
       .match(req => req.url.endsWith('/ai-usage-feedback'))
@@ -854,6 +861,16 @@ describe('PracticalReviewPageComponent', () => {
     expect(card?.querySelector('app-result-summary')).toBeNull();
   });
 
+  it('shows confirmed XP in the summary when a failed attempt has no XP bar', async () => {
+    await openReady([], review({ verdict: 'FAILED', experience: 20 }));
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: true });
+    await tick();
+    const summary = (fixture.nativeElement as HTMLElement).querySelector('.summary-rewards');
+    expect(summary?.textContent).toContain('+20 XP');
+  });
+
   it('reads the own attempt list, the progress without a student and the mark in student mode', async () => {
     await open();
     http.expectOne(REVIEW('a1')).flush(review());
@@ -1158,9 +1175,9 @@ describe('PracticalReviewPageComponent', () => {
       expect(button?.closest('h1, h2, h3, [role="heading"], generic-title')).toBeNull();
       expect(button?.closest('.title-row')?.querySelector('generic-title')).not.toBeNull();
     }
-    expect(host.querySelectorAll('app-help-hint').length).toBe(5);
+    expect(host.querySelectorAll('app-help-hint').length).toBe(4);
     expect(host.querySelectorAll('.tab-intro p').length).toBe(0);
-    expect(host.querySelectorAll('.tab-intro app-help-hint button').length).toBe(2);
+    expect(host.querySelectorAll('.tab-intro app-help-hint button').length).toBe(1);
     expect(host.querySelector('.head [role="heading"][aria-level="1"]')?.textContent).toContain(
       'practicalReview.title',
     );
@@ -1190,7 +1207,7 @@ describe('PracticalReviewPageComponent', () => {
       expect(button).not.toBeNull();
       expect(button?.closest('h1, h2, h3, [role="heading"], generic-title')).toBeNull();
     }
-    expect(host.querySelectorAll('app-help-hint').length).toBe(5);
+    expect(host.querySelectorAll('app-help-hint').length).toBe(4);
   });
 
   it('shows only the selected attempt even when the challenge has six attempts', async () => {
@@ -3158,6 +3175,10 @@ describe('PracticalReviewPageComponent', () => {
       .expectOne(PRACTICAL('a2', 'submission'))
       .flush({ attempt_id: 'a2', files_available: true });
     await tick();
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('app-result-outcome .row-toggle')
+      ?.click();
+    await tick();
     expect(text()).toContain('practicalReview.resultBreakdown.found');
     http.expectNone(PRACTICAL('a1', 'correction'));
 
@@ -3167,11 +3188,18 @@ describe('PracticalReviewPageComponent', () => {
     const firstAttemptRow = fixture.componentInstance.breakdown()?.rows[0];
     if (firstAttemptRow) fixture.componentInstance.syncSelectedCriterion(firstAttemptRow.id);
     await tick();
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('app-result-outcome .row-toggle')
+      ?.click();
+    await tick();
     expect(text()).toContain('practicalReview.resultBreakdown.found');
     http
       .expectOne(PRACTICAL('a1', 'review-mark'))
       .flush(null, { status: 204, statusText: 'No Content' });
-    // Only the life outcome of the attempt is asked again on navigation.
+    http
+      .match(req => /\/accounting\/courses\/[^/]+\/accounts\/me$/.test(req.url))
+      .forEach(req => req.flush({ currentLives: 3 }));
+    // The life outcome may still be in flight after navigation.
     http.expectNone(req => !req.url.endsWith(LIFE_OUTCOME_SUFFIX));
   });
 
@@ -3255,6 +3283,10 @@ describe('PracticalReviewPageComponent', () => {
       await tick();
       const correctedRow = fixture.componentInstance.breakdown()?.rows[0];
       if (correctedRow) fixture.componentInstance.syncSelectedCriterion(correctedRow.id);
+      await tick();
+      (fixture.nativeElement as HTMLElement)
+        .querySelector<HTMLButtonElement>('app-result-outcome .row-toggle')
+        ?.click();
       await tick();
       expect(text()).not.toContain('practicalReview.breakdown.failed');
       expect(text()).toContain('practicalReview.resultBreakdown.found');
@@ -3586,7 +3618,7 @@ describe('PracticalReviewPageComponent', () => {
       await tick();
     };
 
-    it('keeps published feedback state for the student without rendering the automatic feedback card', async () => {
+    it('shows published feedback to the student without exposing draft controls', async () => {
       await openReady();
       await answerStudentDelivery();
       await openReviewTab({
@@ -3597,8 +3629,8 @@ describe('PracticalReviewPageComponent', () => {
 
       expect(
         (fixture.nativeElement as HTMLElement).querySelector('app-grading-feedback'),
-      ).toBeNull();
-      expect(text()).not.toContain('Devolución automática');
+      ).not.toBeNull();
+      expect(text()).toContain('Buen trabajo en general.');
       expect(fixture.componentInstance.gradingFeedback().published?.content.summary).toBe(
         'Buen trabajo en general.',
       );
@@ -3635,7 +3667,7 @@ describe('PracticalReviewPageComponent', () => {
       expect(fixture.componentInstance.showTechnical()).toBe(false);
       expect(
         (fixture.nativeElement as HTMLElement).querySelector('app-grading-feedback'),
-      ).toBeNull();
+      ).not.toBeNull();
     });
 
     it('does not show the fixed summary of a plan publication, nor its copy in the technical block', async () => {
@@ -3684,7 +3716,7 @@ describe('PracticalReviewPageComponent', () => {
       );
       expect(
         (fixture.nativeElement as HTMLElement).querySelector('app-grading-feedback'),
-      ).toBeNull();
+      ).not.toBeNull();
     });
 
     it('hides the automatic feedback block from the student when the publication has nothing else to say', async () => {
@@ -3722,7 +3754,7 @@ describe('PracticalReviewPageComponent', () => {
       const host = fixture.nativeElement as HTMLElement;
       const table = host.querySelector('app-result-breakdown');
       expect(table).not.toBeNull();
-      expect(host.querySelector('app-grading-feedback')).toBeNull();
+      expect(host.querySelector('app-grading-feedback')).not.toBeNull();
       expect(fixture.componentInstance.breakdown()?.rows[0]).toMatchObject({
         label: WIRE_CRITERIA.criteria[0].label,
         weight: 100,
@@ -3753,7 +3785,7 @@ describe('PracticalReviewPageComponent', () => {
       expect(text()).not.toContain('practicalReview.technical.evaluatedAt');
       expect(
         (fixture.nativeElement as HTMLElement).querySelector('app-grading-feedback'),
-      ).toBeNull();
+      ).not.toBeNull();
       expect(fixture.componentInstance.gradingFeedback().published?.content.summary).toBe(
         WIRE_FEEDBACK.content.summary,
       );
@@ -3859,7 +3891,7 @@ describe('PracticalReviewPageComponent', () => {
       expect(fixture.componentInstance.criteriaInTable()).toBe(false);
       expect(
         (fixture.nativeElement as HTMLElement).querySelector('app-grading-feedback'),
-      ).toBeNull();
+      ).not.toBeNull();
     });
 
     it('shows loading, failure and retry for pinned names without hiding result rows', async () => {
@@ -3951,7 +3983,7 @@ describe('PracticalReviewPageComponent', () => {
 
       expect(
         (fixture.nativeElement as HTMLElement).querySelector('app-grading-feedback'),
-      ).toBeNull();
+      ).not.toBeNull();
       expect(fixture.componentInstance.gradingFeedback().published?.teacherModified).toBe(true);
       expect(fixture.componentInstance.gradingFeedback().draft?.content.summary).toBe(
         WIRE_DRAFT.content.summary,

@@ -7,6 +7,7 @@ import { GenericButton, GenericItemIcon, GenericSkeleton, GenericStat } from '@2
 import { TPipe } from '../../../../core/i18n';
 import { AttemptLifeOutcomeState } from '../../../challenges/data-access/attempt-life-outcome.models';
 import { AttemptLifeOutcomeService } from '../../../challenges/data-access/attempt-life-outcome.service';
+import { AccountingApiService } from '../../data-access/accounting-http/accounting-api.service';
 
 interface OutcomeQuery {
   readonly attemptId: string;
@@ -38,15 +39,7 @@ interface OutcomeQuery {
         </span>
         <div>
           <span class="life-label">{{ 'attemptRewards.lives' | t }}</span>
-          <strong class="life-value">
-            {{
-              outcome === 'lost'
-                ? summaryLostValue()
-                : outcome === 'kept'
-                  ? summaryKeptValue()
-                  : '—'
-            }}
-          </strong>
+          <strong class="life-value">{{ currentLives() }}</strong>
           <span class="life-hint">
             {{
               (outcome === 'lost'
@@ -109,7 +102,7 @@ interface OutcomeQuery {
   styleUrl: './attempt-life.component.css',
 })
 export class AttemptLifeComponent {
-  /** Retained for template compatibility with existing callers. */
+  /** Course whose current life balance is shown in the summary. */
   readonly courseId = input<string | null>(null);
   readonly attemptId = input.required<string>();
   /** True once Motor may have settled the attempt result. */
@@ -127,6 +120,17 @@ export class AttemptLifeComponent {
   readonly lifeOutcome = input<AttemptLifeOutcomeState | null>(null);
 
   private readonly lifeOutcomeService = inject(AttemptLifeOutcomeService);
+  private readonly accounting = inject(AccountingApiService);
+  private readonly account = this.accounting.myAccountResource(() =>
+    this.summary() && this.ready() ? (this.courseId() ?? undefined) : undefined,
+  );
+  protected readonly currentLives = computed(() => {
+    const account = this.account.hasValue() ? this.account.value() : null;
+    if (account?.currentLives == null) return '—';
+    return account.maxLives == null
+      ? `${account.currentLives}`
+      : `${account.currentLives} / ${account.maxLives}`;
+  });
   private readonly reloadNonce = signal(0);
 
   private readonly query = computed<OutcomeQuery>(() => ({

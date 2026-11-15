@@ -442,6 +442,21 @@ describe('ResultOutcomeComponent', () => {
     expect(host.textContent).toContain('0 XP');
   });
 
+  it('starts criteria closed and opens and closes a selected row without reopening it', () => {
+    const fixture = render();
+    const host = fixture.nativeElement as HTMLElement;
+    const toggles = host.querySelectorAll<HTMLButtonElement>('app-result-breakdown .row-toggle');
+    expect(toggles[0].getAttribute('aria-expanded')).toBe('false');
+    expect(toggles[1].getAttribute('aria-expanded')).toBe('false');
+    toggles[1].click();
+    fixture.detectChanges();
+    expect(toggles[1].getAttribute('aria-expanded')).toBe('true');
+    toggles[1].click();
+    fixture.detectChanges();
+    expect(toggles[1].getAttribute('aria-expanded')).toBe('false');
+    expect(toggles[0].getAttribute('aria-expanded')).toBe('false');
+  });
+
   it('keeps legend chips purely informative and navigates via bar-active to focus criterion row', () => {
     const fixture = render({ animationActive: false, animationKey: 'attempt-1' });
     const component = fixture.componentInstance;
