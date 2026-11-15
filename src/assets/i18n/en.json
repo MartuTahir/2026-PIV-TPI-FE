@@ -19510,6 +19510,11 @@
         "step2": "The days to notify the professor are how long to wait before emailing them the invited students who have not finished enrolling yet.",
         "staff": "Lifetime: hours the emailed invitation link works (72 by default). Days to notify: wait before emailing the professor the invitees who have not finished."
       },
+      "finalAcademicStatus": {
+        "title": "Final academic status",
+        "step1": "How each student finished the course: promoted, regular, not regular or dropped out.",
+        "staff": "How each student finished the course: promoted, regular, not regular or dropped out. It has to be set for every student with an approved enrollment before the course can be archived, and it can be corrected while the course is active."
+      },
       "archiveCohort": {
         "title": "Archive course",
         "step1": "Archiving closes the course: it becomes read-only and it cannot be undone.",

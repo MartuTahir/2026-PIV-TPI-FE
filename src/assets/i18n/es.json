@@ -19510,6 +19510,11 @@
         "step2": "Los días para avisar al profesor son los que se esperan antes de mandarle un email con los invitados que todavía no terminaron de inscribirse.",
         "staff": "Vigencia: horas que sirve el link de invitación por email (72 por defecto). Días para avisar: espera antes de avisar al profesor de los invitados sin terminar."
       },
+      "finalAcademicStatus": {
+        "title": "Situación académica final",
+        "step1": "Es cómo terminó cada alumno la cursada: promocionado, regular, libre o abandono.",
+        "staff": "Es cómo terminó cada alumno la cursada: promocionado, regular, libre o abandono. Hay que cargarla para todos los alumnos con la inscripción aprobada antes de archivar el curso, y se puede corregir mientras el curso esté activo."
+      },
       "archiveCohort": {
         "title": "Archivar curso",
         "step1": "Archivar cierra la cursada: el curso queda en solo lectura y no se puede deshacer.",

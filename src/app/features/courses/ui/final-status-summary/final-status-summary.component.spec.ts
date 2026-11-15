@@ -43,6 +43,15 @@ describe('FinalStatusSummaryComponent', () => {
     );
   });
 
+  it('has the help of the final academic status beside the count', () => {
+    const host = render({ missing: 2, total: 5 });
+
+    const labels = [...host.querySelectorAll('app-help-hint button')].map(button =>
+      button.getAttribute('aria-label'),
+    );
+    expect(labels).toEqual(['Ayuda: Situación académica final']);
+  });
+
   it('says when every student has it', () => {
     const host = render({ missing: 0, total: 25 });
 
@@ -62,7 +71,7 @@ describe('FinalStatusSummaryComponent', () => {
     fixture.componentInstance.act.subscribe(() => acted.push(true));
     const host = render({ missing: 1, total: 2 });
 
-    host.querySelector('button')?.click();
+    host.querySelector<HTMLButtonElement>('.action button')?.click();
 
     expect(acted.length).toBe(1);
     expect(host.querySelector('a')).toBeNull();

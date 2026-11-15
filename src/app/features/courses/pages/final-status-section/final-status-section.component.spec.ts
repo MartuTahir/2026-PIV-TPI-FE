@@ -92,7 +92,7 @@ describe('FinalStatusSectionComponent', () => {
     expect(host.textContent).toContain('falta 1 de 2 alumnos');
     expect(component.panelOpen()).toBe(false);
 
-    host.querySelector<HTMLButtonElement>('app-final-status-summary button')?.click();
+    host.querySelector<HTMLButtonElement>('app-final-status-summary .action button')?.click();
     fixture.detectChanges();
 
     expect(component.panelOpen()).toBe(true);

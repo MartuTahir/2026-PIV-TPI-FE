@@ -4,7 +4,9 @@ import { Params, RouterLink } from '@angular/router';
 import { GenericButton, GenericButtonStyle, GenericStatusIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { doneCountKey, missingCountKey } from '../../data-access/final-academic-status.models';
+import { COURSES_HELP_TOPICS } from '../../help-topics';
 
 /**
  * One line with how many validated students still lack a final academic status, and the way to
@@ -14,12 +16,22 @@ import { doneCountKey, missingCountKey } from '../../data-access/final-academic-
 @Component({
   selector: 'app-final-status-summary',
   standalone: true,
-  imports: [GenericButton, GenericButtonStyle, GenericStatusIcon, RouterLink, TPipe],
+  imports: [
+    GenericButton,
+    GenericButtonStyle,
+    GenericStatusIcon,
+    HelpHintComponent,
+    RouterLink,
+    TPipe,
+  ],
   templateUrl: './final-status-summary.component.html',
   styleUrl: './final-status-summary.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FinalStatusSummaryComponent {
+  /** Help of the final academic status, beside the line that counts it. */
+  protected readonly help = COURSES_HELP_TOPICS;
+
   /** Students without a final status; null while it is unknown (not read, or the read failed). */
   readonly missing = input<number | null>(null);
   /** Validated students of the cohort. */
