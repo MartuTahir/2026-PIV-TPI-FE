@@ -85,6 +85,10 @@ interface SummaryTile {
   readonly total?: string;
   readonly detail?: string;
   readonly muted?: boolean;
+  /** The editor holds a change of this row that is not saved yet. */
+  readonly unsaved?: boolean;
+  /** A saved change that takes effect later, in the warning colour. */
+  readonly pending?: string;
 }
 
 @Component({
@@ -249,11 +253,15 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
         value: model || t('admin.llm.functions.none'),
         detail: provider.join(' · '),
       },
-      // The row is the editor itself: the radios already say what is saved.
+      // Live: the mode the editor holds, marked while it is not saved.
       {
         id: 'credential',
         label: t('admin.llm.functionPage.summary.credential'),
-        value: '',
+        value: follows
+          ? t('admin.llm.functions.inheritsTutor')
+          : t(`admin.llm.policy.segment.${this.policyMode()}`),
+        unsaved: !follows && this.policyIsDirty() && this.policyEditor()?.mode() !== policy.mode,
+        pending: (follows ? null : this.headerBadge().pendingChip) ?? undefined,
       },
       {
         id: 'limit',
@@ -271,6 +279,7 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
               })
             : t('admin.llm.functionPage.summary.limitOfFallback'),
         muted: !limitApplies,
+        unsaved: !follows && (this.policyEditor()?.limitDirty() ?? false),
       },
     ];
     if (this.hasCourseSection())
@@ -296,8 +305,10 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     const editor = this.policyEditor();
     return editor?.sideLimitsVisible() ? editor.sideLimits() : null;
   });
-  /** The mode being edited: the credential options card names itself after it. */
-  readonly policyMode = computed(() => this.policyEditor()?.mode() ?? 'ORGANIZATION');
+  /** The mode being edited (the stored one before the editor exists): the summary and the card name themselves after it. */
+  readonly policyMode = computed(
+    () => this.policyEditor()?.mode() ?? summarizePolicy(this.policyOfFunction()).mode,
+  );
   readonly settingsDirty = computed(() => this.modelDirty() || this.policyIsDirty());
   readonly saveBlocked = computed(() => this.modelPanel()?.modelInvalid() ?? false);
   readonly barText = computed(() => {

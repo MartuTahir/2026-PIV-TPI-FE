@@ -15314,7 +15314,8 @@
         "removeDialogOne": "Se quita la personalización de {{ course }}: el curso vuelve a usar la configuración general.",
         "removeConfirm": "Volver a la general",
         "sections": {
-          "model": "Modelo"
+          "model": "Modelo",
+          "credential": "Credencial de API"
         },
         "agentFollowsTutor": "El Agente no tiene credenciales propias: en cada curso usa las del Tutor (las del curso, si las personalizó, o la configuración general).",
         "goToTutorCourses": "Cambiarla en Tutor → Cursos",
@@ -15331,7 +15332,8 @@
           "notApplicable": "No aplica",
           "limitOnlyTeacher": "Solo con la API key del docente y respaldo activado",
           "courseTotal": "de {{ total }}",
-          "viewCourses": "Ver cursos →"
+          "viewCourses": "Ver cursos →",
+          "unsaved": "sin guardar"
         },
         "saveBar": {
           "label": "Cambios sin guardar",

@@ -174,17 +174,17 @@ describe('LlmFunctionPolicyComponent', () => {
     expect(text(host)).toContain('Otra persona cambió esta personalización');
   });
 
-  it('sideLayoutRendersAVerticalRadioGroupInsteadOfTheOptionCards', () => {
+  it('sideLayoutRendersACompactSegmentedControlInsteadOfTheOptionCards', () => {
     const host = render('TUTOR');
     expect(host.querySelector('generic-option-cards')).not.toBeNull();
-    expect(host.querySelector('generic-radio-group')).toBeNull();
+    expect(host.querySelector('generic-segmented')).toBeNull();
     fixture.componentRef.setInput('layout', 'side');
     fixture.detectChanges();
     expect(host.querySelector('generic-option-cards')).toBeNull();
-    expect(host.querySelectorAll('generic-radio-group input[type="radio"]')).toHaveLength(3);
-    expect(host.querySelector('generic-segmented')).toBeNull();
+    expect(host.querySelectorAll('generic-segmented button')).toHaveLength(3);
+    expect(host.querySelector('generic-radio-group')).toBeNull();
     expect(text(host)).toContain('Las llamadas usan la API key de la organización.');
-    host.querySelectorAll<HTMLInputElement>('generic-radio-group input[type="radio"]')[2].click();
+    host.querySelectorAll<HTMLButtonElement>('generic-segmented button')[2].click();
     fixture.detectChanges();
     expect(cmp.mode()).toBe('OFF');
     expect(cmp.dirty()).toBe(true);
@@ -199,7 +199,7 @@ describe('LlmFunctionPolicyComponent', () => {
     fixture.detectChanges();
     expect(cmp.sideLimitsVisible()).toBe(true);
     expect(cmp.sideLimits()).toBeTruthy();
-    // The component renders the radios only: the screen places the limits in their own card.
+    // The component renders the selector only: the screen places the limits in the same card.
     expect(host.querySelector('.side-limits')).toBeNull();
     expect(host.querySelector('generic-switch')).toBeNull();
     expect(cmp.dirty()).toBe(true);

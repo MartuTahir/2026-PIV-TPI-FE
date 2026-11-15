@@ -15314,7 +15314,8 @@
         "removeDialogOne": "The customization of {{ course }} is removed: the course goes back to the general settings.",
         "removeConfirm": "Back to general",
         "sections": {
-          "model": "Model"
+          "model": "Model",
+          "credential": "API credential"
         },
         "agentFollowsTutor": "The Agent has no credentials of its own: in each course it uses the Tutor’s (the course’s, if customized, or the general settings).",
         "goToTutorCourses": "Change it in Tutor → Courses",
@@ -15331,7 +15332,8 @@
           "notApplicable": "Not applicable",
           "limitOnlyTeacher": "Only with the teacher API key and fallback on",
           "courseTotal": "of {{ total }}",
-          "viewCourses": "View courses →"
+          "viewCourses": "View courses →",
+          "unsaved": "unsaved"
         },
         "saveBar": {
           "label": "Unsaved changes",

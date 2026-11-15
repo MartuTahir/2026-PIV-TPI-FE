@@ -46,60 +46,42 @@
     [attr.aria-label]="'admin.llm.functionPage.tabs.settings' | t"
   >
     <div class="settings-layout">
-      <aside class="summary-col">
-        <dl class="summary" [attr.aria-label]="'admin.llm.functionPage.summary.label' | t">
-          @for (tile of summary(); track tile.id) {
-            @if (tile.id === 'credential') {
-              <div class="summary-tile summary-credential">
-                <dt>{{ tile.label }}</dt>
-                <dd class="credential-editor">
-                  @if (functionKey() === 'AGENT') {
-                    <p class="muted">{{ 'admin.llm.functionPage.agentFollowsTutor' | t }}</p>
-                    <a
-                      class="settings-link"
-                      [routerLink]="['/admin/llm/models', 'tutor']"
-                      fragment="course-exceptions"
-                    >
-                      {{ 'admin.llm.functionPage.goToTutorCourses' | t }}
-                    </a>
-                  } @else {
-                    <app-llm-function-policy
-                      #policyEditor
-                      [fn]="functionKey()"
-                      [policy]="currentPolicyForEditor()"
-                      [organizationServes]="true"
-                      layout="side"
-                      [deferConfirm]="true"
-                      [confirmChange]="confirmFromReview"
-                      (policyChanged)="policy.reload()"
-                      (saveDone)="onPolicySaveDone($event)"
-                    />
-                  }
-                </dd>
-              </div>
-            } @else {
-              <div class="summary-tile" [class.is-muted]="tile.muted" [title]="tile.detail ?? ''">
-                <dt>{{ tile.label }}</dt>
-                <dd class="summary-value">
-                  @if (tile.id === 'courses') {
-                    <a
-                      href="#course-exceptions"
-                      [attr.aria-label]="'admin.llm.functionPage.summary.viewCourses' | t"
-                      (click)="goToExceptions($event)"
-                    >
-                      {{ tile.value }}
-                      <span class="summary-total">{{ tile.total }}</span>
-                    </a>
-                  } @else {
-                    {{ tile.value }}
-                  }
-                </dd>
+      <div class="editors">
+        <generic-card class="editor-card">
+          <h2 class="card-title" id="function-credential-heading">
+            {{ 'admin.llm.functionPage.sections.credential' | t }}
+          </h2>
+          @if (functionKey() === 'AGENT') {
+            <p class="muted">{{ 'admin.llm.functionPage.agentFollowsTutor' | t }}</p>
+            <a
+              class="settings-link"
+              [routerLink]="['/admin/llm/models', 'tutor']"
+              fragment="course-exceptions"
+            >
+              {{ 'admin.llm.functionPage.goToTutorCourses' | t }}
+            </a>
+          } @else {
+            <app-llm-function-policy
+              #policyEditor
+              [fn]="functionKey()"
+              [policy]="currentPolicyForEditor()"
+              [organizationServes]="true"
+              layout="side"
+              [deferConfirm]="true"
+              [confirmChange]="confirmFromReview"
+              (policyChanged)="policy.reload()"
+              (saveDone)="onPolicySaveDone($event)"
+            />
+            @if (credentialLimits(); as limits) {
+              <div class="credential-limits">
+                <h3 class="limits-title" id="function-limits-heading">
+                  {{ 'admin.llm.policy.limits.' + policyMode() + '.title' | t }}
+                </h3>
+                <ng-container [ngTemplateOutlet]="limits" />
               </div>
             }
           }
-        </dl>
-      </aside>
-      <div class="editors">
+        </generic-card>
         <generic-card class="editor-card">
           <h2 class="card-title" id="function-model-heading">
             {{ 'admin.llm.functionPage.sections.model' | t }}
@@ -111,14 +93,6 @@
             (modelSaved)="onModelSaved($event)"
           />
         </generic-card>
-        @if (credentialLimits(); as limits) {
-          <generic-card class="editor-card">
-            <h2 class="card-title" id="function-limits-heading">
-              {{ 'admin.llm.policy.limits.' + policyMode() + '.title' | t }}
-            </h2>
-            <ng-container [ngTemplateOutlet]="limits" />
-          </generic-card>
-        }
         @if (hasCourseSection()) {
           <generic-card
             #exceptionsSection
@@ -248,6 +222,37 @@
           </generic-card>
         }
       </div>
+      <aside class="summary-col">
+        <dl class="summary" [attr.aria-label]="'admin.llm.functionPage.summary.label' | t">
+          @for (tile of summary(); track tile.id) {
+            <div class="summary-tile" [class.is-muted]="tile.muted" [title]="tile.detail ?? ''">
+              <dt>{{ tile.label }}</dt>
+              <dd class="summary-value">
+                @if (tile.id === 'courses') {
+                  <a
+                    href="#course-exceptions"
+                    [attr.aria-label]="'admin.llm.functionPage.summary.viewCourses' | t"
+                    (click)="goToExceptions($event)"
+                  >
+                    {{ tile.value }}
+                    <span class="summary-total">{{ tile.total }}</span>
+                  </a>
+                } @else {
+                  {{ tile.value }}
+                  @if (tile.unsaved) {
+                    <span class="summary-total">
+                      · {{ 'admin.llm.functionPage.summary.unsaved' | t }}
+                    </span>
+                  }
+                }
+              </dd>
+              @if (tile.pending) {
+                <dd class="summary-pending">{{ tile.pending }}</dd>
+              }
+            </div>
+          }
+        </dl>
+      </aside>
     </div>
   </section>
   @if (activeTab() === 'history') {

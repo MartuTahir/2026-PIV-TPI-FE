@@ -329,7 +329,7 @@ describe('LlmFunctionPageComponent', () => {
       resource([{ function: 'EVALUATOR', mode: 'OFF', version: 1 }]),
     );
     const { harness, page, root } = await settings('/admin/llm/models/evaluator');
-    const card = () => root.querySelectorAll('.editors > generic-card')[1];
+    const card = () => root.querySelectorAll('.editors > generic-card')[0];
     expect(card().textContent).toContain('policy.limits.OFF.title');
     expect(card().textContent).toContain('policy.limits.OFF.description');
     expect(card().querySelector('.hold-input')).toBeTruthy();
@@ -416,7 +416,7 @@ describe('LlmFunctionPageComponent', () => {
   it('summarizesTheFourSavedValuesAndLinksToTheCoursesTab', async () => {
     const { page, root } = await settings();
     expect(tile(page, 'model')?.value).toBe('llama-3.3-70b');
-    expect(tile(page, 'credential')?.value).toBe('');
+    expect(tile(page, 'credential')?.value).toBe('admin.llm.policy.segment.OFF');
     expect(tile(page, 'courses')?.value).toBe('1');
     expect(tile(page, 'courses')?.total).toBe('admin.llm.functionPage.summary.courseTotal');
     expect(root.querySelectorAll('.summary-tile')).toHaveLength(4);
@@ -456,58 +456,85 @@ describe('LlmFunctionPageComponent', () => {
   it('hidesTheCoursesSummaryForAgent', () => hidesCoursesSummary('agent'));
   it('hidesTheCoursesSummaryForGenerator', () => hidesCoursesSummary('generator'));
 
-  it('rendersTheCredentialEditorInTheSummaryAndOnlyTheModelCardOnTheRight', async () => {
+  it('putsTheReadOnlySummaryOnTheRightAfterTheEditorsWithNoControls', async () => {
     const { root } = await settings();
-    expect(root.querySelector('.settings-layout > .summary-col dl.summary')).toBeTruthy();
+    const layout = root.querySelector('.settings-layout')!;
+    expect(layout.children[0].classList.contains('editors')).toBe(true);
+    expect(layout.children[1].classList.contains('summary-col')).toBe(true);
     expect(root.querySelectorAll('.summary .summary-tile')).toHaveLength(4);
-    expect(root.querySelector('.summary .credential-editor app-llm-function-policy')).toBeTruthy();
+    expect(
+      root.querySelector('.summary input, .summary button, .summary generic-segmented'),
+    ).toBeNull();
+    expect(root.querySelector('.summary app-llm-function-policy')).toBeNull();
+  });
+
+  it('rendersTheCredentialCardFirstWithTheSegmentedControlAndNoOptionsCard', async () => {
+    const { root } = await settings();
     const cards = root.querySelectorAll('.editors > generic-card');
-    expect(cards).toHaveLength(2);
-    expect(cards[0].querySelector('app-llm-functions-panel')).toBeTruthy();
-    expect(cards[1].id).toBe('course-exceptions');
-    expect(root.querySelector('.editors app-llm-function-policy')).toBeNull();
-    expect(root.querySelectorAll('.summary generic-radio-group input[type="radio"]')).toHaveLength(
-      3,
-    );
+    expect(cards).toHaveLength(3);
+    expect(cards[0].querySelector('app-llm-function-policy generic-segmented')).toBeTruthy();
+    expect(cards[0].querySelector('input[type="radio"], generic-radio-group')).toBeNull();
+    expect(cards[0].querySelector('.credential-limits')).toBeNull();
+    expect(cards[1].querySelector('app-llm-functions-panel')).toBeTruthy();
+    expect(cards[2].id).toBe('course-exceptions');
     expect(root.querySelector('app-llm-function-policy generic-option-cards')).toBeNull();
   });
 
-  it('showsTheTutorNoteInTheCredentialRowForTheAgent', async () => {
-    const { root } = await settings('/admin/llm/models/agent');
-    const row = root.querySelector('.summary .credential-editor');
-    expect(row?.textContent).toContain('agentFollowsTutor');
-    expect(row?.querySelector('a')?.getAttribute('href')).toBe(
+  it('showsTheTutorNoteInTheCredentialCardForTheAgent', async () => {
+    const { page, root } = await settings('/admin/llm/models/agent');
+    const card = root.querySelector('.editors > generic-card')!;
+    expect(card.textContent).toContain('agentFollowsTutor');
+    expect(card.querySelector('a')?.getAttribute('href')).toBe(
       '/admin/llm/models/tutor#course-exceptions',
     );
+    expect(card.querySelector('generic-segmented')).toBeNull();
     expect(root.querySelector('app-llm-function-policy')).toBeNull();
+    expect(tile(page, 'credential')?.value).toBe('admin.llm.functions.inheritsTutor');
   });
 
-  it('changingTheCredentialRadioMarksThePolicyDirtyAndShowsTheBar', async () => {
+  it('changingTheCredentialMarksThePolicyDirtyAndTheSummaryShowsItLiveAsUnsaved', async () => {
     const { harness, page, root } = await settings();
     expect(root.querySelector('.save-bar')).toBeNull();
-    const radios = root.querySelectorAll<HTMLInputElement>(
-      'app-llm-function-policy input[type="radio"]',
-    );
-    radios[1].click();
+    expect(tile(page, 'credential')?.unsaved).toBe(false);
+    root
+      .querySelectorAll<HTMLButtonElement>('app-llm-function-policy generic-segmented button')[1]
+      .click();
     harness.detectChanges();
     expect(editorOf(page).mode()).toBe('TEACHER_KEY_ONLY');
     expect(page.settingsDirty()).toBe(true);
     expect(root.querySelector('.save-bar')).toBeTruthy();
+    expect(tile(page, 'credential')?.value).toBe('admin.llm.policy.segment.TEACHER_KEY_ONLY');
+    expect(tile(page, 'credential')?.unsaved).toBe(true);
+    expect(root.querySelectorAll('.summary-tile')[1].textContent).toContain(
+      'admin.llm.functionPage.summary.unsaved',
+    );
   });
 
-  it('showsTheTeacherKeyLimitsInTheirOwnCardOnTheRightNotInTheSummary', async () => {
+  it('marksTheLimitRowUnsavedWhenTheCapOrTheFallbackChanged', async () => {
+    const { harness, page } = await settings();
+    editorOf(page).onMode('TEACHER_KEY_ONLY');
+    harness.detectChanges();
+    expect(tile(page, 'limit')?.unsaved).toBe(false);
+    editorOf(page).capAmount.set('99');
+    harness.detectChanges();
+    expect(tile(page, 'limit')?.unsaved).toBe(true);
+  });
+
+  it('showsTheTeacherKeyLimitsInTheCredentialCardBelowADividerOnlyWhenTheyApply', async () => {
     const { harness, page, root } = await settings();
     expect(root.querySelector('.side-limits')).toBeNull();
     editorOf(page).onMode('TEACHER_KEY_ONLY');
     harness.detectChanges();
     const cards = root.querySelectorAll('.editors > generic-card');
     expect(cards).toHaveLength(3);
-    expect(cards[1].querySelector('.side-limits generic-switch')).toBeTruthy();
-    expect(cards[2].id).toBe('course-exceptions');
+    expect(cards[0].querySelector('.credential-limits .side-limits generic-switch')).toBeTruthy();
+    expect(cards[0].querySelector('.credential-limits')?.textContent).toContain(
+      'policy.limits.TEACHER_KEY_ONLY.title',
+    );
     expect(root.querySelector('.summary .side-limits')).toBeNull();
     editorOf(page).onMode('ORGANIZATION');
     harness.detectChanges();
-    expect(root.querySelectorAll('.editors > generic-card')).toHaveLength(2);
+    expect(root.querySelector('.credential-limits')).toBeNull();
   });
 
   it('keepsTheEditsAndTheBarWhenSwitchingTabsWithoutAskingAndHidesThePanel', async () => {

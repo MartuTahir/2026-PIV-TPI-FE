@@ -29,8 +29,6 @@ import {
   GenericOptionCard,
   GenericOptionCards,
   GenericPopover,
-  GenericRadioGroup,
-  GenericRadioOption,
   GenericSegmented,
   GenericSegmentedOption,
   GenericSelect,
@@ -110,7 +108,6 @@ function localInputValue(date: Date): string {
     GenericInput,
     GenericOptionCards,
     GenericPopover,
-    GenericRadioGroup,
     GenericSegmented,
     GenericSelect,
     GenericStatusIcon,
@@ -141,8 +138,8 @@ export class LlmFunctionPolicyComponent {
   readonly dialogMode = input(false);
   /**
    * `cards` (drawer, bulk dialog): one card per credential. `side` (the summary column of the
-   * function screen): short radios with one line under them, and the limits stacked for a narrow
-   * column, only for the teacher key.
+   * function screen): a compact segmented control with one line under it, and the limits left to
+   * the screen, which renders them in the same card.
    */
   readonly layout = input<'cards' | 'side'>('cards');
   /** Hides the reason and the date: the screen asks for them in its own review dialog. */
@@ -262,6 +259,16 @@ export class LlmFunctionPolicyComponent {
     );
   });
 
+  /** The spending limit or its fallback differ from what is stored: the summary marks it. */
+  readonly limitDirty = computed(() => {
+    const stored = this.stored();
+    return (
+      this.fallback() !== stored.fallback ||
+      this.capAmount().trim() !== stored.cap ||
+      this.capPeriod() !== stored.capPeriod
+    );
+  });
+
   /** What the form changes against what is stored, as `before → after` lines for a review. */
   readonly changes = computed(() => {
     const stored = this.stored();
@@ -317,8 +324,8 @@ export class LlmFunctionPolicyComponent {
     })),
   );
 
-  /** The credential as short labels: the line under the radios says the rest. */
-  readonly modeRadioOptions = computed<GenericRadioOption[]>(() =>
+  /** The credential as short labels: the line under the segmented control says the rest. */
+  readonly modeSegmentOptions = computed<GenericSegmentedOption[]>(() =>
     FUNCTION_MODES.map(value => ({
       value,
       label: this.i18n.t(`admin.llm.policy.segment.${value}`),

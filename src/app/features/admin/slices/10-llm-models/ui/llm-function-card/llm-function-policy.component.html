@@ -36,11 +36,9 @@
 
       <section class="policy-section">
         @if (layout() === 'side') {
-          <generic-radio-group
-            [name]="'policy-mode-' + fn()"
+          <generic-segmented
             [label]="'admin.llm.policy.who.title' | t"
-            orientation="vertical"
-            [options]="modeRadioOptions()"
+            [options]="modeSegmentOptions()"
             [value]="mode()"
             (valueChange)="onMode($event)"
           />
@@ -291,7 +289,7 @@
   />
 }
 
-<!-- The side layout: the screen renders these limits in its own card, beside the summary. -->
+<!-- The side layout: the screen renders these limits in the credential card, below the selector. -->
 <ng-template #sideLimits>
   @if (sideLimitsVisible()) {
     <section class="side-limits">
