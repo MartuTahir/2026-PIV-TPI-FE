@@ -167,6 +167,34 @@ describe('HarborAvatarHudComponent', () => {
     expect(swatches[0].getAttribute('aria-label')).toContain('Original');
   });
 
+  it('lists only the 6 unique 3D shoe models and highlights the canonical mesh for shared archetypes', () => {
+    fixture.componentRef.setInput(
+      'config',
+      applyArchetype(sanitizeModularConfig(null), 'Skeleton_Rogue'),
+    );
+    railTabs()[1].click();
+    fixture.detectChanges();
+
+    [...root().querySelectorAll('.hud-chip')]
+      .find(chip => chip.textContent?.includes('Calzado'))!
+      .dispatchEvent(new Event('click'));
+    fixture.detectChanges();
+
+    const labels = [...root().querySelectorAll('.hud-item-label')].map(el =>
+      el.textContent?.trim(),
+    );
+    expect(labels).toEqual([
+      'Caballero',
+      'Bárbaro',
+      'Mago',
+      'Esqueleto guerrero',
+      'Esqueleto mago',
+      'Maniquí',
+    ]);
+    const selected = root().querySelector('.hud-item-card[aria-pressed="true"] .hud-item-label');
+    expect(selected?.textContent?.trim()).toBe('Esqueleto guerrero');
+  });
+
   it('labels the carousel arrows for assistive tech', () => {
     const arrows = [...root().querySelectorAll('.hud-carousel-arrow')] as HTMLButtonElement[];
     expect(arrows).toHaveLength(2);
