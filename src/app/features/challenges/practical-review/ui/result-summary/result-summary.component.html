@@ -41,6 +41,19 @@
           }
         </ul>
       }
+      @if (aiUsageVerdict(); as aiVerdict) {
+        <p class="ai-verdict" data-testid="result-ai-usage" [attr.data-verdict]="aiVerdict">
+          <generic-badge [tone]="aiVerdictTone()" size="sm">
+            {{ 'practicalReview.resultSummary.aiUsage.' + aiVerdict + '.label' | t }}
+          </generic-badge>
+          <span class="ai-verdict-hint">
+            {{ 'practicalReview.resultSummary.aiUsage.' + aiVerdict + '.hint' | t }}
+          </span>
+          <generic-button variant="link" size="sm" (click)="aiUsageRequested.emit()">
+            {{ 'practicalReview.resultSummary.aiUsage.open' | t }}
+          </generic-button>
+        </p>
+      }
     </div>
   }
 
@@ -67,11 +80,12 @@
           {{ 'practicalReview.resultSummary.reward' | t }}
         </span>
         @if (passed() && experienceText(); as xp) {
-          <span class="metric-value xp">
+          <span class="metric-value xp reward-row">
             @if (!compact()) {
               <generic-item-icon class="metric-item-icon" kind="xp" [size]="24" />
+              <span class="reward-name">{{ 'practicalReview.resultSummary.xpUnit' | t }}</span>
             }
-            <span class="xp-value-copy">
+            <span class="xp-value-copy reward-value">
               <span class="mid num" [style.color]="compact() ? null : xpHighlightColor()">
                 +{{ displayedExperienceText() ?? xp }}
               </span>
@@ -81,9 +95,10 @@
             </span>
           </span>
           @if (!compact() && coinsText(); as coins) {
-            <span class="metric-note coin-note" [style.color]="xpHighlightColor()">
+            <span class="metric-note coin-note reward-row">
               <generic-item-icon class="metric-item-icon" kind="coin" [size]="24" />
-              {{ coins }}
+              <span class="reward-name">{{ 'practicalReview.resultSummary.coinsLabel' | t }}</span>
+              <span class="reward-value num" [style.color]="xpHighlightColor()">{{ coins }}</span>
             </span>
           }
         } @else if (failed()) {
@@ -113,7 +128,7 @@
           <span class="metric-note">{{ baseLabel }}</span>
         }
         @if (!compact() && xpBoostItem(); as boost) {
-          <div class="xp-boost-item">
+          <div class="xp-boost-item reward-row">
             <generic-item-icon
               class="metric-item-icon"
               kind="xp-boost"
@@ -122,10 +137,10 @@
             />
             <div class="xp-boost-copy">
               <div class="xp-boost-title">
-                <span class="xp-boost-name">
+                <span class="xp-boost-name reward-name">
                   {{ 'practicalReview.resultSummary.xpBoostName' | t: boost }}
                 </span>
-                <span class="xp-boost-amount" [style.color]="xpHighlightColor()">
+                <span class="xp-boost-amount reward-value num" [style.color]="xpHighlightColor()">
                   {{ displayedBoostXpText() ?? boost.delta }}
                   {{ 'practicalReview.resultSummary.xpUnit' | t }}
                 </span>
@@ -135,12 +150,12 @@
         }
         @if (!compact()) {
           @for (streak of streakBoosts(); track streak.type) {
-            <div class="xp-boost-item xp-streak-boost">
+            <div class="xp-boost-item xp-streak-boost reward-row">
               <generic-item-icon class="metric-item-icon" kind="fire" [size]="24" />
               <div class="xp-boost-copy">
                 <div class="xp-boost-title">
-                  <span class="xp-boost-name">{{ streak.label }}</span>
-                  <span class="xp-boost-amount" [style.color]="xpHighlightColor()">
+                  <span class="xp-boost-name reward-name">{{ streak.label }}</span>
+                  <span class="xp-boost-amount reward-value num" [style.color]="xpHighlightColor()">
                     {{ streak.delta }} {{ 'practicalReview.resultSummary.xpUnit' | t }}
                   </span>
                 </div>

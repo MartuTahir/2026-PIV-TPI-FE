@@ -4,7 +4,8 @@ import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
-import { StaffEconomyService, type SalesRead } from './staff-economy.service';
+import type { DraftAccounts } from './coin-adjustment';
+import { MAX_MOVEMENT_PAGES, StaffEconomyService, type SalesRead } from './staff-economy.service';
 
 describe('StaffEconomyService', () => {
   let service: StaffEconomyService;
@@ -53,18 +54,64 @@ describe('StaffEconomyService', () => {
     const { request } = http.expectOne(r => r.url.endsWith('/economy/movements'));
     expect(request.params.get('size')).toBe('100');
     expect(request.url).toContain('/accounting/courses/c%2F1/economy/movements');
+    // What the goal gave comes with it: the server sends whole transactions.
     expect(request.params.getAll('movement_type')).toEqual([
       'COLLECTIVE_PURCHASE_DEBIT',
       'COLLECTIVE_FORFEIT_DEBIT',
-      // What the goal gave, so the row says it.
-      'ACQUIRED',
-      'LIFE_PURCHASE_CREDIT',
     ]);
+    expect(request.params.get('group')).toBe('transaction');
     expect(request.params.getAll('student_id')).toEqual(['a', 'b']);
     expect(request.params.get('from')).toBe('2026-10-01T03:00:00.000Z');
     expect(request.params.has('to')).toBe(false);
     expect(request.params.get('page')).toBe('0');
     expect(request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    resource.destroy();
+  });
+
+  it('asks one page of transactions of the server, and reads no other', async () => {
+    const resource = TestBed.runInInjectionContext(() =>
+      service.movementsResource(() => ({
+        courseId: 'c1',
+        window: {},
+        filter: 'all',
+        page: 3,
+        size: 10,
+      })),
+    );
+    TestBed.tick();
+    const request = http.expectOne(r => r.url.endsWith('/economy/movements'));
+    expect(request.request.params.get('group')).toBe('transaction');
+    expect(request.request.params.get('page')).toBe('3');
+    expect(request.request.params.get('size')).toBe('10');
+    request.flush({ content: [], page: 3, size: 10, totalElements: 95, totalPages: 10 });
+    await TestBed.inject(ApplicationRef).whenStable();
+    http.expectNone(r => r.url.endsWith('/economy/movements'));
+    const read = resource.value();
+    expect([read?.totalElements, read?.paged, read?.cut]).toEqual([95, true, false]);
+    resource.destroy();
+  });
+
+  it('says when a read of the whole period stopped at the most pages it reads', async () => {
+    const resource = TestBed.runInInjectionContext(() =>
+      service.movementsResource(() => ({ courseId: 'c1', window: {}, filter: 'all' })),
+    );
+    TestBed.tick();
+    const pages = MAX_MOVEMENT_PAGES + 1;
+    const answer = (page: number): object => ({
+      content: [],
+      page,
+      size: 100,
+      totalElements: pages * 100,
+      totalPages: pages,
+    });
+    for (let page = 0; page < MAX_MOVEMENT_PAGES; page++) {
+      http
+        .expectOne(r => r.url.endsWith('/economy/movements') && r.params.get('page') === `${page}`)
+        .flush(answer(page));
+    }
+    await TestBed.inject(ApplicationRef).whenStable();
+    http.expectNone(r => r.params.get('page') === `${MAX_MOVEMENT_PAGES}`);
+    expect([resource.value()?.paged, resource.value()?.cut]).toEqual([false, true]);
     resource.destroy();
   });
 
@@ -89,7 +136,8 @@ describe('StaffEconomyService', () => {
       .flush({ content: [row('b')], page: 1, size: 100, totalElements: 2, totalPages: 2 });
     await TestBed.inject(ApplicationRef).whenStable();
     expect(resource.value()?.content.length).toBe(2);
-    expect(resource.value()?.totalElements).toBe(2);
+    const read = resource.value();
+    expect([read?.totalElements, read?.paged, read?.cut]).toEqual([2, false, false]);
     resource.destroy();
   });
 
@@ -120,6 +168,17 @@ describe('StaffEconomyService', () => {
     expect(read?.cut).toBe(false);
   });
 
+  it('reads the sales of one student in the whole course, without days', () => {
+    service.sales('c1', { studentId: 's1' }).subscribe();
+
+    const sales = http.expectOne(r => r.url.endsWith('/sales/history'));
+    expect(sales.request.params.get('student_id')).toBe('s1');
+    expect(sales.request.params.has('from')).toBe(false);
+    expect(sales.request.params.has('to')).toBe(false);
+    expect(sales.request.params.has('studentId')).toBe(false);
+    sales.flush({ content: [] });
+  });
+
   it('says when the sales of the window are more than a read takes', () => {
     let read: SalesRead | undefined;
     service
@@ -143,5 +202,28 @@ describe('StaffEconomyService', () => {
       .expectOne(r => r.url.endsWith('/sales/history'))
       .flush({}, { status: 503, statusText: 'Unavailable' });
     expect(failed).toBe(true);
+  });
+
+  it('reads the accounts of an adjustment in batches of 75 students, so the URL fits the gateway', () => {
+    const ids = Array.from({ length: 76 }, (_, i) => `s${i}`);
+    let read: DraftAccounts | undefined;
+    service.draftAccounts('c1', ids).subscribe(value => (read = value));
+
+    const asked = http.match(r => r.url.endsWith('/accounts/balances'));
+    const batches = (status: string): number[] =>
+      asked
+        .filter(request => request.request.params.get('status') === status)
+        .map(request => (request.request.params.getAll('student_id') ?? []).length);
+    expect(batches('ACTIVE')).toEqual([75, 1]);
+    expect(batches('INACTIVE')).toEqual([75, 1]);
+
+    for (const request of asked) {
+      const [first] = request.request.params.getAll('student_id') ?? [];
+      const active = request.request.params.get('status') === 'ACTIVE';
+      request.flush({ content: active ? [{ studentId: first }] : [] });
+    }
+    expect(read?.active.size).toBe(2);
+    expect(read?.active.has('s0')).toBe(true);
+    expect(read?.active.has('s75')).toBe(true);
   });
 });

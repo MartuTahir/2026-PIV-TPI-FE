@@ -19,8 +19,8 @@ import {
   GenericChoiceOption,
   GenericInput,
   GenericMultipleChoice,
+  GenericPopover,
   GenericRadioGroup,
-  GenericRadioOption,
   GenericSelect,
   GenericSelectOption,
   GenericTextarea,
@@ -62,6 +62,9 @@ import {
   withPair,
 } from './theory-question-answer.models';
 
+/** Width in px of the popover that lists the long options of a cloze gap: wide enough for a code line. */
+const CLOZE_OPTIONS_POPOVER_WIDTH = 640;
+
 /**
  * One theory question the student answers (HU61, HU70 #3473). The answer is a two-way
  * `response` model already in the shape the backend corrector reads, so the
@@ -77,6 +80,7 @@ import {
     GenericCheckbox,
     GenericInput,
     GenericMultipleChoice,
+    GenericPopover,
     GenericRadioGroup,
     GenericSelect,
     GenericTextarea,
@@ -154,7 +158,12 @@ import {
                 (valueChange)="chooseOption($event)"
               />
               @if (canClearChoice() && !toggleSelected()) {
-                <generic-button variant="ghost" size="sm" (click)="clearChoice()">
+                <generic-button
+                  class="clear-answer"
+                  variant="ghost"
+                  size="sm"
+                  (click)="clearChoice()"
+                >
                   {{ 'theoryQuestion.clearAnswer' | t }}
                 </generic-button>
               }
@@ -175,16 +184,24 @@ import {
                 [correctOptionId]="correctChoice()"
               />
             } @else {
-              <generic-radio-group
+              <!-- One answer of two: generic-multiple-choice draws them as radio circles, not checkboxes. -->
+              <generic-multiple-choice
+                [correctLabel]="'kit.choice.correct' | t"
+                [incorrectLabel]="'kit.choice.incorrect' | t"
                 class="named-choice"
-                [label]="statement()"
-                [name]="'tf-' + index()"
-                [options]="trueFalseOptions()"
-                [value]="trueFalseValue()"
-                (valueChange)="chooseTrueFalse($event)"
+                [question]="statement() | statementText"
+                [options]="trueFalseChoices()"
+                [disabled]="disabled()"
+                [value]="trueFalseValue() ?? null"
+                (valueChange)="chooseTrueFalse($event ?? undefined)"
               />
               @if (canClearChoice() && !toggleSelected()) {
-                <generic-button variant="ghost" size="sm" (click)="clearChoice()">
+                <generic-button
+                  class="clear-answer"
+                  variant="ghost"
+                  size="sm"
+                  (click)="clearChoice()"
+                >
                   {{ 'theoryQuestion.clearAnswer' | t }}
                 </generic-button>
               }
@@ -325,18 +342,46 @@ import {
                 @if (segment.blankIndex !== undefined) {
                   @switch (segment.blank?.type) {
                     @case ('MULTIPLE_CHOICE') {
-                      <generic-select
-                        class="cloze-blank"
-                        [inline]="true"
-                        [chars]="14"
-                        [placeholder]="'theoryQuestion.choose' | t"
-                        [ariaLabel]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
-                        [variant]="optionVariant(indexedOptions(blankOptions(segment.blank)))"
-                        [options]="indexedOptions(blankOptions(segment.blank))"
-                        [disabled]="disabled()"
-                        [value]="clozeField(segment.blankIndex, 'selectedIndex')"
-                        (valueChange)="chooseClozeOption(segment.blankIndex, $event)"
-                      />
+                      @if (
+                        optionVariant(indexedOptions(blankOptions(segment.blank))) === 'listbox'
+                      ) {
+                        <generic-popover
+                          #picker
+                          class="cloze-blank cloze-choice"
+                          [triggerLabel]="
+                            ('theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }) +
+                            ': ' +
+                            clozeChoiceLabel(segment.blankIndex)
+                          "
+                          [width]="clozeOptionsPopoverWidth"
+                          [disabled]="disabled()"
+                        >
+                          <span popoverTrigger>{{ clozeChoiceLabel(segment.blankIndex) }}</span>
+                          <div class="cloze-options">
+                            <generic-radio-group
+                              [name]="'cloze-' + itemVersionId() + '-' + segment.blankIndex"
+                              [label]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
+                              [options]="indexedOptions(blankOptions(segment.blank))"
+                              [value]="clozeField(segment.blankIndex, 'selectedIndex')"
+                              (valueChange)="
+                                chooseClozeOption(segment.blankIndex, $event ?? ''); picker.close()
+                              "
+                            />
+                          </div>
+                        </generic-popover>
+                      } @else {
+                        <generic-select
+                          class="cloze-blank"
+                          [inline]="true"
+                          [chars]="14"
+                          [placeholder]="'theoryQuestion.choose' | t"
+                          [ariaLabel]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
+                          [options]="indexedOptions(blankOptions(segment.blank))"
+                          [disabled]="disabled()"
+                          [value]="clozeField(segment.blankIndex, 'selectedIndex')"
+                          (valueChange)="chooseClozeOption(segment.blankIndex, $event)"
+                        />
+                      }
                     }
                     @case ('TRUE_FALSE') {
                       <generic-select
@@ -448,6 +493,8 @@ export class TheoryQuestionAnswerComponent {
    * options; undefined while there is none and for the types that have no option to mark.
    */
   readonly reveal = input<unknown>(undefined);
+
+  protected readonly clozeOptionsPopoverWidth = CLOZE_OPTIONS_POPOVER_WIDTH;
 
   /** The right option id of a single choice, a true/false or a calculated choice; null without a key. */
   protected readonly correctChoice = computed<string | null>(() => {
@@ -592,12 +639,7 @@ export class TheoryQuestionAnswerComponent {
     this.response.set(next.length === 0 ? undefined : { selectedIndexes: next });
   }
 
-  /** `TRUE_FALSE` options, disabled after submitting. */
-  protected readonly trueFalseOptions = computed<GenericRadioOption[]>(() =>
-    this.booleanChoices().map(option => ({ ...option, disabled: this.disabled() })),
-  );
-
-  /** The chosen `TRUE_FALSE` value as the radio group needs it. */
+  /** The chosen `TRUE_FALSE` value as the choice needs it. */
   protected readonly trueFalseValue = computed<string | undefined>(() => {
     const value = responseField(this.response(), 'value');
     return typeof value === 'boolean' ? String(value) : undefined;
@@ -890,6 +932,11 @@ export class TheoryQuestionAnswerComponent {
 
   protected orderingCode(item: string): string {
     return optionLetter(((this.payload() as OrderingPayload).items ?? []).indexOf(item));
+  }
+
+  protected clozeChoiceLabel(index: number): string {
+    const value = this.clozeField(index, 'selectedIndex');
+    return value === '' ? this.i18n.t('theoryQuestion.choose') : optionLetter(Number(value));
   }
 
   protected optionVariant(options: readonly GenericSelectOption[]): 'native' | 'listbox' {

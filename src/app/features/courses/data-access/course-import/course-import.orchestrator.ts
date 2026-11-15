@@ -53,7 +53,7 @@ import {
   mapTheoryQuestion,
   type CourseImportPlanStep,
 } from './course-import.mapper';
-import { CourseImportStepsClient } from './course-import.steps.client';
+import { CourseImportStepsClient, CoursePublishNotReadyError } from './course-import.steps.client';
 import type {
   CourseImportDocument,
   ImportChallenge,
@@ -133,6 +133,43 @@ export type CourseImportChange =
     }
   | { readonly kind: 'fatal'; readonly code: string; readonly status?: number };
 
+/** What the teacher chose for a run. */
+export interface CourseImportRunOptions {
+  /** Publish the challenges and enable their nodes. Left out means yes. */
+  readonly publish?: boolean;
+  /**
+   * The teacher chose to go on without the practicals that need GitHub linked: they stay pending
+   * and everything else is created. Left out, the run stops when a practical finds GitHub missing
+   * (see {@link COURSE_IMPORT_GIT_LINK_COURSE} and {@link COURSE_IMPORT_GIT_LINK_PROFESSOR}), so
+   * the teacher can link it and resume.
+   */
+  readonly continueWithoutPracticals?: boolean;
+}
+
+/** Interruption codes: a practical needs the GitHub organization of the course, or the teacher's account. */
+export const COURSE_IMPORT_GIT_LINK_COURSE = 'COURSE_IMPORT_GIT_LINK_COURSE';
+export const COURSE_IMPORT_GIT_LINK_PROFESSOR = 'COURSE_IMPORT_GIT_LINK_PROFESSOR';
+
+/** Where this browser keeps the publication choice of an import, so a retry keeps it. */
+const publishChoiceKey = (importId: string): string => `educa.course-import.publish.${importId}`;
+
+function rememberPublishChoice(importId: string, publish: boolean): void {
+  try {
+    localStorage.setItem(publishChoiceKey(importId), publish ? '1' : '0');
+  } catch {
+    /* Blocked storage: a retry falls back to the default. */
+  }
+}
+
+function recalledPublishChoice(importId: string): boolean | undefined {
+  try {
+    const stored = localStorage.getItem(publishChoiceKey(importId));
+    return stored === null ? undefined : stored === '1';
+  } catch {
+    return undefined;
+  }
+}
+
 /** Key of the element of the course itself: created by the atomic call, never retried. */
 export const COURSE_IMPORT_COURSE_STEP_KEY = 'course';
 
@@ -161,15 +198,18 @@ export class CourseImportInterruption extends Error {
   }
 }
 
+/** A step Courses counts as resolved: created (COMPLETED) or deliberately left out (SKIPPED). */
+function isResolvedRecord(record: CourseImportStepRecord): boolean {
+  return record.status === 'COMPLETED' || record.status === 'SKIPPED';
+}
+
 /** The element list of a run: the course, then each planned step, with the steps already done. */
 export function courseImportElements(
   plan: readonly CourseImportPlanStep[],
   records: readonly CourseImportStepRecord[],
   cohortId: string,
 ): CourseImportElementState[] {
-  const done = new Map(
-    records.filter(record => record.status === 'COMPLETED').map(record => [record.stepKey, record]),
-  );
+  const done = new Map(records.filter(isResolvedRecord).map(record => [record.stepKey, record]));
   return [
     {
       stepKey: COURSE_IMPORT_COURSE_STEP_KEY,
@@ -280,6 +320,7 @@ function elementChange(
 function serviceOf(kind: CourseImportElementKind): CourseImportStepService | undefined {
   switch (kind) {
     case 'challenge':
+    case 'publish':
       return COURSE_IMPORT_SERVICE.engine;
     case 'theory-item':
     case 'theory-content':
@@ -297,10 +338,23 @@ function serviceOf(kind: CourseImportElementKind): CourseImportStepService | und
 const PRACTICAL_WORKSPACE_NOT_CONFIGURED = 'PRACTICAL_WORKSPACE_NOT_CONFIGURED';
 
 /**
+ * Problem codes of a 422 that refuses a practical until GitHub is linked: the Motor needs the course
+ * cohort's Git organization, Practical needs the professor's account (with its author user and email).
+ * The professor links them outside the import, so the element is pending work, not a problem of the
+ * document; a retry after linking succeeds because the step is idempotent. Mapped to the code the
+ * report shows.
+ */
+const GIT_MISSING_CODES: ReadonlyMap<string, string> = new Map([
+  ['PRACTICAL_COURSE_GIT_NOT_CONFIGURED', 'COURSE_IMPORT_COURSE_GIT_MISSING'],
+  ['PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED', 'COURSE_IMPORT_PROFESSOR_GIT_MISSING'],
+]);
+
+/**
  * Network failures and 5xx answers are worth another attempt; anything else is the answer. A 503
  * of an unconfigured Practical workspace is an answer too, as it stays so until an admin acts.
  */
 function isTransient(error: unknown): boolean {
+  if (error instanceof CoursePublishNotReadyError) return false;
   const status = errorStatus(error);
   if (status === 503 && errorCode(error) === PRACTICAL_WORKSPACE_NOT_CONFIGURED) return false;
   return status === 0 || status >= 500;
@@ -424,6 +478,10 @@ interface RunContext {
   readonly challenges: readonly PlannedChallenge[];
   /** Step keys recorded as done, in this run or an earlier one. */
   readonly done: Set<string>;
+  /** Whether the challenges are published and their nodes enabled (the teacher's switch). */
+  readonly publish: boolean;
+  /** The teacher chose to go on without the practicals that need GitHub linked. */
+  readonly withoutPracticals: boolean;
   /**
    * Step keys an earlier run already sent: recorded FAILED, or PENDING with a code. Courses creates
    * every step PENDING without a code, so PENDING without one was never attempted.
@@ -431,6 +489,8 @@ interface RunContext {
   readonly attempted: Set<string>;
   /** Challenge ref -> Motor challenge id. */
   readonly challengeIds: Map<string, string>;
+  /** Challenge ref -> roadmap node id, from the node step of this run or an earlier one. */
+  readonly nodeIds: Map<string, string>;
   /** Question ref -> item version id, as the composition needs it. */
   readonly itemVersionIds: Map<string, number>;
   /** Course section id -> roadmap section id, read from the roadmap. */
@@ -454,10 +514,17 @@ export class CourseImportOrchestrator {
    * @param request the import body built from the document and the reviewed form
    * @returns the state after every change; the last one is completed, incomplete or interrupted
    */
-  start(request: CourseImportCreateRequest): Observable<CourseImportRunState> {
+  start(
+    request: CourseImportCreateRequest,
+    options: CourseImportRunOptions = {},
+  ): Observable<CourseImportRunState> {
+    const publish = options.publish ?? true;
+    rememberPublishChoice(request.importId, publish);
     const doc = documentOfPayload(request.payload);
     const changes = this.createCourse(request).pipe(
-      switchMap(response => this.runFrom(response, doc)),
+      switchMap(response =>
+        this.runFrom(response, doc, publish, options.continueWithoutPracticals ?? false),
+      ),
     );
     return this.statesOf(request.importId, changes);
   }
@@ -465,15 +532,23 @@ export class CourseImportOrchestrator {
   /**
    * Continues an import from what Courses recorded: done steps are skipped and their ids reused.
    * @param importId the import UUID
+   * @param options the publication switch; left out, the choice this browser remembered for the
+   *   import, or on if there is none (Courses has nowhere to keep it)
    * @returns the state after every change
    */
-  resume(importId: string): Observable<CourseImportRunState> {
+  resume(importId: string, options: CourseImportRunOptions = {}): Observable<CourseImportRunState> {
+    const publish = options.publish ?? recalledPublishChoice(importId) ?? true;
     const changes = withRetries(() => this.api.get(importId)).pipe(
       switchMap(response => {
         if (!response.payload) {
           return throwError(() => new CourseImportInterruption('COURSE_IMPORT_DOCUMENT_MISSING'));
         }
-        return this.runFrom(response, documentOfPayload(response.payload));
+        return this.runFrom(
+          response,
+          documentOfPayload(response.payload),
+          publish,
+          options.continueWithoutPracticals ?? false,
+        );
       }),
     );
     return this.statesOf(importId, changes);
@@ -517,9 +592,11 @@ export class CourseImportOrchestrator {
   private runFrom(
     response: CourseImportResponse,
     doc: CourseImportDocument,
+    publish: boolean,
+    withoutPracticals: boolean,
   ): Observable<CourseImportChange> {
     const plan = buildCourseImportPlan(doc);
-    const ctx = contextOf(response, doc, plan);
+    const ctx = contextOf(response, doc, plan, publish, withoutPracticals);
     return concat(
       of<CourseImportChange>({
         kind: 'load',
@@ -661,6 +738,9 @@ export class CourseImportOrchestrator {
           ctx.done.has(stepKeys.theoryContent(challenge.ref)),
         ),
       ),
+      defer(() =>
+        this.publish(ctx, entry, challengeId, ctx.done.has(stepKeys.theoryContent(challenge.ref))),
+      ),
     );
   }
 
@@ -724,6 +804,9 @@ export class CourseImportOrchestrator {
     return concat(
       challenge.type === 'PRACTICAL' ? this.practical(ctx, challengeId, challenge) : EMPTY,
       defer(() => this.roadmapNode(ctx, entry, challengeId, true)),
+      defer(() =>
+        this.publish(ctx, entry, challengeId, ctx.done.has(stepKeys.practical(challenge.ref))),
+      ),
     );
   }
 
@@ -789,12 +872,52 @@ export class CourseImportOrchestrator {
         kind: 'roadmap-node',
         failure: { status: 'failed', code: 'COURSE_IMPORT_STEP_FAILED' },
         request: () =>
-          this.client.createRoadmapNode(
-            sectionId,
-            body,
-            idempotencyKey(ctx.importId, `${entry.challenge.ref}-n`),
-          ),
+          this.client
+            .createRoadmapNode(
+              sectionId,
+              body,
+              idempotencyKey(ctx.importId, `${entry.challenge.ref}-n`),
+            )
+            .pipe(tap(node => ctx.nodeIds.set(entry.challenge.ref, node.data.id))),
         resourceOf: node => node.data.id,
+      });
+    });
+  }
+
+  /**
+   * Publishes the challenge in the Motor and enables its node. The node is created disabled, so the
+   * student only sees an openable node once its challenge can be opened.
+   *
+   * The step is recorded SKIPPED (resolved, no message, node left disabled) when the teacher turned
+   * the publication off, and for a practical whose content is not publishable yet: its provisioning
+   * did not finish, or the Motor refuses the freeze or the status change. Completing it is the
+   * teacher's work in the editor, not a pending part of the import. `contentReady` false on a
+   * theoretical challenge means its composition failed, so the step is blocked.
+   */
+  private publish(
+    ctx: RunContext,
+    entry: PlannedChallenge,
+    challengeId: string,
+    contentReady: boolean,
+  ): Observable<CourseImportChange> {
+    return defer(() => {
+      const { challenge } = entry;
+      const key = stepKeys.publish(challenge.ref);
+      if (ctx.done.has(key)) return EMPTY;
+      const step: StepRef = { stepKey: key, kind: 'publish' };
+      if (!ctx.publish) return this.skip(ctx, step);
+      if (!contentReady) {
+        return challenge.type === 'PRACTICAL'
+          ? this.skip(ctx, step)
+          : this.settle(ctx, step, 'blocked', BLOCKED_CODE);
+      }
+      const nodeId = ctx.nodeIds.get(challenge.ref);
+      if (nodeId === undefined) return this.settle(ctx, step, 'blocked', BLOCKED_CODE);
+      return this.runStep(ctx, {
+        ...step,
+        failure: { status: 'failed', code: 'COURSE_IMPORT_STEP_FAILED' },
+        request: () => this.client.publishChallenge(challengeId, challenge.type, nodeId),
+        resourceOf: () => challengeId,
       });
     });
   }
@@ -863,6 +986,26 @@ export class CourseImportOrchestrator {
             );
           }
           const status = errorStatus(result.error);
+          const gitCode = status === 422 ? errorCode(result.error) : null;
+          const gitMissing = gitCode === null ? undefined : GIT_MISSING_CODES.get(gitCode);
+          if (gitMissing !== undefined) {
+            // Without the teacher's word to go on, the run stops here: nothing is recorded for the
+            // step, so the resume after linking GitHub creates the practical.
+            if (!ctx.withoutPracticals) {
+              return throwError(
+                () =>
+                  new CourseImportInterruption(
+                    gitMissing === 'COURSE_IMPORT_COURSE_GIT_MISSING'
+                      ? COURSE_IMPORT_GIT_LINK_COURSE
+                      : COURSE_IMPORT_GIT_LINK_PROFESSOR,
+                  ),
+              );
+            }
+            return this.settle(ctx, spec, 'pending', gitMissing);
+          }
+          if (result.error instanceof CoursePublishNotReadyError) {
+            return this.skip(ctx, spec);
+          }
           const conflict = status === 409;
           // GitHub still limiting after the retries is worth another run, not a missing material.
           if (status === 429 && spec.kind === 'github') {
@@ -903,6 +1046,14 @@ export class CourseImportOrchestrator {
   }
 
   /**
+   * Records a step as SKIPPED, which Courses counts as resolved: nothing was meant to happen, and
+   * nothing is said about it in the report (the element is reported as done).
+   */
+  private skip(ctx: RunContext, step: StepRef): Observable<CourseImportChange> {
+    return this.record(ctx, step, { status: 'SKIPPED' }, elementChange(step.stepKey, 'done'));
+  }
+
+  /**
    * Writes the outcome of a step to Courses (when Courses records the step), then reports it. A step
    * that cannot be recorded interrupts the run: the next run repeats it with the same key, which
    * Courses answers as a replay.
@@ -938,7 +1089,9 @@ export class CourseImportOrchestrator {
           );
     return persist.pipe(
       map(() => {
-        if (outcome.status === 'COMPLETED') ctx.done.add(step.stepKey);
+        if (outcome.status === 'COMPLETED' || outcome.status === 'SKIPPED') {
+          ctx.done.add(step.stepKey);
+        }
         return change;
       }),
     );
@@ -971,6 +1124,8 @@ interface StepSpec<T> extends StepRef {
  * to an invalid composition, so only a step an earlier run already sent is an idempotency conflict.
  */
 function conflictCode(ctx: RunContext, step: StepRef): string {
+  // The publication has no idempotency key, so a 409 there is never a replay with other data.
+  if (step.kind === 'publish') return 'COURSE_IMPORT_STEP_FAILED';
   if (ctx.attempted.has(step.stepKey)) return 'COURSE_IMPORT_IDEMPOTENCY_CONFLICT';
   return step.kind === 'practical'
     ? 'COURSE_IMPORT_PRACTICAL_INVALID'
@@ -1013,10 +1168,10 @@ function contextOf(
   response: CourseImportResponse,
   doc: CourseImportDocument,
   plan: readonly CourseImportPlanStep[],
+  publish: boolean,
+  withoutPracticals: boolean,
 ): RunContext {
-  const done = new Set(
-    response.steps.filter(record => record.status === 'COMPLETED').map(record => record.stepKey),
-  );
+  const done = new Set(response.steps.filter(isResolvedRecord).map(record => record.stepKey));
   const attempted = new Set(
     response.steps
       .filter(
@@ -1025,12 +1180,14 @@ function contextOf(
       .map(record => record.stepKey),
   );
   const challengeIds = new Map<string, string>();
+  const nodeIds = new Map<string, string>();
   const itemVersionIds = new Map<string, number>();
   for (const step of plan) {
     if (!done.has(step.stepKey)) continue;
     const resourceId = response.steps.find(record => record.stepKey === step.stepKey)?.resourceId;
     if (!resourceId) continue;
     if (step.kind === 'challenge') challengeIds.set(step.ref, resourceId);
+    if (step.kind === 'roadmap-node') nodeIds.set(step.ref, resourceId);
     if (step.kind === 'theory-item') itemVersionIds.set(step.ref, Number(resourceId));
   }
   const materials = new Map<string, ImportMaterial>();
@@ -1055,8 +1212,11 @@ function contextOf(
     materials,
     challenges,
     done,
+    publish,
+    withoutPracticals,
     attempted,
     challengeIds,
+    nodeIds,
     itemVersionIds,
     roadmapSections: new Map<string, string>(),
     roadmapReady: false,

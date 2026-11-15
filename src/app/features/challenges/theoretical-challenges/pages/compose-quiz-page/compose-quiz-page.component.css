@@ -134,6 +134,11 @@
   gap: 0.5rem;
 }
 
+/* The category picker of a new bank question sits on the form's bottom edge without this. */
+.category-pick {
+  padding-bottom: var(--space-5);
+}
+
 .help-dot {
   display: grid;
   place-items: center;
@@ -280,8 +285,19 @@
   color: var(--tpi-text-secondary);
 }
 
+/* Empty, the live region stays for screen readers but takes no room, not even the gap. */
 .editor-status:empty {
+  position: absolute;
   margin: 0;
+}
+
+/* What is missing before adding the question: one line each, with no bullets. */
+.editor-problems {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .editor-slot {

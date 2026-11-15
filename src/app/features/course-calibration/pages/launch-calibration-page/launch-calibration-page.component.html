@@ -30,6 +30,23 @@
       </generic-callout>
     }
 
+    @if (scope.rubrics.error()) {
+      <generic-callout tone="danger" density="compact" role="alert">
+        {{ 'calibrationFlow.launch.rubricsError' | t }}
+        <generic-button variant="ghost" size="sm" (click)="scope.rubrics.reload()">
+          {{ 'calibrationFlow.common.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    }
+    @if (scope.cases.error()) {
+      <generic-callout tone="danger" density="compact" role="alert">
+        {{ 'calibrationFlow.launch.casesError' | t }}
+        <generic-button variant="ghost" size="sm" (click)="scope.cases.reload()">
+          {{ 'calibrationFlow.common.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    }
+
     <generic-card padding="sm">
       <div class="pick">
         <generic-select
@@ -82,6 +99,9 @@
         [options]="models.options()"
         [value]="modelId()"
         [defaultId]="models.defaultId()"
+        [defaultMissing]="models.defaultMissing()"
+        [manageLink]="models.manageLink()"
+        [platform]="scope.platform"
         [loading]="models.loading()"
         [error]="models.failed()"
         [disabled]="launching() || !canLaunch()"
@@ -177,6 +197,7 @@
           rowKey="id"
           [columns]="columns()"
           [rows]="rows()"
+          [pageSize]="pageSize()"
           [searchable]="false"
           [selectedRowKey]="detailOpen() ? selectedId() : null"
           [caption]="'calibrationFlow.history.caption' | t"
@@ -200,7 +221,8 @@
         <generic-pagination
           [page]="page()"
           [(pageSize)]="pageSize"
-          [pageSizeOptions]="pageSizes"
+          [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
           [total]="total()"
           [noun]="'calibrationFlow.history.noun' | t"
           [showingLabel]="'common.pagination.showing' | t"
@@ -218,18 +240,36 @@
     <app-run-detail-drawer
       [(open)]="detailOpen"
       [detail]="detail()"
-      [canChange]="canChange()"
-      [canAdjustScores]="canChange()"
       [canRelaunch]="canLaunch()"
       [relaunching]="launching()"
       [canActivate]="canActivate()"
       [activateNote]="activateNote()"
       [metricsError]="metricsError()"
+      [canEditScores]="canEditScores()"
+      [editRows]="editRows()"
+      [editRun]="editPosition()"
+      [editNote]="editNote()"
+      [launchingEdits]="launchingEdits()"
+      [editsError]="editsFailure()"
+      [accepted]="acceptedEdits()"
+      (acceptedChange)="acceptEdits($event)"
+      (launchEdits)="launchEdits($event)"
+      (retryLaunch)="retryEditsLaunch()"
+      (dirtyChange)="editorDirty.set($event)"
       (retryMetrics)="retryMetrics()"
-      (changeRubric)="changeSelected()"
-      (adjustScores)="adjustScoresSelected()"
       (relaunch)="relaunchSelected()"
       (activate)="startActivation()"
+    />
+
+    <generic-confirm-modal
+      destructive
+      [open]="discardOpen()"
+      [title]="'calibrationFlow.scoreEditor.discardTitle' | t"
+      [message]="'calibrationFlow.scoreEditor.leaveBody' | t"
+      [confirmLabel]="'calibrationFlow.scoreEditor.discard' | t"
+      [cancelLabel]="'calibrationFlow.scoreEditor.keepEditing' | t"
+      (confirmed)="answerDiscard(true)"
+      (cancelled)="answerDiscard(false)"
     />
 
     @if (scope.capabilities.canActivate) {

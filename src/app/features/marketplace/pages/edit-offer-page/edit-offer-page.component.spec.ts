@@ -7,7 +7,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { Role } from '../../../../core/models/auth.model';
@@ -186,12 +186,12 @@ describe('EditOfferPageComponent', () => {
     // A 403 gets its own forbidden state instead (professor-catalog-entry ext. 1),
     // so this exercises the generic callout with a different status.
     service.catalogError.set(
-      apiError('service-unavailable', 503, 'Mercado no está disponible en este momento.'),
+      apiError('service-unavailable', 503, 'La tienda no está disponible en este momento.'),
     );
     fixture.detectChanges();
 
     expect(text()).toContain('No pudimos cargar la oferta');
-    expect(text()).toContain('Mercado no está disponible en este momento.');
+    expect(text()).toContain('La tienda no está disponible en este momento.');
   });
 
   describe('browser prompt and history while leaving (US-11556)', () => {
@@ -548,8 +548,8 @@ describe('EditOfferPageComponent · redesigned editor shell', () => {
     fixture.detectChanges();
   });
 
-  it('heads the page with a way back to Tienda, the title and the subtitle', () => {
-    expect(host().querySelector('app-back-link')?.textContent).toContain('Volver a Tienda');
+  it('heads the page with a way back to the catalog, the title and the subtitle', () => {
+    expect(host().querySelector('app-back-link')?.textContent).toContain('Volver al catálogo');
     expect(host().querySelector('h1')?.textContent).toBe('Editar oferta');
     expect(text()).toContain('Los cambios se ven en la tienda de Cohorte 2026 apenas guardás.');
   });
@@ -578,6 +578,67 @@ describe('EditOfferPageComponent · redesigned editor shell', () => {
 
     expect(toast.success).not.toHaveBeenCalled();
     expect(host().querySelector('app-offer-form')).not.toBeNull();
+  });
+
+  describe('save failure notice', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    function failSave(): void {
+      service.updateResult = throwError(() => new HttpErrorResponse({ status: 504 }));
+      fixture.componentInstance.onSubmit({ customName: 'x', totalStock: 1 });
+      fixture.detectChanges();
+    }
+
+    const callout = (): HTMLElement =>
+      host().querySelector<HTMLElement>('generic-callout.publish-error')!;
+    const noticeButton = (index: number): HTMLButtonElement =>
+      callout().querySelectorAll<HTMLButtonElement>('button')[index];
+
+    it('stays while the focus is on Retry, even after the pointer enters and leaves', () => {
+      failSave();
+      noticeButton(0).dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      callout().dispatchEvent(new MouseEvent('mouseenter'));
+      callout().dispatchEvent(new MouseEvent('mouseleave'));
+      fixture.detectChanges();
+
+      vi.advanceTimersByTime(10_000);
+      fixture.detectChanges();
+
+      expect(callout()).not.toBeNull();
+    });
+
+    it('closes after the wait once nothing holds it', () => {
+      failSave();
+
+      vi.advanceTimersByTime(10_000);
+      fixture.detectChanges();
+
+      expect(host().querySelector('generic-callout.publish-error')).toBeNull();
+    });
+
+    it('moves the focus to the page heading when Close removes the notice', () => {
+      failSave();
+      noticeButton(1).focus();
+
+      noticeButton(1).click();
+      fixture.detectChanges();
+
+      expect(host().querySelector('generic-callout.publish-error')).toBeNull();
+      expect(document.activeElement).toBe(host().querySelector('h1'));
+    });
+
+    it('moves the focus to the page heading when Retry removes the notice', () => {
+      failSave();
+      service.updateResult = new Subject<unknown>();
+      noticeButton(0).focus();
+
+      noticeButton(0).click();
+      fixture.detectChanges();
+
+      expect(host().querySelector('generic-callout.publish-error')).toBeNull();
+      expect(document.activeElement).toBe(host().querySelector('h1'));
+    });
   });
 
   it('says so when the offer is not in the catalog', () => {

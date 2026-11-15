@@ -130,16 +130,6 @@ import { ChallengeProvisioningStatus } from '../../data-access/challenge-authori
           </generic-button>
         </generic-callout>
       }
-      @if (baselineNotice()) {
-        <generic-callout
-          id="baseline-notice"
-          tone="info"
-          [live]="false"
-          [title]="'challengeProvisioning.baselineUpdatedTitle' | t"
-        >
-          <p>{{ 'challengeProvisioning.baselineUpdated' | t }}</p>
-        </generic-callout>
-      }
     </div>
   `,
   styleUrl: './provisioning-banners.component.css',
@@ -154,7 +144,6 @@ export class ProvisioningBannersComponent {
   readonly verifying = input(false);
   readonly verifyFailed = input(false);
   readonly conflictPaths = input<readonly string[]>([]);
-  readonly baselineNotice = input(false);
 
   readonly retry = output<void>();
   readonly verifyRetry = output<void>();

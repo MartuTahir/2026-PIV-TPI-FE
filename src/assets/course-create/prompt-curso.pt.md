@@ -50,8 +50,9 @@ Você vai criar um arquivo JSON que descreve um curso completo para a plataforma
      - `persistencia` `h2` só com o stack `spring-boot-jpa-h2`. Com `aspnet-core-efcore-sqlite` não vai `h2`.
      - Um `frontend` diferente de `none` só com `JAVA` ou `CSHARP`.
    - Os stacks de C# existem: `aspnet-core` e `aspnet-core-efcore-sqlite`, com `linguagem` `CSHARP` e a tecnologia `csharp`.
+   - Os desafios práticos só são criados se o curso tiver a sua organização do GitHub vinculada, o que se faz nas configurações do curso depois de criado; caso contrário, ficam pendentes até vincular e tentar a importação novamente.
 9. **Valores do desafio**: `dificuldade` é `BASICO`, `MEDIO` ou `AVANCADO`. `tentativas` é um inteiro maior ou igual a 0. `limiarAprovacao` está entre 0 e 100.
-10. **Turma**: `visibilidade` é `PUBLICA` ou `PRIVADA`. `modalidade` é `PRESENCIAL`, `VIRTUAL` ou `HIBRIDA`. `cor` tem a forma `#RRGGBB`. `professores` são endereços de e-mail. `iaHabilitada` é `true` ou `false`.
+10. **Turma**: `visibilidade` é `PUBLICA` ou `PRIVADA`. `modalidade` é `PRESENCIAL`, `VIRTUAL` ou `HIBRIDA`. `cor` tem a forma `#RRGGBB`. `professores` são endereços de e-mail. `iaHabilitada` é `true` ou `false`. `biomas` é opcional: uma lista, sem repetidos e não vazia, com os biomas disponíveis para a turma. Valores válidos: `MEADOW`, `DESERT`, `SNOW`, `LAVA`, `SPACE`, `JAPAN`, `ZOMBIE`, `CYBERPUNK`, `CEMETERY`, `PIRATE_ISLAND`. Se você não escrever `biomas`, todos ficam disponíveis.
 11. **Sem HTML**: nenhum texto contém tags nem o caractere `<`. Escreva texto simples.
 12. **Sem credenciais**: não inclua tokens, senhas nem chaves de acesso.
 13. **Tamanhos máximos**: nomes e títulos até 200 caracteres, descrições até 2000, descrições longas até 10000, enunciados até 20000. **Exceções da turma**: `nomeExibicao` até 50 caracteres, `descricaoCurta` até 150, `descricaoLonga` até 1500 e `sala` até 200. O texto de uma pergunta até 1000 caracteres e o de uma opção até 500.
@@ -59,7 +60,9 @@ Você vai criar um arquivo JSON que descreve um curso completo para a plataforma
 15. **Nomes de unidades, seções e títulos de desafios**: pelo menos 3 caracteres.
 16. **Perguntas de questionário** (`opcoes`): entre 2 e 10 opções, e ao menos uma com `"correta": true`. O mesmo vale para `MULTIPLA_ESCOLHA` dos desafios teóricos.
 17. **Quantidades máximas**: 30 unidades, 100 seções, 500 materiais, 100 desafios e 1000 perguntas no total. O arquivo não passa de 512 KB.
-18. **Antes de responder com o JSON**, confira cada regra desta lista com o seu rascunho. Se algo não cumprir, corrija ou pergunte ao docente.
+18. **Recuperação de vida**: cada desafio aceita o campo opcional `politicaDasVidas`, com valores `STANDARD` (comum, consome uma vida por tentativa), `RECOVERY` (recuperação de vida) ou `LLM` (não consome vida). Gere sempre, em cada unidade que tenha desafios, pelo menos um desafio com `"politicaDasVidas": "RECOVERY"` (por exemplo, uma revisão teórica curta da unidade). Serve para que um aluno que ficou sem vidas recupere uma resolvendo-o.
+19. **Publicação**: ao importar, os desafios são publicados e ficam acessíveis aos alunos automaticamente (o docente pode desligar essa opção na tela de revisão). Um desafio prático só é publicado quando seu conteúdo está completo (modelo e testes); isso o docente completa no editor, então o desafio fica sem publicar até lá. Isso não é um erro do JSON.
+20. **Antes de responder com o JSON**, confira cada regra desta lista com o seu rascunho. Se algo não cumprir, corrija ou pergunte ao docente.
 
 ## Descrição do curso
 

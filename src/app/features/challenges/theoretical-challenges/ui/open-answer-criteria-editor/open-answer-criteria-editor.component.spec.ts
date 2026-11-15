@@ -139,12 +139,14 @@ describe('OpenAnswerCriteriaEditorComponent (D24)', () => {
     expect(over).toContain('se pasan de 4000 caracteres');
   });
 
-  it('splits 100 into whole parts, the first rows taking the rounding one point each', () => {
+  it('splits 100 into even shares in hundredths, the last rows taking the leftover ones', () => {
     const fixture = render([row('a', 10), row('b', 20), row('c', 30)]);
     element(fixture).querySelector<HTMLButtonElement>('.split-evenly')?.click();
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.criteria().map(each => each.weight)).toEqual([34, 33, 33]);
+    expect(fixture.componentInstance.criteria().map(each => each.weight)).toEqual([
+      33.33, 33.33, 33.34,
+    ]);
     expect(text(fixture)).toContain('Suma: 100 / 100');
 
     const four = render([row('a', 1), row('b', 1), row('c', 1), row('d', 1)]);
@@ -154,7 +156,7 @@ describe('OpenAnswerCriteriaEditorComponent (D24)', () => {
     const seven = render(Array.from({ length: 7 }, (_, i) => row(String(i), 1)));
     seven.componentInstance.splitEvenly();
     expect(seven.componentInstance.criteria().map(each => each.weight)).toEqual([
-      15, 15, 14, 14, 14, 14, 14,
+      14.28, 14.28, 14.28, 14.29, 14.29, 14.29, 14.29,
     ]);
   });
 
@@ -300,6 +302,24 @@ describe('OpenAnswerCriteriaEditorComponent (D24)', () => {
     );
   });
 
+  it('chooses the weight of a row from a select with the even shares, and keeps it', () => {
+    const fixture = render([row('a', 33.33), row('b', 33.33), row('c', 33.34)]);
+    const select = fixture.debugElement.query(By.css('generic-select.criterion-weight'));
+    const options = fixture.componentInstance.weightOptions(33.33);
+
+    expect(select).not.toBeNull();
+    expect(options).toEqual(
+      expect.arrayContaining([expect.objectContaining({ value: '33.33', label: '33,33 %' })]),
+    );
+    expect(options.find(option => option.value === '0')).toBeUndefined();
+
+    select.triggerEventHandler('valueChange', '25');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.criteria()[0].weight).toBe(25);
+    expect(fixture.componentInstance.criteria()[1].weight).toBe(33.33);
+  });
+
   describe('course library (T-R4)', () => {
     it('appends a criterion from elsewhere with its own key, and stops at 10', () => {
       const fixture = render([row('a', 100)]);
@@ -361,5 +381,114 @@ describe('OpenAnswerCriteriaEditorComponent (D24)', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.criteria().map(each => each.key)).toEqual(['a']);
+  });
+  describe('penalties', () => {
+    const renderPenalties = (
+      penalties: OpenAnswerGradingCriterion[] = [],
+      otherRows: OpenAnswerGradingCriterion[] = [],
+    ): ComponentFixture<OpenAnswerCriteriaEditorComponent> => {
+      const fixture = TestBed.createComponent(OpenAnswerCriteriaEditorComponent);
+      fixture.componentRef.setInput('kind', 'penalties');
+      fixture.componentRef.setInput('criteria', penalties);
+      fixture.componentRef.setInput('otherRows', otherRows);
+      fixture.detectChanges();
+      return fixture;
+    };
+
+    it('is optional: "Agregar penalizaciones" starts with one row that takes off 10 %', () => {
+      const fixture = renderPenalties();
+      const add = element(fixture).querySelector<HTMLButtonElement>('.add-criterion');
+
+      expect(add?.textContent).toContain('Agregar penalizaciones');
+      add?.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.criteria()).toEqual([
+        { key: '', name: '', description: '', weight: 10 },
+      ]);
+      expect(text(fixture)).toContain('Descuenta hasta 10 % de la pregunta');
+    });
+
+    it('accepts weights under 100 and offers no even split', () => {
+      const fixture = renderPenalties([row('a', 30), row('b', 30)]);
+      const sum = fixture.debugElement.query(By.css('.criteria-sum'));
+
+      expect((sum.componentInstance as { tone: () => string }).tone()).toBe('danger');
+
+      expect(text(fixture)).toContain('Descuenta hasta 60 % de la pregunta');
+      expect(text(fixture)).not.toContain('Las penalizaciones pueden descontar hasta 100');
+      expect(element(fixture).querySelector('.split-evenly')).toBeNull();
+    });
+
+    it('warns when the penalties take off more than 100', () => {
+      const fixture = renderPenalties([row('a', 60), row('b', 50)]);
+
+      expect(text(fixture)).toContain('Descuentan 110 % de la pregunta: sobran 10');
+      expect(text(fixture)).toContain('Las penalizaciones pueden descontar hasta 100 en total');
+    });
+
+    it('makes a key that repeats neither another penalty nor a criterion', () => {
+      const fixture = renderPenalties([row('', 10)], [row('extension', 100)]);
+
+      fixture.componentInstance.rename(0, 'Extensión');
+
+      expect(fixture.componentInstance.criteria()[0].key).toBe('extension_2');
+    });
+
+    it('reads criterion.penalties[i] problems of the back on their own row', () => {
+      const fixture = renderPenalties([row('a', 10), row('b', 10)]);
+      fixture.componentRef.setInput('errors', {
+        'criterion.penalties[1].key': 'La clave de la penalización coincide con la de un criterio',
+        'criterion.criteria[0].weight': 'No es de esta lista',
+      });
+      fixture.detectChanges();
+
+      const rows = element(fixture).querySelectorAll('.criterion-row');
+      expect(rows[1].querySelector('.criterion-name')?.textContent).toContain(
+        'coincide con la de un criterio',
+      );
+      expect(text(fixture)).not.toContain('No es de esta lista');
+    });
+
+    it('warns about a weight out of range with the penalty code', () => {
+      const fixture = renderPenalties([row('a', 10)]);
+
+      fixture.componentInstance.weigh(0, '0');
+      fixture.detectChanges();
+
+      expect(element(fixture).querySelector('.criterion-weight')?.textContent).toContain(
+        'El descuento tiene que ser mayor que 0 y hasta 100',
+      );
+    });
+
+    it('counts the criteria towards the 4000 characters of the whole text', () => {
+      const long = { ...row('c', 100), description: 'x'.repeat(1000) };
+      const fixture = renderPenalties(
+        [{ ...row('a', 10), description: 'y'.repeat(1000) }],
+        [long, long, long],
+      );
+
+      expect(text(fixture)).toContain(
+        'Entre criterios, penalizaciones e instrucción general se pasan de 4000 caracteres',
+      );
+    });
+
+    it('shows where a penalty from the library came from', () => {
+      const fixture = renderPenalties([
+        {
+          ...row('a', 10),
+          savedPenaltyRef: { id: 'sp-1', version: 2 },
+        } as OpenAnswerGradingCriterion,
+      ]);
+      fixture.componentRef.setInput('library', true);
+      fixture.detectChanges();
+
+      expect(text(fixture)).toContain('De la biblioteca · v2');
+      expect(
+        element(fixture).querySelector(
+          '[aria-label="Actualizar la penalización 1 en la biblioteca"]',
+        ),
+      ).not.toBeNull();
+    });
   });
 });

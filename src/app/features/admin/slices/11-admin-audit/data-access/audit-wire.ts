@@ -24,6 +24,7 @@ export function toAuditPage(body: unknown): AuditPage {
       : null,
     total: typeof page.total === 'number' ? page.total : null,
     nextOffset: typeof page.next_offset === 'number' ? page.next_offset : null,
+    sortApplied: page.sort_applied !== false,
   };
 }
 
@@ -44,6 +45,9 @@ export function toAuditEntry(wire: AuditEntryWire, position = 0): AuditEntry {
     occurredAt: textOf(wire.occurred_at),
     correlationId: wire.correlation_id ?? null,
     actorId: wire.actor_id ?? null,
+    actorName: wire.actor_name ?? null,
+    reason: wire.reason ?? null,
+    courseId: wire.course_id ?? null,
     role: wire.role ?? null,
     source: wire.source ?? null,
     payload: isPlainObject(wire.payload) ? wire.payload : null,

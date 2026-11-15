@@ -31,7 +31,7 @@
               [rows]="pageRows()"
               [caption]="'dashboard.studentProgress.staff.attendanceClasses.title' | t"
               [searchable]="false"
-              [pageSize]="pageSize"
+              [pageSize]="pageSize()"
             >
               <ng-template genericTableCell="status" let-row>
                 @if (markOf(row.id); as mark) {
@@ -57,8 +57,10 @@
               <generic-pagination
                 appAnnouncePagination
                 [(page)]="page"
-                [pageSize]="pageSize"
-                [pageSizeOptions]="[]"
+                [(pageSize)]="pageSize"
+                (pageSizeChange)="page.set(0)"
+                [pageSizeOptions]="pageSizeOptions"
+                allowCustomPageSize
                 [total]="rows().length"
                 [noun]="'courses.attendance.mine.noun' | t"
                 [showingLabel]="'common.pagination.showing' | t"

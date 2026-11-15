@@ -22,6 +22,7 @@ export const ADMIN_DASHBOARDS_HELP_TOPICS: Readonly<
       'admin.dashboards.help.overview.step2',
       'admin.dashboards.help.overview.step3',
     ],
+    staffKey: 'admin.dashboards.help.overview.staff',
   },
   coursesOverview: {
     id: 'coursesOverview',
@@ -31,6 +32,7 @@ export const ADMIN_DASHBOARDS_HELP_TOPICS: Readonly<
       'admin.dashboards.help.coursesOverview.step2',
       'admin.dashboards.help.coursesOverview.step3',
     ],
+    staffKey: 'admin.dashboards.help.coursesOverview.staff',
   },
   usersOverview: {
     id: 'usersOverview',
@@ -40,6 +42,7 @@ export const ADMIN_DASHBOARDS_HELP_TOPICS: Readonly<
       'admin.dashboards.help.usersOverview.step2',
       'admin.dashboards.help.usersOverview.step3',
     ],
+    staffKey: 'admin.dashboards.help.usersOverview.staff',
   },
   accountingOverview: {
     id: 'accountingOverview',
@@ -49,6 +52,7 @@ export const ADMIN_DASHBOARDS_HELP_TOPICS: Readonly<
       'admin.dashboards.help.accountingOverview.step2',
       'admin.dashboards.help.accountingOverview.step3',
     ],
+    staffKey: 'admin.dashboards.help.accountingOverview.staff',
   },
   marketOverview: {
     id: 'marketOverview',
@@ -58,5 +62,6 @@ export const ADMIN_DASHBOARDS_HELP_TOPICS: Readonly<
       'admin.dashboards.help.marketOverview.step2',
       'admin.dashboards.help.marketOverview.step3',
     ],
+    staffKey: 'admin.dashboards.help.marketOverview.staff',
   },
 };

@@ -4,8 +4,13 @@
  *
  * - GET|PUT /api/practical-challenge/challenges/:id/grading-plan
  * - POST    .../grading-plan/simulations
+ * - POST    .../grading-plan/prompt-previews
  * - GET     .../grading-plan/versions/:version/prompts
+ * - PUT     .../grading-plan/versions/:version/prompts/approval (every pending prompt at once)
  * - PUT     .../grading-plan/versions/:version/items/:item/prompt/approval
+ * - GET|POST /api/practical-challenge/grading-plan-templates, PUT|DELETE .../:templateId
+ * - GET     /api/practical-challenge/technology-catalog (Java only; the create-challenge preview,
+ *           registered earlier with CREATE_CHALLENGE_PREVIEW=1, answers first with its own catalog)
  *
  * It mirrors the contract of the backend: a PUT with a stale `expected_candidate_version_id` is a
  * 409 `CONFLICT`; a weight, minimum or threshold out of range is a 400 `VALIDATION_ERROR` with the
@@ -289,7 +294,56 @@ export function registerGradingPlanMock(
     };
     plan.versions.set(version.plan_version_id, version);
     plan.candidateId = version.plan_version_id;
+    if (req.body?.approve_prompts === true) approveAll(plan, version);
     if (aiItems(version).length === 0) plan.activeId = version.plan_version_id;
+    send(res, stateOf(plan));
+  });
+
+  /** Approves every pending prompt of a version; the candidate activates when none is left. */
+  const approveAll = (plan, version) => {
+    for (const item of aiItems(version)) {
+      const prompt = promptOf(plan, version, item);
+      if (prompt.approval_status !== 'APPROVED') {
+        Object.assign(prompt, {
+          approval_status: 'APPROVED',
+          approved_by: 'profesor@utn.edu.ar',
+          approved_at: new Date().toISOString(),
+        });
+      }
+    }
+    if (version.plan_version_id === plan.candidateId) plan.activeId = version.plan_version_id;
+  };
+
+  app.post(`${BASE}/challenges/:id/grading-plan/prompt-previews`, (req, res) => {
+    if (!requireSession(req, res)) return;
+    const document = req.body?.document ?? {};
+    const draft = {
+      plan_version_id: 'draft',
+      document: { ...document, items: document.items ?? [] },
+    };
+    const rules = document.prompt_instructions ?? null;
+    send(
+      res,
+      aiItems(draft).map(item => ({
+        plan_version_id: 'draft',
+        item_id: item.item_id,
+        prompt: {
+          ...promptOf({ prompts: new Map() }, draft, item),
+          ...(rules ? { editable_instructions: rules } : {}),
+        },
+      })),
+    );
+  });
+
+  app.put(`${BASE}/challenges/:id/grading-plan/versions/:version/prompts/approval`, (req, res) => {
+    if (!requireSession(req, res)) return;
+    const plan = planOf(req.params.id);
+    const version = plan.versions.get(req.params.version);
+    if (!version) {
+      problem(res, 404, 'not-found', 'Unknown version.', undefined, 'NOT_FOUND');
+      return;
+    }
+    approveAll(plan, version);
     send(res, stateOf(plan));
   });
 
@@ -382,6 +436,139 @@ export function registerGradingPlanMock(
       send(res, { plan_version_id: version.plan_version_id, item_id: item.item_id, prompt });
     },
   );
+
+  registerGradingPlanTemplatesMock(app, { BASE, requireSession, problem });
+
+  // Without the language catalog the rubric tab cannot tell what Java weighs and stays locked:
+  // a minimal Java entry lets the tab be reviewed with `npm run mock:auth` alone.
+  app.get(`${BASE}/technology-catalog`, (req, res) => {
+    if (requireSession(req, res)) send(res, JAVA_TECHNOLOGY_CATALOG);
+  });
+}
+
+/** The technology catalog of the backend, reduced to Java with its evaluation metadata. */
+const JAVA_TECHNOLOGY_CATALOG = Object.freeze({
+  catalog_version: 1,
+  technologies: [
+    {
+      id: 'java',
+      version: '1',
+      technology: 'java',
+      framework: null,
+      runtime: 'jvm',
+      supported_roles: ['PROFESSOR', 'STUDENT'],
+      execution_roles: ['BACKEND'],
+      capabilities: ['ALGORITHMS_WITH_AUTOMATIC_TESTS'],
+      available: true,
+      availability_reason: null,
+      language: 'JAVA',
+      display_name: 'Java',
+      extensions: ['java'],
+      default_file: 'Main.java',
+      available_frontend_kinds: ['none'],
+      evaluation: {
+        applicable_dimensions: ['correctness', 'complexity', 'style'],
+        available_style_checks: [
+          'NAMING',
+          'LONG_METHOD',
+          'DUPLICATE_LITERAL',
+          'UNUSED_CODE',
+          'EMPTY_OR_BROAD_CATCH',
+          'SYSTEM_OUT_OUTSIDE_MAIN',
+          'LARGE_CLASS',
+        ],
+        default_style_checks: ['NAMING', 'LONG_METHOD', 'DUPLICATE_LITERAL'],
+      },
+      challenge_types: [
+        {
+          challenge_type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+          frontend_kind: 'none',
+          persistence_kind: 'none',
+          available: true,
+          availability_reason: null,
+        },
+      ],
+    },
+  ],
+});
+
+/**
+ * The professor's grading plan templates, private and in memory: names unique ignoring case across
+ * languages, at most 50, like the backend.
+ */
+export function registerGradingPlanTemplatesMock(app, { BASE, requireSession, problem }) {
+  const templates = new Map();
+  const send = (res, body, status = 200) =>
+    res.status(status).set('Cache-Control', 'no-store').json(body);
+  const clash = (name, except) =>
+    [...templates.values()].some(
+      entry =>
+        entry.template_id !== except &&
+        entry.name.trim().toLowerCase() ===
+          String(name ?? '')
+            .trim()
+            .toLowerCase(),
+    );
+  const invalidName = name => {
+    const trimmed = String(name ?? '').trim();
+    return trimmed.length === 0 || trimmed.length > 100;
+  };
+
+  app.get(`${BASE}/grading-plan-templates`, (req, res) => {
+    if (requireSession(req, res)) send(res, [...templates.values()]);
+  });
+
+  app.post(`${BASE}/grading-plan-templates`, (req, res) => {
+    if (!requireSession(req, res)) return;
+    const { name, document } = req.body ?? {};
+    if (invalidName(name) || clash(name) || templates.size >= 50 || !document) {
+      problem(res, 400, 'validation-error', 'Invalid template.', undefined, 'VALIDATION_ERROR');
+      return;
+    }
+    const now = new Date().toISOString();
+    const template = {
+      template_id: randomUUID(),
+      name: name.trim(),
+      language: document.language,
+      document,
+      created_at: now,
+      updated_at: now,
+    };
+    templates.set(template.template_id, template);
+    send(res, template, 201);
+  });
+
+  app.put(`${BASE}/grading-plan-templates/:templateId`, (req, res) => {
+    if (!requireSession(req, res)) return;
+    const current = templates.get(req.params.templateId);
+    if (!current) {
+      problem(res, 404, 'not-found', 'Unknown template.', undefined, 'NOT_FOUND');
+      return;
+    }
+    const { name, document } = req.body ?? {};
+    if (invalidName(name) || clash(name, current.template_id) || !document) {
+      problem(res, 400, 'validation-error', 'Invalid template.', undefined, 'VALIDATION_ERROR');
+      return;
+    }
+    const updated = {
+      ...current,
+      name: name.trim(),
+      language: document.language,
+      document,
+      updated_at: new Date().toISOString(),
+    };
+    templates.set(current.template_id, updated);
+    send(res, updated);
+  });
+
+  app.delete(`${BASE}/grading-plan-templates/:templateId`, (req, res) => {
+    if (!requireSession(req, res)) return;
+    if (!templates.delete(req.params.templateId)) {
+      problem(res, 404, 'not-found', 'Unknown template.', undefined, 'NOT_FOUND');
+      return;
+    }
+    res.status(204).end();
+  });
 }
 
 const simulationCaseErrors = (document, cases) => {

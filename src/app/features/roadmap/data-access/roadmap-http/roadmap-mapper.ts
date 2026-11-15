@@ -35,6 +35,10 @@ import {
   CourseMaterials,
   ITEM_EFFECTS,
   type AiRole,
+  type AiMode,
+  type AgentLevel,
+  isAiMode,
+  isAgentLevel,
   type ItemEffect,
   prerequisiteModeOf,
 } from '../roadmap/roadmap.models';
@@ -191,6 +195,8 @@ export function backendNodeToActivity(node: BackendNodeResponse): Activity {
     ...itemEffectsOf(node),
     ...aiUsageOf(node),
     ...aiRolesOf(node),
+    // The only line that reads the lock from the wire: renaming the backend field changes it here.
+    ...(node.aiLocked === true ? { aiLocked: true } : {}),
   };
 }
 
@@ -198,8 +204,20 @@ export function backendNodeToActivity(node: BackendNodeResponse): Activity {
  * `uses_ai` of a node. An absent or `null` value means the node sets no override, so no `usesAi`
  * key is added and the challenge and the cohort decide.
  */
-function aiUsageOf(dto: { usesAi?: boolean | null }): { usesAi?: boolean } {
-  return typeof dto.usesAi === 'boolean' ? { usesAi: dto.usesAi } : {};
+function aiUsageOf(dto: {
+  usesAi?: boolean | null;
+  aiMode?: string | null;
+  agentLevel?: string | null;
+}): { usesAi?: boolean; aiMode?: AiMode; agentLevel?: AgentLevel } {
+  if (typeof dto.usesAi !== 'boolean') return {};
+  if (!dto.usesAi) return { usesAi: false };
+  // A node saved with the AI on before the modes existed has none: it was the tutor all along.
+  const aiMode: AiMode = isAiMode(dto.aiMode) ? dto.aiMode : 'TUTOR';
+  return {
+    usesAi: true,
+    aiMode,
+    ...(aiMode === 'AGENT' && isAgentLevel(dto.agentLevel) ? { agentLevel: dto.agentLevel } : {}),
+  };
 }
 
 /** `ai_roles` of a node; absent or `null` means the node inherits the challenge's own. */

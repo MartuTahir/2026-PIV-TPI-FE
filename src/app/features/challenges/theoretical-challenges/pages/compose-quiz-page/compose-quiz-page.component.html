@@ -314,6 +314,8 @@
                     cdkDrag
                     [attr.data-question-position]="row.position"
                     [row]="row"
+                    [pointsOptions]="pointsLimits().get(row.key)?.options ?? []"
+                    [pointsMaxCents]="pointsLimits().get(row.key)?.maxCents"
                     (pointsChange)="setSelectionPoints(row.key, $event)"
                     (lockToggle)="toggleLock(row.key)"
                     (edit)="editQuestion(row.key)"
@@ -425,6 +427,7 @@
         [navigation]="navigation()"
         [randomOrder]="randomOrder()"
         [randomOrderHint]="randomOrderHint()"
+        [showCorrection]="showCorrection()"
         [drawMode]="randomDraw()"
         [drawAvailable]="drawBlocked() !== 'wizard'"
         [drawDisabled]="drawBlocked() !== null"
@@ -439,30 +442,47 @@
         (drawModeChange)="onRandomDrawChange($event)"
         (navigationChange)="onNavigationChange($event)"
         (randomOrderChange)="onRandomOrderChange($event)"
+        (showCorrectionChange)="onShowCorrectionChange($event)"
         (review)="goToStep(1)"
         (jump)="jumpToQuestion($event)"
         (exit)="leaveEdit()"
       />
     } @else {
       <!-- Step 2: everything the student gets, at a glance, and the only save. -->
-      <app-quiz-review-step
-        [rows]="questionRows()"
-        [navigationLabel]="navigationLabel()"
-        [randomOrderLabel]="randomOrderLabel()"
-        [scoreLabel]="
-          'myQuiz.composer.scoreValue' | t: { sum: totalLabel(), total: fullScoreLabel() }
-        "
-        [details]="reviewDetails()"
-        [openDetails]="openDetails()"
-        [gradeScale]="gradeScale()"
-        [canSave]="canSave()"
-        [submitting]="submitting()"
-        [submitError]="submitError()"
-        (toggleDetail)="toggleDetail($event)"
-        (retryDetail)="retryPreview($event)"
-        (back)="goToStep(0)"
-        (save)="save()"
-      />
+      @if (audienceSaveFailed()) {
+        <generic-callout tone="danger" [title]="'challengeAudience.saveFailed' | t">
+          <generic-button variant="primary" (click)="continueAfterAudienceFailure()">
+            {{ 'challengeAudience.continue' | t }}
+          </generic-button>
+        </generic-callout>
+      } @else {
+        @if (audienceCohortId(); as cohortId) {
+          <app-challenge-audience-picker
+            [courseCohortId]="cohortId"
+            [initial]="audienceSelection()"
+            (changed)="onAudienceChange($event)"
+          />
+        }
+        <app-quiz-review-step
+          [rows]="questionRows()"
+          [navigationLabel]="navigationLabel()"
+          [randomOrderLabel]="randomOrderLabel()"
+          [showCorrectionLabel]="showCorrectionLabel()"
+          [scoreLabel]="
+            'myQuiz.composer.scoreValue' | t: { sum: totalLabel(), total: fullScoreLabel() }
+          "
+          [details]="reviewDetails()"
+          [openDetails]="openDetails()"
+          [gradeScale]="gradeScale()"
+          [canSave]="canSave()"
+          [submitting]="submitting()"
+          [submitError]="submitError()"
+          (toggleDetail)="toggleDetail($event)"
+          (retryDetail)="retryPreview($event)"
+          (back)="goToStep(0)"
+          (save)="save()"
+        />
+      }
     }
   }
 </section>
@@ -511,6 +531,7 @@
     (previewChange)="onPreviewChange($event.item, $event.open)"
     (fitChange)="onBankFit($event)"
     (pageChange)="goToBankPage($event)"
+    (pageSizeChange)="onBankPageSizeChange($event)"
     (retry)="bank.reload()"
     (clearFilters)="clearBankFilters()"
     (create)="createFromBank()"
@@ -578,18 +599,24 @@
               [fieldErrors]="type === state.type ? state.fieldErrors : {}"
               [key]="'editor-' + session + '-' + type"
               [courseHasAi]="courseHasAi()"
+              (stepsChange)="recordEditorSteps(type, $event)"
             />
           </div>
         }
       }
       @if (state.intoBank) {
         <!-- HU110: the question goes into the categories chosen here; none is fine. -->
-        <app-item-category-picker
-          [heading]="'theoryBankUi.categories.editorTitle' | t"
-          [categories]="courseCategories()"
-          [label]="'theoryBankUi.categories.pickerLabel' | t"
-          [(selected)]="bankCategoryIds"
-        />
+        @if (courseCategories().length > 0) {
+          <!-- Without categories in the course the picker would only say so: it is left out. -->
+          <div class="category-pick">
+            <app-item-category-picker
+              [heading]="'theoryBankUi.categories.editorTitle' | t"
+              [categories]="courseCategories()"
+              [label]="'theoryBankUi.categories.pickerLabel' | t"
+              [(selected)]="bankCategoryIds"
+            />
+          </div>
+        }
         @if (bankCreating() > 0) {
           <p class="editor-status" role="status">
             {{ 'myQuiz.bank.creatingQuestions' | t: { count: bankCreating() } }}
@@ -642,27 +669,42 @@
       <generic-button variant="quiet" (click)="requestCloseEditor()">
         {{ 'myQuiz.composer.cancelEdit' | t }}
       </generic-button>
-      @if (state.key === null && !state.intoBank) {
-        <!-- Many questions in a row: add this one and keep the editor, blank, on the same type. -->
-        <button
-          genericButton
-          variant="secondary"
-          type="button"
-          class="add-and-next"
-          aria-keyshortcuts="Control+Enter Meta+Enter"
-          [disabled]="!editorReady() || editorCourseLoading()"
-          (click)="confirmEditor(true)"
-        >
-          {{ 'myQuiz.composer.addAndNext' | t }}
-        </button>
+      @let steps = editorSteps();
+      @if (steps && steps.index > 0) {
+        <generic-button variant="secondary" class="step-back" (click)="previousEditorStep()">
+          {{ 'theoryForm.steps.back' | t }}
+        </generic-button>
       }
-      <generic-button
-        variant="primary"
-        [disabled]="!editorReady() || editorCourseLoading()"
-        (click)="confirmEditor()"
-      >
-        {{ (state.key === null ? 'myQuiz.composer.addToQuiz' : 'myQuiz.composer.keepChanges') | t }}
-      </generic-button>
+      <!-- An open question the AI corrects is added from its last step; before it, "Next". -->
+      @if (steps && steps.index < steps.count - 1) {
+        <generic-button variant="primary" class="step-next" (click)="nextEditorStep()">
+          {{ 'theoryForm.steps.next' | t }}
+        </generic-button>
+      } @else {
+        @if (state.key === null && !state.intoBank) {
+          <!-- Many questions in a row: add this one and keep the editor, blank, on the same type. -->
+          <button
+            genericButton
+            variant="secondary"
+            type="button"
+            class="add-and-next"
+            aria-keyshortcuts="Control+Enter Meta+Enter"
+            [disabled]="!editorReady() || editorCourseLoading()"
+            (click)="confirmEditor(true)"
+          >
+            {{ 'myQuiz.composer.addAndNext' | t }}
+          </button>
+        }
+        <generic-button
+          variant="primary"
+          [disabled]="!editorReady() || editorCourseLoading()"
+          (click)="confirmEditor()"
+        >
+          {{
+            (state.key === null ? 'myQuiz.composer.addToQuiz' : 'myQuiz.composer.keepChanges') | t
+          }}
+        </generic-button>
+      }
     </ng-container>
   </app-question-workspace>
 }

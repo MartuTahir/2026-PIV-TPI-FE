@@ -185,7 +185,16 @@
                   }}
                 </span>
               }
-              <generic-button variant="primary" (click)="store.step.set('cases')">
+              @if (levelsBlockCases()) {
+                <span class="more" data-test="levels-blocked">
+                  {{ 'calibrationFlow.levels.toCasesBlocked' | t }}
+                </span>
+              }
+              <generic-button
+                variant="primary"
+                [disabled]="levelsBlockCases()"
+                (click)="store.step.set('cases')"
+              >
                 {{ 'calibrationFlow.levels.toCases' | t }}
               </generic-button>
             </span>
@@ -278,6 +287,9 @@
             [options]="models.options()"
             [value]="modelId()"
             [defaultId]="models.defaultId()"
+            [defaultMissing]="models.defaultMissing()"
+            [manageLink]="models.manageLink()"
+            [platform]="scope.platform"
             [loading]="models.loading()"
             [error]="models.failed()"
             [disabled]="confirmationLocked()"
@@ -353,6 +365,7 @@
     [prompt]="request.prompt()"
     [weightsWarning]="request.weightsWarning()"
     [preloaded]="request.preloaded()"
+    [savedFailed]="savedPromptFailed()"
     [regenerating]="request.regenerating()"
     [regenerateFailed]="request.regenerateFailed()"
     [attemptsUsed]="request.attemptsUsed()"

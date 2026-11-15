@@ -157,6 +157,17 @@ describe('CohortSubmissionsPageComponent', () => {
     expect(host.querySelector('header generic-table')).toBeNull();
   });
 
+  it('has one search, the page one: the table does not add its own', () => {
+    value.set(snapshot());
+    status.set('resolved');
+    fixture.detectChanges();
+
+    // The kit table searches by default, and only within the page it shows.
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelectorAll('generic-search-field').length).toBe(1);
+    expect(host.querySelector('generic-table input')).toBeNull();
+  });
+
   it('opens the tracking of a challenge in this course', () => {
     value.set(snapshot());
     status.set('resolved');
@@ -200,9 +211,9 @@ describe('CohortSubmissionsPageComponent', () => {
     expect(fixture.componentInstance.pendingTone({ pending: 0 })).toBe('neutral');
   });
 
-  it('pages the challenges ten at a time', () => {
+  it('pages the challenges twenty at a time', () => {
     const base = snapshot();
-    const columns = Array.from({ length: 12 }, (_, i) => ({
+    const columns = Array.from({ length: 24 }, (_, i) => ({
       ...base.columns[0],
       challengeId: 'c' + i,
       title: 'Challenge ' + i,
@@ -211,7 +222,7 @@ describe('CohortSubmissionsPageComponent', () => {
     status.set('resolved');
     fixture.detectChanges();
 
-    expect((fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr').length).toBe(10);
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr').length).toBe(20);
   });
 
   it('says so when the course has no challenges', () => {
@@ -303,6 +314,15 @@ describe('CohortSubmissionsPageComponent', () => {
       expect(fixture.componentInstance.tableRows().map(row => row['id'])).toEqual(['c1']);
       fixture.componentInstance.togglePending();
       expect(fixture.componentInstance.search()).toBe('');
+    });
+
+    it('keeps one search in the pending list too', async () => {
+      await open();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.showPending()).toBe(true);
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('generic-table input')).toBeNull();
     });
 
     it('goes back to the challenges table', async () => {

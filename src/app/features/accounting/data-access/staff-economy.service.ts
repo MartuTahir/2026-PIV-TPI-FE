@@ -25,6 +25,7 @@ import {
   BackendSale,
   BackendStaffMovement,
   EconomyWindow,
+  MAX_STUDENT_IDS,
   MOVEMENT_FILTERS,
   MovementFilter,
   SalesWindow,
@@ -34,11 +35,12 @@ import {
 } from './staff-economy';
 
 const ROSTER_PAGE_SIZE = 100;
-/** Largest page the movements endpoint takes. */
+/** Largest page the movements endpoint takes, in transactions. */
 const MOVEMENTS_PAGE_SIZE = 100;
 /**
- * Most pages read for one list: 2000 movements. The table joins the movements of a transaction
- * into one row, so it needs all of them to cut pages of the same size; a longer period is cut.
+ * Most pages read for one whole list: 2000 transactions. Only a filter the server cannot apply
+ * (the direction, the amount, several types, a purchase against a chest) and the export read
+ * every page; a longer period is cut.
  */
 export const MAX_MOVEMENT_PAGES = 20;
 /** Pages in flight at once while reading them all: the list waits a little, the server is spared. */
@@ -52,6 +54,24 @@ export interface StaffMovementsQuery {
   filter: MovementFilter;
   /** Students found by the search; unset does not filter. */
   studentIds?: readonly string[];
+  /**
+   * Zero-based page of transactions, of `size` each, paged by the server. Unset reads every page
+   * of the period at once, up to {@link MAX_MOVEMENT_PAGES}.
+   */
+  page?: number;
+  /** Transactions per page, with `page`; at most {@link MOVEMENTS_PAGE_SIZE}. */
+  size?: number;
+}
+
+/**
+ * Movements of whole transactions, newest first: the parts of each come together.
+ * `totalElements` and `totalPages` count transactions.
+ */
+export interface StaffMovementsRead extends BackendHistoryPage<BackendStaffMovement> {
+  /** One page of the server (the query had `page`), not every page of the period. */
+  paged: boolean;
+  /** A read of every page stopped at {@link MAX_MOVEMENT_PAGES}: the period has more. */
+  cut: boolean;
 }
 
 /** Page of Mercado's sales: its counters sit under `page`. */
@@ -79,38 +99,51 @@ export class StaffEconomyService {
   private readonly http = inject(HttpGenericService);
 
   /**
-   * Every movement of the query, newest first, as one page: the server pages by ledger entry and
-   * the table by transaction. Reads up to {@link MAX_MOVEMENT_PAGES}; `content.length` below
-   * `totalElements` means the list was cut.
+   * Movements of the query by whole transaction (`group=transaction`). With `page`, that page of
+   * the server; without it, every page of the period at once, for a filter the server cannot
+   * apply (see {@link MAX_MOVEMENT_PAGES}).
    */
   movementsResource(
     query: () => StaffMovementsQuery | undefined,
-  ): ResourceRef<BackendHistoryPage<BackendStaffMovement> | undefined> {
+  ): ResourceRef<StaffMovementsRead | undefined> {
     return rxResource({
       params: query,
-      stream: ({ params: q }) =>
-        readAllPages(
-          page =>
-            this.http.get<BackendHistoryPage<BackendStaffMovement>>(
-              `${economy(q.courseId)}/movements`,
-              {
-                params: {
-                  page,
-                  size: MOVEMENTS_PAGE_SIZE,
-                  ...q.window,
-                  ...MOVEMENT_FILTERS[q.filter],
-                  ...(q.studentIds ? { student_id: q.studentIds } : {}),
-                },
-                context: skipErrorToast(),
-              },
-            ),
-          row => `${row.resource}-${(row.coins ?? row.lives ?? row.item)?.id ?? ''}`,
-          first => first.totalPages,
-          (first, content) => ({ ...first, content, size: content.length, totalPages: 1 }),
-          MAX_MOVEMENT_PAGES,
-          READ_CONCURRENCY,
-        ),
+      stream: ({ params: q }) => this.movements(q),
     });
+  }
+
+  /** The movements of a query once, as {@link movementsResource} reads them: the export. */
+  movements(query: StaffMovementsQuery): Observable<StaffMovementsRead> {
+    const fetchPage = (
+      page: number,
+      size: number,
+    ): Observable<BackendHistoryPage<BackendStaffMovement>> =>
+      this.http.get<BackendHistoryPage<BackendStaffMovement>>(
+        `${economy(query.courseId)}/movements`,
+        {
+          params: {
+            group: 'transaction',
+            page,
+            size,
+            ...query.window,
+            ...MOVEMENT_FILTERS[query.filter],
+            ...(query.studentIds ? { student_id: query.studentIds } : {}),
+          },
+          context: skipErrorToast(),
+        },
+      );
+    if (query.page !== undefined) {
+      const size = Math.min(query.size ?? MOVEMENTS_PAGE_SIZE, MOVEMENTS_PAGE_SIZE);
+      return fetchPage(query.page, size).pipe(map(read => ({ ...read, paged: true, cut: false })));
+    }
+    return readAllPages(
+      page => fetchPage(page, MOVEMENTS_PAGE_SIZE),
+      row => `${row.resource}-${(row.coins ?? row.lives ?? row.item)?.id ?? ''}`,
+      first => first.totalPages,
+      (first, content) => ({ ...first, content, size: content.length }),
+      MAX_MOVEMENT_PAGES,
+      READ_CONCURRENCY,
+    ).pipe(map(read => ({ ...read, paged: false, cut: read.totalPages > MAX_MOVEMENT_PAGES })));
   }
 
   /** Figures of the course in a window; the items are of today, whatever the window. */
@@ -179,16 +212,35 @@ export class StaffEconomyService {
   }
 
   /**
+   * The sales of a query, read once for the list it names (see {@link sales}): the professor's
+   * list reads its period, the panel of a student that student. Idle without a query.
+   */
+  salesResource(
+    query: () => { courseId: string; window: SalesWindow } | undefined,
+  ): ResourceRef<SalesRead | undefined> {
+    return rxResource({
+      params: query,
+      stream: ({ params }) => this.sales(params.courseId, params.window),
+    });
+  }
+
+  /**
    * The sales of the course in a window, by order reference in lower case: what each direct
    * purchase bought and whether it was a chest. A failure is an error of the read: the rows keep
    * the plain title, and the screen says the purchases and chests may be mixed up.
    */
   sales(courseId: string, window: SalesWindow): Observable<SalesRead> {
     const url = `/market/courses/${encodeURIComponent(courseId)}/sales/history`;
+    const { studentId, ...days } = window;
     return readAllPages(
       page =>
         this.http.get<SalesPage>(url, {
-          params: { ...window, page, size: SALES_PAGE_SIZE },
+          params: {
+            ...days,
+            ...(studentId ? { student_id: studentId } : {}),
+            page,
+            size: SALES_PAGE_SIZE,
+          },
           context: skipErrorToast(),
         }),
       sale => sale.orderRef ?? '',
@@ -272,13 +324,14 @@ export class StaffEconomyService {
   }
 
   /**
-   * The accounts of some students of a cohort, active and inactive, in reads of at most 100
-   * students each. Quiet: it only adds the detail of a refused adjustment, which is told anyway.
+   * The accounts of some students of a cohort, active and inactive, in reads of at most
+   * `MAX_STUDENT_IDS` students each, so the URL fits the gateway. Quiet: it only adds the detail
+   * of a refused adjustment, which is told anyway.
    */
   draftAccounts(courseId: string, studentIds: readonly string[]): Observable<DraftAccounts> {
     const chunks: string[][] = [];
-    for (let start = 0; start < studentIds.length; start += COURSE_BALANCES_PAGE_SIZE) {
-      chunks.push(studentIds.slice(start, start + COURSE_BALANCES_PAGE_SIZE));
+    for (let start = 0; start < studentIds.length; start += MAX_STUDENT_IDS) {
+      chunks.push(studentIds.slice(start, start + MAX_STUDENT_IDS));
     }
     const read = (status: 'ACTIVE' | 'INACTIVE'): Observable<CourseBalance[]> =>
       forkJoin(

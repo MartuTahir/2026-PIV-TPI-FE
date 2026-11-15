@@ -50,6 +50,7 @@ const es = spanishI18n();
 
 class AccountingServiceStub {
   readonly userAccounting = {
+    hasValue: (): boolean => true,
     value: signal({
       userId: 'user-student-1',
       name: 'Ana A.',
@@ -600,7 +601,7 @@ describe('CourseListPageComponent', () => {
 
     it('renders the student courses mapped from the user cohorts', () => {
       expect(studentEl.querySelector('app-student-courses')).not.toBeNull();
-      expect(studentEl.querySelectorAll('generic-content-card').length).toBe(1);
+      expect(studentEl.querySelectorAll('generic-course-card').length).toBe(1);
       expect(studentEl.textContent).toContain('Legislación');
       expect(studentEl.textContent).not.toContain('Fabio');
     });
@@ -613,7 +614,7 @@ describe('CourseListPageComponent', () => {
       const facade = studentFixture.componentInstance.facade;
 
       expect(facade.selectedTab()).toBe('ACTIVE');
-      expect(facade.pageSize()).toBe(8);
+      expect(facade.pageSize()).toBe(12);
     });
 
     it('can navigate beyond the first hundred courses even when a search hides the page', () => {
@@ -674,7 +675,7 @@ describe('CourseListPageComponent', () => {
         return Promise.resolve(true);
       };
 
-      studentEl.querySelector<HTMLElement>('generic-content-card a')!.click();
+      studentEl.querySelector<HTMLElement>('generic-course-card a')!.click();
 
       expect(navigated).toEqual(['/courses', 'cohort-201']);
     });
@@ -716,12 +717,13 @@ describe('CourseListPageComponent', () => {
       expect(tabs).toBeTruthy();
     });
 
-    it('renders cohort cards inside the grid', () => {
-      const cards = compiled.querySelectorAll('generic-content-card');
+    it('renders the kit course card for each cohort, without student stats', () => {
+      const cards = compiled.querySelectorAll('.cohorts-grid generic-course-card');
       expect(cards.length).toBe(2);
 
-      const firstCardName = cards[0].textContent;
-      expect(firstCardName).toContain('Programación IV');
+      expect(cards[0].textContent).toContain('Programación IV');
+      // A staff member has no level, progress or lives in the course.
+      expect(cards[0].querySelector('[role="progressbar"]')).toBeNull();
     });
 
     it('updates selectedTab and resets page to 0 when onTabChange is called', () => {

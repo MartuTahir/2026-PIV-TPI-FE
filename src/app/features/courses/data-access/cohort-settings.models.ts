@@ -39,7 +39,10 @@ export function validateCohortTags(
     : '';
 }
 
-/** Highest student limit accepted by the backend for a cohort. */
+/**
+ * Highest student limit tpi-course accepts for a cohort (`CohortSettingsValidator`). The settings
+ * form, the cohort modal and the course import all read it from here.
+ */
 export const MAX_STUDENTS_LIMIT = 350;
 
 /**

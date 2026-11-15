@@ -64,6 +64,7 @@
       <div class="form-row">
         <generic-input
           type="number"
+          [stepper]="false"
           inputmode="decimal"
           [label]="'admin.alerts.thresholdModal.minLimit' | t: { unit: currentUnitText() }"
           [placeholder]="'admin.alerts.thresholdModal.noMin' | t"
@@ -79,6 +80,7 @@
 
         <generic-input
           type="number"
+          [stepper]="false"
           inputmode="decimal"
           [label]="'admin.alerts.thresholdModal.maxLimit' | t: { unit: currentUnitText() }"
           [placeholder]="'admin.alerts.thresholdModal.noMax' | t"

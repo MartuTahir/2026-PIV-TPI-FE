@@ -421,14 +421,16 @@ describe('WalletMovementsComponent', () => {
 
       expect(pagerHost.textContent).toContain('Mostrando');
       expect(pagerHost.textContent).toContain('25');
-      expect(pagerHost.querySelector('select')).not.toBeNull();
+      // The page-size picker is a generic-select since kit 0.19, not a native <select>.
+      expect(pagerHost.querySelector('generic-select')).not.toBeNull();
     });
 
     it('pages with the size the student picked', () => {
       show(many(25));
-      fixture.debugElement
-        .query(By.directive(GenericPagination))
-        .triggerEventHandler('pageSizeChange', 10);
+      (
+        fixture.debugElement.query(By.directive(GenericPagination))
+          .componentInstance as GenericPagination
+      ).pickPageSize('10');
       fixture.detectChanges();
 
       expect(rows()).toBe(10);
@@ -551,7 +553,7 @@ describe('WalletMovementsComponent', () => {
       open();
 
       expect(more()?.getAttribute('aria-expanded')).toBe('true');
-      // The title already names the kind and where it comes from ("Compra en Mercado"): the
+      // The title already names the kind and where it comes from ("Compra en la tienda"): the
       // detail does not repeat them.
       expect(field('Tipo')).toBeUndefined();
       expect(field('Origen')).toBeUndefined();
@@ -586,12 +588,12 @@ describe('WalletMovementsComponent', () => {
       expect(host.querySelector('.detail .item generic-item-icon')).not.toBeNull();
     });
 
-    it('names the item generically when Mercado sends no name', () => {
+    it('names the item generically when Tienda sends no name', () => {
       show([{ ...coin('p', -150, 'Compra'), sourceReferenceId: 'order-1' }]);
       fixture.componentRef.setInput('openItem', { name: null, kind: 'chest' });
       open();
 
-      expect(field('Ítem adquirido')).toBe('Ítem del Mercado');
+      expect(field('Ítem adquirido')).toBe('Ítem de la tienda');
     });
 
     it('holds the place of the item while it loads, and leaves it out when it cannot be read', () => {
@@ -656,7 +658,7 @@ describe('WalletMovementsComponent', () => {
       fixture.detectChanges();
 
       expect(host.querySelectorAll('li.row').length).toBe(1);
-      expect(host.querySelector('.name')?.textContent).toContain('Compra en Mercado - Escudo');
+      expect(host.querySelector('.name')?.textContent).toContain('Compra en la tienda - Escudo');
       const parts = Array.from(host.querySelectorAll('.line .amount .part')).map(part =>
         part.textContent?.replace(/\s+/g, ' ').trim(),
       );

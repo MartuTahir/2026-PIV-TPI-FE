@@ -8,7 +8,7 @@ import {
   provideRouter,
   Router,
 } from '@angular/router';
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, Mock, vi } from 'vitest';
 
 import { SystemSettingsService } from '../../../../core/config/system-settings';
@@ -39,6 +39,7 @@ import {
   CourseGoldenSetsService,
   CourseRubricsService,
 } from '../../data-access/course-calibration-api';
+import { GoldenSetCorrectionService } from '../../data-access/golden-set-correction';
 import { LaunchCalibrationPageComponent } from './launch-calibration-page.component';
 
 interface FakeResource<T> {
@@ -123,6 +124,8 @@ describe('LaunchCalibrationPageComponent', () => {
   let historyResource: FakeResource<Page<StabilityGroup>>;
   let models: FakeResource<CourseCalibrationModels>;
   let metrics: Mock;
+  let publishCorrections: Mock;
+  let setsResource: FakeResource<typeof sets>;
   let preview: Mock;
   let toast: { success: Mock; error: Mock; warning: Mock };
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
@@ -140,6 +143,8 @@ describe('LaunchCalibrationPageComponent', () => {
     historyResource = resource(history(['r1', 'r2']));
     models = resource(modelsValue, modelsError);
     metrics = vi.fn(() => of({ run_id: 'r1', metrics: [] }));
+    publishCorrections = vi.fn(() => of({ id: 'g2', version: 2 }));
+    setsResource = resource(setsValue ?? undefined);
     preview = vi.fn(() =>
       of({ preview_token: 't', migrable_challenge_ids: [], locked_challenge_ids: [] }),
     );
@@ -155,29 +160,31 @@ describe('LaunchCalibrationPageComponent', () => {
           useValue: { queryParamMap: new BehaviorSubject<ParamMap>(convertToParamMap(query)) },
         },
         { provide: ToastService, useValue: toast },
-        { provide: PermissionsService, useValue: { can: () => permitted } },
+        { provide: PermissionsService, useValue: { can: (): boolean => permitted } },
         {
           provide: CohortContextFacade,
           useValue: { cohort: signal({ id: 'c1' }), canWrite: signal(true) },
         },
-        { provide: CalibrationModelsService, useValue: { modelsResource: () => models } },
+        { provide: CalibrationModelsService, useValue: { modelsResource: (): unknown => models } },
         {
           provide: CourseRubricsService,
-          useValue: { templatesResource: () => resource({ items: [] }) },
+          useValue: { templatesResource: (): unknown => resource({ items: [] }) },
         },
         {
           provide: CourseRubricPacksService,
-          useValue: { packsResource: () => resource(packs), retire },
+          useValue: { packsResource: (): unknown => resource(packs), retire },
         },
         {
           provide: CourseGoldenSetsService,
-          useValue: { goldenSetsResource: () => resource(setsValue ?? undefined) },
+          useValue: { goldenSetsResource: (): unknown => setsResource },
         },
+        { provide: GoldenSetCorrectionService, useValue: { publishCorrections } },
         {
           provide: CourseCalibrationRunsService,
           useValue: {
-            activeResource: () => resource(undefined, new HttpErrorResponse({ status: 404 })),
-            groupsResource: () => historyResource,
+            activeResource: (): unknown =>
+              resource(undefined, new HttpErrorResponse({ status: 404 })),
+            groupsResource: (): unknown => historyResource,
             metrics,
             preview,
             start,
@@ -186,7 +193,7 @@ describe('LaunchCalibrationPageComponent', () => {
         {
           provide: ChallengeCalibrationService,
           useValue: {
-            runResource: () => resource(undefined),
+            runResource: (): unknown => resource(undefined),
           },
         },
       ],
@@ -286,9 +293,9 @@ describe('LaunchCalibrationPageComponent', () => {
       expect(models.reload).toHaveBeenCalled();
     });
 
-    it('pages the history 5 at a time and refreshes it while a run is going', async () => {
-      historyResource.value.set(history(['r1', 'r2', 'r3', 'r4', 'r5', 'r6']));
-      expect(page.rows()).toHaveLength(5);
+    it('pages the history 10 at a time and refreshes it while a run is going', async () => {
+      historyResource.value.set(history(Array.from({ length: 11 }, (_, index) => `r${index + 1}`)));
+      expect(page.rows()).toHaveLength(10);
       page.page.set(1);
       expect(page.rows()).toHaveLength(1);
       page.page.set(0);
@@ -331,21 +338,6 @@ describe('LaunchCalibrationPageComponent', () => {
       expect(page.retirement.conflict()).toBe('');
       expect(gone).toHaveBeenCalledWith('p1');
       expect(toast.error).not.toHaveBeenCalled();
-    });
-
-    it('opens the scores of a run that did not pass, to recalibrate the same rubric', () => {
-      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-      page.openRun('r1');
-      page.adjustScoresSelected();
-      expect(navigate).toHaveBeenCalledWith(
-        ['/courses', 'c1', 'ai-consumption', 'calibration', 'create'],
-        { queryParams: { mode: 'scores', from: 'p1', cases: 'g1' } },
-      );
-      page.changeSelected();
-      expect(navigate).toHaveBeenLastCalledWith(
-        ['/courses', 'c1', 'ai-consumption', 'calibration', 'create'],
-        { queryParams: { mode: 'ai', from: 'p1', cases: undefined } },
-      );
     });
 
     it('relaunches a run with its own model, without asking first', () => {
@@ -407,16 +399,73 @@ describe('LaunchCalibrationPageComponent', () => {
     expect(host().textContent).toContain('No hay un modelo para calibrar');
   });
 
+  it('labels each model with where it comes from and starts on the one assigned to the course', () => {
+    create({}, true, {
+      default_deployment_id: 'd1',
+      items: [
+        { id: 'd1', provider_key: 'anthropic', model_id: 'claude-a', source: 'COURSE_ASSIGNED' },
+        { id: 'd2', provider_key: 'openai', model_id: 'gpt-b', source: 'PLATFORM_ACTIVE' },
+        { id: 'd3', provider_key: 'groq', model_id: 'llama', source: 'CANDIDATE' },
+      ],
+    });
+    expect(page.modelId()).toBe('d1');
+    expect(page.models.options().map(option => option.label)).toEqual([
+      'anthropic · claude-a — asignado al curso',
+      'openai · gpt-b — en uso en tu organización',
+      'groq · llama — candidato',
+    ]);
+    expect(page.models.defaultMissing()).toBe(false);
+    expect(page.models.manageLink()).toEqual(['/courses', 'c1', 'ai-consumption', 'models']);
+  });
+
+  it('does not preselect another model when the course model is not listed, and does not launch', () => {
+    // An older back lists only the candidates; the course model travels as the default only.
+    create({}, true, { default_deployment_id: 'assigned', items: twoModels.items });
+    expect(page.models.defaultMissing()).toBe(true);
+    expect(page.modelId()).toBe('');
+    expect(page.modelReady()).toBe(false);
+    page.launch();
+    expect(start).not.toHaveBeenCalled();
+    expect(host().textContent).toContain(
+      'El modelo del curso no está disponible para calibrar todavía.',
+    );
+    page.modelId.set('d1');
+    page.launch();
+    expect(start).toHaveBeenCalledWith('c1', 'p1', 'g1', expect.any(String), 'd1');
+  });
+
+  it('shows the failure of each list on its own, with its own retry, and the rest stays', () => {
+    create();
+    const rubrics = page.scope.rubrics as unknown as FakeResource<unknown>;
+    rubrics.error.set(new HttpErrorResponse({ status: 500 }));
+    fixture.detectChanges();
+    expect(host().textContent).toContain('No se pudieron leer las rúbricas.');
+    expect(host().textContent).not.toContain('No se pudieron leer los casos de prueba.');
+    // The history and the model picker still show.
+    expect(host().querySelector('app-calibration-model-select select')).not.toBeNull();
+    const retry = [...host().querySelectorAll('generic-callout button')].find(
+      button => button.textContent?.trim() === 'Reintentar',
+    ) as HTMLButtonElement;
+    retry.click();
+    expect(rubrics.reload).toHaveBeenCalledTimes(1);
+
+    rubrics.error.set(undefined);
+    setsResource.error.set(new HttpErrorResponse({ status: 500 }));
+    fixture.detectChanges();
+    expect(host().textContent).toContain('No se pudieron leer los casos de prueba.');
+    expect(host().textContent).not.toContain('No se pudieron leer las rúbricas.');
+  });
+
   it('goes back to the first page when the history page size changes', () => {
     create();
-    const ids = Array.from({ length: 12 }, (_, index) => `r${index + 1}`);
+    const ids = Array.from({ length: 25 }, (_, index) => `r${index + 1}`);
     historyResource.value.set(history(ids));
 
     page.page.set(2);
-    expect(page.rows()).toHaveLength(2);
-    page.pageSize.set(10);
+    expect(page.rows()).toHaveLength(5);
+    page.pageSize.set(20);
     expect(page.page()).toBe(0);
-    expect(page.rows()).toHaveLength(10);
+    expect(page.rows()).toHaveLength(20);
   });
 
   it('keeps the launch and the retire off and says why without permission', () => {
@@ -440,12 +489,14 @@ describe('LaunchCalibrationPageComponent', () => {
     create();
     const old = history(['old']).items[0];
     old.runs.push({ ...old.runs[0], id: 'old-2' }, { ...old.runs[0], id: 'old-3' });
-    historyResource.value.set({ items: [...history(['1', '2', '3', '4', '5']).items, old] });
+    historyResource.value.set({
+      items: [...history(Array.from({ length: 10 }, (_, index) => `${index + 1}`)).items, old],
+    });
     page.openRun('old-2');
     fixture.detectChanges();
     expect(page.detail()?.id).toBe('old');
     expect(page.detail()?.runs?.map(run => run.id)).toEqual(['old', 'old-2', 'old-3']);
-    expect(page.rows()).toHaveLength(5);
+    expect(page.rows()).toHaveLength(10);
   });
 
   it('speaks for a group with its passed run, in singular when it rounds to 1', () => {
@@ -513,6 +564,199 @@ describe('LaunchCalibrationPageComponent', () => {
     expect(page.rows().map(row => row['difference'])).toEqual(['—', '—']);
   });
 
+  describe('modifying the scores', () => {
+    /** Two criteria of one case: the teacher said 80 and 70, the AI 62 and 71. */
+    const NUMBERS = {
+      run_id: 'r1',
+      metrics: [
+        {
+          run_id: 'r1',
+          case_id: 'c1',
+          dimension: 'claridad',
+          human_score: 80,
+          model_score: 62,
+          absolute_error: 18,
+          threshold: 10,
+        },
+        {
+          run_id: 'r1',
+          case_id: 'c1',
+          dimension: 'autonomia',
+          human_score: 70,
+          model_score: 71,
+          absolute_error: 1,
+          threshold: 10,
+        },
+      ],
+    };
+    const CORRECTION = {
+      case_id: 'c1',
+      dimension: 'claridad',
+      from: 80,
+      to: 62,
+      reason: 'Ajustado tras la calibración',
+    };
+
+    beforeEach(() => {
+      create();
+      metrics.mockReturnValue(of(NUMBERS));
+      page.openRun('r1');
+      fixture.detectChanges();
+    });
+
+    it('lists the scores of the last ended run, case by case and criterion', () => {
+      expect(page.editRows()).toEqual([
+        {
+          key: 'c1|autonomia',
+          caseId: 'c1',
+          caseLabel: 'Caso 1',
+          dimension: 'autonomia',
+          criterion: 'autonomia',
+          evaluator: 71,
+          original: 70,
+        },
+        {
+          key: 'c1|claridad',
+          caseId: 'c1',
+          caseLabel: 'Caso 1',
+          dimension: 'claridad',
+          criterion: 'Claridad',
+          evaluator: 62,
+          original: 80,
+        },
+      ]);
+      expect(page.editPosition()).toEqual({ n: 1, total: 1 });
+      expect(page.canEditScores()).toBe(true);
+      expect(page.editNote()).toBe('');
+    });
+
+    it('saves the changed scores as the next version of the cases and launches with it', () => {
+      page.acceptEdits({ 'c1|claridad': 62 });
+      page.launchEdits([CORRECTION]);
+
+      expect(publishCorrections).toHaveBeenCalledWith('c1', 'g1', [CORRECTION]);
+      // The new version of the cases, and the model the run used.
+      expect(start).toHaveBeenCalledWith('c1', 'p1', 'g2', expect.any(String), 'd1');
+      expect(toast.success).toHaveBeenCalledWith(
+        'Se guardaron los puntajes y se lanzó la calibración.',
+      );
+      expect(page.acceptedEdits()).toEqual({});
+      expect(page.launchingEdits()).toBe(false);
+      expect(page.editsFailure()).toBeNull();
+      expect(setsResource.reload).toHaveBeenCalled();
+    });
+
+    it('never sends two launches at once', () => {
+      const pending = new Subject<{ id: string; version: number }>();
+      publishCorrections.mockReturnValueOnce(pending);
+      page.launchEdits([CORRECTION]);
+      page.launchEdits([CORRECTION]);
+      expect(publishCorrections).toHaveBeenCalledTimes(1);
+      expect(page.launchingEdits()).toBe(true);
+      pending.complete();
+    });
+
+    it('keeps the scores and says nothing was saved when publishing fails', () => {
+      publishCorrections.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 500 })),
+      );
+      page.acceptEdits({ 'c1|claridad': 62 });
+      page.launchEdits([CORRECTION]);
+
+      expect(start).not.toHaveBeenCalled();
+      expect(page.editsFailure()?.kind).toBe('publish');
+      expect(page.acceptedEdits()).toEqual({ 'c1|claridad': 62 });
+      expect(page.launchingEdits()).toBe(false);
+    });
+
+    it('tries only the launch again when the cases were saved and the launch failed', () => {
+      start.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })));
+      page.acceptEdits({ 'c1|claridad': 62 });
+      page.launchEdits([CORRECTION]);
+
+      expect(page.editsFailure()).toMatchObject({ kind: 'launch', version: 2 });
+      expect(page.acceptedEdits()).toEqual({ 'c1|claridad': 62 });
+
+      page.retryEditsLaunch();
+      expect(publishCorrections).toHaveBeenCalledTimes(1);
+      expect(start).toHaveBeenCalledTimes(2);
+      expect(start.mock.calls[1][2]).toBe('g2');
+      expect(page.editsFailure()).toBeNull();
+      expect(page.acceptedEdits()).toEqual({});
+    });
+
+    it('keeps the retry of a failed launch while the history is reloading', () => {
+      start.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })));
+      page.acceptEdits({ 'c1|claridad': 62 });
+      page.launchEdits([CORRECTION]);
+      historyResource.value.set(undefined);
+      fixture.detectChanges();
+      historyResource.value.set(history(['r1']));
+      fixture.detectChanges();
+
+      page.retryEditsLaunch();
+      expect(publishCorrections).toHaveBeenCalledTimes(1);
+      expect(start).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not launch with another model when the one of the run is gone', () => {
+      models.value.set({ default_deployment_id: 'd2', items: [{ id: 'd2', model_id: 'gpt-b' }] });
+      page.launchEdits([CORRECTION]);
+      expect(publishCorrections).not.toHaveBeenCalled();
+      expect(start).not.toHaveBeenCalled();
+    });
+
+    it('says why the scores cannot be modified once newer cases exist', () => {
+      setsResource.value.set({
+        items: [
+          ...sets.items,
+          { ...sets.items[0], id: 'g2', version: 2, cases: [{ id: 'c1', order: 0 }] },
+        ],
+      });
+      expect(page.editNote()).toContain('Hay casos más nuevos');
+    });
+
+    it('asks before leaving with scores modified and not launched', async () => {
+      expect(page.canLeave()).toBe(true);
+      page.acceptEdits({ 'c1|claridad': 62 });
+      const answer = page.canLeave() as Promise<boolean>;
+      expect(page.discardOpen()).toBe(true);
+      page.answerDiscard(false);
+      await expect(answer).resolves.toBe(false);
+      const again = page.canLeave() as Promise<boolean>;
+      page.answerDiscard(true);
+      await expect(again).resolves.toBe(true);
+      expect(page.discardOpen()).toBe(false);
+    });
+
+    it('also asks when the editor holds a draft nobody accepted', () => {
+      page.editorDirty.set(true);
+      expect(page.pendingEdits()).toBe(true);
+      expect(page.canLeave()).toBeInstanceOf(Promise);
+    });
+
+    it('asks before another start replaces the scores being modified', async () => {
+      page.acceptEdits({ 'c1|claridad': 62 });
+      historyResource.value.set(history(['r1', 'r2']));
+      page.openRun('r2');
+      expect(page.discardOpen()).toBe(true);
+      expect(page.selectedId()).toBe('r1');
+      page.answerDiscard(true);
+      await Promise.resolve();
+      expect(page.selectedId()).toBe('r2');
+    });
+
+    it('asks the browser before the tab closes with scores not launched', () => {
+      const clean = new Event('beforeunload', { cancelable: true });
+      page.onBeforeUnload(clean);
+      expect(clean.defaultPrevented).toBe(false);
+      page.acceptEdits({ 'c1|claridad': 62 });
+      const dirty = new Event('beforeunload', { cancelable: true });
+      page.onBeforeUnload(dirty);
+      expect(dirty.defaultPrevented).toBe(true);
+    });
+  });
+
   describe('run numbers', () => {
     const open = (): void => {
       const group = history(['a']).items[0];
@@ -568,7 +812,11 @@ const SETS = [
   { id: 'g1', name: 'Casos base', version: 1, state: 'PUBLISHED', cases: [{}, {}] },
   { id: 'g2', name: 'Casos nuevos', version: 2, state: 'PUBLISHED', cases: [{}] },
 ];
-const platformRun = (id: string, state: string, extra: Record<string, unknown> = {}) => ({
+const platformRun = (
+  id: string,
+  state: string,
+  extra: Record<string, unknown> = {},
+): Record<string, unknown> => ({
   id,
   state,
   rubric_version_id: 't1',
@@ -591,7 +839,7 @@ describe('LaunchCalibrationPageComponent (platform)', () => {
   function render(history: unknown[] = [], allowed: readonly string[] = WRITER): HTMLElement {
     calls = [];
     runs = {
-      runsResource: () => fakeHttpResource<unknown>({ items: history }),
+      runsResource: (): unknown => fakeHttpResource<unknown>({ items: history }),
       run: vi.fn(() =>
         of({
           ...platformRun('r1', 'PASSED'),
@@ -599,15 +847,16 @@ describe('LaunchCalibrationPageComponent (platform)', () => {
           evaluator_promotion: { state: 'PROMOTED' },
         }),
       ),
-      candidatesResource: () =>
+      candidatesResource: (): unknown =>
         fakeHttpResource<unknown>({
           items: [
             { id: 'd1', credential_name: 'Anthropic', model_id: 'claude-sonnet-5-5' },
             { id: 'd2', credential_name: 'Groq', model_id: 'llama' },
           ],
         }),
-      calibrationTargetResource: () => fakeHttpResource<unknown>({ id: 'd1' }),
-      activeEvaluatorResource: () => fakeHttpResource<unknown>(null),
+      calibrationTargetResource: (): unknown => fakeHttpResource<unknown>({ id: 'd1' }),
+      activeEvaluatorResource: (): unknown => fakeHttpResource<unknown>(null),
+      metrics: vi.fn(() => of([])),
       startRun: vi.fn(() => {
         calls.push('start');
         return of(platformRun('r9', 'QUEUED'));
@@ -619,7 +868,7 @@ describe('LaunchCalibrationPageComponent (platform)', () => {
     };
     profile = fakeHttpResource<unknown>({ rubric_version_id: 't1', golden_set_version_id: 'g1' });
     profileApi = {
-      profileResource: () => profile,
+      profileResource: (): unknown => profile,
       configure: vi.fn(() => {
         calls.push('profile');
         return of(undefined);
@@ -634,20 +883,20 @@ describe('LaunchCalibrationPageComponent (platform)', () => {
         platformCalibrationScope(),
         {
           provide: PermissionsService,
-          useValue: { can: (name: string) => allowed.includes(name) },
+          useValue: { can: (name: string): boolean => allowed.includes(name) },
         },
         { provide: CalibrationRunsService, useValue: runs },
         { provide: CalibrationProfileService, useValue: profileApi },
         {
           provide: RubricTemplatesService,
           useValue: {
-            templatesResource: () => fakeResource({ items: TEMPLATES }),
+            templatesResource: (): unknown => fakeResource({ items: TEMPLATES }),
             retire: vi.fn(() => of(undefined)),
           },
         },
         {
           provide: InstitutionalGoldenSetsService,
-          useValue: { goldenSetsResource: () => fakeResource({ items: SETS }) },
+          useValue: { goldenSetsResource: (): unknown => fakeResource({ items: SETS }) },
         },
       ],
     });
@@ -723,7 +972,7 @@ describe('LaunchCalibrationPageComponent (platform)', () => {
   it('tells a read-only admin, disables the actions and never calls the back', () => {
     const host = render([platformRun('r1', 'PASSED')], ['authorInstitutionalRubric']);
 
-    expect(host.textContent).toContain('puede ver las calibraciones de la plataforma');
+    expect(host.textContent).toContain('puede ver las calibraciones de tu organización');
     page.launch();
     page.writeCases(3, 'manual');
     page.openRun('r1');
@@ -769,13 +1018,13 @@ describe('LaunchCalibrationPageComponent (platform)', () => {
     expect(page.launchError()).toContain('ya no están publicados');
   });
 
-  it('pages the history by five and opens a run with its error per criterion', () => {
-    const history = Array.from({ length: 7 }, (_, index) =>
+  it('pages the history by ten and opens a run with its error per criterion', () => {
+    const history = Array.from({ length: 12 }, (_, index) =>
       platformRun(`r${index + 1}`, 'PASSED', { mae_final: 2.4 }),
     );
     render(history);
 
-    expect(page.rows()).toHaveLength(5);
+    expect(page.rows()).toHaveLength(10);
     expect(page.rows()[0]['rubric']).toBe('Institucional · v2');
     // 12:00 UTC is 09:00 in Córdoba, with the day and the year of SYS-03 and a 24-hour clock
     expect(page.rows()[0]['date']).toBe('30/10/2026 09:00');

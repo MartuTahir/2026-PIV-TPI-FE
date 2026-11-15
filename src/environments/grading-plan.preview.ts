@@ -2,6 +2,7 @@ export const environment = {
   production: false,
   godMode: true,
   apiUrl: '/api',
+  helpFromManual: false,
   // Organization logo (SYS-07). Off until the backend knows the key: the shell keeps the text brand
   // and the settings form hides the logo field.
   organizationLogoEnabled: false,
@@ -12,4 +13,12 @@ export const environment = {
   customNotificationSoundsEnabled: true,
   // Local preview ONLY (`npm run dev:grading-plan`): environment.ts with the grading plan on.
   gradingPlanEnabled: true,
+  // Same as environment.ts, so the preview compiles against the same Environment shape.
+  chestCoinPrizesEnabled: true,
+  // Mock AI credits template in the publish form while tpi-market keeps `market.ai-credits.enabled`
+  // off: the professor can walk the form, nothing is saved. Remove it when that flag is turned on.
+  aiCreditsMockEnabled: true,
+  variantsEnabled: true,
+  courseJsonImportEnabled: true,
+  surveyCommentsEnabled: true,
 };

@@ -186,8 +186,7 @@ export const COURSES_ROUTES: Routes = [
       // A tab of the course: the layout owns the header, the tabs and the guards.
       {
         path: 'community',
-        // A global section: no course header or tabs, the layout's course switcher instead.
-        data: { preload: true, outsideCourse: true, courseSwitcherSection: 'community' },
+        data: { preload: true },
         loadChildren: () => import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
       },
       {
@@ -472,6 +471,8 @@ export const COURSES_ROUTES: Routes = [
         path: 'challenges/:challengeId/intro',
         title: () => inject(I18nPort).t('courses.challengeIntro.routeTitle'),
         canActivate: [cohortStudentGuard],
+        // Without a `nodeId` the intro reads the course map to find the node, so it needs the roadmap data port.
+        providers: ROADMAP_DATA_PROVIDERS,
         loadComponent: () =>
           import('./pages/challenge-intro-page/challenge-intro-page.component').then(
             m => m.ChallengeIntroPageComponent,
@@ -481,8 +482,7 @@ export const COURSES_ROUTES: Routes = [
         // NAV-14: "Mi progreso" groups the summary, the attempts, the attendance and the wellbeing
         // of the course as sections of one tab. The old tabs redirect below.
         path: 'progress',
-        // A global section: no course header or tabs, the layout's course switcher instead.
-        data: { preload: true, outsideCourse: true, courseSwitcherSection: 'progress' },
+        data: { preload: true },
         title: titleOf('dashboard.studentProgress.title'),
         canActivate: [cohortStudentGuard],
         providers: RANKING_PROVIDERS,
@@ -684,7 +684,7 @@ export const COURSES_ROUTES: Routes = [
         ],
       },
       {
-        // Old links to the student's wallet and inventory of this course: Recursos is global now,
+        // Old links to the student's wallet and inventory of this course: Billetera is global now,
         // so they land on `/accounting?course=` (COURSE_INVENTORY_ROUTES).
         path: 'inventory',
         canActivate: [cohortStudentGuard],
@@ -803,10 +803,10 @@ export const COURSES_ROUTES: Routes = [
         },
       },
       {
-        // HU111: the professor's question bank of this course, with its editor, inside the course shell.
+        // #204: the course bank has its own permission; practical authoring does not open it.
         path: 'question-bank',
         title: () => inject(I18nPort).t('theoryBankUi.title'),
-        canMatch: [permissionGuard('authorChallenges')],
+        canMatch: [permissionGuard('readTheoreticalBank')],
         canActivate: [cohortProfessorGuard],
         children: [
           {
@@ -852,7 +852,7 @@ export const COURSES_ROUTES: Routes = [
         title: titleOf('courses.nav.market'),
         canMatch: [(): boolean => !inject(PermissionsService).can('manageCourseCatalog')],
         canActivate: [cohortStudentGuard],
-        // Mercado is a global section: no course header or tabs, the market's own course switcher.
+        // Tienda is a global section: no course header or tabs, the market's own course switcher.
         data: { preload: true, outsideCourse: true },
         resolve: {
           courseId: (route: ActivatedRouteSnapshot) =>
@@ -869,7 +869,7 @@ export const COURSES_ROUTES: Routes = [
           },
           {
             path: 'catalog',
-            // Names the market tab in the trail (Inicio › Mercado › Tienda), as the others do.
+            // Names the market tab in the trail (Inicio › Tienda › Catálogo), as the others do.
             title: titleOf('marketplace.header.tabs.store'),
             loadComponent: () =>
               import('../marketplace/pages/catalog-page/catalog-page.component').then(
@@ -929,8 +929,9 @@ export const COURSES_ROUTES: Routes = [
       {
         // The professor's course market (catalog, auctions, goals, sales), inside the course shell.
         // The market pages read `courseId`, so it is handed over from this route's `:cohortId`.
+        // The layout adds the switcher of the courses the person teaches (`staffCourseSwitcher`).
         path: 'market',
-        data: { preload: true },
+        data: { preload: true, staffCourseSwitcher: true },
         title: titleOf('courses.nav.market'),
         canActivate: [cohortProfessorGuard],
         resolve: {
@@ -1039,6 +1040,8 @@ export const COURSES_ROUTES: Routes = [
                 canActivate: [
                   cohortCapabilityGuard('viewCourseCalibration', 'ai-consumption/providers'),
                 ],
+                // Scores modified in the drawer and not launched are asked about before leaving.
+                canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import('../course-calibration/pages/launch-calibration-page/launch-calibration-page.component').then(
                     m => m.LaunchCalibrationPageComponent,
@@ -1262,7 +1265,9 @@ export const COURSES_ROUTES: Routes = [
         title: () => inject(I18nPort).t('courses.nav.parameters'),
         canActivate: [
           cohortProfessorGuard,
-          cohortCapabilityGuard('configureCohortParameters', 'participants'),
+          cohortCapabilityGuard('configureCohortParameters', 'participants', {
+            requireWriteRole: true,
+          }),
         ],
         loadComponent: () =>
           import('./pages/cohort-parameters-page/cohort-parameters-page.component').then(

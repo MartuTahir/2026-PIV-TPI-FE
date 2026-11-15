@@ -16,6 +16,23 @@ export const BUG_FIX_GRADING_PATH = 'tests/grading.yml';
 /** Source root of the private Java tests, inside the wrapper. */
 const PRIVATE_JAVA_ROOT = 'tests/src/test/java/';
 
+/**
+ * Private tests of one component of a composed draft (`tests/components/<id>/...`): the Java tests of a stack or
+ * console backend under `src/test/java/`, and the Vitest files of a graded frontend under `tests/hidden/`. The
+ * backend moves the classic hidden tests of a stack template here and accepts them in a draft preview.
+ */
+const PRIVATE_COMPONENT_TEST =
+  /^tests\/components\/[^/]+\/(?:src\/test\/java\/.+\.java|tests\/hidden\/.+\.(?:test|spec)\.[mc]?[jt]s)$/i;
+
+/** Source root of the private TypeScript tests, inside the wrapper. */
+const PRIVATE_TYPESCRIPT_ROOT = 'tests/hidden/';
+
+/** Source root of the private C# tests, inside the wrapper. */
+const PRIVATE_CSHARP_ROOT = 'tests/hidden/';
+
+/** Source root of the private JavaScript tests, inside the wrapper. */
+const PRIVATE_JAVASCRIPT_ROOT = 'tests/hidden/';
+
 /** Most files a draft preview may send, as the backend accepts them. */
 export const BUG_FIX_PREVIEW_MAX_FILES = 100;
 
@@ -238,34 +255,138 @@ const isPrivatePath = (path: string): boolean =>
 const isVisibleTestPath = (path: string): boolean =>
   `/${normalizePath(path).toLowerCase()}`.includes('/src/test/');
 
+/** What a draft needs, by language: the sources it counts, where the tests live and the notices it uses. */
+interface DraftShape {
+  /** Whether the path is a production source: of the language, outside the wrapper and not a test. */
+  readonly isProduction: (path: string) => boolean;
+  /** Whether the path is a private test source of the language. */
+  readonly isPrivateTest: (path: string) => boolean;
+  /** Dictionary suffix of the notice when no production source exists. */
+  readonly sourceKey: string;
+  /** Dictionary suffix of the notice when no private test exists. */
+  readonly privateTestsKey: string;
+}
+
+const TYPESCRIPT_SOURCE = /\.(?:ts|mts|cts)$/i;
+
+/** A source named like a test of the language: it is a test input wherever it sits. */
+const TYPESCRIPT_TEST_NAME = /\.(?:test|spec)\.[mc]?ts$/i;
+
+const JAVA_SHAPE: DraftShape = {
+  isProduction: path =>
+    normalizePath(path).endsWith('.java') && !isPrivatePath(path) && !isVisibleTestPath(path),
+  isPrivateTest: path =>
+    (normalizePath(path).startsWith(PRIVATE_JAVA_ROOT) && normalizePath(path).endsWith('.java')) ||
+    PRIVATE_COMPONENT_TEST.test(normalizePath(path)),
+  sourceKey: 'java',
+  privateTestsKey: 'privateTests',
+};
+
+/** The layout of the TypeScript base template: sources in `src/`, `visible/` and the wrapper's `hidden/`. */
+const TYPESCRIPT_SHAPE: DraftShape = {
+  isProduction: path => {
+    const normalized = normalizePath(path).toLowerCase();
+    return (
+      TYPESCRIPT_SOURCE.test(normalized) &&
+      !normalized.endsWith('.d.ts') &&
+      !isPrivatePath(path) &&
+      !normalized.startsWith('visible/') &&
+      !TYPESCRIPT_TEST_NAME.test(normalized)
+    );
+  },
+  isPrivateTest: path =>
+    normalizePath(path).startsWith(PRIVATE_TYPESCRIPT_ROOT) && TYPESCRIPT_SOURCE.test(path),
+  sourceKey: 'typescript',
+  privateTestsKey: 'privateTestsTypescript',
+};
+
+const CSHARP_SOURCE = /\.cs$/i;
+
+/** A source named like a test of the language: it is a test input wherever it sits. */
+const CSHARP_TEST_NAME = /Tests?\.cs$/i;
+
+/** The layout of the C# base template: sources in `src/Exercise/`, `visible/` and the wrapper's `hidden/`. */
+const CSHARP_SHAPE: DraftShape = {
+  isProduction: path => {
+    const normalized = normalizePath(path).toLowerCase();
+    return (
+      CSHARP_SOURCE.test(normalized) &&
+      !isPrivatePath(path) &&
+      !normalized.startsWith('visible/') &&
+      !CSHARP_TEST_NAME.test(normalized)
+    );
+  },
+  isPrivateTest: path =>
+    normalizePath(path).startsWith(PRIVATE_CSHARP_ROOT) && CSHARP_SOURCE.test(path),
+  sourceKey: 'csharp',
+  privateTestsKey: 'privateTestsCsharp',
+};
+
+const JAVASCRIPT_SOURCE = /\.(?:js|mjs|cjs)$/i;
+
+/** A source named like a test of the language: it is a test input wherever it sits. */
+const JAVASCRIPT_TEST_NAME = /\.(?:test|spec)\.[mc]?js$/i;
+
+/**
+ * The layout of the JavaScript base template: sources in `src/`, `visible/` and the wrapper's `hidden/`. Like the
+ * backend, any script outside the visible tree, the wrapper and the test names counts as production code.
+ */
+const JAVASCRIPT_SHAPE: DraftShape = {
+  isProduction: path => {
+    const normalized = normalizePath(path).toLowerCase();
+    return (
+      JAVASCRIPT_SOURCE.test(normalized) &&
+      !isPrivatePath(path) &&
+      !normalized.startsWith('visible/') &&
+      !JAVASCRIPT_TEST_NAME.test(normalized)
+    );
+  },
+  isPrivateTest: path =>
+    normalizePath(path).startsWith(PRIVATE_JAVASCRIPT_ROOT) && JAVASCRIPT_SOURCE.test(path),
+  sourceKey: 'javascript',
+  privateTestsKey: 'privateTestsJavascript',
+};
+
+/** The draft shape of a language; Java, the language of every challenge before this one, is the default. */
+function draftShapeOf(language: string | null | undefined): DraftShape {
+  switch (language?.toUpperCase()) {
+    case 'TYPESCRIPT':
+      return TYPESCRIPT_SHAPE;
+    case 'CSHARP':
+      return CSHARP_SHAPE;
+    case 'JAVASCRIPT':
+      return JAVASCRIPT_SHAPE;
+    default:
+      return JAVA_SHAPE;
+  }
+}
+
 /**
  * Checks a draft preview against what the backend needs, so the professor is told what to change
  * instead of a generic failure: between 1 and 100 files, at most 512 KiB, at least one production
- * Java file, one private test under `tests/src/test/java/` and a non-blank `tests/grading.yml`.
+ * source of the language, one private test under its private tree (`tests/src/test/java/` for Java,
+ * `tests/hidden/` for TypeScript, JavaScript and C#) and a non-blank `tests/grading.yml`.
  * Production packages that merely contain a `tests` directory count as production code.
  * @param files the complete draft files the preview would send
+ * @param language the language of the challenge; Java when it is not given
  * @returns the dictionary key of the problem, or null when the backend accepts the files
  */
-export function bugFixPreviewProblem(files: readonly WorkspaceFileDto[]): string | null {
+export function bugFixPreviewProblem(
+  files: readonly WorkspaceFileDto[],
+  language?: string | null,
+): string | null {
+  const shape = draftShapeOf(language);
   if (files.length === 0 || files.length > BUG_FIX_PREVIEW_MAX_FILES) {
     return `${KEY}.previewLimits.files`;
   }
   const encoder = new TextEncoder();
   const bytes = files.reduce((total, file) => total + encoder.encode(file.content).length, 0);
   if (bytes > BUG_FIX_PREVIEW_MAX_BYTES) return `${KEY}.previewLimits.size`;
-  const production = files.some(
-    file =>
-      normalizePath(file.path).endsWith('.java') &&
-      !isPrivatePath(file.path) &&
-      !isVisibleTestPath(file.path),
-  );
-  if (!production) return `${KEY}.previewLimits.java`;
-  const privateTest = files.some(
-    file =>
-      normalizePath(file.path).startsWith(PRIVATE_JAVA_ROOT) &&
-      normalizePath(file.path).endsWith('.java'),
-  );
-  if (!privateTest) return `${KEY}.previewLimits.privateTests`;
+  if (!files.some(file => shape.isProduction(file.path)))
+    return `${KEY}.previewLimits.${shape.sourceKey}`;
+  if (!files.some(file => shape.isPrivateTest(file.path))) {
+    return `${KEY}.previewLimits.${shape.privateTestsKey}`;
+  }
   const grading = files.some(
     file =>
       normalizePath(file.path).toLowerCase() === BUG_FIX_GRADING_PATH && file.content.trim() !== '',

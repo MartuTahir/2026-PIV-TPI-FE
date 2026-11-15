@@ -50,7 +50,7 @@ import {
 import { StudentPet } from '../../data-access/student-pet';
 import { CalculatorPadComponent } from '../arcade-mechanics/calculator-pad/calculator-pad.component';
 import { calculatorCasing, MachineSkin, MECHANICS_ART } from '../arcade-mechanics/machine-skin';
-import { MechanicSound } from '../arcade-mechanics/mechanic-sound';
+import { MechanicSound } from '../../../../../core/services/mechanic-sound';
 import { ParchmentPadComponent } from '../arcade-mechanics/parchment-pad/parchment-pad.component';
 import { TypewriterPadComponent } from '../arcade-mechanics/typewriter-pad/typewriter-pad.component';
 import { SceneArt, SceneCharacter, sceneArt, SceneProps, SpriteSheet } from './arcade-scenes';
@@ -113,6 +113,7 @@ import {
 } from './walkway-terrain';
 import { petArt } from './pet-art';
 import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
+import { AttemptItemsView } from '../../data-access/attempt-summary';
 import { ArcadeSpaceFrameComponent } from './arcade-space-frame.component';
 import { ArcadeMeadowFrameComponent } from './arcade-meadow-frame.component';
 import { ArcadePirateFrameComponent } from './arcade-pirate-frame.component';
@@ -537,7 +538,11 @@ export class ArcadeWalkwayComponent {
   /** How each question is answered by walking, or null for the ones answered in the dialog. */
   readonly stations = computed(() => {
     const words = this.booleanWords();
-    return this.questions().map(question => stationOf(question, words));
+    return this.questions().map(question =>
+      this.autopilot() && question.type === 'CLOZE'
+        ? { mechanic: 'CLOZE' as const, spots: [] }
+        : stationOf(question, words),
+    );
   });
 
   protected hasScenicCheckpoint(): boolean {
@@ -552,6 +557,10 @@ export class ArcadeWalkwayComponent {
       'SNOW',
       'LAVA',
     ].includes(this.art().key);
+  }
+
+  protected isClozeCheckpoint(index: number): boolean {
+    return this.autopilot() && this.questions()[index]?.type === 'CLOZE';
   }
 
   /** A scenic question with no door or ordering altar needs its own visible checkpoint. */
@@ -612,6 +621,12 @@ export class ArcadeWalkwayComponent {
 
   /** What the delivery changed in the account: the sign tells it and, with coins, they rain. */
   readonly reward = input<AttemptSettlementStep | null>(null);
+
+  /** The items the attempt consumed, for the sign: what the classic summary says too. */
+  readonly items = input<AttemptItemsView | null>(null);
+
+  /** The summary of the items is still being read. */
+  readonly itemsLoading = input(false);
 
   /** The coins won, once the sign is up: they drive the rain over the scene. Only a pass rains. */
   protected readonly rainCoins = computed(() => {
@@ -1004,7 +1019,10 @@ export class ArcadeWalkwayComponent {
           }
         }
       }
-      if (this.hasScenicCheckpoint() && this.needsDesertCheckpoint(index)) {
+      if (
+        (this.hasScenicCheckpoint() || this.isClozeCheckpoint(index)) &&
+        this.needsDesertCheckpoint(index)
+      ) {
         const last = spots.length - 1;
         const extraSpace = this.art().key === 'ZOMBIE' ? ZOMBIE_CHECKPOINT_SPACING : 1;
         offsets.push(
@@ -1464,14 +1482,26 @@ export class ArcadeWalkwayComponent {
     return Math.max(0, Math.min(Math.floor(level + 0.001) * step, keepLowest));
   });
 
-  /** What the status line says about the tour, for screen readers; empty before it. */
+  /**
+   * What the status line says about the tour, for screen readers; empty before it. It counts over
+   * the same questions as the sign (`signTotal`), and says what is left for the professor, so the
+   * two never disagree on the score.
+   */
   readonly tourStatus = computed(() => {
     this.i18n.lang();
     if (this.tourDone()) {
-      return this.i18n.t('arcadeWalkway.tourDone', {
-        correct: this.correctCount(),
-        total: this.questions().length,
-      });
+      const correct = this.correctCount();
+      const total = this.signTotal();
+      const pending = this.reviewPendingCount();
+      if (pending > 0) {
+        const score = this.i18n.t('arcadeWalkway.finishScore', { correct, total });
+        const left = this.i18n.t(
+          pending === 1 ? 'arcadeWalkway.finishReviewOne' : 'arcadeWalkway.finishReviewMany',
+          { count: pending },
+        );
+        return `${this.i18n.t('arcadeWalkway.finishReviewTitle')} ${score}. ${left}`;
+      }
+      return this.i18n.t('arcadeWalkway.tourDone', { correct, total });
     }
     return this.tourX() !== null ? this.i18n.t('arcadeWalkway.tourLook') : '';
   });
@@ -1588,6 +1618,9 @@ export class ArcadeWalkwayComponent {
 
   /** Questions still without an answer, for the warning at the door. */
   readonly pendingCount = computed(() => this.questions().length - this.answeredCount());
+
+  /** H-59: nothing is answered yet, so delivering now would go out empty; the door warns about it. */
+  readonly noneAnswered = computed(() => this.questions().length > 0 && this.answeredCount() === 0);
 
   /** The jump button: to the next character still to talk to, or to the door. */
   readonly nextLabel = computed(() =>
@@ -1817,7 +1850,7 @@ export class ArcadeWalkwayComponent {
       spot.kind === 'door' ? [`${index}:${k}`] : [],
     );
     if (
-      this.hasScenicCheckpoint() &&
+      (this.hasScenicCheckpoint() || this.isClozeCheckpoint(index)) &&
       (this.hasIndependentCheckpoint() ||
         !(this.stations()[index]?.spots ?? []).some(spot => spot.kind === 'door'))
     ) {
@@ -1855,11 +1888,18 @@ export class ArcadeWalkwayComponent {
     if (!this.hasIndependentCheckpoint()) this.spillGold(index);
   }
 
-  protected desertCheckpointAnswered(index: number): boolean {
+  private hasCheckpointAnswer(index: number): boolean {
+    const question = this.questions()[index];
+    if (!this.isClozeCheckpoint(index)) return this.isAnswered(question.itemVersionId);
+    const response = this.answers()[question.itemVersionId];
+    const blanks = responseField(question.payload, 'blanks');
     return (
-      this.isAnswered(this.questions()[index].itemVersionId) &&
-      !this.unopenedChests().has(`${index}:checkpoint`)
+      Array.isArray(blanks) && blanks.some((_, gap) => clozeBlankResponse(response, gap) != null)
     );
+  }
+
+  protected desertCheckpointAnswered(index: number): boolean {
+    return this.hasCheckpointAnswer(index) && !this.unopenedChests().has(`${index}:checkpoint`);
   }
 
   /** The blank a spot answers in a `CLOZE`, for the template (see `blankOf`). */
@@ -1991,7 +2031,8 @@ export class ArcadeWalkwayComponent {
    * @returns its sprite and portrait
    */
   character(index: number): SceneCharacter {
-    const characters = this.art().characters;
+    const { characters, finalCharacter } = this.art();
+    if (finalCharacter && index === this.questions().length - 1) return finalCharacter;
     return characters[index % characters.length];
   }
 
@@ -2005,7 +2046,7 @@ export class ArcadeWalkwayComponent {
     return {
       'background-image': `url(${sheet.image})`,
       '--frames': String(sheet.frames),
-      '--duration': `${sheet.frames * frameSeconds}s`,
+      '--duration': `${sheet.frames * (sheet.frameSeconds ?? frameSeconds)}s`,
     };
   }
 
@@ -2051,9 +2092,13 @@ export class ArcadeWalkwayComponent {
     }
     const index = this.questions().findIndex(question => question.itemVersionId === itemVersionId);
     const station = this.stations()[index];
-    return station?.mechanic === 'CLOZE'
-      ? clozeComplete(response, blankCountOf(station.spots))
-      : true;
+    if (station?.mechanic !== 'CLOZE') return true;
+    const blanks = responseField(this.questions()[index].payload, 'blanks');
+    const count =
+      this.isClozeCheckpoint(index) && Array.isArray(blanks)
+        ? blanks.length
+        : blankCountOf(station.spots);
+    return count > 0 && clozeComplete(response, count);
   }
 
   /**
@@ -3932,7 +3977,8 @@ export class ArcadeWalkwayComponent {
       delivered.push(at(k));
     });
     const checkpoint =
-      this.hasScenicCheckpoint() && this.isAnswered(this.questions()[index].itemVersionId)
+      (this.hasScenicCheckpoint() || this.isClozeCheckpoint(index)) &&
+      this.hasCheckpointAnswer(index)
         ? this.needsDesertCheckpoint(index)
           ? [this.desertCheckpointX(index)]
           : spots.some(spot => spot.kind === 'altar')

@@ -157,6 +157,7 @@ describe('route authentication coverage', () => {
       'viewAttemptEvidence', // practical-challenges.routes.ts
       'readTheoreticalChallenges', // theoretical-challenges.routes.ts
       'managePersonalAiKeys', // profile.routes.ts
+      'manageOwnAssistantKey', // profile.routes.ts
       'manageCourseCatalog', // marketplace.routes.ts
       'editRoadmap', // roadmap.routes.ts
       'openTeacherPanel', // teacher-panel.routes.ts

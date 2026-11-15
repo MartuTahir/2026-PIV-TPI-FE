@@ -81,7 +81,8 @@ describe('MarketAccessComponent', () => {
 
     const cta = banner().querySelector<HTMLElement>('.market-access-cta');
     expect(cta).toBeTruthy();
-    expect(cta!.textContent).toContain('Ir al Mercado');
+    // The Market screen is called Tienda in the interface.
+    expect(cta!.textContent).toContain('Ir a la tienda');
 
     cta!.click();
 
@@ -98,7 +99,7 @@ describe('MarketAccessComponent', () => {
     expect(text).not.toContain('Comprar');
     expect(text).not.toContain('🪙');
     expect(text).not.toContain('Monedas');
-    expect(banner().querySelector('.market-access-hint')?.textContent).toContain('Mercado');
+    expect(banner().querySelector('.market-access-hint')?.textContent).toContain('tienda');
   });
 
   it('tells the student that E is the keyboard shortcut to reach the Market', () => {
@@ -106,6 +107,6 @@ describe('MarketAccessComponent', () => {
     fixture.detectChanges();
 
     expect(banner().querySelector('kbd')?.textContent).toContain('E');
-    expect(banner().textContent).toContain('Mercado');
+    expect(banner().textContent).toContain('para entrar a la tienda');
   });
 });

@@ -42,6 +42,9 @@
 .goals-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+
+  /* Every row as tall as the tallest card, so all the cards measure the same. */
+  grid-auto-rows: 1fr;
   gap: var(--space-3);
   margin: 0;
   padding: 0;

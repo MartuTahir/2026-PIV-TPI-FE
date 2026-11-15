@@ -63,6 +63,44 @@ describe('GoalCardComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  it('renders reward item benefit with name, summary and description', () => {
+    const root = render({
+      benefitType: 'ITEM',
+      rewardItem: {
+        customName: 'Escudo protector',
+        customDescription: 'Protege contra fallas',
+        itemType: 'SHIELD',
+        configuration: { charges: 2, applicableChallenges: 'ALL' },
+      },
+    });
+    expect(root.querySelector('.goal-benefit-box app-market-benefit')).toBeTruthy();
+    expect(root.querySelector('.goal-benefit-box .name')?.textContent).toBe('Escudo protector');
+    expect(root.querySelector('.goal-benefit-box .summary')?.textContent).toContain('Cargas: 2');
+    expect(root.querySelector('.goal-benefit-box .description')?.textContent).toBe(
+      'Protege contra fallas',
+    );
+  });
+
+  it('renders external benefit with badge and description', () => {
+    const root = render({
+      benefitType: 'EXTERNAL',
+      externalBenefit: {
+        title: 'Punto extra en parcial',
+        description: 'Válido para el recuperatorio',
+      },
+    });
+    expect(root.querySelector('.goal-benefit-box app-market-benefit')).toBeTruthy();
+    expect(root.querySelector('.goal-benefit-box .badge-row')?.textContent).toContain(
+      'Beneficio externo',
+    );
+    expect(root.querySelector('.goal-benefit-box .name')?.textContent).toBe(
+      'Punto extra en parcial',
+    );
+    expect(root.querySelector('.goal-benefit-box .description')?.textContent).toBe(
+      'Válido para el recuperatorio',
+    );
+  });
+
   it('renders goal title and progress, with the thousands grouped', () => {
     const native = fixture.nativeElement as HTMLElement;
     expect(native.textContent).toContain('Comprar proyector');

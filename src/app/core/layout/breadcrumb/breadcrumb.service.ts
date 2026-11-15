@@ -23,7 +23,7 @@ import {
 import { PermissionsService } from '../../services/permissions.service';
 import { TokenStoreService } from '../../services/token-store.service';
 import {
-  NAVIGATION_BY_ROLE,
+  ROLE_HOME_PATHS,
   isNavItemActive,
   navigationFor,
   navigationForRole,
@@ -31,8 +31,6 @@ import {
   platformNavigation,
   primaryRole,
 } from '../navigation/navigation';
-
-const HOME_PATHS = new Set(Object.values(NAVIGATION_BY_ROLE).map(nav => nav.primary[0]?.path));
 
 /** Where a page puts its crumbs (see `bindPageCrumbs`). */
 type CrumbPlacement = 'before' | 'after' | 'section';
@@ -103,30 +101,26 @@ export class BreadcrumbService {
     const items = [...menu.primary, ...menu.secondary];
     const path = stripOrganizationRoutePrefix(url);
     // A page of a course belongs to the courses in the trail, whatever menu item lights up for it
-    // (Mi progreso, Mercado, Calificaciones...): the course layout names the course and the section.
+    // (Mi progreso, Tienda, Calificaciones...): the course layout names the course and the section.
     // Outside the courses, an item that stands for a course section is a shortcut: it lights up on
     // the pages it also matches (/attempts, /marketplace), but it is not their section in the trail.
     const ownsPath = (item: NavItem): boolean =>
       path === item.path || path.startsWith(`${item.path}/`);
     const section = /^\/courses\/[^/]+(?:\/|$)/.test(path)
-      ? (items.find(item => item.path === '/courses') ??
+      ? (items.find(item => item.path === '/courses' || !!item.match?.includes('/courses')) ??
         items.find(item => isNavItemActive(item, url)))
       : items.find(
           item =>
             isNavItemActive(item, url) && (item.courseSection === undefined || ownsPath(item)),
         );
-    // The home page itself: the home crumb of the trail would only repeat it.
-    if (
-      section &&
-      HOME_PATHS.has(section.path) &&
-      stripOrganizationRoutePrefix(url) === section.path
-    ) {
-      return [];
-    }
+    // The home page itself, in the rail or not: the home crumb of the trail would only repeat it.
+    if (ROLE_HOME_PATHS.has(path)) return [];
     // The home shortcut already is the role's first destination: do not say it twice.
     const sources = this.sources();
     const sectionCrumb: PageCrumb | null =
-      section && section.path !== '/platform' && !HOME_PATHS.has(section.path)
+      section &&
+      section.path !== '/platform' &&
+      (!ROLE_HOME_PATHS.has(section.path) || section.namedHome)
         ? {
             label: this.i18n.t(section.labelKey),
             path: scopeOrganizationPath(organizationPathPrefix(url), section.path),
@@ -138,7 +132,14 @@ export class BreadcrumbService {
 
     const root = this.router.routerState.snapshot.root;
     const routes = this.withPageParent(this.routeCrumbs(root));
-    trail.push(...this.withoutSectionRoute(routes, sectionCrumb));
+    // The routes the section stands for: its own and the ones it matches (the student's Mis cursos
+    // leads home and stands for /courses too).
+    const sectionPaths = section
+      ? [section.path, ...(section.match ?? []).filter(route => typeof route === 'string')].map(
+          route => scopeOrganizationPath(organizationPathPrefix(url), route),
+        )
+      : [];
+    trail.push(...this.withoutSectionRoute(routes, sectionCrumb, sectionPaths));
     trail.push(...sources.filter(s => s.placement() === 'after').flatMap(s => s.crumbs()));
 
     // A crumb titled like the one before it (a route named like its section) would repeat it.
@@ -204,10 +205,14 @@ export class BreadcrumbService {
    * put it back further down the trail. Matched by path and label, so a later route titled like
    * the section stays.
    */
-  private withoutSectionRoute(routeTrail: PageCrumb[], section: PageCrumb | null): PageCrumb[] {
+  private withoutSectionRoute(
+    routeTrail: PageCrumb[],
+    section: PageCrumb | null,
+    sectionPaths: readonly string[],
+  ): PageCrumb[] {
     if (!section) return routeTrail;
     const start = routeTrail.findIndex(
-      crumb => crumb.path === section.path && crumb.label === section.label,
+      crumb => !!crumb.path && sectionPaths.includes(crumb.path) && crumb.label === section.label,
     );
     if (start < 0) return routeTrail;
     let end = start + 1;

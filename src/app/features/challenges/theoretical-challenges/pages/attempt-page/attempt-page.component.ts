@@ -61,11 +61,13 @@ import {
   ParentCrumb,
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
-import { CohortGradesService } from '../../../../courses/data-access/cohort-grades.service';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { AttemptReturnLink, attemptReturnLink } from '../../../data-access/attempt-roadmap-link';
 import { challengeErrorStatus } from '../../../data-access/challenge-error-message';
-import { canRetryLifeOutcome } from '../../../data-access/attempt-life-outcome.models';
+import {
+  awaitsManualCorrection,
+  canRetryLifeOutcome,
+} from '../../../data-access/attempt-life-outcome.models';
 import { AttemptLifeOutcomeService } from '../../../data-access/attempt-life-outcome.service';
 import { isQuestionAnswered, unansweredCount } from '../../data-access/answer-completeness';
 import { reviewOutcomeOf } from '../../data-access/attempt-review';
@@ -112,6 +114,9 @@ import { ArcadeWalkwayComponent } from '../../ui/arcade-walkway/arcade-walkway.c
 import { PresentationMode } from '../../data-access/content-catalog.models';
 import { ARCADE_ENABLED } from '../../data-access/presentation-features';
 import { QuestionOutcome } from '../../ui/arcade-walkway/question-outcome';
+import { sceneArt } from '../../ui/arcade-walkway/arcade-scenes';
+import { PET_ART } from '../../ui/arcade-walkway/pet-art';
+import { preloadImages, sceneArtUrls } from '../../ui/arcade-walkway/scene-preload';
 import { AttemptResultComponent } from '../../ui/attempt-result/attempt-result.component';
 import { AttemptItemsComponent } from '../../../../accounting/pages/attempt-items/attempt-items.component';
 import { AttemptSummaryComponent } from '../../ui/attempt-summary/attempt-summary.component';
@@ -129,7 +134,10 @@ import { AttemptItemRecapComponent } from '../../../ui/attempt-item-recap/attemp
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../../practical-review/help-topics';
-import { consumedItemsFromLedger } from '../../../data-access/consumed-item-ledger';
+import {
+  consumedItemsFromLedger,
+  recapWithAttemptBalances,
+} from '../../../data-access/consumed-item-ledger';
 import {
   NodeFeedbackService,
   itemRecapItems,
@@ -183,6 +191,9 @@ type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error';
 
 /** The longest the arcade waits for roadmap's world and pet before it draws the defaults, in ms. */
 const SCENE_WAIT_MS = 3000;
+
+/** The longest the arcade waits for the scene's images to download before it draws the walkway, in ms. */
+const ART_WAIT_MS = 4000;
 
 /** The view the student picked for this attempt, or null while they have not (HU97). */
 type ChosenMode = PresentationMode | null;
@@ -521,39 +532,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
             [backQueryParams]="attemptsQuery()"
             [backLabel]="'theoretical.attempt.review.backToAttempts' | t"
           >
-            <app-help-hint titleAside [topic]="reviewHelp" />
-            <div actions class="attempt-navigation">
-              <button
-                genericButton
-                variant="quiet"
-                size="sm"
-                iconOnly
-                type="button"
-                [disabled]="!attemptNavigation().previous"
-                [attr.aria-label]="'practicalReview.previousAttempt' | t"
-                (click)="goToAttempt(attemptNavigation().previous)"
-              >
-                <generic-icon class="attempt-previous-icon" name="chevron" [size]="16" label="" />
-              </button>
-              <span>
-                {{ 'practicalReview.header.attempt' | t: { number: attemptNavigation().number } }}
-              </span>
-              <button
-                genericButton
-                variant="quiet"
-                size="sm"
-                iconOnly
-                type="button"
-                [disabled]="!attemptNavigation().next"
-                [attr.aria-label]="'practicalReview.nextAttempt' | t"
-                (click)="goToAttempt(attemptNavigation().next)"
-              >
-                <generic-icon name="chevron" [size]="16" label="" />
-              </button>
-            </div>
-            <generic-button actions variant="quiet" size="sm" (click)="refreshResult()">
-              {{ 'practicalReview.refresh' | t }}
-            </generic-button>
+            <app-help-hint titleAside placement="bottom" alignment="start" [topic]="reviewHelp" />
           </app-page>
         } @else {
           <!-- No panel: one row under the navbar with the way back on the left, the challenge's title in
@@ -644,6 +623,11 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
             </generic-button>
           </generic-callout>
         }
+        <!-- The arcade has no detail under the scene: a grade whose lives could not be confirmed
+             says so here, with the retry, instead of leaving the player still at the end. -->
+        @if (arcadeLifeWait()) {
+          <ng-container [ngTemplateOutlet]="lifeOutcomeWait" />
+        }
         @if (shownArcade()) {
           <!-- HU74: the walkway's door asks to confirm itself, so "Entregar" submits right away.
                Tracking the run makes "Jugar de nuevo" start a fresh walkway. -->
@@ -673,6 +657,8 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               [hasCourse]="courseLink() !== null"
               [gradeLabel]="gradeLabel()"
               [reward]="confirmedReward()"
+              [items]="attemptItems()"
+              [itemsLoading]="attemptItemsLoading()"
               [navigation]="view()?.navigation ?? 'FREE'"
               [lockedQuestions]="lockedQuestions()"
               [startIndex]="currentIndex()"
@@ -689,7 +675,12 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                    the left, the view on the right. -->
               <div sceneCorner class="scene-controls">
                 @if (returnLink) {
-                  <generic-button variant="ghost" size="sm" (click)="backToRoadmap()">
+                  <generic-button
+                    class="scene-back"
+                    variant="ghost"
+                    size="sm"
+                    (click)="backToRoadmap()"
+                  >
                     {{ backLabelKey | t }}
                   </generic-button>
                 }
@@ -814,13 +805,22 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         destructive
         [open]="delivery() === 'confirm'"
         [title]="'theoretical.attempt.confirm.title' | t"
-        [message]="lateNote() ?? ('theoretical.attempt.confirm.note' | t)"
-        [confirmLabel]="'theoretical.attempt.confirm.confirm' | t"
+        [message]="
+          noneAnswered()
+            ? ('theoretical.attempt.confirm.noneAnswered' | t)
+            : (lateNote() ?? ('theoretical.attempt.confirm.note' | t))
+        "
+        [confirmLabel]="
+          (noneAnswered()
+            ? 'theoretical.attempt.confirm.confirmAnyway'
+            : 'theoretical.attempt.confirm.confirm'
+          ) | t
+        "
         [cancelLabel]="'theoretical.attempt.confirm.keep' | t"
         (confirmed)="submit()"
         (cancelled)="cancelSubmit()"
       >
-        @if (unanswered() > 0) {
+        @if (unanswered() > 0 && !noneAnswered()) {
           <p class="unanswered">
             @if (unanswered() === 1) {
               {{ 'theoretical.attempt.confirm.unansweredOne' | t }}
@@ -830,6 +830,17 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
           </p>
         }
       </generic-confirm-modal>
+
+      <!-- FORWARD_ONLY: moving on past an unanswered question fixes it with no answer, so ask first. -->
+      <generic-confirm-modal
+        [open]="forwardSkipPending()"
+        [title]="'theoretical.attempt.forwardSkip.title' | t"
+        [message]="'theoretical.attempt.forwardSkip.note' | t"
+        [confirmLabel]="'theoretical.attempt.forwardSkip.confirm' | t"
+        [cancelLabel]="'theoretical.attempt.forwardSkip.keep' | t"
+        (confirmed)="confirmForwardSkip()"
+        (cancelled)="cancelForwardSkip()"
+      />
     </section>
 
     @if (needsModeChoice()) {
@@ -912,6 +923,12 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         color: var(--sign-paper-ink, var(--tpi-text));
         filter: drop-shadow(0 1px 0 var(--sign-edge, var(--tpi-bg)))
           drop-shadow(0 0 2px var(--tpi-overlay));
+      }
+
+      /* The way back wears the kit's hover look at rest: a bare outline does not read over the sky. */
+      .scene-controls .scene-back ::ng-deep button.tpi-btn {
+        background: var(--bg-surface-alt);
+        border-color: var(--border-highlight);
       }
 
       /* The small buttons have their own surface, since the scene behind them is a picture. */
@@ -1145,16 +1162,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         justify-content: flex-end;
       }
 
-      .attempt-navigation {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--space-1);
-      }
-
-      .attempt-previous-icon {
-        transform: rotate(180deg);
-      }
-
       .visually-hidden {
         position: absolute;
         width: 1px;
@@ -1354,10 +1361,6 @@ export class AttemptPageComponent {
   /** The attempt the engine opened, bound from `/attempts/:attemptId`. */
   readonly attemptId = input.required<string>();
 
-  refreshResult(): void {
-    this.load(this.attemptId());
-  }
-
   /** The questions and the saved draft. */
   readonly view = signal<StudentContent | null>(null);
 
@@ -1389,6 +1392,10 @@ export class AttemptPageComponent {
       if (result.attemptId !== this.attemptId() || result.status === 'OPEN') {
         return undefined;
       }
+      // Nothing to ask Motor until the professor grades it: it answers PENDING all along (#2433).
+      if (awaitsManualCorrection(result, this.attemptId())) {
+        return undefined;
+      }
       return { attemptId: this.attemptId(), nonce: this.lifeOutcomeNonce() };
     },
     stream: ({ params }) => this.lifeOutcomeService.resolve(params.attemptId),
@@ -1398,6 +1405,10 @@ export class AttemptPageComponent {
       this.dev() ||
       !this.result() ||
       (this.result()?.attemptId === this.attemptId() && this.result()?.status === 'OPEN') ||
+      // Motor decides the lives only once the professor grades, so it answers PENDING all along the
+      // review: waiting for it would hide the "under review" state (and stall the arcade's ending)
+      // until then. The gate applies again when the attempt turns GRADED.
+      awaitsManualCorrection(this.result(), this.attemptId()) ||
       (!this.lifeOutcome.isLoading() &&
         this.lifeOutcome.hasValue() &&
         this.lifeOutcome.value()?.kind === 'confirmed'),
@@ -1522,10 +1533,12 @@ export class AttemptPageComponent {
     if (!movements.length) {
       return recap.map(item => ({ ...item, used: false, pending: true, remainingUses: null }));
     }
-    const consumed = new Set(
-      consumedItemsFromLedger(movements, this.attemptId()).map(item => item.itemInstanceId),
+    const spent = consumedItemsFromLedger(movements, this.attemptId());
+    const consumed = new Set(spent.map(item => item.itemInstanceId));
+    return recapWithAttemptBalances(
+      recap.map(item => ({ ...item, used: consumed.has(item.id), pending: false })),
+      spent,
     );
-    return recap.map(item => ({ ...item, used: consumed.has(item.id), pending: false }));
   });
   /**
    * While the attempt or its item summary loads, or the delivery is on its way, the page shows only
@@ -1564,6 +1577,8 @@ export class AttemptPageComponent {
   readonly savedAt = signal<string | null>(null);
   /** Where the delivery stands (confirmation, animation, result); the arcade shares it. */
   readonly delivery = signal<DeliveryStep>('idle');
+  /** A sequential student moved on past a question with no answer: waiting for the confirmation. */
+  readonly forwardSkipPending = signal(false);
 
   /** The tab of a graded attempt's result: what it earned ("reward") or its answers ("review"). */
   readonly outcomeTab = signal<string>('reward');
@@ -1655,6 +1670,13 @@ export class AttemptPageComponent {
   /** Whether roadmap answered (or the wait ran out) for the world and the pet the walkway draws. */
   readonly sceneReady = signal(true);
 
+  /** Counts the scene loads, so a load that a newer one has overtaken does not show the scene. */
+  private sceneLoad = 0;
+  /** The art lists this page has downloaded (joined), so showing them again does not wait. */
+  private readonly artLoaded = new Set<string>();
+  /** The downloads still running, by their art list, so one list is downloaded once. */
+  private readonly artLoading = new Map<string, Promise<void>>();
+
   /**
    * Whether the detail per question shows: when the student asked for it ("Ver mis respuestas"),
    * and from the start in an attempt that was already submitted when the page opened.
@@ -1731,34 +1753,6 @@ export class AttemptPageComponent {
     { requireSync: true },
   );
 
-  // error-toast-exempt: navigation is optional when the course history is unavailable.
-  private readonly attemptHistory = inject(CohortGradesService).ownBreakdown(
-    () => this.courseCohortId() ?? undefined,
-  );
-  protected readonly attemptNavigation = computed(() => {
-    const history = this.attemptHistory.hasValue() ? this.attemptHistory.value() : null;
-    const reward = this.reward();
-    const attempts =
-      history?.challenges.find(challenge => challenge.challengeId === this.view()?.challengeId)
-        ?.attempts ?? [];
-    const ordered = [...attempts].sort((a, b) => (a.attemptNumber ?? 0) - (b.attemptNumber ?? 0));
-    const index = ordered.findIndex(attempt => attempt.attemptId === this.attemptId());
-    return {
-      previous: index > 0 ? ordered[index - 1].attemptId : null,
-      next: index >= 0 ? (ordered[index + 1]?.attemptId ?? null) : null,
-      number:
-        ordered[index]?.attemptNumber ??
-        (reward && 'facts' in reward ? reward.facts?.attemptNumber : null) ??
-        '—',
-    };
-  });
-  protected goToAttempt(id: string | null): void {
-    if (id)
-      void this.router.navigate(['/challenges/theoretical/attempts', id], {
-        queryParamsHandling: 'preserve',
-      });
-  }
-
   /** The course the attempt belongs to: where a finished attempt goes back to. */
   protected readonly courseLink = computed(() => {
     const courseId = this.entryCourseId();
@@ -1796,7 +1790,10 @@ export class AttemptPageComponent {
 
   /**
    * How each question went, once graded: the marks of the walkway's characters. An attempt under
-   * review has them too: what was corrected shows its mark and the open answers wait with `…`.
+   * review gets them too, so the arcade's ending starts (#2519), but every one waits with `…`, the
+   * questions already corrected included: whether the challenge shows its results before it
+   * closes is Motor's rule, and Motor answers nothing until the professor grades. The walkway must
+   * not tell what the classic view and the review keep hidden (#2547).
    */
   readonly outcomes = computed<Record<number, QuestionOutcome> | null>(() => {
     const result = this.result();
@@ -1806,9 +1803,10 @@ export class AttemptPageComponent {
     ) {
       return null;
     }
+    const underReview = result.status === 'UNDER_REVIEW';
     const outcomes: Record<number, QuestionOutcome> = {};
     for (const item of result.items) {
-      outcomes[item.itemVersionId] = reviewOutcomeOf(item);
+      outcomes[item.itemVersionId] = underReview ? 'pending' : reviewOutcomeOf(item);
     }
     return outcomes;
   });
@@ -1833,7 +1831,8 @@ export class AttemptPageComponent {
       .pipe(takeUntil(this.attemptChanged), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: review => {
-          if (!review.answersRevealed) return;
+          // A professor who hid the correction gets no keys here either, even when revealed.
+          if (!review.answersRevealed || review.correctionVisible === false) return;
           const keys: Record<number, unknown> = {};
           for (const question of review.questions) {
             if (question.correctAnswer != null)
@@ -1964,6 +1963,12 @@ export class AttemptPageComponent {
     unansweredCount(this.view()?.questions ?? [], this.answers()),
   );
 
+  /** H-59: no question has an answer, so the delivery warns that the attempt would go out empty. */
+  readonly noneAnswered = computed(() => {
+    const total = this.view()?.questions.length ?? 0;
+    return total > 0 && this.unanswered() === total;
+  });
+
   /** The grade as the walkway's sign shows it, such as `60,00 / 100`; null until it is graded. */
   readonly gradeLabel = computed(() => {
     const result = this.result();
@@ -1973,6 +1978,20 @@ export class AttemptPageComponent {
     const scale = gradeScaleOf(result.gradeScale);
     return `${formatInScale(result.grade ?? 0, scale, this.i18n.locale())} / ${scale}`;
   });
+
+  /**
+   * Whether the arcade shows the wait for the lives over its scene: a delivered grade whose life
+   * outcome ended unconfirmed (timeout, error, unavailable). Until then the walkway gets no outcomes
+   * and its ending does not start, and the arcade has no detail under the scene to say why.
+   */
+  readonly arcadeLifeWait = computed(
+    () =>
+      this.shownArcade() &&
+      this.delivery() === 'idle' &&
+      this.result()?.status === 'GRADED' &&
+      !this.feedbackConfirmed() &&
+      !this.lifeOutcome.isLoading(),
+  );
 
   /**
    * The result to show under the arcade walkway: once submitted, after the student
@@ -2180,6 +2199,10 @@ export class AttemptPageComponent {
   next(): void {
     if (this.forward()) {
       const question = this.view()?.questions[this.forwardStep()];
+      if (question && !isQuestionAnswered(question, this.answers()[question.itemVersionId])) {
+        this.forwardSkipPending.set(true);
+        return;
+      }
       if (question) {
         this.fix(question.itemVersionId);
       }
@@ -2187,6 +2210,20 @@ export class AttemptPageComponent {
     }
     const last = Math.max((this.view()?.questions.length ?? 1) - 1, 0);
     this.freeStep.set(Math.min(this.currentIndex() + 1, last));
+  }
+
+  /** "Avanzar igual" of the skip warning: fixes the unanswered question and moves on. */
+  confirmForwardSkip(): void {
+    this.forwardSkipPending.set(false);
+    const question = this.view()?.questions[this.forwardStep()];
+    if (question) {
+      this.fix(question.itemVersionId);
+    }
+  }
+
+  /** "Seguir respondiendo" of the skip warning: stays on the question. */
+  cancelForwardSkip(): void {
+    this.forwardSkipPending.set(false);
   }
 
   /**
@@ -2476,6 +2513,7 @@ export class AttemptPageComponent {
   }
 
   private setMode(mode: ChosenMode): void {
+    const entersArcade = mode === 'ARCADE' && this.chosenMode() !== 'ARCADE';
     this.chosenMode.set(mode);
     storeMode(this.attemptId(), mode);
     if (mode) storePreferredMode(mode);
@@ -2483,6 +2521,14 @@ export class AttemptPageComponent {
     if (mode && this.view() && this.result()?.submitted === false) {
       this.startIntegrity(this.attemptId());
     }
+    if (entersArcade) this.showArcadeScene();
+  }
+
+  /** The student moved to the arcade: its walkway is drawn once the scene's art is in, as on load. */
+  private showArcadeScene(): void {
+    const load = ++this.sceneLoad;
+    this.sceneReady.set(false);
+    this.revealScene(load);
   }
 
   /**
@@ -2936,8 +2982,16 @@ export class AttemptPageComponent {
    */
   private loadWorldAndPet(challengeId: string | null | undefined): void {
     this.sceneReady.set(false);
+    // Each load has its own number: a load that a newer one has overtaken must not reveal the scene.
+    const load = ++this.sceneLoad;
+    let revealed = false;
+    const reveal = (): void => {
+      if (revealed) return;
+      revealed = true;
+      this.revealScene(load);
+    };
     // Decoration must never hold the attempt: past this wait the walkway opens with what it has.
-    const giveUp = setTimeout(() => this.sceneReady.set(true), SCENE_WAIT_MS);
+    const giveUp = setTimeout(reveal, SCENE_WAIT_MS);
     this.worlds
       .resolve(challengeId)
       .pipe(
@@ -2946,10 +3000,59 @@ export class AttemptPageComponent {
         takeUntilDestroyed(this.destroyRef),
         finalize(() => {
           clearTimeout(giveUp);
-          this.sceneReady.set(true);
+          reveal();
         }),
       )
       .subscribe();
+  }
+
+  /**
+   * Shows the scene once roadmap answered. In the arcade it first downloads the art the walkway draws
+   * on its first frame, so the scene does not fill in piece by piece; the loader stays until then.
+   * Classic has no scene and shows at once.
+   */
+  private revealScene(load: number): void {
+    const urls = this.sceneArtToDraw();
+    if (!this.shownArcade()) {
+      this.sceneReady.set(true);
+      // The student can pick the arcade next: its art downloads behind the classic view, unawaited.
+      if (this.arcadeEnabled) void this.loadArt(urls);
+      return;
+    }
+    // Shown before: at once, with no wait.
+    if (this.artLoaded.has(urls.join('\n'))) {
+      if (load === this.sceneLoad) this.sceneReady.set(true);
+      return;
+    }
+    void this.loadArt(urls).then(() => {
+      if (load === this.sceneLoad) this.sceneReady.set(true);
+    });
+  }
+
+  /** The images the walkway draws for the scene and the pet of the student. */
+  private sceneArtToDraw(): string[] {
+    const art = sceneArt(this.worlds.world());
+    const kind = this.pets.pet()?.kind;
+    const pet = kind ? PET_ART[kind] : undefined;
+    return [...sceneArtUrls(art), ...(pet ? [pet.idle.image, pet.walk.image] : [])];
+  }
+
+  /**
+   * Downloads the art once: a list already downloaded resolves at once, and one still downloading
+   * is waited for by everyone who asks. It resolves when done or at the wait (ART_WAIT_MS).
+   */
+  private loadArt(urls: readonly string[]): Promise<void> {
+    const key = urls.join('\n');
+    if (this.artLoaded.has(key)) return Promise.resolve();
+    let loading = this.artLoading.get(key);
+    if (!loading) {
+      loading = preloadImages(urls, ART_WAIT_MS).then(() => {
+        this.artLoading.delete(key);
+        this.artLoaded.add(key);
+      });
+      this.artLoading.set(key, loading);
+    }
+    return loading;
   }
 
   private showDevAttempt(data: DevAttemptsData, attemptId: string): void {

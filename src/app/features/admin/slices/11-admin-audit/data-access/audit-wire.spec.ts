@@ -4,6 +4,19 @@ import { AuditEntryWire } from './admin-audit.models';
 import { UNIDENTIFIED_ENTRY_PREFIX, toAuditEntry, toAuditPage } from './audit-wire';
 
 describe('audit wire mapping (S3-17)', () => {
+  it('toAuditEntry_newNullableFields_preservesExplicitNullsAndEmptyTexts', () => {
+    expect(toAuditEntry({ reason: null, actor_name: null, course_id: null })).toMatchObject({
+      reason: null,
+      actorName: null,
+      courseId: null,
+    });
+    expect(toAuditEntry({ reason: '', actor_name: '', course_id: '' })).toMatchObject({
+      reason: '',
+      actorName: '',
+      courseId: '',
+    });
+  });
+
   it('toAuditEntry_everyWireField_mapsItToItsFrontName', () => {
     // GIVEN
     const wire: AuditEntryWire = {
@@ -12,6 +25,9 @@ describe('audit wire mapping (S3-17)', () => {
       occurred_at: '2026-10-20T17:30:00Z',
       correlation_id: '00-trace-01',
       actor_id: 'usr-1',
+      actor_name: 'Historical author',
+      reason: 'Policy adjustment',
+      course_id: 'course-1',
       role: 'ADMIN',
       source: 'backoffice-service',
       payload: { resource: 'PAR-13', reason: 'Ajuste' },
@@ -32,6 +48,9 @@ describe('audit wire mapping (S3-17)', () => {
       occurredAt: '2026-10-20T17:30:00Z',
       correlationId: '00-trace-01',
       actorId: 'usr-1',
+      actorName: 'Historical author',
+      reason: 'Policy adjustment',
+      courseId: 'course-1',
       role: 'ADMIN',
       source: 'backoffice-service',
       payload: { resource: 'PAR-13', reason: 'Ajuste' },
@@ -81,6 +100,9 @@ describe('audit wire mapping (S3-17)', () => {
     expect(entry.oldValue).toBeNull();
     expect(entry.newValue).toBeNull();
     expect(entry.payload).toBeNull();
+    expect(entry.reason).toBeNull();
+    expect(entry.actorName).toBeNull();
+    expect(entry.courseId).toBeNull();
   });
 
   it('toAuditEntry_falsyValues_keepsThemInsteadOfReadingThemAsMissing', () => {
@@ -127,7 +149,18 @@ describe('audit wire mapping (S3-17)', () => {
 
     // THEN
     for (const page of pages) {
-      expect(page).toEqual({ items: null, total: null, nextOffset: null });
+      expect(page).toEqual({ items: null, total: null, nextOffset: null, sortApplied: true });
+    }
+  });
+
+  it('toAuditPage_sortAppliedFalse_preservesTheBackendFallback', () => {
+    expect(toAuditPage({ sort_applied: false }).sortApplied).toBe(false);
+  });
+
+  it('toAuditPage_missingOrInvalidSortApplied_defaultsToTrueForOlderBackends', () => {
+    const bodies = [{}, { sort_applied: true }, { sort_applied: null }, { sort_applied: 'false' }];
+    for (const body of bodies) {
+      expect(toAuditPage(body).sortApplied).toBe(true);
     }
   });
 

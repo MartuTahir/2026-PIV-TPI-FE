@@ -39,6 +39,7 @@ import type {
   BackendXpMovement,
   XpHistoryQuery,
 } from '../../data-access/roadmap-http/roadmap-xp-api.service';
+import { EconomyInventoryComponent } from '../../ui/economy-inventory/economy-inventory.component';
 import { AccountingPageComponent } from './accounting-page.component';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { todayDateValue } from '../../../../core/format';
@@ -526,7 +527,7 @@ describe('AccountingPageComponent', () => {
       const { host, harness } = await open(`/accounting?course=${second.courseId}`);
 
       Array.from(host.querySelectorAll<HTMLElement>('generic-button'))
-        .find(button => button.textContent?.includes('Ver equipamiento'))
+        .find(button => button.textContent?.includes('Ver mochila'))
         ?.click();
       await settle(harness);
 
@@ -555,7 +556,7 @@ describe('AccountingPageComponent', () => {
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
       Array.from(host.querySelectorAll<HTMLElement>('app-wallet-inventory-panel generic-button'))
-        .find(button => button.textContent?.includes('Mercado'))
+        .find(button => button.textContent?.includes('Tienda'))
         ?.click();
       await settle(harness);
 
@@ -591,33 +592,33 @@ describe('AccountingPageComponent', () => {
     it('keeps the course in the links next to the title', async () => {
       const { host } = await open(`/accounting?course=${second.courseId}`);
 
-      expect(sectionLink(host, 'Equipamiento')?.getAttribute('href')).toBe(
+      expect(sectionLink(host, 'Mochila')?.getAttribute('href')).toBe(
         `/accounting/inventory?course=${second.courseId}`,
       );
-      expect(sectionLink(host, 'Recursos')?.getAttribute('href')).toBe(
+      expect(sectionLink(host, 'Billetera')?.getAttribute('href')).toBe(
         `/accounting?course=${second.courseId}`,
       );
     });
 
     it('marks the section it shows, with real links that navigate', async () => {
       const { harness, host } = await open(`/accounting/inventory?course=${second.courseId}`);
-      expect(sectionLink(host, 'Equipamiento')?.getAttribute('aria-current')).toBe('page');
-      expect(sectionLink(host, 'Recursos')?.getAttribute('aria-current')).toBeNull();
+      expect(sectionLink(host, 'Mochila')?.getAttribute('aria-current')).toBe('page');
+      expect(sectionLink(host, 'Billetera')?.getAttribute('aria-current')).toBeNull();
 
-      sectionLink(host, 'Recursos')?.click();
+      sectionLink(host, 'Billetera')?.click();
       await settle(harness);
 
       const url = TestBed.inject(Router).url;
       expect(url).toContain(`course=${second.courseId}`);
       expect(url).not.toContain('inventory');
-      expect(sectionLink(host, 'Recursos')?.getAttribute('aria-current')).toBe('page');
+      expect(sectionLink(host, 'Billetera')?.getAttribute('aria-current')).toBe('page');
     });
 
     it('goes back to the resources from the full list of movements', async () => {
       const { harness, host } = await open(`/accounting/movements?course=${second.courseId}`);
-      expect(sectionLink(host, 'Recursos')?.getAttribute('aria-current')).toBe('page');
+      expect(sectionLink(host, 'Billetera')?.getAttribute('aria-current')).toBe('page');
 
-      sectionLink(host, 'Recursos')?.click();
+      sectionLink(host, 'Billetera')?.click();
       await settle(harness);
 
       const url = TestBed.inject(Router).url;
@@ -779,14 +780,14 @@ describe('AccountingPageComponent', () => {
       it('keeps the title of the wallet and leaves out the subtitle that repeats it', async () => {
         const { host } = await open('/accounting');
 
-        expect(title(host)).toBe('Recursos');
+        expect(title(host)).toBe('Billetera');
         expect(host.querySelector('generic-subtitle')).toBeNull();
       });
 
       it('keeps the title of the equipment', async () => {
         const { host } = await open('/accounting/inventory');
 
-        expect(title(host)).toBe('Equipamiento');
+        expect(title(host)).toBe('Mochila');
       });
 
       it('gives the card the course, the coins and the reserved ones', async () => {
@@ -873,7 +874,7 @@ describe('AccountingPageComponent', () => {
       const { host } = await open(`/accounting/movements?course=${first.courseId}&scope=auctions`);
       const back = host.querySelector<HTMLAnchorElement>('app-back-link a');
 
-      expect(back?.textContent).toContain('Volver a recursos');
+      expect(back?.textContent).toContain('Volver a la billetera');
       expect(back?.getAttribute('href')).toBe(`/accounting?course=${first.courseId}`);
     });
 
@@ -905,7 +906,7 @@ describe('AccountingPageComponent', () => {
       // The amount carries the coin instead of the word "monedas".
       expect(auctions.querySelectorAll('.recent-amount generic-item-icon').length).toBe(2);
       // The backend description is free text that may carry ids: the row is named by its kind.
-      expect(auctions.textContent).toContain('Subasta ganada en Mercado');
+      expect(auctions.textContent).toContain('Subasta ganada en la tienda');
       expect(auctions.textContent).not.toContain('Espada');
     });
 
@@ -929,7 +930,7 @@ describe('AccountingPageComponent', () => {
       expect(latest.querySelector('.recent-empty')?.textContent).toContain('Sin movimientos');
     });
 
-    it('has a button beside the title of the latest auctions to the active auctions of its course in the Mercado', async () => {
+    it('has a button beside the title of the latest auctions to the active auctions of its course in the Tienda', async () => {
       const { host } = await open(`/accounting?course=${first.courseId}`);
       const [auctions] = Array.from(host.querySelectorAll('generic-section-card'));
       const link = auctions.querySelector<HTMLAnchorElement>('.card-foot a.auctions-action');
@@ -1021,6 +1022,50 @@ describe('AccountingPageComponent', () => {
       // The way back to the wallet, and from it to the inventory, carries the challenge along.
       const toWallet = host.querySelector<HTMLAnchorElement>('app-back-link a');
       expect(toWallet?.getAttribute('href')).toContain(`returnTo=${back}`);
+    });
+
+    describe('row of the challenge (issue #2436)', () => {
+      const back = encodeURIComponent('/o/tup/roadmap/play/c-1');
+      const preferredRow = (harness: RouterTestingHarness): string | null =>
+        (
+          harness.fixture.debugElement.query(By.directive(EconomyInventoryComponent))
+            .componentInstance as EconomyInventoryComponent
+        ).preferredRow();
+
+      it('opens the backpack on the row of the challenge the student came from', async () => {
+        const { harness } = await open(
+          `/accounting/inventory?course=${first.courseId}&returnTo=${back}&row=THEORETICAL`,
+        );
+
+        expect(preferredRow(harness)).toBe('THEORETICAL');
+      });
+
+      it('ignores a row the backpack does not have, and one for another course', async () => {
+        const { harness } = await open(`/accounting/inventory?course=${first.courseId}&row=NOPE`);
+        expect(preferredRow(harness)).toBeNull();
+
+        await harness.navigateByUrl(`/accounting/inventory?course=unknown-course&row=THEORETICAL`);
+        expect(preferredRow(harness)).toBeNull();
+      });
+
+      it('keeps the row with the way back through a detour to the movements', async () => {
+        const { host } = await open(
+          `/accounting/movements?course=${first.courseId}&returnTo=${back}&row=THEORETICAL`,
+        );
+
+        const toWallet = host.querySelector<HTMLAnchorElement>('app-back-link a');
+        expect(toWallet?.getAttribute('href')).toContain('row=THEORETICAL');
+      });
+
+      it('keeps the row through the detour even without a way back', async () => {
+        const { host } = await open(
+          `/accounting/movements?course=${first.courseId}&row=THEORETICAL`,
+        );
+
+        const toWallet = host.querySelector<HTMLAnchorElement>('app-back-link a');
+        expect(toWallet?.getAttribute('href')).toContain('row=THEORETICAL');
+        expect(toWallet?.getAttribute('href')).not.toContain('returnTo=');
+      });
     });
 
     it('offers no way back when the backpack opened another course than the challenge', async () => {
@@ -1200,7 +1245,7 @@ describe('AccountingPageComponent', () => {
       harness.detectChanges();
 
       expect(host.querySelector('[role="alert"]')?.textContent).toContain(
-        'No pudimos guardar tu equipamiento',
+        'No pudimos guardar tu mochila',
       );
       expect(accounting.reloadItems).toHaveBeenCalledTimes(1);
       expect(accounting.reload).not.toHaveBeenCalled();
@@ -1218,7 +1263,7 @@ describe('AccountingPageComponent', () => {
       await harness.navigateByUrl('/accounting');
       await harness.navigateByUrl('/accounting/inventory');
 
-      expect(host.textContent).not.toContain('No pudimos guardar tu equipamiento');
+      expect(host.textContent).not.toContain('No pudimos guardar tu mochila');
     });
 
     it('points to the second row of the wallet while it is below the screen', async () => {

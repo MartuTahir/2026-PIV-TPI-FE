@@ -98,6 +98,8 @@ export class CohortProfessorHeaderComponent {
   readonly hasGitOrganization = input<boolean>(false);
   /** Whether the question bank is on screen: its button would only open the same page. */
   readonly questionBankOpen = input<boolean>(false);
+  /** #204: the host resolves the bank capability, independently of practical authoring. */
+  readonly canOpenQuestionBank = input<boolean>(false);
   /** The small form: the name, its colour and badges only, for a tab that needs the room. */
   readonly compact = input<boolean>(false);
 

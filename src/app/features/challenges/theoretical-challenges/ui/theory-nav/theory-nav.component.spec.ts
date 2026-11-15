@@ -57,6 +57,20 @@ describe('TheoryNavComponent', () => {
     expect(current[0]?.textContent?.trim()).toBe('Revisión de integridad');
   });
 
+  it('compares the URL by segment, not by substring', async () => {
+    const { fixture, component } = render();
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/challenges/theoretical/integrity-report?from=/integrity#x');
+    fixture.detectChanges();
+    expect(component.activeId()).toBe('');
+    await router.navigateByUrl('/challenges/theoretical/recalculation-conflicts?back=/integrity');
+    fixture.detectChanges();
+    expect(component.activeId()).toBe('recalculation');
+    await router.navigateByUrl('/o/academy/challenges/theoretical/integrity?tab=1');
+    fixture.detectChanges();
+    expect(component.activeId()).toBe('integrity');
+  });
+
   it('has no back link of its own: the breadcrumb goes up to the catalog', () => {
     const { fixture } = render();
 

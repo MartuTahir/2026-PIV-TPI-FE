@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { GenericDropdown } from '@2026-p4-fe/ui';
+import { GenericDropdown, GenericTable } from '@2026-p4-fe/ui';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
@@ -79,7 +79,7 @@ describe('UsersAuditTableComponent', () => {
     const element = render([ROLE_CHANGE], new Map([[ADMIN, 'Ana Pérez']]));
 
     // THEN
-    const row = fixture.componentInstance.rows()[0];
+    const row = fixture.componentInstance.views()[0];
     expect(row).toEqual(
       expect.objectContaining({
         rowId: ROLE_CHANGE.rowId,
@@ -103,11 +103,11 @@ describe('UsersAuditTableComponent', () => {
     render([byService, byNobody]);
 
     // THEN
-    const rows = fixture.componentInstance.rows();
+    const rows = fixture.componentInstance.views();
     const service = rows[0];
     const nobody = rows[1];
-    expect(service['actor']).toBe('Servicio: accounting-service');
-    expect(nobody['actor']).toBe('Responsable no identificado');
+    expect(service.actor).toBe('Servicio: accounting-service');
+    expect(nobody.actor).toBe('Responsable no identificado');
   });
 
   it('settingsRow_isNamedByItsArea', () => {
@@ -123,8 +123,8 @@ describe('UsersAuditTableComponent', () => {
     render([settings]);
 
     // THEN
-    const row = fixture.componentInstance.rows()[0];
-    expect(row['subject']).toBe('Ajustes de la plataforma');
+    const row = fixture.componentInstance.views()[0];
+    expect(row.subject).toBe('Ajustes de la plataforma');
   });
 
   it('detailButton_emitsTheRowOfItsEntryWithAnAccessibleName', () => {
@@ -141,7 +141,7 @@ describe('UsersAuditTableComponent', () => {
     expect(requested).toEqual([ROLE_CHANGE.rowId]);
   });
 
-  it('noColumn_isSortable_sinceTheTableHoldsOnlyOneServerPage', () => {
+  it('mappedColumns_areSortable_overTheWholeServerLog', () => {
     // GIVEN / WHEN
     const element = render([ROLE_CHANGE]);
 
@@ -150,15 +150,56 @@ describe('UsersAuditTableComponent', () => {
       .columns()
       .map(column => [column.key, !!column.sortable]);
     expect(sortable).toEqual([
-      ['changedAt', false],
-      ['actor', false],
-      ['action', false],
-      ['kind', false],
-      ['subject', false],
+      ['changedAt', true],
+      ['actor', true],
+      ['action', true],
+      ['kind', true],
+      ['subject', true],
       ['actions', false],
     ]);
-    expect(element.querySelectorAll('thead th button').length).toBe(0);
+    expect(element.querySelectorAll('thead th button').length).toBe(5);
     expect(element.querySelectorAll('thead th[aria-sort]').length).toBe(0);
+  });
+
+  it.each([
+    ['changedAt', 'changed_at'],
+    ['actor', 'actor'],
+    ['action', 'action'],
+    ['kind', 'entity'],
+    ['subject', 'subject'],
+  ])('sortHeader_%s_emitsTheWireFieldInBothDirections', (key, field) => {
+    render([ROLE_CHANGE]);
+    const requested: string[] = [];
+    fixture.componentInstance.sortRequested.subscribe(value => requested.push(value));
+    const table = fixture.debugElement.query(By.directive(GenericTable))
+      .componentInstance as GenericTable;
+    const column = table.columns().find(column => column.key === key)!;
+    table.sort(column);
+    table.sort(column);
+    expect(requested).toEqual([field + ',asc', field + ',desc']);
+    table.sortChange.emit({ key: 'actions', direction: 'asc' });
+    table.sortChange.emit({ key: 'unknown', direction: 'desc' });
+    expect(requested).toHaveLength(2);
+  });
+
+  it('wireAction_controlsTheLabelAndBadgeTone', () => {
+    render([{ ...ROLE_CHANGE, action: 'REMOVED' }]);
+    expect(fixture.componentInstance.views()[0]).toMatchObject({ action: 'Baja', tone: 'danger' });
+  });
+
+  it('serverOrder_isNotReplacedByTranslatedCellSorting', () => {
+    render([
+      ROLE_CHANGE,
+      { ...ROLE_CHANGE, rowId: 'other', action: 'CREATED', changedAt: '2025-01-01T00:00:00Z' },
+    ]);
+    const table = fixture.debugElement.query(By.directive(GenericTable))
+      .componentInstance as GenericTable;
+    for (const column of table.columns().filter(column => column.sortable)) {
+      table.sort(column);
+      expect(table.pageRows().map(row => row['rowId'])).toEqual([ROLE_CHANGE.rowId, 'other']);
+      table.sort(column);
+      expect(table.pageRows().map(row => row['rowId'])).toEqual([ROLE_CHANGE.rowId, 'other']);
+    }
   });
 
   it('cardsView_showsOneCardPerEntryWithItsDetailButton', () => {
@@ -211,10 +252,10 @@ describe('UsersAuditTableComponent', () => {
     render([revoked, sent]);
 
     // THEN
-    const rows = fixture.componentInstance.rows();
-    expect(rows[0]['action']).toBe('Actualización de estado: Revocada');
-    expect(rows[1]['action']).toBe('Creación: Enviada');
-    expect(rows[0]['kind']).toBe('Invitaciones de personal');
+    const rows = fixture.componentInstance.views();
+    expect(rows[0].action).toBe('Actualización de estado: Revocada');
+    expect(rows[1].action).toBe('Creación: Enviada');
+    expect(rows[0].kind).toBe('Invitaciones de personal');
   });
 
   it('noEntries_saysThereIsNoActivity', () => {

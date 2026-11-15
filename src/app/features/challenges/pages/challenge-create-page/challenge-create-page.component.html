@@ -62,6 +62,20 @@
         <p>{{ 'challengeForm.viewNotice' | t }}</p>
       </generic-callout>
     }
+    @if (isReadOnly()) {
+      <!-- Read only there is nothing to save: the way back sits on top, as on the other screens. -->
+      <button
+        genericButton
+        variant="secondary"
+        size="sm"
+        class="btn btn-cancel back-top"
+        type="button"
+        (click)="requestCancel()"
+      >
+        <generic-icon name="arrow-left" [size]="14" />
+        {{ cancelButtonKey() | t }}
+      </button>
+    }
     <header class="headrow">
       <h1 id="pageTitle">{{ pageHeadingKey() | t }}</h1>
       <span class="sp"></span>
@@ -94,7 +108,8 @@
           [(description)]="description"
           [(type)]="type"
           [(difficulty)]="difficulty"
-          [(practicalType)]="practicalType"
+          [practicalType]="practicalType()"
+          (practicalTypeChange)="chooseModality($event)"
           [(programmingLanguage)]="programmingLanguage"
           [(frontendKind)]="frontendKind"
           [practicalTypeOptions]="practicalTypeOptions()"
@@ -205,68 +220,70 @@
       />
     }
   </form>
-  <footer class="actions">
-    <span class="sp"></span>
-    @if (openingDateUnavailable()) {
-      <p class="create-blocked" role="status">{{ openingDateBlockedKey() | t }}</p>
-      @if (openingResource.error()) {
-        <generic-button type="button" variant="ghost" size="sm" (click)="retryOpeningDate()">
-          {{ 'teacherCatalog.retry' | t }}
-        </generic-button>
+  @if (!isReadOnly()) {
+    <footer class="actions">
+      <span class="sp"></span>
+      @if (openingDateUnavailable()) {
+        <p class="create-blocked" role="status">{{ openingDateBlockedKey() | t }}</p>
+        @if (openingResource.error()) {
+          <generic-button type="button" variant="ghost" size="sm" (click)="retryOpeningDate()">
+            {{ 'teacherCatalog.retry' | t }}
+          </generic-button>
+        }
       }
-    }
-    @if (titleCheckPending()) {
-      <p class="create-blocked" role="status">
-        {{
-          (ownChallengesResource.error()
-            ? 'challengeForm.titleCheck.failed'
-            : 'challengeForm.titleCheck.loading'
-          ) | t
-        }}
-      </p>
-      @if (ownChallengesResource.error()) {
-        <generic-button type="button" variant="ghost" size="sm" (click)="retryTitleCheck()">
-          {{ 'teacherCatalog.retry' | t }}
-        </generic-button>
-      }
-    }
-    <button
-      genericButton
-      variant="ghost"
-      class="btn btn-cancel"
-      type="button"
-      [disabled]="submitting()"
-      (click)="requestCancel()"
-    >
-      {{ cancelButtonKey() | t }}
-    </button>
-    @if (!isReadOnly() && (!isEditing() || isFormInitialized())) {
-      @if (canContinueToContent()) {
-        <button
-          genericButton
-          variant="secondary"
-          class="btn"
-          type="button"
-          data-testid="save-and-return"
-          [disabled]="submitting()"
-          (click)="submitEdit(false)"
-        >
-          {{ 'challengeForm.saveAndReturn' | t }}
-        </button>
+      @if (titleCheckPending()) {
+        <p class="create-blocked" role="status">
+          {{
+            (ownChallengesResource.error()
+              ? 'challengeForm.titleCheck.failed'
+              : 'challengeForm.titleCheck.loading'
+            ) | t
+          }}
+        </p>
+        @if (ownChallengesResource.error()) {
+          <generic-button type="button" variant="ghost" size="sm" (click)="retryTitleCheck()">
+            {{ 'teacherCatalog.retry' | t }}
+          </generic-button>
+        }
       }
       <button
         genericButton
-        variant="primary"
-        class="btn btn-primary"
+        variant="ghost"
+        class="btn btn-cancel"
         type="button"
-        data-testid="submit-challenge"
-        [disabled]="submitting() || titleBlocksCreate()"
-        (click)="canContinueToContent() ? submitEdit(true) : onSubmit()"
+        [disabled]="submitting()"
+        (click)="requestCancel()"
       >
-        {{ submitLabelKey() | t }}
+        {{ cancelButtonKey() | t }}
       </button>
-    }
-  </footer>
+      @if (!isReadOnly() && (!isEditing() || isFormInitialized())) {
+        @if (canContinueToContent()) {
+          <button
+            genericButton
+            variant="secondary"
+            class="btn"
+            type="button"
+            data-testid="save-and-return"
+            [disabled]="submitting()"
+            (click)="submitEdit(false)"
+          >
+            {{ 'challengeForm.saveAndReturn' | t }}
+          </button>
+        }
+        <button
+          genericButton
+          variant="primary"
+          class="btn btn-primary"
+          type="button"
+          data-testid="submit-challenge"
+          [disabled]="submitting() || titleBlocksCreate()"
+          (click)="canContinueToContent() ? submitEdit(true) : onSubmit()"
+        >
+          {{ submitLabelKey() | t }}
+        </button>
+      }
+    </footer>
+  }
   @if (pendingNavigation()) {
     <generic-confirm-modal
       destructive

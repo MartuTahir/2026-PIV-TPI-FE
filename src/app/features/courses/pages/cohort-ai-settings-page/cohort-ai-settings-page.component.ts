@@ -19,6 +19,7 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseAiHeaderComponent } from '../../ui/course-ai-header/course-ai-header.component';
 import { CourseAiSectionNavComponent } from '../../ui/course-ai-section-nav/course-ai-section-nav.component';
 import { CourseAiPanelComponent } from '../course-ai-panel/course-ai-panel.component';
+import { StudentKeyPolicySectionComponent } from '../../ui/student-key-policy-section/student-key-policy-section.component';
 
 /** Course models and personal providers for the teacher; administrators manage platform models. */
 @Component({
@@ -33,6 +34,7 @@ import { CourseAiPanelComponent } from '../course-ai-panel/course-ai-panel.compo
     EvaluatorChangeNoticeHostComponent,
     LlmFunctionsPanelComponent,
     LlmProvidersPanelComponent,
+    StudentKeyPolicySectionComponent,
     TPipe,
   ],
   templateUrl: './cohort-ai-settings-page.component.html',

@@ -57,6 +57,22 @@ h2 {
   margin-top: var(--space-3);
 }
 
+/*
+ * While the next read is on its way the rows shown stay, inert and at full contrast (E-04), and a
+ * small spinner in their corner says it (E-01): it floats, so nothing moves when it comes and goes.
+ */
+.table-wrap {
+  position: relative;
+  min-width: 0;
+}
+
+.busy {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-end: var(--space-2);
+  z-index: 1;
+}
+
 /* The panel of one student: its notices, the count and the list, one under the other. */
 .history {
   display: grid;
@@ -67,12 +83,6 @@ h2 {
 .history-actions {
   display: flex;
   justify-content: flex-end;
-}
-
-.history-count {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: var(--fs-small);
 }
 
 app-staff-economy-summary {

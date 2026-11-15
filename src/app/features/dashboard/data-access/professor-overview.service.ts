@@ -28,6 +28,22 @@ const READ_TIMEOUT_MS = 10000;
 const COURSES_AT_ONCE = 2;
 
 /**
+ * The content whose answers the professor should grade first: the one with the closest deadline
+ * among those with answers pending. Without any deadline, the first one of the list.
+ *
+ * @param items the pending answers of each content, in the order the service sends them
+ * @returns the content id, or `null` when nothing waits
+ */
+export function mostUrgentContentId(items: readonly PendingByContent[] | null): string | null {
+  const open = (items ?? []).filter(item => item.pending > 0);
+  const due = (item: PendingByContent): string | null => item.nextTeacherDueAt ?? item.nextDueAt;
+  const dated = open
+    .filter(item => !!due(item))
+    .sort((a, b) => (due(a) ?? '').localeCompare(due(b) ?? ''));
+  return (dated[0] ?? open[0])?.contentId ?? null;
+}
+
+/**
  * Reads what the professor home shows of each course.
  *
  * There is no endpoint for every course together, so each course costs four reads.
@@ -78,6 +94,7 @@ export class ProfessorOverviewService {
           enrolled: wire?.totalEnrolled ?? null,
           // One row per challenge: the home counts challenges with something to grade, not answers.
           pendingChallenges: answers ? answers.filter(item => item.pending > 0).length : null,
+          answersContentId: mostUrgentContentId(answers),
           nextDueAt: dues[0] ?? null,
           appeals: appeals?.length ?? null,
           requests: summary ? (summary.enrollments.byStatus.PENDING ?? 0) : null,

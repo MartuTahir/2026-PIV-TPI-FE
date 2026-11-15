@@ -42,6 +42,8 @@ export class ArcadeDeliverySignComponent {
   readonly phase = input.required<DeliveryPhase>();
   /** How many questions have no answer yet; the sign warns about them. */
   readonly pendingCount = input(0);
+  /** H-59: no question is answered at all, so the sign says the attempt would go out empty. */
+  readonly noneAnswered = input(false);
   readonly dismissed = output<void>();
   readonly confirm = output<void>();
   readonly seeResult = output<void>();

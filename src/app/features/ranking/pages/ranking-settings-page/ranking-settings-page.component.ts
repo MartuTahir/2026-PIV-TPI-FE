@@ -17,7 +17,6 @@ import {
   GenericButton,
   GenericCard,
   GenericSegmented,
-  GenericSelect,
   GenericTable,
   GenericTableCell,
   GenericTableSeparator,
@@ -30,16 +29,18 @@ import { PageComponent } from '../../../../core/layout/page/page.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
-import { HttpGenericService, skipErrorToast } from '../../../../core/http';
+import { HttpGenericService, skipErrorToast, userErrorMessage } from '../../../../core/http';
 import type { ApiResponse } from '../../../../core/models/api-response.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { RankingDataPort } from '../../data-access/ranking-data.port';
 import type {
-  BackendRankingRow,
+  BackendRankingCutoff,
+  BackendStaffRankingView,
   BackendStudentRankingView,
 } from '../../data-access/ranking-http/backend-ranking.dto';
 import { RANKING_PROVIDERS } from '../../ranking.providers';
 import type { RankingOrder } from '../../data-access/ranking.models';
+import { meetsPromotionRequirements } from '../../domain/ranking.rules';
 
 type Visibility = 'COMPACT' | 'FULL';
 interface Settings {
@@ -57,7 +58,6 @@ interface Settings {
     GenericButton,
     GenericCard,
     GenericSegmented,
-    GenericSelect,
     GenericTable,
     GenericTableCell,
     GenericTableSeparator,
@@ -101,25 +101,54 @@ export class RankingSettingsPageComponent {
         .pipe(map(response => response.data)),
   });
   private readonly draft = linkedSignal(() =>
-    this.stored.hasValue() ? this.stored.value() : undefined,
+    this.stored.hasValue() ? { ...this.stored.value() } : undefined,
   );
   protected readonly visibility = computed(() => this.draft()?.visibility ?? 'COMPACT');
-  protected readonly order = computed(() => this.draft()?.order ?? 'XP');
   protected readonly published = computed(() => this.visibility() === 'FULL');
   protected readonly roster = rxResource({
     params: () => this.courseId() ?? undefined,
     stream: ({ params }) => this.ranking.getRanking(params),
   });
-  protected readonly students = computed(() => {
+  private readonly examplePlace = computed(() => {
     const roster = this.roster.hasValue() ? this.roster.value() : undefined;
-    return roster?.role === 'TEACHER'
-      ? roster.rows.map(row => ({
-          value: row.studentId,
-          label: `${row.name} ${row.lastName}`.trim(),
-        }))
-      : [];
+    return roster?.role === 'TEACHER' && roster.totalEnrolled
+      ? Math.floor(roster.totalEnrolled / 2)
+      : null;
   });
-  protected readonly student = linkedSignal(() => this.students()[0]?.value ?? '');
+  private readonly exampleLookup = rxResource({
+    params: () => {
+      const roster = this.roster.hasValue() ? this.roster.value() : undefined;
+      const place = this.examplePlace();
+      const course = this.courseId();
+      return roster?.role === 'TEACHER' &&
+        place !== null &&
+        course &&
+        roster.rows.length < roster.totalEnrolled
+        ? { course, place }
+        : undefined;
+    },
+    stream: ({ params }) =>
+      this.http
+        .get<ApiResponse<BackendStaffRankingView>>(
+          `/roadmap/courses/${encodeURIComponent(params.course)}/ranking?page=${params.place}&size=1`,
+          { context: skipErrorToast() },
+        )
+        .pipe(
+          map(response =>
+            response.data.rows.length === 1
+              ? response.data.rows[0]?.studentId
+              : response.data.rows[params.place]?.studentId,
+          ),
+        ),
+  });
+  protected readonly student = computed(() => {
+    const roster = this.roster.hasValue() ? this.roster.value() : undefined;
+    const place = this.examplePlace();
+    if (roster?.role !== 'TEACHER' || place === null) return '';
+    return roster.rows.length === roster.totalEnrolled
+      ? (roster.rows[place]?.studentId ?? '')
+      : (this.exampleLookup.value() ?? '');
+  });
   protected readonly preview = rxResource({
     params: () => {
       const student = this.student();
@@ -139,19 +168,50 @@ export class RankingSettingsPageComponent {
   protected readonly displayedPreview = linkedSignal({
     source: () => ({
       course: this.courseId(),
+      student: this.student(),
       pending: this.preview.isLoading(),
       view: this.preview.hasValue() ? this.preview.value() : undefined,
     }),
     computation: (current, previous): BackendStudentRankingView | undefined => {
-      if (current.pending && current.course === previous?.source.course) {
+      if (
+        current.pending &&
+        current.course === previous?.source.course &&
+        current.student === previous?.source.student
+      ) {
         return previous?.value;
       }
-      return current.view;
+      return current.view?.me?.studentId === current.student ? current.view : undefined;
     },
   });
   protected readonly saving = signal(false);
-  protected readonly saveFailed = signal(false);
+  private readonly saveError = signal<unknown>(null);
+  protected readonly saveErrorMessage = computed(() => {
+    const error = this.saveError();
+    return error == null
+      ? null
+      : userErrorMessage(error, this.i18n, this.i18n.t('ranking.settings.saveFailed'));
+  });
+  protected readonly previewErrorMessage = computed(() => {
+    const error =
+      this.stored.error() ??
+      this.roster.error() ??
+      this.exampleLookup.error() ??
+      this.preview.error();
+    const fallback = this.stored.error()
+      ? 'ranking.settings.loadFailed'
+      : this.roster.error() || this.exampleLookup.error()
+        ? 'ranking.settings.studentsLoadFailed'
+        : 'ranking.settings.previewFailed';
+    return userErrorMessage(error, this.i18n, this.i18n.t(fallback));
+  });
   protected readonly details = ['level', 'metric', 'badges', 'percentile', 'standing'] as const;
+  protected readonly previewPosition = computed(
+    () => this.displayedPreview()?.me?.position ?? null,
+  );
+  protected readonly exampleName = computed(() => {
+    const profile = this.displayedPreview()?.me?.profile;
+    return [profile?.firstNames, profile?.lastNames].filter(Boolean).join(' ');
+  });
 
   protected readonly columns = computed<GenericTableColumn[]>(() => {
     return [
@@ -176,8 +236,16 @@ export class RankingSettingsPageComponent {
   protected readonly rows = computed<GenericTableRow[]>(() => {
     const view = this.displayedPreview();
     if (!view) return [];
-    const items: GenericTableRow[] = view.list.slice(0, 5).map(row => ({
-      id: row.studentId === view.me?.studentId ? 'self' : (row.studentId ?? String(row.position)),
+    const previewRows = view.list.slice(0, 5);
+    if (
+      view.visibility === 'FULL' &&
+      view.me?.studentId &&
+      !previewRows.some(row => row.studentId === view.me?.studentId)
+    ) {
+      previewRows.push(view.me);
+    }
+    const items: GenericTableRow[] = previewRows.map((row, index) => ({
+      id: row.studentId === view.me?.studentId ? 'self' : (row.studentId ?? String(index + 1)),
       position: row.position,
       name:
         [row.profile?.firstNames, row.profile?.lastNames].filter(Boolean).join(' ') ||
@@ -185,7 +253,15 @@ export class RankingSettingsPageComponent {
       metric: this.metric(row, view.rankingOrder),
       level: row.stats.level,
       badges: row.stats.badges,
-      percentile: row.percentile,
+      percentile:
+        row.zone === 'p90' &&
+        !meetsPromotionRequirements({
+          lostLives: row.stats.lostLives,
+          mandatoryPassedPct: row.stats.mandatoryPassedPct,
+          mandatoryTotal: row.stats.mandatoryTotal,
+        })
+          ? Math.min(row.percentile, 89)
+          : row.percentile,
       standing: this.i18n.t(
         row.zone === 'p90' && row.stats.lostLives === 0 && row.stats.mandatoryPassedPct === 100
           ? 'ranking.page.state.promo'
@@ -204,22 +280,29 @@ export class RankingSettingsPageComponent {
     if (view.cutoffs) {
       for (const id of ['p90', 'p10'] as const) {
         const row = view.cutoffs[id];
+        if (!row) continue;
+        const cutPlace = row.position;
+        if (!cutPlace) continue;
         const index = items.findIndex(
-          item => Number(item['position']) >= row.position + (id === 'p90' ? 1 : 0),
+          item => Number(item['position']) >= cutPlace + (id === 'p90' ? 1 : 0),
         );
         items.splice(index < 0 ? items.length : index, 0, {
           id,
-          label: this.i18n.t(`ranking.page.cut.${id}`),
-          metric: this.metric(row, view.rankingOrder),
+          label: this.i18n.t(
+            id === 'p90' ? 'ranking.page.cut.p90Position' : 'ranking.page.cut.p10Position',
+            { position: cutPlace, total: view.totalEnrolled },
+          ),
         });
       }
     }
     return items;
   });
 
-  private metric(row: BackendRankingRow, order?: RankingOrder): string {
-    if (order !== 'SCORE') return this.i18n.t('ranking.page.meXp', { xp: row.xpTotal });
-    const score = row.stats.avgScore;
+  private metric(row: BackendRankingCutoff, order?: RankingOrder): string {
+    if (order !== 'SCORE') {
+      return row.xpTotal == null ? '—' : this.i18n.t('ranking.page.meXp', { xp: row.xpTotal });
+    }
+    const score = row.stats?.avgScore;
     return score == null
       ? this.i18n.t('ranking.page.noScore')
       : this.i18n.t('ranking.page.meScore', {
@@ -239,19 +322,12 @@ export class RankingSettingsPageComponent {
     }
   }
 
-  protected selectOrder(value: string): void {
-    const draft = this.draft();
-    if (!this.saving() && draft && (value === 'XP' || value === 'SCORE')) {
-      this.draft.set({ ...draft, order: value });
-    }
-  }
-
   protected save(): void {
     const draft = this.draft();
     const endpoint = this.endpoint();
     if (!draft || !endpoint || this.saving()) return;
     this.saving.set(true);
-    this.saveFailed.set(false);
+    this.saveError.set(null);
     this.http
       .put<ApiResponse<Settings>>(endpoint, draft, { context: skipErrorToast() })
       .pipe(
@@ -264,8 +340,8 @@ export class RankingSettingsPageComponent {
           this.stored.set(response.data);
           this.toast.success(this.i18n.t('ranking.settings.saved'));
         },
-        error: () => {
-          if (this.endpoint() === endpoint) this.saveFailed.set(true);
+        error: error => {
+          if (this.endpoint() === endpoint) this.saveError.set(error);
         },
       });
   }

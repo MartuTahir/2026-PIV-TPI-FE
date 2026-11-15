@@ -3,7 +3,14 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { spanishI18n } from '../i18n/i18n-testing';
 import { SKIP_ERROR_TOAST, skipErrorToast } from './http-context-tokens';
 import { ApiError, ProblemDetails, problemSlug } from '../models/problem-details.model';
-import { errorCode, errorCodeMessage, errorStatus, userErrorMessage } from './user-error-message';
+import {
+  errorCode,
+  errorCodeMessage,
+  errorReason,
+  errorReasonMessage,
+  errorStatus,
+  userErrorMessage,
+} from './user-error-message';
 
 /** The error the interceptor hands over for a problem, with the slug it derives from the type. */
 function interceptedProblem(problem: ProblemDetails): ApiError {
@@ -130,6 +137,23 @@ describe('error readers', () => {
     expect(errorCode(raw)).toBe('CONFLICT');
     expect(errorStatus(new Error('network'))).toBe(0);
     expect(errorCode(interceptedProblem(UNTYPED))).toBeNull();
+  });
+
+  it('reads BYOK code and reason separately and only maps known pairs', () => {
+    const error = new HttpErrorResponse({
+      status: 424,
+      error: { code: 'LLM_STUDENT_KEY', reason: 'STUDENT_KEY_CHANGED' },
+    });
+    expect(errorCode(error)).toBe('LLM_STUDENT_KEY');
+    expect(errorReason(error)).toBe('STUDENT_KEY_CHANGED');
+    expect(errorReasonMessage(error, i18n)).toBe(i18n.t('errors.byReason.STUDENT_KEY_CHANGED'));
+    expect(userErrorMessage(error, i18n)).toBe(i18n.t('errors.byReason.STUDENT_KEY_CHANGED'));
+    expect(
+      errorReasonMessage(
+        new HttpErrorResponse({ error: { code: 'OTHER', reason: 'STUDENT_KEY_CHANGED' } }),
+        i18n,
+      ),
+    ).toBeNull();
   });
 
   it('give the code text only when the dictionary has one', () => {

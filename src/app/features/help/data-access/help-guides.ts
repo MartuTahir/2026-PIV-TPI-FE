@@ -6,6 +6,7 @@ export type HelpCategory =
   | 'courses'
   | 'students'
   | 'challenges'
+  | 'community'
   | 'users'
   | 'roles'
   | 'monitoring'
@@ -69,6 +70,30 @@ export const HELP_GUIDES: readonly HelpGuide[] = [
     category: 'challenges',
     capabilities: ['authorChallenges'],
     preview: 'challenge',
+  },
+  {
+    id: 'community-search-feed',
+    category: 'community',
+    capabilities: ['readCourseContent'],
+    steps: 5,
+  },
+  {
+    id: 'community-ask-question',
+    category: 'community',
+    capabilities: ['readCourseContent'],
+    steps: 5,
+  },
+  {
+    id: 'community-interact-thread',
+    category: 'community',
+    capabilities: ['readCourseContent'],
+    steps: 4,
+  },
+  {
+    id: 'community-report-content',
+    category: 'community',
+    capabilities: ['readCourseContent'],
+    steps: 4,
   },
   {
     id: 'invite-user',
@@ -222,10 +247,26 @@ export const HELP_GUIDES: readonly HelpGuide[] = [
   },
 ];
 
+/**
+ * Teacher help guide IDs that explain teacher operations and must not be offered to an account
+ * whose primary role is STUDENT (even though STUDENT holds `course.cohort.configure` for TA duties).
+ */
+export const TEACHER_HELP_GUIDE_IDS: ReadonlySet<string> = new Set<string>([
+  'explore-course',
+  'invite-students',
+]);
+
 export function availableHelpGuides(
   can: (capability: Capability) => boolean,
+  role?: string | null,
 ): readonly HelpGuide[] {
-  return HELP_GUIDES.filter(guide => guide.capabilities.every(can));
+  const isStudent = role?.toUpperCase() === 'STUDENT';
+  return HELP_GUIDES.filter(guide => {
+    if (isStudent && TEACHER_HELP_GUIDE_IDS.has(guide.id)) {
+      return false;
+    }
+    return guide.capabilities.every(can);
+  });
 }
 
 /** Indexes of the numbered steps of a guide, from 0. */

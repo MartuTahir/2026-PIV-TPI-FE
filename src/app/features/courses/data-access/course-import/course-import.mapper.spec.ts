@@ -12,6 +12,7 @@ import {
   mapChallengeToMotor,
   mapDocumentToForm,
   mapPracticalRequest,
+  mapRoadmapNode,
   mapTheoryQuestion,
   splitTheoryPoints,
   type CourseImportProfessorOption,
@@ -317,6 +318,16 @@ describe('buildCourseImportRequest', () => {
     expect(request.payload.cohort).not.toHaveProperty('courseBaseId');
   });
 
+  it('sends the biomes of the document, and nothing at all when it has none', () => {
+    const args = { importId: IMPORT_ID, subject: { id: 'base-prog' }, cohort: form };
+    const withBiomes = buildCourseImportRequest(
+      { ...DOC, cohort: { ...DOC.cohort, biomes: ['DESERT', 'PIRATE_ISLAND'] } },
+      args,
+    );
+    expect(withBiomes.payload.cohort.biomes).toEqual(['DESERT', 'PIRATE_ISLAND']);
+    expect(buildCourseImportRequest(DOC, args).payload.cohort).not.toHaveProperty('biomes');
+  });
+
   it('sends no AI block: the import only carries the cohort aiEnabled switch', () => {
     const request = buildCourseImportRequest(DOC, {
       importId: IMPORT_ID,
@@ -349,14 +360,58 @@ describe('buildExpectedSteps', () => {
       'theory-item:tq5',
       'theory-content:d1',
       'roadmap-node:d1',
+      'publish:d1',
       'challenge:p1',
       'practical:p1',
       'roadmap-node:p1',
+      'publish:p1',
     ]);
   });
 
-  it('ends with the last challenge node: there are no AI steps', () => {
-    expect(buildExpectedSteps(DOC).at(-1)).toBe('roadmap-node:p1');
+  it('ends with the publication of the last challenge: there are no AI steps', () => {
+    expect(buildExpectedSteps(DOC).at(-1)).toBe('publish:p1');
+  });
+
+  it('plans the publication of every challenge right after its roadmap node', () => {
+    const keys = buildExpectedSteps(DOC);
+    for (const ref of ['d1', 'p1']) {
+      expect(keys.indexOf(`publish:${ref}`)).toBe(keys.indexOf(`roadmap-node:${ref}`) + 1);
+    }
+  });
+
+  it('sends the lives policy to the node only when the challenge has one', () => {
+    const challenge = DOC.units[0].challenges[0];
+    expect(mapRoadmapNode(challenge, 'ch-1', 1)).not.toHaveProperty('livesPolicy');
+    expect(mapRoadmapNode({ ...challenge, livesPolicy: 'RECOVERY' }, 'ch-1', 1)).toMatchObject({
+      livesPolicy: 'RECOVERY',
+    });
+  });
+
+  it('keeps the lives policy of a challenge in the import payload', () => {
+    const doc: CourseImportDocument = {
+      ...DOC,
+      units: [
+        {
+          ...DOC.units[0],
+          challenges: [{ ...DOC.units[0].challenges[0], livesPolicy: 'RECOVERY' }],
+        },
+      ],
+    };
+    const request = buildCourseImportRequest(doc, {
+      importId: IMPORT_ID,
+      subject: { id: 'base-prog' },
+      cohort: { courseBaseId: 'base-prog', startDate: '2027-03-01', endDate: '2027-07-15' },
+    });
+    expect(request.payload.units[0].challenges[0].livesPolicy).toBe('RECOVERY');
+    expect(documentOfPayload(request.payload).units[0].challenges[0].livesPolicy).toBe('RECOVERY');
+  });
+
+  it('creates the roadmap node unavailable: the publish step enables it', () => {
+    expect(mapRoadmapNode(DOC.units[0].challenges[0], 'ch-1', 1)).toMatchObject({
+      challengeId: 'ch-1',
+      mandatory: true,
+      available: false,
+    });
   });
 
   it('lists the quizzes of a section as quiz steps', () => {

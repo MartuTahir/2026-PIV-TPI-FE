@@ -56,6 +56,17 @@
   background: color-mix(in srgb, var(--tpi-border) 80%, transparent);
 }
 
+.subsection-disclosure {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* The kit's disclosure title never breaks a long word, so it spills over the status and the
+   chevron (TODO(ui-kit#401): drop once GenericDisclosure wraps its own title). */
+.subsection-disclosure ::ng-deep .title-text {
+  overflow-wrap: anywhere;
+}
+
 .subsection-desc {
   margin-top: 0.25rem;
   color: var(--tpi-text-secondary);

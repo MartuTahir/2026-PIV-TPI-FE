@@ -1,10 +1,11 @@
 import { TestBed } from '@angular/core/testing';
+import { Title } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { routes } from './app.routes';
-import { provideSpanishI18n } from './core/i18n/i18n-testing';
+import { provideSpanishI18n, spanishI18n } from './core/i18n/i18n-testing';
 import { MainLayoutComponent } from './core/layout/main-layout/main-layout.component';
 import { Role } from './core/models/auth.model';
 import { TokenStoreService } from './core/services/token-store.service';
@@ -154,8 +155,12 @@ describe('app routes', () => {
     });
 
     for (const url of ['/accounting', '/accounting/movements', '/accounting/inventory']) {
-      it(`sends a student from ${url} to their courses when they opened none`, async () => {
-        expect(await navigateAs(true, url)).toBe('/courses');
+      // The wallet is a global page that picks the course on its own: a student who opened no
+      // course stays on it instead of being sent to their courses.
+      it(`keeps a student on the global wallet page ${url} when they opened no course`, async () => {
+        expect(await navigateAs(true, url)).toBe(url);
+        // Titled by its section, so it is the wallet page and not the not-found page.
+        expect(TestBed.inject(Title).getTitle()).toBe(spanishI18n().t('navbar.items.wallet'));
       });
     }
 

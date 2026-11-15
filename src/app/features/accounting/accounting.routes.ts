@@ -5,7 +5,6 @@ import {
   organizationPathPrefix,
   scopeOrganizationPath,
 } from '../../core/organization/organization-route.util';
-import { AccountingPageComponent } from './pages/accounting-page/accounting-page.component';
 
 /** Sections of Economía with a path of their own; the wallet is the empty path. */
 const SECTION_PATHS = new Set(['movements', 'inventory']);
@@ -30,7 +29,7 @@ export function accountingViewMatcher(segments: UrlSegment[]): UrlMatchResult | 
 
 /**
  * The old course inventory (`/courses/:cohortId/inventory`): the wallet at the root, then
- * `equipment` and `movements`. Recursos is a global page now, so these paths only redirect there.
+ * `equipment` and `movements`. Billetera is a global page now, so these paths only redirect there.
  */
 export function courseInventoryMatcher(segments: UrlSegment[]): UrlMatchResult | null {
   if (segments.length === 0) {
@@ -70,6 +69,9 @@ export const COURSE_INVENTORY_ROUTES: Routes = [
 export const ACCOUNTING_ROUTES: Routes = [
   {
     matcher: accountingViewMatcher,
-    component: AccountingPageComponent,
+    loadComponent: () =>
+      import('./pages/accounting-page/accounting-page.component').then(
+        m => m.AccountingPageComponent,
+      ),
   },
 ];

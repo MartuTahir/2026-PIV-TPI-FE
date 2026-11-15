@@ -6,30 +6,40 @@ type BadgeTone = 'primary' | 'secondary' | 'gold' | 'success' | 'danger' | 'neut
 const AUDIT_KEYS = 'admin.backoffice.audit';
 
 /** i18n key and badge tone of the event types the backoffice audits. */
-const EVENT_TYPES: Record<string, { labelKey: string; tone: BadgeTone }> = {
-  PARAMETER_CHANGED: { labelKey: `${AUDIT_KEYS}.events.parameterChanged`, tone: 'gold' },
-  PARAMETER_CONFIRMED: { labelKey: `${AUDIT_KEYS}.events.parameterConfirmed`, tone: 'success' },
-  PARAMETER_DEFINITION_CREATED: {
-    labelKey: `${AUDIT_KEYS}.events.parameterDefinitionCreated`,
-    tone: 'success',
-  },
-  // Named so it never shows as a raw code; not offered in the filter groups (S3-16) yet.
-  SYSTEM_SETTING_CHANGED: {
-    labelKey: `${AUDIT_KEYS}.events.systemSettingChanged`,
+const EVENT_TYPES: Record<string, { labelKey: string; tone: BadgeTone; group: string }> = {
+  PARAMETER_CHANGED: {
+    labelKey: AUDIT_KEYS + '.events.parameterChanged',
     tone: 'gold',
+    group: 'parameters',
   },
-  ADMIN_ASSIGNED: { labelKey: `${AUDIT_KEYS}.events.adminAssigned`, tone: 'success' },
-  ADMIN_REVOKED: { labelKey: `${AUDIT_KEYS}.events.adminRevoked`, tone: 'danger' },
-  ACCESS_APPROVED: { labelKey: `${AUDIT_KEYS}.events.accessApproved`, tone: 'success' },
-  ACCESS_REJECTED: { labelKey: `${AUDIT_KEYS}.events.accessRejected`, tone: 'danger' },
-  EMAIL_ENABLED: { labelKey: `${AUDIT_KEYS}.events.emailEnabled`, tone: 'secondary' },
-  EMAIL_REMOVED: { labelKey: `${AUDIT_KEYS}.events.emailRemoved`, tone: 'danger' },
-  CREDENTIAL_CREATED: { labelKey: `${AUDIT_KEYS}.events.credentialCreated`, tone: 'secondary' },
-  CREDENTIAL_ENABLED: { labelKey: `${AUDIT_KEYS}.events.credentialEnabled`, tone: 'success' },
-  CREDENTIAL_DISABLED: { labelKey: `${AUDIT_KEYS}.events.credentialDisabled`, tone: 'danger' },
-  MODELS_DISCOVERED: { labelKey: `${AUDIT_KEYS}.events.modelsDiscovered`, tone: 'neutral' },
-  DLT_REPLAYED: { labelKey: `${AUDIT_KEYS}.events.dltReplayed`, tone: 'neutral' },
+  PARAMETER_DEFINITION_CREATED: {
+    labelKey: AUDIT_KEYS + '.events.parameterDefinitionCreated',
+    tone: 'success',
+    group: 'parameters',
+  },
+  PARAMETER_DELETED: {
+    labelKey: AUDIT_KEYS + '.events.parameterDeleted',
+    tone: 'danger',
+    group: 'parameters',
+  },
+  SYSTEM_SETTING_CHANGED: {
+    labelKey: AUDIT_KEYS + '.events.systemSettingChanged',
+    tone: 'gold',
+    group: 'system',
+  },
 };
+
+/** Resource types served by the backoffice; adding a type requires only one entry and translations. */
+export const ENTITY_TYPES: { value: string; labelKey: string }[] = [
+  { value: 'GLOBAL_PARAMETER', labelKey: AUDIT_KEYS + '.entityTypes.globalParameter' },
+  { value: 'PARAMETER_DEFINITION', labelKey: AUDIT_KEYS + '.entityTypes.parameterDefinition' },
+  { value: 'SYSTEM_SETTING', labelKey: AUDIT_KEYS + '.entityTypes.systemSetting' },
+];
+
+/** i18n key of a resource type, or null so unknown types can render their raw code. */
+export function entityTypeLabelKey(type: string): string | null {
+  return ENTITY_TYPES.find(option => option.value === type)?.labelKey ?? null;
+}
 
 /**
  * i18n key of the readable name of an event type, or null when the type has no name yet.
@@ -53,22 +63,15 @@ export interface EventCategoryGroup {
   events: { value: string; labelKey: string }[];
 }
 
-/**
- * Event types of each group of the filter, in the order they are offered. Only the types
- * `GET /backoffice/audit` answers: any other type alone returns an empty page
- * (`AuditHistoryFilter.canMatch`), which would read as "nothing happened" when the event is simply
- * not recorded. A name in {@link EVENT_TYPES} is not a reason to offer it: add a type here only
- * once the backend serves it.
- */
-const EVENT_GROUPS: { group: string; types: string[] }[] = [
-  { group: 'parameters', types: ['PARAMETER_CHANGED', 'PARAMETER_DEFINITION_CREATED'] },
-];
-
-export const GROUPED_EVENT_CATEGORIES: EventCategoryGroup[] = EVENT_GROUPS.map(
-  ({ group, types }) => ({
+/** Grouped options derive from the label table so later phases append entries only. */
+export const GROUPED_EVENT_CATEGORIES: EventCategoryGroup[] = Array.from(
+  new Set(Object.values(EVENT_TYPES).map(event => event.group)),
+  group => ({
     groupKey: group,
-    nameKey: `${AUDIT_KEYS}.eventGroups.${group}`,
-    events: types.map(value => ({ value, labelKey: EVENT_TYPES[value].labelKey })),
+    nameKey: AUDIT_KEYS + '.eventGroups.' + group,
+    events: Object.entries(EVENT_TYPES)
+      .filter(([, event]) => event.group === group)
+      .map(([value, event]) => ({ value, labelKey: event.labelKey })),
   }),
 );
 

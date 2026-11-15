@@ -19,6 +19,7 @@ import {
   QUEUE_WITH_GRADED_PATH,
   acceptSuggestionEndpoint,
   correctionHistoryEndpoint,
+  reanalyzeEndpoint,
   settleCorrectionEndpoint,
 } from './manual-correction.service';
 
@@ -54,6 +55,50 @@ describe('manual correction endpoints (HU36)', () => {
       `${PENDING_BY_CONTENT_PATH}?cohortId=cohort-1`,
     );
   });
+  it('lee la cola y el conteo del curso que recibe, sin depender del curso abierto', () => {
+    const resource = vi.fn(
+      (_request?: () => { url: string; context: HttpContext } | undefined) => ({ reload: vi.fn() }),
+    );
+    TestBed.configureTestingModule({
+      providers: [ManualCorrectionService, { provide: HttpGenericService, useValue: { resource } }],
+    });
+    const service = TestBed.inject(ManualCorrectionService);
+    const course = { id: 'cohort 7' as string | undefined };
+    const before = resource.mock.calls.length;
+
+    service.courseCorrections(() => course.id);
+    const [queue, count] = resource.mock.calls.slice(before).map(call => call[0]!);
+
+    expect(queue()!.url).toBe(`${QUEUE_WITH_GRADED_PATH}&cohortId=cohort%207`);
+    expect(count()!.url).toBe(`${PENDING_BY_CONTENT_PATH}?cohortId=cohort%207`);
+    expect(queue()!.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    course.id = undefined;
+    expect(queue()).toBeUndefined();
+    expect(count()).toBeUndefined();
+  });
+
+  it('reads only the queue of a course for a screen that needs its answers (#2428)', () => {
+    const resource = vi.fn(
+      (_request?: () => { url: string; context: HttpContext } | undefined) => ({ reload: vi.fn() }),
+    );
+    TestBed.configureTestingModule({
+      providers: [ManualCorrectionService, { provide: HttpGenericService, useValue: { resource } }],
+    });
+    const service = TestBed.inject(ManualCorrectionService);
+    const course = { id: 'cohort 7' as string | undefined };
+    const before = resource.mock.calls.length;
+
+    service.courseQueue(() => course.id);
+    const reads = resource.mock.calls.slice(before).map(call => call[0]!);
+
+    // One read, the queue with the graded answers and their suggestions; not the counts.
+    expect(reads).toHaveLength(1);
+    expect(reads[0]()!.url).toBe(`${QUEUE_WITH_GRADED_PATH}&cohortId=cohort%207`);
+    expect(reads[0]()!.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    course.id = undefined;
+    expect(reads[0]()).toBeUndefined();
+  });
+
   it('reads the queue and the counts from the professor-only paths', () => {
     expect(PENDING_CORRECTIONS_PATH).toBe('/theoretical-challenge/corrections/pending');
     expect(PENDING_BY_CONTENT_PATH).toBe('/theoretical-challenge/corrections/pending/count');
@@ -138,8 +183,7 @@ describe('ManualCorrectionService.settle (HU34)', () => {
 
     TestBed.inject(ManualCorrectionService).settle('c-1', 80).subscribe();
 
-    const options = postSpy.mock.calls[0][2] as
-      { context: import('@angular/common/http').HttpContext } | undefined;
+    const options = postSpy.mock.calls[0][2] as { context: HttpContext } | undefined;
     expect(options?.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 });
@@ -224,8 +268,62 @@ describe('ManualCorrectionService.acceptSuggestion (HU123)', () => {
 
     service.acceptSuggestion('c-1').subscribe();
 
-    const options = postSpy.mock.calls[0][2] as
-      { context: import('@angular/common/http').HttpContext } | undefined;
+    const options = postSpy.mock.calls[0][2] as { context: HttpContext } | undefined;
+    expect(options?.context.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+});
+
+describe('ManualCorrectionService.reanalyze', () => {
+  const ENDPOINT = '/theoretical-challenge/corrections/c-1/reanalyze';
+
+  it('asks for a new analysis by the correctionId alone', () => {
+    expect(reanalyzeEndpoint('5b1f0c2e')).toBe(
+      '/theoretical-challenge/corrections/5b1f0c2e/reanalyze',
+    );
+  });
+
+  it('sends the trimmed context for the AI and returns the registered analysis', () => {
+    const { service, postSpy } = serviceWithPost();
+    const registered = {
+      status: 'REQUESTED',
+      count: 1,
+      max: 3,
+      available: false,
+      unavailableReason: 'IN_PROGRESS',
+    };
+    postSpy.mockReturnValue(of(registered));
+    let result: unknown;
+
+    service.reanalyze('c-1', '  Pedía solo dos ejemplos.  ').subscribe(res => (result = res));
+
+    expect(postSpy).toHaveBeenCalledWith(
+      ENDPOINT,
+      { teacherContext: 'Pedía solo dos ejemplos.' },
+      expect.anything(),
+    );
+    expect(result).toEqual(registered);
+  });
+
+  it('sends an empty body without a context, or with a blank one', () => {
+    const { service, postSpy } = serviceWithPost();
+
+    service.reanalyze('c-1').subscribe();
+    service.reanalyze('c-1', '   ').subscribe();
+    service.reanalyze('c-1', null).subscribe();
+
+    for (const call of postSpy.mock.calls) {
+      expect(call[0]).toBe(ENDPOINT);
+      expect(call[1]).toEqual({});
+    }
+    expect(postSpy).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps the global toast quiet when the request fails: the page shows its own error', () => {
+    const { service, postSpy } = serviceWithPost();
+
+    service.reanalyze('c-1').subscribe();
+
+    const options = postSpy.mock.calls[0][2] as { context: HttpContext } | undefined;
     expect(options?.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 });

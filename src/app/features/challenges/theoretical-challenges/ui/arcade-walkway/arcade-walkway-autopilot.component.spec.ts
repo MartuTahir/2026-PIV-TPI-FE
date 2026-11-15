@@ -271,14 +271,14 @@ describe('ArcadeWalkwayComponent with the autopilot', () => {
       runUntil(() => walkway.confirmingExit());
     };
 
-    it('warns how many questions are left without an answer', () => {
+    it('warns that nothing was answered when the student reaches the door with no answers', () => {
       render('FREE');
       reachTheDoor();
       fixture.detectChanges();
 
       const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
       expect(walkway.pendingCount()).toBe(3);
-      expect(text).toContain('Te faltan 3 preguntas por responder.');
+      expect(text).toContain('No respondiste ninguna pregunta.');
     });
 
     it('goes back to the first question left without an answer when the student keeps playing', () => {
@@ -506,24 +506,13 @@ describe('ArcadeWalkwayComponent with the autopilot', () => {
       payload: {},
     };
 
-    it('walks to the machine of each blank that took an answer, and not to the other', () => {
+    it('keeps a partially answered CLOZE open without replaying individual machines', () => {
       render('FREE', { 7: { blanks: [{ index: 1, response: { value: 4 } }] } }, [cloze]);
-      const spots = walkway.stations()[0]?.spots ?? [];
-      const calculatorX = walkway.spotX(
-        0,
-        spots.findIndex(spot => spot.kind === 'calculator'),
-      );
-      const typewriterX = walkway.spotX(
-        0,
-        spots.findIndex(spot => spot.kind === 'typewriter'),
-      );
+      expect(walkway.stations()[0]?.spots).toEqual([]);
+      expect(walkway.isAnswered(7)).toBe(false);
       runUntil(() => walkway.openIndex() === 0);
-
       walkway.closeDialog();
-      runUntil(() => walkway.playerX() === calculatorX);
-
-      expect(walkway.playerX()).toBe(calculatorX);
-      expect(walkway.playerX()).not.toBe(typewriterX);
+      expect(walkway.isAnswered(7)).toBe(false);
     });
 
     it('goes straight on from a question that is answered by a machine of its own', () => {

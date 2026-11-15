@@ -53,6 +53,21 @@ describe('InventoryLinkComponent', () => {
       expect(target().query.get('course')).toBe('cohort-7');
     });
 
+    it('names the row of the challenge it opens from, so an item equipped there goes in (issue #2436)', () => {
+      fixture = TestBed.createComponent(InventoryLinkComponent);
+      fixture.componentRef.setInput('courseId', 'cohort-7');
+      fixture.componentRef.setInput('row', 'THEORETICAL');
+      fixture.detectChanges();
+
+      expect(target().query.get('row')).toBe('THEORETICAL');
+    });
+
+    it('names no row when it is not opened from a challenge', () => {
+      render('cohort-7');
+
+      expect(target().query.has('row')).toBe(false);
+    });
+
     it('keeps the active organization when entering the inventory', () => {
       vi.spyOn(TestBed.inject(Router), 'url', 'get').mockReturnValue(
         '/o/tup/roadmap/play/cohort-7',

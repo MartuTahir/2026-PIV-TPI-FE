@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -22,7 +23,7 @@ describe('CalibrationModelSelectComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [CalibrationModelSelectComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), provideRouter([])],
     });
     fixture = TestBed.createComponent(CalibrationModelSelectComponent);
   });
@@ -64,6 +65,46 @@ describe('CalibrationModelSelectComponent', () => {
     set({ options: [] });
     expect(host().querySelector('select')).toBeNull();
     expect(host().textContent).toContain('No hay un modelo para calibrar');
+  });
+
+  it('sends the teacher to "Modelos LLM" when the course has no model, with a link not a button', () => {
+    set({ options: [], manageLink: ['/courses', 'c1', 'ai-consumption', 'models'] });
+    expect(host().textContent).toContain('Asigná un modelo evaluador en Modelos LLM del curso.');
+    const link = host().querySelector<HTMLAnchorElement>('a[genericButton]')!;
+    expect(link.textContent?.trim()).toBe('Ir a Modelos LLM');
+    expect(link.getAttribute('href')).toBe('/courses/c1/ai-consumption/models');
+    expect(link.classList.contains('tpi-btn--link')).toBe(false);
+  });
+
+  it('tells the admin where to enable a model, not to wait for one', () => {
+    set({ options: [], platform: true, manageLink: ['/admin', 'llm', 'models'] });
+    expect(host().textContent).toContain('Cargá y habilitá uno en Modelos LLM.');
+    expect(host().textContent).not.toContain('administrador de la plataforma tiene que');
+    expect(host().querySelector('a[genericButton]')?.getAttribute('href')).toBe(
+      '/admin/llm/models',
+    );
+  });
+
+  it('does not preselect another model when the course model is not listed, and says so', () => {
+    set({
+      options: OPTIONS,
+      value: '',
+      defaultId: '',
+      defaultMissing: true,
+      manageLink: ['/courses', 'c1', 'ai-consumption', 'models'],
+    });
+    expect(host().textContent).toContain(
+      'El modelo del curso no está disponible para calibrar todavía.',
+    );
+    expect(host().querySelector('a[genericButton]')?.textContent?.trim()).toBe('Ir a Modelos LLM');
+    // The choice is still the person's: the list is there and nothing is selected for them.
+    expect(host().querySelector('select')!.value).toBe('');
+    expect(host().textContent).toContain('Elegí con qué modelo se hace la calibración.');
+  });
+
+  it('says nothing about a missing model when the default is listed', () => {
+    set({ options: OPTIONS, value: 'd1', defaultId: 'd1', defaultMissing: false });
+    expect(host().textContent).not.toContain('no está disponible para calibrar todavía');
   });
 
   it('says it is looking while the models load', () => {

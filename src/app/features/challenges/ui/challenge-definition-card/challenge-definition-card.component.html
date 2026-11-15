@@ -45,15 +45,20 @@
           <span class="req">*</span>
           <app-field-help placement="right" field="difficulty" />
         </div>
-        <generic-carousel
-          [label]="'challengeCreate.ui.difficultyCarousel.label' | t"
-          [previousLabel]="'challengeCreate.ui.difficultyCarousel.previousLevel' | t"
-          [nextLabel]="'challengeCreate.ui.difficultyCarousel.nextLevel' | t"
-          [options]="difficultyOptions()"
-          [value]="difficulty()"
-          [disabled]="disabled() || readOnly()"
-          (valueChange)="onDifficultyChange($event)"
-        />
+        @if (readOnly()) {
+          <!-- Read only there is nothing to pick: the level is shown as plain text. -->
+          <p class="difficulty-read">{{ difficultyLabel() }}</p>
+        } @else {
+          <generic-carousel
+            [label]="'challengeCreate.ui.difficultyCarousel.label' | t"
+            [previousLabel]="'challengeCreate.ui.difficultyCarousel.previousLevel' | t"
+            [nextLabel]="'challengeCreate.ui.difficultyCarousel.nextLevel' | t"
+            [options]="difficultyOptions()"
+            [value]="difficulty()"
+            [disabled]="disabled() || readOnly()"
+            (valueChange)="onDifficultyChange($event)"
+          />
+        }
         @if (difficultyError()) {
           <div class="err" role="alert">{{ difficultyError() }}</div>
         }
@@ -85,7 +90,7 @@
     @if (type() === 'PRACTICAL' && !hidePracticalFields()) {
       <div class="field practical-only full">
         <app-technology-selector
-          [options]="selection.options()"
+          [options]="selection.offeredOptions()"
           [selection]="selection.selection()"
           [reasons]="reasons()"
           [unavailable]="selection.notStandaloneIds()"
@@ -113,9 +118,9 @@
             <p>{{ 'technologySelector.dropped' | t: { names: selection.droppedNames() } }}</p>
           </generic-callout>
         }
-        @if (!selection.singleTechnology() && selection.stackOptions().length) {
+        @if (!selection.singleTechnology() && selection.offeredStacks().length) {
           <app-web-stack-selector
-            [stacks]="selection.stackOptions()"
+            [stacks]="selection.offeredStacks()"
             [value]="selection.chosenStackId()"
             [reasons]="selection.stackBlocks()"
             [disabled]="disabled() || readOnly()"

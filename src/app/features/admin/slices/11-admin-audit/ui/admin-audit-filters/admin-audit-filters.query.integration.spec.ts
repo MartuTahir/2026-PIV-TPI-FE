@@ -96,6 +96,46 @@ describe('AdminAuditFiltersComponent query building', () => {
     expect(page.querySelector('[role="listbox"]')).toBeNull();
   });
 
+  it('entityType_checkboxSelection_emitsTypesAndResetClearsTheControl', () => {
+    const control = page.querySelector<HTMLElement>('app-multi-select-dropdown.entity-type-filter');
+    expect(control?.textContent).toContain('Tipo de recurso');
+    const button = control?.querySelector<HTMLButtonElement>('button');
+    button?.click();
+    fixture.detectChanges();
+    const choices = control?.querySelectorAll<HTMLInputElement>('.popover-body input');
+    expect(choices?.length).toBe(3);
+    choices?.[0].click();
+    fixture.detectChanges();
+    choices?.[2].click();
+    fixture.detectChanges();
+    expect(emitted.at(-1)?.entityType).toBe('GLOBAL_PARAMETER,SYSTEM_SETTING');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    expect(button?.getAttribute('aria-expanded')).toBe('false');
+    clickAction('Limpiar filtros');
+    expect(emitted.at(-1)?.entityType).toBe('');
+    button?.click();
+    fixture.detectChanges();
+    expect(
+      Array.from(control?.querySelectorAll<HTMLInputElement>('input') ?? []).every(
+        input => !input.checked,
+      ),
+    ).toBe(true);
+  });
+
+  it('eventMenu_systemGroup_showsTheServedSystemEvent', () => {
+    trigger().click();
+    fixture.detectChanges();
+    expect(page.querySelector('.event-field .popover-body')?.textContent).toContain('Sistema');
+    const option = Array.from(
+      page.querySelectorAll<HTMLLabelElement>('.event-field .popover-body label'),
+    ).find(label => label.textContent?.includes('configuración'));
+    expect(option).toBeDefined();
+    option?.querySelector('input')?.click();
+    fixture.detectChanges();
+    expect(emitted.at(-1)?.eventType).toBe('SYSTEM_SETTING_CHANGED');
+  });
+
   it('eventMenu_clickOutsideTheToolbar_closesIt', () => {
     // GIVEN
     component.toggleEventMenu();
@@ -147,6 +187,7 @@ describe('AdminAuditFiltersComponent query building', () => {
       actorId: '',
       eventType: '',
       entity: '',
+      entityType: '',
       from,
       to,
     });

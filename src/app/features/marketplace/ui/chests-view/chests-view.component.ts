@@ -19,6 +19,12 @@ import {
   isCoinsPrize,
 } from '../../data-access/chest.models';
 import { itemIconColorOf } from '../../data-access/item-icon';
+import {
+  PAGE_SIZE,
+  PAGE_SIZE_OPTIONS,
+  parsePageSize,
+  persistedPageSize,
+} from '../../../../core/pagination';
 import { chestIconOf } from '../../data-access/chest-icon';
 import { chestPrizeKind, chestPrizeLabel } from '../../data-access/chest-prize-display';
 import { ChestCardComponent } from '../chest-card/chest-card.component';
@@ -30,9 +36,6 @@ import {
   chestRarityTone,
 } from '../chest-rarity/chest-rarity';
 import { ChestRouletteComponent, ChestSpinRound } from '../chest-roulette/chest-roulette.component';
-
-/** Prizes listed per page next to the roulette, so the panel never needs the page to scroll. */
-export const CHESTS_VIEW_PRIZES_PER_PAGE = 6;
 
 import { ItemArtComponent } from '../item-art/item-art.component';
 
@@ -60,14 +63,8 @@ import { ItemArtComponent } from '../item-art/item-art.component';
     <div class="sr-only" role="status" aria-live="polite">{{ announcement() }}</div>
 
     @if (selected(); as chest) {
+      <!-- The way back is the page's own back link above the view, so the open chest has none. -->
       <section class="open-view" [attr.aria-label]="chest.name">
-        <div class="open-head">
-          <generic-button variant="secondary" size="sm" [disabled]="busy()" (click)="closed.emit()">
-            <generic-icon name="chevron" [size]="16" />
-            {{ 'marketplace.chests.student.back' | t }}
-          </generic-button>
-        </div>
-
         <div class="open-layout">
           <div class="open-panel">
             <generic-badge
@@ -224,11 +221,12 @@ import { ItemArtComponent } from '../item-art/item-art.component';
               }
             </ul>
 
-            @if (sortedPrizes().length > prizesPerPage) {
+            @if (sortedPrizes().length > prizePageSizeOptions[0]) {
               <generic-pagination
                 [page]="prizePageIndex()"
-                [pageSize]="prizesPerPage"
-                [pageSizeOptions]="noPageSizeOptions"
+                [pageSize]="prizesPerPage()"
+                [pageSizeOptions]="prizePageSizeOptions"
+                allowCustomPageSize
                 [total]="sortedPrizes().length"
                 [noun]="'marketplace.chests.student.prizesNoun' | t"
                 [showingLabel]="'common.pagination.showing' | t"
@@ -239,6 +237,7 @@ import { ItemArtComponent } from '../item-art/item-art.component';
                 [nextLabel]="'common.pagination.next' | t"
                 [pageLabel]="'common.pagination.page' | t"
                 (pageChange)="prizePage.set($event)"
+                (pageSizeChange)="setPrizesPerPage($event)"
               />
             }
           </aside>
@@ -291,12 +290,14 @@ export class ChestsViewComponent {
   readonly prizeRetried = output<void>();
   readonly stopped = output<OrderChestReward | ChestStudentPrize>();
 
-  protected readonly prizesPerPage = CHESTS_VIEW_PRIZES_PER_PAGE;
-  protected readonly noPageSizeOptions: number[] = [];
+  /** The prizes are stacked rows: the shared list options. */
+  protected readonly prizePageSizeOptions = PAGE_SIZE_OPTIONS.list;
+  /** Prizes per page, as the student chose it; it stays while other chests are opened. */
+  protected readonly prizesPerPage = persistedPageSize(PAGE_SIZE.list);
 
-  /** Page of the prize list; back to the first one whenever another chest is opened. */
-  protected readonly prizePage = linkedSignal<number | undefined, number>({
-    source: () => this.selected()?.chestId,
+  /** Page of the prize list; back to the first one whenever another chest is opened or the size changes. */
+  protected readonly prizePage = linkedSignal<string, number>({
+    source: () => `${this.selected()?.chestId}|${this.prizesPerPage()}`,
     computation: () => 0,
   });
 
@@ -313,13 +314,18 @@ export class ChestsViewComponent {
   protected readonly prizePageIndex = computed(() =>
     Math.min(
       this.prizePage(),
-      Math.max(0, Math.ceil(this.sortedPrizes().length / this.prizesPerPage) - 1),
+      Math.max(0, Math.ceil(this.sortedPrizes().length / this.prizesPerPage()) - 1),
     ),
   );
   protected readonly pagePrizes = computed(() => {
-    const start = this.prizePageIndex() * this.prizesPerPage;
-    return this.sortedPrizes().slice(start, start + this.prizesPerPage);
+    const size = this.prizesPerPage();
+    const start = this.prizePageIndex() * size;
+    return this.sortedPrizes().slice(start, start + size);
   });
+
+  protected setPrizesPerPage(size: number): void {
+    this.prizesPerPage.set(parsePageSize(size, this.prizesPerPage()));
+  }
 
   protected readonly isLimitReached = computed(() => {
     const limit = this.selected()?.purchaseLimit;

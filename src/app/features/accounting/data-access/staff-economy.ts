@@ -43,6 +43,13 @@ export interface BackendStaffMovement {
   requestedByRole: string | null;
   /** Person (UUID) who made a manual adjustment. Never shown: the screen names them. */
   requestedBy?: string | null;
+  /**
+   * Transaction of the movement within its student, as Accounting names it: `order:<order>`,
+   * `attempt:<attempt>`, `fix:<attempt>:<revision>` or `undo:<order, attempt or grant>`. Null on
+   * one that joins nothing (a manual adjustment, the initial lives, the chest of the map). Absent
+   * (undefined) from a deploy without tpi-accounting#481: see `rowRef`.
+   */
+  transactionRef?: string | null;
 }
 
 /** `GET /accounting/courses/{courseId}/economy/summary`. An average is null without accounts. */
@@ -91,24 +98,15 @@ export interface StaffStudent {
   studentNumber: string | null;
 }
 
-/** What an order gave: an item or a life. Asked beside its debit, so the row says what it got. */
-const ORDER_GOODS = ['ACQUIRED', 'LIFE_PURCHASE_CREDIT'] as const;
-
-/** Debits of a Mercado order: the item they bought tells where it came from. */
-const ORDER_DEBITS = [
-  'DIRECT_PURCHASE_DEBIT',
-  'AUCTION_WIN_DEBIT',
-  'COLLECTIVE_PURCHASE_DEBIT',
-] as const;
-
 /**
- * Query params of each option of the "Tipo" filter. The types of every ledger add up, so a filter
- * of one kind of order also asks what it gave, and the one of items the debits that bought them.
+ * Query params of each option of the "Tipo" filter. The movements are read by transaction
+ * (`group=transaction`), and a transaction comes whole when any of its parts matches: a filter of
+ * one kind of order brings what the order gave, and the one of items the debits that bought them.
  */
 export const MOVEMENT_FILTERS = {
   all: {},
   coins: { resource: ['COINS'] },
-  purchase: { movement_type: ['DIRECT_PURCHASE_DEBIT', ...ORDER_GOODS] },
+  purchase: { movement_type: ['DIRECT_PURCHASE_DEBIT'] },
   challenge: {
     movement_type: [
       'CHALLENGE_CREDIT',
@@ -120,12 +118,11 @@ export const MOVEMENT_FILTERS = {
       'RECTIFICATION_RESTORED',
     ],
   },
-  auction: { movement_type: ['AUCTION_WIN_DEBIT', ...ORDER_GOODS] },
-  goal: {
-    movement_type: ['COLLECTIVE_PURCHASE_DEBIT', 'COLLECTIVE_FORFEIT_DEBIT', ...ORDER_GOODS],
-  },
+  auction: { movement_type: ['AUCTION_WIN_DEBIT', 'AUCTION_LOSING_BID_DEBIT'] },
+  goal: { movement_type: ['COLLECTIVE_PURCHASE_DEBIT', 'COLLECTIVE_FORFEIT_DEBIT'] },
+  // A store chest is paid as a direct purchase; the prize of the chest minigame of the map, alone.
   chest: {
-    movement_type: ['DIRECT_PURCHASE_DEBIT', 'CHEST_REWARD_CREDIT', ...ORDER_GOODS],
+    movement_type: ['DIRECT_PURCHASE_DEBIT', 'CHEST_COIN_PRIZE_CREDIT', 'CHEST_REWARD_CREDIT'],
   },
   lives: { resource: ['LIVES'] },
   items: {
@@ -136,7 +133,6 @@ export const MOVEMENT_FILTERS = {
       'CHARGE_RESTORED',
       'RECTIFICATION_SPENT',
       'RECTIFICATION_RESTORED',
-      ...ORDER_DEBITS,
     ],
   },
   reversal: { movement_type: ['COINS_REVERSAL', 'LIFE_REVERSAL'] },
@@ -177,8 +173,8 @@ export interface FilteredMovement {
 
 /**
  * The transactions a filter shows. A filter of orders keeps those of its origin; the one of items
- * keeps those that moved an item and shows only the item, not the coins it cost: the row says
- * where it came from. The others show every transaction whole.
+ * keeps those that moved an item. Every filter shows each transaction whole, the item and the
+ * coins it cost, so a row never hides part of what moved.
  */
 export function applyFilter(
   transactions: readonly StaffMovement[],
@@ -189,10 +185,10 @@ export function applyFilter(
   return transactions.flatMap(movement => {
     const parts = staffMovementParts(movement);
     if (filter === 'items') {
-      const items = parts.filter(part => part.resource === 'items');
-      return items.length ? [{ movement, amounts: items }] : [];
+      return parts.some(part => part.resource === 'items') ? [{ movement, amounts: parts }] : [];
     }
-    if (origin && staffOrigin(movement, chestOrders) !== origin) return [];
+    const mapChest = filter === 'chest' && movement.movementType === 'CHEST_REWARD_CREDIT';
+    if (origin && !mapChest && staffOrigin(movement, chestOrders) !== origin) return [];
     return [{ movement, amounts: parts }];
   });
 }
@@ -228,9 +224,11 @@ const COIN_CHIPS: Readonly<Record<string, MovementChip>> = {
   CHALLENGE_ADJUSTMENT_DEBIT: CHIPS.adjustment,
   DIRECT_PURCHASE_DEBIT: CHIPS.purchase,
   AUCTION_WIN_DEBIT: CHIPS.auction,
+  AUCTION_LOSING_BID_DEBIT: CHIPS.auction,
   COLLECTIVE_PURCHASE_DEBIT: CHIPS.goal,
   COLLECTIVE_FORFEIT_DEBIT: CHIPS.goal,
   CHEST_REWARD_CREDIT: CHIPS.chest,
+  CHEST_COIN_PRIZE_CREDIT: CHIPS.chest,
   COINS_REVERSAL: CHIPS.reversal,
   MANUAL_GRANT_CREDIT: CHIPS.manual,
   MANUAL_GRANT_DEBIT: CHIPS.manual,
@@ -325,13 +323,16 @@ export const staffPartRank = (movement: StaffMovement): number =>
 /**
  * One row per transaction: a Mercado purchase is the coins debit and the item (or life) it
  * credited; a challenge its coins, its life and the charges it spent; a reversal all it undid.
- * Several units of one item add up into one leg. A movement whose partners are not in the list
- * stays a row of its own, so nothing listed disappears.
+ * Several units of one item add up into one leg. A transaction is its student and the
+ * `transaction_ref` of Accounting, which names each rectification by its revision; one worked out
+ * by the front (see `rowRef`) has none, and time tells its rectifications apart, as before. A
+ * movement without a reference stays a row of its own.
  */
 export function joinStaffTransactions(movements: readonly StaffMovement[]): StaffMovement[] {
   return joinTransactions(movements, {
+    // The student goes after the reference, so a rectification still reads as `fix:...`.
     ref: movement =>
-      movement.transactionRef ? `${movement.studentId}:${movement.transactionRef}` : null,
+      movement.transactionRef ? `${movement.transactionRef}@${movement.studentId}` : null,
     rank: staffPartRank,
     time: movement => movement.occurredAt.getTime(),
   }).map(({ head, legs }) => {
@@ -360,6 +361,16 @@ function joinStaffLegs(legs: readonly StaffMovement[]): StaffMovement[] {
       return sum === null ? null : { ...a, amount: sum };
     },
   );
+}
+
+/**
+ * Transaction of a row as Accounting names it, in lower case. A deploy without
+ * tpi-accounting#481 sends no `transaction_ref` at all (not even null): the front then works it
+ * out from the type and the reference, as it did before, so a purchase still reads as one row.
+ * Without the revision, two rectifications of one attempt read as one.
+ */
+function rowRef(row: BackendStaffMovement, derived: () => string | null): string | null {
+  return row.transactionRef === undefined ? derived() : (row.transactionRef?.toLowerCase() ?? null);
 }
 
 /** A row without its movement entry: the backend broke its own contract, so it is dropped. */
@@ -410,7 +421,9 @@ function fromCoins(row: BackendStaffMovement, entry: BackendCoinsMovement): Staf
     after: entry.balanceAfter,
     item: null,
     orderRef: entry.movementType === 'DIRECT_PURCHASE_DEBIT' ? entry.sourceReferenceId : null,
-    transactionRef: transactionRef(phaseOf(entry.movementType), entry.sourceReferenceId),
+    transactionRef: rowRef(row, () =>
+      transactionRef(phaseOf(entry.movementType), entry.sourceReferenceId),
+    ),
   };
 }
 
@@ -426,7 +439,9 @@ function fromLives(row: BackendStaffMovement, entry: BackendLivesMovement): Staf
     after: entry.livesAfter,
     item: null,
     orderRef: null,
-    transactionRef: transactionRef(phaseOf(entry.movementType), entry.sourceReferenceId),
+    transactionRef: rowRef(row, () =>
+      transactionRef(phaseOf(entry.movementType), entry.sourceReferenceId),
+    ),
   };
 }
 
@@ -468,17 +483,25 @@ function fromItem(row: BackendStaffMovement, entry: BackendItemMovement): StaffM
     requestedByRole: null,
     requestedBy: null,
     // A purchase and its revocation name the order; a charge, the attempt that moved it.
-    transactionRef: transactionRef(
-      phaseOf(entry.movementType),
-      entry.movementType === 'ACQUIRED' || entry.movementType === 'REVOKED'
-        ? entry.orderId
-        : entry.challengeId,
+    transactionRef: rowRef(row, () =>
+      transactionRef(
+        phaseOf(entry.movementType),
+        entry.movementType === 'ACQUIRED' || entry.movementType === 'REVOKED'
+          ? entry.orderId
+          : entry.challengeId,
+      ),
     ),
   };
 }
 
-/** Most students the endpoint takes in one query. */
-export const MAX_STUDENT_IDS = 100;
+/**
+ * Most students one query asks for, in the movements and in the balances of a cohort. Both
+ * endpoints take 100 (`CourseMovementsQuery.MAX_STUDENTS` and the size of a page of balances),
+ * but each id travels as a repeated `student_id` in the URL, and the gateway keeps Netty's default
+ * initial line of 4 KB: 100 ids take about 4,800 characters, 75 about 3,600, which leaves room
+ * for the path and the other parameters.
+ */
+export const MAX_STUDENT_IDS = 75;
 
 /**
  * Students whose name contains `term`, ignoring case and accents. Not by legajo: Cursos leaves it
@@ -578,27 +601,32 @@ export function periodDays(
   return { from: isoDay(start), to: isoDay(today) };
 }
 
-/** Days of Mercado's sales that cover the direct purchases of a list. */
+/**
+ * Which of Mercado's sales to read: days of the period (both optional and inclusive; without
+ * them, since the store opened) and, for the panel of one student, that student.
+ */
 export interface SalesWindow {
-  from: string;
-  to: string;
+  from?: string;
+  to?: string;
+  studentId?: string;
+}
+
+/** `YYYY-MM-DD` moved some days. */
+function shiftDay(day: string, days: number): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
 }
 
 /**
- * The days that cover every direct purchase of the list, to read their sales in one query: what
- * each one bought, and whether it was a chest. It widens a day each way: the ledger and Mercado
- * may disagree on the day of a purchase made near midnight, and the sale is then found by its
- * order, so a wider window cannot match the wrong one. Undefined without a direct purchase.
+ * The sales of a period of the list (its "from" and "to" days, either one empty), read once for
+ * every page: what each purchase bought, and whether it was a chest. It widens a day each way:
+ * the ledger and Mercado may disagree on the day of a purchase made near midnight, and the sale is
+ * then found by its order, so a wider window cannot match the wrong one.
  */
-export function salesWindow(movements: readonly StaffMovement[]): SalesWindow | undefined {
-  const times = movements.flatMap(movement =>
-    movement.orderRef ? [movement.occurredAt.getTime()] : [],
-  );
-  if (!times.length) return undefined;
-  const shifted = (time: number, days: number): string => {
-    const date = new Date(time);
-    date.setUTCDate(date.getUTCDate() + days);
-    return argentinaDay(date);
+export function periodSalesWindow(fromDay: string, toDay: string): SalesWindow {
+  return {
+    ...(fromDay ? { from: shiftDay(fromDay, -1) } : {}),
+    ...(toDay ? { to: shiftDay(toDay, 1) } : {}),
   };
-  return { from: shifted(Math.min(...times), -1), to: shifted(Math.max(...times), 1) };
 }

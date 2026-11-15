@@ -2,20 +2,21 @@
   display: contents;
 }
 
-generic-tabs {
+.import-stepper {
   display: block;
+  flex-shrink: 0;
   margin-block-end: var(--space-3);
 }
 
-.tab-panel {
+.step-panel {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   padding-block: var(--space-2);
 }
 
-/* The panel's own display would win over the hidden attribute: only the active tab shows. */
-.tab-panel[hidden] {
+/* The panel's own display would win over the hidden attribute: only the active step shows. */
+.step-panel[hidden] {
   display: none;
 }
 
@@ -32,8 +33,9 @@ generic-tabs {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--space-1);
-  padding: var(--space-4);
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-4);
+  min-height: 9rem;
   border: 1.5px dashed var(--tpi-border);
   border-radius: var(--radius-card);
   text-align: center;
@@ -73,12 +75,18 @@ generic-tabs {
   font-size: var(--fs-small);
 }
 
-/* One error per block: the path on its own line, the message under it. */
+/* Errors line up with the callout title: no bullet and no indent, each part with room to breathe. */
+.issues-errors {
+  padding-inline-start: 0;
+  list-style: none;
+}
+
+/* One error per block: the path (when it has one), the message, and the go-to button. */
 .issue {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--space-1);
+  gap: var(--space-3);
 }
 
 .issue-path {
@@ -100,23 +108,71 @@ generic-tabs {
   color: var(--tpi-text-secondary);
 }
 
-.ai-steps {
-  margin: 0;
-  padding-inline-start: var(--space-4);
+/* Lives in the button row, so the viewer can reach the bottom of the step. */
+.feedback {
   font-size: var(--fs-small);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
 }
 
-.feedback {
+.confirm-message {
   margin: 0;
-  min-height: 1.4em;
+  line-height: 1.5;
+}
+
+.confirm-footer {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+/* Every step fills the drawer down to the footer; the viewer takes whatever height is left. */
+.step-panel.fill {
+  flex: 1 1 auto;
+  min-height: 22rem;
+}
+
+/* Restore sits on the opposite side of the copy and download buttons. */
+.push-end {
+  margin-inline-start: auto;
+}
+
+.viewer {
+  flex: 1;
+  min-height: 12rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.viewer ::ng-deep .tpi-field {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.viewer ::ng-deep textarea.tpi-control {
+  flex: 1;
+  min-height: 10rem;
+  resize: none;
   font-size: var(--fs-small);
+  line-height: 1.4;
 }
 
 .drawer-footer {
+  width: 100%;
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
   gap: var(--space-2);
+}
+
+/* Cancel stays on the left; Back and Next/Apply sit together on the right. */
+.cancel-action {
+  margin-inline-end: auto;
+}
+
+/* Caret position of the JSON field, on the side opposite to the Review button. */
+.cursor-pos {
+  font-size: var(--fs-small);
+  color: var(--text-secondary, var(--tpi-text-secondary));
 }

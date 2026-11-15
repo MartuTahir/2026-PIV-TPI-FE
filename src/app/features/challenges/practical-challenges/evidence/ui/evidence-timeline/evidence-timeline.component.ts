@@ -43,6 +43,10 @@ import {
   EvidenceTrailCategory,
   evidenceEventGroup,
   evidenceEventText,
+  evidenceClassifierStatusText,
+  evidenceCredentialScopeText,
+  evidenceSkippedKeyText,
+  evidenceTokenCapText,
   evidencePreviewDetailText,
   evidenceTrailCategory,
   evidenceValueText,
@@ -56,6 +60,7 @@ import {
   EvidenceGap,
   EvidenceSession,
   TimelineItem,
+  TimelinePreview,
 } from '../../evidence-panel.models';
 import {
   formatEvidenceTick,
@@ -579,6 +584,9 @@ const PREFETCH_THRESHOLD_ROWS = 10;
                 @if (selectedItem()?.eventId === item.eventId) {
                   <app-evidence-event-detail
                     [embedded]="true"
+                    [attemptId]="attemptId()"
+                    [timelineItems]="items()"
+                    (eventSelected)="openDetailById($event)"
                     [item]="item"
                     [state]="detailState()"
                     [payload]="detailPayload()"
@@ -1582,6 +1590,9 @@ export class EvidenceTimelineComponent {
   /** The fact whose detail is open beside the list, or null while none is open. */
   readonly selectedItem = input<TimelineItem | null>(null);
 
+  /** The attempt of the timeline, so the open event can show the conversation of its turn. */
+  readonly attemptId = input<string>();
+
   /** The detail state resolved by the container from the lazy payload read. */
   readonly detailState = input<EvidenceDetailState>('loading');
 
@@ -1611,6 +1622,12 @@ export class EvidenceTimelineComponent {
     );
     if (index >= 0) this.selectedTimelineRow.set(index);
     this.detailRequested.emit(item);
+  }
+
+  /** Opens the detail of another loaded event, the one a link of the open detail points at. */
+  openDetailById(eventId: string): void {
+    const target = this.items().find(entry => entry.eventId === eventId);
+    if (target) this.openDetail(target);
   }
 
   /** Empties the inspector: no row stays picked and any open detail closes. */
@@ -2165,7 +2182,34 @@ export class EvidenceTimelineComponent {
     if (preview.applied === true) {
       parts.push(this.i18n.t('evidencePanel.timeline.preview.applied'));
     }
+    parts.push(...this.aiOrigin(preview));
+    if (preview.launchedBy === 'STUDENT' || preview.launchedBy === 'AGENT') {
+      parts.push(
+        this.i18n.t(
+          `evidencePanel.detail.families.terminalCommand.launchedByBadge.${preview.launchedBy}`,
+        ),
+      );
+    }
     return parts.join(' · ');
+  }
+
+  /**
+   * Provider, model and credential of an AI answer, the skipped keys, the classifier mark and the token cap block, when the preview carries them.
+   * @param preview the bounded identity of the fact
+   * @returns the localized parts, none when the fact is not an AI answer
+   */
+  private aiOrigin(preview: TimelinePreview): string[] {
+    const credential = preview.credentialScope
+      ? evidenceCredentialScopeText(this.i18n, preview.credentialScope)
+      : null;
+    const classifier = preview.classifierStatus
+      ? evidenceClassifierStatusText(this.i18n, preview.classifierStatus)
+      : null;
+    const tokenCap = preview.tokenCap ? evidenceTokenCapText(this.i18n, preview.tokenCap) : null;
+    const skipped = (preview.skippedKeys ?? []).map(key => evidenceSkippedKeyText(this.i18n, key));
+    return [preview.provider, preview.model, credential, classifier, tokenCap, ...skipped].filter(
+      (part): part is string => !!part,
+    );
   }
 
   /**

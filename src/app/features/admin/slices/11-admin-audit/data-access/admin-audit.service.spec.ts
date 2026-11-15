@@ -12,6 +12,8 @@ import {
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
 import {
   SKIP_CASE_CONVERSION,
@@ -42,6 +44,9 @@ function entries(count: number, from = 0): AuditEntry[] {
     occurredAt: '2026-10-06T15:00:00Z',
     correlationId: null,
     actorId: null,
+    actorName: null,
+    reason: null,
+    courseId: null,
     role: null,
     source: null,
     payload: null,
@@ -95,8 +100,8 @@ describe('AdminAuditService', () => {
     const plain = buildAuditRequest({ filters: { ...EMPTY_AUDIT_FILTERS, q: '  ' }, offset: 0 });
 
     // THEN
-    expect(asked.params).toEqual({ limit: 10, offset: 0, q: 'umbral', sort: 'entity_key,asc' });
-    expect(plain.params).toEqual({ limit: 10, offset: 0 });
+    expect(asked.params).toEqual({ limit: 20, offset: 0, q: 'umbral', sort: 'entity_key,asc' });
+    expect(plain.params).toEqual({ limit: 20, offset: 0 });
   });
 
   it('auditResource_noFilters_queriesFirstPageOfTheAuditEndpoint', () => {
@@ -109,7 +114,7 @@ describe('AdminAuditService', () => {
     // THEN
     const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
     expect(request.url).toBe('/backoffice/audit');
-    expect(request.params).toEqual({ limit: 10, offset: 0 });
+    expect(request.params).toEqual({ limit: 20, offset: 0 });
     expect(request.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
   });
 
@@ -124,11 +129,51 @@ describe('AdminAuditService', () => {
     // THEN
     const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
     expect(request.url).toBe(AUDIT_URL);
-    expect(request.params).toEqual({ limit: 10, offset: 40, eventType: 'PARAMETER_CHANGED' });
+    expect(request.params).toEqual({ limit: 20, offset: 40, eventType: 'PARAMETER_CHANGED' });
   });
 });
 
 describe('toExportFilters', () => {
+  it('toExportFilters_newFilters_trimsAndUsesWireNames', () => {
+    expect(
+      toExportFilters(
+        {
+          ...EMPTY_AUDIT_FILTERS,
+          entityType: ' GLOBAL_PARAMETER, SYSTEM_SETTING ',
+          q: ' policy adjustment ',
+          courseId: ' 25a2306e-9177-4324-bb68-8c4d481c8501 ',
+        },
+        ' actor_name,asc ',
+      ),
+    ).toEqual({
+      entity_type: ['GLOBAL_PARAMETER', 'SYSTEM_SETTING'],
+      q: 'policy adjustment',
+      sort: 'actor_name,asc',
+      course_id: '25a2306e-9177-4324-bb68-8c4d481c8501',
+    });
+  });
+
+  it.each([
+    ['GLOBAL_PARAMETER', ['GLOBAL_PARAMETER']],
+    [' GLOBAL_PARAMETER, , SYSTEM_SETTING, ', ['GLOBAL_PARAMETER', 'SYSTEM_SETTING']],
+    [', , ', undefined],
+    ['', undefined],
+    [undefined, undefined],
+  ])('toExportFilters_entityType_%s_sendsOnlyNonEmptyArrayItems', (entityType, expected) => {
+    const result = toExportFilters({ ...EMPTY_AUDIT_FILTERS, entityType });
+    if (expected === undefined) {
+      expect(result).not.toHaveProperty('entity_type');
+    } else {
+      expect(result.entity_type).toEqual(expected);
+    }
+  });
+
+  it('toExportFilters_blankNewFilters_omitsThem', () => {
+    expect(
+      toExportFilters({ ...EMPTY_AUDIT_FILTERS, entityType: '  ', q: ' ', courseId: ' ' }, ' '),
+    ).toEqual({});
+  });
+
   it('toExportFilters_noFilter_sendsNothing', () => {
     // GIVEN / WHEN / THEN
     expect(toExportFilters(EMPTY_AUDIT_FILTERS)).toEqual({});
@@ -191,7 +236,7 @@ describe('AdminAuditService with the real HttpGenericService', () => {
     // THEN
     const request = httpTesting.expectOne(candidate => candidate.url === '/api/backoffice/audit');
     expect(request.request.method).toBe('GET');
-    expect(request.request.params.get('limit')).toBe('10');
+    expect(request.request.params.get('limit')).toBe('20');
     expect(request.request.params.get('offset')).toBe('0');
     request.flush({ items: [], total: 0, next_offset: null });
   });
@@ -319,6 +364,36 @@ describe('AdminAuditService.fetchForExport', () => {
 });
 
 describe('buildAuditParams', () => {
+  it('buildAuditParams_newFilters_sendsTrimmedCommaListAndCourse', () => {
+    expect(
+      buildAuditParams(
+        {
+          filters: {
+            ...EMPTY_AUDIT_FILTERS,
+            entityType: ' GLOBAL_PARAMETER,SYSTEM_SETTING ',
+            courseId: ' 25a2306e-9177-4324-bb68-8c4d481c8501 ',
+          },
+          offset: 20,
+        },
+        100,
+      ),
+    ).toEqual({
+      limit: 100,
+      offset: 20,
+      entityType: 'GLOBAL_PARAMETER,SYSTEM_SETTING',
+      courseId: '25a2306e-9177-4324-bb68-8c4d481c8501',
+    });
+  });
+
+  it('buildAuditParams_blankNewFilters_omitsThem', () => {
+    expect(
+      buildAuditParams(
+        { filters: { ...EMPTY_AUDIT_FILTERS, entityType: ' ', courseId: '  ' }, offset: 0 },
+        20,
+      ),
+    ).toEqual({ limit: 20, offset: 0 });
+  });
+
   it('buildAuditParams_customLimit_usesItInsteadOfTheScreenPageSize', () => {
     // GIVEN
     const query: AuditQuery = { filters: { ...EMPTY_AUDIT_FILTERS, actorId: 'usr-1' }, offset: 40 };
@@ -348,7 +423,7 @@ describe('buildAuditRequest', () => {
     // THEN
     expect(request.url).toBe(AUDIT_URL);
     expect(request.params).toEqual({
-      limit: 10,
+      limit: 20,
       offset: 20,
       resource: 'PAR-13',
       actorId: 'usr-admin-1',
@@ -368,7 +443,7 @@ describe('buildAuditRequest', () => {
 
     // THEN
     expect(request.params).toEqual({
-      limit: 10,
+      limit: 20,
       offset: 0,
       from: new Date('2026-09-27T10:15:00.000').toISOString(),
       to: new Date('2026-09-27T10:15:59.999').toISOString(),
@@ -383,7 +458,7 @@ describe('buildAuditRequest', () => {
     const request = buildAuditRequest({ filters, offset: 0 });
 
     // THEN
-    expect(request.params).toEqual({ limit: 10, offset: 0 });
+    expect(request.params).toEqual({ limit: 20, offset: 0 });
   });
 
   it('buildAuditRequest_entityFilter_isUiOnlyAndDoesNotSendEntityTypeParam', () => {
@@ -395,7 +470,7 @@ describe('buildAuditRequest', () => {
 
     // THEN
     expect(request.params).toEqual({
-      limit: 10,
+      limit: 20,
       offset: 0,
     });
   });
@@ -409,7 +484,7 @@ describe('buildAuditRequest', () => {
 
     // THEN
     expect(request.params).toEqual({
-      limit: 10,
+      limit: 20,
       offset: 0,
       to: new Date('2026-09-27T10:00:59.999').toISOString(),
     });
@@ -567,6 +642,9 @@ describe('AdminAuditService wire contract', () => {
           occurredAt: '2026-10-01T10:00:00Z',
           correlationId: 'corr-1',
           actorId: 'usr-admin-1',
+          actorName: null,
+          reason: null,
+          courseId: null,
           role: 'ADMIN',
           source: 'backoffice-service',
           payload: null,
@@ -579,6 +657,7 @@ describe('AdminAuditService wire contract', () => {
       ],
       total: 1,
       nextOffset: null,
+      sortApplied: true,
     });
   });
 

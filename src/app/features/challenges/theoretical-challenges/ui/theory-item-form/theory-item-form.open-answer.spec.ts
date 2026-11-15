@@ -9,6 +9,7 @@ import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import {
   OpenAnswerCriterion,
   OpenAnswerGradingCriterion,
+  OpenAnswerPenalty,
   TheoryItem,
   TheoryItemType,
 } from '../../data-access/theory-bank.models';
@@ -41,7 +42,7 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
     });
   });
 
-  // The criterion is shown only when the AI corrects the question, so the course has AI by default.
+  // The AI switch is available by default; manual correction still uses the same rubric editor.
   const render = (
     type: TheoryItemType,
     item: TheoryItem | null = null,
@@ -58,29 +59,56 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
   const element = (fixture: ComponentFixture<TheoryItemFormComponent>): HTMLElement =>
     fixture.nativeElement as HTMLElement;
 
-  describe('only when the AI corrects the question', () => {
+  describe('rubrics with or without AI correction', () => {
     const criterionOf = (fixture: ComponentFixture<TheoryItemFormComponent>): Element | null =>
       element(fixture).querySelector('app-open-answer-criterion');
 
-    it('hides the criterion and its library when the professor turns the AI correction off', () => {
+    it('shows what the AI looks at only while the AI corrects the question', () => {
       const fixture = render('OPEN_ANSWER');
+      expect(criterionOf(fixture)).toBeNull();
+
       fixture.componentInstance.aiCorrection.set(true);
       fixture.detectChanges();
       expect(criterionOf(fixture)).not.toBeNull();
+      const block = fixture.debugElement.query(By.css('app-open-answer-criterion'));
+      expect((block.componentInstance as { view: () => string }).view()).toBe('instruction');
 
       fixture.componentInstance.aiCorrection.set(false);
       fixture.detectChanges();
-
       expect(criterionOf(fixture)).toBeNull();
       expect(element(fixture).querySelector('app-open-answer-criteria-library')).toBeNull();
     });
 
-    it('hides the criterion in a course without AI, where nothing corrects with AI', () => {
-      expect(criterionOf(render('OPEN_ANSWER', null, false))).toBeNull();
+    it('offers the default rubric once: turning the AI off and on does not fill it again', () => {
+      const fixture = render('OPEN_ANSWER');
+      fixture.componentInstance.aiCorrection.set(true);
+      fixture.detectChanges();
+      interface Block {
+        applyDefault: () => boolean;
+        defaultApplied: { emit: () => void };
+      }
+      const block = (): Block =>
+        fixture.debugElement.query(By.css('app-open-answer-criterion')).componentInstance as Block;
+      expect(block().applyDefault()).toBe(true);
+      block().defaultApplied.emit();
+
+      fixture.componentInstance.aiCorrection.set(false);
+      fixture.detectChanges();
+      fixture.componentInstance.aiCorrection.set(true);
+      fixture.detectChanges();
+
+      expect(block().applyDefault()).toBe(false);
     });
 
-    it('keeps the hidden criterion: turning the AI back on shows it, and it is still sent', () => {
-      const fixture = render('OPEN_ANSWER', aiOpenAnswer());
+    it('shows no AI rubric and no switch in a course without AI', () => {
+      const fixture = render('OPEN_ANSWER', null, false);
+
+      expect(criterionOf(fixture)).toBeNull();
+      expect(element(fixture).querySelector('generic-switch')).toBeNull();
+    });
+
+    it('keeps the rubric while switching correction modes and sends manual edits', () => {
+      const fixture = render('OPEN_ANSWER', { ...aiOpenAnswer(), aiCorrection: true });
       const form = fixture.componentInstance;
       form.aiCorrection.set(false);
       fixture.detectChanges();
@@ -89,11 +117,50 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
         expect.objectContaining({ gradingInstructions: 'Mentions abstractions' }),
       );
 
+      form.openCriteria.set([
+        { key: 'concept', name: 'Concept', description: 'Explains it', weight: 100 },
+      ]);
+      expect(form.buildRequest()).toMatchObject({
+        aiCorrection: false,
+        criterion: {
+          criteria: [{ key: 'concept', name: 'Concept', description: 'Explains it', weight: 100 }],
+        },
+      });
+
       form.aiCorrection.set(true);
       fixture.detectChanges();
       expect(criterionOf(fixture)).not.toBeNull();
       expect(form.openGradingInstructions()).toBe('Mentions abstractions');
+      expect(form.openCriteria()[0].key).toBe('concept');
     });
+
+    for (const savedAiCorrection of [true, false]) {
+      it(`restores the saved AI switch (${savedAiCorrection}) when reopening a question with criteria`, () => {
+        const saved: TheoryItem = {
+          ...aiOpenAnswer(),
+          aiCorrection: savedAiCorrection,
+          criterion: {
+            criteria: [
+              { key: 'concept', name: 'Concept', description: 'Explains it', weight: 100 },
+            ],
+          },
+        };
+        const fixture = render('OPEN_ANSWER', saved);
+        fixture.componentInstance.aiCorrection.set(!savedAiCorrection);
+        fixture.componentInstance.openCriteria.set([]);
+        fixture.componentRef.setInput('item', { ...saved });
+        fixture.detectChanges();
+
+        const control = fixture.debugElement.query(By.css('generic-switch'));
+        expect((control.componentInstance as { checked: () => boolean }).checked()).toBe(
+          savedAiCorrection,
+        );
+        expect(fixture.componentInstance.buildRequest()).toMatchObject({
+          aiCorrection: savedAiCorrection,
+          criterion: saved.criterion,
+        });
+      });
+    }
   });
 
   describe('made by hand', () => {
@@ -260,36 +327,34 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
       expect(state()).toContain('2 criterios · 80 %');
     });
 
-    it('opens "Más opciones" with the rubric reference problem of the back', () => {
+    it('shows the rubric reference problem of the back in the criterion, with no "Más opciones"', () => {
       const fixture = aiForm();
       fixture.componentRef.setInput('fieldErrors', {
         'criterion.rubric_ref': 'La rúbrica no existe',
       });
       fixture.detectChanges();
 
-      const more = element(fixture).querySelector('app-open-answer-criterion generic-disclosure');
-      expect(more?.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded')).toBe(
-        'true',
-      );
-      expect(more?.textContent).toContain('La rúbrica no existe');
+      const criterion = element(fixture).querySelector('app-open-answer-criterion');
+      expect(criterion?.querySelector('generic-disclosure')).toBeNull();
+      expect(criterion?.textContent).toContain('La rúbrica no existe');
     });
 
     it('has no "Cargar una rúbrica guardada" outside a course', () => {
       expect(element(aiForm()).querySelector('app-open-answer-criterion .load-rubric')).toBeNull();
     });
 
-    it('puts "Cargar una rúbrica guardada" in "Más opciones" inside a course', () => {
+    it('puts "Cargar una rúbrica guardada" beside "Agregar un criterio guardado" inside a course', () => {
       TestBed.overrideProvider(ActivatedRoute, {
         useValue: { pathFromRoot: [{ paramMap: of(convertToParamMap({ cohortId: 'course-1' })) }] },
       });
       TestBed.overrideProvider(SavedLibraryService, {
         useValue: { searchRubrics: () => of({ content: [], totalElements: 0 }) },
       });
-      const load = element(aiForm()).querySelector(
-        'app-open-answer-criterion generic-disclosure .load-rubric',
-      );
+      const form = element(aiForm());
+      const load = form.querySelector('app-open-answer-criterion .library-actions .load-rubric');
 
       expect(load?.textContent).toContain('Cargar una rúbrica guardada');
+      expect(load?.nextElementSibling?.classList).toContain('add-saved-criterion');
     });
   });
 
@@ -419,9 +484,249 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
       expect(rows[1].textContent).toContain('El peso tiene que ser mayor que 0 y hasta 100');
       expect(rows[0].textContent).not.toContain('El peso tiene que ser mayor que 0 y hasta 100');
       const textarea = element(fixture).querySelector(
-        'app-open-answer-criterion > generic-textarea',
+        'app-open-answer-criterion > .part > generic-textarea',
       );
       expect(textarea?.textContent).toContain('Los pesos tienen que sumar 100');
+    });
+  });
+
+  describe('weights of the criteria before saving', () => {
+    const stepped = (): ComponentFixture<TheoryItemFormComponent> => {
+      const fixture = render('OPEN_ANSWER');
+      fixture.componentInstance.aiCorrection.set(true);
+      fixture.componentInstance.statement.set('Explain inheritance');
+      fixture.detectChanges();
+      return fixture;
+    };
+    const criterion = (
+      over: Partial<OpenAnswerGradingCriterion> = {},
+    ): OpenAnswerGradingCriterion => ({
+      key: 'concept',
+      name: 'Concept',
+      description: 'Explains the principle',
+      weight: 100,
+      ...over,
+    });
+
+    it('does not let the question be saved while the weights do not add up to 100', () => {
+      const fixture = stepped();
+      const form = fixture.componentInstance;
+      form.openCriteria.set([
+        criterion({ weight: 70 }),
+        criterion({ key: 'example', name: 'Example', weight: 40 }),
+      ]);
+
+      expect(form.isComplete()).toBe(false);
+      expect(form.problems()).toContain(
+        'Los pesos de los criterios suman 110 y tienen que sumar 100. Corregilos para guardar la pregunta.',
+      );
+      expect(form.validationError()).toContain('suman 110');
+
+      form.openCriteria.set([criterion({ weight: 60 }), criterion({ key: 'b', weight: 40 })]);
+      expect(form.isComplete()).toBe(true);
+      expect(form.validationError()).toBeNull();
+    });
+
+    it('asks for the name and what is expected of a criterion half written', () => {
+      const fixture = stepped();
+      fixture.componentInstance.openCriteria.set([criterion({ description: '' })]);
+
+      expect(fixture.componentInstance.problems()).toContain(
+        'Al criterio 1 le falta el nombre o lo que se espera.',
+      );
+    });
+
+    it('still blocks invalid criteria hidden with the AI off, saying where to fix them', () => {
+      // They are still sent, and the backend checks them with the AI off too.
+      const fixture = stepped();
+      fixture.componentInstance.openCriteria.set([criterion({ weight: 70 })]);
+      expect(fixture.componentInstance.validationError()).toContain('suman 70');
+
+      fixture.componentInstance.aiCorrection.set(false);
+
+      expect(fixture.componentInstance.isComplete()).toBe(false);
+      expect(fixture.componentInstance.criteriaProblems()).toEqual([
+        'Los criterios de la corrección con IA tienen errores. Activá «Corregir con IA» para revisarlos antes de guardar la pregunta.',
+      ]);
+      expect(fixture.componentInstance.validationError() ?? '').not.toContain('suman 70');
+    });
+
+    it('shows saved criteria to fix in a course without AI, naming each problem', () => {
+      const saved = { ...aiOpenAnswer(), aiCorrection: false };
+      saved.criterion = {
+        ...(saved.criterion as OpenAnswerCriterion),
+        criteria: [criterion({ weight: 70 })],
+      };
+      const fixture = render('OPEN_ANSWER', saved, false);
+
+      expect(element(fixture).querySelector('generic-switch')).toBeNull();
+      const block = fixture.debugElement.query(By.css('app-open-answer-criterion'));
+      expect(block).not.toBeNull();
+      expect((block.componentInstance as { view: () => string }).view()).toBe('all');
+      expect(fixture.componentInstance.isComplete()).toBe(false);
+      expect(fixture.componentInstance.criteriaProblems().join(' ')).toContain('suman 70');
+      expect(fixture.componentInstance.criteriaProblems().join(' ')).not.toContain(
+        'Corregir con IA',
+      );
+
+      fixture.componentInstance.openCriteria.set([criterion({ weight: 100 })]);
+      fixture.detectChanges();
+      expect(fixture.componentInstance.criteriaProblems()).toEqual([]);
+      expect(element(fixture).querySelector('app-open-answer-criterion')).not.toBeNull();
+    });
+
+    it('does not block on valid criteria hidden with the AI off', () => {
+      const fixture = stepped();
+      fixture.componentInstance.openCriteria.set([criterion({ weight: 100 })]);
+
+      fixture.componentInstance.aiCorrection.set(false);
+
+      expect(fixture.componentInstance.criteriaProblems()).toEqual([]);
+    });
+  });
+
+  describe('steps of a question the AI corrects', () => {
+    const stepped = (
+      statement = 'Explain inheritance',
+    ): ComponentFixture<TheoryItemFormComponent> => {
+      const fixture = render('OPEN_ANSWER');
+      fixture.componentInstance.aiCorrection.set(true);
+      fixture.componentInstance.statement.set(statement);
+      fixture.detectChanges();
+      return fixture;
+    };
+    const go = (fixture: ComponentFixture<TheoryItemFormComponent>, steps: number): void => {
+      for (let i = 0; i < steps; i++) {
+        fixture.componentInstance.nextStep();
+        fixture.detectChanges();
+      }
+    };
+
+    it('is a single step, with no stepper, while the AI does not correct it', () => {
+      const fixture = render('OPEN_ANSWER');
+
+      expect(fixture.componentInstance.hasSteps()).toBe(false);
+      expect(fixture.componentInstance.onLastStep()).toBe(true);
+      expect(element(fixture).querySelector('generic-stepper')).toBeNull();
+      expect(element(fixture).getAttribute('data-step')).toBeNull();
+    });
+
+    it('shows the question, what the AI looks at, the criteria and the penalties as four steps', () => {
+      const fixture = stepped();
+      const labels = [...element(fixture).querySelectorAll('generic-stepper li')].map(each =>
+        each.textContent?.trim(),
+      );
+
+      expect(fixture.componentInstance.hasSteps()).toBe(true);
+      expect(labels.join(' ')).toContain('Pregunta');
+      expect(labels.join(' ')).toContain('Qué mira la IA');
+      expect(labels.join(' ')).toContain('Criterios con peso');
+      expect(labels.join(' ')).toContain('Penalizaciones');
+      expect(element(fixture).getAttribute('data-step')).toBe('1');
+      expect(fixture.componentInstance.onLastStep()).toBe(false);
+    });
+
+    it('does not leave the first step without a statement, and says why', () => {
+      const fixture = stepped('');
+
+      go(fixture, 1);
+
+      expect(fixture.componentInstance.stepIndex()).toBe(0);
+      expect(element(fixture).querySelector('.statement-input')?.textContent).toContain(
+        'Falta el enunciado',
+      );
+    });
+
+    it('shows what the AI looks at on the second step, apart from the criteria', () => {
+      const fixture = stepped();
+
+      go(fixture, 1);
+
+      expect(element(fixture).getAttribute('data-step')).toBe('2');
+      const block = fixture.debugElement.query(By.css('app-open-answer-criterion'));
+      expect((block.componentInstance as { view: () => string }).view()).toBe('instruction');
+    });
+
+    it('starts the criteria step with one criterion to fill in, worth 100', () => {
+      const fixture = stepped();
+
+      go(fixture, 2);
+
+      expect(fixture.componentInstance.onLastStep()).toBe(false);
+      expect(fixture.componentInstance.openCriteria()).toEqual([
+        { key: '', name: '', description: '', weight: 100 },
+      ]);
+      const block = fixture.debugElement.query(By.css('app-open-answer-criterion'));
+      expect((block.componentInstance as { view: () => string }).view()).toBe('criteria');
+    });
+
+    it('ends with the penalties step, apart from the criteria', () => {
+      const fixture = stepped();
+
+      go(fixture, 3);
+
+      expect(element(fixture).getAttribute('data-step')).toBe('4');
+      expect(fixture.componentInstance.onLastStep()).toBe(true);
+      expect(
+        element(fixture).querySelector('.step-penalties app-open-answer-criteria-library'),
+      ).not.toBeNull();
+      expect(
+        element(fixture).querySelector('.step-ai app-open-answer-criteria-library'),
+      ).not.toBeNull();
+    });
+
+    it('starts the criteria step with the rubric text of the question as its description', () => {
+      const fixture = render('OPEN_ANSWER', { ...aiOpenAnswer(), aiCorrection: true });
+
+      go(fixture, 2);
+
+      expect(fixture.componentInstance.openCriteria()).toEqual([
+        { key: '', name: '', description: 'Look at the example', weight: 100 },
+      ]);
+    });
+
+    it('cuts the rubric text it starts the criterion with to what the description takes', () => {
+      const fixture = render('OPEN_ANSWER', {
+        ...aiOpenAnswer(),
+        aiCorrection: true,
+        criterion: { rubric: 'a'.repeat(1200) },
+      });
+
+      go(fixture, 2);
+
+      expect(fixture.componentInstance.openCriteria()[0].description).toHaveLength(1000);
+    });
+
+    it('drops the criterion left blank: no problem, no change and nothing sent', () => {
+      const fixture = render('OPEN_ANSWER', {
+        ...aiOpenAnswer(),
+        aiCorrection: true,
+        criterion: null,
+      });
+
+      go(fixture, 2);
+      const form = fixture.componentInstance;
+
+      expect(form.openCriteria()).toHaveLength(1);
+      expect(form.problems()).toEqual([]);
+      expect(form.dirty()).toBe(false);
+      expect(
+        (form.buildRequest().criterion as OpenAnswerCriterion | undefined)?.criteria,
+      ).toBeUndefined();
+    });
+
+    it('goes back a step, and to the first when the AI is turned off', () => {
+      const fixture = stepped();
+      go(fixture, 2);
+
+      fixture.componentInstance.previousStep();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.stepIndex()).toBe(1);
+
+      fixture.componentInstance.aiCorrection.set(false);
+      fixture.detectChanges();
+      expect(fixture.componentInstance.hasSteps()).toBe(false);
+      expect(fixture.componentInstance.stepIndex()).toBe(0);
     });
   });
 
@@ -480,6 +785,123 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
       );
 
       expect(header?.querySelector('.legend-text')?.textContent?.trim()).toBe('Enunciado');
+    });
+  });
+  describe('penalties', () => {
+    const PENALTIES: OpenAnswerPenalty[] = [
+      { key: 'no_code', name: 'No code', description: 'Does not paste code', weight: 30 },
+      { key: 'length', name: 'Length', description: 'Up to 200 words', weight: 12.5 },
+    ];
+
+    const withAi = (item: TheoryItem | null = null): TheoryItemFormComponent => {
+      const fixture = render('OPEN_ANSWER', item);
+      const form = fixture.componentInstance;
+      form.aiCorrection.set(true);
+      form.statement.set('Explain dependency inversion');
+      fixture.detectChanges();
+      return form;
+    };
+
+    it('sends the penalties trimmed while the AI corrects, with or without weighted criteria', () => {
+      const form = withAi();
+      form.openGradingInstructions.set('Mentions abstractions');
+      form.openPenalties.set(PENALTIES.map(each => ({ ...each, name: ` ${each.name} ` })));
+
+      expect(form.buildRequest().criterion).toEqual({
+        gradingInstructions: 'Mentions abstractions',
+        penalties: PENALTIES,
+      });
+    });
+
+    it('does not send them while the AI does not correct the question, and they block nothing', () => {
+      const form = withAi();
+      form.openPenalties.set([{ ...PENALTIES[0], weight: 150 }]);
+      form.aiCorrection.set(false);
+
+      expect(form.buildRequest().criterion).toBeUndefined();
+      expect(form.problems().join(' ')).not.toContain('penalizaci');
+    });
+
+    it('drops a blank row and leaves the key out when there are none, never an empty array', () => {
+      const form = withAi();
+      form.openGradingInstructions.set('Mentions abstractions');
+      form.openPenalties.set([{ key: '', name: ' ', description: '', weight: 10 }]);
+
+      expect(form.buildRequest().criterion).not.toHaveProperty('penalties');
+    });
+
+    it('opens a question with its penalties and where they came from, and sends them back unchanged', () => {
+      const fromLibrary = PENALTIES.map((each, i) => ({
+        ...each,
+        savedPenaltyRef: { id: `sp-${i}`, version: 1 },
+      }));
+      const form = withAi({
+        ...aiOpenAnswer(),
+        aiCorrection: true,
+        criterion: {
+          gradingInstructions: 'Mentions abstractions',
+          penalties: fromLibrary,
+          savedPenaltySetRef: { id: 'ps-1', version: 2 },
+        },
+      });
+
+      expect(form.openPenalties()).toEqual(fromLibrary);
+      expect(form.buildRequest().criterion).toMatchObject({
+        penalties: fromLibrary,
+        savedPenaltySetRef: { id: 'ps-1', version: 2 },
+      });
+    });
+
+    it('does not let the question be saved while the penalties take off more than 100', () => {
+      const form = withAi();
+      form.openPenalties.set([
+        { ...PENALTIES[0], weight: 60 },
+        { ...PENALTIES[1], weight: 50 },
+      ]);
+
+      expect(form.isComplete()).toBe(false);
+      expect(form.problems()).toContain(
+        'Las penalizaciones descuentan 110 % en total y pueden descontar hasta 100. Corregilas para guardar la pregunta.',
+      );
+
+      form.openPenalties.set(PENALTIES.map(each => ({ ...each })));
+      expect(form.isComplete()).toBe(true);
+    });
+
+    it('asks for the name and the rule of a penalty half written', () => {
+      const form = withAi();
+      form.openPenalties.set([{ ...PENALTIES[0], description: '' }]);
+
+      expect(form.problems()).toContain('A la penalización 1 le falta el nombre o la regla.');
+    });
+
+    it('shows the penalties editor beside the criteria only while the AI corrects', () => {
+      const fixture = render('OPEN_ANSWER');
+      fixture.componentInstance.aiCorrection.set(true);
+      fixture.detectChanges();
+      const editors = (): string[] =>
+        fixture.debugElement
+          .queryAll(By.directive(OpenAnswerCriteriaEditorComponent))
+          .map(each => (each.componentInstance as OpenAnswerCriteriaEditorComponent).kind());
+
+      expect(editors()).toEqual(['criteria', 'penalties']);
+
+      fixture.componentInstance.aiCorrection.set(false);
+      fixture.detectChanges();
+      expect(editors()).toEqual([]);
+    });
+
+    it('shows a problem of all the penalties from the back under them', () => {
+      const fixture = render('OPEN_ANSWER');
+      fixture.componentInstance.aiCorrection.set(true);
+      fixture.componentRef.setInput('fieldErrors', {
+        'criterion.penalties': 'Las penalizaciones pueden descontar hasta 100 en total',
+      });
+      fixture.detectChanges();
+
+      expect(element(fixture).textContent).toContain(
+        'Las penalizaciones pueden descontar hasta 100 en total',
+      );
     });
   });
 });

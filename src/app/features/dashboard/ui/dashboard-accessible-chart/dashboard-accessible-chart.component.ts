@@ -22,6 +22,7 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { SystemSettingsService } from '../../../../core/config/system-settings';
 import { RegionalFormatService, formatPlatformNumber } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
@@ -89,21 +90,7 @@ export class DashboardAccessibleChartComponent {
 
   private readonly i18n = inject(I18nPort);
   private readonly regionalFormat = inject(RegionalFormatService, { optional: true });
-
-  /** Active view mode: donut, bar, bar-horizontal, line, or table. */
-  protected readonly activeView = linkedSignal<DashboardChartView>(() => this.chartType());
-
-  protected readonly isTableView = computed<boolean>(() => this.activeView() === 'table');
-  protected readonly isHorizontalBarView = computed<boolean>(
-    () => this.activeView() === 'bar-horizontal',
-  );
-
-  /** Backward-compatible viewMode indicator. */
-  protected readonly viewMode = computed<ViewMode>(() =>
-    this.activeView() === 'table' ? 'list' : 'cards',
-  );
-
-  protected readonly hasData = computed<boolean>(() => this.chartData().length > 0);
+  private readonly systemSettings = inject(SystemSettingsService, { optional: true });
 
   // `translate()` is the reactive API: these follow the language, `t()` alone would not.
   protected readonly toggleLabel = this.i18n.translate('dashboards.common.toggleViewLabel');
@@ -132,6 +119,42 @@ export class DashboardAccessibleChartComponent {
       { value: 'table', label: this.i18n.t('dashboards.common.views.table') },
     ];
   });
+
+  /** Manual view chosen by the user on this chart; resets only if the chartType input changes. */
+  private readonly manualView = linkedSignal<
+    'bar' | 'line' | 'donut' | 'bar-horizontal',
+    DashboardChartView | null
+  >({
+    source: () => this.chartType(),
+    computation: () => null,
+  });
+
+  /** Active view mode: donut, bar, bar-horizontal, line, or table. */
+  protected readonly activeView = computed<DashboardChartView>(() => {
+    const manual = this.manualView();
+    if (manual !== null) {
+      return manual;
+    }
+    const fallback = this.chartType();
+    if (!this.systemSettings?.isLoaded()) {
+      return fallback;
+    }
+    const configured = this.systemSettings.settings().defaultChartType;
+    const isSupported = this.viewOptions().some(option => option.value === configured);
+    return isSupported ? configured : fallback;
+  });
+
+  protected readonly isTableView = computed<boolean>(() => this.activeView() === 'table');
+  protected readonly isHorizontalBarView = computed<boolean>(
+    () => this.activeView() === 'bar-horizontal',
+  );
+
+  /** Backward-compatible viewMode indicator. */
+  protected readonly viewMode = computed<ViewMode>(() =>
+    this.activeView() === 'table' ? 'list' : 'cards',
+  );
+
+  protected readonly hasData = computed<boolean>(() => this.chartData().length > 0);
 
   protected readonly currentKitChartType = computed<'bar' | 'line' | 'donut'>(() => {
     const view = this.activeView();
@@ -199,14 +222,14 @@ export class DashboardAccessibleChartComponent {
   });
 
   protected setActiveView(view: string): void {
-    this.activeView.set(view as DashboardChartView);
+    this.manualView.set(view as DashboardChartView);
   }
 
   protected setViewMode(mode: ViewMode): void {
     if (mode === 'list') {
-      this.activeView.set('table');
+      this.manualView.set('table');
     } else {
-      this.activeView.set(this.chartType());
+      this.manualView.set(this.chartType());
     }
   }
 }

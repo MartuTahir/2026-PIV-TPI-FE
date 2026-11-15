@@ -180,8 +180,18 @@ export class AttendanceService {
   myHistory(cohortId: () => string | undefined): HttpResourceRef<AttendanceMyHistory | undefined> {
     return this.http.resource<AttendanceMyHistory>(() => {
       const id = cohortId();
-      return id ? { url: `${this.cohortUrl(id)}/me`, context: quiet() } : undefined;
+      return id ? this.myHistoryQuietRequest(id) : undefined;
     });
+  }
+
+  /** Same as {@link myHistory}, for a caller that reads several cohorts at once. */
+  getMyHistory(cohortId: string): Observable<AttendanceMyHistory> {
+    const { url, context } = this.myHistoryQuietRequest(cohortId);
+    return this.http.get<AttendanceMyHistory>(url, { context });
+  }
+
+  private myHistoryQuietRequest(cohortId: string): { url: string; context: HttpContext } {
+    return { url: `${this.cohortUrl(cohortId)}/me`, context: quiet() };
   }
 
   /** Students of the cohort ordered by attendance percent; for professors and students. */

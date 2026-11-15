@@ -19,10 +19,13 @@ import { GenericButtonStyle, GenericIcon, GenericProgress, GenericTooltip } from
 
 import { RegionalFormatService } from '../../../../core/format';
 import { TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { ACCOUNTING_HELP_TOPICS } from '../../../accounting/help-topics';
 import { AgentChatBubbleService } from '../course-agent-chat/agent-chat-bubble.service';
 import { PracticalEnvironmentButtonComponent } from '../practical-environment-button/practical-environment-button.component';
 import {
   StudentCourseStats,
+  freeLivesOf,
   hasXpMetrics,
   xpPercent,
 } from '../../data-access/student-courses.models';
@@ -44,6 +47,7 @@ export const AGENT_HIGHLIGHT_MS = 1100;
     GenericIcon,
     GenericProgress,
     GenericTooltip,
+    HelpHintComponent,
     PracticalEnvironmentButtonComponent,
     TPipe,
   ],
@@ -130,4 +134,16 @@ export class CohortStudentPanelComponent {
     const stats = this.stats();
     return stats ? xpPercent(stats) : 0;
   });
+
+  /** Lives the student can still put in play (see {@link freeLivesOf}). */
+  protected readonly freeLives = computed(() => {
+    const stats = this.stats();
+    return stats ? freeLivesOf(stats) : 0;
+  });
+
+  /**
+   * The help of the lives, the same as in Economía. The tooltip of the item is reached only with a
+   * pointer, so the reason a life is reserved also sits behind a button keyboard and touch reach.
+   */
+  protected readonly livesHelp = ACCOUNTING_HELP_TOPICS.lives;
 }

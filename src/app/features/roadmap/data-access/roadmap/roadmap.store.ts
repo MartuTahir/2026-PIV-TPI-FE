@@ -30,6 +30,9 @@ import {
   MaterialChoices,
   MaterialSection,
   NewActivity,
+  NodeAiMode,
+  type AiMode,
+  type AgentLevel,
   NewSection,
   PrerequisiteMode,
   RuleGroup,
@@ -41,7 +44,6 @@ import {
   Section,
   SectionMaterials,
   SectionSyncState,
-  type ShortTitleSection,
   sortOrderOf,
   withSubsections,
   zonesOf,
@@ -118,79 +120,6 @@ function statusOf(err: unknown): number | undefined {
  */
 const SECTION_ORDER_INVALID_CODE = 'ROADMAP_COURSES_SECTION_ORDER_INVALID';
 
-/**
- * `RoadmapErrorCode.ROADMAP_COURSES_SECTION_TITLE_TOO_SHORT` of the backend: a Courses section has
- * a title shorter than a unit accepts. The teacher can fix it by renaming the section, so the sync
- * failure names the sections instead of sending them to support.
- */
-export const SECTION_TITLE_TOO_SHORT_CODE = 'ROADMAP_COURSES_SECTION_TITLE_TOO_SHORT';
-
-/** Minimum title of a unit when the backend does not say it (`GraphValidation.NAME_MIN_LENGTH`). */
-const DEFAULT_TITLE_MIN = 3;
-
-/** The `params` of a port error, read structurally like the status. Empty when absent. */
-function paramsOf(err: unknown): Record<string, unknown> {
-  if (typeof err !== 'object' || err === null || !('params' in err)) return {};
-  const { params } = err as { params?: unknown };
-  return typeof params === 'object' && params !== null && !Array.isArray(params)
-    ? (params as Record<string, unknown>)
-    : {};
-}
-
-/** A positive whole number from a param that may come as text (`"3"`) or as a number. */
-function positiveIntOf(value: unknown): number | undefined {
-  const parsed = typeof value === 'string' ? Number(value) : value;
-  return typeof parsed === 'number' && Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
-}
-
-/**
- * The sections a `ROADMAP_COURSES_SECTION_TITLE_TOO_SHORT` names. The interceptor camelCases the
- * body, so each one carries `sectionId`; `section_id` is read too in case a body skips it. An
- * older backend only names the first section on the top level: that one is used then.
- */
-export function shortTitlesOf(err: unknown): ShortTitleSection[] {
-  const params = paramsOf(err);
-  const raw = Array.isArray(params['sections']) ? (params['sections'] as unknown[]) : [params];
-  const sections: ShortTitleSection[] = [];
-  for (const item of raw) {
-    if (typeof item !== 'object' || item === null) continue;
-    const entry = item as Record<string, unknown>;
-    const id = entry['sectionId'] ?? entry['section_id'];
-    const position = positiveIntOf(entry['position']);
-    if (typeof id !== 'string' || typeof entry['title'] !== 'string' || position === undefined) {
-      continue;
-    }
-    sections.push({ courseSectionId: id, title: entry['title'], position });
-  }
-  return sections;
-}
-
-/**
- * A sync refused for short titles: the message says which section (or how many) and what to do,
- * and the state lists them so the editor can offer to rename each one. Asking again cannot help
- * until they are renamed, so there is no retry.
- */
-function shortTitleFailure(i18n: I18nPort, err: unknown): SectionSyncState {
-  const params = paramsOf(err);
-  const min = positiveIntOf(params['min']) ?? DEFAULT_TITLE_MIN;
-  const shortTitles = shortTitlesOf(err);
-  const count = positiveIntOf(params['count']) ?? shortTitles.length;
-  const first = shortTitles[0];
-  let message: string;
-  if (count > 1) {
-    message = i18n.t('roadmapStore.syncTitleTooShortMany', { count, min });
-  } else if (first) {
-    message = i18n.t('roadmapStore.syncTitleTooShortOne', {
-      title: first.title,
-      position: first.position,
-      min,
-    });
-  } else {
-    message = i18n.t('roadmapStore.syncRejected');
-  }
-  return { status: 'error', message, retryable: false, shortTitles };
-}
-
 /** The `code` of a port error, read structurally like the status (see `traceIdOf`). */
 function codeOf(err: unknown): string | undefined {
   return typeof err === 'object' && err !== null && 'code' in err && typeof err.code === 'string'
@@ -248,7 +177,6 @@ function syncFailure(i18n: I18nPort, err: unknown): SectionSyncState {
     // validation or the gateway — gets a generic message instead of blaming the subject. Neither
     // is worth a retry: asking again would fail the same way.
     case 400:
-      if (codeOf(err) === SECTION_TITLE_TOO_SHORT_CODE) return shortTitleFailure(i18n, err);
       return {
         status: 'error',
         message:
@@ -295,6 +223,22 @@ function isContentLinkFailure(err: unknown): boolean {
   return (
     typeof err === 'object' && err !== null && 'code' in err && err.code === CONTENT_LINK_FAILED
   );
+}
+
+/**
+ * The mode half of `PATCH /nodes/{id}/ai` for a node setting. Only a node that uses the AI carries
+ * one. A creation path that knows the AI is on but never asked how (a challenge created with its
+ * tutor on) keeps what the node did until now: the tutor. The editor never reaches that fallback,
+ * it does not let the form be saved without a choice.
+ */
+export function nodeAiModeOf(source: {
+  usesAi?: boolean | null;
+  aiMode?: AiMode | null;
+  agentLevel?: AgentLevel | null;
+}): NodeAiMode {
+  if (source.usesAi !== true) return { aiMode: null, agentLevel: null };
+  const aiMode = source.aiMode ?? 'TUTOR';
+  return { aiMode, agentLevel: aiMode === 'AGENT' ? (source.agentLevel ?? null) : null };
 }
 
 /**
@@ -1370,19 +1314,21 @@ export class RoadmapStore {
           // the node that was just created.
           if (dto.usesAi !== undefined) {
             rules.push(
-              this.port.updateAiUsage(courseCohortId, created.id, dto.usesAi).pipe(
-                map((): unknown => undefined),
-                catchError((err: unknown) => {
-                  this.feedback.error(
-                    this.i18n.t(
-                      isAiEndpointUnavailable(err)
-                        ? 'roadmapStore.aiNotSupported'
-                        : 'roadmapStore.aiFailed',
-                    ),
-                  );
-                  return of(undefined);
-                }),
-              ),
+              this.port
+                .updateAiUsage(courseCohortId, created.id, dto.usesAi, nodeAiModeOf(dto))
+                .pipe(
+                  map((): unknown => undefined),
+                  catchError((err: unknown) => {
+                    this.feedback.error(
+                      this.i18n.t(
+                        isAiEndpointUnavailable(err)
+                          ? 'roadmapStore.aiNotSupported'
+                          : 'roadmapStore.aiFailed',
+                      ),
+                    );
+                    return of(undefined);
+                  }),
+                ),
             );
           }
           const chain = rules.length
@@ -1426,6 +1372,8 @@ export class RoadmapStore {
     changes: {
       available?: boolean;
       usesAi?: boolean | null;
+      aiMode?: AiMode | null;
+      agentLevel?: AgentLevel | null;
       allowedItemEffects?: ItemEffect[] | null;
       ruleIds?: string[];
       ruleMode?: PrerequisiteMode;
@@ -1442,8 +1390,21 @@ export class RoadmapStore {
     const id = current.id;
     const saveAi = (): void => {
       const next = changes.usesAi === undefined ? (current.usesAi ?? null) : changes.usesAi;
-      if (next === (current.usesAi ?? null)) onOk();
-      else this.updateAiUsage(id, next, onOk, onError);
+      // A caller that sends no mode leaves the one the node has.
+      const mode = nodeAiModeOf({
+        usesAi: next,
+        ...(changes.aiMode === undefined
+          ? { aiMode: current.aiMode, agentLevel: current.agentLevel }
+          : { aiMode: changes.aiMode, agentLevel: changes.agentLevel }),
+      });
+      // The mode travels with the flag, so a changed mode on a node that keeps using the AI is
+      // also a change.
+      const sameMode =
+        !next ||
+        (mode.aiMode === (current.aiMode ?? null) &&
+          mode.agentLevel === (current.agentLevel ?? null));
+      if (next === (current.usesAi ?? null) && sameMode) onOk();
+      else this.updateAiUsage(id, next, onOk, onError, mode);
     };
     const saveEffects = (): void => {
       const effects = changes.allowedItemEffects;
@@ -2287,13 +2248,14 @@ export class RoadmapStore {
     usesAi: boolean | null,
     onOk: () => void = noop,
     onError: (err: unknown) => void = noop,
+    mode?: NodeAiMode,
   ): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) {
       onError(undefined);
       return;
     }
-    this.port.updateAiUsage(courseCohortId, nodeId, usesAi).subscribe({
+    this.port.updateAiUsage(courseCohortId, nodeId, usesAi, mode).subscribe({
       next: () => {
         this.reload();
         this.feedback.ok(this.i18n.t('roadmapStore.aiSaved'));

@@ -63,6 +63,11 @@ export class InstitutionalGoldenSetsService {
     );
   }
 
+  /** @param versionId a version @returns it with its full cases, read once and quietly */
+  detail(versionId: string): Observable<GoldenSetDetail> {
+    return this.http.get<GoldenSetDetail>(this.versionUrl(versionId), WIRE);
+  }
+
   /** @param name the golden set @returns its first draft */
   create(name: string): Observable<GoldenSetVersion> {
     return this.http.post<GoldenSetVersion>(INSTITUTIONAL_GOLDEN_SETS_ENDPOINT, { name }, WIRE);

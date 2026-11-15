@@ -4,10 +4,13 @@ import { HttpGenericService, SafeResource, safeResource } from '../../../core/ht
 import { failureAnswer } from './calibration.models';
 import { coursePath, QUIET_WIRE } from './course-calibration-api';
 
+/** Why a model is in the list of a course: assigned to it, in use on the platform, or a candidate. */
+export type CalibrationModelSource = 'COURSE_ASSIGNED' | 'PLATFORM_ACTIVE' | 'CANDIDATE';
+
 /** One model the calibration can be launched with, as the picker shows it. */
 export interface CalibrationModelOption {
   id: string;
-  /** "provider · model". */
+  /** "provider · model", with a suffix that says its source when the server sends it. */
   label: string;
 }
 
@@ -20,6 +23,8 @@ export interface CourseCalibrationModels {
     credential_name?: string | null;
     model_id?: string | null;
     candidate_slot?: number | null;
+    /** Absent in the answer of an older back. */
+    source?: CalibrationModelSource | null;
   }[];
 }
 
@@ -33,21 +38,62 @@ export interface CalibrationModelChoice {
   readonly defaultId: Signal<string>;
   readonly loading: Signal<boolean>;
   readonly failed: Signal<boolean>;
+  /**
+   * The server names a default model that is not in the list (an older back lists only the
+   * candidates): nothing is preselected and the picker says why.
+   */
+  readonly defaultMissing: Signal<boolean>;
+  /** Where the models of the scope are assigned ("Modelos LLM"); null when there is no such screen. */
+  readonly manageLink: Signal<string[] | null>;
   reload(): void;
 }
 
 /**
  * @param candidate a model of the picker
- * @returns "Anthropic · claude-sonnet-5-5", or the id when it has neither
+ * @param sourceLabels the words that say where each source comes from, already translated
+ * @returns "Anthropic · claude-sonnet-5-5", or the id when it has neither; followed by
+ *   " — asignado al curso" (or the label of its source) when the server says which it is
  */
-export function modelOptionLabel(candidate: {
-  id: string;
-  provider_key?: string | null;
-  credential_name?: string | null;
-  model_id?: string | null;
-}): string {
+export function modelOptionLabel(
+  candidate: {
+    id: string;
+    provider_key?: string | null;
+    credential_name?: string | null;
+    model_id?: string | null;
+    source?: CalibrationModelSource | null;
+  },
+  sourceLabels?: Readonly<Record<CalibrationModelSource, string>>,
+): string {
   const name = [candidate.provider_key, candidate.credential_name].find(value => !!value);
-  return [name, candidate.model_id].filter(part => !!part).join(' · ') || candidate.id;
+  const base = [name, candidate.model_id].filter(part => !!part).join(' · ') || candidate.id;
+  const suffix = candidate.source ? sourceLabels?.[candidate.source] : '';
+  return suffix ? `${base} — ${suffix}` : base;
+}
+
+/**
+ * The picker offers only the evaluator candidates (the three places): not the model assigned to
+ * the course or the one in use unless they hold a place. An older back that sends no
+ * `candidate_slot` at all keeps every model, so the picker never empties by accident.
+ *
+ * @param items the models the server lists
+ * @returns the ones that hold a candidate place
+ */
+export function onlyCandidates<T extends { candidate_slot?: number | null }>(
+  items: readonly T[],
+): T[] {
+  return items.filter(item => item.candidate_slot !== null);
+}
+
+/**
+ * @param defaultId the default model the server names for the scope, if any
+ * @param options the models of the picker
+ * @returns whether the default is named but not listed, so it cannot be preselected
+ */
+export function isDefaultMissing(
+  defaultId: string | null | undefined,
+  options: readonly { id: string }[],
+): boolean {
+  return !!defaultId && !options.some(item => item.id === defaultId);
 }
 
 /**

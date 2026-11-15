@@ -278,6 +278,39 @@ describe('equip layout', () => {
     expect(firstFreeSlot(allFull, fit('ALL'))).toEqual({ row: 'PRACTICAL', index: 0 });
   });
 
+  it('keeps a general item in Todos los desafíos with a preferred row, where it serves both (issue #2436)', () => {
+    expect(firstFreeSlot(buildLayout([]), fit('ALL'), 'THEORETICAL')).toEqual({
+      row: 'ALL_CHALLENGES',
+      index: 0,
+    });
+  });
+
+  it('puts a general item in the preferred row before Prácticos when Todos los desafíos is full (issue #2436)', () => {
+    const allFull = buildLayout([item('a', 'ALL', ['a', 'b', 'c'], rowsFor(3, 'ALL_CHALLENGES'))]);
+
+    expect(firstFreeSlot(allFull, fit('ALL'))).toEqual({ row: 'PRACTICAL', index: 0 });
+    expect(firstFreeSlot(allFull, fit('ALL'), 'THEORETICAL')).toEqual({
+      row: 'THEORETICAL',
+      index: 0,
+    });
+  });
+
+  it('keeps an item out of a preferred row it does not admit, and goes on when the rows that serve it are full', () => {
+    const servingFull = buildLayout([
+      item('a', 'ALL', ['a', 'b', 'c'], rowsFor(3, 'ALL_CHALLENGES')),
+      item('t', 'THEORETICAL_ONLY', ['d', 'e', 'f'], rowsFor(3, 'THEORETICAL')),
+    ]);
+
+    expect(firstFreeSlot(buildLayout([]), fit('PRACTICAL_ONLY'), 'THEORETICAL')).toEqual({
+      row: 'PRACTICAL',
+      index: 0,
+    });
+    expect(firstFreeSlot(servingFull, fit('ALL'), 'THEORETICAL')).toEqual({
+      row: 'PRACTICAL',
+      index: 0,
+    });
+  });
+
   it('leaves out a unit whose row the screen does not know instead of breaking', () => {
     const odd = item('a', 'ALL', ['a1', 'a2'], ['PRACTICAL']);
     const withUnknown = {

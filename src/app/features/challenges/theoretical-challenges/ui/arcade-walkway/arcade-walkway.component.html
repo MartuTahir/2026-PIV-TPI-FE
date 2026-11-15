@@ -188,7 +188,8 @@
         [class.locked]="isLocked(i)"
         [class.cheer]="outcomeOf(i) === 'correct'"
         [class.shake]="outcomeOf(i) === 'incorrect' || outcomeOf(i) === 'penalized'"
-        [class.flip]="art().charactersFaceRight"
+        [class.flip]="character(i).facesRight ?? art().charactersFaceRight"
+        [style.--npc-scale]="character(i).scale ?? 1"
         [style.left.px]="screenLeft(npcX(i), levelOf(npcX(i)))"
         [style.bottom]="screenLift(npcX(i), levelOf(npcX(i)))"
         [mode]="'npc'"
@@ -236,10 +237,12 @@
           [style.bottom]="screenLift(desertCheckpointX(i), levelOf(desertCheckpointX(i)))"
           aria-hidden="true"
         ></div>
-      } @else if (hasScenicCheckpoint() && needsDesertCheckpoint(i)) {
+      } @else if ((hasScenicCheckpoint() || isClozeCheckpoint(i)) && needsDesertCheckpoint(i)) {
         <div
           arcadeChoiceDoor
           class="door choice-door skinned"
+          [class.meadow-checkpoint]="art().key === 'MEADOW'"
+          [meadow]="art().key === 'MEADOW'"
           [class.desert-checkpoint]="art().key === 'DESERT'"
           [class.cemetery-checkpoint]="art().key === 'CEMETERY'"
           [class.zombie-checkpoint]="art().key === 'ZOMBIE'"
@@ -255,8 +258,13 @@
           [class.chosen]="desertCheckpointAnswered(i)"
           [style.left.px]="screenLeft(desertCheckpointX(i), levelOf(desertCheckpointX(i)))"
           [style.bottom]="screenLift(desertCheckpointX(i), levelOf(desertCheckpointX(i)))"
+          [style.--checkpoint-art]="
+            art().key === 'MEADOW'
+              ? prop(desertCheckpointAnswered(i) ? 'chestOpen' : 'chestClosed')
+              : null
+          "
           [style.background-image]="
-            art().key === 'SPACE'
+            art().key === 'SPACE' || art().key === 'MEADOW'
               ? null
               : prop(desertCheckpointAnswered(i) ? 'chestOpen' : 'chestClosed')
           "
@@ -419,6 +427,7 @@
             [occupant]="itemCode(i, occupant(i, spot.right))"
             [image]="prop('box')"
             [style.background-image]="prop('barrel')"
+            [style.--matching-base-height]="art().matchingBaseHeight ?? 30"
             [class.near]="isNear(i, k)"
             [class.locked]="isLocked(i)"
             [style.left.px]="screenLeft(spotX(i, k), levelOf(spotX(i, k)))"
@@ -906,6 +915,7 @@
       [class.meadow-panel]="art().key === 'MEADOW'"
       [class.space-panel]="art().key === 'SPACE'"
       [pendingCount]="pendingCount()"
+      [noneAnswered]="noneAnswered()"
       [style.--sign-board]="art().sign.board"
       [style.--sign-edge]="art().sign.edge"
       [style.--sign-ink]="art().sign.ink"
@@ -1003,8 +1013,8 @@
   <!-- The region exists before its text, so a screen reader announces the answer left. -->
   <div arcadeSentMark class="sent-mark" role="status" [shown]="sentMark()"></div>
 
-  <!-- With a question open only the question is on screen: no counter, chips or speed. -->
-  @if (interactive() && openIndex() === null) {
+  <!-- Also under an open question: the speed and the chips are the quick way between questions. -->
+  @if (interactive()) {
     <app-arcade-hud
       [attr.inert]="art().key === 'LAVA' && rescueActive() ? '' : null"
       [disabled]="disabled()"
@@ -1061,6 +1071,8 @@
       [total]="signTotal()"
       [grade]="gradeLabel()"
       [reward]="reward()"
+      [items]="items()"
+      [itemsLoading]="itemsLoading()"
       [awaitingReview]="awaitingReview()"
       [pendingCount]="reviewPendingCount()"
       [hasCourse]="hasCourse()"

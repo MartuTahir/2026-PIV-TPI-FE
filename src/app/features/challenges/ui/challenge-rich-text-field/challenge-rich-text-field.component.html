@@ -27,9 +27,10 @@
   </span>
   <app-field-help placement="right" field="description" />
   <span class="sp"></span>
-  <span class="rt-count" aria-live="polite"></span>
+  <span class="rt-count" aria-live="polite" [hidden]="readOnly()"></span>
   <div
     class="rt-bar"
+    [hidden]="readOnly()"
     role="toolbar"
     tabindex="-1"
     [attr.aria-label]="'challengeCreate.richText.toolbar' | t"
@@ -218,18 +219,17 @@
   </generic-button>
   <span class="rt-link-err" hidden>{{ 'challengeCreate.richText.invalidUrl' | t }}</span>
 </div>
-<!-- TODO(ui-kit#K10): no existe un editor HTML en el kit; se utiliza GenericTextarea adaptado como editor de código HTML -->
+<!-- TODO(ui-kit#K10): no existe un editor de Markdown en el kit; se utiliza GenericTextarea -->
 <div class="rt-doc" role="group" aria-labelledby="tdLbl" [hidden]="mode() === 'manual'">
   <generic-textarea
     class="rt rt-source"
     [placeholder]="'challengeCreate.richText.sourcePlaceholder' | t"
     [disabled]="disabled() || readOnly()"
     [error]="descriptionError()"
-    [value]="normalizedDescription()"
+    [value]="description()"
     (valueChange)="onEditorInput($event)"
     (input)="onEditorInput()"
     (keydown)="onKeydown($event)"
-    (paste)="onPaste($event)"
   />
 </div>
 @if (descriptionError() && mode() === 'rich') {

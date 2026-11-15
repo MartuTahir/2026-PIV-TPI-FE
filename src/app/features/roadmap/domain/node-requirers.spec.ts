@@ -5,7 +5,7 @@ import type {
   RuleGroup,
   Section,
 } from '../data-access/roadmap/roadmap.models';
-import { requirersOf, ruleWithoutRequirement } from './node-requirers';
+import { dependentsOf, requirersOf, ruleWithoutRequirement } from './node-requirers';
 
 const node = (id: string, extra: Partial<Activity> = {}): Activity =>
   ({ id, name: `Nodo ${id}`, type: 'theoretical-challenge', ...extra }) as unknown as Activity;
@@ -110,5 +110,48 @@ describe('requirersOf', () => {
     const sections = [unit([node('a'), node('b')])];
 
     expect(requirersOf(sections, [edge('b', 'a')], 'a')).toEqual([]);
+  });
+});
+
+describe('dependentsOf', () => {
+  const ruleUnit = (id: string, name: string, rule: RuleGroup): Section =>
+    ({ id, name, activities: [], subsections: [], rule }) as unknown as Section;
+
+  it('lists the nodes that require it, then the units whose rule names it as a node leaf', () => {
+    const grouped = node('c', {
+      rule: { op: 'AND', operands: [{ op: 'OR', operands: [{ elementId: 'a' }] }] },
+    });
+    const sections = [
+      unit([node('a'), node('b'), grouped]),
+      ruleUnit('u2', 'Unidad 2', {
+        op: 'AND',
+        operands: [{ elementId: 'a', elementType: 'NODE' }],
+      }),
+    ];
+
+    const found = dependentsOf(sections, [edge('a', 'b')], 'a');
+
+    expect(found).toEqual([
+      { owner: 'node', id: 'b', name: 'Nodo b' },
+      { owner: 'node', id: 'c', name: 'Nodo c' },
+      { owner: 'section', id: 'u2', name: 'Unidad 2' },
+    ]);
+  });
+
+  it('leaves out a unit whose rule names another unit, even with the same id as the node', () => {
+    const sections = [
+      unit([node('a')]),
+      ruleUnit('u2', 'Unidad 2', { op: 'AND', operands: [{ elementId: 'a' }] }),
+    ];
+
+    const found = dependentsOf(sections, [], 'a');
+
+    expect(found).toEqual([]);
+  });
+
+  it('is empty for a node nobody requires', () => {
+    const sections = [unit([node('a'), node('b')])];
+
+    expect(dependentsOf(sections, [edge('b', 'a')], 'a')).toEqual([]);
   });
 });
