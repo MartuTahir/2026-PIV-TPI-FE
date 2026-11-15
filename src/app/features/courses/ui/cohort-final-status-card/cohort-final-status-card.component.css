@@ -8,7 +8,7 @@
   gap: 1rem;
 }
 
-.card-desc,
+.note,
 .summary {
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
@@ -21,32 +21,32 @@
   font-weight: 600;
 }
 
-.bulk {
+.bulk-body {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 0.5rem;
+  padding: 0.25rem 0 0.5rem;
 }
 
+/* One quiet row per student: a hairline between them, the options fold open under the email. */
 .students {
-  display: grid;
-  gap: 0.5rem;
+  display: flex;
+  flex-direction: column;
   margin: 0;
   padding: 0;
   list-style: none;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  overflow: hidden;
 }
 
-.student {
-  display: grid;
-  gap: 0.35rem;
-  padding: 0.5rem 0;
+.student + .student {
   border-top: 1px solid var(--tpi-border);
 }
 
-.student-name {
-  font-size: var(--fs-small);
-  color: var(--tpi-text);
-  overflow-wrap: anywhere;
+.options {
+  padding: 0.25rem 0 0.75rem;
 }
 
 .card-footer-action {

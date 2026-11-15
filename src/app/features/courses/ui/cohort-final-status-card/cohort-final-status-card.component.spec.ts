@@ -50,13 +50,32 @@ describe('CohortFinalStatusCardComponent', () => {
     return host().textContent ?? '';
   }
 
-  function rowSelects(): HTMLSelectElement[] {
-    return [...host().querySelectorAll<HTMLSelectElement>('.students select')];
+  function students(): HTMLElement[] {
+    return [...host().querySelectorAll<HTMLElement>('.students .student')];
+  }
+
+  function badgeOf(index: number): string | undefined {
+    return students()[index].querySelector('generic-badge')?.textContent?.trim();
+  }
+
+  /** The button that opens or folds the row of a student. */
+  function toggle(index: number): HTMLButtonElement {
+    return students()[index].querySelector<HTMLButtonElement>('button.toggle')!;
+  }
+
+  /** The four status buttons of a row. */
+  function options(index: number): HTMLButtonElement[] {
+    return [...students()[index].querySelectorAll<HTMLButtonElement>('generic-segmented button')];
+  }
+
+  function pressed(index: number): string | undefined {
+    return options(index)
+      .find(button => button.getAttribute('aria-pressed') === 'true')
+      ?.textContent?.trim();
   }
 
   function saveButton(): HTMLButtonElement {
-    const buttons = [...host().querySelectorAll<HTMLButtonElement>('.card-footer-action button')];
-    return buttons[0];
+    return host().querySelectorAll<HTMLButtonElement>('.card-footer-action button')[0];
   }
 
   beforeEach(async () => {
@@ -72,7 +91,7 @@ describe('CohortFinalStatusCardComponent', () => {
     render({ loading: true });
 
     expect(text()).toContain('Cargando alumnos...');
-    expect(rowSelects().length).toBe(0);
+    expect(students().length).toBe(0);
   });
 
   it('shows the load failure with a retry', () => {
@@ -94,39 +113,82 @@ describe('CohortFinalStatusCardComponent', () => {
     expect(text()).toContain('No hay alumnos con la inscripción aprobada en este curso.');
   });
 
-  it('lists each student by legajo and email, with the saved status selected', () => {
-    render({ enrollments: [enrollment('a', { finalAcademicStatus: 'REGULAR' }), enrollment('b')] });
-
-    expect(text()).toContain('4a · a@frc.utn.edu.ar');
-    expect(text()).toContain('Falta 1 de 2 alumnos.');
-    expect(rowSelects().map(select => select.value)).toEqual(['REGULAR', '']);
-    // The hidden label names each select, so a screen reader says whose status it is.
-    const second = rowSelects()[1];
-    const label = host().querySelector(`label[for="${second.id}"]`);
-    expect(label?.textContent?.trim()).toBe('Situación final de 4b · b@frc.utn.edu.ar');
-  });
-
-  it('speaks in singular for a course with a single student', () => {
-    render({ enrollments: [enrollment('a')] });
-    expect(text()).toContain('Falta la situación final del único alumno.');
-
-    component.choose('a', 'REGULAR');
-    fixture.detectChanges();
-    expect(text()).toContain('El único alumno tiene la situación final cargada.');
-  });
-
-  it('names a student without legajo or email by position', () => {
+  it('lists the students by email, one below the other, with the status in the header', () => {
     render({
-      enrollments: [enrollment('a', { studentNumber: undefined, institutionalEmail: '  ' })],
+      enrollments: [enrollment('a', { finalAcademicStatus: 'REGULAR' }), enrollment('b')],
     });
 
-    expect(text()).toContain('Alumno 1');
+    expect(students().map(row => row.querySelector('.toggle')?.textContent?.trim())).toEqual([
+      'a@frc.utn.edu.ar',
+      'b@frc.utn.edu.ar',
+    ]);
+    expect(badgeOf(0)).toBe('Regular');
+    expect(badgeOf(1)).toBe('Sin cargar');
+    expect(text()).toContain('Falta 1 de 2 alumnos.');
+  });
+
+  it('names a student by legajo without email, and by position without either', () => {
+    render({
+      enrollments: [
+        enrollment('a', { institutionalEmail: undefined }),
+        enrollment('b', { studentNumber: undefined, institutionalEmail: '  ' }),
+      ],
+    });
+
+    expect(students()[0].querySelector('.toggle')?.textContent?.trim()).toBe('4a');
+    expect(students()[1].querySelector('.toggle')?.textContent?.trim()).toBe('Alumno 2');
+  });
+
+  it('keeps the options folded until the row is opened, one row at a time', () => {
+    render({ enrollments: [enrollment('a'), enrollment('b')] });
+
+    expect(toggle(0).getAttribute('aria-expanded')).toBe('false');
+
+    toggle(0).click();
+    fixture.detectChanges();
+    expect(toggle(0).getAttribute('aria-expanded')).toBe('true');
+
+    toggle(1).click();
+    fixture.detectChanges();
+    expect(toggle(0).getAttribute('aria-expanded')).toBe('false');
+    expect(toggle(1).getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('offers the four statuses and marks the current one', () => {
+    render({ enrollments: [enrollment('a', { finalAcademicStatus: 'PROMOTED' })] });
+
+    expect(options(0).map(button => button.textContent?.trim())).toEqual([
+      'Promocionado',
+      'Regular',
+      'Libre',
+      'Abandono',
+    ]);
+    expect(pressed(0)).toBe('Promocionado');
+    expect(students()[0].querySelector('[role="group"]')?.getAttribute('aria-label')).toBe(
+      'Situación final de a@frc.utn.edu.ar',
+    );
+  });
+
+  it('picking a status updates the header, folds the row and marks it unsaved', () => {
+    render({ enrollments: [enrollment('a'), enrollment('b')] });
+    toggle(0).click();
+    fixture.detectChanges();
+
+    options(0)[2].click();
+    fixture.detectChanges();
+
+    expect(badgeOf(0)).toBe('Libre');
+    expect(toggle(0).getAttribute('aria-expanded')).toBe('false');
+    expect(component.rows()[0].unsaved).toBe(true);
+    expect(component.rows()[1].unsaved).toBe(false);
   });
 
   it('saves only the rows that changed', () => {
     const saved: FinalAcademicStatusItem[][] = [];
     component.save.subscribe(items => saved.push(items));
-    render({ enrollments: [enrollment('a', { finalAcademicStatus: 'REGULAR' }), enrollment('b')] });
+    render({
+      enrollments: [enrollment('a', { finalAcademicStatus: 'REGULAR' }), enrollment('b')],
+    });
 
     expect(saveButton().disabled).toBe(true);
 
@@ -139,12 +201,29 @@ describe('CohortFinalStatusCardComponent', () => {
     expect(saved).toEqual([[{ enrollmentId: 'b', finalAcademicStatus: 'PROMOTED' }]]);
   });
 
+  it('speaks in singular for a course with a single student', () => {
+    render({ enrollments: [enrollment('a')] });
+    expect(text()).toContain('Falta la situación final del único alumno.');
+
+    component.choose('a', 'REGULAR');
+    fixture.detectChanges();
+    expect(text()).toContain('El único alumno tiene la situación final cargada.');
+  });
+
   it('ignores a value outside the catalog', () => {
     render({ enrollments: [enrollment('a')] });
 
     component.choose('a', 'APPROVED');
 
     expect(component.draft()).toEqual({});
+  });
+
+  it('keeps the bulk fill folded, and only for more than one missing student', () => {
+    render({ enrollments: [enrollment('a'), enrollment('b')] });
+    expect(host().querySelector('generic-disclosure.bulk')).toBeTruthy();
+
+    render({ enrollments: [enrollment('a')] });
+    expect(host().querySelector('generic-disclosure.bulk')).toBeNull();
   });
 
   it('fills only the students still without a status', () => {
@@ -161,11 +240,7 @@ describe('CohortFinalStatusCardComponent', () => {
     fixture.detectChanges();
 
     expect(component.draft()).toEqual({ b: 'DROPPED_OUT', c: 'DROPPED_OUT' });
-    expect(rowSelects().map(select => select.value)).toEqual([
-      'PROMOTED',
-      'DROPPED_OUT',
-      'DROPPED_OUT',
-    ]);
+    expect([badgeOf(0), badgeOf(1), badgeOf(2)]).toEqual(['Promocionado', 'Abandono', 'Abandono']);
   });
 
   it('drops the unsaved choices when the page hands a fresh list', () => {
@@ -181,20 +256,20 @@ describe('CohortFinalStatusCardComponent', () => {
   it('is read-only without write access', () => {
     render({ enrollments: [enrollment('a')], canEdit: false });
 
-    expect(rowSelects()[0].disabled).toBe(true);
+    expect(options(0).every(button => button.disabled)).toBe(true);
     expect(saveButton().disabled).toBe(true);
     expect(text()).toContain('Solo la cargan un gestor o un docente con permiso de edición');
-    expect(text()).not.toContain('Completar los que faltan con');
+    expect(host().querySelector('generic-disclosure.bulk')).toBeNull();
   });
 
-  it('locks the controls and shows the failure of the save', () => {
+  it('locks the options and shows the failure of the save', () => {
     render({
       enrollments: [enrollment('a')],
       saving: true,
       saveError: 'Esto solo se puede hacer mientras el curso está activo.',
     });
 
-    expect(rowSelects()[0].disabled).toBe(true);
+    expect(options(0).every(button => button.disabled)).toBe(true);
     expect(text()).toContain('Guardando...');
     expect(text()).toContain('No se guardó la situación final');
     expect(text()).toContain('Esto solo se puede hacer mientras el curso está activo.');

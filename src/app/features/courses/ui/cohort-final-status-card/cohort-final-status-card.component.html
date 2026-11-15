@@ -1,6 +1,4 @@
 <div class="final-status-card">
-  <p class="card-desc">{{ 'courses.finalStatus.description' | t }}</p>
-
   @if (loading()) {
     <div class="loading-state" role="status">
       <generic-spinner size="sm" />
@@ -14,7 +12,7 @@
       </generic-button>
     </generic-callout>
   } @else if (total() === 0) {
-    <p class="card-desc">{{ 'courses.finalStatus.empty' | t }}</p>
+    <p class="note">{{ 'courses.finalStatus.empty' | t }}</p>
   } @else {
     <p class="summary" role="status">
       @if (missing() === 0) {
@@ -24,41 +22,65 @@
       }
     </p>
 
-    @if (canEdit() && missing() > 0) {
-      <div class="bulk">
-        <generic-select
-          size="md"
-          [label]="'courses.finalStatus.bulkLabel' | t"
-          [options]="statusOptions()"
-          [value]="bulkStatus()"
-          [disabled]="saving()"
-          (valueChange)="bulkStatus.set($event)"
-        />
-        <generic-button
-          variant="secondary"
-          size="sm"
-          [disabled]="fillDisabled()"
-          (click)="fillMissing()"
-        >
-          {{ 'courses.finalStatus.bulkApply' | t }}
-        </generic-button>
-      </div>
+    @if (canEdit() && missing() > 1) {
+      <!-- Folded by default: the list is the main thing, filling in bulk is a shortcut. -->
+      <generic-disclosure
+        class="bulk"
+        flush
+        density="compact"
+        [title]="'courses.finalStatus.bulkLabel' | t"
+      >
+        <div class="bulk-body">
+          <generic-select
+            size="md"
+            [label]="'courses.finalStatus.bulkLabel' | t"
+            labelHidden
+            [options]="statusOptions()"
+            [value]="bulkStatus()"
+            [disabled]="saving()"
+            (valueChange)="bulkStatus.set($event)"
+          />
+          <generic-button
+            variant="secondary"
+            size="sm"
+            [disabled]="fillDisabled()"
+            (click)="fillMissing()"
+          >
+            {{ 'courses.finalStatus.bulkApply' | t }}
+          </generic-button>
+        </div>
+      </generic-disclosure>
     }
 
     <ul class="students" [attr.aria-label]="'courses.finalStatus.listAria' | t">
       @for (row of rows(); track row.id) {
         <li class="student">
-          <span class="student-name">{{ row.name }}</span>
-          <generic-select
-            size="md"
-            labelHidden
-            [label]="row.label"
-            [placeholder]="'courses.finalStatus.notSet' | t"
-            [options]="statusOptions()"
-            [value]="row.value"
-            [disabled]="!canEdit() || saving()"
-            (valueChange)="choose(row.id, $event)"
-          />
+          <generic-disclosure
+            flush
+            density="compact"
+            [title]="row.name"
+            [open]="openId() === row.id"
+            (openChange)="setOpen(row.id, $event)"
+          >
+            <generic-badge
+              disclosureBadges
+              size="sm"
+              [appearance]="row.unsaved ? 'outline' : 'soft'"
+              [tone]="row.tone"
+            >
+              {{ row.statusLabel }}
+            </generic-badge>
+            <div class="options">
+              <generic-segmented
+                size="sm"
+                fullWidth
+                [label]="row.label"
+                [options]="segmentOptions()"
+                [value]="row.value"
+                (valueChange)="choose(row.id, $event)"
+              />
+            </div>
+          </generic-disclosure>
         </li>
       }
     </ul>

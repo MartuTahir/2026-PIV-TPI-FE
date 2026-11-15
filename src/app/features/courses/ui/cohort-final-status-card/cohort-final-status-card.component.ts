@@ -10,8 +10,12 @@ import {
 } from '@angular/core';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericDisclosure,
+  GenericSegmented,
+  GenericSegmentedOption,
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
@@ -25,6 +29,7 @@ import {
 } from '../../data-access/enrollment.models';
 import {
   FINAL_ACADEMIC_STATUS_LABEL_KEYS,
+  FINAL_ACADEMIC_STATUS_TONES,
   FinalStatusDraft,
   changedFinalStatusItems,
   effectiveFinalStatus,
@@ -35,12 +40,23 @@ import {
   missingFinalStatusCount,
 } from '../../data-access/final-academic-status.models';
 
+/** The text trimmed, or undefined when it is missing or blank. */
+function filled(value: string | undefined): string | undefined {
+  const text = value?.trim();
+  return text?.length ? text : undefined;
+}
+
 /** One student row of the card, with what the template needs already resolved. */
 interface FinalStatusRow {
   readonly id: string;
   readonly name: string;
   readonly value: string;
   readonly label: string;
+  /** Label of the status shown in the header of the row. */
+  readonly statusLabel: string;
+  readonly tone: 'success' | 'primary' | 'gold' | 'danger' | 'neutral';
+  /** Whether the status was picked and is not saved yet. */
+  readonly unsaved: boolean;
 }
 
 /**
@@ -52,7 +68,16 @@ interface FinalStatusRow {
 @Component({
   selector: 'app-cohort-final-status-card',
   standalone: true,
-  imports: [GenericButton, GenericCallout, GenericSelect, GenericSpinner, TPipe],
+  imports: [
+    GenericBadge,
+    GenericButton,
+    GenericCallout,
+    GenericDisclosure,
+    GenericSegmented,
+    GenericSelect,
+    GenericSpinner,
+    TPipe,
+  ],
   templateUrl: './cohort-final-status-card.component.html',
   styleUrl: './cohort-final-status-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -95,17 +120,32 @@ export class CohortFinalStatusCardComponent {
     }));
   });
 
+  /** The four statuses as buttons of an open row; locked while the user cannot edit or a save runs. */
+  readonly segmentOptions = computed<GenericSegmentedOption[]>(() => {
+    const locked = !this.canEdit() || this.saving();
+    return this.statusOptions().map(option => ({ ...option, disabled: locked }));
+  });
+
+  /** The student whose row is open: one at a time, so the list stays calm. */
+  readonly openId = signal<string | null>(null);
+
   readonly rows = computed<FinalStatusRow[]>(() => {
     this.i18n.lang();
     const draft = this.draft();
     return this.enrollments().map((enrollment, index) => {
       const name = this.studentName(enrollment, index);
+      const status = effectiveFinalStatus(enrollment, draft);
       return {
         id: enrollment.id,
         name,
-        value: effectiveFinalStatus(enrollment, draft) ?? enrollment.finalAcademicStatus ?? '',
+        value: status ?? enrollment.finalAcademicStatus ?? '',
         label: this.i18n.t('courses.finalStatus.rowAria', { name }),
-      };
+        statusLabel: status
+          ? this.i18n.t(FINAL_ACADEMIC_STATUS_LABEL_KEYS[status])
+          : this.i18n.t('courses.finalStatus.notSet'),
+        tone: status ? FINAL_ACADEMIC_STATUS_TONES[status] : 'neutral',
+        unsaved: !!draft[enrollment.id] && draft[enrollment.id] !== enrollment.finalAcademicStatus,
+      } satisfies FinalStatusRow;
     });
   });
 
@@ -121,10 +161,18 @@ export class CohortFinalStatusCardComponent {
   );
   readonly fillDisabled = computed(() => !this.canEdit() || this.saving() || this.missing() === 0);
 
-  /** Keeps the status picked for one student. */
+  /** Keeps the status picked for one student and folds the row, ready for the next one. */
   choose(enrollmentId: string, value: string): void {
     if (!isFinalAcademicStatus(value)) return;
     this.draft.update(draft => ({ ...draft, [enrollmentId]: value }));
+    this.openId.set(null);
+  }
+
+  /** Opens a row, or folds it; opening one folds the one that was open. */
+  setOpen(enrollmentId: string, open: boolean): void {
+    this.openId.update(current =>
+      open ? enrollmentId : current === enrollmentId ? null : current,
+    );
   }
 
   /** Gives the bulk status to every student still without one. */
@@ -141,15 +189,14 @@ export class CohortFinalStatusCardComponent {
   }
 
   /**
-   * How the row names the student: the enrollment carries the legajo and the institutional
-   * email, never the name (that lives in the users service).
+   * How the row names the student: the institutional email, else the legajo. The enrollment never
+   * carries the name (that lives in the users service).
    */
   private studentName(enrollment: EnrollmentResponse, index: number): string {
-    const parts = [enrollment.studentNumber, enrollment.institutionalEmail].filter(
-      (part): part is string => !!part?.trim(),
+    return (
+      filled(enrollment.institutionalEmail) ??
+      filled(enrollment.studentNumber) ??
+      this.i18n.t('courses.finalStatus.unnamedStudent', { n: index + 1 })
     );
-    return parts.length > 0
-      ? parts.join(' · ')
-      : this.i18n.t('courses.finalStatus.unnamedStudent', { n: index + 1 });
   }
 }
