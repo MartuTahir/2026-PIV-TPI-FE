@@ -19773,7 +19773,6 @@
     },
     "finalStatus": {
       "title": "Final academic status",
-      "description": "Before archiving, every student with an approved enrollment needs a final status: promoted, regular, not regular or dropped out.",
       "status": {
         "PROMOTED": "Promoted",
         "REGULAR": "Regular",
@@ -19798,7 +19797,6 @@
       "saved": "The final status was saved.",
       "saveErrorTitle": "The final status was not saved",
       "saveError": "It could not be saved. Try again in a few minutes.",
-      "readOnly": "Only a manager or a professor with edit access sets it, while the course is active.",
       "goTo": "Set final status",
       "summaryMissing": "Final status: {{ missing }} of {{ total }} students still need one. It is required to archive the course.",
       "summaryDone": "Final status set for all {{ total }} students.",
@@ -19809,7 +19807,13 @@
       "allSetOnly": "The only student has a final status.",
       "summaryMissingOne": "Final status: 1 of {{ total }} students still needs one. It is required to archive the course.",
       "summaryMissingOnly": "Final status: the only student still needs one. It is required to archive the course.",
-      "summaryDoneOnly": "Final status set for the only student."
+      "summaryDoneOnly": "Final status set for the only student.",
+      "bulkPlaceholder": "Pick a status",
+      "statusUnsaved": "{{ status }} · unsaved",
+      "discardTitle": "Discard the changes?",
+      "discardMessage": "You picked final statuses that are not saved yet. If you leave now, they are lost.",
+      "discardConfirm": "Discard changes",
+      "discardKeep": "Keep editing"
     },
     "archive": {
       "title": "Archive course",

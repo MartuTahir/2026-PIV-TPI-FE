@@ -22,7 +22,7 @@
       }
     </p>
 
-    @if (canEdit() && missing() > 1) {
+    @if (missing() > 1) {
       <!-- Folded by default: the list is the main thing, filling in bulk is a shortcut. -->
       <generic-disclosure
         class="bulk"
@@ -36,6 +36,7 @@
             [label]="'courses.finalStatus.bulkLabel' | t"
             labelHidden
             [options]="statusOptions()"
+            [placeholder]="'courses.finalStatus.bulkPlaceholder' | t"
             [value]="bulkStatus()"
             [disabled]="saving()"
             (valueChange)="bulkStatus.set($event)"
@@ -65,7 +66,7 @@
             <generic-badge
               disclosureBadges
               size="sm"
-              [appearance]="row.unsaved ? 'outline' : 'soft'"
+              [appearance]="row.appearance"
               [tone]="row.tone"
             >
               {{ row.statusLabel }}
@@ -95,9 +96,7 @@
       <generic-button variant="primary" size="sm" [disabled]="saveDisabled()" (click)="submit()">
         {{ (saving() ? 'courses.finalStatus.saving' : 'courses.finalStatus.save') | t }}
       </generic-button>
-      @if (!canEdit()) {
-        <span class="action-hint">{{ 'courses.finalStatus.readOnly' | t }}</span>
-      } @else if (changes().length > 0) {
+      @if (changes().length > 0) {
         <span class="action-hint">
           {{ 'courses.finalStatus.pendingChanges' | t: { count: changes().length } }}
         </span>

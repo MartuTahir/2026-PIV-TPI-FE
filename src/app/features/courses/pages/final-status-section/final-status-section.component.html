@@ -17,12 +17,13 @@
       [title]="'courses.finalStatus.title' | t"
       [subtitle]="'courses.finalStatus.panelSubtitle' | t"
       [closeLabel]="'courses.common.close' | t"
+      [confirmClose]="true"
+      (closeRequested)="requestClose()"
     >
       <app-cohort-final-status-card
         [enrollments]="rows()"
         [loading]="enrollments.isLoading()"
         [loadError]="loadError()"
-        [canEdit]="true"
         [saving]="saving()"
         [saveError]="saveError()"
         (save)="save($event)"
@@ -30,4 +31,15 @@
       />
     </generic-drawer>
   }
+
+  <generic-confirm-modal
+    destructive
+    [(open)]="discardOpen"
+    [title]="'courses.finalStatus.discardTitle' | t"
+    [message]="'courses.finalStatus.discardMessage' | t"
+    [confirmLabel]="'courses.finalStatus.discardConfirm' | t"
+    [cancelLabel]="'courses.finalStatus.discardKeep' | t"
+    (confirmed)="discardChanges()"
+    (cancelled)="keepEditing()"
+  />
 }

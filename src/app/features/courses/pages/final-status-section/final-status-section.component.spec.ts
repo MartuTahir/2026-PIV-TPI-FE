@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
@@ -10,6 +11,7 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { EnrollmentResponse, FinalAcademicStatusItem } from '../../data-access/enrollment.models';
+import { CohortFinalStatusCardComponent } from '../../ui/cohort-final-status-card/cohort-final-status-card.component';
 import { FinalStatusSectionComponent } from './final-status-section.component';
 
 function enrollment(id: string, extra: Partial<EnrollmentResponse> = {}): EnrollmentResponse {
@@ -189,5 +191,73 @@ describe('FinalStatusSectionComponent', () => {
 
     expect(component.saveError()).toContain('Solo se puede cargar la situación final');
     expect(component.saving()).toBe(false);
+  });
+
+  describe('leaving with statuses picked and not saved', () => {
+    function pickAStatus(): void {
+      const card = fixture.debugElement.query(By.directive(CohortFinalStatusCardComponent));
+      (card.componentInstance as CohortFinalStatusCardComponent).choose('a', 'REGULAR');
+      fixture.detectChanges();
+    }
+
+    it('closes the panel at once when nothing is unsaved', () => {
+      render({ openOnArrival: true });
+
+      component.requestClose();
+
+      expect(component.panelOpen()).toBe(false);
+      expect(component.discardOpen()).toBe(false);
+    });
+
+    it('asks before closing the panel, and keeps everything when the professor keeps editing', () => {
+      render({ openOnArrival: true });
+      pickAStatus();
+      expect(component.hasUnsaved()).toBe(true);
+
+      component.requestClose();
+      expect(component.discardOpen()).toBe(true);
+      expect(component.panelOpen()).toBe(true);
+
+      component.keepEditing();
+      expect(component.discardOpen()).toBe(false);
+      expect(component.panelOpen()).toBe(true);
+      expect(component.hasUnsaved()).toBe(true);
+    });
+
+    it('drops the statuses and closes the panel when the professor discards them', () => {
+      render({ openOnArrival: true });
+      pickAStatus();
+      component.requestClose();
+
+      component.discardChanges();
+
+      expect(component.panelOpen()).toBe(false);
+      expect(component.discardOpen()).toBe(false);
+      expect(component.hasUnsaved()).toBe(false);
+    });
+
+    it('lets the page be left at once when nothing is unsaved', () => {
+      render();
+
+      expect(component.confirmLeave()).toBe(true);
+    });
+
+    it('holds the page until the professor decides: keep editing stays, discard leaves', async () => {
+      render({ openOnArrival: true });
+      pickAStatus();
+      // The statuses live in the card, so they outlast a closed panel and still hold the page.
+      component.panelOpen.set(false);
+      fixture.detectChanges();
+
+      const stay = component.confirmLeave() as Promise<boolean>;
+      expect(component.discardOpen()).toBe(true);
+      component.keepEditing();
+      expect(await stay).toBe(false);
+
+      const leave = component.confirmLeave() as Promise<boolean>;
+      component.discardChanges();
+      expect(await leave).toBe(true);
+      expect(component.hasUnsaved()).toBe(false);
+    });
   });
 });

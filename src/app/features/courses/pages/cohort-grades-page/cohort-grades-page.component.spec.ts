@@ -257,6 +257,17 @@ describe('CohortGradesPageComponent', () => {
     expect((section.componentInstance as FinalStatusSectionComponent).openOnArrival()).toBe(true);
   });
 
+  it('asks the final status section before the page is left', async () => {
+    await render();
+    const section = fixture.debugElement.query(By.directive(FinalStatusSectionComponent));
+    const confirmLeave = vi
+      .spyOn(section.componentInstance as FinalStatusSectionComponent, 'confirmLeave')
+      .mockReturnValue(false);
+
+    expect(fixture.componentInstance.canLeave()).toBe(false);
+    expect(confirmLeave).toHaveBeenCalled();
+  });
+
   it('shows a busy skeleton and announces the load while the gradebook loads', async () => {
     const pending = new Subject<GradebookPage>();
     loadPage = () => pending;

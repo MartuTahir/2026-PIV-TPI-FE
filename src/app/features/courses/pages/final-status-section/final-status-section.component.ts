@@ -7,11 +7,12 @@ import {
   linkedSignal,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 
-import { GenericDrawer } from '@2026-p4-fe/ui';
+import { GenericConfirmModal, GenericDrawer } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -41,6 +42,7 @@ export const FINAL_STATUS_QUERY_PARAM = 'finalStatus';
   imports: [
     CohortFinalStatusCardComponent,
     FinalStatusSummaryComponent,
+    GenericConfirmModal,
     GenericDrawer,
     OverlayFocusDirective,
     TPipe,
@@ -65,6 +67,55 @@ export class FinalStatusSectionComponent {
   readonly saved = output<void>();
 
   readonly panelOpen = linkedSignal(() => this.openOnArrival());
+
+  private readonly card = viewChild(CohortFinalStatusCardComponent);
+  /** Whether the professor picked statuses and did not save them. They live in the card, so they survive a closed panel. */
+  readonly hasUnsaved = computed(() => (this.card()?.changes().length ?? 0) > 0);
+  /** The question "discard the changes?", asked before closing the panel or leaving the page. */
+  readonly discardOpen = signal(false);
+  /** Answer to a pending "leave the page" question, resolved when the professor decides. */
+  private leaveDecision: ((leave: boolean) => void) | null = null;
+
+  /** X, Escape or the backdrop of the panel: closes at once, or asks first when it would lose work. */
+  requestClose(): void {
+    if (this.hasUnsaved()) {
+      this.discardOpen.set(true);
+      return;
+    }
+    this.panelOpen.set(false);
+  }
+
+  /**
+   * For the page to ask before it is left: true at once when nothing is unsaved, otherwise the
+   * answer of the question "discard the changes?".
+   */
+  confirmLeave(): boolean | Promise<boolean> {
+    if (!this.hasUnsaved()) return true;
+    return new Promise<boolean>(resolve => {
+      this.leaveDecision?.(false);
+      this.leaveDecision = resolve;
+      this.discardOpen.set(true);
+    });
+  }
+
+  /** The professor chose to lose the unsaved statuses. */
+  discardChanges(): void {
+    this.card()?.discard();
+    this.discardOpen.set(false);
+    this.panelOpen.set(false);
+    this.resolveLeave(true);
+  }
+
+  /** The professor chose to keep editing: the panel and the page stay as they are. */
+  keepEditing(): void {
+    this.discardOpen.set(false);
+    this.resolveLeave(false);
+  }
+
+  private resolveLeave(leave: boolean): void {
+    this.leaveDecision?.(leave);
+    this.leaveDecision = null;
+  }
 
   /** The cohort while the status can be set; undefined otherwise, which reads nothing. */
   readonly cohortId = computed<string | undefined>(() => {

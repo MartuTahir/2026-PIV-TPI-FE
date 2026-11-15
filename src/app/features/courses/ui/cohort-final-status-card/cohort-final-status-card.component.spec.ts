@@ -28,7 +28,6 @@ describe('CohortFinalStatusCardComponent', () => {
       enrollments?: EnrollmentResponse[];
       loading?: boolean;
       loadError?: string;
-      canEdit?: boolean;
       saving?: boolean;
       saveError?: string;
     } = {},
@@ -36,7 +35,6 @@ describe('CohortFinalStatusCardComponent', () => {
     fixture.componentRef.setInput('enrollments', inputs.enrollments ?? []);
     fixture.componentRef.setInput('loading', inputs.loading ?? false);
     fixture.componentRef.setInput('loadError', inputs.loadError ?? '');
-    fixture.componentRef.setInput('canEdit', inputs.canEdit ?? true);
     fixture.componentRef.setInput('saving', inputs.saving ?? false);
     fixture.componentRef.setInput('saveError', inputs.saveError ?? '');
     fixture.detectChanges();
@@ -177,7 +175,7 @@ describe('CohortFinalStatusCardComponent', () => {
     options(0)[2].click();
     fixture.detectChanges();
 
-    expect(badgeOf(0)).toBe('Libre');
+    expect(badgeOf(0)).toBe('Libre · sin guardar');
     expect(toggle(0).getAttribute('aria-expanded')).toBe('false');
     expect(component.rows()[0].unsaved).toBe(true);
     expect(component.rows()[1].unsaved).toBe(false);
@@ -226,6 +224,41 @@ describe('CohortFinalStatusCardComponent', () => {
     expect(host().querySelector('generic-disclosure.bulk')).toBeNull();
   });
 
+  it('starts the bulk fill without a status, so one click cannot load the same one to the whole course', () => {
+    render({ enrollments: [enrollment('a'), enrollment('b')] });
+
+    expect(component.bulkStatus()).toBe('');
+    expect(component.fillDisabled()).toBe(true);
+
+    component.bulkStatus.set('REGULAR');
+    expect(component.fillDisabled()).toBe(false);
+  });
+
+  it('draws a status as a soft badge and the idle state as an outlined neutral one', () => {
+    render({
+      enrollments: [enrollment('a', { finalAcademicStatus: 'REGULAR' }), enrollment('b')],
+    });
+
+    expect(component.rows().map(row => [row.tone, row.appearance])).toEqual([
+      ['primary', 'soft'],
+      ['neutral', 'outline'],
+    ]);
+  });
+
+  it('discards the unsaved choices and folds the open row', () => {
+    render({ enrollments: [enrollment('a'), enrollment('b')] });
+    component.choose('a', 'REGULAR');
+    component.setOpen('b', true);
+
+    component.discard();
+    fixture.detectChanges();
+
+    expect(component.draft()).toEqual({});
+    expect(component.openId()).toBeNull();
+    expect(badgeOf(0)).toBe('Sin cargar');
+    expect(saveButton().disabled).toBe(true);
+  });
+
   it('fills only the students still without a status', () => {
     render({
       enrollments: [
@@ -240,7 +273,11 @@ describe('CohortFinalStatusCardComponent', () => {
     fixture.detectChanges();
 
     expect(component.draft()).toEqual({ b: 'DROPPED_OUT', c: 'DROPPED_OUT' });
-    expect([badgeOf(0), badgeOf(1), badgeOf(2)]).toEqual(['Promocionado', 'Abandono', 'Abandono']);
+    expect([badgeOf(0), badgeOf(1), badgeOf(2)]).toEqual([
+      'Promocionado',
+      'Abandono · sin guardar',
+      'Abandono · sin guardar',
+    ]);
   });
 
   it('drops the unsaved choices when the page hands a fresh list', () => {
@@ -251,15 +288,6 @@ describe('CohortFinalStatusCardComponent', () => {
 
     expect(component.draft()).toEqual({});
     expect(text()).toContain('El único alumno tiene la situación final cargada.');
-  });
-
-  it('is read-only without write access', () => {
-    render({ enrollments: [enrollment('a')], canEdit: false });
-
-    expect(options(0).every(button => button.disabled)).toBe(true);
-    expect(saveButton().disabled).toBe(true);
-    expect(text()).toContain('Solo la cargan un gestor o un docente con permiso de edición');
-    expect(host().querySelector('generic-disclosure.bulk')).toBeNull();
   });
 
   it('locks the options and shows the failure of the save', () => {

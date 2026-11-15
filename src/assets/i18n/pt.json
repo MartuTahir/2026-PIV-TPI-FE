@@ -19773,7 +19773,6 @@
     },
     "finalStatus": {
       "title": "Situação acadêmica final",
-      "description": "Antes de arquivar, cada aluno com a inscrição aprovada precisa da situação final: aprovado por média, regular, livre ou desistente.",
       "status": {
         "PROMOTED": "Aprovado por média",
         "REGULAR": "Regular",
@@ -19798,7 +19797,6 @@
       "saved": "A situação final foi salva.",
       "saveErrorTitle": "A situação final não foi salva",
       "saveError": "Não foi possível salvar. Tente novamente em alguns minutos.",
-      "readOnly": "Só um gestor ou um docente com permissão de edição a registra, enquanto o curso está ativo.",
       "goTo": "Registrar situação final",
       "summaryMissing": "Situação final: faltam {{ missing }} de {{ total }} alunos. É necessária para arquivar o curso.",
       "summaryDone": "Situação final registrada para os {{ total }} alunos.",
@@ -19809,7 +19807,13 @@
       "allSetOnly": "O único aluno tem a situação final registrada.",
       "summaryMissingOne": "Situação final: falta 1 de {{ total }} alunos. É necessária para arquivar o curso.",
       "summaryMissingOnly": "Situação final: falta a do único aluno. É necessária para arquivar o curso.",
-      "summaryDoneOnly": "Situação final registrada para o único aluno."
+      "summaryDoneOnly": "Situação final registrada para o único aluno.",
+      "bulkPlaceholder": "Escolha uma situação",
+      "statusUnsaved": "{{ status }} · não salvo",
+      "discardTitle": "Descartar as alterações?",
+      "discardMessage": "Você escolheu situações finais que ainda não foram salvas. Se sair agora, elas serão perdidas.",
+      "discardConfirm": "Descartar alterações",
+      "discardKeep": "Continuar editando"
     },
     "archive": {
       "title": "Arquivar curso",

@@ -33,6 +33,7 @@ import {
 
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { userErrorMessage } from '../../../../core/http';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { pollEvery } from '../../../../core/utils/poll-every';
@@ -157,7 +158,7 @@ function isArrowKeyField(target: EventTarget | null): boolean {
     '(document:keydown)': 'onDrawerKeydown($event)',
   },
 })
-export class CohortGradesPageComponent {
+export class CohortGradesPageComponent implements LeaveConfirmable {
   private readonly facade = inject(CohortContextFacade);
   private readonly gradesService = inject(CohortGradesService);
   private readonly attempts = inject(SubmissionTrackingService);
@@ -172,6 +173,12 @@ export class CohortGradesPageComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly results = viewChild<ElementRef<HTMLElement>>('results');
+  private readonly finalStatusSection = viewChild(FinalStatusSectionComponent);
+
+  /** Asks before leaving with final statuses picked and not saved (the route holds the navigation). */
+  canLeave(): boolean | Promise<boolean> {
+    return this.finalStatusSection()?.confirmLeave() ?? true;
+  }
 
   readonly cohortId = computed<string | undefined>(() => {
     const id = this.facade.cohort()?.id?.trim();

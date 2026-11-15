@@ -25,6 +25,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   EnrollmentResponse,
   FINAL_ACADEMIC_STATUSES,
+  FinalAcademicStatus,
   FinalAcademicStatusItem,
 } from '../../data-access/enrollment.models';
 import {
@@ -55,6 +56,7 @@ interface FinalStatusRow {
   /** Label of the status shown in the header of the row. */
   readonly statusLabel: string;
   readonly tone: 'success' | 'primary' | 'gold' | 'danger' | 'neutral';
+  readonly appearance: 'soft' | 'outline';
   /** Whether the status was picked and is not saved yet. */
   readonly unsaved: boolean;
 }
@@ -91,8 +93,6 @@ export class CohortFinalStatusCardComponent {
   readonly loading = input(false);
   /** Why the enrollments could not be read; empty when they were. */
   readonly loadError = input('');
-  /** Whether the user can set statuses: an ACTIVE cohort and write access. */
-  readonly canEdit = input(false);
   /** Whether a save is in flight. */
   readonly saving = input(false);
   /** Why the last save failed; empty otherwise. */
@@ -109,8 +109,8 @@ export class CohortFinalStatusCardComponent {
     computation: () => ({}),
   });
 
-  /** Status the "fill the missing ones" control applies. */
-  readonly bulkStatus = signal<string>('REGULAR');
+  /** Status the "fill the missing ones" control applies; none until the professor picks one. */
+  readonly bulkStatus = signal<string>('');
 
   readonly statusOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
@@ -120,9 +120,9 @@ export class CohortFinalStatusCardComponent {
     }));
   });
 
-  /** The four statuses as buttons of an open row; locked while the user cannot edit or a save runs. */
+  /** The four statuses as buttons of an open row; locked while a save runs. */
   readonly segmentOptions = computed<GenericSegmentedOption[]>(() => {
-    const locked = !this.canEdit() || this.saving();
+    const locked = this.saving();
     return this.statusOptions().map(option => ({ ...option, disabled: locked }));
   });
 
@@ -135,16 +135,18 @@ export class CohortFinalStatusCardComponent {
     return this.enrollments().map((enrollment, index) => {
       const name = this.studentName(enrollment, index);
       const status = effectiveFinalStatus(enrollment, draft);
+      const unsaved =
+        !!draft[enrollment.id] && draft[enrollment.id] !== enrollment.finalAcademicStatus;
       return {
         id: enrollment.id,
         name,
         value: status ?? enrollment.finalAcademicStatus ?? '',
         label: this.i18n.t('courses.finalStatus.rowAria', { name }),
-        statusLabel: status
-          ? this.i18n.t(FINAL_ACADEMIC_STATUS_LABEL_KEYS[status])
-          : this.i18n.t('courses.finalStatus.notSet'),
+        statusLabel: this.statusLabelOf(status, unsaved),
         tone: status ? FINAL_ACADEMIC_STATUS_TONES[status] : 'neutral',
-        unsaved: !!draft[enrollment.id] && draft[enrollment.id] !== enrollment.finalAcademicStatus,
+        // The idle state is the outlined neutral badge of the status map; a status is a soft one.
+        appearance: status ? 'soft' : 'outline',
+        unsaved,
       } satisfies FinalStatusRow;
     });
   });
@@ -156,10 +158,10 @@ export class CohortFinalStatusCardComponent {
   );
   readonly allSetKey = computed(() => doneCountKey('courses.finalStatus.allSet', this.total()));
   readonly changes = computed(() => changedFinalStatusItems(this.enrollments(), this.draft()));
-  readonly saveDisabled = computed(
-    () => !this.canEdit() || this.saving() || this.changes().length === 0,
+  readonly saveDisabled = computed(() => this.saving() || this.changes().length === 0);
+  readonly fillDisabled = computed(
+    () => this.saving() || this.missing() === 0 || !isFinalAcademicStatus(this.bulkStatus()),
   );
-  readonly fillDisabled = computed(() => !this.canEdit() || this.saving() || this.missing() === 0);
 
   /** Keeps the status picked for one student and folds the row, ready for the next one. */
   choose(enrollmentId: string, value: string): void {
@@ -182,10 +184,23 @@ export class CohortFinalStatusCardComponent {
     this.draft.update(draft => fillMissingFinalStatuses(this.enrollments(), draft, status));
   }
 
+  /** Drops every choice that was not saved, e.g. when the professor leaves the panel on purpose. */
+  discard(): void {
+    this.draft.set({});
+    this.openId.set(null);
+  }
+
   /** Sends the changed rows to the page. */
   submit(): void {
     const items = this.changes();
     if (items.length > 0 && !this.saveDisabled()) this.save.emit(items);
+  }
+
+  /** Label of the badge: the status, marked when it was picked and not saved yet; "not set" without one. */
+  private statusLabelOf(status: FinalAcademicStatus | null, unsaved: boolean): string {
+    if (!status) return this.i18n.t('courses.finalStatus.notSet');
+    const label = this.i18n.t(FINAL_ACADEMIC_STATUS_LABEL_KEYS[status]);
+    return unsaved ? this.i18n.t('courses.finalStatus.statusUnsaved', { status: label }) : label;
   }
 
   /**

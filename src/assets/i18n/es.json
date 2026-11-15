@@ -19773,7 +19773,6 @@
     },
     "finalStatus": {
       "title": "Situación académica final",
-      "description": "Antes de archivar, cada alumno con la inscripción aprobada necesita su situación final: promocionado, regular, libre o abandono.",
       "status": {
         "PROMOTED": "Promocionado",
         "REGULAR": "Regular",
@@ -19798,7 +19797,6 @@
       "saved": "Se guardó la situación final.",
       "saveErrorTitle": "No se guardó la situación final",
       "saveError": "No se pudo guardar. Intentá de nuevo en unos minutos.",
-      "readOnly": "Solo la cargan un gestor o un docente con permiso de edición, mientras el curso está activo.",
       "goTo": "Cargar situación final",
       "summaryMissing": "Situación final: faltan {{ missing }} de {{ total }} alumnos. Hace falta para archivar el curso.",
       "summaryDone": "Situación final cargada para los {{ total }} alumnos.",
@@ -19809,7 +19807,13 @@
       "allSetOnly": "El único alumno tiene la situación final cargada.",
       "summaryMissingOne": "Situación final: falta 1 de {{ total }} alumnos. Hace falta para archivar el curso.",
       "summaryMissingOnly": "Situación final: falta la del único alumno. Hace falta para archivar el curso.",
-      "summaryDoneOnly": "Situación final cargada para el único alumno."
+      "summaryDoneOnly": "Situación final cargada para el único alumno.",
+      "bulkPlaceholder": "Elegí una situación",
+      "statusUnsaved": "{{ status }} · sin guardar",
+      "discardTitle": "¿Descartar los cambios?",
+      "discardMessage": "Elegiste situaciones finales que todavía no guardaste. Si salís ahora, se pierden.",
+      "discardConfirm": "Descartar cambios",
+      "discardKeep": "Seguir editando"
     },
     "archive": {
       "title": "Archivar curso",
