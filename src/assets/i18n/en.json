@@ -19887,6 +19887,11 @@
         "step2": "The days to notify the professor are how long to wait before emailing them the invited students who have not finished enrolling yet.",
         "staff": "Lifetime: hours the emailed invitation link works (72 by default). Days to notify: wait before emailing the professor the invitees who have not finished."
       },
+      "finalAcademicStatus": {
+        "title": "Final academic status",
+        "step1": "How each student finished the course: promoted, regular, not regular or dropped out.",
+        "staff": "How each student finished the course: promoted, regular, not regular or dropped out. It has to be set for every student with an approved enrollment before the course can be archived, and it can be corrected while the course is active."
+      },
       "archiveCohort": {
         "title": "Archive course",
         "step1": "Archiving closes the course: it becomes read-only and it cannot be undone.",
@@ -20142,6 +20147,50 @@
         "assigned": "Assigned Professor"
       },
       "rankingAria": "View the {{ name }} ranking"
+    },
+    "finalStatus": {
+      "title": "Final academic status",
+      "status": {
+        "PROMOTED": "Promoted",
+        "REGULAR": "Regular",
+        "NOT_REGULAR": "Not regular",
+        "DROPPED_OUT": "Dropped out"
+      },
+      "loading": "Loading students...",
+      "loadErrorTitle": "We could not read the students of the course",
+      "loadError": "Check your connection and tap Retry.",
+      "empty": "There are no students with an approved enrollment in this course.",
+      "allSet": "Every student has a final status.",
+      "missing": "{{ missing }} of {{ total }} students still need one.",
+      "bulkLabel": "Fill the missing ones with",
+      "bulkApply": "Fill",
+      "listAria": "Final status of each student",
+      "rowAria": "Final status of {{ name }}",
+      "notSet": "Not set",
+      "unnamedStudent": "Student {{ n }}",
+      "pendingChanges": "Unsaved changes: {{ count }}.",
+      "save": "Save final status",
+      "saving": "Saving...",
+      "saved": "The final status was saved.",
+      "saveErrorTitle": "The final status was not saved",
+      "saveError": "It could not be saved. Try again in a few minutes.",
+      "goTo": "Set final status",
+      "summaryMissing": "Final status: {{ missing }} of {{ total }} students still need one. It is required to archive the course.",
+      "summaryDone": "Final status set for all {{ total }} students.",
+      "summaryUnknown": "We could not tell how many students have a final status.",
+      "panelSubtitle": "It is required to archive the course.",
+      "missingOne": "1 of {{ total }} students still needs one.",
+      "missingOnly": "The only student still needs one.",
+      "allSetOnly": "The only student has a final status.",
+      "summaryMissingOne": "Final status: 1 of {{ total }} students still needs one. It is required to archive the course.",
+      "summaryMissingOnly": "Final status: the only student still needs one. It is required to archive the course.",
+      "summaryDoneOnly": "Final status set for the only student.",
+      "bulkPlaceholder": "Pick a status",
+      "statusUnsaved": "{{ status }} · unsaved",
+      "discardTitle": "Discard the changes?",
+      "discardMessage": "You picked final statuses that are not saved yet. If you leave now, they are lost.",
+      "discardConfirm": "Discard changes",
+      "discardKeep": "Keep editing"
     },
     "archive": {
       "title": "Archive course",
@@ -35521,6 +35570,11 @@
     "banner": {
       "title": "Pending academic evaluation",
       "description": "You have a mandatory survey to complete for {{ course }}.",
+      "descriptionSoon": "You have a pending survey for {{ course }}. It is anonymous and you have {{ days }} days left to answer it.",
+      "descriptionSoonOne": "You have a pending survey for {{ course }}. It is anonymous and today is the last day to answer it.",
+      "descriptionNoDeadline": "You have a pending survey for {{ course }}. It is anonymous.",
+      "reminderAction": "Answer survey",
+      "reminderDismiss": "Hide the survey notice",
       "action": "Complete evaluation"
     },
     "list": {

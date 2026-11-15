@@ -19887,6 +19887,11 @@
         "step2": "Os dias para avisar o professor são os que se esperam antes de enviar a ele um e-mail com os convidados que ainda não terminaram de se inscrever.",
         "staff": "Validade: horas em que o link de convite por e-mail serve (72 por padrão). Dias para avisar: espera antes de avisar o professor dos convidados sem terminar."
       },
+      "finalAcademicStatus": {
+        "title": "Situação acadêmica final",
+        "step1": "Como cada aluno terminou a cursada: aprovado por média, regular, livre ou desistente.",
+        "staff": "Como cada aluno terminou a cursada: aprovado por média, regular, livre ou desistente. É preciso registrá-la para todos os alunos com a inscrição aprovada antes de arquivar o curso, e pode ser corrigida enquanto o curso estiver ativo."
+      },
       "archiveCohort": {
         "title": "Arquivar curso",
         "step1": "Arquivar encerra o curso: ele fica somente leitura e não é possível desfazer.",
@@ -20142,6 +20147,50 @@
         "assigned": "Professor Designado"
       },
       "rankingAria": "Ver o ranking de {{ name }}"
+    },
+    "finalStatus": {
+      "title": "Situação acadêmica final",
+      "status": {
+        "PROMOTED": "Aprovado por média",
+        "REGULAR": "Regular",
+        "NOT_REGULAR": "Livre",
+        "DROPPED_OUT": "Desistente"
+      },
+      "loading": "Carregando alunos...",
+      "loadErrorTitle": "Não conseguimos ler os alunos do curso",
+      "loadError": "Verifique sua conexão e toque em Tentar novamente.",
+      "empty": "Não há alunos com a inscrição aprovada neste curso.",
+      "allSet": "Todos os alunos têm a situação final registrada.",
+      "missing": "Faltam {{ missing }} de {{ total }} alunos.",
+      "bulkLabel": "Completar os que faltam com",
+      "bulkApply": "Completar",
+      "listAria": "Situação final de cada aluno",
+      "rowAria": "Situação final de {{ name }}",
+      "notSet": "Não registrada",
+      "unnamedStudent": "Aluno {{ n }}",
+      "pendingChanges": "Alterações não salvas: {{ count }}.",
+      "save": "Salvar situação final",
+      "saving": "Salvando...",
+      "saved": "A situação final foi salva.",
+      "saveErrorTitle": "A situação final não foi salva",
+      "saveError": "Não foi possível salvar. Tente novamente em alguns minutos.",
+      "goTo": "Registrar situação final",
+      "summaryMissing": "Situação final: faltam {{ missing }} de {{ total }} alunos. É necessária para arquivar o curso.",
+      "summaryDone": "Situação final registrada para os {{ total }} alunos.",
+      "summaryUnknown": "Não conseguimos saber quantos alunos têm a situação final registrada.",
+      "panelSubtitle": "É necessária para arquivar o curso.",
+      "missingOne": "Falta 1 de {{ total }} alunos.",
+      "missingOnly": "Falta a situação final do único aluno.",
+      "allSetOnly": "O único aluno tem a situação final registrada.",
+      "summaryMissingOne": "Situação final: falta 1 de {{ total }} alunos. É necessária para arquivar o curso.",
+      "summaryMissingOnly": "Situação final: falta a do único aluno. É necessária para arquivar o curso.",
+      "summaryDoneOnly": "Situação final registrada para o único aluno.",
+      "bulkPlaceholder": "Escolha uma situação",
+      "statusUnsaved": "{{ status }} · não salvo",
+      "discardTitle": "Descartar as alterações?",
+      "discardMessage": "Você escolheu situações finais que ainda não foram salvas. Se sair agora, elas serão perdidas.",
+      "discardConfirm": "Descartar alterações",
+      "discardKeep": "Continuar editando"
     },
     "archive": {
       "title": "Arquivar curso",
@@ -35658,6 +35707,11 @@
     "banner": {
       "title": "Avaliação acadêmica pendente",
       "description": "Você tem uma pesquisa obrigatória pendente para {{ course }}.",
+      "descriptionSoon": "Você tem uma pesquisa pendente de {{ course }}. Ela é anônima e restam {{ days }} dias para responder.",
+      "descriptionSoonOne": "Você tem uma pesquisa pendente de {{ course }}. Ela é anônima e hoje é o último dia para responder.",
+      "descriptionNoDeadline": "Você tem uma pesquisa pendente de {{ course }}. Ela é anônima.",
+      "reminderAction": "Responder pesquisa",
+      "reminderDismiss": "Ocultar o aviso da pesquisa",
       "action": "Concluir avaliação"
     },
     "list": {
