@@ -5041,6 +5041,7 @@
       "economy": "Economy",
       "wallet": "Inventory",
       "resources": "Wallet",
+      "backpack": "Backpack",
       "progress": "My progress",
       "community": "Community",
       "grades": "Grades",
@@ -5063,12 +5064,6 @@
     "yourCourses": "Your courses",
     "allCourses": "See all my courses",
     "quickSearch": {
-      "label": "Go to a course or screen",
-      "placeholder": "Search",
-      "clear": "Clear search",
-      "results": "Results",
-      "recent": "Recent",
-      "empty": "Nothing found with that name.",
       "course": "Course"
     },
     "skipToContent": "Skip to content",
