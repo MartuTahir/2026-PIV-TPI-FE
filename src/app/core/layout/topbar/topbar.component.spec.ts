@@ -476,7 +476,7 @@ describe('TopbarComponent', () => {
     expect(menu()?.querySelector('a[href^="/accounting"]')).toBeNull();
   });
 
-  it('offers the character modal button to professors and opens it when clicked', () => {
+  it('offers the character modal button to professors and opens it when clicked', async () => {
     trigger().click();
     fixture.detectChanges();
 
@@ -487,8 +487,11 @@ describe('TopbarComponent', () => {
 
     charBtn?.click();
     fixture.detectChanges();
-
-    expect(host().querySelector('app-character-modal')).not.toBeNull();
+    // The modal is deferred: its code loads on the first opening.
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host().querySelector('app-character-modal')).not.toBeNull();
+    });
   });
 
   it('offers the character and inventory shortcuts to students', () => {

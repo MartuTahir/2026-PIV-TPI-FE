@@ -1,3 +1,5 @@
+import { HelpStepImage } from '../../../core/ui/help-steps/help-steps.models';
+
 /** Audience a manual is written for; the backend decides it from the session. */
 export type HelpAudience = 'STUDENT' | 'PROFESSOR' | 'GESTOR' | 'ADMIN';
 
@@ -41,6 +43,8 @@ export interface HelpBlockItem {
   readonly label: string | null;
   readonly text: string;
   readonly children: readonly string[];
+  readonly image?: HelpStepImage;
+  readonly richText?: string;
 }
 
 export interface HelpFeatureBlock {

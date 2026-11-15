@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, model } from '@angular/core';
 
-import { GenericCheckbox, GenericSelect } from '@2026-p4-fe/ui';
-import type { GenericSelectOption } from '@2026-p4-fe/ui';
+import { GenericCheckbox, GenericMascot, GenericSelect } from '@2026-p4-fe/ui';
+import type { GenericMascotKind, GenericSelectOption } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { mascotLabel } from '../../../../core/mascot/mascot-label';
 import {
   MASCOT_OPTIONS,
   MASCOT_SETTINGS_OFF,
@@ -15,12 +16,13 @@ import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.compo
  * Mascot selector and the three places where it shows. Only the organization admin edits them,
  * in `/admin/settings`; the superadmin does not manage mascots and a new organization starts
  * without one. The selector starts on "no mascot" with every place unchecked; picking a mascot
- * checks every place, and going back to "no mascot" unchecks them.
+ * checks every place, and going back to "no mascot" unchecks them. A small box next to the
+ * selector shows how the picked mascot looks.
  */
 @Component({
   selector: 'app-mascot-settings-fields',
   standalone: true,
-  imports: [GenericCheckbox, GenericSelect, HelpHintComponent, TPipe],
+  imports: [GenericCheckbox, GenericMascot, GenericSelect, HelpHintComponent, TPipe],
   templateUrl: './mascot-settings-fields.component.html',
   styleUrl: './mascot-settings-fields.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -34,9 +36,17 @@ export class MascotSettingsFieldsComponent {
   readonly showHint = input(true);
 
   protected readonly enabled = computed(() => this.value().mascot !== 'NONE');
+  /** The drawing to preview next to the selector, or `null` while there is no mascot. */
+  protected readonly preview = computed<GenericMascotKind | null>(() => {
+    const mascot = this.value().mascot;
+    return mascot === 'NONE' ? null : mascot;
+  });
   protected readonly options = computed<GenericSelectOption[]>(() => [
     { value: 'NONE', label: this.i18n.t('mascot.settings.none') },
-    ...MASCOT_OPTIONS.map(option => ({ value: option.kind, label: this.i18n.t(option.labelKey) })),
+    ...MASCOT_OPTIONS.map(option => ({
+      value: option.kind,
+      label: mascotLabel(this.i18n, option),
+    })),
   ]);
 
   protected pick(kind: string): void {

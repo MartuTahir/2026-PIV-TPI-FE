@@ -1157,7 +1157,7 @@ describe('RankingPageComponent', () => {
       expect(el.querySelectorAll('.podium3d-card')).toHaveLength(3);
       expect(el.querySelector('app-avatar-sprite')).toBeNull();
       // No mascot beside the podium.
-      expect(el.querySelector('app-mascot')).toBeNull();
+      expect(el.querySelector('generic-mascot')).toBeNull();
       vi.advanceTimersByTime(3000);
       fixture.tick();
       expect(el.querySelector('app-confetti')).toBeNull();

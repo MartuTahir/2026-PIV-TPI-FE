@@ -1,10 +1,11 @@
 import { signal, type WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ExportService } from '../../../../core/services/export.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { HelpManual, HelpManualAudience } from '../../data-access/help-manuals.models';
 import { HelpManualsService } from '../../data-access/help-manuals.service';
@@ -20,6 +21,9 @@ const sampleManual = (
   status: 'ACTIVE',
   file: { name: 'manual-ayuda.pdf', size: 2_400_000 },
   failureReason: null,
+  sourceFormat: 'PDF',
+  report: null,
+  activatedAt: null,
   ...overrides,
 });
 
@@ -30,7 +34,38 @@ const indexingManual = (audience: HelpManualAudience): HelpManual => ({
   status: 'INDEXING',
   file: { name: 'manual-ayuda.pdf', size: 2_400_000 },
   failureReason: null,
+  sourceFormat: 'PDF',
+  report: null,
+  activatedAt: null,
 });
+
+// i18n-exempt: test data mirrors a Spanish report the backend writes
+const markdownManual = (
+  audience: HelpManualAudience,
+  overrides: Partial<HelpManual> = {},
+): HelpManual =>
+  sampleManual(audience, {
+    file: { name: 'ManualAlumno.zip', size: 412_345 },
+    sourceFormat: 'MARKDOWN',
+    activatedAt: '2026-11-13T15:04:05Z',
+    report: {
+      publishedFeatures: 49,
+      skippedFeatures: 1,
+      imageCount: 9,
+      warningCount: 0,
+      entries: [
+        {
+          severity: 'SKIPPED',
+          code: 'FEATURE_WITHOUT_BLOCKS',
+          featureNumber: '1.1',
+          featureTitle: 'Acceso al curso', // i18n-exempt: backend text
+          message: 'No tiene ninguno de los cinco apartados del molde.', // i18n-exempt: backend text
+          line: 9,
+        },
+      ],
+    },
+    ...overrides,
+  });
 
 interface ManualsResource {
   value: WritableSignal<HelpManual[] | undefined>;
@@ -57,6 +92,8 @@ interface Internals {
   uploadAudience: WritableSignal<HelpManualAudience>;
   uploadError: WritableSignal<string | null>;
   uploading: WritableSignal<boolean>;
+  uploadProgress: WritableSignal<number | null>;
+  downloadMarkdown: (row: Record<string, unknown>) => void;
   discardOpen: WritableSignal<boolean>;
   discardTarget: WritableSignal<HelpManual | null>;
   previewOpen: WritableSignal<boolean>;
@@ -327,6 +364,133 @@ describe('HelpManualsPageComponent', () => {
     expect(root().textContent).toContain('Ya hay una indexación en curso para esta audiencia');
     expect(toast.error).not.toHaveBeenCalled();
   });
+  describe('manual Markdown', () => {
+    it('muestra el reporte con número, título y motivo de lo omitido, y la fecha de la versión activa', () => {
+      manualsValue([markdownManual('STUDENT')]);
+      const text = root().textContent ?? '';
+      expect(text).toContain('49 funcionalidades publicadas');
+      expect(text).toContain('1 omitidas');
+      expect(text).toContain('1.1');
+      expect(text).toContain('Acceso al curso');
+      expect(text).toContain('No tiene ninguno de los cinco apartados del molde.');
+      expect(text).toContain('Activa desde');
+    });
+
+    it('ofrece Descargar Markdown y no Vista previa', () => {
+      manualsValue([markdownManual('STUDENT')]);
+      const labels = Array.from(root().querySelectorAll('generic-button')).map(b =>
+        (b.textContent ?? '').trim(),
+      );
+      expect(labels).toContain('Descargar Markdown');
+      expect(labels).not.toContain('Vista previa');
+    });
+
+    it('un manual PDF sigue mostrando Vista previa, sin reporte ni Descargar Markdown', () => {
+      manualsValue([sampleManual('STUDENT')]);
+      const labels = Array.from(root().querySelectorAll('generic-button')).map(b =>
+        (b.textContent ?? '').trim(),
+      );
+      expect(labels).toContain('Vista previa');
+      expect(labels).not.toContain('Descargar Markdown');
+      expect(root().querySelector('app-help-manual-report')).toBeNull();
+    });
+
+    it('descarga el archivo con el id del manual y lo guarda con extensión .md', () => {
+      const save = vi
+        .spyOn(TestBed.inject(ExportService), 'saveBlob')
+        .mockImplementation(() => undefined);
+      fileRequest.mockClear();
+      internals().downloadMarkdown({
+        fileName: 'ManualAlumno.zip',
+        fileManualId: 'manual-STUDENT',
+      });
+      expect(fileRequest).toHaveBeenCalledWith('manual-STUDENT');
+      expect(save).toHaveBeenCalledWith(expect.any(Blob), 'ManualAlumno.md');
+      save.mockRestore();
+    });
+
+    it('si la descarga falla avisa una sola vez y no descarga nada', () => {
+      fileRequest.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
+      internals().downloadMarkdown({
+        fileName: 'ManualAlumno.zip',
+        fileManualId: 'manual-STUDENT',
+      });
+      expect(toast.error).toHaveBeenCalledTimes(1);
+      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('No pudimos descargar'));
+    });
+  });
+
+  describe('subida con progreso', () => {
+    it('pasa el archivo y la audiencia al servicio y muestra el progreso mientras sube', () => {
+      const instance = internals();
+      const service = TestBed.inject(HelpManualsService);
+      let report: ((percent: number) => void) | undefined;
+      const pending = new Subject<HelpManual>();
+      service.upload = vi.fn((_request: unknown, onProgress?: (percent: number) => void) => {
+        report = onProgress;
+        return pending.asObservable();
+      });
+      const file = new File(['PK'], 'manual.zip', { type: 'application/zip' });
+      instance.openUpload(null);
+      fixture.detectChanges();
+      instance.onUploadRequested({ file, audience: 'STUDENT' });
+      instance.confirmUpload();
+      fixture.detectChanges();
+
+      expect(service.upload).toHaveBeenCalledWith(
+        { file, audience: 'STUDENT' },
+        expect.any(Function),
+      );
+      expect(instance.uploading()).toBe(true);
+      report?.(40);
+      fixture.detectChanges();
+      expect(instance.uploadProgress()).toBe(40);
+      expect(root().querySelector('generic-progress')).not.toBeNull();
+
+      pending.next(markdownManual('STUDENT', { status: 'INDEXING' }));
+      pending.complete();
+      fixture.detectChanges();
+      expect(instance.uploading()).toBe(false);
+      expect(instance.uploadProgress()).toBeNull();
+      expect(resource.reload).toHaveBeenCalled();
+    });
+
+    const uploadFailures: [number, string, string][] = [
+      [400, 'El servidor no aceptó el paquete', 'rechazo del paquete'],
+      [401, 'Tu sesión venció', 'sesión vencida'],
+      [403, 'No tenés permiso para subir manuales', 'sin permiso'],
+      [409, 'Ya hay una indexación en curso', 'otra subida en curso'],
+      [413, 'es demasiado pesado', 'demasiado grande'],
+      [500, 'No pudimos subir el manual', 'genérico'],
+    ];
+
+    it.each(uploadFailures)(
+      'en un %i muestra un texto del diccionario (%#: %s), nunca el detalle del servidor',
+      (status, expected) => {
+        const instance = internals();
+        const service = TestBed.inject(HelpManualsService);
+        service.upload = vi.fn((): Observable<HelpManual> =>
+          throwError(
+            () =>
+              new HttpErrorResponse({
+                status,
+                // i18n-exempt: backend text that must never reach the screen
+                error: { status, detail: 'DETALLE-DEL-SERVIDOR' },
+              }),
+          ),
+        );
+        instance.openUpload(null);
+        fixture.detectChanges();
+        instance.onUploadRequested({ file: new File(['PK'], 'm.zip'), audience: 'STUDENT' });
+        instance.confirmUpload();
+        fixture.detectChanges();
+        expect(instance.uploadError()).toContain(expected);
+        expect(instance.uploadError()).not.toContain('DETALLE-DEL-SERVIDOR');
+        expect(instance.uploadProgress()).toBeNull();
+      },
+    );
+  });
+
   describe('vista previa de un manual guardado', () => {
     const createUrl = vi.spyOn(URL, 'createObjectURL');
     const row = { fileName: 'manual-ayuda.pdf', fileManualId: 'manual-STUDENT' };
