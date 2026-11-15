@@ -28,17 +28,7 @@ import { navigationForRole, primaryRole } from '../../../../core/layout/navigati
 import { UserCapabilitiesService } from '../../../../core/services/user-capabilities.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
-import { RegionalFormatService } from '../../../../core/format';
-import {
-  organizationPathPrefix,
-  scopeOrganizationPath,
-} from '../../../../core/organization/organization-route.util';
-import {
-  CourseSwitcherComponent,
-  SwitchableCourse,
-} from '../../../../shared/ui/course-switcher/course-switcher.component';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
-import { courseSwitcherNames } from '../../../accounting/pages/accounting-page/course-switcher-names';
 import { agentChatVisibleAt } from '../../data-access/agent-chat.models';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
@@ -107,7 +97,6 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
     GenericPageLoading,
     ErrorStateComponent,
     CourseAgentChatComponent,
-    CourseSwitcherComponent,
     TPipe,
   ],
   template: `
@@ -191,19 +180,6 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
           [class.has-agent-chat]="showAgentChat()"
         >
           <div class="cohort-inner-content">
-            @if (switcherSection(); as section) {
-              <!-- Only once the courses are known, so it never jumps from text to a dropdown. -->
-              @if (!switcherCohorts.isLoading()) {
-                <div class="course-switcher-row">
-                  <app-course-switcher
-                    [courses]="switcherCourses()"
-                    [courseId]="currentCohort.id"
-                    [currentName]="switcherName()"
-                    (courseChange)="switchCourse($event, section)"
-                  />
-                </div>
-              }
-            }
             @if (isArchived()) {
               <generic-callout
                 class="cohort-banner"
@@ -253,13 +229,7 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
 
       display: block;
       min-height: 100vh;
-      background: var(--tpi-bg);
       color: var(--tpi-text);
-    }
-
-    .course-switcher-row {
-      display: flex;
-      margin-bottom: var(--space-3);
     }
 
     .cohort-layout-wrapper {
@@ -439,11 +409,9 @@ export class CohortLayoutPageComponent {
       .find(value => value !== undefined);
   }
   /**
-   * A global section on screen (route data `outsideCourse`): no course header and no tabs. Its
-   * course is picked with a switcher instead: the market draws its own, the others (route data
-   * `courseSwitcherSection`) get this layout's, which opens the same section of the picked course.
-   * Only for the student: the professor reaches the same routes (Comunidad) as tabs of the course.
-   * The role of the session, as the sidebar reads it: known from the start, so the course header
+   * A global section on screen (route data `outsideCourse`, the student's Tienda): no course
+   * header and no tabs; the section draws its own course switcher. Only for the student: the
+   * professor reaches the same route as a tab of the course. The role of the session, as the sidebar reads it: known from the start, so the course header
    * never shows for a moment while the membership loads.
    */
   readonly outsideCourse = computed(
@@ -451,33 +419,6 @@ export class CohortLayoutPageComponent {
       primaryRole(this.tokenStore.roles()) === 'STUDENT' &&
       this.sectionData('outsideCourse') === true,
   );
-  protected readonly switcherSection = computed(() =>
-    this.outsideCourse()
-      ? (this.sectionData('courseSwitcherSection') as string | undefined)
-      : undefined,
-  );
-  /** The active courses of the person, read only while a switcher is on screen. */
-  protected readonly switcherCohorts = inject(CoursesService).getMyActiveCohortsResource(
-    () => !!this.switcherSection(),
-  );
-  private readonly regionalFormat = inject(RegionalFormatService);
-  /** The courses of the switcher, named apart when two share a subject (as the crumbs do). */
-  protected readonly switcherCourses = computed((): SwitchableCourse[] =>
-    courseSwitcherNames(
-      this.i18n,
-      this.regionalFormat,
-      (this.switcherCohorts.value()?.content ?? []).map(cohort => ({
-        courseId: cohort.id,
-        courseName: cohortDisplayName(cohort),
-        startDate: cohort.startDate,
-        endDate: cohort.endDate,
-      })),
-    ),
-  );
-  protected readonly switcherName = computed(() => {
-    const current = this.cohort();
-    return current ? cohortDisplayName(current) : '';
-  });
   /** Whether the course's question bank list is on screen (not the editor of one of its questions). */
   readonly questionBankOpen = computed(() =>
     /^\/courses\/[^/]+\/question-bank\/?$/.test(
@@ -649,14 +590,6 @@ export class CohortLayoutPageComponent {
 
   reload(): void {
     this.facade.reload();
-  }
-
-  /** The same global section, of another course of the person. */
-  protected switchCourse(courseId: string, section: string): void {
-    const path = `/courses/${encodeURIComponent(courseId)}/${section}`;
-    void this.router.navigateByUrl(
-      scopeOrganizationPath(organizationPathPrefix(this.router.url), path),
-    );
   }
 
   /** Retries the failed membership check without restarting the session or auto-retrying. */

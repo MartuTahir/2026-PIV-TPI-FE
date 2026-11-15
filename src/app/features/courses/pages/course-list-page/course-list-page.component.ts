@@ -19,7 +19,7 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericConfirmModal,
-  GenericContentCard,
+  GenericCourseCard,
   GenericEmptyState,
   GenericPagination,
   GenericSearchField,
@@ -119,7 +119,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
   imports: [
     VisionColorPipe,
     CohortCardComponent,
-    GenericContentCard,
+    GenericCourseCard,
     CourseBaseFormModalComponent,
     CourseCohortFormModalComponent,
     CourseImportRunComponent,
@@ -194,9 +194,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
             (tabChange)="onStudentTabChange($event)"
             [(search)]="search"
             [(sort)]="sort"
-            [(view)]="view"
             (opened)="openStudentCourse($event)"
-            (openRoadmap)="onOpenRoadmapId($event)"
           />
           @if (totalElements() > pageSizeOptions[0]) {
             <div class="student-pagination" aria-live="polite">
@@ -333,12 +331,19 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
           } @else {
             <div class="cohorts-grid" role="region" [attr.aria-label]="'courses.list.gridAria' | t">
               @for (cohort of visibleCohorts(); track cohort.id) {
-                <generic-content-card
+                <!-- The student's course card, without the level, progress and lives a staff member
+                     does not have: title, dates, course colour and link.
+                     TODO(ui-kit#497): status badge and dates anchored to the bottom of the card. -->
+                <generic-course-card
+                  [style.--accent-primary-fill]="
+                    (cohortColor(cohort) | visionColor) ?? 'var(--tpi-primary)'
+                  "
                   [headingLevel]="2"
                   [title]="nameOf(cohort)"
-                  [subtitle]="periodOf(cohort)"
-                  [color]="(cohortColor(cohort) | visionColor) ?? 'var(--tpi-primary)'"
-                  cover
+                  [dates]="periodOf(cohort)"
+                  [level]="null"
+                  [progress]="null"
+                  [lives]="null"
                   [href]="'/courses/' + cohort.id"
                   (opened)="openCohortCard($event, cohort)"
                 />
@@ -564,8 +569,17 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
       display: grid;
       /* The cards are square: narrower columns keep them from turning into tall blocks. */
       grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+      grid-auto-rows: 1fr;
       gap: 1.5rem;
       align-items: stretch;
+    }
+
+    /* TODO(ui-kit#425): the grid host stretches the kit's inner card to the row height until the
+       card fills its container itself (same as the student's "Mis cursos"). */
+    .cohorts-grid generic-course-card {
+      display: grid;
+      min-width: 0;
+      overflow-wrap: anywhere;
     }
 
     .student-pagination {

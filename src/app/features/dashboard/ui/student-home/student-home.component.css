@@ -28,15 +28,18 @@
   padding-inline: calc(var(--space-6) + var(--space-3));
 }
 
+/* A scroller clips at its padding box: the side padding keeps the card's border, shadow and focus
+   ring in view, and the negative margin keeps the first card lined up with the title. */
 .track {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: min(22rem, 85%);
   gap: var(--space-5);
-  margin: 0;
-  padding: var(--space-1) 0 var(--space-3);
+  margin: 0 calc(-1 * var(--space-2));
+  padding: var(--space-1) var(--space-2) var(--space-3);
   list-style: none;
   overflow-x: auto;
+  scroll-padding-inline: var(--space-2);
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
 }
