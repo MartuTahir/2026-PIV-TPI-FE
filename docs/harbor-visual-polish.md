@@ -16,7 +16,7 @@
 
 - En `src/app/features/harbor/ui/harbor-avatar-hud/harbor-avatar-hud.component.ts`, `hud-category-rail.component.css` y `hud-option-carousel.component.css`:
   - Se reemplazaron los tokens `--hud-glass`, `--hud-glass-alt`, `--hud-glass-card`, `--hud-glass-hover`, `--hud-glass-hover-alt`, `--hud-chip-bg`, `--hud-accent-bg`, `--hud-active-tab-gradient` y `--hud-selected-card-gradient` por colores sólidos opacos (`#0a0f1d`, `#0f172a`, `#1e293b`, `#334155`, `#475569`, `#3b280c`) y se elevaron los tonos de texto secundario (`#e2e8f0`, `#cbd5e1`).
-  - Se eliminaron las propiedades `backdrop-filter: blur(...)` de los contenedores flotantes y se añadió fondo sólido a `.hud-ready` y `.harbor-controls generic-button`.
+  - Se eliminaron las propiedades `backdrop-filter: blur(...)` de los contenedores flotantes y se fijaron tokens oscuros (`--bg-surface`, `--bg-surface-alt`, `--text-primary`, `--border-control`, `--border-highlight`) en `.hud-ready` y `.harbor-controls` para que los botones `secondary` mantengan fondo oscuro sólido (`#0f172a`) y texto claro (`#f8fafc`) tanto en tema claro como en tema oscuro.
   - Se configuró `justify-content: center` y `text-align: center` en `button.hud-rail-tab`.
 - En `src/app/features/roadmap/ui/world-settings/world-settings.component.ts` y `world-settings.component.css`:
   - Se añadió el input `optionsOnly = input(false)` para restringir la navegación lateral a **Opciones** cuando el menú se abre desde el muelle.

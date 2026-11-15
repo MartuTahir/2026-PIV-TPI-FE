@@ -409,13 +409,22 @@ export const MAX_DIALOGUE_LENGTH = 200;
       --hud-selected-card-gradient: linear-gradient(180deg, #3b280c 0%, #0f172a 100%);
       --hud-scrollbar-track: rgba(255, 255, 255, 0.04);
       --hud-scrollbar-thumb: rgba(251, 191, 36, 0.3);
+      /* Pin kit text and surface tokens to the dark HUD palette so inner buttons and labels keep light ink in light theme too. */
+      --bg-surface: var(--hud-glass-alt);
+      --bg-surface-alt: var(--hud-glass-card);
+      --text-primary: var(--hud-text-bright);
+      --text-muted: var(--hud-text-muted);
+      --border-control: var(--hud-border-swatch);
+      --border-highlight: var(--hud-accent);
+      --tpi-text: var(--hud-text-bright);
+      --tpi-text-secondary: var(--hud-text-secondary);
 
       position: absolute;
       inset: 0;
       z-index: 30;
       pointer-events: none;
       font-family: var(--font-body, var(--tpi-font-family));
-      color: var(--tpi-text);
+      color: var(--hud-text-bright);
     }
     .hud-top-bar,
     .hud-tray {

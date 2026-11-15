@@ -233,6 +233,12 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
       font-size: var(--fs-micro);
     }
     .harbor-controls {
+      /* Pin dark-surface kit tokens so floating secondary buttons stay dark with light ink in both light and dark themes. */
+      --bg-surface: #0f172a;
+      --bg-surface-alt: #1e293b;
+      --text-primary: #f8fafc;
+      --border-control: #64748b;
+      --border-highlight: #38bdf8;
       position: absolute;
       top: var(--tpi-space-4, 1rem);
       left: var(--tpi-space-4, 1rem);
@@ -241,9 +247,9 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
       align-items: center;
       gap: var(--tpi-space-3, 0.75rem);
     }
-    /* Solid surface backing keeps floating harbor buttons legible over daytime sky and sails. */
+    /* Solid dark surface backing keeps floating harbor buttons legible over daytime sky and sails. */
     .harbor-controls generic-button {
-      background: var(--tpi-surface);
+      background: var(--bg-surface);
       border-radius: var(--radius-control);
     }
     .harbor-controls.is-editing {

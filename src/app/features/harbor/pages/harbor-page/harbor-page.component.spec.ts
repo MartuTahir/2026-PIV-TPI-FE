@@ -302,6 +302,14 @@ describe('HarborPageComponent', () => {
     expect(root.querySelectorAll('app-world-settings input[type="range"]')).toHaveLength(2);
     expect(root.querySelector('app-world-settings input[role="switch"]')).not.toBeNull();
   });
+
+  it('pins solid dark surface and light ink tokens on floating harbor controls for both light and dark themes', async () => {
+    await setup();
+    const controls = root.querySelector<HTMLElement>('.harbor-controls')!;
+    const controlsStyles = getComputedStyle(controls);
+    expect(controlsStyles.getPropertyValue('--bg-surface').trim()).toBe('#0f172a');
+    expect(controlsStyles.getPropertyValue('--text-primary').trim()).toBe('#f8fafc');
+  });
 });
 
 describe('HarborPageComponent with ?editor=true', () => {
