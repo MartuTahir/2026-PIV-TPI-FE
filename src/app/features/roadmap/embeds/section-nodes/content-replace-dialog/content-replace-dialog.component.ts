@@ -27,6 +27,8 @@ import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.di
 import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
+import { teacherNoticeOf } from '../../../../courses/data-access/course-content-indexing';
+import { ContentIndexingNoticeComponent } from '../../../ui/content-indexing-notice/content-indexing-notice.component';
 import {
   CONTENT_FILE_ACCEPT,
   CONTENT_URL_MAX_LENGTH,
@@ -79,6 +81,7 @@ export function replaceActionOf(resource: SectionResource | undefined): 'file' |
   selector: 'app-content-replace-dialog',
   standalone: true,
   imports: [
+    ContentIndexingNoticeComponent,
     ContentPreviewComponent,
     GenericButton,
     GenericCallout,
@@ -114,6 +117,13 @@ export class ContentReplaceDialogComponent {
 
   protected readonly mode = computed(() => (this.resource().kind === 'FILE' ? 'file' : 'link'));
   protected readonly isVideo = computed(() => this.resource().kind === 'VIDEO');
+  /** Why the AI tutor could not use the current material, so the replacement fixes it. */
+  protected readonly indexingNotice = computed(() => {
+    const resource = this.resource();
+    return resource.indexing?.status === 'failed'
+      ? teacherNoticeOf(resource.indexing, resource)
+      : null;
+  });
 
   protected readonly file = signal<File | null>(null);
   /** A file is being dragged over the drop area. */

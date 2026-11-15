@@ -220,4 +220,24 @@ describe('ContentReplaceDialogComponent', () => {
 
     expect(closed).toHaveBeenCalled();
   });
+
+  describe('material the AI tutor could not use', () => {
+    const noticeOf = (fixture: ComponentFixture<ContentReplaceDialogComponent>): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('app-content-indexing-notice');
+
+    it('says why on top, so the replacement fixes it', () => {
+      const { fixture } = setup({
+        ...FILE,
+        indexing: { status: 'failed', reason: 'INVALID_FILE' },
+      });
+      expect(noticeOf(fixture)).not.toBeNull();
+    });
+
+    it('says nothing while the material is pending or has no indexing state', () => {
+      expect(noticeOf(setup(FILE).fixture)).toBeNull();
+      TestBed.resetTestingModule();
+      const pending = setup({ ...FILE, indexing: { status: 'pending', reason: null } });
+      expect(noticeOf(pending.fixture)).toBeNull();
+    });
+  });
 });

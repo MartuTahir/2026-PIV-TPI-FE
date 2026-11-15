@@ -18,6 +18,9 @@
   (closed)="close()"
 >
   <div class="replace-body" [attr.aria-busy]="busy()">
+    @if (indexingNotice(); as notice) {
+      <app-content-indexing-notice [notice]="notice" />
+    }
     @if (error()) {
       <generic-callout tone="danger" [title]="'courses.contentReplace.errorTitle' | t">
         {{ error() }}
