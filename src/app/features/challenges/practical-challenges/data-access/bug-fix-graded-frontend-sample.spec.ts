@@ -45,6 +45,39 @@ describe('fitSampleToGradedFrontend', () => {
     expect(fitSampleToGradedFrontend([], sample)).toEqual(sample);
   });
 
+  it('leaves the sample as it is when the evaluation leaves out a frontend that has a stack', () => {
+    const backendOnly = DRAFT.map(file =>
+      file.path === 'tests/composition-evaluation.json'
+        ? { path: file.path, content: '{"selected_components":["api"]}' }
+        : file,
+    );
+
+    const fitted = fitSampleToGradedFrontend(backendOnly, sample);
+
+    expect(fitted).toEqual(sample);
+    // No suite for a component the evaluation excludes, and no evaluation kept next to a grading file that
+    // would contradict it.
+    expect(fitted.find(file => file.path === 'tests/grading.yml')?.content).not.toContain(
+      '- id: frontend',
+    );
+    expect(paths(fitted)).not.toContain('tests/composition-evaluation.json');
+    expect(paths(fitted).some(path => path.startsWith('tests/components/'))).toBe(false);
+  });
+
+  it('leaves the sample as it is when the draft has no evaluation or it does not select the backend', () => {
+    const withoutEvaluation = DRAFT.filter(
+      file => file.path !== 'tests/composition-evaluation.json',
+    );
+    const frontendOnly = DRAFT.map(file =>
+      file.path === 'tests/composition-evaluation.json'
+        ? { path: file.path, content: '{"selected_components":["web"]}' }
+        : file,
+    );
+
+    expect(fitSampleToGradedFrontend(withoutEvaluation, sample)).toEqual(sample);
+    expect(fitSampleToGradedFrontend(frontendOnly, sample)).toEqual(sample);
+  });
+
   it('moves the private Java tests of the sample under the backend component', () => {
     const fitted = paths(fitSampleToGradedFrontend(DRAFT, sample));
 

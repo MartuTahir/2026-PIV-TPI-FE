@@ -9079,9 +9079,41 @@ describe('TemplateAuthoringV2PageComponent', () => {
             ],
           }),
         },
+        {
+          path: 'tests/composition-evaluation.json',
+          content: JSON.stringify({ selected_components: ['api', 'web'] }),
+        },
       ]);
 
       expect(bugFixFrontendNotice()).toContain('el bug puede estar en cualquiera de los dos');
+    });
+
+    it('tells the author that only the Java project is tested when the evaluation leaves the frontend out', () => {
+      renderWithChallenge({ type: 'BUG_FIXING', frontendKind: 'typescript' }, [
+        { path: 'Main.java', content: 'class Main {}' },
+        { path: 'frontend/src/main.ts', content: 'export {};' },
+        {
+          path: '.tpi/composition.json',
+          content: JSON.stringify({
+            composition_version: 2,
+            components: [
+              { id: 'api', function: 'BACKEND', root: '.' },
+              {
+                id: 'web',
+                function: 'FRONTEND',
+                root: 'frontend',
+                stack_id: 'typescript-frontend',
+              },
+            ],
+          }),
+        },
+        {
+          path: 'tests/composition-evaluation.json',
+          content: JSON.stringify({ selected_components: ['api'] }),
+        },
+      ]);
+
+      expect(bugFixFrontendNotice()).toContain('Solo se corren los tests del proyecto Java');
     });
 
     it('shows no bug-fixing frontend notice for another type or without a frontend', () => {

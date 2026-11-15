@@ -18,6 +18,11 @@ const ungraded = JSON.stringify({
   ],
 });
 
+const COMPOSITION = '.tpi/composition.json';
+const EVALUATION = 'tests/composition-evaluation.json';
+
+const selecting = (...ids: string[]): string => JSON.stringify({ selected_components: ids });
+
 describe('bugFixFrontendScope', () => {
   it('has no scope without a frontend', () => {
     expect(bugFixFrontendScope(null, [])).toBeNull();
@@ -31,24 +36,55 @@ describe('bugFixFrontendScope', () => {
     );
   });
 
-  it('tests both projects when the composition gives the frontend its own stack', () => {
+  it('tests both projects when the frontend has its own stack and the evaluation selects it', () => {
     expect(
-      bugFixFrontendScope('typescript', [{ path: '.tpi/composition.json', content: graded }]),
+      bugFixFrontendScope('typescript', [
+        { path: COMPOSITION, content: graded },
+        { path: EVALUATION, content: selecting('api', 'web') },
+      ]),
     ).toBe('eitherProject');
+  });
+
+  it('tests the Java project alone when the evaluation leaves out a frontend that has a stack', () => {
+    expect(
+      bugFixFrontendScope('typescript', [
+        { path: COMPOSITION, content: graded },
+        { path: EVALUATION, content: selecting('api') },
+      ]),
+    ).toBe('javaOnly');
+  });
+
+  it('tests the Java project alone when the draft has no readable evaluation', () => {
+    expect(bugFixFrontendScope('typescript', [{ path: COMPOSITION, content: graded }])).toBe(
+      'javaOnly',
+    );
+    for (const content of ['{ broken', 'null', '{}', '{"selected_components":"web"}']) {
+      expect(
+        bugFixFrontendScope('typescript', [
+          { path: COMPOSITION, content: graded },
+          { path: EVALUATION, content },
+        ]),
+      ).toBe('javaOnly');
+    }
   });
 
   it('tests the Java project alone when the frontend of the composition has no stack', () => {
     expect(
-      bugFixFrontendScope('angular', [{ path: '.tpi/composition.json', content: ungraded }]),
+      bugFixFrontendScope('angular', [
+        { path: COMPOSITION, content: ungraded },
+        { path: EVALUATION, content: selecting('api', 'web') },
+      ]),
     ).toBe('javaOnly');
   });
 
   it('reads an unreadable composition as Java only instead of failing', () => {
-    expect(
-      bugFixFrontendScope('javascript', [{ path: '.tpi/composition.json', content: '{ broken' }]),
-    ).toBe('javaOnly');
-    expect(
-      bugFixFrontendScope('javascript', [{ path: '.tpi/composition.json', content: 'null' }]),
-    ).toBe('javaOnly');
+    for (const content of ['{ broken', 'null']) {
+      expect(
+        bugFixFrontendScope('javascript', [
+          { path: COMPOSITION, content },
+          { path: EVALUATION, content: selecting('api', 'web') },
+        ]),
+      ).toBe('javaOnly');
+    }
   });
 });
