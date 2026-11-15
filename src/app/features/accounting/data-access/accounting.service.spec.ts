@@ -12,6 +12,10 @@ import { AccountingApiService } from './accounting-http/accounting-api.service';
 import { BackendAccountState } from './accounting-http/backend-accounting.dto';
 import { AccountingService } from './accounting.service';
 import { BackendMyCohort, CourseCohortsApiService } from './course-http/course-cohorts-api.service';
+import {
+  BackendCourseEnrollment,
+  CourseEnrollmentsApiService,
+} from './course-http/course-enrollments-api.service';
 
 const STUDENT: User = { id: 's-1', email: 'a@b.c', firstName: 'A', lastName: 'B', role: 'student' };
 
@@ -30,6 +34,18 @@ const cohort = (
   startDate: '2026-03-01',
   endDate: '2026-07-31',
   settings,
+});
+
+const enrollment = (cohortId: string, enrollmentStatus: string): BackendCourseEnrollment => ({
+  enrollmentId: `e-${cohortId}`,
+  cohortId,
+  courseBaseName: 'MSI',
+  courseBaseDescription: null,
+  cohortStatus: 'ACTIVE',
+  startDate: '2026-03-01',
+  endDate: '2026-07-31',
+  enrollmentStatus,
+  enrolledDatetime: '2026-02-20T12:00:00Z',
 });
 
 /** Only `c-1` has an account; any other course answers 404. */
@@ -51,6 +67,7 @@ describe('AccountingService', () => {
   const currentUser = signal<User | null>(null);
   const getMyAccount = vi.fn(account);
   const logger = { warn: vi.fn() };
+  const getMyEnrollments = vi.fn<() => Observable<BackendCourseEnrollment[]>>();
 
   const load = async (
     getMyCohorts: () => Observable<BackendMyCohort[]>,
@@ -61,6 +78,7 @@ describe('AccountingService', () => {
         { provide: AuthService, useValue: { currentUser } },
         { provide: LoggerService, useValue: logger },
         { provide: CourseCohortsApiService, useValue: { getMyCohorts } },
+        { provide: CourseEnrollmentsApiService, useValue: { getMyEnrollments } },
       ],
     });
     const service = TestBed.inject(AccountingService);
@@ -73,6 +91,8 @@ describe('AccountingService', () => {
     currentUser.set(STUDENT);
     getMyAccount.mockClear();
     logger.warn.mockClear();
+    getMyEnrollments.mockReset();
+    getMyEnrollments.mockReturnValue(of([enrollment('c-1', 'VALIDATED')]));
   });
 
   it('stays idle while nobody is signed in', async () => {
@@ -170,7 +190,59 @@ describe('AccountingService', () => {
         { courseId: 'c-1', courseName: 'MSI', coins: 70, lives: 2, maxLives: 3, reservedLives: 0 },
       ],
       failedCourseIds: [],
+      pendingCourseIds: [],
     });
+  });
+
+  it('never asks Accounting for a course whose enrollment is still pending', async () => {
+    getMyEnrollments.mockReturnValue(
+      of([enrollment('c-1', 'VALIDATED'), enrollment('c-2', 'PENDING')]),
+    );
+    const service = await load(() => of([cohort('c-1', 'MSI'), cohort('c-2', 'Java')]));
+
+    expect(getMyAccount).toHaveBeenCalledTimes(1);
+    expect(getMyAccount).toHaveBeenCalledWith('c-1');
+    expect(service.userAccounting.value()?.courses.map(c => c.courseId)).toEqual(['c-1']);
+    expect(service.userAccounting.value()?.failedCourseIds).toEqual([]);
+    expect(service.userAccounting.value()?.pendingCourseIds).toEqual(['c-2']);
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  it('reads no account when every course is pending, and still lists them as pending', async () => {
+    getMyEnrollments.mockReturnValue(of([enrollment('c-1', 'PENDING')]));
+    const service = await load(() => of([cohort('c-1', 'MSI')]));
+
+    expect(getMyAccount).not.toHaveBeenCalled();
+    expect(service.userAccounting.value()).toEqual({
+      userId: 's-1',
+      courses: [],
+      failedCourseIds: [],
+      pendingCourseIds: ['c-1'],
+    });
+  });
+
+  it('does not list as pending a cohort the economy does not offer', async () => {
+    getMyEnrollments.mockReturnValue(
+      of([enrollment('c-1', 'VALIDATED'), enrollment('c-2', 'PENDING')]),
+    );
+    const service = await load(() =>
+      of([cohort('c-1', 'MSI'), cohort('c-2', 'Java', {}, 'ARCHIVED')]),
+    );
+
+    expect(service.userAccounting.value()?.pendingCourseIds).toEqual([]);
+  });
+
+  it('keeps reading every course when the enrollments cannot be read', async () => {
+    getMyEnrollments.mockReturnValue(unavailable());
+    const service = await load(() => of([cohort('c-1', 'MSI')]));
+
+    expect(getMyAccount).toHaveBeenCalledWith('c-1');
+    expect(service.userAccounting.value()?.courses.map(c => c.courseId)).toEqual(['c-1']);
+    expect(service.userAccounting.value()?.pendingCourseIds).toEqual([]);
+    expect(logger.warn).toHaveBeenCalledWith(
+      'Enrollments unavailable, no course taken as pending',
+      { status: 503 },
+    );
   });
 
   it('takes one course fresh account in place, so lives released by an attempt show without a reload', async () => {

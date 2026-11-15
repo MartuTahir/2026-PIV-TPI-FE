@@ -46,7 +46,7 @@
             } @else {
               <generic-course-card
                 [title]="course.name"
-                [dates]="course.period"
+                [dates]="datesOf(course)"
                 [level]="course.stats?.level ?? 0"
                 [progress]="progressOf(course)"
                 [progressLabel]="progressLabelOf(course)"

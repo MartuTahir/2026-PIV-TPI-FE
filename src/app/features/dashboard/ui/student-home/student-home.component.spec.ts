@@ -69,6 +69,12 @@ describe('StudentHomeComponent', () => {
   let attemptQueries: (MyAttemptsQuery | undefined)[];
   const scope = signal('org-a');
   const statsLoading = signal(false);
+  const pendingCourseIds = signal<ReadonlySet<string> | undefined>(new Set());
+  const getMyHistory = vi.fn(
+    (_id: string): Observable<{ classesGiven: number; absences: number }> =>
+      of({ classesGiven: 0, absences: 0 }),
+  );
+  const getMyItems = vi.fn((_id: string): Observable<{ items: never[] }> => of({ items: [] }));
 
   const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => element().textContent ?? '';
@@ -91,7 +97,7 @@ describe('StudentHomeComponent', () => {
         },
         {
           provide: CourseStudentStatsService,
-          useValue: { statsByCourse: signal(stats), isLoading: statsLoading },
+          useValue: { statsByCourse: signal(stats), isLoading: statsLoading, pendingCourseIds },
         },
         {
           provide: MyAttemptsService,
@@ -116,11 +122,11 @@ describe('StudentHomeComponent', () => {
         },
         {
           provide: AttendanceService,
-          useValue: { getMyHistory: (): Observable<null> => of(null) },
+          useValue: { getMyHistory },
         },
         {
           provide: AccountingApiService,
-          useValue: { getMyItems: (): Observable<{ items: never[] }> => of({ items: [] }) },
+          useValue: { getMyItems },
         },
       ],
     });
@@ -135,6 +141,55 @@ describe('StudentHomeComponent', () => {
     attempts = [];
     attemptQueries = [];
     statsLoading.set(false);
+    pendingCourseIds.set(new Set());
+    getMyHistory.mockClear();
+    getMyItems.mockClear();
+  });
+
+  describe('with an enrollment still pending', () => {
+    const cohorts = [cohort('cohort-1', 'Programación 5'), cohort('cohort-2', 'Base de Datos I')];
+    const widgets = JSON.stringify([
+      { id: 'attendance', size: 'medium' },
+      { id: 'backpack', size: 'medium' },
+    ]);
+
+    it('reads the attendance and the items of the validated courses only', async () => {
+      saved.set('widgets', widgets);
+      pendingCourseIds.set(new Set(['cohort-2']));
+      render(cohorts);
+      await fixture.whenStable();
+
+      expect(getMyHistory.mock.calls).toEqual([['cohort-1']]);
+      expect(getMyItems.mock.calls).toEqual([['cohort-1']]);
+    });
+
+    it('reads no course until it is known which ones are pending', async () => {
+      saved.set('widgets', widgets);
+      pendingCourseIds.set(undefined);
+      render(cohorts);
+      await fixture.whenStable();
+
+      expect(getMyHistory).not.toHaveBeenCalled();
+      expect(getMyItems).not.toHaveBeenCalled();
+
+      pendingCourseIds.set(new Set(['cohort-2']));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(getMyHistory.mock.calls).toEqual([['cohort-1']]);
+      expect(getMyItems.mock.calls).toEqual([['cohort-1']]);
+    });
+
+    it('keeps the card of the pending course and says its enrollment waits for approval', () => {
+      pendingCourseIds.set(new Set(['cohort-2']));
+      render(cohorts);
+
+      const cards = [...element().querySelectorAll('generic-course-card')];
+      expect(cards).toHaveLength(2);
+      expect(cards[0].textContent).not.toContain('Inscripción pendiente de aprobación');
+      expect(cards[1].textContent).toContain('Base de Datos I');
+      expect(cards[1].textContent).toContain('Inscripción pendiente de aprobación');
+    });
   });
 
   it('shows one course card per cohort with its level, lives and XP left', () => {

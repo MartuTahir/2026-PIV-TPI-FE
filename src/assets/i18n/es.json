@@ -34960,6 +34960,7 @@
         "lives": "Vidas",
         "progress": "{{ percent }}% · Faltan {{ xp }} XP",
         "progressAria": "Progreso de nivel en {{ course }}",
+        "pendingEnrollment": "{{ period }} · Inscripción pendiente de aprobación",
         "emptyTitle": "Todavía no tenés cursos",
         "emptyDescription": "Cuando te inscribas en un curso, va a aparecer acá."
       },

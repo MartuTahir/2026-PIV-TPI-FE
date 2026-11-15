@@ -25,6 +25,7 @@ describe('CourseStudentStatsService', () => {
   });
 
   const balancesFailed = signal(false);
+  const balancesLoading = signal(false);
 
   const currentUserSignal = signal<{ id: string; role: string }>({
     id: 'u1',
@@ -37,6 +38,7 @@ describe('CourseStudentStatsService', () => {
 
   beforeEach(() => {
     balancesFailed.set(false);
+    balancesLoading.set(false);
     roadmapProgressMock.getCourseXp.mockReturnValue(
       of({
         totalXp: 151,
@@ -58,6 +60,7 @@ describe('CourseStudentStatsService', () => {
           useValue: {
             userAccounting: {
               hasValue: (): boolean => !balancesFailed(),
+              isLoading: (): boolean => balancesLoading(),
               // Like a resource in error, `value()` throws when the balances failed.
               value: (): ReturnType<typeof userAccountingSignal> => {
                 if (balancesFailed()) throw new Error('balances failed');
@@ -107,5 +110,23 @@ describe('CourseStudentStatsService', () => {
     const stats = service.statsByCourse().get('cohort-1');
     expect(stats?.coins).toBe(100);
     expect(stats?.xp).toBeNull();
+  });
+
+  it('lists the courses whose enrollment is pending once the balances are known', () => {
+    const previous = userAccountingSignal();
+    userAccountingSignal.set({ ...previous, pendingCourseIds: ['cohort-2'] } as typeof previous);
+
+    expect([...(service.pendingCourseIds() ?? [])]).toEqual(['cohort-2']);
+
+    userAccountingSignal.set(previous);
+  });
+
+  it('does not know the pending courses while the balances load, and takes none after a failure', () => {
+    balancesFailed.set(true);
+    balancesLoading.set(true);
+    expect(service.pendingCourseIds()).toBeUndefined();
+
+    balancesLoading.set(false);
+    expect(service.pendingCourseIds()?.size).toBe(0);
   });
 });

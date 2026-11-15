@@ -5,12 +5,14 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { skipErrorToast } from '../../../core/http';
 import { LoggerService } from '../../../core/logger/logger.service';
 import { AccountingApiService } from './accounting-http/accounting-api.service';
 import { BackendAccountState } from './accounting-http/backend-accounting.dto';
 import { CourseBalance, CourseRef, UserAccounting } from './accounting.models';
-import { offeredCourses } from './course-http/course-cohort-mapper';
+import { offeredCourses, pendingCohortIds } from './course-http/course-cohort-mapper';
 import { CourseCohortsApiService } from './course-http/course-cohorts-api.service';
+import { CourseEnrollmentsApiService } from './course-http/course-enrollments-api.service';
 
 /**
  * Balances of the signed-in student across all of their courses, shared with Mercado
@@ -19,7 +21,9 @@ import { CourseCohortsApiService } from './course-http/course-cohorts-api.servic
  * `CourseAccountingService` instead.
  *
  * The courses come from Course (`/course-cohorts/me`, the active cohorts, named as the course
- * list names them) and each balance from Accounting `/me`.
+ * list names them) and each balance from Accounting `/me`. Course also lists the cohorts the
+ * student only asked to join, so `/enrollments/me` tells which ones are still pending: those are
+ * left out before any account is read, because Accounting answers 403 for them.
  * Nothing is ever invented: when Course fails the resource is in error, and a course whose
  * account cannot be read is left out, so its balance reads as unavailable. Idle while
  * nobody is signed in; fetched again when the signed-in user changes.
@@ -32,6 +36,7 @@ import { CourseCohortsApiService } from './course-http/course-cohorts-api.servic
 export class AccountingService {
   private readonly api = inject(AccountingApiService);
   private readonly cohorts = inject(CourseCohortsApiService);
+  private readonly enrollments = inject(CourseEnrollmentsApiService);
   private readonly auth = inject(AuthService);
   private readonly logger = inject(LoggerService);
 
@@ -75,11 +80,17 @@ export class AccountingService {
   }
 
   private loadUserAccounting(userId: string): Observable<UserAccounting> {
-    return this.cohorts.getMyCohorts().pipe(
-      map(offeredCourses),
-      switchMap(courses =>
-        courses.length === 0
-          ? of<UserAccounting>({ userId, courses: [], failedCourseIds: [] })
+    return forkJoin({
+      offered: this.cohorts.getMyCohorts().pipe(map(offeredCourses)),
+      pending: this.loadPendingCohortIds(),
+    }).pipe(
+      switchMap(({ offered, pending }) => {
+        const courses = offered.filter(course => !pending.has(course.courseId));
+        const pendingCourseIds = offered
+          .filter(course => pending.has(course.courseId))
+          .map(course => course.courseId);
+        return courses.length === 0
+          ? of<UserAccounting>({ userId, courses: [], failedCourseIds: [], pendingCourseIds })
           : forkJoin(courses.map(course => this.loadBalance(course))).pipe(
               map(balances => ({
                 userId,
@@ -88,9 +99,26 @@ export class AccountingService {
                 failedCourseIds: courses
                   .filter((_, index) => balances[index] === null)
                   .map(course => course.courseId),
+                pendingCourseIds,
               })),
-            ),
-      ),
+            );
+      }),
+    );
+  }
+
+  /**
+   * Cohorts whose enrollment still waits for approval. When Course cannot tell, none is taken as
+   * pending: the validated courses must keep loading, at the cost of the 403 of a pending one.
+   */
+  private loadPendingCohortIds(): Observable<Set<string>> {
+    // error-toast-exempt: without the enrollments every course is read as before.
+    return this.enrollments.getMyEnrollments(skipErrorToast()).pipe(
+      map(pendingCohortIds),
+      catchError((error: unknown) => {
+        const status = error instanceof HttpErrorResponse ? error.status : undefined;
+        this.logger.warn('Enrollments unavailable, no course taken as pending', { status });
+        return of(new Set<string>());
+      }),
     );
   }
 

@@ -71,6 +71,18 @@ export class CourseStudentStatsService {
     () => this.studentXpResource.isLoading() || this.accounting.userAccounting.isLoading(),
   );
 
+  /**
+   * Courses whose enrollment still waits for approval, which the membership-protected services
+   * answer with 403. `undefined` until the first read settles, so a screen holds its own
+   * per-course reads instead of asking for a course that may be pending. When the read failed
+   * nothing is known to be pending and every course is read as usual.
+   */
+  readonly pendingCourseIds = computed<ReadonlySet<string> | undefined>(() => {
+    const balances = this.accounting.userAccounting;
+    if (balances.hasValue()) return new Set(balances.value().pendingCourseIds);
+    return balances.isLoading() ? undefined : new Set<string>();
+  });
+
   /** Map of combined stats (lives, coins, XP, level) keyed by cohortId. */
   readonly statsByCourse = computed(() => {
     const accountingData = valueOr(this.accounting.userAccounting, undefined);
