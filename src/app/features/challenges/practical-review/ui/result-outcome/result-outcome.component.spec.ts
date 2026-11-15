@@ -602,4 +602,118 @@ describe('ResultOutcomeComponent', () => {
     expect(host.querySelector('.section-toggle')).not.toBeNull();
     expect(fixture.componentInstance.criteriaHelpSteps()).toHaveLength(2);
   });
+
+  it('shows coin-only modifiers in the boosts detail without creating an XP bar segment', () => {
+    const fixture = render({
+      experience: 60,
+      coins: 25,
+      experienceBreakdown: {
+        totalAwarded: 60,
+        totalCoinsAwarded: 25,
+        rows: [
+          { rowId: 'dimension-CORRECTNESS', xpAwarded: 40 },
+          { rowId: 'dimension-STYLE', xpAwarded: 20 },
+        ],
+        modifiers: [
+          {
+            type: 'ITEM_COINS_BOOST',
+            effect: 'COINS_BOOST',
+            multiplier: 2,
+            bonusXp: 0,
+            bonusCoins: 10,
+          },
+          {
+            type: 'DAILY_GOAL',
+            bonusXp: 0,
+            streakLength: 3,
+            bonusCoins: 15,
+          },
+        ],
+      },
+    });
+    const component = fixture.componentInstance;
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(component.boosts()).toHaveLength(2);
+    expect(component.segments().filter(segment => segment.striped)).toHaveLength(0);
+    expect(host.querySelectorAll('button.segment.is-boost')).toHaveLength(0);
+    expect(component.boostSubtotal()).toBeNull();
+    const boostsText = host.querySelector('.boost-list')?.textContent ?? '';
+    expect(boostsText).toContain('Boost de monedas');
+    expect(boostsText).toContain('+10 monedas');
+    expect(boostsText).toContain('Meta diaria');
+    expect(boostsText).toContain('+15 monedas');
+  });
+
+  it('shows both XP and coins when a single modifier grants both without duplicating entries or bar segments', () => {
+    const fixture = render({
+      experience: 95,
+      coins: 30,
+      experienceBreakdown: {
+        totalAwarded: 95,
+        totalCoinsAwarded: 30,
+        rows: [
+          { rowId: 'dimension-CORRECTNESS', xpAwarded: 40 },
+          { rowId: 'dimension-STYLE', xpAwarded: 20 },
+        ],
+        modifiers: [
+          {
+            type: 'ITEM_COINS_BOOST',
+            effect: 'COINS_BOOST',
+            multiplier: 2,
+            bonusXp: 15,
+            bonusCoins: 10,
+          },
+          {
+            type: 'DAILY_GOAL',
+            bonusXp: 20,
+            streakLength: 3,
+            bonusCoins: 20,
+          },
+        ],
+      },
+    });
+    const component = fixture.componentInstance;
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(component.boosts()).toHaveLength(2);
+    expect(component.exactBarMatch()).toBe(true);
+    expect(component.segments().filter(segment => segment.striped)).toHaveLength(2);
+    expect(host.querySelectorAll('button.segment.is-boost')).toHaveLength(2);
+    expect(component.boostSubtotal()).toBe('+35 XP');
+
+    const boostItems = host.querySelectorAll<HTMLLIElement>('.boost-list li.boost');
+    expect(boostItems).toHaveLength(2);
+    expect(boostItems[0].textContent).toContain('Boost de monedas');
+    expect(boostItems[0].textContent).toContain('+15 XP');
+    expect(boostItems[0].textContent).toContain('+10 monedas');
+    expect(boostItems[1].textContent).toContain('Meta diaria');
+    expect(boostItems[1].textContent).toContain('+20 XP');
+    expect(boostItems[1].textContent).toContain('+20 monedas');
+  });
+
+  it('presents missing awardedExperience and totalAwarded as pending, distinct from confirmed zero Sin XP', () => {
+    const fixture = render({
+      verdict: 'PASSED',
+      experience: null,
+      experienceBreakdown: null,
+    });
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.metric-reward .metric-pending')?.textContent?.trim()).toBe(
+      'Pendiente',
+    );
+    expect(host.querySelector('.metric-reward')?.textContent).not.toContain('Sin XP');
+
+    fixture.componentRef.setInput('verdict', 'FAILED');
+    fixture.componentRef.setInput('experience', 0);
+    fixture.componentRef.setInput('experienceBreakdown', {
+      totalAwarded: 0,
+      rows: [],
+      modifiers: [],
+    });
+    fixture.detectChanges();
+
+    expect(host.querySelector('.metric-reward .metric-muted')?.textContent?.trim()).toBe('Sin XP');
+    expect(host.querySelector('.metric-reward .metric-pending')).toBeNull();
+  });
 });

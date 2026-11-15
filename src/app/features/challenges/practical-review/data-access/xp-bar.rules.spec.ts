@@ -144,4 +144,43 @@ describe('buildOutcomeXpBar', () => {
     expect(model.fillPercent).toBe(100);
     expect(model.ariaLabel).toContain('300 de 250 XP');
   });
+
+  it('includes coin-only modifiers in boosts detail without adding an XP bar segment', () => {
+    const { i18n, regional } = setup();
+    const model = buildOutcomeXpBar({
+      breakdown,
+      verdict: 'PASSED',
+      experience: 100,
+      experienceBreakdown: {
+        totalAwarded: 100,
+        rows: [{ rowId: 'dimension-CORRECTNESS', xpAwarded: 100 }],
+        modifiers: [
+          {
+            type: 'ITEM_COINS_BOOST',
+            effect: 'COINS_BOOST',
+            multiplier: 2,
+            bonusXp: 0,
+            bonusCoins: 15,
+          },
+          {
+            type: 'DAILY_GOAL',
+            bonusXp: 0,
+            streakLength: 3,
+            bonusCoins: 10,
+          },
+        ],
+      },
+      maxExperience: 200,
+      i18n,
+      regional,
+    });
+
+    expect(model.boosts).toHaveLength(2);
+    expect(model.boosts.map(boost => boost.coins)).toEqual([15, 10]);
+    expect(model.boosts.map(boost => boost.xp)).toEqual([0, 0]);
+    expect(model.exactBarMatch).toBe(true);
+    expect(model.segments).toHaveLength(1);
+    expect(model.segments[0].striped).toBe(false);
+    expect(model.groups.map(group => group.key)).toEqual(['criteria']);
+  });
 });

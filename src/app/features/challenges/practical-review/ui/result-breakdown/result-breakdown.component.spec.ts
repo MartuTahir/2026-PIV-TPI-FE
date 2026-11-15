@@ -457,6 +457,49 @@ describe('ResultBreakdownComponent', () => {
     expect(footerXp).toContain('29,38 XP');
   });
 
+  it('does not treat missing experience rows as zero or show a partial sum as the full XP total', () => {
+    fixture.componentRef.setInput('breakdown', {
+      kind: 'criteria',
+      total: 80,
+      passingThreshold: 60,
+      thresholdInclusive: true,
+      minimumsMet: true,
+      rows: [
+        row({
+          id: 'c1',
+          dimension: null,
+          label: 'C1',
+          score: 80,
+          weight: 50,
+          contribution: 40,
+          minimum: null,
+          belowMinimum: false,
+        }),
+        row({
+          id: 'c2',
+          dimension: null,
+          label: 'C2',
+          score: 80,
+          weight: 50,
+          contribution: 40,
+          minimum: null,
+          belowMinimum: false,
+        }),
+      ],
+    });
+    fixture.componentRef.setInput('experienceRows', [{ rowId: 'criterion-c1', xpAwarded: 25 }]);
+    fixture.detectChanges();
+
+    expect(component.experienceTotalText()).toBeNull();
+    expect(host.querySelector('tfoot .xp-cell')).toBeNull();
+    const footerCells = host.querySelectorAll('tfoot td');
+    const lastFooterCell = footerCells[footerCells.length - 1];
+    expect(lastFooterCell.textContent?.trim()).toBe('?');
+    expect(lastFooterCell.querySelector('[aria-label]')?.getAttribute('aria-label')).toBe(
+      'XP no informado',
+    );
+  });
+
   it('scrolls only for an explicit row navigation request and focuses its toggle', () => {
     const originalScroll = HTMLElement.prototype.scrollIntoView;
     const scrollCalls: unknown[] = [];

@@ -1681,7 +1681,10 @@
         "discrepancy": "O total concedido ({{ total }} XP) inclui ajustes ou diferenças que não podem ser representados em segmentos individuais.",
         "otherAdjustment": "Outro ajuste de XP: {{ delta }} XP",
         "dailyGoalName": "Meta diária",
-        "bonusDetail": "{{ count }} {{ unit }} · +{{ coins }} moedas"
+        "bonusDetail": "{{ count }} {{ unit }} · +{{ coins }} moedas",
+        "coinItemName": "Boost de moedas",
+        "coinItemDetail": "Boost de moedas · x{{ multiplier }}",
+        "coinsDelta": "+{{ coins }} moedas"
       },
       "streakDayOne": "dia",
       "streakDayOther": "dias",
@@ -28716,7 +28719,8 @@
     "lifeLostUnknownAmount": "Você perdeu vidas",
     "lifeKept": "Você não perdeu vidas",
     "lifeLoading": "Verificando se a tentativa custou uma vida",
-    "lifeUnknown": "Não conseguimos verificar se a tentativa custou uma vida"
+    "lifeUnknown": "Não conseguimos verificar se a tentativa custou uma vida",
+    "accountError": "Não conseguimos carregar suas vidas atuais."
   },
   "avatarEditor": {
     "toCourses": "Meus cursos",

@@ -50,27 +50,42 @@
 
 .bar-fill {
   display: flex;
-  gap: 3px;
+  gap: 0;
   width: 100%;
-  min-width: min-content;
+  min-width: 0;
   max-width: 100%;
   height: 100%;
+  border-radius: 9999px;
 }
 
 .segment {
   --segment-color: var(--accent-primary);
 
   flex: 1 1 0;
-  min-width: 0.375rem;
+  min-width: 0;
   padding: 0;
   font: inherit;
   cursor: pointer;
   background: var(--segment-color);
   border: 0;
-  border-radius: 9999px;
+  border-radius: 0;
   transition:
     box-shadow 150ms ease,
     opacity 150ms ease;
+}
+
+.segment:first-child {
+  border-start-start-radius: 9999px;
+  border-end-start-radius: 9999px;
+}
+
+.segment:last-child {
+  border-start-end-radius: 9999px;
+  border-end-end-radius: 9999px;
+}
+
+.segment:not(:last-child) {
+  box-shadow: inset -1px 0 0 var(--tpi-bg);
 }
 
 .segment:focus-visible {

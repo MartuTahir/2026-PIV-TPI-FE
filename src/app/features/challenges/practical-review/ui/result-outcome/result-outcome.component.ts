@@ -186,6 +186,8 @@ export class ResultOutcomeComponent {
     return value === null || value <= 0 ? null : `+${this.formatXp(value)}`;
   });
 
+  readonly experienceUnknown = computed(() => this.awardedExperience() === null);
+
   readonly coinsText = computed(() => {
     const coins = this.coins();
     return coins === null || coins <= 0 ? null : `+${this.regional.number(coins, '1.0-0')}`;
@@ -266,8 +268,12 @@ export class ResultOutcomeComponent {
   private readonly hasUnappliedBoostModifier = computed(() =>
     (this.experienceBreakdown()?.modifiers ?? []).some(
       modifier =>
-        (modifier.type === 'ITEM_XP_BOOST' || isStreakBoost(modifier) || isStreakBonus(modifier)) &&
-        modifier.bonusXp === 0,
+        (modifier.type === 'ITEM_XP_BOOST' ||
+          modifier.type === 'ITEM_COINS_BOOST' ||
+          isStreakBoost(modifier) ||
+          isStreakBonus(modifier)) &&
+        modifier.bonusXp === 0 &&
+        (!('bonusCoins' in modifier) || modifier.bonusCoins <= 0),
     ),
   );
 
@@ -287,7 +293,7 @@ export class ResultOutcomeComponent {
     const boosts = this.boosts();
     if (boosts.length === 0) return this.failed() ? '—' : null;
     const total = boosts.reduce((sum, boost) => sum + boost.xp, 0);
-    return `+${this.formatXp(total)} XP`;
+    return total > 0 ? `+${this.formatXp(total)} XP` : null;
   });
 
   readonly boostsSummary = computed(() => {

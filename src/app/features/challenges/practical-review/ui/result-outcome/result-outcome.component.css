@@ -282,6 +282,13 @@
   font-size: var(--fs-small);
 }
 
+.boost-rewards {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-end;
+}
+
 .boost-xp {
   color: var(--tpi-warning);
   white-space: nowrap;

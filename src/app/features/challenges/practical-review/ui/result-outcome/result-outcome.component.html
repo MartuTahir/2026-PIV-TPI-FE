@@ -29,6 +29,8 @@
           @if (experienceText(); as xp) {
             <generic-item-icon kind="xp" [size]="28" aria-hidden="true" />
             <span class="metric-mid num" [attr.aria-label]="xp + ' XP'">{{ xp }}</span>
+          } @else if (experienceUnknown()) {
+            <span class="metric-pending">{{ 'practicalReview.resultSummary.pending' | t }}</span>
           } @else {
             <span class="metric-muted">{{ 'practicalReview.resultSummary.noExperience' | t }}</span>
           }
@@ -204,7 +206,18 @@
                       <span class="boost-name">{{ boost.name }}</span>
                       <span class="boost-detail">{{ boost.detail }}</span>
                     </span>
-                    <strong class="boost-xp num">+{{ boost.xpText }} XP</strong>
+                    @if (boost.xp > 0 || boost.coinsText) {
+                      <span class="boost-rewards">
+                        @if (boost.xp > 0) {
+                          <strong class="boost-xp num">+{{ boost.xpText }} XP</strong>
+                        }
+                        @if (boost.coinsText; as coins) {
+                          <strong class="boost-xp num">
+                            {{ 'practicalReview.outcome.boosts.coinsDelta' | t: { coins } }}
+                          </strong>
+                        }
+                      </span>
+                    }
                   </li>
                 }
               </ul>

@@ -50,6 +50,14 @@ interface OutcomeQuery {
               ) | t
             }}
           </span>
+          @if (accountError()) {
+            <div class="account-error" role="alert">
+              <span class="account-error-text">{{ 'attemptRewards.accountError' | t }}</span>
+              <generic-button variant="quiet" size="sm" (click)="retryAccount()">
+                {{ 'common.actions.retry' | t }}
+              </generic-button>
+            </div>
+          }
         </div>
       </div>
     } @else {
@@ -131,6 +139,14 @@ export class AttemptLifeComponent {
       ? `${account.currentLives}`
       : `${account.currentLives} / ${account.maxLives}`;
   });
+  protected readonly accountError = computed(
+    () =>
+      this.summary() &&
+      this.ready() &&
+      Boolean(this.courseId()) &&
+      !this.account.isLoading() &&
+      Boolean(this.account.error()),
+  );
   private readonly reloadNonce = signal(0);
 
   private readonly query = computed<OutcomeQuery>(() => ({
@@ -224,5 +240,9 @@ export class AttemptLifeComponent {
 
   retry(): void {
     this.reloadNonce.update(value => value + 1);
+  }
+
+  retryAccount(): void {
+    this.account.reload();
   }
 }

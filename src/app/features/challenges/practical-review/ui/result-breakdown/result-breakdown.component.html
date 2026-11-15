@@ -263,7 +263,16 @@
                 </td>
               } @else if (column.key === 'xp') {
                 <td class="foot foot-total">
-                  <span class="total xp-cell num">{{ experienceTotalText() }}</span>
+                  @if (experienceTotalText(); as xpTotal) {
+                    <span class="total xp-cell num">{{ xpTotal }}</span>
+                  } @else {
+                    <span
+                      class="xp-missing"
+                      [attr.aria-label]="'practicalReview.resultBreakdown.xpMissing' | t"
+                    >
+                      ?
+                    </span>
+                  }
                 </td>
               } @else if (last && !showContribution()) {
                 <td class="foot foot-total">

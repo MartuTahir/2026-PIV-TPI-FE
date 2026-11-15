@@ -240,10 +240,12 @@ export class ResultBreakdownComponent {
 
   readonly experienceTotalText = computed(() => {
     if (!this.showXp()) return null;
-    const total = this.views().reduce<number>(
-      (sum, view) => sum + (this.experienceRow(view.row)?.xpAwarded ?? 0),
-      0,
-    );
+    let total = 0;
+    for (const view of this.views()) {
+      const entry = this.experienceRow(view.row);
+      if (!entry) return null;
+      total += entry.xpAwarded;
+    }
     return this.t('xpTotal', { value: this.regional.number(total, '1.0-2') });
   });
 

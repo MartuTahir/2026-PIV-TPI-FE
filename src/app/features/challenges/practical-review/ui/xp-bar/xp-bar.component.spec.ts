@@ -319,4 +319,34 @@ describe('XpBarComponent', () => {
       expect(host.querySelectorAll('.segment')).toHaveLength(2);
     });
   });
+
+  it('does not inflate fillPercent with minimum segment widths or gaps when many segments are rendered', () => {
+    const manySegments: XpBarSegment[] = Array.from({ length: 21 }, (_, index) => ({
+      id: `seg-${index}`,
+      name: `Criterio ${index + 1}`,
+      xp: 1,
+      xpText: '1',
+      color: 'var(--accent-primary)',
+      striped: index >= 15,
+    }));
+
+    const fixture = render({ segments: manySegments, fillPercent: 20 });
+    const host = fixture.nativeElement as HTMLElement;
+    const fill = host.querySelector<HTMLElement>('.bar-fill')!;
+    const segment = host.querySelector<HTMLElement>('.segment')!;
+    const fillStyle = getComputedStyle(fill);
+    const segmentStyle = getComputedStyle(segment);
+
+    expect(fill.style.width).toBe('20%');
+    expect(fillStyle.minWidth).not.toBe('min-content');
+    expect(fillStyle.gap === '0px' || fillStyle.gap === 'normal' || fillStyle.gap === '').toBe(
+      true,
+    );
+    expect(segmentStyle.minWidth).toBe('0px');
+    expect(host.querySelectorAll('.legend .chip')).toHaveLength(21);
+
+    segment.dispatchEvent(new MouseEvent('mouseenter'));
+    fixture.detectChanges();
+    expect(host.querySelector('[data-testid="bar-active"]')?.textContent).toContain('Criterio 1');
+  });
 });

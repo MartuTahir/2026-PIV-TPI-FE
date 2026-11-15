@@ -19,12 +19,14 @@ const KEY = 'practicalReview.outcome';
 export interface OutcomeBoostView {
   readonly id: string;
   readonly kind: 'item' | 'streak';
-  readonly icon: 'xp-boost' | 'fire';
+  readonly icon: 'xp-boost' | 'coins-boost' | 'fire';
   readonly tier: number;
   readonly name: string;
   readonly detail: string;
   readonly xp: number;
   readonly xpText: string;
+  readonly coins: number;
+  readonly coinsText: string | null;
 }
 
 /** Computed XP bar model shared by the Summary and Review tabs. */
@@ -84,6 +86,28 @@ export function buildOutcomeBoosts(
       }),
       xp: item.bonusXp,
       xpText: formatOutcomeXp(regional, item.bonusXp),
+      coins: 0,
+      coinsText: null,
+    });
+  });
+  const coinBoosts = modifiers.filter(
+    (modifier): modifier is Extract<ExperienceModifier, { type: 'ITEM_COINS_BOOST' }> =>
+      modifier.type === 'ITEM_COINS_BOOST' && (modifier.bonusXp > 0 || modifier.bonusCoins > 0),
+  );
+  coinBoosts.forEach((item, index) => {
+    views.push({
+      id: index === 0 ? 'item-coins-boost' : `item-coins-boost-${index}`,
+      kind: 'item',
+      icon: 'coins-boost',
+      tier: Math.max(1, Math.min(3, Math.round(item.multiplier))),
+      name: t(i18n, 'boosts.coinItemName'),
+      detail: t(i18n, 'boosts.coinItemDetail', {
+        multiplier: regional.number(item.multiplier, '1.0-2'),
+      }),
+      xp: item.bonusXp,
+      xpText: formatOutcomeXp(regional, item.bonusXp),
+      coins: item.bonusCoins,
+      coinsText: item.bonusCoins > 0 ? regional.number(item.bonusCoins, '1.0-0') : null,
     });
   });
   for (const streak of streakBoostsOf(modifiers)) {
@@ -110,10 +134,12 @@ export function buildOutcomeBoosts(
       }),
       xp: streak.bonusXp,
       xpText: formatOutcomeXp(regional, streak.bonusXp),
+      coins: 0,
+      coinsText: null,
     });
   }
   for (const bonus of streakBonusesOf(modifiers)) {
-    if (bonus.bonusXp <= 0) continue;
+    if (bonus.bonusXp <= 0 && bonus.bonusCoins <= 0) continue;
     const isDaily = bonus.type === 'DAILY_GOAL' || bonus.type === 'DAILY_STREAK';
     const nameKey =
       bonus.type === 'DAILY_GOAL'
@@ -143,6 +169,8 @@ export function buildOutcomeBoosts(
       }),
       xp: bonus.bonusXp,
       xpText: formatOutcomeXp(regional, bonus.bonusXp),
+      coins: bonus.bonusCoins,
+      coinsText: bonus.bonusCoins > 0 ? regional.number(bonus.bonusCoins, '1.0-0') : null,
     });
   }
   return views;
@@ -171,7 +199,11 @@ export function buildOutcomeXpBar(params: {
   const modifiers = experienceBreakdown?.modifiers ?? [];
   const otherModifiers = modifiers.filter(modifier => {
     if (modifier.type === 'ITEM_XP_BOOST' && modifier.bonusXp > 0) return false;
-    if ((isStreakBoost(modifier) || isStreakBonus(modifier)) && modifier.bonusXp > 0) return false;
+    if (modifier.type === 'ITEM_COINS_BOOST' && (modifier.bonusXp > 0 || modifier.bonusCoins > 0)) {
+      return false;
+    }
+    if (isStreakBoost(modifier) && modifier.bonusXp > 0) return false;
+    if (isStreakBonus(modifier) && (modifier.bonusXp > 0 || modifier.bonusCoins > 0)) return false;
     return modifier.bonusXp !== 0;
   });
 
@@ -232,6 +264,7 @@ export function buildOutcomeXpBar(params: {
       });
     });
     for (const boost of boosts) {
+      if (boost.xp <= 0) continue;
       segments.push({
         id: boost.id,
         name: boost.name,
