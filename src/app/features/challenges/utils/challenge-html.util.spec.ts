@@ -216,6 +216,21 @@ describe('rich HTML descriptions', () => {
     ).toBe('background:linear-gradient(rgb(1, 2, 3), #fff);width:calc(100% - 2px)');
   });
 
+  it('rejects obfuscated resource-loading functions (case, spacing, comments, escapes)', () => {
+    for (const value of [
+      "IMAGE-SET('https://evil.example/p.png' 1x)",
+      "image-set   ('https://evil.example/p.png' 1x)",
+      "ima/**/ge-set('https://evil.example/p.png' 1x)",
+      "\\69mage-set('https://evil.example/p.png' 1x)",
+      '\\75rl(https://evil.example/p.png)',
+      'URL (https://evil.example/p.png)',
+      'expression(alert(1))',
+      'paint(evil)',
+    ]) {
+      expect(sanitizeStyle(`background-image:${value};color:red`)).toBe('color:red');
+    }
+  });
+
   it('never paints the shell with transparent, invalid, or insufficient-contrast colors', () => {
     for (const color of [
       'transparent',

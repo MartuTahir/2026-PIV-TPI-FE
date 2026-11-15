@@ -108,6 +108,18 @@ describe('BugGuardComponent', () => {
     expect(sounds.play).toHaveBeenLastCalledWith('tab');
   });
 
+  it('keeps the canvas focused when the pause button is pressed with the mouse', () => {
+    fixture = TestBed.createComponent(BugGuardComponent);
+    fixture.detectChanges();
+    const button = host().querySelector<HTMLButtonElement>('footer button');
+    if (button === null) throw new Error('Pause button is not rendered');
+
+    const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    button.dispatchEvent(event);
+
+    expect(event.defaultPrevented).toBe(true);
+  });
+
   it('plays game-over only when the last file is lost', () => {
     fixture = TestBed.createComponent(BugGuardComponent);
     fixture.detectChanges();

@@ -84,6 +84,7 @@ interface Bug {
           <button
             #pauseButton
             genericButton
+            (mousedown)="$event.preventDefault()"
             (click)="toggle()"
             [attr.aria-label]="
               (paused()
@@ -420,6 +421,8 @@ export class BugGuardComponent implements AfterViewInit, OnDestroy {
       this.keys.clear();
     }
   }
+  // Canvas 2D cannot resolve CSS variables inside fillStyle, so the sprite palette
+  // is drawn with literal colors on purpose; the DOM styles above use tokens only.
   private draw(h: number) {
     const g = this.ctx;
     g.clearRect(0, 0, 600, h);
