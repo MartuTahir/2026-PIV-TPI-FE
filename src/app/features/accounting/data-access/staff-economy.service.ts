@@ -25,6 +25,7 @@ import {
   BackendSale,
   BackendStaffMovement,
   EconomyWindow,
+  MAX_STUDENT_IDS,
   MOVEMENT_FILTERS,
   MovementFilter,
   SalesWindow,
@@ -323,13 +324,14 @@ export class StaffEconomyService {
   }
 
   /**
-   * The accounts of some students of a cohort, active and inactive, in reads of at most 100
-   * students each. Quiet: it only adds the detail of a refused adjustment, which is told anyway.
+   * The accounts of some students of a cohort, active and inactive, in reads of at most
+   * `MAX_STUDENT_IDS` students each, so the URL fits the gateway. Quiet: it only adds the detail
+   * of a refused adjustment, which is told anyway.
    */
   draftAccounts(courseId: string, studentIds: readonly string[]): Observable<DraftAccounts> {
     const chunks: string[][] = [];
-    for (let start = 0; start < studentIds.length; start += COURSE_BALANCES_PAGE_SIZE) {
-      chunks.push(studentIds.slice(start, start + COURSE_BALANCES_PAGE_SIZE));
+    for (let start = 0; start < studentIds.length; start += MAX_STUDENT_IDS) {
+      chunks.push(studentIds.slice(start, start + MAX_STUDENT_IDS));
     }
     const read = (status: 'ACTIVE' | 'INACTIVE'): Observable<CourseBalance[]> =>
       forkJoin(

@@ -1,11 +1,71 @@
+import { computed } from '@angular/core';
+
 import { type Mock, describe, expect, it, vi } from 'vitest';
 
 import { PracticalLaunchHandoff } from './practical-launch-handoff';
+
+const RULES = {
+  retries: 2,
+  timeLimitMinutes: 0,
+  used: 1,
+  isExam: true,
+  livesPolicy: 'RECOVERY',
+  itemsAllowed: false,
+  llmAllowed: false,
+};
 
 describe('PracticalLaunchHandoff', () => {
   const handlers = (): { retry: Mock<() => void>; leave: Mock<() => void> } => ({
     retry: vi.fn(),
     leave: vi.fn(),
+  });
+
+  it('carries the introduction rules through staging and binds them to the attempt and session', () => {
+    const handoff = new PracticalLaunchHandoff();
+    const rules = {
+      retries: 2,
+      timeLimitMinutes: 0,
+      used: 1,
+      isExam: true,
+      livesPolicy: 'RECOVERY',
+      itemsAllowed: false,
+      llmAllowed: false,
+    };
+    handoff.bindSession('student');
+    handoff.begin('c-1', handlers(), rules);
+    expect(handoff.introRulesOf()).toEqual(rules);
+    handoff.stageAttempt('att-1', 'c-1');
+    expect(handoff.introRulesOf('att-1')).toEqual(rules);
+    handoff.leave();
+    handoff.finish('att-1');
+    expect(handoff.introRulesOf('att-1')).toEqual(rules);
+    expect(handoff.introRulesOf('other')).toBeUndefined();
+    handoff.bindSession('other');
+    expect(handoff.introRulesOf('att-1')).toBeUndefined();
+  });
+
+  it('carries the introduction statement through staging, finish and its expiration window', () => {
+    vi.useFakeTimers();
+    try {
+      const handoff = new PracticalLaunchHandoff();
+      handoff.begin('c-1', handlers(), undefined, '<p>Consigna</p>');
+      expect(handoff.introStatementOf()).toBe('<p>Consigna</p>');
+      handoff.stageAttempt('att-1', 'c-1');
+      expect(handoff.introStatementOf('att-1')).toBe('<p>Consigna</p>');
+      handoff.leave();
+      expect(handoff.introStatementOf('att-1')).toBe('<p>Consigna</p>');
+      expect(handoff.introStatementOf('other')).toBeUndefined();
+      vi.advanceTimersByTime(10_000);
+      expect(handoff.introStatementOf('att-1')).toBeUndefined();
+
+      handoff.begin('c-1', handlers(), undefined, '<p>Consigna</p>');
+      handoff.finish('att-2');
+      expect(handoff.introStatementOf('att-2')).toBe('<p>Consigna</p>');
+      handoff.bindSession('student');
+      expect(handoff.introStatementOf('att-2')).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('starts preparing, fails with a reason and goes back to preparing', () => {
@@ -347,5 +407,121 @@ describe('PracticalLaunchHandoff', () => {
 
     expect(handoff.lateAttempt()).toBeNull();
     expect(handoff.consumeCodeRequest('att-9')).toBe(false);
+  });
+
+  describe('challenge that launched an attempt', () => {
+    it('only names the explicitly staged attempt while preparing', () => {
+      const handoff = new PracticalLaunchHandoff();
+      handoff.begin('ch-1', { retry: vi.fn(), leave: vi.fn() });
+
+      expect(handoff.launchedChallengeOf('a-1')).toBeNull();
+      handoff.stageAttempt('a-1', 'other-challenge');
+      expect(handoff.launchedChallengeOf('a-1')).toBeNull();
+      handoff.stageAttempt('a-1', 'ch-1');
+      expect(handoff.launchedChallengeOf('a-1')).toBe('ch-1');
+      expect(handoff.launchedChallengeOf('a-2')).toBeNull();
+    });
+
+    it('expires the matching recently left attempt reactively after ten seconds', () => {
+      vi.useFakeTimers();
+      try {
+        const handoff = new PracticalLaunchHandoff();
+        handoff.begin('ch-1', handlers());
+        handoff.stageAttempt('a-1', 'ch-1');
+        handoff.leave();
+        const launched = computed(() => handoff.launchedChallengeOf('a-1'));
+
+        expect(launched()).toBe('ch-1');
+        expect(handoff.launchedChallengeOf('a-2')).toBeNull();
+        vi.advanceTimersByTime(9_999);
+        expect(launched()).toBe('ch-1');
+        vi.advanceTimersByTime(1);
+        expect(launched()).toBeNull();
+        handoff.finish('a-1');
+        expect(launched()).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('does not associate a different finished attempt with a recently left launch', () => {
+      const handoff = new PracticalLaunchHandoff();
+      handoff.begin('ch-1', handlers());
+      handoff.stageAttempt('a-1', 'ch-1');
+      handoff.leave();
+      handoff.finish('a-2');
+      expect(handoff.launchedChallengeOf('a-2')).toBeNull();
+    });
+
+    it('never gives the rules or statement of another challenge to a finished attempt', () => {
+      const rulesA = { ...RULES, retries: 1 };
+      const rulesB = { ...RULES, retries: 9 };
+      const handoff = new PracticalLaunchHandoff();
+      handoff.begin('ch-a', handlers(), rulesA, 'statement A');
+      handoff.stageAttempt('a-1', 'ch-a');
+      handoff.leave();
+      handoff.begin('ch-b', handlers(), rulesB, 'statement B');
+      handoff.finish('a-1');
+
+      expect(handoff.introRulesOf('a-1')).toBe(rulesA);
+      expect(handoff.introStatementOf('a-1')).toBe('statement A');
+      expect(handoff.launchedChallengeOf('a-1')).toBe('ch-a');
+    });
+
+    it('leaves the launch in flight alone when an attempt of the screen just left arrives', () => {
+      const rulesA = { ...RULES, retries: 1 };
+      const rulesB = { ...RULES, retries: 9 };
+      const handoff = new PracticalLaunchHandoff();
+      handoff.begin('ch-a', handlers(), rulesA, 'statement A');
+      handoff.stageAttempt('a-1', 'ch-a');
+      handoff.leave();
+      handoff.begin('ch-b', handlers(), rulesB, 'statement B');
+      handoff.stageAttempt('b-1', 'ch-b');
+
+      handoff.finish('a-1');
+
+      // B keeps its preparing state and its staged attempt.
+      expect(handoff.progress()?.challengeId).toBe('ch-b');
+      expect(handoff.launchedChallengeOf('b-1')).toBe('ch-b');
+      // The code request is A's, not B's.
+      expect(handoff.codeRequestAttemptId()).toBe('a-1');
+
+      handoff.finish('b-1');
+      expect(handoff.launchedChallengeOf('b-1')).toBe('ch-b');
+      expect(handoff.introRulesOf('b-1')).toBe(rulesB);
+      expect(handoff.introStatementOf('b-1')).toBe('statement B');
+    });
+
+    it('keeps the handlers of the launch in flight when an attempt just left arrives', () => {
+      const handlersB = handlers();
+      const handoff = new PracticalLaunchHandoff();
+      handoff.begin('ch-a', handlers());
+      handoff.stageAttempt('a-1', 'ch-a');
+      handoff.leave();
+      handoff.begin('ch-b', handlersB);
+
+      handoff.finish('a-1');
+      handoff.leave();
+
+      expect(handlersB.leave).toHaveBeenCalledTimes(1);
+    });
+
+    it('names it for the handed-over attempt only, once the preparing screen is done', () => {
+      const handoff = new PracticalLaunchHandoff();
+      handoff.begin('ch-1', { retry: vi.fn(), leave: vi.fn() });
+      handoff.finish('a-1');
+
+      expect(handoff.launchedChallengeOf('a-1')).toBe('ch-1');
+      expect(handoff.launchedChallengeOf('a-2')).toBeNull();
+      expect(handoff.launchedChallengeOf(undefined)).toBeNull();
+    });
+
+    it('names nothing for a refused start', () => {
+      const handoff = new PracticalLaunchHandoff();
+      handoff.begin('ch-1', { retry: vi.fn(), leave: vi.fn() });
+      handoff.fail('No te quedan intentos');
+
+      expect(handoff.launchedChallengeOf('a-1')).toBeNull();
+    });
   });
 });

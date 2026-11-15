@@ -14,47 +14,46 @@
       <!-- The explanation lives behind the "i", beside the heading and never inside it. -->
       <div class="criteria-title-row">
         <h4 class="criteria-title" [id]="titleId">
-          {{ 'theoretical.rubric.criteria.legend' | t }}
+          {{ labels() + '.legend' | t }}
         </h4>
         <app-help-hint
           [iconSize]="18"
-          [title]="'theoretical.rubric.criteria.legend' | t"
-          [steps]="['theoretical.rubric.criteria.intro' | t]"
+          [title]="labels() + '.legend' | t"
+          [steps]="[labels() + '.intro' | t]"
         />
       </div>
       <div aria-live="polite">
         <generic-status-label
           [id]="sumId"
           class="criteria-sum"
-          [tone]="sumIsValid() ? 'success' : 'danger'"
+          [tone]="sumTone()"
           [label]="
             (sumIsValid()
-              ? 'theoretical.rubric.criteria.sum'
+              ? labels() + '.sum'
               : sumIsOver()
-                ? 'theoretical.rubric.criteria.sumExcess'
-                : 'theoretical.rubric.criteria.sumMissing'
+                ? labels() + '.sumExcess'
+                : labels() + '.sumMissing'
             ) | t: { sum: sumText(), amount: gapText() }
           "
-          [detail]="
-            sumIsValid()
-              ? ''
-              : ('theoryBank.errors.item.criterion.open_answer.criteria_weights_sum' | t)
-          "
+          [detail]="sumIsValid() ? '' : (sumErrorKey() | t)"
         />
       </div>
     }
     <div class="criteria-actions">
       @if (hasCriteria) {
-        <button
-          genericButton
-          variant="ghost"
-          size="sm"
-          type="button"
-          class="split-evenly"
-          (click)="splitEvenly()"
-        >
-          {{ 'theoretical.rubric.criteria.splitEvenly' | t }}
-        </button>
+        <!-- The penalties do not add up to 100, so they have nothing to split. -->
+        @if (!isPenalties()) {
+          <button
+            genericButton
+            variant="ghost"
+            size="sm"
+            type="button"
+            class="split-evenly"
+            (click)="splitEvenly()"
+          >
+            {{ labels() + '.splitEvenly' | t }}
+          </button>
+        }
       } @else {
         <button
           genericButton
@@ -64,7 +63,7 @@
           class="add-criterion"
           (click)="add()"
         >
-          {{ 'theoretical.rubric.criteria.add' | t }}
+          {{ labels() + '.add' | t }}
         </button>
       }
       <ng-content select="[criteriaActions]" />
@@ -72,13 +71,13 @@
   </div>
 
   @if (!hasCriteria) {
-    <p class="muted">{{ 'theoretical.rubric.criteria.addHint' | t }}</p>
+    <p class="muted">{{ labels() + '.addHint' | t }}</p>
   } @else {
     <!-- Visible column labels; each input keeps its own accessible name with the row number. -->
     <div class="criteria-columns" aria-hidden="true">
       <span></span>
-      <span>{{ 'theoretical.rubric.criteria.columnName' | t }}</span>
-      <span>{{ 'theoretical.rubric.criteria.columnWeight' | t }}</span>
+      <span>{{ labels() + '.columnName' | t }}</span>
+      <span>{{ labels() + '.columnWeight' | t }}</span>
       <span></span>
     </div>
 
@@ -88,9 +87,9 @@
           <span class="criterion-rank">{{ i + 1 }}.</span>
           <generic-input
             class="criterion-name"
-            [label]="'theoretical.rubric.criteria.nameLabel' | t: { position: i + 1 }"
+            [label]="labels() + '.nameLabel' | t: { position: i + 1 }"
             [labelHidden]="true"
-            [placeholder]="'theoretical.rubric.criteria.namePlaceholder' | t"
+            [placeholder]="labels() + '.namePlaceholder' | t"
             [required]="true"
             [value]="criterion.name"
             [error]="rowError(i, 'name')"
@@ -98,7 +97,7 @@
           />
           <generic-select
             class="criterion-weight"
-            [label]="'theoretical.rubric.criteria.weightLabel' | t: { position: i + 1 }"
+            [label]="labels() + '.weightLabel' | t: { position: i + 1 }"
             [labelHidden]="true"
             [required]="true"
             [options]="weightOptions(criterion.weight)"
@@ -110,10 +109,8 @@
           <div class="criterion-tools">
             @if (library()) {
               @let saveLabel =
-                (criterion.savedCriterionRef
-                  ? 'theoretical.rubric.library.updateRow'
-                  : 'theoretical.rubric.library.saveRow'
-                ) | t: { position: i + 1 };
+                (rowRef(criterion) ? libraryLabels() + '.updateRow' : libraryLabels() + '.saveRow')
+                  | t: { position: i + 1 };
               <generic-tooltip position="top" [text]="saveLabel">
                 <button
                   genericIconButton
@@ -128,7 +125,7 @@
                 </button>
               </generic-tooltip>
             }
-            @let removeLabel = 'theoretical.rubric.criteria.remove' | t: { position: i + 1 };
+            @let removeLabel = labels() + '.remove' | t: { position: i + 1 };
             <generic-tooltip position="top" [text]="removeLabel">
               <button
                 genericIconButton
@@ -143,17 +140,17 @@
           </div>
           <generic-textarea
             class="criterion-description"
-            [label]="'theoretical.rubric.criteria.descriptionLabel' | t: { position: i + 1 }"
-            [placeholder]="'theoretical.rubric.criteria.descriptionPlaceholder' | t"
+            [label]="labels() + '.descriptionLabel' | t: { position: i + 1 }"
+            [placeholder]="labels() + '.descriptionPlaceholder' | t"
             [required]="true"
             [rows]="2"
             [value]="criterion.description"
             [error]="rowError(i, 'description')"
             (valueChange)="describe(i, $event)"
           />
-          @if (criterion.savedCriterionRef; as ref) {
+          @if (rowRef(criterion); as ref) {
             <span class="criterion-origin">
-              {{ 'theoretical.rubric.library.fromLibrary' | t: { version: ref.version } }}
+              {{ libraryLabels() + '.fromLibrary' | t: { version: ref.version } }}
             </span>
           }
         </li>
@@ -170,10 +167,10 @@
         [disabled]="full()"
         (click)="add()"
       >
-        {{ 'theoretical.rubric.criteria.addRow' | t }}
+        {{ labels() + '.addRow' | t }}
       </button>
       @if (full()) {
-        <p class="muted">{{ 'theoretical.rubric.criteria.limit' | t: { max: maxCriteria } }}</p>
+        <p class="muted">{{ labels() + '.limit' | t: { max: maxCriteria() } }}</p>
       }
     </div>
 
@@ -181,12 +178,8 @@
       <generic-status-label
         class="criteria-total"
         [tone]="textLength() > maxText ? 'danger' : 'neutral'"
-        [label]="'theoretical.rubric.criteria.total' | t: { count: textLength(), max: maxText }"
-        [detail]="
-          textLength() > maxText
-            ? ('theoryBank.errors.item.criterion.open_answer.criteria_text_too_long' | t)
-            : ('theoretical.rubric.criteria.totalHint' | t)
-        "
+        [label]="labels() + '.total' | t: { count: textLength(), max: maxText }"
+        [detail]="textLength() > maxText ? (textErrorKey() | t) : (labels() + '.totalHint' | t)"
       />
     }
   }

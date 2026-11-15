@@ -6,6 +6,22 @@ import {
 import { OpenAnswerGradingCriterion } from './theory-bank.models';
 
 /**
+ * What a weighted criterion and a penalty share: the same fields and limits. Only the weights
+ * differ: those of the criteria add up to exactly 100, those of the penalties to at most 100.
+ */
+export type WeightedRow = Pick<
+  OpenAnswerGradingCriterion,
+  'key' | 'name' | 'description' | 'weight'
+>;
+
+/**
+ * Which list a row belongs to. It is also the prefix of the back's codes and of the field path:
+ * `criteria_weight_invalid` at `criterion.criteria[0].weight`, `penalties_weight_invalid` at
+ * `criterion.penalties[0].weight`.
+ */
+export type RowKind = 'criteria' | 'penalties';
+
+/**
  * A weight as a professor reads it: the locale's separators and at most two decimals.
  * @param value the weight (or sum) in points
  * @param locale the BCP 47 locale to format with
@@ -62,7 +78,7 @@ export const criterionKey = (name: string, taken: Iterable<string>): string => {
  * @param criteria the criteria of the rubric
  * @returns the sum of the weights, in hundredths
  */
-export const weightsSumHundredths = (criteria: readonly OpenAnswerGradingCriterion[]): number =>
+export const weightsSumHundredths = (criteria: readonly Pick<WeightedRow, 'weight'>[]): number =>
   criteria.reduce(
     (sum, each) => sum + (Number.isFinite(each.weight) ? Math.round(each.weight * 100) : 0),
     0,
@@ -71,6 +87,10 @@ export const weightsSumHundredths = (criteria: readonly OpenAnswerGradingCriteri
 /** Whether the weights add up to exactly 100 (D24). */
 export const weightsAddUp = (criteria: readonly OpenAnswerGradingCriterion[]): boolean =>
   weightsSumHundredths(criteria) === FULL_WEIGHT_HUNDREDTHS;
+
+/** Whether the weights of the penalties add up to at most 100, compared in hundredths. */
+export const penaltiesFit = (penalties: readonly Pick<WeightedRow, 'weight'>[]): boolean =>
+  weightsSumHundredths(penalties) <= FULL_WEIGHT_HUNDREDTHS;
 
 /** Whether one weight is more than 0 and up to 100 (D24). */
 export const weightIsValid = (weight: number): boolean =>
@@ -88,17 +108,19 @@ export const weightFitsHundredths = (weight: number): boolean => {
 };
 
 /**
- * The text the back caps at 4000 code points: every name and description plus the general
- * instruction (D24), trimmed as the form sends them.
+ * The text the back caps at 4000 code points: every name and description of the criteria and of
+ * the penalties plus the general instruction (D24), trimmed as the form sends them.
  * @param criteria the criteria of the rubric
  * @param generalInstructions the general instruction
+ * @param penalties the penalties of the question
  * @returns its length in code points
  */
 export const criteriaTextLength = (
-  criteria: readonly OpenAnswerGradingCriterion[],
+  criteria: readonly WeightedRow[],
   generalInstructions: string,
+  penalties: readonly WeightedRow[] = [],
 ): number =>
-  criteria.reduce(
+  [...criteria, ...penalties].reduce(
     (sum, each) =>
       sum + codePointLength(each.name.trim()) + codePointLength(each.description.trim()),
     codePointLength(generalInstructions.trim()),
@@ -108,35 +130,39 @@ export const criteriaTextLength = (
 export type CriterionField = 'name' | 'description' | 'weight';
 
 /**
- * What the front warns about one criterion before sending. Empty fields are left to the back,
- * so a row just added is not red; the back's 400 stays the source of truth.
- * @param criterion the criterion to check
+ * What the front warns about one criterion or penalty before sending. Empty fields are left to
+ * the back, so a row just added is not red; the back's 400 stays the source of truth.
+ * @param criterion the row to check
  * @param field the field to check
+ * @param kind whether it is a criterion or a penalty: it prefixes the code
  * @returns the code of the problem (as the back names it), or null when there is none
  */
 export const criterionProblem = (
-  criterion: OpenAnswerGradingCriterion,
+  criterion: WeightedRow,
   field: CriterionField,
+  kind: RowKind = 'criteria',
 ): string | null => {
   switch (field) {
     case 'name':
       return codePointLength(criterion.name.trim()) > MAX_CRITERION_NAME
-        ? 'criteria_name_too_long'
+        ? `${kind}_name_too_long`
         : null;
     case 'description':
       return codePointLength(criterion.description.trim()) > MAX_CRITERION_DESCRIPTION
-        ? 'criteria_description_too_long'
+        ? `${kind}_description_too_long`
         : null;
     case 'weight':
       if (!weightIsValid(criterion.weight)) {
-        return 'criteria_weight_invalid';
+        return `${kind}_weight_invalid`;
       }
-      return weightFitsHundredths(criterion.weight) ? null : 'criteria_weight_scale';
+      return weightFitsHundredths(criterion.weight) ? null : `${kind}_weight_scale`;
   }
 };
 
 /** Whether the whole text of the rubric fits in the 4000 code points of the back. */
 export const criteriaTextFits = (
-  criteria: readonly OpenAnswerGradingCriterion[],
+  criteria: readonly WeightedRow[],
   generalInstructions: string,
-): boolean => criteriaTextLength(criteria, generalInstructions) <= MAX_GRADING_INSTRUCTIONS_LENGTH;
+  penalties: readonly WeightedRow[] = [],
+): boolean =>
+  criteriaTextLength(criteria, generalInstructions, penalties) <= MAX_GRADING_INSTRUCTIONS_LENGTH;

@@ -7,18 +7,27 @@
       "places": "Onde é exibido",
       "onSignIn": "Login e cadastro",
       "forStudents": "Alunos",
-      "forStaff": "Outros perfis",
-      "hint": "O mascote acompanha as pessoas da sua organização. Escolha qual e onde aparece: no login e no cadastro, para os alunos ou para os outros perfis (professores e administradores).",
+      "forStaff": "Professores, administradores e gestores",
+      "hint": "O mascote acompanha as pessoas da sua organização. Escolha qual e onde aparece: no login e no cadastro, para os alunos ou para professores, administradores e gestores.",
       "summary": {
         "off": "Sem mascote",
         "noPlaces": "sem lugares",
         "onSignIn": "login",
         "forStudents": "alunos",
-        "forStaff": "outros perfis"
+        "forStaff": "professores, administradores e gestores"
       }
     },
     "kinds": {
-      "robot": "Robô"
+      "robot": "Robô",
+      "dev": "Desenvolvedor",
+      "book": "Livro",
+      "grad": "Capelo",
+      "laptop": "Laptop",
+      "terminal": "Terminal",
+      "pencil": "Lápis",
+      "mug": "Caneca de café",
+      "docker": "Docker",
+      "database": "Banco de dados"
     }
   },
   "roadmap": {
@@ -3237,9 +3246,15 @@
         "terminalCommand": {
           "command": "Comando",
           "cwd": "Diretório",
-          "startedAt": "Página inicial"
+          "startedAt": "Página inicial",
+          "outputMissing": "A saída não está nesta página do registro",
+          "launchedByBadge": {
+            "STUDENT": "Aluno",
+            "AGENT": "Agente"
+          }
         },
         "terminalOutput": {
+          "viewCommand": "Ver o comando",
           "chunk": "Saída",
           "truncatedNote": "Esta saída está truncada: apenas parte dela foi salva."
         },
@@ -3359,7 +3374,164 @@
             "warn": "Aviso",
             "error": "Erro",
             "debug": "Depuração"
-          }
+          },
+          "viewAsTable": "Ver como tabela",
+          "viewAsTableSummary": "As mesmas mensagens, com nível, quantidade e origem em colunas."
+        },
+        "facts": {
+          "labels": {
+            "tool": "Ferramenta",
+            "toolKind": "Tipo",
+            "path": "Arquivo",
+            "command": "Comando",
+            "linesChanged": "Linhas adicionadas / removidas",
+            "allowed": "Permitida",
+            "steps": "Passos",
+            "toolCalls": "Ferramentas usadas",
+            "duration": "Duração",
+            "promptTokens": "Tokens enviados",
+            "completionTokens": "Tokens gerados",
+            "reason": "Motivo",
+            "resolution": "Resolução",
+            "linesKept": "Linhas mantidas",
+            "hunks": "Blocos",
+            "revertedVia": "Via da reversão",
+            "setting": "Ajuste",
+            "scope": "Escopo",
+            "change": "Alteração",
+            "modality": "Modalidade",
+            "outcome": "Resultado",
+            "risk": "Risco",
+            "os": "Sistema operacional",
+            "appVersion": "Versão do app",
+            "device": "Dispositivo",
+            "actor": "Quem",
+            "previousState": "Estado anterior",
+            "newState": "Estado novo",
+            "deviceChanged": "Trocou de equipamento",
+            "interval": "Intervalo",
+            "buffered": "Eventos na fila",
+            "mode": "Modo",
+            "commit": "Commit entregue",
+            "frozenAt": "Hora",
+            "ref": "Referência",
+            "result": "Resultado",
+            "consentVersion": "Versão do consentimento",
+            "acceptedAt": "Aceito",
+            "component": "Componente",
+            "count": "Quantidade",
+            "verdict": "Veredito",
+            "day": "Dia",
+            "leftAt": "Saiu",
+            "returnedAt": "Voltou",
+            "timeAway": "Tempo fora",
+            "docker": "Docker",
+            "file": "Arquivo",
+            "lines": "Linhas",
+            "characters": "Caracteres",
+            "linesRemovedAgain": "Linhas removidas",
+            "during": "Quando",
+            "quitAt": "Fechou o app",
+            "outageStart": "Início da queda",
+            "outageEnd": "Fim da queda",
+            "cause": "Causa",
+            "patterns": "Padrões",
+            "gapKind": "Tipo de lacuna",
+            "seqRange": "Sequências",
+            "erasedAt": "Apagado",
+            "erasedCount": "Eventos apagados"
+          },
+          "values": {
+            "toolKind": {
+              "READ": "Leitura",
+              "LIST": "Listagem",
+              "EDIT": "Edição",
+              "COMMAND": "Comando",
+              "OTHER": "Outra"
+            },
+            "resolution": {
+              "ACCEPTED": "Aceito",
+              "REJECTED": "Rejeitado",
+              "MODIFIED": "Modificado"
+            },
+            "rejectReason": {
+              "UPSTREAM_ERROR": "O serviço de IA não respondeu"
+            },
+            "turnEnd": {
+              "end": "Terminou com uma resposta"
+            },
+            "scope": {
+              "user": "Do usuário",
+              "workspace": "Do projeto"
+            },
+            "hunks": "{{ accepted }} aceitos, {{ rejected }} rejeitados",
+            "seconds": "{{ value }} s",
+            "changed": "Alterou",
+            "unchanged": "Sem alterações",
+            "revertVia": {
+              "undo": "Desfazer",
+              "manual": "À mão"
+            },
+            "liveness": {
+              "ONLINE": "Conectado",
+              "OFFLINE": "Sem conexão"
+            },
+            "quitDuring": {
+              "attempt": "Durante a tentativa",
+              "setup": "Durante a preparação"
+            },
+            "freezeMode": {
+              "MANUAL": "O aluno entregou",
+              "AUTO_DEADLINE": "O prazo encerrou"
+            },
+            "sessionReason": {
+              "LOGOUT": "O aluno saiu da sessão",
+              "ADMIN": "Um administrador revogou",
+              "SUPERSEDED": "Uma sessão nova a substituiu",
+              "NEW_PAIRING": "O aluno vinculou de novo",
+              "TECHNICAL_ABORT": "A tentativa foi abortada por um problema técnico",
+              "SUBMIT": "O aluno entregou",
+              "EXPIRED": "O prazo venceu"
+            },
+            "bufferCause": {
+              "NETWORK": "Sem rede",
+              "BUFFER_FULL": "Fila cheia",
+              "DISK_FULL": "Disco cheio"
+            },
+            "gapKind": {
+              "SEQ_GAP": "Faltam eventos",
+              "HEARTBEAT_GAP": "Faltam sinais de vida"
+            },
+            "gapStatus": {
+              "UNEXPLAINED": "Sem explicação",
+              "RECONCILED": "Recuperado"
+            },
+            "rejectionReason": {
+              "MALFORMED": "Lote mal formado",
+              "SIGNATURE_INVALID": "Assinatura inválida",
+              "TOO_LARGE": "Lote grande demais",
+              "REPLAY": "Lote repetido",
+              "CHAIN_BREAK": "A cadeia não continua",
+              "SESSION_MISMATCH": "Sessão diferente",
+              "DEVICE_KEY_MISMATCH": "Chave do equipamento diferente",
+              "SESSION_NOT_ACTIVE": "Sessão inativa",
+              "IDEMPOTENCY_CONFLICT": "Lote reutilizado com outro conteúdo",
+              "EVENT_ID_CONFLICT": "Evento já usado",
+              "WORKSPACE_NOT_READY": "O espaço de trabalho não estava pronto"
+            },
+            "erasureReason": {
+              "CREDENTIAL_EXPOSURE": "Exposição de credenciais",
+              "PERSONAL_DATA_EXPOSURE": "Exposição de dados pessoais",
+              "SENSITIVE_DATA_EXPOSURE": "Exposição de dados sensíveis"
+            }
+          },
+          "notes": {
+            "heartbeat": "É um sinal de vida do equipamento do aluno, não é atividade do aluno.",
+            "aiSettings": "Registra-se que o ajuste mudou, não o seu valor. Os valores são guardados apenas como impressões digitais.",
+            "gitFetch": "O registro só indica que o aluno fez um fetch; não guarda mais detalhes."
+          },
+          "viewTurn": "Ver a conversa do turno",
+          "hideTurn": "Ocultar a conversa"
         }
       },
       "values": {
@@ -3676,7 +3848,8 @@
           "cap": "atingiu o limite",
           "cancelled": "cancelado",
           "error": "com erro"
-        }
+        },
+        "itemQuestion": "“{{ question }}” · {{ time }} · {{ steps }} passos"
       },
       "denials": "A política da tentativa recusou {{ count }} pedidos do assistente.",
       "policy": {
@@ -3711,6 +3884,31 @@
         "ACCEPTED": "O aluno aceitou",
         "REJECTED": "O aluno recusou",
         "MODIFIED": "O aluno modificou"
+      },
+      "chat": {
+        "name": "Conversa do turno"
+      },
+      "initiator": {
+        "STUDENT": "Iniciada pelo aluno",
+        "AGENT": "Continuada pelo agente"
+      },
+      "context": {
+        "file": "Contexto: {{ file }}",
+        "withLine": "Contexto: {{ file }}, linha {{ line }}",
+        "neighbours": "(+{{ count }} arquivos a mais)"
+      },
+      "tool": {
+        "READ": "Leu",
+        "LIST": "Listou",
+        "EDIT": "Editou",
+        "COMMAND": "Executou",
+        "OTHER": "Usou"
+      },
+      "viewOutput": "Ver a saída",
+      "footer": {
+        "steps": "{{ count }} passos",
+        "duration": "{{ value }} s",
+        "tokens": "{{ count }} tokens"
       }
     },
     "aiProfile": {
@@ -3737,7 +3935,8 @@
           "CONCEPTUAL_CONSULTATION": "Usou a IA para entender conceitos e escreveu o código por conta própria.",
           "TRIAL_AND_ERROR": "Testou e corrigiu muitas vezes, apoiando-se na IA para superar erros.",
           "LIMIT_PUSHING": "Insistiu em pedidos que a política ou o filtro da IA bloquearam."
-        }
+        },
+        "turnQuestion": "“{{ question }}”"
       },
       "feedback": {
         "strengths": "Pontos fortes",
@@ -10494,6 +10693,29 @@
         "generalLabel": "Instrução geral (opcional)",
         "generalHint": "A IA a aplica à resposta toda, além dos critérios. O aluno nunca a vê."
       },
+      "penalties": {
+        "add": "Adicionar penalidades",
+        "addRow": "Adicionar penalidade",
+        "legend": "Penalidades",
+        "intro": "Regras que a resposta tem que cumprir. Se a IA vê que uma não se cumpre, desconta até a sua porcentagem da nota da questão, nunca abaixo de 0. O aluno nunca as vê.",
+        "row": "Penalidade {{ position }}",
+        "nameLabel": "Nome da penalidade {{ position }}",
+        "namePlaceholder": "Ex.: Sem exemplos de código",
+        "descriptionLabel": "O que a resposta tem que cumprir (penalidade {{ position }})",
+        "descriptionPlaceholder": "A regra que, se não se cumpre, desconta pontos",
+        "weightLabel": "Quanto a penalidade {{ position }} desconta",
+        "remove": "Remover a penalidade {{ position }}",
+        "sum": "Desconta até {{ sum }} % da questão",
+        "sumMissing": "Desconta até {{ sum }} % da questão",
+        "sumExcess": "Descontam {{ sum }} % da questão: sobram {{ amount }}",
+        "addHint": "Opcional: regras que, se não se cumprem, descontam uma porcentagem da nota da questão.",
+        "splitEvenly": "Dividir em partes iguais",
+        "columnName": "Penalidade",
+        "columnWeight": "Desconta",
+        "limit": "Você chegou ao máximo de {{ max }} penalidades.",
+        "total": "Texto total: {{ count }} / {{ max }}",
+        "totalHint": "Soma os nomes e descrições dos critérios e das penalidades, e a instrução geral."
+      },
       "library": {
         "fromLibrary": "Da biblioteca · v{{ version }}",
         "saveRow": "Salvar o critério {{ position }} na biblioteca",
@@ -10545,6 +10767,58 @@
         "rowProblem": "Critério {{ position }}: {{ reason }}",
         "reload": "Trazer a versão atual do critério {{ position }}",
         "unlink": "Salvar o critério {{ position }} como novo"
+      },
+      "penaltyLibrary": {
+        "fromLibrary": "Da biblioteca · v{{ version }}",
+        "saveRow": "Salvar a penalidade {{ position }} na biblioteca",
+        "updateRow": "Atualizar a penalidade {{ position }} na biblioteca",
+        "loadRubric": "Carregar um conjunto de penalidades",
+        "addCriterion": "Adicionar uma penalidade salva",
+        "saveRubric": "Salvar como conjunto",
+        "fromRubric": "Copiadas de um conjunto da biblioteca (versão {{ version }}). Mudá-las aqui não muda a biblioteca.",
+        "pickRubricTitle": "Conjuntos de penalidades do curso",
+        "pickCriterionTitle": "Penalidades salvas do curso",
+        "pickHint": "São copiadas para esta questão: mudá-las depois não muda a biblioteca.",
+        "close": "Fechar",
+        "searchLabel": "Buscar",
+        "searchPlaceholder": "Nome ou descrição",
+        "clearSearch": "Limpar a busca",
+        "loading": "Buscando na biblioteca…",
+        "retry": "Tentar de novo",
+        "searchFailed": "Não foi possível buscar na biblioteca.",
+        "notProfessor": "Você não é docente deste curso, então não pode usar a sua biblioteca.",
+        "unavailable": "A biblioteca de penalidades ainda não está disponível neste servidor. Tente mais tarde.",
+        "noWrite": "Você tem acesso somente de leitura neste curso: não pode salvar na biblioteca.",
+        "emptyRubrics": "Não há conjuntos de penalidades salvos",
+        "emptyCriteria": "Não há penalidades salvas",
+        "emptyHint": "Tente outra busca, ou salve as de uma questão para reutilizá-las.",
+        "criteriaOf": "Penalidades de {{ name }}",
+        "criterionWeight": "{{ name }} · até {{ weight }} %",
+        "use": "Usar",
+        "useNamed": "Usar «{{ name }}»",
+        "alreadyAdded": "Já está nesta questão",
+        "noun": "resultados",
+        "replaceTitle": "Substituir as penalidades?",
+        "replaceMessage": "O conjunto «{{ name }}» substitui as {{ count }} penalidades desta questão.",
+        "replaceConfirm": "Substituir",
+        "cancel": "Cancelar",
+        "loadedRubric": "O conjunto «{{ name }}» foi copiado",
+        "saveTitle": "Salvar como conjunto de penalidades do curso",
+        "saveHint": "Qualquer docente do curso vai poder usá-lo. As penalidades novas também são salvas soltas.",
+        "nameLabel": "Nome do conjunto",
+        "descriptionLabel": "Descrição (opcional)",
+        "save": "Salvar na biblioteca",
+        "saveNew": "Salvar como novo",
+        "update": "Atualizar «{{ name }}»",
+        "saving": "Salvando…",
+        "savedRubric": "Conjunto «{{ name }}» salvo na biblioteca",
+        "updatedRubric": "Conjunto «{{ name }}» atualizado (versão {{ version }})",
+        "savedCriterion": "Penalidade «{{ name }}» salva na biblioteca",
+        "criterionFailed": "Não foi possível salvar a penalidade {{ position }}: {{ reason }}",
+        "rubricFailed": "Não foi possível salvar o conjunto",
+        "rowProblem": "Penalidade {{ position }}: {{ reason }}",
+        "reload": "Trazer a versão atual da penalidade {{ position }}",
+        "unlink": "Salvar a penalidade {{ position }} como nova"
       },
       "hints": {
         "courseWithoutAi": "Este curso não utiliza IA, portanto o assistente não está disponível.",
@@ -18314,7 +18588,7 @@
         "manual": "Ajustes manuais"
       },
       "rosterFailed": "Não foi possível carregar a lista de alunos: os nomes e a busca não estão disponíveis.",
-      "searchCut": "Mais de 100 alunos coincidem: refine a busca para ver todos.",
+      "searchCut": "Mais de {{ max }} alunos coincidem: refine a busca para ver todos.",
       "loadErrorTitle": "Não foi possível carregar os movimentos",
       "unknownStudent": "Aluno",
       "purchaseTitle": "{{ item }} ×{{ units }}",
@@ -23931,7 +24205,59 @@
       "statementErrorTitle": "Não foi possível carregar o enunciado",
       "statementErrorBody": "O enunciado do desafio não pôde ser lido. Você pode tentar novamente; o resto da introdução continua disponível.",
       "rules": "Como funciona a tentativa",
+      "status": "Seu status",
+      "yourLives": "Suas vidas",
+      "yourLevel": "Seu nível",
+      "nextLevel": "Próximo nível",
+      "levelValue": "Nível {{level}}",
+      "xpProgress": "{{current}}/{{max}} XP",
+      "livesPolicy": {
+        "STANDARD": "Este desafio exige vidas",
+        "RECOVERY": "Este desafio é de recuperação de vida",
+        "LLM": "Este desafio não usa vidas"
+      },
       "itemsAllowed": "Você pode usar itens da sua mochila.",
+      "backpack": {
+        "title": "Sua mochila",
+        "inside": "Dentro da sua mochila",
+        "back": "Voltar ao resumo",
+        "remove": "Remover {{ name }}",
+        "savedTitle": "Guardado para depois",
+        "help": {
+          "title": "Guardado para depois",
+          "step1": "Ao remover um item da mochila, ele fica aqui enquanto você estiver nesta tela.",
+          "step2": "Ao removê-lo, ele volta para o seu inventário: este desafio não o usa nem o consome.",
+          "step3": "Arraste-o ou toque nele para equipá-lo novamente na fileira."
+        },
+        "reapply": "Equipar {{ name }} novamente",
+        "noFreeSlot": "Não há espaço livre nessa fileira.",
+        "blockedTip": "Este desafio não usará este item: ele continua equipado e não será gasto.",
+        "reservedOne": "{{ count }} item em uso em uma tentativa",
+        "reservedMany": "{{ count }} itens em uso em uma tentativa",
+        "loading": "Carregando sua mochila...",
+        "loadError": "Não foi possível carregar sua mochila.",
+        "full": "Mochila completa",
+        "phrases": {
+          "practical": {
+            "0": "Compilando seu equipamento para a aventura…",
+            "1": "Um bom dev leva seu escudo para produção.",
+            "2": "git commit -m 'pronto para a aventura'",
+            "3": "Confira suas dependências antes de partir.",
+            "4": "Que seus testes passem e seus itens brilhem.",
+            "5": "Sua mochila é seu package.json: leve o necessário.",
+            "6": "Hotfix de última hora: equipe-se bem.",
+            "7": "Muito café, poucas exceções. Vamos explorar!"
+          },
+          "general": {
+            "0": "Cada passo traz uma nova descoberta.",
+            "1": "O caminho também faz parte da aventura.",
+            "2": "Prepare seu equipamento e siga as estrelas.",
+            "3": "As melhores histórias começam ao partir.",
+            "4": "Respire fundo: há um mundo para explorar.",
+            "5": "Sua próxima aventura está esperando."
+          }
+        }
+      },
       "llmAllowed": "Você pode usar o assistente de IA.",
       "llmTutor": "Você pode usar o tutor de IA, que orienta sem dar a solução.",
       "llmAssisted": "Você pode usar o assistente de IA, que responde dúvidas mas não altera seus arquivos.",
@@ -24397,6 +24723,186 @@
     }
   },
   "attemptLaunch": {
+    "wizard": {
+      "label": "Etapas do desafio",
+      "detailUnavailable": "Não foi possível carregar os dados do desafio. Tente novamente mais tarde.",
+      "levels": "Níveis",
+      "level": "NÍVEL {{ n }}",
+      "levelState": {
+        "done": "Superado",
+        "current": "Em jogo",
+        "pending": "Pendente"
+      },
+      "levelHint": {
+        "1": "Requisitos e registro",
+        "2": "Baixe o app (só na primeira vez)",
+        "3": "Gere o código e conecte o app"
+      },
+      "stages": {
+        "1": "Computador",
+        "2": "Download",
+        "3": "Conectar"
+      },
+      "titles": {
+        "0": "O desafio",
+        "1": "Seu computador",
+        "2": "Baixe o app",
+        "3": "Conecte o app"
+      },
+      "back": "Voltar",
+      "next": "Próximo",
+      "start": "Começar",
+      "skip": "Já tenho o app",
+      "readme": "README",
+      "help": "Ajuda",
+      "drawerClose": "Fechar",
+      "helpComputer": "Os requisitos do seu computador e a verificação rápida estão na",
+      "helpComputerLink": "etapa 1 · Seu computador",
+      "summary": "Resumo",
+      "app": "App",
+      "repo": "Repositório",
+      "language": "Linguagem",
+      "modality": "Modalidade",
+      "closes": "fecha {{ date }}",
+      "deadlineHint": "Tempo que falta para o prazo de entrega",
+      "details": "Detalhes do desafio",
+      "repoState": {
+        "done": "Pronto! A aventura pode começar.",
+        "slow": "Está demorando mais do que o normal, mas continuamos. Não feche esta página.",
+        "bar": "Criação do repositório",
+        "ready": "Pronto",
+        "creating": "Criando…"
+      },
+      "phrases": {
+        "0": "Forjando o repositório que vai te acompanhar nesta aventura…",
+        "1": "Afiando os testes para a sua primeira batalha…",
+        "2": "Invocando seu código base do modelo ancestral…",
+        "3": "Acendendo as tochas do repositório…",
+        "4": "Arrumando sua mochila: pastas, testes e README…",
+        "5": "Os bugs já sentem que você está chegando. Preparando seu arsenal…",
+        "6": "Traçando o mapa do desafio…",
+        "7": "Polindo a armadura da sua branch main…"
+      },
+      "computer": {
+        "osLabel": "Sistema operacional",
+        "need": "O que você precisa",
+        "verify": "Verifique em 10 segundos",
+        "verifyIntro": "Cole isto no seu terminal. Se responder com uma versão, seu computador está pronto.",
+        "errorLead": "Deu erro?",
+        "errorLink": "Veja os erros mais comuns",
+        "recordTitle": "O que o app registra enquanto você resolve",
+        "recordBody": "Só a atividade dentro do ambiente de avaliação (arquivos, terminal, Git e conversas com o tutor de IA), não o resto do seu computador. O app mostra o texto completo e pede que você o aceite antes de começar.",
+        "os": {
+          "windows": "Windows",
+          "macos": "macOS",
+          "linux": "Linux"
+        }
+      },
+      "download": {
+        "lead": "Um só comando, uma só vez. Não precisa de código. Roda no seu terminal: esta página não vê o progresso.",
+        "open": "Abra seu terminal",
+        "paste": "Cole o comando e execute",
+        "wait": "Espere o cursor voltar",
+        "sample": "O que você vai ver",
+        "afterCode": "O comando para baixar o app aparece quando você gerar seu código no nível 3.",
+        "unavailable": "O comando de instalação ainda não foi publicado. Avise seu professor."
+      },
+      "os": {
+        "windows": {
+          "open": "Procure o PowerShell no menu iniciar do Windows.",
+          "paste": "Com o Docker aberto.",
+          "wait": "Aí o download terminou: passe para a próxima etapa.",
+          "term": "Pulling from tpi/assessment\na1b2c3d4: Downloading [=====>      ]\ne5f6a7b8: Pull complete\nStatus: Downloaded newer image",
+          "dlAlert": "Na primeira vez pode levar vários minutos; nas seguintes, nada. Fazer agora evita que o código da próxima etapa expire (dura 5 minutos) durante o download."
+        },
+        "linux": {
+          "open": "Abra o Terminal da sua distribuição.",
+          "paste": "Com o Docker aberto.",
+          "wait": "Aí o download terminou: passe para a próxima etapa.",
+          "term": "Pulling from tpi/assessment\na1b2c3d4: Downloading [=====>      ]\ne5f6a7b8: Pull complete\nStatus: Downloaded newer image",
+          "dlAlert": "Na primeira vez pode levar vários minutos; nas seguintes, nada. Fazer agora evita que o código da próxima etapa expire (dura 5 minutos) durante o download.",
+          "note": "Precisa de um servidor X11 (DISPLAY) e do Docker rodando. Se a janela não aparecer, veja a ajuda.",
+          "reqs": {
+            "0": "Linux",
+            "1": "Docker rodando",
+            "2": "Servidor X11 (variável DISPLAY)",
+            "3": "8 GB de memória e 15 GB livres"
+          }
+        },
+        "macos": {
+          "open": "Abra o app Terminal (Cmd + Espaço e digite Terminal).",
+          "paste": "Instala o app em ~/Applications. Não baixe pelo navegador: o macOS bloqueia.",
+          "wait": "Aí a instalação terminou: passe para a próxima etapa.",
+          "term": "Baixando TPI Assessment (~570 MB)…\nVerificando integridade (SHA-256) ✓\nInstalado em ~/Applications/TPI Assessment.app",
+          "dlAlert": "O download tem cerca de 570 MB e é feito uma única vez. Fazer agora evita esperar quando você abrir o desafio.",
+          "reqs": {
+            "0": "macOS 13 (Ventura) ou mais novo",
+            "1": "Mac com chip Apple (M1 ou posterior) ou Intel",
+            "2": "4 GB de RAM e 3 GB de disco livres",
+            "3": "Virtualização de hardware disponível (vem no seu Mac)"
+          }
+        }
+      },
+      "link": {
+        "generate": "Gerar código de vinculação",
+        "waitActivation": "Aguarde até que a tentativa esteja pronta para gerar o código.",
+        "waitRepo": "Espere o repositório ficar pronto (barra acima) para gerar o código.",
+        "preGen": "Vincula o app a esta tentativa. Dura 5 minutos e só funciona uma vez.",
+        "generated": {
+          "command": "Código gerado. Cole o comando no seu terminal.",
+          "app": "Código gerado. Toque em Iniciar no app."
+        },
+        "expired": "O código expirou. Gere outro.",
+        "codeLabel": "Código de vinculação",
+        "validity": "Expira em",
+        "openApp": "Iniciar no app",
+        "openAppHint": "Abre o TPI Assessment com o código já carregado. Não precisa colar nada.",
+        "empty": "O código e o comando aparecem aqui quando você gerar o código.",
+        "steps": {
+          "0": "O app abre e se vincula sozinho",
+          "1": "Continue no app (consentimento e preparação)"
+        },
+        "linkedBadge": "App vinculado",
+        "closedApp": "Fechei o app: código novo",
+        "linkedBody": "App vinculado. Ainda falta preparar seu ambiente. Continue na janela do app.",
+        "next": {
+          "0": {
+            "title": "Aceite o consentimento",
+            "body": "O app pede ao abrir."
+          },
+          "1": {
+            "title": "Espere a preparação",
+            "body": "É a parte longa: jogue no app e avisamos quando o editor estiver pronto."
+          },
+          "2": {
+            "title": "Resolva e entregue no app",
+            "body": "A entrega é feita pelo app, não por esta página."
+          }
+        },
+        "reopen": "Fechou o app? Gere um código novo e abra de novo: o trabalho é mantido.",
+        "waiting": "Esperando o app se conectar…",
+        "waitingBody": {
+          "command": "Quando você executar o comando, o app abre e se vincula sozinho.",
+          "app": "Quando você tocar em Iniciar no app, ele abre e se vincula sozinho."
+        }
+      },
+      "bugGuard": {
+        "brand": "BUG GUARD",
+        "title": "Proteja seu código",
+        "play": "Jogar enquanto carrega",
+        "lost": "Os bugs venceram!",
+        "restarting": "Recompilando… nova partida em um instante",
+        "paused": "Em pausa",
+        "continue": "Continuar",
+        "pause": "Pausar",
+        "restart": "Reiniciar partida",
+        "canvasLabel": "Bug Guard. A e D ou as setas laterais para mover; W ou seta para cima para atirar. P pausa. R reinicia.",
+        "controls": "← → / A D mover · ↑ / W atirar",
+        "bugs": "BUGS",
+        "best": "RECORDE",
+        "loading": "Carregando…"
+      }
+    },
     "firstLanguageDownload": "A primeira execução baixa o ambiente de linguagem do desafio e pode levar alguns minutos.",
     "title": "Resolver o desafio prático",
     "backToRoadmap": "Voltar ao roteiro",
@@ -24407,7 +24913,6 @@
     "statusStale": "Não conseguimos atualizar o status. Mostramos o último que conhecemos e seguimos tentando.",
     "requestFailedTitle": "Não foi possível solicitar o código",
     "requestAnother": "Gerar outro código",
-    "generate": "Gerar código",
     "terminalLabel": "Terminal",
     "commandErrorTitle": "Não foi possível montar o comando",
     "contactTeacher": "Consulte seu docente.",
@@ -24415,7 +24920,6 @@
     "imageMissingBody": "Ainda não há uma imagem do app de avaliação disponível. Use o código abaixo quando o app estiver instalado, ou consulte seu docente.",
     "codeExpiredTitle": "O código expirou",
     "codeExpiredBody": "Peça outro código. Se o app já estiver aberto, digite-o na janela dele.",
-    "codeValidity": "Código de uso único · expira em",
     "troubleTitle": "Se o terminal mostrar um erro",
     "diagnosticsIntro": "Para verificar se o Docker e o WSL estão prontos, você pode executar:",
     "requirementsTitle": "Requisitos do seu computador",
@@ -24509,31 +25013,7 @@
     },
     "statementErrorTitle": "Não conseguimos carregar o enunciado",
     "statementErrorBody": "Você pode abrir o app mesmo assim. Recarregue a página para tentar de novo.",
-    "emptyTitle": "Abra o aplicativo para começar",
-    "emptyBody": "Gere seu código de acesso e copie o comando no seu terminal para abrir esta tentativa.",
-    "liveTitle": "Abra o aplicativo",
-    "stepTitle": {
-      "pull": "Baixe o aplicativo",
-      "run": "Abra a tentativa no aplicativo",
-      "consent": "Na janela do aplicativo, leia e aceite o consentimento"
-    },
-    "stepPullNote": "(apenas na primeira vez, pode demorar alguns minutos)",
-    "stepState": {
-      "done": "Etapa concluída",
-      "active": "Etapa atual",
-      "todo": "Etapa pendente",
-      "blocked": "Passo que precisa de atenção"
-    },
-    "waitingForApp": "Aguardando a conexão do aplicativo…",
     "pairHint": "Seu código de uso único:",
-    "connectedTitle": "Seu aplicativo está conectado",
-    "connectedBody": "Resolva o desafio na janela do aplicativo. Para entregar, use o botão “Entregar” no aplicativo.",
-    "connectedReopen": "Se você fechou a janela por engano, peça outro código e abra-a novamente.",
-    "doneStep": {
-      "pull": "Você baixou o aplicativo",
-      "run": "Você abriu o aplicativo",
-      "consent": "Você aceitou o consentimento"
-    },
     "closedTitle": "Esta tentativa foi encerrada",
     "closedBody": "Não é mais possível abrir o app para esta tentativa.",
     "helpTitle": "Precisa de uma ajuda?",
@@ -24546,13 +25026,8 @@
       "wsl": "WSL e WSLg",
       "resources": "Memória e armazenamento"
     },
-    "generateHint": "Deixe o Docker Desktop aberto. O código dura 5 minutos e é usado uma só vez.",
-    "terminalHint": "Abra {{ terminal }} no seu computador. Copie e execute os comandos na ordem indicada.",
-    "pullHint": "Espere o download terminar antes de continuar. Se você já tem a imagem, o Docker verifica se ela está disponível.",
-    "runHint": "Copie o comando completo, cole-o no mesmo terminal e pressione Enter. Mantenha o Docker aberto enquanto você resolve.",
     "manualPairTitle": "Você já está com o aplicativo aberto?",
     "manualPairSummary": "Vincule esta tentativa sem baixá-la de novo.",
-    "guideIntro": "Prepare seu computador, abra o app de desktop e vincule esta tentativa. Orientamos você passo a passo.",
     "fullCommand": {
       "title": "Comando completo (se o curto não funcionar)",
       "hint": "Expanda as etapas para baixar o app e abrir a tentativa.",
@@ -24576,40 +25051,16 @@
       "unavailable": "Não há comando curto disponível para este sistema."
     },
     "helpLead": "Abra a ajuda que corresponde ao seu caso.",
-    "nextStep": "Seu próximo passo",
-    "liveBody": "Copie o comando para o seu terminal e execute-o para abrir esta tentativa.",
-    "livePendingBody": "Copie o comando e execute-o no terminal. A tentativa e seu cronômetro começam quando o repositório estiver pronto e o aplicativo de avaliação se conectar.",
     "pairPending": "Gere um código acima e ele aparecerá aqui.",
     "pairSteps": {
       "open": "No aplicativo, abra a opção de vincular uma tentativa.",
       "enter": "Digite o código de uso único.",
       "consent": "Revise o consentimento para começar."
     },
-    "quickSteps": {
-      "label": "Como abrir o aplicativo",
-      "terminal": {
-        "title": "Abra seu terminal",
-        "body": "Procure o PowerShell no menu Iniciar do Windows ou abra o Terminal no Linux ou macOS."
-      },
-      "run": {
-        "title": "Cole o comando e execute-o",
-        "body": "Pressione Enter e espere o aplicativo abrir."
-      },
-      "start": {
-        "title": "Comece seu desafio",
-        "body": "Revise o consentimento e comece a resolver."
-      }
-    },
     "statementTitle": "O enunciado",
     "deadlineLabel": "Prazo",
     "deadlineValue": "{{ date }} · {{ left }}",
     "requirementsIntro": "Para o ambiente Windows deste guia:",
-    "breadcrumb": {
-      "label": "Rota do desafio",
-      "courses": "Meus cursos",
-      "roadmap": "Unidade de roteiro",
-      "current": "Desafio prático"
-    },
     "motorPending": {
       "title": "Estamos preparando a tentativa",
       "checkingTitle": "Verificando a tentativa",
@@ -25090,13 +25541,17 @@
       "criteriaIncomplete": "Falta o nome ou o que se espera no critério {{ n }}.",
       "criteriaWeight": "O peso do critério {{ n }} deve ser maior que 0 e no máximo 100, com até duas casas decimais.",
       "optionsEmpty": "As opções não podem estar vazias.",
-      "mwOptionsEmpty": "As opções de cada lacuna não podem estar vazias."
+      "mwOptionsEmpty": "As opções de cada lacuna não podem estar vazias.",
+      "penaltiesIncomplete": "Falta o nome ou a regra na penalidade {{ n }}.",
+      "penaltiesWeight": "O desconto da penalidade {{ n }} tem que ser maior que 0 e no máximo 100, com até duas casas decimais.",
+      "penaltiesSum": "As penalidades descontam {{ sum }} % no total e podem descontar até 100. Corrija-as para salvar a questão."
     },
     "steps": {
       "label": "Etapas da pergunta",
       "question": "Pergunta",
       "criterion": "O que a IA observa",
       "criteria": "Critérios com peso",
+      "penalties": "Penalidades",
       "next": "Próximo",
       "back": "Anterior"
     },
@@ -25570,7 +26025,15 @@
       "noMaterial": "Sem material para sugerir: corrija-a manualmente.",
       "review": "A IA não conseguiu decidir: revise você.",
       "suspectTitle": "Resposta suspeita",
-      "suspectBody": "Parece conter instruções dirigidas a uma IA. Leia com atenção antes de corrigi-la."
+      "suspectBody": "Parece conter instruções dirigidas a uma IA. Leia com atenção antes de corrigi-la.",
+      "penalties": {
+        "title": "Penalidades",
+        "rubricPoints": "Pela rubrica: {{ points }} / {{ scale }}",
+        "applied": "desconta {{ points }} (não cumpre {{ breach }} % · até {{ weight }} %)",
+        "kept": "cumpre · não desconta",
+        "final": "Nota final: {{ points }} / {{ scale }}",
+        "floored": "As penalidades descontam mais do que a rubrica deu: a nota não fica abaixo de 0."
+      }
     },
     "reanalysis": {
       "request": "Pedir nova análise",
@@ -28195,6 +28658,19 @@
           "name_required": "Dê um nome à rubrica",
           "name_too_long": "O nome aceita até 100 caracteres",
           "description_too_long": "A descrição aceita até 1000 caracteres"
+        },
+        "penalty": {
+          "key_taken": "Já existe uma penalidade salva com essa chave",
+          "version_required": "Falta a versão da penalidade da biblioteca",
+          "not_found": "Esta penalidade não está mais na biblioteca do curso",
+          "version_not_found": "Essa versão da penalidade não existe mais na biblioteca",
+          "version_stale": "Outro docente mudou esta penalidade na biblioteca (está na versão {{ currentVersion }})"
+        },
+        "penalty_set": {
+          "content_required": "O conjunto tem que ter pelo menos uma penalidade",
+          "name_required": "Dê um nome ao conjunto",
+          "name_too_long": "O nome aceita até 100 caracteres",
+          "description_too_long": "A descrição aceita até 1000 caracteres"
         }
       },
       "item": {
@@ -28331,7 +28807,22 @@
             "criteria_text_too_long": "Os critérios e a instrução geral passam de 4000 caracteres",
             "saved_rubric_ref_invalid": "A rubrica salva não é válida",
             "rubric_ref_requires_grading_instructions": "A rubrica predefinida precisa de uma instrução para a IA",
-            "saved_criterion_ref_invalid": "O critério da biblioteca não é válido"
+            "saved_criterion_ref_invalid": "O critério da biblioteca não é válido",
+            "penalties_must_be_array": "As penalidades não são válidas",
+            "penalties_count": "A questão aceita até 10 penalidades",
+            "penalties_key_invalid": "A chave da penalidade não é válida",
+            "penalties_key_repeated": "Há duas penalidades com a mesma chave",
+            "penalties_key_matches_criterion": "A chave da penalidade coincide com a de um critério",
+            "penalties_name_required": "Dê um nome à penalidade",
+            "penalties_name_too_long": "O nome aceita até 100 caracteres",
+            "penalties_description_required": "Descreva o que a resposta tem que cumprir",
+            "penalties_description_too_long": "A descrição aceita até 1000 caracteres",
+            "penalties_weight_invalid": "O desconto tem que ser maior que 0 e até 100",
+            "penalties_weight_scale": "O desconto aceita até 2 decimais",
+            "penalties_weights_sum": "As penalidades podem descontar até 100 no total",
+            "penalties_text_too_long": "Entre critérios, penalidades e instrução geral passam de 4000 caracteres",
+            "saved_penalty_set_ref_invalid": "O conjunto de penalidades salvo não é válido",
+            "saved_penalty_ref_invalid": "A penalidade da biblioteca não é válida"
           },
           "short_answer": {
             "answers_min_size": "Informe pelo menos uma resposta válida.",
@@ -29777,8 +30268,10 @@
         "approved": "Aprovado",
         "review": "Revisar prompt",
         "criteriaTitle": "Critérios que a IA lê",
-        "guidanceNote": "A orientação privada da rubrica também viaja no prompt; aqui você vê as regras que escreve e os critérios que a IA corrige.",
-        "note": "Isto é o que a IA recebe para corrigir. Revise: ao aprová-lo, aprova-se exatamente esta versão.",
+        "guidanceNote": "A orientação privada da rubrica viaja no prompt junto com estes critérios; os alunos nunca a veem.",
+        "guidanceTitle": "Orientação privada da rubrica",
+        "guidanceHint": "A IA a lê junto com os critérios para corrigir. Só a equipe docente a vê: os alunos nunca a veem.",
+        "note": "Isto é o que a IA recebe para corrigir. Revise: ao aprová-lo, aprova-se exatamente esta versão. Você pode editar os critérios e a orientação da rubrica com «Editar»; as regras da plataforma são definidas pelo sistema.",
         "perItemNote": "Cada critério é corrigido separadamente: a IA vê apenas o seu, não os outros. Aqui você os lê juntos e os aprova de uma só vez.",
         "system": "Instruções do sistema",
         "input": "Dados de entrada",
@@ -29788,19 +30281,16 @@
         "approve": "Aprovar prompt",
         "approving": "Aprovando…",
         "draft": "Rascunho",
-        "draftNote": "Este é o prompt completo. Você pode editar as regras com «Editar»; o resto é preenchido pelo sistema. Salve as alterações e depois aprove.",
+        "draftNote": "Este é o prompt completo. Você pode editar os critérios e a orientação da rubrica com «Editar»; as regras da plataforma são definidas pelo sistema. Salve as alterações e depois aprove.",
         "edit": "Editar",
         "doneEditing": "Terminar de editar",
-        "restore": "Restaurar o texto da plataforma",
         "custom": "Regras próprias",
         "locked": "Esta parte é preenchida pelo sistema e não pode ser editada: a resposta da IA é lida contra ela.",
         "lockedLabel": "Parte do prompt que o sistema preenche",
-        "editRules": "Regras do prompt",
-        "editRulesHint": "Se você mudar, o modelo recebe o seu texto tal como está, no seu idioma. Os critérios vêm depois e o formato da resposta é adicionado pelo sistema.",
         "approveAfterSave": "Salve as alterações para poder aprovar este prompt.",
         "notStored": "O servidor não guardou o texto do seu prompt: ainda não aceita regras próprias. Suas alterações continuam aqui, sem salvar.",
         "confirmTitle": "Aprovar o prompt definitivamente",
-        "confirmBody": "As novas tentativas serão corrigidas com este prompt assim que a versão salva do plano estiver ativa. Se você mudar o critério ou as regras, terá de aprová-lo novamente.",
+        "confirmBody": "As novas tentativas serão corrigidas com este prompt assim que a versão salva do plano estiver ativa. Se você mudar o critério ou a orientação da rubrica, terá de aprová-lo novamente.",
         "confirmYes": "Aprovar",
         "confirmNo": "Continuar revisando",
         "approvedToast": "Prompt aprovado",
@@ -32507,7 +32997,8 @@
         "step3": "Use o buscador e o seletor de estado para encontrar alunos por nome ou matrícula e filtrar pelo resultado da entrega.",
         "staff": "Registro das tentativas iniciadas e enviadas pelos alunos: resultado, tempo, número da tentativa e datas. Filtre por nome ou matrícula e por estado."
       }
-    }
+    },
+    "descriptionShownAsText": "O enunciado é exibido sem formatação porque não passou na verificação de segurança. Avise seu professor."
   },
   "autoGrading": {
     "languageFileTests": "Os testes são editados como arquivos nas pastas públicas e privadas da linguagem.",
@@ -38417,13 +38908,15 @@
         "failed": "Erro ao carregar",
         "none": "Sem manual",
         "noneDescription": "Este público ainda não tem nenhum manual carregado.",
-        "failedTooltip": "A versão ativa continua em uso. O último upload falhou: {{ reason }}"
+        "failedTooltip": "A versão ativa continua em uso. O último upload falhou: {{ reason }}",
+        "activeSince": "Ativa desde {{ date }}"
       },
       "file": {
         "name": "{{ name }}",
         "size": "{{ size }}",
         "none": "Nenhum arquivo carregado",
-        "loadError": "Erro ao carregar."
+        "loadError": "Erro ao carregar.",
+        "formatMarkdown": "Markdown (convertido do Google Docs)"
       },
       "actions": {
         "upload": "Enviar manual",
@@ -38431,7 +38924,9 @@
         "previewDisabled": "Não há arquivo para pré-visualizar",
         "menu": "Ações de {{ audience }}",
         "discard": "Excluir",
-        "update": "Atualizar"
+        "update": "Atualizar",
+        "downloadMarkdown": "Baixar Markdown",
+        "downloadMarkdownFor": "Baixar Markdown de {{ audience }}"
       },
       "empty": {
         "title": "Não foi possível carregar os manuais",
@@ -38446,15 +38941,15 @@
           "hint": "Para quem o chatbot que usa este manual fala."
         },
         "file": {
-          "label": "Arquivo PDF",
-          "dropzone": "Arraste um PDF aqui ou clique para escolher",
-          "format": "Formato: PDF",
+          "label": "Arquivo PDF ou ZIP",
+          "dropzone": "Arraste um PDF ou um ZIP do Google Docs aqui, ou clique para escolher",
+          "format": "Formato: PDF, ou ZIP do Google Docs («Página da Web (.zip)»)",
           "limit": "Limite: 25 MB.",
           "ready": "Pronto para enviar",
           "chooseAnother": "Escolher outro arquivo",
           "errors": {
             "empty": "O arquivo está vazio.",
-            "invalidType": "O arquivo deve ser um PDF.",
+            "invalidType": "O arquivo deve ser um PDF ou um ZIP do Google Docs.",
             "tooLarge": "O PDF excede 25 MB. Escolha um arquivo mais leve."
           }
         },
@@ -38473,13 +38968,52 @@
           "conflict": "Já há uma indexação em andamento para esta audiência. Aguarde terminar e tente novamente.",
           "unprocessable": "Não foi possível extrair texto do PDF. Está digitalizado? Envie um PDF com texto selecionável.",
           "forbidden": "Você não tem permissão para enviar manuais de ajuda.",
-          "serverError": "Não foi possível enviar o manual. Tente novamente em alguns minutos."
+          "serverError": "Não foi possível enviar o manual. Tente novamente em alguns minutos.",
+          "rejected": "O servidor não aceitou o pacote. Confira se o ZIP é a exportação «Página da Web (.zip)» do Google Docs e tente novamente.",
+          "sessionExpired": "Sua sessão expirou. Entre novamente e envie o manual de novo."
         },
         "confirm": {
           "title": "Publicar o manual?",
           "messageReplace": "Você vai publicar «{{ file }}» para {{ audience }}. Substitui o manual atual. Confirma?",
           "messageNew": "Você vai publicar «{{ file }}» para {{ audience }}. Confirma?",
           "confirm": "Publicar"
+        },
+        "zip": {
+          "converting": "Convertendo o ZIP do Google Docs…",
+          "packageSize": "Pacote a enviar: {{ size }}",
+          "preview": {
+            "title": "Isto será publicado",
+            "areas": "{{ count }} áreas",
+            "features": "{{ count }} funcionalidades",
+            "withoutNumber": "{{ count }} sem número: serão omitidas",
+            "images": "{{ count }} imagens",
+            "problemsTitle": "Avisos da conversão ({{ count }})",
+            "noProblems": "A conversão não encontrou problemas."
+          },
+          "errors": {
+            "ZIP_UNREADABLE": "Não conseguimos ler o ZIP. Baixe-o novamente do Google Docs.",
+            "ZIP_UNSUPPORTED": "Este ZIP usa um formato que não suportamos (criptografado ou outro método). Baixe-o novamente do Google Docs.",
+            "ZIP_CORRUPT": "O ZIP está danificado. Baixe-o novamente do Google Docs.",
+            "DECOMPRESSION_UNAVAILABLE": "Este navegador não consegue abrir o ZIP. Use uma versão recente do Chrome, Edge ou Firefox.",
+            "WEBP_UNAVAILABLE": "Este navegador não consegue converter imagens para WebP. Use uma versão recente do Chrome, Edge ou Firefox.",
+            "EXPORT_WITHOUT_HTML": "Este ZIP não é uma exportação do Google Docs. No Docs escolha Arquivo › Fazer download › «Página da Web (.zip)».",
+            "EXPORT_WITHOUT_IMAGES": "O ZIP não tem a pasta de imagens. Baixe-o novamente do Google Docs como «Página da Web (.zip)».",
+            "ZIP_TOO_LARGE": "O ZIP é grande demais ou tem arquivos demais. Exporte o manual novamente do Google Docs como «Página da Web (.zip)».",
+            "packageTooLarge": "O pacote convertido pesa {{ size }} e passa do limite de 25 MB. Nada foi enviado.",
+            "unknown": "Não conseguimos converter o arquivo. Nada foi enviado."
+          },
+          "problems": {
+            "ELEMENT_DISCARDED": "Um elemento que não pode ser publicado foi descartado ({{ detail }}).",
+            "IMAGE_NOT_IN_ZIP": "Uma imagem não está no ZIP e é publicada sem ela ({{ detail }}).",
+            "IMAGE_CONVERSION_FAILED": "Não foi possível converter uma imagem e ela é publicada sem ela ({{ detail }}).",
+            "FEATURE_NUMBER_MISSING": "A funcionalidade «{{ detail }}» não tem número e será omitida.",
+            "unknown": "A conversão avisou de um problema."
+          }
+        },
+        "progress": {
+          "label": "Enviando o manual",
+          "sending": "Enviando o arquivo… {{ percent }} %",
+          "processing": "Arquivo enviado. O servidor está validando…"
         }
       },
       "preview": {
@@ -38513,6 +39047,26 @@
           "success": "A tentativa com falha de {{ audience }} foi excluída.",
           "error": "Não conseguimos excluir a tentativa. Tente novamente."
         }
+      },
+      "download": {
+        "error": "Não conseguimos baixar o Markdown. Tente novamente em alguns minutos.",
+        "notFound": "O manual não existe mais. A lista foi atualizada."
+      },
+      "report": {
+        "title": "Relatório de publicação",
+        "published": "{{ count }} funcionalidades publicadas",
+        "skipped": "{{ count }} omitidas",
+        "warnings": "{{ count }} avisos",
+        "images": "{{ count }} imagens",
+        "detailTitle": "Funcionalidades omitidas e avisos",
+        "severity": {
+          "skipped": "Omitida",
+          "warning": "Aviso"
+        },
+        "noTitle": "Sem título",
+        "line": "Linha {{ line }} do manual",
+        "truncated": "A lista mostra apenas as primeiras entradas. Os totais acima são os reais.",
+        "allPublished": "Todas as funcionalidades foram publicadas, sem avisos."
       }
     },
     "platformAccounts": {
@@ -41567,7 +42121,34 @@
       }
     }
   },
+  "helpSteps": {
+    "accessibleName": "Passo a passo com imagens",
+    "carousel": "carrossel",
+    "whereToFind": "Onde encontrar",
+    "stepByStep": "Passo a passo",
+    "stepProgress": "Passo {{n}} de {{total}}",
+    "locationProgress": "Chegar à tela · {{n}} de {{total}}",
+    "stepCount": "{{count}} passos",
+    "oneStep": "1 passo",
+    "where": "Onde",
+    "previous": "Anterior",
+    "previousStep": "Passo anterior",
+    "next": "Próximo",
+    "nextStep": "Próximo passo",
+    "done": "Concluído",
+    "completed": "Tudo pronto!",
+    "viewLarge": "Ampliar",
+    "viewAllText": "Ver todos os passos em texto",
+    "hideList": "Ocultar a lista",
+    "stepNumber": "Passo {{n}}",
+    "locationNumber": "Onde encontrar {{n}}",
+    "loadingImage": "Carregando imagem",
+    "imageFailed": "Não foi possível carregar a imagem",
+    "close": "Fechar",
+    "progress": "{{n}} de {{total}}"
+  },
   "assistantChat": {
+    "typing": "Digitando…",
     "agentLabel": "Material",
     "open": "Abrir o assistente",
     "close": "Fechar o assistente",
@@ -41577,6 +42158,8 @@
     "send": "Enviar"
   },
   "helpAssistant": {
+    "openScreen": "Abrir a tela",
+    "viewInHelpCenter": "Ver na Central de ajuda",
     "label": "Ajuda",
     "title": "Ajuda da plataforma",
     "legend": "Eu explico como usar a plataforma.",

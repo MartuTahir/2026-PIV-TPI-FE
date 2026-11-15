@@ -519,13 +519,14 @@ describe('GoalDetailManagePageComponent', () => {
       const cleared: unknown[] = [];
       const realSet = globalThis.setInterval;
       const realClear = globalThis.clearInterval;
-      vi.spyOn(globalThis, 'setInterval').mockImplementation(
-        (handler: TimerHandler, delay?: number) => {
-          const handle = realSet(handler, delay);
-          if (delay === 30_000) clockHandles.push(handle);
-          return handle;
-        },
-      );
+      vi.spyOn(globalThis, 'setInterval').mockImplementation(((
+        handler: TimerHandler,
+        delay?: number,
+      ) => {
+        const handle = realSet(handler, delay);
+        if (delay === 30_000) clockHandles.push(handle);
+        return handle;
+      }) as typeof setInterval);
       vi.spyOn(globalThis, 'clearInterval').mockImplementation((handle?: number) => {
         cleared.push(handle);
         return realClear(handle);

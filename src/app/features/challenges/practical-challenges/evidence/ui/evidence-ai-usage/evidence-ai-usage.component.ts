@@ -1,5 +1,13 @@
 import { HttpContext } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 import {
   GenericBadge,
@@ -19,6 +27,7 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 import {
   AI_POLICIES,
+  AiTurnSummary,
   AiUsage,
   CodeOriginKey,
   codeOriginShares,
@@ -101,7 +110,11 @@ const ORIGIN_TONES: Readonly<Record<CodeOriginKey, Tone>> = {
           [description]="'evidencePanel.aiUsage.empty.description' | t"
         />
       } @else {
-        <app-evidence-ai-profile [attemptId]="attemptId()" [turns]="turns()" />
+        <app-evidence-ai-profile
+          [attemptId]="attemptId()"
+          [turns]="turns()"
+          (eventSelected)="eventSelected.emit($event)"
+        />
         <section class="usage__stats" [attr.aria-label]="'evidencePanel.aiUsage.stats.label' | t">
           <generic-stat
             [label]="'evidencePanel.aiUsage.stats.messages' | t"
@@ -158,16 +171,17 @@ const ORIGIN_TONES: Readonly<Record<CodeOriginKey, Tone>> = {
                     [attr.aria-pressed]="openTurn() === turn.turnId"
                     (click)="toggleTurn(turn.turnId)"
                   >
-                    {{
-                      'evidencePanel.aiUsage.turns.item'
-                        | t: { time: turnTime(turn.startedAt), steps: turn.steps ?? 0 }
-                    }}
+                    {{ turnLabel(turn) }}
                     @if (turn.reason) {
                       · {{ reasonText(turn.reason) }}
                     }
                   </generic-button>
                   @if (openTurn() === turn.turnId) {
-                    <app-evidence-ai-turn [attemptId]="attemptId()" [turnId]="turn.turnId" />
+                    <app-evidence-ai-turn
+                      [attemptId]="attemptId()"
+                      [turnId]="turn.turnId"
+                      (eventSelected)="eventSelected.emit($event)"
+                    />
                   }
                 </li>
               }
@@ -245,6 +259,9 @@ export class EvidenceAiUsageComponent {
   /** The turn whose reconstruction is open, or none. */
   readonly openTurn = signal<string | null>(null);
 
+  /** Emitted with the event a tool row of an open turn points at. */
+  readonly eventSelected = output<string>();
+
   readonly data = computed(() =>
     this.usage.status() === 'error' ? undefined : this.usage.value(),
   );
@@ -321,6 +338,18 @@ export class EvidenceAiUsageComponent {
   /** Tone of an origin: the colour of its segment and of its legend swatch. */
   originTone(key: CodeOriginKey): Tone {
     return ORIGIN_TONES[key];
+  }
+
+  /** A turn by what the student asked when the read says it, else by its start and steps. */
+  turnLabel(turn: AiTurnSummary): string {
+    this.i18n.lang();
+    const params = { time: this.turnTime(turn.startedAt), steps: turn.steps ?? 0 };
+    return turn.questionPreview
+      ? this.i18n.t('evidencePanel.aiUsage.turns.itemQuestion', {
+          ...params,
+          question: turn.questionPreview,
+        })
+      : this.i18n.t('evidencePanel.aiUsage.turns.item', params);
   }
 
   /** The start of a turn in the regional format; a dash when the backend sent none. */

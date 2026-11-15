@@ -15,6 +15,8 @@ import {
   ChallengeType,
   ResolutionMode,
 } from '../../data-access/practical-challenges.models';
+import { LaunchWizardProgressService } from '../../data-access/launch-wizard-progress.service';
+import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import { AttemptLaunchPageComponent } from '../attempt-launch-page/attempt-launch-page.component';
 import { AttemptEntryComponent } from './attempt-entry.component';
 
@@ -82,6 +84,10 @@ describe('AttemptEntryComponent', () => {
     }
     fixture.detectChanges();
   };
+  const answerAttempt = async (): Promise<void> => {
+    attempt.answer.set(attemptDetail());
+    await settle();
+  };
   const answerChallenge = async (type: string): Promise<void> => {
     http.expectOne(CHALLENGE_URL).flush({ id: CHALLENGE, title: 'Reto', type });
     await settle();
@@ -107,6 +113,54 @@ describe('AttemptEntryComponent', () => {
 
   afterEach(() => http.verify({ ignoreCancelled: true }));
 
+  it('opens the launch page at once for an attempt the preparing screen handed over', async () => {
+    const handoff = TestBed.inject(PracticalLaunchHandoff);
+    handoff.begin(CHALLENGE, { retry: vi.fn(), leave: vi.fn() });
+    handoff.finish(ATTEMPT);
+    open();
+
+    // Before any read: the Motor can answer before the preparing screen read the type.
+    expect(textOf(fixture)).toContain('launch page');
+    await answerAttempt();
+    await answerChallenge(ChallengeType.AlgorithmsWithAutomaticTests);
+    expect(textOf(fixture)).toContain('launch page');
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('still sends a handed-over Sokoban attempt to its game once the type is read', async () => {
+    const handoff = TestBed.inject(PracticalLaunchHandoff);
+    handoff.begin(CHALLENGE, { retry: vi.fn(), leave: vi.fn() });
+    handoff.finish(ATTEMPT);
+    open();
+    await answerAttempt();
+    await answerChallenge(ChallengeType.SokobanCodeGates);
+
+    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/sokoban', CHALLENGE], {
+      replaceUrl: true,
+    });
+  });
+
+  it('waits for the reads when the preparing screen read another kind of challenge', async () => {
+    const handoff = TestBed.inject(PracticalLaunchHandoff);
+    TestBed.inject(LaunchWizardProgressService).markType(CHALLENGE, false);
+    handoff.begin(CHALLENGE, { retry: vi.fn(), leave: vi.fn() });
+    handoff.finish(ATTEMPT);
+    open();
+
+    expect(textOf(fixture)).not.toContain('launch page');
+    await answerAttempt();
+    await answerChallenge(ChallengeType.SokobanCodeGates);
+    expect(navigate).toHaveBeenCalled();
+  });
+
+  it('still reads an attempt the preparing screen did not hand over', async () => {
+    TestBed.inject(LaunchWizardProgressService).markType(CHALLENGE, true);
+    open();
+    expect(textOf(fixture)).not.toContain('launch page');
+    await answerAttempt();
+    await answerChallenge(ChallengeType.AlgorithmsWithAutomaticTests);
+    expect(textOf(fixture)).toContain('launch page');
+  });
   it('does not read the attempt the parent already read', async () => {
     open(ATTEMPT, attemptDetail());
     await answerChallenge(ChallengeType.AlgorithmsWithAutomaticTests);
