@@ -520,6 +520,25 @@ describe('WorldMenu profile', () => {
     expect(account.reload).toHaveBeenCalledOnce();
     expect(profile.dirty()).toBe(false);
   });
+  it('hides the embedded avatar editor and save action in the menu when hideAvatarEditor is enabled', async () => {
+    await create();
+    const menu = TestBed.createComponent(WorldSettingsComponent);
+    menu.componentRef.setInput('courseId', 'course-a');
+    menu.componentRef.setInput('hideAvatarEditor', true);
+    menu.componentInstance.open.set(true);
+    menu.detectChanges();
+    const root = menu.nativeElement as HTMLElement;
+    [...root.querySelectorAll<HTMLButtonElement>('nav button')]
+      .find(button => button.textContent?.includes('worldMenu.profile'))!
+      .click();
+    menu.detectChanges();
+    await menu.whenStable();
+    menu.detectChanges();
+
+    expect(root.querySelector('.world-menu-profile-summary')?.textContent).toContain('Ana Pérez');
+    expect(root.querySelector('app-harbor-avatar-hud')).toBeNull();
+    expect(root.querySelector('.world-settings-footer [data-world-sound=save]')).toBeNull();
+  });
   it('keeps local choices when the persisted avatar finishes loading late', async () => {
     let finish!: () => void;
     const pending = new Promise<void>(resolve => {

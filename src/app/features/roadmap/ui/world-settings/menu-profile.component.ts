@@ -48,7 +48,7 @@ import { MentorPreviewComponent } from '../mentor-preview/mentor-preview.compone
         } @else if (applied()) {
           <span>{{ 'worldMenu.avatarApplied' | t }}</span>
         }
-        @if (!loaded() || account.isLoading()) {
+        @if ((!hideAvatarEditor() && !loaded()) || account.isLoading()) {
           <span>{{ 'worldMenu.loading' | t }}</span>
         } @else if (!account.hasValue()) {
           <span>{{ 'worldMenu.balanceUnavailable' | t }}</span>
@@ -131,39 +131,48 @@ import { MentorPreviewComponent } from '../mentor-preview/mentor-preview.compone
         }
       </div>
     </div>
-    <!-- Render the local avatar immediately; the remote load only updates its baseline later. -->
-    <app-harbor-avatar-hud
-      class="world-menu-avatar-editor"
-      [embedded]="true"
-      [config]="draft()"
-      (configChange)="updateDraft($event)"
-    >
-      @if (active()) {
-        <app-mentor-preview
-          avatarPreview
-          class="world-menu-avatar-preview"
-          [avatarConfig]="draft()"
-          [name]="name()"
-          [transparent]="true"
-        />
-      }
-      <ng-template #profileActions>
-        <div class="world-menu-profile-actions">
-          <ng-container [ngTemplateOutlet]="status() ?? null" />
-          <generic-button size="sm" [disabled]="!dirty()" data-world-sound="save" (click)="save()">
-            {{ 'worldMenu.saveAvatar' | t }}
-          </generic-button>
-        </div>
-      </ng-template>
-      @if (!externalActions()) {
-        <div avatarActions><ng-container [ngTemplateOutlet]="actions() ?? null" /></div>
-      }
-    </app-harbor-avatar-hud>
+    @if (!hideAvatarEditor()) {
+      <!-- Render the local avatar immediately; the remote load only updates its baseline later. -->
+      <app-harbor-avatar-hud
+        class="world-menu-avatar-editor"
+        [embedded]="true"
+        [config]="draft()"
+        (configChange)="updateDraft($event)"
+      >
+        @if (active()) {
+          <app-mentor-preview
+            avatarPreview
+            class="world-menu-avatar-preview"
+            [avatarConfig]="draft()"
+            [name]="name()"
+            [transparent]="true"
+          />
+        }
+        <ng-template #profileActions>
+          <div class="world-menu-profile-actions">
+            <ng-container [ngTemplateOutlet]="status() ?? null" />
+            <generic-button
+              size="sm"
+              [disabled]="!dirty()"
+              data-world-sound="save"
+              (click)="save()"
+            >
+              {{ 'worldMenu.saveAvatar' | t }}
+            </generic-button>
+          </div>
+        </ng-template>
+        @if (!externalActions()) {
+          <div avatarActions><ng-container [ngTemplateOutlet]="actions() ?? null" /></div>
+        }
+      </app-harbor-avatar-hud>
+    }
   `,
 })
 /** The compact profile edits appearance only; identity and economic counters remain read-only. */
 export class MenuProfileComponent {
   readonly externalActions = input(false);
+  /** True when opened from the harbor, where the 3D dock already owns avatar editing. */
+  readonly hideAvatarEditor = input(false);
   readonly actions = viewChild<TemplateRef<unknown>>('profileActions');
   readonly status = viewChild<TemplateRef<unknown>>('profileStatus');
   readonly courseId = input('');

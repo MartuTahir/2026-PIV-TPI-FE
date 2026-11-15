@@ -18,6 +18,7 @@ import { MenuProfileComponent } from './menu-profile.component';
 @Component({ selector: 'app-menu-profile', template: '<span>{{ draft() }}</span>' })
 class RetainedProfileStub {
   readonly externalActions = input(false);
+  readonly hideAvatarEditor = input(false);
   readonly level = input<unknown>(null);
   readonly dirty = signal(false);
   save(): void {

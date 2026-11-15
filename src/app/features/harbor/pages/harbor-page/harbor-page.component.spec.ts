@@ -119,7 +119,10 @@ async function createPage(
       { provide: AccountingService, useValue: accounting },
       {
         provide: AuthService,
-        useValue: { currentUser: signal({ id: 'u-1', email: 'student@utn.edu.ar' }) },
+        useValue: {
+          currentUser: signal({ id: 'u-1', email: 'student@utn.edu.ar' }),
+          roles: signal('student'),
+        },
       },
       {
         provide: ActivatedRoute,
@@ -281,6 +284,21 @@ describe('HarborPageComponent', () => {
       queryParams: { from: 'harbor' },
       state: { from: 'harbor' },
     });
+  });
+
+  it('opens the world menu from the harbor controls with avatar editing disabled', async () => {
+    await setup();
+    const menuBtn =
+      root.querySelector<HTMLButtonElement>('.harbor-menu-btn button') ??
+      root.querySelector<HTMLButtonElement>('.harbor-menu-btn');
+    expect(menuBtn).not.toBeNull();
+
+    menuBtn?.click();
+    fixture.detectChanges();
+
+    const dialog = root.querySelector('app-world-settings [role="dialog"]');
+    expect(dialog).not.toBeNull();
+    expect(root.querySelectorAll('app-world-settings input[type="range"]')).toHaveLength(2);
   });
 });
 
