@@ -15368,16 +15368,15 @@
         },
         "actor": {
           "system": "System",
-          "service": "Service",
-          "noAuthor": "No author reported"
+          "service": "Service"
         },
         "help": {
           "overview": {
             "title": "Audit",
-            "step1": "Records changes to the parameters (creations, updates, and deletions) and to the system settings of your organization.",
+            "step1": "Records administrative changes in your organization: parameters, system settings, AI, alerts, reports, integrations, and courses.",
             "step2": "Filter by topic, resource type, event type, or text to trace what changed, who made it, and why.",
             "step3": "What the system writes itself, rather than a person, shows as “System”.",
-            "staff": "Records parameters (creations, updates, and deletions) and system settings of your organization. Actions written by the system appear as “System”."
+            "staff": "Records administrative changes in your organization (parameters, system settings, AI, alerts, reports, integrations, and courses). Actions written by the system appear as “System”."
           },
           "beforeAfter": {
             "title": "Before and after",
@@ -15389,7 +15388,7 @@
         },
         "page": {
           "title": "Audit",
-          "subtitle": "Changes to the parameters and system settings of your organization: what changed, who and when.",
+          "subtitle": "Administrative changes in your organization (parameters, settings, AI, alerts, reports, integrations, and courses): what changed, who and when.",
           "loadErrorTitle": "The audit could not be loaded",
           "exportPartialTitle": "Partial export",
           "sortUnavailable": "Sorting by name is not available for a large history. Narrow the date range or apply filters and try again.",
@@ -15457,7 +15456,7 @@
         },
         "tabs": {
           "label": "Audit sources",
-          "parameters": "Parameters",
+          "parameters": "Administration",
           "users": "Users and access",
           "coinGrants": "Coin adjustments"
         },
@@ -15620,7 +15619,17 @@
             "parameterDeleted": "{{ actor }} deleted the parameter “{{ name }}”.",
             "parameterDeletedNoActor": "The parameter “{{ name }}” was deleted.",
             "settingChanged": "{{ actor }} updated the setting “{{ name }}”.",
-            "settingChangedNoActor": "The setting “{{ name }}” was updated."
+            "settingChangedNoActor": "The setting “{{ name }}” was updated.",
+            "courseCohortActivated": "{{ actor }} activated the course cohort “{{ name }}”.",
+            "courseCohortActivatedNoActor": "The course cohort “{{ name }}” was activated.",
+            "courseCohortArchived": "{{ actor }} archived the course cohort “{{ name }}”.",
+            "courseCohortArchivedNoActor": "The course cohort “{{ name }}” was archived.",
+            "professorAssigned": "{{ actor }} assigned a teacher to “{{ name }}”.",
+            "professorAssignedNoActor": "A teacher was assigned to “{{ name }}”.",
+            "professorUnassigned": "{{ actor }} unassigned a teacher from “{{ name }}”.",
+            "professorUnassignedNoActor": "A teacher was unassigned from “{{ name }}”.",
+            "courseCohortAiToggled": "{{ actor }} updated the AI setting for “{{ name }}”.",
+            "courseCohortAiToggledNoActor": "The AI setting for “{{ name }}” was updated."
           },
           "heading": "Before and after",
           "caption": "Before and after comparison",
@@ -15628,8 +15637,10 @@
           "field": "Field",
           "before": "Before",
           "after": "After",
+          "value": "Value",
           "initialValue": "Initial value",
           "initialNote": "New record: these are the values it was created with.",
+          "snapshotNote": "Event detail: values recorded at the time of the change.",
           "noPreviousValue": "No previous value",
           "removed": "— (removed)",
           "noDetail": "This entry does not carry the detail of the change.",

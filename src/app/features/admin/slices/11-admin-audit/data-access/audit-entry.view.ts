@@ -6,7 +6,12 @@ import { CsvColumn } from '../../../../../core/services/export.service';
 
 import { AuditEntry } from './admin-audit.models';
 import { auditReasonLabel, rawReasonOf } from './audit-diff.labels';
-import { auditActorLabelKey, entityTypeLabelKey, serviceRoleLabelKey } from './audit-event-types';
+import {
+  NO_AUTHOR_LABEL_KEY,
+  auditActorLabelKey,
+  entityTypeLabelKey,
+  serviceRoleLabelKey,
+} from './audit-event-types';
 
 /** Local-time format of the audit timestamps; largest unit first, so text sort is chronological. */
 export const AUDIT_TIMESTAMP_FORMAT = 'yyyy-MM-dd HH:mm:ss';
@@ -273,11 +278,10 @@ export function toAuditExportRow(
   i18n?: I18nPort,
 ): AuditExportRow {
   const person = { unnamed: naming.unnamed, resolving: false };
+  const isNoAuthor = auditActorLabelKey(entry.actorId, entry.actorKind) === NO_AUTHOR_LABEL_KEY;
   const translate = i18n ? (key: string): string => i18n.t(key) : undefined;
-  const isMissingAuthor =
-    auditActorLabelKey(entry.actorId, entry.actorKind) === 'admin.backoffice.audit.actor.noAuthor';
   const actor =
-    !i18n && isMissingAuthor && naming.noAuthor
+    !i18n && isNoAuthor && naming.noAuthor
       ? naming.noAuthor
       : auditActorDisplay(entry, { names: naming.names, naming: person, translate });
   const roleServiceKey = i18n ? serviceRoleLabelKey(entry.role) : null;

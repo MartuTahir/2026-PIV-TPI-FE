@@ -5,7 +5,7 @@ import { AuditEntry } from './admin-audit.models';
 import { auditValueLabel } from './audit-diff.labels';
 import { changeSummary, hasChange, isPlainObject } from './audit-diff.view';
 import { isUuid } from './audit-entry.view';
-import { auditActorLabelKey } from './audit-event-types';
+import { NO_AUTHOR_LABEL_KEY, auditActorLabelKey } from './audit-event-types';
 
 const PREFIX = 'admin.backoffice.audit.diff.summary';
 const EVENTS: ReadonlyMap<string, { key: string; icon: GenericIconName }> = new Map([
@@ -27,9 +27,14 @@ const EVENTS: ReadonlyMap<string, { key: string; icon: GenericIconName }> = new 
   ['PARAMETER_CHANGED', { key: 'changed', icon: 'edit' }],
   ['PARAMETER_DELETED', { key: 'parameterDeleted', icon: 'trash' }],
   ['SYSTEM_SETTING_CHANGED', { key: 'settingChanged', icon: 'edit' }],
+  ['COURSE_COHORT_ACTIVATED', { key: 'courseCohortActivated', icon: 'check' }],
+  ['COURSE_COHORT_ARCHIVED', { key: 'courseCohortArchived', icon: 'folder' }],
+  ['PROFESSOR_ASSIGNED', { key: 'professorAssigned', icon: 'users' }],
+  ['PROFESSOR_UNASSIGNED', { key: 'professorUnassigned', icon: 'minus' }],
+  ['COURSE_COHORT_AI_TOGGLED', { key: 'courseCohortAiToggled', icon: 'bot' }],
 ]);
 
-/** Historic labels win over present-day names; identifiers never become sentence subjects. */
+/** Historic labels win over present-day names; identifiers and internal cohort keys never become subjects. */
 function readableName(entry: AuditEntry, heading: string): string {
   const snapshots = [entry.newValue, entry.oldValue].filter(isPlainObject);
   const storedNames = snapshots.flatMap(value => [
@@ -39,9 +44,14 @@ function readableName(entry: AuditEntry, heading: string): string {
     value['indicator'],
     value['export_type'],
     value['organization'],
+    value['course_name'],
   ]);
+  const candidates =
+    entry.entityType === 'COURSE_COHORT'
+      ? [entry.summaryLabel, ...storedNames, heading]
+      : [entry.summaryLabel, ...storedNames, entry.entityKey, heading];
   return (
-    [entry.summaryLabel, ...storedNames, entry.entityKey, heading]
+    candidates
       .find(
         (value): value is string => typeof value === 'string' && !!value.trim() && !isUuid(value),
       )
@@ -51,13 +61,16 @@ function readableName(entry: AuditEntry, heading: string): string {
 
 /** One localized sentence per Backoffice event, using names recorded at the time. */
 export function auditSummary(i18n: I18nPort, entry: AuditEntry, heading = '', actor = ''): string {
-  const systemKey = auditActorLabelKey(entry.actorId, entry.actorKind);
-  const historicName = entry.actorName?.trim() ?? '';
+  const actorKey = auditActorLabelKey(entry.actorId, entry.actorKind);
+  const isNoAuthor = actorKey === NO_AUTHOR_LABEL_KEY;
+  const systemKey = actorKey && !isNoAuthor ? actorKey : null;
+  const historicName = isNoAuthor ? '' : (entry.actorName?.trim() ?? '');
+  const fallbackActor = isNoAuthor ? '' : actor.trim();
   const actorName = systemKey
     ? i18n.t(systemKey)
     : historicName.length > 0
       ? historicName
-      : actor.trim();
+      : fallbackActor;
   const displayedActor = isUuid(actorName) ? '' : actorName;
   const rawName = readableName(entry, heading);
   const nameField = entry.eventType.startsWith('ALERT_')
@@ -65,7 +78,11 @@ export function auditSummary(i18n: I18nPort, entry: AuditEntry, heading = '', ac
     : entry.eventType === 'REPORT_EXPORTED'
       ? 'export_type'
       : null;
-  const name = auditValueLabel(i18n, nameField, rawName, rawName) || i18n.t(PREFIX + '.unnamed');
+  const fallbackUnnamed =
+    entry.entityType === 'COURSE_COHORT'
+      ? i18n.t('admin.backoffice.audit.diff.values.unnamedCourse')
+      : i18n.t(PREFIX + '.unnamed');
+  const name = auditValueLabel(i18n, nameField, rawName, rawName) || fallbackUnnamed;
   let sentence = EVENTS.get(entry.eventType)?.key ?? 'generic';
   const params: Record<string, string> = { actor: displayedActor, name };
   if (entry.eventType === 'PARAMETER_CHANGED' && hasChange(entry)) {

@@ -6,6 +6,7 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   output,
   signal,
   untracked,
@@ -25,6 +26,7 @@ import {
   SystemSettingsService,
 } from '../../../../../../core/config/system-settings';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 import { MultiSelectDropdownComponent } from '../../../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import {
@@ -146,7 +148,10 @@ export class AdminAuditFiltersComponent {
   });
 
   readonly search = signal('');
-  readonly courseId = signal('');
+  /** Selected course cohort identifier, or empty for all courses; resets on organization change. */
+  private readonly tokenStore = inject(TokenStoreService, { optional: true });
+  private readonly scope = computed(() => this.tokenStore?.scopeRevision?.() ?? 0);
+  readonly courseId = linkedSignal({ source: this.scope, computation: () => '' });
   readonly selectedEvents = signal<string[]>([]);
   readonly selectedEntityTypes = signal<string[]>([]);
   readonly entityTypeOptions = computed<GenericSelectOption[]>(() => {

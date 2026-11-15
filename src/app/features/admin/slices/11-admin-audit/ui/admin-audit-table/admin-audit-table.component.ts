@@ -15,7 +15,13 @@ import {
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { RoleLabelPipe } from '../../../../../../core/utils/role-label.pipe';
-import { auditReasonLabel, rawReasonOf } from '../../data-access/audit-diff.labels';
+import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
+import {
+  auditFieldLabel,
+  auditReasonLabel,
+  auditValueLabel,
+  rawReasonOf,
+} from '../../data-access/audit-diff.labels';
 import { AUDIT_SORT_FIELDS, AuditEntry } from '../../data-access/admin-audit.models';
 import {
   changeSummary,
@@ -23,17 +29,20 @@ import {
   createdFieldCount,
   hasChange,
   isCreation,
+  isPlainObject,
   isRemoval,
   removedFieldCount,
 } from '../../data-access/audit-diff.view';
 import {
   auditActorDisplay,
   formatAuditTimestamp,
+  isUuid,
   personLabel,
   resourceKeyOf,
   resourceOf,
 } from '../../data-access/audit-entry.view';
 import {
+  eventGroup,
   eventLabelKey,
   entityTypeLabelKey,
   eventTone,
@@ -199,6 +208,7 @@ export class AdminAuditTableComponent {
   private readonly systemSettings = inject(SystemSettingsService);
   private readonly i18n = inject(I18nPort);
   private readonly roleLabel = inject(RoleLabelPipe);
+  private readonly catalog = inject(AdminCourseCatalogService, { optional: true });
 
   readonly entries = input.required<AuditEntry[]>();
   /** Names of the accounts the entries mention, by account id; an id is never shown as it is. */
@@ -312,14 +322,35 @@ export class AdminAuditTableComponent {
     return key !== null && this.i18n.has(key) ? this.i18n.t(key) : value;
   }
 
-  /** Current name of the entity when the backend sends one, else the resource as a person or code. */
+  /** Current name of the entity when recorded, resolving courses via catalog or localized fallback. */
   private resourceName(
     entry: AuditEntry,
     names: ReadonlyMap<string, string>,
     naming: { unnamed: string; resolving: boolean },
   ): string {
     const name = entry.summaryLabel?.trim() ?? '';
-    return name !== '' ? name : personLabel(resourceOf(entry), names, naming);
+    if (name !== '') {
+      return name;
+    }
+    if (entry.entityType === 'COURSE_COHORT') {
+      const courseId = entry.courseId?.trim() ?? '';
+      const catalogName =
+        courseId !== '' ? (this.catalog?.names?.().get(courseId)?.trim() ?? '') : '';
+      if (catalogName !== '') {
+        return catalogName;
+      }
+      const snapshot = isPlainObject(entry.newValue) ? entry.newValue : null;
+      const snapshotName =
+        typeof snapshot?.['course_name'] === 'string'
+          ? snapshot['course_name'].trim()
+          : typeof snapshot?.['courseName'] === 'string'
+            ? snapshot['courseName'].trim()
+            : '';
+      return snapshotName !== ''
+        ? snapshotName
+        : this.i18n.t('admin.backoffice.audit.diff.values.unnamedCourse');
+    }
+    return personLabel(resourceOf(entry), names, naming);
   }
 
   /** Opens the detail of an entry; the click must not also select the row. */
@@ -358,6 +389,16 @@ export class AdminAuditTableComponent {
     if (!hasChange(entry)) {
       return '';
     }
+    if (
+      eventGroup(entry.eventType) === 'courses' &&
+      isCreation(entry) &&
+      isPlainObject(entry.newValue)
+    ) {
+      const courseChange = this.courseChangeText(entry.eventType, entry.newValue);
+      if (courseChange !== null) {
+        return courseChange;
+      }
+    }
     const summary = changeSummary(entry);
     if (summary === null && isCreation(entry)) {
       // A new object did not change any field: it starts with them.
@@ -376,5 +417,40 @@ export class AdminAuditTableComponent {
       return this.i18n.t(`${TABLE_KEYS}.removedValue`, { value: summary.before });
     }
     return `${summary.before} → ${summary.after}`;
+  }
+
+  /** Summarizes single-state course event snapshots cleanly without "new record" wording. */
+  private courseChangeText(eventType: string, snapshot: Record<string, unknown>): string | null {
+    if (eventType === 'COURSE_COHORT_AI_TOGGLED') {
+      const raw = snapshot['ai_enabled'] ?? snapshot['aiEnabled'];
+      if (typeof raw === 'boolean') {
+        return `${auditFieldLabel(this.i18n, 'ai_enabled')}: ${auditValueLabel(this.i18n, 'ai_enabled', raw, String(raw))}`;
+      }
+    }
+    if (eventType === 'COURSE_COHORT_ACTIVATED' || eventType === 'COURSE_COHORT_ARCHIVED') {
+      const status = snapshot['status'];
+      if (typeof status === 'string' && status.trim() !== '') {
+        return auditValueLabel(this.i18n, 'status', status, status);
+      }
+    }
+    if (eventType === 'PROFESSOR_ASSIGNED' || eventType === 'PROFESSOR_UNASSIGNED') {
+      const rawName = snapshot['professor_name'] ?? snapshot['professorName'];
+      const rawId = snapshot['professor_id'] ?? snapshot['professorId'];
+      const professor =
+        typeof rawName === 'string' && rawName.trim() !== '' && !isUuid(rawName)
+          ? rawName.trim()
+          : typeof rawId === 'string' && rawId.trim() !== ''
+            ? auditValueLabel(this.i18n, 'professor_id', rawId, rawId)
+            : '';
+      const rawRole = snapshot['role'];
+      const role =
+        typeof rawRole === 'string' && rawRole.trim() !== ''
+          ? auditValueLabel(this.i18n, 'role', rawRole, rawRole)
+          : '';
+      if (professor && role) return `${professor} · ${role}`;
+      if (professor) return professor;
+      if (role) return role;
+    }
+    return null;
   }
 }

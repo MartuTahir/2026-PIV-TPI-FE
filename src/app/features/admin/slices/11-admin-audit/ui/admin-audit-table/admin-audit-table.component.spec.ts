@@ -10,6 +10,7 @@ import { provideSystemSettingsTesting } from '../../../../../../core/config/syst
 import { I18nPort } from '../../../../../../core/i18n';
 import { FakeI18nPort, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AuditEntry } from '../../data-access/admin-audit.models';
+import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { MISSING_VALUE, resourceOf } from '../../data-access/audit-entry.view';
 import { AdminAuditTableComponent } from './admin-audit-table.component';
 
@@ -74,6 +75,18 @@ function openDetailMenu(
 }
 
 describe('AdminAuditTableComponent', () => {
+  let fixture: ComponentFixture<AdminAuditTableComponent>;
+  let component: AdminAuditTableComponent;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [AdminAuditTableComponent],
+      providers: [provideSpanishI18n(), provideSystemSettingsTesting()],
+    }).compileComponents();
+    fixture = TestBed.createComponent(AdminAuditTableComponent);
+    component = fixture.componentInstance;
+  });
+
   it.each(['list', 'cards'])('courseWithoutAuthor_%sView_isNamedAndNeverEmpty', view => {
     fixture.componentRef.setInput('view', view);
     fixture.componentRef.setInput('entries', [
@@ -90,20 +103,11 @@ describe('AdminAuditTableComponent', () => {
       },
     ]);
     fixture.detectChanges();
-    expect(component.rows()[0]['actor']).toBe('Sin autor informado');
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Sin autor informado');
+    expect(component.rows()[0]['actor']).toBe('Responsable no identificado');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Responsable no identificado',
+    );
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Programming IV');
-  });
-  let fixture: ComponentFixture<AdminAuditTableComponent>;
-  let component: AdminAuditTableComponent;
-
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [AdminAuditTableComponent],
-      providers: [provideSpanishI18n(), provideSystemSettingsTesting()],
-    }).compileComponents();
-    fixture = TestBed.createComponent(AdminAuditTableComponent);
-    component = fixture.componentInstance;
   });
 
   it.each(['list', 'cards'])('kindAndReason_%sView_showsBothValues', view => {
@@ -853,6 +857,78 @@ describe('AdminAuditTableComponent before/after (S3-15)', () => {
     expect(element.querySelector('generic-dropdown button[aria-haspopup="menu"]')).not.toBeNull();
     expect(element.querySelector('.cell-line button.view-change')).toBeNull();
   });
+
+  it('courseCohortWithoutSummaryLabel_usesSnapshotCourseNameOrUnnamedCourseAndNeverShowsCode', () => {
+    fixture.componentRef.setInput('entries', [
+      {
+        ...entry,
+        eventId: 'evt-course-named',
+        eventType: 'COURSE_COHORT_ARCHIVED',
+        entityType: 'COURSE_COHORT',
+        entityKey: 'COH-1A2B3C4D',
+        summaryLabel: null,
+        newValue: { status: 'ARCHIVED', course_name: 'Matemática Discreta' },
+      },
+      {
+        ...entry,
+        eventId: 'evt-course-unnamed',
+        eventType: 'COURSE_COHORT_ACTIVATED',
+        entityType: 'COURSE_COHORT',
+        entityKey: 'COH-99999999',
+        summaryLabel: null,
+        newValue: { status: 'ACTIVE' },
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.rows()[0]['resource']).toBe('Matemática Discreta');
+    expect(fixture.componentInstance.rows()[1]['resource']).toBe('Curso sin nombre');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('COH-1A2B3C4D');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('COH-99999999');
+  });
+
+  it('courseChangeText_singleSnapshots_showReadableSummaryInsteadOfNewRecordCount', () => {
+    fixture.componentRef.setInput('entries', [
+      {
+        ...entry,
+        eventId: 'evt-ai',
+        eventType: 'COURSE_COHORT_AI_TOGGLED',
+        newValue: { ai_enabled: true },
+      },
+      {
+        ...entry,
+        eventId: 'evt-arch',
+        eventType: 'COURSE_COHORT_ARCHIVED',
+        newValue: { status: 'ARCHIVED' },
+      },
+      {
+        ...entry,
+        eventId: 'evt-prof-gestor',
+        eventType: 'PROFESSOR_ASSIGNED',
+        newValue: {
+          professor_id: '11111111-2222-4333-8444-555555555555',
+          professor_name: null,
+          role: 'GESTOR',
+        },
+      },
+      {
+        ...entry,
+        eventId: 'evt-prof-named',
+        eventType: 'PROFESSOR_UNASSIGNED',
+        newValue: {
+          professor_name: 'Ana Pérez',
+          role: 'PROFESSOR',
+        },
+      },
+    ]);
+    fixture.detectChanges();
+
+    const rows = fixture.componentInstance.rows();
+    expect(rows[0]['change']).toBe('Inteligencia artificial: Activada');
+    expect(rows[1]['change']).toBe('Archivado');
+    expect(rows[2]['change']).toBe('Docente desconocido · Gestor');
+    expect(rows[3]['change']).toBe('Ana Pérez · Profesor');
+  });
 });
 
 describe('AdminAuditTableComponent in English', () => {
@@ -887,6 +963,40 @@ describe('AdminAuditTableComponent in English', () => {
     expect(row['action']).toBe('Parameter update');
     expect(row['actor']).toBe('System');
     expect(row['role']).toBe('Service');
+  });
+});
+
+describe('AdminAuditTableComponent with course catalog', () => {
+  it('courseCohortWithoutSummaryLabel_prefersCatalogCourseNameOverSnapshotOrFallback', async () => {
+    const names = new Map([['cohort-42', 'Análisis Matemático I']]);
+    await TestBed.configureTestingModule({
+      imports: [AdminAuditTableComponent],
+      providers: [
+        provideSpanishI18n(),
+        provideSystemSettingsTesting(),
+        {
+          provide: AdminCourseCatalogService,
+          useValue: { names: (): ReadonlyMap<string, string> => names },
+        },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(AdminAuditTableComponent);
+    fixture.componentRef.setInput('entries', [
+      {
+        ...entry,
+        eventId: 'evt-catalog',
+        eventType: 'COURSE_COHORT_AI_TOGGLED',
+        entityType: 'COURSE_COHORT',
+        entityKey: 'COH-1A2B3C4D',
+        courseId: 'cohort-42',
+        summaryLabel: null,
+        newValue: { ai_enabled: false },
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.rows()[0]['resource']).toBe('Análisis Matemático I');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('COH-1A2B3C4D');
   });
 });
 

@@ -287,4 +287,47 @@ describe('AdminAuditPageComponent with the real wire payload (cross-testing S3-1
     expect(drawerText()).toContain('PAR-12');
     expect(drawerText()).toContain(i18n.t('admin.backoffice.audit.diff.before'));
   });
+
+  it('courseSnapshotWithoutAuthor_wireRoundTrip_rendersNoAuthorSummaryAndSnapshotDiff', async () => {
+    // GIVEN a course snapshot wire item without actor_id or summary_label
+    await answerAudit({
+      items: [
+        {
+          event_id: 'evt-course-wire',
+          event_type: 'COURSE_COHORT_AI_TOGGLED',
+          occurred_at: '2026-10-20T17:30:00Z',
+          correlation_id: '00-trace-course-01',
+          actor_id: null,
+          actor_name: null,
+          actor_kind: 'SYSTEM',
+          role: null,
+          source: 'course-service',
+          payload: null,
+          entity_type: 'COURSE_COHORT',
+          entity_key: 'COH-1A2B3C4D',
+          summary_label: null,
+          old_value: null,
+          new_value: { ai_enabled: true },
+        },
+      ],
+      total: 1,
+      next_offset: null,
+    });
+
+    // THEN the table names the unattributed author and unnamed course, never the internal code
+    expect(root().textContent).toContain('Responsable no identificado');
+    expect(root().textContent).toContain('Curso sin nombre');
+    expect(root().textContent).not.toContain('COH-1A2B3C4D');
+
+    // WHEN opening the drawer
+    openRow(0);
+
+    // THEN the drawer shows the passive summary, snapshot note, and "Valor" header
+    const drawer = root().querySelector('app-audit-change-drawer')?.textContent ?? '';
+    expect(drawer).toContain('Responsable no identificado');
+    expect(drawer).toContain('Se actualizó la IA de «Curso sin nombre».');
+    expect(drawer).toContain('Detalle del evento: valores registrados en el momento del cambio.');
+    expect(drawer).toContain('Valor');
+    expect(drawer).toContain('Activada');
+  });
 });

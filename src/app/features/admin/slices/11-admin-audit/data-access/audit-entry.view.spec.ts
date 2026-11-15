@@ -34,25 +34,46 @@ const entry: AuditEntry = {
 beforeAll(() => registerLocaleData(localeEsAr, 'es-AR'));
 
 describe('toAuditExportRow', () => {
-  it.each(['Sin autor informado', 'No author reported', 'Autor não informado'])(
-    'noAuthor_%s_usesTheProvidedLabelRegardlessOfTheTimestampLocale',
-    label => {
-      const row = toAuditExportRow(
-        {
-          ...entry,
-          actorId: null,
-          actorName: null,
-          actorKind: 'SYSTEM',
-          eventType: 'COURSE_COHORT_AI_TOGGLED',
-          entityKey: 'COH-1A2B3C4D',
-        },
-        'en-US',
-        { names: new Map(), unnamed: 'Unnamed', noAuthor: label },
-      );
-      expect(row.actor).toBe(label);
-      expect(row.resource).toBe('COH-1A2B3C4D');
-    },
-  );
+  it.each([
+    'Responsable no identificado',
+    'Responsible not identified',
+    'Responsável não identificado',
+  ])('noAuthor_%s_usesTheProvidedLabelRegardlessOfTheTimestampLocale', label => {
+    const row = toAuditExportRow(
+      {
+        ...entry,
+        actorId: null,
+        actorName: null,
+        actorKind: 'SYSTEM',
+        eventType: 'COURSE_COHORT_AI_TOGGLED',
+        entityKey: 'COH-1A2B3C4D',
+      },
+      'en-US',
+      { names: new Map(), unnamed: 'Unnamed', noAuthor: label },
+    );
+    expect(row.actor).toBe(label);
+    expect(row.resource).toBe('COH-1A2B3C4D');
+  });
+
+  it('noAuthor_withI18nPort_resolvesTranslatedNoAuthorLabel', () => {
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+    const i18n = TestBed.inject(I18nPort);
+    const row = toAuditExportRow(
+      {
+        ...entry,
+        actorId: null,
+        actorName: null,
+        actorKind: 'SYSTEM',
+        eventType: 'COURSE_COHORT_AI_TOGGLED',
+        entityKey: 'COH-1A2B3C4D',
+      },
+      'en-US',
+      { names: new Map(), unnamed: 'Unnamed' },
+      undefined,
+      i18n,
+    );
+    expect(row.actor).toBe('Responsable no identificado');
+  });
   it('toAuditExportRow_fullEntry_mapsTheTableColumnsAndThePayload', () => {
     // GIVEN / WHEN
     const row = toAuditExportRow(entry, 'en-US');
