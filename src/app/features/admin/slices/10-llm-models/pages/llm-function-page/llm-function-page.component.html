@@ -1,18 +1,19 @@
-<section class="function-page">
-  <header class="page-heading">
-    <app-back-link [to]="['/admin/llm/models']" [label]="'admin.llm.functionPage.back' | t" />
-    <div class="heading-row">
-      <h1>{{ functionName() }}</h1>
-      @if (activeTab() !== 'settings') {
-        <generic-badge [tone]="headerBadge().tone" size="sm">
-          {{ 'admin.llm.functionPage.modeBadge' | t: { mode: headerBadge().text } }}
-        </generic-badge>
-        @if (headerBadge().pendingChip; as chip) {
-          <generic-badge tone="gold" size="sm">{{ chip }}</generic-badge>
-        }
+<app-page
+  class="function-page"
+  [title]="functionName()"
+  backLink="/admin/llm/models"
+  [backLabel]="'admin.llm.functionPage.back' | t"
+>
+  <div titleAside class="heading-badges">
+    @if (activeTab() !== 'settings') {
+      <generic-badge [tone]="headerBadge().tone" size="sm">
+        {{ 'admin.llm.functionPage.modeBadge' | t: { mode: headerBadge().text } }}
+      </generic-badge>
+      @if (headerBadge().pendingChip; as chip) {
+        <generic-badge tone="gold" size="sm">{{ chip }}</generic-badge>
       }
-    </div>
-  </header>
+    }
+  </div>
 
   @if (catalog.state() === 'error') {
     <generic-callout tone="danger" role="alert">
@@ -627,4 +628,4 @@
     (confirmed)="answerLeave(true)"
     (cancelled)="answerLeave(false)"
   />
-</section>
+</app-page>

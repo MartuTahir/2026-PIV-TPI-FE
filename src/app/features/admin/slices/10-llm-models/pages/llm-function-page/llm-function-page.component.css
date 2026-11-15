@@ -3,27 +3,17 @@
 }
 
 .function-page {
-  display: grid;
-  gap: var(--space-5);
+  --page-gap: var(--space-5);
+
   animation: function-enter 200ms ease-out both;
 }
 
-.page-heading,
-.heading-row,
+.heading-badges,
 .dialog-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
-}
-
-.page-heading {
-  align-items: flex-start;
-  flex-direction: column;
-}
-
-.heading-row h1 {
-  margin: 0;
 }
 
 .tab-panel {

@@ -44,9 +44,10 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import type { LeaveConfirmable } from '../../../../../../core/guards/unsaved-changes.guard';
 import { BreadcrumbService } from '../../../../../../core/layout/breadcrumb/breadcrumb.service';
-import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-link.component';
+import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import {
   AdminCourseCatalogService,
   type CourseCatalogEntry,
@@ -98,7 +99,7 @@ interface SummaryTile {
     RouterLink,
     NgTemplateOutlet,
     GenericBadge,
-    BackLinkComponent,
+    PageComponent,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -116,6 +117,7 @@ interface SummaryTile {
     GenericTableCell,
     GenericSegmented,
     GenericTextarea,
+    OverlayFocusDirective,
     FunctionPolicyImpactComponent,
     LlmFunctionPolicyComponent,
     LlmFunctionsPanelComponent,

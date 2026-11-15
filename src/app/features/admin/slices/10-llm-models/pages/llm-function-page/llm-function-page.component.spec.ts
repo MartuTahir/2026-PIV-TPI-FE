@@ -147,7 +147,9 @@ describe('LlmFunctionPageComponent', () => {
     const page = harness.routeDebugElement?.componentInstance as LlmFunctionPageComponent;
     expect(page.functionKey()).toBe('TUTOR');
     expect(page.activeTab()).toBe('history');
-    expect(harness.routeNativeElement?.querySelector('h1')).toBeTruthy();
+    expect(
+      harness.routeNativeElement?.querySelector('[role="heading"][aria-level="1"]'),
+    ).toBeTruthy();
     expect(page.tabItems().map(tab => tab.id)).toEqual(['settings', 'history']);
   });
 

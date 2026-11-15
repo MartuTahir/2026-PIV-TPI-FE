@@ -579,7 +579,10 @@
       "LLM_PERSONAL_KEY_DEACTIVATION_FORBIDDEN": "Somente quem ativou a key ou quem gerencia o curso pode desativá-la.",
       "LLM_FUNCTION_POLICY_INVALID": "A configuração desta função não é válida. Revise os dados e tente novamente.",
       "LLM_FUNCTION_POLICY_DEPENDENTS_UNACKNOWLEDGED": "Outras funções dependem desta. Confirme que você sabe para salvar a alteração.",
-      "LLM_DEPLOYMENT_FOREIGN_SCOPE": "Essa key ou esse modelo pertence a outra organização e não pode ser usado aqui."
+      "LLM_DEPLOYMENT_FOREIGN_SCOPE": "Essa key ou esse modelo pertence a outra organização e não pode ser usado aqui.",
+      "LLM_FUNCTION_POLICY_FALLBACK_WITHOUT_MODEL": "Nenhum modelo está habilitado como reserva desta função. Atribua um antes de ativar a reserva.",
+      "LLM_FUNCTION_POLICY_MODE_UNSUPPORTED": "Esta função não aceita a chave do docente. Escolha Organização ou Desativada.",
+      "LLM_COURSE_COHORT_NOT_FOUND": "Não foi possível encontrar esse curso ou ele não pertence à sua organização."
     },
     "byStatus": {
       "400": "Não foi possível processar o que você enviou. Verifique os dados e tente novamente.",
@@ -15013,7 +15016,9 @@
           "principal": "Modelo principal",
           "backup": "Modelo de reserva {{ n }}",
           "none": "Sem atribuição"
-        }
+        },
+        "modelBlock": "Modelo",
+        "cancel": "Cancelar"
       },
       "policy": {
         "title": "Credenciais e limites",
@@ -15043,7 +15048,8 @@
           "scheduled": "Programar para…",
           "help": "Se você não escolher data, a mudança vale após 7 dias. Os docentes a veem em seu painel e recebem um aviso.",
           "immediateOrganization": "Voltar para «A organização» vale imediatamente.",
-          "past": "A data precisa ser futura."
+          "past": "A data precisa ser futura.",
+          "scheduledField": "Data e hora"
         },
         "pending": {
           "title": "Mudança programada",
@@ -15061,7 +15067,12 @@
           "yes": "Sim, usar a API key da organização como reserva",
           "no": "Não, interromper a função se a API key do docente falhar",
           "help": "Vale para a API key da organização e a do docente. Sem reserva, se a API key do docente falhar a função é interrompida.",
-          "useOrganization": "Usar a API key da organização"
+          "useOrganization": "Usar a API key da organização",
+          "label": "Reserva com a chave de API da organização",
+          "noOrganizationModel": "A organização não tem um modelo salvo para esta função. Atribua e salve um modelo para usar a reserva.",
+          "subtitle": "O que acontece se a chave de API do docente falhar.",
+          "info": "Se a chave de API do docente falhar ou ficar sem saldo, a função continua com a chave de API da organização. A organização paga por esse uso, até o limite de gastos definido, se houver.",
+          "infoLabel": "Como funciona a reserva"
         },
         "cap": {
           "amount": "Limite em USD por curso",
@@ -15069,7 +15080,8 @@
           "none": "Sem limite",
           "help": "Opcional. Ao atingir o limite, a reserva é interrompida até o próximo período.",
           "invalid": "Informe um valor maior que zero ou deixe o limite vazio.",
-          "organizationTitle": "Limite de gasto da organização"
+          "organizationTitle": "Limite de gasto da organização",
+          "row": "Limite de gastos"
         },
         "period": {
           "MONTH": "Mês",
@@ -15079,12 +15091,15 @@
         "hold": {
           "label": "Horas de retenção",
           "help": "Quanto os trabalhos assíncronos (correções) esperam quando não há key nem reserva. Passado esse prazo, vão para correção manual. Padrão: 72.",
-          "invalid": "Informe um número inteiro de horas, maior que zero."
+          "invalid": "Informe um número inteiro de horas, maior que zero.",
+          "title": "Tempo de espera antes da correção manual",
+          "subtitle": "Se não houver IA disponível para corrigir, o trabalho espera esse tempo e depois passa para correção manual."
         },
         "reason": {
           "label": "Motivo da mudança",
           "help": "Fica no histórico.",
-          "required": "Escreva o motivo da mudança."
+          "required": "Escreva o motivo da mudança.",
+          "placeholder": "Escreva o motivo da mudança…"
         },
         "save": "Salvar política",
         "saving": "Salvando…",
@@ -15131,11 +15146,14 @@
             "CHANGED": "Alterado",
             "SCHEDULED": "Programado",
             "APPLIED": "Aplicado",
-            "CANCELLED": "Cancelado"
+            "CANCELLED": "Cancelado",
+            "REMOVED": "Personalização removida"
           },
           "by": "Por {{ user }} em {{ date }}",
           "effective": "Vale a partir de {{ date }}",
-          "reason": "Motivo: {{ reason }}"
+          "reason": "Motivo: {{ reason }}",
+          "open": "Ver histórico",
+          "hide": "Ocultar histórico"
         },
         "fallbackUsage": {
           "title": "Uso da reserva da organização",
@@ -15179,6 +15197,63 @@
             "title": "Enquanto está desativada",
             "description": "Com a função desativada não há IA para corrigir: o trabalho espera este tempo e depois passa para correção manual."
           }
+        },
+        "who": {
+          "title": "Credencial de API",
+          "ORGANIZATION": {
+            "label": "Chave de API da organização",
+            "description": "As chamadas usam a chave de API da organização. Se um docente ativar a própria chave no curso, ela terá prioridade."
+          },
+          "TEACHER_KEY_ONLY": {
+            "label": "Chave de API do docente",
+            "description": "Funciona apenas nos cursos em que um docente ativou a própria chave de API."
+          },
+          "OFF": {
+            "label": "Desativada",
+            "description": "A função fica desativada em todos os cursos, mesmo com uma chave de API pessoal."
+          }
+        },
+        "short": {
+          "ORGANIZATION": "Chave de API da organização",
+          "TEACHER_KEY_ONLY": "Chave de API do docente",
+          "OFF": "Desativada"
+        },
+        "periodShort": {
+          "MONTH": "mês",
+          "WEEK": "semana",
+          "COURSE": "curso"
+        },
+        "status": {
+          "cap": "limite de {{ amount }} USD/{{ period }}",
+          "pendingChip": "Muda para {{ mode }} em {{ date }}",
+          "cardFallbackOrg": "reserva com a chave de API da organização",
+          "cardNoFallback": "sem reserva"
+        },
+        "effectiveLine": {
+          "immediate": "Entra em vigor imediatamente.",
+          "immediateNotice": "Entra em vigor imediatamente. Os docentes recebem um aviso.",
+          "on": "Entra em vigor em {{ date }}. Os docentes recebem um aviso."
+        },
+        "courseExceptions": {
+          "title": "Cursos personalizados",
+          "empty": "Ainda não há cursos personalizados.",
+          "loadError": "Não foi possível carregar os cursos personalizados.",
+          "countOne": "1 curso personalizado",
+          "countMany": "{{ count }} cursos personalizados",
+          "errors": {
+            "conflict": "Outra pessoa alterou esta personalização. Atualize a lista e tente novamente."
+          },
+          "course": "Curso",
+          "add": "Personalizar um curso",
+          "save": "Salvar personalização",
+          "edit": "Editar",
+          "remove": "Remover",
+          "confirmRemove": "Voltar à configuração geral",
+          "reason": "Motivo da mudança",
+          "pendingRemoval": "Remoção programada para {{ date }}",
+          "removeError": "Não foi possível voltar à configuração geral. Verifique a versão e tente novamente.",
+          "removeConfirmMessage": "A personalização deixará de valer na data escolhida. Escreva o motivo antes de confirmar.",
+          "loading": "Carregando os cursos personalizados…"
         }
       },
       "functionPage": {
