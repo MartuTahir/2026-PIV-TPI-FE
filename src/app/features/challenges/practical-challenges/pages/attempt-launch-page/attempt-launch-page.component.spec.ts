@@ -176,6 +176,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
   let lifecycleResource: FakeResource<AttemptLifecycleResponse>;
   let lifecycleChallengeId: string | undefined;
   let environmentResource: FakeResource<PracticalEnvironment>;
+  let enableInstallCommand: ReturnType<typeof vi.fn<() => void>>;
   const isDesktop = signal(true);
 
   beforeEach(() => {
@@ -196,6 +197,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
     challengeResource.answer.set(challengeDetail);
     lifecycleResource = new FakeResource<AttemptLifecycleResponse>();
     lifecycleChallengeId = undefined;
+    enableInstallCommand = vi.fn<() => void>();
     environmentResource = new FakeResource<PracticalEnvironment>();
     environmentResource.id = () => 'platform';
     environmentResource.answer.set({ imageRef: IMAGE });
@@ -240,7 +242,10 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
         },
         {
           provide: PracticalInstallCommandService,
-          useValue: { read: () => of('curl -fsSL https://example.test/install | sh') },
+          useValue: {
+            enable: enableInstallCommand,
+            command: signal<string | null>('curl -fsSL https://example.test/install | sh'),
+          },
         },
         {
           provide: PracticalEnvironmentService,
@@ -356,7 +361,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       render();
       click('request-command');
 
-      expect(requestCode).toHaveBeenCalledWith(ATTEMPT);
+      expect(requestCode).toHaveBeenCalledWith(ATTEMPT, undefined);
       const text = textOf(fixture);
       expect(text).toContain('docker run --rm --name tpi-desktop');
       expect(text).toContain('-e TPI_PAIRING_CODE=7KQ2-M9XP');
@@ -392,7 +397,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
           'Generar otro código',
         );
         click('request-command');
-        expect(requestCode).toHaveBeenLastCalledWith(ATTEMPT);
+        expect(requestCode).toHaveBeenLastCalledWith(ATTEMPT, undefined);
       });
 
       it('hides a macOS code on Windows instead of saying the app is not published', () => {
@@ -455,6 +460,34 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       openStage(2);
 
       expect(textOf(fixture)).not.toContain('docker pull');
+    });
+
+    it('falls back to the image of the pairing code when the public environment has none', () => {
+      environmentResource.answer.set(undefined);
+      render();
+      click('request-command');
+      openStage(2);
+
+      expect(textOf(fixture)).toContain(`docker pull '${IMAGE}'`);
+    });
+
+    it('falls back to the image of the pairing code when the public environment answers null', () => {
+      environmentResource.answer.set({ imageRef: null });
+      render();
+      click('request-command');
+      openStage(2);
+
+      expect(textOf(fixture)).toContain(`docker pull '${IMAGE}'`);
+    });
+
+    it('reads the macOS installer only when macOS is the selected system', () => {
+      render();
+      expect(enableInstallCommand).not.toHaveBeenCalled();
+
+      selectOs('macos');
+      fixture.detectChanges();
+
+      expect(enableInstallCommand).toHaveBeenCalled();
     });
 
     it('switching the terminal changes both commands', () => {
@@ -534,7 +567,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       render();
       click('request-command');
 
-      expect(requestCode).toHaveBeenCalledWith(ATTEMPT);
+      expect(requestCode).toHaveBeenCalledWith(ATTEMPT, undefined);
       expect(textOf(fixture)).toContain('docker run');
     });
 
@@ -779,7 +812,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
 
       expect(textOf(fixture)).not.toContain('30 segundos');
       click('request-command');
-      expect(requestCode).toHaveBeenLastCalledWith(OTHER);
+      expect(requestCode).toHaveBeenLastCalledWith(OTHER, undefined);
       expect(textOf(fixture)).toContain('docker run');
     });
 
@@ -1500,7 +1533,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
 
       click('request-command');
 
-      expect(requestCode).toHaveBeenCalledWith(ATTEMPT);
+      expect(requestCode).toHaveBeenCalledWith(ATTEMPT, undefined);
       expect(textOf(fixture)).toContain('TPI_PAIRING_CODE=7KQ2-M9XP');
       expect(textOf(fixture)).not.toContain('faltan');
     });
@@ -2190,7 +2223,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       render();
       fixture.detectChanges();
       expect(requestCode).toHaveBeenCalledTimes(1);
-      expect(requestCode).toHaveBeenCalledWith(ATTEMPT);
+      expect(requestCode).toHaveBeenCalledWith(ATTEMPT, undefined);
     });
 
     it('does not replace a code when the desktop session is already active', () => {
@@ -2217,7 +2250,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       statusResource.answer.set({ session: 'NONE', workspaceStatus: 'PROVISIONING' });
       fixture.detectChanges();
       expect(requestCode).toHaveBeenCalledTimes(1);
-      expect(requestCode).toHaveBeenCalledWith(ATTEMPT);
+      expect(requestCode).toHaveBeenCalledWith(ATTEMPT, undefined);
     });
     it('requests the code once, without a click, when the attempt was just created', () =>
       undefined);
@@ -2231,7 +2264,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
         render(ATTEMPT, true);
 
         expect(requestCode).toHaveBeenCalledTimes(1);
-        expect(requestCode).toHaveBeenCalledWith(ATTEMPT);
+        expect(requestCode).toHaveBeenCalledWith(ATTEMPT, undefined);
         // A live code advances the wizard to the link level.
         expect(query('[data-testid="pairing-code"]')).not.toBeNull();
         expect(query('[data-testid="statement"]')).toBeNull();
@@ -2248,7 +2281,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       click('request-command');
 
       expect(requestCode).toHaveBeenCalledTimes(2);
-      expect(requestCode).toHaveBeenLastCalledWith(ATTEMPT);
+      expect(requestCode).toHaveBeenLastCalledWith(ATTEMPT, undefined);
     });
 
     it('never requests a code on a direct visit, so a reload keeps the live code', () => {

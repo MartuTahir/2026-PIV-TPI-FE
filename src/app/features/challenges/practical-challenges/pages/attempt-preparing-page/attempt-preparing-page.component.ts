@@ -9,11 +9,9 @@ import {
   effect,
   inject,
   input,
-  signal,
   untracked,
   viewChild,
 } from '@angular/core';
-import { DOCUMENT } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { GenericButton, GenericCallout, GenericPageLoading, GenericSpinner } from '@2026-p4-fe/ui';
@@ -21,13 +19,8 @@ import { GenericButton, GenericCallout, GenericPageLoading, GenericSpinner } fro
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { AttemptReturnLink, attemptReturnLink } from '../../../data-access/attempt-roadmap-link';
-import { buildPullCommand } from '../../data-access/run-command';
-import { PracticalEnvironmentService } from '../../data-access/practical-environment.service';
-import { PracticalInstallCommandService } from '../../data-access/practical-install-command.service';
-import {
-  LaunchOs,
-  detectLaunchOs,
-} from '../../ui/launch-short-command/launch-short-command.component';
+import { createLaunchEnvironment } from '../../data-access/launch-environment';
+import { LaunchOs } from '../../ui/launch-short-command/launch-short-command.component';
 import { DOCKER_DIAGNOSTICS, dockerRunTroubles } from '../../data-access/docker-run-help';
 import { isInlineType } from '../../data-access/inline-attempt.models';
 import { launchIntroSummary } from '../../data-access/launch-intro-summary';
@@ -225,22 +218,16 @@ export class AttemptPreparingPageComponent {
    * Level the wizard opens on: where the student left it, or the computer, because the student
    * already read the statement on the introduction before starting.
    */
-  private readonly document = inject(DOCUMENT);
-  private readonly practicalEnvironment = inject(PracticalEnvironmentService);
-  private readonly detectedOs = detectLaunchOs(this.document.defaultView?.navigator);
-  private readonly pickedOs = signal<LaunchOs | null>(null);
-  /** The one owner of the selected system; the attempt screen that follows reads the same pick. */
-  protected readonly selectedOs = computed(
-    () => this.pickedOs() ?? this.wizardProgress.os(this.desafioId()) ?? this.detectedOs,
-  );
-  protected readonly macosInstallCommand = signal<string | null>(null);
-  /** The `docker pull` of the image, or null for a local image or no image. */
-  protected readonly pullCommand = computed(() => {
-    const imageRef = this.practicalEnvironment.environment.hasValue()
-      ? this.practicalEnvironment.environment.value().imageRef
-      : null;
-    return imageRef ? (buildPullCommand(imageRef, 'powershell') ?? null) : null;
+  /** The selected system, the pull and the macOS installer; the attempt screen that follows reads the same pick. */
+  private readonly launchEnvironment = createLaunchEnvironment({
+    challengeId: () => this.desafioId(),
+    // No code exists yet on this screen, so the pull is quoted for the default shell.
+    shell: () => 'powershell',
   });
+  protected readonly selectedOs = this.launchEnvironment.selectedOs;
+  protected readonly macosInstallCommand = this.launchEnvironment.macosInstallCommand;
+  /** The `docker pull` of the image, or null for a local image or no image. */
+  protected readonly pullCommand = this.launchEnvironment.pullCommand;
   readonly resumeStage = computed(() => this.wizardProgress.stage(this.desafioId()) ?? 1);
   /** The rules of the attempt, as the introduction said them; empty without the course. */
   protected readonly summary = launchIntroSummary(
@@ -310,9 +297,6 @@ export class AttemptPreparingPageComponent {
   });
 
   constructor() {
-    inject(PracticalInstallCommandService)
-      .read()
-      .subscribe(command => this.macosInstallCommand.set(command));
     // The attempt screen that follows shows the wizard at once when it knows the challenge is
     // launched in the app: this screen already read it, so it says so.
     effect(() => {
@@ -350,8 +334,7 @@ export class AttemptPreparingPageComponent {
 
   /** The student picked a system in the wizard. */
   protected pickOs(os: LaunchOs): void {
-    this.pickedOs.set(os);
-    this.wizardProgress.saveOs(this.desafioId(), os);
+    this.launchEnvironment.pickOs(os);
   }
 
   /** Sends the request again after a refusal. */

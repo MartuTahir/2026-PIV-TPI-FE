@@ -1,4 +1,4 @@
-import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpResourceRef } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
@@ -48,8 +48,7 @@ import {
   describeSessionStatus,
 } from '../../data-access/assessment-pairing-messages';
 import { AssessmentPairingService } from '../../data-access/assessment-pairing.service';
-import { PracticalInstallCommandService } from '../../data-access/practical-install-command.service';
-import { PracticalEnvironmentService } from '../../data-access/practical-environment.service';
+import { createLaunchEnvironment } from '../../data-access/launch-environment';
 import { formatTimeLeft, timeLeftUntil } from '../../data-access/deadline-time-left';
 import { DOCKER_DIAGNOSTICS, dockerRunTroubles } from '../../data-access/docker-run-help';
 import { deriveLaunchState, isAppConnected, isInstantPassed } from '../../data-access/launch-state';
@@ -63,22 +62,14 @@ import { launchIntroSummary } from '../../data-access/launch-intro-summary';
 import { LaunchWizardProgressService } from '../../data-access/launch-wizard-progress.service';
 import { rendersStatementAsMarkdown } from '../../data-access/statement-preview';
 import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
-import {
-  RunCommandResult,
-  RunCommandShell,
-  buildPullCommand,
-  buildRunCommand,
-} from '../../data-access/run-command';
+import { RunCommandResult, RunCommandShell, buildRunCommand } from '../../data-access/run-command';
 import { ViewportService } from '../../data-access/viewport.service';
 import {
   WORKSPACE_PROVISIONING_POLL_MS,
   knownWorkspaceStatus,
   sessionPollIntervalMs,
 } from '../../data-access/workspace-status';
-import {
-  LaunchOs,
-  detectLaunchOs,
-} from '../../ui/launch-short-command/launch-short-command.component';
+import { LaunchOs } from '../../ui/launch-short-command/launch-short-command.component';
 import { DesktopOnlyNoticeComponent } from '../../ui/desktop-only-notice/desktop-only-notice.component';
 import { LaunchShellOption } from '../../data-access/launch-brief';
 import { LaunchBriefChip, challengeBriefChips } from '../../data-access/launch-brief';
@@ -342,9 +333,6 @@ export class AttemptLaunchPageComponent {
   private readonly palette = inject(PaletteService);
   private readonly accent = inject(AccentService);
   private readonly pairing = inject(AssessmentPairingService);
-  private readonly installCommands = inject(PracticalInstallCommandService);
-  private readonly practicalEnvironment = inject(PracticalEnvironmentService);
-  private readonly document = inject(DOCUMENT);
   private readonly handoff = inject(PracticalLaunchHandoff);
   private readonly challenges = inject(PracticalChallengesService);
   private readonly viewport = inject(ViewportService);
@@ -365,20 +353,21 @@ export class AttemptLaunchPageComponent {
   /** True while the page was showing a non-terminal state, so only that transition moves focus. */
   private terminalWatched = false;
   private workspaceWatched = false;
-  private readonly detectedOs = detectLaunchOs(this.document.defaultView?.navigator);
-  private readonly pickedOs = signal<LaunchOs | null>(null);
   /**
-   * The one owner of the selected system: the pick of this page, else the one made on the screen
-   * that created the attempt, else the guess from the browser. The wizard only displays it.
+   * The selected system, the pull and the macOS installer. The pick of this page wins over the one
+   * made on the screen that created the attempt; the wizard only displays them.
    */
-  protected readonly selectedOs = computed(
-    () => this.pickedOs() ?? this.wizardProgress.os(this.challengeIdOfAttempt()) ?? this.detectedOs,
-  );
+  private readonly launchEnvironment = createLaunchEnvironment({
+    challengeId: () => this.challengeIdOfAttempt(),
+    shell: () => this.shell(),
+    codeImageRef: () => this.visibleCode()?.desktopImageRef,
+  });
+  protected readonly selectedOs = this.launchEnvironment.selectedOs;
   /** The runtime a code is issued for: the VM on macOS, the container anywhere else. */
   private readonly selectedRuntime = computed((): PairingRuntime =>
     this.selectedOs() === 'macos' ? 'vm' : 'container',
   );
-  readonly macosInstallCommand = signal<string | null>(null);
+  readonly macosInstallCommand = this.launchEnvironment.macosInstallCommand;
 
   /** Attempt id, bound from the `attempts/:attemptId` route parameter. */
   readonly attemptId = input<string>();
@@ -939,12 +928,7 @@ export class AttemptLaunchPageComponent {
     return command.ok ? { ok: true, value: command.value.singleLine } : command;
   });
   /** The `docker pull` of the image, or null for a local image or no image. */
-  readonly pullCommand = computed(() => {
-    const imageRef = this.practicalEnvironment.environment.hasValue()
-      ? this.practicalEnvironment.environment.value().imageRef
-      : null;
-    return imageRef ? (buildPullCommand(imageRef, this.shell()) ?? null) : null;
-  });
+  readonly pullCommand = this.launchEnvironment.pullCommand;
   readonly canRequest = computed(
     () =>
       !this.starting() &&
@@ -957,7 +941,6 @@ export class AttemptLaunchPageComponent {
   );
 
   constructor() {
-    this.installCommands.read().subscribe(command => this.macosInstallCommand.set(command));
     // Reads the desktop session status again every few seconds while the page is open, so the
     // student sees the app connect without reloading (SWF-005). The resource reads it the first
     // time, and each reload cancels a read still in flight. A closed attempt and a failed
@@ -1077,8 +1060,7 @@ export class AttemptLaunchPageComponent {
 
   /** The student picked a system in the wizard. */
   pickOs(os: LaunchOs): void {
-    this.pickedOs.set(os);
-    this.wizardProgress.saveOs(this.challengeIdOfAttempt(), os);
+    this.launchEnvironment.pickOs(os);
   }
 
   /** Requests a new code for the attempt; the previous one stops working. */
@@ -1090,10 +1072,7 @@ export class AttemptLaunchPageComponent {
     this.requesting.set(true);
     this.failure.set(null);
     const runtime = this.selectedRuntime();
-    const request =
-      runtime === 'vm'
-        ? this.pairing.requestCode(attemptId, 'vm')
-        : this.pairing.requestCode(attemptId);
+    const request = this.pairing.requestCode(attemptId, runtime === 'vm' ? 'vm' : undefined);
     request.subscribe({
       next: code => {
         if (this.attemptId() !== attemptId) {

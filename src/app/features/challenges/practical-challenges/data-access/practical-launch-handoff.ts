@@ -60,6 +60,21 @@ interface OwnedLateAttempt extends LateAttempt {
   readonly ownerId: string | null;
 }
 
+/** The attempt the preparing screen created, with the challenge and rules it was launched from. */
+interface LaunchedAttempt {
+  readonly attemptId: string;
+  readonly challengeId: string;
+  readonly ownerId: string | null;
+  readonly introRules?: IntroRules;
+  readonly introStatement?: string;
+}
+
+/** The introduction fields a launch carries along. */
+interface IntroFields {
+  readonly introRules?: IntroRules;
+  readonly introStatement?: string;
+}
+
 interface CodeRequest {
   readonly attemptId: string;
   readonly ownerId: string | null;
@@ -114,30 +129,12 @@ export class PracticalLaunchHandoff {
    * router destroys that screen (which calls `leave`) before the starter hands the attempt over,
    * so the hand-over reads the challenge from here. It only counts for a few seconds.
    */
-  private readonly left = signal<{
-    readonly challengeId: string;
-    readonly ownerId: string | null;
-    readonly attemptId: string;
-    readonly introRules?: IntroRules;
-    readonly introStatement?: string;
-  } | null>(null);
+  private readonly left = signal<LaunchedAttempt | null>(null);
   private leftTimer: ReturnType<typeof setTimeout> | null = null;
-  private readonly staged = signal<{
-    readonly attemptId: string;
-    readonly challengeId: string;
-    readonly ownerId: string | null;
-    readonly introRules?: IntroRules;
-    readonly introStatement?: string;
-  } | null>(null);
+  private readonly staged = signal<LaunchedAttempt | null>(null);
 
   /** The attempt the preparing screen handed over last, with the challenge it was created for. */
-  private readonly finished = signal<{
-    readonly attemptId: string;
-    readonly challengeId: string;
-    readonly ownerId: string | null;
-    readonly introRules?: IntroRules;
-    readonly introStatement?: string;
-  } | null>(null);
+  private readonly finished = signal<LaunchedAttempt | null>(null);
 
   /**
    * Challenge whose preparing screen leads to this attempt: the staged attempt while the router
@@ -159,30 +156,31 @@ export class PracticalLaunchHandoff {
 
   /** Rules attached to this launch, scoped to the current session and attempt. */
   introRulesOf(attemptId?: string): IntroRules | undefined {
-    const progress = this.progress();
-    if (!attemptId || this.staged()?.attemptId === attemptId) return progress?.introRules;
-    const left = this.left();
-    if (left?.attemptId === attemptId && this.belongsToCurrentSession(left.ownerId)) {
-      return left.introRules;
-    }
-    const finished = this.finished();
-    return finished?.attemptId === attemptId && this.belongsToCurrentSession(finished.ownerId)
-      ? finished.introRules
-      : undefined;
+    return this.introOf(attemptId, source => source.introRules);
   }
 
   /** Statement attached to this launch, scoped to the current session and attempt. */
   introStatementOf(attemptId?: string): string | undefined {
+    return this.introOf(attemptId, source => source.introStatement);
+  }
+
+  /**
+   * One field of the introduction for an attempt: from the launch in flight, else from the screen
+   * just left, else from the attempt already handed over, always of the current session.
+   */
+  private introOf<T>(
+    attemptId: string | undefined,
+    pick: (source: IntroFields) => T,
+  ): T | undefined {
     const progress = this.progress();
-    if (!attemptId || this.staged()?.attemptId === attemptId) return progress?.introStatement;
-    const left = this.left();
-    if (left?.attemptId === attemptId && this.belongsToCurrentSession(left.ownerId)) {
-      return left.introStatement;
+    if (!attemptId || this.staged()?.attemptId === attemptId)
+      return progress ? pick(progress) : undefined;
+    for (const candidate of [this.left(), this.finished()]) {
+      if (candidate?.attemptId === attemptId && this.belongsToCurrentSession(candidate.ownerId)) {
+        return pick(candidate);
+      }
     }
-    const finished = this.finished();
-    return finished?.attemptId === attemptId && this.belongsToCurrentSession(finished.ownerId)
-      ? finished.introStatement
-      : undefined;
+    return undefined;
   }
 
   /** Every late attempt of the current student, oldest first. */
@@ -252,7 +250,8 @@ export class PracticalLaunchHandoff {
     introRules?: IntroRules,
     introStatement?: string,
   ): void {
-    this.clearLeft();
+    // The screen just left is not cleared: its attempt can still arrive and must keep its own
+    // challenge and rules, not the ones of this new launch (the window expires on its own).
     this.staged.set(null);
     this.handlers = handlers;
     this.pending.set({
@@ -342,20 +341,27 @@ export class PracticalLaunchHandoff {
     this.clearLeft();
     this.staged.set(null);
     this.codeRequest.set({ attemptId, ownerId: current?.ownerId ?? null });
-    const from =
-      current && (!staged || staged.attemptId === attemptId)
-        ? { challengeId: current.progress.challengeId, ownerId: current.ownerId }
-        : recent?.attemptId === attemptId
-          ? recent
+    // The attempt came from the screen just left when it names it; otherwise from the launch in
+    // flight. Challenge, owner and rules always come from that same origin.
+    const origin: Omit<LaunchedAttempt, 'attemptId'> | null =
+      recent?.attemptId === attemptId
+        ? recent
+        : current && (!staged || staged.attemptId === attemptId)
+          ? {
+              challengeId: current.progress.challengeId,
+              ownerId: current.ownerId,
+              introRules: current.progress.introRules,
+              introStatement: current.progress.introStatement,
+            }
           : null;
     this.finished.set(
-      from
+      origin
         ? {
             attemptId,
-            challengeId: from.challengeId,
-            ownerId: from.ownerId,
-            introRules: current?.progress.introRules ?? recent?.introRules,
-            introStatement: current?.progress.introStatement ?? recent?.introStatement,
+            challengeId: origin.challengeId,
+            ownerId: origin.ownerId,
+            introRules: origin.introRules,
+            introStatement: origin.introStatement,
           }
         : null,
     );

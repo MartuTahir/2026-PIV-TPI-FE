@@ -1,6 +1,5 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
-import { of } from 'rxjs';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 
@@ -40,6 +39,7 @@ const CHALLENGE: PracticalChallengeDetail = {
 describe('AttemptPreparingPageComponent', () => {
   let fixture: ComponentFixture<AttemptPreparingPageComponent>;
   let handoff: PracticalLaunchHandoff;
+  let enableInstallCommand: ReturnType<typeof vi.fn<() => void>>;
   let navigate: MockInstance<Router['navigate']>;
   const isDesktop = signal(true);
   let requested: () => string | undefined;
@@ -48,6 +48,7 @@ describe('AttemptPreparingPageComponent', () => {
   let queryParams: Record<string, string>;
 
   beforeEach(() => {
+    enableInstallCommand = vi.fn<() => void>();
     isDesktop.set(true);
     detailLoading.set(false);
     queryParams = { courseId: 'c-1', sectionId: 's-1' };
@@ -83,7 +84,10 @@ describe('AttemptPreparingPageComponent', () => {
           },
         },
         { provide: ViewportService, useValue: { isDesktop } },
-        { provide: PracticalInstallCommandService, useValue: { read: () => of(INSTALL) } },
+        {
+          provide: PracticalInstallCommandService,
+          useValue: { enable: enableInstallCommand, command: signal<string | null>(INSTALL) },
+        },
         {
           provide: PracticalEnvironmentService,
           useValue: {
@@ -202,6 +206,15 @@ describe('AttemptPreparingPageComponent', () => {
 
       expect(query('[data-testid="pull-command"]')?.textContent).toContain(INSTALL);
       expect(textOf(fixture)).not.toContain('todavía no está publicado');
+    });
+
+    it('reads the installer command only on macOS', () => {
+      openDownload('Win32');
+      expect(enableInstallCommand).not.toHaveBeenCalled();
+      fixture.destroy();
+
+      openDownload('MacIntel');
+      expect(enableInstallCommand).toHaveBeenCalled();
     });
 
     it('shows the docker pull on Windows', () => {

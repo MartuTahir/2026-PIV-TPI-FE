@@ -4,6 +4,16 @@ import { type Mock, describe, expect, it, vi } from 'vitest';
 
 import { PracticalLaunchHandoff } from './practical-launch-handoff';
 
+const RULES = {
+  retries: 2,
+  timeLimitMinutes: 0,
+  used: 1,
+  isExam: true,
+  livesPolicy: 'RECOVERY',
+  itemsAllowed: false,
+  llmAllowed: false,
+};
+
 describe('PracticalLaunchHandoff', () => {
   const handlers = (): { retry: Mock<() => void>; leave: Mock<() => void> } => ({
     retry: vi.fn(),
@@ -441,6 +451,22 @@ describe('PracticalLaunchHandoff', () => {
       handoff.leave();
       handoff.finish('a-2');
       expect(handoff.launchedChallengeOf('a-2')).toBeNull();
+    });
+
+    it('never gives the rules or statement of another challenge to a finished attempt', () => {
+      const rulesA = { ...RULES, retries: 1 };
+      const rulesB = { ...RULES, retries: 9 };
+      const handoff = new PracticalLaunchHandoff();
+      handoff.begin('ch-a', handlers(), rulesA, 'statement A');
+      handoff.stageAttempt('a-1', 'ch-a');
+      handoff.leave();
+      handoff.begin('ch-b', handlers(), rulesB, 'statement B');
+      handoff.finish('a-1');
+
+      expect(handoff.introRulesOf('a-1')).not.toBe(rulesB);
+      expect(handoff.introStatementOf('a-1')).not.toBe('statement B');
+      const challenge = handoff.launchedChallengeOf('a-1');
+      expect(challenge === null || challenge === 'ch-a').toBe(true);
     });
 
     it('names it for the handed-over attempt only, once the preparing screen is done', () => {

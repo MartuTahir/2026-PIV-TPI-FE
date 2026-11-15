@@ -1,6 +1,4 @@
-import { Injectable, inject } from '@angular/core';
-
-import { Observable, catchError, map, of } from 'rxjs';
+import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 import { PRACTICAL_CHALLENGE_API_PATH } from './practical-challenges.service';
@@ -9,16 +7,28 @@ import { PRACTICAL_CHALLENGE_API_PATH } from './practical-challenges.service';
 export const practicalInstallCommandEndpoint = (): string =>
   `${PRACTICAL_CHALLENGE_API_PATH}/public/assessment/launch/install-command`;
 
-/** Reads the public macOS installer command before a pairing code is requested. */
+/**
+ * Reads the public macOS installer command before a pairing code is requested. Nothing is asked
+ * until a screen calls {@link enable} (the student is on macOS); the answer is then cached for the
+ * session, since the command only changes when the team publishes a new installer.
+ */
 @Injectable({ providedIn: 'root' })
 export class PracticalInstallCommandService {
   private readonly http = inject(HttpGenericService);
+  private readonly wanted = signal(false);
+  private readonly resource = this.http.textResource(() =>
+    this.wanted()
+      ? { url: practicalInstallCommandEndpoint(), context: skipErrorToast() }
+      : undefined,
+  );
 
-  /** Returns the command, or null when it is not published or the public endpoint is unavailable. */
-  read(): Observable<string | null> {
-    return this.http.getText(practicalInstallCommandEndpoint(), { context: skipErrorToast() }).pipe(
-      map(command => command.trim() || null),
-      catchError(() => of(null)),
-    );
+  /** The command, or null while unread, not published, or when the public endpoint is unavailable. */
+  readonly command = computed(() =>
+    this.resource.hasValue() ? this.resource.value().trim() || null : null,
+  );
+
+  /** Starts reading the command; repeating it is a no-op. */
+  enable(): void {
+    this.wanted.set(true);
   }
 }

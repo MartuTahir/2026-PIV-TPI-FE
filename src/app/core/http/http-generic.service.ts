@@ -103,6 +103,19 @@ export class HttpGenericService {
   }
 
   /**
+   * Like {@link resource} for a plain-text answer (public script and command endpoints): the body
+   * is kept as the raw string instead of being parsed as JSON.
+   */
+  textResource(
+    requestFn: () => HttpResourceRequest | undefined,
+  ): HttpResourceRef<string | undefined> {
+    return httpResource.text((): HttpResourceRequest | undefined => {
+      const result = requestFn();
+      return result ? { ...result, url: this.resolveUrl(result.url) } : undefined;
+    });
+  }
+
+  /**
    * Standard GET request returning an Observable.
    */
   get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
