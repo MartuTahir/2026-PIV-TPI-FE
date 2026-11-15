@@ -18557,8 +18557,8 @@
       "seeMore": "Ver todas as movimentações de itens"
     },
     "staffEconomy": {
-      "title": "Coins e movimentos",
-      "subtitle": "Consulte cada movimento registrado de coins, vidas e itens do curso.",
+      "title": "Moedas e movimentos",
+      "subtitle": "Consulte cada movimento registrado de moedas, vidas e itens do curso.",
       "period": {
         "month": "Este mês",
         "week": "Esta semana",
@@ -18604,7 +18604,7 @@
       "revertedMark": "revertido",
       "tableCaption": "Movimentos do curso",
       "legajo": "Matrícula {{ number }}",
-      "balanceNone": "Sem saldo de coins",
+      "balanceNone": "Sem saldo de moedas",
       "amountNone": {
         "in": "Não entrou nada",
         "out": "Não saiu nada"

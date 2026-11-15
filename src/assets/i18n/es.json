@@ -18557,8 +18557,8 @@
       "seeMore": "Ver todos los movimientos de ítems"
     },
     "staffEconomy": {
-      "title": "Coins y movimientos",
-      "subtitle": "Consultá cada movimiento registrado de coins, vidas e ítems del curso.",
+      "title": "Monedas y movimientos",
+      "subtitle": "Consultá cada movimiento registrado de monedas, vidas e ítems del curso.",
       "period": {
         "month": "Este mes",
         "week": "Esta semana",
@@ -18604,7 +18604,7 @@
       "revertedMark": "revertido",
       "tableCaption": "Movimientos del curso",
       "legajo": "Legajo {{ number }}",
-      "balanceNone": "Sin saldo de coins",
+      "balanceNone": "Sin saldo de monedas",
       "amountNone": {
         "in": "No entró nada",
         "out": "No salió nada"
