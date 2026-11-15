@@ -1467,11 +1467,14 @@
         "name": "Evaluación",
         "weight": "Peso",
         "score": "Logro",
-        "contribution": "Puntaje que aporta"
+        "contribution": "Puntaje que aporta",
+        "xp": "XP"
       },
       "percent": "{{ value }} %",
       "scoreOf": "{{ score }} / 100",
       "belowMinimum": "Bajo el mínimo",
+      "xpMissing": "XP no informado",
+      "xpTotal": "{{ value }} XP",
       "meetsMinimumMarker": "Cumple el mínimo:",
       "capped": "No suma",
       "state": {
@@ -1548,7 +1551,8 @@
       "rectified": {
         "title": "La nota se corrigió después de esta corrección",
         "body": "El desglose muestra la corrección original; la nota vigente es la del encabezado."
-      }
+      },
+      "xpBelowMinimum": "Sin XP por quedar bajo el mínimo"
     },
     "resultSummary": {
       "checksLabel": "Motivos del resultado",
@@ -1634,6 +1638,73 @@
           "label": "Uso de la IA a mejorar",
           "hint": "Tenés consejos concretos para aprovechar mejor el asistente."
         }
+      }
+    },
+    "outcome": {
+      "eyebrow": "Resultado de la corrección",
+      "resultLabel": "Resultado",
+      "rewardLabel": "Recompensa",
+      "coinsLabel": "Monedas",
+      "verdict": {
+        "passed": "Aprobaste el desafío.",
+        "passedOver": "Superaste los {{ value }} puntos.",
+        "passedDetail": "Cumpliste todas las condiciones.",
+        "failed": "No aprobaste el desafío.",
+        "failedUnder": "No llegaste a los {{ value }} puntos.",
+        "failedDetail": "No cumpliste las condiciones para aprobar.",
+        "failedMinimum": "Superaste los {{ value }} puntos, pero hay criterios bajo su mínimo: {{ names }}.",
+        "failedMinimumOnly": "Hay criterios bajo su mínimo: {{ names }}.",
+        "pending": "Corrección pendiente",
+        "pendingDetail": "Todavía no podemos mostrar el resultado de este intento."
+      },
+      "criteria": {
+        "title": "Criterios",
+        "count": "{{ count }} criterios",
+        "over": "{{ met }} de {{ total }} sobre el mínimo",
+        "below": "{{ below }} de {{ total }} bajo el mínimo",
+        "scoreTotal": "{{ score }} / {{ max }} pts",
+        "xpTotal": "{{ xp }} XP"
+      },
+      "boosts": {
+        "title": "Boosts",
+        "none": "Sin boosts activos",
+        "activeOne": "{{ count }} activo",
+        "activeMany": "{{ count }} activos",
+        "itemName": "Elixir de Sabiduría",
+        "itemDetail": "Boost de XP · x{{ multiplier }}",
+        "dailyName": "Racha diaria",
+        "dailyDetail": "{{ count }} {{ unit }} · +{{ percent }} %",
+        "challengeName": "Racha de desafíos",
+        "challengeDetail": "{{ count }} {{ unit }} · +{{ percent }} %",
+        "formula": "{{ criteria }} XP de criterios + {{ boosts }} XP de boosts = {{ total }} XP",
+        "formulaNoBoosts": "{{ criteria }} XP de criterios = {{ total }} XP",
+        "reward": "Recompensa",
+        "lockedFailed": "No aplican al desaprobar",
+        "notAppliedFailed": "Boosts no aplicados al desaprobar",
+        "notAppliedLabel": "Sin boosts aplicados",
+        "discrepancy": "El total otorgado ({{ total }} XP) incluye ajustes o diferencias que no se representan en segmentos individuales.",
+        "otherAdjustment": "Otro ajuste de XP: {{ delta }} XP",
+        "dailyGoalName": "Meta diaria",
+        "bonusDetail": "{{ count }} {{ unit }} · +{{ coins }} monedas",
+        "coinItemName": "Boost de monedas",
+        "coinItemDetail": "Boost de monedas · x{{ multiplier }}",
+        "coinsDelta": "+{{ coins }} monedas"
+      },
+      "streakDayOne": "día",
+      "streakDayOther": "días",
+      "streakChallengeOne": "desafío",
+      "streakChallengeOther": "desafíos",
+      "bar": {
+        "criteria": "Criterios",
+        "boosts": "Boosts",
+        "total": "Total: {{ value }} XP",
+        "totalOfMax": "Total: {{ value }} de {{ max }} XP",
+        "aria": "Recompensa: {{ parts }}",
+        "miniOne": "{{ name }}: {{ score }} puntos, mínimo {{ minimum }}",
+        "miniAria": "Criterios del intento. {{ parts }}",
+        "goToCriterion": "Ir al criterio {{ name }} ({{ xp }} XP)",
+        "goToBoost": "Ir al boost {{ name }} (+{{ xp }} XP)",
+        "detailUnavailable": "Sin detalle disponible"
       }
     },
     "inline": {
@@ -28692,7 +28763,8 @@
     "lifeLostUnknownAmount": "Perdiste vidas",
     "lifeKept": "No perdiste vidas",
     "lifeLoading": "Revisando si el intento te costó una vida",
-    "lifeUnknown": "No pudimos revisar si el intento te costó una vida"
+    "lifeUnknown": "No pudimos revisar si el intento te costó una vida",
+    "accountError": "No pudimos cargar tus vidas actuales."
   },
   "avatarEditor": {
     "toCourses": "Mis cursos",
