@@ -59,11 +59,19 @@ export function gradedFrontend(files: DraftFiles): DraftComponent | undefined {
  */
 export function selectedComponents(files: DraftFiles): DraftComponent[] {
   const selected = arrayAt(files, COMPOSITION_EVALUATION_PATH, 'selected_components');
+  return draftComponents(files).filter(component => selected.includes(component.id));
+}
+
+/**
+ * The components the composition of the draft declares, selected or not.
+ *
+ * @param files the files of the draft
+ * @returns the components that have an id, in composition order; none without a readable composition
+ */
+export function draftComponents(files: DraftFiles): DraftComponent[] {
   return arrayAt(files, COMPOSITION_PATH, 'components').filter(
-    (component): component is DraftComponent => {
-      const id = (component as { id?: unknown } | null)?.id;
-      return typeof id === 'string' && selected.includes(id);
-    },
+    (component): component is DraftComponent =>
+      typeof (component as { id?: unknown } | null)?.id === 'string',
   );
 }
 

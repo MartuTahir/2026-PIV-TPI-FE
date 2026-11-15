@@ -8214,6 +8214,50 @@ describe('TemplateAuthoringV2PageComponent', () => {
       }
     });
 
+    it('keeps the composition, its selection and the frontend tests when the evaluation grades only the backend', async () => {
+      const composed = [
+        {
+          path: '.tpi/composition.json',
+          content: JSON.stringify({
+            composition_version: 2,
+            components: [
+              { id: 'api', function: 'BACKEND', root: '.' },
+              {
+                id: 'web',
+                function: 'FRONTEND',
+                root: 'frontend',
+                stack_id: 'typescript-frontend',
+              },
+            ],
+          }),
+        },
+        {
+          path: 'tests/composition-evaluation.json',
+          content: JSON.stringify({ selected_components: ['api'] }),
+        },
+        { path: 'tests/components/web/tests/hidden/bug-fix.test.ts', content: 'web test' },
+        { path: 'frontend/src/main.ts', content: 'export {};' },
+      ];
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([...EXISTING, ...composed], { type: 'BUG_FIXING', frontendKind: 'typescript' });
+      const component = fixture.componentInstance;
+
+      await component.loadSample();
+
+      // Whatever the draft no longer holds is deleted by the next save, so the configuration must still be there.
+      for (const kept of composed) {
+        expect(component.draftFiles()).toContainEqual(kept);
+      }
+      const loaded = paths(component.draftFiles());
+      expect(loaded).toContain(
+        'tests/components/api/src/test/java/ar/edu/utn/hidden/ShippingBoundaryTest.java',
+      );
+      expect(loaded.some(path => path.startsWith('tests/src/'))).toBe(false);
+      expect(
+        component.draftFiles().find(file => file.path === 'tests/grading.yml')?.content,
+      ).not.toContain('- id: frontend');
+    });
+
     it('does not keep a frontend folder when the challenge has no frontend', async () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       render([...EXISTING, { path: 'frontend/package.json', content: '{}' }], {

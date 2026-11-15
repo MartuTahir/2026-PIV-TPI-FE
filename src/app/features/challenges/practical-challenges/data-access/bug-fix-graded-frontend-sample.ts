@@ -1,4 +1,4 @@
-import { gradedFrontend, selectedComponents } from './bug-fix-frontend-scope';
+import { draftComponents, gradedFrontend, selectedComponents } from './bug-fix-frontend-scope';
 import { COMPOSITION_EVALUATION_PATH, COMPOSITION_PATH } from './component-add.wire';
 import { WorkspaceFileDto } from './practical-challenges.models';
 
@@ -11,49 +11,55 @@ const CLASSIC_HIDDEN = 'tests/src/test/java/';
 /** A Vitest file name, the only kind the frontend runner selects. */
 const VITEST_FILE = /\.(?:test|spec)\.[mc]?[jt]s$/i;
 
-/** The two components of a Java bug-fixing challenge whose frontend is graded too. */
-interface GradedLayout {
-  readonly backendId: string;
-  readonly frontendId: string;
-}
+/** Folder of the private tests of a component. */
+const componentTests = (id: string): string => `tests/components/${id}/`;
 
 /**
- * Fits a plain Java bug-fixing sample into a draft whose frontend is graded too (the composition gives the frontend a
- * stack of its own and the evaluation selects it, next to the backend). Without it, loading the sample would drop the
- * composition, the evaluation and the frontend's private tests, and leave its own private tests in the classic folder,
- * which a per-component run never reads.
+ * Fits a plain Java bug-fixing sample into a draft that has a composition. The sample is the Java side of the
+ * challenge and replaces the exercise, never the structure: loading it must not delete the composition, the evaluation
+ * that selects its components or the private tests of another component, which the next save would then remove from
+ * the repository.
  *
- * The sample stays the Java side of the challenge: its private tests move under the backend component's folder, the
- * composition, the evaluation and the frontend's private tests are kept as the draft holds them, and the grading file
- * gets a frontend suite next to the sample's own suites, so both projects keep being tested. A draft whose frontend is
- * not graded gets the sample unchanged, also when the frontend has a stack but the evaluation leaves it out: a suite
- * for a component the evaluation does not select would grade nothing.
+ * What the draft declares decides how the sample is laid out:
+ * - The composition and the evaluation are kept as the draft holds them, with the private tests of every component
+ *   other than the backend the sample fills.
+ * - When the evaluation selects the backend at the repository root, each component is graded from its own folder, so
+ *   the private tests of the sample move from the classic folder to the backend component's. Otherwise they stay in
+ *   the classic folder, where a run without that selection reads them.
+ * - The grading file gets a frontend suite next to the sample's own suites only when the frontend is graded: it has a
+ *   stack of its own and the evaluation selects it. A frontend the evaluation leaves out keeps its files and gets no
+ *   suite, because a suite for a component the evaluation does not select would grade nothing.
+ *
+ * A draft without a composition gets the sample unchanged.
  *
  * @param draft the files of the draft before the sample
  * @param sample the files of the plain Java bug-fixing sample
- * @returns the sample to apply over the draft, with the kept files of the graded layout
+ * @returns the sample to apply over the draft, with the files of the composition it keeps
  */
-export function fitSampleToGradedFrontend(
+export function fitSampleToComposition(
   draft: readonly WorkspaceFileDto[],
   sample: readonly WorkspaceFileDto[],
 ): WorkspaceFileDto[] {
-  const layout = gradedLayout(draft);
-  if (!layout) return sample.map(file => ({ ...file }));
-  const frontendTests = `tests/components/${layout.frontendId}/`;
-  const backendTests = `tests/components/${layout.backendId}/src/test/java/`;
+  if (!draft.some(file => file.path === COMPOSITION_PATH)) return sample.map(file => ({ ...file }));
+  const backend = selectedComponents(draft).find(
+    component => component.function === 'BACKEND' && component.root === '.',
+  );
+  const otherTests = draftComponents(draft)
+    .filter(component => component.id !== backend?.id)
+    .map(component => componentTests(component.id));
   const kept = draft.filter(
     file =>
       file.path === COMPOSITION_PATH ||
       file.path === COMPOSITION_EVALUATION_PATH ||
-      file.path.startsWith(frontendTests),
+      otherTests.some(folder => file.path.startsWith(folder)),
   );
-  const vitestFiles = kept
-    .filter(file => file.path.startsWith(frontendTests) && VITEST_FILE.test(file.path))
-    .map(file => file.path.slice(frontendTests.length))
-    .sort();
+  const vitestFiles = gradedVitestFiles(draft, kept);
   const fitted = sample.map(file => {
-    if (file.path.startsWith(CLASSIC_HIDDEN)) {
-      return { path: backendTests + file.path.slice(CLASSIC_HIDDEN.length), content: file.content };
+    if (backend && file.path.startsWith(CLASSIC_HIDDEN)) {
+      return {
+        path: `${componentTests(backend.id)}src/test/java/${file.path.slice(CLASSIC_HIDDEN.length)}`,
+        content: file.content,
+      };
     }
     if (file.path === GRADING_PATH && vitestFiles.length > 0) {
       return { path: file.path, content: withFrontendSuite(file.content, vitestFiles) };
@@ -68,15 +74,20 @@ export function fitSampleToGradedFrontend(
 }
 
 /**
- * The backend at the repository root and the frontend with a stack of its own, both selected by the evaluation, as the
- * backend lays out a Java bug-fixing challenge whose frontend is graded; null for any other draft.
+ * The private Vitest files of the frontend the draft grades, relative to the tests folder of its component, which is
+ * how the runner names them; none when the draft grades no frontend.
  */
-function gradedLayout(draft: readonly WorkspaceFileDto[]): GradedLayout | null {
-  const backend = selectedComponents(draft).find(
-    component => component.function === 'BACKEND' && component.root === '.',
-  );
+function gradedVitestFiles(
+  draft: readonly WorkspaceFileDto[],
+  kept: readonly WorkspaceFileDto[],
+): string[] {
   const frontend = gradedFrontend(draft);
-  return backend && frontend ? { backendId: backend.id, frontendId: frontend.id } : null;
+  if (!frontend) return [];
+  const folder = componentTests(frontend.id);
+  return kept
+    .filter(file => file.path.startsWith(folder) && VITEST_FILE.test(file.path))
+    .map(file => file.path.slice(folder.length))
+    .sort();
 }
 
 /** Appends the suite that grades the frontend's private Vitest files to a grading file. */

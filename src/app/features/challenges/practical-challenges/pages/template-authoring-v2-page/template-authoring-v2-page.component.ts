@@ -190,7 +190,7 @@ import {
   bugFixAuthoringRequestProblem,
 } from '../../data-access/bug-fix-baseline-notice';
 import { bugFixFrontendScope } from '../../data-access/bug-fix-frontend-scope';
-import { fitSampleToGradedFrontend } from '../../data-access/bug-fix-graded-frontend-sample';
+import { fitSampleToComposition } from '../../data-access/bug-fix-graded-frontend-sample';
 import { bugFixTestMarks } from '../../data-access/bug-fix-test-marks';
 import {
   REFACTORING_BASELINE_DELAY_MS,
@@ -5296,10 +5296,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.service.clearRefactoringPreview();
     }
     // A challenge with a frontend keeps the project under `frontend/`: the sample is the Java side only, and
-    // dropping that folder leaves a composition that cannot be saved. When the frontend is graded too, the sample
-    // also keeps the composition, the evaluation and the frontend's private tests, and grades both projects.
+    // dropping that folder leaves a composition that cannot be saved. A draft with a composition also keeps it,
+    // with its evaluation and the private tests of the other components, because the next save removes whatever
+    // the draft no longer holds; the frontend gets a suite only when the evaluation grades it.
     if (kind === 'bugFixing' && this.frontendKind()) {
-      files = fitSampleToGradedFrontend(this.draftFiles(), files);
+      files = fitSampleToComposition(this.draftFiles(), files);
     }
     const samplePaths = new Set(files.map(file => file.path));
     const frontendFiles = this.frontendKind()
