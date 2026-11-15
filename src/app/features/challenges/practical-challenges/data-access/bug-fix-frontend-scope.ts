@@ -63,6 +63,23 @@ export function selectedComponents(files: DraftFiles): DraftComponent[] {
 }
 
 /**
+ * Tells whether a valid evaluation leaves out the backend at the repository root, which is the project a plain Java
+ * sample fills. Its suites would then belong to no selected component, and the backend refuses that save
+ * (`PRACTICAL_GRADING_SUITE_WITHOUT_COMPONENT`). A draft without a composition, or whose evaluation is missing, cannot
+ * be read or selects nothing, excludes nothing: there the tests are read from the classic folder.
+ *
+ * @param files the files of the draft
+ * @returns true when the evaluation selects components and the backend at the root is not one of them
+ */
+export function evaluationExcludesBackend(files: DraftFiles): boolean {
+  const selected = selectedComponents(files);
+  return (
+    selected.length > 0 &&
+    !selected.some(component => component.function === 'BACKEND' && component.root === '.')
+  );
+}
+
+/**
  * The components the composition of the draft declares, selected or not.
  *
  * @param files the files of the draft

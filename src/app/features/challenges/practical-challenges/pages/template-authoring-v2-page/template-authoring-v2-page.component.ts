@@ -189,7 +189,10 @@ import {
   bugFixAuthoringReadProblem,
   bugFixAuthoringRequestProblem,
 } from '../../data-access/bug-fix-baseline-notice';
-import { bugFixFrontendScope } from '../../data-access/bug-fix-frontend-scope';
+import {
+  bugFixFrontendScope,
+  evaluationExcludesBackend,
+} from '../../data-access/bug-fix-frontend-scope';
 import { fitSampleToComposition } from '../../data-access/bug-fix-graded-frontend-sample';
 import { bugFixTestMarks } from '../../data-access/bug-fix-test-marks';
 import {
@@ -2574,12 +2577,24 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * sample is Spring Boot, which replaces the exercise inside its component.
    */
   readonly sampleAvailable = computed(() => {
-    if (!this.sampleLanguageSupported()) return false;
+    if (!this.sampleLanguageSupported() || this.sampleBackendExcluded()) return false;
     const composed = this.draftFiles().some(file => file.path.startsWith('components/'));
     return this.language().code === 'JAVA'
       ? this.springSampleRoot() !== null || !composed
       : !composed;
   });
+  /**
+   * Whether the Java bug-fixing sample would fill a project the evaluation does not grade: the draft of a challenge
+   * with a frontend selects components and the backend at the root is not one of them. The sample's suites would
+   * belong to no selected component, which the backend refuses on save, so the sample is not offered.
+   */
+  readonly sampleBackendExcluded = computed(
+    () =>
+      this.isBugFixing() &&
+      this.language().code === 'JAVA' &&
+      !!this.frontendKind() &&
+      evaluationExcludesBackend(this.draftFiles()),
+  );
   /**
    * Whether the template of the repository is still on its way: the repository is being created, the editor shows
    * the provisional snapshot, or its content is being compared with the real one. A sample applied now would be
@@ -2600,6 +2615,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly sampleUnavailableReasonKey = computed<string | null>(() => {
     if (!this.sampleLanguageSupported())
       return 'practicalAuthoringV2.loadSample.unavailableNotJava';
+    if (this.sampleBackendExcluded())
+      return 'practicalAuthoringV2.loadSample.unavailableBackendExcluded';
     if (!this.sampleAvailable()) return 'practicalAuthoringV2.loadSample.unavailableComposed';
     return this.sampleTemplatePending()
       ? 'practicalAuthoringV2.loadSample.unavailablePending'

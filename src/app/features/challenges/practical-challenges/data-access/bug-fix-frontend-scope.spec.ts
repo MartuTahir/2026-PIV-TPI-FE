@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { bugFixFrontendScope } from './bug-fix-frontend-scope';
+import { bugFixFrontendScope, evaluationExcludesBackend } from './bug-fix-frontend-scope';
 
 const graded = JSON.stringify({
   composition_version: 2,
@@ -86,5 +86,30 @@ describe('bugFixFrontendScope', () => {
         ]),
       ).toBe('javaOnly');
     }
+  });
+});
+
+describe('evaluationExcludesBackend', () => {
+  const draft = (evaluation: string | null): { path: string; content: string }[] => [
+    { path: COMPOSITION, content: graded },
+    ...(evaluation === null ? [] : [{ path: EVALUATION, content: evaluation }]),
+  ];
+
+  it('is true when the evaluation selects components and the backend at the root is not one of them', () => {
+    expect(evaluationExcludesBackend(draft(selecting('web')))).toBe(true);
+  });
+
+  it('is false when the evaluation selects the backend', () => {
+    expect(evaluationExcludesBackend(draft(selecting('api')))).toBe(false);
+    expect(evaluationExcludesBackend(draft(selecting('api', 'web')))).toBe(false);
+  });
+
+  it('is false without a valid evaluation that selects a component', () => {
+    for (const evaluation of [null, '{ broken', '{}', selecting(), selecting('unknown')]) {
+      expect(evaluationExcludesBackend(draft(evaluation))).toBe(false);
+    }
+    expect(evaluationExcludesBackend([{ path: EVALUATION, content: selecting('web') }])).toBe(
+      false,
+    );
   });
 });

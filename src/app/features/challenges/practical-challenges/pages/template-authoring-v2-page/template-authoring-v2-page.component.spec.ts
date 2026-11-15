@@ -8258,6 +8258,47 @@ describe('TemplateAuthoringV2PageComponent', () => {
       ).not.toContain('- id: frontend');
     });
 
+    it('does not offer the Java sample when the evaluation selects only the frontend, and says why', async () => {
+      const composed = [
+        {
+          path: '.tpi/composition.json',
+          content: JSON.stringify({
+            composition_version: 2,
+            components: [
+              { id: 'api', function: 'BACKEND', root: '.' },
+              {
+                id: 'web',
+                function: 'FRONTEND',
+                root: 'frontend',
+                stack_id: 'typescript-frontend',
+              },
+            ],
+          }),
+        },
+        {
+          path: 'tests/composition-evaluation.json',
+          content: JSON.stringify({ selected_components: ['web'] }),
+        },
+        { path: 'frontend/src/main.ts', content: 'export {};' },
+      ];
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([...EXISTING, ...composed], { type: 'BUG_FIXING', frontendKind: 'typescript' });
+      const component = fixture.componentInstance;
+      const before = paths(component.draftFiles());
+
+      expect(component.sampleAvailable()).toBe(false);
+      expect(
+        (fixture.nativeElement as HTMLElement)
+          .querySelector('[data-testid="sample-unavailable-reason"]')
+          ?.textContent?.trim(),
+      ).toContain('la evaluación no selecciona al backend');
+      component.requestSampleLoad();
+      await component.loadSample();
+
+      // The Java suites would belong to no selected component, which the backend refuses on save.
+      expect(paths(component.draftFiles())).toEqual(before);
+    });
+
     it('does not keep a frontend folder when the challenge has no frontend', async () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       render([...EXISTING, { path: 'frontend/package.json', content: '{}' }], {
