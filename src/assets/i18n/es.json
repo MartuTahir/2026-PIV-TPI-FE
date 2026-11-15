@@ -8126,14 +8126,14 @@
         "section": {
           "showcase": "Vitrina",
           "auctions": "Subastas",
-          "goals": "Metas colaborativas",
+          "goals": "Metas colectivas",
           "inventory": "Mi inventario"
         }
       },
       "comingSoon": {
         "auctionsTitle": "No hay subastas abiertas en este curso.",
         "auctionsDescription": "Cuando tu profesor abra una, vas a poder ofertar tus monedas acá.",
-        "goalsTitle": "Todavía no hay metas colaborativas.",
+        "goalsTitle": "Todavía no hay metas colectivas.",
         "goalsDescription": "Son objetivos que los estudiantes del curso alcanzan en equipo, juntando sus monedas.",
         "defaultTitle": "Próximamente en este curso",
         "defaultDescription": "Esta sección de la tienda todavía no está disponible."
@@ -9061,7 +9061,7 @@
         "eyebrow": "Tienda del curso",
         "aria": "Secciones de la tienda del curso",
         "store": "Catálogo",
-        "goals": "Metas colaborativas",
+        "goals": "Metas colectivas",
         "auctions": "Subastas",
         "movements": "Movimientos",
         "filters": "Filtros",
@@ -9101,7 +9101,7 @@
         "noMatch": "No hay metas con esos filtros",
         "countOne": "1 meta",
         "countMany": "{{ count }} metas",
-        "backToSection": "Volver a Metas colaborativas",
+        "backToSection": "Volver a Metas colectivas",
         "status": {
           "ALL": "Todas",
           "OPEN": "Abiertas",

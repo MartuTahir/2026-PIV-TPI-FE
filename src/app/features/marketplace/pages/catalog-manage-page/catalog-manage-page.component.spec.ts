@@ -394,9 +394,7 @@ describe('CatalogManagePageComponent', () => {
 
       const current = element().querySelector('app-manage-market-header a[aria-current="page"]');
       expect(current?.textContent?.trim()).toBe('Catálogo');
-      expect(linkNamed('Metas colaborativas')?.getAttribute('href')).toBe(
-        '/courses/C1/market/goals',
-      );
+      expect(linkNamed('Metas colectivas')?.getAttribute('href')).toBe('/courses/C1/market/goals');
       // Movimientos has its own entry in the shell sidebar, not a tab of the market header.
       expect(linkNamed('Movimientos')).toBeUndefined();
       // The catalog totals moved to Análisis.
@@ -1000,7 +998,7 @@ describe('CatalogManagePageComponent', () => {
         'Estás viendo la vitrina como profesor de solo lectura. Solo el titular puede publicar o editar ofertas.',
       );
       expect(linkNamed('Publicar ítem')).toBeUndefined();
-      expect(linkNamed('Metas colaborativas')).toBeDefined();
+      expect(linkNamed('Metas colectivas')).toBeDefined();
       expect(offerCards().length).toBe(3);
       offerCards().forEach(card => expect(card.querySelector('button')).toBeNull());
       expect(text()).not.toContain('Curso cerrado');
