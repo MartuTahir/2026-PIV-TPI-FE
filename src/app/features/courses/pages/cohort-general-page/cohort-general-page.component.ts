@@ -168,7 +168,6 @@ const STUDENT_REVALIDATION_MS = 45_000;
     <div class="course-columns" [class.student-view]="isStudent()">
       @if (cardSections().length > 0 || canWrite()) {
         <app-course-tab-header
-          [hideHeading]="isStudent()"
           [heading]="
             (isStudent() ? 'courses.studentOverview.sections' : 'courses.general.contentTitle') | t
           "

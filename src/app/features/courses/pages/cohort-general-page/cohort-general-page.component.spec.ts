@@ -656,6 +656,23 @@ describe('CohortGeneralPageComponent', () => {
     expect(host.querySelector('.tab-header-title-row app-help-hint')).toBeNull();
   });
 
+  it('shows the content title to a student, not only to screen readers', () => {
+    facade.setCohort({ ...mockCohort, professorRole: undefined });
+    facade.setMembership({
+      courseCohortId: mockCohort.id,
+      role: 'STUDENT',
+      canRead: true,
+      canWrite: false,
+    });
+    fixture.detectChanges();
+
+    const title = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-course-tab-header generic-title',
+    );
+    expect(title?.textContent?.trim()).toBe('Secciones');
+    expect(title?.classList.contains('tpi-sr-only')).toBe(false);
+  });
+
   it('tells a student what a locked section is waiting for, in its row', () => {
     facade.setCohort({ ...mockCohort, professorRole: undefined });
     facade.setMembership({
