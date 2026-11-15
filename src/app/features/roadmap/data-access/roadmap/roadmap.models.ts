@@ -246,6 +246,9 @@ export interface Activity {
   // Assistants of the node (backend `ai_roles`). Absent means no override (the challenge's own);
   // an empty list means none.
   aiRoles?: AiRole[];
+  // Read only: a student already started an attempt, so the node's AI options can no longer
+  // change (backend `ai_locked`). Absent means unlocked.
+  aiLocked?: boolean;
   // Only for type 'theory': Courses material linked to the node (HU-04). Absent means none.
   contentId?: string;
   // Start or end node the system creates per unit (HU-64), with no `type`. A boundary is read-only

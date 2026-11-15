@@ -105,6 +105,9 @@
       />
     </div>
 
+    @if (needsWriteKey()) {
+      <generic-callout tone="info">{{ needsWriteKey() | t }}</generic-callout>
+    }
     <ul class="options" [class.options-list]="view() === 'list'">
       @for (option of options(); track option.id) {
         <li>
@@ -120,7 +123,7 @@
                 <span class="muted">
                   {{ 'calibrationFlow.hub.options.' + option.id + '.description' | t }}
                 </span>
-                @if (option.unavailable) {
+                @if (option.unavailable && option.unavailable !== needsWriteKey()) {
                   <span class="unavailable">{{ option.unavailable | t }}</span>
                 }
               </span>

@@ -186,8 +186,7 @@ export const COURSES_ROUTES: Routes = [
       // A tab of the course: the layout owns the header, the tabs and the guards.
       {
         path: 'community',
-        // A global section: no course header or tabs, the layout's course switcher instead.
-        data: { preload: true, outsideCourse: true, courseSwitcherSection: 'community' },
+        data: { preload: true },
         loadChildren: () => import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
       },
       {
@@ -483,8 +482,7 @@ export const COURSES_ROUTES: Routes = [
         // NAV-14: "Mi progreso" groups the summary, the attempts, the attendance and the wellbeing
         // of the course as sections of one tab. The old tabs redirect below.
         path: 'progress',
-        // A global section: no course header or tabs, the layout's course switcher instead.
-        data: { preload: true, outsideCourse: true, courseSwitcherSection: 'progress' },
+        data: { preload: true },
         title: titleOf('dashboard.studentProgress.title'),
         canActivate: [cohortStudentGuard],
         providers: RANKING_PROVIDERS,
@@ -931,8 +929,9 @@ export const COURSES_ROUTES: Routes = [
       {
         // The professor's course market (catalog, auctions, goals, sales), inside the course shell.
         // The market pages read `courseId`, so it is handed over from this route's `:cohortId`.
+        // The layout adds the switcher of the courses the person teaches (`staffCourseSwitcher`).
         path: 'market',
-        data: { preload: true },
+        data: { preload: true, staffCourseSwitcher: true },
         title: titleOf('courses.nav.market'),
         canActivate: [cohortProfessorGuard],
         resolve: {

@@ -39,6 +39,16 @@ export const PROFILE_ROUTES: Routes = [
           import('./pages/ai-keys-page/ai-keys-page.component').then(m => m.AiKeysPageComponent),
       },
       {
+        // The student's own AI key for the IDE assistant (BYOK). A role without it gets the 404.
+        path: 'assistant-key',
+        title: () => inject(I18nPort).t('profile.assistantKey.title'),
+        canMatch: [hiddenPermissionGuard('manageOwnAssistantKey')],
+        loadComponent: () =>
+          import('./pages/assistant-key-page/assistant-key-page.component').then(
+            m => m.AssistantKeyPageComponent,
+          ),
+      },
+      {
         // Personal Git credentials: organization-scoped metadata management. Keys are issued
         // from the challenge clone drawer, never from this screen.
         path: 'git-credentials',

@@ -28,6 +28,14 @@ const STATUS_KEYS: ReadonlyMap<string, string> = new Map([
   ['ACTIVE', 'active'],
   ['INACTIVE', 'inactive'],
   ['DEPRECATED', 'deprecated'],
+  ['ARCHIVED', 'archived'],
+]);
+
+/** Course membership roles, distinct from the actor's global role. */
+const ROLE_KEYS: ReadonlyMap<string, string> = new Map([
+  ['MANAGER', 'manager'],
+  ['PROFESSOR', 'professor'],
+  ['PROFESSOR_READ_ONLY', 'professorReadOnly'],
 ]);
 
 /** Closed codes added by the Backoffice auditors; unknown codes remain visible verbatim. */
@@ -100,7 +108,6 @@ export function auditValueLabel(
 ): string {
   if (field === null) return text;
   const name = camelCase(field);
-  if (typeof value === 'boolean') return i18n.t(`${DIFF_KEYS}.values.${value ? 'yes' : 'no'}`);
   if (typeof value === 'string' && isUuid(value) && isPlainObject(snapshot)) {
     for (const candidate of IDENTIFIER_NAMES.get(name) ?? []) {
       const label = snapshot[candidate] ?? snapshot[camelCase(candidate)];
@@ -115,10 +122,22 @@ export function auditValueLabel(
   if (name === 'validationRules' && isPlainObject(value)) {
     return rulesText(i18n, value) ?? text;
   }
+  if (name === 'aiEnabled' && typeof value === 'boolean') {
+    return i18n.t(DIFF_KEYS + '.ai.' + (value ? 'enabled' : 'disabled'));
+  }
+  if (
+    (name === 'professorId' || name === 'professorName') &&
+    isUuid(typeof value === 'string' ? value : null)
+  ) {
+    return i18n.t(DIFF_KEYS + '.professorNameMissing');
+  }
   if (name === 'period' && isPlainObject(value)) {
     return periodText(i18n, value);
   }
+  if (typeof value === 'boolean') return i18n.t(`${DIFF_KEYS}.values.${value ? 'yes' : 'no'}`);
   if (typeof value !== 'string') return text;
+  const roleKey = ROLE_KEYS.get(value);
+  if (name === 'role' && roleKey !== undefined) return i18n.t(DIFF_KEYS + '.roles.' + roleKey);
   const option = CODE_FIELDS.get(name)?.find(candidate => candidate.value === value);
   if (option && i18n.has(option.labelKey)) return i18n.t(option.labelKey);
   const code = name === 'format' ? value.toUpperCase() : value;

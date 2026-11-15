@@ -265,7 +265,7 @@ export function auditReasonDisplay(entry: AuditEntry, i18n?: I18nPort): string {
 export function toAuditExportRow(
   entry: AuditEntry,
   locale: string,
-  naming: { names: ReadonlyMap<string, string>; unnamed: string } = {
+  naming: { names: ReadonlyMap<string, string>; unnamed: string; noAuthor?: string } = {
     names: new Map(),
     unnamed: UNNAMED_PERSON,
   },
@@ -274,7 +274,12 @@ export function toAuditExportRow(
 ): AuditExportRow {
   const person = { unnamed: naming.unnamed, resolving: false };
   const translate = i18n ? (key: string): string => i18n.t(key) : undefined;
-  const actor = auditActorDisplay(entry, { names: naming.names, naming: person, translate });
+  const isMissingAuthor =
+    auditActorLabelKey(entry.actorId, entry.actorKind) === 'admin.backoffice.audit.actor.noAuthor';
+  const actor =
+    !i18n && isMissingAuthor && naming.noAuthor
+      ? naming.noAuthor
+      : auditActorDisplay(entry, { names: naming.names, naming: person, translate });
   const roleServiceKey = i18n ? serviceRoleLabelKey(entry.role) : null;
   const rawRole = entry.role?.trim() ?? '';
   const role =

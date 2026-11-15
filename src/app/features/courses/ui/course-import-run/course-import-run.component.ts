@@ -9,9 +9,10 @@ import {
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Observable, take } from 'rxjs';
 
 import {
@@ -34,6 +35,8 @@ import { CourseImportApi } from '../../data-access/course-import/course-import.a
 import type { CourseImportElementKind } from '../../data-access/course-import/course-import.api.models';
 import { CourseImportSubmission } from '../../data-access/course-import/course-import-submission';
 import {
+  COURSE_IMPORT_GIT_LINK_COURSE,
+  COURSE_IMPORT_GIT_LINK_PROFESSOR,
   CourseImportElementState,
   CourseImportElementStatus,
   CourseImportOrchestrator,
@@ -61,6 +64,7 @@ const GROUP_OF: Readonly<Record<CourseImportElementKind, ElementGroupKey>> = {
   'theory-item': 'challenges',
   'theory-content': 'challenges',
   practical: 'challenges',
+  publish: 'challenges',
 };
 
 /**
@@ -195,6 +199,7 @@ export class CourseImportRunComponent implements OnInit {
   private readonly api = inject(CourseImportApi);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
 
   /** The document and the reviewed form to create a new course from. */
   readonly submission = input<CourseImportSubmission | null>(null);
@@ -227,6 +232,27 @@ export class CourseImportRunComponent implements OnInit {
     () => this.elements().filter(element => element.status === 'done').length,
   );
   readonly cohortId = computed(() => this.state().cohortId ?? '');
+
+  /** Which GitHub link the run stopped for, when it did: the course's organization or the teacher's account. */
+  readonly gitPause = computed<'course' | 'professor' | null>(() => {
+    const state = this.state();
+    if (state.phase !== 'interrupted') return null;
+    if (state.fatalError?.code === COURSE_IMPORT_GIT_LINK_COURSE) return 'course';
+    if (state.fatalError?.code === COURSE_IMPORT_GIT_LINK_PROFESSOR) return 'professor';
+    return null;
+  });
+  readonly gitPauseOpen = signal(false);
+
+  /** Where and how to link it, in the words of the confirmation. */
+  readonly gitPauseMessage = computed(() => {
+    this.i18n.lang();
+    const pause = this.gitPause();
+    return pause ? this.i18n.t(`${RUN_KEYS}.gitPause.${pause}`) : '';
+  });
+
+  private readonly openGitPause = effect(() => {
+    if (this.gitPause()) untracked(() => this.gitPauseOpen.set(true));
+  });
 
   /** Progress text, also the polite live announcement while the run goes on. */
   readonly progressText = computed(() => {
@@ -434,6 +460,28 @@ export class CourseImportRunComponent implements OnInit {
       });
   }
 
+  /**
+   * "Link GitHub": closes the report and goes to the screen where it is linked. The import stays
+   * open in Courses, so it is resumed from the course once GitHub is linked.
+   */
+  linkGit(): void {
+    const pause = this.gitPause();
+    this.gitPauseOpen.set(false);
+    this.close();
+    if (pause === 'course') {
+      void this.router.navigate(['/courses', this.cohortId(), 'settings']);
+    } else if (pause === 'professor') {
+      void this.router.navigate(['/profile'], { queryParams: { tab: 'account' } });
+    }
+  }
+
+  /** "Continue without the practicals": everything else is created; the practicals stay pending. */
+  continueWithoutPracticals(): void {
+    this.gitPauseOpen.set(false);
+    if (!this.importId) return;
+    this.run(this.orchestrator.resume(this.importId, { continueWithoutPracticals: true }));
+  }
+
   /** Closing while the import runs asks first; once it stopped, it closes right away. */
   requestClose(): void {
     if (this.running()) {
@@ -465,7 +513,7 @@ export class CourseImportRunComponent implements OnInit {
       subject: submission.subject,
       cohort: submission.cohort,
     });
-    this.run(this.orchestrator.start(request));
+    this.run(this.orchestrator.start(request, { publish: submission.publishChallenges ?? true }));
   }
 
   private resume(importId: string): void {

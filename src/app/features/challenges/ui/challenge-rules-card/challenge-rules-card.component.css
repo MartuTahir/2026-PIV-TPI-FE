@@ -44,7 +44,7 @@
   color: var(--tpi-text-secondary);
 }
 
-/* One row: Tutor, the exam level and Evaluator, each switch as tall as the other controls. */
+/* One row: Tutor, the tutor type and Evaluator, each switch as tall as the other controls. */
 .ai-switches,
 .ai-chips-row {
   display: flex;
@@ -62,7 +62,7 @@
   flex: 1 1 auto;
 }
 
-/* The exam level: a small caption over the selector, centred on the 40px line of the switches. */
+/* The tutor type: a small caption over the selector, centred on the 40px line of the switches. */
 .ai-level {
   display: grid;
   gap: var(--space-1);

@@ -260,10 +260,16 @@ describe('ModeratorsHistoryTableComponent', () => {
     expect(pages).toEqual([1]);
   });
 
-  function sizeSelect(): HTMLSelectElement {
-    const select = host.querySelector<HTMLSelectElement>('generic-pagination.pagination select');
-    if (!select) throw new Error('Page size select not rendered');
-    return select;
+  function sizeTrigger(): HTMLElement {
+    const trigger = host.querySelector<HTMLElement>(
+      'generic-pagination.pagination .tpi-pager-size .tpi-select-trigger',
+    );
+    if (!trigger) throw new Error('Page size select not rendered');
+    return trigger;
+  }
+
+  function sizeOptions(): HTMLElement[] {
+    return [...host.querySelectorAll<HTMLElement>('generic-pagination.pagination [role="option"]')];
   }
 
   it('offers the dense page sizes and passes the picked one on', () => {
@@ -275,17 +281,21 @@ describe('ModeratorsHistoryTableComponent', () => {
       .componentInstance as GenericPagination;
 
     expect(pager.pageSizeOptions()).toEqual([20, 50, 100]);
-    expect([...sizeSelect().options].map(option => option.value)).toEqual([
+    expect(sizeTrigger().getAttribute('aria-label')).toContain('common.pagination.pageSize');
+    expect(sizeTrigger().textContent).toContain('20');
+
+    sizeTrigger().click();
+    fixture.detectChanges();
+    const options = sizeOptions();
+    expect(options.slice(0, 3).map(option => option.textContent?.trim())).toEqual([
       '20',
       '50',
       '100',
-      'custom',
     ]);
-    expect(sizeSelect().value).toBe('20');
-    expect(sizeSelect().getAttribute('aria-label')).toBe('common.pagination.pageSize');
+    expect(options.length).toBe(4);
 
-    sizeSelect().value = '50';
-    sizeSelect().dispatchEvent(new Event('change'));
+    options[1].click();
+    fixture.detectChanges();
 
     expect(sizes).toEqual([50]);
   });

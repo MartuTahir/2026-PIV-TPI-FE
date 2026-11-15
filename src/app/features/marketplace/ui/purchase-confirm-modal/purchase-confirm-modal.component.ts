@@ -13,7 +13,7 @@ import { GenericBadge, GenericCard, GenericItemIcon, GenericModal } from '@2026-
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RegionalFormatService } from '../../../../core/format';
 import { MascotVisibilityService } from '../../../../core/mascot/mascot-visibility.service';
-import { MascotMood } from '../../../../core/ui/mascot/mascot.component';
+import { MascotMood } from '../../../../core/mascot/mascot.models';
 import { PlatformMascotComponent } from '../../../../core/ui/mascot/platform-mascot.component';
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { StorefrontOffer } from '../../data-access/offer-detail.models';

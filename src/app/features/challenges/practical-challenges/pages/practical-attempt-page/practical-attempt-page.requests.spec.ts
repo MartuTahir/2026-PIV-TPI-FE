@@ -128,6 +128,12 @@ describe('PracticalAttemptPageComponent request fan-out', () => {
     await settle();
     expect(http.match(request => request.url === CHALLENGE_URL)).toHaveLength(0);
 
+    // The launch wizard reads the public installer and environment for its setup commands.
+    http.expectOne('/api/practical-challenge/public/assessment/launch/install-command').flush('');
+    http
+      .expectOne('/api/practical-challenge/public/assessment/environment')
+      .flush({ image_ref: null });
+
     // The page owns the only grade review notice.
     const reviews = http.match(request => request.url === REVIEW_URL);
     expect(reviews).toHaveLength(1);

@@ -7,6 +7,55 @@ import { toAuditEntry } from '../../data-access/audit-wire';
 import { AuditDiffComponent } from './audit-diff.component';
 
 describe('AuditDiffComponent (S3-15)', () => {
+  it.each(['assigned', 'unassigned'])('professor_%s_showsTheNameWithoutTheUuid', action => {
+    const fact = {
+      professor_id: '11111111-2222-4333-8444-555555555555',
+      professor_name: 'Ana Pérez',
+      role: 'PROFESSOR',
+    };
+    const element = action === 'assigned' ? render(null, fact) : render(fact, null);
+    expect(element.textContent).toContain('Ana Pérez');
+    expect(element.textContent).toContain('Profesor');
+    expect(element.textContent).not.toContain(fact.professor_id);
+    expect(fixture.componentInstance.rows()).toHaveLength(2);
+  });
+  it.each(['professor_id', 'professorId', 'professor_name', 'professorName'])(
+    '%s_changedUuids_keepBothIdentitiesHidden',
+    field => {
+      const before = '11111111-2222-4333-8444-555555555555';
+      const after = '22222222-2222-4333-8444-555555555555';
+      const element = render({ [field]: before }, { [field]: after });
+      expect(element.textContent).not.toContain(before);
+      expect(element.textContent).not.toContain(after);
+      expect(element.textContent).toContain('Cambiado');
+      expect(fixture.componentInstance.rows()[0]['before']).toBe('Docente desconocido');
+      expect(fixture.componentInstance.rows()[0]['after']).toBe('Docente desconocido');
+    },
+  );
+
+  it.each([
+    ['es', 'Docente desconocido'],
+    ['en', 'Unknown teacher'],
+    ['pt', 'Docente desconhecido'],
+  ] as const)('professor_withoutAName_in_%s_neverShowsTheUuid', async (lang, label) => {
+    await TestBed.inject(I18nPort).setLang(lang);
+    const id = '11111111-2222-4333-8444-555555555555';
+    const element = render(null, { professor_id: id });
+    expect(element.textContent).not.toContain(id);
+    expect(element.textContent).toContain(label);
+  });
+  it('courseFacts_translateStatusAndAiInEveryLanguage', async () => {
+    for (const [lang, status, ai] of [
+      ['es', 'Archivado', 'Desactivada'],
+      ['en', 'Archived', 'Disabled'],
+      ['pt', 'Arquivado', 'Desativada'],
+    ] as const) {
+      await TestBed.inject(I18nPort).setLang(lang);
+      const element = render(null, { status: 'ARCHIVED', ai_enabled: false });
+      expect(element.textContent).toContain(status);
+      expect(element.textContent).toContain(ai);
+    }
+  });
   let fixture: ComponentFixture<AuditDiffComponent>;
 
   const render = (oldValue: unknown, newValue: unknown, subject = ''): HTMLElement => {

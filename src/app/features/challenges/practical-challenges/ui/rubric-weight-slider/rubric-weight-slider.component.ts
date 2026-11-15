@@ -85,6 +85,7 @@ let nextSliderId = 0;
             type="number"
             inputmode="decimal"
             unit="%"
+            [stepper]="false"
             labelHidden
             [label]="label()"
             [value]="'' + value()"

@@ -176,6 +176,8 @@ describe('AutoGradingPageComponent', () => {
           'autoGrading.configure': 'Configurar',
           'autoGrading.target.label': 'Destino de ejecución',
           'autoGrading.target.summaryDefault': 'Por defecto: {{ name }}',
+          'autoGrading.target.kind.JENKINS': 'Jenkins',
+          'autoGrading.target.kind.GITHUB_ACTIONS': 'GitHub Actions',
           'autoGrading.target.saveFailed': 'No se pudo guardar el destino.',
           'autoGrading.target.unavailable': 'El destino elegido ya no está disponible.',
           'autoGrading.loading': 'Cargando perfiles...',
@@ -455,7 +457,8 @@ describe('AutoGradingPageComponent', () => {
         '.auto-grading-summary-item',
       );
       expect(items.length).toBe(4);
-      expect(items[3].textContent).toContain('Jenkins UTN');
+      expect(items[3].textContent).toContain('Jenkins');
+      expect(items[3].textContent).not.toContain('Jenkins UTN');
       expect(items[3].textContent).not.toContain('Por defecto');
     });
 
@@ -466,11 +469,13 @@ describe('AutoGradingPageComponent', () => {
       component.openLimitsEditor();
       component.onTargetChange('GITHUB_ACTIONS');
       fixture.detectChanges();
-      expect(summaryTarget()).toContain('Actions org');
+      expect(summaryTarget()).toContain('GitHub Actions');
+      expect(summaryTarget()).not.toContain('Actions org');
 
       component.cancelLimitsEditing();
       fixture.detectChanges();
-      expect(summaryTarget()).toContain('Jenkins UTN');
+      expect(summaryTarget()).toContain('Jenkins');
+      expect(summaryTarget()).not.toContain('Jenkins UTN');
     });
 
     it('doesNotAskWithoutAScope', () => {

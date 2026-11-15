@@ -26,6 +26,32 @@ function textOf(key: string | null, dictionary: object = es): unknown {
 }
 
 describe('audit event types', () => {
+  it.each([
+    ['COURSE_COHORT_ACTIVATED', 'success'],
+    ['COURSE_COHORT_ARCHIVED', 'neutral'],
+    ['PROFESSOR_ASSIGNED', 'success'],
+    ['PROFESSOR_UNASSIGNED', 'danger'],
+    ['COURSE_COHORT_AI_TOGGLED', 'gold'],
+  ])('courseEvent_%s_hasItsLabelToneAndGroup', (type, tone) => {
+    expect(eventLabelKey(type)).not.toBeNull();
+    expect(eventTone(type)).toBe(tone);
+    expect(
+      GROUPED_EVENT_CATEGORIES.find(g => g.groupKey === 'courses')?.events.map(e => e.value),
+    ).toContain(type);
+  });
+  it('courseSourceAndNoAuthor_haveDistinctLabelsInEveryLanguage', () => {
+    for (const [dictionary, noAuthor] of [
+      [es, 'Sin autor informado'],
+      [en, 'No author reported'],
+      [pt, 'Autor não informado'],
+    ] as const) {
+      expect(textOf(auditActorLabelKey(null, 'SYSTEM'), dictionary)).toBe(noAuthor);
+      expect(typeof textOf(auditSourceLabelKey('course-service'), dictionary)).toBe('string');
+    }
+    expect(textOf(auditSourceLabelKey('course-service'))).toBe('Cursos');
+    expect(auditActorLabelKey('SYSTEM', 'SYSTEM')).toBe('admin.backoffice.audit.actor.system');
+    expect(auditActorLabelKey(null, 'USER')).toBeNull();
+  });
   it('eventLabelKey_knownType_returnsItsKeyAndTone', () => {
     // GIVEN / WHEN / THEN
     expect(textOf(eventLabelKey('PARAMETER_CHANGED'))).toBe('Actualización de parámetro');
@@ -78,6 +104,7 @@ describe('audit event types', () => {
       'Alertas',
       'Reportes',
       'Integraciones',
+      'Cursos',
     ]);
     expect(
       GROUPED_EVENT_CATEGORIES.map(group => ({
@@ -114,6 +141,16 @@ describe('audit event types', () => {
       },
       { group: 'reports', types: ['REPORT_EXPORTED'] },
       { group: 'integrations', types: ['GIT_INTEGRATION_CHANGED'] },
+      {
+        group: 'courses',
+        types: [
+          'COURSE_COHORT_ACTIVATED',
+          'COURSE_COHORT_ARCHIVED',
+          'PROFESSOR_ASSIGNED',
+          'PROFESSOR_UNASSIGNED',
+          'COURSE_COHORT_AI_TOGGLED',
+        ],
+      },
     ]);
     expect(types).toEqual([
       'PARAMETER_CHANGED',
@@ -134,6 +171,11 @@ describe('audit event types', () => {
       'MANUAL_ALERT_DELETED',
       'REPORT_EXPORTED',
       'GIT_INTEGRATION_CHANGED',
+      'COURSE_COHORT_ACTIVATED',
+      'COURSE_COHORT_ARCHIVED',
+      'PROFESSOR_ASSIGNED',
+      'PROFESSOR_UNASSIGNED',
+      'COURSE_COHORT_AI_TOGGLED',
     ]);
   });
 
@@ -147,7 +189,7 @@ describe('audit event types', () => {
     const options = GROUPED_EVENT_CATEGORIES.flatMap(category => category.events);
 
     // WHEN / THEN
-    expect(options.length).toBe(18);
+    expect(options.length).toBe(23);
     for (const option of options) {
       expect(option.labelKey).toBe(eventLabelKey(option.value) ?? '');
       expect(typeof textOf(option.labelKey, es)).toBe('string');
@@ -167,6 +209,7 @@ describe('audit event types', () => {
       'MANUAL_ALERT',
       'REPORT_EXPORT',
       'GIT_INTEGRATION',
+      'COURSE_COHORT',
     ]);
     for (const option of ENTITY_TYPES) {
       expect(entityTypeLabelKey(option.value)).toBe(option.labelKey);

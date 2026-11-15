@@ -2,21 +2,25 @@ import {
   ChangeDetectionStrategy,
   Component,
   booleanAttribute,
+  computed,
   input,
   viewChild,
 } from '@angular/core';
 
-import { MascotKind } from '../../mascot/mascot.models';
-import { MascotComponent, MascotMood } from './mascot.component';
+import { GenericMascot } from '@2026-p4-fe/ui';
+import type { GenericMascotKind } from '@2026-p4-fe/ui';
+
+import { MascotKind, MascotMood } from '../../mascot/mascot.models';
 
 /**
- * The mascot an organization picked. It takes the same inputs as `app-mascot` plus the `kind`
- * and renders nothing for `NONE`. It is the only place where a new mascot is added.
+ * The mascot an organization picked. It takes the same inputs as `generic-mascot` plus the `kind`
+ * and renders nothing for `NONE`. The drawings live in the UI kit: a new mascot is added there and
+ * nothing here changes.
  */
 @Component({
   selector: 'app-platform-mascot',
   standalone: true,
-  imports: [MascotComponent],
+  imports: [GenericMascot],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './platform-mascot.component.html',
   styleUrl: './platform-mascot.component.css',
@@ -29,10 +33,16 @@ export class PlatformMascotComponent {
   /** Shown on its own in a layout, not peeking over a card. */
   readonly inline = input(false, { transform: booleanAttribute });
 
-  private readonly robot = viewChild(MascotComponent);
+  /** The drawing to show, or `null` when the organization has no mascot. */
+  protected readonly drawing = computed<GenericMascotKind | null>(() => {
+    const kind = this.kind();
+    return kind === 'NONE' ? null : kind;
+  });
+
+  private readonly mascot = viewChild(GenericMascot);
 
   /** Looks at the point of `field` where the typed text currently ends. */
   lookAtField(field: HTMLInputElement): void {
-    this.robot()?.lookAtField(field);
+    this.mascot()?.lookAtField(field);
   }
 }

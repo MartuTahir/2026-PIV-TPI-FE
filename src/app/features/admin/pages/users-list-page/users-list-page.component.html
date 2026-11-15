@@ -94,11 +94,7 @@
         class="layout-main"
         [title]="'admin.usersList.noMatch.title' | t"
         [description]="'admin.usersList.noMatch.description' | t"
-      >
-        <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
-          {{ 'common.actions.clearFilters' | t }}
-        </generic-button>
-      </generic-empty-state>
+      />
     </div>
   } @else {
     <div class="results">

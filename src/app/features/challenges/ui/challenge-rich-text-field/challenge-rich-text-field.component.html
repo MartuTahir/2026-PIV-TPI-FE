@@ -27,9 +27,10 @@
   </span>
   <app-field-help placement="right" field="description" />
   <span class="sp"></span>
-  <span class="rt-count" aria-live="polite"></span>
+  <span class="rt-count" aria-live="polite" [hidden]="readOnly()"></span>
   <div
     class="rt-bar"
+    [hidden]="readOnly()"
     role="toolbar"
     tabindex="-1"
     [attr.aria-label]="'challengeCreate.richText.toolbar' | t"

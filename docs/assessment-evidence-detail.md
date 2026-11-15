@@ -167,10 +167,15 @@ payloads remain original data, not translated labels.
 
 ### Terminal
 
-- `PTY_COMMAND` — `command`, `cwd`, `startedAt`. Renders the command in a code block plus
-  `cwd` and `startedAt`.
-- `PTY_OUTPUT` — `chunk`, `truncated`. Renders the chunk in a code block and an explicit
-  "truncated" note when `truncated` is true.
+- `PTY_COMMAND` — `command`, `cwd`, `startedAt`. Renders `cwd` and `startedAt`, and the command
+  together with its output in one code block (`$ <command>` + the chunks). The output is the
+  `PTY_OUTPUT` items of the loaded timeline after the command and before the next `PTY_COMMAND` (at
+  most 20), whose lazily-read payload has `commandEventId` equal to the command `eventId`; the others
+  are discarded. With none, only the command shows, plus "The output is not on this page of the
+  record". The "truncated" note appears when any of its chunks is truncated.
+- `PTY_OUTPUT` — `commandEventId`, `chunk`, `truncated`. Renders the chunk in a code block and an
+  explicit "truncated" note when `truncated` is true, and a "View the command" link when the command
+  is in the loaded timeline.
 
 ### AI tutor
 
@@ -181,7 +186,7 @@ payloads remain original data, not translated labels.
   Renders the message text, the localized state, latency/model and token/guard information when
   present.
 - `AI_REJECTED` — `reasonCode` (`LIMIT`|`SESSION_NOT_ACTIVE`|`POLICY_UNKNOWN`|`UPSTREAM_ERROR`):
-  generic view (no structured renderer yet).
+  readable reason (see the table below).
 
 ### Executions
 
@@ -202,13 +207,56 @@ payloads remain original data, not translated labels.
   (`FORBIDDEN_REF`|`FORCE_PUSH`|`DELETION`|`ATTEMPT_NOT_ACTIVE`|`SESSION_NOT_ACTIVE`|`PACK_TOO_LARGE`),
   `claimedOldSha?`, `claimedNewSha?`. Renders the ref and the localized reason code.
 
-### Everything else
+### Everything else (every other catalog type)
 
-Types without a structured content renderer show a localized unavailable message, not
-a dump of arbitrary keys, UUIDs or nested JSON. Their explanation and record context
-remain available. Known types retain their captured content; identifiers and hashes are
-not rendered in the professor detail. Erasure audit shows the reason and localized
-time, not the actor's identifier. These presentation rules do not change stored evidence.
+Every type of `EVIDENCE_EVENT_CATALOG` has its own view; `toEventDetail` returns `kind: 'fields'`
+only for a type the front does not know yet (the unavailable message). A spec (`every catalog
+type has a dedicated view`) walks the whole catalog and fails when a new type has none. The
+views below list **only the facts the payload carries**: a missing field has no row, never an
+empty one. Hashes, digests and key ids go to a collapsed "technical details" section
+(`generic-disclosure` + `generic-data-list`), never to the rows. Labels live under
+`evidencePanel.detail.families.facts.*` in the three dictionaries.
+
+Field names are the ones the writers produce, not candidates: the table of type → keys → emitter
+(`file:line`) is in the "Seguimiento" appendix of `report-front.md`. A field a writer does not write
+has no row.
+
+| `kind`              | Event types                                                                                                                       | What it shows                                                                                                                                                                                                                                                                                         |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ai-tool-call`      | `AI_TOOL_CALL`                                                                                                                    | tool, kind (`READ`/`LIST`/`EDIT`/`COMMAND`/`OTHER`), file or command, lines ±, allowed; turn link                                                                                                                                                                                                     |
+| `ai-turn-finished`  | `AI_TURN_FINISHED`                                                                                                                | steps, tools, duration, tokens (only when > 0), reason; turn link                                                                                                                                                                                                                                     |
+| `agent-edit`        | `AGENT_EDIT_PROPOSED`, `AGENT_EDIT_RESOLVED`, `AGENT_EDIT_APPLIED`, `AGENT_EDIT_REVERTED`                                         | file, lines ±, lines kept, resolution, hunks; reverted: lines removed and `via` (`undo`/`manual`); turn link; patch digest and line fingerprint collapsed                                                                                                                                             |
+| `ai-settings`       | `IDE_AI_SETTINGS_CHANGED`                                                                                                         | setting, scope, "changed" (the value hashes stay collapsed)                                                                                                                                                                                                                                           |
+| `tutor-interaction` | `TUTOR_INTERACTION`                                                                                                               | modality, outcome, `risk_level` (the tutor read, not a signed event)                                                                                                                                                                                                                                  |
+| `ai-rejected`       | `AI_REJECTED`                                                                                                                     | readable reason (`UPSTREAM_ERROR` → "the AI service did not answer")                                                                                                                                                                                                                                  |
+| `session`           | `SESSION_STARTED`, `SESSION_ENDED`, `SESSION_REVOKED`, `SESSION_SUPERSEDED`, `SESSION_STATE_CHANGED`, `CLIENT_LOGOUT`, `APP_QUIT` | OS, app version, short device id, `reason` (as words), `actorId`, `from`/`to` (online/offline), `deviceChanged`; `APP_QUIT`: `quitAt`, `during`                                                                                                                                                       |
+| `heartbeat`         | `HEARTBEAT`                                                                                                                       | interval and queued events, with the note "sign of life, not student activity" (technical event)                                                                                                                                                                                                      |
+| `attempt-frozen`    | `ATTEMPT_FROZEN`                                                                                                                  | `mode` (`MANUAL`/`AUTO_DEADLINE`), `submittedSha` (short), `frozenAt` (manual only)                                                                                                                                                                                                                   |
+| `git-fetch`         | `GIT_FETCH`                                                                                                                       | nothing: the payload is empty; a note says only the fetch is recorded                                                                                                                                                                                                                                 |
+| `push-accepted`     | `PUSH_ACCEPTED` (reuses the push view)                                                                                            | as `GIT_PUSH_ACCEPTED`                                                                                                                                                                                                                                                                                |
+| `run-started`       | `RUN_OBSERVED` (reuses the run view)                                                                                              | as `RUN_STARTED`                                                                                                                                                                                                                                                                                      |
+| `consent`           | `SESSION_CONSENT_RECORDED`                                                                                                        | consent version, acceptance time; text hash collapsed                                                                                                                                                                                                                                                 |
+| `capture-health`    | `CAPTURE_INTERRUPTED`, `CAPTURE_RESUMED`, `BUFFER_RESUMED`, `REDACTION_APPLIED`                                                   | `component`, `reason`; `BUFFER_RESUMED`: `bufferedCount`, `outageStart`/`outageEnd`, `cause`; `REDACTION_APPLIED`: `count`, `patternIds`                                                                                                                                                              |
+| `integrity-verdict` | `ANCHOR_PUBLISHED`, `CHAIN_VERDICT`, `GAP_VERDICT`, `BATCH_REJECTED`, `INGESTION_REJECTED`, `PAYLOAD_ERASED`                      | `GAP_VERDICT`: `kind`, `from`–`to`, `status`; `BATCH_REJECTED`: `reasonCode`, `firstSeq`–`lastSeq`; `PAYLOAD_ERASED`: `reason`, `actorId`, `erasedAt`, count; `ANCHOR_PUBLISHED`, `CHAIN_VERDICT`, `INGESTION_REJECTED` have no emitter yet: `day`, verdict/reason and numeric counts under their key |
+| `focus`             | `APP_FOCUS_LOST`, `APP_FOCUS_GAINED`                                                                                              | when the app lost the focus, when it came back, time away                                                                                                                                                                                                                                             |
+| `environment`       | `ENV_REPORTED`                                                                                                                    | OS, Docker, app version; stack hash and image digests collapsed                                                                                                                                                                                                                                       |
+| `editor-insertion`  | `EDITOR_INSERTION`                                                                                                                | file, lines, characters                                                                                                                                                                                                                                                                               |
+
+Agent events that carry a `turnId` (`AI_REQUEST`, `AI_RESPONSE`, `AI_TOOL_CALL`,
+`AI_TURN_FINISHED`, `AGENT_EDIT_*`, and a `PTY_COMMAND` run by the agent) show a **"View the turn
+conversation"** button that opens the turn (`GET .../evidence/ai-turns/{turnId}`) under the
+detail. The turn reads as a `generic-chat` in order: the student's question (with a "Context:
+file, line" chip), what the agent said in each step with its tools underneath ("Read", "Listed",
+"Edited +12 −3 · Accepted", "Ran `cmd`" with a link to the output), the final answer and a footer
+with steps, duration, tokens and model. A turn recorded before the new wire (no `question`,
+`answer` or step `text`) still renders its tool rows. The AI usage turn list names each turn by
+`question_preview` when the read carries it.
+
+`PTY_COMMAND` also shows who ran it (`launchedBy`: Student or Agent badge). `BROWSER_CONSOLE_LOG`
+shows the preview console as terminal text (`consoleText`, one line per message:
+`[error] main.js:42  message (×3)`) in the same `generic-code-block` as the IDE terminal, with the
+table behind "View as a table". Erasure audit shows the reason and localized time, not the
+actor's identifier. These presentation rules do not change stored evidence.
 
 ## States
 

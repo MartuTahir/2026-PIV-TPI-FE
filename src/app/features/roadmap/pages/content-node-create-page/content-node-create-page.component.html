@@ -102,6 +102,7 @@
         [initialUsesAi]="node()?.usesAi ?? draft()?.form?.usesAi ?? null"
         [initialAiMode]="node()?.aiMode ?? draft()?.form?.aiMode ?? null"
         [initialAgentLevel]="node()?.agentLevel ?? draft()?.form?.agentLevel ?? null"
+        [initialAiLocked]="node()?.aiLocked ?? false"
         [initialAiRoles]="node()?.aiRoles ?? draft()?.form?.aiRoles ?? undefined"
         [saving]="saving()"
         [initialNodeType]="node()?.type ?? draft()?.form?.nodeType ?? 'theory'"

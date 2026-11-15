@@ -90,7 +90,21 @@ export class AuditDiffComponent {
   /** Name of what changed, for the table caption (e.g. "Vidas iniciales"). */
   readonly subject = input('');
 
-  private readonly lines = computed(() => diffRows(this.oldValue(), this.newValue()));
+  private readonly lines = computed(() => {
+    const before = this.oldValue();
+    const after = this.newValue();
+    const hasProfessorName = [before, after].some(
+      value =>
+        isPlainObject(value) &&
+        typeof value['professor_name'] === 'string' &&
+        value['professor_name'].trim() !== '' &&
+        !isUuid(value['professor_name']),
+    );
+    // The stored name identifies the professor; the account id adds no readable information.
+    return diffRows(before, after).filter(
+      line => line.field !== 'professor_id' || !hasProfessorName,
+    );
+  });
 
   /** Whether nothing existed before: no line has a previous value, so there is nothing to compare. */
   readonly isCreation = computed(() => this.oldValue() === null || this.oldValue() === undefined);
@@ -154,7 +168,14 @@ export class AuditDiffComponent {
         isPlainObject(storedValue(previous, field)) &&
         isPlainObject(storedValue(after, field));
       // Keep raw representations for ambiguous labels, but never revive UUIDs or structured period JSON.
+      const isProfessorField = [
+        'professor_id',
+        'professorId',
+        'professor_name',
+        'professorName',
+      ].includes(field ?? '');
       const labelsHideChange =
+        !isProfessorField &&
         line.changed &&
         !comparesPeriods &&
         beforeText !== null &&

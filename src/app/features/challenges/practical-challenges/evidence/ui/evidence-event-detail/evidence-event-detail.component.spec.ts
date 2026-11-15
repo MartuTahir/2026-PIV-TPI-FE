@@ -158,6 +158,30 @@ describe('EvidenceEventDetailComponent', () => {
     expect(text()).toContain('Esta salida está truncada');
   });
 
+  it('links an output chunk to its command when the command is in the loaded timeline', () => {
+    const selected: string[] = [];
+    component.eventSelected.subscribe(id => selected.push(id));
+    fixture.componentRef.setInput('timelineItems', [
+      item({ eventId: 'cmd-1', type: 'PTY_COMMAND' }),
+    ]);
+    render('ready', { commandEventId: 'cmd-1', chunk: 'ok' }, null, { type: 'PTY_OUTPUT' });
+
+    const link = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="view-command"]',
+    );
+    expect(link?.textContent).toContain('Ver el comando');
+    (link?.querySelector('button') ?? (link as HTMLElement)).click();
+    expect(selected).toEqual(['cmd-1']);
+  });
+
+  it('offers no link to a command that is not in the loaded timeline', () => {
+    render('ready', { commandEventId: 'cmd-1', chunk: 'ok' }, null, { type: 'PTY_OUTPUT' });
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="view-command"]'),
+    ).toBeNull();
+  });
+
   it('does not claim truncation when the output is not truncated', () => {
     render('ready', { chunk: 'BUILD OK', truncated: false }, null, { type: 'PTY_OUTPUT' });
 
@@ -247,6 +271,114 @@ describe('EvidenceEventDetailComponent', () => {
     expect(text()).toContain('800 ms');
   });
 
+  it('shows the provider, the model and whose key answered an AI_RESPONSE', () => {
+    const credentials: [string, string][] = [
+      ['STUDENT', 'Key del alumno'],
+      ['COURSE', 'Key del curso'],
+      ['SYSTEM', 'Key de la plataforma'],
+    ];
+    for (const [scope, label] of credentials) {
+      render(
+        'ready',
+        { state: 'completed', provider: 'openai', model: 'gpt-x', credentialScope: scope },
+        null,
+        { type: 'AI_RESPONSE' },
+      );
+
+      expect(text()).toContain('Proveedor');
+      expect(text()).toContain('openai');
+      expect(text()).toContain('Credencial');
+      expect(text()).toContain(label);
+    }
+  });
+
+  it('shows no provider nor credential when an AI_RESPONSE does not carry them', () => {
+    render('ready', { state: 'completed', model: 'tutor-mini' }, null, { type: 'AI_RESPONSE' });
+
+    expect(text()).toContain('tutor-mini');
+    expect(text()).not.toContain('Proveedor');
+    expect(text()).not.toContain('Credencial');
+  });
+
+  it('shows nothing for a credential scope it does not know', () => {
+    render('ready', { state: 'completed', credentialScope: 'OTHER' }, null, {
+      type: 'AI_RESPONSE',
+    });
+
+    expect(text()).not.toContain('Credencial');
+    expect(text()).not.toContain('OTHER');
+  });
+
+  it('says which key was skipped and why, never the key', () => {
+    render(
+      'ready',
+      {
+        state: 'completed',
+        skipped_keys: [
+          { provider: 'gemini', reason: 'provider_not_admitted', mask: 'AIza****9z' },
+          { provider: 'openai', reason: 'something_new' },
+        ],
+      },
+      null,
+      { type: 'AI_RESPONSE' },
+    );
+
+    expect(text()).toContain('Se salteó la key de Gemini: el curso no admite ese proveedor');
+    expect(text()).toContain('Se salteó la key de Openai');
+    expect(text()).not.toContain('something_new');
+    expect(text()).not.toContain('AIza');
+  });
+
+  it('shows the classifier mark of an AI_RESPONSE only when the classifier failed', () => {
+    render('ready', { state: 'completed', classifier_status: 'UNREADABLE' }, null, {
+      type: 'AI_RESPONSE',
+    });
+    expect(text()).toContain('intención ilegible, se aplicó el filtro');
+
+    render('ready', { state: 'completed', classifier_status: 'OK' }, null, {
+      type: 'AI_RESPONSE',
+    });
+    expect(text()).not.toContain('Clasificador de intención');
+  });
+
+  it('shows the token cap block with used, cap and level', () => {
+    render(
+      'ready',
+      {
+        aiPolicy: 'AGENT',
+        reason: 'TOKEN_CAP',
+        assistance: 'AGENT',
+        usedTokens: 5200,
+        capTokens: 5000,
+      },
+      null,
+      { type: 'AI_POLICY_DENIED' },
+    );
+
+    expect(text()).toContain('Tope de tokens alcanzado');
+    expect(text()).toContain('Tokens usados');
+    expect(text()).toContain('5200');
+    expect(text()).toContain('5000');
+    expect(text()).toContain('Agente');
+  });
+
+  it('shows the classifier block with the unclassified mark', () => {
+    render(
+      'ready',
+      {
+        reason: 'ASSISTANT_CLASSIFIER_UNAVAILABLE',
+        assistance: 'SOCRATIC_TUTOR',
+        classifierStatus: 'UNAVAILABLE',
+      },
+      null,
+      { type: 'AI_POLICY_DENIED' },
+    );
+
+    expect(text()).toContain('Clasificador de intención no disponible');
+    expect(text()).toContain('sin clasificar');
+    expect(text()).toContain('Tutor socrático');
+  });
+
   it('renders a GIT_PUSH_ACCEPTED with the changed files but no shas', () => {
     render(
       'ready',
@@ -302,6 +434,65 @@ describe('EvidenceEventDetailComponent', () => {
     expect(text()).not.toContain('alive');
     expect(text()).not.toContain('internal_id');
     expect(text()).not.toContain('e5e00000');
+  });
+
+  it('lists only the facts a HEARTBEAT carries and says it is not student activity', () => {
+    render('ready', { intervalSec: 20, bufferedEvents: 32 }, null, { type: 'HEARTBEAT' });
+
+    expect(text()).not.toContain('todavía no tiene una vista de contenido');
+    expect(text()).toContain('Intervalo');
+    expect(text()).toContain('20 s');
+    expect(text()).toContain('Eventos en cola');
+    expect(text()).toContain('no es actividad del alumno');
+  });
+
+  it('offers the conversation of the turn only when the event has a turn and the attempt is known', () => {
+    const payload = { toolName: 'read_file', path: 'a.cs', turnId: 't-1' };
+    render('ready', payload, null, { type: 'AI_TOOL_CALL' });
+    expect(text()).not.toContain('Ver conversación del turno');
+
+    fixture.componentRef.setInput('attemptId', 'a1');
+    fixture.detectChanges();
+    expect(text()).toContain('Ver conversación del turno');
+
+    render('ready', { toolName: 'read_file' }, null, { type: 'AI_TOOL_CALL' });
+    expect(text()).not.toContain('Ver conversación del turno');
+  });
+
+  it('badges a terminal command with who ran it and offers the turn of the agent', () => {
+    fixture.componentRef.setInput('attemptId', 'a1');
+    render('ready', { command: 'tpi-run dotnet run', launchedBy: 'AGENT', turnId: 't-1' }, null, {
+      type: 'PTY_COMMAND',
+    });
+    const badge = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="command-launcher"]',
+    );
+    expect(badge?.textContent).toContain('Agente');
+    expect(text()).toContain('Ver conversación del turno');
+
+    render('ready', { command: 'ls', launchedBy: 'STUDENT' }, null, { type: 'PTY_COMMAND' });
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="command-launcher"]')
+        ?.textContent,
+    ).toContain('Alumno');
+    expect(text()).not.toContain('Ver conversación del turno');
+
+    render('ready', { command: 'ls' }, null, { type: 'PTY_COMMAND' });
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="command-launcher"]'),
+    ).toBeNull();
+  });
+
+  it('keeps the hashes of ENV_REPORTED in the collapsed technical detail', () => {
+    render('ready', { os: 'Linux', dockerVersion: '29.7.2', stackHash: 'c24e8415' }, null, {
+      type: 'ENV_REPORTED',
+    });
+
+    expect(text()).toContain('Linux');
+    expect(text()).toContain('29.7.2');
+    const disclosure = (fixture.nativeElement as HTMLElement).querySelector('generic-disclosure');
+    expect(disclosure).not.toBeNull();
+    expect(disclosure?.textContent).toContain('stackHash');
   });
 
   it('renders an EDITOR_PASTE with the pasted text and where it went', () => {
@@ -472,6 +663,26 @@ describe('EvidenceEventDetailComponent', () => {
     expect(text()).toContain('Info');
     expect(text()).toContain('5 mensajes más');
     expect(text()).toContain('no se registra si no hace que la página imprima algo');
+  });
+
+  it('shows the console of the preview as the text of a terminal, with the table behind a disclosure', () => {
+    render(
+      'ready',
+      {
+        entries: [
+          { level: 'error', message: 'TypeError: x', count: 3, sourcePath: '/main.js', line: 42 },
+        ],
+      },
+      null,
+      { type: 'BROWSER_CONSOLE_LOG' },
+    );
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('generic-code-block')?.textContent).toContain(
+      '[error] /main.js:42  TypeError: x (×3)',
+    );
+    expect(root.querySelector('generic-disclosure generic-table')).not.toBeNull();
+    expect(text()).toContain('Ver como tabla');
   });
 
   it('does not mention dropped messages when none were dropped', () => {

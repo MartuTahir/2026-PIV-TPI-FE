@@ -8,6 +8,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BehaviorSubject, NEVER, Observable, of, throwError } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
+import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import {
   ChallengeEligibility,
@@ -20,6 +22,7 @@ import {
 import type { EntryItem } from '../../../roadmap/data-access/challenge-attempt/challenge-entry-items.service';
 import { ChallengeEntryConfirmComponent } from '../../../roadmap/ui/challenge-entry-confirm/challenge-entry-confirm.component';
 import { LivesNoticeService } from '../../../roadmap/data-access/lives/lives-notice.service';
+import { ChallengeAudienceService } from '../../../challenges/theoretical-challenges/data-access/challenge-audience.service';
 import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
 import type {
   Activity,
@@ -36,6 +39,7 @@ import {
   GradeAttemptStatus,
 } from '../../data-access/cohort-grades.models';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
+import { ChallengeIntroBackpackComponent } from '../../ui/challenge-intro-backpack/challenge-intro-backpack.component';
 import { ChallengeIntroPageComponent } from './challenge-intro-page.component';
 
 const INTRO: ChallengeIntro = {
@@ -97,6 +101,9 @@ const own = (
 
 describe('ChallengeIntroPageComponent', () => {
   let fixture: ComponentFixture<ChallengeIntroPageComponent>;
+  const accounting = signal<{
+    courses: { courseId: string; lives: number; maxLives: number; coins: number }[];
+  }>({ courses: [] });
   const intro = signal<ChallengeIntro | undefined>(INTRO);
   const introError = signal<unknown>(undefined);
   const reload = vi.fn();
@@ -113,9 +120,11 @@ describe('ChallengeIntroPageComponent', () => {
   const checkingEntry = signal(false);
   const open = vi.fn<(command: OpenAttemptCommand) => void>(() => checkingEntry.set(true));
   const markAttemptOpened = vi.fn();
+  const replaceMyEquipment = vi.fn();
   /** The question «enter with these items?» the shared attempt service keeps. */
   const entryConfirmation = signal<EntryConfirmation | null>(null);
   const confirmEntry = vi.fn(() => entryConfirmation.set(null));
+  const enterWithoutItems = vi.fn(() => entryConfirmation.set(null));
   const cancelEntry = vi.fn((_command?: OpenAttemptCommand) => {
     entryConfirmation.set(null);
     checkingEntry.set(false);
@@ -123,6 +132,13 @@ describe('ChallengeIntroPageComponent', () => {
   /** Gate answer the page reads when it opens; a test pushes a refusal through the same stream. */
   let gateAnswer: BehaviorSubject<ChallengeEligibility | null>;
   const eligibilityOf = vi.fn(() => gateAnswer.asObservable());
+  /** The audience read of a theoretical challenge; undefined while it is not read or failed. */
+  const audienceEligibility = signal<{ eligible: boolean; reason: string | null } | undefined>(
+    undefined,
+  );
+  /** The challenge the Motor refused to start as outside its audience, if any. */
+  const refusedStart = signal<{ challengeId: string } | null>(null);
+  const clearNotAvailable = vi.fn(() => refusedStart.set(null));
   const gateRefusalText = vi.fn((reason: string | null) =>
     reason === 'no_lives' ? 'No te quedan vidas libres.' : 'No podés entrar a este desafío.',
   );
@@ -175,6 +191,10 @@ describe('ChallengeIntroPageComponent', () => {
   };
 
   beforeEach(async () => {
+    replaceMyEquipment.mockReset();
+    accounting.set({
+      courses: [{ courseId: 'course-1', lives: 2, maxLives: 3, coins: 1250 }],
+    });
     practicalKind.set(undefined);
     practicalKindLoading.set(false);
     intro.set(INTRO);
@@ -193,6 +213,7 @@ describe('ChallengeIntroPageComponent', () => {
     entryConfirmation.set(null);
     checkingEntry.set(false);
     confirmEntry.mockClear();
+    enterWithoutItems.mockClear();
     cancelEntry.mockClear();
     gateAnswer = new BehaviorSubject<ChallengeEligibility | null>(null);
     eligibilityOf.mockClear();
@@ -272,15 +293,26 @@ describe('ChallengeIntroPageComponent', () => {
             entryConfirmationItems: computed(() => entryConfirmation()?.items ?? []),
             entryConfirmationBlocked: computed(() => entryConfirmation()?.blocked ?? []),
             confirmEntry,
+            enterWithoutItems,
             cancelEntry,
             eligibilityOf,
             gateRefusalText,
+            notAvailableFor: refusedStart,
+            clearNotAvailable,
           },
         },
+        {
+          provide: ChallengeAudienceService,
+          useValue: { getEligibility: () => ({ value: audienceEligibility }) },
+        },
         { provide: LivesNoticeService, useValue: { markAttemptOpened } },
+        { provide: AccountingService, useValue: { userAccounting: { value: accounting } } },
         { provide: RoadmapDataPort, useValue: { getRoadmap } },
       ],
     }).compileComponents();
+    vi.spyOn(TestBed.inject(AccountingApiService), 'replaceMyEquipment').mockImplementation(
+      replaceMyEquipment,
+    );
     fixture = TestBed.createComponent(ChallengeIntroPageComponent);
     fixture.componentRef.setInput('challengeId', 'challenge-1');
     fixture.componentRef.setInput('nodeId', 'node-1');
@@ -288,6 +320,132 @@ describe('ChallengeIntroPageComponent', () => {
     fixture.componentRef.setInput('sectionId', 'unit-1');
     fixture.componentRef.setInput('livesPolicy', 'STANDARD');
     fixture.detectChanges();
+  });
+
+  describe('focused task and student status', () => {
+    it('asks the course layout to step the banner and the tabs aside', () => {
+      expect((fixture.nativeElement as HTMLElement).hasAttribute('data-focus-task')).toBe(true);
+    });
+
+    it('shows the student lives beside the statement', () => {
+      const status = root().querySelector('[data-testid="intro-status"]')!;
+      expect(status.querySelector('[data-fact="status-lives"]')?.textContent).toContain('2/3');
+      expect(status.querySelector('[data-fact="status-lives"] generic-progress')).not.toBeNull();
+    });
+
+    it('keeps the heart display at the ten-life limit and omits it for larger pools', () => {
+      accounting.set({ courses: [{ courseId: 'course-1', lives: 7, maxLives: 10, coins: 1250 }] });
+      fixture.detectChanges();
+      expect(root().querySelector('[data-fact="status-lives"] generic-progress')).not.toBeNull();
+      expect(fact('status-lives')).toContain('7/10');
+
+      accounting.set({ courses: [{ courseId: 'course-1', lives: 3, maxLives: 50, coins: 1250 }] });
+      fixture.detectChanges();
+      expect(root().querySelector('[data-fact="status-lives"] generic-progress')).toBeNull();
+      expect(fact('status-lives')).toContain('3/50');
+    });
+
+    it('leaves the student status out until the economy answers', () => {
+      accounting.set({ courses: [] });
+      fixture.detectChanges();
+      const status = root().querySelector('[data-testid="intro-status"]')!;
+      expect(status.querySelector('[data-fact]')).toBeNull();
+    });
+
+    it('opens the backpack and links the adventure mode of the course', () => {
+      const backpack = root().querySelector<HTMLButtonElement>('[data-testid="intro-backpack"]')!;
+      const roadmap = root().querySelector<HTMLAnchorElement>('[data-testid="intro-roadmap"]')!;
+      expect(backpack.getAttribute('aria-expanded')).toBe('false');
+      const backpackView = root().querySelector('#intro-backpack-view')!;
+      expect(backpackView.getAttribute('aria-hidden')).toBe('true');
+      backpack.click();
+      fixture.detectChanges();
+      expect(backpack.getAttribute('aria-expanded')).toBe('true');
+      expect(backpackView.getAttribute('aria-hidden')).toBeNull();
+      expect(roadmap.getAttribute('href')).toBe('/roadmap/play/course-1');
+    });
+
+    describe('saving the backpack equipment', () => {
+      const request = {
+        id: 7,
+        courseId: 'course-1',
+        items: [{ itemInstanceId: 'u1', row: 'PRACTICAL' as const }],
+      };
+      const backpack = () =>
+        fixture.debugElement.query(By.directive(ChallengeIntroBackpackComponent))
+          .componentInstance as ChallengeIntroBackpackComponent;
+
+      it('stores the equipment, refreshes the inventory and answers accepted', () => {
+        const applyEquipped = vi.spyOn(fixture.componentInstance.courseAccounting, 'applyEquipped');
+        replaceMyEquipment.mockReturnValue(
+          of({
+            equipped: ['u1'],
+            items: [{ itemInstanceId: 'u1', row: 'PRACTICAL' }],
+            unequipped: [],
+            rejected: [],
+          }),
+        );
+        backpack().equipmentSave.emit(request);
+
+        expect(replaceMyEquipment).toHaveBeenCalledWith('course-1', request.items);
+        expect(applyEquipped).toHaveBeenCalledWith([{ itemInstanceId: 'u1', row: 'PRACTICAL' }]);
+        expect(fixture.componentInstance.backpackSaveResult()).toEqual({
+          id: 7,
+          courseId: 'course-1',
+          accepted: true,
+          errorKey: null,
+        });
+      });
+
+      it('answers with the refusal key when the Motor rejects an item', () => {
+        replaceMyEquipment.mockReturnValue(
+          of({
+            equipped: [],
+            items: [],
+            unequipped: [],
+            rejected: [{ itemInstanceId: 'u1', reason: 'ITEM_NOT_AVAILABLE' }],
+          }),
+        );
+        backpack().equipmentSave.emit(request);
+
+        const result = fixture.componentInstance.backpackSaveResult();
+        expect(result?.accepted).toBe(false);
+        expect(result?.errorKey).toEqual(expect.any(String));
+      });
+
+      it('reloads the inventory and answers with an error key when the request fails', () => {
+        const reloadItems = vi.spyOn(fixture.componentInstance.courseAccounting, 'reloadItems');
+        replaceMyEquipment.mockReturnValue(throwError(() => new Error('boom')));
+        backpack().equipmentSave.emit(request);
+
+        expect(reloadItems).toHaveBeenCalled();
+        const result = fixture.componentInstance.backpackSaveResult();
+        expect(result).toMatchObject({ id: 7, courseId: 'course-1', accepted: false });
+        expect(result?.errorKey).toEqual(expect.any(String));
+      });
+    });
+
+    it('shows equipped items in the backpack badge independently of pending items', () => {
+      const backpack = fixture.debugElement.query(By.directive(ChallengeIntroBackpackComponent))
+        .componentInstance as ChallengeIntroBackpackComponent;
+      const trigger = root().querySelector<HTMLElement>('[data-testid="intro-backpack"]')!;
+
+      backpack.pendingCountChange.emit(4);
+      backpack.equippedCountChange.emit(0);
+      fixture.detectChanges();
+      expect(trigger.classList.contains('trigger-ready')).toBe(true);
+      expect(trigger.querySelector('.trigger-count')).toBeNull();
+
+      backpack.pendingCountChange.emit(0);
+      backpack.equippedCountChange.emit(2);
+      fixture.detectChanges();
+      expect(trigger.classList.contains('trigger-ready')).toBe(false);
+      expect(trigger.querySelector('.trigger-count')?.textContent?.trim()).toBe('2');
+    });
+
+    it('does not offer the badges here', () => {
+      expect(root().textContent).not.toContain('Mis insignias');
+    });
   });
 
   describe('statement', () => {
@@ -475,7 +633,7 @@ describe('ChallengeIntroPageComponent', () => {
     it('lists the attempts, time, threshold and rewards', () => {
       expect(fact('attempts')).toBe('3');
       expect(fact('time')).toBe('45 min');
-      expect(fact('threshold')).toBe('Más de 60');
+      expect(fact('threshold')).toBe('Más de 60 puntos');
       expect(fact('xp')).toBe('+120 XP');
       expect(fact('coins')).toBe('+15 monedas');
     });
@@ -640,7 +798,7 @@ describe('ChallengeIntroPageComponent', () => {
 
     it('says when the threshold itself passes', () => {
       setIntro({ thresholdInclusive: true });
-      expect(fact('threshold')).toBe('60 o más');
+      expect(fact('threshold')).toBe('60 puntos o más');
     });
 
     it('leaves out the rules the challenge does not define', () => {
@@ -667,11 +825,63 @@ describe('ChallengeIntroPageComponent', () => {
     });
   });
 
+  describe('audience', () => {
+    const notice = (): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="not-enabled"]');
+    const startButton = (): HTMLButtonElement =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button.start')!;
+
+    it('says the challenge is not enabled and blocks the start when the student is out of the audience', () => {
+      setIntro({ type: 'THEORETICAL' });
+      audienceEligibility.set({ eligible: false, reason: 'NOT_IN_AUDIENCE' });
+      fixture.detectChanges();
+
+      expect(notice()).not.toBeNull();
+      expect(startButton().disabled).toBe(true);
+    });
+
+    it('lets the student start when the audience admits them', () => {
+      setIntro({ type: 'THEORETICAL' });
+      audienceEligibility.set({ eligible: true, reason: null });
+      fixture.detectChanges();
+
+      expect(notice()).toBeNull();
+    });
+
+    it('blocks nothing when the eligibility read failed', () => {
+      setIntro({ type: 'THEORETICAL' });
+      audienceEligibility.set(undefined);
+      fixture.detectChanges();
+
+      expect(notice()).toBeNull();
+    });
+
+    it('says the same when the Motor refuses the start as outside the audience', () => {
+      setIntro({ type: 'THEORETICAL' });
+      refusedStart.set({ challengeId: 'challenge-1' });
+      fixture.detectChanges();
+
+      expect(notice()).not.toBeNull();
+    });
+
+    it('forgets a refusal told in an earlier visit when the page opens', () => {
+      expect(clearNotAvailable).toHaveBeenCalled();
+    });
+
+    it('ignores a refused start of another challenge', () => {
+      setIntro({ type: 'THEORETICAL' });
+      refusedStart.set({ challengeId: 'challenge-other' });
+      fixture.detectChanges();
+
+      expect(notice()).toBeNull();
+    });
+  });
+
   describe('start', () => {
     it('opens the attempt exactly as the roadmap node did', () => {
       startButton().click();
 
-      const { entering, ...command } = open.mock.calls[0][0];
+      const { entering, introRules, introStatement, ...command } = open.mock.calls[0][0];
       expect(command).toEqual({
         courseId: 'course-1',
         nodeId: 'node-1',
@@ -682,6 +892,16 @@ describe('ChallengeIntroPageComponent', () => {
         itemsAllowed: true,
       });
       expect(entering).toBeTypeOf('function');
+      expect(introStatement).toBe(INTRO.description);
+      expect(introRules).toEqual({
+        retries: 3,
+        timeLimitMinutes: 45,
+        used: null,
+        isExam: false,
+        livesPolicy: 'STANDARD',
+        itemsAllowed: true,
+        llmAllowed: false,
+      });
     });
 
     it('passes on the item effects the node allows, and none when it allows none', () => {
@@ -1173,14 +1393,25 @@ describe('ChallengeIntroPageComponent', () => {
       expect(cancelEntry).not.toHaveBeenCalled();
     });
 
-    it('drops its own question when the student declines, and reserves nothing', () => {
+    it('enters without the items when the student declines them, and reserves nothing', () => {
+      startButton().click();
+      askFor(sent(), [SHIELD]);
+
+      modal().enteredWithoutItems.emit();
+
+      expect(enterWithoutItems).toHaveBeenCalledTimes(1);
+      expect(confirmEntry).not.toHaveBeenCalled();
+      expect(cancelEntry).not.toHaveBeenCalled();
+    });
+
+    it('drops its own question when the student leaves for the inventory', () => {
       startButton().click();
       askFor(sent(), [SHIELD]);
 
       modal().cancelled.emit();
 
       expect(cancelEntry).toHaveBeenCalledWith(sent());
-      expect(confirmEntry).not.toHaveBeenCalled();
+      expect(enterWithoutItems).not.toHaveBeenCalled();
     });
 
     it('does not confirm a question that is no longer open', () => {

@@ -16,7 +16,9 @@ import { GenericPageLoading } from '@2026-p4-fe/ui';
 import { TPipe } from '../../../../../core/i18n';
 
 import { AttemptDetail, ChallengeType } from '../../data-access/practical-challenges.models';
+import { LaunchWizardProgressService } from '../../data-access/launch-wizard-progress.service';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
+import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import { AttemptLaunchPageComponent } from '../attempt-launch-page/attempt-launch-page.component';
 
 /** What the entry shows: the lookup in progress, the browser game or the desktop app launch. */
@@ -40,6 +42,14 @@ const ATTEMPT_ID = /^[A-Za-z0-9-]{1,64}$/;
   selector: 'app-attempt-entry',
   imports: [AttemptLaunchPageComponent, GenericPageLoading, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: `
+    :host {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      min-height: 0;
+    }
+  `,
   template: `
     @if (target() === 'launch') {
       <app-attempt-launch-page
@@ -69,6 +79,13 @@ export class AttemptEntryComponent {
   private readonly router = inject(Router);
 
   private readonly validId = computed(() => ATTEMPT_ID.test(this.attemptId() ?? ''));
+  private readonly launchHandoff = inject(PracticalLaunchHandoff);
+  private readonly wizardProgress = inject(LaunchWizardProgressService);
+  /** The attempt comes from the preparing screen of a challenge not known to be solved elsewhere. */
+  private readonly launchedHere = computed(() =>
+    this.wizardProgress.showsWizardAtOnce(this.launchHandoff.launchedChallengeOf(this.attemptId())),
+  );
+
   private readonly attempt = computed(() => {
     const resource = this.attemptResource();
     const value = resource.hasValue() ? resource.value() : undefined;
@@ -90,6 +107,11 @@ export class AttemptEntryComponent {
   });
 
   readonly target = computed<AttemptEntryTarget>(() => {
+    // A Sokoban challenge still leaves for its game once read; anything else started from the
+    // preparing screen shows the launch wizard without waiting for the reads.
+    if (this.launchedHere() && this.challenge()?.type !== ChallengeType.SokobanCodeGates) {
+      return 'launch';
+    }
     if (
       this.starting() ||
       !this.validId() ||

@@ -374,7 +374,7 @@ describe('ChallengeRulesCardComponent', () => {
     expect(component.hasErrors()).toBe(false);
   });
 
-  describe('exam AI level', () => {
+  describe('tutor type', () => {
     const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
     const slot = (): HTMLElement | null => root().querySelector('.ai-level');
     const levelButtons = (): HTMLButtonElement[] =>
@@ -387,7 +387,7 @@ describe('ChallengeRulesCardComponent', () => {
       fixture.detectChanges();
     };
 
-    it('offers exactly three levels, never "no AI", between the Tutor and the Evaluator', () => {
+    it('offers exactly three tutor types, never "no AI", between the Tutor and the Evaluator', () => {
       open({ llmAllowed: true });
 
       expect(levelButtons().map(button => button.textContent?.trim())).toEqual([
@@ -395,7 +395,7 @@ describe('ChallengeRulesCardComponent', () => {
         'Asistido',
         'Agéntico',
       ]);
-      expect(component.ceilingOptions().map(option => option.value)).toEqual([
+      expect(component.tutorOptions().map(option => option.value)).toEqual([
         'SOCRATIC_TUTOR',
         'ASSISTED',
         'AGENT',
@@ -409,15 +409,15 @@ describe('ChallengeRulesCardComponent', () => {
       expect(row[1].classList.contains('ai-level')).toBe(true);
     });
 
-    it('names the selector "Nivel máximo de IA en un examen", on screen and for a screen reader', () => {
+    it('names the selector "Tipo de tutor", on screen and for a screen reader', () => {
       open({ llmAllowed: true });
 
-      expect(es.challengeCreate.rules.aiCeilingLabel).toBe('Nivel máximo de IA en un examen');
+      expect(es.challengeCreate.rules.tutorLabel).toBe('Tipo de tutor');
       expect(slot()?.querySelector('.ai-level-cap')?.textContent?.trim()).toBe(
-        es.challengeCreate.rules.aiCeilingLabel,
+        es.challengeCreate.rules.tutorLabel,
       );
       expect(slot()?.querySelector('[role="group"]')?.getAttribute('aria-label')).toBe(
-        es.challengeCreate.rules.aiCeilingLabel,
+        es.challengeCreate.rules.tutorLabel,
       );
     });
 
@@ -428,7 +428,7 @@ describe('ChallengeRulesCardComponent', () => {
       fixture.detectChanges();
 
       expect(component.settings().llmAllowed).toBe(true);
-      expect(component.settings().assessmentAiCeiling).toBe('SOCRATIC_TUTOR');
+      expect(component.settings().tutorMode).toBe('SOCRATIC_TUTOR');
       expect(levelButtons().map(button => button.getAttribute('aria-pressed'))).toEqual([
         'true',
         'false',
@@ -437,24 +437,24 @@ describe('ChallengeRulesCardComponent', () => {
     });
 
     it('goes back to Socratic tutor when the Tutor is turned off and on again', () => {
-      open({ llmAllowed: true, assessmentAiCeiling: 'AGENT' });
+      open({ llmAllowed: true, tutorMode: 'AGENT' });
 
       component.setAiUse('tutor', false);
       expect(component.settings().llmAllowed).toBe(false);
-      expect(component.settings().assessmentAiCeiling).toBeNull();
+      expect(component.settings().tutorMode).toBeNull();
 
       component.setAiUse('tutor', true);
-      expect(component.settings().assessmentAiCeiling).toBe('SOCRATIC_TUTOR');
+      expect(component.settings().tutorMode).toBe('SOCRATIC_TUTOR');
     });
 
-    it('writes the level the docent picks into the settings', () => {
+    it('writes the tutor type the docent picks into the settings', () => {
       open({ llmAllowed: true });
 
       levelButtons()[1].click();
       fixture.detectChanges();
 
-      expect(component.settings().assessmentAiCeiling).toBe('ASSISTED');
-      expect(component.ceilingValue()).toBe('ASSISTED');
+      expect(component.settings().tutorMode).toBe('ASSISTED');
+      expect(component.tutorValue()).toBe('ASSISTED');
       expect(component.hasErrors()).toBe(false);
     });
 
@@ -483,18 +483,18 @@ describe('ChallengeRulesCardComponent', () => {
       expect(root().querySelectorAll('.field-ai app-field-help').length).toBe(1);
     });
 
-    it('ignores a value that is not one of the three levels', () => {
+    it('ignores a value that is not one of the three tutor types', () => {
       open({ llmAllowed: true });
 
-      component.setCeiling('NONE');
-      component.setCeiling('FULL');
-      component.setCeiling(undefined);
+      component.setTutorMode('NONE');
+      component.setTutorMode('FULL');
+      component.setTutorMode(undefined);
 
-      expect(component.settings().assessmentAiCeiling).toBeUndefined();
+      expect(component.settings().tutorMode).toBeUndefined();
     });
 
     it('cannot be changed while the AI use is locked', () => {
-      open({ llmAllowed: true, assessmentAiCeiling: 'ASSISTED' });
+      open({ llmAllowed: true, tutorMode: 'ASSISTED' });
       fixture.componentRef.setInput('aiLocked', true);
       fixture.detectChanges();
 
@@ -519,38 +519,134 @@ describe('ChallengeRulesCardComponent', () => {
     });
 
     describe('in the rules of a single node', () => {
-      const openNode = (overrides: Partial<ChallengeSettings>): void => {
+      const root2 = (): HTMLElement => fixture.nativeElement as HTMLElement;
+      const openNode = (
+        overrides: Partial<ChallengeSettings>,
+        inherited = true,
+        challengeTutor: 'SOCRATIC_TUTOR' | 'ASSISTED' | 'AGENT' | null = 'ASSISTED',
+      ): void => {
         open(overrides);
-        fixture.componentRef.setInput('aiLevelField', false);
+        fixture.componentRef.setInput('tutorInheritable', true);
+        fixture.componentRef.setInput('tutorInherited', inherited);
+        fixture.componentRef.setInput('challengeTutorMode', challengeTutor);
         fixture.detectChanges();
       };
 
-      it('is not rendered at all: the level belongs to the challenge', () => {
-        openNode({ llmAllowed: true, assessmentAiCeiling: 'ASSISTED' });
+      it('offers «inherit from the challenge» before the three tutor types, chosen by default', () => {
+        openNode({ llmAllowed: true, tutorMode: 'AGENT' });
 
-        expect(slot()).toBeNull();
-        expect(root().querySelector('generic-segmented')).toBeNull();
-        expect(root().querySelectorAll('.ai-switches generic-switch').length).toBe(2);
-        expect(component.hasErrors()).toBe(false);
+        expect(component.tutorOptions().map(option => option.value)).toEqual([
+          'INHERIT',
+          'SOCRATIC_TUTOR',
+          'ASSISTED',
+          'AGENT',
+        ]);
+        expect(levelButtons().map(button => button.textContent?.trim())).toEqual([
+          'Heredar del desafío: Asistido',
+          'Tutor socrático',
+          'Asistido',
+          'Agéntico',
+        ]);
+        expect(component.tutorValue()).toBe('INHERIT');
+        expect(levelButtons().map(button => button.getAttribute('aria-pressed'))).toEqual([
+          'true',
+          'false',
+          'false',
+          'false',
+        ]);
+        // No separate note: «inherit» itself says which tutor the node takes.
+        expect(root2().querySelector('#aiLevelInherited')).toBeNull();
       });
 
-      it('switches the Tutor without touching the level of the challenge', () => {
-        openNode({ llmAllowed: true, assessmentAiCeiling: 'ASSISTED' });
+      it('names the challenge tutor on «inherit», or stays unnamed when it is unknown', () => {
+        for (const [tutor, label] of [
+          ['SOCRATIC_TUTOR', 'Heredar del desafío: Tutor socrático'],
+          ['ASSISTED', 'Heredar del desafío: Asistido'],
+          ['AGENT', 'Heredar del desafío: Agéntico'],
+        ] as const) {
+          openNode({ llmAllowed: true }, true, tutor);
+          expect(levelButtons()[0].textContent?.trim()).toBe(label);
+        }
+
+        openNode({ llmAllowed: true }, true, null);
+        expect(levelButtons()[0].textContent?.trim()).toBe('Heredar del desafío');
+      });
+
+      it('leaves «inherit» before it writes the level the teacher picks', () => {
+        openNode({ llmAllowed: true });
+        const order: string[] = [];
+        component.tutorInherited.subscribe(value => order.push(`inherited:${value}`));
+        component.settings.subscribe(value => order.push(`level:${value.tutorMode}`));
+
+        levelButtons()[3].click();
+        fixture.detectChanges();
+
+        expect(order).toEqual(['inherited:false', 'level:AGENT']);
+        expect(component.tutorValue()).toBe('AGENT');
+      });
+
+      it('goes back to inherit without touching the level that was set', () => {
+        openNode({ llmAllowed: true, tutorMode: 'AGENT' }, false);
+
+        levelButtons()[0].click();
+        fixture.detectChanges();
+
+        expect(component.tutorInherited()).toBe(true);
+        expect(component.settings().tutorMode).toBe('AGENT');
+      });
+
+      it('offers no «inherit» outside a node', () => {
+        open({ llmAllowed: true });
+        fixture.componentRef.setInput('tutorInherited', true);
+        fixture.detectChanges();
+
+        expect(component.tutorOptions().map(option => option.value)).not.toContain('INHERIT');
+        component.setTutorMode('INHERIT');
+        expect(component.tutorInherited()).toBe(true);
+        expect(component.tutorValue()).toBe('SOCRATIC_TUTOR');
+      });
+
+      it('switches the Tutor without writing a level: the node keeps its own choice apart', () => {
+        openNode({ llmAllowed: true, tutorMode: 'ASSISTED' }, false);
 
         component.setAiUse('tutor', false);
         expect(component.settings().llmAllowed).toBe(false);
-        expect(component.settings().assessmentAiCeiling).toBe('ASSISTED');
+        expect(component.settings().tutorMode).toBe('ASSISTED');
 
         component.setAiUse('tutor', true);
-        expect(component.settings().assessmentAiCeiling).toBe('ASSISTED');
+        expect(component.settings().tutorMode).toBe('ASSISTED');
       });
 
-      it('explains the block without the level it does not show', () => {
-        openNode({ llmAllowed: true });
+      it('has no ceiling: a node may pick any tutor type, whatever the challenge uses', () => {
+        for (const own of ['SOCRATIC_TUTOR', 'ASSISTED', 'AGENT'] as const) {
+          openNode({ llmAllowed: true, tutorMode: own }, false, 'SOCRATIC_TUTOR');
 
-        expect(component.aiHelpField()).toBe('llmAllowedNode');
-        fixture.componentRef.setInput('aiLevelField', true);
-        expect(component.aiHelpField()).toBe('llmAllowed');
+          expect(root2().querySelector('[data-ai-level-exceeds]')).toBeNull();
+          expect(root2().querySelector('#aiLevelExceeds')).toBeNull();
+          expect(levelButtons().every(button => !button.disabled)).toBe(true);
+          expect(component.settings().tutorMode).toBe(own);
+          expect(component.hasErrors()).toBe(false);
+        }
+      });
+
+      it('locks the pill and explains why when a student already started an attempt', () => {
+        openNode({ llmAllowed: true, tutorMode: 'ASSISTED' }, false);
+        fixture.componentRef.setInput('aiLocked', true);
+        fixture.detectChanges();
+
+        expect(levelButtons().every(button => button.disabled)).toBe(true);
+        expect(root2().querySelector('#aiHint')?.textContent).toContain(
+          'Un estudiante ya empezó un intento',
+        );
+      });
+
+      it('has no pill in a theoretical challenge, which has no tutor to inherit', () => {
+        openNode({ llmAllowed: false });
+        fixture.componentRef.setInput('type', 'THEORETICAL');
+        fixture.detectChanges();
+
+        expect(slot()).toBeNull();
+        expect(component.settings().llmAllowed).toBe(false);
       });
     });
   });
@@ -635,7 +731,9 @@ describe('ChallengeRulesCardComponent', () => {
       expect(aiTutor().disabled).toBe(true);
       expect(aiTutor().getAttribute('aria-pressed')).toBe('true');
       expect(aiEval().disabled).toBe(true);
-      expect(aiHint().textContent).toContain('El uso de IA no se puede cambiar al editar.');
+      expect(aiHint().textContent).toContain(
+        'Un estudiante ya empezó un intento, así que las opciones de IA ya no se pueden cambiar.',
+      );
 
       // Clicking does not change settings
       expect(component.settings().llmAllowed).toBe(true);

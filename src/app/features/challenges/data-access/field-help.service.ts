@@ -26,7 +26,6 @@ export type HelpField =
   | 'allowedItemEffects'
   | 'maxItemsPerAttempt'
   | 'llmAllowed'
-  | 'llmAllowedNode'
   | 'resultsVisibility'
   | 'modality'
   | 'language'
@@ -58,7 +57,6 @@ const LABEL_KEYS: Record<HelpField, string> = {
   allowedItemEffects: 'challengeSettings.items.allowedItemEffects',
   maxItemsPerAttempt: 'challengeSettings.items.maxItemsPerAttempt',
   llmAllowed: 'challengeCreate.rules.aiLabel',
-  llmAllowedNode: 'challengeCreate.rules.aiLabel',
   resultsVisibility: 'challengeSettings.visibility.resultsVisibility',
   modality: 'challengeCreate.ui.definition.modality',
   language: 'contentPage.language',
