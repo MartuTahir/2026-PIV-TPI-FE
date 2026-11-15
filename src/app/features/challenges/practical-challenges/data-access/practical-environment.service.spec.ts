@@ -2,6 +2,7 @@ import { HttpContext } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { HttpGenericService, SKIP_ERROR_TOAST } from '../../../../core/http';
 import {
   PracticalEnvironmentService,
@@ -9,7 +10,8 @@ import {
 } from './practical-environment.service';
 
 describe('PracticalEnvironmentService', () => {
-  type ResourceRequest = string | { url: string; context?: HttpContext } | undefined;
+  type ResourceRequest =
+    string | { url: string; params?: Record<string, string>; context?: HttpContext } | undefined;
   const resourceCallbacks: (() => ResourceRequest)[] = [];
   const reload = vi.fn();
   const httpStub = {
@@ -23,11 +25,11 @@ describe('PracticalEnvironmentService', () => {
     resourceCallbacks.length = 0;
     reload.mockClear();
     TestBed.configureTestingModule({
-      providers: [{ provide: HttpGenericService, useValue: httpStub }],
+      providers: [provideFakeI18n(), { provide: HttpGenericService, useValue: httpStub }],
     });
   });
 
-  it('reads the public environment quietly, where image_ref may be null', () => {
+  it('reads the public environment quietly, in the active language', () => {
     TestBed.inject(PracticalEnvironmentService);
 
     expect(practicalEnvironmentEndpoint()).toBe(
@@ -38,6 +40,7 @@ describe('PracticalEnvironmentService', () => {
       throw new Error('Expected a declarative environment request');
     }
     expect(request.url).toBe(practicalEnvironmentEndpoint());
+    expect(request.params).toEqual({ lang: 'es' });
     expect(request.context).toBeInstanceOf(HttpContext);
     expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });

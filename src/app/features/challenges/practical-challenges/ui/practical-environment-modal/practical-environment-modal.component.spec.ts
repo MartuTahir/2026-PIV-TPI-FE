@@ -4,14 +4,27 @@ import { signal } from '@angular/core';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
-import { PracticalEnvironmentService } from '../../data-access/practical-environment.service';
+import {
+  PracticalEnvironment,
+  PracticalEnvironmentService,
+} from '../../data-access/practical-environment.service';
 import { PracticalEnvironmentModalComponent } from './practical-environment-modal.component';
 
 describe('PracticalEnvironmentModalComponent', () => {
   const pinnedImage = `ghcr.io/2026-p4-be/tpi-desktop@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef`;
+  const installCommands = {
+    windows: `irm 'https://host/api/practical-challenge/public/assessment/launch/install.ps1?lang=ES' | iex`,
+    linux: `curl -fsSL 'https://host/api/practical-challenge/public/assessment/launch/install.sh?lang=ES' | bash`,
+  };
+  const requirements = {
+    minimum: { ramGb: 8, diskGb: 4, cpuCores: 2 },
+    recommended: { ramGb: 16, diskGb: 15, cpuCores: 4 },
+    dockerVersion: '24.0',
+    windowsBuild: 19044,
+  };
 
   let fixture: ComponentFixture<PracticalEnvironmentModalComponent>;
-  let value: ReturnType<typeof signal<{ imageRef: string | null } | undefined>>;
+  let value: ReturnType<typeof signal<PracticalEnvironment | undefined>>;
   let error: ReturnType<typeof signal<unknown>>;
   let stub: Record<string, unknown>;
 
@@ -22,13 +35,21 @@ describe('PracticalEnvironmentModalComponent', () => {
     fixture.detectChanges();
   };
 
+  const clickTab = (label: string): void => {
+    const tab = Array.from(host().querySelectorAll<HTMLButtonElement>('[role="tab"]')).find(
+      element => element.textContent?.trim() === label,
+    );
+    tab?.click();
+    fixture.detectChanges();
+  };
+
   beforeEach(() => {
-    value = signal<{ imageRef: string | null } | undefined>({ imageRef: pinnedImage });
+    value = signal<PracticalEnvironment | undefined>({ imageRef: pinnedImage });
     error = signal<unknown>(undefined);
     stub = {
       environment: {
         value,
-        hasValue: () => value() !== undefined,
+        hasValue: (): boolean => value() !== undefined,
         isLoading: signal(false),
         error,
         reload: vi.fn<() => void>(),
@@ -51,18 +72,87 @@ describe('PracticalEnvironmentModalComponent', () => {
     expect(host().querySelector('generic-code-block')).not.toBeNull();
   });
 
+  it('shows the install command of the system on screen when the backend serves it', () => {
+    value.set({ imageRef: pinnedImage, installCommands });
+    render();
+
+    expect(host().textContent).toContain('install.ps1?lang=ES');
+    expect(host().textContent).not.toContain('docker pull');
+
+    clickTab('Linux');
+
+    expect(host().textContent).toContain('install.sh?lang=ES');
+    expect(host().textContent).not.toContain('docker pull');
+  });
+
+  it('falls back to the docker pull when the backend does not send install commands', () => {
+    render();
+
+    expect(host().textContent).toContain('docker pull');
+    expect(host().textContent).not.toContain('install.ps1');
+    expect(host().textContent).not.toContain('APP-E04');
+  });
+
   it('explains each system with its own prerequisites', () => {
     render();
 
-    const macos = Array.from(host().querySelectorAll<HTMLButtonElement>('[role="tab"]')).find(
-      tab => tab.textContent?.trim() === 'macOS',
-    );
-    macos?.click();
-    fixture.detectChanges();
+    clickTab('macOS');
 
     expect(host().textContent).toContain('Apple Silicon');
     expect(host().textContent).toContain('docker pull');
     expect(host().textContent).toContain(pinnedImage);
+  });
+
+  it('shows the requirements the backend publishes, with its values', () => {
+    value.set({ imageRef: pinnedImage, installCommands, requirements });
+    render();
+
+    expect(host().textContent).toContain('Memoria RAM');
+    expect(host().textContent).toContain('Mínimo 8 GB · recomendado 16 GB');
+    expect(host().textContent).toContain('Mínimo 4 GB · recomendado 15 GB');
+    expect(host().textContent).toContain('Mínimo 2 · recomendado 4');
+    expect(host().textContent).toContain('Docker 24.0 o superior');
+    expect(host().textContent).toContain('Windows 10 build 19044 o superior');
+    expect(host().textContent).toContain('WSL 2 instalado');
+  });
+
+  it('hides the requirements when the backend does not send them', () => {
+    render();
+
+    expect(host().textContent).not.toContain('Memoria RAM');
+    expect(host().textContent).not.toContain('Software necesario');
+  });
+
+  it('lists the frequent errors of each system, not the ones of the other', () => {
+    value.set({ imageRef: pinnedImage, installCommands });
+    render();
+
+    const windows = host().textContent ?? '';
+    expect(windows).toContain('APP-E02');
+    expect(windows).toContain('APP-E04');
+    expect(windows).toContain('APP-E07');
+    expect(windows).toContain('APP-W04');
+    expect(windows).not.toContain('APP-W01');
+    expect(windows).not.toContain('APP-E05');
+    expect(windows).not.toContain('APP-E11');
+
+    clickTab('Linux');
+
+    const linux = host().textContent ?? '';
+    expect(linux).toContain('APP-E05');
+    expect(linux).toContain('APP-E11');
+    expect(linux).not.toContain('APP-E02');
+    expect(linux).not.toContain('APP-E07');
+  });
+
+  it('shows the warning of the install script with the recommended value of the backend', () => {
+    value.set({ imageRef: pinnedImage, installCommands, requirements });
+    render();
+
+    expect(host().textContent).toContain(
+      'La RAM está por debajo de lo recomendado (16 GB): el IDE funciona, pero puede ir lento.',
+    );
+    expect(host().textContent).not.toContain('{{');
   });
 
   it('says the image is not published yet and offers no command', () => {
