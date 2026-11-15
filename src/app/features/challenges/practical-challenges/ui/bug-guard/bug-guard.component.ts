@@ -1,9 +1,9 @@
+import { DOCUMENT } from '@angular/common';
 import {
   AfterViewInit,
   ChangeDetectionStrategy,
   Component,
   ElementRef,
-  NgZone,
   OnDestroy,
   inject,
   input,
@@ -222,6 +222,7 @@ export class BugGuardComponent implements AfterViewInit, OnDestroy {
   started = false;
   private keys = new Set<string>();
   private frame = 0;
+  private scheduled = false;
   private last = 0;
   private clock = 0;
   private spawn = 0;
@@ -235,13 +236,13 @@ export class BugGuardComponent implements AfterViewInit, OnDestroy {
   private ctx!: CanvasRenderingContext2D;
   private readonly storageKey = 'bug-guard.best.v1';
   private readonly sounds = inject(LaunchSoundsService);
+  private readonly document = inject(DOCUMENT);
   private visibility = () => {
-    if (document.hidden) this.pause();
+    if (this.document.hidden) this.pause();
   };
-  private readonly zone = inject(NgZone);
   constructor() {
     try {
-      const n = Number(sessionStorage.getItem(this.storageKey));
+      const n = Number(this.document.defaultView?.sessionStorage.getItem(this.storageKey));
       this.best.set(Number.isFinite(n) && n > 0 ? Math.floor(n) : 0);
     } catch {
       // Storage can be unavailable in privacy-restricted browsers.
@@ -251,20 +252,26 @@ export class BugGuardComponent implements AfterViewInit, OnDestroy {
     const context = this.canvas().nativeElement.getContext('2d');
     if (context === null) return;
     this.ctx = context;
-    document.addEventListener('visibilitychange', this.visibility);
-    this.zone.runOutsideAngular(() => (this.frame = requestAnimationFrame(this.tick)));
+    this.document.addEventListener('visibilitychange', this.visibility);
+    // Draws the static first frame; the loop only keeps running while the game is playing.
+    this.schedule();
   }
   ngOnDestroy() {
     cancelAnimationFrame(this.frame);
-    document.removeEventListener('visibilitychange', this.visibility);
+    this.scheduled = false;
+    this.document.removeEventListener('visibilitychange', this.visibility);
   }
   activate() {
-    if (this.started && !this.lost()) this.paused.set(false);
+    if (this.started && !this.lost()) {
+      this.paused.set(false);
+      this.schedule();
+    }
   }
   play() {
     this.started = true;
     this.idle = 0;
     this.paused.set(false);
+    this.schedule();
     this.sounds.play('start');
     this.canvas().nativeElement.focus();
   }
@@ -334,7 +341,13 @@ export class BugGuardComponent implements AfterViewInit, OnDestroy {
     if (down) this.keys.add(k);
     else this.keys.delete(k);
   }
+  private schedule(): void {
+    if (this.scheduled || this.ctx === undefined) return;
+    this.scheduled = true;
+    this.frame = requestAnimationFrame(this.tick);
+  }
   private tick = (now: number) => {
+    this.scheduled = false;
     const dt = Math.min((now - this.last) / 1000 || 0, 0.04);
     this.last = now;
     const c = this.canvas().nativeElement;
@@ -357,7 +370,8 @@ export class BugGuardComponent implements AfterViewInit, OnDestroy {
       } else this.update(dt, h);
     }
     this.draw(h);
-    this.frame = requestAnimationFrame(this.tick);
+    // Paused or not started: the last frame stays on screen and no more frames are requested.
+    if (!this.paused()) this.schedule();
   };
   private update(dt: number, h: number) {
     const has = (...ks: string[]) => ks.some(k => this.keys.has(k));
@@ -401,7 +415,7 @@ export class BugGuardComponent implements AfterViewInit, OnDestroy {
         if (this.score() > this.best()) {
           this.best.set(this.score());
           try {
-            sessionStorage.setItem(this.storageKey, String(this.best()));
+            this.document.defaultView?.sessionStorage.setItem(this.storageKey, String(this.best()));
           } catch {
             // Storage can be unavailable in privacy-restricted browsers.
           }

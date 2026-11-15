@@ -149,4 +149,112 @@ describe('BugGuardComponent', () => {
     expect(cancelled).toContain(1);
     fixture = undefined;
   });
+
+  describe('animation loop', () => {
+    let queue: FrameRequestCallback[];
+
+    function runFrame(time: number): void {
+      const callbacks = queue;
+      queue = [];
+      callbacks.forEach(callback => callback(time));
+    }
+
+    beforeEach(() => {
+      queue = [];
+      const context = new Proxy<Record<string, unknown>>(
+        {},
+        {
+          get: (target, key: string) => (key in target ? target[key] : vi.fn()),
+          set: (target, key: string, value) => {
+            target[key] = value;
+            return true;
+          },
+        },
+      );
+      vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue(
+        context as unknown as CanvasRenderingContext2D,
+      );
+      vi.stubGlobal(
+        'requestAnimationFrame',
+        // Only the game loop is queued; Angular schedules its own unrelated frames too.
+        vi.fn((callback: FrameRequestCallback) =>
+          callback.name === 'tick' ? queue.push(callback) : 0,
+        ),
+      );
+    });
+
+    it('draws one static frame and stops scheduling before the game starts', () => {
+      fixture = TestBed.createComponent(BugGuardComponent);
+      fixture.detectChanges();
+      expect(queue).toHaveLength(1);
+
+      for (let i = 1; i <= 5; i++) runFrame(i * 16);
+
+      expect(queue).toHaveLength(0);
+    });
+
+    it('keeps scheduling while playing and stops after a last frame on pause', () => {
+      fixture = TestBed.createComponent(BugGuardComponent);
+      fixture.detectChanges();
+      runFrame(16);
+      fixture.componentInstance.play();
+      expect(queue).toHaveLength(1);
+      runFrame(32);
+      runFrame(48);
+      expect(queue).toHaveLength(1);
+
+      fixture.componentInstance.pause();
+      runFrame(64);
+
+      expect(queue).toHaveLength(0);
+    });
+
+    it('does not duplicate frames when play is called twice', () => {
+      fixture = TestBed.createComponent(BugGuardComponent);
+      fixture.detectChanges();
+      runFrame(16);
+      fixture.componentInstance.play();
+      fixture.componentInstance.play();
+
+      expect(queue).toHaveLength(1);
+    });
+
+    it('stops the loop after the idle auto-pause', () => {
+      fixture = TestBed.createComponent(BugGuardComponent);
+      fixture.detectChanges();
+      runFrame(16);
+      fixture.componentInstance.play();
+      for (let t = 1; t <= 400 && !fixture.componentInstance.paused(); t++) runFrame(t * 40);
+
+      expect(fixture.componentInstance.paused()).toBe(true);
+      expect(queue).toHaveLength(0);
+    });
+
+    it('pauses and stops the loop when the document becomes hidden', () => {
+      fixture = TestBed.createComponent(BugGuardComponent);
+      fixture.detectChanges();
+      runFrame(16);
+      fixture.componentInstance.play();
+      vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+      document.dispatchEvent(new Event('visibilitychange'));
+      runFrame(32);
+
+      expect(fixture.componentInstance.paused()).toBe(true);
+      expect(queue).toHaveLength(0);
+    });
+
+    it('resumes the loop when playing again after a pause', () => {
+      fixture = TestBed.createComponent(BugGuardComponent);
+      fixture.detectChanges();
+      runFrame(16);
+      fixture.componentInstance.play();
+      fixture.componentInstance.pause();
+      runFrame(32);
+      expect(queue).toHaveLength(0);
+
+      fixture.componentInstance.play();
+
+      expect(queue).toHaveLength(1);
+    });
+  });
 });
