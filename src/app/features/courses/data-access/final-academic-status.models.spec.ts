@@ -2,9 +2,11 @@ import { EnrollmentResponse, FINAL_ACADEMIC_STATUSES } from './enrollment.models
 import {
   FINAL_ACADEMIC_STATUS_LABEL_KEYS,
   changedFinalStatusItems,
+  doneCountKey,
   effectiveFinalStatus,
   fillMissingFinalStatuses,
   isFinalAcademicStatus,
+  missingCountKey,
   missingFinalStatusCount,
   savedFinalStatus,
 } from './final-academic-status.models';
@@ -66,6 +68,14 @@ describe('final academic status models', () => {
       { enrollmentId: 'a', finalAcademicStatus: 'DROPPED_OUT' },
     ]);
     expect(changedFinalStatusItems(rows, {})).toEqual([]);
+  });
+
+  it('picks the singular keys of the count lines', () => {
+    expect(missingCountKey('k', 2, 5)).toBe('k');
+    expect(missingCountKey('k', 1, 5)).toBe('kOne');
+    expect(missingCountKey('k', 1, 1)).toBe('kOnly');
+    expect(doneCountKey('k', 5)).toBe('k');
+    expect(doneCountKey('k', 1)).toBe('kOnly');
   });
 
   it('fills only the enrollments without a status', () => {

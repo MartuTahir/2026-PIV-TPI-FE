@@ -78,3 +78,17 @@ export function fillMissingFinalStatuses(
   }
   return next;
 }
+
+/**
+ * i18n key of a "missing N of M students" line: the dictionaries keep a singular for one missing
+ * student, and another for a course with a single student, next to the plural `base`.
+ */
+export function missingCountKey(base: string, missing: number, total: number): string {
+  if (missing !== 1) return base;
+  return total === 1 ? `${base}Only` : `${base}One`;
+}
+
+/** i18n key of a "set for all M students" line, with its own text for a single student. */
+export function doneCountKey(base: string, total: number): string {
+  return total === 1 ? `${base}Only` : base;
+}

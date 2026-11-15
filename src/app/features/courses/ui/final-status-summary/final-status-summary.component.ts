@@ -4,6 +4,7 @@ import { Params, RouterLink } from '@angular/router';
 import { GenericButton, GenericButtonStyle, GenericStatusIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { doneCountKey, missingCountKey } from '../../data-access/final-academic-status.models';
 
 /**
  * One line with how many validated students still lack a final academic status, and the way to
@@ -30,4 +31,14 @@ export class FinalStatusSummaryComponent {
 
   /** Emitted by the button form of the action. */
   readonly act = output<void>();
+
+  /** Key of the "missing" line, singular for one missing student. */
+  protected missingKey(missing: number, total: number): string {
+    return missingCountKey('courses.finalStatus.summaryMissing', missing, total);
+  }
+
+  /** Key of the "all set" line, with its own text for a single student. */
+  protected doneKey(total: number): string {
+    return doneCountKey('courses.finalStatus.summaryDone', total);
+  }
 }

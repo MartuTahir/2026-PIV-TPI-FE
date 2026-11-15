@@ -1430,7 +1430,7 @@ describe('CohortSettingsPageComponent', () => {
       rerender([enrollment('a'), enrollment('b', { finalAcademicStatus: 'REGULAR' })]);
 
       expect(service.getValidatedEnrollments).toHaveBeenCalledWith('cohort-1');
-      expect(summary()?.textContent).toContain('faltan 1 de 2 alumnos');
+      expect(summary()?.textContent).toContain('falta 1 de 2 alumnos');
       const link = summary()?.querySelector('a');
       expect(link?.getAttribute('href')).toBe('/courses/cohort-1/grades?finalStatus=open');
       // The status is set in Calificaciones: no selector lives in the settings page.

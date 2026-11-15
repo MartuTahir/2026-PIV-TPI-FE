@@ -30,6 +30,8 @@ import {
   effectiveFinalStatus,
   fillMissingFinalStatuses,
   isFinalAcademicStatus,
+  doneCountKey,
+  missingCountKey,
   missingFinalStatusCount,
 } from '../../data-access/final-academic-status.models';
 
@@ -109,6 +111,10 @@ export class CohortFinalStatusCardComponent {
 
   readonly total = computed(() => this.enrollments().length);
   readonly missing = computed(() => missingFinalStatusCount(this.enrollments(), this.draft()));
+  readonly missingKey = computed(() =>
+    missingCountKey('courses.finalStatus.missing', this.missing(), this.total()),
+  );
+  readonly allSetKey = computed(() => doneCountKey('courses.finalStatus.allSet', this.total()));
   readonly changes = computed(() => changedFinalStatusItems(this.enrollments(), this.draft()));
   readonly saveDisabled = computed(
     () => !this.canEdit() || this.saving() || this.changes().length === 0,

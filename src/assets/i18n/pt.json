@@ -19798,7 +19798,13 @@
       "summaryMissing": "Situação final: faltam {{ missing }} de {{ total }} alunos. É necessária para arquivar o curso.",
       "summaryDone": "Situação final registrada para os {{ total }} alunos.",
       "summaryUnknown": "Não conseguimos saber quantos alunos têm a situação final registrada.",
-      "panelSubtitle": "É necessária para arquivar o curso."
+      "panelSubtitle": "É necessária para arquivar o curso.",
+      "missingOne": "Falta 1 de {{ total }} alunos.",
+      "missingOnly": "Falta a situação final do único aluno.",
+      "allSetOnly": "O único aluno tem a situação final registrada.",
+      "summaryMissingOne": "Situação final: falta 1 de {{ total }} alunos. É necessária para arquivar o curso.",
+      "summaryMissingOnly": "Situação final: falta a do único aluno. É necessária para arquivar o curso.",
+      "summaryDoneOnly": "Situação final registrada para o único aluno."
     },
     "archive": {
       "title": "Arquivar curso",

@@ -19798,7 +19798,13 @@
       "summaryMissing": "Situación final: faltan {{ missing }} de {{ total }} alumnos. Hace falta para archivar el curso.",
       "summaryDone": "Situación final cargada para los {{ total }} alumnos.",
       "summaryUnknown": "No pudimos saber cuántos alumnos tienen la situación final cargada.",
-      "panelSubtitle": "Hace falta para archivar el curso."
+      "panelSubtitle": "Hace falta para archivar el curso.",
+      "missingOne": "Falta 1 de {{ total }} alumnos.",
+      "missingOnly": "Falta la situación final del único alumno.",
+      "allSetOnly": "El único alumno tiene la situación final cargada.",
+      "summaryMissingOne": "Situación final: falta 1 de {{ total }} alumnos. Hace falta para archivar el curso.",
+      "summaryMissingOnly": "Situación final: falta la del único alumno. Hace falta para archivar el curso.",
+      "summaryDoneOnly": "Situación final cargada para el único alumno."
     },
     "archive": {
       "title": "Archivar curso",

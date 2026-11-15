@@ -98,12 +98,21 @@ describe('CohortFinalStatusCardComponent', () => {
     render({ enrollments: [enrollment('a', { finalAcademicStatus: 'REGULAR' }), enrollment('b')] });
 
     expect(text()).toContain('4a · a@frc.utn.edu.ar');
-    expect(text()).toContain('Faltan 1 de 2 alumnos.');
+    expect(text()).toContain('Falta 1 de 2 alumnos.');
     expect(rowSelects().map(select => select.value)).toEqual(['REGULAR', '']);
     // The hidden label names each select, so a screen reader says whose status it is.
     const second = rowSelects()[1];
     const label = host().querySelector(`label[for="${second.id}"]`);
     expect(label?.textContent?.trim()).toBe('Situación final de 4b · b@frc.utn.edu.ar');
+  });
+
+  it('speaks in singular for a course with a single student', () => {
+    render({ enrollments: [enrollment('a')] });
+    expect(text()).toContain('Falta la situación final del único alumno.');
+
+    component.choose('a', 'REGULAR');
+    fixture.detectChanges();
+    expect(text()).toContain('El único alumno tiene la situación final cargada.');
   });
 
   it('names a student without legajo or email by position', () => {
@@ -166,7 +175,7 @@ describe('CohortFinalStatusCardComponent', () => {
     render({ enrollments: [enrollment('a', { finalAcademicStatus: 'REGULAR' })] });
 
     expect(component.draft()).toEqual({});
-    expect(text()).toContain('Todos los alumnos tienen la situación final cargada.');
+    expect(text()).toContain('El único alumno tiene la situación final cargada.');
   });
 
   it('is read-only without write access', () => {

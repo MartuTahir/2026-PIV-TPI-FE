@@ -89,7 +89,7 @@ describe('FinalStatusSectionComponent', () => {
     const host = render();
 
     expect(service.getValidatedEnrollments).toHaveBeenCalledWith('cohort-1');
-    expect(host.textContent).toContain('faltan 1 de 2 alumnos');
+    expect(host.textContent).toContain('falta 1 de 2 alumnos');
     expect(component.panelOpen()).toBe(false);
 
     host.querySelector<HTMLButtonElement>('app-final-status-summary button')?.click();

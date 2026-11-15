@@ -18,9 +18,9 @@
   } @else {
     <p class="summary" role="status">
       @if (missing() === 0) {
-        {{ 'courses.finalStatus.allSet' | t }}
+        {{ allSetKey() | t }}
       } @else {
-        {{ 'courses.finalStatus.missing' | t: { missing: missing(), total: total() } }}
+        {{ missingKey() | t: { missing: missing(), total: total() } }}
       }
     </p>
 

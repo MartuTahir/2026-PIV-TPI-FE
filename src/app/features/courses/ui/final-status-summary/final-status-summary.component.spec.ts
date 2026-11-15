@@ -35,6 +35,14 @@ describe('FinalStatusSummaryComponent', () => {
     expect(host.querySelector('[role="status"]')).toBeTruthy();
   });
 
+  it('speaks in singular for one missing student, and for a single student', () => {
+    expect(render({ missing: 1, total: 5 }).textContent).toContain('falta 1 de 5 alumnos');
+    expect(render({ missing: 1, total: 1 }).textContent).toContain('falta la del único alumno');
+    expect(render({ missing: 0, total: 1 }).textContent).toContain(
+      'Situación final cargada para el único alumno.',
+    );
+  });
+
   it('says when every student has it', () => {
     const host = render({ missing: 0, total: 25 });
 

@@ -19798,7 +19798,13 @@
       "summaryMissing": "Final status: {{ missing }} of {{ total }} students still need one. It is required to archive the course.",
       "summaryDone": "Final status set for all {{ total }} students.",
       "summaryUnknown": "We could not tell how many students have a final status.",
-      "panelSubtitle": "It is required to archive the course."
+      "panelSubtitle": "It is required to archive the course.",
+      "missingOne": "1 of {{ total }} students still needs one.",
+      "missingOnly": "The only student still needs one.",
+      "allSetOnly": "The only student has a final status.",
+      "summaryMissingOne": "Final status: 1 of {{ total }} students still needs one. It is required to archive the course.",
+      "summaryMissingOnly": "Final status: the only student still needs one. It is required to archive the course.",
+      "summaryDoneOnly": "Final status set for the only student."
     },
     "archive": {
       "title": "Archive course",
