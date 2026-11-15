@@ -15660,7 +15660,9 @@
               "PARAMETERS_AUDIT": "Parameter audit",
               "STUDENTS_AT_RISK": "Students at risk",
               "ORGANIZATION_SUMMARY": "Organization summary",
-              "AI_CONSUMPTION_METRICS": "AI consumption metrics"
+              "AI_CONSUMPTION_METRICS": "AI consumption metrics",
+              "PARAMETERS": "Parameters",
+              "CSAT": "CSAT satisfaction"
             },
             "format": {
               "PDF": "PDF",

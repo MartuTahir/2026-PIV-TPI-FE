@@ -284,6 +284,16 @@ describe('audit role, source and actor labels', () => {
     expect(auditActorLabelKey('')).toBeNull();
   });
 
+  it.each([
+    [null, ' SYSTEM ', 'admin.backoffice.audit.actor.noAuthor'],
+    ['   ', ' SYSTEM ', 'admin.backoffice.audit.actor.noAuthor'],
+    ['SYSTEM', ' SYSTEM ', 'admin.backoffice.audit.actor.system'],
+    ['t02-courses', ' SERVICE ', 'admin.backoffice.audit.actor.service'],
+    ['person-1', ' PERSON ', null],
+  ])('auditActorLabelKey_normalizesWhitespaceForKind_%s_%s', (actorId, kind, expected) => {
+    expect(auditActorLabelKey(actorId, kind)).toBe(expected);
+  });
+
   it('entityTypesForGroup_andCanonicalEntityTypes_keepSelectedValidAndOrdered', () => {
     // GIVEN / WHEN
     const allTypes = entityTypesForGroup('all');

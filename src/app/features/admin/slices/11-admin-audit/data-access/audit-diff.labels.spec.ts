@@ -133,10 +133,10 @@ describe('audit diff labels', () => {
   });
 
   it.each([spanishI18n, englishI18n, portugueseI18n])(
-    'labels every modeled export type and the unsupported AI type in each language',
+    'labels modeled, synchronous and historical export types in each language',
     createI18n => {
       const port = createI18n();
-      for (const type of [...REPORT_EXPORT_TYPES, 'AI_CONSUMPTION_METRICS']) {
+      for (const type of [...REPORT_EXPORT_TYPES, 'PARAMETERS', 'CSAT', 'AI_CONSUMPTION_METRICS']) {
         const key = `admin.backoffice.audit.diff.values.exportType.${type}`;
         expect(port.has(key)).toBe(true);
         expect(auditValueLabel(port, 'export_type', type, type)).toBe(port.t(key));

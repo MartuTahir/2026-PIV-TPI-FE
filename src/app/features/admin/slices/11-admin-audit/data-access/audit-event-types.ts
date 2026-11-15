@@ -236,11 +236,12 @@ export function auditActorLabelKey(
   actorId: string | null | undefined,
   actorKind?: string | null,
 ): string | null {
-  if (!actorId?.trim() && actorKind === 'SYSTEM') return AUDIT_KEYS + '.actor.noAuthor';
+  const kind = actorKind?.trim();
+  if (!actorId?.trim() && kind === 'SYSTEM') return AUDIT_KEYS + '.actor.noAuthor';
   if (isSystemActor(actorId)) {
     return `${AUDIT_KEYS}.actor.system`;
   }
-  if (actorKind?.trim() === 'SERVICE') {
+  if (kind === 'SERVICE') {
     return `${AUDIT_KEYS}.actor.service`;
   }
   return null;

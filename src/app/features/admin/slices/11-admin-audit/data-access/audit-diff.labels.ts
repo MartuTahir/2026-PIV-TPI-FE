@@ -50,8 +50,8 @@ const VALUE_CODES: ReadonlyMap<string, readonly string[]> = new Map([
       'CSAT_SATISFACTION',
     ],
   ],
-  // Unsupported exports can still appear in historical audit snapshots.
-  ['exportType', [...REPORT_EXPORT_TYPES, 'AI_CONSUMPTION_METRICS']],
+  // Synchronous exports and historical unsupported exports also appear in audit snapshots.
+  ['exportType', [...REPORT_EXPORT_TYPES, 'PARAMETERS', 'CSAT', 'AI_CONSUMPTION_METRICS']],
   ['format', ['PDF', 'CSV', 'XLSX', 'JSON']],
   ['status', ['APPROVED', 'PENDING_REVIEW', 'RESOLVED', 'DISABLED']],
   ['language', ['es', 'en', 'pt']],

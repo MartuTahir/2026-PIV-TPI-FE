@@ -15660,7 +15660,9 @@
               "PARAMETERS_AUDIT": "Auditoría de parámetros",
               "STUDENTS_AT_RISK": "Estudiantes en riesgo",
               "ORGANIZATION_SUMMARY": "Resumen de organización",
-              "AI_CONSUMPTION_METRICS": "Métricas de consumo de IA"
+              "AI_CONSUMPTION_METRICS": "Métricas de consumo de IA",
+              "PARAMETERS": "Par?metros",
+              "CSAT": "Satisfacci?n CSAT"
             },
             "format": {
               "PDF": "PDF",
