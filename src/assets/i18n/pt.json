@@ -1370,6 +1370,10 @@
             "reason": {
               "tooLong": "O motivo é muito longo (máximo de 2.000 caracteres)."
             }
+          },
+          "integrity": {
+            "title": "Nota 0 automática por uma interrupção da captura.",
+            "message": "Foi aplicada uma nota 0 automática porque outra extensão do ambiente viu desabilitada a extensão que registra a atividade. Revise a evidência e, se for o caso, corrija a nota com “Ajustar nota”."
           }
         }
       }
@@ -2396,6 +2400,11 @@
             "why": "Os registros desse trecho podem estar incompletos ou alterados, então convém tratá-los com cautela.",
             "limit": "É um problema de integridade dos dados, não uma conclusão sobre o conteúdo nem sobre a conduta do aluno."
           },
+          "captureDisabled": {
+            "what": "A extensão que registra a atividade do aluno no editor deixou de estar habilitada.",
+            "why": "Outra extensão do ambiente a viu desabilitada, uma via independente da própria extensão. Enquanto esteve desabilitada não houve registro do terminal nem da área de transferência nesse trecho.",
+            "limit": "Descreve o que foi observado, não quem a desabilitou nem com que intenção. Se gerou a nota 0 automática, revise a evidência e, se for o caso, corrija a nota com um ajuste manual."
+          },
           "imageDigestMismatch": {
             "what": "O ambiente de execução informado pela aplicação não coincide com o configurado para o desafio.",
             "why": "Os resultados das execuções desse trecho podem não ser comparáveis com os de outros alunos.",
@@ -2460,9 +2469,17 @@
             "what": "Outro aluno do mesmo desafio fez um pedido quase idêntico à IA.",
             "why": "Pedidos iguais podem vir de uma fonte comum.",
             "limit": "O enunciado pode levar à mesma pergunta."
+          },
+          "captureLostWhileFilesChanged": {
+            "what": "A extensão que registra a atividade no editor ficou sem dar sinais por mais de um minuto enquanto arquivos do projeto continuavam mudando.",
+            "why": "O aluno pode tê-la desativado, mas o editor também pode ter travado enquanto uma instalação, um gerador ou o Git mudavam arquivos sozinhos.",
+            "limit": "Não é prova firme e não muda a nota: revise o período na linha do tempo antes de tirar conclusões."
           }
         },
         "facts": {
+          "captureDisabled": {
+            "extensionDisabled": "Outra extensão do ambiente viu desabilitada a extensão que registra sua atividade."
+          },
           "pasteBurstVsAi": "Colou {{ chars }} caracteres, com {{ similarity }}% de similaridade com a resposta da IA, dentro de {{ window }} s depois.",
           "externalPaste": "Colou {{ chars }} caracteres em {{ file }}.",
           "pasteAfterFocusLoss": "Ficou {{ absence }} s fora da aplicação e colou {{ chars }} caracteres {{ after }} s depois de voltar.",
@@ -2488,6 +2505,7 @@
           "clockSkew": "Diferença entre tempo de envio e registro",
           "unexplainedDiffLines": "Alterações sem edição registrada",
           "imageDigestMismatch": "Ambiente diferente do configurado",
+          "captureDisabled": "A extensão que registra a atividade ficou desabilitada",
           "deviceChanged": "Mudança de equipe",
           "egressBlocked": "Conexão não permitida bloqueada",
           "externalPaste": "Colagem grande vinda de fora do editor",
@@ -2509,7 +2527,8 @@
           "agentRevertThenPaste": "Desfez uma mudança do agente e colou texto",
           "lateAgentCompletion": "O agente completou o trabalho perto do fim",
           "agentTestLoop": "Ciclo repetido de testes com o agente",
-          "sharedPrompt": "Mesmo pedido à IA que outro aluno"
+          "sharedPrompt": "Mesmo pedido à IA que outro aluno",
+          "captureLostWhileFilesChanged": "A atividade deixou de ser registrada enquanto arquivos mudavam"
         }
       },
       "minuteHint": "0–59",
@@ -2815,6 +2834,10 @@
           "name": "Download do Git",
           "help": "O proxy do Git registrou que o ambiente baixou alterações do repositório. É atividade técnica habitual e, por si só, não indica ajuda externa."
         },
+        "devtoolsConsoleCommand": {
+          "name": "Comando no console do DevTools",
+          "help": "Registra o que o aluno digita no console das ferramentas para desenvolvedores da pré-visualização e seu resultado (a expressão e o tipo ou resumo que retornou, ou o erro). Só existe para sessões com consentimento 7 ou posterior. Por si só não demonstra uso indevido."
+        },
         "browserConsoleLog": {
           "name": "Mensagens do console da pré-visualização",
           "help": "O aplicativo informou as mensagens que a página do aluno escreveu no console (por exemplo com console.log), encurtadas, sem segredos e agrupadas por repetição. Mostra o que a página imprimiu; não mostra o que o aluno digitou nas ferramentas de desenvolvimento nem prova uso indevido por si só."
@@ -3032,6 +3055,7 @@
         "clockSkew": "Há diferenças entre a hora de envio declarada e a de registro. A rede, a espera ou as novas tentativas também podem contribuir; isso não demonstra uma mudança do relógio.",
         "unexplainedDiffLines": "O push traz linhas que não explicam os eventos de edição.",
         "imageDigestMismatch": "Uma imagem denunciada não está na configuração do desafio.",
+        "captureDisabled": "A extensão que registra a atividade ficou desabilitada.",
         "deviceChanged": "A tentativa continuou em outro dispositivo (a instalação mudou).",
         "egressBlocked": "As tentativas de conexão com um host não autorizado foram bloqueadas.",
         "externalPaste": "Foi colado um bloco grande que não veio do editor.",
@@ -3052,7 +3076,8 @@
         "agentRevertThenPaste": "Desfez uma mudança do agente e colou texto",
         "lateAgentCompletion": "O agente completou o trabalho perto do fim",
         "agentTestLoop": "Ciclo repetido de testes com o agente",
-        "sharedPrompt": "Mesmo pedido à IA que outro aluno"
+        "sharedPrompt": "Mesmo pedido à IA que outro aluno",
+        "captureLostWhileFilesChanged": "A atividade deixou de ser registrada enquanto arquivos mudavam."
       }
     },
     "gaps": {
@@ -3358,9 +3383,13 @@
           "windowOpen": "Aberta",
           "windowClosed": "Fechada",
           "port": "Porta do servidor",
-          "windowNote": "Só se registra que a pré-visualização esteve aberta e por quanto tempo. O que o aluno digita ou executa nas ferramentas de desenvolvimento não é registrado; as mensagens que a página escreve no console aparecem no seu próprio evento quando o aluno aceitou o consentimento 5 ou posterior.",
+          "windowNote": "Só se registra que a pré-visualização esteve aberta e por quanto tempo. As mensagens que a página escreve no console aparecem no seu próprio evento a partir do consentimento 5, e o que o aluno digita no console das ferramentas de desenvolvimento, com o seu resultado, a partir do consentimento 7. O resto que ele faz nessas ferramentas não é registrado.",
           "logTitle": "Mensagens do console",
-          "logNote": "Só aparecem as mensagens que a página escreveu. O que o aluno digita no console das ferramentas de desenvolvimento não é registrado se não fizer a página imprimir algo, então uma lista vazia não significa que não executou nada.",
+          "logNote": "Desde o consentimento 7, o que o aluno digita no console das ferramentas de desenvolvimento aparece em seus próprios eventos, com a expressão e seu resultado.",
+          "devtoolsTitle": "Console do DevTools",
+          "devtoolsNoResult": "Nenhum resultado registrado",
+          "devtoolsTruncated": "A expressão foi cortada pelo limite de tamanho.",
+          "devtoolsDropped": "{{ count }} expressões foram omitidas antes desta pelo limite por minuto.",
           "logDropped": "{{ count }} mensagens a mais não couberam neste registro.",
           "logColumns": {
             "level": "Nível",
@@ -3492,6 +3521,14 @@
               "TECHNICAL_ABORT": "A tentativa foi abortada por um problema técnico",
               "SUBMIT": "O aluno entregou",
               "EXPIRED": "O prazo venceu"
+            },
+            "captureComponent": {
+              "ide-capture-extension": "Extensão de captura do editor"
+            },
+            "captureReason": {
+              "extension-disabled": "Outra extensão do ambiente viu que estava desabilitada",
+              "heartbeat-lost-while-editing": "Parou de registrar enquanto continuava modificando arquivos",
+              "heartbeat-lost": "Parou de dar sinal de vida (pode ser travamento ou recarga)"
             },
             "bufferCause": {
               "NETWORK": "Sem rede",

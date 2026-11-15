@@ -1370,6 +1370,10 @@
             "reason": {
               "tooLong": "The reason is too long (2000 characters at most)."
             }
+          },
+          "integrity": {
+            "title": "Automatic grade 0 after a capture interruption.",
+            "message": "An automatic grade 0 was applied because another extension in the environment saw the extension that records the activity disabled. Review the evidence and, if warranted, correct the grade with “Adjust grade”."
           }
         }
       }
@@ -2396,6 +2400,11 @@
             "why": "The records of that stretch may be incomplete or altered, so they should be taken with caution.",
             "limit": "It is a data integrity problem, not a conclusion about the content or the student’s conduct."
           },
+          "captureDisabled": {
+            "what": "The extension that records the student's activity in the editor stopped being enabled.",
+            "why": "Another extension in the environment saw it disabled, a path independent of the extension itself. While it was disabled, the terminal and the clipboard were not recorded in that span.",
+            "limit": "It describes what was observed, not who disabled it or why. If it produced the automatic grade 0, review the evidence and, if warranted, correct the grade with a manual adjustment."
+          },
           "imageDigestMismatch": {
             "what": "The runtime environment reported by the application does not match the one configured for the challenge.",
             "why": "The results of the runs in that stretch may not be comparable with other students’.",
@@ -2460,9 +2469,17 @@
             "what": "Another student of the same challenge made an almost identical AI request.",
             "why": "Identical requests can come from a common source.",
             "limit": "The statement can lead to the same question."
+          },
+          "captureLostWhileFilesChanged": {
+            "what": "The extension that records the activity in the editor gave no sign for over a minute while project files kept changing.",
+            "why": "The student may have disabled it, but the editor may also have hung while an install, a code generator or Git changed files on their own.",
+            "limit": "It is not firm proof and does not change the grade: review the period in the timeline before drawing conclusions."
           }
         },
         "facts": {
+          "captureDisabled": {
+            "extensionDisabled": "Another extension in the environment saw the extension that records their activity disabled."
+          },
           "pasteBurstVsAi": "Pasted {{ chars }} characters, {{ similarity }}% similar to the AI response, within {{ window }} s of it.",
           "externalPaste": "Pasted {{ chars }} characters into {{ file }}.",
           "pasteAfterFocusLoss": "Was out of the application for {{ absence }} s and pasted {{ chars }} characters {{ after }} s after returning.",
@@ -2488,6 +2505,7 @@
           "clockSkew": "Difference between sending and recording times",
           "unexplainedDiffLines": "Changes without recorded editing",
           "imageDigestMismatch": "Environment differs from configuration",
+          "captureDisabled": "The extension that records the activity was disabled",
           "deviceChanged": "Device change",
           "egressBlocked": "Blocked unauthorized connection",
           "externalPaste": "Large paste from outside the editor",
@@ -2509,7 +2527,8 @@
           "agentRevertThenPaste": "Reverted an agent change and pasted text",
           "lateAgentCompletion": "The agent completed the work near the end",
           "agentTestLoop": "Repeated test loop with the agent",
-          "sharedPrompt": "Same AI request as another student"
+          "sharedPrompt": "Same AI request as another student",
+          "captureLostWhileFilesChanged": "Activity stopped being recorded while files kept changing"
         }
       },
       "minuteHint": "0–59",
@@ -2815,6 +2834,10 @@
           "name": "Git fetch",
           "help": "The Git proxy recorded that the environment fetched changes from the repository. It is ordinary technical activity and on its own does not indicate outside help."
         },
+        "devtoolsConsoleCommand": {
+          "name": "DevTools console command",
+          "help": "Records what the student types in the console of the preview's developer tools and its result (the expression and the type or summary it returned, or the error). It only exists for sessions with consent version 7 or later. By itself it does not prove misuse."
+        },
         "browserConsoleLog": {
           "name": "Preview console messages",
           "help": "The app reported the messages the student's page wrote to its console (for example with console.log), shortened, without secrets and grouped by repetition. It shows what the page printed; it does not show what the student typed in the developer tools and does not prove misuse by itself."
@@ -3032,6 +3055,7 @@
         "clockSkew": "Declared send time differs from recording time. Network delay, waiting or retries can also contribute; this does not prove a clock change.",
         "unexplainedDiffLines": "The push contains lines not explained by edit events.",
         "imageDigestMismatch": "A reported image is not in the challenge configuration.",
+        "captureDisabled": "The extension that records the activity was disabled.",
         "deviceChanged": "The attempt continued on another device (the installation changed).",
         "egressBlocked": "Connection attempts to a disallowed host were blocked.",
         "externalPaste": "A large block that did not come from the editor was pasted.",
@@ -3052,7 +3076,8 @@
         "agentRevertThenPaste": "Reverted an agent change and pasted text",
         "lateAgentCompletion": "The agent completed the work near the end",
         "agentTestLoop": "Repeated test loop with the agent",
-        "sharedPrompt": "Same AI request as another student"
+        "sharedPrompt": "Same AI request as another student",
+        "captureLostWhileFilesChanged": "Activity stopped being recorded while files kept changing."
       }
     },
     "gaps": {
@@ -3358,9 +3383,13 @@
           "windowOpen": "Opened",
           "windowClosed": "Closed",
           "port": "Server port",
-          "windowNote": "Only the fact that the preview was open, and for how long, is recorded. What the student types or runs in the developer tools is not recorded; the messages the page writes to its console show in their own event when the student accepted consent version 5 or later.",
+          "windowNote": "Only the fact that the preview was open, and for how long, is recorded. The messages the page writes to its console show in their own event from consent version 5, and what the student types in the developer tools console, with its result, from consent version 7. Nothing else done in those tools is recorded.",
           "logTitle": "Console messages",
-          "logNote": "Only the messages the page wrote appear. What the student types in the console of the developer tools is not recorded unless it makes the page print something, so an empty list does not mean nothing was run.",
+          "logNote": "Since consent version 7, what the student types in the console of the developer tools shows in its own events, with the expression and its result.",
+          "devtoolsTitle": "DevTools console",
+          "devtoolsNoResult": "No result recorded",
+          "devtoolsTruncated": "The expression was cut to its length limit.",
+          "devtoolsDropped": "{{ count }} expressions were skipped before this one by the per-minute limit.",
           "logDropped": "{{ count }} more messages did not fit in this record.",
           "logColumns": {
             "level": "Level",
@@ -3492,6 +3521,14 @@
               "TECHNICAL_ABORT": "The attempt was aborted for a technical problem",
               "SUBMIT": "The student submitted",
               "EXPIRED": "The deadline expired"
+            },
+            "captureComponent": {
+              "ide-capture-extension": "Editor capture extension"
+            },
+            "captureReason": {
+              "extension-disabled": "Another extension in the environment saw it disabled",
+              "heartbeat-lost-while-editing": "It stopped recording while files kept changing",
+              "heartbeat-lost": "It stopped sending its heartbeat (it may be a hang or a reload)"
             },
             "bufferCause": {
               "NETWORK": "No network",

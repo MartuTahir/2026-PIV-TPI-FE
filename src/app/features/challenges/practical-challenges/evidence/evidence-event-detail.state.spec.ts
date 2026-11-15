@@ -629,6 +629,26 @@ describe('Event detail view model', () => {
     });
   });
 
+  it('reads the expression typed in the DevTools console and what it returned', () => {
+    expect(
+      toEventDetail('DEVTOOLS_CONSOLE_COMMAND', {
+        expression: 'window.answer * 2',
+        truncated: true,
+        resultType: 'number',
+        resultPreview: '42',
+        droppedBefore: 3,
+      }),
+    ).toEqual({
+      kind: 'devtools-command',
+      expression: 'window.answer * 2',
+      truncated: true,
+      resultType: 'number',
+      resultPreview: '42',
+      exception: false,
+      droppedBefore: 3,
+    });
+  });
+
   it('every catalog type has a dedicated view', () => {
     /** Minimal payloads taken from the real attempt dump or the event contract, per type. */
     const payloads: Readonly<Record<string, unknown>> = {
@@ -676,6 +696,7 @@ describe('Event detail view model', () => {
       APP_FOCUS_LOST: { observedAt: '2026-11-13T22:41:07.931Z' },
       APP_FOCUS_GAINED: { lostAt: '2026-11-13T22:41:07.931Z', durationMs: 100267 },
       ENV_REPORTED: { os: 'Linux', dockerVersion: '29.7.2', stackHash: 'abc' },
+      DEVTOOLS_CONSOLE_COMMAND: { expression: 'window.answer * 2', resultType: 'number' },
       EDITOR_INSERTION: { file: 'src/A.cs', lines: 2, characters: 40 },
     };
     const types = Object.keys(EVIDENCE_EVENT_CATALOG);
