@@ -30,6 +30,12 @@ export interface CourseContentRepository {
 /** PENDING while the file is being uploaded; READY once it is available. */
 export type CourseContentStatus = 'PENDING' | 'READY';
 
+/**
+ * Whether the AI tutor can use a content: PENDING while llm-service prepares it, INDEXED once it
+ * can, FAILED when it could not.
+ */
+export type CourseContentIndexingStatus = 'PENDING' | 'INDEXED' | 'FAILED';
+
 /** Content as returned by GET /course-cohorts/{id}/contents. */
 export interface CourseContent {
   id: string;
@@ -50,6 +56,10 @@ export interface CourseContent {
   size: number | null;
   status: CourseContentStatus;
   createdDatetime: string;
+  /** Absent or null when the content is not announced to the AI tutor (it does not apply). */
+  indexingStatus?: CourseContentIndexingStatus | null;
+  /** Only with FAILED: the code llm-service reported, e.g. `INVALID_FILE`. */
+  indexingFailureReason?: string | null;
 }
 
 /** Payload of POST /course-cohorts/{id}/contents. */
