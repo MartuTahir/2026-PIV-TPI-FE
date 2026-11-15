@@ -456,4 +456,9 @@ describe('Privacy mock API', () => {
     );
     assert.equal(file.status, 200);
   });
+
+  it('finds people for the staff intake with a masked e-mail, from two letters', async () => {
+    current = resolver;
+    assert.equal((await call('GET', '/staff/privacy/people?q=a')).status, 400);
+  });
 });

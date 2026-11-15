@@ -60,7 +60,7 @@ export class PersonPickerComponent {
   private readonly search = inject(PersonSearch);
   private readonly i18n = inject(I18nPort);
 
-  readonly scope = input<PrivacyScope>('admin');
+  readonly scope = input<PrivacyScope | 'staff'>('admin');
   readonly label = input.required<string>();
   readonly hint = input('');
   readonly error = input('');

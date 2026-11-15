@@ -51,4 +51,25 @@ describe('PersonSearch', () => {
       ]);
     expect(result.map(person => person.id)).toEqual(['a']);
   });
+
+  it('searches as the staff that loads a request and shows the masked e-mail', () => {
+    let result: readonly Person[] = [];
+    search.search('staff', 'ana').subscribe(people => (result = people));
+    const req = http.expectOne(r => r.url === API.privacyStaffPeople);
+    expect(req.request.params.get('q')).toBe('ana');
+    req.flush({
+      items: [
+        {
+          userId: 'u9',
+          displayName: 'Ana Paz',
+          maskedEmail: 'a***@x.edu',
+          legajo: '77',
+          role: 'STUDENT',
+        },
+      ],
+    });
+    expect(result).toEqual([
+      { id: 'u9', name: 'Ana Paz', email: 'a***@x.edu', legajo: '77', role: 'STUDENT' },
+    ]);
+  });
 });

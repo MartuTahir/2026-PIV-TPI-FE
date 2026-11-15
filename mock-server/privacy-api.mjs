@@ -689,6 +689,36 @@ export function registerPrivacyMock(app, { requireSession, getDb }) {
       res.type('application/zip').send(Buffer.from('mock export'));
     }),
   );
+  // Search of the people of the organization for the staff that loads a request (min 2 letters).
+  app.get(
+    '/api/users/staff/privacy/people',
+    withSession((req, res) => {
+      const q = String(req.query.q ?? '')
+        .trim()
+        .toLowerCase();
+      if (q.length < 2) return problem(res, 400, 'VALIDATION_ERROR', 'q needs 2 characters.');
+      const size = Math.min(Number(req.query.size ?? 10) || 10, 50);
+      const mask = email => email.replace(/^(.).*(@.*)$/, '$1***$2');
+      const hits = (getDb?.()?.users ?? [])
+        .filter(u =>
+          `${u.first_names} ${u.last_names} ${u.email} ${u.legajo ?? ''}`.toLowerCase().includes(q),
+        )
+        .map(u => ({
+          user_id: u.id,
+          display_name: `${u.first_names} ${u.last_names}`.trim(),
+          masked_email: mask(u.email),
+          legajo: u.legajo ?? null,
+          role: u.role,
+        }));
+      res.json({
+        items: hits.slice(0, size),
+        page: 0,
+        size,
+        total_elements: hits.length,
+        total_pages: Math.max(1, Math.ceil(hits.length / size)),
+      });
+    }),
+  );
   app.post(
     '/api/users/staff/privacy/data-requests',
     withSession((req, res, user) => {

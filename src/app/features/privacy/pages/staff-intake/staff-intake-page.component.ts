@@ -70,6 +70,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
       <div class="grid">
         <app-person-picker
+          scope="staff"
           [label]="'privacy.intake.person' | t"
           [hint]="'privacy.intake.personHint' | t"
           [error]="showErrors() && !personValid() ? ('privacy.intake.personInvalid' | t) : ''"

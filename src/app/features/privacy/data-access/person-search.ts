@@ -26,6 +26,20 @@ interface DirectoryRow {
   readonly role?: string;
 }
 
+/** A hit of the staff search: the e-mail comes masked, the id is the person's. */
+interface StaffHit {
+  readonly userId: string;
+  readonly displayName?: string;
+  readonly maskedEmail?: string;
+  readonly legajo?: string | null;
+  readonly role?: string;
+}
+
+interface StaffPage {
+  readonly items?: readonly StaffHit[];
+  readonly content?: readonly StaffHit[];
+}
+
 interface DirectoryPage {
   readonly items?: readonly DirectoryRow[];
   readonly content?: readonly DirectoryRow[];
@@ -42,9 +56,31 @@ const RESULTS = 8;
 export class PersonSearch {
   private readonly http = inject(HttpClient);
 
-  search(scope: PrivacyScope, query: string): Observable<readonly Person[]> {
+  /**
+   * `staff` is the search of the teaching staff that loads a request (it shows students too and
+   * masks the e-mail); `admin` and `platform` search the directory of their console.
+   */
+  search(scope: PrivacyScope | 'staff', query: string): Observable<readonly Person[]> {
     const q = query.trim();
     const context = new HttpContext().set(SKIP_ERROR_TOAST, true);
+    if (scope === 'staff') {
+      return this.http
+        .get<StaffPage | StaffHit[]>(API.privacyStaffPeople, {
+          params: { q, page: 0, size: RESULTS },
+          context,
+        })
+        .pipe(
+          map(page =>
+            (Array.isArray(page) ? page : (page.items ?? page.content ?? [])).map(hit => ({
+              id: hit.userId,
+              name: hit.displayName ?? '',
+              email: hit.maskedEmail ?? '',
+              legajo: hit.legajo ?? null,
+              role: hit.role ?? '',
+            })),
+          ),
+        );
+    }
     if (scope === 'platform') {
       return this.http
         .get<DirectoryPage | DirectoryRow[]>(API.platformAccounts, {

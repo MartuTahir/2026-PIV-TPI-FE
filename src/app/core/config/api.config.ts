@@ -292,6 +292,8 @@ export const API = {
   privacyMyAiConsent: `${API_BASE}/api/users/me/privacy/ai-consent`,
   privacyMyEvidence: `${API_BASE}/api/users/me/data-requests/evidence`,
   privacyStaffEvidence: `${API_BASE}/api/users/staff/privacy/data-requests/evidence`,
+  // Staff search of the people of the organization (`users.data-requests.intake`), to load a request.
+  privacyStaffPeople: `${API_BASE}/api/users/staff/privacy/people`,
   privacyStaffIntake: `${API_BASE}/api/users/staff/privacy/data-requests`,
   privacyConsole: (scope: 'admin' | 'platform', path: string) =>
     `${API_BASE}/api/users/${scope}/privacy/${path}`,
