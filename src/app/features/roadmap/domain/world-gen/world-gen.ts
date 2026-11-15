@@ -736,7 +736,8 @@ export function genSectionWorld(
     });
   }
 
-  // 6. Island body: surround roads and buildings with grass (roads have no grass underneath)
+  // 6. Surround every road and building, including districts added after the first generation.
+  // Grow one ring from the road snapshot: a global tile cap leaves later districts bare.
   const roadKeySet = new Set(roadEdges.keys());
   const corePlots = [
     ...tiles.values(),
@@ -746,7 +747,6 @@ export function genSectionWorld(
     }),
   ];
   for (const t of corePlots) {
-    if (tiles.size > 260) break;
     for (const [dq, dr] of NB) {
       const nq = t.q + dq;
       const nr = t.r + dr;
@@ -864,7 +864,7 @@ export function genSectionWorld(
   const wseen = new Set<string>();
   const wput = (q: number, r: number): void => {
     const k = key(q, r);
-    if (!isLand(q, r) && !wseen.has(k) && waters.length <= 260) {
+    if (!isLand(q, r) && !wseen.has(k)) {
       wseen.add(k);
       waters.push({ q, r });
     }
@@ -1112,7 +1112,8 @@ export function genSectionWorld(
                         `${G}/decoration/nature/rock_single_A.gltf`,
                         `${G}/decoration/nature/rock_single_B.gltf`,
                       ];
-  const decorCap = Math.min(40, Math.floor(free.length / 3));
+  // Keep the same density as the island grows instead of sharing forty props across all nodes.
+  const decorCap = Math.floor(free.length / 3);
   const decor: Placed[] = free.slice(0, zombie ? zombieThin(decorCap) : decorCap).map((t, i) => {
     const model = decorModels[i % decorModels.length];
     // Same rand() consumption as before (layout must not move): jitter first,

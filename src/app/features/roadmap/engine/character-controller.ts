@@ -59,7 +59,7 @@ export class CharacterController {
     private readonly onFootstep?: (running: boolean) => void,
   ) {}
 
-  bindInput(): void {
+  bindInput(canvas?: HTMLCanvasElement): void {
     const kd = (e: KeyboardEvent): void => {
       if (
         this.inputBlocked ||
@@ -87,14 +87,35 @@ export class CharacterController {
     const ku = (e: KeyboardEvent): void => {
       this.keys.delete(e.key.toLowerCase());
     };
+    const stop = (): void => this.stopMovement();
+    const visibility = (): void => {
+      if (document.visibilityState !== 'visible') stop();
+    };
+    const outside = (event: Event): void => {
+      if (canvas && event.target instanceof Node && !canvas.contains(event.target)) stop();
+    };
 
     window.addEventListener('keydown', kd);
     window.addEventListener('keyup', ku);
+    window.addEventListener('blur', stop);
+    document.addEventListener('visibilitychange', visibility);
+    document.addEventListener('pointerdown', outside, true);
 
     this.disposers.push(() => {
       window.removeEventListener('keydown', kd);
       window.removeEventListener('keyup', ku);
+      window.removeEventListener('blur', stop);
+      document.removeEventListener('visibilitychange', visibility);
+      document.removeEventListener('pointerdown', outside, true);
     });
+  }
+
+  /** A lost focus may swallow keyup; discard both held keys and the entire click route. */
+  private stopMovement(): void {
+    this.keys.clear();
+    this.clearTarget();
+    this.stepElapsed = 0;
+    this.play(this.idleClip);
   }
 
   setInputBlocked(blocked: boolean): void {
@@ -422,6 +443,7 @@ export class CharacterController {
   }
 
   dispose(): void {
+    this.stopMovement();
     this.disposers.forEach(d => d());
     this.disposers = [];
     this.stopEmote(true);

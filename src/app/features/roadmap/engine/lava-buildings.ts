@@ -2,15 +2,30 @@ import * as THREE from 'three';
 import { LAVA_KIT } from '../domain/world-gen/lava-kit';
 
 const FOOTPRINTS = new Map<string, number>([
-  [LAVA_KIT.annex, 1.6],
-  [LAVA_KIT.tower, 1.9],
-  [LAVA_KIT.castle, 3.2],
+  [LAVA_KIT.annex, 1.92],
+  [LAVA_KIT.tower, 2.28],
+  [LAVA_KIT.castle, 4.48],
 ]);
 
 export const isLavaBuilding = (model: string): boolean => FOOTPRINTS.has(model);
 
-/** Keep the layout transform intact; normalize the supplied GLB inside one idempotent wrapper. */
-export function fitLavaBuilding(group: THREE.Group, model: string): void {
+/** Remove the source diorama's detached supports before batching erases mesh names.
+ * Shared GLTF resources remain owned by the asset cache, as with the snow buildings.
+ */
+export function stripLavaBuildingScenery(group: THREE.Group, model: string): void {
+  if (!isLavaBuilding(model)) return;
+  const scenery: THREE.Object3D[] = [];
+  group.traverse(object => {
+    if (!/^(Isla|Puente|Plinto|Anclaje)_/.test(object.name)) return;
+    for (let parent = object.parent; parent && parent !== group; parent = parent.parent)
+      if (/^(Edificio|Casa|Torre|Santuario|Muralla|Portal)_/.test(parent.name)) return;
+    scenery.push(object);
+  });
+  scenery.forEach(object => object.removeFromParent());
+}
+
+/** Seat the GLB's architectural ground datum just inside the hex face, without moving its map transform. */
+export function fitLavaBuilding(group: THREE.Group, model: string, surfaceHeight?: number): void {
   const footprint = FOOTPRINTS.get(model);
   if (!footprint) return;
   let fitted = group.children.find(child => child.name === 'lava-building-fit');
@@ -30,9 +45,12 @@ export function fitLavaBuilding(group: THREE.Group, model: string): void {
   if (box.isEmpty()) return;
   const spot = group.getWorldPosition(new THREE.Vector3());
   const center = box.getCenter(new THREE.Vector3());
+  // All three source models place their architecture on Y=0. The island and bridge
+  // extend below that datum, so their bounding-box bottom must never set the building height.
+  const ground = fitted.getWorldPosition(new THREE.Vector3());
   const correction = new THREE.Vector3(
     spot.x - center.x,
-    spot.y + 0.02 - box.min.y,
+    (surfaceHeight ?? spot.y) - 0.02 - ground.y,
     spot.z - center.z,
   );
   correction.applyMatrix3(new THREE.Matrix3().setFromMatrix4(group.matrixWorld).invert());
