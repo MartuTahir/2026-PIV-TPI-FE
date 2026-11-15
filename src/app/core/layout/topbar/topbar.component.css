@@ -3,17 +3,6 @@
   display: contents;
 }
 
-/* The kit search sits with the other actions; the shell header gives the space. */
-.quick-search {
-  width: min(20rem, 30vw);
-}
-
-@media (width <= 820px) {
-  .quick-search {
-    display: none;
-  }
-}
-
 .actions {
   display: flex;
   align-items: center;
@@ -25,14 +14,14 @@
   position: relative;
 }
 
+/* Only the avatar: it opens the account menu, which carries the name and the role. */
 .me-chip {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 6px 4px 4px;
+  padding: 2px;
   border: 0;
-  border-radius: var(--radius-control);
+  border-radius: 50%;
   background: transparent;
   color: inherit;
   font: inherit;
@@ -55,35 +44,6 @@
 
 .item-dot {
   margin-left: auto;
-}
-
-.me-name {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.15;
-  text-align: left;
-}
-
-.me-role {
-  font-family: var(--font-display);
-  font-size: var(--fs-micro);
-  font-weight: 400;
-  color: var(--accent-gold);
-}
-
-:host-context([data-appearance='sober']) .me-role {
-  font-family: inherit;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
-.chev {
-  color: var(--text-muted);
-  transition: transform 0.2s var(--ease-out);
-}
-
-.me-chip[aria-expanded='true'] .chev {
-  transform: rotate(180deg);
 }
 
 .menu {
@@ -262,12 +222,6 @@ button.menu-item.character-btn:active {
   background: color-mix(in srgb, var(--tpi-danger) 12%, transparent);
 }
 
-@media (width <= 820px) {
-  .me-name {
-    display: none;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .menu {
     animation: none;
@@ -285,14 +239,9 @@ button.menu-item.character-btn:active {
   position: relative;
 }
 
-/* At 200% zoom the bar is ~190px wide and the actions alone need ~130px; tighten the gaps and
-   drop the decorative chevron so nothing overflows. The account button keeps its accessible name. */
+/* At 200% zoom the bar is ~190px wide; tighten the gaps so nothing overflows. */
 @media (width <= 240px) {
   .actions {
     gap: var(--space-1);
-  }
-
-  .chev {
-    display: none;
   }
 }

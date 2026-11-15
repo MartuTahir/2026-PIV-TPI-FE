@@ -168,22 +168,15 @@ describe('shell navigation', () => {
     expect(paths([])).not.toContain('/admin/reports/teacher');
   });
 
-  it('offers a PROFESSOR the teacher panel on its own route, without the Backoffice', () => {
+  it('gives a PROFESSOR without the Backoffice no teacher panel item: it lives in the course tab', () => {
     // GIVEN: the course report code, and no Backoffice
     const professor = navigationForRole(
       'PROFESSOR',
       capability => capability === 'openTeacherPanel',
     );
 
-    // THEN: one item after the professor's own, with the panel's name
-    expect(professor.primary).toEqual(NAVIGATION_BY_ROLE.PROFESSOR.primary);
-    expect(professor.secondary).toEqual([
-      {
-        path: '/admin/reports/teacher',
-        labelKey: 'admin.backoffice.sections.teacherPanel',
-        icon: 'report',
-      },
-    ]);
+    // THEN: only the professor's own items
+    expect(professor).toEqual(NAVIGATION_BY_ROLE.PROFESSOR);
   });
 
   it('keeps the teacher panel out of the menu of whoever cannot open it', () => {

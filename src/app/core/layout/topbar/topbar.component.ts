@@ -38,8 +38,7 @@ import { ChatUnreadPollingService } from '../../../features/chat/data-access/cha
 import { ChatPanelPageComponent } from '../../../features/chat/pages/chat-panel-page/chat-panel-page.component';
 import { AccountPreferencesComponent } from '../account-preferences/account-preferences.component';
 import { CharacterModalComponent } from '../character-modal/character-modal.component';
-import { CHAT_ITEM, NavItem, ROLES_WITH_CHAT } from '../navigation/navigation';
-import { QuickSearchComponent } from '../quick-search/quick-search.component';
+import { CHAT_ITEM, ROLES_WITH_CHAT } from '../navigation/navigation';
 import { DesktopViewportService } from '../../services/desktop-viewport.service';
 import { PermissionsService } from '../../services/permissions.service';
 import { TokenStoreService } from '../../services/token-store.service';
@@ -74,7 +73,6 @@ export interface TopbarUser {
     CharacterModalComponent,
     NotificationBellComponent,
     NoticeDotComponent,
-    QuickSearchComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -89,8 +87,6 @@ export class TopbarComponent {
   readonly user = input<TopbarUser | null>(null);
   readonly routePrefix = input('');
   readonly isPlatform = input(false);
-  /** Where the "Ir a…" field can go besides the courses. */
-  readonly destinations = input<readonly NavItem[]>([]);
   /** A newer terms version is waiting: dots on the account chip and on "My profile". */
   readonly termsPending = input(false);
   readonly signOut = output<void>();
@@ -179,14 +175,6 @@ export class TopbarComponent {
   protected readonly fullName = computed(() => {
     const user = this.user();
     return user ? `${user.firstName} ${user.lastName}`.trim() : '';
-  });
-
-  /** "Matías P." */
-  protected readonly shortName = computed(() => {
-    const user = this.user();
-    if (!user) return '';
-    const initial = user.lastName.charAt(0);
-    return initial ? `${user.firstName} ${initial}.` : user.firstName;
   });
 
   protected readonly initials = computed(() => {

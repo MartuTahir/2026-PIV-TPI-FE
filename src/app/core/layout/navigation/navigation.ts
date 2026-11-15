@@ -28,6 +28,7 @@ export type NavIconName =
   | 'users'
   | 'eye'
   | 'report'
+  | 'help'
   | 'trending-up';
 
 /** One destination of the shell navigation. */
@@ -297,13 +298,6 @@ export const NAVIGATION_BY_ROLE: Record<Role, RoleNavigation> = {
   ADMIN: ADMIN_NAVIGATION,
 };
 
-/** The teacher panel, for a role that reads it outside the Backoffice (a PROFESSOR). */
-const TEACHER_PANEL_ITEM: NavItem = {
-  path: '/admin/reports/teacher',
-  labelKey: 'admin.backoffice.sections.teacherPanel',
-  icon: 'report',
-};
-
 /** Keeps existing role navigation and adds any Backoffice groups granted to another role. */
 export function navigationForRole(
   role: Role,
@@ -325,14 +319,10 @@ export function navigationForRole(
         : { primary: [dashboard, courses], secondary: [] };
     return role === 'GESTOR' ? managerNavigation(navigation) : navigation;
   }
+  // A PROFESSOR reads the teacher panel from the course tab, so it gets no rail item of its own.
   const granted = hasBackoffice || hasOrganizationGit ? backofficeGroupItems(can) : [];
-  // A PROFESSOR opens the teacher panel on its own route, without the Backoffice: it gets its own
-  // item, unless a granted Backoffice group already leads there.
-  const panelInGroups = granted.some(item => isNavItemActive(item, TEACHER_PANEL_ITEM.path));
-  const panel = can('openTeacherPanel') && !panelInGroups ? [TEACHER_PANEL_ITEM] : [];
-  const extra = [...panel, ...granted];
   const base = NAVIGATION_BY_ROLE[role];
-  return extra.length > 0 ? { ...base, secondary: [...base.secondary, ...extra] } : base;
+  return granted.length > 0 ? { ...base, secondary: [...base.secondary, ...granted] } : base;
 }
 
 /** Precedence used when a session carries more than one role. */

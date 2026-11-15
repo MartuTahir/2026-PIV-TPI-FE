@@ -1,12 +1,5 @@
 <div class="actions">
   @if (hasOrganizationContext()) {
-    <app-quick-search
-      class="quick-search"
-      [destinations]="destinations()"
-      [routePrefix]="routePrefix()"
-    />
-  }
-  @if (hasOrganizationContext()) {
     @if (hasChat()) {
       <generic-popover
         [triggerLabel]="
@@ -60,13 +53,6 @@
       } @else {
         <span class="tpi-initials" aria-hidden="true">{{ initials() }}</span>
       }
-      <span class="me-name" aria-hidden="true">
-        <span>{{ shortName() }}</span>
-        <span class="me-role">{{ roleKey() | t }}</span>
-      </span>
-      <svg class="tpi-icon chev" aria-hidden="true" focusable="false">
-        <use href="#nav-chevron" />
-      </svg>
     </button>
 
     @if (menuOpen()) {

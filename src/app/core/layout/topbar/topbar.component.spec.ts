@@ -73,10 +73,16 @@ describe('TopbarComponent', () => {
     TestBed.resetTestingModule();
   });
 
-  it('shows the initials, short name and role of the user', () => {
-    expect(trigger().textContent).toContain('FB');
-    expect(trigger().textContent).toContain('Fabio B.');
-    expect(trigger().textContent).toContain('Profesor');
+  it('shows only the avatar in the bar, and the name and role inside the account menu', () => {
+    expect(trigger().textContent?.trim()).toBe('FB');
+    expect(trigger().querySelector('svg')).toBeNull();
+    expect(host().querySelector('app-quick-search')).toBeNull();
+
+    trigger().click();
+    fixture.detectChanges();
+
+    expect(menu()?.textContent).toContain('Fabio');
+    expect(menu()?.textContent).toContain('Profesor');
   });
 
   it('does not instantiate chat polling or render notification controls for a platform session', () => {

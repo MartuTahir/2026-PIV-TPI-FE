@@ -14,7 +14,12 @@ import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router
 
 import { filter, fromEvent, skip } from 'rxjs';
 
-import { GenericAppShell, GenericCallout, GenericIconName, GenericShellItem } from '@2026-p4-fe/ui';
+import {
+  GenericAppShell,
+  GenericCallout,
+  GenericShellItem,
+  GenericShellItemIcon,
+} from '@2026-p4-fe/ui';
 
 import { environment } from '../../../../environments/environment';
 
@@ -42,7 +47,6 @@ import { NavIconSpriteComponent } from '../nav-icon-sprite/nav-icon-sprite.compo
 import {
   injectCurrentUrl,
   isNavItemActive,
-  NavIconName,
   NavItem,
   navigationForRole,
   navItemLink,
@@ -53,17 +57,13 @@ import { OrganizationBrandComponent } from '../organization-brand/organization-b
 import { ShellCrumbsComponent } from '../shell-crumbs/shell-crumbs.component';
 import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
 
-/** The kit rail has no `wallet` or `report` glyph: the closest kit icons stand in for them. */
-const shellIcon = (icon: NavIconName): GenericIconName =>
-  icon === 'wallet' ? 'chest' : icon === 'report' ? 'scroll' : icon;
-
 /** Help lives at the bottom of the rail, outside the role's navigation. */
-const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 'book' };
+const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 'help' };
 
 /**
  * Shell for every authenticated route, built on the kit's `generic-app-shell`: a rail with the
- * destinations of the role (it unfolds into a floating panel), a header with quick search, chat,
- * notifications and the account menu, and the rounded content panel with the breadcrumb line and
+ * destinations of the role (it unfolds into a floating panel), a header with chat, notifications
+ * and the avatar that opens the account menu, and the rounded content panel with the breadcrumb line and
  * the active feature. On small screens the bottom tab bar still carries the navigation.
  */
 @Component({
@@ -76,6 +76,7 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
     RouterLink,
     RouterOutlet,
     GenericAppShell,
+    GenericShellItemIcon,
     GenericCallout,
     TPipe,
     NavIconSpriteComponent,
@@ -107,6 +108,12 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
         [collapseLabel]="'navbar.sidebar.collapse' | t"
         (itemSelected)="openItem($event)"
       >
+        <!-- Rail items use the shell's own line glyphs (nav-icon-sprite), as the bottom nav does. -->
+        <ng-template genericShellItemIcon let-item>
+          <svg class="tpi-icon" width="20" height="20" focusable="false">
+            <use [attr.href]="'#nav-' + item.icon" />
+          </svg>
+        </ng-template>
         @if (organizationRoutePrefix()) {
           <app-organization-brand
             shellBrand
@@ -135,7 +142,6 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
           [user]="user()"
           [routePrefix]="organizationRoutePrefix()"
           [isPlatform]="isPlatform()"
-          [destinations]="destinations()"
           [termsPending]="termsPending()"
           (signOut)="signOut()"
           (photoExpired)="refreshAvatar()"
@@ -213,6 +219,11 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
         --page-gap: 1.25rem;
         display: block;
         height: 100dvh;
+        /* The kit panel scrolls but is not positioned, so an absolute element of the page (a
+           screen-reader-only status near the end) takes the shell as its box and is not clipped
+           by the panel: it stretched the document and the whole shell scrolled away. The shell
+           is the only scroller, so nothing past the viewport is shown. */
+        overflow: hidden;
         background-color: var(--bg-app);
       }
 
@@ -225,6 +236,28 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
         display: flex;
         flex-direction: column;
         min-height: 100%;
+      }
+
+      /* The kit header (chat, bell, avatar) floats over the top 56px of the panel: every page
+         (breadcrumb included) starts below that band, so nothing lines up with the header actions.
+         Full-bleed screens keep the whole panel. */
+      .shell:not(
+          :has([data-shell-mode='fullbleed'], [data-shell-fullbleed], [data-editor-viewport])
+        )
+        .shell-body {
+        padding-top: 56px;
+      }
+
+      /* The breadcrumb climbs into that band, on the line of the header actions, and leaves their
+         corner free (chat, bell and avatar take about 12rem). It stays in normal flow, unpositioned,
+         so the floating kit header keeps painting over it and its buttons stay clickable. */
+      .shell-body > app-shell-crumbs {
+        margin-top: -56px;
+        margin-right: 12rem;
+        display: flex;
+        align-items: center;
+        min-height: 56px;
+        background: none;
       }
 
       /* Routed inspectors opt in to a reserved column without blocking the shell. */
@@ -504,7 +537,7 @@ export class MainLayoutComponent {
     return {
       id: item.path,
       label: this.i18n.t(item.labelKey),
-      icon: item.path === HELP_ITEM.path ? 'quiz' : shellIcon(item.icon),
+      icon: item.icon,
       href: scopeOrganizationPath(
         this.organizationRoutePrefix(),
         navItemLink(item, this.currentCourseId()),
@@ -516,11 +549,6 @@ export class MainLayoutComponent {
   protected openItem(item: GenericShellItem): void {
     if (item.href) void this.router.navigateByUrl(item.href);
   }
-
-  protected readonly destinations = computed(() => {
-    const { primary, secondary } = this.navigation();
-    return [...primary, ...secondary];
-  });
 
   protected readonly homePath = computed(() => {
     const path =

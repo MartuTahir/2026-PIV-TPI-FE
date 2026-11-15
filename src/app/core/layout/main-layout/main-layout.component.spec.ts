@@ -179,9 +179,9 @@ describe('MainLayoutComponent', () => {
     const links = Array.from(host.querySelectorAll('app-bottom-nav a.item')).map(link =>
       link.getAttribute('href'),
     );
-    // The phone bar keeps four tabs and moves the rest of the menu behind "More".
-    expect(links).toEqual(NAVIGATION_BY_ROLE.PROFESSOR.primary.slice(0, 4).map(item => item.path));
-    expect(host.querySelector('app-bottom-nav button.item')).not.toBeNull();
+    // The professor's two items fit in the phone bar, so there is no "More" button.
+    expect(links).toEqual(NAVIGATION_BY_ROLE.PROFESSOR.primary.map(item => item.path));
+    expect(host.querySelector('app-bottom-nav button.item')).toBeNull();
   });
 
   it('gives a GESTOR only the home, the users and the courses', () => {
@@ -228,6 +228,21 @@ describe('MainLayoutComponent', () => {
     create('STUDENT');
 
     expect(railLinks('secondary')).toContain('/help');
+  });
+
+  it('draws every rail item with the glyph of the shell sprite, help included', () => {
+    create('STUDENT');
+
+    const glyphs = Array.from(
+      host.querySelectorAll('generic-app-shell a.shell-item svg.tpi-icon use'),
+    ).map(use => use.getAttribute('href'));
+    const sprite = (icon: string): string => `#nav-${icon}`;
+
+    expect(glyphs).toEqual([
+      ...NAVIGATION_BY_ROLE.STUDENT.primary.map(item => sprite(item.icon)),
+      sprite('help'),
+    ]);
+    expect(host.querySelector(`app-nav-icon-sprite symbol[id="nav-help"]`)).not.toBeNull();
   });
 
   it('marks the destination that owns the current route as the page on screen', async () => {

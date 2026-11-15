@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 /**
  * Line icons of the shell navigation, as an SVG sprite referenced with
  * `<use href="#nav-<name>">`. Same glyphs as the redesign mock. Most are referenced dynamically
- * (`'#nav-' + item.icon` in the sidebar and the bottom nav, from `NavItem.icon`), so a symbol
+ * (`'#nav-' + item.icon` in the app shell rail and the bottom nav, from `NavItem.icon`), so a symbol
  * with no literal `#nav-<name>` in the code may still be in use: check the navigation first.
  *
  * TODO(ui-kit#33): replace with `GenericIcon` once it ships always-visible line icons for
@@ -74,7 +74,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
         <path d="M3 6h18" />
         <path d="M16 10a4 4 0 0 1-8 0" />
       </symbol>
-      <!-- store and backpack: the kit's own glyphs, so the bottom nav matches the rail. -->
+      <!-- store: the kit's own glyph; help: the help-centre item at the bottom of the rail. -->
       <symbol id="nav-store" viewBox="0 0 24 24">
         <path d="M15 21v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5" />
         <path
@@ -82,12 +82,10 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
         />
         <path d="M4 10.95V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8.05" />
       </symbol>
-      <symbol id="nav-backpack" viewBox="0 0 24 24">
-        <path d="M4 10a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" />
-        <path d="M8 10h8" />
-        <path d="M8 18h8" />
-        <path d="M8 22v-6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v6" />
-        <path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2" />
+      <symbol id="nav-help" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" />
+        <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+        <path d="M12 17h.01" />
       </symbol>
       <symbol id="nav-map" viewBox="0 0 24 24">
         <path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z" />
