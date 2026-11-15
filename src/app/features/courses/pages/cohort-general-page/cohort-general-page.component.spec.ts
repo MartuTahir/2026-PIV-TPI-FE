@@ -22,9 +22,13 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import type { ExternalGroupView } from '../../../notifications/data-access/external-groups.model';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { MembershipRole } from '../../data-access/course-cohort.models';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import { CohortGroup } from '../../data-access/cohort-groups.models';
-import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
+import {
+  CohortMembershipResponse,
+  CourseCohortDetail,
+} from '../../data-access/cohort-detail.models';
 import { CourseContent, CourseContentDownload } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
 import { CoursesService } from '../../data-access/courses.service';
@@ -193,7 +197,11 @@ class CourseContentServiceStub {
     [this.content.courseSectionId ?? '']: [this.content],
   });
   listContentsBySection = vi.fn(
-    (_courseCohortId: () => string | undefined, _courseSectionIds: () => readonly string[]) =>
+    (
+      _courseCohortId: () => string | undefined,
+      _courseSectionIds: () => readonly string[],
+      _options?: { allSections?: () => boolean | undefined },
+    ) =>
       ({
         value: this.contentsBySection,
         hasValue: () => this.contentsBySection() !== undefined,
@@ -424,6 +432,19 @@ describe('CohortGeneralPageComponent', () => {
       const [cohortId, sectionIds] = contentService.listContentsBySection.mock.calls[0];
       expect(cohortId()).toBe('cohort-200');
       expect(sectionIds()).toContain(sectionId);
+    });
+
+    it('asks for every section in a single request as teaching staff', () => {
+      const [, , options] = contentService.listContentsBySection.mock.calls[0];
+      expect(options?.allSections?.()).toBe(true);
+    });
+
+    it('asks section by section as a student, who cannot read the whole cohort at once', () => {
+      const [, , options] = contentService.listContentsBySection.mock.calls[0];
+      facade.membership.set({
+        role: MembershipRole.Student,
+      } as CohortMembershipResponse);
+      expect(options?.allSections?.()).toBe(false);
     });
 
     it('hands the published resources of each section to its card', () => {
