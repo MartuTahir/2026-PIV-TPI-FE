@@ -278,6 +278,8 @@ export const API = {
   helpFeatures: `${API_BASE}/api/llm/v1/help/features`,
   helpFeature: (number: string) =>
     `${API_BASE}/api/llm/v1/help/features/${encodeURIComponent(number)}`,
+  helpStepImage: (id: string) =>
+    `${API_BASE}/api/llm/v1/help/step-images/${encodeURIComponent(id)}/content`,
   // Help: global chatbot manuals, one per audience (`llm-service /api/llm/v1/help/**`).
   helpManuals: `${API_BASE}/api/llm/v1/help/manuals`,
   helpManual: (id: string) => `${API_BASE}/api/llm/v1/help/manuals/${encodeURIComponent(id)}`,

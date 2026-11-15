@@ -15,6 +15,10 @@ import {
   SavedCriterion,
   SavedCriterionRequest,
   SavedLibraryPage,
+  SavedPenalty,
+  SavedPenaltyRequest,
+  SavedPenaltySet,
+  SavedPenaltySetRequest,
   SavedRubric,
   SavedRubricRequest,
 } from './saved-library.models';
@@ -35,6 +39,14 @@ export const savedCriteriaPath = (cohortId: string): string =>
 /** The saved rubrics of a course. */
 export const savedRubricsPath = (cohortId: string): string =>
   `${courseLibraryPath(cohortId)}/saved-rubrics`;
+
+/** The saved penalties of a course. */
+export const savedPenaltiesPath = (cohortId: string): string =>
+  `${courseLibraryPath(cohortId)}/saved-penalties`;
+
+/** The saved penalty sets of a course. */
+export const savedPenaltySetsPath = (cohortId: string): string =>
+  `${courseLibraryPath(cohortId)}/saved-penalty-sets`;
 
 /**
  * The library answered `ROUTE_NOT_FOUND`: the deployed service does not have it yet. That 404 is
@@ -231,6 +243,131 @@ export class SavedLibraryService {
   deleteRubric(cohortId: string, id: string): Observable<void> {
     return this.httpService.delete<void>(
       `${savedRubricsPath(cohortId)}/${encodeURIComponent(id)}`,
+      this.quiet,
+    );
+  }
+
+  /**
+   * Searches the saved penalties of a course, in their current version, by name.
+   * @param cohortId the course
+   * @param search what to look for and which page
+   * @returns the page of penalties
+   */
+  searchPenalties(
+    cohortId: string,
+    search: SavedLibrarySearch,
+  ): Observable<SavedLibraryPage<SavedPenalty>> {
+    return this.httpService.get<SavedLibraryPage<SavedPenalty>>(savedPenaltiesPath(cohortId), {
+      ...this.quiet,
+      params: searchParams(search),
+    });
+  }
+
+  /**
+   * Reads one saved penalty, in its current version.
+   * @param cohortId the course
+   * @param id the saved penalty
+   * @returns the penalty
+   */
+  getPenalty(cohortId: string, id: string): Observable<SavedPenalty> {
+    return this.httpService.get<SavedPenalty>(
+      `${savedPenaltiesPath(cohortId)}/${encodeURIComponent(id)}`,
+      this.quiet,
+    );
+  }
+
+  /**
+   * Saves a penalty as version 1, with the same rules as a penalty of the question.
+   * @param cohortId the course
+   * @param request its key, name and description
+   * @returns the saved penalty
+   */
+  createPenalty(cohortId: string, request: SavedPenaltyRequest): Observable<SavedPenalty> {
+    return this.httpService.post<SavedPenalty, SavedPenaltyRequest>(
+      savedPenaltiesPath(cohortId),
+      request,
+      this.quiet,
+    );
+  }
+
+  /**
+   * Edits a saved penalty: a new version, or nothing when the text is the same.
+   * @param cohortId the course
+   * @param id the saved penalty
+   * @param request its new key, name and description
+   * @returns the penalty in its current version
+   */
+  updatePenalty(
+    cohortId: string,
+    id: string,
+    request: SavedPenaltyRequest,
+  ): Observable<SavedPenalty> {
+    return this.httpService.put<SavedPenalty, SavedPenaltyRequest>(
+      `${savedPenaltiesPath(cohortId)}/${encodeURIComponent(id)}`,
+      request,
+      this.quiet,
+    );
+  }
+
+  /**
+   * Searches the saved penalty sets of a course, in their current version, with their penalties.
+   * @param cohortId the course
+   * @param search what to look for and which page
+   * @returns the page of sets
+   */
+  searchPenaltySets(
+    cohortId: string,
+    search: SavedLibrarySearch,
+  ): Observable<SavedLibraryPage<SavedPenaltySet>> {
+    return this.httpService.get<SavedLibraryPage<SavedPenaltySet>>(savedPenaltySetsPath(cohortId), {
+      ...this.quiet,
+      params: searchParams(search),
+    });
+  }
+
+  /**
+   * Reads one saved penalty set, in its current version.
+   * @param cohortId the course
+   * @param id the saved set
+   * @returns the set with its penalties in order
+   */
+  getPenaltySet(cohortId: string, id: string): Observable<SavedPenaltySet> {
+    return this.httpService.get<SavedPenaltySet>(
+      `${savedPenaltySetsPath(cohortId)}/${encodeURIComponent(id)}`,
+      this.quiet,
+    );
+  }
+
+  /**
+   * Saves a penalty set as version 1. Each penalty without `savedPenaltyId` is also saved loose.
+   * @param cohortId the course
+   * @param request the set and its penalties
+   * @returns the saved set; 409 `library.penalty.version_stale` and 422 name one penalty
+   */
+  createPenaltySet(cohortId: string, request: SavedPenaltySetRequest): Observable<SavedPenaltySet> {
+    return this.httpService.post<SavedPenaltySet, SavedPenaltySetRequest>(
+      savedPenaltySetsPath(cohortId),
+      request,
+      this.quiet,
+    );
+  }
+
+  /**
+   * Edits a saved penalty set: its next version. Each penalty sends again the `savedPenaltyId`
+   * and `savedPenaltyVersion` it came with, or it is saved loose again.
+   * @param cohortId the course
+   * @param id the saved set
+   * @param request the set and its penalties
+   * @returns the set in its new version
+   */
+  updatePenaltySet(
+    cohortId: string,
+    id: string,
+    request: SavedPenaltySetRequest,
+  ): Observable<SavedPenaltySet> {
+    return this.httpService.put<SavedPenaltySet, SavedPenaltySetRequest>(
+      `${savedPenaltySetsPath(cohortId)}/${encodeURIComponent(id)}`,
+      request,
       this.quiet,
     );
   }

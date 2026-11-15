@@ -13,6 +13,17 @@ export const MAX_ITEM_ATTEMPTS = 99;
 export const AI_CREDITS_STEP = 10;
 /** Front-end ceiling of one AI credits package; LLM still checks it against the pool's package. */
 export const MAX_AI_CREDITS_PACKAGE = 10000;
+
+/** The credits typed for one package when they are a valid amount, else `null`. */
+export function aiCreditsPackageOf(text: string): number | null {
+  const value = Number(text.trim() || NaN);
+  return Number.isInteger(value) &&
+    value > 0 &&
+    value % AI_CREDITS_STEP === 0 &&
+    value <= MAX_AI_CREDITS_PACKAGE
+    ? value
+    : null;
+}
 /** Same ceiling as an auction: 14 days. */
 export const MAX_BOOST_DURATION_MINUTES = 20160;
 export const MAX_BOOST_MULTIPLIER = 10;

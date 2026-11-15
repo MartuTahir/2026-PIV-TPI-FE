@@ -1,5 +1,10 @@
 import { GradeScale, formatInScale } from './grade-scale';
-import { CorrectionSuggestion, CriterionScore, ReviewReason } from './manual-correction.models';
+import {
+  CorrectionSuggestion,
+  CriterionScore,
+  PenaltyScore,
+  ReviewReason,
+} from './manual-correction.models';
 
 /** D24 (T-R3): one criterion of the breakdown, with its numbers already as text. */
 export interface CriterionScoreView {
@@ -10,6 +15,33 @@ export interface CriterionScoreView {
   /** The share of the criterion the answer meets, on 100, e.g. "80". */
   readonly score: string;
   readonly justification: string;
+}
+
+/** One penalty the AI checked, with its numbers already as text. */
+export interface PenaltyScoreView {
+  readonly key: string;
+  readonly name: string;
+  /** The most it takes off, on 100 of the question, e.g. "30". */
+  readonly weight: string;
+  /** How much the answer breaks the rule, on 100, e.g. "50". */
+  readonly breach: string;
+  /** What it takes off, in points on the content's scale, as the back rounded them. */
+  readonly points: string;
+  /** Whether it took anything off: a rule the answer keeps takes off nothing. */
+  readonly applied: boolean;
+  readonly justification: string;
+}
+
+/**
+ * The penalties of a suggestion by the rubric. Nothing is recalculated: each line and the final
+ * points are what the back sent, each rounded on its own, so they need not add up to the cent.
+ */
+export interface PenaltiesView {
+  /** What the rubric gave before the penalties, on the content's scale. */
+  readonly rubricPoints: string | null;
+  readonly rows: readonly PenaltyScoreView[];
+  /** The penalties took off more than the rubric gave: the final points stopped at 0. */
+  readonly floored: boolean;
 }
 
 /**
@@ -39,6 +71,8 @@ export type SuggestionView =
       readonly justification: string | null;
       /** D24 (T-R3): one row per weighted criterion; empty for a rubric of one text. */
       readonly criteria: readonly CriterionScoreView[];
+      /** The penalties of the question, or null when it has none; `points` is already net. */
+      readonly penalties: PenaltiesView | null;
     }
   | {
       readonly kind: 'terms';
@@ -140,6 +174,7 @@ const suggestedView = (
         points,
         justification: suggestion.justification,
         criteria: (suggestion.criteriaScores ?? []).map(each => criterionScoreView(each, locale)),
+        penalties: penaltiesView(suggestion, scale, locale),
       };
     // A suggestion saved before D19 has no outcome: it comes from the terms.
     case 'NOT_APPLIED':
@@ -202,6 +237,58 @@ const criterionScoreView = (criterion: CriterionScore, locale?: string): Criteri
   weight: formatOn100(criterion.weight, locale),
   score: formatOn100(criterion.score * 100, locale),
   justification: criterion.justification,
+});
+
+/** Below this the subtraction of the back's rounded points is taken as exact (one cent). */
+const ROUNDING = 0.005;
+
+/**
+ * The penalties of a suggestion by the rubric, as the professor reads them: what the rubric gave,
+ * what each penalty took off, and whether the points stopped at 0. Nothing is recalculated: the
+ * final points are `suggestedPoints`, already net.
+ * @param suggestion the suggestion of the answer
+ * @param scale the scale the professor reads grades in
+ * @param locale the language the numbers are written in
+ * @returns the penalties, or null when the question has none
+ */
+const penaltiesView = (
+  suggestion: CorrectionSuggestion,
+  scale: GradeScale,
+  locale?: string,
+): PenaltiesView | null => {
+  const scores = suggestion.penaltyScores ?? [];
+  if (scores.length === 0) {
+    return null;
+  }
+  const rubricPoints = suggestion.rubricPoints ?? null;
+  const taken = scores.reduce((sum, each) => sum + each.deductionPoints, 0);
+  return {
+    rubricPoints: rubricPoints == null ? null : formatInScale(rubricPoints, scale, locale),
+    rows: scores.map(each => penaltyScoreView(each, scale, locale)),
+    floored:
+      rubricPoints != null && suggestion.suggestedPoints === 0 && taken - rubricPoints > ROUNDING,
+  };
+};
+
+/**
+ * Writes one penalty as the professor reads it.
+ * @param penalty the penalty as the service sends it
+ * @param scale the scale the professor reads grades in
+ * @param locale the language the numbers are written in
+ * @returns the penalty with its weight and breach on 100 and its points on the scale, as text
+ */
+const penaltyScoreView = (
+  penalty: PenaltyScore,
+  scale: GradeScale,
+  locale?: string,
+): PenaltyScoreView => ({
+  key: penalty.key,
+  name: penalty.name,
+  weight: formatOn100(penalty.weight, locale),
+  breach: formatOn100(penalty.breach * 100, locale),
+  points: formatInScale(penalty.deductionPoints, scale, locale),
+  applied: penalty.deductionPoints > 0,
+  justification: penalty.justification,
 });
 
 /** A number on 100 with up to 2 decimals and no trailing zeros, e.g. "33,3" or "80". */
