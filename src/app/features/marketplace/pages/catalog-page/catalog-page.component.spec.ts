@@ -39,7 +39,7 @@ import { OrderTrackingService } from '../../data-access/order-tracking.service';
 
 import { OrderStatus, OrderStatusEvent } from '../../data-access/order-status.models';
 import { NotificationSoundEngineService } from '../../../../core/services/notification-sound-engine.service';
-import { MechanicSound } from '../../../challenges/theoretical-challenges/ui/arcade-mechanics/mechanic-sound';
+import { MechanicSound } from '../../../../core/services/mechanic-sound';
 import { OrdersService } from '../../data-access/orders.service';
 import { StudentOrderDetail } from '../../data-access/student-orders.models';
 import {

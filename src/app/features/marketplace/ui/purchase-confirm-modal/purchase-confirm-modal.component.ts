@@ -2,10 +2,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   model,
   output,
+  untracked,
 } from '@angular/core';
 
 import { NgTemplateOutlet } from '@angular/common';
@@ -35,6 +37,10 @@ import { ShopOffer, toShopOffer } from '../catalog-offer/shop-offer-view';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { ItemArtComponent } from '../item-art/item-art.component';
 import { ItemIcon3dComponent, MARKET_ART_3D } from '../item-icon-3d/item-icon-3d.component';
+
+function prefersReducedMotion(): boolean {
+  return globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+}
 
 /**
  * Purchase confirmation modal of the student shop: shows the full detail of the item being bought
@@ -114,7 +120,7 @@ import { ItemIcon3dComponent, MARKET_ART_3D } from '../item-icon-3d/item-icon-3d
                     <dl class="receipt">
                       <dt>{{ 'marketplace.shop.purchasePaid' | t }}</dt>
                       <dd class="neg">{{ paid() }}</dd>
-                      @if (facts()[0]; as effect) {
+                      @if (receiptEffect(); as effect) {
                         <dt>{{ effect.label }}</dt>
                         <dd>{{ effect.value }}</dd>
                       }
@@ -286,6 +292,16 @@ export class PurchaseConfirmModalComponent {
   /** The stamp landed and rested long enough to be read; the page closes the dialog then. */
   readonly successAnimationDone = output<void>();
 
+  constructor() {
+    // With reduced motion the wave is not drawn, so its animationstart never fires; the stamp is
+    // already in place, so the impact (and its sound) happens as soon as the success step shows.
+    effect(() => {
+      if (this.success() && this.open() && prefersReducedMotion()) {
+        untracked(() => this.stampImpact.emit());
+      }
+    });
+  }
+
   /** Only the stamp's own animation counts, not one bubbling up from inside it. */
   protected onStampAnimationEnd(event: AnimationEvent): void {
     if (event.target === event.currentTarget) {
@@ -380,6 +396,16 @@ export class PurchaseConfirmModalComponent {
     }
 
     return rows;
+  });
+
+  /**
+   * The effect row of the success receipt, if the item has one. Never the first row blindly: an
+   * item without an effect starts with its availability, which is stale once it was bought.
+   */
+  protected readonly receiptEffect = computed<OfferEffectLine | null>(() => {
+    this.i18n.lang();
+    const effectLabel = this.i18n.t('marketplace.effect.effect');
+    return this.facts().find(row => row.label === effectLabel) ?? null;
   });
 
   /** What the purchase cost, for the success receipt; it needs no balance, which may have moved. */

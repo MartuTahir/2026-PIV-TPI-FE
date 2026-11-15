@@ -23,7 +23,7 @@ import { RouterLink } from '@angular/router';
 import { MARKET_FIXED_VIEWPORT_QUERY } from '../../../../core/layout/market-viewport.constants';
 import { WalletFlightService } from '../../../../core/layout/wallet-flight/wallet-flight.service';
 import { NotificationSoundEngineService } from '../../../../core/services/notification-sound-engine.service';
-import { MechanicSound } from '../../../challenges/theoretical-challenges/ui/arcade-mechanics/mechanic-sound';
+import { MechanicSound } from '../../../../core/services/mechanic-sound';
 
 import {
   GenericButton,
@@ -334,6 +334,7 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
           </div>
           @if (tracking.interrupted()) {
             <div
+              class="tracking-interrupted"
               role="status"
               aria-live="polite"
               [style.visibility]="isConfirmOpen() ? 'hidden' : null"
@@ -602,6 +603,7 @@ export class CatalogPageComponent {
   private readonly walletFlight = inject(WalletFlightService);
   private readonly soundEngine = inject(NotificationSoundEngineService);
   private readonly sound = inject(MechanicSound);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /**
    * Keys kept for a safe retry, one per course and offer: buying another offer, or
@@ -1171,7 +1173,9 @@ export class CatalogPageComponent {
     const offer = this.selectedOffer();
     if (this.purchaseSuccess() && offer) {
       const view = toShopOffer(this.i18n, offer, null).view;
-      const card = document.querySelector(`[data-offer-id="${offer.id}"]`);
+      const card = this.host.nativeElement.querySelector(
+        `[data-offer-id="${CSS.escape(String(offer.id))}"]`,
+      );
       // The flight is drawn by the kit's icon, which knows only its own palettes.
       this.walletFlight.fly(
         { ...view, variant: isItemTint(view.variant) ? 'default' : view.variant },

@@ -33,6 +33,7 @@ const OFFER: MarketplaceOffer = {
       [success]="success()"
       [(open)]="isOpen"
       (successAnimationDone)="animationDone = animationDone + 1"
+      (stampImpact)="impacts = impacts + 1"
     >
       @if (!success()) {
         <button footer type="button" class="projected-action">Acción</button>
@@ -49,6 +50,7 @@ class ModalHostComponent {
   readonly processing = signal(false);
   readonly success = signal<{ name: string } | null>(null);
   animationDone = 0;
+  impacts = 0;
 }
 
 describe('PurchaseConfirmModalComponent', () => {
@@ -446,6 +448,51 @@ describe('PurchaseConfirmModalComponent', () => {
       fixture.detectChanges();
 
       expect(fixture.componentInstance.isOpen()).toBe(false);
+    });
+
+    function receiptText(): string {
+      return host.querySelector('.receipt')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+    }
+
+    it('lists the item effect in the receipt', () => {
+      expect(receiptText()).toContain('Absorbe 2 golpes');
+    });
+
+    it('leaves the effect out of the receipt for an item without one, never its stale stock', () => {
+      setOffer({ configuration: undefined });
+
+      expect(receiptText()).toContain('Pagaste');
+      expect(host.querySelectorAll('.receipt dt').length).toBe(1);
+      expect(receiptText()).not.toContain('Disponibilidad');
+    });
+
+    it('waits for the wave animation before the stamp impact', () => {
+      expect(fixture.componentInstance.impacts).toBe(0);
+
+      host
+        .querySelector('[role="dialog"] .result .wave')
+        ?.dispatchEvent(new Event('animationstart'));
+      expect(fixture.componentInstance.impacts).toBe(1);
+    });
+  });
+
+  describe('success step with reduced motion', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('hits the stamp right away, since the wave that marks the impact is not drawn', () => {
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: query.includes('reduce'),
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+      }));
+
+      fixture.componentInstance.success.set({ name: 'Escudo Rúnico' });
+      open();
+
+      expect(fixture.componentInstance.impacts).toBe(1);
     });
   });
 });
