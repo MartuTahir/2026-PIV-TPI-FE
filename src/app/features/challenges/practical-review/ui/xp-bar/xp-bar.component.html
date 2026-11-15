@@ -21,7 +21,7 @@
           [style.--segment-color]="active.color"
         >
           @if (interactive()) {
-            <!-- ui-kit#270: GenericButton has no inline status-link chip for the active bar segment. -->
+            <!-- ui-kit#501: replace with the interactive XP bar active-label action. -->
             <button
               type="button"
               class="bar-active-trigger"
@@ -68,7 +68,7 @@
             [style.width.%]="fillPercent() ?? 100"
           >
             @for (segment of segments(); track segment.id; let index = $index) {
-              <!-- ui-kit#270: GenericButton has no proportional bar-segment variant. -->
+              <!-- ui-kit#501: replace with interactive proportional XP segments. -->
               <button
                 type="button"
                 class="segment"
