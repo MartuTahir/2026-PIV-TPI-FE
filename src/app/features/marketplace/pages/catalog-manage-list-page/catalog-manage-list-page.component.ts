@@ -46,16 +46,17 @@ import {
 
 const VIEW_KEY = 'tpi.view.marketplace.cohorts';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { DEFAULT_HEADING, DEFAULT_SUBTITLE } from './catalog-manage-list-headings';
 
 /** How the picker is used: managing a cohort's vitrina, or entering its market. */
 export type CohortCardMode = 'manage' | 'enter';
 
-/** Dictionary keys of the headings; the routes pass them as data and the page translates them. */
-export const DEFAULT_HEADING = 'marketplace.misc.list.defaultHeading';
-export const DEFAULT_SUBTITLE = 'marketplace.misc.list.defaultSubtitle';
-
-export const STUDENT_HEADING = 'marketplace.misc.list.studentHeading';
-export const STUDENT_SUBTITLE = 'marketplace.misc.list.studentSubtitle';
+export {
+  DEFAULT_HEADING,
+  DEFAULT_SUBTITLE,
+  STUDENT_HEADING,
+  STUDENT_SUBTITLE,
+} from './catalog-manage-list-headings';
 
 const SCOPE_VALUES = ['active', 'all'] as const;
 

@@ -470,12 +470,22 @@ describe('AuctionFormPageComponent', () => {
       return elementOf(fixture).querySelector('generic-confirm-modal');
     }
 
-    it('guards the create and edit routes', () => {
+    it('guards the create and edit routes', async () => {
       const flatten = (routes: typeof MANAGE_COURSE_ROUTES): typeof MANAGE_COURSE_ROUTES =>
         routes.flatMap(route => [route, ...flatten(route.children ?? [])]);
-      const formRoutes = flatten(MANAGE_COURSE_ROUTES).filter(
-        route => route.component === AuctionFormPageComponent,
+      // The pages are lazy: resolve each route's loadComponent to find the form routes.
+      const lazyRoutes = flatten(MANAGE_COURSE_ROUTES).flatMap(route =>
+        route.loadComponent ? [{ route, load: route.loadComponent }] : [],
       );
+      const resolved = await Promise.all(
+        lazyRoutes.map(async ({ route, load }) => ({
+          route,
+          component: await (load() as Promise<unknown>),
+        })),
+      );
+      const formRoutes = resolved
+        .filter(({ component }) => component === AuctionFormPageComponent)
+        .map(({ route }) => route);
 
       expect(formRoutes.map(route => route.path)).toEqual(['new', 'edit']);
       for (const route of formRoutes) {
