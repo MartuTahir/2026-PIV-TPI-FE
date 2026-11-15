@@ -246,11 +246,23 @@ describe('audit role, source and actor labels', () => {
     const allTypes = entityTypesForGroup('all');
     const paramTypes = entityTypesForGroup('parameters');
     const systemTypes = entityTypesForGroup('system');
+    const aiTypes = entityTypesForGroup('ai');
+    const alertTypes = entityTypesForGroup('alerts');
+    const reportTypes = entityTypesForGroup('reports');
+    const integrationTypes = entityTypesForGroup('integrations');
 
     // THEN
     expect(allTypes.length).toBe(ENTITY_TYPES.length);
     expect(paramTypes.length).toBeGreaterThan(0);
     expect(systemTypes.length).toBeGreaterThan(0);
+    expect(aiTypes.map(type => type.value)).toEqual(['LLM_MODEL', 'LLM_CREDENTIAL']);
+    expect(alertTypes.map(type => type.value)).toEqual([
+      'ALERT_THRESHOLD',
+      'ALERT',
+      'MANUAL_ALERT',
+    ]);
+    expect(reportTypes.map(type => type.value)).toEqual(['REPORT_EXPORT']);
+    expect(integrationTypes.map(type => type.value)).toEqual(['GIT_INTEGRATION']);
     expect(entityTypesForGroup('unknown')).toEqual([]);
 
     const lastTwoReversed = allTypes

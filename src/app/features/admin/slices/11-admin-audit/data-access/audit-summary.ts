@@ -51,7 +51,7 @@ function readableName(entry: AuditEntry, heading: string): string {
 
 /** One localized sentence per Backoffice event, using names recorded at the time. */
 export function auditSummary(i18n: I18nPort, entry: AuditEntry, heading = '', actor = ''): string {
-  const systemKey = auditActorLabelKey(entry.actorId);
+  const systemKey = auditActorLabelKey(entry.actorId, entry.actorKind);
   const historicName = entry.actorName?.trim() ?? '';
   const actorName = systemKey
     ? i18n.t(systemKey)

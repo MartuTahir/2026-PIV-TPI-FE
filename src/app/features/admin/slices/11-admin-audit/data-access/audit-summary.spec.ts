@@ -76,7 +76,7 @@ describe('audit summary', () => {
     );
   });
 
-  it('keeps platform actors named as the platform and names missing resources without identifiers', () => {
+  it('keeps platform and service actors localized and names missing resources without identifiers', () => {
     expect(
       auditSummary(i18n, {
         ...ENTRY,
@@ -85,6 +85,24 @@ describe('audit summary', () => {
         actorName: 'Not a person',
       }),
     ).not.toContain('Not a person');
+    expect(
+      auditSummary(i18n, {
+        ...ENTRY,
+        eventType: 'LLM_MODEL_CREATED',
+        actorId: 't02-courses',
+        actorKind: 'SERVICE',
+        actorName: 'Not a person',
+      }),
+    ).toBe('Servicio creó el modelo «Historic label».');
+    expect(
+      auditSummary(englishI18n(), {
+        ...ENTRY,
+        eventType: 'LLM_MODEL_CREATED',
+        actorId: 't02-courses',
+        actorKind: 'SERVICE',
+        actorName: null,
+      }),
+    ).toBe('Service created the model “Historic label”.');
     expect(
       auditSummary(i18n, { ...ENTRY, eventType: 'LLM_CREDENTIAL_DELETED', summaryLabel: null }),
     ).toBe('Se deshabilitó la credencial «recurso sin nombre».');
