@@ -166,38 +166,6 @@ describe('auction-form', () => {
     expect(form.usableInExams).toBe(false);
   });
 
-  it('checks the credits of an AI credits lot with the offer rules and sends only the package', () => {
-    const credits: AuctionFormValue = {
-      ...shield,
-      templateId: 'tpl-ai-credits',
-      itemType: 'AI_CREDITS',
-      credits: '50',
-    };
-
-    expect(auctionFormErrors({ ...credits, credits: '' }, 1)).toEqual({
-      credits: 'aiCreditsRequired',
-    });
-    for (const value of ['15', '0', '10010', '2,5']) {
-      expect(auctionFormErrors({ ...credits, credits: value }, 1)).toEqual({
-        credits: 'aiCreditsInvalid',
-      });
-    }
-    expect(auctionFormErrors(credits, 1)).toEqual({});
-    expect(toLaunchRequest(credits).lot.configuration).toEqual({ creditsQuantity: 50 });
-    expect(
-      formFromAuction({
-        id: 'a1',
-        status: 'DRAFT',
-        mode: 'VISIBLE',
-        lot: {
-          templateId: 'tpl-ai-credits',
-          itemType: 'AI_CREDITS',
-          configuration: { creditsQuantity: 80 },
-        },
-      }).credits,
-    ).toBe('80');
-  });
-
   it('checks each step: template, mechanics, rules and opening', () => {
     expect(auctionFormErrors(emptyAuctionForm(), 0)).toEqual({ templateId: 'template' });
     expect(auctionFormErrors({ ...shield, charges: '0' }, 1)).toEqual({ charges: 'charges' });

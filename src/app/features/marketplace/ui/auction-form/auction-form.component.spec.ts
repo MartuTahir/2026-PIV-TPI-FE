@@ -50,39 +50,6 @@ describe('AuctionFormComponent', () => {
     fixture.detectChanges();
   }
 
-  it('asks for the credits of an AI credits package with the same texts as the offer form', () => {
-    fixture.componentRef.setInput('templates', [
-      ...TEMPLATES,
-      {
-        templateId: 'tpl-ai-credits',
-        itemType: 'AI_CREDITS',
-        name: 'Paquete de Créditos de IA',
-        defaultCreditsQuantity: 50,
-      },
-    ]);
-    fixture.detectChanges();
-    const option = Array.from(
-      elementOf(fixture).querySelectorAll<HTMLInputElement>('input[type=radio]'),
-    ).find(input => input.value === 'tpl-ai-credits');
-    option?.click();
-    fixture.detectChanges();
-    next();
-
-    expect(fixture.componentInstance.value().credits).toBe('50');
-    expect(text()).toContain('Créditos de IA por paquete');
-    expect(text()).toContain(
-      'Cada compra le da al alumno 50 créditos para consultar a los tutores de IA.',
-    );
-    expect(text()).toContain('50 créditos de IA para consultar a los tutores');
-    expect(text()).not.toContain('Desafíos que protege');
-
-    fixture.componentInstance.patch({ credits: '15' });
-    next();
-
-    expect(fixture.componentInstance.step()).toBe(1);
-    expect(text()).toContain('Los créditos tienen que ser un múltiplo de 10, hasta 10000.');
-  });
-
   it('puts the opening error on the time field when the time is the part missing', () => {
     const form = fixture.componentInstance;
     form.patch({

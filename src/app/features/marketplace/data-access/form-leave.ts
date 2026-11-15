@@ -38,8 +38,6 @@ export class FormLeave {
   private readonly router = inject(Router);
   private readonly location = inject(Location);
   private readonly historyPosition = inject(HISTORY_POSITION);
-  /** The page is gone: a save that answers late must not move the person anywhere. */
-  private destroyed = false;
   /** History index of the entry this page lives in, kept up to date after every navigation. */
   private ownPosition = this.historyPosition();
   /** URL held back while the confirmation is open; confirming resumes it. */
@@ -52,12 +50,10 @@ export class FormLeave {
   private pendingLanded: number | undefined;
 
   constructor(private readonly isDirty: () => boolean) {
-    const destroyRef = inject(DestroyRef);
-    destroyRef.onDestroy(() => (this.destroyed = true));
     this.router.events
       .pipe(
         filter(event => event instanceof NavigationEnd),
-        takeUntilDestroyed(destroyRef),
+        takeUntilDestroyed(inject(DestroyRef)),
       )
       .subscribe(() => (this.ownPosition = this.historyPosition()));
 
@@ -137,12 +133,8 @@ export class FormLeave {
     this.location.historyGo(restore.steps);
   }
 
-  /**
-   * Navigates away after a successful save, without asking. Does nothing once the page is
-   * destroyed: the person left on their own (a course switch, say) and must not be taken back.
-   */
+  /** Navigates away after a successful save, without asking. */
   leaveAfterSave(commands: unknown[]): void {
-    if (this.destroyed) return;
     void this.navigateAllowed(() => this.router.navigate(commands));
   }
 

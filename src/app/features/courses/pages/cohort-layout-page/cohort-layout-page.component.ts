@@ -89,18 +89,6 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
 }
 
 /**
- * The section of the professor's market on screen, as the course switcher reopens it in another
- * course: the list of the section, since an offer, auction, goal or chest belongs to one course.
- */
-function staffMarketSection(url: string): string {
-  // Without the `/o/:slug` prefix: an organization whose slug is "market" must not pass for the section.
-  const segments = withoutOrganizationPrefix(url.split(/[?#]/, 1)[0]).split('/');
-  const section = segments[segments.indexOf('market') + 1];
-  // `edit/:offerId` is a catalog screen with no list of its own.
-  return section && section !== 'edit' ? `market/${section}` : 'market';
-}
-
-/**
  * Container layout page acting as the shell wrapper for a course cohort (professor view).
  * Integrates persistent header metadata, internal navigation, and the router outlet.
  */
@@ -463,16 +451,11 @@ export class CohortLayoutPageComponent {
       primaryRole(this.tokenStore.roles()) === 'STUDENT' &&
       this.sectionData('outsideCourse') === true,
   );
-  protected readonly switcherSection = computed(() => {
-    if (this.outsideCourse()) {
-      return this.sectionData('courseSwitcherSection') as string | undefined;
-    }
-    // The professor's market (route data `staffCourseSwitcher`) keeps the course header and tabs
-    // and adds the switcher, which lists only the courses the person teaches or manages.
-    return this.sectionData('staffCourseSwitcher') === true
-      ? staffMarketSection(this.url())
-      : undefined;
-  });
+  protected readonly switcherSection = computed(() =>
+    this.outsideCourse()
+      ? (this.sectionData('courseSwitcherSection') as string | undefined)
+      : undefined,
+  );
   /** The active courses of the person, read only while a switcher is on screen. */
   protected readonly switcherCohorts = inject(CoursesService).getMyActiveCohortsResource(
     () => !!this.switcherSection(),
@@ -483,15 +466,12 @@ export class CohortLayoutPageComponent {
     courseSwitcherNames(
       this.i18n,
       this.regionalFormat,
-      (this.switcherCohorts.value()?.content ?? [])
-        // A cohort without `professorRole` is one the person only studies in.
-        .filter(cohort => this.outsideCourse() || !!cohort.professorRole)
-        .map(cohort => ({
-          courseId: cohort.id,
-          courseName: cohortDisplayName(cohort),
-          startDate: cohort.startDate,
-          endDate: cohort.endDate,
-        })),
+      (this.switcherCohorts.value()?.content ?? []).map(cohort => ({
+        courseId: cohort.id,
+        courseName: cohortDisplayName(cohort),
+        startDate: cohort.startDate,
+        endDate: cohort.endDate,
+      })),
     ),
   );
   protected readonly switcherName = computed(() => {

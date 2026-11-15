@@ -236,16 +236,6 @@ describe('FormLeave', () => {
     expect(navigate).toHaveBeenCalledWith(['/courses', 'C1', 'market', 'goals']);
   });
 
-  it('does not navigate after a save once its page is destroyed', async () => {
-    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
-
-    TestBed.resetTestingModule();
-    leave.leaveAfterSave(['/courses', 'C1', 'market', 'goals']);
-    await Promise.resolve();
-
-    expect(navigate).not.toHaveBeenCalled();
-  });
-
   it('asks the browser to confirm a reload only while the form is dirty', () => {
     TestBed.tick();
     expect(fireBeforeUnload().defaultPrevented).toBe(false);

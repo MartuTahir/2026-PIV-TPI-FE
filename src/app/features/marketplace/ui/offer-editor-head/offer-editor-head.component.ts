@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, input, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -19,7 +19,7 @@ import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
           <app-back-link [to]="link" [label]="backLabel()" />
         }
         <div class="title-with-hint">
-          <h1 #heading tabindex="-1">{{ title() }}</h1>
+          <h1>{{ title() }}</h1>
           @if (helpTopic(); as topic) {
             <app-help-hint [topic]="topic" />
           }
@@ -41,11 +41,4 @@ export class OfferEditorHeadComponent {
   readonly backLink = input<readonly unknown[] | undefined>(undefined);
   /** Names the destination of the back link ("Volver a Tienda"). */
   readonly backLabel = input('');
-
-  private readonly titleElement = viewChild<ElementRef<HTMLElement>>('heading');
-
-  /** Moves the keyboard focus to the title, for when the control that held it leaves the page. */
-  focusTitle(): void {
-    this.titleElement()?.nativeElement.focus();
-  }
 }

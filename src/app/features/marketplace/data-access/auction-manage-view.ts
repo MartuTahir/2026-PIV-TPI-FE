@@ -141,13 +141,6 @@ export function auctionLotSummary(
     parts.push(...scopeParts(i18n, config));
     return parts.join(' · ');
   }
-  if (lot?.itemType === 'AI_CREDITS') {
-    return config.creditsQuantity == null
-      ? ''
-      : i18n.t('marketplace.professor.auctions.lot.aiCredits', {
-          n: number.format(config.creditsQuantity),
-        });
-  }
   if (lot?.itemType === 'LIFE') {
     if (config.livesGranted != null) {
       parts.push(
