@@ -36,7 +36,11 @@ import {
   weekAgoIsoDate,
 } from '../../../../utils/date-range.util';
 import { AuditFilters } from '../../data-access/admin-audit.models';
-import { ENTITY_TYPES, GROUPED_EVENT_CATEGORIES } from '../../data-access/audit-event-types';
+import {
+  GROUPED_EVENT_CATEGORIES,
+  canonicalEntityTypes,
+  entityTypesForGroup,
+} from '../../data-access/audit-event-types';
 
 /** i18n prefix of the filter texts. */
 const FILTER_KEYS = 'admin.backoffice.audit.filters';
@@ -144,7 +148,10 @@ export class AdminAuditFiltersComponent {
   readonly selectedEntityTypes = signal<string[]>([]);
   readonly entityTypeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return ENTITY_TYPES.map(({ value, labelKey }) => ({ value, label: this.i18n.t(labelKey) }));
+    return entityTypesForGroup(this.entity()).map(({ value, labelKey }) => ({
+      value,
+      label: this.i18n.t(labelKey),
+    }));
   });
   readonly period = signal(DEFAULT_PERIOD);
   /** Period the filter falls back to if its dropdown reports no choice. */
@@ -245,6 +252,10 @@ export class AdminAuditFiltersComponent {
       const allowed = category ? category.events.map(e => e.value) : [];
       this.selectedEvents.update(prev => prev.filter(t => allowed.includes(t)));
     }
+    const allowedEntityTypes = entityTypesForGroup(value).map(option => option.value);
+    this.selectedEntityTypes.update(prev =>
+      canonicalEntityTypes(prev.filter(t => allowedEntityTypes.includes(t))),
+    );
   }
 
   toggleEvent(value: string): void {
@@ -301,7 +312,7 @@ export class AdminAuditFiltersComponent {
       q: this.search().trim(),
       actorId: '',
       eventType: this.eventTypesFor(entity),
-      entityType: this.selectedEntityTypes().join(','),
+      entityType: canonicalEntityTypes(this.selectedEntityTypes()).join(','),
       entity,
       from,
       to,
@@ -375,6 +386,7 @@ function sameFilters(a: AuditFilters, b: AuditFilters | null): boolean {
     a.eventType === b.eventType &&
     (a.entityType ?? '') === (b.entityType ?? '') &&
     a.entity === b.entity &&
+    (a.courseId ?? '') === (b.courseId ?? '') &&
     a.from === b.from &&
     a.to === b.to
   );

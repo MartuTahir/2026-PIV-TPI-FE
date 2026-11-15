@@ -30,11 +30,34 @@ const EVENT_TYPES: Record<string, { labelKey: string; tone: BadgeTone; group: st
 };
 
 /** Resource types served by the backoffice; adding a type requires only one entry and translations. */
-export const ENTITY_TYPES: { value: string; labelKey: string }[] = [
-  { value: 'GLOBAL_PARAMETER', labelKey: AUDIT_KEYS + '.entityTypes.globalParameter' },
-  { value: 'PARAMETER_DEFINITION', labelKey: AUDIT_KEYS + '.entityTypes.parameterDefinition' },
-  { value: 'SYSTEM_SETTING', labelKey: AUDIT_KEYS + '.entityTypes.systemSetting' },
+export const ENTITY_TYPES: { value: string; labelKey: string; group: string }[] = [
+  {
+    value: 'GLOBAL_PARAMETER',
+    labelKey: AUDIT_KEYS + '.entityTypes.globalParameter',
+    group: 'parameters',
+  },
+  {
+    value: 'PARAMETER_DEFINITION',
+    labelKey: AUDIT_KEYS + '.entityTypes.parameterDefinition',
+    group: 'parameters',
+  },
+  { value: 'SYSTEM_SETTING', labelKey: AUDIT_KEYS + '.entityTypes.systemSetting', group: 'system' },
 ];
+
+/** Returns the resource types allowed when the given topic/entity group is active. */
+export function entityTypesForGroup(
+  group: string | null | undefined,
+): { value: string; labelKey: string; group: string }[] {
+  if (!group || group === 'all') {
+    return ENTITY_TYPES;
+  }
+  return ENTITY_TYPES.filter(option => option.group === group);
+}
+
+/** Serializes selected entity types in canonical `ENTITY_TYPES` order to avoid redundant queries. */
+export function canonicalEntityTypes(selected: readonly string[]): string[] {
+  return ENTITY_TYPES.map(option => option.value).filter(value => selected.includes(value));
+}
 
 /** i18n key of a resource type, or null so unknown types can render their raw code. */
 export function entityTypeLabelKey(type: string): string | null {
@@ -96,7 +119,16 @@ export function auditSourceLabelKey(source: string | null | undefined): string |
   return Object.hasOwn(SOURCE_KEYS, value) ? SOURCE_KEYS[value] : null;
 }
 
-/** i18n key for an actor written by the platform itself (`SYSTEM*`); null for an account. */
-export function auditActorLabelKey(actorId: string | null | undefined): string | null {
-  return isSystemActor(actorId) ? `${AUDIT_KEYS}.actor.system` : null;
+/** i18n key for platform/service actors (`SYSTEM*` or `actorKind === 'SERVICE'`); null for an account. */
+export function auditActorLabelKey(
+  actorId: string | null | undefined,
+  actorKind?: string | null,
+): string | null {
+  if (isSystemActor(actorId)) {
+    return `${AUDIT_KEYS}.actor.system`;
+  }
+  if (actorKind?.trim() === 'SERVICE') {
+    return `${AUDIT_KEYS}.actor.service`;
+  }
+  return null;
 }

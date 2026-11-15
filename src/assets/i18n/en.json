@@ -14422,8 +14422,6 @@
         },
         "eventGroups": {
           "parameters": "Parameters",
-          "security": "Security and access",
-          "credentials": "Credentials",
           "system": "System"
         },
         "roles": {
@@ -14434,15 +14432,16 @@
           "users": "Users"
         },
         "actor": {
-          "system": "System"
+          "system": "System",
+          "service": "Service"
         },
         "help": {
           "overview": {
             "title": "Audit",
-            "step1": "For now it only records the parameters of your organization: every value saved in it.",
-            "step2": "“Parameter update” is every value saved in your organization.",
+            "step1": "Records changes to the parameters (creations, updates, and deletions) and to the system settings of your organization.",
+            "step2": "Filter by topic, resource type, event type, or text to trace what changed, who made it, and why.",
             "step3": "What the system writes itself, rather than a person, shows as “System”.",
-            "staff": "For now it only records your organization's parameters: every value saved. What the system writes rather than a person shows as “System”."
+            "staff": "Records parameters (creations, updates, and deletions) and system settings of your organization. Actions written by the system appear as “System”."
           },
           "beforeAfter": {
             "title": "Before and after",
@@ -14454,7 +14453,7 @@
         },
         "page": {
           "title": "Audit",
-          "subtitle": "The changes to the settings of your organization: what changed, who and when.",
+          "subtitle": "Changes to the parameters and system settings of your organization: what changed, who and when.",
           "loadErrorTitle": "The audit could not be loaded",
           "exportPartialTitle": "Partial export",
           "sortUnavailable": "Sorting by name is not available for a large history. Narrow the date range or apply filters and try again.",
@@ -14724,7 +14723,11 @@
             "requiredKeys": "Required keys"
           },
           "reasons": {
-            "initialDefinition": "Initial creation of the dynamic parameter"
+            "initialDefinition": "Initial creation of the dynamic parameter",
+            "overrideRemoved": "Restored to default value (organization override removed)",
+            "organizationParameterDeleted": "Organization parameter deprecated",
+            "initialOrganizationDomains": "Initial organization email domain rules",
+            "changedFromSys06": "Changed from system setting SYS-06"
           },
           "close": "Close",
           "historicActorNameNote": "The author's name at the time of the event."

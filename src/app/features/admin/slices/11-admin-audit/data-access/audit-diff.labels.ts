@@ -5,6 +5,7 @@ import {
   VALUE_TYPE_KEYS,
   LocalizedOption,
 } from '../../01-parameters-catalog/data-access/parameter-definition-creation.models';
+import { AuditEntry } from './admin-audit.models';
 import { isPlainObject, valueText } from './audit-diff.view';
 
 /** i18n prefix of the comparison texts. */
@@ -27,9 +28,13 @@ const STATUS_KEYS: ReadonlyMap<string, string> = new Map([
   ['DEPRECATED', 'deprecated'],
 ]);
 
-/** Reasons the backend writes itself, in English, and the key that translates each one. */
+/** Reasons the backend writes itself, in English or as codes, and the key that translates each one. */
 const REASON_KEYS: ReadonlyMap<string, string> = new Map([
   ['Initial dynamic parameter definition creation', 'initialDefinition'],
+  ['OVERRIDE_REMOVED', 'overrideRemoved'],
+  ['ORGANIZATION_PARAMETER_DELETED', 'organizationParameterDeleted'],
+  ['Initial organization email domain rules', 'initialOrganizationDomains'],
+  ['Changed from system setting SYS-06', 'changedFromSys06'],
 ]);
 
 /** `param_key` and `paramKey` are the same field: the audit trail may carry either spelling. */
@@ -74,6 +79,21 @@ export function auditValueLabel(
     return i18n.t(`${DIFF_KEYS}.statuses.${statusKey}`);
   }
   return text;
+}
+
+/** The raw reason text from the entry, falling back to `payload.reason` only when `entry.reason` is absent. */
+export function rawReasonOf(
+  entry: Pick<AuditEntry, 'reason' | 'payload'> | null | undefined,
+): string | null {
+  if (!entry) {
+    return null;
+  }
+  const reason = entry.reason ?? entry.payload?.['reason'];
+  if (typeof reason !== 'string') {
+    return null;
+  }
+  const trimmed = reason.trim();
+  return trimmed === '' ? null : trimmed;
 }
 
 /** The reason of a change, translated when it is one the backend writes itself. */

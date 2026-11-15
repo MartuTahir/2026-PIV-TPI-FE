@@ -14,14 +14,14 @@ import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { AuditEntry } from '../../data-access/admin-audit.models';
-import { auditReasonLabel } from '../../data-access/audit-diff.labels';
+import { auditReasonLabel, rawReasonOf } from '../../data-access/audit-diff.labels';
 import {
   changeSummary,
   hasChange,
   isCreation,
   isPlainObject,
 } from '../../data-access/audit-diff.view';
-import { resourceKeyOf } from '../../data-access/audit-entry.view';
+import { auditActorDisplay, resourceKeyOf } from '../../data-access/audit-entry.view';
 import { auditActorLabelKey, eventLabelKey, eventTone } from '../../data-access/audit-event-types';
 import { ADMIN_AUDIT_HELP_TOPICS } from '../../help-topics';
 import { AuditDiffComponent } from '../audit-diff/audit-diff.component';
@@ -168,18 +168,22 @@ export class AuditChangeDrawerComponent {
   /** The stored actor name describes the person at the time, not their current profile. */
   readonly showsHistoricActor = computed(() => {
     const entry = this.entry();
-    return !!entry?.actorName?.trim() && auditActorLabelKey(entry.actorId) === null;
+    return (
+      !!entry?.actorName?.trim() && auditActorLabelKey(entry.actorId, entry.actorKind) === null
+    );
   });
 
-  /** Historic names take precedence; platform actors keep their system label. */
+  /** Platform/service labels and historic names take precedence; otherwise falls back to resolved actor. */
   readonly displayedActor = computed(() => {
     this.i18n.lang();
     const entry = this.entry();
-    const systemKey = auditActorLabelKey(entry?.actorId);
-    const historicName = entry?.actorName?.trim();
-    if (systemKey) return this.i18n.t(systemKey);
-    if (historicName) return historicName;
-    return this.actor().trim();
+    const fallback = this.actor().trim();
+    if (!entry) return fallback;
+    return auditActorDisplay(entry, {
+      translate: key => this.i18n.t(key),
+      unresolvedPerson: () => fallback,
+      empty: fallback,
+    });
   });
 
   /**
@@ -248,10 +252,7 @@ export class AuditChangeDrawerComponent {
    */
   readonly reason = computed(() => {
     this.i18n.lang();
-    const entry = this.entry();
-    const reason = entry?.reason ?? entry?.payload?.['reason'];
-    return typeof reason === 'string' && reason.trim() !== ''
-      ? auditReasonLabel(this.i18n, reason.trim())
-      : null;
+    const raw = rawReasonOf(this.entry());
+    return raw !== null ? auditReasonLabel(this.i18n, raw) : null;
   });
 }

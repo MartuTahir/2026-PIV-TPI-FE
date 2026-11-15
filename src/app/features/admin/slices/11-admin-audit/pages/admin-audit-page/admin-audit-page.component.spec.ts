@@ -31,7 +31,7 @@ import {
   EMPTY_AUDIT_FILTERS,
   MAX_EXPORT_ROWS,
 } from '../../data-access/admin-audit.models';
-import { AdminAuditService, toExportFilters } from '../../data-access/admin-audit.service';
+import { AdminAuditService } from '../../data-access/admin-audit.service';
 import { ReportExportJob } from '../../../07-admin-dashboard-shell/services/report-export.models';
 import {
   ExportFollowTimeoutError,
@@ -945,7 +945,7 @@ describe('AdminAuditPageComponent', () => {
     expect(capturedQuery?.()?.offset).toBe(0);
   });
 
-  it('exportFormats_withFreeText_leavesOutThePdfThatDoesNotTakeIt', async () => {
+  it('exportFormats_withFreeText_stillOffersPdf', async () => {
     // GIVEN
     await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
 
@@ -955,7 +955,7 @@ describe('AdminAuditPageComponent', () => {
 
     // THEN
     expect(without).toEqual(['json', 'csv', 'pdf']);
-    expect(fixture.componentInstance.exportFormats()).toEqual(['json', 'csv']);
+    expect(fixture.componentInstance.exportFormats()).toEqual(['json', 'csv', 'pdf']);
   });
 
   it('setSort_clickingTheRecordNameHeader_asksTheBackendForEntityName', async () => {
@@ -1032,16 +1032,16 @@ describe('AdminAuditPageComponent', () => {
     expect(element().querySelector('.table-card[aria-busy="true"]')).not.toBeNull();
   });
 
-  it('applyFilters_withACustomSort_startsTheOrderOverAndOffersThePdfAgain', async () => {
-    // GIVEN a history ordered from a header, so the PDF is off
+  it('applyFilters_withACustomSort_startsTheOrderOverAndKeepsThePdf', async () => {
+    // GIVEN a history ordered from a header
     await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
     fixture.componentInstance.setSort('entity_name,asc');
-    expect(fixture.componentInstance.exportFormats()).toEqual(['json', 'csv']);
+    expect(fixture.componentInstance.exportFormats()).toEqual(['json', 'csv', 'pdf']);
 
     // WHEN other filters are applied: the table comes back without its sorted header
     fixture.componentInstance.applyFilters({ ...EMPTY_AUDIT_FILTERS, resource: 'PAR-13' });
 
-    // THEN the order starts over, so the header and the rows agree and the PDF is back
+    // THEN the order starts over, so the header and the rows agree and the PDF stays available
     expect(fixture.componentInstance.sort()).toBeUndefined();
     expect(capturedQuery?.()?.sort).toBeUndefined();
     expect(fixture.componentInstance.exportFormats()).toEqual(['json', 'csv', 'pdf']);
@@ -1237,17 +1237,18 @@ describe('AdminAuditPageComponent', () => {
     });
   });
 
-  it('exportFormats_withACustomSort_leavesOutThePdfThatAlwaysListsTheNewestFirst', async () => {
+  it('exportFormats_withACustomSort_orSearchStillOffersPdf', async () => {
     // GIVEN
     await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
     const before = fixture.componentInstance.exportFormats();
 
-    // WHEN a header orders the history
+    // WHEN a header orders the history and a search term is applied
     fixture.componentInstance.setSort('entity_name,asc');
+    fixture.componentInstance.applyFilters({ ...EMPTY_AUDIT_FILTERS, q: 'PAR-13' });
 
-    // THEN only the exports that follow the order stay on offer
+    // THEN all export formats including PDF remain available
     expect(before).toEqual(['json', 'csv', 'pdf']);
-    expect(fixture.componentInstance.exportFormats()).toEqual(['json', 'csv']);
+    expect(fixture.componentInstance.exportFormats()).toEqual(['json', 'csv', 'pdf']);
   });
 
   it('setPageSize_typedSizeLikeThirtyFive_isAccepted', async () => {
@@ -1333,11 +1334,14 @@ describe('AdminAuditPageComponent', () => {
     // WHEN
     fixture.componentInstance.exportHistory('pdf');
 
-    // THEN the export job gets the filters of the table, is followed and its file is saved
+    // THEN the export job gets the wire filters of the table, is followed and its file is saved
     expect(reportExports.request).toHaveBeenCalledWith({
       exportType: 'PARAMETERS_AUDIT',
       format: 'PDF',
-      filters: toExportFilters(filters),
+      filters: {
+        resource: 'PAR-13',
+        from: new Date('2026-10-15T00:00').toISOString(),
+      },
     });
     expect(reportExports.track).toHaveBeenCalledWith('job-pdf');
     expect(reportExports.download).toHaveBeenCalledWith('job-pdf');
@@ -1486,6 +1490,31 @@ describe('AdminAuditPageComponent', () => {
     });
   }
 
+  it('exportHistory_pdf_withSearchEntityTypeAndSort_sendsWireFilters', async () => {
+    // GIVEN
+    await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+    fixture.componentInstance.applyFilters({
+      ...EMPTY_AUDIT_FILTERS,
+      q: 'PAR-13',
+      entityType: 'GLOBAL_PARAMETER',
+    });
+    fixture.componentInstance.setSort('entity_name,asc');
+
+    // WHEN
+    fixture.componentInstance.exportHistory('pdf');
+
+    // THEN
+    expect(reportExports.request).toHaveBeenCalledWith({
+      exportType: 'PARAMETERS_AUDIT',
+      format: 'PDF',
+      filters: {
+        entity_type: ['GLOBAL_PARAMETER'],
+        q: 'PAR-13',
+        sort: 'entity_name,asc',
+      },
+    });
+  });
+
   it('exportHistory_csv_downloadsTheTableColumnsWithThePayloadAtTheSys02Hour', async () => {
     // GIVEN
     await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
@@ -1496,7 +1525,49 @@ describe('AdminAuditPageComponent', () => {
     // THEN
     expect(exportService.exportToCsv).toHaveBeenCalledWith(
       // 15:00 UTC is 12:00 in the SYS-02 zone (Córdoba), the hour the table shows.
-      [{ ...toAuditExportRow(entry, 'en-US'), occurredAt: '2026-09-26 12:00:00' }],
+      [
+        {
+          ...toAuditExportRow(entry, 'en-US', undefined, undefined, spanishI18n()),
+          occurredAt: '2026-09-26 12:00:00',
+        },
+      ],
+      auditExportFileName(),
+      AUDIT_CSV_COLUMNS.map(column => ({ ...column, header: spanishI18n().t(column.header) })),
+    );
+  });
+
+  it('exportHistory_csv_translatesSystemActorServiceRoleEntityTypeAndReason', async () => {
+    // GIVEN
+    const translatedEntry: AuditEntry = {
+      ...entry,
+      actorId: 'SYSTEM',
+      actorKind: 'SYSTEM',
+      role: 'MS',
+      entityType: 'GLOBAL_PARAMETER',
+      reason: 'OVERRIDE_REMOVED',
+    };
+    await createFixture({ value: { items: [translatedEntry], total: 1, nextOffset: null } });
+    exportResult = of({ entries: [translatedEntry], truncated: false });
+
+    // WHEN
+    fixture.componentInstance.exportHistory('csv');
+
+    // THEN
+    const expectedRow = toAuditExportRow(
+      translatedEntry,
+      'en-US',
+      undefined,
+      undefined,
+      spanishI18n(),
+    );
+    expect(expectedRow.actor).toBe('Sistema');
+    expect(expectedRow.role).toBe('Servicio');
+    expect(expectedRow.entityType).toBe('Parámetro global');
+    expect(expectedRow.reason).toBe(
+      'Restaurado al valor predeterminado (se quitó el ajuste de la organización)',
+    );
+    expect(exportService.exportToCsv).toHaveBeenCalledWith(
+      [{ ...expectedRow, occurredAt: '2026-09-26 12:00:00' }],
       auditExportFileName(),
       AUDIT_CSV_COLUMNS.map(column => ({ ...column, header: spanishI18n().t(column.header) })),
     );

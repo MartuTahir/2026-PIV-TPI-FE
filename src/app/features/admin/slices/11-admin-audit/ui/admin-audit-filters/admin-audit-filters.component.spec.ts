@@ -823,4 +823,29 @@ describe('AdminAuditFiltersComponent', () => {
     expect(component.entity()).toBe('parameters');
     expect(component.selectedEvents()).toEqual(['PARAMETER_CHANGED']);
   });
+
+  it('setEntity_selectingParameters_prunesIncompatibleSelectedEntityTypes', () => {
+    // GIVEN
+    component.selectedEntityTypes.set(['GLOBAL_PARAMETER', 'SYSTEM_SETTING']);
+    settle();
+
+    // WHEN
+    component.setEntity('parameters');
+    settle();
+
+    // THEN
+    expect(component.selectedEntityTypes()).toEqual(['GLOBAL_PARAMETER']);
+    expect(emitted.at(-1)?.entityType).toBe('GLOBAL_PARAMETER');
+  });
+
+  it('selectedEntityTypes_clickedInReverseOrder_emitsCanonicalEntityTypeOrder', () => {
+    // GIVEN
+    component.selectedEntityTypes.set(['SYSTEM_SETTING', 'GLOBAL_PARAMETER']);
+
+    // WHEN
+    settle();
+
+    // THEN
+    expect(emitted.at(-1)?.entityType).toBe('GLOBAL_PARAMETER,SYSTEM_SETTING');
+  });
 });

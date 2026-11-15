@@ -4,9 +4,11 @@ import es from '../../../../../../assets/i18n/es.json';
 import {
   ENTITY_TYPES,
   GROUPED_EVENT_CATEGORIES,
-  entityTypeLabelKey,
   auditActorLabelKey,
   auditSourceLabelKey,
+  canonicalEntityTypes,
+  entityTypeLabelKey,
+  entityTypesForGroup,
   eventLabelKey,
   eventTone,
   serviceRoleLabelKey,
@@ -30,7 +32,7 @@ describe('audit event types', () => {
 
   it('eventLabelKey_unknownType_returnsNullWithNeutralTone', () => {
     // GIVEN / WHEN / THEN
-    expect(eventLabelKey('SOMETHING_NEW') ?? 'SOMETHING_NEW').toBe('SOMETHING_NEW');
+    expect(eventLabelKey('SOMETHING_NEW')).toBeNull();
     expect(eventTone('SOMETHING_NEW')).toBe('neutral');
   });
 
@@ -94,7 +96,7 @@ describe('audit event types', () => {
         expect(typeof textOf(option.labelKey, dictionary)).toBe('string');
       }
     }
-    expect(entityTypeLabelKey('UNKNOWN_RESOURCE') ?? 'UNKNOWN_RESOURCE').toBe('UNKNOWN_RESOURCE');
+    expect(entityTypeLabelKey('UNKNOWN_RESOURCE')).toBeNull();
     expect(entityTypeLabelKey('toString')).toBeNull();
   });
 
@@ -114,7 +116,7 @@ describe('audit event types', () => {
       'DLT_REPLAYED',
     ];
     for (const type of deadTypes) {
-      expect(eventLabelKey(type) ?? type).toBe(type);
+      expect(eventLabelKey(type)).toBeNull();
       expect(eventTone(type)).toBe('neutral');
     }
   });
@@ -148,12 +150,37 @@ describe('audit role, source and actor labels', () => {
     expect(auditSourceLabelKey(undefined)).toBeNull();
   });
 
-  it('auditActorLabelKey_systemActor_isSystemAndAccountIsNull', () => {
+  it('auditActorLabelKey_systemAndServiceActors_areNamedAndAccountIsNull', () => {
     // GIVEN / WHEN / THEN
     expect(textOf(auditActorLabelKey('SYSTEM_ALIGN'))).toBe('Sistema');
     expect(textOf(auditActorLabelKey('SYSTEM'), en)).toBe('System');
+    expect(textOf(auditActorLabelKey('t02-courses', 'SERVICE'))).toBe('Servicio');
+    expect(textOf(auditActorLabelKey('t02-courses', 'SERVICE'), en)).toBe('Service');
+    expect(textOf(auditActorLabelKey('t02-courses', 'SERVICE'), pt)).toBe('Serviço');
     expect(auditActorLabelKey('2f1c8a52-0000-4000-8000-000000000001')).toBeNull();
+    expect(auditActorLabelKey('2f1c8a52-0000-4000-8000-000000000001', 'PERSON')).toBeNull();
     expect(auditActorLabelKey('SYSTEMATIC_USER')).toBeNull();
     expect(auditActorLabelKey('')).toBeNull();
+  });
+
+  it('entityTypesForGroup_andCanonicalEntityTypes_keepSelectedValidAndOrdered', () => {
+    // GIVEN / WHEN
+    const allTypes = entityTypesForGroup('all');
+    const paramTypes = entityTypesForGroup('parameters');
+    const systemTypes = entityTypesForGroup('system');
+
+    // THEN
+    expect(allTypes.length).toBe(ENTITY_TYPES.length);
+    expect(paramTypes.length).toBeGreaterThan(0);
+    expect(systemTypes.length).toBeGreaterThan(0);
+    expect(entityTypesForGroup('unknown')).toEqual([]);
+
+    const lastTwoReversed = allTypes
+      .slice(-2)
+      .map(type => type.value)
+      .reverse();
+    expect(canonicalEntityTypes(lastTwoReversed)).toEqual(
+      allTypes.slice(-2).map(type => type.value),
+    );
   });
 });
