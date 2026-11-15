@@ -102,6 +102,26 @@ describe('AdminAuditPageComponent with the real filters and service (cross-testi
     expect(days).toBeLessThan(8);
   });
 
+  it('resourceTypes_selected_sendsOneCommaSeparatedParameterAndResetRemovesIt', () => {
+    answerAudit();
+    filters.selectedEntityTypes.set(['GLOBAL_PARAMETER', 'SYSTEM_SETTING']);
+    fixture.detectChanges();
+    const selected = answerAudit();
+    expect(selected.request.params.getAll('entityType')).toEqual([
+      'GLOBAL_PARAMETER,SYSTEM_SETTING',
+    ]);
+    filters.clear();
+    fixture.detectChanges();
+    expect(answerAudit().request.params.has('entityType')).toBe(false);
+  });
+
+  it('themeOnly_system_sendsTheSystemSettingEvent', () => {
+    answerAudit();
+    filters.setEntity('system');
+    fixture.detectChanges();
+    expect(answerAudit().request.params.get('eventType')).toBe('SYSTEM_SETTING_CHANGED');
+  });
+
   it('themeOnly_parameters_sendsEveryEventTypeOfTheGroupInOneParameter', () => {
     // GIVEN
     answerAudit();
@@ -144,7 +164,7 @@ describe('AdminAuditPageComponent with the real filters and service (cross-testi
 
     // THEN: no theme sends a type that GET /backoffice/audit can only answer with an empty page
     expect(request.request.params.get('eventType')).toBe(
-      'PARAMETER_CHANGED,PARAMETER_DEFINITION_CREATED',
+      'PARAMETER_CHANGED,PARAMETER_DEFINITION_CREATED,PARAMETER_DELETED',
     );
   });
 

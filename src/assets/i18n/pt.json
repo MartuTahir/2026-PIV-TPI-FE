@@ -5078,6 +5078,7 @@
       "economy": "Economia",
       "wallet": "Inventário",
       "resources": "Carteira",
+      "backpack": "Mochila",
       "progress": "Meu progresso",
       "community": "Comunidade",
       "grades": "Notas",
@@ -5100,12 +5101,6 @@
     "yourCourses": "Seus cursos",
     "allCourses": "Ver todos os meus cursos",
     "quickSearch": {
-      "label": "Ir a um curso ou tela",
-      "placeholder": "Buscar",
-      "clear": "Limpar busca",
-      "results": "Resultados",
-      "recent": "Recentes",
-      "empty": "Não encontramos nada com esse nome.",
       "course": "Curso"
     },
     "skipToContent": "Pular para o conteúdo",
@@ -15157,8 +15152,7 @@
           "title": "Últimas alterações",
           "link": "Ver auditoria",
           "empty": "Ainda não há alterações registradas.",
-          "parameterChanged": "Atualização do parâmetro {{ key }}",
-          "parameterConfirmed": "Parâmetro {{ key }} confirmado"
+          "parameterChanged": "Atualização do parâmetro {{ key }}"
         },
         "riskChart": {
           "title": "Risco acadêmico dos alunos",
@@ -15259,26 +15253,15 @@
         },
         "events": {
           "parameterChanged": "Atualização de parâmetro",
-          "parameterConfirmed": "Parâmetro confirmado",
           "parameterDefinitionCreated": "Criação de parâmetro",
           "systemSettingChanged": "Alterando as configurações do sistema",
-          "adminAssigned": "Registro de administrador",
-          "adminRevoked": "Retirada do administrador",
-          "accessApproved": "Acesso aprovado",
-          "accessRejected": "Acesso negado",
-          "emailEnabled": "E-mail ativado",
-          "emailRemoved": "E-mail removido",
-          "credentialCreated": "Credencial criada",
-          "credentialEnabled": "Credencial ativada",
-          "credentialDisabled": "Credencial desativada",
-          "modelsDiscovered": "Modelos descobertos",
-          "dltReplayed": "Reprocessamento de DLT"
+          "parameterDeleted": "Exclusão de parâmetro"
         },
         "eventGroups": {
           "parameters": "Parâmetros",
           "security": "Segurança e acesso",
           "credentials": "Credenciais",
-          "system": "Sistema e DLT"
+          "system": "Sistema"
         },
         "roles": {
           "service": "Serviço"
@@ -15326,7 +15309,20 @@
           "exporting": "Exportando…",
           "groupLabel": "Exportar a auditoria filtrada; JSON e CSV até {{ max }} registros",
           "pdfFailed": "Não foi possível gerar o PDF da auditoria. Tente novamente em alguns minutos.",
-          "pdfTimeout": "O PDF está demorando mais que o esperado. Tente novamente em alguns minutos."
+          "pdfTimeout": "O PDF está demorando mais que o esperado. Tente novamente em alguns minutos.",
+          "columns": {
+            "occurredAt": "Data",
+            "actor": "Autor",
+            "role": "Papel",
+            "action": "Ação",
+            "resource": "Recurso",
+            "source": "Origem",
+            "entityType": "Tipo de recurso",
+            "reason": "Motivo",
+            "before": "Antes",
+            "after": "Depois",
+            "detail": "Detalhe"
+          }
         },
         "table": {
           "caption": "Histórico de auditoria administrativa",
@@ -15340,7 +15336,9 @@
             "resource": "Registro afetado",
             "resourceKey": "Chave",
             "change": "Alteração",
-            "actions": "Ações"
+            "actions": "Ações",
+            "kind": "Tipo de recurso",
+            "reason": "Motivo"
           },
           "emptyTitle": "Sem registros de auditoria",
           "emptyDescription": "Não há ações administrativas para os filtros escolhidos.",
@@ -15489,7 +15487,6 @@
             "changed": "{{ actor }} atualizou «{{ name }}».",
             "changedNoActor": "«{{ name }}» foi atualizado."
           },
-          "currentNameNote": "É o nome atual: pode ter sido outro quando a alteração foi registrada.",
           "heading": "Antes e depois",
           "caption": "Comparação antes e depois",
           "captionOf": "Comparação antes e depois de {{ name }}",
@@ -15566,7 +15563,8 @@
           "reasons": {
             "initialDefinition": "Criação inicial do parâmetro dinâmico"
           },
-          "close": "Fechar"
+          "close": "Fechar",
+          "historicActorNameNote": "Nome do responsável no momento do evento."
         },
         "filters": {
           "label": "Filtros de auditoria",
@@ -15594,7 +15592,9 @@
           "invertedRange": "A data “de” deve ser anterior à data “até”.",
           "futureDate": "Você não pode escolher uma data futura.",
           "entity": "Entidade/Tema",
-          "allEntities": "Todos os tópicos"
+          "allEntities": "Todos os tópicos",
+          "entityType": "Tipo de recurso",
+          "allEntityTypes": "Todos os recursos"
         },
         "coinGrants": {
           "intro": "Créditos e débitos de moedas feitos manualmente por docentes e administradores.",
@@ -15701,6 +15701,11 @@
             "pickCourse": "Escolha um curso para ver seus alunos.",
             "loading": "Carregando o que você pode ajustar neste curso…"
           }
+        },
+        "entityTypes": {
+          "globalParameter": "Parâmetro global",
+          "parameterDefinition": "Definição de parâmetro",
+          "systemSetting": "Configuração do sistema"
         }
       },
       "notifications": {

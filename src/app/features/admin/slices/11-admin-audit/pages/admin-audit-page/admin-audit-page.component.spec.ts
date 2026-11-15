@@ -222,6 +222,14 @@ describe('AdminAuditPageComponent', () => {
     );
   }
 
+  it('openChangeActor_historicName_winsOverCurrentLookup', async () => {
+    const historicEntry = { ...entry, actorName: 'Historic name' };
+    await createFixture({ value: { items: [historicEntry], total: 1, nextOffset: null } });
+    fixture.componentInstance.showChange(entry.eventId);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.openChangeActor()).toBe('Historic name');
+  });
+
   it('sortNotApplied_showsAnInformationalNotice_andClearsItAfterASuccessfulSort', async () => {
     await createFixture({
       value: { items: [entry], total: 1, nextOffset: null, sortApplied: false },
@@ -262,7 +270,17 @@ describe('AdminAuditPageComponent', () => {
     // THEN the query is the one the filter bar shows, not the whole history
     const { from, to } = calculatePeriodBounds('7d', '', '');
     expect(capturedQuery?.()).toEqual({
-      filters: { ...EMPTY_AUDIT_FILTERS, q: '', from, to },
+      // The filter bar emits resource types; course filtering is not exposed yet.
+      filters: {
+        resource: '',
+        q: '',
+        actorId: '',
+        eventType: '',
+        entity: '',
+        entityType: '',
+        from,
+        to,
+      },
       offset: 0,
       pageSize: AUDIT_PAGE_SIZE,
     });
@@ -325,8 +343,9 @@ describe('AdminAuditPageComponent', () => {
       'Responsable',
       'Tipo de evento',
       'Registro afectado',
-      'Clave',
       'Cambio',
+      'Tipo de recurso',
+      'Motivo',
     ]);
     expect(element().querySelector('table')).toBeNull();
     expect(element().querySelector('[role="status"]')?.textContent?.trim()).toBe(
@@ -1479,7 +1498,7 @@ describe('AdminAuditPageComponent', () => {
       // 15:00 UTC is 12:00 in the SYS-02 zone (Córdoba), the hour the table shows.
       [{ ...toAuditExportRow(entry, 'en-US'), occurredAt: '2026-09-26 12:00:00' }],
       auditExportFileName(),
-      AUDIT_CSV_COLUMNS,
+      AUDIT_CSV_COLUMNS.map(column => ({ ...column, header: spanishI18n().t(column.header) })),
     );
   });
 

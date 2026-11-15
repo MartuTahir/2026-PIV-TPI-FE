@@ -91,6 +91,16 @@
       }
     </div>
 
+    <app-multi-select-dropdown
+      class="entity-type-filter"
+      [showNames]="true"
+      [label]="'admin.backoffice.audit.filters.entityType' | t"
+      [emptyLabel]="'admin.backoffice.audit.filters.allEntityTypes' | t"
+      [options]="entityTypeOptions()"
+      [selected]="selectedEntityTypes()"
+      (selectionChange)="selectedEntityTypes.set($event)"
+    />
+
     <!-- 3. Period: one choice, drawn like the event type dropdown beside it -->
     <app-multi-select-dropdown
       [single]="true"

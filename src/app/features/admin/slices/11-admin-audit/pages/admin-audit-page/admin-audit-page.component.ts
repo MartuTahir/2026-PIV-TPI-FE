@@ -267,8 +267,9 @@ export class AdminAuditPageComponent {
     'admin.backoffice.audit.table.columns.user',
     'admin.backoffice.audit.table.columns.event',
     'admin.backoffice.audit.table.columns.resource',
-    'admin.backoffice.audit.table.columns.resourceKey',
     'admin.backoffice.audit.table.columns.change',
+    'admin.backoffice.audit.table.columns.kind',
+    'admin.backoffice.audit.table.columns.reason',
   ];
   /**
    * Filters of the query, as the filter bar emits them. Null until its first emission, which
@@ -500,13 +501,14 @@ export class AdminAuditPageComponent {
   readonly openChangeActor = computed(() => {
     this.i18n.lang();
     const actorId = this.openChange()?.actorId?.trim() ?? '';
-    if (actorId === '') {
-      return '';
-    }
+
     const systemKey = auditActorLabelKey(actorId);
     if (systemKey) {
       return this.i18n.t(systemKey);
     }
+    const historicName = this.openChange()?.actorName?.trim();
+    if (historicName) return historicName;
+    if (actorId === '') return '';
     return personLabel(actorId, this.personNames(), {
       unnamed: this.i18n.t('admin.backoffice.audit.table.unnamedPerson'),
       resolving: this.userLookup.pending(),
@@ -693,7 +695,7 @@ export class AdminAuditPageComponent {
    * reads every record that matches, so the PDF has no {@link MAX_EXPORT_ROWS} cap.
    */
   private exportPdf(): void {
-    const filters = toExportFilters(this.appliedFilters() ?? EMPTY_AUDIT_FILTERS);
+    const filters = toExportFilters(this.appliedFilters() ?? EMPTY_AUDIT_FILTERS, this.sort());
     this.reportExports
       .request({ exportType: 'PARAMETERS_AUDIT', format: 'PDF', filters })
       .pipe(
@@ -775,6 +777,10 @@ export class AdminAuditPageComponent {
     const rows = result.entries.map(entry =>
       toAuditExportRow(entry, this.locale, naming, timeZone),
     );
-    this.exportService.exportToCsv(rows, fileName, AUDIT_CSV_COLUMNS);
+    this.exportService.exportToCsv(
+      rows,
+      fileName,
+      AUDIT_CSV_COLUMNS.map(column => ({ ...column, header: this.i18n.t(column.header) })),
+    );
   }
 }

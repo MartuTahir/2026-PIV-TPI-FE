@@ -5078,6 +5078,7 @@
       "economy": "Economy",
       "wallet": "Inventory",
       "resources": "Wallet",
+      "backpack": "Backpack",
       "progress": "My progress",
       "community": "Community",
       "grades": "Grades",
@@ -5100,12 +5101,6 @@
     "yourCourses": "Your courses",
     "allCourses": "See all my courses",
     "quickSearch": {
-      "label": "Go to a course or screen",
-      "placeholder": "Search",
-      "clear": "Clear search",
-      "results": "Results",
-      "recent": "Recent",
-      "empty": "Nothing found with that name.",
       "course": "Course"
     },
     "skipToContent": "Skip to content",
@@ -15157,8 +15152,7 @@
           "title": "Latest changes",
           "link": "View audit",
           "empty": "No changes recorded yet.",
-          "parameterChanged": "Parameter {{ key }} updated",
-          "parameterConfirmed": "Parameter {{ key }} confirmed"
+          "parameterChanged": "Parameter {{ key }} updated"
         },
         "riskChart": {
           "title": "Students’ academic risk",
@@ -15259,26 +15253,15 @@
         },
         "events": {
           "parameterChanged": "Parameter update",
-          "parameterConfirmed": "Parameter confirmed",
           "parameterDefinitionCreated": "Parameter creation",
           "systemSettingChanged": "System setting changed",
-          "adminAssigned": "Administrator added",
-          "adminRevoked": "Administrator removed",
-          "accessApproved": "Access approved",
-          "accessRejected": "Access rejected",
-          "emailEnabled": "Email enabled",
-          "emailRemoved": "Email removed",
-          "credentialCreated": "Credential created",
-          "credentialEnabled": "Credential enabled",
-          "credentialDisabled": "Credential disabled",
-          "modelsDiscovered": "Models discovered",
-          "dltReplayed": "DLT replay"
+          "parameterDeleted": "Parameter deletion"
         },
         "eventGroups": {
           "parameters": "Parameters",
           "security": "Security and access",
           "credentials": "Credentials",
-          "system": "System and DLT"
+          "system": "System"
         },
         "roles": {
           "service": "Service"
@@ -15326,7 +15309,20 @@
           "exporting": "Exporting…",
           "groupLabel": "Export the filtered audit; JSON and CSV up to {{ max }} records",
           "pdfFailed": "The audit PDF could not be generated. Try again in a few minutes.",
-          "pdfTimeout": "The PDF is taking longer than expected. Try again in a few minutes."
+          "pdfTimeout": "The PDF is taking longer than expected. Try again in a few minutes.",
+          "columns": {
+            "occurredAt": "Date",
+            "actor": "Actor",
+            "role": "Role",
+            "action": "Action",
+            "resource": "Resource",
+            "source": "Source",
+            "entityType": "Resource type",
+            "reason": "Reason",
+            "before": "Before",
+            "after": "After",
+            "detail": "Detail"
+          }
         },
         "table": {
           "caption": "Administrative audit history",
@@ -15340,7 +15336,9 @@
             "resource": "Affected record",
             "resourceKey": "Key",
             "change": "Change",
-            "actions": "Actions"
+            "actions": "Actions",
+            "kind": "Resource type",
+            "reason": "Reason"
           },
           "emptyTitle": "No audit records",
           "emptyDescription": "There are no administrative actions for the chosen filters.",
@@ -15489,7 +15487,6 @@
             "changed": "{{ actor }} updated “{{ name }}”.",
             "changedNoActor": "“{{ name }}” was updated."
           },
-          "currentNameNote": "This is the current name: it may have been different when the change was recorded.",
           "heading": "Before and after",
           "caption": "Before and after comparison",
           "captionOf": "Before and after comparison of {{ name }}",
@@ -15566,7 +15563,8 @@
           "reasons": {
             "initialDefinition": "Initial creation of the dynamic parameter"
           },
-          "close": "Close"
+          "close": "Close",
+          "historicActorNameNote": "The author's name at the time of the event."
         },
         "filters": {
           "label": "Audit filters",
@@ -15594,7 +15592,9 @@
           "invertedRange": "The \"from\" date must be before the \"to\" date.",
           "futureDate": "You cannot choose a future date.",
           "entity": "Entity / Topic",
-          "allEntities": "All topics"
+          "allEntities": "All topics",
+          "entityType": "Resource type",
+          "allEntityTypes": "All resources"
         },
         "coinGrants": {
           "intro": "Coins credited or debited by hand by teachers and administrators.",
@@ -15701,6 +15701,11 @@
             "pickCourse": "Pick a course to see its students.",
             "loading": "Loading what you can adjust in this course…"
           }
+        },
+        "entityTypes": {
+          "globalParameter": "Global parameter",
+          "parameterDefinition": "Parameter definition",
+          "systemSetting": "System setting"
         }
       },
       "notifications": {

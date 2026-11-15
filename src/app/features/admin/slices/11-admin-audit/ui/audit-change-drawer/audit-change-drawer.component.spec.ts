@@ -48,6 +48,23 @@ describe('AuditChangeDrawerComponent (S3-15)', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('app-audit-diff')).toBeNull();
   });
 
+  it('reason_entryValue_winsOverLegacyPayload', () => {
+    const page = render({ ...CHANGE, reason: 'Historic reason' });
+    expect(context(page)).toContain('Historic reason');
+    expect(context(page)).not.toContain('Ajuste de la cátedra');
+  });
+
+  it('reason_blankEntryValue_doesNotReviveLegacyPayload', () => {
+    const page = render({ ...CHANGE, reason: '  ' });
+    expect(context(page)).toContain('Sin motivo registrado');
+    expect(context(page)).not.toContain('Ajuste de la cátedra');
+  });
+
+  it('reason_missingEntryValue_usesLegacyPayload', () => {
+    const page = render({ ...CHANGE, reason: null });
+    expect(context(page)).toContain('Ajuste de la cátedra');
+  });
+
   it('withEntry_showsTheComparisonAndTheReason', () => {
     // GIVEN
     const entry = CHANGE;
@@ -261,26 +278,18 @@ describe('AuditChangeDrawerComponent (S3-15)', () => {
     expect(page.querySelector('.trace-id')).toBeNull();
   });
 
-  it('entryTitledByItsName_saysItIsTheCurrentName', () => {
-    // GIVEN the backend sends the parameter's name of today, not the one it had then
-
-    // WHEN
-    const page = render(CHANGE);
-
-    // THEN
-    expect(page.textContent).toContain(
-      'Es el nombre actual: pudo ser otro cuando se registró el cambio.',
+  it('historicActorName_explainsItIsTheNameAtThatTime', () => {
+    const page = render({ ...CHANGE, actorName: 'Historic name' }, 'Current name');
+    expect(context(page)).toContain('Historic name');
+    expect(page.querySelector('.name-note')?.textContent).toContain(
+      'Nombre del responsable al momento del evento.',
     );
+    expect(page.textContent).not.toContain('Es el nombre actual');
   });
 
-  it('entryWithoutAName_saysNothingAboutTheName', () => {
-    // GIVEN an entry titled by its key or its event
-
-    // WHEN
-    const page = render({ ...CHANGE, summaryLabel: null });
-
-    // THEN
-    expect(page.textContent).not.toContain('Es el nombre actual');
+  it('currentActorName_doesNotClaimItIsHistoric', () => {
+    const page = render(CHANGE, 'Current name');
+    expect(page.querySelector('.name-note')).toBeNull();
   });
 
   it('backendEnglishReason_isShownTranslated', () => {

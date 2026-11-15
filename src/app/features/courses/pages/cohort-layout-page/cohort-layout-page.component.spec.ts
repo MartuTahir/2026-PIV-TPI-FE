@@ -177,15 +177,8 @@ describe('CohortLayoutPageComponent', () => {
   it('hides from the nav the tabs whose permission the pack lacks and the ones the sidebar has', () => {
     can.mockImplementation(capability => capability === 'readCourseAttendance');
 
-    expect(fixture.componentInstance.hiddenTabs()).toEqual([
-      'general',
-      'parameters',
-      'market',
-      'ranking',
-      'grades',
-      'ai-consumption',
-      'community',
-    ]);
+    // The professor's sidebar has no course sections any more: every tab stays in the course nav.
+    expect(fixture.componentInstance.hiddenTabs()).toEqual(['general', 'parameters']);
     expect(can).toHaveBeenCalledWith('readCourseContent');
     expect(can).toHaveBeenCalledWith('configureCohortParameters');
   });
@@ -815,12 +808,12 @@ describe('CohortLayoutPageComponent', () => {
       ]);
       router.resetConfig([
         {
-          path: 'courses/:cohortId/community',
-          data: { outsideCourse: true, courseSwitcherSection: 'community' },
+          path: 'courses/:cohortId/market',
+          data: { outsideCourse: true },
           children: [{ path: '**', component: BlankSectionComponent }],
         },
       ]);
-      await router.navigateByUrl('/courses/cohort-300/community/thread/t-1');
+      await router.navigateByUrl('/courses/cohort-300/market/catalog');
       const layout = TestBed.createComponent(CohortLayoutPageComponent);
       facade.isLoading.set(false);
       facade.cohort.set(mockCohort);
@@ -829,12 +822,12 @@ describe('CohortLayoutPageComponent', () => {
       return layout.nativeElement as HTMLElement;
     }
 
-    it('drops the course header and tabs for a student, with the switcher instead', async () => {
+    it('drops the course header and tabs for a student; the section draws its own switcher', async () => {
       const page = await renderSection(true);
 
       expect(page.querySelector('app-cohort-professor-header')).toBeNull();
       expect(page.querySelector('app-cohort-professor-nav')).toBeNull();
-      expect(page.querySelector('app-course-switcher')).not.toBeNull();
+      expect(page.querySelector('app-course-switcher')).toBeNull();
     });
 
     it('records the course on screen as the one opened last', async () => {
