@@ -452,9 +452,9 @@ export class CohortLayoutPageComponent {
   /**
    * A global section on screen (route data `outsideCourse`, the student's Tienda): no course
    * header and no tabs, and the market draws its own course switcher. Only for the student: the
-   * professor reaches the same route as a tab of the course.
-   * The role of the session, as the sidebar reads it: known from the start, so the course header
-   * never shows for a moment while the membership loads.
+   * professor reaches the same route as a tab of the course. It reads the role of the session, as
+   * the shell rail does: known from the start, so the course header never shows for a moment while
+   * the membership loads.
    */
   readonly outsideCourse = computed(
     () =>

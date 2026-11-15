@@ -5064,12 +5064,6 @@
     "yourCourses": "Seus cursos",
     "allCourses": "Ver todos os meus cursos",
     "quickSearch": {
-      "label": "Ir a um curso ou tela",
-      "placeholder": "Buscar",
-      "clear": "Limpar busca",
-      "results": "Resultados",
-      "recent": "Recentes",
-      "empty": "Não encontramos nada com esse nome.",
       "course": "Curso"
     },
     "skipToContent": "Pular para o conteúdo",

@@ -147,7 +147,7 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
           (photoExpired)="refreshAvatar()"
         />
         <!-- The topbar already carries the account menu; this empty slot keeps the kit's default
-             account button out. -->
+             account button out. TODO(ui-kit#499): an input to hide it. -->
         <span shellAccount hidden></span>
 
         <div class="shell-body">
@@ -245,22 +245,23 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
           :has([data-shell-mode='fullbleed'], [data-shell-fullbleed], [data-editor-viewport])
         )
         .shell-body {
-        padding-top: 56px;
+        padding-top: var(--shell-header-height);
       }
 
       /* The breadcrumb climbs into that band, on the line of the header actions, and leaves their
          corner free (chat, bell and avatar take about 12rem). It stays in normal flow, unpositioned,
-         so the floating kit header keeps painting over it and its buttons stay clickable. */
+         so the floating kit header keeps painting over it and its buttons stay clickable.
+         TODO(ui-kit#499): read the header height and a header-line slot from the kit. */
       .shell:not(
           :has([data-shell-mode='fullbleed'], [data-shell-fullbleed], [data-editor-viewport])
         )
         .shell-body
         > app-shell-crumbs {
-        margin-top: -56px;
+        margin-top: calc(-1 * var(--shell-header-height));
         margin-right: 12rem;
         display: flex;
         align-items: center;
-        min-height: 56px;
+        min-height: var(--shell-header-height);
         background: none;
       }
 
