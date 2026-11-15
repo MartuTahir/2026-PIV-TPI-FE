@@ -1,4 +1,5 @@
 <div class="summary" role="status">
+  <!-- ui-review: UI-080; `@let pending` is a template variable (a count), not a fixed text. -->
   @let pending = missing();
   @if (pending === null) {
     <generic-status-icon tone="info" [size]="18" />
