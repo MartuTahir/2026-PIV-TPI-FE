@@ -177,15 +177,8 @@ describe('CohortLayoutPageComponent', () => {
   it('hides from the nav the tabs whose permission the pack lacks and the ones the sidebar has', () => {
     can.mockImplementation(capability => capability === 'readCourseAttendance');
 
-    expect(fixture.componentInstance.hiddenTabs()).toEqual([
-      'general',
-      'parameters',
-      'market',
-      'ranking',
-      'grades',
-      'ai-consumption',
-      'community',
-    ]);
+    // The professor's sidebar has no course sections any more: every tab stays in the course nav.
+    expect(fixture.componentInstance.hiddenTabs()).toEqual(['general', 'parameters']);
     expect(can).toHaveBeenCalledWith('readCourseContent');
     expect(can).toHaveBeenCalledWith('configureCohortParameters');
   });

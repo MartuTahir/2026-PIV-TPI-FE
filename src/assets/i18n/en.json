@@ -5041,6 +5041,7 @@
       "economy": "Economy",
       "wallet": "Inventory",
       "resources": "Wallet",
+      "backpack": "Backpack",
       "progress": "My progress",
       "community": "Community",
       "grades": "Grades",

@@ -21,10 +21,8 @@ import {
   GenericConfirmModal,
   GenericIcon,
   GenericPopover,
-  GenericTopbar,
 } from '@2026-p4-fe/ui';
 
-import { environment } from '../../../../environments/environment';
 import { TPipe } from '../../i18n';
 import { Role } from '../../models/auth.model';
 import {
@@ -41,7 +39,6 @@ import { ChatPanelPageComponent } from '../../../features/chat/pages/chat-panel-
 import { AccountPreferencesComponent } from '../account-preferences/account-preferences.component';
 import { CharacterModalComponent } from '../character-modal/character-modal.component';
 import { CHAT_ITEM, NavItem, ROLES_WITH_CHAT } from '../navigation/navigation';
-import { OrganizationBrandComponent } from '../organization-brand/organization-brand.component';
 import { QuickSearchComponent } from '../quick-search/quick-search.component';
 import { DesktopViewportService } from '../../services/desktop-viewport.service';
 import { PermissionsService } from '../../services/permissions.service';
@@ -58,8 +55,8 @@ export interface TopbarUser {
 }
 
 /**
- * Top bar of the shell: the brand when no rail shows it, notifications and the account menu
- * with the appearance switches, language and sign out.
+ * Header actions of the shell (projected into `generic-app-shell`): quick search, chat,
+ * notifications and the account menu with the appearance switches, language, terms and sign out.
  */
 @Component({
   selector: 'app-topbar',
@@ -73,12 +70,10 @@ export interface TopbarUser {
     GenericConfirmModal,
     GenericIcon,
     GenericPopover,
-    GenericTopbar,
     AccountPreferencesComponent,
     CharacterModalComponent,
     NotificationBellComponent,
     NoticeDotComponent,
-    OrganizationBrandComponent,
     QuickSearchComponent,
     TPipe,
   ],
@@ -91,17 +86,9 @@ export interface TopbarUser {
   },
 })
 export class TopbarComponent {
-  /** The organization logo shows in the top bar only when its flag is on (SYS-07). */
-  protected readonly logoEnabled = environment.organizationLogoEnabled;
-
   readonly user = input<TopbarUser | null>(null);
-  readonly homePath = input('/dashboard');
-  readonly brandName = input('');
-  readonly brandLogoUrl = input<string | null>(null);
   readonly routePrefix = input('');
   readonly isPlatform = input(false);
-  /** No rail on desktop for this session: the bar carries the brand, the way back to the home. */
-  readonly showBrand = input(false);
   /** Where the "Ir a…" field can go besides the courses. */
   readonly destinations = input<readonly NavItem[]>([]);
   /** A newer terms version is waiting: dots on the account chip and on "My profile". */
@@ -264,6 +251,13 @@ export class TopbarComponent {
     this.isPlatform() || this.tokenStore.organizationId() === null
       ? '/platform/profile'
       : this.scopePath('/profile'),
+  );
+
+  /** Platform accounts have no organization prefix; their terms live beneath `/platform`. */
+  protected readonly termsPath = computed(() =>
+    this.isPlatform() || this.tokenStore.organizationId() === null
+      ? '/platform/terms'
+      : this.scopePath('/terms'),
   );
 
   protected openCharacterModal(): void {

@@ -74,6 +74,21 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
         <path d="M3 6h18" />
         <path d="M16 10a4 4 0 0 1-8 0" />
       </symbol>
+      <!-- store and backpack: the kit's own glyphs, so the bottom nav matches the rail. -->
+      <symbol id="nav-store" viewBox="0 0 24 24">
+        <path d="M15 21v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5" />
+        <path
+          d="M17.774 10.31a1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.451 0 1.12 1.12 0 0 0-1.548 0 2.5 2.5 0 0 1-3.452 0 1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.77-3.248l2.889-4.184A2 2 0 0 1 7 2h10a2 2 0 0 1 1.653.873l2.895 4.192a2.5 2.5 0 0 1-3.774 3.244"
+        />
+        <path d="M4 10.95V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8.05" />
+      </symbol>
+      <symbol id="nav-backpack" viewBox="0 0 24 24">
+        <path d="M4 10a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" />
+        <path d="M8 10h8" />
+        <path d="M8 18h8" />
+        <path d="M8 22v-6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v6" />
+        <path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2" />
+      </symbol>
       <symbol id="nav-map" viewBox="0 0 24 24">
         <path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z" />
         <path d="M9 3v15" />

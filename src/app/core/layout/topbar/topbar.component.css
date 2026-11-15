@@ -1,94 +1,14 @@
+/* Projected into the header of the app shell, which already lays out and sizes the bar. */
 :host {
   display: contents;
 }
 
-/* The kit bar lays out the brand and the actions; this only makes it the shell bar. */
-.topbar {
-  position: sticky;
-  top: 0;
-  z-index: 30;
-  height: 3.5rem;
-  padding-inline: var(--space-5);
-  background: var(--tpi-surface);
-  border-bottom: var(--border-width) solid var(--border-subtle);
-  display: flex;
-  align-items: center;
-
-  /* Container queries follow the rendered width under CSS zoom; media queries do not. */
-  container-type: inline-size;
-}
-
-.topbar ::ng-deep .start,
-.topbar ::ng-deep .trail {
-  /* The kit lays these out as inline text, which sits on the baseline instead of the bar's center. */
-  display: flex;
-  align-items: center;
-  line-height: 1;
-}
-
-/* The kit sets `direction: rtl` on the start so a long trail clips on its left; that flips the
-   flex main axis, so the end of the line is the visual left. */
-.topbar ::ng-deep .start {
-  justify-content: flex-end;
-}
-
-.topbar ::ng-deep .bar {
-  flex: 1;
-  align-self: stretch;
-
-  /* Without this the trail's max-content width is the flex floor and a long breadcrumb widens the page. */
-  min-width: 0;
-}
-
-/* Centered on the whole bar, whatever the brand and the actions measure. */
+/* The kit search sits with the other actions; the shell header gives the space. */
 .quick-search {
-  position: absolute;
-  inset-inline-start: 50%;
-  top: 50%;
-  width: min(32.5rem, 40vw);
-  transform: translate(-50%, -50%);
-}
-
-/* The centered search reaches under the chat and bell icons on a bar this narrow, and its "Ctrl K"
-   hint sits at the far end of the field: the hint goes, the search stays. */
-@container (width < 1200px) {
-  .quick-search ::ng-deep .tpi-search-kbd {
-    display: none;
-  }
-}
-
-.brand {
-  --brand-logo-max-height: 2rem;
-  --brand-align: flex-start;
-
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  min-height: 2rem;
-  max-height: 2.5rem;
-  min-width: 0;
-  max-width: min(34rem, 28vw);
-  color: var(--text-primary);
-  text-decoration: none;
-}
-
-/* With a logo the bar shows only the logo: the name stays as the link's label. */
-.brand ::ng-deep .brand-text.has-logo {
-  display: none;
-}
-
-/* The desktop rail owns the identity; the top bar brand returns when that rail is hidden. */
-@media (width > 820px) {
-  .topbar:not(.with-brand) .brand {
-    display: none;
-  }
+  width: min(20rem, 30vw);
 }
 
 @media (width <= 820px) {
-  .brand {
-    max-width: 8rem;
-  }
-
   .quick-search {
     display: none;
   }
@@ -367,11 +287,7 @@ button.menu-item.character-btn:active {
 
 /* At 200% zoom the bar is ~190px wide and the actions alone need ~130px; tighten the gaps and
    drop the decorative chevron so nothing overflows. The account button keeps its accessible name. */
-@container (width <= 240px) {
-  .topbar ::ng-deep .bar {
-    gap: var(--space-1);
-  }
-
+@media (width <= 240px) {
   .actions {
     gap: var(--space-1);
   }
