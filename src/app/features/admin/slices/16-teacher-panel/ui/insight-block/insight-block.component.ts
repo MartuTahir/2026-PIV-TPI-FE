@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  input,
+  output,
+  viewChild,
+} from '@angular/core';
 
 import {
   GenericButton,
@@ -42,6 +49,24 @@ export class TeacherPanelInsightBlockComponent {
   /** Whether the block has data to draw, or why it has none. */
   readonly status = input.required<InsightStatus>();
 
+  /** Title of the empty state, when the block has its own words for it; the generic one otherwise. */
+  readonly emptyTitle = input('');
+
+  /** Text of the empty state, when the block has its own words for it; the generic one otherwise. */
+  readonly emptyBody = input('');
+
   /** The teacher asked to read the block again after a failure. */
   readonly retry = output<void>();
+
+  private readonly body = viewChild.required<ElementRef<HTMLElement>>('body');
+
+  /**
+   * The retry button goes away with the failure it belongs to, as soon as the block loads again,
+   * and the focus would fall to the page. It is moved first to the body of the block, which stays,
+   * so the keyboard goes on from the same block and a screen reader stays in it.
+   */
+  protected onRetry(): void {
+    this.body().nativeElement.focus();
+    this.retry.emit();
+  }
 }

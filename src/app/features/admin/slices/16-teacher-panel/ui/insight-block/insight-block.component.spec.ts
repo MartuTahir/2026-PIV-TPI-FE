@@ -14,6 +14,8 @@ import { TeacherPanelInsightBlockComponent } from './insight-block.component';
       heading="Desafíos más difíciles"
       note="Del más difícil al más fácil."
       [status]="status()"
+      [emptyTitle]="emptyTitle()"
+      [emptyBody]="emptyBody()"
       (retry)="retries.set(retries() + 1)"
     >
       <p class="body">Contenido del bloque</p>
@@ -24,6 +26,8 @@ import { TeacherPanelInsightBlockComponent } from './insight-block.component';
 class HostComponent {
   readonly status = signal<InsightStatus>('ready');
   readonly retries = signal(0);
+  readonly emptyTitle = signal('');
+  readonly emptyBody = signal('');
 }
 
 describe('TeacherPanelInsightBlockComponent', () => {
@@ -144,12 +148,68 @@ describe('TeacherPanelInsightBlockComponent', () => {
     retryButton()?.click();
 
     // THEN
-    // One alert, the paragraph: the callout around it is not a second live region.
+    // One alert, the paragraph: the callout around it is not a second live region, and the
+    // status region of the block says nothing.
     const alerts = element().querySelectorAll('[role="alert"]');
     expect(alerts.length).toBe(1);
-    expect(element().querySelector('[role="status"]')).toBeNull();
+    const statuses = Array.from(element().querySelectorAll('[role="status"]'));
+    expect(statuses.map(region => (region.textContent ?? '').trim())).toEqual(['']);
     expect(alerts[0].textContent).toContain('No se pudo cargar este bloque');
     expect(fixture.componentInstance.retries()).toBe(1);
     expect(body()).toBeNull();
+  });
+
+  for (const status of ['unavailable', 'error'] as const) {
+    it(`insightBlock_retryFrom${status}_keepsTheFocusInTheBlockWhileItLoads`, () => {
+      // GIVEN: the keyboard is on the retry button
+      show(status);
+      const button = retryButton();
+      if (!button) {
+        throw new Error('Retry button not found');
+      }
+      button.focus();
+      expect(document.activeElement).toBe(button);
+
+      // WHEN: it is activated and the block loads again, which takes the button away
+      button.click();
+      show('loading');
+
+      // THEN: the focus is on the body of the block, never on the page
+      expect(retryButton()).toBeUndefined();
+      const blockBody = element().querySelector('.insight-body');
+      expect(document.activeElement).toBe(blockBody);
+      expect(document.activeElement).not.toBe(document.body);
+      expect(fixture.componentInstance.retries()).toBe(1);
+    });
+  }
+
+  it('insightBlock_startsLoadingAfterARetry_announcesItInARegionThatWasAlreadyThere', () => {
+    // GIVEN
+    show('error');
+    const region = element().querySelector('p[role="status"]');
+    expect(region?.textContent?.trim()).toBe('');
+
+    // WHEN
+    retryButton()?.click();
+    show('loading');
+
+    // THEN: the same node, now with words, and out of the busy body that would silence it
+    expect(element().querySelector('p[role="status"]')).toBe(region);
+    expect(region?.textContent).toContain('Cargando los datos del curso.');
+    expect(region?.closest('[aria-busy="true"]')).toBeNull();
+  });
+
+  it('insightBlock_emptyWithWordsOfItsOwn_saysThemInsteadOfTheGenericOnes', () => {
+    // GIVEN
+    fixture.componentInstance.emptyTitle.set('Ningún desafío se destaca por su dificultad');
+    fixture.componentInstance.emptyBody.set('Ninguno tuvo reprobaciones.');
+
+    // WHEN
+    show('empty');
+
+    // THEN
+    expect(text()).toContain('Ningún desafío se destaca por su dificultad');
+    expect(text()).toContain('Ninguno tuvo reprobaciones.');
+    expect(text()).not.toContain('Todavía no hay datos de este curso');
   });
 });

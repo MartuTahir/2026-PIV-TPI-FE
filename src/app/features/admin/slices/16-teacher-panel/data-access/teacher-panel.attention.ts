@@ -29,9 +29,9 @@ import { StudentIdentity, riskTrendOf, sortStudentsByUrgency } from './teacher-p
  *    most severe risk first and, inside a level, whoever has been inactive the longest.
  * 5. The sentence shown is the heaviest reason of the student; the others are only counted.
  *
- * Two things are left out on purpose. A student who never acted and is at low risk is someone who
- * has just enrolled, not someone to chase: "never active" only counts with another risk level or
- * an inactivity factor. And the lives count only when the student is out of them now: the balance
+ * Two things are left out on purpose. A student who never acted and is at low risk, or whose risk
+ * was not computed yet, is someone who has just enrolled, not someone to chase: "never active"
+ * only counts with a medium or high risk, or with an inactivity factor. And the lives count only when the student is out of them now: the balance
  * of the bank is 0 or, when the panel carries no balance, the classifier says so. `livesExhausted`
  * is never read: it counts lives spent (backend `ReadModelProjectorImpl.countLives`), not times
  * without lives, so it is neither a reason nor a number a sentence could say.
@@ -166,8 +166,10 @@ export function attentionReasonsOf(
 
   if (!student.lastActivityAt) {
     const flaggedInactive = [...factors].some(code => code.startsWith(INACTIVITY_FACTOR_PREFIX));
-    // Never active and at low risk is a student who has just enrolled.
-    if (student.riskLevel !== 'GREEN' || flaggedInactive) {
+    const atRisk = student.riskLevel === 'YELLOW' || student.riskLevel === 'RED';
+    // Never active at low risk, or with no risk computed yet (a null level is a first measurement),
+    // is a student who has just enrolled.
+    if (atRisk || flaggedInactive) {
       reasons.push({ kind: 'neverActive', weight: ATTENTION_WEIGHTS.neverActive });
     }
   } else {

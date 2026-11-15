@@ -21,6 +21,12 @@ export interface AttentionStateSources<T extends StudentActivitySummary> {
   identities: () => ReadonlyMap<string, StudentIdentity>;
   /** Student ids of the page of the table on screen; empty while the table is not drawn. */
   visibleStudentIds: () => readonly string[];
+  /**
+   * Whether the account of a student is still being looked up: asked for and not answered yet.
+   * Read inside a signal, so it may read the signals of the lookup. Nobody looking anything up by
+   * default.
+   */
+  namePending?: (studentId: string) => boolean;
   /** Id of the table row of a student: the student, or on the platform the course and the student. */
   rowIdOf: (student: T) => string;
   i18n: I18nPort;
@@ -39,10 +45,13 @@ export interface AttentionState {
   rows: Signal<AttentionRowView[]>;
   /**
    * Ids of the students the block lists that are not on the page of the table on screen, whose
-   * accounts nobody asked for yet. Empty until the table says which students its page holds: most
-   * of the time they are the same ones.
+   * accounts the table does not ask for. With no page on screen (the table is not drawn because a
+   * filter or the search matches nobody, or it has not been drawn yet) that is every one of them:
+   * nobody else would ask for their names.
    */
   idsOffThePage: Signal<string[]>;
+  /** True while the account of some student the block lists is still being looked up. */
+  namesPending: Signal<boolean>;
 }
 
 /**
@@ -57,6 +66,7 @@ export function createAttentionState<T extends StudentActivitySummary>(
   sources: AttentionStateSources<T>,
 ): AttentionState {
   const now = sources.now ?? ((): number => Date.now());
+  const namePending = sources.namePending ?? ((): boolean => false);
 
   const all = computed(() => studentsNeedingAttention(sources.students(), now()));
   const top = computed(() => all().slice(0, ATTENTION_LIST_SIZE));
@@ -72,14 +82,12 @@ export function createAttentionState<T extends StudentActivitySummary>(
     idsOffThePage: computed(
       () => {
         const onThePage = new Set(sources.visibleStudentIds());
-        if (onThePage.size === 0) {
-          return [];
-        }
         return top()
           .map(item => item.student.studentId)
           .filter(id => !onThePage.has(id));
       },
       { equal: sameIds },
     ),
+    namesPending: computed(() => top().some(item => namePending(item.student.studentId))),
   };
 }

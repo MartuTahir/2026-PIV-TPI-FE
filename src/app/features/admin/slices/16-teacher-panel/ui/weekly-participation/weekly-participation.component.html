@@ -15,7 +15,8 @@
                the cards stay short, so the charts beside them set the height of the row. -->
           <generic-stat [label]="figure.label" [value]="figure.value" [of]="figure.change" />
           <!-- The stat has no slot for a help, so it sits in the top corner of the card. -->
-          <app-teacher-panel-figure-help
+          <app-staff-hint
+            position="top"
             class="help"
             [label]="figure.helpLabel"
             [text]="figure.help"
@@ -23,28 +24,35 @@
         </li>
       }
     </ul>
-    <!-- Only charts of the kit, each its own box with its caption inside, like the donut of the
-         summary: no card, heading nor note around them. -->
+    <!-- Only charts, each its own box with its heading, its view selector and its caption inside,
+         like the donut of the summary: no card nor note around them. -->
     <div class="weekly-charts">
       <!-- The labels under the points are short (the day and the month of each week) so every week
-           has one; the line is announced by this name instead, with the full dates and which week
-           is partial. -->
-      <div class="weekly-chart" role="img" [attr.aria-label]="chartName()">
-        <generic-chart
-          type="line"
-          labelMode="rotate"
-          [data]="points()"
-          [caption]="chartCaption()"
-          [valueAxis]="true"
-        />
+           has one; the group is named instead with the full dates and which week is partial, and
+           the accessible table lists the same weeks with their full date. It is a group, not an
+           image, so the view selector inside stays reachable. -->
+      <div class="weekly-chart" role="group" [attr.aria-label]="chartName()">
+        <div class="weekly-chart-body">
+          <app-dashboard-accessible-chart
+            chartType="line"
+            labelMode="rotate"
+            [heading]="'admin.teacherPanel.insights.weekly.title' | t"
+            [chartData]="points()"
+            [caption]="chartCaption()"
+            [tableData]="weekTable()"
+            [viewHeight]="chartHeight"
+            [valueAxis]="true"
+          />
+        </div>
       </div>
       <!-- How much of the course took part in the last full week. Without the size of the course,
            or without a full week, there is no share to draw and the line takes the room. -->
       @if (participation(); as donut) {
-        <generic-chart
+        <app-dashboard-accessible-chart
           class="weekly-donut"
-          type="donut"
-          [data]="donut.slices"
+          chartType="donut"
+          [heading]="'admin.teacherPanel.insights.weekly.lastWeekTitle' | t"
+          [chartData]="donut.slices"
           [caption]="donut.caption"
         />
       }

@@ -1,8 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import { GenericChart, GenericChartPoint, GenericStat } from '@2026-p4-fe/ui';
+import {
+  GenericChartPoint,
+  GenericStat,
+  GenericTableColumn,
+  GenericTableRow,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { DashboardAccessibleChartComponent } from '../../../../../dashboard/ui/dashboard-accessible-chart/dashboard-accessible-chart.component';
 
 import {
   InsightStatus,
@@ -15,11 +21,18 @@ import {
   weeklyChartCaption,
   weeklyChartName,
 } from '../../data-access/course-insights';
-import { TeacherPanelFigureHelpComponent } from '../figure-help/figure-help.component';
+import { StaffHintComponent } from '../../../../../../core/ui/help-hint/staff-hint.component';
 import { TeacherPanelInsightBlockComponent } from '../insight-block/insight-block.component';
 
 /** Dictionary prefix of the block. */
 const KEY = 'admin.teacherPanel.insights.weekly';
+
+/**
+ * Height in pixels of the line and of the other views of it: the kit draws the line about this
+ * tall, so the horizontal bars and the table of the twelve weeks keep to it and scroll inside it
+ * instead of pushing down the blocks under them when the view changes.
+ */
+const WEEKLY_CHART_HEIGHT = 292;
 
 /** Fill of the students who took part: the accent the kit draws its series with, like the line. */
 const ACTIVE_COLOR = 'var(--accent-primary-fill)';
@@ -50,11 +63,12 @@ interface ParticipationDonut {
 /**
  * "Weekly participation". With data it has no card around it, like the summary of the course
  * above: three loose cards with the figures of the last full week (active students, attempts and
- * resolution pace), each against the full week before, and beside them two charts of the kit with
- * nothing around them either. A line with the active students of every week, each under a short
- * label, and a donut with how much of the course took part in the last full week: who had
- * activity and who had not, the course in its centre. The donut needs the size of the course,
- * which the page knows; without it, or without a full week, the line takes its room.
+ * resolution pace), each against the full week before, and beside them two charts with nothing
+ * around them either, each with the view selector of the dashboards (the drawing, other drawings
+ * of the same data and an accessible table). A line with the active students of every week, each
+ * under a short label, and a donut with how much of the course took part in the last full week:
+ * who had activity and who had not, the course in its centre. The donut needs the size of the
+ * course, which the page knows; without it, or without a full week, the line takes its room.
  *
  * Which week the cards are about is the name of their list; it is not written on the page. A
  * week the period only holds a part of is drawn and labelled like the others (only the name the
@@ -65,9 +79,9 @@ interface ParticipationDonut {
 @Component({
   selector: 'app-teacher-panel-weekly-participation',
   imports: [
-    GenericChart,
+    DashboardAccessibleChartComponent,
     GenericStat,
-    TeacherPanelFigureHelpComponent,
+    StaffHintComponent,
     TeacherPanelInsightBlockComponent,
     TPipe,
   ],
@@ -93,12 +107,43 @@ export class TeacherPanelWeeklyParticipationComponent {
   /** The teacher asked to read the block again after a failure. */
   readonly retry = output<void>();
 
+  protected readonly chartHeight = WEEKLY_CHART_HEIGHT;
+
   protected readonly points = computed(() => toWeeklyChartPoints(this.weeks()));
 
   /** Visible caption of the line: what it draws and the days it goes from and to, year included. */
   protected readonly chartCaption = computed(() => {
     this.i18n.lang();
     return weeklyChartCaption(this.weeks(), this.i18n.t(`${KEY}.chartCaption`));
+  });
+
+  /**
+   * The table of the line: every week by its full date, a partial one said in words, with its
+   * active students. The short labels of the drawing cannot say the year nor which week is partial.
+   */
+  protected readonly weekTable = computed<{
+    columns: GenericTableColumn[];
+    rows: GenericTableRow[];
+  }>(() => {
+    this.i18n.lang();
+    return {
+      columns: [
+        { key: 'week', header: this.i18n.t(`${KEY}.weekColumn`) },
+        { key: 'active', header: this.i18n.t(`${KEY}.cards.activeStudents`), align: 'right' },
+      ],
+      rows: this.weeks().flatMap(week =>
+        week.activeStudents === null
+          ? []
+          : [
+              {
+                week: week.partial
+                  ? this.i18n.t(`${KEY}.chartPartial`, { date: week.label })
+                  : week.label,
+                active: week.activeStudents,
+              },
+            ],
+      ),
+    };
   });
 
   /** The line as it is announced: every week by its full date, a partial one said in words. */

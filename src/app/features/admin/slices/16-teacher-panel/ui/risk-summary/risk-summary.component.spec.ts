@@ -95,9 +95,12 @@ describe('TeacherPanelRiskSummaryComponent', () => {
   /** Value of a card (`.tpi-v` is the value line of GenericStat); 0 is the approval rate. */
   const valueOf = (position: number): string => oneLine(cards()[position].querySelector('.tpi-v'));
 
-  /** The help button of the donut and of each card, in the order they are on screen. */
+  /**
+   * The help button of the donut and of each card, in the order they are on screen. The donut also
+   * has the buttons of its view selector, which are not help.
+   */
   const helpButtons = (): HTMLButtonElement[][] =>
-    items().map(item => Array.from(item.querySelectorAll<HTMLButtonElement>('button')));
+    items().map(item => Array.from(item.querySelectorAll<HTMLButtonElement>('button.trigger')));
 
   /** The tooltip of each help, as the kit was given it, in the order they are on screen. */
   const helpTooltips = (): GenericTooltip[] =>
@@ -124,6 +127,72 @@ describe('TeacherPanelRiskSummaryComponent', () => {
     expect(oneLine(element().querySelector('generic-chart figcaption'))).toBe(
       'Alumnos por nivel de riesgo.',
     );
+  });
+
+  it('riskChart_title_namesTheDonutAndCarriesItsHelpBesideIt', () => {
+    // GIVEN / WHEN
+    show();
+
+    // THEN: the heading of the block, with the help of the levels right after it
+    const group = element().querySelector('.chart-heading');
+    expect(oneLine(group?.querySelector('[role="heading"]') ?? null)).toBe('Riesgo de los alumnos');
+    expect(group?.querySelector('button.trigger')).not.toBeNull();
+  });
+
+  it('riskChart_viewSelector_offersTheDonutTheBarsAndTheAccessibleTable', () => {
+    // GIVEN / WHEN
+    show();
+
+    // THEN
+    const views = Array.from(element().querySelectorAll('generic-segmented button')).map(oneLine);
+    expect(views).toEqual(['Torta', 'Barras', 'Horizontal', 'Tabla accesible']);
+  });
+
+  it('riskChart_accessibleTable_listsEveryLevelWithItsStudents', () => {
+    // GIVEN
+    show();
+    const table = Array.from(
+      element().querySelectorAll<HTMLButtonElement>('generic-segmented button'),
+    ).find(button => oneLine(button) === 'Tabla accesible');
+
+    // WHEN
+    table?.click();
+    fixture.detectChanges();
+
+    // THEN: the same data as the donut, as a table, and the donut is gone
+    const rows = Array.from(element().querySelectorAll('tbody tr')).map(row =>
+      Array.from(row.querySelectorAll('td')).map(oneLine),
+    );
+    expect(rows).toEqual([
+      ['Riesgo alto', '4'],
+      ['Riesgo medio', '8'],
+      ['Riesgo bajo', '20'],
+    ]);
+    expect(element().querySelector('generic-chart')).toBeNull();
+  });
+
+  it('riskChart_everyView_keepsToTheSameHeightSoTheBlocksUnderItDoNotJump', () => {
+    // GIVEN
+    show();
+
+    // THEN: the donut is drawn at 240 px, which with its caption makes the 293 px of the block
+    expect(chart().height()).toBe(240);
+
+    // WHEN the horizontal bars and the table take its place
+    const pick = (label: string): void => {
+      Array.from(element().querySelectorAll<HTMLButtonElement>('generic-segmented button'))
+        .find(button => oneLine(button) === label)
+        ?.click();
+      fixture.detectChanges();
+    };
+    pick('Horizontal');
+
+    // THEN: each keeps to that same height and scrolls inside it
+    expect(
+      element().querySelector<HTMLElement>('.dashboard-horizontal-chart')?.style.blockSize,
+    ).toBe('293px');
+    pick('Tabla accesible');
+    expect(element().querySelector<HTMLElement>('.tpi-table-wrap')?.style.maxHeight).toBe('293px');
   });
 
   it('riskChart_everyLevel_isNamedInWordsInTheLegendSoColorIsNotTheOnlyChannel', () => {
@@ -209,6 +278,32 @@ describe('TeacherPanelRiskSummaryComponent', () => {
     ).toBe(true);
   });
 
+  it('riskHelp_aggregateAboveTheStudentsListed_saysWhatTheCentreCountsAndHowManyAreListed', () => {
+    // GIVEN: the aggregate counts nine students and the panel lists three
+    show({ distribution: { RED: 7, YELLOW: 2 }, total: 3 });
+
+    // WHEN
+    focusHelp(helpButtons()[0][0], fixture);
+
+    // THEN: the centre is the sum of its slices, and its help never calls it the students listed
+    expect(chartTotal()).toBe('9');
+    expect(openRiskHelp()[0]).toBe(
+      'Alumnos que cuenta el último cálculo de riesgo del curso: 9. Este panel lista 3.',
+    );
+  });
+
+  it('riskHelp_aggregateThatMatchesTheList_callsTheCentreTheStudentsListed', () => {
+    // GIVEN: one student without a level yet, in a slice of its own
+    show({ distribution: { RED: 1, GREEN: 1 }, total: 3 });
+
+    // WHEN
+    focusHelp(helpButtons()[0][0], fixture);
+
+    // THEN
+    expect(chartTotal()).toBe('3');
+    expect(openRiskHelp()[0]).toBe('Alumnos listados en este panel.');
+  });
+
   it('summary_theDonutAndEachCard_haveOneHelpButtonThatSaysWhatItExplains', () => {
     // GIVEN / WHEN
     show();
@@ -226,16 +321,15 @@ describe('TeacherPanelRiskSummaryComponent', () => {
     expect(helpButtons().every(([button]) => button.type === 'button')).toBe(true);
   });
 
-  it('summary_everyHelp_drawsTheSameIconAsTheTableHeadersHiddenFromScreenReaders', () => {
+  it('summary_everyHelp_drawsTheInfoIconOfTheKitHiddenFromScreenReaders', () => {
     // GIVEN / WHEN
     show();
 
-    // THEN
+    // THEN: the "i" is the info icon of the kit, with no text of its own (the name is the label)
     for (const [button] of helpButtons()) {
-      const icon = button.querySelector('svg');
-      expect(icon?.getAttribute('aria-hidden')).toBe('true');
-      expect(icon?.getAttribute('viewBox')).toBe('0 0 24 24');
-      expect(icon?.querySelector('circle')?.getAttribute('r')).toBe('9');
+      const icon = button.querySelector('generic-status-icon svg');
+      expect(icon).not.toBeNull();
+      expect(icon?.closest('[aria-hidden="true"]')).not.toBeNull();
       expect(oneLine(button)).toBe('');
     }
   });
@@ -384,7 +478,8 @@ describe('TeacherPanelRiskSummaryComponent language formatting', () => {
 
   it('help_languageChanges_namesAndExplainsTheDonutAndTheCardsInTheNewLanguage', async () => {
     // GIVEN
-    const buttons = (): HTMLButtonElement[] => Array.from(host.querySelectorAll('button'));
+    const buttons = (): HTMLButtonElement[] =>
+      Array.from(host.querySelectorAll<HTMLButtonElement>('button.trigger'));
     const approvalHelp = (): string =>
       (
         fixture.debugElement.queryAll(By.directive(GenericTooltip))[1]

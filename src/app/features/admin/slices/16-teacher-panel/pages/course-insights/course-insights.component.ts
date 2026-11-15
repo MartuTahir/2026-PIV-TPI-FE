@@ -16,7 +16,7 @@ import { PermissionsService } from '../../../../../../core/services/permissions.
 
 import { ChallengeLookupService } from '../../../../data-access/challenge-lookup.service';
 import { ReportRunRequest, ReportRunResponse } from '../../../../data-access/reports.models';
-import { IsoDateRange } from '../../../../utils/date-range.util';
+import { IsoDateRange, todayIsoDate } from '../../../../utils/date-range.util';
 import { ReportBuilderService } from '../../../15-report-builder/data-access/report-builder.service';
 import {
   HARDEST_CHALLENGES_LIMIT,
@@ -154,7 +154,16 @@ export class TeacherPanelCourseInsightsComponent {
   private readonly weekly = computed(() => {
     const answer = answerOf(this.weeklyRun);
     const period = this.plan()?.weeklyPeriod;
-    return answer && period ? toWeeklyParticipation(answer, period) : null;
+    return answer && period ? toWeeklyParticipation(answer, period, todayIsoDate()) : null;
+  });
+
+  /**
+   * True when the run brought challenges and none of them qualifies as hard, so the empty block
+   * does not read as a course without data.
+   */
+  protected readonly noChallengeQualifies = computed(() => {
+    const answer = answerOf(this.challengesRun);
+    return !!answer && answer.rows.length > 0 && this.hardest()?.length === 0;
   });
 
   protected readonly challengesStatus = computed<InsightStatus>(() => {

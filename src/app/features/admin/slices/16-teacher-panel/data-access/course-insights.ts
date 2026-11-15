@@ -51,6 +51,9 @@ export const WEEKLY_PARTICIPATION_METRICS: readonly ReportMetric[] = [
 /** The metric the challenges are ranked by: without it the block has nothing true to show. */
 const HARDEST_CHALLENGES_KEY_METRIC: ReportMetric = 'FAILURE_RATE';
 
+/** The metric that tells whether a rate is over enough students to rank its challenge. */
+const HARDEST_CHALLENGES_SAMPLE_METRIC: ReportMetric = 'ACTIVE_STUDENTS';
+
 /** The metric the weekly chart draws: without it the block has nothing true to show. */
 const WEEKLY_PARTICIPATION_KEY_METRIC: ReportMetric = 'ACTIVE_STUDENTS';
 
@@ -60,8 +63,18 @@ const WEEKLY_PARTICIPATION_KEY_METRIC: ReportMetric = 'ACTIVE_STUDENTS';
  */
 export const HARDEST_CHALLENGES_LIMIT = 10;
 
-/** Challenges listed per page in the "hardest challenges" block. */
-export const HARDEST_CHALLENGES_PAGE_SIZE = 5;
+/**
+ * Students a challenge needs (with an attempt in the period, the `ACTIVE_STUDENTS` of its row) to
+ * be ranked among the hardest. A rate over one or two students says little: one failure out of one
+ * is 100 % and would outrank 40 out of 80. The engine sends no count of the students who settled
+ * the challenge, the base of its rates, so the students who tried it are the sample that can be
+ * read; they are never fewer than the ones who settled it. Five is a starting point, to be tuned
+ * with real courses.
+ */
+export const HARDEST_CHALLENGES_MIN_STUDENTS = 5;
+
+/** Challenge id the engine groups the attempts that did not say which challenge under. */
+export const UNKNOWN_CHALLENGE_ID = 'UNKNOWN';
 
 /** Code the engine answers (400) when the period holds more attempts than it reads at once. */
 export const REPORT_TOO_LARGE_CODE = 'BACKOFFICE_REPORT_TOO_LARGE';
@@ -215,11 +228,15 @@ const lacksMetric = (response: ReportRunResponse, metric: ReportMetric): boolean
   (response.unavailableMetrics ?? []).includes(metric);
 
 /**
- * Whether a run by challenge lacks the failure rate, the metric the challenges are ranked by. The
+ * Whether a run by challenge lacks the failure rate, the metric the challenges are ranked by, or
+ * the active students, which tell a rate worth ranking (`HARDEST_CHALLENGES_MIN_STUDENTS`). The
  * other metrics may be missing: their column says "no data".
  */
 export function challengesLackData(response: ReportRunResponse): boolean {
-  return lacksMetric(response, HARDEST_CHALLENGES_KEY_METRIC);
+  return (
+    lacksMetric(response, HARDEST_CHALLENGES_KEY_METRIC) ||
+    lacksMetric(response, HARDEST_CHALLENGES_SAMPLE_METRIC)
+  );
 }
 
 /**
@@ -264,11 +281,28 @@ const descending = (a: number, b: number): number => b - a;
 const ascending = (a: number, b: number): number => a - b;
 
 /**
- * The challenges of a run from the worst to the best: the highest failure rate first; between
- * equal rates, the one more students tried (the same rate over more students is the bigger
- * problem); then the lowest approval rate, the longest average time and the id. A challenge
- * without rates goes last. The engine orders its rows by dimension and never by a metric, so the
- * order is worked out here.
+ * Whether a challenge can be ranked among the hardest: it is a challenge the engine identified (not
+ * its `UNKNOWN` group, which mixes attempts of any challenge), some student failed it (a 0 % is not
+ * hard, even when the course has fewer than `HARDEST_CHALLENGES_LIMIT` challenges) and enough
+ * students tried it for its rate to mean something (`HARDEST_CHALLENGES_MIN_STUDENTS`).
+ */
+function isRankable(challenge: ChallengeDifficulty): boolean {
+  return (
+    challenge.challengeId !== '' &&
+    challenge.challengeId !== UNKNOWN_CHALLENGE_ID &&
+    challenge.failureRate !== null &&
+    challenge.failureRate > 0 &&
+    challenge.activeStudents !== null &&
+    challenge.activeStudents >= HARDEST_CHALLENGES_MIN_STUDENTS
+  );
+}
+
+/**
+ * The hardest challenges of a run, from the worst to the best: only the ones `isRankable` admits,
+ * the highest failure rate first; between equal rates, the one more students tried (the same rate
+ * over more students is the bigger problem); then the lowest approval rate, the longest average
+ * time and the id. The engine orders its rows by dimension and never by a metric, so the order is
+ * worked out here. Empty when no challenge qualifies, even if the run has rows.
  *
  * @param response run grouped by challenge
  */
@@ -281,6 +315,7 @@ export function toHardestChallenges(response: ReportRunResponse): ChallengeDiffi
       avgResolutionSeconds: metricValue(row.values.AVG_RESOLUTION_TIME),
       activeStudents: metricValue(row.values.ACTIVE_STUDENTS),
     }))
+    .filter(isRankable)
     .sort(
       (a, b) =>
         nullsLast(a.failureRate, b.failureRate, descending) ||
@@ -321,10 +356,21 @@ export function durationText(seconds: number, i18n: I18nPort): string {
 }
 
 /**
+ * What a figure the engine did not send sorts as: below every real one (they are never negative),
+ * so a column sorts by number and the missing ones group at one end. It is never shown.
+ */
+export const NO_VALUE_SORT = -1;
+
+/**
  * Rows of the "hardest challenges" table, in the order given. A challenge shows its title; one
  * whose title is not known (not resolved yet, no permission to read it, or the `UNKNOWN` group of
  * the engine) reads as unidentified. Its id is never shown, and a value the engine did not send
  * reads as "no data", never as zero.
+ *
+ * The kit table sorts the value of a row under the key of its column, so every figure keeps its
+ * number there (`failureRate`, `approvalRate`, `students` and `avgTime` in seconds, or
+ * `NO_VALUE_SORT`) and the words shown live in `<key>Text`, like the student table. Sorting the
+ * text would put "9 %" over "10 %".
  *
  * @param challenges challenges from the worst to the best
  * @param titles titles resolved so far, by challenge id
@@ -340,10 +386,14 @@ export function toChallengeRows(
     id: `${index}-${challenge.challengeId}`,
     challenge:
       titles.get(challenge.challengeId) ?? i18n.t('admin.reportBuilder.results.unknownChallenge'),
-    failureRate: approvalRateLabel(challenge.failureRate, i18n),
-    approvalRate: approvalRateLabel(challenge.approvalRate, i18n),
-    students: challenge.activeStudents ?? noData,
-    avgTime:
+    failureRate: challenge.failureRate ?? NO_VALUE_SORT,
+    failureRateText: approvalRateLabel(challenge.failureRate, i18n),
+    approvalRate: challenge.approvalRate ?? NO_VALUE_SORT,
+    approvalRateText: approvalRateLabel(challenge.approvalRate, i18n),
+    students: challenge.activeStudents ?? NO_VALUE_SORT,
+    studentsText: challenge.activeStudents ?? noData,
+    avgTime: challenge.avgResolutionSeconds ?? NO_VALUE_SORT,
+    avgTimeText:
       challenge.avgResolutionSeconds === null
         ? noData
         : durationText(challenge.avgResolutionSeconds, i18n),
@@ -362,7 +412,8 @@ export interface WeekParticipation {
   pace: number | null;
   /**
    * True when the period only holds a part of the week: the one it starts in (unless it starts on
-   * a Monday) and the one it ends in, the week in progress (unless it ends on a Sunday).
+   * a Monday) and the one it ends in, the week in progress (unless it ends on a Sunday that is
+   * already over: a period that ends today is still being counted, Sunday included).
    */
   partial: boolean;
 }
@@ -402,16 +453,26 @@ function weeksOf(period: IsoDateRange): string[] {
   return weeks;
 }
 
-/** Whether the period holds only a part of the week that starts on the given Monday. */
-function isPartialWeek(monday: string, period: IsoDateRange): boolean {
+/**
+ * Whether the period holds only a part of the week that starts on the given Monday: it starts
+ * after the Monday, or it ends before the Sunday, or it ends on a day that is not over yet (today
+ * or later). The engine counts up to the end of `to`, so a week that ends today, even on a Sunday,
+ * is still filling up and must not be compared with a whole one as if it had dropped.
+ *
+ * @param monday ISO date of the Monday of the week
+ * @param period period the run was asked for
+ * @param today ISO date of the day in progress, in the same calendar as the period
+ */
+function isPartialWeek(monday: string, period: IsoDateRange, today: string): boolean {
   const start = utcDay(monday);
   if (Number.isNaN(start)) {
     return false;
   }
   const sunday = isoDay(start + (DAYS_PER_WEEK - 1) * MILLISECONDS_PER_DAY);
-  // ISO days order like the calendar: the period starts after the Monday, or ends before the Sunday.
+  // ISO days order like the calendar.
   const startsInside = period.from > monday && period.from <= sunday;
-  const endsInside = period.to >= monday && period.to < sunday;
+  const endsInWeek = period.to >= monday && period.to <= sunday;
+  const endsInside = endsInWeek && (period.to < sunday || period.to >= today);
   return startsInside || endsInside;
 }
 
@@ -425,10 +486,12 @@ function isPartialWeek(monday: string, period: IsoDateRange): boolean {
  *
  * @param response run grouped by week
  * @param period period the run was asked for
+ * @param today ISO date of the day in progress (`todayIsoDate`), which is never a whole day yet
  */
 export function toWeeklyParticipation(
   response: ReportRunResponse,
   period: IsoDateRange,
+  today: string,
 ): WeekParticipation[] {
   const answered = new Map<string, WeekParticipation>();
   for (const row of response.rows) {
@@ -439,7 +502,7 @@ export function toWeeklyParticipation(
         activeStudents: metricValue(row.values.ACTIVE_STUDENTS),
         attempts: metricValue(row.values.WEEKLY_ACTIVITY),
         pace: metricValue(row.values.RESOLUTION_PACE),
-        partial: isPartialWeek(week, period),
+        partial: isPartialWeek(week, period, today),
       });
     }
   }
@@ -456,7 +519,7 @@ export function toWeeklyParticipation(
         activeStudents: noStudents,
         attempts: noAttempts,
         pace: null,
-        partial: isPartialWeek(week, period),
+        partial: isPartialWeek(week, period, today),
       },
   );
 }

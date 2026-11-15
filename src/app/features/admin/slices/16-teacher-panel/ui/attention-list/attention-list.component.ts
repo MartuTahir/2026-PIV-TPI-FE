@@ -5,6 +5,7 @@ import {
   GenericEmptyState,
   GenericListItem,
   GenericSectionCard,
+  GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../../core/i18n';
@@ -21,7 +22,14 @@ import {
  */
 @Component({
   selector: 'app-teacher-panel-attention-list',
-  imports: [GenericBadge, GenericEmptyState, GenericListItem, GenericSectionCard, TPipe],
+  imports: [
+    GenericBadge,
+    GenericEmptyState,
+    GenericListItem,
+    GenericSectionCard,
+    GenericSkeleton,
+    TPipe,
+  ],
   templateUrl: './attention-list.component.html',
   styleUrl: './attention-list.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -32,6 +40,12 @@ export class TeacherPanelAttentionListComponent {
 
   /** Every student who needs attention, listed here or not. */
   readonly total = input.required<number>();
+
+  /**
+   * True while the names of the students listed are still being looked up: the block shows a
+   * skeleton instead of rows that would read "no account data" until the answer arrives.
+   */
+  readonly loading = input(false);
 
   /** A row was activated: the id of the table row whose detail to open. */
   readonly opened = output<string>();

@@ -441,6 +441,11 @@ export class TeacherPanelPageComponent {
     students: () => this.students(),
     identities: () => this.identities(),
     visibleStudentIds: () => this.visibleStudentIds(),
+    namePending: studentId =>
+      this.userLookup.pending() &&
+      !this.userLookup.users().has(studentId) &&
+      !this.userLookup.unknown().has(studentId) &&
+      !this.userLookup.failed().has(studentId),
     rowIdOf: student => this.rowIdOf(student),
     i18n: this.i18n,
   });
@@ -450,6 +455,9 @@ export class TeacherPanelPageComponent {
 
   /** Rows of the attention block, with the name of each student once users-service answered. */
   readonly attentionRows = this.attention.rows;
+
+  /** True while the names of the students of the attention block are still being looked up. */
+  readonly attentionNamesPending = this.attention.namesPending;
 
   /** The students whose name matches the search, all of them without one. */
   private readonly searched = computed(() =>
@@ -833,7 +841,8 @@ export class TeacherPanelPageComponent {
 
   /**
    * The attention block names its students, and some may not be on the page of the table on
-   * screen, so their accounts are asked for too (eight at most). Ones already asked for are skipped.
+   * screen, or there may be no page at all (a filter or the search matches nobody), so their
+   * accounts are asked for too (eight at most). Ones already asked for are skipped.
    */
   private readonly lookUpStudentsNeedingAttention = effect(() => {
     const ids = this.attention.idsOffThePage();

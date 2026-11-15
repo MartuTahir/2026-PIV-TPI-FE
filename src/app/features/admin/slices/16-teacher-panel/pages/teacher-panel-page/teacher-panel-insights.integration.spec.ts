@@ -491,6 +491,75 @@ describe('TeacherPanelPageComponent · attention block and course insights', () 
       expect(attentionText()).toContain('Ningún alumno necesita atención en este momento.');
     });
 
+    describe('a risk filter that matches nobody, so the table is not drawn', () => {
+      /** Nobody at medium risk: `?risk=YELLOW` leaves the table empty. */
+      const noYellow = (): TeacherPanel =>
+        panel({
+          students: [
+            student({ studentId: 'green-01' }),
+            student({
+              studentId: 'red-0001',
+              riskLevel: 'RED',
+              previousRiskLevel: 'YELLOW',
+              lastActivityAt: daysAgo(20),
+              riskFactors: 'INACTIVITY_GT_10_DAYS',
+            }),
+          ],
+          riskDistribution: { RED: 1, GREEN: 1 },
+        });
+
+      it('attention_noPageOnScreen_looksUpTheStudentsOfTheBlockAndNamesThem', async () => {
+        // GIVEN
+        fixture.componentRef.setInput('risk', 'YELLOW');
+
+        // WHEN
+        await openCourse(noYellow(), 'data');
+
+        // THEN: the table has no rows to ask for, so the block asks for its own
+        expect(studentTableRows()).toEqual([]);
+        expect(lookedUp).toEqual(['red-0001']);
+        expect(page().attentionRows()[0].name).toBe('Rosa Rojo');
+        expect(attentionText()).not.toContain('Alumno sin datos de cuenta');
+      });
+
+      it('attention_namesOnTheirWay_showsASkeletonInsteadOfStudentsWithoutAccountData', async () => {
+        // GIVEN
+        fixture.componentRef.setInput('risk', 'YELLOW');
+        fixture.componentRef.setInput('courseId', 'CURS-1');
+
+        // WHEN: everything answers but users-service
+        const profiles: TestRequest[] = [];
+        for (let round = 0; round < 5; round += 1) {
+          fixture.detectChanges();
+          http
+            .match(() => true)
+            .forEach(request => {
+              if (request.request.url.startsWith(PROFILE_URL)) {
+                profiles.push(request);
+              } else {
+                answerOne(request, noYellow(), 'data');
+              }
+            });
+          await new Promise(resolve => setTimeout(resolve));
+        }
+        fixture.detectChanges();
+
+        // THEN
+        const block = (): Element | null =>
+          element().querySelector('app-teacher-panel-attention-list');
+        expect(page().attentionNamesPending()).toBe(true);
+        expect(block()?.querySelector('generic-skeleton')).not.toBeNull();
+        expect(attentionText()).not.toContain('Alumno sin datos de cuenta');
+
+        // and once the name arrives the row is there, named
+        profiles.forEach(request => answerProfile(request));
+        await settle(noYellow(), 'data');
+        expect(page().attentionNamesPending()).toBe(false);
+        expect(block()?.querySelector('generic-skeleton')).toBeNull();
+        expect(attentionText()).toContain('Rosa Rojo');
+      });
+    });
+
     describe('twelve students with a reason and a table of two pages', () => {
       it('attention_moreThanTheBlockLists_showsTheEightMostUrgentAndSaysSo', async () => {
         // GIVEN / WHEN
@@ -542,7 +611,8 @@ describe('TeacherPanelPageComponent · attention block and course insights', () 
       const attempts = ['Intentos', 'Aprobados', 'Reprobados'];
       expect(headers().filter(header => attempts.includes(header))).toEqual(attempts);
       const [first] = page().tableRows();
-      expect([first['challenges'], first['passed'], first['failed']]).toEqual([10, 6, 4]);
+      // A count of attempts, the share of them that passed (what its bar shows), and a count.
+      expect([first['challenges'], first['passed'], first['failed']]).toEqual([10, 60, 4]);
     });
 
     it('table_backendSendsNoGamification_hasNoGamificationColumn', async () => {

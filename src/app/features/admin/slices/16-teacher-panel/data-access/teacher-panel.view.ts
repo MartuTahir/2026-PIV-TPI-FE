@@ -751,7 +751,9 @@ export function toTableRows(
       // Each sortable cell holds what its column sorts by, and `<key>Text` the words it shows.
       challenges: row.attempts,
       challengesText: `${row.passed}/${row.attempts} · ${row.passedText} · ${row.failedText}`,
-      passed: row.passed,
+      // The cell draws the share of the attempts that passed, so the column sorts by that share
+      // (2 of 2 above 10 of 30), never by the count. The failed cell is a plain count.
+      passed: passedShare(row),
       failed: row.failed,
       status: row.riskRank,
       statusText: row.riskWords,
@@ -759,6 +761,14 @@ export function toTableRows(
       gamificationText: gamificationSegments.length > 0 ? gamificationSegments.join(' · ') : '—',
     };
   });
+}
+
+/**
+ * Share of the attempts of a student that passed, from 0 to 100: what the progress bar of the
+ * passed column draws (`passed` over `progressMax`), so a student without attempts is at 0.
+ */
+function passedShare(row: Pick<StudentRowView, 'passed' | 'progressMax'>): number {
+  return row.progressMax > 0 ? (row.passed / row.progressMax) * 100 : 0;
 }
 
 /** Most digits a legajo can have and still be an exact number (`Number.MAX_SAFE_INTEGER` has 16). */

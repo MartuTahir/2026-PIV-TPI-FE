@@ -5,7 +5,10 @@ import { englishI18n, portugueseI18n, spanishI18n } from '../../../../../core/i1
 import { ReportMetric, ReportRow, ReportRunResponse } from '../../../data-access/reports.models';
 
 import {
+  ChallengeDifficulty,
   HARDEST_CHALLENGES_METRICS,
+  HARDEST_CHALLENGES_MIN_STUDENTS,
+  NO_VALUE_SORT,
   REPORT_TOO_LARGE_CODE,
   WEEKLY_PARTICIPATION_METRICS,
   challengeIdsOf,
@@ -74,7 +77,10 @@ const weekRow = (
 const httpError = (status: number, body: unknown = null): HttpErrorResponse =>
   new HttpErrorResponse({ status, error: body });
 
-/** A period that starts on a Monday and ends on a Sunday: no partial week in it. */
+/** The day in progress in the weekly tests: Tuesday 10 November 2026. */
+const TODAY = '2026-11-10';
+
+/** A period that starts on a Monday and ends on a Sunday already over: no partial week in it. */
 const WHOLE_WEEKS = { from: '2026-10-12', to: '2026-11-08' };
 
 describe('insight requests', () => {
@@ -213,9 +219,11 @@ describe('insightStatus', () => {
 });
 
 describe('unavailable metrics', () => {
-  it('challengesLackData_failureRateUnavailable_isTrueAndAnotherMetricIsNot', () => {
-    // GIVEN / WHEN / THEN: without the rate there is no ranking; without the time, a column says so
+  it('challengesLackData_failureRateOrStudentsUnavailable_isTrueAndAnotherMetricIsNot', () => {
+    // GIVEN / WHEN / THEN: without the rate, or the students that tell a rate worth ranking, there
+    // is no ranking; without the time, a column says so
     expect(challengesLackData(response([], ['FAILURE_RATE']))).toBe(true);
+    expect(challengesLackData(response([], ['ACTIVE_STUDENTS']))).toBe(true);
     expect(challengesLackData(response([], ['AVG_RESOLUTION_TIME']))).toBe(false);
     expect(challengesLackData(response([]))).toBe(false);
   });
@@ -237,6 +245,16 @@ describe('unavailable metrics', () => {
     // WHEN / THEN
     expect(weeklyLacksData(old as ReportRunResponse)).toBe(false);
   });
+});
+
+/** A challenge as `toHardestChallenges` returns it; the rows are built from it as given. */
+const challenge = (overrides: Partial<ChallengeDifficulty> = {}): ChallengeDifficulty => ({
+  challengeId: 'ch-1',
+  failureRate: 10,
+  approvalRate: 90,
+  avgResolutionSeconds: null,
+  activeStudents: 10,
+  ...overrides,
 });
 
 describe('toHardestChallenges', () => {
@@ -267,9 +285,9 @@ describe('toHardestChallenges', () => {
   });
 
   it('toHardestChallenges_sameFailureRate_putsTheOneMoreStudentsTriedFirst', () => {
-    // GIVEN: half of 2 students is a smaller problem than half of 30
+    // GIVEN: half of 6 students is a smaller problem than half of 30
     const run = response([
-      challengeRow('few', 50, 50, 900, 2),
+      challengeRow('few', 50, 50, 900, 6),
       challengeRow('many', 50, 50, 100, 30),
       challengeRow('some', 50, 50, 100, 8),
     ]);
@@ -288,30 +306,70 @@ describe('toHardestChallenges', () => {
       challengeRow('c', 50, 50, 100, 5),
       challengeRow('b', 50, 50, 200, 5),
       challengeRow('a', 50, 40, 10, 5),
-      challengeRow('unknown-students', 50, 30, 999, null),
     ]);
 
     // WHEN
     const order = toHardestChallenges(run).map(challenge => challenge.challengeId);
 
-    // THEN: lowest approval, then longest time, then the id; no student count goes last
-    expect(order).toEqual(['a', 'b', 'c', 'd', 'unknown-students']);
+    // THEN: lowest approval, then longest time, then the id
+    expect(order).toEqual(['a', 'b', 'c', 'd']);
   });
 
-  it('toHardestChallenges_challengeWithoutSettledAttempts_goesLastWithNoRates', () => {
-    // GIVEN: nothing settled yet, so the engine sends no rates for it
+  it('toHardestChallenges_minimumSample_isFiveStudents', () => {
+    // GIVEN / WHEN / THEN: the threshold the block and its empty state name
+    expect(HARDEST_CHALLENGES_MIN_STUDENTS).toBe(5);
+  });
+
+  it('toHardestChallenges_oneFailureOutOfOneStudent_doesNotOutrankFortyOutOfEighty', () => {
+    // GIVEN: 100 % over one student, and 50 % over eighty
     const run = response([
-      challengeRow('open', null, null, 45, 50),
-      challengeRow('settled', 0, 100, 30, 1),
+      challengeRow('one-student', 100, 0, 60, 1),
+      challengeRow('just-below', 90, 10, 60, HARDEST_CHALLENGES_MIN_STUDENTS - 1),
+      challengeRow('just-enough', 60, 40, 60, HARDEST_CHALLENGES_MIN_STUDENTS),
+      challengeRow('eighty', 50, 50, 60, 80),
     ]);
 
     // WHEN
-    const challenges = toHardestChallenges(run);
+    const order = toHardestChallenges(run).map(challenge => challenge.challengeId);
 
-    // THEN: a missing rate is never read as 0 %
-    expect(challenges.map(challenge => challenge.challengeId)).toEqual(['settled', 'open']);
-    expect(challenges[1].failureRate).toBeNull();
-    expect(challenges[1].approvalRate).toBeNull();
+    // THEN: too small a sample is not ranked at all
+    expect(order).toEqual(['just-enough', 'eighty']);
+  });
+
+  it('toHardestChallenges_challengeNobodyFailed_isNotAmongTheHardest', () => {
+    // GIVEN: fewer challenges than the block lists, one of them with no failure
+    const run = response([
+      challengeRow('easy', 0, 100, 30, 40),
+      challengeRow('hard', 30, 70, 30, 40),
+    ]);
+
+    // WHEN / THEN
+    expect(toHardestChallenges(run).map(challenge => challenge.challengeId)).toEqual(['hard']);
+  });
+
+  it('toHardestChallenges_unidentifiedGroupOrNoRateOrNoStudentCount_isNotRanked', () => {
+    // GIVEN: the UNKNOWN group of the engine, a challenge nobody settled and one without students
+    const run = response([
+      challengeRow('UNKNOWN', 90, 10, 30, 50),
+      challengeRow('open', null, null, 45, 50),
+      challengeRow('no-count', 70, 30, 45, null),
+      { dimensions: {}, values: { FAILURE_RATE: 80, APPROVAL_RATE: 20, ACTIVE_STUDENTS: 30 } },
+      challengeRow('ranked', 20, 80, 45, 12),
+    ]);
+
+    // WHEN / THEN: a missing rate is never read as 0 %, nor ranked as one
+    expect(toHardestChallenges(run).map(challenge => challenge.challengeId)).toEqual(['ranked']);
+  });
+
+  it('toHardestChallenges_rowsButNoneQualifies_isEmpty', () => {
+    // GIVEN
+    const run = response([
+      challengeRow('easy', 0, 100, 30, 40),
+      challengeRow('tiny', 100, 0, 30, 2),
+    ]);
+
+    // WHEN / THEN
+    expect(toHardestChallenges(run)).toEqual([]);
   });
 
   it('toHardestChallenges_noRows_isEmpty', () => {
@@ -321,13 +379,13 @@ describe('toHardestChallenges', () => {
 
   it('challengeIdsOf_rowWithoutAChallenge_isLeftOut', () => {
     // GIVEN
-    const run = response([
-      challengeRow('ch-1', 10, 90),
-      { dimensions: {}, values: { FAILURE_RATE: 5, APPROVAL_RATE: 95 } },
-    ]);
+    const challenges: ChallengeDifficulty[] = [
+      challenge({ challengeId: 'ch-1' }),
+      challenge({ challengeId: '' }),
+    ];
 
     // WHEN / THEN
-    expect(challengeIdsOf(toHardestChallenges(run))).toEqual(['ch-1']);
+    expect(challengeIdsOf(challenges)).toEqual(['ch-1']);
   });
 });
 
@@ -336,12 +394,16 @@ describe('toChallengeRows', () => {
 
   it('toChallengeRows_resolvedAndUnresolvedTitles_showTheTitleOrUnidentifiedNeverTheId', () => {
     // GIVEN
-    const challenges = toHardestChallenges(
-      response([
-        challengeRow('3f2c9d1e-uuid', 62.5, 37.5, 754, 16),
-        challengeRow('UNKNOWN', 20, 80, null, 3),
-      ]),
-    );
+    const challenges = [
+      challenge({
+        challengeId: '3f2c9d1e-uuid',
+        failureRate: 62.5,
+        approvalRate: 37.5,
+        avgResolutionSeconds: 754,
+        activeStudents: 16,
+      }),
+      challenge({ challengeId: 'not-resolved-yet', failureRate: 20, approvalRate: 80 }),
+    ];
     const titles = new Map([['3f2c9d1e-uuid', 'Recursividad I']]);
 
     // WHEN
@@ -352,28 +414,68 @@ describe('toChallengeRows', () => {
       'Recursividad I',
       'Desafío sin identificar',
     ]);
-    expect(rows[0]['failureRate']).toBe('62,5 %');
-    expect(rows[0]['approvalRate']).toBe('37,5 %');
-    expect(rows[0]['students']).toBe(16);
-    expect(rows[0]['avgTime']).toBe('12 min 34 s');
-    expect(rows[1]['avgTime']).toBe('Sin datos');
+    expect(rows[0]['failureRateText']).toBe('62,5 %');
+    expect(rows[0]['approvalRateText']).toBe('37,5 %');
+    expect(rows[0]['studentsText']).toBe(16);
+    expect(rows[0]['avgTimeText']).toBe('12 min 34 s');
+    expect(rows[1]['avgTimeText']).toBe('Sin datos');
     expect(JSON.stringify(rows.map(({ id: _id, ...shown }) => shown))).not.toContain('uuid');
   });
 
   it('toChallengeRows_valuesTheEngineDidNotSend_sayNoDataAndNeverZero', () => {
     // GIVEN
-    const challenges = toHardestChallenges(
-      response([challengeRow('open', null, null, null, null)]),
-    );
+    const challenges = [
+      challenge({
+        challengeId: 'open',
+        failureRate: null,
+        approvalRate: null,
+        avgResolutionSeconds: null,
+        activeStudents: null,
+      }),
+    ];
 
     // WHEN
     const [row] = toChallengeRows(challenges, new Map(), i18n);
 
     // THEN
-    expect(row['failureRate']).toBe('Sin datos');
-    expect(row['approvalRate']).toBe('Sin datos');
-    expect(row['students']).toBe('Sin datos');
-    expect(row['avgTime']).toBe('Sin datos');
+    expect(row['failureRateText']).toBe('Sin datos');
+    expect(row['approvalRateText']).toBe('Sin datos');
+    expect(row['studentsText']).toBe('Sin datos');
+    expect(row['avgTimeText']).toBe('Sin datos');
+  });
+
+  it('toChallengeRows_everyFigure_keepsItsNumberUnderTheColumnSoTheTableSortsByNumber', () => {
+    // GIVEN: one challenge with every figure, and one the engine sent none for
+    const challenges = [
+      challenge({
+        challengeId: 'a',
+        failureRate: 62.5,
+        approvalRate: 37.5,
+        avgResolutionSeconds: 754,
+        activeStudents: 16,
+      }),
+      challenge({
+        challengeId: 'b',
+        failureRate: null,
+        approvalRate: null,
+        avgResolutionSeconds: null,
+        activeStudents: null,
+      }),
+    ];
+
+    // WHEN
+    const [full, empty] = toChallengeRows(challenges, new Map(), i18n);
+
+    // THEN: numbers where the kit sorts, words beside them; a missing figure never reads as zero
+    expect([full['failureRate'], full['approvalRate'], full['students'], full['avgTime']]).toEqual([
+      62.5, 37.5, 16, 754,
+    ]);
+    expect([
+      empty['failureRate'],
+      empty['approvalRate'],
+      empty['students'],
+      empty['avgTime'],
+    ]).toEqual([NO_VALUE_SORT, NO_VALUE_SORT, NO_VALUE_SORT, NO_VALUE_SORT]);
   });
 });
 
@@ -411,7 +513,7 @@ describe('weekly participation', () => {
     const run = response([weekRow('2026-10-26', 4, 18, 1.5), weekRow('2026-10-12', 6, 30, 2)]);
 
     // WHEN
-    const weeks = toWeeklyParticipation(run, WHOLE_WEEKS);
+    const weeks = toWeeklyParticipation(run, WHOLE_WEEKS, TODAY);
 
     // THEN: oldest first, the whole period, zeros where nothing happened
     expect(weeks).toEqual([
@@ -430,7 +532,7 @@ describe('weekly participation', () => {
     );
 
     // WHEN
-    const weeks = toWeeklyParticipation(run, { from: '2026-10-12', to: '2026-11-01' });
+    const weeks = toWeeklyParticipation(run, { from: '2026-10-12', to: '2026-11-01' }, TODAY);
 
     // THEN: null where the engine said nothing; zero students only for the week it left out
     expect(weeks).toEqual([
@@ -446,7 +548,7 @@ describe('weekly participation', () => {
     const run = response([weekRow('2026-10-19', 5, 10, 1)]);
 
     // WHEN
-    const weeks = toWeeklyParticipation(run, period);
+    const weeks = toWeeklyParticipation(run, period, TODAY);
 
     // THEN
     expect(weeks.map(week => [week.week, week.partial])).toEqual([
@@ -463,15 +565,64 @@ describe('weekly participation', () => {
     const run = response([weekRow('2026-10-12', 5, 10, 1)]);
 
     // WHEN
-    const weeks = toWeeklyParticipation(run, WHOLE_WEEKS);
+    const weeks = toWeeklyParticipation(run, WHOLE_WEEKS, TODAY);
 
     // THEN
     expect(weeks.some(week => week.partial)).toBe(false);
   });
 
+  /** Whether each week of a run of two weeks, 2 and 9 November, is partial on the given day. */
+  const partialOn = (period: { from: string; to: string }, today: string): [string, boolean][] =>
+    toWeeklyParticipation(
+      response([weekRow('2026-11-02', 7, 30, 2), weekRow('2026-11-09', 4, 12, 1)]),
+      period,
+      today,
+    ).map(week => [week.week, week.partial]);
+
+  it('toWeeklyParticipation_periodEndsTodayOnASunday_marksThatWeekAsPartial', () => {
+    // GIVEN: Sunday 15 November is today, so the engine still counts it until the end of the day
+    const period = { from: '2026-11-02', to: '2026-11-15' };
+
+    // WHEN / THEN: the week of 9 November is not over, the one of 2 November is
+    expect(partialOn(period, '2026-11-15')).toEqual([
+      ['2026-11-02', false],
+      ['2026-11-09', true],
+    ]);
+  });
+
+  it('toWeeklyParticipation_periodEndsTodayOnAMonday_marksOnlyTheWeekItStartsAsPartial', () => {
+    // GIVEN: Monday 16 November is today; the Sunday before is over
+    const period = { from: '2026-11-02', to: '2026-11-16' };
+
+    // WHEN
+    const weeks = toWeeklyParticipation(
+      response([weekRow('2026-11-09', 4, 12, 1), weekRow('2026-11-16', 1, 2, null)]),
+      period,
+      '2026-11-16',
+    ).map(week => [week.week, week.partial]);
+
+    // THEN
+    expect(weeks).toEqual([
+      ['2026-11-02', false],
+      ['2026-11-09', false],
+      ['2026-11-16', true],
+    ]);
+  });
+
+  it('toWeeklyParticipation_periodEndedOnASundayThatIsOver_marksNoWeekAsPartial', () => {
+    // GIVEN: the period ended on Sunday 15 November and today is the day after
+    const period = { from: '2026-11-02', to: '2026-11-15' };
+
+    // WHEN / THEN
+    expect(partialOn(period, '2026-11-16')).toEqual([
+      ['2026-11-02', false],
+      ['2026-11-09', false],
+    ]);
+  });
+
   it('toWeeklyParticipation_noRows_staysEmptyInsteadOfARowOfZeros', () => {
     // GIVEN / WHEN / THEN: a course without data is told as such by the block
-    expect(toWeeklyParticipation(response([]), WHOLE_WEEKS)).toEqual([]);
+    expect(toWeeklyParticipation(response([]), WHOLE_WEEKS, TODAY)).toEqual([]);
   });
 
   it('toWeeklyParticipation_weekOutsideThePeriodAsked_isKept', () => {
@@ -480,7 +631,7 @@ describe('weekly participation', () => {
     const run = response([weekRow('2026-10-26', 2, 5, null)]);
 
     // WHEN
-    const weeks = toWeeklyParticipation(run, period).map(week => week.week);
+    const weeks = toWeeklyParticipation(run, period, TODAY).map(week => week.week);
 
     // THEN
     expect(weeks).toEqual(['2026-10-26', '2026-11-02', '2026-11-09']);
@@ -492,6 +643,7 @@ describe('weekly participation', () => {
     const weeks = toWeeklyParticipation(
       response([weekRow('2026-11-02', 5, 12, 1.256), weekRow('2026-11-09', 3, 4, null)]),
       { from: '2026-11-02', to: '2026-11-10' },
+      TODAY,
     );
     const formatDay = (day: string): string => day.split('-').reverse().join('/');
 
@@ -537,10 +689,14 @@ describe('weekly participation', () => {
 
   it('toWeekRows_otherRegionalFormats_dropTheYearWhereverItIsWritten', () => {
     // GIVEN: one week, in the orders a region may write a day
-    const weeks = toWeeklyParticipation(response([weekRow('2026-11-02', 5, 12, 1)]), {
-      from: '2026-11-02',
-      to: '2026-11-08',
-    });
+    const weeks = toWeeklyParticipation(
+      response([weekRow('2026-11-02', 5, 12, 1)]),
+      {
+        from: '2026-11-02',
+        to: '2026-11-08',
+      },
+      TODAY,
+    );
     const shortWith = (formatDay: (day: string) => string): string =>
       toWeekRows(weeks, formatDay)[0].shortLabel;
 
@@ -553,10 +709,14 @@ describe('weekly participation', () => {
 
   it('toWeekRows_dayWrittenWithoutAFourDigitYear_keepsItWhole', () => {
     // GIVEN
-    const weeks = toWeeklyParticipation(response([weekRow('2026-11-02', 5, 12, 1)]), {
-      from: '2026-11-02',
-      to: '2026-11-08',
-    });
+    const weeks = toWeeklyParticipation(
+      response([weekRow('2026-11-02', 5, 12, 1)]),
+      {
+        from: '2026-11-02',
+        to: '2026-11-08',
+      },
+      TODAY,
+    );
 
     // WHEN / THEN: nothing is cut out of a day the year cannot be found in
     expect(toWeekRows(weeks, () => '02/11/26')[0].shortLabel).toBe('02/11/26');
@@ -845,6 +1005,8 @@ describe('insight blocks dictionary', () => {
     'challenges.help.approvalRate',
     'challenges.help.students',
     'challenges.help.avgTime',
+    'challenges.noneQualifyTitle',
+    'challenges.noneQualifyBody',
     'weekly.title',
     'weekly.note',
     'weekly.chartCaption',
@@ -879,6 +1041,7 @@ describe('insight blocks dictionary', () => {
     'summary.helpLabel',
     'summary.riskHelpLabel',
     'summary.help.students',
+    'summary.help.studentsAggregate',
     'summary.help.RED',
     'summary.help.YELLOW',
     'summary.help.GREEN',
@@ -912,7 +1075,7 @@ describe('insight blocks dictionary', () => {
   it('challengeRates_everyLanguage_areWordedAsARateOverStudentsNotAsACount', () => {
     // GIVEN / WHEN / THEN: the engine counts students who settled the challenge, not attempts
     expect(spanishI18n().t('admin.teacherPanel.insights.challenges.note')).toBe(
-      'Del más difícil al más fácil, según su tasa de reprobación.',
+      'Por defecto, del más difícil al más fácil, según su tasa de reprobación.',
     );
     expect(spanishI18n().t('admin.teacherPanel.insights.challenges.help.failureRate')).toContain(
       'Porcentaje de alumnos',

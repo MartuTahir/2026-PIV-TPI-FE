@@ -191,23 +191,46 @@ describe('attentionReasonsOf', () => {
     expect(attentionReasonsOf(justEnrolled, NOW)).toEqual([]);
   });
 
-  it('attentionReasonsOf_neverActiveWithAnotherRiskOrAnInactivityFactor_saysSo', () => {
+  it('attentionReasonsOf_neverActiveWithNoRiskComputedYet_isAStudentWhoJustEnrolledAndDoesNotCount', () => {
+    // GIVEN: a null level is a first measurement, as in the trend
+    const justEnrolled = student({ lastActivityAt: null, riskLevel: null, riskFactors: null });
+
+    // WHEN / THEN
+    expect(attentionReasonsOf(justEnrolled, NOW)).toEqual([]);
+    expect(studentsNeedingAttention([justEnrolled], NOW)).toEqual([]);
+  });
+
+  it('attentionReasonsOf_neverActiveAtMediumOrHighRiskOrWithAnInactivityFactor_saysSo', () => {
     // GIVEN
     const expected: AttentionReason[] = [
       { kind: 'neverActive', weight: ATTENTION_WEIGHTS.neverActive },
     ];
     const medium = student({ lastActivityAt: null, riskLevel: 'YELLOW' });
-    const notComputed = student({ lastActivityAt: null, riskLevel: null });
     const flagged = student({
       lastActivityAt: null,
       riskLevel: 'GREEN',
       riskFactors: 'INACTIVITY_5_TO_10_DAYS',
     });
+    const notComputedButFlagged = student({
+      lastActivityAt: null,
+      riskLevel: null,
+      riskFactors: 'INACTIVITY_GT_10_DAYS',
+    });
 
     // WHEN / THEN
     expect(attentionReasonsOf(medium, NOW)).toEqual(expected);
-    expect(attentionReasonsOf(notComputed, NOW)).toEqual(expected);
     expect(attentionReasonsOf(flagged, NOW)).toEqual(expected);
+    expect(attentionReasonsOf(notComputedButFlagged, NOW)).toEqual(expected);
+  });
+
+  it('attentionReasonsOf_neverActiveAtHighRisk_saysNeverActiveInsteadOfPlainHighRisk', () => {
+    // GIVEN
+    const high = student({ lastActivityAt: null, riskLevel: 'RED' });
+
+    // WHEN / THEN
+    expect(attentionReasonsOf(high, NOW)).toEqual([
+      { kind: 'neverActive', weight: ATTENTION_WEIGHTS.neverActive },
+    ]);
   });
 
   it('attentionReasonsOf_unreadableLastActivity_isNotCountedAsInactivity', () => {

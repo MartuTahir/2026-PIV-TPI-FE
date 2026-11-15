@@ -107,9 +107,29 @@ describe('TeacherPanelWeeklyParticipationComponent', () => {
   const donutTotal = (): string =>
     oneLine(element().querySelector('.weekly-donut .tpi-chart-total'));
 
-  /** The line as a screen reader announces it: the name of the image that wraps it. */
+  /** The line as a screen reader announces it: the name of the group that wraps it. */
   const chartName = (): string =>
-    element().querySelector('.weekly-chart[role="img"]')?.getAttribute('aria-label') ?? '';
+    element().querySelector('.weekly-chart[role="group"]')?.getAttribute('aria-label') ?? '';
+
+  /** The buttons of the view selector of a chart (`generic-segmented`), by what they say. */
+  const viewButtons = (chartHost: string): HTMLButtonElement[] =>
+    Array.from(
+      element().querySelectorAll<HTMLButtonElement>(`${chartHost} generic-segmented button`),
+    );
+
+  /** Picks a view of the selector of a chart, by its label. */
+  const pickView = (chartHost: string, label: string): void => {
+    viewButtons(chartHost)
+      .find(button => oneLine(button) === label)
+      ?.click();
+    fixture.detectChanges();
+  };
+
+  /** The rows of the table of a chart, cell by cell. */
+  const tableRows = (chartHost: string): string[][] =>
+    Array.from(element().querySelectorAll(`${chartHost} tbody tr`)).map(row =>
+      Array.from(row.querySelectorAll('td')).map(oneLine),
+    );
 
   /** The labels drawn under the points of the line (`.tpi-chart-label` of GenericChart). */
   const chartLabels = (): string[] =>
@@ -142,7 +162,8 @@ describe('TeacherPanelWeeklyParticipationComponent', () => {
 
       // THEN: a weekly series, oldest first, with a week of no activity kept as zero
       expect(chart()?.type()).toBe('line');
-      expect(chart()?.height()).toBeUndefined();
+      // The line leaves the room of its caption in the height of its block, 292 px in all.
+      expect(chart()?.height()).toBe(239);
       expect(chart()?.data()).toEqual([
         { label: '26/10', value: 6 },
         { label: '02/11', value: 0 },
@@ -191,7 +212,58 @@ describe('TeacherPanelWeeklyParticipationComponent', () => {
       expect(chartName()).toBe(
         'Alumnos activos por semana: 26/10/2026 6, 02/11/2026 0, 09/11/2026 (parcial) 4',
       );
-      expect(element().querySelector('.weekly-chart[role="img"] generic-chart')).not.toBeNull();
+      expect(element().querySelector('.weekly-chart[role="group"] generic-chart')).not.toBeNull();
+    });
+
+    it('chart_viewSelector_offersTheLineTheOtherDrawingsAndTheAccessibleTable', () => {
+      // GIVEN / WHEN
+      show('ready', WEEKS);
+
+      // THEN: the heading names the block and the selector is the one of the dashboards
+      expect(oneLine(element().querySelector('.weekly-chart [role="heading"]'))).toBe(
+        'Participación semanal',
+      );
+      expect(viewButtons('.weekly-chart').map(oneLine)).toEqual([
+        'Línea',
+        'Torta',
+        'Barras',
+        'Horizontal',
+        'Tabla accesible',
+      ]);
+    });
+
+    it('chart_accessibleTable_listsEveryWeekByItsFullDateAndTheActiveStudentsOfIt', () => {
+      // GIVEN
+      show('ready', WEEKS);
+
+      // WHEN
+      pickView('.weekly-chart', 'Tabla accesible');
+
+      // THEN: the full date and the partial week said in words, which the short labels cannot say
+      expect(Array.from(element().querySelectorAll('.weekly-chart thead th')).map(oneLine)).toEqual(
+        ['Semana', 'Alumnos activos'],
+      );
+      expect(tableRows('.weekly-chart')).toEqual([
+        ['26/10/2026', '6'],
+        ['02/11/2026', '0'],
+        ['09/11/2026 (parcial)', '4'],
+      ]);
+      expect(element().querySelector('.weekly-chart generic-chart')).toBeNull();
+    });
+
+    it('chart_accessibleTable_keepsToTheHeightOfTheLineAndScrollsInsideIt', () => {
+      // GIVEN the twelve weeks of the usual period
+      show('ready', TWELVE_WEEKS);
+
+      // WHEN
+      pickView('.weekly-chart', 'Tabla accesible');
+
+      // THEN: all of them are in the table, in a box as tall as the line, so the blocks under it
+      // do not jump when the view changes
+      expect(tableRows('.weekly-chart').length).toBe(TWELVE_WEEKS.length);
+      expect(
+        element().querySelector<HTMLElement>('.weekly-chart .tpi-table-wrap')?.style.maxHeight,
+      ).toBe('292px');
     });
 
     it('chart_partialWeek_isDrawnLikeTheOthersWithNoMarkNorNoteOnThePage', () => {
@@ -202,12 +274,12 @@ describe('TeacherPanelWeeklyParticipationComponent', () => {
       expect(chartLabels()).toEqual(['26/10', '02/11', '09/11']);
       expect(text()).not.toContain('parcial');
       expect(text()).not.toContain('*');
-      expect(element().querySelector('.weekly p, .weekly-note')).toBeNull();
+      expect(element().querySelector('.weekly p:not(.tpi-sr-only), .weekly-note')).toBeNull();
       expect(charts().some(found => found.caption().includes('parcial'))).toBe(false);
       expect(chartName()).toContain('09/11/2026 (parcial) 4');
     });
 
-    it('chart_ready_hasNoTableNorDetailBesideIt', () => {
+    it('chart_ready_hasNoTableNorDetailBesideItUntilTheTableViewIsPicked', () => {
       // GIVEN / WHEN
       show('ready', WEEKS);
 
@@ -228,6 +300,31 @@ describe('TeacherPanelWeeklyParticipationComponent', () => {
         { label: 'Sin actividad', value: 5, color: 'var(--text-muted)' },
       ]);
       expect(donut()?.height()).toBeUndefined();
+    });
+
+    it('donut_viewSelector_offersTheDrawingsAndTheTableWithWhoTookPartAndWhoDidNot', () => {
+      // GIVEN: 14 students in the course, 9 of them active in the last full week
+      show('ready', FULL_WEEKS, 14);
+
+      // THEN: the heading names the week and the selector is the one of the dashboards
+      expect(oneLine(element().querySelector('.weekly-donut [role="heading"]'))).toBe(
+        'Última semana completa',
+      );
+      expect(viewButtons('.weekly-donut').map(oneLine)).toEqual([
+        'Torta',
+        'Barras',
+        'Horizontal',
+        'Tabla accesible',
+      ]);
+
+      // WHEN
+      pickView('.weekly-donut', 'Tabla accesible');
+
+      // THEN
+      expect(tableRows('.weekly-donut')).toEqual([
+        ['Con actividad', '9'],
+        ['Sin actividad', '5'],
+      ]);
     });
 
     it('donut_drawn_namesEverySliceWithItsCountAndPutsTheCourseInItsCentre', () => {
@@ -363,7 +460,7 @@ describe('TeacherPanelWeeklyParticipationComponent', () => {
       expect(element().querySelector('h1, h2, h3, h4')).toBeNull();
       const [, chartsCell] = Array.from(element().querySelectorAll('.weekly > *'));
       expect(chartsCell.querySelectorAll('generic-chart').length).toBe(2);
-      expect(chartsCell.querySelector('generic-stat, p')).toBeNull();
+      expect(chartsCell.querySelector('generic-stat, p:not(.tpi-sr-only)')).toBeNull();
       expect(element().querySelectorAll('.weekly > *').length).toBe(2);
       expect(text()).not.toContain('Alumnos con al menos un intento en cada semana.');
     });

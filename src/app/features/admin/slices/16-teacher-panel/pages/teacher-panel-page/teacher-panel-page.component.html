@@ -288,6 +288,7 @@
       <app-teacher-panel-attention-list
         [rows]="attentionRows()"
         [total]="attentionTotal()"
+        [loading]="attentionNamesPending()"
         (opened)="openDetail($event)"
       />
     }

@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, input, inject } from '@angular/core';
 
-import { ArcadeTone, GenericChart, GenericChartPoint, GenericStat } from '@2026-p4-fe/ui';
+import { ArcadeTone, GenericChartPoint, GenericStat } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { DashboardAccessibleChartComponent } from '../../../../../dashboard/ui/dashboard-accessible-chart/dashboard-accessible-chart.component';
 import { RiskLevel } from '../../../../data-access/reports.models';
 import {
   RISK_LEVELS_BY_SEVERITY,
@@ -10,7 +11,7 @@ import {
   countAtLevel,
 } from '../../data-access/teacher-panel.models';
 import { riskWords } from '../../data-access/teacher-panel.view';
-import { TeacherPanelFigureHelpComponent } from '../figure-help/figure-help.component';
+import { StaffHintComponent } from '../../../../../../core/ui/help-hint/staff-hint.component';
 
 /** Dictionary prefix of the summary. */
 const KEY = 'admin.teacherPanel.summary';
@@ -26,10 +27,12 @@ const LEVEL_COLORS: Readonly<Record<RiskLevel, string>> = {
 const NOT_COMPUTED_COLOR = 'var(--text-muted)';
 
 /**
- * Height of the donut in px. The chart fills the width of its two thirds and draws itself centred
- * at this height, so it is large enough to read and does not grow with the screen.
+ * Height in px of the whole chart, under its heading, whichever view is shown. The donut is drawn
+ * at 240 of them, centred, so it is large enough to read and does not grow with the screen, and
+ * the other views (horizontal bars, accessible table) keep to the same height and scroll inside
+ * it, so changing the view does not move what is under the chart.
  */
-const CHART_HEIGHT = 240;
+const CHART_HEIGHT = 293;
 
 /** One card beside the donut: a figure, its name and what it means. */
 interface SummaryCard {
@@ -57,13 +60,15 @@ interface RiskLevelHelp {
  * Course aggregates of the teacher panel (HU12), side by side. On the left, in two thirds of the
  * row, a donut with how many students sit at each risk level: the students of the course in its
  * centre and every level named in words in its legend, so the color is never the only way to tell
- * them apart. On the right, in the other third, three cards: the approval rate of the course and
- * how many students got worse or better. What each one means is said by a help button in its top
- * corner, the same one the tables of the kit draw in their headers.
+ * them apart. The donut comes with the view selector of the dashboards (donut, bars and an
+ * accessible table), and the help of its levels sits beside its heading. On the right, in the
+ * other third, three cards: the approval rate of the course and how many students got worse or
+ * better. What each one means is said by a help button in its top corner, the same one the tables
+ * of the kit draw in their headers.
  */
 @Component({
   selector: 'app-teacher-panel-risk-summary',
-  imports: [GenericChart, GenericStat, TeacherPanelFigureHelpComponent, TPipe],
+  imports: [DashboardAccessibleChartComponent, GenericStat, StaffHintComponent, TPipe],
   templateUrl: './risk-summary.component.html',
   styleUrl: './risk-summary.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -115,16 +120,33 @@ export class TeacherPanelRiskSummaryComponent {
       : levels;
   });
 
+  /** Heading of the donut, with the help of the levels beside it. */
+  protected readonly riskChartTitle = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(`${KEY}.chartTitle`);
+  });
+
   /** Visible caption of the donut. */
   protected readonly riskChartCaption = computed(() => {
     this.i18n.lang();
     return this.i18n.t(`${KEY}.chartCaption`);
   });
 
-  /** What the number in the centre of the donut counts. */
+  /**
+   * What the number in the centre of the donut counts. The kit draws there the sum of the slices,
+   * and the slices are the levels of the backend aggregate, so the help names that sum. When the
+   * aggregate counts more students than the panel lists (it was computed over another set, e.g.
+   * before some students left), the help says both numbers instead of calling the centre "the
+   * students listed": the centre and its help never contradict each other, and no slice is made up
+   * or cut to make them agree.
+   */
   protected readonly studentsHelp = computed(() => {
     this.i18n.lang();
-    return this.i18n.t(`${KEY}.help.students`);
+    const counted = this.riskSlices().reduce((sum, slice) => sum + slice.value, 0);
+    const listed = this.total();
+    return counted === listed
+      ? this.i18n.t(`${KEY}.help.students`)
+      : this.i18n.t(`${KEY}.help.studentsAggregate`, { counted, listed });
   });
 
   /** What each level means, most severe first: the help of the donut. */

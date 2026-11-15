@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
-import { GenericBadge, GenericListItem } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericListItem, GenericSkeleton } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 
@@ -136,5 +136,38 @@ describe('TeacherPanelAttentionListComponent', () => {
 
     // THEN
     expect(fixture.debugElement.queryAll(By.directive(GenericBadge))).toEqual([]);
+  });
+
+  it('attentionList_namesStillBeingLookedUp_showsASkeletonInsteadOfRowsWithoutAName', () => {
+    // GIVEN
+    fixture.componentRef.setInput('loading', true);
+
+    // WHEN
+    show([row({ name: 'Alumno sin datos de cuenta' })]);
+
+    // THEN: no row says "no account data" while the account is on its way
+    expect(items()).toEqual([]);
+    expect(fixture.debugElement.query(By.directive(GenericSkeleton))).not.toBeNull();
+    expect(element().querySelector('.attention-body')?.getAttribute('aria-busy')).toBe('true');
+    expect(element().querySelector('[role="status"]')?.textContent?.trim()).toBe(
+      'Cargando los nombres de los alumnos.',
+    );
+  });
+
+  it('attentionList_namesArrive_listsTheRowsAndEmptiesTheSameLiveRegion', () => {
+    // GIVEN
+    fixture.componentRef.setInput('loading', true);
+    show([row()]);
+    const region = element().querySelector('[role="status"]');
+
+    // WHEN
+    fixture.componentRef.setInput('loading', false);
+    fixture.detectChanges();
+
+    // THEN: the region stays mounted, so screen readers hear its changes
+    expect(items().map(item => item.title())).toEqual(['Rosa Rojo']);
+    expect(fixture.debugElement.query(By.directive(GenericSkeleton))).toBeNull();
+    expect(element().querySelector('[role="status"]')).toBe(region);
+    expect(region?.textContent?.trim()).toBe('');
   });
 });

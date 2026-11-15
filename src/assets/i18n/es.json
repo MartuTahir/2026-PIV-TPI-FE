@@ -15722,9 +15722,11 @@
         "improved": "Mejoraron",
         "helpLabel": "Qué muestra la tarjeta {{ card }}",
         "riskHelpLabel": "Qué significa cada nivel de riesgo",
+        "chartTitle": "Riesgo de los alumnos",
         "chartCaption": "Alumnos por nivel de riesgo.",
         "help": {
           "students": "Alumnos listados en este panel.",
+          "studentsAggregate": "Alumnos que cuenta el último cálculo de riesgo del curso: {{ counted }}. Este panel lista {{ listed }}.",
           "RED": "Por defecto: más de 10 días sin actividad o más del 60 % de desafíos reprobados.",
           "YELLOW": "Por defecto: entre 5 y 10 días sin actividad o entre 40 % y 60 % de desafíos reprobados.",
           "GREEN": "Alumnos sin señales de riesgo en la última medición.",
@@ -15814,8 +15816,28 @@
         "errorBody": "Hubo un problema al leer los datos. Podés intentar de nuevo; el resto del panel sigue disponible.",
         "challenges": {
           "title": "Desafíos más difíciles del curso",
-          "note": "Del más difícil al más fácil, según su tasa de reprobación.",
-          "caption": "Desafíos del curso ordenados del más difícil al más fácil",
+          "note": "Por defecto, del más difícil al más fácil, según su tasa de reprobación.",
+          "caption": "Desafíos del curso, por defecto del más difícil al más fácil",
+          "search": "Buscar un desafío",
+          "clearSearch": "Limpiar búsqueda",
+          "noMatchTitle": "Ningún desafío coincide",
+          "noMatchBody": "Probá con otro nombre o limpiá la búsqueda.",
+          "noneQualifyTitle": "Ningún desafío se destaca por su dificultad",
+          "noneQualifyBody": "Ningún desafío que hayan intentado al menos {{ count }} alumnos tuvo reprobaciones en el período.",
+          "noun": "desafíos",
+          "view": {
+            "label": "Cómo mostrar los desafíos",
+            "cards": "Tarjetas",
+            "list": "Lista"
+          },
+          "sort": {
+            "label": "Ordenar por",
+            "default": "Más difíciles primero",
+            "nameAsc": "Desafío: de A a Z",
+            "nameDesc": "Desafío: de Z a A",
+            "asc": "{{ column }}: de menor a mayor",
+            "desc": "{{ column }}: de mayor a menor"
+          },
           "columns": {
             "challenge": "Desafío",
             "failureRate": "Reprobación",
@@ -15833,6 +15855,7 @@
         "weekly": {
           "title": "Participación semanal",
           "note": "Alumnos con al menos un intento en cada semana.",
+          "weekColumn": "Semana",
           "chartCaption": "Alumnos activos por semana",
           "participation": {
             "caption": "Participación en la última semana completa ({{ date }})",

@@ -494,7 +494,9 @@ describe('TeacherPanelPageComponent', () => {
     /** Names of the help buttons of the summary, in the order they are on screen. */
     const summaryHelpNames = (): (string | null)[] =>
       Array.from(
-        element().querySelectorAll<HTMLButtonElement>('app-teacher-panel-risk-summary li button'),
+        element().querySelectorAll<HTMLButtonElement>(
+          'app-teacher-panel-risk-summary li button.trigger',
+        ),
       ).map(button => button.getAttribute('aria-label'));
 
     it('should explain the page with one help beside its heading, never inside it', async () => {
@@ -1542,6 +1544,74 @@ describe('TeacherPanelPageComponent', () => {
       expect(sortState()).toBe('Intentos:descending');
     });
 
+    /**
+     * The same four students with shares of passed attempts that order unlike their counts:
+     *
+     *   student   passed/attempts  share  failed
+     *   red       10/30            33 %   20
+     *   yellow    2/2              100 %  0
+     *   green     5/10             50 %   5
+     *   none      0/1              0 %    1
+     */
+    const fourShares = (): TeacherPanel => {
+      const counts: Record<
+        string,
+        Pick<StudentActivitySummary, 'attempts' | 'passed' | 'failed'>
+      > = {
+        red: { attempts: 30, passed: 10, failed: 20 },
+        yellow: { attempts: 2, passed: 2, failed: 0 },
+        green: { attempts: 10, passed: 5, failed: 5 },
+        none: { attempts: 1, passed: 0, failed: 1 },
+      };
+      const base = fourStudents();
+      return {
+        ...base,
+        students: base.students.map(one => ({ ...one, ...counts[one.studentId] })),
+      };
+    };
+
+    it('should sort the passed column by the share it shows, not by the count, in both directions', async () => {
+      // GIVEN
+      openCourse();
+      await answer(fourShares(), fourAccounts);
+
+      // WHEN / THEN: 0 %, 33 %, 50 % and 100 % (by count, 2 of 2 would come before 10 of 30)
+      expect(await sortBy('Aprobados', 1)).toEqual([
+        'Alonso, Dora',
+        'Zapata, Carla',
+        'Lopez, Alba',
+        'Mendez, Bruno',
+      ]);
+      expect(sortState()).toBe('Aprobados:ascending');
+      expect(await sortBy('Aprobados', 1)).toEqual([
+        'Mendez, Bruno',
+        'Lopez, Alba',
+        'Zapata, Carla',
+        'Alonso, Dora',
+      ]);
+      expect(sortState()).toBe('Aprobados:descending');
+    });
+
+    it('should sort the failed column by the count it shows, in both directions', async () => {
+      // GIVEN
+      openCourse();
+      await answer(fourShares(), fourAccounts);
+
+      // WHEN / THEN: the cell is a plain count, so it sorts by that count: 0, 1, 5 and 20
+      expect(await sortBy('Reprobados', 1)).toEqual([
+        'Mendez, Bruno',
+        'Alonso, Dora',
+        'Lopez, Alba',
+        'Zapata, Carla',
+      ]);
+      expect(await sortBy('Reprobados', 1)).toEqual([
+        'Zapata, Carla',
+        'Lopez, Alba',
+        'Alonso, Dora',
+        'Mendez, Bruno',
+      ]);
+    });
+
     it('should sort by the level and the progress in it, with no level first, in both directions', async () => {
       // GIVEN
       openCourse();
@@ -1917,8 +1987,11 @@ describe('TeacherPanelPageComponent', () => {
       await new Promise(resolve => setTimeout(resolve));
       const open = http.match(candidate => candidate.url.startsWith(PROFILE_URL));
       expect(open.length).toBe(3);
-      const askedForThePage = request.mock.calls.filter(([asked]) => [...asked].length > 0);
-      expect(askedForThePage.length).toBe(1);
+      // Two asks, three requests: the attention block asks for its students before the table has
+      // a page (nobody else would name them), then the page asks for its own; the ids already
+      // asked for are not sent again.
+      const askedForNames = request.mock.calls.filter(([asked]) => [...asked].length > 0);
+      expect(askedForNames.length).toBe(2);
       const callsBeforeTheAnswers = request.mock.calls.length;
 
       // WHEN: the lookups answer one by one, and each answer rebuilds the rows with a name
@@ -2748,6 +2821,20 @@ describe('TeacherPanelPageComponent', () => {
     expect(riskChartTotal()).toBe('3');
     // The levels are read from the donut only: the cards are the approval and the evolution.
     expect(summaryCards().length).toBe(3);
+  });
+
+  it('should not call the centre of the donut the students listed when the aggregate counts more', async () => {
+    // GIVEN: three students listed and an aggregate that counts nine of them
+    openCourse();
+
+    // WHEN
+    await answer(panel({ riskDistribution: { RED: 7, YELLOW: 2 } }));
+
+    // THEN: the slices are the aggregate and the centre is their sum, never a made-up slice; the
+    // help of the centre says both numbers (risk-summary.component.spec.ts)
+    expect(riskChartName()).toBe('Riesgo alto 7, Riesgo medio 2, Riesgo bajo 0');
+    expect(riskChartTotal()).toBe('9');
+    expect(fixture.componentInstance.rows().length).toBe(3);
   });
 
   it('should list a student without a computed risk last, and only under everyone', async () => {

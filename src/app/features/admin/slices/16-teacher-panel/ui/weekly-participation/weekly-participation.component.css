@@ -58,8 +58,9 @@
   min-width: 0;
 }
 
-/* Each chart fills its cell down to the box the kit draws: a grid host stretches its single child
-   in both directions.
+/* Each chart fills its cell. The size of the text of the line follows the width of its block, so
+   the block is the container the steps below are measured against, and the body inside it carries
+   the size.
 
    The line of the kit scales with its width, text included, so when it is alone on a wide row the
    figures of its axis and the days under its points come out far larger than the rest of the
@@ -72,38 +73,37 @@
   container: weekly-chart / inline-size;
 }
 
-.weekly-chart generic-chart {
-  display: grid;
+.weekly-chart-body {
   min-width: 0;
 
   --weekly-chart-text: 11px;
 }
 
 .weekly-donut {
-  display: grid;
+  display: block;
   min-width: 0;
 }
 
 @container weekly-chart (width >= 28rem) {
-  .weekly-chart generic-chart {
+  .weekly-chart-body {
     --weekly-chart-text: 9px;
   }
 }
 
 @container weekly-chart (width >= 36rem) {
-  .weekly-chart generic-chart {
+  .weekly-chart-body {
     --weekly-chart-text: 7.5px;
   }
 }
 
 @container weekly-chart (width >= 48rem) {
-  .weekly-chart generic-chart {
+  .weekly-chart-body {
     --weekly-chart-text: 6.5px;
   }
 }
 
 @container weekly-chart (width >= 64rem) {
-  .weekly-chart generic-chart {
+  .weekly-chart-body {
     --weekly-chart-text: 5px;
   }
 }
@@ -113,7 +113,7 @@
    of the value axis. The value is in units of the drawing (viewBox), not a font size of the
    page.
    ui-review: UI-004; GenericChart has no input for the size of its text. */
-.weekly-chart ::ng-deep :is(.tpi-chart-label, .tpi-chart-tick) {
+.weekly-chart-body ::ng-deep :is(.tpi-chart-label, .tpi-chart-tick) {
   font-size: var(--weekly-chart-text);
 }
 

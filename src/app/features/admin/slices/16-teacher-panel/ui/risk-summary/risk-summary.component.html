@@ -12,26 +12,29 @@
   </span>
 </ng-template>
 
-<!-- Neither the chart nor the stat has a slot for a help, so it sits in the top corner of the donut
-     and of each card. -->
+<!-- The stat has no slot for a help, so it sits in the top corner of each card. The donut has one:
+     the chart offers the place right after its heading, away from its view selector. -->
 <ul class="summary" [attr.aria-label]="'admin.teacherPanel.summary.label' | t">
   <li class="risk">
-    <generic-chart
-      type="donut"
-      [data]="riskSlices()"
+    <app-dashboard-accessible-chart
+      chartType="donut"
+      [heading]="riskChartTitle()"
       [caption]="riskChartCaption()"
-      [height]="chartHeight"
-    />
-    <app-teacher-panel-figure-help
-      class="help"
-      [label]="riskHelpLabel()"
-      [content]="riskHelpLines"
-    />
+      [chartData]="riskSlices()"
+      [viewHeight]="chartHeight"
+    >
+      <app-staff-hint
+        position="top"
+        headingEnd
+        [label]="riskHelpLabel()"
+        [content]="riskHelpLines"
+      />
+    </app-dashboard-accessible-chart>
   </li>
   @for (card of cards(); track card.key) {
     <li>
       <generic-stat [label]="card.label" [value]="card.value" [tone]="card.tone" />
-      <app-teacher-panel-figure-help class="help" [label]="card.helpLabel" [text]="card.help" />
+      <app-staff-hint position="top" class="help" [label]="card.helpLabel" [text]="card.help" />
     </li>
   }
 </ul>

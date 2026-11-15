@@ -332,7 +332,7 @@ describe('TeacherPanelCourseInsightsComponent', () => {
     // Every week has its label under its point, and the chart is announced with the full dates.
     expect(chart.labelMode()).toBe('rotate');
     const name =
-      weeklyBlock().querySelector('[role="img"][aria-label]')?.getAttribute('aria-label') ?? '';
+      weeklyBlock().querySelector('.weekly-chart[role="group"]')?.getAttribute('aria-label') ?? '';
     expect(name).toContain('02/11/2026 7, 09/11/2026 (parcial) 5');
     expect(chart.caption()).toContain('09/11/2026');
     // No note nor mark about the partial week on the page.
@@ -340,11 +340,11 @@ describe('TeacherPanelCourseInsightsComponent', () => {
   });
 
   it('insights_sameFailureRate_putTheChallengeMoreStudentsTriedFirst', async () => {
-    // GIVEN: the same rate over 3 students and over 40
+    // GIVEN: the same rate over 6 students and over 40 (both above the minimum sample)
     const tied = answerWith([
       {
         dimensions: { CHALLENGE: 'ch-few' },
-        values: { FAILURE_RATE: 50, APPROVAL_RATE: 50, ACTIVE_STUDENTS: 3 },
+        values: { FAILURE_RATE: 50, APPROVAL_RATE: 50, ACTIVE_STUDENTS: 6 },
       },
       {
         dimensions: { CHALLENGE: 'ch-many' },
@@ -390,6 +390,30 @@ describe('TeacherPanelCourseInsightsComponent', () => {
     expect(textOf(challengesBlock())).not.toContain('ch-hard');
   });
 
+  it('insights_onASunday_theWeekOfTodayIsStillPartialAndTheCardsAreAboutTheOneBefore', async () => {
+    // GIVEN: Sunday 15 November at noon; the engine counts today until the day is over
+    vi.setSystemTime(new Date(2026, 10, 15, 12, 0, 0));
+    const weeks = answerWith([
+      {
+        dimensions: { WEEK: '2026-11-02' },
+        values: { ACTIVE_STUDENTS: 7, WEEKLY_ACTIVITY: 33, RESOLUTION_PACE: 2 },
+      },
+      {
+        dimensions: { WEEK: '2026-11-09' },
+        values: { ACTIVE_STUDENTS: 3, WEEKLY_ACTIVITY: 9, RESOLUTION_PACE: 1 },
+      },
+    ]);
+
+    // WHEN
+    await answerBoth(answerWith([]), weeks);
+
+    // THEN: the week of 9 November is not compared with a whole one as if it had dropped
+    expect(weeklyBlock().querySelector('.last-week-cards')?.getAttribute('aria-label')).toBe(
+      'Última semana completa: Semana del 02/11/2026',
+    );
+    expect(weeklyCards()[0]).toEqual(['Alumnos activos', '7', '+7 vs. la anterior']);
+  });
+
   it('insights_noRows_sayThereIsNoDataYetWithoutAnError', async () => {
     // GIVEN / WHEN
     await answerBoth(answerWith([]), answerWith([]));
@@ -398,6 +422,37 @@ describe('TeacherPanelCourseInsightsComponent', () => {
     expect(textOf(challengesBlock())).toContain('Todavía no hay datos de este curso');
     expect(textOf(weeklyBlock())).toContain('Todavía no hay datos de este curso');
     expect(element().querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('insights_challengesButNoneHard_sayNoneStandsOutInsteadOfNoDataAndLookUpNoTitle', async () => {
+    // GIVEN: one nobody failed, one tried by two students and the unidentified group of the engine
+    const noneHard = answerWith([
+      {
+        dimensions: { CHALLENGE: 'ch-easy' },
+        values: { FAILURE_RATE: 0, APPROVAL_RATE: 100, ACTIVE_STUDENTS: 30 },
+      },
+      {
+        dimensions: { CHALLENGE: 'ch-tiny' },
+        values: { FAILURE_RATE: 100, APPROVAL_RATE: 0, ACTIVE_STUDENTS: 2 },
+      },
+      {
+        dimensions: { CHALLENGE: 'UNKNOWN' },
+        values: { FAILURE_RATE: 80, APPROVAL_RATE: 20, ACTIVE_STUDENTS: 40 },
+      },
+    ]);
+
+    // WHEN
+    await answerBoth(noneHard, answerWith([]));
+
+    // THEN: the course has data, so "no data yet" would be wrong
+    const shown = textOf(challengesBlock());
+    expect(shown).toContain('Ningún desafío se destaca por su dificultad');
+    expect(shown).toContain(
+      'Ningún desafío que hayan intentado al menos 5 alumnos tuvo reprobaciones en el período.',
+    );
+    expect(shown).not.toContain('Todavía no hay datos');
+    expect(challengesBlock().querySelector('table')).toBeNull();
+    http.expectNone(request => request.url.startsWith(PREVIEW_URL));
   });
 
   it('insights_engineCannotComputeTheMetricOfABlock_sayItIsNotAvailableNeverEmptyNorZero', async () => {

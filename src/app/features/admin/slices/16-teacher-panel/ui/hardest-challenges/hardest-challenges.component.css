@@ -1,0 +1,77 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+/* The search takes the room there is; the sort (cards only) and the view toggle keep their own
+   size and wrap under it when the block is narrow. */
+.challenges-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-2);
+}
+
+.challenges-search {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.challenges-sort {
+  flex: 0 1 16rem;
+  min-width: 0;
+}
+
+/* One card per challenge, as many per row as fit. */
+.challenge-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.challenge-cards > li {
+  display: grid;
+  min-width: 0;
+}
+
+.challenge-name {
+  margin: 0 0 var(--space-3);
+  color: var(--tpi-text);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* The four figures as label and value, two per row. */
+.challenge-figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.challenge-figure {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.figure-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+}
+
+.figure-value {
+  margin: 0;
+  color: var(--tpi-text);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

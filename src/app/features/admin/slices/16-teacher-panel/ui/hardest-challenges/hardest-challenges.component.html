@@ -2,13 +2,120 @@
   [heading]="'admin.teacherPanel.insights.challenges.title' | t"
   [note]="'admin.teacherPanel.insights.challenges.note' | t"
   [status]="status()"
+  [emptyTitle]="
+    noneQualify() ? ('admin.teacherPanel.insights.challenges.noneQualifyTitle' | t) : ''
+  "
+  [emptyBody]="
+    noneQualify()
+      ? ('admin.teacherPanel.insights.challenges.noneQualifyBody' | t: { count: minStudents })
+      : ''
+  "
   (retry)="retry.emit()"
 >
-  <generic-table
-    [columns]="columns()"
-    [rows]="rows()"
-    [pageSize]="pageSize"
-    [searchable]="false"
-    [caption]="'admin.teacherPanel.insights.challenges.caption' | t"
-  />
+  <!-- Search, and how to sort when there are no headers to click, then the view toggle. They act on
+       the whole list, for the table and for the cards alike. -->
+  <div class="challenges-tools">
+    <generic-search-field
+      class="challenges-search"
+      [placeholder]="'admin.teacherPanel.insights.challenges.search' | t"
+      [label]="'admin.teacherPanel.insights.challenges.search' | t"
+      [clearLabel]="'admin.teacherPanel.insights.challenges.clearSearch' | t"
+      [value]="query()"
+      (valueChange)="query.set($event)"
+    />
+    @if (view() === 'cards') {
+      <generic-select
+        class="challenges-sort"
+        [label]="'admin.teacherPanel.insights.challenges.sort.label' | t"
+        [options]="sortOptions()"
+        [value]="sortValue()"
+        (valueChange)="onSortChosen($event)"
+      />
+    }
+    <generic-view-toggle
+      class="challenges-view"
+      [mode]="view()"
+      (modeChange)="setView($event)"
+      [groupLabel]="'admin.teacherPanel.insights.challenges.view.label' | t"
+      [cardsLabel]="'admin.teacherPanel.insights.challenges.view.cards' | t"
+      [cardsTitle]="'admin.teacherPanel.insights.challenges.view.cards' | t"
+      [listLabel]="'admin.teacherPanel.insights.challenges.view.list' | t"
+      [listTitle]="'admin.teacherPanel.insights.challenges.view.list' | t"
+    />
+  </div>
+
+  @if (noMatch()) {
+    <generic-empty-state
+      [title]="'admin.teacherPanel.insights.challenges.noMatchTitle' | t"
+      [description]="'admin.teacherPanel.insights.challenges.noMatchBody' | t"
+    />
+  } @else if (view() === 'list') {
+    <!-- The page is already cut and sorted, so the table shows all of it on one page of its own
+         and the pager below is the one of both views. -->
+    <generic-table
+      [columns]="columns()"
+      [rows]="pageRows()"
+      [pageSize]="pageRows().length || 1"
+      [searchable]="false"
+      [caption]="'admin.teacherPanel.insights.challenges.caption' | t"
+      (sortChange)="onTableSort($event)"
+    >
+      <!-- These cells hold the number their column sorts by; the words shown live in `<key>Text`. -->
+      <ng-template genericTableCell="failureRate" let-row>{{ row['failureRateText'] }}</ng-template>
+      <ng-template genericTableCell="approvalRate" let-row>
+        {{ row['approvalRateText'] }}
+      </ng-template>
+      <ng-template genericTableCell="students" let-row>{{ row['studentsText'] }}</ng-template>
+      <ng-template genericTableCell="avgTime" let-row>{{ row['avgTimeText'] }}</ng-template>
+    </generic-table>
+  } @else {
+    <ul
+      class="challenge-cards"
+      [attr.aria-label]="'admin.teacherPanel.insights.challenges.caption' | t"
+    >
+      @for (card of cards(); track card.id) {
+        <li>
+          <generic-card padding="md">
+            <h4 class="challenge-name">{{ card.name }}</h4>
+            <dl class="challenge-figures">
+              @for (figure of card.figures; track figure.key) {
+                <div class="challenge-figure">
+                  <dt class="figure-label">
+                    {{ figure.label }}
+                    <app-staff-hint
+                      position="top"
+                      [label]="figure.helpLabel"
+                      [text]="figure.help"
+                    />
+                  </dt>
+                  <dd class="figure-value">{{ figure.value }}</dd>
+                </div>
+              }
+            </dl>
+          </generic-card>
+        </li>
+      }
+    </ul>
+  }
+
+  @if (total() > 0) {
+    <generic-pagination
+      appAnnouncePagination
+      [noun]="'admin.teacherPanel.insights.challenges.noun' | t"
+      [total]="total()"
+      [page]="page()"
+      [pageSize]="pageSize()"
+      [pageSizeOptions]="pageSizeOptions"
+      allowCustomPageSize
+      [showingLabel]="'common.pagination.showing' | t"
+      [ofLabel]="'common.pagination.of' | t"
+      [pageSizeLabel]="'common.pagination.pageSize' | t"
+      [navLabel]="'common.pagination.nav' | t"
+      [previousLabel]="'common.pagination.previous' | t"
+      [nextLabel]="'common.pagination.next' | t"
+      [pageLabel]="'common.pagination.page' | t"
+      (pageChange)="page.set($event)"
+      (pageSizeChange)="setPageSize($event)"
+    />
+  }
 </app-teacher-panel-insight-block>

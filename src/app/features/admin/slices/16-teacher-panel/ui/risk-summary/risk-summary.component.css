@@ -38,14 +38,13 @@
   min-width: 0;
 }
 
-.summary generic-chart,
 .summary generic-stat {
   display: grid;
   min-width: 0;
 }
 
-/* Neither the chart nor the stat of the kit has a slot for a help, so it is laid over the top
-   corner of the donut and of each card, out of the flow. */
+/* The stat of the kit has no slot for a help, so it is laid over the top corner of each card, out
+   of the flow. The help of the donut is not: the chart places it beside its heading. */
 .help {
   position: absolute;
   top: var(--space-1);

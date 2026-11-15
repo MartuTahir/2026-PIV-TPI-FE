@@ -1307,16 +1307,40 @@ describe('toTableRows', () => {
     expect(withIt.map(column => column.key)).toContain('gamification');
   });
 
-  it('toTableRows_attempts_carryThePassedAndTheFailedCountsToSortBy', () => {
+  it('toTableRows_attempts_carryWhatEachCellShowsToSortBy', () => {
     // GIVEN / WHEN
     const [row] = toTableRows(
       toStudentRows([student({ attempts: 10, passed: 4, failed: 6 })], identities([])),
     );
 
-    // THEN
+    // THEN: the attempts and the failed ones are counts; the passed cell is a share (40 %)
     expect(row['challenges']).toBe(10);
-    expect(row['passed']).toBe(4);
+    expect(row['passed']).toBe(40);
     expect(row['failed']).toBe(6);
+  });
+
+  it('toTableRows_passedShares_sortAsTheirPercentagesAndNotAsTheirCounts', () => {
+    // GIVEN: 10 of 30 (33 %), 2 of 2 (100 %) and a student without attempts (0 %)
+    const rows = toTableRows(
+      toStudentRows(
+        [
+          student({ studentId: 'many', attempts: 30, passed: 10, failed: 20 }),
+          student({ studentId: 'all', attempts: 2, passed: 2, failed: 0 }),
+          student({ studentId: 'none', attempts: 0, passed: 0, failed: 0 }),
+        ],
+        identities([]),
+      ),
+    );
+
+    // WHEN: as the kit table orders a numeric column, from high to low
+    const order = [...rows]
+      .sort((a, b) => Number(b['passed']) - Number(a['passed']))
+      .map(row => row['id']);
+
+    // THEN
+    expect(order).toEqual(['all', 'many', 'none']);
+    expect(Number(rows[0]['passed'])).toBeCloseTo(33.33, 2);
+    expect(rows.slice(1).map(row => row['passed'])).toEqual([100, 0]);
   });
 
   it('hasGamificationData_backendSendsNoGamification_isFalse', () => {

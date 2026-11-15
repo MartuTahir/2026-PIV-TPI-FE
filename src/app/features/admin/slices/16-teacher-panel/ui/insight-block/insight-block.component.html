@@ -1,14 +1,14 @@
 <generic-section-card [title]="heading()" [description]="note()" [headingLevel]="3">
-  <div class="insight-body" [attr.aria-busy]="status() === 'loading'">
+  <!-- Focusable from code only: a retry takes the focus here before its button leaves the page. -->
+  <div #body class="insight-body" tabindex="-1" [attr.aria-busy]="status() === 'loading'">
     @switch (status()) {
       @case ('loading') {
         <generic-skeleton variant="text" [lines]="4" aria-hidden="true" />
-        <p class="tpi-sr-only" role="status">{{ 'admin.teacherPanel.insights.loading' | t }}</p>
       }
       @case ('empty') {
         <generic-empty-state
-          [title]="'admin.teacherPanel.insights.emptyTitle' | t"
-          [description]="'admin.teacherPanel.insights.emptyBody' | t"
+          [title]="emptyTitle() || ('admin.teacherPanel.insights.emptyTitle' | t)"
+          [description]="emptyBody() || ('admin.teacherPanel.insights.emptyBody' | t)"
         />
       }
       @case ('forbidden') {
@@ -28,7 +28,7 @@
           [title]="'admin.teacherPanel.insights.unavailableTitle' | t"
         >
           <p>{{ 'admin.teacherPanel.insights.unavailableBody' | t }}</p>
-          <generic-button variant="ghost" size="sm" type="button" (click)="retry.emit()">
+          <generic-button variant="ghost" size="sm" type="button" (click)="onRetry()">
             {{ 'common.actions.retry' | t }}
           </generic-button>
         </generic-callout>
@@ -41,7 +41,7 @@
             <strong>{{ 'admin.teacherPanel.insights.errorTitle' | t }}.</strong>
             {{ 'admin.teacherPanel.insights.errorBody' | t }}
           </p>
-          <generic-button variant="ghost" size="sm" type="button" (click)="retry.emit()">
+          <generic-button variant="ghost" size="sm" type="button" (click)="onRetry()">
             {{ 'common.actions.retry' | t }}
           </generic-button>
         </generic-callout>
@@ -51,4 +51,8 @@
       }
     }
   </div>
+  <!-- Mounted all along and out of the busy body, so a screen reader hears its text change. -->
+  <p class="tpi-sr-only" role="status">
+    {{ status() === 'loading' ? ('admin.teacherPanel.insights.loading' | t) : '' }}
+  </p>
 </generic-section-card>

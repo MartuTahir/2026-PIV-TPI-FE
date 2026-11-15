@@ -79,15 +79,47 @@ describe('createAttentionState', () => {
     expect(state.rows()[0].name).toBe('Rosa Rojo');
   });
 
-  it('attentionState_tableNotDrawnYet_asksForNoNameOnItsOwn', () => {
-    // GIVEN: the page of the table is unknown, and most of the time it holds the same students
-    students.set(needing(3));
+  it('attentionState_noPageOfTheTableOnScreen_asksForTheNamesOfEveryStudentListed', () => {
+    // GIVEN: the table is not drawn (e.g. a risk filter that matches nobody), so nobody else asks
+    students.set(needing(ATTENTION_LIST_SIZE + 2));
 
     // WHEN
     const state = build();
 
+    // THEN: the most urgent ones, the ones the block lists
+    expect(state.idsOffThePage()).toEqual(
+      Array.from({ length: ATTENTION_LIST_SIZE }, (_, index) => `need-${index}`),
+    );
+  });
+
+  it('attentionState_aNameOfTheBlockStillBeingLookedUp_isPending', () => {
+    // GIVEN
+    students.set([...needing(2), student({ studentId: 'fine' })]);
+    const pending = signal<ReadonlySet<string>>(new Set(['need-1']));
+    const state = createAttentionState({
+      students,
+      identities,
+      visibleStudentIds: visible,
+      namePending: id => pending().has(id),
+      rowIdOf: candidate => candidate.studentId,
+      i18n: spanishI18n(),
+      now: () => NOW,
+    });
+    expect(state.namesPending()).toBe(true);
+
+    // WHEN: the only one pending is a student the block does not list
+    pending.set(new Set(['fine']));
+
     // THEN
-    expect(state.idsOffThePage()).toEqual([]);
+    expect(state.namesPending()).toBe(false);
+  });
+
+  it('attentionState_withoutALookup_isNeverPending', () => {
+    // GIVEN / WHEN
+    students.set(needing(2));
+
+    // THEN
+    expect(build().namesPending()).toBe(false);
   });
 
   it('attentionState_studentsOfTheBlockOffThePageOnScreen_areTheOnesToLookUp', () => {
