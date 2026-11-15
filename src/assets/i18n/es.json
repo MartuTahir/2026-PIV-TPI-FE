@@ -24126,7 +24126,8 @@
       "tokenLabel": "Token de GitHub",
       "tokenConfirm": "Actualizar",
       "retry": "Reintentar",
-      "refreshErrorBody": "No pudimos actualizar el repositorio. Volvé a intentar en unos minutos."
+      "refreshErrorBody": "No pudimos actualizar el repositorio. Volvé a intentar en unos minutos.",
+      "reindexing": "Se está reintentando indexar el repositorio."
     },
     "repositorySelection": {
       "routeTitle": "Repositorio de GitHub",
@@ -24728,6 +24729,11 @@
           "failing": "Con fallas"
         },
         "unknownStudent": "Alumno sin nombre"
+      }
+    },
+    "indexing": {
+      "student": {
+        "unavailable": "Este material todavía no está disponible para el tutor IA."
       }
     }
   },
@@ -27946,7 +27952,29 @@
     "linkedChallengeReady": "«{{ name }}» está listo en la sección.",
     "linkedChallengeDraft": "«{{ name }}» quedó en borrador: su nodo queda no disponible hasta que lo publiques.",
     "replaceFile": "Reemplazar archivo",
-    "editLink": "Editar enlace o video"
+    "editLink": "Editar enlace o video",
+    "indexing": {
+      "title": "El tutor IA no podrá usar este material.",
+      "pending": "Preparando el material para el tutor IA…",
+      "editSelection": "Editar selección",
+      "action": {
+        "changeLink": "Cambiá el enlace.",
+        "changeRepositorySelection": "Probá cambiar la selección de archivos o actualizá el repositorio.",
+        "contactSupport": "Avisá a soporte.",
+        "generic": "Probá cambiarlo o avisá a soporte."
+      },
+      "reason": {
+        "invalidFile": "El archivo está dañado o no se cargó completo. Subilo de nuevo.",
+        "hashMismatch": "El archivo está dañado o no se cargó completo. Subilo de nuevo.",
+        "unsupportedMediaType": "El tutor IA no admite este formato. Reemplazalo por otro.",
+        "sizeLimitExceeded": "Supera los 20 MB. Reducilo o dividilo.",
+        "qualityCheckFailed": "No se pudo leer texto del archivo. Reemplazalo por una versión legible.",
+        "objectNotFound": "El archivo no llegó a guardarse. Subilo de nuevo.",
+        "objectAccessDenied": "Hubo un problema del sistema.",
+        "embeddingUnavailable": "Hubo un problema del sistema.",
+        "unknown": "No se pudo preparar este material."
+      }
+    }
   },
   "islandCard": {
     "review": "Repasar isla",

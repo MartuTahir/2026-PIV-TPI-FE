@@ -24126,7 +24126,8 @@
       "tokenLabel": "Token do GitHub",
       "tokenConfirm": "Atualizar",
       "retry": "Tentar novamente",
-      "refreshErrorBody": "Não foi possível atualizar o repositório. Tente novamente em alguns minutos."
+      "refreshErrorBody": "Não foi possível atualizar o repositório. Tente novamente em alguns minutos.",
+      "reindexing": "Tentando indexar o repositório novamente."
     },
     "repositorySelection": {
       "routeTitle": "Repositório do GitHub",
@@ -24728,6 +24729,11 @@
           "failing": "Com falhas"
         },
         "unknownStudent": "Aluno sem nome"
+      }
+    },
+    "indexing": {
+      "student": {
+        "unavailable": "Este material ainda não está disponível para o tutor de IA."
       }
     }
   },
@@ -27946,7 +27952,29 @@
     "linkedChallengeReady": "«{{ name }}» está pronto na seção.",
     "linkedChallengeDraft": "«{{ name }}» ficou como rascunho: seu nó fica indisponível até você publicá-lo.",
     "replaceFile": "Substituir arquivo",
-    "editLink": "Editar link ou vídeo"
+    "editLink": "Editar link ou vídeo",
+    "indexing": {
+      "title": "O tutor de IA não poderá usar este material.",
+      "pending": "Preparando o material para o tutor de IA…",
+      "editSelection": "Editar seleção",
+      "action": {
+        "changeLink": "Altere o link.",
+        "changeRepositorySelection": "Tente alterar a seleção de arquivos ou atualizar o repositório.",
+        "contactSupport": "Avise o suporte.",
+        "generic": "Tente alterá-lo ou avise o suporte."
+      },
+      "reason": {
+        "invalidFile": "O arquivo está corrompido ou não foi enviado por completo. Envie novamente.",
+        "hashMismatch": "O arquivo está corrompido ou não foi enviado por completo. Envie novamente.",
+        "unsupportedMediaType": "O tutor de IA não aceita este formato. Substitua por outro.",
+        "sizeLimitExceeded": "Ultrapassa 20 MB. Reduza ou divida o arquivo.",
+        "qualityCheckFailed": "Não foi possível ler texto do arquivo. Substitua por uma versão legível.",
+        "objectNotFound": "O arquivo não chegou a ser salvo. Envie novamente.",
+        "objectAccessDenied": "Houve um problema no sistema.",
+        "embeddingUnavailable": "Houve um problema no sistema.",
+        "unknown": "Não foi possível preparar este material."
+      }
+    }
   },
   "islandCard": {
     "zoneOf": "Zona {{ name }}",

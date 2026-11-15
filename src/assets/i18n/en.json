@@ -24126,7 +24126,8 @@
       "tokenLabel": "GitHub token",
       "tokenConfirm": "Update",
       "retry": "Retry",
-      "refreshErrorBody": "We couldn't update the repository. Try again in a few minutes."
+      "refreshErrorBody": "We couldn't update the repository. Try again in a few minutes.",
+      "reindexing": "Retrying to index the repository."
     },
     "repositorySelection": {
       "routeTitle": "GitHub repository",
@@ -24728,6 +24729,11 @@
           "failing": "Failing"
         },
         "unknownStudent": "Unnamed student"
+      }
+    },
+    "indexing": {
+      "student": {
+        "unavailable": "This material is not available to the AI tutor yet."
       }
     }
   },
@@ -27946,7 +27952,29 @@
     "linkedChallengeReady": "«{{ name }}» is ready in the section.",
     "linkedChallengeDraft": "«{{ name }}» is a draft: its node stays unavailable until you publish it.",
     "replaceFile": "Replace file",
-    "editLink": "Edit link or video"
+    "editLink": "Edit link or video",
+    "indexing": {
+      "title": "The AI tutor won't be able to use this material.",
+      "pending": "Preparing the material for the AI tutor…",
+      "editSelection": "Edit selection",
+      "action": {
+        "changeLink": "Change the link.",
+        "changeRepositorySelection": "Try changing the file selection or refreshing the repository.",
+        "contactSupport": "Contact support.",
+        "generic": "Try changing it or contact support."
+      },
+      "reason": {
+        "invalidFile": "The file is damaged or was not fully uploaded. Upload it again.",
+        "hashMismatch": "The file is damaged or was not fully uploaded. Upload it again.",
+        "unsupportedMediaType": "The AI tutor does not support this format. Replace it with another one.",
+        "sizeLimitExceeded": "It exceeds 20 MB. Make it smaller or split it.",
+        "qualityCheckFailed": "No text could be read from the file. Replace it with a readable version.",
+        "objectNotFound": "The file was never saved. Upload it again.",
+        "objectAccessDenied": "There was a system problem.",
+        "embeddingUnavailable": "There was a system problem.",
+        "unknown": "This material could not be prepared."
+      }
+    }
   },
   "islandCard": {
     "review": "Review island",
