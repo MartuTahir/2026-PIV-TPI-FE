@@ -7,11 +7,16 @@ import {
   input,
   model,
   output,
+  signal,
 } from '@angular/core';
 
 import {
+  GenericBadge,
   GenericButton,
+  GenericCard,
+  GenericDropdown,
   GenericEmptyState,
+  GenericMenuItem,
   GenericPagination,
   GenericSkeleton,
   GenericTable,
@@ -19,7 +24,14 @@ import {
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
+  GenericViewToggle,
+  ViewMode,
 } from '@2026-p4-fe/ui';
+
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../../../core/utils/persisted-view-mode.util';
 
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
 import { RegionalFormatService } from '../../../../../../core/format';
@@ -38,12 +50,16 @@ const KEYS = 'admin.alerts.manual.list';
   selector: 'app-manual-alerts-list',
   standalone: true,
   imports: [
+    GenericBadge,
     GenericButton,
+    GenericCard,
+    GenericDropdown,
     GenericEmptyState,
     GenericPagination,
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
+    GenericViewToggle,
     TPipe,
   ],
   templateUrl: './manual-alerts-list.component.html',
@@ -88,6 +104,18 @@ export class ManualAlertsListComponent {
   /** The container requests this zero-based window from the backend. */
   readonly page = model(0);
   readonly visible = computed(() => this.alerts());
+
+  readonly mode = signal<ViewMode>(readPersistedViewMode('tpi.view.admin.manualAlerts', 'list'));
+
+  readonly cardActions = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    return [{ id: 'delete', label: this.i18n.t('common.actions.delete'), danger: true }];
+  });
+
+  setMode(mode: ViewMode): void {
+    this.mode.set(mode);
+    persistViewMode('tpi.view.admin.manualAlerts', mode);
+  }
 
   /** Passes the sort of a header on, once it is one the backend can order by. */
   protected onSortChange(event: { key: string; direction: string }): void {

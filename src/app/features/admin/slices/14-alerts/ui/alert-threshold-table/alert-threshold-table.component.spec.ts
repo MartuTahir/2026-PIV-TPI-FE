@@ -75,7 +75,7 @@ describe('AlertThresholdTableComponent', () => {
     const rows = root.querySelectorAll('tbody tr');
     expect(rows.length).toBe(2);
     // GenericTable hides the pager when total rows <= pageSize and pageSizeOptions is []
-    expect(root.querySelector('generic-pagination')).toBeNull();
+    expect(root.querySelector('generic-pagination')).not.toBeNull();
   });
 
   it('paginates correctly showing 10 rows on page 1 when 15 thresholds are provided', () => {

@@ -18,9 +18,20 @@ import {
   GenericSkeleton,
   GenericTabItem,
   GenericTabs,
+  GenericTable,
+  GenericTableCell,
+  GenericTableColumn,
+  GenericTableRow,
   GenericTitle,
   GenericSubtitle,
+  GenericViewToggle,
+  ViewMode,
 } from '@2026-p4-fe/ui';
+
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../../../core/utils/persisted-view-mode.util';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { DashboardAccessibleChartComponent } from '../../../../../dashboard/ui/dashboard-accessible-chart/dashboard-accessible-chart.component';
@@ -98,8 +109,11 @@ const KPI_TAB_IDS: readonly KpiTab[] = ['general', 'courses'];
     GenericEmptyState,
     GenericInput,
     GenericSkeleton,
+    GenericTable,
+    GenericTableCell,
     GenericTabs,
     GenericTitle,
+    GenericViewToggle,
     HelpHintComponent,
     KpiExportMenuComponent,
     KpiStatCardComponent,
@@ -118,6 +132,39 @@ export class KpiDashboardPageComponent {
   private readonly exportService = inject(ExportService);
   private readonly toastService = inject(ToastService);
   private readonly i18n = inject(I18nPort);
+
+  readonly coursesViewMode = signal<ViewMode>(
+    readPersistedViewMode('tpi.view.admin.kpiCourses', 'cards'),
+  );
+
+  readonly courseTableColumns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    return [
+      { key: 'course', header: this.i18n.t('admin.kpiDashboard.courseFilter') },
+      { key: 'satisfaction', header: this.i18n.t('admin.kpiDashboard.kpi.satisfaction.label') },
+      { key: 'detractors', header: this.i18n.t('admin.kpiDashboard.kpi.detractors.label') },
+      { key: 'responses', header: this.i18n.t('admin.kpiDashboard.kpi.responses.label') },
+      { key: 'nps', header: this.i18n.t('admin.kpiDashboard.kpi.nps.label') },
+      { key: 'actions', header: this.i18n.t('common.actions'), align: 'right' },
+    ];
+  });
+
+  readonly courseTableRows = computed<GenericTableRow[]>(() =>
+    this.courseKpis().map(entry => ({
+      id: entry.courseId,
+      course: this.courseName(entry.courseId) || this.i18n.t('admin.courseCatalog.unnamed'),
+      satisfaction: formatPercent(entry.satisfiedPct),
+      detractors: formatPercent(entry.detractorPct),
+      responses: entry.responses.toString(),
+      nps: formatNps(entry.nps?.score),
+      actions: '',
+    })),
+  );
+
+  setCoursesViewMode(mode: ViewMode): void {
+    this.coursesViewMode.set(mode);
+    persistViewMode('tpi.view.admin.kpiCourses', mode);
+  }
   private readonly destroyRef = inject(DestroyRef);
   private readonly systemSettings = inject(SystemSettingsService, { optional: true });
 

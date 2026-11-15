@@ -62,6 +62,12 @@
   gap: var(--page-gap);
 }
 
+.courses-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--space-3);
+}
+
 /* Equal columns, and none can overflow. */
 .course-cards {
   display: grid;

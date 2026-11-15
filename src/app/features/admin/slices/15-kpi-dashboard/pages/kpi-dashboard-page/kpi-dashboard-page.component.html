@@ -69,19 +69,49 @@
         {{ 'admin.kpiDashboard.tabs.courses' | t }}
       </generic-title>
       @if (courseKpis().length > 0) {
-        <ul class="course-cards">
-          @for (entry of courseKpis(); track entry.courseId) {
-            <li class="course-card-item">
-              <app-course-kpi-card
-                [kpi]="entry"
-                [courseName]="courseName(entry.courseId)"
+        <div class="courses-toolbar">
+          <generic-view-toggle
+            [mode]="coursesViewMode()"
+            (modeChange)="setCoursesViewMode($event)"
+            [groupLabel]="'admin.alerts.list.view.label' | t"
+            [cardsLabel]="'admin.alerts.list.view.cards' | t"
+            [cardsTitle]="'admin.alerts.list.view.cards' | t"
+            [listLabel]="'admin.alerts.list.view.list' | t"
+            [listTitle]="'admin.alerts.list.view.list' | t"
+          />
+        </div>
+        @if (coursesViewMode() === 'cards') {
+          <ul class="course-cards">
+            @for (entry of courseKpis(); track entry.courseId) {
+              <li class="course-card-item">
+                <app-course-kpi-card
+                  [kpi]="entry"
+                  [courseName]="courseName(entry.courseId)"
+                  [disabled]="isDownloading()"
+                  [downloading]="downloadingCourseId() === entry.courseId"
+                  (download)="downloadExport($event)"
+                />
+              </li>
+            }
+          </ul>
+        } @else {
+          <generic-table
+            rowKey="id"
+            [columns]="courseTableColumns()"
+            [rows]="courseTableRows()"
+            [searchable]="false"
+            [emptyMessage]="'admin.kpiDashboard.emptyCourses.title' | t"
+          >
+            <ng-template genericTableCell="actions" let-row>
+              <app-kpi-export-menu
+                [courseId]="row['id']"
                 [disabled]="isDownloading()"
-                [downloading]="downloadingCourseId() === entry.courseId"
-                (download)="downloadExport($event)"
+                [downloading]="downloadingCourseId() === row['id']"
+                (exportRequested)="downloadExport($event)"
               />
-            </li>
-          }
-        </ul>
+            </ng-template>
+          </generic-table>
+        }
       } @else {
         <generic-empty-state
           [title]="'admin.kpiDashboard.emptyCourses.title' | t"
