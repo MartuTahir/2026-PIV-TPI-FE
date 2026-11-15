@@ -1,7 +1,7 @@
 # Community tags: inline «Ver todos» and per-tag colors
 
 Objective: popular tags expand in place (like the forum list) and every tag chip (sidebar, active filter) uses the same per-name color as in post cards.
-Branch: `feat/community-tags-inline-colors` (off `origin/develop`). Delivery: single PR. Runner: Vitest (`npm run test`), strict TDD.
+Branch: `feature/community-tags-inline-colors` (off `origin/develop`). Delivery: single PR. Runner: Vitest (`npm run test`), strict TDD.
 
 ## Specs
 
