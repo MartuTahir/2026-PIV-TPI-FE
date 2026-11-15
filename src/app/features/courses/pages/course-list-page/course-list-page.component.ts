@@ -94,6 +94,11 @@ import {
 } from '../../ui/course-cohort-form-modal/course-cohort-form-modal.component';
 import { StudentCoursesComponent } from '../../ui/student-courses/student-courses.component';
 import { AnswerSubmission, PendingSurvey } from '../../data-access/survey.models';
+import {
+  firstOverdueSurvey,
+  surveyDaysLeft,
+  surveyReminderKey,
+} from '../../data-access/survey-deadline';
 import { surveyErrorMessage } from '../../data-access/survey-error-message';
 import { SurveysService } from '../../data-access/surveys.service';
 import { SurveyModalComponent } from '../../ui/survey-modal/survey-modal.component';
@@ -156,11 +161,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
           <div class="pending-survey-banner">
             <generic-callout tone="warning" [title]="'surveys.banner.title' | t">
               <div class="survey-banner-content">
-                <p>
-                  {{
-                    'surveys.banner.description' | t: { course: survey.subjectName || survey.title }
-                  }}
-                </p>
+                <p>{{ surveyBannerText() }}</p>
                 <generic-button variant="primary" size="sm" (click)="isSurveyModalOpen.set(true)">
                   {{ 'surveys.banner.action' | t }}
                 </generic-button>
@@ -225,6 +226,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
       <app-survey-modal
         [(open)]="isSurveyModalOpen"
         [survey]="pendingSurvey()"
+        [mandatory]="surveyOverdue()"
         [form]="surveyForm.hasValue() ? surveyForm.value() : null"
         [loading]="surveyForm.isLoading()"
         [loadError]="surveyFormError()"
@@ -608,6 +610,20 @@ export class CourseListPageComponent implements LeaveConfirmable {
   private readonly surveysService = inject(SurveysService);
 
   readonly pendingSurvey = signal<PendingSurvey | null>(null);
+  /** Days left to answer the pending survey; 0 once the grace period is over. */
+  readonly surveyDaysRemaining = computed(() =>
+    surveyDaysLeft(this.pendingSurvey()?.archivedAt, new Date()),
+  );
+  /** Past its grace period the survey is mandatory again: the modal opens by itself. */
+  readonly surveyOverdue = computed(() => this.surveyDaysRemaining() === 0);
+  readonly surveyBannerText = computed(() => {
+    this.i18n.lang();
+    const survey = this.pendingSurvey();
+    if (!survey) return '';
+    const course = survey.subjectName || survey.title;
+    const days = this.surveyDaysRemaining();
+    return this.i18n.t(surveyReminderKey(days), { course, days: days ?? 0 });
+  });
   readonly cloneOriginRoadmap = signal<Roadmap | null>(null);
   readonly cloneOriginRoadmapLoading = signal(false);
   readonly cloneOriginRoadmapError = signal('');
@@ -770,8 +786,11 @@ export class CourseListPageComponent implements LeaveConfirmable {
       next: surveys => {
         this.surveyLoadError.set(false);
         if (surveys && surveys.length > 0) {
-          this.pendingSurvey.set(surveys[0]);
-          this.isSurveyModalOpen.set(true);
+          // An overdue survey comes first and opens by itself; within the grace period the
+          // student is only reminded, and opens it from the banner when ready.
+          const overdue = firstOverdueSurvey(surveys, new Date());
+          this.pendingSurvey.set(overdue ?? surveys[0]);
+          if (overdue) this.isSurveyModalOpen.set(true);
         } else {
           this.pendingSurvey.set(null);
         }

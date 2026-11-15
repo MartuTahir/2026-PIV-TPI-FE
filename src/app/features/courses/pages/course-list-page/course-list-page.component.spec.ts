@@ -1678,6 +1678,38 @@ describe('CourseListPageComponent pending survey', () => {
     expect(surveys.formCohortId()).toBeUndefined();
   });
 
+  it('makes the survey mandatory and opens it by itself once its grace period is over', () => {
+    expect(component.surveyOverdue()).toBe(true);
+    expect(component.surveyBannerText()).toContain('obligatoria');
+  });
+
+  it('only reminds, without opening the modal, while the survey is within its grace period', () => {
+    const recent = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    component.isSurveyModalOpen.set(false);
+    surveys.pendingResponse = of([{ ...surveys.pending, archivedAt: recent }]);
+
+    component.checkPendingSurveys();
+
+    expect(component.isSurveyModalOpen()).toBe(false);
+    expect(component.pendingSurvey()?.surveyId).toBe('s-1');
+    expect(component.surveyOverdue()).toBe(false);
+    expect(component.surveyBannerText()).toContain('te quedan 4 días');
+  });
+
+  it('puts the overdue survey first and opens it, even when a recent one is listed before', () => {
+    const recent = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    component.isSurveyModalOpen.set(false);
+    surveys.pendingResponse = of([
+      { ...surveys.pending, surveyId: 's-new', cohortId: 'cohort-new', archivedAt: recent },
+      surveys.pending,
+    ]);
+
+    component.checkPendingSurveys();
+
+    expect(component.pendingSurvey()?.surveyId).toBe('s-1');
+    expect(component.isSurveyModalOpen()).toBe(true);
+  });
+
   it('shows the shared status text, never the backend detail, when the form fails to load', () => {
     surveys.formError.set(serviceDown());
 
