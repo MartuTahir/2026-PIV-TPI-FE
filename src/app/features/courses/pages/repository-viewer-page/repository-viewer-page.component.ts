@@ -342,6 +342,7 @@ export class RepositoryViewerPageComponent {
   refresh(content: CourseContent, repositoryToken?: string): void {
     if (!this.canWrite() || this.refreshing()) return;
     const previous = content.repository?.commitSha;
+    const wasFailed = content.indexingStatus === 'FAILED';
     this.refreshing.set(true);
     this.contentService
       .refreshRepository(content.id, repositoryToken)
@@ -349,7 +350,14 @@ export class RepositoryViewerPageComponent {
       .subscribe({
         next: updated => {
           const commit = updated.repository?.commitSha;
-          if (!commit || commit === previous) {
+          const sameCommit = !commit || commit === previous;
+          // Same commit, but the AI tutor could not use it and Courses tries again: not "up to date".
+          if (sameCommit && wasFailed && updated.indexingStatus === 'PENDING') {
+            this.toast.info(this.i18n.t('courses.repository.reindexing'));
+            this.contentsResource.reload();
+            return;
+          }
+          if (sameCommit) {
             this.toast.info(this.i18n.t('courses.repository.upToDate'));
             return;
           }
