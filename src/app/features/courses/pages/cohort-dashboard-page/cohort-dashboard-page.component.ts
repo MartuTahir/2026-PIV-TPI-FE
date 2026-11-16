@@ -5,6 +5,7 @@ import {
   Signal,
   computed,
   inject,
+  linkedSignal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
@@ -251,6 +252,7 @@ export class CohortDashboardPageComponent {
     this.gradesSummary.summaryResource(this.gradesCohort),
     data => data.summary.courseId,
     this.gradesCohort,
+    true,
   );
 
   /** Where the whole gradebook is, offered under the grades of each student. */
@@ -268,6 +270,7 @@ export class CohortDashboardPageComponent {
     this.practicalSummary.summaryResource(this.practicalCohort),
     summary => summary.courseId,
     this.practicalCohort,
+    true,
   );
 
   /**
@@ -297,18 +300,32 @@ export class CohortDashboardPageComponent {
    * @param cohortOf id of the cohort an answer names, to refuse the answer of another one
    * @param scope cohort the request runs for; the one of the tab unless the block needs a
    *   permission as well, in which case it has none while the permission does not hold
+   * @param polled whether the page reads the block again on a timer: a failed background reload
+   *   then keeps the last answer for the same cohort on screen
    * @returns what the block needs to be drawn
    */
   private blockOf<T>(
     resource: ResourceRef<T | undefined>,
     cohortOf: (value: T) => string,
     scope: () => string | undefined = this.cohortId,
+    polled = false,
   ): DashboardBlock<T> {
+    /** The last answer read for the cohort in scope; another cohort drops it. */
+    const kept = linkedSignal<{ id: string | undefined; value: T | undefined }, T | undefined>({
+      source: () => ({ id: scope(), value: resource.hasValue() ? resource.value() : undefined }),
+      computation: ({ id, value }, previous) => {
+        if (id && value !== undefined && cohortOf(value) === id) return value;
+        return previous && previous.source.id === id ? previous.value : undefined;
+      },
+    });
     /** `loading` also covers the wait for the cohort of the URL, which is not an idle `ready`. */
     const state = computed<BlockState>(() => {
       const id = scope();
       if (!id) {
         return 'loading';
+      }
+      if (polled && kept() !== undefined) {
+        return 'ready';
       }
       const requestState = blockStateOf(resource);
       if (requestState !== 'ready') {
@@ -323,7 +340,7 @@ export class CohortDashboardPageComponent {
     });
     return {
       state,
-      data: computed(() => (state() === 'ready' ? resource.value() : undefined)),
+      data: computed(() => (state() !== 'ready' ? undefined : polled ? kept() : resource.value())),
       forbidden: computed(() => state() === 'error' && errorStatus(resource.error()) === FORBIDDEN),
       reload: () => resource.reload(),
     };
