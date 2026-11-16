@@ -1650,9 +1650,10 @@ describe('CohortGeneralPageComponent', () => {
       roadmapsList.set([PRIMARY_ROADMAP, PRACTICE_ROADMAP]);
       const root = openAsStudent();
 
-      const select = root.querySelector('.content-toolbar-filters .roadmap-select');
+      const select = root.querySelector('.tab-header-title-row .roadmap-select');
       expect(select?.textContent).toContain('Roadmap principal');
       expect(select?.textContent).toContain('Práctico');
+      expect(root.querySelector('.content-toolbar-filters .roadmap-select')).toBeNull();
       expect(root.querySelector('.commission-select')).toBeNull();
     });
 
