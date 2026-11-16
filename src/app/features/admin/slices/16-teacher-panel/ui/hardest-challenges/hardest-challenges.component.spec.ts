@@ -3,7 +3,7 @@ import { By } from '@angular/platform-browser';
 
 import { GenericPagination, GenericSelect, GenericTableRow } from '@2026-p4-fe/ui';
 
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 
 import { InsightStatus } from '../../data-access/course-insights';
 import { TeacherPanelHardestChallengesComponent } from './hardest-challenges.component';
@@ -28,6 +28,14 @@ const withFailure = (title: string, failureRate: number): GenericTableRow => ({
   id: title,
   failureRate,
   failureRateText: `${failureRate} %`,
+});
+
+/** A challenge whose average time the engine did not send, as `toChallengeRows` marks it. */
+const withAverageTime = (title: string, avgTime: number | null): GenericTableRow => ({
+  ...challenge(0, title),
+  id: title,
+  avgTime: avgTime ?? -1,
+  avgTimeText: avgTime === null ? 'Sin datos' : `${avgTime} s`,
 });
 
 const manyChallenges = (count: number): GenericTableRow[] =>
@@ -106,6 +114,24 @@ describe('TeacherPanelHardestChallengesComponent', () => {
     fixture.debugElement.query(By.directive(GenericPagination))
       .componentInstance as GenericPagination;
 
+  /** Goes to the next page with the arrow of the pager, as the teacher does. */
+  function nextPage(): void {
+    Array.from(element().querySelectorAll<HTMLButtonElement>('generic-pagination button'))
+      .find(button => button.getAttribute('aria-label') === 'Página siguiente')
+      ?.click();
+    fixture.detectChanges();
+  }
+
+  /** The header the table shows as sorted, with its direction; null when none is. */
+  const sortedHeader = (): string | null => {
+    const header = element().querySelector('thead th[aria-sort]');
+    return header ? `${oneLine(header)}: ${header.getAttribute('aria-sort')}` : null;
+  };
+
+  /** The value the search field shows. */
+  const searchValue = (): string =>
+    element().querySelector<HTMLInputElement>('generic-search-field input')?.value ?? '';
+
   it('hardestChallenges_ready_listsTheTitleTheRatesAndTheAverageTime', () => {
     // GIVEN / WHEN
     show('ready', [challenge(0, 'Recursividad I'), challenge(1, 'Punteros')]);
@@ -128,29 +154,77 @@ describe('TeacherPanelHardestChallengesComponent', () => {
   });
 
   describe('page size', () => {
-    it('hardestChallenges_pageSize_startsAtTheDenseSizeOfTheOtherTables', () => {
-      // GIVEN / WHEN: 25 challenges
-      show('ready', manyChallenges(25));
+    it('hardestChallenges_firstVisit_showsTenPerPageTheMostThePageListsSoTheyAllFit', () => {
+      // GIVEN / WHEN: the ten challenges the page lists at most
+      show('ready', manyChallenges(10));
 
-      // THEN: twenty on the first page and the pager says how many there are
-      expect(firstCells().length).toBe(20);
-      expect(firstCells()[0]).toBe('Desafío 0');
-      expect(pagination().total()).toBe(25);
-      expect(pagination().pageSize()).toBe(20);
+      // THEN: all of them on the first page, offered with the sizes of a list
+      expect(firstCells().length).toBe(10);
+      expect(pagination().pageSize()).toBe(10);
+      expect(pagination().pageSizeOptions()).toEqual([10, 20, 50]);
+      expect(pagination().pages()).toBe(1);
     });
 
     it('hardestChallenges_nextPage_showsTheRest', () => {
-      // GIVEN
-      show('ready', manyChallenges(25));
+      // GIVEN: more rows than a page, ten per page
+      show('ready', manyChallenges(13));
 
       // WHEN
-      Array.from(element().querySelectorAll<HTMLButtonElement>('generic-pagination button'))
-        .find(button => button.getAttribute('aria-label') === 'Página siguiente')
-        ?.click();
-      fixture.detectChanges();
+      nextPage();
 
       // THEN
-      expect(firstCells()).toEqual([20, 21, 22, 23, 24].map(index => `Desafío ${index}`));
+      expect(firstCells()).toEqual([10, 11, 12].map(index => `Desafío ${index}`));
+    });
+
+    it('hardestChallenges_nextPage_movesTheFocusToTheTopOfTheList', () => {
+      // GIVEN
+      show('ready', manyChallenges(13));
+
+      // WHEN
+      nextPage();
+
+      // THEN: the focus left the pager for the list it changed
+      expect(document.activeElement).toBe(element().querySelector('.challenges-results'));
+    });
+
+    it('hardestChallenges_pager_isCentredUnderTheList', () => {
+      // GIVEN / WHEN
+      show('ready', manyChallenges(3));
+
+      // THEN: in its own wrapper, after the list
+      const wrapper = element().querySelector('.pagination');
+      expect(wrapper?.querySelector('generic-pagination')).not.toBeNull();
+      expect(element().querySelector('.challenges-results + .pagination')).toBe(wrapper);
+    });
+
+    it('hardestChallenges_typedPageSize_namesItsBoundsInTheDictionaryText', () => {
+      // GIVEN / WHEN
+      show('ready', manyChallenges(3));
+
+      // THEN: the labels of the typed size are the dictionary's, not the kit's built-in ones
+      expect(pagination().customPageSizeInvalidLabel()).toBe(
+        'Ingresá un número entero entre 1 y 100.',
+      );
+      expect(pagination().decreaseSizeLabel()).toBe('Menos por página');
+      expect(pagination().increaseSizeLabel()).toBe('Más por página');
+    });
+
+    it('hardestChallenges_sizeRememberedFromAnotherVisit_isStillUsed', () => {
+      // GIVEN: the teacher picked twenty before (this spec's own block was built earlier)
+      show('loading');
+      localStorage.setItem('tpi.pageSize.teacherPanel.challenges', '20');
+      const next = TestBed.createComponent(TeacherPanelHardestChallengesComponent);
+      next.componentRef.setInput('status', 'ready');
+      next.componentRef.setInput('rows', manyChallenges(25));
+
+      // WHEN
+      next.detectChanges();
+
+      // THEN
+      const pager = next.debugElement.query(By.directive(GenericPagination))
+        .componentInstance as GenericPagination;
+      expect(pager.pageSize()).toBe(20);
+      expect((next.nativeElement as HTMLElement).querySelectorAll('tbody tr').length).toBe(20);
     });
 
     it('hardestChallenges_anotherPageSize_isUsedAndRemembered', () => {
@@ -218,7 +292,93 @@ describe('TeacherPanelHardestChallengesComponent', () => {
 
       // THEN: the first page has the lowest ones of the whole list, not of the first page
       expect(firstCells()[0]).toBe('Desafío 24');
-      expect(firstCells().length).toBe(20);
+      expect(firstCells().length).toBe(10);
+    });
+
+    it('hardestChallenges_sortWithMissingFigures_leavesThemLastInBothDirections', () => {
+      // GIVEN: two challenges without an average time
+      show('ready', [
+        withAverageTime('Sin tiempo A', null),
+        withAverageTime('Lento', 300),
+        withAverageTime('Sin tiempo B', null),
+        withAverageTime('Rápido', 30),
+      ]);
+
+      // WHEN: lowest first
+      sortBy('Tiempo promedio');
+
+      // THEN: "no data" is not the lowest value
+      expect(firstCells()).toEqual(['Rápido', 'Lento', 'Sin tiempo A', 'Sin tiempo B']);
+
+      // WHEN: highest first
+      sortBy('Tiempo promedio');
+
+      // THEN: nor the highest one
+      expect(firstCells()).toEqual(['Lento', 'Rápido', 'Sin tiempo A', 'Sin tiempo B']);
+    });
+
+    it('hardestChallenges_sortedTable_showsTheArrowOfTheSortItIsIn', () => {
+      // GIVEN
+      show('ready', [withFailure('A', 100), withFailure('B', 9), withFailure('C', 10)]);
+
+      // WHEN
+      sortBy('Reprobación');
+
+      // THEN
+      expect(sortedHeader()).toContain('ascending');
+      expect(sortedHeader()).toContain('Reprobación');
+    });
+
+    it('hardestChallenges_tableDrawnAgainAfterASearchWithNoMatch_keepsTheArrowOfItsSort', () => {
+      // GIVEN: sorted by failure rate, lowest first
+      show('ready', [withFailure('A', 100), withFailure('B', 9), withFailure('C', 10)]);
+      sortBy('Reprobación');
+
+      // WHEN: a search that matches nothing takes the table away, and clearing it brings it back
+      search('xyz');
+      expect(element().querySelector('table')).toBeNull();
+      search('');
+
+      // THEN: the rows are still sorted, and the header says so
+      expect(firstCells()).toEqual(['B', 'C', 'A']);
+      expect(sortedHeader()).toContain('Reprobación');
+      expect(sortedHeader()).toContain('ascending');
+    });
+
+    it('hardestChallenges_tableDrawnAgainAfterALoad_keepsTheArrowOfItsSort', () => {
+      // GIVEN: sorted by failure rate, highest first
+      const rows = [withFailure('A', 100), withFailure('B', 9), withFailure('C', 10)];
+      show('ready', rows);
+      sortBy('Reprobación');
+      sortBy('Reprobación');
+
+      // WHEN: the block reads the same course again
+      show('loading', rows);
+      show('ready', rows);
+
+      // THEN
+      expect(firstCells()).toEqual(['A', 'C', 'B']);
+      expect(sortedHeader()).toContain('descending');
+    });
+  });
+
+  describe('another course', () => {
+    it('hardestChallenges_courseChanges_startsWithoutTheSearchAndTheSortOfTheOtherOne', () => {
+      // GIVEN: a search and a sort on the first course
+      fixture.componentRef.setInput('courseId', 'CURS-1');
+      show('ready', [withFailure('Punteros A', 100), withFailure('Punteros B', 9)]);
+      sortBy('Reprobación');
+      search('punteros');
+      expect(firstCells()).toEqual(['Punteros B', 'Punteros A']);
+
+      // WHEN: the teacher opens another course
+      fixture.componentRef.setInput('courseId', 'CURS-2');
+      show('ready', [withFailure('Arreglos', 40), withFailure('Recursión', 80)]);
+
+      // THEN: its challenges as they came, nothing typed and no header sorted
+      expect(firstCells()).toEqual(['Arreglos', 'Recursión']);
+      expect(searchValue()).toBe('');
+      expect(sortedHeader()).toBeNull();
     });
   });
 
@@ -264,14 +424,28 @@ describe('TeacherPanelHardestChallengesComponent', () => {
       expect(element().querySelector('generic-pagination')).toBeNull();
     });
 
+    it('hardestChallenges_searchWithNoMatch_offersToClearTheSearch', () => {
+      // GIVEN
+      show('ready', [challenge(0, 'Punteros'), challenge(1, 'Arreglos')]);
+      search('xyz');
+
+      // WHEN: the button of the empty state
+      const clear = element().querySelector<HTMLButtonElement>('generic-empty-state button');
+      expect(oneLine(clear)).toBe('Limpiar búsqueda');
+      clear?.click();
+      fixture.detectChanges();
+
+      // THEN: every challenge again, nothing typed, and the focus on the list
+      expect(firstCells()).toEqual(['Punteros', 'Arreglos']);
+      expect(searchValue()).toBe('');
+      expect(document.activeElement).toBe(element().querySelector('.challenges-results'));
+    });
+
     it('hardestChallenges_search_startsAgainFromTheFirstPage', () => {
       // GIVEN: on the second of two pages
-      show('ready', manyChallenges(25));
-      Array.from(element().querySelectorAll<HTMLButtonElement>('generic-pagination button'))
-        .find(button => button.getAttribute('aria-label') === 'Página siguiente')
-        ?.click();
-      fixture.detectChanges();
-      expect(firstCells().length).toBe(5);
+      show('ready', manyChallenges(13));
+      nextPage();
+      expect(firstCells().length).toBe(3);
 
       // WHEN: a search that matches all but the page is gone
       search('Desafío');
@@ -323,15 +497,15 @@ describe('TeacherPanelHardestChallengesComponent', () => {
       // WHEN
       pickView('Tarjetas');
 
-      // THEN: one named help button per figure
+      // THEN: one help button per figure, named by the figure and the challenge it is of
       const names = Array.from(element().querySelectorAll('.challenge-cards button.trigger')).map(
         button => button.getAttribute('aria-label'),
       );
       expect(names).toEqual([
-        'Qué muestra la tarjeta Reprobación',
-        'Qué muestra la tarjeta Aprobación',
-        'Qué muestra la tarjeta Alumnos',
-        'Qué muestra la tarjeta Tiempo promedio',
+        'Qué mide «Reprobación» en Recursividad I',
+        'Qué mide «Aprobación» en Recursividad I',
+        'Qué mide «Alumnos» en Recursividad I',
+        'Qué mide «Tiempo promedio» en Recursividad I',
       ]);
     });
 
@@ -356,8 +530,8 @@ describe('TeacherPanelHardestChallengesComponent', () => {
       show('ready', manyChallenges(25));
       pickView('Tarjetas');
 
-      // THEN: twenty on the first page
-      expect(cardNames().length).toBe(20);
+      // THEN: ten on the first page
+      expect(cardNames().length).toBe(10);
 
       // WHEN: the teacher searches
       search('Desafío 2');
@@ -409,18 +583,45 @@ describe('TeacherPanelHardestChallengesComponent', () => {
       expect(element().querySelector('.challenges-sort')).toBeNull();
     });
 
-    it('hardestChallenges_switchingView_dropsTheSortSoTheTableNeverSortsWithoutAnArrow', () => {
+    it('hardestChallenges_switchingView_keepsTheSortAndTheTableShowsItsArrow', () => {
       // GIVEN: sorted in the table
       show('ready', [withFailure('A', 100), withFailure('B', 9), withFailure('C', 10)]);
       sortBy('Reprobación');
-      expect(firstCells()).toEqual(['B', 'C', 'A']);
 
-      // WHEN: to the cards and back
+      // WHEN: to the cards
       pickView('Tarjetas');
+
+      // THEN: the cards keep the order, and their select says which one it is
+      expect(cardNames()).toEqual(['B', 'C', 'A']);
+      expect(
+        (
+          fixture.debugElement.query(By.directive(GenericSelect)).componentInstance as GenericSelect
+        ).value(),
+      ).toBe('failureRate:asc');
+
+      // WHEN: back to the table
       pickView('Lista');
 
-      // THEN: the order they came in
-      expect(firstCells()).toEqual(['A', 'B', 'C']);
+      // THEN: the same order, with the arrow on its header
+      expect(firstCells()).toEqual(['B', 'C', 'A']);
+      expect(sortedHeader()).toContain('Reprobación');
+    });
+
+    it('hardestChallenges_sortChosenInTheCards_isTheOneTheTableHeaderShows', () => {
+      // GIVEN: sorted from the select of the cards
+      show('ready', [withFailure('A', 100), withFailure('B', 9), withFailure('C', 10)]);
+      pickView('Tarjetas');
+      fixture.debugElement
+        .query(By.directive(GenericSelect))
+        .triggerEventHandler('valueChange', 'failureRate:desc');
+      fixture.detectChanges();
+
+      // WHEN
+      pickView('Lista');
+
+      // THEN
+      expect(firstCells()).toEqual(['A', 'C', 'B']);
+      expect(sortedHeader()).toContain('descending');
     });
   });
 
@@ -491,5 +692,44 @@ describe('TeacherPanelHardestChallengesComponent', () => {
     // THEN
     expect(text()).toContain('Todavía no hay datos de este curso');
     expect(text()).not.toContain('se destaca');
+  });
+});
+
+describe('TeacherPanelHardestChallengesComponent in English', () => {
+  beforeEach(async () => {
+    localStorage.clear();
+    await TestBed.configureTestingModule({
+      imports: [TeacherPanelHardestChallengesComponent],
+      providers: [provideEnglishI18n()],
+    }).compileComponents();
+  });
+
+  afterEach(() => localStorage.clear());
+
+  it('hardestChallenges_typedPageSize_hasEveryLabelOfThePagerInTheLanguageOnScreen', () => {
+    // GIVEN
+    const fixture = TestBed.createComponent(TeacherPanelHardestChallengesComponent);
+    fixture.componentRef.setInput('status', 'ready');
+    fixture.componentRef.setInput('rows', manyChallenges(3));
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN: none of them is left at the Spanish text built into the kit
+    const pager = fixture.debugElement.query(By.directive(GenericPagination))
+      .componentInstance as GenericPagination;
+    expect([
+      pager.customPageSizeOptionLabel(),
+      pager.customPageSizeLabel(),
+      pager.customPageSizeInvalidLabel(),
+      pager.decreaseSizeLabel(),
+      pager.increaseSizeLabel(),
+    ]).toEqual([
+      'Other…',
+      'Number per page',
+      'Enter a whole number between 1 and 100.',
+      'Fewer per page',
+      'More per page',
+    ]);
   });
 });

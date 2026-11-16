@@ -22,6 +22,18 @@
   min-width: 0;
 }
 
+/* Holds the table or the cards; it takes the focus from code only, after a new page. */
+.challenges-results {
+  min-width: 0;
+}
+
+/* The pager is centred under the list, for both views (list-views skill, section 2). */
+.pagination {
+  display: flex;
+  justify-content: center;
+  padding-block: var(--space-4);
+}
+
 /* One card per challenge, as many per row as fit. */
 .challenge-cards {
   display: grid;
@@ -45,10 +57,11 @@
   overflow-wrap: anywhere;
 }
 
-/* The four figures as label and value, two per row. */
+/* The four figures as label and value, as many per row as fit: two in a usual card, one in a
+   narrow one (320 px or 200 % zoom), so a label and its value are never cut. */
 .challenge-figures {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
   gap: var(--space-3);
   margin: 0;
 }

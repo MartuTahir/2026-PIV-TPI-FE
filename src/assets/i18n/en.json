@@ -17023,6 +17023,7 @@
           "clearSearch": "Clear search",
           "noMatchTitle": "No challenge matches",
           "noMatchBody": "Try another name or clear the search.",
+          "figureHelpLabel": "What “{{ figure }}” measures in {{ challenge }}",
           "noneQualifyTitle": "No challenge stands out as hard",
           "noneQualifyBody": "No challenge tried by at least {{ count }} students had failures in the period.",
           "noun": "challenges",
@@ -31969,7 +31970,12 @@
       "nav": "Pagination for",
       "previous": "Previous page",
       "next": "Next page",
-      "page": "Page"
+      "page": "Page",
+      "customSizeOption": "Other…",
+      "customSize": "Number per page",
+      "customSizeInvalid": "Enter a whole number between {{ min }} and {{ max }}.",
+      "decreaseSize": "Fewer per page",
+      "increaseSize": "More per page"
     },
     "clipboard": {
       "copyFailed": "We couldn't copy to the clipboard. Check your browser permissions or copy the text manually."

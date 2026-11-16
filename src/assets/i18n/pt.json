@@ -17023,6 +17023,7 @@
           "clearSearch": "Limpar busca",
           "noMatchTitle": "Nenhum desafio corresponde",
           "noMatchBody": "Tente outro nome ou limpe a busca.",
+          "figureHelpLabel": "O que «{{ figure }}» mede em {{ challenge }}",
           "noneQualifyTitle": "Nenhum desafio se destaca pela dificuldade",
           "noneQualifyBody": "Nenhum desafio tentado por pelo menos {{ count }} alunos teve reprovações no período.",
           "noun": "desafios",
@@ -32106,7 +32107,12 @@
       "nav": "Paginação",
       "previous": "Página anterior",
       "next": "Próxima página",
-      "page": "Página"
+      "page": "Página",
+      "customSizeOption": "Outro…",
+      "customSize": "Quantidade por página",
+      "customSizeInvalid": "Digite um número inteiro entre {{ min }} e {{ max }}.",
+      "decreaseSize": "Menos por página",
+      "increaseSize": "Mais por página"
     },
     "clipboard": {
       "copyFailed": "Não foi possível copiar para a área de transferência. Verifique as permissões do seu navegador ou copie o texto manualmente."

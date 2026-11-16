@@ -1,15 +1,18 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   computed,
   inject,
   input,
   linkedSignal,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 
 import {
+  GenericButton,
   GenericCard,
   GenericEmptyState,
   GenericPagination,
@@ -26,14 +29,23 @@ import {
 
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../../core/pagination';
+import {
+  MAX_PAGE_SIZE,
+  PAGE_SIZE,
+  PAGE_SIZE_OPTIONS,
+  persistedPageSize,
+} from '../../../../../../core/pagination';
+import { StaffHintComponent } from '../../../../../../core/ui/help-hint/staff-hint.component';
 import {
   persistViewMode,
   readPersistedViewMode,
 } from '../../../../../../core/utils/persisted-view-mode.util';
 
-import { HARDEST_CHALLENGES_MIN_STUDENTS, InsightStatus } from '../../data-access/course-insights';
-import { StaffHintComponent } from '../../../../../../core/ui/help-hint/staff-hint.component';
+import {
+  HARDEST_CHALLENGES_MIN_STUDENTS,
+  InsightStatus,
+  NO_VALUE_SORT,
+} from '../../data-access/course-insights';
 import { TeacherPanelInsightBlockComponent } from '../insight-block/insight-block.component';
 
 /** Dictionary prefix of the block. */
@@ -54,6 +66,16 @@ const FIGURE_KEYS = ['failureRate', 'approvalRate', 'students', 'avgTime'] as co
 type FigureKey = (typeof FIGURE_KEYS)[number];
 
 type SortDirection = 'asc' | 'desc';
+
+/**
+ * Rows per page when the teacher has not picked a size: the list size of the platform (10), which
+ * is also how many challenges the page gives the block at most (`HARDEST_CHALLENGES_LIMIT`), so
+ * all of them fit on the first page and a smaller size can still be typed.
+ */
+const CHALLENGES_PAGE_SIZE = PAGE_SIZE.list;
+
+/** Bounds of a page size the teacher types, named by the message of a value out of them. */
+const MIN_TYPED_PAGE_SIZE = 1;
 
 /** What the rows are ordered by; null keeps the order they came in. */
 interface ChallengeSort {
@@ -84,6 +106,9 @@ interface ChallengeCard {
 const searchable = (text: string): string =>
   text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
+/** Whether a figure of a row is one the engine did not send (`toChallengeRows` marks it so). */
+const isMissing = (value: unknown): boolean => value === NO_VALUE_SORT;
+
 /**
  * "Hardest challenges of the course": the challenges the page ranks as hard (`toHardestChallenges`)
  * with their failure and approval rates, how many students tried them and their average resolution
@@ -94,12 +119,14 @@ const searchable = (text: string): string =>
  * The page orders and words the rows. The search, the sort and the pages are done here, once, on
  * the whole list, for both views: the table and the cards only draw the page they are given (the
  * kit table cannot be a card, and a card cannot search). The table is given its page already
- * sorted, and sorts it again by the same values, so the order is the same.
+ * sorted and does not sort it again (`manualSort`): its headers only say, and change, the sort in
+ * force here.
  */
 @Component({
   selector: 'app-teacher-panel-hardest-challenges',
   imports: [
     AnnouncePaginationDirective,
+    GenericButton,
     GenericCard,
     GenericEmptyState,
     GenericPagination,
@@ -123,6 +150,12 @@ export class TeacherPanelHardestChallengesComponent {
   readonly status = input.required<InsightStatus>();
 
   /**
+   * Course the challenges are of. The block stays mounted when the teacher opens another course,
+   * so the search and the sort start over when it changes: they were about other challenges.
+   */
+  readonly courseId = input('');
+
+  /**
    * Challenges from the worst to the best, as `toChallengeRows` builds them: the number of every
    * figure under its column key (what the table sorts) and its words under `<key>Text`.
    */
@@ -143,15 +176,36 @@ export class TeacherPanelHardestChallengesComponent {
   /** How the challenges are shown, remembered between visits. */
   protected readonly view = signal<ViewMode>(readPersistedViewMode(VIEW_KEY, 'list'));
 
-  /** Challenges per page, remembered between visits. */
-  protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense, PAGE_SIZE_KEY);
-  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
+  /** Challenges per page, remembered between visits; `CHALLENGES_PAGE_SIZE` until one is picked. */
+  protected readonly pageSize = persistedPageSize(CHALLENGES_PAGE_SIZE, PAGE_SIZE_KEY);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
+  protected readonly minPageSize = MIN_TYPED_PAGE_SIZE;
+  protected readonly maxPageSize = MAX_PAGE_SIZE;
 
-  /** What the teacher typed to find a challenge by its title. */
-  protected readonly query = signal('');
+  /** What the teacher typed to find a challenge by its title; another course starts without it. */
+  protected readonly query = linkedSignal<string, string>({
+    source: () => this.courseId(),
+    computation: () => '',
+  });
 
-  /** What the rows are sorted by, or null for the order they came in. */
-  private readonly sort = signal<ChallengeSort | null>(null);
+  /**
+   * What the rows are sorted by, or null for the order they came in; another course starts over.
+   * The table is told it (`sortKey`, `sortDir`) instead of keeping its own, so a table drawn anew
+   * (after a load, a search with no match or a switch of view) shows the arrow of the sort in force.
+   */
+  private readonly sort = linkedSignal<string, ChallengeSort | null>({
+    source: () => this.courseId(),
+    computation: () => null,
+  });
+
+  /** Column the table header shows as sorted; empty for the order the rows came in. */
+  protected readonly sortKey = computed(() => this.sort()?.key ?? '');
+
+  /** Direction the table header shows; ascending when nothing is sorted, as the kit's default. */
+  protected readonly sortDir = computed<SortDirection>(() => this.sort()?.direction ?? 'asc');
+
+  /** What holds the table or the cards: the focus goes there when the page changes. */
+  private readonly results = viewChild<ElementRef<HTMLElement>>('results');
 
   /** Zero-based page; a search, another sort or another page size starts over. */
   protected readonly page = linkedSignal<unknown, number>({
@@ -172,7 +226,10 @@ export class TeacherPanelHardestChallengesComponent {
       : this.rows().filter(row => searchable(String(row['challenge'] ?? '')).includes(wanted));
   });
 
-  /** The matching challenges in the order chosen, as the kit table orders its own rows. */
+  /**
+   * The matching challenges in the order chosen. A figure the engine did not send goes last in both
+   * directions: "no data" is neither the lowest value nor the highest one.
+   */
   private readonly sorted = computed(() => {
     const sort = this.sort();
     if (sort === null) {
@@ -183,6 +240,9 @@ export class TeacherPanelHardestChallengesComponent {
     return [...this.matching()].sort((a, b) => {
       const av = a[sort.key];
       const bv = b[sort.key];
+      if (isMissing(av) || isMissing(bv)) {
+        return Number(isMissing(av)) - Number(isMissing(bv));
+      }
       if (typeof av === 'number' && typeof bv === 'number') {
         return (av - bv) * direction;
       }
@@ -219,20 +279,23 @@ export class TeacherPanelHardestChallengesComponent {
   /** One card per challenge of the page, with the same figures and help as the table. */
   protected readonly cards = computed<ChallengeCard[]>(() => {
     this.i18n.lang();
-    return this.pageRows().map(row => ({
-      id: String(row['id']),
-      name: String(row['challenge']),
-      figures: FIGURE_KEYS.map(key => {
-        const label = this.i18n.t(`${KEY}.columns.${key}`);
-        return {
-          key,
-          label,
-          value: row[`${key}Text`] ?? '',
-          help: this.i18n.t(`${KEY}.help.${key}`),
-          helpLabel: this.i18n.t('admin.teacherPanel.summary.helpLabel', { card: label }),
-        } as ChallengeFigure;
-      }),
-    }));
+    return this.pageRows().map(row => {
+      const name = String(row['challenge']);
+      return {
+        id: String(row['id']),
+        name,
+        figures: FIGURE_KEYS.map(key => {
+          const label = this.i18n.t(`${KEY}.columns.${key}`);
+          return {
+            key,
+            label,
+            value: row[`${key}Text`] ?? '',
+            help: this.i18n.t(`${KEY}.help.${key}`),
+            helpLabel: this.i18n.t(`${KEY}.figureHelpLabel`, { figure: label, challenge: name }),
+          } as ChallengeFigure;
+        }),
+      };
+    });
   });
 
   /**
@@ -279,16 +342,30 @@ export class TeacherPanelHardestChallengesComponent {
   }
 
   protected setPageSize(size: number): void {
-    this.pageSize.set(size || PAGE_SIZE.dense);
+    this.pageSize.set(size || CHALLENGES_PAGE_SIZE);
   }
 
   /**
-   * Switches between the table and the cards and remembers it. The sort starts over: a table that
-   * is drawn anew has no arrow on its headers, so it would sort without saying by what.
+   * Another page of challenges. The focus goes to the top of the list, so a keyboard or screen
+   * reader user lands on the new rows instead of staying on the pager, which says the new range.
+   */
+  protected goToPage(page: number): void {
+    this.page.set(page);
+    this.results()?.nativeElement.focus();
+  }
+
+  /** Clears a search that matched nothing; the focus goes to the list it brings back. */
+  protected clearSearch(): void {
+    this.query.set('');
+    this.results()?.nativeElement.focus();
+  }
+
+  /**
+   * Switches between the table and the cards and remembers it. The search, the sort and the page
+   * stay: a view only changes how the same rows are drawn, and the table shows the sort in force.
    */
   protected setView(mode: ViewMode): void {
     this.view.set(mode);
-    this.sort.set(null);
     persistViewMode(VIEW_KEY, mode);
   }
 }
