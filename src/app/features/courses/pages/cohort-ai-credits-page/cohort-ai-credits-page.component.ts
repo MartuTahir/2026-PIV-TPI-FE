@@ -14,6 +14,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericEmptyState,
   GenericInput,
   GenericPagination,
@@ -25,8 +26,17 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { userErrorMessage } from '../../../../core/http/user-error-message';
-import { AppDateTimePipe } from '../../../../core/format';
+import { AppDateTimePipe, RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PermissionsService } from '../../../../core/services/permissions.service';
+import { CourseBudgetManagerComponent } from '../../../admin/slices/17-ai-consumption/pages/course-budget-manager/course-budget-manager.component';
+import { CourseCreditEconomyAdminComponent } from '../../../admin/slices/17-ai-consumption/pages/course-credit-economy-admin/course-credit-economy-admin.component';
+import { cohortStatusAndDates } from '../../../admin/slices/16-teacher-panel/data-access/teacher-panel.view';
+import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import {
+  type CourseAiLeaveConfirmable,
+  CourseAiUnsavedChangesRegistry,
+} from '../../data-access/course-ai-unsaved-changes.guard';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import type {
@@ -106,22 +116,56 @@ interface CreditStudent {
     HelpHintComponent,
     CourseCreditAdministrationComponent,
     CourseCreditFundingComponent,
+    CourseBudgetManagerComponent,
+    CourseCreditEconomyAdminComponent,
+    GenericConfirmModal,
   ],
   providers: [CourseAiCreditCursorStore],
   templateUrl: './cohort-ai-credits-page.component.html',
   styleUrl: './cohort-ai-credits-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class CohortAiCreditsPageComponent {
+export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
   readonly i18n = inject(I18nPort);
   /** Approved help beside the credit concepts. */
   protected readonly help = COURSES_HELP_TOPICS;
   readonly context = createCourseCreditContext();
   readonly cursor = inject(CourseAiCreditCursorStore);
   private readonly service = inject(CourseAiCreditsService);
+  private readonly permissions = inject(PermissionsService);
+  private readonly facade = inject(CohortContextFacade);
+  private readonly format = inject(RegionalFormatService);
+  private readonly leaveRegistry = inject(CourseAiUnsavedChangesRegistry);
   readonly search = signal('');
   private readonly table = viewChild<GenericTable>('creditsTable');
   protected readonly administration = viewChild(CourseCreditAdministrationComponent);
+  private readonly funding = viewChild(CourseCreditFundingComponent);
+  private readonly budgetManager = viewChild(CourseBudgetManagerComponent);
+  private readonly economyAdmin = viewChild(CourseCreditEconomyAdminComponent);
+  /**
+   * The course budget is written by `manageCourseAiBudget` alone, from here as from the
+   * Backoffice: the cohort's write membership (which an ADMIN does not have) plays no part.
+   */
+  readonly canManageBudget = computed(() => this.permissions.can('manageCourseAiBudget'));
+  /** Who decides the credit economy V2 sees its panel here instead of the teacher's block. */
+  readonly canManageFunding = computed(
+    () =>
+      this.permissions.can('readCourseCreditFunding') &&
+      this.permissions.can('manageCourseCreditFunding'),
+  );
+  /** The course as the budget confirmation names it, from the cohort this layout loaded. */
+  readonly courseLabel = computed(() => {
+    this.i18n.lang();
+    const cohort = this.facade.cohort();
+    if (!cohort?.courseBaseName || cohort.id !== this.context.cohortId()) return '';
+    const context = cohortStatusAndDates(cohort, this.i18n.locale(), this.i18n, this.format);
+    return `${cohort.courseBaseName} · ${context}`;
+  });
+  /** The economy says teachers fund the course: its total is managed by contributions. */
+  readonly economyManaged = computed(() => this.economyAdmin()?.managed() ?? false);
+  /** Typed values of the credit forms are about to be dropped by leaving: asks first. */
+  readonly discardOpen = signal(false);
+  private leaveDecision: ((allow: boolean) => void) | null = null;
   /**
    * Student chosen on their detail to receive credits (`?student=`): read once, and chosen as soon
    * as the administration can take them.
@@ -348,7 +392,12 @@ export class CohortAiCreditsPageComponent {
     return ['students', studentId];
   }
   constructor() {
-    this.destroyRef.onDestroy(() => (this.destroyed = true));
+    this.leaveRegistry.register(this);
+    this.destroyRef.onDestroy(() => {
+      this.destroyed = true;
+      this.leaveRegistry.unregister(this);
+      this.leaveDecision?.(false);
+    });
     maintainCourseCreditPage(
       this.search,
       this.page,
@@ -476,9 +525,42 @@ export class CohortAiCreditsPageComponent {
   /** Invalidate even an in-flight read that may have started before the write succeeded. */
   refreshAfterWrite(): void {
     this.pool.reload();
+    this.budgetManager()?.refresh();
     this.seenBalance = undefined;
     this.pendingStudentRefresh.set(undefined);
     this.summary.reload();
     this.cursor.refreshStudents();
+  }
+
+  /**
+   * Leaving the page (route guard): the budget decides first, since a write in flight holds the
+   * admin; then values typed in the distribution, the funding request or the economy panel are
+   * offered for discarding. Held commands are not drafts: they survive leaving.
+   */
+  canLeave(): Promise<boolean> {
+    const manager = this.budgetManager();
+    return (manager ? manager.canLeave() : Promise.resolve(true)).then(allow =>
+      allow ? this.confirmDiscard() : false,
+    );
+  }
+
+  decideDiscard(allow: boolean): void {
+    this.discardOpen.set(false);
+    const resolve = this.leaveDecision;
+    this.leaveDecision = null;
+    resolve?.(allow);
+  }
+
+  private confirmDiscard(): Promise<boolean> {
+    const dirty =
+      !!this.administration()?.dirty() ||
+      !!this.funding()?.dirty() ||
+      !!this.economyAdmin()?.dirty();
+    if (!dirty) return Promise.resolve(true);
+    if (this.leaveDecision) return Promise.resolve(false);
+    this.discardOpen.set(true);
+    return new Promise(resolve => {
+      this.leaveDecision = resolve;
+    });
   }
 }

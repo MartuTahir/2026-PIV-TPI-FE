@@ -14,7 +14,10 @@ import {
 import { Subject } from 'rxjs';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { CourseBudgetManagerComponent } from '../../../admin/slices/17-ai-consumption/pages/course-budget-manager/course-budget-manager.component';
+import { CourseCreditEconomyAdminComponent } from '../../../admin/slices/17-ai-consumption/pages/course-credit-economy-admin/course-credit-economy-admin.component';
 import { fakeResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { CourseAiHeaderComponent } from '../../ui/course-ai-header/course-ai-header.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -37,12 +40,27 @@ class FundingStub {
   readonly canWrite = input(false);
 }
 
+/** The budget manager reads and writes the budget on its own and has its own spec. */
+@Component({ selector: 'app-course-budget-manager', template: '' })
+class BudgetManagerStub {
+  readonly cohortId = input('');
+  readonly courseLabel = input('');
+  readonly managed = input(false);
+}
+/** The ADMIN credit economy panel reads the V2 funding on its own and has its own spec. */
+@Component({ selector: 'app-course-credit-economy-admin', template: '' })
+class EconomyAdminStub {
+  readonly cohortId = input<string>();
+}
+
 describe('CohortAiCreditsPageComponent', () => {
   let fixture: ReturnType<typeof TestBed.createComponent<CohortAiCreditsPageComponent>>;
   let http: HttpTestingController;
   const cohort = signal({ id: summary.course_cohort_id, aiEnabled: true });
   const subject = signal<string | null>('teacher');
   const canWrite = signal(false);
+  /** Capabilities of the session; a teacher holds none of the course budget or funding ones. */
+  const granted = signal<ReadonlySet<string>>(new Set());
   let poolConfigured = true;
   let params: Subject<ParamMap>;
   let roster: ReturnType<typeof fakeResource<CourseAiRoster | undefined>>;
@@ -52,6 +70,7 @@ describe('CohortAiCreditsPageComponent', () => {
     cohort.set({ id: summary.course_cohort_id, aiEnabled: true });
     subject.set('teacher');
     canWrite.set(false);
+    granted.set(new Set());
     poolConfigured = true;
     params = new Subject<ParamMap>();
     snapshot = {
@@ -95,14 +114,25 @@ describe('CohortAiCreditsPageComponent', () => {
         { provide: CohortContextFacade, useValue: { cohort, isStudent: signal(false), canWrite } },
         { provide: TokenStoreService, useValue: { userId: subject } },
         {
+          provide: PermissionsService,
+          useValue: { can: (capability: string): boolean => granted().has(capability) },
+        },
+        {
           provide: CourseAiConsumptionService,
           useValue: { studentsRosterResource: (): typeof rosterResource => rosterResource },
         },
       ],
     })
       .overrideComponent(CohortAiCreditsPageComponent, {
-        remove: { imports: [CourseAiHeaderComponent, CourseCreditFundingComponent] },
-        add: { imports: [HeaderStub, FundingStub] },
+        remove: {
+          imports: [
+            CourseAiHeaderComponent,
+            CourseCreditFundingComponent,
+            CourseBudgetManagerComponent,
+            CourseCreditEconomyAdminComponent,
+          ],
+        },
+        add: { imports: [HeaderStub, FundingStub, BudgetManagerStub, EconomyAdminStub] },
       })
       .compileComponents();
     http = TestBed.inject(HttpTestingController);
@@ -414,6 +444,52 @@ describe('CohortAiCreditsPageComponent', () => {
     canWrite.set(true);
     fixture.detectChanges();
     expect(funding().canWrite()).toBe(true);
+  });
+  it('lets whoever writes the course budget edit it here, with the cohort of the route', async () => {
+    granted.set(new Set(['manageCourseAiBudget']));
+    await load();
+    const manager = fixture.debugElement.query(By.directive(BudgetManagerStub));
+    expect(manager).not.toBeNull();
+    expect((manager.componentInstance as BudgetManagerStub).cohortId()).toBe(
+      summary.course_cohort_id,
+    );
+    // The editor replaces the read-only pool; the cohort write membership plays no part.
+    expect(canWrite()).toBe(false);
+    expect((fixture.nativeElement as HTMLElement).querySelector('#pool-title')).toBeNull();
+  });
+  it('keeps the course budget read-only for a teacher, who distributes it', async () => {
+    canWrite.set(true);
+    await load();
+    expect(fixture.debugElement.query(By.directive(BudgetManagerStub))).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('#pool-title')).not.toBeNull();
+  });
+  it('shows the credit economy panel instead of the teacher block to who decides the funding', async () => {
+    granted.set(new Set(['readCourseCreditFunding', 'manageCourseCreditFunding']));
+    await load();
+    const panel = fixture.debugElement.query(By.directive(EconomyAdminStub));
+    expect((panel.componentInstance as EconomyAdminStub).cohortId()).toBe(summary.course_cohort_id);
+    expect(fixture.debugElement.query(By.directive(FundingStub))).toBeNull();
+  });
+  it('asks before leaving with an amount typed in the distribution, and lets go without one', async () => {
+    canWrite.set(true);
+    await load();
+    const page = fixture.componentInstance;
+    await expect(page.canLeave()).resolves.toBe(true);
+    const administration = fixture.debugElement.query(
+      By.directive(CourseCreditAdministrationComponent),
+    ).componentInstance as CourseCreditAdministrationComponent;
+    administration.credits.set('500');
+    const leaving = page.canLeave();
+    // The budget answers first (nothing to check for a teacher), then the drafts are asked about.
+    await new Promise(resolve => setTimeout(resolve));
+    fixture.detectChanges();
+    expect(page.discardOpen()).toBe(true);
+    page.decideDiscard(false);
+    await expect(leaving).resolves.toBe(false);
+    const again = page.canLeave();
+    await new Promise(resolve => setTimeout(resolve));
+    page.decideDiscard(true);
+    await expect(again).resolves.toBe(true);
   });
   it('leaves the row actions out in a course without budget, which the administration explains', async () => {
     canWrite.set(true);

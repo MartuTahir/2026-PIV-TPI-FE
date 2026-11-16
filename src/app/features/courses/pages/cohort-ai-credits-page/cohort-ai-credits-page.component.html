@@ -20,42 +20,52 @@
       [description]="'aiCredits.errors.authentication' | t"
     />
   } @else {
-    <section aria-labelledby="pool-title">
-      <h2 id="pool-title">{{ 'courseAiCredits.pool.title' | t }}</h2>
-      @if (pool.error(); as error) {
-        <app-error-state
-          [title]="'aiCredits.errors.title' | t"
-          [description]="errorMessage(error)"
-          [retryLabel]="canRetry(error) ? ('aiCredits.retry' | t) : null"
-          (retry)="pool.reload()"
-        />
-      } @else if (pool.isLoading()) {
-        <p role="status">{{ 'aiCredits.loading' | t }}</p>
-      } @else if (pool.value(); as budget) {
-        <div class="balance-metrics">
-          <app-credit-amount
-            [label]="'courseAiCredits.pool.total' | t"
-            [amount]="budget.total ?? null"
-            [exactOnlyWhenFractional]="true"
+    @if (canManageBudget()) {
+      <!-- Whoever writes the budget (ADMIN) sees and edits it here, as in the Backoffice. -->
+      <app-course-budget-manager
+        [cohortId]="context.cohortId() ?? ''"
+        [courseLabel]="courseLabel()"
+        [managed]="economyManaged()"
+        (saved)="refreshAfterWrite()"
+      />
+    } @else {
+      <section aria-labelledby="pool-title">
+        <h2 id="pool-title">{{ 'courseAiCredits.pool.title' | t }}</h2>
+        @if (pool.error(); as error) {
+          <app-error-state
+            [title]="'aiCredits.errors.title' | t"
+            [description]="errorMessage(error)"
+            [retryLabel]="canRetry(error) ? ('aiCredits.retry' | t) : null"
+            (retry)="pool.reload()"
           />
-          <app-credit-amount
-            [label]="'courseAiCredits.pool.distributable' | t"
-            [amount]="
-              budget.distributableCredits === undefined || budget.distributableCredits === null
-                ? null
-                : {
-                    credits: budget.distributableCredits,
-                    exactCredits: budget.distributableCredits,
-                  }
-            "
-            [exactOnlyWhenFractional]="true"
-          />
-        </div>
-        @if (!budget.configured) {
-          <p role="status">{{ 'courseAiCredits.pool.unconfigured' | t }}</p>
+        } @else if (pool.isLoading()) {
+          <p role="status">{{ 'aiCredits.loading' | t }}</p>
+        } @else if (pool.value(); as budget) {
+          <div class="balance-metrics">
+            <app-credit-amount
+              [label]="'courseAiCredits.pool.total' | t"
+              [amount]="budget.total ?? null"
+              [exactOnlyWhenFractional]="true"
+            />
+            <app-credit-amount
+              [label]="'courseAiCredits.pool.distributable' | t"
+              [amount]="
+                budget.distributableCredits === undefined || budget.distributableCredits === null
+                  ? null
+                  : {
+                      credits: budget.distributableCredits,
+                      exactCredits: budget.distributableCredits,
+                    }
+              "
+              [exactOnlyWhenFractional]="true"
+            />
+          </div>
+          @if (!budget.configured) {
+            <p role="status">{{ 'courseAiCredits.pool.unconfigured' | t }}</p>
+          }
         }
-      }
-    </section>
+      </section>
+    }
     <section class="course-balance" aria-labelledby="course-balance-title">
       <div class="section-head">
         <h2 id="course-balance-title">{{ 'courseAiCredits.balance.title' | t }}</h2>
@@ -129,10 +139,18 @@
       [rosterComplete]="!roster.error() && roster.value()?.complete === true"
       (saved)="refreshAfterWrite()"
     />
-    <app-course-credit-funding
-      [cohortId]="context.query()?.cohortId"
-      [canWrite]="context.canWrite()"
-    />
+    @if (canManageFunding()) {
+      <!-- Who decides the credit economy V2 (ADMIN) manages it here, as in the Backoffice. -->
+      <app-course-credit-economy-admin
+        [cohortId]="context.query()?.cohortId"
+        (changed)="refreshAfterWrite()"
+      />
+    } @else {
+      <app-course-credit-funding
+        [cohortId]="context.query()?.cohortId"
+        [canWrite]="context.canWrite()"
+      />
+    }
     <section
       class="students"
       aria-labelledby="credit-students-title"
@@ -271,3 +289,14 @@
     </section>
   }
 </section>
+
+<generic-confirm-modal
+  [open]="discardOpen()"
+  [title]="'courseAiCredits.discard.title' | t"
+  [message]="'courseAiCredits.discard.message' | t"
+  [confirmLabel]="'courseAiCredits.discard.confirm' | t"
+  [cancelLabel]="'courseAiCredits.discard.keepEditing' | t"
+  [destructive]="true"
+  (confirmed)="decideDiscard(true)"
+  (cancelled)="decideDiscard(false)"
+/>
