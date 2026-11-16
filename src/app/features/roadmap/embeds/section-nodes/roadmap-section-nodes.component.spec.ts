@@ -193,6 +193,116 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(fixture.componentInstance.unit()?.id).toBe(section.id);
   });
 
+  describe('actions of each row: «Editar», the two arrows, then ✕', () => {
+    interface ControlShape {
+      label: string;
+      disabled: boolean;
+      title: string | null;
+    }
+
+    const LOOSE: SectionResource = {
+      id: 'content-loose-1',
+      title: 'Apunte suelto',
+      kind: 'FILE',
+      icon: 'pdf',
+      detail: 'Archivo · 240 KB',
+      url: null,
+    };
+
+    /** The controls of a row in the order they are drawn: «Editar», ↑, ↓ and ✕. */
+    function controlsOf(fixture: Fixture, key: string): HTMLElement[] {
+      const row = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        `li[data-row-key="${CSS.escape(key)}"]`,
+      );
+      return Array.from(row?.querySelectorAll<HTMLElement>('.node-actions generic-button') ?? []);
+    }
+
+    function shapeOf(fixture: Fixture, key: string): ControlShape[] {
+      return controlsOf(fixture, key).map(control => ({
+        label: control.querySelector('button')?.getAttribute('aria-label') ?? '',
+        disabled: control.querySelector('button')?.disabled ?? true,
+        title: control.getAttribute('title'),
+      }));
+    }
+
+    it('gives the first node an ↑ disabled, and an enabled ↓ and ✕', () => {
+      const { fixture } = unitWhere(s => s.activities.filter(isEditableActivity).length >= 3);
+      const component = fixture.componentInstance;
+      const [first] = component.rows().filter(r => r.kind === 'node');
+      const name = component.titleOf(first);
+
+      expect(shapeOf(fixture, component.rowKey(first))).toEqual([
+        { label: `Editar ${name}`, disabled: false, title: null },
+        { label: `Subir ${name}`, disabled: true, title: null },
+        { label: `Bajar ${name}`, disabled: false, title: null },
+        { label: `Eliminar recurso ${name}`, disabled: false, title: 'Eliminar recurso' },
+      ]);
+    });
+
+    it('gives a node in the middle every control enabled, all the same size', () => {
+      const { fixture } = unitWhere(s => s.activities.filter(isEditableActivity).length >= 3);
+      const component = fixture.componentInstance;
+      const middle = component.rows().filter(r => r.kind === 'node')[1];
+      const name = component.titleOf(middle);
+
+      expect(shapeOf(fixture, component.rowKey(middle))).toEqual([
+        { label: `Editar ${name}`, disabled: false, title: null },
+        { label: `Subir ${name}`, disabled: false, title: null },
+        { label: `Bajar ${name}`, disabled: false, title: null },
+        { label: `Eliminar recurso ${name}`, disabled: false, title: 'Eliminar recurso' },
+      ]);
+      // The icon buttons are small like «Editar», so the row keeps one height.
+      for (const control of controlsOf(fixture, component.rowKey(middle))) {
+        expect(control.querySelector('button')?.classList).toContain('tpi-btn-sm');
+      }
+      expect(
+        controlsOf(fixture, component.rowKey(middle))[1].querySelector('button')?.classList,
+      ).toContain('tpi-btn-icon');
+    });
+
+    it('gives the last node a ↓ disabled, and an enabled ↑', () => {
+      const { fixture } = unitWhere(s => s.activities.filter(isEditableActivity).length >= 3);
+      const component = fixture.componentInstance;
+      const nodes = component.rows().filter(r => r.kind === 'node');
+      const last = nodes[nodes.length - 1];
+      const name = component.titleOf(last);
+
+      expect(shapeOf(fixture, component.rowKey(last))).toEqual([
+        { label: `Editar ${name}`, disabled: false, title: null },
+        { label: `Subir ${name}`, disabled: false, title: null },
+        { label: `Bajar ${name}`, disabled: true, title: null },
+        { label: `Eliminar recurso ${name}`, disabled: false, title: 'Eliminar recurso' },
+      ]);
+    });
+
+    it('gives a resource without node the same controls, with both arrows disabled and the reason', () => {
+      const section = store().sections()[0];
+      const fixture = TestBed.createComponent(RoadmapSectionNodesComponent);
+      fixture.componentRef.setInput('sectionTitle', section.name);
+      fixture.componentRef.setInput('resources', [LOOSE]);
+      fixture.detectChanges();
+      const component = fixture.componentInstance;
+      const loose = component.rows().find(r => r.kind === 'resource');
+      if (!loose) throw new Error('no resource row');
+
+      expect(shapeOf(fixture, component.rowKey(loose))).toEqual([
+        { label: `Editar ${LOOSE.title}`, disabled: false, title: null },
+        {
+          label: `Subir ${LOOSE.title}`,
+          disabled: true,
+          title: 'Para ordenarlo, primero tiene que estar en el recorrido',
+        },
+        {
+          label: `Bajar ${LOOSE.title}`,
+          disabled: true,
+          title: 'Para ordenarlo, primero tiene que estar en el recorrido',
+        },
+        { label: `Eliminar recurso ${LOOSE.title}`, disabled: false, title: 'Eliminar recurso' },
+      ]);
+      expect((fixture.nativeElement as HTMLElement).querySelector('generic-dropdown')).toBeNull();
+    });
+  });
+
   describe('type of each node, under its name', () => {
     function typeTexts(fixture: Fixture): string[] {
       return Array.from(
@@ -201,20 +311,35 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       );
     }
 
-    it('writes the type of every node of the unit, in its order', () => {
+    /** The nodes that write a type: a reading node has none, its icon says it. */
+    function typedNodes(section: Section): EditableActivity[] {
+      return section.activities.filter(isEditableActivity).filter(node => node.type !== 'theory');
+    }
+
+    it('writes the type of every node of the unit that has one, in its order', () => {
       const { fixture, section } = unitWhere(s => s.activities.length > 1);
 
       expect(typeTexts(fixture)).toEqual(
-        section.activities
-          .filter(isEditableActivity)
-          .map(node => spanishI18n().t(NODE_TYPE_LABEL[node.type])),
+        typedNodes(section).map(node => spanishI18n().t(NODE_TYPE_LABEL[node.type])),
       );
     });
 
+    it('writes no «Contenido» under a reading node', () => {
+      const { fixture, node } = firstNodeWhere(activity => activity.type === 'theory');
+      const row = (fixture.nativeElement as HTMLElement).querySelector(
+        `li[data-row-key="${CSS.escape(node.id)}"]`,
+      );
+
+      expect(row?.querySelector('.node-type')).toBeNull();
+      expect(typeTexts(fixture)).not.toContain('Contenido');
+    });
+
     it('puts the type right after the name, apart from it', () => {
-      const { fixture, node } = firstNodeWhere(() => true);
-      const copy = (fixture.nativeElement as HTMLElement).querySelector('li .node-copy');
-      const type = copy?.querySelector('.node-type');
+      const { fixture, node } = firstNodeWhere(activity => activity.type !== 'theory');
+      const row = (fixture.nativeElement as HTMLElement).querySelector(
+        `li[data-row-key="${CSS.escape(node.id)}"]`,
+      );
+      const type = row?.querySelector('.node-type');
 
       expect(type?.previousElementSibling?.textContent).toContain(node.name);
       expect(type?.textContent).not.toContain(node.name);
@@ -268,7 +393,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
 
       expect(row).toBeDefined();
       expect(row?.querySelector('.node-type')).toBeNull();
-      expect(typeTexts(fixture)).toHaveLength(section.activities.length);
+      expect(typeTexts(fixture)).toHaveLength(typedNodes(section).length);
     });
   });
 
@@ -462,7 +587,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Lectura opcional');
   });
 
-  it('shows two small arrows per node right before its ⋮ menu, disabled at the ends of the unit', () => {
+  it('shows two small arrows per node right before its ✕, disabled at the ends of the unit', () => {
     const { fixture, section } = unitWhere(s => s.activities.length >= 2);
     const root = fixture.nativeElement as HTMLElement;
     const first = section.activities[0];
@@ -471,7 +596,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     const downs = root.querySelectorAll<HTMLButtonElement>('li .move-down button');
     const actions = root.querySelector<HTMLElement>('li .node-actions');
 
-    expect(actions?.lastElementChild?.classList).toContain('row-menu');
+    expect(actions?.lastElementChild?.classList).toContain('row-remove');
     expect(actions?.lastElementChild?.previousElementSibling?.classList).toContain('move-arrows');
     expect(ups[0].getAttribute('aria-label')).toBe(`Subir ${first.name}`);
     expect(ups[0].textContent?.trim()).toBe('');
@@ -537,18 +662,15 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(document.activeElement).toBe(rowWithKey(beforeLastKey));
   });
 
-  it('keeps only «Eliminar» in the ⋮ menu of a node, named after the node; «Editar» is the row button', () => {
+  it('has no ⋮ menu: the node row ends with its ✕, named after the node', () => {
     const { fixture, section } = unitWhere(s => s.activities.length >= 2);
-    const component = fixture.componentInstance;
     const root = fixture.nativeElement as HTMLElement;
-    const row = component.rows().find(r => r.kind === 'node')!;
-    const menu = component.rowMenus().get(component.rowKey(row)) ?? [];
 
-    expect(menu.map(item => item.label)).toEqual(['Eliminar']);
-    expect(menu.find(item => item.id === 'delete')?.danger).toBe(true);
-    expect(root.querySelector('li .row-menu button')?.getAttribute('aria-label')).toBe(
-      `Acciones del nodo ${section.activities[0].name}`,
+    expect(root.querySelector('generic-dropdown')).toBeNull();
+    expect(root.querySelector('li .row-remove button')?.getAttribute('aria-label')).toBe(
+      `Eliminar recurso ${section.activities[0].name}`,
     );
+    expect(root.querySelector('li .row-remove')?.getAttribute('title')).toBe('Eliminar recurso');
   });
 
   it('lets the node row receive focus and move with its advertised shortcut', async () => {
@@ -863,12 +985,27 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     return { fixture, section, node: free, dependents: [] };
   }
 
-  it('removes a node nothing depends on at once, from «Eliminar» of its menu', () => {
+  it('asks before removing a node nothing depends on, and removes it only once confirmed', () => {
     const { fixture, section, node } = nodeWithDependents(false);
     const component = fixture.componentInstance;
     const row = component.rows().find(r => r.kind === 'node' && r.node.id === node.id)!;
 
-    component.onRowMenuPick({ id: 'delete', label: 'Eliminar' }, row);
+    component.removeRow(row);
+    fixture.detectChanges();
+
+    expect(nodeIds(section.id)).toContain(node.id);
+    expect(component.pendingRemoval()).toEqual(row);
+    // The kit's two-choice confirmation, the same as for a node with material: its real button.
+    const buttons = Array.from(
+      document.body.querySelectorAll<HTMLButtonElement>(
+        'generic-confirm-modal .tpi-modal-foot button',
+      ),
+    );
+    expect(buttons.map(button => button.textContent?.trim())).toEqual([
+      'Cancelar',
+      'Eliminar nodo',
+    ]);
+    buttons[1].click();
     fixture.detectChanges();
 
     expect(component.pendingRemoval()).toBeNull();
@@ -1776,27 +1913,11 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(removed).toEqual([]);
     });
 
-    it('has no ⋮ menu for a material: its wizard edits and removes it', () => {
+    it('has no ⋮ menu for a material: its row has the same actions, and its wizard edits it too', () => {
       const { fixture } = mountWith([FILE]);
-      const component = fixture.componentInstance;
-      const row = component.rows().find(r => r.resource?.id === FILE.id);
-      if (!row) throw new Error('no row for the material');
 
-      expect(component.rowMenus().get(component.rowKey(row))).toEqual([]);
-      // The row's only buttons are the two actions; the wizard has the replacement too.
-      expect(buttonTexts(rowOf(fixture, FILE.title))).toEqual(['Editar', 'Eliminar']);
-    });
-
-    /** The visible text of each button inside a row. */
-    function buttonTexts(row: HTMLElement): string[] {
-      return Array.from(row.querySelectorAll<HTMLElement>('generic-button')).map(button =>
-        (button.textContent ?? '').trim(),
-      );
-    }
-
-    it('shows «Editar» and «Eliminar» on a material without node', () => {
-      const { fixture } = mountWith([FILE]);
-      expect(buttonTexts(rowOf(fixture, FILE.title))).toEqual(['Editar', 'Eliminar']);
+      expect((fixture.nativeElement as HTMLElement).querySelector('generic-dropdown')).toBeNull();
+      expect(rowOf(fixture, FILE.title).querySelector('.row-remove')).not.toBeNull();
     });
 
     it('says «Sin límite de tiempo» and «Sin requisito» for a material without node', () => {
@@ -1821,16 +1942,15 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(edit).toHaveBeenCalledWith(row);
     });
 
-    it('asks before deleting a material from «Eliminar», and deletes it only once confirmed', () => {
+    it('asks before deleting a material from its ✕, and deletes it only once confirmed', () => {
       const { fixture } = mountWith([FILE]);
       const component = fixture.componentInstance;
       const removed: string[] = [];
       component.removeResource.subscribe(id => removed.push(id));
       const row = component.rows().find(r => r.resource?.id === FILE.id);
       if (!row) throw new Error('no row for the material');
-      const [, remove] = Array.from(
-        rowOf(fixture, FILE.title).querySelectorAll<HTMLElement>('generic-button'),
-      );
+      const remove = rowOf(fixture, FILE.title).querySelector<HTMLElement>('.row-remove');
+      if (!remove) throw new Error('no ✕ on the material row');
       remove.click();
       fixture.detectChanges();
 
@@ -1850,17 +1970,18 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(removed).toEqual([FILE.id]);
     });
 
-    it('shows one «Editar» on every row and «Eliminar» only on the material without node', () => {
+    it('shows one «Editar» and one ✕ on every row, and no «Eliminar» text', () => {
       const { fixture } = mountWith([FILE]);
       const component = fixture.componentInstance;
       expect(component.rows().some(r => r.kind === 'node')).toBe(true);
-      const labels = Array.from(
-        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('generic-button'),
-      ).map(button => (button.textContent ?? '').trim());
+      const root = fixture.nativeElement as HTMLElement;
+      const labels = Array.from(root.querySelectorAll<HTMLElement>('generic-button')).map(button =>
+        (button.textContent ?? '').trim(),
+      );
 
       expect(labels.filter(label => label === 'Editar')).toHaveLength(component.rows().length);
-      // Only the material's row carries the delete action.
-      expect(labels.filter(label => label === 'Eliminar')).toHaveLength(1);
+      expect(labels.filter(label => label === 'Eliminar')).toHaveLength(0);
+      expect(root.querySelectorAll('li .row-remove')).toHaveLength(component.rows().length);
     });
 
     it('a text row has one «Editar» and no second pencil for its HTML code', () => {
@@ -1942,18 +2063,19 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(component.availabilityText(fromOnly)).toBe('Desde el 18/11/2026');
     });
 
-    it('leaves the ⋮ menu of a repository to «Eliminar»; a link is edited from its wizard', () => {
+    it('gives a repository the same row as a link, without ⋮ menu; the link is edited from its wizard', () => {
       const repository: SectionResource = { ...FILE, id: 'repo-1', repository: true };
       const { fixture } = mountWith([LINK, repository]);
       const component = fixture.componentInstance;
-      const labelsOf = (id: string): string[] => {
-        const row = component.rows().find(r => r.resource?.id === id);
-        if (!row) throw new Error('no row for the material');
-        return (component.rowMenus().get(component.rowKey(row)) ?? []).map(i => i.label);
-      };
+      const root = fixture.nativeElement as HTMLElement;
 
-      expect(labelsOf(LINK.id)).toEqual([]);
-      expect(labelsOf('repo-1')).toEqual(['Eliminar']);
+      expect(root.querySelector('generic-dropdown')).toBeNull();
+      expect(rowOf(fixture, LINK.title).querySelector('.row-remove')).not.toBeNull();
+      expect(rowOf(fixture, FILE.title).querySelector('.row-remove')).not.toBeNull();
+      const linkRow = component.rows().find(r => r.resource?.id === LINK.id);
+      if (!linkRow) throw new Error('no row for the link');
+      component.edit(linkRow);
+      expect(component.resourceEdit()).toEqual(expect.objectContaining({ kind: 'link' }));
     });
 
     it('edits a material in its wizard and reads the page again once the edit is saved', () => {

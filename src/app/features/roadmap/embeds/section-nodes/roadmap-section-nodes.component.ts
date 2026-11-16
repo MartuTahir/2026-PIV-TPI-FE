@@ -27,10 +27,8 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericConfirmModal,
-  GenericDropdown,
   GenericIcon,
   type GenericIconName,
-  type GenericMenuItem,
   GenericModal,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -268,7 +266,6 @@ export type ResourceTarget = 'file' | 'html' | 'repository';
     GenericButton,
     GenericButtonStyle,
     GenericConfirmModal,
-    GenericDropdown,
     GenericIcon,
     GenericModal,
     GenericTitle,
@@ -399,11 +396,15 @@ export class RoadmapSectionNodesComponent {
   /** Name of each node type, written under the node's name in its row. */
   protected readonly nodeTypeLabel = NODE_TYPE_LABEL;
 
-  /** Type of the node under its name, with the recovery profile when it gives lives back. */
+  /**
+   * Type of the node under its name, with the recovery profile when it gives lives back. A reading
+   * node has no type to write: «Contenido» is the generic one and its row icon already says it.
+   */
   protected nodeTypeText(node: EditableActivity): string {
-    const type = this.i18n.t(NODE_TYPE_LABEL[node.type]);
+    const type = node.type === 'theory' ? '' : this.i18n.t(NODE_TYPE_LABEL[node.type]);
     if (node.livesPolicy !== 'RECOVERY') return type;
-    return `${type} - ${this.i18n.t('roadmapLabels.livesPolicy.RECOVERY')}`;
+    const recovery = this.i18n.t('roadmapLabels.livesPolicy.RECOVERY');
+    return type ? `${type} - ${recovery}` : recovery;
   }
   private pendingNodeMoves = 0;
   private shortcutNodeId: string | null = null;
@@ -823,7 +824,7 @@ export class RoadmapSectionNodesComponent {
     if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
     if (!this.canWrite() || !this.unit()) return;
     const target = event.target instanceof Element ? event.target : null;
-    if (target?.closest('.row-menu, [role="menu"]')) return;
+    if (target?.closest('[role="menu"]')) return;
     const activeRow = this.rowOf(this.document.activeElement);
     // Reordering can leave focus on <body> for a frame, including after the request has already
     // completed. Keep using the last focused node during that gap instead of requiring a request
@@ -877,39 +878,6 @@ export class RoadmapSectionNodesComponent {
         reachesEnd ? selector : `${selector} .move-${direction} button`,
       ),
     );
-  }
-
-  /**
-   * «Eliminar» of each row's ⋮ menu, for the rows that the resource wizard does not edit: a
-   * challenge node, or a GitHub repository. A file, a link, a video or a text resource is edited and
-   * removed from its own wizard, so its row has no menu. Removing needs the unit in the roadmap.
-   */
-  readonly rowMenus = computed(() => {
-    this.i18n.lang();
-    const inRoadmap = !!this.unit();
-    const menus = new Map<string, GenericMenuItem[]>();
-    for (const row of this.rows()) {
-      const inWizard = !!row.resource && !row.resource.repository;
-      menus.set(
-        this.rowKey(row),
-        inWizard
-          ? []
-          : [
-              {
-                id: 'delete',
-                label: this.i18n.t('common.actions.delete'),
-                danger: true,
-                disabled: row.kind === 'node' && !inRoadmap,
-              },
-            ],
-      );
-    }
-    return menus;
-  });
-
-  onRowMenuPick(item: GenericMenuItem, row: NodeRow): void {
-    if (item.id === 'edit') this.edit(row);
-    else if (item.id === 'delete') this.removeRow(row);
   }
 
   /**
@@ -1394,20 +1362,12 @@ export class RoadmapSectionNodesComponent {
   }
 
   /**
-   * Removes a row. A material without node is deleted from Courses, so it always asks first. A node
-   * nothing depends on leaves the roadmap at once, unless its only attached material would go with
-   * it; one that other nodes or units require opens the dialog that names them, to edit their rules
-   * first or remove it anyway.
+   * The ✕ of a row: it always asks first. A material without node is deleted from Courses; a node
+   * leaves the roadmap, and one that other nodes or units require opens the dialog that names them,
+   * to edit their rules first or remove it anyway.
    */
   removeRow(row: NodeRow): void {
-    if (row.kind === 'node') {
-      const unit = this.unit();
-      if (!unit) return;
-      if (this.dependentsOf(row.node.id).length === 0 && !this.shouldDeleteAttachedResource(row)) {
-        this.store.removeActivity(unit.id, row.node.id);
-        return;
-      }
-    }
+    if (row.kind === 'node' && !this.unit()) return;
     this.pendingRemoval.set(row);
   }
 

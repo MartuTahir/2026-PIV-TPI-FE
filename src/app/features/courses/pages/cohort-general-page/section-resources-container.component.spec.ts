@@ -389,21 +389,21 @@ describe('SectionResourcesContainerComponent', () => {
     ]);
     expect(host.textContent).toContain('Guía.pdf');
 
-    // Un recurso del asistente no lleva menú ⋮: se edita y se elimina desde el asistente.
-    expect(host.querySelector('app-roadmap-section-nodes generic-dropdown.row-menu')).toBeNull();
+    // Sin menú ⋮: la fila tiene «Editar», las flechas y ✕, como cualquier otra.
+    expect(host.querySelector('app-roadmap-section-nodes generic-dropdown')).toBeNull();
 
-    // «Editar» ya no se repite en el menú: es el único botón visible de la fila. Se deshabilita igual
-    // que lo hacía su ítem de menú (sin unidad en el roadmap no se edita el nodo).
+    // «Editar» es el texto de la fila. Se deshabilita sin unidad en el roadmap (no se edita el nodo).
     const editButton = [
       ...host.querySelectorAll<HTMLButtonElement>('app-roadmap-section-nodes button'),
     ].find(button => button.textContent?.trim() === 'Editar');
     expect(editButton).toBeDefined();
     expect(editButton?.getAttribute('aria-label')).toContain('Guía.pdf');
     expect(editButton?.disabled).toBe(true);
-
-    const nodes = fixture.debugElement.query(By.directive(RoadmapSectionNodesComponent))
-      .componentInstance as RoadmapSectionNodesComponent;
-    expect([...nodes.rowMenus().values()][0]).toEqual([]);
+    expect(
+      host
+        .querySelector<HTMLButtonElement>('app-roadmap-section-nodes .row-remove button')
+        ?.getAttribute('aria-label'),
+    ).toBe('Eliminar recurso Guía.pdf');
   });
 
   it('opens an OWN-unit repository file without using the roadmap unit as a Courses section', () => {

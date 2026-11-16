@@ -83,9 +83,10 @@
             } @else {
               <span class="node-title">{{ node?.name }}</span>
             }
-            @if (node) {
+            @let typeText = node ? nodeTypeText(node) : '';
+            @if (typeText) {
               <span class="node-type">
-                {{ nodeTypeText(node) }}
+                {{ typeText }}
                 @if (resource?.kindLabel; as kind) {
                   · {{ kind }}
                 }
@@ -139,8 +140,8 @@
             }
           </div>
           @if (canWrite()) {
+            <!-- The same row for every material and node: «Editar», the two order arrows, then ✕. -->
             <span class="node-actions">
-              <!-- One visible «Editar» per row: a material without node creates its node from here. -->
               <generic-button
                 variant="secondary"
                 size="sm"
@@ -150,57 +151,47 @@
               >
                 {{ 'roadmapNodes.edit' | t }}
               </generic-button>
-              @if (node && un && (canMoveUp(row) || canMoveDown(row))) {
-                <!-- Single-pointer alternative to dragging (WCAG 2.5.7): two small arrows. -->
-                <span class="move-arrows">
-                  <generic-button
-                    class="move-up"
-                    variant="ghost"
-                    size="sm"
-                    [iconOnly]="true"
-                    [disabled]="!canMoveUp(row) || isDropping()"
-                    [ariaLabel]="'roadmapNodes.moveUpAria' | t: { name: titleOf(row) }"
-                    (click)="onMoveClick(row, 'up')"
-                  >
-                    <generic-icon name="arrow-up" [size]="14" />
-                  </generic-button>
-                  <generic-button
-                    class="move-down"
-                    variant="ghost"
-                    size="sm"
-                    [iconOnly]="true"
-                    [disabled]="!canMoveDown(row) || isDropping()"
-                    [ariaLabel]="'roadmapNodes.moveDownAria' | t: { name: titleOf(row) }"
-                    (click)="onMoveClick(row, 'down')"
-                  >
-                    <generic-icon name="arrow-down" [size]="14" />
-                  </generic-button>
-                </span>
-              }
-              @if (!node) {
+              <!-- Single-pointer alternative to dragging (WCAG 2.5.7): two small arrows. A material without
+                   node cannot be ordered: its arrows stay disabled and say why. -->
+              <span class="move-arrows">
                 <generic-button
+                  class="move-up"
                   variant="ghost"
                   size="sm"
-                  [ariaLabel]="'roadmapNodes.deleteResourceAria' | t: { name: titleOf(row) }"
-                  (click)="removeRow(row)"
+                  [iconOnly]="true"
+                  [disabled]="!canMoveUp(row) || isDropping()"
+                  [attr.title]="node ? null : ('roadmapNodes.moveNeedsNode' | t)"
+                  [ariaLabel]="'roadmapNodes.moveUpAria' | t: { name: titleOf(row) }"
+                  (click)="onMoveClick(row, 'up')"
                 >
-                  {{ 'common.actions.delete' | t }}
+                  <generic-icon name="arrow-up" [size]="14" />
                 </generic-button>
-              }
-              <!-- Editing and removing live in the row's ⋮ menu, at the right end of the card. -->
-              @if (rowMenus().get(rowKey(row))?.length) {
-                <generic-dropdown
-                  class="row-menu"
-                  iconOnly
-                  align="right"
-                  [label]="
-                    (node ? 'roadmapNodes.actionsAria' : 'roadmapNodes.actionsResourceAria')
-                      | t: { name: titleOf(row) }
-                  "
-                  [items]="rowMenus().get(rowKey(row)) ?? []"
-                  (itemSelect)="onRowMenuPick($event, row)"
-                />
-              }
+                <generic-button
+                  class="move-down"
+                  variant="ghost"
+                  size="sm"
+                  [iconOnly]="true"
+                  [disabled]="!canMoveDown(row) || isDropping()"
+                  [attr.title]="node ? null : ('roadmapNodes.moveNeedsNode' | t)"
+                  [ariaLabel]="'roadmapNodes.moveDownAria' | t: { name: titleOf(row) }"
+                  (click)="onMoveClick(row, 'down')"
+                >
+                  <generic-icon name="arrow-down" [size]="14" />
+                </generic-button>
+              </span>
+              <generic-button
+                class="row-remove"
+                variant="ghost"
+                size="sm"
+                [iconOnly]="true"
+                [destructive]="true"
+                [disabled]="!!node && !un"
+                [attr.title]="'roadmapNodes.deleteResource' | t"
+                [ariaLabel]="'roadmapNodes.deleteResourceAria' | t: { name: titleOf(row) }"
+                (click)="removeRow(row)"
+              >
+                <generic-icon name="close" [size]="14" />
+              </generic-button>
             </span>
           }
           @if (resource && expands(resource) && expandedResources().has(resource.id)) {

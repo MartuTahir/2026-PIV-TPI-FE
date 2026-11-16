@@ -185,7 +185,7 @@ li.empty {
   gap: calc(var(--space-1) * 1.5);
 }
 
-/* The two arrows sit together, as one small control, just before the row's ⋮ menu. */
+/* The two arrows sit together, as one small control, between «Editar» and the row's ✕. */
 .move-arrows {
   display: inline-flex;
   gap: calc(var(--space-1) / 2);
