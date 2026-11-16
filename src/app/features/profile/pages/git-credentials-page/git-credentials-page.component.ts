@@ -594,6 +594,7 @@ export class GitCredentialsPageComponent {
       'GROUP_CHANGED',
       'ACCESS_REDUCED',
       'REVOKED',
+      'GROUP_CREATED',
       'GIT_DISCOVERY',
       'GIT_READ',
       'GIT_WRITE',
