@@ -131,6 +131,39 @@ export const ADMIN_ROUTES: Routes = [
             m => m.LaunchCalibrationPageComponent,
           ),
       },
+      // The teacher's review, follow-up and history over the platform: `scope: 'platform'` reaches
+      // the pages as an input and the scope above gives them the institutional data. The bundle
+      // leaves the template and the golden set as drafts, so the review is of that pair.
+      {
+        path: 'llm/golden-set/review/:rubricId',
+        canMatch: [permissionGuard('viewAiCalibration')],
+        providers: [platformCalibrationScope()],
+        data: { scope: 'platform' },
+        loadComponent: () =>
+          import('../course-calibration/pages/calibration-review-page/calibration-review-page.component').then(
+            m => m.CalibrationReviewPageComponent,
+          ),
+      },
+      {
+        path: 'llm/golden-set/history',
+        canMatch: [permissionGuard('viewAiCalibration')],
+        providers: [platformCalibrationScope()],
+        data: { scope: 'platform' },
+        loadComponent: () =>
+          import('../course-calibration/pages/calibration-history-page/calibration-history-page.component').then(
+            m => m.CalibrationHistoryPageComponent,
+          ),
+      },
+      {
+        path: 'llm/golden-set/runs/:runId',
+        canMatch: [permissionGuard('viewAiCalibration')],
+        providers: [platformCalibrationScope()],
+        data: { scope: 'platform' },
+        loadComponent: () =>
+          import('../course-calibration/pages/calibration-run-page/calibration-run-page.component').then(
+            m => m.CalibrationRunPageComponent,
+          ),
+      },
       // The teacher's creation flow and new test cases, over the platform authoring (llm-service
       // P8): the rubric is the institutional template that every course is offered.
       {

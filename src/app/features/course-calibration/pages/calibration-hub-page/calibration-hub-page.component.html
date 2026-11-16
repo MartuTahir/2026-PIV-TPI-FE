@@ -85,8 +85,12 @@
           </a>
         </p>
       }
-      <app-bundle-loader [courseId]="id" [canWrite]="canAuthor()" />
     }
+    <app-bundle-loader
+      [scope]="scope.platform ? 'platform' : 'course'"
+      [courseId]="scope.platform ? '' : id"
+      [canWrite]="canAuthor()"
+    />
 
     @if (readOnly()) {
       <generic-callout tone="info" [title]="'calibrationFlow.hub.readOnlyTitle' | t">

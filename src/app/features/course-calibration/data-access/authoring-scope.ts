@@ -1,10 +1,12 @@
 import { computed, inject, InjectionToken, Provider, signal, Signal } from '@angular/core';
+import { Params } from '@angular/router';
 import { map, Observable } from 'rxjs';
 
 import { SafeResource } from '../../../core/http/safe-resource';
 import { I18nPort } from '../../../core/i18n';
 import { PermissionsService } from '../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../courses/data-access/cohort-context.facade';
+import { BundleValidation } from './calibration-bundle.models';
 import { casesForRubric } from './calibration-history-view';
 import {
   CalibrationModelChoice,
@@ -16,8 +18,10 @@ import {
   startingModelId,
 } from './calibration-models';
 import {
+  GoldenSetDetail,
   GoldenSetVersion,
   HistoryRun,
+  RubricVersion,
   isNotFound,
   RubricAnchors,
   RunMetric,
@@ -116,6 +120,51 @@ export interface ScopeRuns {
   numbers(runId: string): Observable<RunNumbers>;
 }
 
+/** What the platform's bundle created: the institutional template and golden set, as drafts. */
+export interface PlatformBundleCreated {
+  rubric_template_id: string;
+  golden_set_id: string;
+  warnings: { path: string; message: string }[];
+}
+
+/** Where a page goes to open something of the platform: the route and its query params. */
+export interface ScopeLink {
+  commands: string[];
+  queryParams?: Params;
+}
+
+/**
+ * What the teacher's pages need beyond the hub and the launch when they serve the platform: the
+ * bundle of the agent (there is no draft of calibration: it creates the template and the golden
+ * set as drafts), the reading of that pair for the review, and the follow-up of a run.
+ */
+export interface PlatformFlow {
+  /** The zip the agent reads (`GET /admin/calibration-package`). */
+  downloadPackage(): Observable<Blob>;
+  /** Checks the bundle and saves nothing. */
+  validateBundle(bundle: unknown): Observable<BundleValidation>;
+  /** Creates the template and the golden set as drafts; the key makes a retry replay them. */
+  createBundle(bundle: unknown, idempotencyKey: string): Observable<PlatformBundleCreated>;
+  /** @returns the institutional template, once an id is given */
+  rubric(id: () => string | undefined): ScopeResource<RubricVersion>;
+  /** @returns the institutional golden set with its cases, once an id is given */
+  goldenSet(id: () => string | undefined): ScopeResource<GoldenSetDetail>;
+  /** @returns one run of the platform, read again to follow it */
+  run(runId: () => string | undefined): ScopeResource<HistoryRun>;
+  /** @returns the review of a template and a golden set */
+  reviewLink(rubricId: string, goldenSetId: string): ScopeLink;
+  /** @returns the launch, starting on the template */
+  calibrateLink(rubricId: string, goldenSetId: string): ScopeLink;
+  /** Publishes the template and the golden set that are still drafts (template first). */
+  publishDrafts(
+    rubric: { id: string; state: VersionState },
+    goldenSet: { id: string; state: VersionState },
+  ): Observable<void>;
+  /** @returns the follow-up of a run */
+  runLink(runId: string): string[];
+  readonly historyLink: Signal<string[]>;
+}
+
 /** What the scope may do, beyond the permissions of the person. */
 export interface ScopeCapabilities {
   /** A passed start becomes the course's calibration in two steps (preview, activate). */
@@ -184,6 +233,8 @@ export interface CalibrationScope extends AuthoringScope {
   readonly createLink: Signal<string[]>;
   /** Reads the calibration in use again, after a launch or an activation. */
   reloadState(): void;
+  /** The platform only: the bundle, the review and the follow-up of the shared pages. */
+  readonly flow?: PlatformFlow;
 }
 
 /** The hub and the launch read this token; the creation screens keep `AUTHORING_SCOPE`. */

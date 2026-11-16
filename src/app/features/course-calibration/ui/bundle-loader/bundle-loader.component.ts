@@ -8,8 +8,8 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
-import { finalize } from 'rxjs';
+import { Params, Router } from '@angular/router';
+import { finalize, map, Observable } from 'rxjs';
 
 import { GenericButton, GenericCallout, GenericCard, GenericImportButton } from '@2026-p4-fe/ui';
 
@@ -17,9 +17,14 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ExportService } from '../../../../core/services/export.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { describeIssuePlace } from '../../data-access/bundle-issue-place';
+import { CALIBRATION_SCOPE, PlatformFlow } from '../../data-access/authoring-scope';
 import { failureAnswer } from '../../data-access/calibration.models';
 import { CourseCalibrationBundleService } from '../../data-access/calibration-bundle-api';
-import { BundleIssue, bundleIssuesOf } from '../../data-access/calibration-bundle.models';
+import {
+  BundleIssue,
+  bundleIssuesOf,
+  BundleValidation,
+} from '../../data-access/calibration-bundle.models';
 import { IdempotencyKeys } from '../../data-access/course-calibration-api';
 
 /** An error or a warning of the file, with where it is in words and the path the agent knows. */
@@ -54,8 +59,14 @@ export class BundleLoaderComponent {
   private readonly destroyRef = inject(DestroyRef);
   /** One key per attempt to create: a retry after a lost answer replays the same draft. */
   private readonly keys = new IdempotencyKeys();
+  /** The platform's calls, provided by the admin routes next to the calibration scope. */
+  private readonly flow: PlatformFlow | null =
+    inject(CALIBRATION_SCOPE, { optional: true })?.flow ?? null;
 
-  readonly courseId = input.required<string>();
+  /** Whose bundle it is: a course's draft, or the platform's template and golden set. */
+  readonly scope = input<'course' | 'platform'>('course');
+  /** The course, for the course scope. */
+  readonly courseId = input<string>('');
   /** Whoever cannot write cannot create drafts: the loader is then only informative. */
   readonly canWrite = input(true);
 
@@ -82,8 +93,7 @@ export class BundleLoaderComponent {
     if (this.downloading()) return;
     this.downloading.set(true);
     this.downloadFailed.set(false);
-    this.api
-      .downloadPackage(this.courseId())
+    this.download$()
       .pipe(
         finalize(() => this.downloading.set(false)),
         takeUntilDestroyed(this.destroyRef),
@@ -124,28 +134,65 @@ export class BundleLoaderComponent {
   /** Creates the draft and opens its review; pressing it again meanwhile does nothing. */
   create(): void {
     if (!this.valid() || this.creating() || !this.canWrite()) return;
-    const courseId = this.courseId();
     this.creating.set(true);
     this.problem.set(null);
     this.keys
-      .send(this.bundleText(), key => this.api.create(courseId, this.bundle(), key))
+      .send(this.bundleText(), key => this.load$(key))
       .pipe(
         finalize(() => this.creating.set(false)),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: created => {
-          void this.router.navigate([
-            '/courses',
-            courseId,
-            'ai-consumption',
-            'calibration',
-            'review',
-            created.draft_id,
-          ]);
-        },
+        next: created =>
+          void (created.query
+            ? this.router.navigate(created.commands, { queryParams: created.query })
+            : this.router.navigate(created.commands)),
         error: (failure: unknown) => this.createFailed(failure),
       });
+  }
+
+  /** @returns the call that downloads the package of the scope */
+  private download$(): Observable<Blob> {
+    return this.flow && this.scope() === 'platform'
+      ? this.flow.downloadPackage()
+      : this.api.downloadPackage(this.courseId());
+  }
+
+  /** @returns the check of the scope */
+  private validate$(): Observable<BundleValidation> {
+    return this.flow && this.scope() === 'platform'
+      ? this.flow.validateBundle(this.bundle())
+      : this.api.validate(this.courseId(), this.bundle());
+  }
+
+  /** @returns the creation of the scope, with the route of the review it opens */
+  private load$(key: string): Observable<{ commands: string[]; query: Params | undefined }> {
+    const flow = this.flow;
+    if (flow && this.scope() === 'platform') {
+      return flow.createBundle(this.bundle(), key).pipe(
+        map(created => {
+          const link = flow.reviewLink(created.rubric_template_id, created.golden_set_id);
+          return {
+            commands: link.commands,
+            query: link.queryParams,
+          };
+        }),
+      );
+    }
+    const courseId = this.courseId();
+    return this.api.create(courseId, this.bundle(), key).pipe(
+      map(created => ({
+        commands: [
+          '/courses',
+          courseId,
+          'ai-consumption',
+          'calibration',
+          'review',
+          created.draft_id,
+        ],
+        query: undefined,
+      })),
+    );
   }
 
   private load(text: string): void {
@@ -162,8 +209,7 @@ export class BundleLoaderComponent {
   private check(): void {
     this.checking.set(true);
     this.problem.set(null);
-    this.api
-      .validate(this.courseId(), this.bundle())
+    this.validate$()
       .pipe(
         finalize(() => this.checking.set(false)),
         takeUntilDestroyed(this.destroyRef),

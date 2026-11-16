@@ -54,28 +54,30 @@
       </ul>
     </section>
 
-    <section class="block" aria-labelledby="review-skills-title">
-      <h3 id="review-skills-title">{{ 'calibrationFlow.review.skillsTitle' | t }}</h3>
-      <p class="muted">
-        {{ 'calibrationFlow.review.skillsCount' | t: { count: skillCount() } }}
-      </p>
-      <!-- TODO: pick the skills from the catalog once the draft has its selection endpoint. -->
-      <div class="actions">
-        <generic-import-button
-          accept=".md,text/markdown"
-          variant="secondary"
-          size="sm"
-          [disabled]="!canWrite() || uploading()"
-          [label]="'calibrationFlow.review.skillUpload' | t"
-          (filesSelected)="attachSkill($event)"
-        />
-      </div>
-      @if (skillFailed()) {
-        <generic-callout tone="danger" [live]="true">
-          {{ 'calibrationFlow.review.skillError' | t }}
-        </generic-callout>
-      }
-    </section>
+    @if (!platform()) {
+      <section class="block" aria-labelledby="review-skills-title">
+        <h3 id="review-skills-title">{{ 'calibrationFlow.review.skillsTitle' | t }}</h3>
+        <p class="muted">
+          {{ 'calibrationFlow.review.skillsCount' | t: { count: skillCount() } }}
+        </p>
+        <!-- TODO: pick the skills from the catalog once the draft has its selection endpoint. -->
+        <div class="actions">
+          <generic-import-button
+            accept=".md,text/markdown"
+            variant="secondary"
+            size="sm"
+            [disabled]="!canWrite() || uploading()"
+            [label]="'calibrationFlow.review.skillUpload' | t"
+            (filesSelected)="attachSkill($event)"
+          />
+        </div>
+        @if (skillFailed()) {
+          <generic-callout tone="danger" [live]="true">
+            {{ 'calibrationFlow.review.skillError' | t }}
+          </generic-callout>
+        }
+      </section>
+    }
 
     <section class="block" aria-labelledby="review-cases-title">
       <h3 id="review-cases-title">

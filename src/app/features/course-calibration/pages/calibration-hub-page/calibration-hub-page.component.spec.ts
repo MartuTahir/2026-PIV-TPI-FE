@@ -17,6 +17,7 @@ import {
   CalibrationScope,
   CalibrationState,
 } from '../../data-access/authoring-scope';
+import { BundleLoaderComponent } from '../../ui/bundle-loader/bundle-loader.component';
 import { AuthoringStartModalComponent } from '../../ui/authoring-start-modal/authoring-start-modal.component';
 import { CalibrationHubPageComponent } from './calibration-hub-page.component';
 
@@ -176,12 +177,18 @@ describe('CalibrationHubPageComponent', () => {
     );
   });
 
-  it('offers the file loader for the course, and not for the platform', () => {
+  it('offers the file loader to the course and to the platform, each in its scope', () => {
     create();
-    expect(host().querySelector('app-bundle-loader')).not.toBeNull();
+    const course = fixture.debugElement.query(By.directive(BundleLoaderComponent))
+      .componentInstance as BundleLoaderComponent;
+    expect(course.scope()).toBe('course');
+    expect(course.courseId()).toBe('c1');
     TestBed.resetTestingModule();
     create({ platform: true });
-    expect(host().querySelector('app-bundle-loader')).toBeNull();
+    const platform = fixture.debugElement.query(By.directive(BundleLoaderComponent))
+      .componentInstance as BundleLoaderComponent;
+    expect(platform.scope()).toBe('platform');
+    expect(platform.courseId()).toBe('');
   });
 
   it('keeps the authoring cards off, with the reason, for a read-only teacher', () => {

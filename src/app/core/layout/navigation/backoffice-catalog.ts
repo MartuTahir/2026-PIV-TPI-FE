@@ -262,6 +262,21 @@ export const SUB_SCREENS: readonly {
     labelKey: 'calibrationFlow.launch.title',
   },
   {
+    segments: ['admin', 'llm', 'golden-set', 'review', ':rubricId'],
+    sectionId: 'calibration',
+    labelKey: 'calibrationFlow.routes.review',
+  },
+  {
+    segments: ['admin', 'llm', 'golden-set', 'history'],
+    sectionId: 'calibration',
+    labelKey: 'courses.routes.calibrationHistory.title',
+  },
+  {
+    segments: ['admin', 'llm', 'golden-set', 'runs', ':runId'],
+    sectionId: 'calibration',
+    labelKey: 'courses.routes.calibrationRun.title',
+  },
+  {
     segments: ['admin', 'ai-consumption', 'users', 'course', ':courseId'],
     sectionId: 'ai-users',
     labelKey: 'admin.backoffice.screens.course',

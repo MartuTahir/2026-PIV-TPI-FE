@@ -1,5 +1,18 @@
-import { computed, inject, Provider, signal } from '@angular/core';
-import { catchError, defer, forkJoin, map, Observable, of, switchMap, tap, throwError } from 'rxjs';
+import { computed, inject, Injector, Provider, signal } from '@angular/core';
+import {
+  catchError,
+  concat,
+  defer,
+  EMPTY,
+  forkJoin,
+  map,
+  Observable,
+  of,
+  switchMap,
+  tap,
+  throwError,
+  toArray,
+} from 'rxjs';
 
 import { safeResource } from '../../../../../core/http/safe-resource';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
@@ -9,6 +22,7 @@ import {
   CALIBRATION_SCOPE,
   CalibrationScope,
   PLATFORM_SCOPE,
+  PlatformFlow,
   ScopeGroup,
 } from '../../../../course-calibration/data-access/authoring-scope';
 import {
@@ -31,6 +45,7 @@ import {
   toEvaluatorCandidates,
 } from '../../13-golden-set-runs/data-access/calibration-run.models';
 import { CalibrationRunsService } from '../../13-golden-set-runs/data-access/calibration-runs.service';
+import { PlatformCalibrationBundleService } from './platform-calibration-bundle.service';
 import { RubricTemplatesService } from '../../21-rubric-templates/data-access/rubric-templates.service';
 import {
   candidateLabel,
@@ -133,6 +148,50 @@ export function institutionalCasesFor(
     .sort((a, b) => rank(a) - rank(b) || b.version - a.version);
 }
 
+/** @returns what the shared pages need to serve the platform: bundle, review and follow-up */
+function platformFlow(runsApi: CalibrationRunsService): PlatformFlow {
+  // Read when the bundle is used: the hub and the launch never touch it.
+  const injector = inject(Injector);
+  const bundle = (): PlatformCalibrationBundleService =>
+    injector.get(PlatformCalibrationBundleService);
+  const templates = inject(RubricTemplatesService);
+  const goldenSets = inject(InstitutionalGoldenSetsService);
+  const hub = INSTITUTIONAL_CALIBRATION_PATH;
+  return {
+    downloadPackage: () => bundle().downloadPackage(),
+    validateBundle: payload => bundle().validate(payload),
+    createBundle: (payload, key) => bundle().create(payload, key),
+    rubric: id => templates.templateResource(id),
+    goldenSet: id => goldenSets.detailResource(id),
+    run: runId => {
+      const resource = safeResource(runsApi.runResource(() => runId() ?? null));
+      return {
+        value: computed(() => historyRunsOf([resource.value()])[0]),
+        error: resource.error,
+        isLoading: resource.isLoading,
+        reload: () => resource.reload(),
+      };
+    },
+    reviewLink: (rubricId, goldenSetId) => ({
+      commands: [hub, 'review', rubricId],
+      queryParams: { goldenSet: goldenSetId },
+    }),
+    // The launch starts on this template and its best published cases.
+    calibrateLink: rubricId => ({ commands: [hub, 'launch'], queryParams: { rubric: rubricId } }),
+    // The bundle leaves both as drafts and only published versions can be calibrated.
+    publishDrafts: (rubric, goldenSet) =>
+      concat(
+        rubric.state === 'DRAFT' ? templates.publish(rubric.id) : EMPTY,
+        goldenSet.state === 'DRAFT' ? goldenSets.publish(goldenSet.id) : EMPTY,
+      ).pipe(
+        toArray(),
+        map(() => undefined),
+      ),
+    runLink: runId => [hub, 'runs', runId],
+    historyLink: signal([hub, 'history']).asReadonly(),
+  };
+}
+
 /** @returns the platform's hub and launch: the institutional profile, its runs and templates */
 function platformCalibration(): CalibrationScope {
   const base = inject(AUTHORING_SCOPE);
@@ -162,6 +221,7 @@ function platformCalibration(): CalibrationScope {
 
   return {
     ...base,
+    flow: platformFlow(runsApi),
     cases,
     casesFor: rubricId => institutionalCasesFor(cases.value()?.items ?? [], rubricId),
     runs: {

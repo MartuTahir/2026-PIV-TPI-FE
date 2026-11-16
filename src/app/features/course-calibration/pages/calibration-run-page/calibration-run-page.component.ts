@@ -16,6 +16,7 @@ import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import { CALIBRATION_SCOPE } from '../../data-access/authoring-scope';
 import { isFinalRun, nextPollDelay, runTone } from '../../data-access/calibration.models';
 import {
   ChallengeCalibrationService,
@@ -55,19 +56,34 @@ export class CalibrationRunPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly regionalFormat = inject(RegionalFormatService);
   private readonly router = inject(Router);
+  private readonly calibration = inject(CALIBRATION_SCOPE, { optional: true });
+  private readonly flow = this.calibration?.flow ?? null;
 
+  /** Whose run it is; the admin's routes say `platform`. */
+  readonly scope = input<'course' | 'platform'>('course');
   /** Route param. */
   readonly runId = input.required<string>();
   /** The draft this run came from (query param), to go back to its review. */
   readonly draft = input<string | undefined>(undefined);
 
-  readonly courseId = computed(() => this.facade.cohort()?.id);
+  readonly platform = computed(() => this.scope() === 'platform' && this.flow !== null);
+  readonly courseId = computed(() => (this.platform() ? undefined : this.facade.cohort()?.id));
   readonly canWrite = computed(() => this.facade.canWrite());
-  /** The page shows a failed read of the run itself. */
-  readonly run = this.challengeApi.runResource(() => {
+  private readonly courseRun = this.challengeApi.runResource(() => {
     const courseId = this.courseId();
     return courseId ? { courseId, runId: this.runId() } : undefined;
   }, QUIET_WIRE);
+  private readonly platformRun = this.flow?.run(() => (this.platform() ? this.runId() : undefined));
+  /** The page shows a failed read of the run itself (the course's, or the platform's). */
+  readonly run = {
+    value: computed(() => (this.platform() ? this.platformRun?.value() : this.courseRun.value())),
+    error: computed(() => (this.platform() ? this.platformRun?.error() : this.courseRun.error())),
+    isLoading: computed(() =>
+      this.platform() ? !!this.platformRun?.isLoading?.() : this.courseRun.isLoading(),
+    ),
+    reload: (): void =>
+      void (this.platform() ? this.platformRun?.reload() : this.courseRun.reload()),
+  };
 
   readonly current = computed(() => this.run.value());
   readonly finished = computed(() => {
@@ -85,6 +101,7 @@ export class CalibrationRunPageComponent {
   });
 
   readonly backHref = computed(() => {
+    if (this.platform()) return this.calibration?.launchLink().join('/') ?? '/admin/llm/golden-set';
     const base = `/courses/${this.courseId() ?? ''}/ai-consumption/calibration`;
     return this.draft() ? `${base}/review/${this.draft()}` : base;
   });
