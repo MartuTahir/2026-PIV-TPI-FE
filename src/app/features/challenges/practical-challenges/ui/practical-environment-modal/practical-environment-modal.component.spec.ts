@@ -145,6 +145,22 @@ describe('PracticalEnvironmentModalComponent', () => {
     expect(linux).not.toContain('APP-E07');
   });
 
+  it('picks the OS-specific solution for e03, e04 and e06', () => {
+    value.set({ imageRef: pinnedImage, installCommands });
+    render();
+
+    const windows = host().textContent ?? '';
+    expect(windows).toContain('Docker Desktop con backend WSL 2');
+    expect(windows).not.toContain('sudo systemctl start docker');
+
+    clickTab('Linux');
+
+    const linux = host().textContent ?? '';
+    expect(linux).toContain('sudo systemctl start docker');
+    expect(linux).toContain('Docker Engine: https://docs.docker.com/engine/install/');
+    expect(linux).not.toContain('Docker Desktop con backend WSL 2');
+  });
+
   it('shows the warning of the install script with the recommended value of the backend', () => {
     value.set({ imageRef: pinnedImage, installCommands, requirements });
     render();

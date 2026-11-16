@@ -883,12 +883,14 @@
       "e03": {
         "title": "Docker no está instalado",
         "cause": "No encontramos el comando docker en esta computadora.",
-        "solution": "1. En Windows, instalá Docker Desktop con backend WSL 2: https://docs.docker.com/desktop/setup/install/windows-install/\n2. Abrilo una vez y esperá a que diga \"Engine running\".\n3. Abrí una terminal NUEVA y volvé a ejecutar el comando.\n4. En Linux, instalá Docker Engine: https://docs.docker.com/engine/install/ y volvé a ejecutar el comando."
+        "solutionWindows": "1. Instalá Docker Desktop con backend WSL 2: https://docs.docker.com/desktop/setup/install/windows-install/\n2. Abrilo una vez y esperá a que diga \"Engine running\".\n3. Abrí una terminal NUEVA y volvé a ejecutar el comando.",
+        "solutionLinux": "1. Instalá Docker Engine: https://docs.docker.com/engine/install/\n2. Volvé a ejecutar el comando."
       },
       "e04": {
         "title": "Docker no está corriendo",
         "cause": "Docker está instalado, pero el motor no responde.",
-        "solution": "1. En Windows, abrí Docker Desktop y esperá a que diga \"Engine running\"; si no arranca, activá la virtualización en el BIOS/UEFI.\n2. En Linux, ejecutá sudo systemctl start docker.\n3. Volvé a ejecutar el comando."
+        "solutionWindows": "1. Abrí Docker Desktop y esperá a que diga \"Engine running\"; si no arranca, activá la virtualización en el BIOS/UEFI.\n2. Volvé a ejecutar el comando.",
+        "solutionLinux": "1. Ejecutá sudo systemctl start docker.\n2. Volvé a ejecutar el comando."
       },
       "e05": {
         "title": "Tu usuario no puede usar Docker",
@@ -898,7 +900,8 @@
       "e06": {
         "title": "Docker necesita una actualización",
         "cause": "La versión de Docker es más vieja que la mínima que pide el IDE.",
-        "solution": "1. En Windows, actualizá Docker Desktop desde Settings > Software updates.\n2. En Linux, actualizá Docker Engine con el gestor de paquetes.\n3. Volvé a ejecutar el comando."
+        "solutionWindows": "1. Actualizá Docker Desktop desde Settings > Software updates.\n2. Volvé a ejecutar el comando.",
+        "solutionLinux": "1. Actualizá Docker Engine con el gestor de paquetes.\n2. Volvé a ejecutar el comando."
       },
       "e07": {
         "title": "Falta WSL 2 o está desactualizado",

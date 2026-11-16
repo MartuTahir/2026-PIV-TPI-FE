@@ -883,12 +883,14 @@
       "e03": {
         "title": "Docker is not installed",
         "cause": "The docker command was not found on this computer.",
-        "solution": "1. On Windows, install Docker Desktop with the WSL 2 backend: https://docs.docker.com/desktop/setup/install/windows-install/\n2. Open it once and wait for \"Engine running\".\n3. Open a NEW terminal and run the command again.\n4. On Linux, install Docker Engine: https://docs.docker.com/engine/install/ and run the command again."
+        "solutionWindows": "1. Install Docker Desktop with the WSL 2 backend: https://docs.docker.com/desktop/setup/install/windows-install/\n2. Open it once and wait for \"Engine running\".\n3. Open a NEW terminal and run the command again.",
+        "solutionLinux": "1. Install Docker Engine: https://docs.docker.com/engine/install/\n2. Run the command again."
       },
       "e04": {
         "title": "Docker is not running",
         "cause": "Docker is installed, but its engine does not answer.",
-        "solution": "1. On Windows, open Docker Desktop and wait for \"Engine running\"; if it does not start, enable virtualization in the BIOS/UEFI.\n2. On Linux, run sudo systemctl start docker.\n3. Run the command again."
+        "solutionWindows": "1. Open Docker Desktop and wait for \"Engine running\"; if it does not start, enable virtualization in the BIOS/UEFI.\n2. Run the command again.",
+        "solutionLinux": "1. Run sudo systemctl start docker.\n2. Run the command again."
       },
       "e05": {
         "title": "Your user cannot use Docker",
@@ -898,7 +900,8 @@
       "e06": {
         "title": "Docker needs an update",
         "cause": "The Docker version is older than the minimum the IDE requires.",
-        "solution": "1. On Windows, update Docker Desktop from Settings > Software updates.\n2. On Linux, update Docker Engine with the package manager.\n3. Run the command again."
+        "solutionWindows": "1. Update Docker Desktop from Settings > Software updates.\n2. Run the command again.",
+        "solutionLinux": "1. Update Docker Engine with the package manager.\n2. Run the command again."
       },
       "e07": {
         "title": "WSL 2 is missing or out of date",

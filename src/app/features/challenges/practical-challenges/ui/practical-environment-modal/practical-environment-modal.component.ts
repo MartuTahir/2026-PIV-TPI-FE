@@ -39,10 +39,13 @@ const PREREQUISITES: Readonly<Record<EnvironmentOs, readonly string[]>> = {
 };
 
 /** Error codes of the install script that apply to each system, in catalog order. */
-const ERRORS: Readonly<Record<'windows' | 'linux', readonly string[]>> = {
+export const ERRORS: Readonly<Record<'windows' | 'linux', readonly string[]>> = {
   windows: ['e01', 'e02', 'e03', 'e04', 'e06', 'e07', 'e08', 'e09', 'e10', 'e12', 'e13'],
   linux: ['e01', 'e03', 'e04', 'e05', 'e06', 'e08', 'e09', 'e10', 'e11', 'e12', 'e13'],
 };
+
+/** Error codes whose fix instructions depend on the operating system. */
+const OS_SPECIFIC_ERRORS: readonly string[] = ['e03', 'e04', 'e06'];
 
 /** Warnings of the install script that quote a recommended value: both systems, never stop the download. */
 const VALUE_WARNINGS: readonly string[] = ['w01', 'w02', 'w03'];
@@ -411,17 +414,11 @@ export class PracticalEnvironmentModalComponent {
     this.i18n.lang();
     const os = this.os();
     if (os === 'macos') return [];
-    const recommended = this.requirements()?.recommended;
-    const params = {
-      recRam: recommended?.ramGb ?? 0,
-      recCpu: recommended?.cpuCores ?? 0,
-      recDisk: recommended?.diskGb ?? 0,
-    };
     const errors = ERRORS[os].map(key => ({
       code: `APP-${key.toUpperCase()}`,
       title: this.i18n.t(`practicalEnvironment.errors.${key}.title`),
       cause: this.i18n.t(`practicalEnvironment.errors.${key}.cause`),
-      solution: this.i18n.t(`practicalEnvironment.errors.${key}.solution`),
+      solution: this.solutionFor(key, os),
     }));
     const containerWarning: FrequentError = {
       code: `APP-${CONTAINER_WARNING.toUpperCase()}`,
@@ -429,7 +426,13 @@ export class PracticalEnvironmentModalComponent {
       cause: this.i18n.t(`practicalEnvironment.errors.${CONTAINER_WARNING}.cause`),
       solution: this.i18n.t(`practicalEnvironment.errors.${CONTAINER_WARNING}.solution`),
     };
+    const recommended = this.requirements()?.recommended;
     if (!recommended) return [...errors, containerWarning];
+    const params = {
+      recRam: recommended.ramGb,
+      recCpu: recommended.cpuCores,
+      recDisk: recommended.diskGb,
+    };
     const valueWarnings = VALUE_WARNINGS.map(key => ({
       code: `APP-${key.toUpperCase()}`,
       title: this.i18n.t(`practicalEnvironment.errors.${key}.title`),
@@ -437,6 +440,16 @@ export class PracticalEnvironmentModalComponent {
     }));
     return [...errors, ...valueWarnings, containerWarning];
   });
+
+  private solutionFor(key: string, os: 'windows' | 'linux'): string {
+    const osSuffix = os === 'windows' ? 'solutionWindows' : 'solutionLinux';
+    const osSpecificKey = `practicalEnvironment.errors.${key}.${osSuffix}`;
+    const solutionKey =
+      this.i18n.has(osSpecificKey) || OS_SPECIFIC_ERRORS.includes(key)
+        ? osSpecificKey
+        : `practicalEnvironment.errors.${key}.solution`;
+    return this.i18n.t(solutionKey);
+  }
 
   /** Repository of the image, without the digest. */
   protected readonly imageName = computed(() => {
