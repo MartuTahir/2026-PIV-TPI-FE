@@ -24,8 +24,8 @@ import { AttemptPreparingPageComponent } from './pages/attempt-preparing-page/at
  * so the authoring pages never add weight to opening an attempt. The retest of the submitted attempts after a
  * challenge edit (`retest/:challengeId`) is a professor page of its own, also lazy loaded.
  *
- * Creating the attempt takes seconds, so the student first lands on `launch/:desafioId`, which
- * needs no attempt id, and is moved to `attempts/:attemptId` (replacing the entry) when it exists.
+ * New attempts first open `attempts/pending` and replace that URL when the identity arrives.
+ * `launch/:desafioId` remains available for existing links.
  */
 export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
   {
@@ -38,6 +38,22 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
     // The screen where the attempt is solved, not its review: that has its own route below.
     title: () => inject(I18nPort).t('practicalAttempt.routeTitle'),
     component: PracticalAttemptPageComponent,
+  },
+  {
+    path: 'attempts/:attemptId/review-challenge',
+    title: () => inject(I18nPort).t('vpcr.reviewTitle'),
+    loadComponent: () =>
+      import('./pages/review-attempt-page/review-attempt-page.component').then(
+        m => m.ReviewAttemptPageComponent,
+      ),
+  },
+  {
+    path: 'attempts/:attemptId/review-submission',
+    title: () => inject(I18nPort).t('vpcr.reviewTitle'),
+    loadComponent: () =>
+      import('./pages/review-attempt-page/review-attempt-page.component').then(
+        m => m.ReviewAttemptPageComponent,
+      ),
   },
   {
     path: 'attempts/:intentoId/evidence',
@@ -69,6 +85,26 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
       ),
   },
   {
+    path: 'review-authoring/:challengeId',
+    title: () => inject(I18nPort).t('vpcr.authoring.title'),
+    canMatch: [permissionGuard('authorChallenges')],
+    canDeactivate: [unsavedChangesGuard],
+    loadComponent: () =>
+      import('./pages/review-challenge-authoring-page/review-challenge-authoring-page.component').then(
+        m => m.ReviewChallengeAuthoringPageComponent,
+      ),
+  },
+  {
+    path: 'challenges/:challengeId/review-content',
+    title: () => inject(I18nPort).t('vpcr.authoring.title'),
+    canMatch: [permissionGuard('authorChallenges')],
+    canDeactivate: [unsavedChangesGuard],
+    loadComponent: () =>
+      import('./pages/review-challenge-authoring-page/review-challenge-authoring-page.component').then(
+        m => m.ReviewChallengeAuthoringPageComponent,
+      ),
+  },
+  {
     path: 'authoring/:challengeId',
     pathMatch: 'full',
     redirectTo: 'edit/:challengeId',
@@ -90,6 +126,16 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
     loadComponent: () =>
       import('./retest/pages/challenge-retest-page/challenge-retest-page.component').then(
         m => m.ChallengeRetestPageComponent,
+      ),
+  },
+  {
+    path: 'rubric/:challengeId',
+    title: () => inject(I18nPort).t('challengeRubricPage.title'),
+    canMatch: [permissionGuard('authorChallenges')],
+    canDeactivate: [unsavedChangesGuard],
+    loadComponent: () =>
+      import('./pages/challenge-rubric-page/challenge-rubric-page.component').then(
+        m => m.ChallengeRubricPageComponent,
       ),
   },
   {
