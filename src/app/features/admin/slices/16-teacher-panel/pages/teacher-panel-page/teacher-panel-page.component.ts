@@ -706,12 +706,15 @@ export class TeacherPanelPageComponent {
    * only, so a page that failed warns and can be retried even when another page resolved before.
    * It waits for every lookup to answer, so it does not flash while some are in flight, and a
    * student users-service does not know (404) only falls back to its own id, with no warning.
+   * With no page on screen (a filter or the search leaves the table empty) the names on screen are
+   * the ones of the attention block, which looks them up itself, so it looks at those instead.
    */
   readonly directoryUnavailable = computed(() => {
     if (this.userLookup.pending()) {
       return false;
     }
-    const ids = this.visibleStudentIds();
+    const visible = this.visibleStudentIds();
+    const ids = visible.length > 0 ? visible : this.attention.idsOffThePage();
     const users = this.userLookup.users();
     const failed = this.userLookup.failed();
     return ids.some(id => failed.has(id)) && !ids.some(id => users.has(id));
