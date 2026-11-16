@@ -1,0 +1,192 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { describe, expect, it } from 'vitest';
+
+import { AgentChatMessage } from '../../data-access/agent-chat.models';
+import { NotebookSource } from '../../data-access/notebook.models';
+import { NotebookState, notebookAddFailure, notebookFailure } from './notebook.state';
+
+const source = (id: string, patch: Partial<NotebookSource> = {}): NotebookSource => ({
+  id,
+  name: id,
+  origin: 'course',
+  kind: 'file',
+  unit: 'Unidad 1',
+  state: 'ready',
+  labels: [],
+  failure: null,
+  ...patch,
+});
+const own = (id: string, patch: Partial<NotebookSource> = {}): NotebookSource =>
+  source(id, { origin: 'own', unit: null, ...patch });
+const message = (id: string, role: 'student' | 'agent'): AgentChatMessage => ({
+  id,
+  role,
+  text: id,
+  kind: role === 'agent' ? 'material' : null,
+  citations: [],
+  createdAt: '2026-11-16T10:00:00Z',
+});
+const error = (status: number, code?: string): unknown =>
+  new HttpErrorResponse({ status, error: code ? { code, status } : {} });
+
+function ready(): NotebookState {
+  let n = 0;
+  const state = new NotebookState(() => `key-${++n}`);
+  state.remaining.set(5);
+  state.loadSources([source('c1'), source('c2'), own('o1'), own('o2', { state: 'running' })], []);
+  state.setDraft('Hola');
+  return state;
+}
+
+describe('NotebookState sources', () => {
+  it('asks from every course source as undefined, and only from ready own ones', () => {
+    const state = ready();
+    expect(state.documentIds()).toBeUndefined();
+    expect(state.ownSourceIds()).toEqual(['o1']);
+    expect(state.selectedCount()).toBe(3);
+    expect(state.totalCount()).toBe(3);
+  });
+
+  it('lists the chosen course sources once one is unticked', () => {
+    const state = ready();
+    state.setSource('c1', false);
+    expect(state.documentIds()).toEqual(['c2']);
+    state.setSource('c1', true);
+    expect(state.documentIds()).toBeUndefined();
+  });
+
+  it('cannot send with nothing ticked, and says so on selection again', () => {
+    const state = ready();
+    state.setAllSources(false);
+    expect(state.noSourceSelected()).toBe(true);
+    expect(state.canSend()).toBe(false);
+    state.fail('noSources');
+    state.setSource('c1', true);
+    expect(state.failure()).toBeNull();
+    expect(state.canSend()).toBe(true);
+  });
+
+  it('toggles the sources of one unit', () => {
+    const state = new NotebookState();
+    state.loadSources([source('a', { unit: 'U1' }), source('b', { unit: 'U2' })], []);
+    state.setUnit('U1', false);
+    expect(state.documentIds()).toEqual(['b']);
+    state.setUnit('U1', true);
+    expect(state.documentIds()).toBeUndefined();
+  });
+
+  it('forgets unticked sources that are gone, but keeps the choice over an empty list', () => {
+    const state = ready();
+    state.setSource('c1', false);
+    state.loadSources([source('c2')], []);
+    expect(state.unselected().size).toBe(0);
+
+    state.setSource('c2', false);
+    state.loadSources([], []);
+    expect(state.unselected().has('c2')).toBe(true);
+  });
+
+  it('polls while an own source is being read, and stops when all are final', () => {
+    const state = ready();
+    expect(state.polling()).toBe(true);
+    state.loadSources([own('o1'), own('o2', { state: 'failed' })], []);
+    expect(state.polling()).toBe(false);
+  });
+
+  it('filters own sources by label and drops a label that is gone', () => {
+    const state = new NotebookState();
+    const labels = [{ id: 'l1', name: 'parcial', color: null }];
+    state.loadSources([own('a', { labels: ['parcial'] }), own('b')], labels);
+    state.labelFilter.set('parcial');
+    expect(state.visibleOwnSources().map(s => s.id)).toEqual(['a']);
+    state.loadSources([own('a'), own('b')], []);
+    expect(state.labelFilter()).toBeNull();
+  });
+
+  it('knows when the notebook is full', () => {
+    const state = new NotebookState();
+    state.limits.set({ maxOwnSources: 2, maxFileBytes: 1, acceptedTypes: [] });
+    state.loadSources([own('a'), own('b')], []);
+    expect(state.canAddSource()).toBe(false);
+  });
+});
+
+describe('NotebookState questions', () => {
+  it('reuses the key for the same text and sources, and renews it for others', () => {
+    const state = ready();
+    const first = state.begin();
+    state.fail('failed');
+    expect(state.canRetry()).toBe(true);
+    expect(state.begin()?.key).toBe(first?.key);
+
+    state.fail('failed');
+    state.setSource('c1', false);
+    expect(state.begin()?.key).not.toBe(first?.key);
+  });
+
+  it('does not begin while sending, without questions or without text', () => {
+    const state = ready();
+    state.begin();
+    expect(state.begin()).toBeNull();
+    state.sending.set(false);
+    state.remaining.set(0);
+    expect(state.begin()).toBeNull();
+    state.remaining.set(1);
+    state.setDraft('   ');
+    expect(state.begin()).toBeNull();
+  });
+
+  it('adds the turn once, counts it, and clears the draft', () => {
+    const state = ready();
+    state.begin();
+    const turn = { question: message('q', 'student'), reply: message('r', 'agent') };
+    state.succeed(turn);
+    state.succeed(turn);
+    expect(state.messages().map(m => m.id)).toEqual(['q', 'r']);
+    expect(state.remaining()).toBe(4);
+    expect(state.draft()).toBe('');
+  });
+
+  it('empties the questions on quota, and drops the key on a failure that is not retryable', () => {
+    const state = ready();
+    state.begin();
+    state.fail('quotaExceeded');
+    expect(state.remaining()).toBe(0);
+    expect(state.pending()).toBeNull();
+  });
+
+  it('dismisses a failure about the text when the text changes', () => {
+    const state = ready();
+    state.begin();
+    state.fail('blocked');
+    state.setDraft('Otra');
+    expect(state.failure()).toBeNull();
+  });
+
+  it('resets for another course', () => {
+    const state = ready();
+    state.reset();
+    expect(state.sources()).toEqual([]);
+    expect(state.draft()).toBe('');
+    expect(state.remaining()).toBe(0);
+  });
+});
+
+describe('notebook failures', () => {
+  it('maps the question failures', () => {
+    expect(notebookFailure(error(404, 'LLM_NOTEBOOK_SOURCE_NOT_FOUND'))).toBe('sourcesNotReady');
+    expect(notebookFailure(error(429, 'LLM_QUOTA_EXCEEDED'))).toBe('quotaExceeded');
+    expect(notebookFailure(error(429, 'LLM_AI_BALANCE_EXHAUSTED'))).toBe('balanceExhausted');
+    expect(notebookFailure(error(500))).toBe('failed');
+  });
+
+  it('maps the upload failures', () => {
+    expect(notebookAddFailure(error(409, 'LLM_NOTEBOOK_SOURCE_LIMIT_REACHED'))).toBe(
+      'limitReached',
+    );
+    expect(notebookAddFailure(error(413))).toBe('tooLarge');
+    expect(notebookAddFailure(error(422, 'LLM_NOTEBOOK_UNSUPPORTED_SOURCE'))).toBe('notAccepted');
+    expect(notebookAddFailure(error(409, 'LLM_AGENT_CHAT_UNAVAILABLE'))).toBe('unavailable');
+    expect(notebookAddFailure(error(0))).toBe('failed');
+  });
+});
