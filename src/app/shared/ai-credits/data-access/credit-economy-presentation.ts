@@ -176,7 +176,9 @@ export function activationReady(diagnosis: CreditActivationDiagnosis | undefined
  * - `unavailable` (404): the feature, cohort or resource is not available (or a foreign key).
  * - `credential`, `limitsRequired`, `limitExhausted` (409 with a reason): explain and let fix it.
  * - `conflict` (other 409): re-read the version or diagnosis before trying again.
- * - `unknownOutcome` (5xx, network, timeout): query the state and retry with the same key and body.
+ * - `rateLimited` (429): nothing was applied; wait and send it again.
+ * - `unknownOutcome` (408, 5xx, network, timeout): query the state and retry with the same key
+ *   and body.
  */
 export type CreditCommandFailure =
   | 'validation'
@@ -186,6 +188,7 @@ export type CreditCommandFailure =
   | 'limitsRequired'
   | 'limitExhausted'
   | 'conflict'
+  | 'rateLimited'
   | 'unknownOutcome';
 
 export function creditCommandFailure(error: unknown): CreditCommandFailure {
@@ -205,6 +208,18 @@ export function creditCommandFailure(error: unknown): CreditCommandFailure {
         return 'conflict';
     }
   }
+  if (status === 429) return 'rateLimited';
+  // A request timeout says nothing about whether the command was applied.
+  if (status === 408) return 'unknownOutcome';
   if (status > 400 && status < 500) return 'validation';
   return 'unknownOutcome';
+}
+
+/**
+ * Whether a failed V2 read means there is no economy to show here, so the screen hides it instead
+ * of reporting an error: 404 before the first checkpoint, 501 where llm-service has V2 off, and
+ * 401/403 for a person who cannot read it. Asking again would not change any of them.
+ */
+export function creditEconomyAbsent(error: unknown): boolean {
+  return [401, 403, 404, 501].includes(errorStatus(error));
 }

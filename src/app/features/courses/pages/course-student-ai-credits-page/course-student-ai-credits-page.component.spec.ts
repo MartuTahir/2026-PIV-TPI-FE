@@ -189,7 +189,8 @@ describe('CourseStudentAiCreditsPageComponent', () => {
     flushHistory();
     position.error.set(new HttpErrorResponse({ status: 404 }));
     await settle();
-    expect(text()).toContain('El detalle por origen todavía no está disponible en este curso.');
+    // A course without a V2 economy shows nothing of it: no permanent notice.
+    expect(text()).not.toContain('Origen de los créditos');
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('app-course-credit-financial'),
     ).not.toBeNull();

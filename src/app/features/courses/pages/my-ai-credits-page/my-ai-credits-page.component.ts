@@ -148,6 +148,19 @@ export class MyAiCreditsPageComponent {
       accounting: formatCreditDecimal(view.accounting, locale),
     };
   });
+  /**
+   * How far the V1 "available" figure can be trusted while the course mode is not known yet. Until
+   * the V2 position answers, the course may be MANAGED, where that figure is the accounting balance
+   * and may hold frozen rights: it is not shown as spendable before the answer (`checking`), and a
+   * failed answer shows it with a caveat (`unverified`). A course without a V2 economy (404, 501)
+   * or not readable here (401, 403) keeps the V1 figure as it is.
+   */
+  readonly availableState = computed<'ok' | 'checking' | 'unverified'>(() => {
+    if (this.position.hasValue() || this.confirmedMode()) return 'ok';
+    const error = this.position.error();
+    if (error) return canRefreshCreditEconomy(error) ? 'unverified' : 'ok';
+    return this.position.isLoading() ? 'checking' : 'ok';
+  });
   /** Last mode the V2 position confirmed for the course on screen; a failed read keeps it. */
   private readonly confirmedMode = linkedSignal<
     { cohortId: string | null; mode: CreditEconomyMode | null },

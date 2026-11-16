@@ -6,6 +6,7 @@ import {
   effect,
   inject,
   input,
+  output,
   signal,
   untracked,
   type WritableSignal,
@@ -55,9 +56,13 @@ import {
   isValidCreditReference,
   isValidFundingAmount,
   isValidTotalAmount,
+  parseUsdAmount,
 } from '../../../../../../shared/ai-credits/data-access/credit-funding-v2.service';
 import { CreditEconomyFinancesComponent } from '../../../../../../shared/ai-credits/ui/credit-economy-finances/credit-economy-finances.component';
-import { CreditCommandHolds, type CreditCommandForm } from '../../data-access/credit-command-holds';
+import {
+  type AdminCreditCommandForm,
+  CreditCommandHolds,
+} from '../../../../../../shared/ai-credits/data-access/credit-command-holds';
 import { formatUsd } from '../../data-access/decimal-usd';
 
 /** What an ADMIN can do with one funding source, by its approval and backing. */
@@ -148,7 +153,7 @@ interface SourceRow extends GenericTableRow {
 }
 
 /** One form of the screen in flight; each keeps its own outcome. */
-type Form = CreditCommandForm;
+type Form = AdminCreditCommandForm;
 
 const FORMS: readonly Form[] = ['checkpoint', 'activation', 'source', 'limit', 'contribution'];
 
@@ -186,6 +191,11 @@ interface ConfirmedReduction {
 })
 export class CourseCreditEconomyAdminComponent {
   readonly cohortId = input<string>();
+  /**
+   * An accepted command changed the economy: the host re-reads what it shows of the same course
+   * (the V1 pool and summary), so it does not wait for its own polling.
+   */
+  readonly changed = output<void>();
 
   readonly i18n = inject(I18nPort);
   private readonly reads = inject(CreditEconomyV2Service);
@@ -193,17 +203,32 @@ export class CourseCreditEconomyAdminComponent {
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly holds = inject(CreditCommandHolds);
-  /** The same capability that edits the course budget (`llm.budget-admin.write`). */
-  readonly allowed = inject(PermissionsService).can('manageCourseAiBudget');
+  private readonly permissions = inject(PermissionsService);
+  /**
+   * Reading the funding (`llm.funding-origin.read`) and deciding it (`llm.budget-admin.write`).
+   * Computed, so a permission snapshot that arrives after the panel opens still decides it.
+   */
+  readonly allowed = computed(
+    () =>
+      this.permissions.can('readCourseCreditFunding') &&
+      this.permissions.can('manageCourseCreditFunding'),
+  );
 
   private readonly scope = computed<CreditEconomyScope | undefined>(() => {
     const cohortId = this.cohortId();
-    return cohortId && this.allowed ? { cohortId } : undefined;
+    return cohortId && this.allowed() ? { cohortId } : undefined;
   });
   readonly economy = this.reads.fundingEconomyResource(this.scope);
   readonly activation = this.reads.activationResource(this.scope);
   readonly sources = this.reads.fundingSourcesResource(this.scope);
   readonly limits = this.reads.fundingLimitsResource(this.scope);
+  /**
+   * The service turned the economy down for this person or has V2 off: the panel is not shown.
+   * A 404 is not among them: it is a course before its first checkpoint, which the panel offers.
+   */
+  readonly hidden = computed(() => [401, 403, 501].includes(errorStatus(this.economy.error())));
+  /** Whether the session language writes decimals with a dot, for the typed USD amounts. */
+  private readonly dotIsDecimal = computed(() => this.i18n.locale().startsWith('en'));
 
   readonly referenceMax = CREDIT_REFERENCE_MAX_LENGTH;
   readonly errorMessage = (error: unknown): string => userErrorMessage(error, this.i18n);
@@ -236,7 +261,9 @@ export class CourseCreditEconomyAdminComponent {
    * The service has no economy for the cohort until its first checkpoint, so the diagnosis answers
    * 404: the screen offers that checkpoint instead of calling activation unavailable.
    */
-  readonly missingCheckpoint = computed(() => errorStatus(this.activation.error()) === 404);
+  readonly missingCheckpoint = computed(
+    () => errorStatus(this.activation.error()) === 404 || errorStatus(this.economy.error()) === 404,
+  );
   readonly ready = computed(() => activationReady(this.diagnosis()));
   readonly checkpointReference = signal('');
   readonly transitionReference = signal('');
@@ -340,7 +367,7 @@ export class CourseCreditEconomyAdminComponent {
   /** The amount typed would lower the institutional backing: it needs an explicit confirmation. */
   readonly contributionReduces = computed(() => {
     const credits = this.institutional();
-    const amount = this.contributionAmount().trim();
+    const amount = this.usd(this.contributionAmount());
     return credits !== null && isValidTotalAmount(amount) && reducesInstitutional(amount, credits);
   });
   /** What lowering the total would do, from the total just read to the amount typed. */
@@ -350,7 +377,7 @@ export class CourseCreditEconomyAdminComponent {
     const locale = this.i18n.locale();
     return this.t('contribution.reduceConfirm', {
       from: from === null ? '—' : formatUsd(from, locale),
-      to: formatUsd(this.contributionAmount().trim(), locale),
+      to: formatUsd(this.usd(this.contributionAmount()), locale),
     });
   });
   /** The contribution needs the version, a MANAGED cohort and no command waiting for its outcome. */
@@ -373,6 +400,26 @@ export class CourseCreditEconomyAdminComponent {
   readonly saving = signal<Form | null>(null);
   readonly submitted = signal<Form | null>(null);
   readonly failures = signal<Partial<Record<Form, CreditCommandFailure>>>({});
+
+  /**
+   * Values typed and not sent yet, which leaving the panel or changing the cohort would drop. A
+   * held command is not a draft: it survives both. The checkpoint reference is left out because it
+   * stays on purpose after the checkpoint, to be reused by the activation.
+   */
+  readonly dirty = computed(() => {
+    const typed = (form: Form, values: string[]): boolean =>
+      !this.isHeld(form) && values.some(value => !!value.trim());
+    return (
+      typed('activation', [
+        this.transitionReference(),
+        this.compatibilityReference(),
+        this.activationReason(),
+      ]) ||
+      (!!this.pending() && typed('source', [this.sourceEvidence(), this.substitutionAmount()])) ||
+      typed('limit', [this.limitAmount(), this.limitEvidence()]) ||
+      typed('contribution', [this.contributionAmount(), this.contributionEvidence()])
+    );
+  });
 
   /** Whether a form keeps a command whose outcome is unknown; its values stay as they were sent. */
   isHeld(form: Form): boolean {
@@ -468,9 +515,17 @@ export class CourseCreditEconomyAdminComponent {
       : '';
   }
 
+  /**
+   * A typed USD amount as the service takes it, whichever decimal mark was used. What cannot be
+   * read stays as typed, so the validators still refuse it.
+   */
+  private usd(value: string): string {
+    return parseUsdAmount(value, this.dotIsDecimal()) ?? value.trim();
+  }
+
   /** Error of an amount; a total (`allowZero`) takes zero, a funding amount must be positive. */
   amountError(form: Form, value: string, allowZero = false): string {
-    const amount = value.trim();
+    const amount = this.usd(value);
     const valid = allowZero ? isValidTotalAmount(amount) : isValidFundingAmount(amount);
     if (!(amount || this.submitted() === form) || valid) return '';
     return this.i18n.t(
@@ -535,7 +590,10 @@ export class CourseCreditEconomyAdminComponent {
     const evidence = this.sourceEvidence();
     if (!cohortId || !pending || !source || cohortVersion === null) return;
     if (!isValidCreditReference(evidence)) return;
-    if (pending.action === 'substitute' && !isValidFundingAmount(this.substitutionAmount().trim()))
+    if (
+      pending.action === 'substitute' &&
+      !isValidFundingAmount(this.usd(this.substitutionAmount()))
+    )
       return;
     const versions = { sourceVersion: source.version, cohortVersion };
     const command: Observable<CreditCommandResult> = ((): Observable<CreditCommandResult> => {
@@ -565,7 +623,7 @@ export class CourseCreditEconomyAdminComponent {
         case 'substitute':
           return this.commands.substitute(cohortId, {
             source: source.id,
-            amountUsd: this.substitutionAmount().trim(),
+            amountUsd: this.usd(this.substitutionAmount()),
             evidence,
             ...versions,
           });
@@ -578,7 +636,7 @@ export class CourseCreditEconomyAdminComponent {
     if (this.retryHeld('limit')) return;
     this.submitted.set('limit');
     const cohortId = this.cohortId();
-    const amount = this.limitAmount().trim();
+    const amount = this.usd(this.limitAmount());
     if (!cohortId || !isValidTotalAmount(amount) || !isValidCreditReference(this.limitEvidence()))
       return;
     this.run(
@@ -599,7 +657,7 @@ export class CourseCreditEconomyAdminComponent {
     this.submitted.set('contribution');
     const cohortId = this.cohortId();
     const version = this.cohortVersion();
-    const amount = this.contributionAmount().trim();
+    const amount = this.usd(this.contributionAmount());
     if (
       !cohortId ||
       version === null ||
@@ -635,7 +693,7 @@ export class CourseCreditEconomyAdminComponent {
   confirmReduction(): void {
     const version = this.cohortVersion();
     if (version === null) return;
-    this.confirmedReduction.set({ amount: this.contributionAmount().trim(), version });
+    this.confirmedReduction.set({ amount: this.usd(this.contributionAmount()), version });
     this.contribute();
   }
 
@@ -719,6 +777,7 @@ export class CourseCreditEconomyAdminComponent {
         this.submitted.set(null);
         this.accepted(form);
         this.refresh();
+        this.changed.emit();
       },
       error: (error: unknown) => {
         const failure = creditCommandFailure(error);

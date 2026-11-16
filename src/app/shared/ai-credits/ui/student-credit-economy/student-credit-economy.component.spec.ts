@@ -104,9 +104,9 @@ describe('StudentCreditEconomyComponent', () => {
     expect(host.textContent).toContain('no lo tomes como cero');
   });
 
-  it('tells a disabled or denied economy once and offers a retry only for other failures', () => {
+  it('shows nothing for a disabled or denied economy and offers a retry for other failures', () => {
     let host = show({ error: failure(404) });
-    expect(host.textContent).toContain('todavía no está disponible');
+    expect(host.textContent?.trim()).toBe('');
     expect(host.querySelector('generic-button')).toBeNull();
 
     host = show({ error: failure(503) });

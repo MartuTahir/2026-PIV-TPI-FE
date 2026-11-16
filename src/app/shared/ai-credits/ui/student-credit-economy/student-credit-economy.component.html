@@ -1,15 +1,9 @@
-@if (failure(); as kind) {
-  <generic-callout
-    [tone]="kind === 'failed' ? 'danger' : 'info'"
-    density="compact"
-    [title]="'aiCredits.economy.student.title' | t"
-  >
-    <p>{{ 'aiCredits.economy.student.' + kind | t }}</p>
-    @if (kind === 'failed') {
-      <generic-button action variant="ghost" size="sm" (click)="retry.emit()">
-        {{ 'aiCredits.retry' | t }}
-      </generic-button>
-    }
+@if (failure()) {
+  <generic-callout tone="danger" density="compact" [title]="'aiCredits.economy.student.title' | t">
+    <p>{{ 'aiCredits.economy.student.failed' | t }}</p>
+    <generic-button action variant="ghost" size="sm" (click)="retry.emit()">
+      {{ 'aiCredits.retry' | t }}
+    </generic-button>
   </generic-callout>
 } @else if (managed(); as balance) {
   <generic-section-card

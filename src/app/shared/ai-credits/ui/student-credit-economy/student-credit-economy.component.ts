@@ -10,12 +10,12 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AppDateTimePipe } from '../../../../core/format';
-import { errorStatus } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { CreditAmount } from '../../data-access/ai-credit.models';
 import { formatCreditDecimal } from '../../data-access/ai-credit-format';
 import type { StudentCreditPosition } from '../../data-access/credit-economy-v2.models';
 import {
+  creditEconomyAbsent,
   creditEconomyLabelKey,
   creditProvenanceGroups,
   creditPurchaseState,
@@ -34,11 +34,11 @@ const PURCHASE_TONES: Record<CreditPurchaseState, BadgeTone> = {
 };
 
 /**
- * Whether a failed V2 student read is worth reading again. 404 means the economy is not enabled
+ * Whether a failed V2 student read is worth reading again. 404/501 mean the economy is not enabled
  * for the course and 401/403 that it is not readable here: polling would not change either.
  */
 export function canRefreshCreditEconomy(error: unknown): boolean {
-  return ![401, 403, 404].includes(errorStatus(error));
+  return !creditEconomyAbsent(error);
 }
 
 /** One delivered market purchase as the service sent it; nothing is recomputed. */
@@ -108,13 +108,12 @@ export class StudentCreditEconomyComponent {
     return reason ? creditEconomyLabelKey('reason', reason) : null;
   });
   /**
-   * 404 means the V2 economy is not enabled for this course and 401/403 that it is not readable
-   * here: both are told once, without retry. Anything else may pass, so it can be read again.
+   * A course without a V2 economy, or one not readable here, shows nothing: the V1 screen keeps
+   * its meaning without a permanent notice. Any other failure may pass, so it offers a retry.
    */
-  readonly failure = computed<'unavailable' | 'failed' | null>(() => {
+  readonly failure = computed<'failed' | null>(() => {
     const error = this.error();
-    if (!error) return null;
-    return canRefreshCreditEconomy(error) ? 'failed' : 'unavailable';
+    return error && canRefreshCreditEconomy(error) ? 'failed' : null;
   });
 
   amount(value: string | null): CreditAmount | null {

@@ -15,6 +15,7 @@ import {
   isValidCreditReference,
   isValidFundingAmount,
   isValidTotalAmount,
+  parseUsdAmount,
 } from './credit-funding-v2.service';
 
 const BASE = '/api/llm/v2/credits/courses/' + FIXTURE_COHORT;
@@ -274,5 +275,25 @@ describe('CreditFundingV2Service', () => {
     expect(isDefinitiveRejection(error(409, 'credit_funding_limits_required'))).toBe(true);
     expect(isDefinitiveRejection(error(403))).toBe(true);
     expect(isDefinitiveRejection(error(422))).toBe(true);
+    expect(isDefinitiveRejection(error(429))).toBe(true);
+    // A request timeout may follow an applied command: its key stays for the retry.
+    expect(isDefinitiveRejection(error(408))).toBe(false);
+  });
+
+  it('reads a typed amount with either decimal mark, and refuses what reads like thousands', () => {
+    expect(parseUsdAmount('12,5', false)).toBe('12.5');
+    expect(parseUsdAmount(' 12.50 ', false)).toBe('12.50');
+    expect(parseUsdAmount('10', false)).toBe('10');
+    expect(parseUsdAmount('0,125', false)).toBe('0.125');
+    expect(parseUsdAmount('1250,125', false)).toBe('1250.125');
+    // Short integer and three decimals: a thousands group or a decimal? Never guessed.
+    expect(parseUsdAmount('1.500', false)).toBeNull();
+    expect(parseUsdAmount('1,500', false)).toBeNull();
+    // Where the dot is the decimal mark, only the comma reads as a thousands group.
+    expect(parseUsdAmount('1.500', true)).toBe('1.500');
+    expect(parseUsdAmount('1,500', true)).toBeNull();
+    expect(parseUsdAmount('1.23456', false)).toBeNull();
+    expect(parseUsdAmount('1e3', false)).toBeNull();
+    expect(parseUsdAmount('', false)).toBeNull();
   });
 });

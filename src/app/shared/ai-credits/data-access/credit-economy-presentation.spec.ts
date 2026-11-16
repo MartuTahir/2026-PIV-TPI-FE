@@ -16,6 +16,7 @@ import {
 import {
   activationReady,
   creditCommandFailure,
+  creditEconomyAbsent,
   creditEconomyLabelKey,
   creditEconomyMode,
   creditProvenanceGroups,
@@ -185,5 +186,20 @@ describe('credit economy presentation', () => {
     expect(creditCommandFailure(failure(503, 'credit_store_unavailable'))).toBe('unknownOutcome');
     expect(creditCommandFailure(failure(0))).toBe('unknownOutcome');
     expect(creditCommandFailure(new TimeoutError())).toBe('unknownOutcome');
+  });
+
+  it('tells a rate limit apart from bad data, and a request timeout from a refusal', () => {
+    expect(creditCommandFailure(failure(429, 'rate_limited'))).toBe('rateLimited');
+    // Nothing says whether a timed-out request was applied: the outcome is unknown.
+    expect(creditCommandFailure(failure(408))).toBe('unknownOutcome');
+    expect(creditCommandFailure(failure(413))).toBe('validation');
+  });
+
+  it('treats a missing, disabled or denied economy as absent, and anything else as a failure', () => {
+    for (const status of [401, 403, 404, 501])
+      expect(creditEconomyAbsent(failure(status))).toBe(true);
+    for (const status of [0, 400, 409, 429, 500, 503])
+      expect(creditEconomyAbsent(failure(status))).toBe(false);
+    expect(creditEconomyAbsent(undefined)).toBe(false);
   });
 });

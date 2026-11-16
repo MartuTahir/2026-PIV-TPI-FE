@@ -206,7 +206,7 @@ describe('CourseCreditEconomyAdminComponent', () => {
     expect(page.ready()).toBe(true);
     // TRACKING: only a rejection, and the screen says what activation unlocks.
     expect(page.rows().map(row => page.actionsOf(row.id))).toEqual([['reject'], [], []]);
-    expect(text()).toContain('El curso sigue en TRACKING');
+    expect(text()).toContain('El curso sigue en modo seguimiento');
     const credits = (value: string): string => formatCreditDecimal(value, page.i18n.locale());
     expect(text()).toContain(
       `Límite: ${credits('50000.000')} créditos · usado: ${credits('20000.000')} · restante: ${credits('30000.000')}`,
@@ -221,7 +221,7 @@ describe('CourseCreditEconomyAdminComponent', () => {
       ['freeze', 'review'],
       ['reactivate', 'substitute'],
     ]);
-    expect(text()).not.toContain('El curso sigue en TRACKING');
+    expect(text()).not.toContain('El curso sigue en modo seguimiento');
   });
 
   it('names each source by reference and responsible, in its row and its confirmation', async () => {
@@ -630,7 +630,12 @@ describe('CourseCreditEconomyAdminComponent', () => {
     expect(text()).toContain('El curso todavía no tiene checkpoint');
     expect(text()).toContain('Registrar checkpoint');
     expect(text()).not.toContain('La activación no está disponible');
+    // No economy yet is not a failure: no error state, and nothing but the checkpoint is offered.
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-error-state')).toBeNull();
+    expect(text()).not.toContain('Límite de aportes del curso');
+    // The checkpoint reference stays on purpose for the activation: it is not a draft.
     page.checkpointReference.set('cp-0');
+    expect(page.dirty()).toBe(false);
     page.registerCheckpoint();
     const checkpoint = backend().expectOne(BASE + '/economy/checkpoint');
     expect(checkpoint.request.body).toEqual({ reference: 'cp-0' });
@@ -670,6 +675,55 @@ describe('CourseCreditEconomyAdminComponent', () => {
     replay.flush({ id: COHORT_LIMIT.id });
     expect(again.isHeld('limit')).toBe(false);
     expect(toast.success).toHaveBeenCalledWith('Límite registrado');
+    await rereads();
+  });
+
+  it('hides the whole panel when the service denies the economy or has V2 off', async () => {
+    for (const status of [403, 501]) {
+      TestBed.resetTestingModule();
+      const page = await create();
+      backend()
+        .expectOne(BASE + '/funding/economy')
+        .flush({ code: 'denied' }, { status, statusText: 'No' });
+      backend()
+        .match(() => true)
+        .forEach(req => req.flush([]));
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(page.hidden()).toBe(true);
+      expect(text().trim()).toBe('');
+      backend().verify({ ignoreCancelled: true });
+    }
+  });
+
+  it('takes a limit typed with a decimal comma and sends it as the service writes it', async () => {
+    const page = await create();
+    await answer();
+    page.limitAmount.set('12,5');
+    page.limitEvidence.set('Resolución 9');
+    expect(page.amountError('limit', page.limitAmount(), true)).toBe('');
+    page.saveLimit();
+    const update = backend().expectOne(BASE + '/funding/limits');
+    expect(update.request.body).toMatchObject({ amount_usd: '12.5' });
+    update.flush({ id: COHORT_LIMIT.id });
+    await rereads();
+  });
+
+  it('counts typed values as a draft and tells the host after an accepted command', async () => {
+    const page = await create();
+    await answer();
+    let changes = 0;
+    page.changed.subscribe(() => changes++);
+    expect(page.dirty()).toBe(false);
+    page.limitAmount.set('100');
+    page.limitEvidence.set('Resolución 9');
+    expect(page.dirty()).toBe(true);
+    page.saveLimit();
+    backend()
+      .expectOne(BASE + '/funding/limits')
+      .flush({ id: COHORT_LIMIT.id });
+    expect(changes).toBe(1);
+    expect(page.dirty()).toBe(false);
     await rereads();
   });
 });

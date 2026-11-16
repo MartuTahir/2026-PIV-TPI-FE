@@ -14368,11 +14368,12 @@
             "maxLength": "Usá un motivo de hasta 500 caracteres."
           },
           "distributableHint": "Lo que los profesores pueden repartir ahora entre estudiantes.",
-          "revision": "Versión {{ version }} · actualizada: {{ date }}"
+          "revision": "Versión {{ version }} · actualizada: {{ date }}",
+          "managedByContributions": "Este curso usa la economía gestionada: su total se maneja con los aportes y el aporte institucional, no desde acá."
         },
         "economy": {
           "title": "Economía y aportes del curso",
-          "description": "Respaldo de los créditos del curso según llm-service: activación del modo gestionado, aportes docentes, límites y aporte institucional.",
+          "description": "Respaldo de los créditos del curso: activación del modo gestionado, aportes docentes, límites y aporte institucional.",
           "version": "Versión {{ version }}",
           "saving": "Guardando…",
           "activation": {
@@ -14393,9 +14394,9 @@
             "transition": "Referencia de la transición aprobada",
             "compatibility": "Evidencia de compatibilidad",
             "reason": "Motivo de la activación",
-            "notReady": "Todavía no se cumplen todas las condiciones: llm-service no permite activar.",
+            "notReady": "Todavía no se cumplen todas las condiciones: el servicio no permite activar.",
             "activate": "Activar modo gestionado",
-            "version": "Se activa sobre la versión {{ version }}; si cambió, llm-service lo rechaza y se vuelve a leer.",
+            "version": "Se activa sobre la versión {{ version }}; si cambió, se rechaza y se vuelve a leer.",
             "done": "Activación registrada",
             "noCheckpoint": "El curso todavía no tiene checkpoint de la economía de créditos. Registralo para que el servicio arme el diagnóstico de activación."
           },
@@ -14439,7 +14440,7 @@
             "current": "Límite: {{ limit }} créditos · usado: {{ used }} · restante: {{ remaining }}",
             "none": "El curso no tiene límite: los docentes no pueden pedir aportes hasta definirlo.",
             "amount": "Nuevo límite en USD",
-            "amountHint": "Cero o más, con punto y hasta cuatro decimales.",
+            "amountHint": "Cero o más, con hasta cuatro decimales.",
             "save": "Guardar límite",
             "done": "Límite registrado"
           },
@@ -14450,16 +14451,18 @@
             "done": "Aporte institucional registrado",
             "current": "Total institucional actual: {{ usd }} ({{ credits }} créditos)",
             "amount": "Nuevo total institucional en USD",
-            "amountHint": "El total que va a quedar: cero o más, con punto y hasta cuatro decimales.",
+            "amountHint": "El total que va a quedar: cero o más, con hasta cuatro decimales.",
             "reduceConfirm": "Vas a bajar el total institucional de {{ from }} a {{ to }}: se va a retirar respaldo del curso. ¿Querés bajarlo?",
             "reduce": "Sí, bajar el total"
           },
-          "trackingNotice": "El curso sigue en TRACKING: solo podés rechazar pedidos. Para aprobarlos, cambiar respaldos o registrar el aporte institucional, primero activá MANAGED.",
+          "trackingNotice": "El curso sigue en modo seguimiento: solo podés rechazar pedidos. Para aprobarlos, cambiar respaldos o registrar el aporte institucional, primero activá el modo gestionado.",
           "held": {
             "notice": "No sabemos si llegó. Al reintentar se reenvía exactamente lo mismo y no se duplica. Si la pantalla ya muestra el cambio, o confirmaste que no se registró, descartalo para hacer uno nuevo.",
             "retry": "Reintentar el mismo envío",
             "discard": "Descartar el envío"
-          }
+          },
+          "discardTitle": "¿Descartar lo que escribiste en la economía de créditos?",
+          "discardMessage": "Hay referencias o montos sin enviar. Si seguís, se pierden."
         }
       }
     },
@@ -36994,7 +36997,7 @@
     },
     "economy": {
       "title": "Economía de créditos del curso",
-      "description": "Posición del curso según llm-service. Los montos son créditos exactos y no se recalculan en pantalla.",
+      "description": "Posición de créditos del curso. Los montos son créditos exactos y no se recalculan en pantalla.",
       "mode": {
         "TRACKING": "Modo seguimiento",
         "MANAGED": "Modo gestionado",
@@ -37062,7 +37065,7 @@
       },
       "cancelled": {
         "title": "Pedido cancelado",
-        "detail": "llm-service registró la cancelación."
+        "detail": "Se registró la cancelación."
       },
       "requested": {
         "title": "Aporte enviado",
@@ -37078,26 +37081,27 @@
         "keysUnavailable": "No pudimos leer tus claves personales.",
         "noKeys": "No tenés claves personales activas. Cargá una en Mis claves de IA para pedir un aporte.",
         "amount": "Monto en USD",
-        "amountHint": "Hasta cuatro decimales, con punto. Ej.: 12.5",
-        "amountInvalid": "Ingresá un monto mayor a cero, con punto y hasta cuatro decimales.",
+        "amountHint": "Hasta cuatro decimales. Ej.: 12,50",
+        "amountInvalid": "Ingresá un monto mayor a cero, con hasta cuatro decimales.",
         "evidence": "Referencia o justificación",
         "evidenceHint": "Obligatoria. Queda registrada junto al pedido.",
         "evidenceRequired": "Escribí una referencia.",
         "evidenceTooLong": "La referencia puede tener hasta {{ max }} caracteres.",
         "submit": "Enviar pedido",
         "saving": "Enviando…",
-        "trackingNotice": "El curso todavía no usa la economía de créditos administrada (MANAGED). Vas a poder pedir un aporte cuando un administrador la active.",
-        "totalInvalid": "Ingresá cero o un monto mayor, con punto y hasta cuatro decimales."
+        "trackingNotice": "El curso todavía no usa la economía de créditos gestionada. Vas a poder pedir un aporte cuando un administrador la active.",
+        "totalInvalid": "Ingresá cero o un monto mayor, con hasta cuatro decimales."
       },
       "failure": {
-        "validation": "llm-service rechazó los datos. Revisalos y volvé a intentar.",
+        "validation": "No se pudo registrar con esos datos. Revisalos y volvé a intentar.",
         "forbidden": "No tenés permiso para esta acción en este curso.",
         "unavailable": "Este curso o pedido no está disponible.",
         "credential": "La clave elegida no está disponible o cambió. Revisala en Mis claves de IA o elegí otra.",
         "limitsRequired": "El curso todavía no tiene límites de aportes. Un administrador debe definirlos antes.",
         "limitExhausted": "El monto supera el límite de aportes disponible.",
         "conflict": "El estado cambió mientras enviabas. Revisá la lista y volvé a intentar.",
-        "unknownOutcome": "No sabemos si llegó. Revisá la lista; si no aparece, volvé a enviar los mismos datos y no se duplicará."
+        "unknownOutcome": "No sabemos si llegó. Revisá la lista; si no aparece, volvé a enviar los mismos datos y no se duplicará.",
+        "rateLimited": "Hay demasiados pedidos en este momento. Esperá un momento y volvé a enviarlo; no se registró nada."
       },
       "links": {
         "label": "Enlaces relacionados",
@@ -37135,6 +37139,11 @@
           "UNKNOWN": "Estado desconocido"
         },
         "market": "Ver en el Mercado"
+      },
+      "held": {
+        "notice": "No sabemos si llegó. Al reintentar se reenvía exactamente lo mismo y no se duplica. Si la lista ya muestra el cambio, o confirmaste que no se registró, descartalo para hacer uno nuevo.",
+        "retry": "Reintentar el mismo envío",
+        "discard": "Descartar el envío"
       }
     }
   },
@@ -37302,7 +37311,13 @@
       "title": "Presupuesto del curso",
       "total": "Presupuesto total en Créditos",
       "distributable": "Créditos disponibles para repartir",
-      "unconfigured": "El presupuesto del curso todavía no está configurado. Las recargas no están disponibles."
+      "unconfigured": "El presupuesto del curso todavía no está configurado. Un administrador tiene que configurarlo antes de repartir Créditos."
+    },
+    "discard": {
+      "title": "¿Salir sin enviar lo que escribiste?",
+      "message": "Hay montos, comentarios o referencias de Créditos sin enviar. Si salís, se pierden.",
+      "confirm": "Salir y descartar",
+      "keepEditing": "Seguir editando"
     }
   },
   "myAiCredits": {
@@ -37346,7 +37361,9 @@
       }
     },
     "spendableHint": "Créditos que podés usar ahora con la asistencia de IA.",
-    "accountingHint": "Incluye créditos congelados o restringidos que todavía no podés usar."
+    "accountingHint": "Incluye créditos congelados o restringidos que todavía no podés usar.",
+    "checking": "Consultando…",
+    "availableUnverifiedHint": "No pudimos confirmar el modo del curso: este saldo puede incluir créditos restringidos."
   },
   "roadmapSetup": {
     "title": "Configurar roadmaps",

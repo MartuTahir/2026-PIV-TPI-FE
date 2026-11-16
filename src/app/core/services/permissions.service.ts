@@ -261,6 +261,18 @@ const RULES = {
    */
   manageCourseAiBudget: ['ADMIN'],
   /**
+   * Credit economy V2 of a course (llm-service `/v2/credits/courses/{cohort}`): reading its funding
+   * sources and limits takes `llm.funding-origin.read`; deciding them, the checkpoint, the MANAGED
+   * activation and the institutional contribution take `llm.budget-admin.write`.
+   */
+  readCourseCreditFunding: ['ADMIN'],
+  manageCourseCreditFunding: ['ADMIN'],
+  /**
+   * A teacher asking to back a course with a personal key, and reading their own requests
+   * (`llm.funding.request`). The screen also needs write membership in the cohort.
+   */
+  requestCourseCreditFunding: ['PROFESSOR'],
+  /**
    * Starting an institutional calibration run: `llm.calibration-admin.write` plus the human ADMIN role
    * (`requireHumanAdmin`). PROFESSOR holds the code and still gets 403, so both are required.
    */
@@ -709,6 +721,9 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageAiModels: ['llm.catalog.write'],
   manageAiFunds: ['llm.consumption.write'],
   manageCourseAiBudget: ['llm.budget-admin.write'],
+  readCourseCreditFunding: ['llm.funding-origin.read'],
+  manageCourseCreditFunding: ['llm.budget-admin.write'],
+  requestCourseCreditFunding: ['llm.funding.request'],
   startInstitutionalCalibration: ['llm.calibration-admin.write'],
   manageBadges: ['roadmap.badges.read'],
   readGoalContributors: ['market.goal-contributors.read'],

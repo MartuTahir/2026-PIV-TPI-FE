@@ -38,10 +38,20 @@
               [hint]="'myAiCredits.spendableHint' | t"
             />
           } @else {
+            <!-- Until the course mode is known, the V1 figure is not presented as spendable. -->
             <generic-stat
               [label]="'myAiCredits.available' | t"
-              [value]="credits(mine.balance.available)"
-              [hint]="'myAiCredits.availableHint' | t"
+              [value]="
+                availableState() === 'checking'
+                  ? ('myAiCredits.checking' | t)
+                  : credits(mine.balance.available)
+              "
+              [hint]="
+                (availableState() === 'unverified'
+                  ? 'myAiCredits.availableUnverifiedHint'
+                  : 'myAiCredits.availableHint'
+                ) | t
+              "
             />
           }
         </div>

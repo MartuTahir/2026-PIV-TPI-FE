@@ -291,6 +291,25 @@ describe('MyAiCreditsPageComponent', () => {
     expect(main).not.toContain('Créditos que todavía podés usar');
   });
 
+  it('does not present the V1 figure as spendable before the course mode is known', async () => {
+    // The V2 position is still on its way: the course may be MANAGED, where the V1 figure is the
+    // accounting balance and may hold frozen rights.
+    position.isLoading.set(true);
+    await load(summary());
+    const main = (): string =>
+      (fixture.nativeElement as HTMLElement).querySelector('section.balance .main')?.textContent ??
+      '';
+    expect(fixture.componentInstance.availableState()).toBe('checking');
+    expect(main()).toContain('Consultando…');
+    // It fails without a known mode: the figure is shown, with the caveat it may hold restrictions.
+    position.isLoading.set(false);
+    position.error.set(new HttpErrorResponse({ status: 503 }));
+    tick();
+    expect(fixture.componentInstance.availableState()).toBe('unverified');
+    expect(main()).not.toContain('Consultando…');
+    expect(main()).toContain('puede incluir créditos restringidos');
+  });
+
   it('keeps the V1 balance when the V2 economy is not enabled, and stops asking for it', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     try {
@@ -298,7 +317,8 @@ describe('MyAiCreditsPageComponent', () => {
       fixture = TestBed.createComponent(MyAiCreditsPageComponent);
       position.error.set(new HttpErrorResponse({ status: 404 }));
       await load(summary());
-      expect(text()).toContain('El detalle por origen todavía no está disponible en este curso.');
+      // A course without a V2 economy shows nothing of it: no permanent notice.
+      expect(text()).not.toContain('Origen de los créditos');
       expect(
         (fixture.nativeElement as HTMLElement).querySelector('#my-credits-balance'),
       ).not.toBeNull();

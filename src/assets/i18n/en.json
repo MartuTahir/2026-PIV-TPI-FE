@@ -14368,11 +14368,12 @@
             "maxLength": "Use a reason of up to 500 characters."
           },
           "distributableHint": "What teachers can distribute among students now.",
-          "revision": "Version {{ version }} · updated: {{ date }}"
+          "revision": "Version {{ version }} · updated: {{ date }}",
+          "managedByContributions": "This course uses the managed economy: its total is handled by the contributions and the institutional contribution, not from here."
         },
         "economy": {
           "title": "Course economy and contributions",
-          "description": "Backing of the course credits according to llm-service: managed mode activation, teacher contributions, limits and institutional contribution.",
+          "description": "Backing of the course credits: managed mode activation, teacher contributions, limits and the institutional contribution.",
           "version": "Version {{ version }}",
           "saving": "Saving…",
           "activation": {
@@ -14393,9 +14394,9 @@
             "transition": "Approved transition reference",
             "compatibility": "Compatibility evidence",
             "reason": "Activation reason",
-            "notReady": "Not every condition is met yet: llm-service does not allow activating.",
+            "notReady": "Not every condition is met yet: the service does not allow the activation.",
             "activate": "Activate managed mode",
-            "version": "It activates on version {{ version }}; if it changed, llm-service rejects it and it is read again.",
+            "version": "It activates on version {{ version }}; if it changed, it is refused and read again.",
             "done": "Activation recorded",
             "noCheckpoint": "The course has no credit economy checkpoint yet. Record it so the service builds the activation diagnosis."
           },
@@ -14439,7 +14440,7 @@
             "current": "Limit: {{ limit }} credits · used: {{ used }} · remaining: {{ remaining }}",
             "none": "The course has no limit: teachers cannot request contributions until it is set.",
             "amount": "New limit in USD",
-            "amountHint": "Zero or more, with a dot and up to four decimals.",
+            "amountHint": "Zero or more, with up to four decimals.",
             "save": "Save limit",
             "done": "Limit recorded"
           },
@@ -14450,16 +14451,18 @@
             "done": "Institutional contribution recorded",
             "current": "Current institutional total: {{ usd }} ({{ credits }} credits)",
             "amount": "New institutional total in USD",
-            "amountHint": "The total that will remain: zero or more, with a dot and up to four decimals.",
+            "amountHint": "The total that will remain: zero or more, with up to four decimals.",
             "reduceConfirm": "You are lowering the institutional total from {{ from }} to {{ to }}: backing will be withdrawn from the course. Do you want to lower it?",
             "reduce": "Yes, lower the total"
           },
-          "trackingNotice": "The course is still in TRACKING: you can only reject requests. To approve them, change backing or record the institutional contribution, activate MANAGED first.",
+          "trackingNotice": "The course is still in tracking mode: you can only reject requests. To approve them, change backing or record the institutional contribution, first turn on the managed mode.",
           "held": {
             "notice": "We do not know whether it arrived. Retrying sends exactly the same thing again and it is not duplicated. If the screen already shows the change, or you confirmed it was not recorded, discard it to make a new one.",
             "retry": "Retry the same submission",
             "discard": "Discard the submission"
-          }
+          },
+          "discardTitle": "Discard what you typed in the credit economy?",
+          "discardMessage": "There are references or amounts not sent yet. If you continue, they are lost."
         }
       }
     },
@@ -36994,7 +36997,7 @@
     },
     "economy": {
       "title": "Course credit economy",
-      "description": "Course position according to llm-service. Amounts are exact credits and are never recalculated on screen.",
+      "description": "Credit position of the course. Amounts are exact credits and are not recalculated on screen.",
       "mode": {
         "TRACKING": "Tracking mode",
         "MANAGED": "Managed mode",
@@ -37062,7 +37065,7 @@
       },
       "cancelled": {
         "title": "Request cancelled",
-        "detail": "llm-service recorded the cancellation."
+        "detail": "The cancellation was recorded."
       },
       "requested": {
         "title": "Contribution submitted",
@@ -37078,26 +37081,27 @@
         "keysUnavailable": "We could not read your personal keys.",
         "noKeys": "You have no active personal keys. Add one in My AI keys to request a contribution.",
         "amount": "Amount in USD",
-        "amountHint": "Up to four decimals, with a dot. E.g.: 12.5",
-        "amountInvalid": "Enter an amount above zero, with a dot and up to four decimals.",
+        "amountHint": "Up to four decimals. E.g.: 12.50",
+        "amountInvalid": "Enter an amount above zero, with up to four decimals.",
         "evidence": "Reference or justification",
         "evidenceHint": "Required. It is recorded with the request.",
         "evidenceRequired": "Write a reference.",
         "evidenceTooLong": "The reference can have up to {{ max }} characters.",
         "submit": "Submit request",
         "saving": "Submitting…",
-        "trackingNotice": "The course does not use the managed credit economy (MANAGED) yet. You can request a contribution once an administrator activates it.",
-        "totalInvalid": "Enter zero or a greater amount, with a dot and up to four decimals."
+        "trackingNotice": "The course does not use the managed credit economy yet. You will be able to ask for a contribution once an administrator turns it on.",
+        "totalInvalid": "Enter zero or a higher amount, with up to four decimals."
       },
       "failure": {
-        "validation": "llm-service rejected the data. Check it and try again.",
+        "validation": "It could not be recorded with that data. Check it and try again.",
         "forbidden": "You are not allowed to do this in this course.",
         "unavailable": "This course or request is not available.",
         "credential": "The chosen key is unavailable or changed. Check it in My AI keys or choose another.",
         "limitsRequired": "The course has no contribution limits yet. An administrator must set them first.",
         "limitExhausted": "The amount exceeds the available contribution limit.",
         "conflict": "The state changed while you were submitting. Check the list and try again.",
-        "unknownOutcome": "We do not know whether it arrived. Check the list; if it is not there, submit the same data again and it will not be duplicated."
+        "unknownOutcome": "We do not know whether it arrived. Check the list; if it is not there, submit the same data again and it will not be duplicated.",
+        "rateLimited": "There are too many requests right now. Wait a moment and send it again; nothing was recorded."
       },
       "links": {
         "label": "Related links",
@@ -37135,6 +37139,11 @@
           "UNKNOWN": "Unknown state"
         },
         "market": "See in the Market"
+      },
+      "held": {
+        "notice": "We do not know whether it arrived. Retrying sends exactly the same again and does not duplicate it. If the list already shows the change, or you confirmed it was not recorded, discard it to make a new one.",
+        "retry": "Retry the same submission",
+        "discard": "Discard the submission"
       }
     }
   },
@@ -37302,7 +37311,13 @@
       "title": "Course budget",
       "total": "Total budget in Credits",
       "distributable": "Credits available to distribute",
-      "unconfigured": "The course budget is not configured yet. Top-ups are unavailable."
+      "unconfigured": "The course budget is not configured yet. An administrator has to configure it before credits can be shared."
+    },
+    "discard": {
+      "title": "Leave without sending what you typed?",
+      "message": "There are credit amounts, comments or references not sent yet. If you leave, they are lost.",
+      "confirm": "Leave and discard",
+      "keepEditing": "Keep editing"
     }
   },
   "myAiCredits": {
@@ -37346,7 +37361,9 @@
       }
     },
     "spendableHint": "Credits you can use now with the AI assistance.",
-    "accountingHint": "Includes frozen or restricted credits you cannot use yet."
+    "accountingHint": "Includes frozen or restricted credits you cannot use yet.",
+    "checking": "Checking…",
+    "availableUnverifiedHint": "We could not confirm the course mode: this balance may include restricted credits."
   },
   "roadmapSetup": {
     "title": "Configure roadmaps",

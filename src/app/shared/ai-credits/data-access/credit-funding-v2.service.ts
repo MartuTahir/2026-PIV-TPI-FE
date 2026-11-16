@@ -39,6 +39,26 @@ export function isValidTotalAmount(value: string): boolean {
   return /^\d+(\.\d{1,4})?$/.test(value);
 }
 
+/**
+ * A typed USD amount as the service writes it (dot decimal), or null when it is not one. Both
+ * decimal marks are read, like the V1 budget editor: three decimals after a short nonzero integer
+ * read like a thousands group (`1.500`) and are refused instead of guessed. Where the dot is the
+ * decimal mark (English), only a comma can read as a thousands group.
+ *
+ * @param input the amount as typed.
+ * @param dotIsDecimal whether the session language writes decimals with a dot.
+ * @returns the amount with a dot and its own decimals, or null.
+ */
+export function parseUsdAmount(input: string, dotIsDecimal: boolean): string | null {
+  const match = /^(\d+)(?:([.,])(\d{1,4}))?$/.exec(input.trim());
+  if (!match) return null;
+  const [, integer, mark, fraction] = match;
+  const short = integer.replace(/^0+(?=\d)/, '');
+  const groupMark = !!mark && !(dotIsDecimal && mark === '.');
+  if (groupMark && fraction.length === 3 && short.length <= 3 && short !== '0') return null;
+  return fraction ? `${integer}.${fraction}` : integer;
+}
+
 /** A required evidence or reference: not blank and within the service limit. */
 export function isValidCreditReference(value: string): boolean {
   const reference = value.trim();
@@ -205,7 +225,8 @@ export class CreditFundingV2Service {
 export function isDefinitiveRejection(error: unknown): boolean {
   const status = errorStatus(error);
   if (status === 409) return DEFINITIVE_CONFLICTS.includes(errorCode(error) ?? '');
-  return status >= 400 && status < 500;
+  // A request timeout may follow an applied command: its key stays for the retry.
+  return status >= 400 && status < 500 && status !== 408;
 }
 
 function fingerprint(cohortId: string, path: string, body: unknown): string {

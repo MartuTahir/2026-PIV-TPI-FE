@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
   FIXTURE_COHORT,
@@ -35,6 +36,8 @@ describe('CourseCreditFundingComponent', () => {
   let fixture: ComponentFixture<CourseCreditFundingComponent>;
   let http: HttpTestingController;
   const toast = { success: vi.fn() };
+  /** Whether the session holds `llm.funding.request`. */
+  let canRequestFunding = true;
 
   async function create(canWrite = true): Promise<CourseCreditFundingComponent> {
     await TestBed.configureTestingModule({
@@ -45,9 +48,21 @@ describe('CourseCreditFundingComponent', () => {
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
         { provide: ToastService, useValue: toast },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: string): boolean =>
+              capability === 'requestCourseCreditFunding' && canRequestFunding,
+          },
+        },
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
+    return mount(canWrite);
+  }
+
+  /** A new instance of the block in the same session, as when coming back to the page. */
+  function mount(canWrite = true): CourseCreditFundingComponent {
     fixture = TestBed.createComponent(CourseCreditFundingComponent);
     fixture.componentRef.setInput('cohortId', FIXTURE_COHORT);
     fixture.componentRef.setInput('canWrite', canWrite);
@@ -55,13 +70,35 @@ describe('CourseCreditFundingComponent', () => {
     return fixture.componentInstance;
   }
 
+  async function settle(): Promise<void> {
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  /**
+   * The economy answers first: the own requests and keys are only read after it. Those reads stay
+   * open, so this lets effects run without waiting for stability (which would wait for them).
+   */
+  async function answerEconomy(body: object = MANAGED_ECONOMY): Promise<void> {
+    http.expectOne(BASE + '/economy').flush(body);
+    await advance();
+  }
+
+  async function advance(): Promise<void> {
+    for (let turn = 0; turn < 2; turn++) {
+      fixture.detectChanges();
+      await Promise.resolve();
+      TestBed.tick();
+    }
+    fixture.detectChanges();
+  }
+
   async function answerReads(requests: object = MY_FUNDING_REQUESTS): Promise<void> {
-    http.expectOne(BASE + '/economy').flush(MANAGED_ECONOMY);
+    await answerEconomy();
     http.expectOne(BASE + '/funding/requests/me').flush(requests);
     for (const req of http.match(KEYS))
       req.flush({ items: [card(KEY, 'ACTIVE'), card('disabled-key', 'DISABLED')] });
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await settle();
   }
 
   /** Answers the re-reads a command triggers, once they are sent. */
@@ -77,7 +114,10 @@ describe('CourseCreditFundingComponent', () => {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
 
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    canRequestFunding = true;
+  });
   afterEach(() => http.verify({ ignoreCancelled: true }));
 
   it('shows the cohort position, the mode and the own requests without recomputing amounts', async () => {
@@ -104,20 +144,59 @@ describe('CourseCreditFundingComponent', () => {
     expect(page.keyOptions()).toEqual([{ value: KEY, label: 'Mi Groq · gsk_…1234' }]);
   });
 
-  it('is read-only without write membership: no keys are read and nothing can be sent', async () => {
+  it('is read-only without write membership: no requests nor keys are read and nothing is sent', async () => {
     const page = await create(false);
-    http.expectOne(BASE + '/economy').flush(MANAGED_ECONOMY);
-    http.expectOne(BASE + '/funding/requests/me').flush(MY_FUNDING_REQUESTS);
+    await answerEconomy();
+    http.expectNone(BASE + '/funding/requests/me');
     http.expectNone(KEYS);
-    await fixture.whenStable();
-    fixture.detectChanges();
+    expect(text()).toContain('Modo gestionado');
     expect(text()).not.toContain('Pedir un aporte');
-    expect(page.columns().map(column => column.key)).not.toContain('actions');
+    expect(text()).not.toContain('Mis aportes');
     page.credential.set(KEY);
     page.amount.set('1');
     page.evidence.set('ref');
     page.submit();
     http.expectNone(BASE + '/funding/requests');
+  });
+
+  it('is read-only without the funding request permission, even with write membership', async () => {
+    canRequestFunding = false;
+    const page = await create(true);
+    await answerEconomy();
+    http.expectNone(BASE + '/funding/requests/me');
+    http.expectNone(KEYS);
+    expect(page.canRequest()).toBe(false);
+    expect(text()).not.toContain('Pedir un aporte');
+  });
+
+  it.each([
+    [404, 'a course before its first checkpoint'],
+    [501, 'llm-service with V2 off'],
+    [403, 'a person who cannot read it'],
+  ])('shows nothing on %s (%s) and reads nothing else', async status => {
+    const page = await create();
+    http
+      .expectOne(BASE + '/economy')
+      .flush({ code: 'credit_economy_unavailable' }, { status, statusText: 'No' });
+    await settle();
+    expect(page.present()).toBe(false);
+    expect(text().trim()).toBe('');
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-error-state')).toBeNull();
+    http.expectNone(BASE + '/funding/requests/me');
+    http.expectNone(KEYS);
+  });
+
+  it('hides the own requests and the form when that list is denied, without an error', async () => {
+    await create();
+    await answerEconomy();
+    http
+      .expectOne(BASE + '/funding/requests/me')
+      .flush({ code: 'forbidden' }, { status: 403, statusText: 'Forbidden' });
+    http.match(KEYS).forEach(req => req.flush({ items: [] }));
+    await settle();
+    expect(text()).toContain('Modo gestionado');
+    expect(text()).not.toContain('Mis aportes');
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-error-state')).toBeNull();
   });
 
   it('validates the form before sending and never sends an invalid request', async () => {
@@ -128,8 +207,9 @@ describe('CourseCreditFundingComponent', () => {
     expect(page.credentialError()).toContain('Elegí la clave');
     expect(page.amountError()).toContain('mayor a cero');
     expect(page.evidenceError()).toContain('Escribí una referencia');
-    page.amount.set('1,5');
-    expect(page.amountError()).toContain('con punto');
+    // Three decimals after a short integer read like a thousands group: refused, never guessed.
+    page.amount.set('1.500');
+    expect(page.amountError()).toContain('cuatro decimales');
     page.evidence.set('x'.repeat(201));
     expect(page.evidenceError()).toContain('200');
     http.expectNone(BASE + '/funding/requests');
@@ -159,6 +239,20 @@ describe('CourseCreditFundingComponent', () => {
     await answerRefresh();
   });
 
+  it('takes the amount with a decimal comma and sends it as the service writes it', async () => {
+    const page = await create();
+    await answerReads();
+    page.credential.set(KEY);
+    page.amount.set('12,50');
+    page.evidence.set('Práctico 3');
+    expect(page.amountError()).toBe('');
+    page.submit();
+    const req = http.expectOne(BASE + '/funding/requests');
+    expect(req.request.body).toEqual(expect.objectContaining({ amount_usd: '12.50' }));
+    req.flush({ id: 'x' });
+    await answerRefresh();
+  });
+
   it('tells why a request was refused and keeps the values to fix them', async () => {
     const page = await create();
     await answerReads();
@@ -183,7 +277,24 @@ describe('CourseCreditFundingComponent', () => {
     expect(page.failure()).toBeNull();
   });
 
-  it('keeps the values after a lost answer, so a retry reuses the same key', async () => {
+  it('says a rate limit is a wait, not a data error', async () => {
+    const page = await create();
+    await answerReads();
+    page.credential.set(KEY);
+    page.amount.set('5');
+    page.evidence.set('ref');
+    page.submit();
+    http
+      .expectOne(BASE + '/funding/requests')
+      .flush({ code: 'rate_limited' }, { status: 429, statusText: 'Too Many Requests' });
+    expect(page.failure()).toBe('rateLimited');
+    expect(page.requestHeld()).toBe(false);
+    fixture.detectChanges();
+    expect(text()).toContain('Hay demasiados pedidos');
+    await answerRefresh();
+  });
+
+  it('holds a request whose answer was lost, so a retry reuses the same key', async () => {
     const page = await create();
     await answerReads();
     page.credential.set(KEY);
@@ -193,6 +304,9 @@ describe('CourseCreditFundingComponent', () => {
     const first = http.expectOne(BASE + '/funding/requests');
     first.flush({}, { status: 503, statusText: 'Unavailable' });
     expect(page.failure()).toBe('unknownOutcome');
+    expect(page.requestHeld()).toBe(true);
+    // A held request is not a draft: leaving keeps it, so nothing asks to discard it.
+    expect(page.dirty()).toBe(false);
     await answerRefresh();
     page.submit();
     const retry = http.expectOne(BASE + '/funding/requests');
@@ -200,7 +314,60 @@ describe('CourseCreditFundingComponent', () => {
       first.request.headers.get('Idempotency-Key'),
     );
     retry.flush({ id: 'x' });
+    expect(page.requestHeld()).toBe(false);
     await answerRefresh();
+  });
+
+  it('brings a held request back with its values after leaving and coming back', async () => {
+    const page = await create();
+    await answerReads();
+    page.credential.set(KEY);
+    page.amount.set('5,5');
+    page.evidence.set('ref');
+    page.submit();
+    const first = http.expectOne(BASE + '/funding/requests');
+    first.flush({}, { status: 504, statusText: 'Gateway Timeout' });
+    await answerRefresh();
+    fixture.destroy();
+
+    const again = mount();
+    await answerReads();
+    expect(again.requestHeld()).toBe(true);
+    expect(again.amount()).toBe('5,5');
+    expect(again.failure()).toBe('unknownOutcome');
+    expect(text()).toContain('Reintentar el mismo envío');
+    again.submit();
+    const retry = http.expectOne(BASE + '/funding/requests');
+    expect(retry.request.headers.get('Idempotency-Key')).toBe(
+      first.request.headers.get('Idempotency-Key'),
+    );
+    expect(retry.request.body).toEqual(first.request.body);
+    retry.flush({ id: 'x' });
+    await answerRefresh();
+  });
+
+  it('lets the teacher discard a held request and start a new one', async () => {
+    const page = await create();
+    await answerReads();
+    page.credential.set(KEY);
+    page.amount.set('5');
+    page.evidence.set('ref');
+    page.submit();
+    http.expectOne(BASE + '/funding/requests').flush({}, { status: 503, statusText: 'No' });
+    await answerRefresh();
+    page.discardHeld('request');
+    expect(page.requestHeld()).toBe(false);
+    expect(page.failure()).toBeNull();
+    // The typed values stay to be reviewed, and now count as a draft.
+    expect(page.dirty()).toBe(true);
+  });
+
+  it('counts typed values as a draft the page asks about before leaving', async () => {
+    const page = await create();
+    await answerReads();
+    expect(page.dirty()).toBe(false);
+    page.evidence.set('ref');
+    expect(page.dirty()).toBe(true);
   });
 
   it('cancels a pending request with a reason and reads the list again', async () => {
@@ -226,11 +393,10 @@ describe('CourseCreditFundingComponent', () => {
 
   it('does not take a request while the course is in TRACKING and says what is missing', async () => {
     const page = await create();
-    http.expectOne(BASE + '/economy').flush({ ...MANAGED_ECONOMY, mode: 'TRACKING' });
+    await answerEconomy({ ...MANAGED_ECONOMY, mode: 'TRACKING' });
     http.expectOne(BASE + '/funding/requests/me').flush([]);
     for (const req of http.match(KEYS)) req.flush({ items: [card(KEY, 'ACTIVE')] });
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await settle();
     expect(page.managed()).toBe(false);
     expect(text()).toContain('Vas a poder pedir un aporte cuando un administrador la active');
     const submit = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
@@ -246,11 +412,10 @@ describe('CourseCreditFundingComponent', () => {
 
   it('retries a failed read of the keys and keeps what the teacher typed', async () => {
     const page = await create();
-    http.expectOne(BASE + '/economy').flush(MANAGED_ECONOMY);
+    await answerEconomy();
     http.expectOne(BASE + '/funding/requests/me').flush([]);
     http.expectOne(KEYS).flush({ code: 'internal' }, { status: 503, statusText: 'Unavailable' });
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await settle();
     page.amount.set('5');
     page.evidence.set('Práctico 3');
     expect(text()).toContain('No pudimos leer tus claves personales');
@@ -260,24 +425,32 @@ describe('CourseCreditFundingComponent', () => {
     retry?.click();
     fixture.detectChanges();
     http.expectOne(KEYS).flush({ items: [card(KEY, 'ACTIVE')] });
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await settle();
     expect(page.keyOptions()).toEqual([{ value: KEY, label: 'Mi Groq · gsk_…1234' }]);
     expect(page.amount()).toBe('5');
     expect(page.evidence()).toBe('Práctico 3');
     expect(text()).not.toContain('No pudimos leer tus claves personales');
   });
 
-  it('shows a failed position read with a retry instead of zeros', async () => {
+  it('shows a failed position read with a retry instead of zeros, and reads nothing else', async () => {
     await create();
     http
       .expectOne(BASE + '/economy')
       .flush({ code: 'credit_store_unavailable' }, { status: 503, statusText: 'Unavailable' });
-    http.expectOne(BASE + '/funding/requests/me').flush([]);
-    http.match(KEYS).forEach(req => req.flush({ items: [] }));
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await settle();
+    http.expectNone(BASE + '/funding/requests/me');
+    http.expectNone(KEYS);
     expect(text()).not.toContain('Respaldo total');
-    expect(text()).toContain('No tenés claves personales activas');
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-error-state')).not.toBeNull();
+  });
+
+  it('links the market of this course, not the global shop', async () => {
+    await create();
+    await answerReads();
+    const links = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')].map(link =>
+      link.getAttribute('href'),
+    );
+    expect(links).toContain(`/courses/${FIXTURE_COHORT}/market`);
+    expect(links).not.toContain('/marketplace');
   });
 });
