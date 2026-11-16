@@ -8,6 +8,8 @@ import {
   CopilotDimension,
   CopilotPatchOp,
   CopilotStage,
+  LEVEL_NAMES,
+  levelFocusPath,
   SessionView,
   TurnView,
 } from '../../data-access/copilot/copilot.models';
@@ -17,6 +19,7 @@ import {
   CopilotCaseRow,
   CopilotDimensionRow,
   CopilotItemsView,
+  CopilotLevelRow,
   CopilotScoreRow,
   WEIGHTS_TOTAL,
 } from '../../ui/copilot/copilot-items.models';
@@ -38,13 +41,55 @@ export function scoresOf(value: unknown): Record<string, number> {
   return out;
 }
 
-/** Last edit of a dimension (name, weight or criterion): who made it, or null when nobody did. */
-function sourceOf(session: SessionView, key: string): 'teacher' | 'copilot' | null {
+/** Who made the last edit whose path matches, or null when nobody did. */
+function lastEditor(
+  session: SessionView,
+  matches: (path: string) => boolean,
+): 'teacher' | 'copilot' | null {
   const last = session.edits
-    .filter(edit => edit.path.startsWith(`dimensions[${key}]`))
+    .filter(edit => matches(edit.path))
     .sort((a, b) => b.turn_no - a.turn_no)[0];
   if (!last) return null;
   return last.by === 'TEACHER' ? 'teacher' : 'copilot';
+}
+
+/** Last edit of a dimension (name, weight or criterion): who made it, or null when nobody did. */
+function sourceOf(session: SessionView, key: string): 'teacher' | 'copilot' | null {
+  const prefix = `dimensions[${key}].`;
+  const levels = `dimensions[${key}].levels.`;
+  return lastEditor(session, path => path.startsWith(prefix) && !path.startsWith(levels));
+}
+
+/** Last edit of one grade (its behavior or example): who made it, or null when nobody did. */
+function levelSourceOf(
+  session: SessionView,
+  key: string,
+  level: (typeof LEVEL_NAMES)[number],
+): 'teacher' | 'copilot' | null {
+  const at = levelFocusPath(key, level);
+  return lastEditor(session, path => path === at || path.startsWith(`${at}.`));
+}
+
+/**
+ * The three grades of a dimension, low, medium and high. The `reference_score` of the grade is not
+ * read: the screen never shows it. A grade without its behavior or its example is pending.
+ */
+function levelRowsOf(
+  session: SessionView,
+  dimension: CopilotDimension,
+): readonly CopilotLevelRow[] {
+  return LEVEL_NAMES.map(level => {
+    const grade = dimension.levels?.[level];
+    const behavior = grade?.behavior ?? '';
+    const example = grade?.example ?? '';
+    return {
+      level,
+      behavior,
+      example,
+      pending: behavior.trim() === '' || example.trim() === '',
+      source: levelSourceOf(session, dimension.key, level),
+    };
+  });
 }
 
 /** Dimensions of the draft as the guide shows them. */
@@ -56,6 +101,7 @@ export function dimensionRows(session: SessionView | null): readonly CopilotDime
     weight: dimension.weight,
     description: dimension.description,
     source: sourceOf(session, dimension.key),
+    levels: levelRowsOf(session, dimension),
   }));
 }
 

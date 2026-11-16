@@ -23,7 +23,7 @@ const CLOSED = ['DONE', 'ABANDONED'];
 const CHECKLIST_OF = {
   SCOPE: ['SCOPE_SET'],
   FOCUS: ['DIMENSIONS_COUNT', 'WEIGHTS_SUM_100'],
-  CRITERIA: ['CRITERIA_ALL'],
+  CRITERIA: ['CRITERIA_ALL', 'LEVELS_ALL'],
   SKILLS: ['SKILLS_DECIDED'],
   CASES: ['CASES_COUNT', 'CASE_NOTES_CONFIRMED'],
   REHEARSAL: ['REHEARSAL_DONE'],
@@ -44,7 +44,64 @@ const CRITERION_TEXT = {
     'El código que propone funciona en los casos de borde, incluidos la lista vacía y el último elemento.',
 };
 
+/** The three grades of a criterion, low, medium and high, with the score the server calibrates to. */
+const LEVEL_NAMES = ['low', 'medium', 'high'];
+const REFERENCE_SCORE = { low: 25, medium: 60, high: 90 };
+/** Behavior and example of each grade, per proposed dimension (the mock's script, not a model). */
+const LEVEL_TEXT = {
+  autonomia: {
+    low: {
+      behavior: 'Pide ayuda antes de probar nada y espera la respuesta completa.',
+      example: 'Escribe «no sé cómo sigo» sin haber revisado el mensaje de error.',
+    },
+    medium: {
+      behavior: 'Prueba una idea y, si no alcanza, pide una pista concreta.',
+      example: 'Dice «probé validar la lista, ¿por qué sigue fallando el último caso?».',
+    },
+    high: {
+      behavior: 'Resuelve solo, contrasta dos caminos y pide ayuda solo para confirmar.',
+      example: 'Compara dos formas de recorrer la lista y elige la que cubre el caso vacío.',
+    },
+  },
+  claridad: {
+    low: {
+      behavior: 'Describe el código sin decir qué hace cada paso ni por qué.',
+      example: 'Dice «esto hace lo que tiene que hacer» y no nombra el error.',
+    },
+    medium: {
+      behavior: 'Explica algunos pasos con sus palabras, pero deja el porqué incompleto.',
+      example: 'Dice «el bucle recorre la lista» sin aclarar qué pasa al final.',
+    },
+    high: {
+      behavior: 'Explica cada paso con sus palabras y cita el error exacto.',
+      example: 'Dice «el índice se sale de la lista en la última vuelta, por eso falla».',
+    },
+  },
+  correccion: {
+    low: {
+      behavior: 'El código falla en los casos de borde, como la lista vacía.',
+      example: 'Devuelve un error cuando la lista llega sin elementos.',
+    },
+    medium: {
+      behavior: 'Funciona en el caso normal, pero no siempre en los bordes.',
+      example: 'Resuelve la lista con dos elementos y falla con el último.',
+    },
+    high: {
+      behavior:
+        'Funciona en el caso normal y en los bordes, incluidos la lista vacía y el último elemento.',
+      example: 'Maneja la lista vacía devolviendo cero, sin recorrer nada.',
+    },
+  },
+};
+const LEVEL_FALLBACK = LEVEL_TEXT.claridad;
+
 const sumWeights = dimensions => dimensions.reduce((total, item) => total + item.weight, 0);
+
+/** True when the dimension has its three grades, each with its behavior and example. */
+const hasAllLevels = item =>
+  LEVEL_NAMES.every(
+    level => item.levels?.[level]?.behavior?.trim() && item.levels?.[level]?.example?.trim(),
+  );
 
 /** The checklist of the session as the backend builds it (the items are derived, not stored). */
 function checklistOf(session) {
@@ -56,6 +113,7 @@ function checklistOf(session) {
     CRITERIA_ALL:
       draft.dimensions.length > 0 &&
       draft.dimensions.every(item => item.description.length >= MIN_CRITERION_LENGTH),
+    LEVELS_ALL: draft.dimensions.length > 0 && draft.dimensions.every(hasAllLevels),
     SKILLS_DECIDED: session.skills_decision !== 'PENDING',
     CASES_COUNT: session.case_status.length > 0,
     CASE_NOTES_CONFIRMED:
@@ -153,7 +211,8 @@ function scriptFor(session, text) {
     };
   }
   if (stage === 'CRITERIA') {
-    const patch = session.bundle_draft.dimensions
+    const dimensions = session.bundle_draft.dimensions;
+    const criteria = dimensions
       .filter(item => item.description.length < MIN_CRITERION_LENGTH)
       .map(item => ({
         op: 'upsert_dimension',
@@ -162,6 +221,19 @@ function scriptFor(session, text) {
         weight: item.weight,
         description: CRITERION_TEXT[item.key] ?? CRITERION_TEXT.claridad,
       }));
+    const levels = dimensions
+      .filter(item => !hasAllLevels(item))
+      .map(item => {
+        const text = LEVEL_TEXT[item.key] ?? LEVEL_FALLBACK;
+        return {
+          op: 'set_levels',
+          key: item.key,
+          low: text.low,
+          medium: text.medium,
+          high: text.high,
+        };
+      });
+    const patch = [...criteria, ...levels];
     return {
       message: 'Escribí un criterio por dimensión con conductas que se vean en la conversación.',
       patch,
@@ -279,6 +351,28 @@ function applyOps(session, ops, author, turnNo) {
       case 'approve_summary':
         session.summary_approved = true;
         break;
+      case 'set_levels': {
+        const dimension = session.bundle_draft.dimensions.find(item => item.key === op.key);
+        if (!dimension) return { path: `${path}.key`, code: 'unknown_dimension' };
+        const given = LEVEL_NAMES.filter(level => op[level] !== undefined);
+        if (given.length === 0) return { path, code: 'empty_levels' };
+        for (const level of given) {
+          const text = op[level];
+          if (!text || typeof text.behavior !== 'string' || typeof text.example !== 'string') {
+            return { path: `${path}.${level}`, code: 'type' };
+          }
+          const grade = { behavior: text.behavior, example: text.example };
+          // The server fixes the reference score; a value sent by the model or teacher is dropped.
+          dimension.levels = {
+            ...dimension.levels,
+            [level]: { ...grade, reference_score: REFERENCE_SCORE[level] },
+          };
+          const at = `dimensions[${op.key}].levels.${level}`;
+          session.edits = session.edits.filter(edit => edit.path !== at);
+          session.edits.push({ path: at, by: author, turn_no: turnNo });
+        }
+        break;
+      }
       default:
         return { path: `${path}.op`, code: 'unknown_op' };
     }

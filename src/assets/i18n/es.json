@@ -42809,6 +42809,7 @@
       "DIMENSIONS_COUNT": "Definiste los criterios a evaluar",
       "WEIGHTS_SUM_100": "Los pesos suman 100",
       "CRITERIA_ALL": "Cada criterio tiene su descripción",
+      "LEVELS_ALL": "Cada criterio tiene sus tres notas: baja, media y alta",
       "SKILLS_DECIDED": "Decidiste si el evaluador usa skills",
       "CASES_COUNT": "Armaste las conversaciones de prueba",
       "CASE_NOTES_CONFIRMED": "Confirmaste las notas de cada conversación",
@@ -42905,6 +42906,8 @@
       "invalidWeight": "El peso tiene que estar entre 1 y 100",
       "emptyName": "El nombre no puede estar vacío",
       "emptyCriterion": "El criterio no puede estar vacío",
+      "emptyLevel": "Qué se ve y el ejemplo no pueden estar vacíos",
+      "tooLong": "Cada texto tiene que tener hasta 1000 caracteres",
       "invalidScore": "Cada nota tiene que estar entre 0 y 100",
       "confirmNotes": "Confirmar notas",
       "generate": "Generar conversaciones",
@@ -42921,6 +42924,16 @@
       "toReview": "A revisar",
       "confirmed": "Confirmado",
       "caseName": "Conversación {{ n }}"
+    },
+    "levels": {
+      "low": "Nota baja",
+      "medium": "Nota media",
+      "high": "Nota alta",
+      "pending": "Pendiente",
+      "behavior": "Qué se ve",
+      "example": "Ejemplo",
+      "exampleLabel": "Ejemplo",
+      "askLabel": "{{ level }} de {{ name }}"
     },
     "focus": {
       "label": "Pedido de cambio sobre: {{ label }}",

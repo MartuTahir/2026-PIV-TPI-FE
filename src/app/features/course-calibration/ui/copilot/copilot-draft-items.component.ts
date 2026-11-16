@@ -11,13 +11,20 @@ import {
 import { GenericButtonStyle, GenericInput, GenericTextarea } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { CaseRehearsal, SkillsDecision } from '../../data-access/copilot/copilot.models';
+import {
+  CaseRehearsal,
+  CopilotLevelName,
+  levelFocusPath,
+  SkillsDecision,
+} from '../../data-access/copilot/copilot.models';
 import {
   CopilotCaseRow,
   CopilotDimensionRow,
   CopilotItemEvent,
   CopilotItemsView,
+  CopilotLevelRow,
   CopilotScoreRow,
+  LEVEL_TEXT_MAX,
   SCORE_MAX,
   SCORE_MIN,
   WEIGHT_MAX,
@@ -29,6 +36,13 @@ import {
 const SOURCE_KEY: Readonly<Record<'teacher' | 'copilot', string>> = {
   teacher: 'calibrationCopilot.edit.editedByYou',
   copilot: 'calibrationCopilot.edit.changedByAssistant',
+};
+
+/** Translation keys of the three grades of a criterion. */
+const LEVEL_KEY: Readonly<Record<CopilotLevelName, string>> = {
+  low: 'calibrationCopilot.levels.low',
+  medium: 'calibrationCopilot.levels.medium',
+  high: 'calibrationCopilot.levels.high',
 };
 
 const REHEARSAL_KEY: Readonly<Record<CaseRehearsal, string>> = {
@@ -56,12 +70,16 @@ export class CopilotDraftItemsComponent {
   readonly view = input.required<CopilotItemsView>();
   readonly itemEvent = output<CopilotItemEvent>();
 
-  /** Row being edited: `dim:<key>`, `crit:<key>` or `case:<index>`. */
+  /** Row being edited: `dim:<key>`, `crit:<key>`, `lvl:<key>:<level>` or `case:<index>`. */
   readonly editing = signal<string | null>(null);
   /** The values of the open edit. */
   readonly editName = signal('');
   readonly editWeight = signal('');
   readonly editText = signal('');
+  readonly editBehavior = signal('');
+  readonly editExample = signal('');
+  /** Criteria whose grades (low, medium, high) are unfolded, by dimension key. */
+  readonly openLevels = signal<ReadonlySet<string>>(new Set());
   readonly editScores = signal<Readonly<Record<string, string>>>({});
   /** A translation key with the reason the edit cannot be saved; null when it can. */
   readonly editError = signal<string | null>(null);
@@ -88,6 +106,7 @@ export class CopilotDraftItemsComponent {
 
   readonly sourceKey = SOURCE_KEY;
   readonly rehearsalKey = REHEARSAL_KEY;
+  readonly levelKey = LEVEL_KEY;
 
   /** The weights add up to 100: the rule that unlocks "Continuar" (the server decides; this is the hint). */
   readonly weightsOk = computed(() => this.weightSum() === WEIGHTS_TOTAL);
@@ -129,6 +148,70 @@ export class CopilotDraftItemsComponent {
   editCriterion(row: CopilotDimensionRow): void {
     this.open(`crit:${row.key}`);
     this.editText.set(row.description);
+  }
+
+  /** Unfolds or folds the grades of a criterion. */
+  toggleLevels(row: CopilotDimensionRow): void {
+    this.openLevels.update(open => {
+      const next = new Set(open);
+      if (next.has(row.key)) next.delete(row.key);
+      else next.add(row.key);
+      return next;
+    });
+  }
+
+  /** Whether a grade of the criterion has no text yet (the fold says so while it is shut). */
+  hasPendingLevels(row: CopilotDimensionRow): boolean {
+    return row.levels.some(level => level.pending);
+  }
+
+  /** Whether the grades of a criterion are unfolded. */
+  levelsOpen(row: CopilotDimensionRow): boolean {
+    return this.openLevels().has(row.key);
+  }
+
+  /** The edit key of one grade (`lvl:<key>:<level>`). */
+  levelRowKey(row: CopilotDimensionRow, level: CopilotLevelRow): string {
+    return `lvl:${row.key}:${level.level}`;
+  }
+
+  /** Opens the edit of one grade: its behavior and its example. */
+  editLevel(row: CopilotDimensionRow, level: CopilotLevelRow): void {
+    this.open(this.levelRowKey(row, level));
+    this.editBehavior.set(level.behavior);
+    this.editExample.set(level.example);
+  }
+
+  /** Saves one grade (both texts are needed) as one event; the page sends it as `set_levels`. */
+  saveLevel(row: CopilotDimensionRow, level: CopilotLevelRow): void {
+    const behavior = this.editBehavior().trim();
+    const example = this.editExample().trim();
+    if (behavior === '' || example === '') {
+      return this.editError.set('calibrationCopilot.edit.emptyLevel');
+    }
+    if (behavior.length > LEVEL_TEXT_MAX || example.length > LEVEL_TEXT_MAX) {
+      return this.editError.set('calibrationCopilot.edit.tooLong');
+    }
+    this.itemEvent.emit({
+      type: 'saveLevel',
+      key: row.key,
+      level: level.level,
+      behavior,
+      example,
+    });
+    this.cancel();
+  }
+
+  /**
+   * Asks the assistant about one grade of a criterion. The label reads "Nota baja de Claridad" and
+   * the path is `dimensions[<key>].levels.<level>`.
+   */
+  askLevel(row: CopilotDimensionRow, level: CopilotLevelRow): void {
+    const label = this.i18n.t('calibrationCopilot.levels.askLabel', {
+      level: this.i18n.t(LEVEL_KEY[level.level]),
+      name: row.name,
+    });
+    this.ask(levelFocusPath(row.key, level.level), label);
   }
 
   /** Opens the edit of the notes of one conversation: one score per dimension. */

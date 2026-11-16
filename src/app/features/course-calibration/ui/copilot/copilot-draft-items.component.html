@@ -167,6 +167,131 @@
                 </button>
               </span>
             </div>
+            <div class="levels-fold">
+              <button
+                genericButton
+                variant="ghost"
+                size="sm"
+                type="button"
+                [attr.aria-expanded]="levelsOpen(row)"
+                (click)="toggleLevels(row)"
+              >
+                {{ 'calibrationCopilot.edit.noteFor' | t: { name: row.name } }}
+              </button>
+              @if (hasPendingLevels(row)) {
+                <span class="pill warn">{{ 'calibrationCopilot.levels.pending' | t }}</span>
+              }
+            </div>
+            @if (levelsOpen(row)) {
+              <div
+                class="levels"
+                role="list"
+                [attr.aria-label]="'calibrationCopilot.edit.noteFor' | t: { name: row.name }"
+              >
+                @for (level of row.levels; track level.level) {
+                  <div
+                    class="item level"
+                    role="listitem"
+                    [class.is-open]="isEditing(levelRowKey(row, level))"
+                  >
+                    @if (isEditing(levelRowKey(row, level))) {
+                      <div class="edit">
+                        <b>{{ levelKey[level.level] | t }}</b>
+                        <generic-textarea
+                          [label]="'calibrationCopilot.levels.behavior' | t"
+                          [rows]="2"
+                          [value]="editBehavior()"
+                          (valueChange)="editBehavior.set($event)"
+                        />
+                        <generic-textarea
+                          [label]="'calibrationCopilot.levels.example' | t"
+                          [rows]="2"
+                          [value]="editExample()"
+                          (valueChange)="editExample.set($event)"
+                        />
+                        @if (editError(); as key) {
+                          <p class="edit-error" role="alert">{{ key | t }}</p>
+                        }
+                        <div class="actions">
+                          <button
+                            genericButton
+                            variant="secondary"
+                            size="sm"
+                            type="button"
+                            (click)="cancel()"
+                          >
+                            {{ 'calibrationCopilot.edit.cancel' | t }}
+                          </button>
+                          <button
+                            genericButton
+                            variant="primary"
+                            size="sm"
+                            type="button"
+                            (click)="saveLevel(row, level)"
+                          >
+                            {{ 'calibrationCopilot.edit.save' | t }}
+                          </button>
+                        </div>
+                      </div>
+                    } @else {
+                      <div class="row row-block">
+                        <span class="row-text">
+                          <b>{{ levelKey[level.level] | t }}</b>
+                          @if (level.pending) {
+                            <span class="pill warn">
+                              {{ 'calibrationCopilot.levels.pending' | t }}
+                            </span>
+                          }
+                          @if (level.source) {
+                            <span class="pill info">{{ sourceKey[level.source] | t }}</span>
+                          }
+                        </span>
+                        @if (!level.pending) {
+                          <span class="why">{{ level.behavior }}</span>
+                          <span class="why">
+                            {{ 'calibrationCopilot.levels.exampleLabel' | t }}: {{ level.example }}
+                          </span>
+                        }
+                        <span class="row-actions">
+                          <button
+                            genericButton
+                            variant="ghost"
+                            size="sm"
+                            type="button"
+                            [attr.aria-label]="
+                              ('calibrationCopilot.edit.edit' | t) +
+                              ': ' +
+                              (levelKey[level.level] | t) +
+                              ' · ' +
+                              row.name
+                            "
+                            (click)="editLevel(row, level)"
+                          >
+                            {{ 'calibrationCopilot.edit.edit' | t }}
+                          </button>
+                          <button
+                            genericButton
+                            variant="ghost"
+                            size="sm"
+                            type="button"
+                            [attr.aria-label]="
+                              ('calibrationCopilot.edit.askChange' | t) +
+                              ': ' +
+                              (levelKey[level.level] | t) +
+                              ' · ' +
+                              row.name
+                            "
+                            (click)="askLevel(row, level)"
+                          >
+                            {{ 'calibrationCopilot.edit.askChange' | t }}
+                          </button>
+                        </span>
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            }
           }
         </div>
       }

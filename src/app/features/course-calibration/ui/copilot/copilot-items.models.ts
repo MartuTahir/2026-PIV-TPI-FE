@@ -1,4 +1,20 @@
-import { CaseRehearsal, SkillsDecision } from '../../data-access/copilot/copilot.models';
+import {
+  CaseRehearsal,
+  CopilotLevelName,
+  SkillsDecision,
+} from '../../data-access/copilot/copilot.models';
+
+/** One grade of a criterion as the guide shows it. The number of the grade is never shown. */
+export interface CopilotLevelRow {
+  readonly level: CopilotLevelName;
+  /** How the work looks at this grade; empty while the assistant has not written it. */
+  readonly behavior: string;
+  readonly example: string;
+  /** No text yet: the row says "Pendiente". */
+  readonly pending: boolean;
+  /** Who changed it last, from `edits` on its own path; null when nobody did. */
+  readonly source: 'teacher' | 'copilot' | null;
+}
 
 /** A dimension (or its criterion) as the guide shows it. */
 export interface CopilotDimensionRow {
@@ -9,6 +25,8 @@ export interface CopilotDimensionRow {
   readonly description: string;
   /** Who changed it last, from `edits`; null when nobody changed it since the start. */
   readonly source: 'teacher' | 'copilot' | null;
+  /** The three grades, low, medium and high, in that order. */
+  readonly levels: readonly CopilotLevelRow[];
 }
 
 /** One score of a conversation: a dimension and its number (0 to 100). */
@@ -59,6 +77,13 @@ export type CopilotItemEvent =
     }
   | { readonly type: 'saveCriterion'; readonly key: string; readonly description: string }
   | {
+      readonly type: 'saveLevel';
+      readonly key: string;
+      readonly level: CopilotLevelName;
+      readonly behavior: string;
+      readonly example: string;
+    }
+  | {
       readonly type: 'saveNotes';
       readonly index: number;
       readonly scores: Readonly<Record<string, number>>;
@@ -77,3 +102,5 @@ export const WEIGHTS_TOTAL = 100;
 /** Smallest and largest score of a conversation note. */
 export const SCORE_MIN = 0;
 export const SCORE_MAX = 100;
+/** Longest text of one grade (behavior or example), as the contract allows. */
+export const LEVEL_TEXT_MAX = 1000;

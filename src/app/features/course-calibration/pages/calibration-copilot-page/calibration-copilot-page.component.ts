@@ -23,7 +23,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
-import { CopilotPatchOp, CopilotStage } from '../../data-access/copilot/copilot.models';
+import { CopilotPatchOp, CopilotStage, setLevelOp } from '../../data-access/copilot/copilot.models';
 import { CopilotStore } from '../../data-access/copilot/copilot.store';
 import { CopilotAssistantPanelComponent } from '../../ui/copilot/copilot-assistant-panel.component';
 import { CopilotItemEvent } from '../../ui/copilot/copilot-items.models';
@@ -252,6 +252,11 @@ export class CalibrationCopilotPageComponent {
         if (op) this.store.editDraft([op]);
         return;
       }
+      case 'saveLevel':
+        this.store.editDraft([
+          setLevelOp(event.key, event.level, { behavior: event.behavior, example: event.example }),
+        ]);
+        return;
       case 'saveNotes': {
         const patch: CopilotPatchOp[] = Object.entries(event.scores).map(([key, score]) => ({
           op: 'set_case_note',

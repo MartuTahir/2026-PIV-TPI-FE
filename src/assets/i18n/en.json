@@ -42809,6 +42809,7 @@
       "DIMENSIONS_COUNT": "You defined the criteria to evaluate",
       "WEIGHTS_SUM_100": "Weights add up to 100",
       "CRITERIA_ALL": "Each criterion has its description",
+      "LEVELS_ALL": "Each criterion has its three grades: low, medium and high",
       "SKILLS_DECIDED": "You decided whether the evaluator uses skills",
       "CASES_COUNT": "You wrote the practice conversations",
       "CASE_NOTES_CONFIRMED": "You confirmed the notes of each conversation",
@@ -42905,6 +42906,8 @@
       "invalidWeight": "The weight must be between 1 and 100",
       "emptyName": "The name cannot be empty",
       "emptyCriterion": "The criterion cannot be empty",
+      "emptyLevel": "What it looks like and the example can't be empty",
+      "tooLong": "Each text must be 1000 characters or fewer",
       "invalidScore": "Each score must be between 0 and 100",
       "confirmNotes": "Confirm notes",
       "generate": "Generate conversations",
@@ -42921,6 +42924,16 @@
       "toReview": "To review",
       "confirmed": "Confirmed",
       "caseName": "Conversation {{ n }}"
+    },
+    "levels": {
+      "low": "Low grade",
+      "medium": "Medium grade",
+      "high": "High grade",
+      "pending": "Pending",
+      "behavior": "What it looks like",
+      "example": "Example",
+      "exampleLabel": "Example",
+      "askLabel": "{{ level }} of {{ name }}"
     },
     "focus": {
       "label": "Change request about: {{ label }}",

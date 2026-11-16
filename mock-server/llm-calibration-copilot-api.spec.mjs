@@ -310,3 +310,113 @@ test('abandons the session with 204, and it is gone afterwards', async () => {
     server.close();
   }
 });
+
+test('the criteria stage proposes three grades per dimension, LEVELS_ALL waits for them, and a manual edit of one grade is kept', async () => {
+  const { server, call } = await start();
+  try {
+    const { body: created } = await call('POST', '/sessions', { body: { challenge_id: null } });
+    const sessionPath = `/sessions/${created.id}`;
+    const criterion = 'Explica con sus palabras qué hace cada paso y por qué lo hace así.';
+    const scope = await call('PATCH', `${sessionPath}/draft`, {
+      key: 'k-levels-1',
+      body: {
+        revision: 1,
+        patch: [
+          { op: 'set_scope', kind: 'COURSE' },
+          {
+            op: 'upsert_dimension',
+            key: 'claridad',
+            name: 'Claridad',
+            weight: 60,
+            description: criterion,
+          },
+          {
+            op: 'upsert_dimension',
+            key: 'autonomia',
+            name: 'Autonomía',
+            weight: 40,
+            description: criterion,
+          },
+        ],
+      },
+    });
+    assert.equal(scope.status, 200);
+    await call('POST', `${sessionPath}/stage`, {
+      body: { stage: 'FOCUS', revision: scope.body.revision },
+    });
+    const inCriteria = await call('POST', `${sessionPath}/stage`, {
+      body: { stage: 'CRITERIA', revision: scope.body.revision + 1 },
+    });
+    assert.equal(inCriteria.status, 200);
+    assert.equal(inCriteria.body.stage, 'CRITERIA');
+
+    const levelsItem = session =>
+      session.checklist
+        .find(stage => stage.stage === 'CRITERIA')
+        .items.find(item => item.code === 'LEVELS_ALL');
+    assert.equal(levelsItem(inCriteria.body).done, false, 'no grade is written yet');
+
+    const sent = await call('POST', `${sessionPath}/turns`, {
+      key: 'k-levels-2',
+      body: { text: 'Sigamos con los criterios', revision: inCriteria.body.revision, focus: null },
+    });
+    assert.equal(sent.status, 202);
+    const finished = await finishTurn(call, created.id, sent.body.id);
+    const setLevels = finished.turn.patch.filter(op => op.op === 'set_levels');
+    assert.deepEqual(
+      setLevels.map(op => op.key),
+      ['claridad', 'autonomia'],
+    );
+    for (const op of setLevels) {
+      for (const level of ['low', 'medium', 'high']) {
+        assert.equal(typeof op[level].behavior, 'string');
+        assert.notEqual(op[level].behavior.trim(), '');
+        assert.notEqual(op[level].example.trim(), '');
+      }
+    }
+    assert.equal(levelsItem(finished.session).done, true);
+    assert.equal(levelsItem(finished.session).code, 'LEVELS_ALL');
+    const claridad = finished.session.bundle_draft.dimensions.find(item => item.key === 'claridad');
+    assert.equal(claridad.levels.low.reference_score, 25, 'the server fixes the reference score');
+
+    const revision = finished.session.revision;
+    const edited = await call('PATCH', `${sessionPath}/draft`, {
+      key: 'k-levels-3',
+      body: {
+        revision,
+        patch: [
+          {
+            op: 'set_levels',
+            key: 'claridad',
+            low: {
+              behavior: 'Describe el código sin decir qué hace cada paso.',
+              example: 'Dice «funciona bien».',
+            },
+          },
+        ],
+      },
+    });
+    assert.equal(edited.status, 200, 'a manual edit of one grade is accepted');
+    const kept = edited.body.bundle_draft.dimensions.find(item => item.key === 'claridad');
+    assert.equal(kept.levels.low.behavior, 'Describe el código sin decir qué hace cada paso.');
+    assert.equal(kept.levels.low.reference_score, 25, 'a manual edit does not move the score');
+    assert.ok(
+      edited.body.edits.some(
+        edit => edit.path === 'dimensions[claridad].levels.low' && edit.by === 'TEACHER',
+      ),
+      "the edit is marked as the teacher's, on the path of the grade",
+    );
+
+    const unknown = await call('PATCH', `${sessionPath}/draft`, {
+      key: 'k-levels-4',
+      body: {
+        revision: edited.body.revision,
+        patch: [{ op: 'set_levels', key: 'no-existe', low: { behavior: 'x', example: 'y' } }],
+      },
+    });
+    assert.equal(unknown.status, 400);
+    assert.equal(unknown.body.code, 'COPILOT_VALIDATION');
+  } finally {
+    server.close();
+  }
+});

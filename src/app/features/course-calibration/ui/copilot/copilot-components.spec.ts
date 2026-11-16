@@ -5,13 +5,20 @@ import { describe, expect, it, beforeEach } from 'vitest';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { CopilotAssistantPanelComponent } from './copilot-assistant-panel.component';
 import { CopilotDraftItemsComponent } from './copilot-draft-items.component';
-import { CopilotDimensionRow, CopilotItemEvent, CopilotItemsView } from './copilot-items.models';
+import {
+  CopilotDimensionRow,
+  CopilotItemEvent,
+  CopilotItemsView,
+  CopilotLevelRow,
+  LEVEL_TEXT_MAX,
+} from './copilot-items.models';
 import { CopilotJourneyMapComponent } from './copilot-journey-map.component';
 import { buildPhases, buildTasks, CopilotTaskView } from './copilot-journey';
 import { CopilotPhaseBarComponent } from './copilot-phase-bar.component';
 import { CopilotSummaryComponent } from './copilot-summary.component';
 import { CopilotTaskListComponent } from './copilot-task-list.component';
 import { sessionView } from '../../data-access/copilot/copilot.testing';
+import { CopilotLevelName } from '../../data-access/copilot/copilot.models';
 
 /** The root element of a fixture, typed (the test reads the DOM through it). */
 function root(fixture: ComponentFixture<unknown>): HTMLElement {
@@ -125,14 +132,50 @@ describe('copilot presentational pieces', () => {
   });
 
   describe('draft items', () => {
+    /** Grades of "Claridad": two written (one by the copilot), one still pending. */
+    const GRADES: readonly CopilotLevelRow[] = [
+      {
+        level: 'low',
+        behavior: 'Pide ayuda sin probar nada.',
+        example: 'Escribe «no sé».',
+        pending: false,
+        source: null,
+      },
+      {
+        level: 'medium',
+        behavior: 'Prueba una idea y pide una pista.',
+        example: 'Dice «probé validar la lista».',
+        pending: false,
+        source: 'copilot',
+      },
+      { level: 'high', behavior: '', example: '', pending: true, source: null },
+    ];
+    /** Grades of "Autonomía": none written yet. */
+    const PENDING_GRADES: readonly CopilotLevelRow[] = (['low', 'medium', 'high'] as const).map(
+      (level: CopilotLevelName) => ({
+        level,
+        behavior: '',
+        example: '',
+        pending: true,
+        source: null,
+      }),
+    );
     const ROWS: CopilotDimensionRow[] = [
-      { key: 'claridad', name: 'Claridad', weight: 60, description: 'Explica.', source: null },
+      {
+        key: 'claridad',
+        name: 'Claridad',
+        weight: 60,
+        description: 'Explica.',
+        source: null,
+        levels: GRADES,
+      },
       {
         key: 'autonomia',
         name: 'Autonomía',
         weight: 35,
         description: 'Prueba.',
         source: 'teacher',
+        levels: PENDING_GRADES,
       },
     ];
     const dimensions: CopilotItemsView = { kind: 'dimensions', rows: ROWS };
@@ -227,6 +270,138 @@ describe('copilot presentational pieces', () => {
       fixture.componentInstance.itemEvent.subscribe(event => emitted.push(event));
       buttonByKey(fixture, 'calibrationCopilot.edit.skillsUse')?.click();
       expect(emitted).toEqual([{ type: 'skills', useSkills: true }]);
+    });
+
+    /** The text of the grade rows of the open criterion, one entry per grade. */
+    const gradeRows = (fixture: ComponentFixture<unknown>): HTMLElement[] => [
+      ...root(fixture).querySelectorAll<HTMLElement>('.levels .level'),
+    ];
+
+    it('folds the three grades under each criterion, shut at first', () => {
+      const fixture = setUp({ kind: 'criteria', rows: ROWS });
+      expect(root(fixture).querySelector('.levels')).toBeNull();
+      const fold = buttonByKey(fixture, 'calibrationCopilot.edit.noteFor');
+      expect(fold?.getAttribute('aria-expanded')).toBe('false');
+
+      fold?.click();
+      fixture.detectChanges();
+      expect(fold?.getAttribute('aria-expanded')).toBe('true');
+      expect(gradeRows(fixture)).toHaveLength(3);
+      expect(textOf(gradeRows(fixture)[0])).toContain('calibrationCopilot.levels.low');
+      expect(textOf(gradeRows(fixture)[0])).toContain('Pide ayuda sin probar nada.');
+    });
+
+    it('shows a grade with no text as pending, and a written one with its behavior and example', () => {
+      const fixture = setUp({ kind: 'criteria', rows: ROWS });
+      fixture.componentInstance.toggleLevels(ROWS[0]);
+      fixture.detectChanges();
+
+      const [low, medium, high] = gradeRows(fixture);
+      expect(textOf(low)).not.toContain('calibrationCopilot.levels.pending');
+      expect(textOf(medium)).toContain('Prueba una idea y pide una pista.');
+      expect(textOf(high)).toContain('calibrationCopilot.levels.pending');
+      expect(textOf(high)).not.toContain('calibrationCopilot.levels.exampleLabel');
+    });
+
+    it('opens one grade in place from its Editar and saves its behavior and example as one saveLevel event', () => {
+      const fixture = setUp({ kind: 'criteria', rows: ROWS });
+      fixture.componentInstance.toggleLevels(ROWS[0]);
+      fixture.detectChanges();
+      const emitted: CopilotItemEvent[] = [];
+      fixture.componentInstance.itemEvent.subscribe(event => emitted.push(event));
+
+      root(fixture)
+        .querySelector<HTMLButtonElement>(
+          'button[aria-label="calibrationCopilot.edit.edit: calibrationCopilot.levels.medium · Claridad"]',
+        )
+        ?.click();
+      fixture.detectChanges();
+      expect(gradeRows(fixture)[1]?.querySelector('.edit')).toBeTruthy();
+      expect(fixture.componentInstance.editBehavior()).toBe('Prueba una idea y pide una pista.');
+
+      fixture.componentInstance.editBehavior.set('  Explica algunos pasos con sus palabras.  ');
+      fixture.componentInstance.editExample.set('Dice «el bucle recorre la lista».');
+      const save = [...(gradeRows(fixture)[1]?.querySelectorAll('button') ?? [])].find(button =>
+        textOf(button).includes('calibrationCopilot.edit.save'),
+      );
+      save?.click();
+
+      expect(emitted).toEqual([
+        {
+          type: 'saveLevel',
+          key: 'claridad',
+          level: 'medium',
+          behavior: 'Explica algunos pasos con sus palabras.',
+          example: 'Dice «el bucle recorre la lista».',
+        },
+      ]);
+    });
+
+    it('does not save a grade without its behavior or its example, and says why', () => {
+      const fixture = setUp({ kind: 'criteria', rows: ROWS });
+      const emitted: CopilotItemEvent[] = [];
+      fixture.componentInstance.itemEvent.subscribe(event => emitted.push(event));
+      fixture.componentInstance.editLevel(ROWS[0], GRADES[0]);
+      fixture.componentInstance.editExample.set('   ');
+      fixture.componentInstance.saveLevel(ROWS[0], GRADES[0]);
+
+      expect(emitted).toEqual([]);
+      expect(fixture.componentInstance.editError()).toBe('calibrationCopilot.edit.emptyLevel');
+    });
+
+    it('does not save a grade over the length the contract allows', () => {
+      const fixture = setUp({ kind: 'criteria', rows: ROWS });
+      const emitted: CopilotItemEvent[] = [];
+      fixture.componentInstance.itemEvent.subscribe(event => emitted.push(event));
+      fixture.componentInstance.editLevel(ROWS[0], GRADES[0]);
+      fixture.componentInstance.editBehavior.set('a'.repeat(LEVEL_TEXT_MAX + 1));
+      fixture.componentInstance.saveLevel(ROWS[0], GRADES[0]);
+
+      expect(emitted).toEqual([]);
+      expect(fixture.componentInstance.editError()).toBe('calibrationCopilot.edit.tooLong');
+    });
+
+    it('asks for a change on one grade with the path of that grade and its label', () => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          provideFakeI18n({
+            'calibrationCopilot.levels.medium': 'Nota media',
+            'calibrationCopilot.levels.askLabel': '{{ level }} de {{ name }}',
+          }),
+        ],
+      });
+      const fixture = setUp({ kind: 'criteria', rows: ROWS });
+      const emitted: CopilotItemEvent[] = [];
+      fixture.componentInstance.itemEvent.subscribe(event => emitted.push(event));
+      fixture.componentInstance.toggleLevels(ROWS[0]);
+      fixture.detectChanges();
+
+      root(fixture)
+        .querySelector<HTMLButtonElement>(
+          'button[aria-label="calibrationCopilot.edit.askChange: Nota media · Claridad"]',
+        )
+        ?.click();
+
+      expect(emitted).toEqual([
+        {
+          type: 'ask',
+          path: 'dimensions[claridad].levels.medium',
+          label: 'Nota media de Claridad',
+        },
+      ]);
+    });
+
+    it('shows the grades without their reference score, the numbers 25, 60 or 90, nor the word anchor', () => {
+      const fixture = setUp({ kind: 'criteria', rows: ROWS });
+      fixture.componentInstance.toggleLevels(ROWS[0]);
+      fixture.componentInstance.toggleLevels(ROWS[1]);
+      fixture.detectChanges();
+
+      const shown = textOf(root(fixture));
+      expect(shown).toContain('Pide ayuda sin probar nada.');
+      expect(shown).not.toMatch(/\b(25|60|90)\b/);
+      expect(shown.toLowerCase()).not.toContain('ancla');
     });
   });
 

@@ -225,6 +225,27 @@ describe('CopilotStore', () => {
     expect(store.hasPendingTurn()).toBe(false);
   });
 
+  it('saves one grade of a criterion as a set_levels operation, and takes the session it returns', () => {
+    setUp();
+    store.enter('c-1');
+    api.patchDraft.mockReturnValue(of(sessionView({ revision: 8 })));
+    const op = {
+      op: 'set_levels' as const,
+      key: 'claridad',
+      low: { behavior: 'Pide ayuda sin probar.', example: 'Escribe «no sé».' },
+    };
+
+    store.editDraft([op]);
+
+    expect(api.patchDraft).toHaveBeenCalledWith(
+      'c-1',
+      'session-1',
+      { revision: 7, patch: [op] },
+      expect.any(String),
+    );
+    expect(store.revision()).toBe(8);
+  });
+
   it('goes back to a stage and keeps the draft already built', () => {
     setUp();
     const draft = sessionView().bundle_draft;

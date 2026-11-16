@@ -43,6 +43,7 @@ export const CHECKLIST_CODES = [
   'DIMENSIONS_COUNT',
   'WEIGHTS_SUM_100',
   'CRITERIA_ALL',
+  'LEVELS_ALL',
   'SKILLS_DECIDED',
   'CASES_COUNT',
   'CASE_NOTES_CONFIRMED',
@@ -110,13 +111,38 @@ export function isCopilotErrorCode(value: unknown): value is CopilotErrorCode {
   return typeof value === 'string' && (COPILOT_ERROR_CODES as readonly string[]).includes(value);
 }
 
-/** A dimension of the bundle draft: its key, name, weight (sums 100) and criterion. */
+/** The three grades of a criterion, in order: low, medium and high. */
+export const LEVEL_NAMES = ['low', 'medium', 'high'] as const;
+export type CopilotLevelName = (typeof LEVEL_NAMES)[number];
+
+/** What a grade says in words: how the work looks and an example of it. */
+export interface CopilotLevelText {
+  behavior: string;
+  example: string;
+}
+
+/**
+ * A grade of the draft. `reference_score` is the number the server uses to calibrate (25, 60 or 90):
+ * the screen never shows it, so it is typed here only to say so.
+ */
+export interface CopilotLevelDraft extends CopilotLevelText {
+  reference_score?: number;
+}
+
+/** A dimension of the bundle draft: its key, name, weight (sums 100), criterion and grades. */
 export interface CopilotDimension {
   key: string;
   name: string;
   weight: number;
   /** The criterion of the dimension (the `description` of the bundle v2). */
   description: string;
+  /** The three grades; a grade not written yet is absent. */
+  levels?: Partial<Readonly<Record<CopilotLevelName, CopilotLevelDraft>>>;
+}
+
+/** Focus path of one grade of a dimension (`dimensions[<key>].levels.<low|medium|high>`). */
+export function levelFocusPath(key: string, level: CopilotLevelName): string {
+  return `dimensions[${key}].levels.${level}`;
 }
 
 /**
@@ -194,6 +220,7 @@ export type CopilotPatchOp =
       description: string;
     }
   | { op: 'remove_dimension'; key: string }
+  | ({ op: 'set_levels'; key: string } & Partial<Record<CopilotLevelName, CopilotLevelText>>)
   | { op: 'set_teacher_prompt'; text: string }
   | { op: 'select_skill'; key: string }
   | { op: 'attach_skill_markdown'; name: string; markdown: string }
@@ -203,6 +230,17 @@ export type CopilotPatchOp =
   | { op: 'skip_rehearsal'; case: number }
   | { op: 'approve_summary' }
   | { op: 'set_skills_decision'; use_skills: boolean };
+
+/** The `set_levels` operation that writes one grade of a dimension (the other two stay as they are). */
+export function setLevelOp(
+  key: string,
+  level: CopilotLevelName,
+  text: CopilotLevelText,
+): CopilotPatchOp {
+  const grade: Partial<Record<CopilotLevelName, CopilotLevelText>> = {};
+  grade[level] = { behavior: text.behavior, example: text.example };
+  return { op: 'set_levels', key, ...grade };
+}
 
 /** Body of `POST .../sessions`. */
 export interface CreateSessionBody {

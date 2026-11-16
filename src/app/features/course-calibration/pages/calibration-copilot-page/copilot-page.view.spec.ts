@@ -103,6 +103,54 @@ describe('copilot page view builders', () => {
       expect(rows.map(row => row.source)).toEqual(['teacher', null]);
     });
 
+    it('reads the three grades of each criterion, and leaves their reference score out', () => {
+      const session = sessionView({
+        bundle_draft: {
+          schema_version: 2,
+          dimensions: [
+            {
+              key: 'claridad',
+              name: 'Claridad',
+              weight: 100,
+              description: 'Explica con sus palabras.',
+              levels: {
+                low: {
+                  behavior: 'Describe sin explicar.',
+                  example: 'Dice «funciona».',
+                  reference_score: 25,
+                },
+                medium: {
+                  behavior: 'Explica algunos pasos.',
+                  example: 'Dice «el bucle recorre».',
+                  reference_score: 60,
+                },
+              },
+            },
+          ],
+        },
+      });
+      const [row] = dimensionRows(session);
+      expect(row?.levels.map(level => level.level)).toEqual(['low', 'medium', 'high']);
+      expect(row?.levels[0]).toMatchObject({ behavior: 'Describe sin explicar.', pending: false });
+      expect(row?.levels[2]).toMatchObject({ behavior: '', example: '', pending: true });
+      expect(JSON.stringify(row)).not.toContain('reference_score');
+      expect(JSON.stringify(row)).not.toContain('25');
+    });
+
+    it('takes the source of a grade from its own edits, and the criterion from the criterion', () => {
+      const session = sessionView({
+        bundle_draft: { schema_version: 2, dimensions: DIMENSIONS },
+        edits: [
+          { path: 'dimensions[claridad].description', by: 'COPILOT', turn_no: 4 },
+          { path: 'dimensions[claridad].levels.low', by: 'TEACHER', turn_no: 9 },
+          { path: 'dimensions[claridad].levels.medium', by: 'COPILOT', turn_no: 6 },
+        ],
+      });
+      const [row] = dimensionRows(session);
+      expect(row?.source).toBe('copilot');
+      expect(row?.levels.map(level => level.source)).toEqual(['teacher', 'copilot', null]);
+    });
+
     it('builds the change of one dimension and keeps the rest of it', () => {
       const draft = { schema_version: 2 as const, dimensions: DIMENSIONS };
       expect(upsertDimension(draft, 'claridad', { weight: 40 })).toEqual({

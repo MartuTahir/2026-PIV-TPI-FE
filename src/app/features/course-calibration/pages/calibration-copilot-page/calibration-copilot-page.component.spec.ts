@@ -231,6 +231,76 @@ describe('CalibrationCopilotPageComponent', () => {
     ]);
   });
 
+  it('saves one grade as a set_levels operation, with its behavior and example', () => {
+    setUp({ session: WITH_DIMENSION });
+    fixture.componentInstance.onItem({
+      type: 'saveLevel',
+      key: 'claridad',
+      level: 'low',
+      behavior: 'Describe el código sin decir qué hace.',
+      example: 'Dice «funciona».',
+    });
+    expect(store.editDraft).toHaveBeenCalledWith([
+      {
+        op: 'set_levels',
+        key: 'claridad',
+        low: { behavior: 'Describe el código sin decir qué hace.', example: 'Dice «funciona».' },
+      },
+    ]);
+  });
+
+  it('asks for a change on one grade: the composer keeps the path of that grade and its label', () => {
+    setUp({ session: WITH_DIMENSION });
+    fixture.componentInstance.onItem({
+      type: 'ask',
+      path: 'dimensions[claridad].levels.low',
+      label: 'Nota baja de Claridad',
+    });
+    expect(fixture.componentInstance.focus()).toEqual({
+      path: 'dimensions[claridad].levels.low',
+      label: 'Nota baja de Claridad',
+    });
+  });
+
+  it('shows the grades without their reference score, the numbers 25, 60 or 90, nor the word anchor', () => {
+    const grade = (
+      behavior: string,
+      reference: number,
+    ): { behavior: string; example: string; reference_score: number } => ({
+      behavior,
+      example: 'Un ejemplo concreto del trabajo del alumno.',
+      reference_score: reference,
+    });
+    setUp({
+      session: sessionView({
+        stage: 'CRITERIA',
+        bundle_draft: {
+          schema_version: 2,
+          dimensions: [
+            {
+              key: 'claridad',
+              name: 'Claridad',
+              weight: 100,
+              description: 'Explica con sus palabras qué hace cada paso.',
+              levels: {
+                low: grade('Describe sin explicar el porqué.', 25),
+                medium: grade('Explica algunos pasos.', 60),
+                high: grade('Explica cada paso y cita el error.', 90),
+              },
+            },
+          ],
+        },
+      }),
+    });
+    buttonWith('calibrationCopilot.edit.noteFor')?.click();
+    fixture.detectChanges();
+
+    expect(text()).toContain('calibrationCopilot.levels.low');
+    expect(text()).toContain('Describe sin explicar el porqué.');
+    expect(text()).not.toMatch(/\b(25|60|90)\b/);
+    expect(text().toLowerCase()).not.toContain('ancla');
+  });
+
   it('saves the notes of a conversation as set_case_note operations', () => {
     setUp();
     fixture.componentInstance.onItem({ type: 'saveNotes', index: 1, scores: { claridad: 70 } });
