@@ -1,5 +1,5 @@
 import { signal } from '@angular/core';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpInterceptorFn, provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   HttpTestingController,
   TestRequest,
@@ -132,6 +132,12 @@ type EnginePolicy = number | 'data';
 /** What the panel endpoint answers in a test: the panel, or a status. */
 type PanelPolicy = TeacherPanel | number;
 
+/**
+ * Rounds of requests a page may take to settle. Each round answers what the page asked for; a page
+ * that keeps asking after this many is stuck, and the test fails instead of hanging.
+ */
+const MAX_ROUNDS = 30;
+
 describe('TeacherPanelPageComponent · attention block and course insights', () => {
   let fixture: ComponentFixture<TeacherPanelPageComponent>;
   let http: HttpTestingController;
@@ -141,6 +147,31 @@ describe('TeacherPanelPageComponent · attention block and course insights', () 
   let lookedUp: string[];
   /** Requests no test expects: `settle` answers them so the page settles, and `afterEach` fails. */
   let unexpected: string[];
+  /** How many requests the page sent so far, counted as they leave (`countRequests`). */
+  let sent: number;
+  /** Wakes up a test waiting for the next request; set only while one waits. */
+  let onRequest: (() => void) | undefined;
+
+  /**
+   * Counts every request when the page sends it, so a test waits for that event instead of
+   * polling the testing backend with timers.
+   */
+  const countRequests: HttpInterceptorFn = (request, next) => {
+    sent += 1;
+    onRequest?.();
+    return next(request);
+  };
+
+  /** Resolves once the page has sent more requests than `count`. */
+  const requestAfter = (count: number): Promise<void> =>
+    sent > count
+      ? Promise.resolve()
+      : new Promise(resolve => {
+          onRequest = (): void => {
+            onRequest = undefined;
+            resolve();
+          };
+        });
 
   beforeEach(async () => {
     // The clock is fixed and the refresh timers never fire; requests and rendering stay real.
@@ -149,10 +180,12 @@ describe('TeacherPanelPageComponent · attention block and course insights', () 
     runs = [];
     lookedUp = [];
     unexpected = [];
+    sent = 0;
+    onRequest = undefined;
     await TestBed.configureTestingModule({
       imports: [TeacherPanelPageComponent],
       providers: [
-        provideHttpClient(),
+        provideHttpClient(withInterceptors([countRequests])),
         provideHttpClientTesting(),
         provideRouter([]),
         provideSpanishI18n(),
@@ -272,17 +305,30 @@ describe('TeacherPanelPageComponent · attention block and course insights', () 
     }
   }
 
-  /** Renders and answers whatever the page asks for, round after round, until it asks no more. */
+  /**
+   * Renders and answers whatever the page asks for, round after round, until it is stable: nothing
+   * open (an open request keeps the page from being stable) and nothing left to render. While it
+   * waits, a new request wakes it up to answer it, so it never waits on a timer.
+   */
   async function settle(body: PanelPolicy, engine: EnginePolicy): Promise<void> {
-    let quietRounds = 0;
-    while (quietRounds < 3) {
+    for (let round = 0; round < MAX_ROUNDS; round += 1) {
       fixture.detectChanges();
+      const answered = sent;
       const open = http.match(() => true);
       open.forEach(request => answerOne(request, body, engine));
-      quietRounds = open.length === 0 ? quietRounds + 1 : 0;
-      await new Promise(resolve => setTimeout(resolve));
+      if (open.length > 0) {
+        continue;
+      }
+      const stable = await Promise.race([
+        fixture.whenStable().then(() => true),
+        requestAfter(answered).then(() => false),
+      ]);
+      if (stable) {
+        fixture.detectChanges();
+        return;
+      }
     }
-    fixture.detectChanges();
+    throw new Error(`The page was still asking for data after ${MAX_ROUNDS} rounds`);
   }
 
   async function openCourse(
@@ -531,20 +577,25 @@ describe('TeacherPanelPageComponent · attention block and course insights', () 
         fixture.componentRef.setInput('risk', 'YELLOW');
         fixture.componentRef.setInput('courseId', 'CURS-1');
 
-        // WHEN: everything answers but users-service
+        // WHEN: everything answers but users-service, until the block asks it for the names
         const profiles: TestRequest[] = [];
-        for (let round = 0; round < 5; round += 1) {
+        for (let round = 0; profiles.length === 0; round += 1) {
+          if (round === MAX_ROUNDS) {
+            throw new Error('The attention block never asked for the names');
+          }
           fixture.detectChanges();
-          http
-            .match(() => true)
-            .forEach(request => {
-              if (request.request.url.startsWith(PROFILE_URL)) {
-                profiles.push(request);
-              } else {
-                answerOne(request, noYellow(), 'data');
-              }
-            });
-          await new Promise(resolve => setTimeout(resolve));
+          const answered = sent;
+          const open = http.match(() => true);
+          open.forEach(request => {
+            if (request.request.url.startsWith(PROFILE_URL)) {
+              profiles.push(request);
+            } else {
+              answerOne(request, noYellow(), 'data');
+            }
+          });
+          if (open.length === 0) {
+            await requestAfter(answered);
+          }
         }
         fixture.detectChanges();
 

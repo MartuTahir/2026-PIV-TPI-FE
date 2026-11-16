@@ -4,7 +4,6 @@ import { spanishI18n } from '../../../../../core/i18n/i18n-testing';
 
 import { StudentActivitySummary } from '../../../data-access/reports.models';
 
-import { ATTENTION_LIST_SIZE } from './teacher-panel.attention';
 import { AttentionState, createAttentionState } from './teacher-panel.attention-state';
 import { StudentIdentity } from './teacher-panel.models';
 
@@ -60,9 +59,9 @@ describe('createAttentionState', () => {
     // WHEN
     const state = build();
 
-    // THEN
+    // THEN: the block lists eight
     expect(state.total()).toBe(12);
-    expect(state.rows().length).toBe(ATTENTION_LIST_SIZE);
+    expect(state.rows().length).toBe(8);
     expect(state.rows()[0].id).toBe('need-0');
   });
 
@@ -81,15 +80,22 @@ describe('createAttentionState', () => {
 
   it('attentionState_noPageOfTheTableOnScreen_asksForTheNamesOfEveryStudentListed', () => {
     // GIVEN: the table is not drawn (e.g. a risk filter that matches nobody), so nobody else asks
-    students.set(needing(ATTENTION_LIST_SIZE + 2));
+    students.set(needing(10));
 
     // WHEN
     const state = build();
 
-    // THEN: the most urgent ones, the ones the block lists
-    expect(state.idsOffThePage()).toEqual(
-      Array.from({ length: ATTENTION_LIST_SIZE }, (_, index) => `need-${index}`),
-    );
+    // THEN: the eight most urgent ones, the ones the block lists
+    expect(state.idsOffThePage()).toEqual([
+      'need-0',
+      'need-1',
+      'need-2',
+      'need-3',
+      'need-4',
+      'need-5',
+      'need-6',
+      'need-7',
+    ]);
   });
 
   it('attentionState_aNameOfTheBlockStillBeingLookedUp_isPending', () => {

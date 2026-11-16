@@ -3,7 +3,6 @@ import { englishI18n, portugueseI18n, spanishI18n } from '../../../../../core/i1
 import { StudentActivitySummary } from '../../../data-access/reports.models';
 
 import {
-  ATTENTION_LIST_SIZE,
   ATTENTION_WEIGHTS,
   AttentionItem,
   AttentionReason,
@@ -469,13 +468,14 @@ describe('studentsNeedingAttention', () => {
   });
 
   it('studentsNeedingAttention_moreStudentsThanTheBlockLists_returnsThemAll', () => {
-    // GIVEN: the block cuts the list, not the rule, so "see all" can reach every one
-    const students = Array.from({ length: ATTENTION_LIST_SIZE + 4 }, (_, index) =>
+    // GIVEN: twelve students, more than the eight the block lists; the block cuts the list, not
+    // the rule, so "see all" can reach every one
+    const students = Array.from({ length: 12 }, (_, index) =>
       student({ studentId: `s-${index}`, currentLives: 0 }),
     );
 
     // WHEN / THEN
-    expect(studentsNeedingAttention(students, NOW).length).toBe(ATTENTION_LIST_SIZE + 4);
+    expect(studentsNeedingAttention(students, NOW).length).toBe(12);
   });
 });
 
