@@ -22,6 +22,9 @@
   display: grid;
   flex: 1;
   grid-template-columns: minmax(240px, 340px) minmax(0, 1fr);
+
+  /* One row as tall as the grid: the content of a type never sets the height of the panels. */
+  grid-template-rows: minmax(0, 1fr);
   gap: var(--space-4);
   min-height: 0;
 }

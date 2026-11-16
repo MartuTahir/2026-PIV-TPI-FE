@@ -25,6 +25,9 @@
 .text-editor[data-view='split'] {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+
+  /* One row as tall as the editor, so the source and the preview scroll inside it. */
+  grid-template-rows: minmax(0, 1fr);
   gap: var(--space-4);
 }
 
