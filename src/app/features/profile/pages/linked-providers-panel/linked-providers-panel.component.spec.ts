@@ -337,7 +337,7 @@ describe('LinkedProvidersPanelComponent when the list cannot be read', () => {
     expect(host.querySelector('.provider-list')).not.toBeNull();
   });
 
-  it('shows the spinner while the retry is on its way', () => {
+  it('shows the skeleton while the retry is on its way', () => {
     const answer = new Subject<GitProviderLinkView[]>();
     let calls = 0;
     TestBed.configureTestingModule({
@@ -362,7 +362,7 @@ describe('LinkedProvidersPanelComponent when the list cannot be read', () => {
     host.querySelector<HTMLElement>('generic-button')?.click();
     fixture.detectChanges();
 
-    expect(host.querySelector('generic-spinner')).not.toBeNull();
+    expect(host.querySelector('generic-skeleton')).not.toBeNull();
     expect(host.textContent).not.toContain('No pudimos consultar tus proveedores vinculados');
   });
 });

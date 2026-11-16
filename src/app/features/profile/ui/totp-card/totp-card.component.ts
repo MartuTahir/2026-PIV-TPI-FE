@@ -22,7 +22,7 @@ import {
   GenericModal,
   GenericOtpInput,
   GenericQrCode,
-  GenericSpinner,
+  GenericSkeleton,
   GenericText,
   GenericIcon,
 } from '@2026-p4-fe/ui';
@@ -59,7 +59,7 @@ const FEW_CODES = 3;
     GenericModal,
     GenericOtpInput,
     GenericQrCode,
-    GenericSpinner,
+    GenericSkeleton,
     GenericText,
     TPipe,
   ],

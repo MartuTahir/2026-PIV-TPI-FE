@@ -43,11 +43,13 @@ describe('TotpCardComponent', () => {
 
   afterEach(() => fixture?.destroy());
 
-  it('shows a labelled spinner until the status arrives', () => {
+  it('shows a labelled skeleton until the status arrives', () => {
     create(null);
 
-    const spinner = host.querySelector('generic-spinner [role="status"]');
-    expect(spinner?.getAttribute('aria-label')).toBe(es.profile.totp.loading);
+    const status = host.querySelector('[aria-busy="true"] [role="status"]');
+    expect(status?.textContent).toContain(es.profile.totp.loading);
+    expect(host.querySelector('generic-skeleton')).not.toBeNull();
+    expect(host.querySelector('generic-spinner')).toBeNull();
     expect(button('Activar')).toBeUndefined();
   });
 

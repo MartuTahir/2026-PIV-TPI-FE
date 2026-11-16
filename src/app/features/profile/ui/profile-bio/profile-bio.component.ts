@@ -122,6 +122,11 @@ export class ProfileBioComponent {
     });
   }
 
+  /** True while the editor is open and its text differs from the saved bio. */
+  isDirty(): boolean {
+    return this.editing() && this.draft().trim() !== (this.description() ?? '').trim();
+  }
+
   /** The clamp depends on the width, so a resize can hide or reveal the rest of the text. */
   protected remeasure(): void {
     const text = this.bioText()?.nativeElement;

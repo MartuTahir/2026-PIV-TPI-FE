@@ -22,7 +22,10 @@
         {{ 'profile.totp.retry' | t }}
       </generic-button>
     } @else if (!status()) {
-      <generic-spinner size="sm" [label]="'profile.totp.loading' | t" />
+      <div aria-busy="true">
+        <span class="tpi-sr-only" role="status">{{ 'profile.totp.loading' | t }}</span>
+        <generic-skeleton variant="text" [lines]="2" />
+      </div>
     } @else if (status()?.enabled) {
       <p class="codes">
         <span>

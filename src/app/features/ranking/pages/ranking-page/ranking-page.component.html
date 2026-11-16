@@ -250,7 +250,10 @@
       }
     } @else if (loading() && !fullScreen()) {
       <div class="page-loading" aria-busy="true">
-        <generic-spinner size="lg" [label]="'ranking.page.loading' | t" />
+        <p class="visually-hidden" role="status">{{ 'ranking.page.loading' | t }}</p>
+        <generic-skeleton variant="text" [lines]="2" />
+        <generic-skeleton variant="card" />
+        <generic-skeleton variant="card" />
       </div>
     } @else if (failure(); as f) {
       <!-- T-45.7: each cause says what happened; the ones that may pass offer a retry, the rest

@@ -168,6 +168,14 @@ export class ProfileDetailsCardComponent {
   }
 
   /**
+   * True while the editor is open and the user changed a field. Opening it resets the form from
+   * the stored values, so the prefill alone leaves it pristine; the page asks before leaving.
+   */
+  isDirty(): boolean {
+    return this.editing() && this.form.dirty;
+  }
+
+  /**
    * What a kit picker shows: the form's value, read through its signal so a reset reaches it.
    * The kit's combobox and select are not form controls, so each one is wired by hand to its form
    * field with this and {@link setSelect}.

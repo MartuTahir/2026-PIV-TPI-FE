@@ -79,10 +79,12 @@ describe('TrustedDevicesCardComponent', () => {
     TestBed.resetTestingModule();
   });
 
-  it('shows a spinner while the first read is pending', () => {
+  it('shows a labelled skeleton, not a spinner, while the first read is pending', () => {
     create(null);
 
-    expect(host.querySelector('generic-spinner')).not.toBeNull();
+    expect(host.querySelector('generic-skeleton')).not.toBeNull();
+    expect(host.querySelector('generic-spinner')).toBeNull();
+    expect(host.querySelector('[role="status"]')?.textContent?.trim()).toBeTruthy();
     expect(host.querySelector('[aria-busy="true"]')).not.toBeNull();
   });
 

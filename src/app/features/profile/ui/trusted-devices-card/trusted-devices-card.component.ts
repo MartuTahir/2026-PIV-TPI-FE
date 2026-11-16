@@ -23,7 +23,7 @@ import {
   GenericInput,
   GenericConfirmModal,
   GenericPopover,
-  GenericSpinner,
+  GenericSkeleton,
   GenericStatusIcon,
   GenericText,
 } from '@2026-p4-fe/ui';
@@ -74,7 +74,7 @@ interface DeviceRow {
     GenericInput,
     GenericConfirmModal,
     GenericPopover,
-    GenericSpinner,
+    GenericSkeleton,
     GenericStatusIcon,
     GenericText,
     HelpHintComponent,

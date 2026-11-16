@@ -25,7 +25,8 @@
       </generic-button>
     } @else if (!list()) {
       <div class="loading" aria-busy="true">
-        <generic-spinner size="sm" [label]="'profile.trustedDevices.loading' | t" />
+        <span class="tpi-sr-only" role="status">{{ 'profile.trustedDevices.loading' | t }}</span>
+        <generic-skeleton variant="text" [lines]="3" />
       </div>
     } @else {
       @if (disabledByAdmin()) {

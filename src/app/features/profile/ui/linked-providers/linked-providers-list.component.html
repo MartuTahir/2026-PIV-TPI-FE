@@ -6,7 +6,10 @@
       </generic-button>
     </generic-callout>
   } @else if (links() === null) {
-    <generic-spinner size="sm" [label]="'profile.busy.loadingProviders' | t" />
+    <div aria-busy="true">
+      <span class="tpi-sr-only" role="status">{{ 'profile.busy.loadingProviders' | t }}</span>
+      <generic-skeleton variant="text" [lines]="3" />
+    </div>
   } @else {
     <ul class="provider-list">
       @for (provider of providers; track provider.id) {

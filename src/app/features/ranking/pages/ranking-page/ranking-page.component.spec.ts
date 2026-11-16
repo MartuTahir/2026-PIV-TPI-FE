@@ -1523,7 +1523,7 @@ describe('RankingPageComponent', () => {
 
     // The spinner stays, now over the page, until the podium has its scene and figures.
     expect(el.querySelector('.page-loading:not(.page-loading-cover)')).toBeNull();
-    expect(el.querySelectorAll('generic-spinner')).toHaveLength(1);
+    expect(el.querySelectorAll('generic-skeleton')).toHaveLength(0);
     expect(el.querySelectorAll('tbody tr:not(.cut):not(:has(.cut-rule))')).toHaveLength(3);
   });
 

@@ -240,12 +240,16 @@
 /* One spinner, centred, until everything of the page has arrived. */
 .page-loading {
   display: grid;
-  place-items: center;
+  align-content: start;
+  gap: var(--space-4);
   min-height: 60vh;
 }
 
-/* Over the scene, the title and the panel, so nothing of them shows before the rest. */
+/* Over the scene, the title and the panel, so nothing of them shows before the rest. The avatar
+   loader it holds stays centred. */
 .page-loading-cover {
+  place-items: center;
+  align-content: center;
   position: absolute;
   inset: 0;
   z-index: 30;

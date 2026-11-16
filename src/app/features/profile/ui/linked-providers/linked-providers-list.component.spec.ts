@@ -31,10 +31,14 @@ describe('LinkedProvidersListComponent', () => {
     fixture.detectChanges();
   }
 
-  it('shows a spinner while the links are being read', () => {
+  it('shows a labelled skeleton, not a spinner, while the links are being read', () => {
     render({ links: null });
 
-    expect(host.querySelector('generic-spinner')).not.toBeNull();
+    expect(host.querySelector('generic-skeleton')).not.toBeNull();
+    expect(host.querySelector('generic-spinner')).toBeNull();
+    expect(
+      host.querySelector('[aria-busy="true"] [role="status"]')?.textContent?.trim(),
+    ).toBeTruthy();
     expect(host.querySelector('.provider-list')).toBeNull();
   });
 
