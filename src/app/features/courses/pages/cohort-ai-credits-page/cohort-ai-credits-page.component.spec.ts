@@ -536,6 +536,16 @@ describe('CohortAiCreditsPageComponent', () => {
     page.charge(student.student_id);
     expect(page.activeTab()).toBe('distribution');
   });
+  it('shows no Market pools section without a V2 position, so V1 keeps working as it is', async () => {
+    canWrite.set(true);
+    await load();
+    const page = fixture.componentInstance;
+    expect(page.cohortFinances()).toBeNull();
+    expect(page.marketPoolDetail()).toEqual({ kind: 'pending' });
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-credit-market-pools'),
+    ).toBeNull();
+  });
   it('opens the tab a link asks for, and the balances otherwise', () => {
     expect(initialTab('institutional')).toBe('institutional');
     expect(initialTab('elsewhere')).toBe('balances');

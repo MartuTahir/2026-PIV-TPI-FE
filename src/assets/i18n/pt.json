@@ -37342,6 +37342,35 @@
         "unauthenticated": {
           "teacher": "Sua sessão expirou. Entre novamente para ver a economia de créditos do curso."
         }
+      },
+      "marketPools": {
+        "title": "Cotas reservadas para o Mercado",
+        "description": "Parte do saldo da coorte reservada para ofertas de Créditos no Mercado. Somente consulta: as cotas são criadas e geridas no Mercado.",
+        "total": "Saldo total da coorte",
+        "committed": "Comprometido em cotas do Mercado",
+        "free": "Livre para novas atribuições",
+        "freeHint": "O valor livre vem do serviço de créditos: desconta as atribuições a estudantes, as cotas e os demais compromissos. Não é o saldo menos as cotas.",
+        "detailPending": "O detalhe de cada cota ainda não está disponível. Enquanto isso, mostra-se o total comprometido no Mercado.",
+        "tableCaption": "Cotas do Mercado da coorte",
+        "empty": "A coorte não tem cotas do Mercado.",
+        "statesHint": "Disponível: ainda pode ser vendido. Reservado: retido por compras em curso. Restrito: congelado ou em revisão. Entregue: já está com os estudantes.",
+        "offer": "Oferta #{{ id }}",
+        "offerUnknown": "Oferta sem referência",
+        "columns": {
+          "offer": "Oferta",
+          "state": "Estado",
+          "packageCredits": "Créditos por pacote",
+          "available": "Disponível",
+          "reserved": "Reservado",
+          "restricted": "Restrito",
+          "delivered": "Entregue"
+        },
+        "state": {
+          "OPEN": "Aberta",
+          "CLOSING": "Encerrando",
+          "CLOSED": "Encerrada",
+          "unknown": "Estado desconhecido"
+        }
       }
     }
   },

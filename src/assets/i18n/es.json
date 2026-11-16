@@ -37205,6 +37205,35 @@
         "unauthenticated": {
           "teacher": "Tu sesión venció. Volvé a ingresar para ver la economía de créditos del curso."
         }
+      },
+      "marketPools": {
+        "title": "Cupos reservados para Mercado",
+        "description": "Parte de la bolsa de la cohorte reservada para ofertas de Créditos en el Mercado. Es solo consulta: los cupos se crean y se gestionan desde el Mercado.",
+        "total": "Bolsa total de la cohorte",
+        "committed": "Comprometido en cupos de Mercado",
+        "free": "Libre para nuevas asignaciones",
+        "freeHint": "El valor libre lo informa el servicio de créditos: descuenta las asignaciones a estudiantes, los cupos y los demás compromisos. No es la bolsa menos los cupos.",
+        "detailPending": "El detalle de cada cupo todavía no está disponible. Mientras tanto se muestra el total comprometido en Mercado.",
+        "tableCaption": "Cupos de Mercado de la cohorte",
+        "empty": "La cohorte no tiene cupos de Mercado.",
+        "statesHint": "Disponible: todavía se puede vender. Reservado: retenido por compras en curso. Restringido: congelado o en revisión. Entregado: ya está en manos de estudiantes.",
+        "offer": "Oferta #{{ id }}",
+        "offerUnknown": "Oferta sin referencia",
+        "columns": {
+          "offer": "Oferta",
+          "state": "Estado",
+          "packageCredits": "Créditos por paquete",
+          "available": "Disponible",
+          "reserved": "Reservado",
+          "restricted": "Restringido",
+          "delivered": "Entregado"
+        },
+        "state": {
+          "OPEN": "Abierto",
+          "CLOSING": "Cerrándose",
+          "CLOSED": "Cerrado",
+          "unknown": "Estado desconocido"
+        }
       }
     }
   },

@@ -51,7 +51,10 @@ import {
   formatCreditDecimal,
   hasCreditValue,
 } from '../../../../shared/ai-credits/data-access/ai-credit-format';
+import type { CourseCreditFinances } from '../../../../shared/ai-credits/data-access/credit-economy-v2.models';
+import type { CreditMarketPoolDetail } from '../../../../shared/ai-credits/data-access/credit-market-pool.models';
 import { CreditAmountComponent } from '../../../../shared/ai-credits/ui/credit-amount/credit-amount.component';
+import { CreditMarketPoolsComponent } from '../../../../shared/ai-credits/ui/credit-market-pools/credit-market-pools.component';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import {
   canRetryCourseCredits,
@@ -139,6 +142,7 @@ interface CreditStudent {
     HelpHintComponent,
     CourseCreditAdministrationComponent,
     CourseCreditFundingComponent,
+    CreditMarketPoolsComponent,
     CourseBudgetManagerComponent,
     CourseCreditEconomyAdminComponent,
     GenericConfirmModal,
@@ -209,6 +213,20 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
   );
   /** MANAGED with an approved teacher contribution: the total is managed by contributions. */
   readonly economyTeacherFunded = computed(() => this.economyAdmin()?.teacherFunded() ?? false);
+  /**
+   * The cohort position the V2 block on screen already read (ADMIN panel or teacher block), so
+   * the Market pools section adds no read of its own. Null while there is none: V2 off, a cohort
+   * without economy, a denial or a failure, and then the section is not shown.
+   */
+  readonly cohortFinances = computed<CourseCreditFinances | null>(() => {
+    const economy = this.economyAdmin()?.economy ?? this.funding()?.economy;
+    return economy?.hasValue() ? (economy.value()?.finances ?? null) : null;
+  });
+  /**
+   * Per-pool detail of the Market section. llm-service has no confirmed teacher read of the pools
+   * yet (tpi-llm#506), so it stays pending and the section shows only the cohort figures.
+   */
+  readonly marketPoolDetail = signal<CreditMarketPoolDetail>({ kind: 'pending' });
   /** Typed values of the credit forms are about to be dropped by leaving: asks first. */
   readonly discardOpen = signal(false);
   private leaveDecision: ((allow: boolean) => void) | null = null;

@@ -37205,6 +37205,35 @@
         "unauthenticated": {
           "teacher": "Your session expired. Sign in again to see the credit economy of the course."
         }
+      },
+      "marketPools": {
+        "title": "Capacity reserved for the Market",
+        "description": "Part of the cohort pool reserved for credit offers in the Market. Read only: pools are created and managed from the Market.",
+        "total": "Total cohort pool",
+        "committed": "Committed to Market pools",
+        "free": "Free for new allocations",
+        "freeHint": "The free amount comes from the credit service: it discounts student allocations, pools and other commitments. It is not the pool minus the Market pools.",
+        "detailPending": "The detail of each pool is not available yet. Meanwhile the total committed to the Market is shown.",
+        "tableCaption": "Market pools of the cohort",
+        "empty": "The cohort has no Market pools.",
+        "statesHint": "Available: can still be sold. Reserved: held by purchases in progress. Restricted: frozen or under review. Delivered: already in the hands of students.",
+        "offer": "Offer #{{ id }}",
+        "offerUnknown": "Offer without reference",
+        "columns": {
+          "offer": "Offer",
+          "state": "State",
+          "packageCredits": "Credits per package",
+          "available": "Available",
+          "reserved": "Reserved",
+          "restricted": "Restricted",
+          "delivered": "Delivered"
+        },
+        "state": {
+          "OPEN": "Open",
+          "CLOSING": "Closing",
+          "CLOSED": "Closed",
+          "unknown": "Unknown state"
+        }
       }
     }
   },

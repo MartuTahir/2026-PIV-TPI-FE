@@ -1,0 +1,50 @@
+<generic-section-card
+  [title]="'aiCredits.economy.marketPools.title' | t"
+  [headingLevel]="2"
+  [description]="'aiCredits.economy.marketPools.description' | t"
+>
+  <div class="block">
+    <!-- Cohort figures as llm-service authorizes them: nothing is subtracted here. -->
+    <div class="balance-metrics">
+      <app-credit-amount
+        [label]="'aiCredits.economy.marketPools.total' | t"
+        [amount]="amount('total')"
+        [exactOnlyWhenFractional]="true"
+      />
+      <app-credit-amount
+        [label]="'aiCredits.economy.marketPools.committed' | t"
+        [amount]="amount('market')"
+        [exactOnlyWhenFractional]="true"
+      />
+      <app-credit-amount
+        [label]="'aiCredits.economy.marketPools.free' | t"
+        [amount]="amount('distributable')"
+        [exactOnlyWhenFractional]="true"
+      />
+    </div>
+    <p class="meta">{{ 'aiCredits.economy.marketPools.freeHint' | t }}</p>
+
+    @if (pending()) {
+      <generic-callout tone="info" density="compact">
+        {{ 'aiCredits.economy.marketPools.detailPending' | t }}
+      </generic-callout>
+    } @else {
+      <generic-table
+        rowKey="id"
+        [columns]="columns()"
+        [rows]="rows()"
+        [searchable]="false"
+        [pageSize]="rows().length || 1"
+        [caption]="'aiCredits.economy.marketPools.tableCaption' | t"
+        [emptyMessage]="'aiCredits.economy.marketPools.empty' | t"
+      >
+        <ng-template genericTableCell="state" let-row>
+          <generic-badge size="sm" [tone]="row.open ? 'success' : 'neutral'">
+            {{ row.stateKey | t }}
+          </generic-badge>
+        </ng-template>
+      </generic-table>
+      <p class="meta">{{ 'aiCredits.economy.marketPools.statesHint' | t }}</p>
+    }
+  </div>
+</generic-section-card>
