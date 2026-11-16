@@ -28,7 +28,42 @@
       <!-- Activation ----------------------------------------------------------------------- -->
       <section class="block" aria-labelledby="credit-activation-title">
         <h3 id="credit-activation-title">{{ t('activation.title') }}</h3>
-        @if (activation.error()) {
+        <ng-template #checkpointForm>
+          <form class="form" novalidate (submit)="$event.preventDefault(); registerCheckpoint()">
+            <generic-input
+              [label]="t('activation.checkpoint')"
+              [hint]="t('activation.checkpointHint')"
+              [error]="referenceError('checkpoint', checkpointReference())"
+              [maxlength]="referenceMax"
+              [disabled]="!!saving() || isHeld('checkpoint')"
+              [(value)]="checkpointReference"
+            />
+            @if (failures().checkpoint; as failure) {
+              <generic-callout tone="danger" role="alert">
+                {{ formFailureText('checkpoint', failure) }}
+              </generic-callout>
+            }
+            <div class="actions">
+              <generic-button type="submit" variant="secondary" [disabled]="!!saving()">
+                {{ isHeld('checkpoint') ? t('held.retry') : t('activation.registerCheckpoint') }}
+              </generic-button>
+              @if (isHeld('checkpoint')) {
+                <generic-button
+                  variant="ghost"
+                  [disabled]="!!saving()"
+                  (click)="discardHeld('checkpoint')"
+                >
+                  {{ t('held.discard') }}
+                </generic-button>
+              }
+            </div>
+          </form>
+        </ng-template>
+        @if (missingCheckpoint()) {
+          <!-- No economy yet: the first checkpoint creates it, then the diagnosis is read again. -->
+          <p class="meta">{{ t('activation.noCheckpoint') }}</p>
+          <ng-container [ngTemplateOutlet]="checkpointForm" />
+        } @else if (activation.error()) {
           <generic-callout tone="neutral">{{ t('activation.unavailable') }}</generic-callout>
         } @else if (diagnosis(); as current) {
           <ul class="checks">
@@ -44,35 +79,7 @@
           @if (!tracking()) {
             <p class="meta">{{ t('activation.alreadyManaged') }}</p>
           } @else {
-            <form class="form" novalidate (submit)="$event.preventDefault(); registerCheckpoint()">
-              <generic-input
-                [label]="t('activation.checkpoint')"
-                [hint]="t('activation.checkpointHint')"
-                [error]="referenceError('checkpoint', checkpointReference())"
-                [maxlength]="referenceMax"
-                [disabled]="!!saving() || isHeld('checkpoint')"
-                [(value)]="checkpointReference"
-              />
-              @if (failures().checkpoint; as failure) {
-                <generic-callout tone="danger" role="alert">
-                  {{ formFailureText('checkpoint', failure) }}
-                </generic-callout>
-              }
-              <div class="actions">
-                <generic-button type="submit" variant="secondary" [disabled]="!!saving()">
-                  {{ isHeld('checkpoint') ? t('held.retry') : t('activation.registerCheckpoint') }}
-                </generic-button>
-                @if (isHeld('checkpoint')) {
-                  <generic-button
-                    variant="ghost"
-                    [disabled]="!!saving()"
-                    (click)="discardHeld('checkpoint')"
-                  >
-                    {{ t('held.discard') }}
-                  </generic-button>
-                }
-              </div>
-            </form>
+            <ng-container [ngTemplateOutlet]="checkpointForm" />
             <form class="form" novalidate (submit)="$event.preventDefault(); activate()">
               <generic-input
                 [label]="t('activation.transition')"
@@ -334,7 +341,7 @@
           <generic-input
             [label]="t('contribution.amount')"
             [hint]="t('contribution.amountHint')"
-            [error]="amountError('contribution', contributionAmount())"
+            [error]="amountError('contribution', contributionAmount(), true)"
             prefix="USD"
             inputmode="decimal"
             [disabled]="contributionLocked()"
@@ -349,7 +356,7 @@
           />
           @if (reductionPending() && contributionReduces()) {
             <generic-callout tone="warning" role="alert">
-              {{ t('contribution.reduceConfirm') }}
+              {{ reductionText() }}
             </generic-callout>
           }
           @if (failures().contribution; as failure) {

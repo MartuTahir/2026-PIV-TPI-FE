@@ -13482,7 +13482,8 @@
             "notReady": "Ainda não se cumprem todas as condições: o llm-service não permite ativar.",
             "activate": "Ativar modo gerenciado",
             "version": "Ativa sobre a versão {{ version }}; se mudou, o llm-service rejeita e é lido novamente.",
-            "done": "Ativação registrada"
+            "done": "Ativação registrada",
+            "noCheckpoint": "O curso ainda não tem checkpoint da economia de créditos. Registre-o para que o serviço monte o diagnóstico de ativação."
           },
           "checkpoint": {
             "done": "Checkpoint registrado"
@@ -13535,8 +13536,8 @@
             "done": "Contribuição institucional registrada",
             "current": "Total institucional atual: {{ usd }} ({{ credits }} créditos)",
             "amount": "Novo total institucional em USD",
-            "amountHint": "O total que vai ficar, com ponto e até quatro casas decimais.",
-            "reduceConfirm": "Esse valor é menor que o total institucional atual: será retirado respaldo do curso. Quer baixar o total?",
+            "amountHint": "O total que vai ficar: zero ou mais, com ponto e até quatro casas decimais.",
+            "reduceConfirm": "Você vai baixar o total institucional de {{ from }} para {{ to }}: será retirado respaldo do curso. Quer baixá-lo?",
             "reduce": "Sim, baixar o total"
           },
           "trackingNotice": "O curso continua em TRACKING: você só pode rejeitar pedidos. Para aprová-los, mudar respaldos ou registrar a contribuição institucional, ative MANAGED primeiro.",
@@ -36456,7 +36457,8 @@
         "evidenceTooLong": "A referência pode ter até {{ max }} caracteres.",
         "submit": "Enviar solicitação",
         "saving": "Enviando…",
-        "trackingNotice": "O curso ainda não usa a economia de créditos administrada (MANAGED). Você poderá pedir uma contribuição quando um administrador ativá-la."
+        "trackingNotice": "O curso ainda não usa a economia de créditos administrada (MANAGED). Você poderá pedir uma contribuição quando um administrador ativá-la.",
+        "totalInvalid": "Informe zero ou um valor maior, com ponto e até quatro casas decimais."
       },
       "failure": {
         "validation": "O llm-service rejeitou os dados. Revise-os e tente novamente.",

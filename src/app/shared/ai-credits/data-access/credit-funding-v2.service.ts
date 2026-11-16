@@ -31,6 +31,14 @@ export function isValidFundingAmount(value: string): boolean {
   return /^\d+(\.\d{1,4})?$/.test(value) && /[1-9]/.test(value);
 }
 
+/**
+ * Zero or more exact USD with up to four decimals: a total that replaces the current one, as the
+ * cohort limit and the institutional contribution take it. Zero is a valid total.
+ */
+export function isValidTotalAmount(value: string): boolean {
+  return /^\d+(\.\d{1,4})?$/.test(value);
+}
+
 /** A required evidence or reference: not blank and within the service limit. */
 export function isValidCreditReference(value: string): boolean {
   const reference = value.trim();
@@ -80,12 +88,12 @@ export class CreditFundingV2Service {
     });
   }
 
-  /** `POST /funding/admin-contribution` (ADMIN). */
+  /** `POST /funding/admin-contribution` (ADMIN): the new institutional total, zero included. */
   contribute(
     cohortId: string,
     input: CreditAdminContributionInput,
   ): Observable<CreditCommandResult> {
-    if (!isValidFundingAmount(input.amountUsd) || !isValidCreditReference(input.evidence))
+    if (!isValidTotalAmount(input.amountUsd) || !isValidCreditReference(input.evidence))
       return invalid();
     return this.send(cohortId, '/funding/admin-contribution', {
       ...input,
@@ -103,7 +111,7 @@ export class CreditFundingV2Service {
   setLimit(cohortId: string, input: CreditFundingLimitInput): Observable<CreditCommandResult> {
     if (
       !input.subject ||
-      !/^\d+(\.\d{1,4})?$/.test(input.amountUsd) ||
+      !isValidTotalAmount(input.amountUsd) ||
       !isValidCreditReference(input.evidence)
     )
       return invalid();

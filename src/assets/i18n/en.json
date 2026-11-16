@@ -14103,7 +14103,8 @@
             "notReady": "Not every condition is met yet: llm-service does not allow activating.",
             "activate": "Activate managed mode",
             "version": "It activates on version {{ version }}; if it changed, llm-service rejects it and it is read again.",
-            "done": "Activation recorded"
+            "done": "Activation recorded",
+            "noCheckpoint": "The course has no credit economy checkpoint yet. Record it so the service builds the activation diagnosis."
           },
           "checkpoint": {
             "done": "Checkpoint recorded"
@@ -14156,8 +14157,8 @@
             "done": "Institutional contribution recorded",
             "current": "Current institutional total: {{ usd }} ({{ credits }} credits)",
             "amount": "New institutional total in USD",
-            "amountHint": "The total that will remain, with a dot and up to four decimals.",
-            "reduceConfirm": "That amount is below the current institutional total: backing will be withdrawn from the course. Do you want to lower the total?",
+            "amountHint": "The total that will remain: zero or more, with a dot and up to four decimals.",
+            "reduceConfirm": "You are lowering the institutional total from {{ from }} to {{ to }}: backing will be withdrawn from the course. Do you want to lower it?",
             "reduce": "Yes, lower the total"
           },
           "trackingNotice": "The course is still in TRACKING: you can only reject requests. To approve them, change backing or record the institutional contribution, activate MANAGED first.",
@@ -36319,7 +36320,8 @@
         "evidenceTooLong": "The reference can have up to {{ max }} characters.",
         "submit": "Submit request",
         "saving": "Submitting…",
-        "trackingNotice": "The course does not use the managed credit economy (MANAGED) yet. You can request a contribution once an administrator activates it."
+        "trackingNotice": "The course does not use the managed credit economy (MANAGED) yet. You can request a contribution once an administrator activates it.",
+        "totalInvalid": "Enter zero or a greater amount, with a dot and up to four decimals."
       },
       "failure": {
         "validation": "llm-service rejected the data. Check it and try again.",

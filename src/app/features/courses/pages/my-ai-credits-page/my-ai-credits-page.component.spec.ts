@@ -272,6 +272,25 @@ describe('MyAiCreditsPageComponent', () => {
     expect(main).toContain('Sin datos');
   });
 
+  it('keeps the spendable balance unknown when a MANAGED course fails to answer, never the V1 one', async () => {
+    position.value.set(
+      transformKeys(MANAGED_FROZEN_POSITION, snakeToCamel) as StudentCreditPosition,
+    );
+    await load(summary());
+    expect(text()).toContain('Disponible para usar');
+    // The next read of the V2 position fails: the course was MANAGED a moment ago.
+    position.value.set(undefined);
+    position.error.set(new HttpErrorResponse({ status: 503 }));
+    tick();
+    const main =
+      (fixture.nativeElement as HTMLElement).querySelector('section.balance .main')?.textContent ??
+      '';
+    expect(main).toContain('Disponible para usar');
+    expect(main).toContain('Sin datos');
+    expect(main).not.toContain('37.400');
+    expect(main).not.toContain('Créditos que todavía podés usar');
+  });
+
   it('keeps the V1 balance when the V2 economy is not enabled, and stops asking for it', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     try {

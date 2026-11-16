@@ -8,6 +8,7 @@ import {
   input,
   signal,
   untracked,
+  type WritableSignal,
 } from '@angular/core';
 
 import { type Observable, finalize } from 'rxjs';
@@ -24,7 +25,9 @@ import {
   type GenericTableRow,
 } from '@2026-p4-fe/ui';
 
-import { userErrorMessage } from '../../../../../../core/http/user-error-message';
+import { NgTemplateOutlet } from '@angular/common';
+
+import { errorStatus, userErrorMessage } from '../../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
@@ -51,8 +54,10 @@ import {
   CreditFundingV2Service,
   isValidCreditReference,
   isValidFundingAmount,
+  isValidTotalAmount,
 } from '../../../../../../shared/ai-credits/data-access/credit-funding-v2.service';
 import { CreditEconomyFinancesComponent } from '../../../../../../shared/ai-credits/ui/credit-economy-finances/credit-economy-finances.component';
+import { CreditCommandHolds, type CreditCommandForm } from '../../data-access/credit-command-holds';
 import { formatUsd } from '../../data-access/decimal-usd';
 
 /** What an ADMIN can do with one funding source, by its approval and backing. */
@@ -85,11 +90,6 @@ const MANAGED_ACTIONS: readonly SourceAction[] = [
 /** The actions a source offers in the cohort mode just read. */
 export function sourceActionsIn(source: CreditFundingSource, managed: boolean): SourceAction[] {
   return sourceActions(source).filter(action => managed || !MANAGED_ACTIONS.includes(action));
-}
-
-/** A non-negative exact USD amount with up to four decimals: the shape a limit accepts. */
-function isValidLimitAmount(value: string): boolean {
-  return /^\d+(\.\d{1,4})?$/.test(value);
 }
 
 /** Digits between USD and credits: 100000 credits per USD (`CreditPresentationPolicy.FACTOR`). */
@@ -148,17 +148,14 @@ interface SourceRow extends GenericTableRow {
 }
 
 /** One form of the screen in flight; each keeps its own outcome. */
-type Form = 'checkpoint' | 'activation' | 'source' | 'limit' | 'contribution';
+type Form = CreditCommandForm;
 
-/**
- * A command whose answer was lost. It is kept as it was sent, with its body and its
- * `Idempotency-Key`, so a retry replays the same operation instead of starting another one with the
- * versions read afterwards. It is dropped only on a known outcome or when the ADMIN discards it.
- */
-interface HeldCommand {
-  cohortId: string;
-  command: Observable<unknown>;
-  done: () => void;
+const FORMS: readonly Form[] = ['checkpoint', 'activation', 'source', 'limit', 'contribution'];
+
+/** A reduction the ADMIN confirmed: valid only for that amount on that cohort version. */
+interface ConfirmedReduction {
+  amount: string;
+  version: number;
 }
 
 /**
@@ -170,6 +167,7 @@ interface HeldCommand {
 @Component({
   selector: 'app-course-credit-economy-admin',
   imports: [
+    NgTemplateOutlet,
     TPipe,
     GenericBadge,
     GenericButton,
@@ -194,6 +192,7 @@ export class CourseCreditEconomyAdminComponent {
   private readonly commands = inject(CreditFundingV2Service);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly holds = inject(CreditCommandHolds);
   /** The same capability that edits the course budget (`llm.budget-admin.write`). */
   readonly allowed = inject(PermissionsService).can('manageCourseAiBudget');
 
@@ -233,6 +232,11 @@ export class CourseCreditEconomyAdminComponent {
     }));
   });
   readonly tracking = computed(() => creditEconomyMode(this.diagnosis()?.mode) === 'TRACKING');
+  /**
+   * The service has no economy for the cohort until its first checkpoint, so the diagnosis answers
+   * 404: the screen offers that checkpoint instead of calling activation unavailable.
+   */
+  readonly missingCheckpoint = computed(() => errorStatus(this.activation.error()) === 404);
   readonly ready = computed(() => activationReady(this.diagnosis()));
   readonly checkpointReference = signal('');
   readonly transitionReference = signal('');
@@ -337,9 +341,17 @@ export class CourseCreditEconomyAdminComponent {
   readonly contributionReduces = computed(() => {
     const credits = this.institutional();
     const amount = this.contributionAmount().trim();
-    return (
-      credits !== null && isValidFundingAmount(amount) && reducesInstitutional(amount, credits)
-    );
+    return credits !== null && isValidTotalAmount(amount) && reducesInstitutional(amount, credits);
+  });
+  /** What lowering the total would do, from the total just read to the amount typed. */
+  readonly reductionText = computed(() => {
+    const credits = this.institutional();
+    const from = credits === null ? null : institutionalUsd(credits);
+    const locale = this.i18n.locale();
+    return this.t('contribution.reduceConfirm', {
+      from: from === null ? '—' : formatUsd(from, locale),
+      to: formatUsd(this.contributionAmount().trim(), locale),
+    });
   });
   /** The contribution needs the version, a MANAGED cohort and no command waiting for its outcome. */
   readonly contributionLocked = computed(
@@ -350,27 +362,66 @@ export class CourseCreditEconomyAdminComponent {
       this.isHeld('contribution'),
   );
   readonly reference = sourceReference;
-  /** Amount the ADMIN confirmed lowering the total to; another amount asks again. */
-  private readonly confirmedReduction = signal<string | null>(null);
+  /**
+   * Amount and cohort version the ADMIN confirmed lowering the total on. Another amount, or a
+   * version moved by someone else in between, asks again with the impact read now.
+   */
+  private readonly confirmedReduction = signal<ConfirmedReduction | null>(null);
   readonly reductionPending = signal(false);
 
   // Shared state -----------------------------------------------------------------------------
   readonly saving = signal<Form | null>(null);
   readonly submitted = signal<Form | null>(null);
   readonly failures = signal<Partial<Record<Form, CreditCommandFailure>>>({});
-  private readonly held = signal<Partial<Record<Form, HeldCommand>>>({});
 
   /** Whether a form keeps a command whose outcome is unknown; its values stay as they were sent. */
   isHeld(form: Form): boolean {
-    return !!this.held()[form];
+    const cohortId = this.cohortId();
+    return !!cohortId && !!this.holds.get(cohortId, form);
   }
 
   constructor() {
-    // Another cohort starts clean: nothing prepared for one course is sent to another.
+    // Another cohort starts clean: nothing prepared for one course is sent to another. What the
+    // cohort itself still holds comes back, with the values it was sent with.
     effect(() => {
-      this.cohortId();
-      untracked(() => this.resetAll());
+      const cohortId = this.cohortId();
+      untracked(() => {
+        this.resetAll();
+        if (cohortId) this.restoreHeld(cohortId);
+      });
     });
+  }
+
+  /** The values a form sends, in a fixed order, so a held command can show them again. */
+  private fieldsOf(form: Form): WritableSignal<string>[] {
+    switch (form) {
+      case 'checkpoint':
+        return [this.checkpointReference];
+      case 'activation':
+        return [
+          this.checkpointReference,
+          this.transitionReference,
+          this.compatibilityReference,
+          this.activationReason,
+        ];
+      case 'source':
+        return [this.sourceEvidence, this.substitutionAmount];
+      case 'limit':
+        return [this.limitAmount, this.limitEvidence];
+      case 'contribution':
+        return [this.contributionAmount, this.contributionEvidence];
+    }
+  }
+
+  private restoreHeld(cohortId: string): void {
+    for (const form of FORMS) {
+      const held = this.holds.get(cohortId, form);
+      if (!held) continue;
+      this.fieldsOf(form).forEach((field, index) => field.set(held.fields[index] ?? ''));
+      if (form === 'source' && held.pending)
+        this.pending.set({ id: held.pending.id, action: held.pending.action as SourceAction });
+      this.failures.update(failures => ({ ...failures, [form]: 'unknownOutcome' }));
+    }
   }
 
   private resetAll(): void {
@@ -389,7 +440,6 @@ export class CourseCreditEconomyAdminComponent {
       field.set('');
     this.submitted.set(null);
     this.failures.set({});
-    this.held.set({});
     this.confirmedReduction.set(null);
     this.reductionPending.set(false);
   }
@@ -418,12 +468,14 @@ export class CourseCreditEconomyAdminComponent {
       : '';
   }
 
+  /** Error of an amount; a total (`allowZero`) takes zero, a funding amount must be positive. */
   amountError(form: Form, value: string, allowZero = false): string {
     const amount = value.trim();
-    const valid = allowZero ? isValidLimitAmount(amount) : isValidFundingAmount(amount);
-    return (amount || this.submitted() === form) && !valid
-      ? this.i18n.t('aiCredits.economy.form.amountInvalid')
-      : '';
+    const valid = allowZero ? isValidTotalAmount(amount) : isValidFundingAmount(amount);
+    if (!(amount || this.submitted() === form) || valid) return '';
+    return this.i18n.t(
+      allowZero ? 'aiCredits.economy.form.totalInvalid' : 'aiCredits.economy.form.amountInvalid',
+    );
   }
 
   // Commands ---------------------------------------------------------------------------------
@@ -439,7 +491,6 @@ export class CourseCreditEconomyAdminComponent {
       this.commands.checkpoint(cohortId, {
         reference: this.checkpointReference(),
       }),
-      () => this.toast.success(this.t('checkpoint.done')),
     );
   }
 
@@ -459,12 +510,6 @@ export class CourseCreditEconomyAdminComponent {
         reason: this.activationReason().trim(),
         version,
       }),
-      () => {
-        this.transitionReference.set('');
-        this.compatibilityReference.set('');
-        this.activationReason.set('');
-        this.toast.success(this.t('activation.done'));
-      },
     );
   }
 
@@ -526,11 +571,7 @@ export class CourseCreditEconomyAdminComponent {
           });
       }
     })();
-    this.run('source', cohortId, command, () => {
-      this.pending.set(null);
-      this.resetSourceForm();
-      this.toast.success(this.t('sources.done'));
-    });
+    this.run('source', cohortId, command);
   }
 
   saveLimit(): void {
@@ -538,7 +579,7 @@ export class CourseCreditEconomyAdminComponent {
     this.submitted.set('limit');
     const cohortId = this.cohortId();
     const amount = this.limitAmount().trim();
-    if (!cohortId || !isValidLimitAmount(amount) || !isValidCreditReference(this.limitEvidence()))
+    if (!cohortId || !isValidTotalAmount(amount) || !isValidCreditReference(this.limitEvidence()))
       return;
     this.run(
       'limit',
@@ -550,11 +591,6 @@ export class CourseCreditEconomyAdminComponent {
         version: this.cohortLimit()?.version ?? 0,
         evidence: this.limitEvidence(),
       }),
-      () => {
-        this.limitAmount.set('');
-        this.limitEvidence.set('');
-        this.toast.success(this.t('limit.done'));
-      },
     );
   }
 
@@ -568,12 +604,18 @@ export class CourseCreditEconomyAdminComponent {
       !cohortId ||
       version === null ||
       !this.managed() ||
-      !isValidFundingAmount(amount) ||
+      !isValidTotalAmount(amount) ||
       !isValidCreditReference(this.contributionEvidence())
     )
       return;
-    // Lowering the total withdraws backing: it is sent only after the ADMIN confirms that amount.
-    if (this.contributionReduces() && this.confirmedReduction() !== amount) {
+    // Lowering the total withdraws backing: it is sent only after the ADMIN confirms that amount on
+    // the version just read; a version moved by someone else shows the impact again.
+    const confirmed = this.confirmedReduction();
+    if (
+      this.contributionReduces() &&
+      (confirmed?.amount !== amount || confirmed.version !== version)
+    ) {
+      this.confirmedReduction.set(null);
       this.reductionPending.set(true);
       return;
     }
@@ -586,18 +628,14 @@ export class CourseCreditEconomyAdminComponent {
         version,
         evidence: this.contributionEvidence(),
       }),
-      () => {
-        this.contributionAmount.set('');
-        this.contributionEvidence.set('');
-        this.confirmedReduction.set(null);
-        this.toast.success(this.t('contribution.done'));
-      },
     );
   }
 
-  /** The ADMIN accepts lowering the institutional total to the amount typed. */
+  /** The ADMIN accepts lowering the institutional total to the amount typed, on this version. */
   confirmReduction(): void {
-    this.confirmedReduction.set(this.contributionAmount().trim());
+    const version = this.cohortVersion();
+    if (version === null) return;
+    this.confirmedReduction.set({ amount: this.contributionAmount().trim(), version });
     this.contribute();
   }
 
@@ -611,18 +649,51 @@ export class CourseCreditEconomyAdminComponent {
    * with the versions read now and a new key.
    */
   discardHeld(form: Form): void {
-    if (this.saving()) return;
-    this.held.update(held => ({ ...held, [form]: undefined }));
+    const cohortId = this.cohortId();
+    if (this.saving() || !cohortId) return;
+    this.holds.release(cohortId, form);
     this.failures.update(failures => ({ ...failures, [form]: undefined }));
     if (form === 'contribution') this.confirmedReduction.set(null);
   }
 
   /** Replays the held command of a form exactly as it was sent; false when there is none. */
   private retryHeld(form: Form): boolean {
-    const held = this.held()[form];
-    if (!held) return false;
-    if (held.cohortId === this.cohortId()) this.run(form, held.cohortId, held.command, held.done);
+    const cohortId = this.cohortId();
+    const held = cohortId ? this.holds.get(cohortId, form) : undefined;
+    if (!cohortId || !held) return false;
+    this.run(form, cohortId, held.command);
     return true;
+  }
+
+  /** What an accepted command of a form leaves on screen; the reads come right after. */
+  private accepted(form: Form): void {
+    switch (form) {
+      case 'checkpoint':
+        this.toast.success(this.t('checkpoint.done'));
+        return;
+      case 'activation':
+        this.transitionReference.set('');
+        this.compatibilityReference.set('');
+        this.activationReason.set('');
+        this.toast.success(this.t('activation.done'));
+        return;
+      case 'source':
+        this.pending.set(null);
+        this.resetSourceForm();
+        this.toast.success(this.t('sources.done'));
+        return;
+      case 'limit':
+        this.limitAmount.set('');
+        this.limitEvidence.set('');
+        this.toast.success(this.t('limit.done'));
+        return;
+      case 'contribution':
+        this.contributionAmount.set('');
+        this.contributionEvidence.set('');
+        this.confirmedReduction.set(null);
+        this.toast.success(this.t('contribution.done'));
+        return;
+    }
   }
 
   /** Reads everything again: the screen never adds an accepted command on its own. */
@@ -634,26 +705,29 @@ export class CourseCreditEconomyAdminComponent {
     this.limits.reload();
   }
 
-  private run(form: Form, cohortId: string, command: Observable<unknown>, done: () => void): void {
+  private run(form: Form, cohortId: string, command: Observable<unknown>): void {
     if (this.saving()) return;
+    // Captured now: the answer may arrive after the ADMIN left the panel or the cohort.
+    const fields = this.fieldsOf(form).map(field => field());
+    const pending = form === 'source' ? this.pending() : null;
     this.saving.set(form);
     this.failures.update(failures => ({ ...failures, [form]: undefined }));
     command.pipe(finalize(() => this.saving.set(null))).subscribe({
       next: () => {
+        this.holds.release(cohortId, form);
         if (this.destroyRef.destroyed || this.cohortId() !== cohortId) return;
-        this.held.update(held => ({ ...held, [form]: undefined }));
         this.submitted.set(null);
-        done();
+        this.accepted(form);
         this.refresh();
       },
       error: (error: unknown) => {
-        if (this.destroyRef.destroyed || this.cohortId() !== cohortId) return;
         const failure = creditCommandFailure(error);
-        // Only a lost answer is held: any answer from the service says what happened to it.
-        this.held.update(held => ({
-          ...held,
-          [form]: failure === 'unknownOutcome' ? { cohortId, command, done } : undefined,
-        }));
+        // Only a lost answer is held, even once the panel is gone: any answer from the service
+        // says what happened to it.
+        if (failure === 'unknownOutcome')
+          this.holds.hold(cohortId, form, { command, fields, pending });
+        else this.holds.release(cohortId, form);
+        if (this.destroyRef.destroyed || this.cohortId() !== cohortId) return;
         this.failures.update(failures => ({ ...failures, [form]: failure }));
         // A conflict or an unknown outcome means the versions or the state may have moved.
         this.refresh();

@@ -12,6 +12,7 @@ import { MiniProfileService } from '../../../../../../core/services/mini-profile
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { ChatPeopleNamesService } from '../../../../../chat/data-access/chat-people-names.service';
+import { formatUsd } from '../../data-access/decimal-usd';
 import type { CreditFundingSource } from '../../../../../../shared/ai-credits/data-access/credit-economy-v2.models';
 import {
   FIXTURE_COHORT,
@@ -426,7 +427,10 @@ describe('CourseCreditEconomyAdminComponent', () => {
     page.contribute();
     backend().expectNone(BASE + '/funding/admin-contribution');
     fixture.detectChanges();
-    expect(text()).toContain('se va a retirar respaldo del curso');
+    const usd = (value: string): string => formatUsd(value, page.i18n.locale());
+    expect(text()).toContain(
+      `Vas a bajar el total institucional de ${usd('0.2')} a ${usd('0.1')}: se va a retirar respaldo del curso`,
+    );
     page.cancelReduction();
     expect(page.reductionPending()).toBe(false);
     page.contribute();
@@ -459,11 +463,63 @@ describe('CourseCreditEconomyAdminComponent', () => {
     expect(page.reductionPending()).toBe(true);
   });
 
+  it('asks again with the new impact when another admin moved the version in between', async () => {
+    const page = await create();
+    await answer({ economy: MANAGED_ADMIN });
+    page.contributionAmount.set('0.1');
+    page.contributionEvidence.set('Ajuste');
+    page.contribute();
+    page.confirmReduction();
+    backend()
+      .expectOne(BASE + '/funding/admin-contribution')
+      .flush({ code: 'credit_state_conflict' }, { status: 409, statusText: 'Conflict' });
+    // Meanwhile another ADMIN raised the total to USD 150 (15.000.000 credits), on version 4.
+    economy = {
+      ...MANAGED_ADMIN,
+      version: 4,
+      finances: { ...MANAGED_ADMIN.finances, institutional: '15000000.000' },
+    };
+    await rereads();
+    page.contribute();
+    backend().expectNone(BASE + '/funding/admin-contribution');
+    expect(page.reductionPending()).toBe(true);
+    fixture.detectChanges();
+    const usd = (value: string): string => formatUsd(value, page.i18n.locale());
+    expect(text()).toContain(`de ${usd('150')} a ${usd('0.1')}`);
+    page.confirmReduction();
+    const req = backend().expectOne(BASE + '/funding/admin-contribution');
+    expect(req.request.body).toMatchObject({ amount_usd: '0.1', version: 4 });
+    req.flush({ id: 'c' });
+    await rereads();
+  });
+
+  it('takes a zero institutional total, confirmed as the reduction it is', async () => {
+    const page = await create();
+    await answer({ economy: MANAGED_ADMIN });
+    page.contributionAmount.set('0');
+    page.contributionEvidence.set('Cierre de partida');
+    expect(page.amountError('contribution', page.contributionAmount(), true)).toBe('');
+    page.contribute();
+    backend().expectNone(BASE + '/funding/admin-contribution');
+    expect(page.reductionPending()).toBe(true);
+    page.confirmReduction();
+    const req = backend().expectOne(BASE + '/funding/admin-contribution');
+    expect(req.request.body).toEqual({
+      amount_usd: '0',
+      version: 3,
+      evidence: 'Cierre de partida',
+    });
+    req.flush({ id: 'c' });
+    await rereads();
+  });
+
   it('records an institutional contribution on the cohort version', async () => {
     const page = await create();
     await answer({ economy: MANAGED_ADMIN });
     page.contribute();
-    expect(page.amountError('contribution', page.contributionAmount())).toContain('mayor a cero');
+    expect(page.amountError('contribution', page.contributionAmount(), true)).toContain(
+      'cero o un monto mayor',
+    );
     backend().expectNone(BASE + '/funding/admin-contribution');
     page.contributionAmount.set('10');
     page.contributionEvidence.set('Partida 2026');
@@ -531,14 +587,14 @@ describe('CourseCreditEconomyAdminComponent', () => {
     expect(text()).not.toContain('Activar modo gestionado');
   });
 
-  it('says activation is unavailable when the service does not expose it', async () => {
+  it('says activation is unavailable when the diagnosis fails', async () => {
     await create();
     backend()
       .expectOne(BASE + '/funding/economy')
       .flush(TRACKING_ECONOMY);
     backend()
       .expectOne(BASE + '/economy/activation')
-      .flush({ code: 'credit_resource_not_found' }, { status: 404, statusText: 'Not Found' });
+      .flush({ code: 'credit_store_unavailable' }, { status: 503, statusText: 'Unavailable' });
     backend()
       .expectOne(BASE + '/funding/sources')
       .flush([]);
@@ -548,6 +604,72 @@ describe('CourseCreditEconomyAdminComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(text()).toContain('La activación no está disponible para este curso');
+    expect(text()).not.toContain('Registrar checkpoint');
     expect(text()).toContain('El curso no tiene fuentes de respaldo');
+  });
+
+  it('offers the first checkpoint when the cohort has no economy yet, then reads the diagnosis', async () => {
+    const page = await create();
+    // Before its first checkpoint the service has no economy for the cohort: every read is a 404.
+    const notFound = { status: 404, statusText: 'Not Found' };
+    backend()
+      .expectOne(BASE + '/funding/economy')
+      .flush({ code: 'credit_resource_not_found' }, notFound);
+    backend()
+      .expectOne(BASE + '/economy/activation')
+      .flush({ code: 'credit_resource_not_found' }, notFound);
+    backend()
+      .expectOne(BASE + '/funding/sources')
+      .flush([]);
+    backend()
+      .expectOne(BASE + '/funding/limits')
+      .flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(page.missingCheckpoint()).toBe(true);
+    expect(text()).toContain('El curso todavía no tiene checkpoint');
+    expect(text()).toContain('Registrar checkpoint');
+    expect(text()).not.toContain('La activación no está disponible');
+    page.checkpointReference.set('cp-0');
+    page.registerCheckpoint();
+    const checkpoint = backend().expectOne(BASE + '/economy/checkpoint');
+    expect(checkpoint.request.body).toEqual({ reference: 'cp-0' });
+    checkpoint.flush({ reference: 'cp-0' });
+    economy = TRACKING_ECONOMY;
+    await rereads();
+    expect(page.missingCheckpoint()).toBe(false);
+    expect(page.checks().every(check => check.ok)).toBe(true);
+  });
+
+  it('keeps a held command after leaving the panel and replays it on coming back', async () => {
+    const page = await create();
+    await answer({ economy: MANAGED_ADMIN });
+    page.limitAmount.set('100');
+    page.limitEvidence.set('Resolución 9');
+    page.saveLimit();
+    const lost = backend().expectOne(BASE + '/funding/limits');
+    const key = lost.request.headers.get('Idempotency-Key');
+    lost.error(new ProgressEvent('error'), { status: 0, statusText: 'Unknown Error' });
+    await rereads([{ ...COHORT_LIMIT, version: 3 }]);
+
+    // The ADMIN leaves the panel and opens the same cohort again.
+    fixture.destroy();
+    fixture = TestBed.createComponent(CourseCreditEconomyAdminComponent);
+    fixture.componentRef.setInput('cohortId', FIXTURE_COHORT);
+    fixture.detectChanges();
+    const again = fixture.componentInstance;
+    await answer({ economy: MANAGED_ADMIN, limits: [{ ...COHORT_LIMIT, version: 3 }] });
+    expect(again.isHeld('limit')).toBe(true);
+    expect(again.limitAmount()).toBe('100');
+    expect(again.limitEvidence()).toBe('Resolución 9');
+    expect(text()).toContain('Reintentar el mismo envío');
+    again.saveLimit();
+    const replay = backend().expectOne(BASE + '/funding/limits');
+    expect(replay.request.headers.get('Idempotency-Key')).toBe(key);
+    expect(replay.request.body).toMatchObject({ amount_usd: '100', version: 2 });
+    replay.flush({ id: COHORT_LIMIT.id });
+    expect(again.isHeld('limit')).toBe(false);
+    expect(toast.success).toHaveBeenCalledWith('Límite registrado');
+    await rereads();
   });
 });

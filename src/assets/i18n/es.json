@@ -14103,7 +14103,8 @@
             "notReady": "Todavía no se cumplen todas las condiciones: llm-service no permite activar.",
             "activate": "Activar modo gestionado",
             "version": "Se activa sobre la versión {{ version }}; si cambió, llm-service lo rechaza y se vuelve a leer.",
-            "done": "Activación registrada"
+            "done": "Activación registrada",
+            "noCheckpoint": "El curso todavía no tiene checkpoint de la economía de créditos. Registralo para que el servicio arme el diagnóstico de activación."
           },
           "checkpoint": {
             "done": "Checkpoint registrado"
@@ -14156,8 +14157,8 @@
             "done": "Aporte institucional registrado",
             "current": "Total institucional actual: {{ usd }} ({{ credits }} créditos)",
             "amount": "Nuevo total institucional en USD",
-            "amountHint": "El total que va a quedar, con punto y hasta cuatro decimales.",
-            "reduceConfirm": "Ese monto es menor que el total institucional actual: se va a retirar respaldo del curso. ¿Querés bajar el total?",
+            "amountHint": "El total que va a quedar: cero o más, con punto y hasta cuatro decimales.",
+            "reduceConfirm": "Vas a bajar el total institucional de {{ from }} a {{ to }}: se va a retirar respaldo del curso. ¿Querés bajarlo?",
             "reduce": "Sí, bajar el total"
           },
           "trackingNotice": "El curso sigue en TRACKING: solo podés rechazar pedidos. Para aprobarlos, cambiar respaldos o registrar el aporte institucional, primero activá MANAGED.",
@@ -36319,7 +36320,8 @@
         "evidenceTooLong": "La referencia puede tener hasta {{ max }} caracteres.",
         "submit": "Enviar pedido",
         "saving": "Enviando…",
-        "trackingNotice": "El curso todavía no usa la economía de créditos administrada (MANAGED). Vas a poder pedir un aporte cuando un administrador la active."
+        "trackingNotice": "El curso todavía no usa la economía de créditos administrada (MANAGED). Vas a poder pedir un aporte cuando un administrador la active.",
+        "totalInvalid": "Ingresá cero o un monto mayor, con punto y hasta cuatro decimales."
       },
       "failure": {
         "validation": "llm-service rechazó los datos. Revisalos y volvé a intentar.",

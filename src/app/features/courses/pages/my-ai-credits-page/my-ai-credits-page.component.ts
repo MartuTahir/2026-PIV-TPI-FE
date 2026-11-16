@@ -8,6 +8,7 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   signal,
   untracked,
   viewChild,
@@ -38,7 +39,11 @@ import type {
   StudentCreditSummary,
 } from '../../../../shared/ai-credits/data-access/ai-credit.models';
 import { CreditAvailabilityComponent } from '../../../../shared/ai-credits/ui/credit-availability/credit-availability.component';
-import { studentCreditView } from '../../../../shared/ai-credits/data-access/credit-economy-presentation';
+import {
+  creditEconomyMode,
+  studentCreditView,
+} from '../../../../shared/ai-credits/data-access/credit-economy-presentation';
+import type { CreditEconomyMode } from '../../../../shared/ai-credits/data-access/credit-economy-v2.models';
 import { CreditEconomyV2Service } from '../../../../shared/ai-credits/data-access/credit-economy-v2.service';
 import {
   StudentCreditEconomyComponent,
@@ -125,15 +130,37 @@ export class MyAiCreditsPageComponent {
    */
   readonly managedBalance = computed(() => {
     const view = studentCreditView(this.position.hasValue() ? this.position.value() : undefined);
-    if (view.view !== 'MANAGED') return undefined;
+    // Read on every pass, so the mode is remembered while each read succeeds.
+    const confirmed = this.confirmedMode();
+    const unknown = this.i18n.t('aiCredits.unknown');
+    if (view.view !== 'MANAGED') {
+      // A course read as MANAGED that fails to answer now keeps saying so: falling back to the V1
+      // balance would present frozen credits as spendable.
+      return this.position.error() &&
+        confirmed?.mode === 'MANAGED' &&
+        confirmed.cohortId === this.context.cohortId()
+        ? { spendable: unknown, accounting: unknown }
+        : undefined;
+    }
     const locale = this.i18n.locale();
     return {
-      spendable:
-        view.spendable === null
-          ? this.i18n.t('aiCredits.unknown')
-          : formatCreditDecimal(view.spendable, locale),
+      spendable: view.spendable === null ? unknown : formatCreditDecimal(view.spendable, locale),
       accounting: formatCreditDecimal(view.accounting, locale),
     };
+  });
+  /** Last mode the V2 position confirmed for the course on screen; a failed read keeps it. */
+  private readonly confirmedMode = linkedSignal<
+    { cohortId: string | null; mode: CreditEconomyMode | null },
+    { cohortId: string; mode: CreditEconomyMode } | null
+  >({
+    source: () => ({
+      cohortId: this.context.cohortId(),
+      mode: this.position.hasValue() ? creditEconomyMode(this.position.value()?.mode) : null,
+    }),
+    computation: (read, previous) => {
+      if (read.cohortId && read.mode) return { cohortId: read.cohortId, mode: read.mode };
+      return previous?.value?.cohortId === read.cohortId ? previous.value : null;
+    },
   });
   /** Purchases are Market's: the link leads to the course market, never to a refund action. */
   readonly marketLink = computed(() => {

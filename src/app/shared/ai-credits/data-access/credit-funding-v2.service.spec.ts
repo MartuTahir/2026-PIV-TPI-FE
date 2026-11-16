@@ -14,6 +14,7 @@ import {
   isDefinitiveRejection,
   isValidCreditReference,
   isValidFundingAmount,
+  isValidTotalAmount,
 } from './credit-funding-v2.service';
 
 const BASE = '/api/llm/v2/credits/courses/' + FIXTURE_COHORT;
@@ -51,6 +52,22 @@ describe('CreditFundingV2Service', () => {
     expect(isValidCreditReference('   ')).toBe(false);
     expect(isValidCreditReference('x'.repeat(200))).toBe(true);
     expect(isValidCreditReference('x'.repeat(201))).toBe(false);
+    // A total replaces the current one: zero is a valid total, a negative or inexact one is not.
+    expect(isValidTotalAmount('0')).toBe(true);
+    expect(isValidTotalAmount('0.0000')).toBe(true);
+    expect(isValidTotalAmount('12.5')).toBe(true);
+    expect(isValidTotalAmount('-1')).toBe(false);
+    expect(isValidTotalAmount('1.23456')).toBe(false);
+    expect(isValidTotalAmount('')).toBe(false);
+  });
+
+  it('sends a zero institutional total, which the service accepts as a total', () => {
+    service
+      .contribute(FIXTURE_COHORT, { amountUsd: '0', version: 2, evidence: 'Cierre' })
+      .subscribe();
+    const req = http.expectOne(BASE + '/funding/admin-contribution');
+    expect(req.request.body).toEqual({ amount_usd: '0', version: 2, evidence: 'Cierre' });
+    req.flush(RESULT);
   });
 
   it('sends a funding request in wire keys, with a key, quietly and without identity headers', () => {
