@@ -39685,6 +39685,44 @@
     "goToRecovery": "Ir al nodo de recuperación",
     "backToRoadmap": "Volver al roadmap"
   },
+  "recovery": {
+    "nodeTitle": "Recuperación de vida",
+    "drawerTitle": "Recuperación de vida",
+    "drawerSubtitle": "Los desafíos de esta sección rotan cuando el alumno ya completó el activo o después de un intento de recuperación.",
+    "pendingSection": "Recuperación pendiente",
+    "rotationSection": "Desafíos de la sección",
+    "pendingReview": "Revisión pendiente",
+    "empty": "Todavía no hay desafíos de recuperación en esta sección.",
+    "newChallenge": "Nuevo desafío",
+    "review": "Revisión",
+    "saveDraft": "Guardar como borrador",
+    "publishAndCreate": "Publicar y crear recuperación",
+    "savedForReview": "Propuesta guardada. Queda pendiente de revisión.",
+    "published": "Recuperación publicada.",
+    "saveFailed": "No se pudo guardar la propuesta de recuperación.",
+    "publishFailed": "No se pudo publicar la recuperación. Probá de nuevo.",
+    "genericError": "No se pudo completar la recuperación.",
+    "activate": "Activar",
+    "resume": "Reanudar",
+    "defer": "Omitir por ahora",
+    "retry": "Reintentar",
+    "active": "Activo",
+    "rotation": "En rotación",
+    "draft": "Borrador",
+    "modality": {
+      "theoretical": "Teórico",
+      "practical": "Práctico"
+    },
+    "status": {
+      "queued": "En cola",
+      "generating": "Generando recuperación…",
+      "review": "Revisión pendiente",
+      "draftSaved": "Borrador guardado",
+      "deferred": "Omitido por ahora",
+      "publishing": "Publicando recuperación…",
+      "failed": "No se pudo generar"
+    }
+  },
   "recoveryRequired": {
     "short": "{{ count }} secciones necesitan un nodo de recuperación",
     "shortAction": "Crear",

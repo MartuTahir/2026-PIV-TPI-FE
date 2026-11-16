@@ -2271,43 +2271,14 @@ describe('CohortGeneralPageComponent', () => {
   });
 
   describe('recovery nodes of the sections list', () => {
-    it('shows a compact recovery hint instead of a large callout', () => {
+    it('does not show a global recovery warning: the pending row lives in the section', () => {
       const store = TestBed.inject(RoadmapStore);
       store.open(COURSE_SEED_ID);
       fixture.detectChanges();
 
       const root = fixture.nativeElement as HTMLElement;
-      const hint = root.querySelector('.recovery-hint');
-      expect(hint).toBeTruthy();
-      expect(hint?.textContent).toContain('secciones necesitan un nodo de recuperación');
+      expect(root.querySelector('.recovery-hint')).toBeNull();
       expect(root.querySelector('generic-callout[data-recovery]')).toBeNull();
-    });
-
-    it('starts the guided generation when the course can generate challenges', () => {
-      facade.setCohort({ ...mockCohort, aiEnabled: true, authoringEnabled: true });
-      const store = TestBed.inject(RoadmapStore);
-      store.open(COURSE_SEED_ID);
-      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-
-      fixture.componentInstance.openRecoveryNode();
-
-      const [, options] = navigate.mock.calls[0];
-      expect(options?.queryParams?.['recoveryGenerate']).toBe('1');
-      expect(['THEORETICAL', 'PRACTICAL']).toContain(options?.queryParams?.['recoveryType']);
-      expect(options?.queryParams?.['recoveryRemaining']).toContain(':');
-    });
-
-    it('opens the recovery creation page for the first missing unit', () => {
-      const store = TestBed.inject(RoadmapStore);
-      store.open(COURSE_SEED_ID);
-      const missing = store.sectionsMissingRecovery();
-      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-      fixture.componentInstance.openRecoveryNode();
-      expect(missing.length).toBeGreaterThan(0);
-      const [commands, options] = navigate.mock.calls[0];
-      expect(commands.slice(-2)).toEqual(['challenge', 'new']);
-      expect(options?.queryParams?.['nodeUnitId']).toBe(missing[0].id);
-      expect(options?.queryParams?.['recoveryOnly']).toBe('1');
     });
   });
 });

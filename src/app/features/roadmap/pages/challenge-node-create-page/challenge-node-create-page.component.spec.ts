@@ -68,6 +68,8 @@ import {
   type RuleGroup,
 } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore, nodeAiModeOf } from '../../data-access/roadmap/roadmap.store';
+import { RecoveryService } from '../../data-access/recovery/recovery.service';
+import { RecoveryStore } from '../../data-access/recovery/recovery.store';
 import { NodeDraftStorage } from '../../data-access/node-draft/node-draft.storage';
 import { ChallengeNodeCreatePageComponent } from './challenge-node-create-page.component';
 
@@ -264,6 +266,15 @@ async function createPage(
       provideSpanishI18n(),
       { provide: PermissionsService, useValue: { can: (): boolean => options.canAuthor ?? true } },
       { provide: RoadmapStore, useValue: store },
+      { provide: RecoveryStore, useValue: { reload: vi.fn() } },
+      {
+        provide: RecoveryService,
+        useValue: {
+          saveDraft: (): Observable<unknown> => of({}),
+          publish: (): Observable<unknown> => of({}),
+          candidate: (): Observable<unknown> => of({}),
+        },
+      },
       {
         provide: CourseParametersStore,
         useValue: { difficultyOptions: signal(BASE_DIFFICULTY_OPTIONS) },

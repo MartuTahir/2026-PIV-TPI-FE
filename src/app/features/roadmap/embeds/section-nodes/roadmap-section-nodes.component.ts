@@ -104,6 +104,9 @@ import {
   unitRuleCandidates,
 } from '../../domain/unlock-rules';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import type { RecoveryJob } from '../../data-access/recovery/recovery.models';
+import { RecoveryStore } from '../../data-access/recovery/recovery.store';
+import { RecoveryDrawerComponent } from '../../ui/recovery-drawer/recovery-drawer.component';
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
 import { newNodeFromEditor } from '../../ui/entity-editor-dialog/editor-mappers';
 import {
@@ -264,6 +267,7 @@ export type ResourceTarget = 'file' | 'html' | 'repository';
     GenericTitle,
     NgTemplateOutlet,
     TPipe,
+    RecoveryDrawerComponent,
   ],
   providers: [DragAutoScrollService],
   // Row events are delegated here: a list item takes no handlers of its own (it is not focusable).
@@ -282,6 +286,8 @@ export type ResourceTarget = 'file' | 'html' | 'repository';
 })
 export class RoadmapSectionNodesComponent {
   readonly store = inject(RoadmapStore);
+  /** Recuperación automática: jobs y pool de la sección. */
+  readonly recovery = inject(RecoveryStore);
   private readonly i18n = inject(I18nPort);
   private readonly challenges = inject(ChallengesService);
   private readonly permissions = inject(PermissionsService);
@@ -394,6 +400,70 @@ export class RoadmapSectionNodesComponent {
     const type = this.i18n.t(NODE_TYPE_LABEL[node.type]);
     if (node.livesPolicy !== 'RECOVERY') return type;
     return `${type} - ${this.i18n.t('roadmapLabels.livesPolicy.RECOVERY')}`;
+  }
+
+  /** Drawer de recuperación abierto. */
+  readonly recoveryOpen = signal(false);
+
+  /** Nodo de recuperación de la sección, si ya existe. */
+  readonly recoveryNode = computed(() =>
+    this.unit()?.activities.find(
+      activity => activity.livesPolicy === 'RECOVERY' && !!activity.challengeId,
+    ),
+  );
+
+  /** Job pendiente de la sección, si hay uno. */
+  readonly recoveryJob = computed(() => {
+    const unit = this.unit();
+    return unit ? this.recovery.pendingJobFor(unit.id) : undefined;
+  });
+
+  /** La sección todavía no tiene nodo y hay una recuperación pendiente. */
+  readonly showRecoveryPending = computed(
+    () => this.canWrite() && !!this.unit() && !this.recoveryNode() && !!this.recoveryJob(),
+  );
+
+  /** Título visible: el nodo de recuperación es siempre «Recuperación de vida». */
+  protected displayName(node: EditableActivity): string {
+    return node.livesPolicy === 'RECOVERY' ? this.i18n.t('recovery.nodeTitle') : node.name;
+  }
+
+  /** Abre el drawer de recuperación de la sección. */
+  openRecovery(): void {
+    if (!this.canWrite() || !this.unit()) return;
+    this.recoveryOpen.set(true);
+  }
+
+  /** Abre la revisión del job pendiente. */
+  reviewRecovery(job: RecoveryJob | undefined): void {
+    if (!job) return;
+    const cohortId = this.store.courseCohortId();
+    if (!cohortId) return;
+    void this.router.navigate(['/courses', cohortId, 'general', 'challenge', 'new'], {
+      queryParams: {
+        nodeUnitId: job.sectionId,
+        roadmapId: this.store.roadmapId(),
+        group: this.store.selectedGroupId(),
+        recoveryJobId: job.id,
+        recoveryType: job.modality,
+        returnUrl: this.router.url,
+      },
+    });
+  }
+
+  /** Sin IA: el drawer lleva a crear un nodo de desafío normal en la sección. */
+  createRecoveryChallenge(): void {
+    const unit = this.unit();
+    const cohortId = this.store.courseCohortId();
+    if (!unit || !cohortId) return;
+    void this.router.navigate(['/courses', cohortId, 'general', 'challenge', 'new'], {
+      queryParams: {
+        nodeUnitId: unit.id,
+        roadmapId: this.store.roadmapId(),
+        group: this.store.selectedGroupId(),
+        returnUrl: this.router.url,
+      },
+    });
   }
   private pendingNodeMoves = 0;
   private shortcutNodeId: string | null = null;

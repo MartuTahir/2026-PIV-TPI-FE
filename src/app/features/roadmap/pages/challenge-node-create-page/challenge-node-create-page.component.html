@@ -1314,7 +1314,14 @@
             {{ 'common.actions.cancel' | t }}
           </generic-button>
           <!-- ui-review: one primary per step; the last step's primary saves instead of advancing -->
-          @if (step() === 'review' || nodeId()) {
+          @if (recoveryJobId()) {
+            <generic-button variant="secondary" [disabled]="saving()" (click)="saveRecoveryDraft()">
+              {{ 'recovery.saveDraft' | t }}
+            </generic-button>
+            <generic-button variant="primary" [disabled]="saving()" (click)="publishRecovery()">
+              {{ 'recovery.publishAndCreate' | t }}
+            </generic-button>
+          } @else if (step() === 'review' || nodeId()) {
             <generic-button variant="primary" [disabled]="saving()" (click)="submit()">
               {{ submitLabelKey() | t }}
             </generic-button>
