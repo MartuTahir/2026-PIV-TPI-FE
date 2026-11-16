@@ -435,7 +435,7 @@ interface QuestionSuggestion {
                           </h4>
                           <app-correction-suggestion
                             [view]="suggestion.view"
-                            [scale]="scale()"
+                            [max]="scaleLabel(scaled(question.pointsPossible))"
                             [suspect]="suggestion.suspect"
                           />
                           @if (canEdit() && suggestion.points; as points) {
