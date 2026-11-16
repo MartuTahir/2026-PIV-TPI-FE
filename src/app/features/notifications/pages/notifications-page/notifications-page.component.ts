@@ -20,6 +20,7 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericConfirmModal,
+  GenericDateField,
   GenericEmptyState,
   GenericIcon,
   GenericIconButton,
@@ -101,6 +102,7 @@ const TABS_ID_PREFIX = 'notifications';
     GenericButton,
     GenericButtonStyle,
     GenericConfirmModal,
+    GenericDateField,
     GenericEmptyState,
     GenericIcon,
     GenericIconButton,
@@ -170,6 +172,10 @@ export class NotificationsPageComponent implements LeaveConfirmable {
   protected readonly placeholders = [0, 1, 2, 3];
   /** Moment the relative times are counted from; refreshed with every page load. */
   protected readonly now = signal(new Date());
+  protected readonly dateFilterOpen = signal(false);
+  protected readonly dateFromDraft = signal('');
+  protected readonly dateToDraft = signal('');
+  protected readonly hasDateFilter = computed(() => !!this.filters().from || !!this.filters().to);
 
   private readonly query = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
@@ -269,6 +275,34 @@ export class NotificationsPageComponent implements LeaveConfirmable {
 
   clearFilters(): void {
     this.applyFilters(EMPTY_NOTIFICATION_FILTERS);
+  }
+
+  markAllRead(): void {
+    this.service.markAllAsRead();
+  }
+
+  toggleDateFilter(): void {
+    const open = !this.dateFilterOpen();
+    if (open) {
+      this.dateFromDraft.set(this.filters().from ?? '');
+      this.dateToDraft.set(this.filters().to ?? '');
+    }
+    this.dateFilterOpen.set(open);
+  }
+
+  applyDateFilter(): void {
+    const from = this.dateFromDraft().trim() || null;
+    const to = this.dateToDraft().trim() || null;
+    if (from && to && from > to) return;
+    this.applyFilters({ ...this.filters(), from, to });
+    this.dateFilterOpen.set(false);
+  }
+
+  clearDateFilter(): void {
+    this.dateFromDraft.set('');
+    this.dateToDraft.set('');
+    this.applyFilters({ ...this.filters(), from: null, to: null });
+    this.dateFilterOpen.set(false);
   }
 
   /** Moves to another page and takes focus back to the top of the list. */

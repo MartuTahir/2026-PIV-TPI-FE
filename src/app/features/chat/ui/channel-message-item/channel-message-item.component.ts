@@ -141,6 +141,7 @@ export interface CourseChannelMessage {
       [class.message--pending]="isPending()"
       [class.message--with-menu]="hasMenu()"
       [class.message--poll]="message().kind === 'POLL'"
+      [class.message--emoji-only]="emojiOnly()"
       [class.message--time-shown]="timeShown()"
       [style.--course-accent]="message().courseAccent || '#f59e0b' | visionColor"
       (click)="toggleTime($event)"
@@ -380,15 +381,15 @@ export interface CourseChannelMessage {
     .message--me {
       border: 0;
       border-radius: 1.15rem 1.15rem 0.35rem 1.15rem;
-      background: #b9e4f7;
-      box-shadow: 0 8px 18px rgb(90 170 210 / 28%);
+      background: #d7e4eb;
+      box-shadow: 0 3px 8px rgb(90 120 140 / 14%);
       color: #111;
     }
 
     .message:not(.message--me) {
-      background: #e6e8ec;
+      background: #e6eaee;
       color: #111;
-      border: 1px solid #d5d8de;
+      border: 1px solid #d6dde4;
     }
 
     .message--professor:not(.message--me) {
@@ -628,12 +629,18 @@ export interface CourseChannelMessage {
       overflow-wrap: break-word;
       word-break: normal;
       hyphens: none;
-      line-height: 1.4;
+      font-size: 1.22rem;
+      line-height: 1.45;
     }
 
     /* Only the plain-text spans keep their line breaks: the template's own spaces stay collapsed. */
     .message__text > span {
       white-space: pre-wrap;
+    }
+
+    .message--emoji-only .message__text {
+      font-size: 3.5rem;
+      line-height: 1.15;
     }
 
     .message--blocked .message__text {
@@ -733,8 +740,8 @@ export interface CourseChannelMessage {
     }
 
     :host(.message-compact) .message__text {
-      font-size: var(--fs-ui);
-      line-height: 1.35;
+      font-size: 1.15rem;
+      line-height: 1.4;
     }
 
     /* Agent bubble: distinct indigo tint, stronger border, no rounded bottom-left (comes from AI). */
@@ -986,6 +993,17 @@ export class ChannelMessageItemComponent {
       segment.mention ? [segment] : linkSegments(segment.text),
     ),
   );
+
+  /** A text-only message made of emoji: shown larger. */
+  readonly emojiOnly = computed(() => {
+    const text = this.cleanText().trim();
+    if (!text || this.message().kind === 'POLL' || this.message().kind === 'AUDIO') return false;
+    const hasEmoji = /\p{Extended_Pictographic}/u.test(text);
+    return (
+      hasEmoji &&
+      /^(?:\p{Extended_Pictographic}|\p{Emoji_Component}|\uFE0F|\u200D|\s)+$/u.test(text)
+    );
+  });
 
   /** Role announced to assistive tech. The visible heading stays the person's name. */
   readonly roleLabelKey = computed(() => chatRoleLabelKey(this.message().authorRole));

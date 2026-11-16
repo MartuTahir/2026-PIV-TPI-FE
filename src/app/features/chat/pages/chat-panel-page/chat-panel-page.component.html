@@ -1,10 +1,78 @@
 <app-chat-panel
   [view]="state.view()"
   [heading]="openRoomTitle()"
+  [subheading]="panelSubheading()"
+  [presenceDot]="panelPresenceDot()"
   (back)="goBack()"
   (closed)="state.close()"
   (expand)="setExpanded(true)"
 >
+  @if (panelConversationTarget(); as target) {
+    <ng-container chatPanelActions>
+      @if (panelIsDirectIndividual() && panelDirectPage(); as direct) {
+        @if (direct.blockable() && direct.blockState() !== 'BY_ME') {
+          <button
+            genericIconButton
+            type="button"
+            size="sm"
+            class="panel-header-action"
+            [disabled]="direct.blockBusy()"
+            [attr.aria-label]="'chat.block.action' | t"
+            [attr.title]="'chat.block.action' | t"
+            (click)="direct.confirmingBlock.set(true)"
+          >
+            <generic-icon name="lock" [size]="16" />
+          </button>
+        }
+      }
+      @if (target.kind === 'course' && panelCoursePage(); as channel) {
+        @if (!channel.readOnly()) {
+          <button
+            genericIconButton
+            type="button"
+            size="sm"
+            class="panel-header-action"
+            [disabled]="channel.clearing()"
+            [attr.aria-label]="'chat.clear.action' | t"
+            [attr.title]="'chat.clear.action' | t"
+            (click)="channel.confirmingClear.set(true)"
+          >
+            <generic-icon name="trash" [size]="16" />
+          </button>
+        }
+        <app-chat-mute-toggle
+          class="panel-header-action"
+          [muted]="channel.muted()"
+          [busy]="channel.muteBusy()"
+          (mutedChange)="channel.setMuted($event)"
+        />
+      } @else if (
+        (target.kind === 'direct' || target.kind === 'friend') && panelDirectPage();
+        as direct
+      ) {
+        @if (!direct.readOnly()) {
+          <button
+            genericIconButton
+            type="button"
+            size="sm"
+            class="panel-header-action"
+            [disabled]="direct.clearing()"
+            [attr.aria-label]="'chat.clear.action' | t"
+            [attr.title]="'chat.clear.action' | t"
+            (click)="direct.confirmingClear.set(true)"
+          >
+            <generic-icon name="trash" [size]="16" />
+          </button>
+        }
+        <app-chat-mute-toggle
+          class="panel-header-action"
+          [muted]="direct.muted()"
+          [busy]="direct.muteBusy()"
+          (mutedChange)="direct.setMuted($event)"
+        />
+      }
+    </ng-container>
+  }
   <div chatPanelTools class="panel-tools-row">
     <div class="panel-search-row">
       <generic-search-field
@@ -157,14 +225,20 @@
   } @else if (state.isOpen()) {
     <div class="panel-conversation">
       @if (directConversationId(); as conversationId) {
-        <app-direct-conversation-page [conversationId]="conversationId" />
+        <app-direct-conversation-page #panelDirectPage [conversationId]="conversationId" />
       } @else if (friendGroup(); as group) {
         <app-direct-conversation-page
+          #panelDirectPage
           [conversationId]="group.conversationId"
           [groupTitle]="group.title"
         />
       } @else if (courseRoomId(); as courseId) {
-        <app-course-channel-page [courseId]="courseId" [focusMessageId]="courseRoomMessageId()" />
+        <app-course-channel-page
+          #panelCoursePage
+          [courseId]="courseId"
+          [focusMessageId]="courseRoomMessageId()"
+          (expandRequested)="onExpandRequested()"
+        />
       }
     </div>
   }
@@ -609,6 +683,8 @@
             <app-course-channel-page
               [courseId]="courseId"
               [focusMessageId]="courseRoomMessageId()"
+              [initialPanel]="expandedOpenPoll() ? 'poll' : 'none'"
+              (expandRequested)="setExpanded(true)"
             />
           }
         </div>

@@ -5,8 +5,6 @@
 
 .filters {
   display: grid;
-  grid-template-columns: minmax(11rem, 16rem) minmax(0, 1fr) auto;
-  align-items: center;
   gap: var(--space-3);
 }
 
@@ -15,28 +13,67 @@
   row-gap: 0;
 }
 
-.filters-search {
-  grid-column: 1;
-  grid-row: 1;
-  min-width: 0;
+.filters-full {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  align-items: center;
+  gap: var(--space-3) 0.25rem;
 }
 
-/* Six equal tabs. The panel padding is the same space on both sides. */
+/* Category tabs in one row. */
 .filters-tabs {
-  display: grid;
-  grid-column: 2;
-  grid-row: 1;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 0.25rem;
   min-width: 0;
   width: 100%;
 }
 
 .filters-compact .filters-tabs {
-  display: flex;
-  grid-column: 1;
-  grid-row: auto;
   overflow-x: auto;
+  flex-wrap: nowrap;
+}
+
+.filters-full .filters-tabs {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.25rem;
+  width: 100%;
+  overflow-x: visible;
+}
+
+.filters-full .filters-toolbar-row {
+  display: contents;
+}
+
+.filters-full .filters-search-group {
+  grid-column: 1 / 7;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.filters-full .filters-search {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.filters-full .filters-slot-filter {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+}
+
+.filters-full .filters-slot-mark {
+  grid-column: 7 / 8;
+  min-width: 0;
+  width: 100%;
+  display: flex;
+}
+
+.filters-full .filters-slot-mark ::ng-deep > * {
+  width: 100%;
 }
 
 .filters-tab {
@@ -122,10 +159,11 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .filters:not(.filters-compact) .filters-search,
+  .filters:not(.filters-compact) .filters-search-group,
   .filters:not(.filters-compact) .filters-tabs,
   .filters:not(.filters-compact) .filters-dates,
-  .filters:not(.filters-compact) .filters-unread {
+  .filters:not(.filters-compact) .filters-unread,
+  .filters:not(.filters-compact) .filters-slot {
     grid-column: 1;
     grid-row: auto;
   }

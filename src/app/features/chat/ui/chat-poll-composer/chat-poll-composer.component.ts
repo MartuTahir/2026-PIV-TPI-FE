@@ -9,7 +9,6 @@ import {
 } from '@angular/core';
 
 import {
-  GenericButton,
   GenericCallout,
   GenericIcon,
   GenericIconButton,
@@ -42,15 +41,7 @@ export interface ChatPollDraft {
 @Component({
   selector: 'app-chat-poll-composer',
   standalone: true,
-  imports: [
-    GenericButton,
-    GenericCallout,
-    GenericIcon,
-    GenericIconButton,
-    GenericInput,
-    GenericSegmented,
-    TPipe,
-  ],
+  imports: [GenericCallout, GenericIcon, GenericIconButton, GenericInput, GenericSegmented, TPipe],
   template: `
     <form
       class="poll-form"
@@ -58,10 +49,30 @@ export interface ChatPollDraft {
       (submit)="$event.preventDefault(); submit()"
       (keydown.escape)="$event.stopPropagation(); cancelled.emit()"
     >
-      <p class="poll-form__title">{{ 'chat.poll.createTitle' | t }}</p>
+      <div class="poll-form__title-row">
+        <span class="poll-form__name-label">
+          {{ 'chat.poll.nameLabel' | t }}
+          <span class="poll-form__required" aria-hidden="true">*</span>
+        </span>
+        <button
+          genericIconButton
+          size="sm"
+          type="button"
+          class="poll-form__close"
+          [disabled]="busy()"
+          [attr.aria-label]="'chat.poll.cancel' | t"
+          [attr.title]="'chat.poll.cancel' | t"
+          (click)="cancelled.emit()"
+        >
+          <generic-icon name="close" [size]="16" />
+        </button>
+      </div>
       <generic-input
-        [label]="'chat.poll.question' | t"
-        [placeholder]="'chat.poll.questionPlaceholder' | t"
+        class="poll-form__name-input"
+        [label]="'chat.poll.nameLabel' | t"
+        [labelHidden]="true"
+        [placeholder]="'chat.poll.createTitle' | t"
+        [ariaLabel]="'chat.poll.nameLabel' | t"
         [maxlength]="questionMax"
         [required]="true"
         [disabled]="busy()"
@@ -93,44 +104,36 @@ export interface ChatPollDraft {
             }
           </div>
         }
+      </div>
+      <div class="poll-form__mode-row">
         @if (options().length < maxOptions) {
-          <generic-button
-            variant="ghost"
+          <button
+            genericIconButton
             size="sm"
             type="button"
+            class="poll-form__add"
             [disabled]="busy()"
+            [attr.aria-label]="'chat.poll.addOption' | t"
+            [attr.title]="'chat.poll.addOption' | t"
             (click)="addOption()"
           >
-            {{ 'chat.poll.addOption' | t }}
-          </generic-button>
+            <generic-icon name="plus" [size]="16" />
+          </button>
         }
+        <generic-segmented
+          class="poll-form__segmented"
+          [label]="'chat.poll.modeLabel' | t"
+          size="sm"
+          [options]="modeOptions()"
+          [value]="mode()"
+          (valueChange)="setMode($event)"
+        />
       </div>
-      <generic-segmented
-        [label]="'chat.poll.modeLabel' | t"
-        size="sm"
-        [options]="modeOptions()"
-        [value]="mode()"
-        (valueChange)="setMode($event)"
-      />
       @if (error(); as message) {
         <generic-callout tone="danger" [title]="'chat.poll.errorTitle' | t">
           <p>{{ message }}</p>
         </generic-callout>
       }
-      <div class="poll-form__actions">
-        <generic-button
-          variant="ghost"
-          size="sm"
-          type="button"
-          [disabled]="busy()"
-          (click)="cancelled.emit()"
-        >
-          {{ 'chat.poll.cancel' | t }}
-        </generic-button>
-        <generic-button size="sm" type="submit" [disabled]="!valid() || busy()">
-          {{ (busy() ? 'chat.poll.creating' : 'chat.poll.create') | t }}
-        </generic-button>
-      </div>
     </form>
   `,
   styles: `
@@ -144,16 +147,38 @@ export interface ChatPollDraft {
       flex: 1 1 auto;
       align-content: start;
       gap: var(--space-2);
-      padding: var(--space-2) var(--space-3);
-      border: 1px solid var(--tpi-border);
-      border-radius: var(--radius-control, 0.375rem);
-      background: var(--tpi-surface);
+      padding: var(--space-2) 0;
+      min-height: 0;
       overflow-y: auto;
     }
 
-    .poll-form__title {
-      margin: 0;
+    .poll-form__title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+    }
+
+    .poll-form__name-label {
       font-weight: 600;
+      font-size: var(--fs-small);
+      color: var(--text-primary);
+    }
+
+    .poll-form__required {
+      color: var(--tpi-danger, #ef4444);
+    }
+
+    .poll-form__name-input {
+      width: 100%;
+      min-width: 0;
+    }
+
+    .poll-form__close {
+      border: 0;
+      background: transparent;
+      box-shadow: none;
+      flex: 0 0 auto;
     }
 
     .poll-form__options {
@@ -168,11 +193,22 @@ export interface ChatPollDraft {
       align-items: end;
     }
 
-    .poll-form__actions {
+    .poll-form__mode-row {
       display: flex;
-      flex-wrap: wrap;
+      align-items: flex-end;
       justify-content: flex-end;
       gap: var(--space-2);
+      width: 100%;
+    }
+
+    .poll-form__segmented {
+      flex: 0 1 auto;
+      min-width: 0;
+      margin-left: auto;
+    }
+
+    .poll-form__add {
+      flex: 0 0 auto;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -187,6 +223,8 @@ export class ChatPollComposerComponent {
 
   readonly create = output<ChatPollDraft>();
   readonly cancelled = output<void>();
+  /** Kept for API compatibility with host views. */
+  readonly expandRequested = output<void>();
 
   readonly questionMax = CHAT_POLL_QUESTION_MAX_LENGTH;
   readonly optionMax = CHAT_POLL_OPTION_MAX_LENGTH;

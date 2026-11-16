@@ -57,6 +57,72 @@
   min-width: 0;
 }
 
+.history-filters {
+  width: 100%;
+}
+
+.history-mark-all {
+  width: 100%;
+  justify-content: center;
+}
+
+.history-date-filter {
+  position: relative;
+}
+
+.history-funnel {
+  position: relative;
+}
+
+.history-funnel-dot {
+  position: absolute;
+  top: 0.1rem;
+  right: 0.1rem;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--tpi-danger);
+}
+
+.history-date-popover {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 0.25rem);
+  top: auto;
+  z-index: 10;
+  display: grid;
+  gap: var(--space-2);
+  min-width: 14rem;
+  padding: var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  background: var(--tpi-surface);
+  box-shadow: 0 4px 12px color-mix(in srgb, black 12%, transparent);
+}
+
+.history-date-field {
+  display: grid;
+  gap: 0.2rem;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.history-date-field input {
+  min-width: 0;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  background: var(--tpi-surface);
+  color: var(--tpi-text);
+  font: inherit;
+}
+
+.history-date-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
 .invitations-help {
   display: flex;
   align-items: center;

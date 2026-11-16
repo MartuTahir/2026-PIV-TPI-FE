@@ -8928,6 +8928,11 @@
         "hearts": "Corazones y símbolos"
       }
     },
+    "soundboard": {
+      "trigger": "Enviar sonido",
+      "panel": "Sonidos del chat",
+      "hint": "Se escucha solo si la otra persona tiene el chat abierto."
+    },
     "channel": {
       "send": "Enviar",
       "saveAndResend": "Guardar y reenviar",
@@ -9420,7 +9425,7 @@
       "modeSingle": "Una opción",
       "modeMultiple": "Varias opciones",
       "cancel": "Cancelar",
-      "create": "Publicar encuesta",
+      "create": "Publicar",
       "creating": "Publicando…",
       "errorTitle": "No se publicó la encuesta",
       "errors": {
@@ -9429,7 +9434,9 @@
         "gone": "La encuesta ya no está disponible.",
         "invalid": "Revisá la encuesta: necesita una pregunta y al menos dos opciones con texto.",
         "generic": "No pudimos guardar la encuesta. Probá de nuevo en un momento."
-      }
+      },
+      "expand": "Ampliar encuesta",
+      "nameLabel": "Nombre de encuesta"
     },
     "audio": {
       "open": "Grabar nota de voz",
@@ -11096,7 +11103,10 @@
         "emptyTitle": "No hay alertas registradas",
         "emptyDescription": "No se detectaron transgresiones de umbrales en los indicadores monitoreados.",
         "searchLabel": "Buscar alertas",
-        "indicatorFilter": { "label": "Indicador", "all": "Todos los indicadores" },
+        "indicatorFilter": {
+          "label": "Indicador",
+          "all": "Todos los indicadores"
+        },
         "searchPlaceholder": "Indicador, curso o detalle…",
         "status": {
           "label": "Estado",
@@ -29733,7 +29743,8 @@
       "from": "Desde",
       "to": "Hasta",
       "clear": "Limpiar filtros",
-      "invalidRange": "La fecha \"Desde\" no puede ser posterior a \"Hasta\"."
+      "invalidRange": "La fecha \"Desde\" no puede ser posterior a \"Hasta\".",
+      "markAllRead": "Marcar todas como leídas"
     },
     "title": "Notificaciones",
     "eyebrow": "Centro de actividad",
@@ -29788,7 +29799,11 @@
         "channels": "Configuración de canales",
         "invitations": "Invitaciones"
       },
-      "unreadInDay": "{{ count }} sin leer"
+      "unreadInDay": "{{ count }} sin leer",
+      "dateFilter": "Filtrar por fecha",
+      "from": "Desde",
+      "to": "Hasta",
+      "applyDate": "Aplicar"
     },
     "card": {
       "new": "Nueva",
@@ -30059,7 +30074,7 @@
       "telegramThreadIdInvalid": "Escribí solo el número del tema, o dejalo vacío para usar el tema General."
     },
     "guide": {
-      "openButton": "Guía interactiva",
+      "openButton": "Guía",
       "title": "Guía de notificaciones",
       "subtitle": "El grupo del curso lo ven todos. Los avisos privados te llegan solo a vos.",
       "closeLabel": "Cerrar guía",

@@ -24,46 +24,56 @@
       [attr.aria-label]="'notifications.personalPreferences.channelsAriaLabel' | t"
     >
       <!-- Telegram -->
-      <article class="integration-card" [class.is-linked]="isTelegramLinked()">
-        <div class="integration-main">
-          <span class="integration-icon integration-icon-telegram" aria-hidden="true">
-            <app-telegram-mark />
-          </span>
-          <div class="integration-info">
-            <p class="integration-eyebrow">
-              {{ 'notifications.personalPreferences.telegram.title' | t }}
-            </p>
-            <h3 class="integration-name">{{ 'notifications.channels.telegramName' | t }}</h3>
-            <p class="integration-status" [class.is-on]="isTelegramLinked()">
-              <span class="status-dot" aria-hidden="true"></span>
-              @if (isTelegramLinked()) {
-                {{ 'notifications.personalPreferences.telegram.linked' | t }}
-              } @else {
-                {{ 'notifications.personalPreferences.telegram.unlinked' | t }}
-              }
-            </p>
+      <article
+        class="integration-card integration-card--compact"
+        [class.is-linked]="isTelegramLinked()"
+      >
+        <div class="integration-row">
+          <div class="integration-main integration-main-compact">
+            <span class="integration-icon integration-icon-telegram" aria-hidden="true">
+              <app-telegram-mark />
+            </span>
+            <div class="integration-info">
+              <p class="integration-eyebrow">
+                {{ 'notifications.personalPreferences.telegram.title' | t }}
+              </p>
+              <h3 class="integration-name">{{ 'notifications.channels.telegramName' | t }}</h3>
+              <p class="integration-status" [class.is-on]="isTelegramLinked()">
+                <span class="status-dot" aria-hidden="true"></span>
+                @if (isTelegramLinked()) {
+                  {{ 'notifications.personalPreferences.telegram.linked' | t }}
+                } @else {
+                  {{ 'notifications.personalPreferences.telegram.unlinked' | t }}
+                }
+              </p>
+            </div>
           </div>
-        </div>
-        <div class="integration-action">
-          @if (isTelegramLinked()) {
-            <generic-button variant="ghost" size="sm" type="button" (click)="askUnlink('telegram')">
-              {{ 'notifications.personalPreferences.telegram.unlink' | t }}
-            </generic-button>
-          } @else {
-            <generic-button
-              variant="secondary"
-              size="sm"
-              type="button"
-              [disabled]="isGeneratingTelegramCode()"
-              (click)="onGenerateTelegramCode()"
-            >
-              @if (isGeneratingTelegramCode()) {
-                {{ 'notifications.personalPreferences.telegram.generating' | t }}
-              } @else {
-                {{ 'notifications.personalPreferences.telegram.bind' | t }}
-              }
-            </generic-button>
-          }
+          <div class="integration-action integration-action-end">
+            @if (isTelegramLinked()) {
+              <generic-button
+                variant="ghost"
+                size="sm"
+                type="button"
+                (click)="askUnlink('telegram')"
+              >
+                {{ 'notifications.personalPreferences.telegram.unlink' | t }}
+              </generic-button>
+            } @else {
+              <generic-button
+                variant="secondary"
+                size="sm"
+                type="button"
+                [disabled]="isGeneratingTelegramCode()"
+                (click)="onGenerateTelegramCode()"
+              >
+                @if (isGeneratingTelegramCode()) {
+                  {{ 'notifications.personalPreferences.telegram.generating' | t }}
+                } @else {
+                  {{ 'notifications.personalPreferences.telegram.bind' | t }}
+                }
+              </generic-button>
+            }
+          </div>
         </div>
 
         @if (telegramDeepLink()) {
@@ -94,13 +104,32 @@
         }
       </article>
 
-      <article class="integration-card" [class.is-linked]="isSoundEnabled()">
-        <div class="integration-main">
-          <span class="integration-icon integration-icon-sound" aria-hidden="true">
-            <generic-icon name="bell" [size]="24" />
-          </span>
-          <div class="integration-info">
-            <h3 class="integration-name">{{ 'notifications.preferences.sound.eyebrow' | t }}</h3>
+      <article
+        class="integration-card integration-card--compact"
+        [class.is-linked]="isSoundEnabled()"
+      >
+        <div class="integration-row integration-row-sound">
+          <div class="integration-main integration-main-compact">
+            <span class="integration-icon integration-icon-sound" aria-hidden="true">
+              <generic-icon name="bell" [size]="24" />
+            </span>
+            <div class="integration-info">
+              <h3 class="integration-name">{{ 'notifications.preferences.sound.eyebrow' | t }}</h3>
+            </div>
+          </div>
+          <div class="sound-control">
+            <generic-switch
+              [disabled]="webPreferencesFailed()"
+              [label]="'notifications.preferences.sound.title' | t"
+              [hint]="
+                (isSoundEnabled()
+                  ? 'notifications.preferences.sound.enabled'
+                  : 'notifications.preferences.sound.disabled'
+                ) | t
+              "
+              [checked]="isSoundEnabled()"
+              (checkedChange)="setSoundEnabled($event)"
+            />
           </div>
         </div>
         @if (webPreferencesFailed()) {
@@ -117,20 +146,6 @@
             </generic-button>
           </generic-callout>
         }
-        <div class="sound-rows">
-          <generic-switch
-            [disabled]="webPreferencesFailed()"
-            [label]="'notifications.preferences.sound.title' | t"
-            [hint]="
-              (isSoundEnabled()
-                ? 'notifications.preferences.sound.enabled'
-                : 'notifications.preferences.sound.disabled'
-              ) | t
-            "
-            [checked]="isSoundEnabled()"
-            (checkedChange)="setSoundEnabled($event)"
-          />
-        </div>
       </article>
     </section>
 
@@ -140,13 +155,8 @@
           <h2 id="prefs-title" class="prefs-title">
             {{ 'notifications.channels.matrixTitle' | t }}
           </h2>
-          <p class="prefs-desc">{{ 'notifications.channels.matrixDescription' | t }}</p>
         </div>
         <div class="prefs-heading-side">
-          <span class="prefs-safe">
-            <generic-icon name="lock" [size]="16" />
-            {{ 'notifications.channels.dataProtected' | t }}
-          </span>
           <generic-button variant="ghost" size="sm" type="button" (click)="guideOpen.set(true)">
             <generic-icon name="book" [size]="16" />
             {{ 'notifications.guide.openButton' | t }}
@@ -173,24 +183,22 @@
         @for (category of categories(); track category; let index = $index) {
           <div class="prefs-row" role="row">
             <span class="prefs-category" role="rowheader">
-              <span class="category-dot" [attr.data-index]="index % 7" aria-hidden="true"></span>
+              <span
+                class="category-dot"
+                [style.background]="categoryAccent(category)"
+                aria-hidden="true"
+              ></span>
               <span class="category-text">
                 <span class="category-name">
                   {{ categoryLabel(category) }}
-                  @if (category !== 'CHAT') {
-                    <app-notification-mute [category]="category" />
-                  }
+                  <app-notification-mute [category]="category" />
                 </span>
                 <span class="category-hint">{{ categoryHint(category) }}</span>
               </span>
             </span>
             <span class="prefs-cell prefs-always" role="cell">
               <span class="status-dot is-on" aria-hidden="true"></span>
-              @if (category === 'CHAT') {
-                {{ 'notifications.personalPreferences.matrix.webInChat' | t }}
-              } @else {
-                {{ 'notifications.personalPreferences.matrix.webAlwaysActive' | t }}
-              }
+              {{ 'notifications.personalPreferences.matrix.webAlwaysActive' | t }}
             </span>
             <span class="prefs-cell" role="cell">
               <generic-switch
@@ -203,9 +211,6 @@
           </div>
         }
       </div>
-      @if (!isTelegramLinked()) {
-        <p class="prefs-note">{{ 'notifications.channels.linkToChoose' | t }}</p>
-      }
     </section>
 
     @if (isDirty()) {

@@ -30,11 +30,76 @@
       [attr.aria-labelledby]="tabId('history')"
     >
       <app-notification-filters
+        class="history-filters"
         variant="full"
         [filters]="filters()"
         [categories]="service.categories()"
         (filtersChange)="applyFilters($event)"
-      />
+      >
+        <div filterAction class="history-date-filter">
+          <button
+            genericIconButton
+            type="button"
+            size="sm"
+            class="history-funnel"
+            [attr.aria-label]="'notifications.page.dateFilter' | t"
+            [attr.title]="'notifications.page.dateFilter' | t"
+            [attr.aria-expanded]="dateFilterOpen()"
+            (click)="toggleDateFilter()"
+          >
+            <generic-icon name="filter" [size]="16" />
+            @if (hasDateFilter()) {
+              <span class="history-funnel-dot" aria-hidden="true"></span>
+            }
+          </button>
+          @if (dateFilterOpen()) {
+            <div class="history-date-popover">
+              <generic-date-field
+                [label]="'notifications.page.from' | t"
+                [value]="dateFromDraft()"
+                (valueChange)="dateFromDraft.set($event)"
+              />
+              <generic-date-field
+                [label]="'notifications.page.to' | t"
+                [value]="dateToDraft()"
+                (valueChange)="dateToDraft.set($event)"
+              />
+              <div class="history-date-actions">
+                <button
+                  genericButton
+                  variant="ghost"
+                  size="sm"
+                  type="button"
+                  (click)="clearDateFilter()"
+                >
+                  {{ 'notifications.filters.clear' | t }}
+                </button>
+                <button
+                  genericButton
+                  variant="secondary"
+                  size="sm"
+                  type="button"
+                  (click)="applyDateFilter()"
+                >
+                  {{ 'notifications.page.applyDate' | t }}
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+        <button
+          markAllAction
+          genericButton
+          variant="ghost"
+          size="sm"
+          type="button"
+          class="history-mark-all"
+          [disabled]="service.unreadCount() === 0"
+          (click)="markAllRead()"
+        >
+          {{ 'notifications.filters.markAllRead' | t }}
+        </button>
+      </app-notification-filters>
 
       <h2 #listHeading class="tpi-sr-only" tabindex="-1">
         {{ 'notifications.page.listHeading' | t }}
