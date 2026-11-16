@@ -19,9 +19,9 @@ Delivery: one PR, `ask-on-risk`. Test runner: Vitest (`npx ng test --no-watch --
 
 ## Tasks
 
-| ID  | Specs | Route                      | Status  | Evidence |
-| --- | ----- | -------------------------- | ------- | -------- |
-| T1  | S1-S4 | delegated (writer, Sonnet) | done    | e85805ef9d; RED: models/store/form specs failed to compile (no `minTimeoutSec`/`timeoutMin`), GREEN: auto-grading 814 tests, practical-challenges 5709 tests |
+| ID  | Specs | Route                      | Status | Evidence                                                                                                                                                     |
+| --- | ----- | -------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| T1  | S1-S4 | delegated (writer, Sonnet) | done   | e85805ef9d; RED: models/store/form specs failed to compile (no `minTimeoutSec`/`timeoutMin`), GREEN: auto-grading 814 tests, practical-challenges 5709 tests |
 
 ## Log
 
