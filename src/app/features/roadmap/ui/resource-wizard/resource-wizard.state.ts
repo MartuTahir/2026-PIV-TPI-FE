@@ -305,9 +305,13 @@ export function importFormatOf(fileName: string): TextFormat | null {
   return null;
 }
 
-/** Size in the boceto's style: «860 KB» or «1,5 MB» (decimal comma). */
+/**
+ * Size in the boceto's style: «512 B», «860 KB» or «1,5 MB» (decimal comma). Under a kilobyte it
+ * says the bytes, so a small file does not read as «0 KB».
+ */
 export function formatFileSize(bytes: number): string {
   if (bytes >= 1048576) return `${(bytes / 1048576).toFixed(1).replace('.', ',')} MB`;
+  if (bytes < 1024) return `${bytes} B`;
   return `${Math.round(bytes / 1024)} KB`;
 }
 

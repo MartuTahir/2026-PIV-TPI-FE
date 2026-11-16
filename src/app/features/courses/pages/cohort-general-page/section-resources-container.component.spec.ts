@@ -1030,6 +1030,12 @@ describe('SectionResourcesContainerComponent', () => {
       expect(fixture.componentInstance.resources()[0].icon).toBe('pdf');
     });
 
+    it('says the bytes of a small file, not «0 KB»', () => {
+      service.contentsValue.set([{ ...FILE_CONTENT, size: 300 }]);
+
+      expect(fixture.componentInstance.resources()[0].detail).toBe('Archivo · 300 B');
+    });
+
     it('opens a page in its sandboxed viewer, never as a raw file', () => {
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 

@@ -205,4 +205,10 @@ describe('text helpers', () => {
     expect(formatFileSize(860160)).toBe('840 KB');
     expect(formatFileSize(1572864)).toBe('1,5 MB');
   });
+
+  it('says the bytes of a file under a kilobyte, not «0 KB»', () => {
+    expect(formatFileSize(512)).toBe('512 B');
+    expect(formatFileSize(300)).toBe('300 B');
+    expect(formatFileSize(1024)).toBe('1 KB');
+  });
 });
