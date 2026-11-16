@@ -168,15 +168,26 @@ export class KpiDashboardPageComponent {
   });
 
   readonly courseTableRows = computed<GenericTableRow[]>(() =>
-    this.courseKpis().map(entry => ({
-      id: entry.courseId,
-      course: this.courseName(entry.courseId) || this.i18n.t('admin.courseCatalog.unnamed'),
-      satisfaction: formatPercent(entry.satisfiedPct),
-      detractors: formatPercent(entry.detractorPct),
-      responses: entry.responses.toString(),
-      nps: formatNps(entry.nps?.score),
-      actions: '',
-    })),
+    this.courseKpis().map(entry => {
+      const status = csatKpiStatus(entry);
+      const baseName =
+        this.courseName(entry.courseId) || this.i18n.t('admin.courseCatalog.unnamed');
+      const statusNote =
+        status === 'INSUFFICIENT_SAMPLE'
+          ? this.i18n.t('admin.kpiDashboard.card.insufficientSample')
+          : status === 'AVAILABLE_AFTER_COURSE_CLOSE'
+            ? this.i18n.t('admin.kpiDashboard.card.availableAfterClose')
+            : '';
+      return {
+        id: entry.courseId,
+        course: statusNote ? `${baseName} (${statusNote})` : baseName,
+        satisfaction: formatPercent(entry.satisfiedPct),
+        detractors: formatPercent(entry.detractorPct),
+        responses: entry.responses.toString(),
+        nps: formatNps(entry.nps?.score),
+        actions: '',
+      };
+    }),
   );
 
   setCoursesViewMode(mode: ViewMode): void {

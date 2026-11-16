@@ -36,6 +36,7 @@ describe('AlertThresholdTableComponent', () => {
   ];
 
   beforeEach(async () => {
+    localStorage.removeItem('tpi.view.admin.alertThresholds');
     await TestBed.configureTestingModule({
       imports: [AlertThresholdTableComponent],
       providers: [provideSpanishI18n()],

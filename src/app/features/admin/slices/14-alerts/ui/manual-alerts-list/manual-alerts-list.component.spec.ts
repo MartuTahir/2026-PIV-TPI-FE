@@ -31,6 +31,7 @@ describe('ManualAlertsListComponent', () => {
   }
 
   beforeEach(async () => {
+    localStorage.removeItem('tpi.view.admin.manualAlerts');
     await TestBed.configureTestingModule({
       imports: [ManualAlertsListComponent],
       providers: [provideSpanishI18n(), provideSystemSettingsTesting()],
