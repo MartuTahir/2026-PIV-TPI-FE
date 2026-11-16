@@ -16,7 +16,7 @@ import { PermissionsService } from '../../../../../../core/services/permissions.
 
 import { ChallengeLookupService } from '../../../../data-access/challenge-lookup.service';
 import { ReportRunRequest, ReportRunResponse } from '../../../../data-access/reports.models';
-import { IsoDateRange, todayIsoDate } from '../../../../utils/date-range.util';
+import { IsoDateRange } from '../../../../utils/date-range.util';
 import { ReportBuilderService } from '../../../15-report-builder/data-access/report-builder.service';
 import {
   HARDEST_CHALLENGES_LIMIT,
@@ -109,23 +109,33 @@ export class TeacherPanelCourseInsightsComponent {
   readonly totalStudents = input<number | null>(null);
 
   /**
-   * What is asked for the course: the period and the two runs. It waits for the system settings
-   * (SYS-05 gives the length of the period), so a run is not sent with the factory length and then
-   * again with the configured one, nor left failing with a length the engine rejects. Once sent, a
-   * plan that asks for the same (the settings were read again, the page rendered) keeps its
-   * requests, so the runs go out once; a real change of the course or of the length sends them
-   * again for it.
+   * Whether the system settings can be read for the period: they arrived, or their first read is
+   * over without them (the defaults then). Only the first read is waited for, so a run is not
+   * sent with the factory length and then again with the configured one, nor left failing with a
+   * length the engine rejects; a later read again (`isLoading` again, with the settings kept)
+   * does not take the plan away, which would send the runs once more for the same period.
+   */
+  private readonly settingsReady = computed(
+    () => this.systemSettings.isLoaded() || !this.systemSettings.isLoading(),
+  );
+
+  /**
+   * What is asked for the course: the period and the two runs. It reads only what sets them: the
+   * course, the length of the period (SYS-05) and today in the platform zone (SYS-02). Once sent,
+   * a plan that asks for the same (the settings were read again or another setting changed, the
+   * page rendered) keeps its requests, so the runs go out once; a real change of the course, of
+   * the length or of the day sends them again for it.
    */
   private readonly plan = computed<InsightsPlan | undefined>(
     () => {
       const courseId = this.courseId().trim();
-      if (courseId === '' || this.systemSettings.isLoading()) {
+      if (courseId === '' || !this.settingsReady()) {
         return undefined;
       }
       const { defaultDays: days, maxDays } = this.systemSettings.settings().reportLimits;
-      const now = new Date();
-      const period = insightsPeriod(now, days);
-      const weeklyPeriod = insightsPeriod(now, weeklyParticipationDays(now, days, maxDays));
+      const today = this.format.todayKey();
+      const period = insightsPeriod(today, days);
+      const weeklyPeriod = insightsPeriod(today, weeklyParticipationDays(today, days, maxDays));
       return {
         courseId,
         days,
@@ -154,7 +164,7 @@ export class TeacherPanelCourseInsightsComponent {
   private readonly weekly = computed(() => {
     const answer = answerOf(this.weeklyRun);
     const period = this.plan()?.weeklyPeriod;
-    return answer && period ? toWeeklyParticipation(answer, period, todayIsoDate()) : null;
+    return answer && period ? toWeeklyParticipation(answer, period, this.format.todayKey()) : null;
   });
 
   /**

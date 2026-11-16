@@ -30,6 +30,7 @@ import {
   weeklyChartCaption,
   weeklyChartName,
   weeklyLacksData,
+  weeklyParticipationDays,
   weeklyParticipationRequest,
   type WeekRowView,
 } from './course-insights';
@@ -85,14 +86,34 @@ const WHOLE_WEEKS = { from: '2026-10-12', to: '2026-11-08' };
 
 describe('insight requests', () => {
   it('insightsPeriod_thirtyDays_endsTodayAndCoversBothEnds', () => {
-    // GIVEN
-    const now = new Date(2026, 10, 10, 15, 0);
+    // GIVEN: today in the platform zone
+    const today = '2026-11-10';
 
     // WHEN
-    const period = insightsPeriod(now, 30);
+    const period = insightsPeriod(today, 30);
 
     // THEN
     expect(period).toEqual({ from: '2026-10-12', to: '2026-11-10' });
+  });
+
+  it('insightsPeriod_acrossAMonthAndAYear_movesOnTheCalendar', () => {
+    // GIVEN / WHEN / THEN: one day is the day itself, and the start crosses into the year before
+    expect(insightsPeriod('2026-01-05', 1)).toEqual({ from: '2026-01-05', to: '2026-01-05' });
+    expect(insightsPeriod('2026-01-05', 30)).toEqual({ from: '2025-12-07', to: '2026-01-05' });
+  });
+
+  it('weeklyParticipationDays_dayOfTheWeek_startsElevenWholeWeeksBeforeTheCurrentOne', () => {
+    // GIVEN: a Monday, a Tuesday and a Sunday, with room for the whole period
+    // WHEN / THEN: the current week up to today, plus eleven whole weeks
+    expect(weeklyParticipationDays('2026-11-09', 30, 180)).toBe(78);
+    expect(weeklyParticipationDays('2026-11-10', 30, 180)).toBe(79);
+    expect(weeklyParticipationDays('2026-11-15', 30, 180)).toBe(84);
+  });
+
+  it('weeklyParticipationDays_limits_neverShorterThanTheDefaultNorLongerThanTheMaximum', () => {
+    // GIVEN / WHEN / THEN
+    expect(weeklyParticipationDays('2026-11-10', 90, 180)).toBe(90);
+    expect(weeklyParticipationDays('2026-11-10', 30, 60)).toBe(60);
   });
 
   it('hardestChallengesRequest_course_asksTheRatesTheTimeAndTheStudentsByChallenge', () => {

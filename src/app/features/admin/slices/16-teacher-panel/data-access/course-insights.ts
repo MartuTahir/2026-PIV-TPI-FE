@@ -11,11 +11,7 @@ import {
   ReportRunRequest,
   ReportRunResponse,
 } from '../../../data-access/reports.models';
-import {
-  IsoDateRange,
-  defaultPeriodStartIsoDate,
-  todayIsoDate,
-} from '../../../utils/date-range.util';
+import { IsoDateRange } from '../../../utils/date-range.util';
 import { configRunRequest } from '../../15-report-builder/data-access/report-builder.models';
 
 import { approvalRateLabel } from './teacher-panel.models';
@@ -101,25 +97,42 @@ export const WEEKLY_PARTICIPATION_WEEKS = 12;
  * fewer than the period of the other blocks and never more than the longest period a report
  * accepts (SYS-05 `maxDays`).
  *
- * @param now instant the period ends on
+ * @param today the day the period ends on, `yyyy-MM-dd` in the platform zone (SYS-02)
  * @param defaultDays length of the default period of a report
  * @param maxDays longest period a report accepts
  */
-export function weeklyParticipationDays(now: Date, defaultDays: number, maxDays: number): number {
-  const sinceMonday = (now.getDay() + DAYS_PER_WEEK - 1) % DAYS_PER_WEEK;
+export function weeklyParticipationDays(
+  today: string,
+  defaultDays: number,
+  maxDays: number,
+): number {
+  // getUTCDay of the day read as UTC midnight is its weekday on the calendar, in any zone.
+  const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
+  const sinceMonday = Number.isNaN(weekday) ? 0 : (weekday + DAYS_PER_WEEK - 1) % DAYS_PER_WEEK;
   const wholeWeeks = (WEEKLY_PARTICIPATION_WEEKS - 1) * DAYS_PER_WEEK;
   return Math.min(maxDays, Math.max(defaultDays, wholeWeeks + sinceMonday + 1));
 }
 
 /**
+ * The day a number of days before another one, both `yyyy-MM-dd`. Civil-calendar arithmetic
+ * (`Date.UTC`), so a daylight saving change cannot skip or repeat a day.
+ */
+function daysBefore(day: string, days: number): string {
+  const [year, month, date] = day.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, date - days)).toISOString().slice(0, 10);
+}
+
+/**
  * The period the insights cover: the default one of a report (SYS-05 `defaultDays`), ending today,
- * exactly as the report builder starts its form. It always sits inside the limits of the engine.
+ * with both ends included as the engine counts them. Today is the day of the platform zone
+ * (SYS-02, `RegionalFormatService.todayKey`), never the one of the browser: at night in another
+ * zone they differ, and the period would end a day off.
  *
- * @param now instant the period ends on
+ * @param today the day the period ends on, `yyyy-MM-dd` in the platform zone
  * @param days inclusive length of the period
  */
-export function insightsPeriod(now: Date, days: number): IsoDateRange {
-  return { from: defaultPeriodStartIsoDate(now, days), to: todayIsoDate(now) };
+export function insightsPeriod(today: string, days: number): IsoDateRange {
+  return { from: daysBefore(today, days - 1), to: today };
 }
 
 /** Run of one course over a period, grouped by a single dimension and without a risk filter. */
@@ -486,7 +499,8 @@ function isPartialWeek(monday: string, period: IsoDateRange, today: string): boo
  *
  * @param response run grouped by week
  * @param period period the run was asked for
- * @param today ISO date of the day in progress (`todayIsoDate`), which is never a whole day yet
+ * @param today ISO date of the day in progress in the platform zone (SYS-02), which is never a
+ *   whole day yet
  */
 export function toWeeklyParticipation(
   response: ReportRunResponse,

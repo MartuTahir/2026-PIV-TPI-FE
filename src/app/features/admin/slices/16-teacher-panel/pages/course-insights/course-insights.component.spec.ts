@@ -32,8 +32,11 @@ import { TeacherPanelCourseInsightsComponent } from './course-insights.component
 const RUN_URL = '/api/backoffice/reports/run';
 const PREVIEW_URL = '/api/engine-challenge/challenges/';
 
-/** "Today" in every test: Tuesday 10 November 2026, so the default 30 days start on 12 October. */
-const TODAY = new Date(2026, 10, 10, 12, 0, 0);
+/**
+ * "Today" in every test: Tuesday 10 November 2026 at noon in the platform zone (SYS-02, Córdoba),
+ * whatever the zone of the machine, so the default 30 days start on 12 October.
+ */
+const TODAY = new Date('2026-11-10T12:00:00-03:00');
 
 const answerWith = (
   rows: ReportRow[],
@@ -407,7 +410,7 @@ describe('TeacherPanelCourseInsightsComponent', () => {
 
   it('insights_onASunday_theWeekOfTodayIsStillPartialAndTheCardsAreAboutTheOneBefore', async () => {
     // GIVEN: Sunday 15 November at noon; the engine counts today until the day is over
-    vi.setSystemTime(new Date(2026, 10, 15, 12, 0, 0));
+    vi.setSystemTime(new Date('2026-11-15T12:00:00-03:00'));
     const weeks = answerWith([
       {
         dimensions: { WEEK: '2026-11-02' },
@@ -617,6 +620,7 @@ describe('TeacherPanelCourseInsightsComponent', () => {
 
   it('insights_settingsStillLoading_waitAndThenAskOnceWithTheConfiguredLength', async () => {
     // GIVEN: SYS-05 has not answered yet
+    settingsStub().isLoaded.set(false);
     settingsStub().isLoading.set(true);
     openCourse();
     await settle();
@@ -630,6 +634,7 @@ describe('TeacherPanelCourseInsightsComponent', () => {
       ...current,
       reportLimits: { minDays: 45, defaultDays: 60, maxDays: 180 },
     }));
+    settingsStub().isLoaded.set(true);
     settingsStub().isLoading.set(false);
     fixture.detectChanges();
 
@@ -658,6 +663,64 @@ describe('TeacherPanelCourseInsightsComponent', () => {
 
     // THEN
     http.expectNone(RUN_URL);
+  });
+
+  it('insights_settingsReloaded_keepTheRunsAndTheirDataWithoutAskingAgain', async () => {
+    // GIVEN: both blocks answered, the weekly one with data
+    await answerBoth(answerWith([]), WEEKS);
+    expect(weeklyCards()[0]).toEqual(['Alumnos activos', '7', '+7 vs. la anterior']);
+
+    // WHEN: the settings are read again (they stay loaded meanwhile) and an unrelated one changes
+    settingsStub().isLoading.set(true);
+    fixture.detectChanges();
+    settingsStub().settings.update(current => ({
+      ...current,
+      dateTimeFormat: 'yyyy-MM-dd HH:mm',
+      defaultChartType: 'table',
+    }));
+    settingsStub().isLoading.set(false);
+    fixture.detectChanges();
+    await settle();
+
+    // THEN: no run goes out again and the blocks never went back to loading
+    http.expectNone(RUN_URL);
+    expect(element().querySelectorAll('[aria-busy="true"]').length).toBe(0);
+    expect(weeklyCards()[0]).toEqual(['Alumnos activos', '7', '+7 vs. la anterior']);
+  });
+
+  it('insights_settingsCouldNotBeRead_askWithTheDefaultLengthOnceTheReadIsOver', async () => {
+    // GIVEN: the first read of the settings failed, so they are the defaults
+    settingsStub().isLoaded.set(false);
+    settingsStub().isLoading.set(false);
+
+    // WHEN
+    openCourse();
+
+    // THEN: the blocks are not left waiting forever
+    const { challenges, weekly } = openRuns();
+    expect(bodyOf(challenges).config?.from).toBe('2026-10-12');
+    challenges.flush(answerWith([]));
+    weekly.flush(answerWith([]));
+    await settle();
+  });
+
+  it('insights_platformZoneIsAheadOfTheBrowser_endTheRunsOnTheDayOfThePlatform', async () => {
+    // GIVEN: SYS-02 is a zone where it is already Wednesday 11 November (05:00 at UTC+14) while
+    // the fixed clock is Tuesday noon in Córdoba
+    settingsStub().settings.update(current => ({ ...current, timeZone: 'Pacific/Kiritimati' }));
+
+    // WHEN
+    openCourse();
+
+    // THEN: today is the day of the platform, never the one of the browser
+    const { challenges, weekly } = openRuns();
+    expect(bodyOf(challenges).config?.from).toBe('2026-10-13');
+    expect(bodyOf(challenges).config?.to).toBe('2026-11-11');
+    expect(bodyOf(weekly).config?.from).toBe('2026-08-24');
+    expect(bodyOf(weekly).config?.to).toBe('2026-11-11');
+    challenges.flush(answerWith([]));
+    weekly.flush(answerWith([]));
+    await settle();
   });
 
   it('insights_lengthOfThePeriodChanges_readBothBlocksAgainWithIt', async () => {
