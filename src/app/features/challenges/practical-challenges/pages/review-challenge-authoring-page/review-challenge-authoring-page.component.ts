@@ -33,8 +33,16 @@ import { readChallengeAuthoringContext } from '../../../utils/challenge-authorin
 import { vpcrErrorKey } from '../../data-access/review-challenge-errors';
 import { ReviewChallengeAuthoringService } from '../../data-access/review-challenge-authoring.service';
 import {
+  VpcrAuthoringDraft,
+  clearVpcrAuthoringDraft,
+  readVpcrAuthoringDraft,
+  saveVpcrAuthoringDraft,
+  vpcrAuthoringDraftKey,
+} from '../../data-access/review-challenge-drafts.store';
+import {
+  DEFAULT_VPCR_LANGUAGE,
   VPCR_CONTENT_LANGUAGES,
-  VPCR_LANGUAGE,
+  VPCR_LANGUAGES,
   VPCR_MAX_FILES,
   VPCR_PR_STATES,
   VPCR_SEVERITIES,
@@ -43,11 +51,13 @@ import {
   VpcrDiffFile,
   VpcrExpectedFindingDraft,
   VpcrFileInput,
+  VpcrLanguage,
   VpcrPrState,
   VpcrReviewChallengeAuthoringResponse,
   VpcrReviewChallengeRequest,
   VpcrSide,
   isVpcrFileChanged,
+  isVpcrLanguage,
   isVpcrPrState,
   isVpcrSeverity,
   vpcrFileProblems,
@@ -59,44 +69,274 @@ import {
   VpcrDiffViewerComponent,
 } from '../../ui/vpcr-diff-viewer/vpcr-diff-viewer.component';
 
-const SAMPLE_FILES: readonly VpcrFileInput[] = [
-  {
-    path: 'src/main/java/ar/edu/utn/frc/tup/descuentos/DescuentoService.java',
-    originalContent: `package ar.edu.utn.frc.tup.descuentos;
+type VpcrSampleFiles = readonly [VpcrFileInput, VpcrFileInput, VpcrFileInput];
 
-public class DescuentoService {
-    public double calcularTotal(double precio) {
-        return precio;
+const SAMPLE_FILES_BY_LANGUAGE: Record<VpcrLanguage, VpcrSampleFiles> = {
+  JAVA: [
+    {
+      path: 'src/main/java/com/example/discounts/DiscountService.java',
+      originalContent: `package com.example.discounts;
+
+import java.math.BigDecimal;
+
+public class DiscountService {
+    public BigDecimal calculateTotal(BigDecimal subtotal) {
+        return subtotal;
     }
 }
 `,
-    modifiedContent: `package ar.edu.utn.frc.tup.descuentos;
+      modifiedContent: `package com.example.discounts;
 
-public class DescuentoService {
-    public double calcularTotal(double precio) {
-        // Se aplica siempre el 10 % sin validar el monto.
-        return precio * 0.9;
+import java.math.BigDecimal;
+
+public class DiscountService {
+    private final DiscountPolicy discountPolicy;
+
+    public DiscountService(DiscountPolicy discountPolicy) {
+        this.discountPolicy = discountPolicy;
+    }
+
+    public BigDecimal calculateTotal(BigDecimal subtotal, boolean loyaltyMember) {
+        return subtotal.subtract(discountPolicy.discountFor(subtotal, loyaltyMember));
     }
 }
 `,
-  },
-  {
-    path: 'src/test/java/ar/edu/utn/frc/tup/descuentos/DescuentoServiceTest.java',
-    originalContent: null,
-    modifiedContent: `package ar.edu.utn.frc.tup.descuentos;
+    },
+    {
+      path: 'src/main/java/com/example/discounts/DiscountPolicy.java',
+      originalContent: null,
+      modifiedContent: `package com.example.discounts;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+
+public final class DiscountPolicy {
+    private static final BigDecimal MINIMUM_SUBTOTAL = new BigDecimal("100.00");
+    private static final BigDecimal STANDARD_RATE = new BigDecimal("0.10");
+    private static final BigDecimal MEMBER_RATE = new BigDecimal("0.15");
+
+    public BigDecimal discountFor(BigDecimal subtotal, boolean loyaltyMember) {
+        if (subtotal.compareTo(MINIMUM_SUBTOTAL) <= 0) {
+            return BigDecimal.ZERO;
+        }
+
+        BigDecimal rate = loyaltyMember ? MEMBER_RATE : STANDARD_RATE;
+        return subtotal.multiply(rate).setScale(2, RoundingMode.HALF_UP);
+    }
+}
+`,
+    },
+    {
+      path: 'src/test/java/com/example/discounts/DiscountServiceTest.java',
+      originalContent: null,
+      modifiedContent: `package com.example.discounts;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
 
-class DescuentoServiceTest {
+class DiscountServiceTest {
+    private final DiscountService service = new DiscountService(new DiscountPolicy());
+
     @Test
-    void noAplicaDescuentoBajoElMinimo() {
-        assertEquals(100.0, new DescuentoService().calcularTotal(100.0));
+    void keepsSubtotalBelowMinimum() {
+        assertEquals(
+            new BigDecimal("99.00"),
+            service.calculateTotal(new BigDecimal("99.00"), false));
+    }
+
+    @Test
+    void appliesStandardDiscountAboveMinimum() {
+        assertEquals(
+            new BigDecimal("135.00"),
+            service.calculateTotal(new BigDecimal("150.00"), false));
+    }
+
+    @Test
+    void appliesMemberDiscountAboveMinimum() {
+        assertEquals(
+            new BigDecimal("170.00"),
+            service.calculateTotal(new BigDecimal("200.00"), true));
     }
 }
 `,
-  },
-];
+    },
+  ],
+  JAVASCRIPT: [
+    {
+      path: 'src/discount-service.js',
+      originalContent: `export function calculateTotal(subtotal) {
+  return subtotal;
+}
+`,
+      modifiedContent: `import { discountFor } from './discount-policy.js';
+
+export function calculateTotal(subtotal, loyaltyMember) {
+  return subtotal - discountFor(subtotal, loyaltyMember);
+}
+`,
+    },
+    {
+      path: 'src/discount-policy.js',
+      originalContent: null,
+      modifiedContent: `const MINIMUM_SUBTOTAL = 100;
+const STANDARD_RATE = 0.1;
+const MEMBER_RATE = 0.15;
+
+export function discountFor(subtotal, loyaltyMember) {
+  if (subtotal <= MINIMUM_SUBTOTAL) {
+    return 0;
+  }
+
+  const rate = loyaltyMember ? MEMBER_RATE : STANDARD_RATE;
+  return Math.round(subtotal * rate * 100) / 100;
+}
+`,
+    },
+    {
+      path: 'tests/discount-service.test.js',
+      originalContent: null,
+      modifiedContent: `import { expect, test } from 'vitest';
+import { calculateTotal } from '../src/discount-service.js';
+
+test('keeps a subtotal below the minimum', () => {
+  expect(calculateTotal(99, false)).toBe(99);
+});
+
+test('applies the standard discount above the minimum', () => {
+  expect(calculateTotal(150, false)).toBe(135);
+});
+
+test('applies the member discount above the minimum', () => {
+  expect(calculateTotal(200, true)).toBe(170);
+});
+`,
+    },
+  ],
+  TYPESCRIPT: [
+    {
+      path: 'src/discount-service.ts',
+      originalContent: `export function calculateTotal(subtotal: number): number {
+  return subtotal;
+}
+`,
+      modifiedContent: `import { discountFor } from './discount-policy.js';
+
+export function calculateTotal(subtotal: number, loyaltyMember: boolean): number {
+  return subtotal - discountFor(subtotal, loyaltyMember);
+}
+`,
+    },
+    {
+      path: 'src/discount-policy.ts',
+      originalContent: null,
+      modifiedContent: `const MINIMUM_SUBTOTAL = 100;
+const STANDARD_RATE = 0.1;
+const MEMBER_RATE = 0.15;
+
+export function discountFor(subtotal: number, loyaltyMember: boolean): number {
+  if (subtotal <= MINIMUM_SUBTOTAL) {
+    return 0;
+  }
+
+  const rate = loyaltyMember ? MEMBER_RATE : STANDARD_RATE;
+  return Math.round(subtotal * rate * 100) / 100;
+}
+`,
+    },
+    {
+      path: 'tests/discount-service.test.ts',
+      originalContent: null,
+      modifiedContent: `import { expect, test } from 'vitest';
+import { calculateTotal } from '../src/discount-service.js';
+
+test('keeps a subtotal below the minimum', () => {
+  expect(calculateTotal(99, false)).toBe(99);
+});
+
+test('applies the standard discount above the minimum', () => {
+  expect(calculateTotal(150, false)).toBe(135);
+});
+
+test('applies the member discount above the minimum', () => {
+  expect(calculateTotal(200, true)).toBe(170);
+});
+`,
+    },
+  ],
+  CSHARP: [
+    {
+      path: 'src/Discounts/DiscountService.cs',
+      originalContent: `namespace Discounts;
+
+public sealed class DiscountService
+{
+    public decimal CalculateTotal(decimal subtotal) => subtotal;
+}
+`,
+      modifiedContent: `namespace Discounts;
+
+public sealed class DiscountService(DiscountPolicy discountPolicy)
+{
+    public decimal CalculateTotal(decimal subtotal, bool loyaltyMember) =>
+        subtotal - discountPolicy.DiscountFor(subtotal, loyaltyMember);
+}
+`,
+    },
+    {
+      path: 'src/Discounts/DiscountPolicy.cs',
+      originalContent: null,
+      modifiedContent: `namespace Discounts;
+
+public sealed class DiscountPolicy
+{
+    private const decimal MinimumSubtotal = 100m;
+    private const decimal StandardRate = 0.10m;
+    private const decimal MemberRate = 0.15m;
+
+    public decimal DiscountFor(decimal subtotal, bool loyaltyMember)
+    {
+        if (subtotal <= MinimumSubtotal)
+        {
+            return 0m;
+        }
+
+        var rate = loyaltyMember ? MemberRate : StandardRate;
+        return decimal.Round(subtotal * rate, 2, MidpointRounding.AwayFromZero);
+    }
+}
+`,
+    },
+    {
+      path: 'tests/DiscountServiceTests.cs',
+      originalContent: null,
+      modifiedContent: `using Discounts;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace Discounts.Tests;
+
+[TestClass]
+public sealed class DiscountServiceTests
+{
+    private readonly DiscountService service = new(new DiscountPolicy());
+
+    [TestMethod]
+    public void KeepsSubtotalBelowMinimum() =>
+        Assert.AreEqual(99m, service.CalculateTotal(99m, false));
+
+    [TestMethod]
+    public void AppliesStandardDiscountAboveMinimum() =>
+        Assert.AreEqual(135m, service.CalculateTotal(150m, false));
+
+    [TestMethod]
+    public void AppliesMemberDiscountAboveMinimum() =>
+        Assert.AreEqual(170m, service.CalculateTotal(200m, true));
+}
+`,
+    },
+  ],
+};
 
 /** Dedicated private authoring screen for a virtual peer code review challenge. */
 @Component({
@@ -176,6 +416,11 @@ class DescuentoServiceTest {
             {{ 'vpcr.authoring.noContentBody' | t }}
           </generic-callout>
         }
+        @if (unsupportedLanguage()) {
+          <generic-callout tone="warning" [title]="'vpcr.authoring.unsupportedLanguageTitle' | t">
+            {{ 'vpcr.authoring.unsupportedLanguageMessage' | t }}
+          </generic-callout>
+        }
         @if (loadError(); as message) {
           <generic-callout tone="danger" [title]="'vpcr.errorLoadingTitle' | t">
             <p>{{ message }}</p>
@@ -188,6 +433,29 @@ class DescuentoServiceTest {
           <generic-callout [tone]="messageTone()" [title]="'vpcr.authoring.messageTitle' | t">
             {{ text }}
           </generic-callout>
+        }
+        @if (pendingLocalDraft()) {
+          <generic-callout tone="info" [title]="'vpcr.localDraft.restoreTitle' | t">
+            <p>{{ 'vpcr.localDraft.authoringRestoreMessage' | t }}</p>
+            <div action>
+              <generic-button variant="primary" size="sm" (click)="restoreLocalDraft()">
+                {{ 'vpcr.localDraft.restore' | t }}
+              </generic-button>
+              <generic-button variant="ghost" size="sm" (click)="discardLocalDraft()">
+                {{ 'vpcr.localDraft.discard' | t }}
+              </generic-button>
+            </div>
+          </generic-callout>
+        }
+        @if (localDraftMessage(); as localMessage) {
+          <generic-callout tone="warning" [title]="'vpcr.localDraft.unavailableTitle' | t">
+            {{ localMessage | t }}
+          </generic-callout>
+        }
+        @if (localDraftState() === 'saving') {
+          <p aria-live="polite">{{ 'vpcr.localDraft.saving' | t }}</p>
+        } @else if (localDraftState() === 'saved') {
+          <p aria-live="polite">{{ 'vpcr.localDraft.saved' | t }}</p>
         }
         @if (problemKeys().length) {
           <generic-callout tone="danger" [title]="'vpcr.authoring.problemsTitle' | t">
@@ -208,10 +476,12 @@ class DescuentoServiceTest {
               (valueChange)="setTitle($event)"
               [disabled]="!canWrite()"
             />
-            <generic-input
+            <generic-select
               [label]="'vpcr.authoring.languageLabel' | t"
-              [value]="VPCR_LANGUAGE"
-              [disabled]="true"
+              [options]="languageOptions"
+              [value]="language()"
+              (valueChange)="setLanguage($event)"
+              [disabled]="!canSelectLanguage()"
             />
             <generic-select
               [label]="'vpcr.authoring.contentLanguageLabel' | t"
@@ -614,7 +884,6 @@ class DescuentoServiceTest {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ReviewChallengeAuthoringPageComponent {
-  protected readonly VPCR_LANGUAGE = VPCR_LANGUAGE;
   protected readonly maxFiles = VPCR_MAX_FILES;
 
   private readonly authoringService = inject(ReviewChallengeAuthoringService);
@@ -631,6 +900,7 @@ export class ReviewChallengeAuthoringPageComponent {
 
   readonly title = signal('');
   readonly statement = signal('');
+  readonly language = signal<VpcrLanguage>(DEFAULT_VPCR_LANGUAGE);
   readonly contentLanguage = signal<VpcrContentLanguage>('es');
   readonly evaluationConfigRef = signal('');
   readonly conventionsText = signal('');
@@ -664,8 +934,23 @@ export class ReviewChallengeAuthoringPageComponent {
   readonly problemKeys = signal<readonly string[]>([]);
   readonly dirty = signal(false);
   readonly pendingLeave = this.leave.pending;
+  readonly pendingLocalDraft = signal<VpcrAuthoringDraft | null>(null);
+  readonly localDraftMessage = signal<string | null>(null);
+  readonly localDraftState = signal<'idle' | 'saving' | 'saved'>('idle');
+  readonly unsupportedLanguage = signal<string | null>(null);
+  private readonly checkedDraftKey = signal<string | null>(null);
+  private loadedDraftKey: string | null = null;
+  private readonly authoringDraftKey = computed(() =>
+    vpcrAuthoringDraftKey(
+      this.challengeId,
+      this.authoring.hasValue() ? (this.authoring.value()?.contentVersionId ?? null) : null,
+    ),
+  );
 
-  readonly canWrite = computed(() => this.permissions.can('authorChallenges'));
+  readonly canSelectLanguage = computed(() => this.permissions.can('authorChallenges'));
+  readonly canWrite = computed(
+    () => this.canSelectLanguage() && this.unsupportedLanguage() === null,
+  );
   readonly loading = computed(
     () => this.authoring.isLoading() && !this.authoring.hasValue() && !this.missingContent(),
   );
@@ -700,6 +985,10 @@ export class ReviewChallengeAuthoringPageComponent {
       label: this.i18n.t(`vpcr.contentLanguage.${language}`),
     }),
   );
+  protected readonly languageOptions: GenericSelectOption[] = VPCR_LANGUAGES.map(language => ({
+    value: language,
+    label: this.i18n.t(`vpcr.programmingLanguage.${language.toLowerCase()}`),
+  }));
   protected readonly prStateOptions: GenericSelectOption[] = VPCR_PR_STATES.map(state => ({
     value: state,
     label: this.i18n.t(`vpcr.prState.${state}`),
@@ -723,13 +1012,45 @@ export class ReviewChallengeAuthoringPageComponent {
       const key = `${response.contentVersionId ?? ''}:${response.lockVersion ?? ''}`;
       if (this.seededKey === key) return;
       this.seededKey = key;
-      this.adopt(response, !this.preserveLocalOnNextSeed);
+      const preserveLocal = this.preserveLocalOnNextSeed;
+      this.adopt(response, !preserveLocal);
       this.preserveLocalOnNextSeed = false;
+      if (!preserveLocal) this.readLocalDraft(response);
+    });
+    effect(() => {
+      if (!this.missingContent()) return;
+      const key = vpcrAuthoringDraftKey(this.challengeId, null);
+      if (this.checkedDraftKey() === key) return;
+      this.readLocalDraft(null);
     });
     effect(() => {
       const status = this.contentStatus.hasValue() ? this.contentStatus.value() : undefined;
       if (status) this.contentStatusValue.set(status);
       else if (httpStatusOf(this.contentStatus.error()) === 404) this.contentStatusValue.set(null);
+    });
+    effect(onCleanup => {
+      const key = this.authoringDraftKey();
+      if (
+        this.checkedDraftKey() !== key ||
+        this.pendingLocalDraft() ||
+        !this.dirty() ||
+        this.saving() ||
+        this.markingReady() ||
+        this.contentStatusValue()?.contentReady
+      )
+        return;
+
+      const draft = this.currentLocalDraft();
+      const timeout = setTimeout(() => {
+        if (saveVpcrAuthoringDraft(key, draft)) {
+          this.localDraftMessage.set(null);
+          this.localDraftState.set('saved');
+        } else {
+          this.localDraftMessage.set('vpcr.localDraft.storageError');
+          this.localDraftState.set('idle');
+        }
+      }, 1000);
+      onCleanup(() => clearTimeout(timeout));
     });
   }
 
@@ -740,6 +1061,13 @@ export class ReviewChallengeAuthoringPageComponent {
 
   protected setStatement(value: string): void {
     this.statement.set(value);
+    this.touch();
+  }
+
+  protected setLanguage(value: string): void {
+    if (!isVpcrLanguage(value)) return;
+    this.language.set(value);
+    this.unsupportedLanguage.set(null);
     this.touch();
   }
 
@@ -883,6 +1211,7 @@ export class ReviewChallengeAuthoringPageComponent {
   }
 
   protected loadExample(): void {
+    const sampleFiles = SAMPLE_FILES_BY_LANGUAGE[this.language()];
     // i18n-exempt: sample data loaded into the authoring form, not UI copy.
     this.title.set('Revisión de código: descuentos');
     this.statement.set(
@@ -897,32 +1226,37 @@ export class ReviewChallengeAuthoringPageComponent {
       'Los descuentos deben respetar el monto mínimo definido.\nUn comentario debe explicar el impacto y proponer una corrección.',
     );
     this.prNumber.set('42');
-    this.prTitle.set('Aplicar descuento en el total');
-    // i18n-exempt: sample authoring data, not UI copy.
-    this.prDescription.set('Se agrega el cálculo de descuento al servicio de totales.');
+    this.prTitle.set('Aplicar descuentos a los totales');
+    this.prDescription.set(
+      // i18n-exempt: sample authoring data, not UI copy.
+      'Se agregan reglas de descuento para clientes estándar y miembros al servicio de totales.',
+    );
     this.prAuthor.set('ana.dev');
     this.prState.set('OPEN');
-    this.headBranch.set('feature/descuentos');
+    this.headBranch.set('feature/discount-policy');
     this.baseBranch.set('develop');
-    this.files.set(SAMPLE_FILES);
+    this.files.set(sampleFiles);
     this.findings.set([
       {
         id: generateUuidV4(),
         // i18n-exempt: sample authoring data, not UI copy.
-        title: 'El descuento se aplica sin validar el monto mínimo',
+        title: 'Se excluye incorrectamente el subtotal mínimo exacto',
         severity: 'MAJOR',
-        filePath: SAMPLE_FILES[0].path,
-        // i18n-exempt: sample authoring data, not UI copy.
-        explanation: 'La regla de negocio exige no descontar por debajo del mínimo configurado.',
+        filePath: sampleFiles[1].path,
+        explanation:
+          // i18n-exempt: sample authoring data, not UI copy.
+          'El mínimo es inclusivo, pero esta comparación omite un subtotal de exactamente 100.00.',
         anchors: [],
       },
       {
         id: generateUuidV4(),
         // i18n-exempt: sample authoring data, not UI copy.
-        title: 'Falta una prueba para el límite del descuento',
+        title: 'Las pruebas no cubren el límite inclusivo del mínimo',
         severity: 'SUGGESTION',
-        filePath: SAMPLE_FILES[1].path,
-        explanation: 'La prueba nueva cubre solo el caso sin descuento.',
+        filePath: sampleFiles[2].path,
+        explanation:
+          // i18n-exempt: sample authoring data, not UI copy.
+          'Las pruebas cubren montos por debajo y por encima del mínimo, pero no el valor exacto.',
         anchors: [],
       },
     ]);
@@ -937,7 +1271,7 @@ export class ReviewChallengeAuthoringPageComponent {
   }
 
   protected preview(): void {
-    const problems = vpcrFileProblems(this.files());
+    const problems = vpcrFileProblems(this.files(), this.language());
     if (problems.length) {
       this.showProblems(problems.map(problem => problem.message));
       return;
@@ -1053,7 +1387,7 @@ export class ReviewChallengeAuthoringPageComponent {
 
   protected saveDraft(): void {
     if (!this.canWrite() || this.saving()) return;
-    const problems = vpcrFileProblems(this.files());
+    const problems = vpcrFileProblems(this.files(), this.language());
     if (problems.length) {
       this.showProblems(problems.map(problem => problem.message));
       return;
@@ -1070,6 +1404,7 @@ export class ReviewChallengeAuthoringPageComponent {
         next: response => {
           this.adopt(response, false);
           this.dirty.set(false);
+          this.clearLocalDrafts(response.contentVersionId ?? null);
           this.showMessage('vpcr.authoring.draftSaved', 'success');
           this.authoring.reload();
           this.contentStatus.reload();
@@ -1088,7 +1423,12 @@ export class ReviewChallengeAuthoringPageComponent {
 
   protected markReady(): void {
     if (!this.canWrite() || this.markingReady()) return;
-    const problems = vpcrReadyProblems(this.files(), this.findings(), this.hasCurrentPreview());
+    const problems = vpcrReadyProblems(
+      this.files(),
+      this.findings(),
+      this.hasCurrentPreview(),
+      this.language(),
+    );
     if (problems.length) {
       this.showProblems(problems);
       return;
@@ -1105,6 +1445,7 @@ export class ReviewChallengeAuthoringPageComponent {
         next: response => {
           this.adopt(response, false);
           this.dirty.set(false);
+          this.clearLocalDrafts(response.contentVersionId ?? null);
           this.showMessage('vpcr.authoring.published', 'success');
           this.contentStatus.reload();
         },
@@ -1136,6 +1477,44 @@ export class ReviewChallengeAuthoringPageComponent {
     this.leave.cancel();
   }
 
+  protected restoreLocalDraft(): void {
+    const draft = this.pendingLocalDraft();
+    if (!draft) return;
+
+    this.title.set(draft.title);
+    this.statement.set(draft.statement);
+    this.language.set(draft.language ?? DEFAULT_VPCR_LANGUAGE);
+    this.unsupportedLanguage.set(null);
+    this.contentLanguage.set(draft.contentLanguage);
+    this.evaluationConfigRef.set(draft.evaluationConfigRef);
+    this.conventionsText.set(draft.conventionsText);
+    this.prNumber.set(draft.prNumber);
+    this.prTitle.set(draft.prTitle);
+    this.prDescription.set(draft.prDescription);
+    this.prAuthor.set(draft.prAuthor);
+    this.prState.set(draft.prState);
+    this.headBranch.set(draft.headBranch);
+    this.baseBranch.set(draft.baseBranch);
+    this.files.set(draft.files);
+    this.findings.set(draft.findings);
+    this.anchorFindingId.set(draft.activeFindingId);
+    this.anchorSide.set(draft.anchorSide);
+    this.anchorSelection.set(draft.anchorSelection);
+    this.pendingLocalDraft.set(null);
+    this.dirty.set(true);
+    this.invalidatePreview();
+    this.localDraftState.set('saving');
+  }
+
+  protected discardLocalDraft(): void {
+    if (this.loadedDraftKey && !clearVpcrAuthoringDraft(this.loadedDraftKey)) {
+      this.localDraftMessage.set('vpcr.localDraft.storageError');
+      return;
+    }
+    this.pendingLocalDraft.set(null);
+    this.localDraftMessage.set(null);
+  }
+
   private touch(): void {
     this.markDirty();
     this.invalidatePreview();
@@ -1143,6 +1522,7 @@ export class ReviewChallengeAuthoringPageComponent {
 
   private markDirty(): void {
     this.dirty.set(true);
+    this.localDraftState.set('saving');
     this.message.set(null);
   }
 
@@ -1169,7 +1549,7 @@ export class ReviewChallengeAuthoringPageComponent {
         .split('\n')
         .map(line => line.trim())
         .filter(Boolean),
-      language: VPCR_LANGUAGE,
+      language: this.language(),
       contentLanguage: this.contentLanguage(),
       evaluationConfigRef: this.evaluationConfigRef().trim() || null,
       lockVersion: this.lockVersion(),
@@ -1184,10 +1564,96 @@ export class ReviewChallengeAuthoringPageComponent {
     };
   }
 
+  private currentLocalDraft(): VpcrAuthoringDraft {
+    const selectedFinding = this.findings().find(finding => finding.id === this.anchorFindingId());
+    const selection = this.anchorSelection();
+    return {
+      schemaVersion: 1,
+      contentVersionId: this.authoring.hasValue()
+        ? (this.authoring.value()?.contentVersionId ?? null)
+        : null,
+      title: this.title(),
+      statement: this.statement(),
+      language: this.language(),
+      contentLanguage: this.contentLanguage(),
+      evaluationConfigRef: this.evaluationConfigRef(),
+      conventionsText: this.conventionsText(),
+      prNumber: this.prNumber(),
+      prTitle: this.prTitle(),
+      prDescription: this.prDescription(),
+      prAuthor: this.prAuthor(),
+      prState: this.prState(),
+      headBranch: this.headBranch(),
+      baseBranch: this.baseBranch(),
+      files: this.files(),
+      findings: this.findings(),
+      activeFile: selection?.filePath ?? selectedFinding?.filePath ?? '',
+      activeFindingId: this.anchorFindingId(),
+      anchorSide: this.anchorSide(),
+      anchorSelection: selection,
+      updatedAt: new Date().toISOString(),
+    };
+  }
+
+  private readLocalDraft(response: VpcrReviewChallengeAuthoringResponse | null): void {
+    const key = vpcrAuthoringDraftKey(this.challengeId, response?.contentVersionId ?? null);
+    if (this.checkedDraftKey() === key) return;
+    this.checkedDraftKey.set(key);
+    this.loadedDraftKey = key;
+
+    if (response?.status === 'READY') {
+      if (!clearVpcrAuthoringDraft(key)) {
+        this.localDraftMessage.set('vpcr.localDraft.storageError');
+      }
+      return;
+    }
+
+    const result = readVpcrAuthoringDraft(key);
+    if (result.kind === 'draft') {
+      if (result.value.contentVersionId !== (response?.contentVersionId ?? null)) {
+        this.localDraftMessage.set('vpcr.localDraft.invalid');
+        return;
+      }
+      this.pendingLocalDraft.set(result.value);
+    } else if (result.kind === 'invalid') {
+      this.localDraftMessage.set('vpcr.localDraft.invalid');
+    } else if (result.kind === 'unavailable') {
+      this.localDraftMessage.set('vpcr.localDraft.storageError');
+    }
+  }
+
+  private clearLocalDrafts(contentVersionId: string | null): void {
+    const keys = new Set([
+      this.loadedDraftKey,
+      this.authoringDraftKey(),
+      vpcrAuthoringDraftKey(this.challengeId, contentVersionId),
+    ]);
+    let cleared = true;
+    for (const key of keys) {
+      if (key && !clearVpcrAuthoringDraft(key)) cleared = false;
+    }
+    this.pendingLocalDraft.set(null);
+    this.localDraftState.set('idle');
+    this.localDraftMessage.set(cleared ? null : 'vpcr.localDraft.storageError');
+    const nextKey = vpcrAuthoringDraftKey(this.challengeId, contentVersionId);
+    this.loadedDraftKey = nextKey;
+    this.checkedDraftKey.set(nextKey);
+  }
+
   private adopt(response: VpcrReviewChallengeAuthoringResponse, overwrite: boolean): void {
     this.lockVersion.set(response.lockVersion);
     this.versionNumber.set(response.versionNumber);
     this.contentHash.set(response.contentHash);
+    if (response.language === null || response.language === undefined) {
+      this.language.set(DEFAULT_VPCR_LANGUAGE);
+      this.unsupportedLanguage.set(null);
+    } else if (isVpcrLanguage(response.language)) {
+      this.language.set(response.language);
+      this.unsupportedLanguage.set(null);
+    } else {
+      this.language.set(DEFAULT_VPCR_LANGUAGE);
+      this.unsupportedLanguage.set(response.language);
+    }
     this.contentStatusValue.set({
       contentReady: response.status === 'READY',
       versionNumber: response.status === 'READY' ? response.versionNumber : null,

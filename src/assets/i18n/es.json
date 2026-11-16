@@ -40363,6 +40363,12 @@
       "es": "Español",
       "en": "Inglés"
     },
+    "programmingLanguage": {
+      "java": "Java",
+      "javascript": "JavaScript",
+      "typescript": "TypeScript",
+      "csharp": "C#"
+    },
     "prState": {
       "OPEN": "Abierto",
       "DRAFT": "Borrador",
@@ -40386,10 +40392,24 @@
       "noSubmissionTitle": "Todavía no hay una revisión",
       "noSubmissionBody": "El alumno no envió una revisión para este intento."
     },
+    "localDraft": {
+      "restoreTitle": "Hay un borrador local",
+      "restoreMessage": "Encontramos un borrador guardado en este navegador para esta versión. ¿Querés restaurarlo o descartarlo?",
+      "authoringRestoreMessage": "Encontramos cambios de autoría guardados en este navegador. No reemplazan el borrador guardado en el servidor.",
+      "restore": "Restaurar borrador",
+      "discard": "Descartar borrador",
+      "unavailableTitle": "No se pudo acceder al borrador local",
+      "storageError": "No pudimos leer o guardar el borrador en este navegador. Podés continuar y guardar o enviar los cambios manualmente.",
+      "invalid": "El borrador local no es válido y se descartó. Podés continuar con el contenido del servidor.",
+      "incompatible": "El borrador no es compatible con los límites de esta revisión. Descartalo o revisá su contenido.",
+      "versionUnavailable": "No pudimos identificar la versión del contenido; este borrador no se puede guardar en el navegador.",
+      "saving": "Guardando el borrador en este navegador...",
+      "saved": "Borrador guardado en este navegador."
+    },
     "validation": {
       "filesRequired": "Agregá al menos un archivo.",
       "filesLimit": "Podés agregar hasta 10 archivos.",
-      "invalidPath": "La ruta debe ser relativa, segura y terminar en .java.",
+      "invalidPath": "La ruta debe ser relativa, segura y terminar con una extensión compatible con el lenguaje seleccionado.",
       "duplicatePath": "No puede haber dos archivos con la misma ruta.",
       "fileContentRequired": "El archivo necesita contenido original o modificado.",
       "fileBytes": "Un archivo supera el tamaño máximo de 128 KiB.",
@@ -40420,6 +40440,8 @@
       "statementLabel": "Enunciado",
       "languageLabel": "Lenguaje de programación",
       "contentLanguageLabel": "Idioma del contenido",
+      "unsupportedLanguageTitle": "Lenguaje de programación no compatible",
+      "unsupportedLanguageMessage": "Esta revisión usa un lenguaje que esta versión no admite. Elegí uno disponible para poder editarla.",
       "pullRequest": "Pull Request",
       "newDraft": "Nuevo borrador",
       "publish": "Publicar",
@@ -40442,7 +40464,7 @@
       "evaluationConfigRef": "Referencia de configuración de evaluación",
       "conventionsLabel": "Convenciones de revisión",
       "conventionsHint": "Una convención por línea.",
-      "filesHint": "Cada archivo usa una ruta relativa terminada en .java. Podés usar null para indicar alta o baja.",
+      "filesHint": "Cada archivo usa una ruta relativa con una extensión compatible con el lenguaje seleccionado. Podés usar null para indicar alta o baja.",
       "noFilesHint": "Agregá al menos un archivo para poder previsualizar.",
       "addFinding": "Agregar hallazgo",
       "findingsHint": "Los hallazgos son privados: el alumno no los ve. Para publicar, al menos uno necesita un ancla vigente.",

@@ -7,10 +7,23 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
+import {
+  VpcrAuthoringDraft,
+  saveVpcrAuthoringDraft,
+  vpcrAuthoringDraftKey,
+} from '../../data-access/review-challenge-drafts.store';
 import { ReviewChallengeAuthoringService } from '../../data-access/review-challenge-authoring.service';
+import { VpcrReviewChallengeAuthoringResponse } from '../../data-access/review-challenge.models';
 import { ReviewChallengeAuthoringPageComponent } from './review-challenge-authoring-page.component';
 
-function resourceOf<T>(value: T | undefined) {
+function resourceOf<T>(value: T | undefined): {
+  hasValue: () => boolean;
+  value: () => T | undefined;
+  isLoading: () => boolean;
+  error: () => unknown;
+  reload: ReturnType<typeof vi.fn>;
+  set: (value: T | undefined) => void;
+} {
   const current = signal<T | undefined>(value);
   return {
     hasValue: (): boolean => current() !== undefined,
@@ -37,12 +50,15 @@ describe('ReviewChallengeAuthoringPageComponent', () => {
   };
 
   beforeEach(async () => {
-    authoring = resourceOf(undefined);
-    status = resourceOf(undefined);
+    localStorage.clear();
+    authoring = resourceOf<unknown>(undefined);
+    status = resourceOf<unknown>(undefined);
     service = {
       getAuthoring: vi.fn(() => authoring),
       contentStatus: vi.fn(() => status),
-      saveDraft: vi.fn(() => of({ status: 'DRAFT', lockVersion: 4, versionNumber: 1 })),
+      saveDraft: vi.fn(() =>
+        of({ status: 'DRAFT', lockVersion: 4, versionNumber: 1, language: 'JAVA' }),
+      ),
       preview: vi.fn(() =>
         of({
           files: [
@@ -58,7 +74,9 @@ describe('ReviewChallengeAuthoringPageComponent', () => {
           diffHash: 'd',
         }),
       ),
-      markReady: vi.fn(() => of({ status: 'READY', lockVersion: 5, versionNumber: 1 })),
+      markReady: vi.fn(() =>
+        of({ status: 'READY', lockVersion: 5, versionNumber: 1, language: 'JAVA' }),
+      ),
       anchorPreview: vi.fn(() =>
         of({ diffHash: 'd', fingerprint: 'f', valid: true, problems: [] }),
       ),
@@ -69,12 +87,12 @@ describe('ReviewChallengeAuthoringPageComponent', () => {
       providers: [
         provideFakeI18n(),
         { provide: ReviewChallengeAuthoringService, useValue: service },
-        { provide: PermissionsService, useValue: { can: () => true } },
+        { provide: PermissionsService, useValue: { can: (): boolean => true } },
         {
           provide: Router,
           useValue: {
             navigateByUrl: vi.fn().mockResolvedValue(true),
-            currentNavigation: () => null,
+            currentNavigation: (): null => null,
           },
         },
         {
@@ -104,10 +122,71 @@ describe('ReviewChallengeAuthoringPageComponent', () => {
     call('loadExample');
 
     expect(component.title()).toContain('Revisión');
-    expect(component.files()).toHaveLength(2);
+    expect(component.files().map(file => file.path)).toEqual([
+      'src/main/java/com/example/discounts/DiscountService.java',
+      'src/main/java/com/example/discounts/DiscountPolicy.java',
+      'src/test/java/com/example/discounts/DiscountServiceTest.java',
+    ]);
     expect(component.findings()).toHaveLength(2);
+    expect(component.findings().map(finding => finding.filePath)).toEqual([
+      'src/main/java/com/example/discounts/DiscountPolicy.java',
+      'src/test/java/com/example/discounts/DiscountServiceTest.java',
+    ]);
     expect(service.saveDraft).not.toHaveBeenCalled();
     expect(service.markReady).not.toHaveBeenCalled();
+  });
+
+  it('loads a language-matched example and keeps findings attached to its files', () => {
+    const examples = [
+      ['JAVASCRIPT', '.js'],
+      ['TYPESCRIPT', '.ts'],
+      ['CSHARP', '.cs'],
+    ] as const;
+
+    for (const [language, extension] of examples) {
+      call('setLanguage', language);
+      call('loadExample');
+
+      expect(component.language()).toBe(language);
+      expect(component.files().every(file => file.path.endsWith(extension))).toBe(true);
+      expect(
+        component
+          .findings()
+          .every(finding => component.files().some(file => file.path === finding.filePath)),
+      ).toBe(true);
+    }
+  });
+
+  it('blocks authoring for an unknown server language until a supported one is selected', () => {
+    const response: VpcrReviewChallengeAuthoringResponse = {
+      title: null,
+      statement: null,
+      language: 'PYTHON',
+      contentLanguage: 'en',
+      pullRequest: null,
+      conventions: [],
+      files: [],
+      evaluationConfigRef: null,
+      contentVersionId: null,
+      versionNumber: 1,
+      lockVersion: 1,
+      status: 'DRAFT',
+      contentHash: null,
+      diffHash: null,
+      problems: [],
+      warnings: [],
+      expectedFindings: [],
+    };
+    authoring.set(response);
+    fixture.detectChanges();
+
+    expect(component.unsupportedLanguage()).toBe('PYTHON');
+    expect(component.canWrite()).toBe(false);
+
+    call('setLanguage', 'JAVA');
+
+    expect(component.unsupportedLanguage()).toBeNull();
+    expect(component.canWrite()).toBe(true);
   });
 
   it('holds navigation while the draft has unsaved changes', () => {
@@ -119,18 +198,25 @@ describe('ReviewChallengeAuthoringPageComponent', () => {
     expect(component.pendingLeave()).toBeNull();
   });
   it('saves a draft with the last read lock version', () => {
+    call('setLanguage', 'TYPESCRIPT');
     component.title.set('Review');
-    component.files.set([
-      { path: 'src/Main.java', originalContent: 'old', modifiedContent: 'new' },
-    ]);
+    component.files.set([{ path: 'src/Main.ts', originalContent: 'old', modifiedContent: 'new' }]);
     component.lockVersion.set(3);
+    service.saveDraft.mockReturnValue(
+      of({ status: 'DRAFT', lockVersion: 4, versionNumber: 1, language: 'TYPESCRIPT' }),
+    );
 
     call('saveDraft');
 
     expect(service.saveDraft).toHaveBeenCalledWith(
       'challenge-1',
-      expect.objectContaining({ lockVersion: 3, files: component.files() }),
+      expect.objectContaining({
+        language: 'TYPESCRIPT',
+        lockVersion: 3,
+        files: component.files(),
+      }),
     );
+    expect(component.language()).toBe('TYPESCRIPT');
     expect(component.lockVersion()).toBe(4);
   });
 
@@ -216,6 +302,84 @@ describe('ReviewChallengeAuthoringPageComponent', () => {
     expect(component.message()).toBe('vpcr.errors.conflict');
     expect(component.files()).toHaveLength(1);
     expect(authoring.reload).toHaveBeenCalled();
+  });
+
+  it('restores local authoring data without replacing the server lock version', () => {
+    const draft: VpcrAuthoringDraft = {
+      schemaVersion: 1,
+      contentVersionId: null,
+      title: 'Recovered title',
+      statement: 'Recovered statement',
+      language: 'TYPESCRIPT',
+      contentLanguage: 'en',
+      evaluationConfigRef: '',
+      conventionsText: '',
+      prNumber: '',
+      prTitle: '',
+      prDescription: '',
+      prAuthor: '',
+      prState: 'OPEN',
+      headBranch: '',
+      baseBranch: '',
+      files: [{ path: 'src/Main.ts', originalContent: 'old', modifiedContent: 'new' }],
+      findings: [],
+      activeFile: 'src/Main.ts',
+      activeFindingId: '',
+      anchorSide: 'NEW',
+      anchorSelection: null,
+      updatedAt: '2026-11-16T00:00:00.000Z',
+    };
+    component.lockVersion.set(7);
+    component.pendingLocalDraft.set(draft);
+
+    call('restoreLocalDraft');
+
+    expect(component.title()).toBe('Recovered title');
+    expect(component.language()).toBe('TYPESCRIPT');
+    expect(component.files()).toEqual(draft.files);
+    expect(component.lockVersion()).toBe(7);
+    expect(component.dirty()).toBe(true);
+    expect(component.pendingLocalDraft()).toBeNull();
+
+    component.pendingLocalDraft.set({ ...draft, language: undefined });
+    call('restoreLocalDraft');
+
+    expect(component.language()).toBe('JAVA');
+  });
+
+  it('clears the local authoring draft after a successful server save', () => {
+    const key = vpcrAuthoringDraftKey('challenge-1', null);
+    const draft: VpcrAuthoringDraft = {
+      schemaVersion: 1,
+      contentVersionId: null,
+      title: '',
+      statement: '',
+      language: 'JAVA',
+      contentLanguage: 'es',
+      evaluationConfigRef: '',
+      conventionsText: '',
+      prNumber: '',
+      prTitle: '',
+      prDescription: '',
+      prAuthor: '',
+      prState: 'OPEN',
+      headBranch: '',
+      baseBranch: '',
+      files: [{ path: 'src/Main.java', originalContent: 'old', modifiedContent: 'new' }],
+      findings: [],
+      activeFile: '',
+      activeFindingId: '',
+      anchorSide: 'NEW',
+      anchorSelection: null,
+      updatedAt: '2026-11-16T00:00:00.000Z',
+    };
+    saveVpcrAuthoringDraft(key, draft);
+    component.files.set(draft.files);
+    component.title.set('Saved title');
+
+    call('saveDraft');
+
+    expect(localStorage.getItem(key)).toBeNull();
   });
   it('adds an anchor returned by the anchor preview', () => {
     component.files.set([

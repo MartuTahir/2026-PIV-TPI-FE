@@ -7,7 +7,7 @@ import { caseConverterInterceptor } from '../../../../core/interceptors/case-con
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { ReviewChallengeAuthoringService } from './review-challenge-authoring.service';
 import {
-  VPCR_LANGUAGE,
+  DEFAULT_VPCR_LANGUAGE,
   VpcrAnchorPreviewRequest,
   VpcrReviewChallengeRequest,
 } from './review-challenge.models';
@@ -25,7 +25,7 @@ const request: VpcrReviewChallengeRequest = {
     baseBranch: 'develop',
   },
   conventions: ['One convention'],
-  language: VPCR_LANGUAGE,
+  language: DEFAULT_VPCR_LANGUAGE,
   contentLanguage: 'en',
   evaluationConfigRef: null,
   lockVersion: 3,

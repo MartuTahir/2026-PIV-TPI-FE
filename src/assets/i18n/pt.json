@@ -40360,8 +40360,14 @@
     "endLine": "End line",
     "selectedRange": "Selected range",
     "contentLanguage": {
-      "es": "Spanish",
-      "en": "English"
+      "es": "Espanhol",
+      "en": "Inglês"
+    },
+    "programmingLanguage": {
+      "java": "Java",
+      "javascript": "JavaScript",
+      "typescript": "TypeScript",
+      "csharp": "C#"
     },
     "prState": {
       "OPEN": "Open",
@@ -40386,10 +40392,24 @@
       "noSubmissionTitle": "No review yet",
       "noSubmissionBody": "The student has not submitted a review for this attempt."
     },
+    "localDraft": {
+      "restoreTitle": "Há um rascunho local disponível",
+      "restoreMessage": "Encontramos um rascunho salvo neste navegador para esta versão do conteúdo. Quer restaurá-lo ou descartá-lo?",
+      "authoringRestoreMessage": "Encontramos alterações de autoria salvas neste navegador. Elas não substituem o rascunho salvo no servidor.",
+      "restore": "Restaurar rascunho",
+      "discard": "Descartar rascunho",
+      "unavailableTitle": "O rascunho local está indisponível",
+      "storageError": "Não foi possível ler ou salvar o rascunho neste navegador. Você pode continuar e salvar ou enviar as alterações manualmente.",
+      "invalid": "O rascunho local é inválido e foi descartado. Você pode continuar com o conteúdo do servidor.",
+      "incompatible": "O rascunho não é compatível com os limites desta revisão. Descarte-o ou confira o conteúdo.",
+      "versionUnavailable": "Não foi possível identificar a versão do conteúdo, então este rascunho não pode ser salvo no navegador.",
+      "saving": "Salvando o rascunho neste navegador...",
+      "saved": "Rascunho salvo neste navegador."
+    },
     "validation": {
       "filesRequired": "Add at least one file.",
       "filesLimit": "You can add up to 10 files.",
-      "invalidPath": "The path must be relative, safe and end in .java.",
+      "invalidPath": "O caminho deve ser relativo, seguro e terminar com uma extensão compatível com a linguagem selecionada.",
       "duplicatePath": "Two files cannot share the same path.",
       "fileContentRequired": "The file needs original or modified content.",
       "fileBytes": "A file exceeds the 128 KiB limit.",
@@ -40418,8 +40438,10 @@
       "basicInfo": "Basic information",
       "titleLabel": "Title",
       "statementLabel": "Statement",
-      "languageLabel": "Programming language",
-      "contentLanguageLabel": "Content language",
+      "languageLabel": "Linguagem de programação",
+      "contentLanguageLabel": "Idioma do conteúdo",
+      "unsupportedLanguageTitle": "Linguagem de programação não compatível",
+      "unsupportedLanguageMessage": "Esta revisão usa uma linguagem que esta versão não suporta. Escolha uma linguagem disponível para editá-la.",
       "pullRequest": "Pull Request",
       "newDraft": "New draft",
       "publish": "Publish",
@@ -40442,7 +40464,7 @@
       "evaluationConfigRef": "Evaluation configuration reference",
       "conventionsLabel": "Review conventions",
       "conventionsHint": "One convention per line.",
-      "filesHint": "Each file uses a relative path ending in .java. Null original or modified content means added or deleted.",
+      "filesHint": "Cada arquivo usa um caminho relativo com uma extensão compatível com a linguagem selecionada. O conteúdo original ou modificado nulo indica adição ou exclusão.",
       "noFilesHint": "Add at least one file before previewing.",
       "addFinding": "Add finding",
       "findingsHint": "Findings are private: students do not see them. At least one needs a current anchor to publish.",

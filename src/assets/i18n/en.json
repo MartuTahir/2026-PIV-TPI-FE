@@ -40363,6 +40363,12 @@
       "es": "Spanish",
       "en": "English"
     },
+    "programmingLanguage": {
+      "java": "Java",
+      "javascript": "JavaScript",
+      "typescript": "TypeScript",
+      "csharp": "C#"
+    },
     "prState": {
       "OPEN": "Open",
       "DRAFT": "Draft",
@@ -40386,10 +40392,24 @@
       "noSubmissionTitle": "No review yet",
       "noSubmissionBody": "The student has not submitted a review for this attempt."
     },
+    "localDraft": {
+      "restoreTitle": "A local draft is available",
+      "restoreMessage": "We found a draft saved in this browser for this content version. Restore it or discard it?",
+      "authoringRestoreMessage": "We found authoring changes saved in this browser. They do not replace the draft saved on the server.",
+      "restore": "Restore draft",
+      "discard": "Discard draft",
+      "unavailableTitle": "The local draft is unavailable",
+      "storageError": "We could not read or save the draft in this browser. You can continue and save or submit your changes manually.",
+      "invalid": "The local draft is invalid and was discarded. You can continue with the content from the server.",
+      "incompatible": "The draft is not compatible with this review's limits. Discard it or check its contents.",
+      "versionUnavailable": "We could not identify the content version, so this draft cannot be saved in the browser.",
+      "saving": "Saving the draft in this browser...",
+      "saved": "Draft saved in this browser."
+    },
     "validation": {
       "filesRequired": "Add at least one file.",
       "filesLimit": "You can add up to 10 files.",
-      "invalidPath": "The path must be relative, safe and end in .java.",
+      "invalidPath": "The path must be relative, safe and end in an extension supported by the selected language.",
       "duplicatePath": "Two files cannot share the same path.",
       "fileContentRequired": "The file needs original or modified content.",
       "fileBytes": "A file exceeds the 128 KiB limit.",
@@ -40420,6 +40440,8 @@
       "statementLabel": "Statement",
       "languageLabel": "Programming language",
       "contentLanguageLabel": "Content language",
+      "unsupportedLanguageTitle": "Unsupported programming language",
+      "unsupportedLanguageMessage": "This review uses a language this version does not support. Choose an available language to edit it.",
       "pullRequest": "Pull Request",
       "newDraft": "New draft",
       "publish": "Publish",
@@ -40442,7 +40464,7 @@
       "evaluationConfigRef": "Evaluation configuration reference",
       "conventionsLabel": "Review conventions",
       "conventionsHint": "One convention per line.",
-      "filesHint": "Each file uses a relative path ending in .java. Null original or modified content means added or deleted.",
+      "filesHint": "Each file uses a relative path with an extension supported by the selected language. Null original or modified content means added or deleted.",
       "noFilesHint": "Add at least one file before previewing.",
       "addFinding": "Add finding",
       "findingsHint": "Findings are private: students do not see them. At least one needs a current anchor to publish.",
