@@ -1655,7 +1655,6 @@
       "facts": {
         "grader": "Grading",
         "measuredBy": "How it is measured",
-        "criterion": "Criterion",
         "minimum": "Minimum",
         "minimumValue": "{{ value }} / 100",
         "minimumCorrectness": "{{ value }} / 100 for the other evaluations to count",

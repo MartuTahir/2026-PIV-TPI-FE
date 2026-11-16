@@ -921,7 +921,9 @@ describe('resultBreakdown with the minimums of the grading plan', () => {
     { criterionId: 'correctness', score: 100, weight: 40 },
     { criterionId: 'quiero_queque', score: 67, weight: 60 },
   ];
-  const plan = (patch: Partial<NonNullable<Correction['gradingPlan']>> = {}) => ({
+  const plan = (
+    patch: Partial<NonNullable<Correction['gradingPlan']>> = {},
+  ): NonNullable<Correction['gradingPlan']> => ({
     failedMinimumItemIds: ['quiero_queque'],
     items: [
       { itemId: 'correctness' },
@@ -1029,7 +1031,7 @@ describe('resultBreakdown explanations', () => {
             score: 80,
             description: 'Ejecuta casos ocultos.',
             scoringGuidance: 'Cubrí los casos borde de entradas vacías.',
-            feedbackLanguage: null,
+            feedbackLanguage: 'en',
           },
           {
             criterionId: 'design',

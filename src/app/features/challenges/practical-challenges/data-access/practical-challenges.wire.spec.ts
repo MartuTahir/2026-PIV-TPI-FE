@@ -8,8 +8,6 @@ import { vi } from 'vitest';
 
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { SKIP_ERROR_TOAST } from '../../../../core/http';
-import { I18nPort } from '../../../../core/i18n';
-import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 
 import { ChallengeAuthoringService } from './challenge-authoring.service';
 import { ChallengeType, EvaluationStatus } from './practical-challenges.models';
@@ -32,7 +30,6 @@ describe('practical-challenge wire contract (snake_case)', () => {
       providers: [
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
-        provideFakeI18n(),
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -175,31 +172,6 @@ describe('practical-challenge wire contract (snake_case)', () => {
       branch: 'attempt/intento-1',
       submissionDatetime: '2026-01-01T00:00:00Z',
     });
-  });
-
-  it('sends active UI language in Accept-Language on submit for es, en, pt and language changes, not on sync', async () => {
-    const i18n = TestBed.inject(I18nPort);
-
-    for (const lang of ['es', 'en', 'pt'] as const) {
-      await i18n.setLang(lang);
-      const pending = firstValueFrom(service.submit([{ path: 'a.java', content: 'x' }]));
-      const submitReq = http.expectOne('/api/practical-challenge/attempts/intento-1/submit');
-      expect(submitReq.request.headers.get('Accept-Language')).toBe(lang);
-      submitReq.flush({
-        attempt_id: 'intento-1',
-        status: 'PARTIAL_PENDING',
-        commit_sha: 'sha-1',
-        branch: 'attempt/intento-1',
-        submission_datetime: '2026-01-01T00:00:00Z',
-      });
-      await pending;
-    }
-
-    const syncPending = firstValueFrom(service.sync([{ path: 'a.java', content: 'x' }]));
-    const syncReq = http.expectOne('/api/practical-challenge/attempts/intento-1/workspace/sync');
-    expect(syncReq.request.headers.has('Accept-Language')).toBe(false);
-    syncReq.flush({ commit_sha: 'sha-1', branch: 'attempt/intento-1', timestamp: '2026-01-01T00:00:00Z' });
-    await syncPending;
   });
 
   it('sends the authoring bodies in snake_case', async () => {

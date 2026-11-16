@@ -1655,7 +1655,6 @@
       "facts": {
         "grader": "Correção",
         "measuredBy": "Como é medido",
-        "criterion": "Critério",
         "minimum": "Mínimo",
         "minimumValue": "{{ value }} / 100",
         "minimumCorrectness": "{{ value }} / 100 para que as outras avaliações somem",

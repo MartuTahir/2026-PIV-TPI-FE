@@ -496,7 +496,6 @@ export class GradingFeedbackComponent {
     return summary && !isFixedPlanSummary(summary) ? summary : null;
   });
   readonly criteriaRows = computed(() => {
-    this.i18n.lang();
     const langNote = feedbackLanguageNote(this.i18n, this.source().language);
     return this.source().criteria.map(criterion => ({
       criterionId: criterion.criterionId,

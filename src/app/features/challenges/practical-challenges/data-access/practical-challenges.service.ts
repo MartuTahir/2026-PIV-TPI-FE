@@ -4,7 +4,6 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, map, throwError } from 'rxjs';
 
 import { HttpGenericService, skipErrorToast } from '../../../../core/http';
-import { I18nPort } from '../../../../core/i18n';
 
 import { AttemptLifecycleResponse } from '../../types/challenge-response';
 import {
@@ -159,7 +158,6 @@ export class PracticalChallengesService {
    * polling is active. It gates the result resource so a missing endpoint is
    * never requested before the attempt is submitted.
    */
-  private readonly i18n = inject(I18nPort, { optional: true });
   private readonly resultAttemptId = signal<string | undefined>(undefined);
 
   /**
@@ -359,12 +357,7 @@ export class PracticalChallengesService {
    * @returns the resulting commit and the evaluation it triggered
    */
   submit(files: readonly WorkspaceFileDto[]): Observable<SubmitResult> {
-    const lang = this.i18n?.lang();
-    return this.write<SubmitResult>(
-      workspaceSubmitEndpoint,
-      files,
-      lang ? { 'Accept-Language': lang } : undefined,
-    );
+    return this.write<SubmitResult>(workspaceSubmitEndpoint, files);
   }
 
   /**
@@ -472,14 +465,13 @@ export class PracticalChallengesService {
   private write<T>(
     endpointFor: (intentoId: string) => string,
     files: readonly WorkspaceFileDto[],
-    headers?: Record<string, string>,
   ): Observable<T> {
     const intentoId = this.attemptId();
     if (!intentoId) {
       return throwError(() => new Error('No attempt selected: call select() first'));
     }
     const request: WorkspaceSyncRequest = { files };
-    return this.writeJson<T>(endpointFor(intentoId), request, headers);
+    return this.writeJson<T>(endpointFor(intentoId), request);
   }
 
   // The practical-challenge backend travels snake_case on the wire (org
@@ -488,17 +480,11 @@ export class PracticalChallengesService {
   // `HttpGenericService`, so the auth interceptor applies too. Failures are
   // normalized back to a WorkspaceWriteError so callers keep branching on
   // 409/429/400.
-  private writeJson<T>(
-    path: string,
-    body: unknown,
-    headers?: Record<string, string>,
-  ): Observable<T> {
+  private writeJson<T>(path: string, body: unknown): Observable<T> {
     const operation = `POST ${path}`;
     // Quiet for every caller: the workspace tells each write (save, submit, evaluate, tutor) with
     // the reason the WriteHttpError carries, and check:error-toasts holds every caller to it.
-    return this.httpService
-      .post<T>(path, body, { context: skipErrorToast(), ...(headers ? { headers } : {}) })
-      .pipe(
+    return this.httpService.post<T>(path, body, { context: skipErrorToast() }).pipe(
       catchError(error => throwError(() => this.toWriteError(error, operation))),
       map(value => {
         if (value === null || value === undefined) {

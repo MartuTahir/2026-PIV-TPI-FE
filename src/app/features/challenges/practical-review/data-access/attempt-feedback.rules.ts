@@ -3,6 +3,7 @@ import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { MyAttempt } from '../../data-access/my-attempts.models';
 import { LlmGradingCriterion } from '../../practical-challenges/data-access/llm-grading-rubric.models';
 import { GradingFeedback } from './code-review.models';
+import { nonBlank, normalizeLanguage } from './feedback-language';
 import {
   AttemptHistoryRow,
   ChallengeAttempt,
@@ -899,20 +900,6 @@ function thresholdOf(result: MotorAttemptResult): number | null {
   return max > 0 ? (threshold * 100) / max : null;
 }
 
-/** Empty labels and explanations carry no metadata. */
-function nonBlankText(value: string | null | undefined): string | null {
-  const text = value?.trim();
-  if (text === undefined || text.length === 0) return null;
-  return text;
-}
-
-/** Normalizes a language tag (`es`, `en`, `pt`) to its base code, or null when blank. */
-function normalizeLanguage(value: string | null | undefined): string | null {
-  const text = nonBlankText(value);
-  if (!text) return null;
-  return text.toLowerCase().split(/[-_]/)[0] || null;
-}
-
 /** Result criteria enriched only with the attempt-pinned public rubric. */
 function criteriaBreakdown(
   result: MotorAttemptResult | undefined,
@@ -947,14 +934,14 @@ function criteriaBreakdown(
       id: criterion.criterionId,
       dimension: null,
       label:
-        nonBlankText(criterion.label) ??
-        nonBlankText(snapshot?.label) ??
-        nonBlankText(planItem?.label) ??
+        nonBlank(criterion.label) ??
+        nonBlank(snapshot?.label) ??
+        nonBlank(planItem?.label) ??
         criterion.criterionId,
       description:
-        nonBlankText(criterion.description) ??
-        nonBlankText(snapshot?.description) ??
-        nonBlankText(planItem?.description),
+        nonBlank(criterion.description) ??
+        nonBlank(snapshot?.description) ??
+        nonBlank(planItem?.description),
       grader: graderOf(criterion.source),
       measuredBy: null,
       state: criterion.notApplicable ? 'notApplicable' : score === null ? 'unavailable' : 'graded',
@@ -976,12 +963,12 @@ function criteriaBreakdown(
       summaries: [],
       // What the student reads is the published explanation, which the teacher may have edited;
       // Motor's copy is only the original, kept for when nothing was published.
-      feedback: nonBlankText(explanation?.feedback) ?? nonBlankText(criterion.feedback),
+      feedback: nonBlank(explanation?.feedback) ?? nonBlank(criterion.feedback),
       scoringGuidance:
-        nonBlankText(criterion.scoringGuidance) ?? nonBlankText(explanation?.scoringGuidance),
+        nonBlank(criterion.scoringGuidance) ?? nonBlank(explanation?.scoringGuidance),
       feedbackLanguage:
         criterion.source === 'DETERMINISTIC'
-          ? normalizeLanguage(criterion.feedbackLanguage)
+          ? null
           : (normalizeLanguage(criterion.feedbackLanguage) ??
             normalizeLanguage(published?.content.language)),
       findings: [],
