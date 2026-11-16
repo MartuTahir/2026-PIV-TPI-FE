@@ -10371,6 +10371,10 @@
         "hearts": "Hearts and symbols"
       }
     },
+    "soundboard": {
+      "trigger": "Send sound",
+      "panel": "Chat sounds"
+    },
     "channel": {
       "send": "Send",
       "saveAndResend": "Save and resend",
@@ -10875,7 +10879,7 @@
       "modeSingle": "One option",
       "modeMultiple": "Several options",
       "cancel": "Cancel",
-      "create": "Post poll",
+      "create": "Post",
       "creating": "Posting…",
       "errorTitle": "The poll was not posted",
       "errors": {
@@ -10884,7 +10888,9 @@
         "gone": "The poll is no longer available.",
         "invalid": "Check the poll: it needs a question and at least two options with text.",
         "generic": "We could not save the poll. Try again in a moment."
-      }
+      },
+      "expand": "Expand poll",
+      "nameLabel": "Poll name"
     },
     "audio": {
       "open": "Record voice note",
@@ -13120,10 +13126,18 @@
           "description": "Comments appear once the survey closes and enough students answered it."
         },
         "error": "The comments could not be loaded. Check your connection.",
-        "moreError": "More comments could not be loaded.",
-        "loadMore": "Load more comments",
-        "loadedMore": "New comments loaded: {{ count }}. Total shown: {{ total }}.",
-        "truncated": "There are more comments than can be read: only the 1000 most recent are shown."
+        "loaded": "Comments loaded: {{ count }}.",
+        "noun": "comments",
+        "listLabel": "Comments list",
+        "view": {
+          "label": "Comments view",
+          "cards": "Cards",
+          "cardsTitle": "View as cards",
+          "list": "List",
+          "listTitle": "View as list"
+        },
+        "truncated": "Not all comments are shown. {{ count }} were loaded; the reading limit is {{ max }}.",
+        "reportedTotal": "Total reported by Courses: {{ total }}."
       },
       "empty": {
         "title": "No KPIs",
@@ -13205,6 +13219,12 @@
           "step1": "It shows how many answers each score received, from 1 to 5 stars.",
           "step2": "It counts only answers given, without abstentions, and appears when the percentages are not hidden.",
           "staff": "How many answers each score received, from 1 to 5 stars, without abstentions. It appears when the percentages are not hidden."
+        },
+        "npsDistribution": {
+          "title": "NPS distribution",
+          "step1": "It shows how many answers fell into Promoters (scores 9 and 10), Passives (7 and 8) and Detractors (1 to 6).",
+          "step2": "It counts answer totals and appears only once the survey has closed and reaches the minimum number of responses (PAR-18, 5 by default).",
+          "staff": "Answer counts by group: Promoters (9-10), Passives (7-8) and Detractors (1-6). Appears after survey close once PAR-18 is met."
         }
       }
     },
@@ -29274,9 +29294,10 @@
     "listLabel": "Items you enter with",
     "count": "×{{ count }}",
     "note": "When it starts, the challenge may accept fewer items: the attempt screen shows which ones you entered with.",
-    "unequipHint": "If you do not want to use them, unequip them in your inventory before entering.",
+    "unequipHint": "If you do not want to use them this time, enter without items: they stay equipped and are not spent.",
     "confirm": "Enter with the items",
     "cancel": "Not now",
+    "withoutItems": "Enter without items",
     "blocked": {
       "message": "Your equipped items do not go into this challenge, so you enter without items.",
       "listLabel": "Items blocked by the challenge",
@@ -33355,7 +33376,7 @@
       "telegramThreadIdInvalid": "Type only the topic number, or leave it empty to use the General topic."
     },
     "guide": {
-      "openButton": "Interactive guide",
+      "openButton": "Guide",
       "title": "Notification guide",
       "subtitle": "Everyone in the course sees the group. Private notices reach only you.",
       "closeLabel": "Close guide",
@@ -33971,7 +33992,6 @@
         "created": "{{ count }} tests created.",
         "split": "Points distributed equally.",
         "button": "Undo",
-        "closeAriaLabel": "Close notice",
         "pendingCount": " ({{ count }} pending)"
       },
       "nouns": {
@@ -41377,7 +41397,7 @@
     "course": {
       "availabilityTitle": "Availability",
       "visible": "Visible to students",
-      "visibleHint": "When you add it, the challenge is published and the node becomes available to students. Publishing needs its content ready.",
+      "visibleHint": "Saving with this option enabled publishes the challenge. Starting it also requires meeting the node dates and prerequisites. Publishing requires ready content.",
       "visibleHintExisting": "Unchecked, the node stays unavailable until you enable it.",
       "prerequisitesTitle": "Prerequisite to unlock the node",
       "modeLabel": "Students must complete",
@@ -41388,7 +41408,6 @@
       "examTimeMissing": "An exam needs a time per attempt.",
       "examGoToRules": "Set it in Rules",
       "examNoLives": "An exam is taken without lives.",
-      "examUnitsMissing": "An exam needs at least one whole unit: choose it above.",
       "pickChallenges": "Choose the challenge that unlocks this one",
       "pickUnits": "Choose the unit to complete to enable it",
       "noNode": "No node",

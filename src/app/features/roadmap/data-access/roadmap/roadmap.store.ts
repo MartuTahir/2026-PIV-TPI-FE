@@ -880,6 +880,20 @@ export class RoadmapStore {
   }
 
   /**
+   * Staff only: reads the open roadmap with just the units one commission sees, so a course with
+   * a single roadmap can still be looked at per commission. The backend keeps the hidden units for
+   * the teacher. `null` goes back to the whole roadmap. The current roadmap stays on screen while
+   * the filtered one loads, and every later reload keeps the filter until it is cleared.
+   */
+  filterByGroup(groupId: string | null): void {
+    // The «all commissions» option of the picker is an empty string: it means no filter.
+    const next = groupId === '' ? null : groupId;
+    if (next === this._chosenGroupId()) return;
+    this._chosenGroupId.set(next);
+    if (this.courseCohortId()) this.reload();
+  }
+
+  /**
    * `onOk` closes the form that triggered the mutation — only when the save was
    * confirmed. That way an error leaves the form open with what the teacher typed, instead
    * of discarding it (05 §6: "do not lose the user's change in the form/canvas").

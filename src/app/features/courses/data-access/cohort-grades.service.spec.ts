@@ -276,6 +276,48 @@ describe('CohortGradesService', () => {
     expect(result?.matrix?.rows[0]).toMatchObject({ studentId: 'u1', finalScore: 80 });
   });
 
+  it('walks every roster page of the matrix when Motor pages a course larger than 200 students', () => {
+    let result: GradebookSnapshot | undefined;
+    service.loadGradebook({ cohortId: 'cohort-1' }).subscribe(value => (result = value));
+
+    http.expectOne(roadmapUrl).flush(roadmap);
+    participantsPage(0).flush({
+      content: [participant('u1', 'Ana')],
+      page: 0,
+      size: 100,
+      total_elements: 1,
+      total_pages: 1,
+    });
+    const matrixPage = (rows: string[]): object => ({
+      course_id: 'cohort-1',
+      calculated_at: null,
+      rule: 'AVERAGE_MANDATORY',
+      approval_threshold: 60,
+      challenges: [],
+      rows: rows.map(id => ({
+        student_id: id,
+        final_score: null,
+        status: 'IN_PROGRESS',
+        cells: [],
+      })),
+      total_elements: 205,
+    });
+    const first = http.expectOne(request => request.url === matrixUrl);
+    // The first page keeps Motor's defaults: the same request as before paging.
+    expect(first.request.urlWithParams).toBe(matrixUrl);
+    first.flush(matrixPage(Array.from({ length: 200 }, (_, index) => 's' + index)));
+    const second = http.expectOne(request => request.url === matrixUrl);
+    expect(second.request.params.get('page')).toBe('1');
+    expect(second.request.body).toEqual({
+      challenge_ids: ['c1', 'c2'],
+      mandatory_challenge_ids: ['c1'],
+    });
+    second.flush(matrixPage(['s200', 's201', 's202', 's203', 's204']));
+
+    expect(result?.matrix?.rows).toHaveLength(205);
+    expect(result?.matrix?.rows.at(-1)?.studentId).toBe('s204');
+  });
+
   it('keeps the request line short however many challenges the course has', () => {
     const nodes = Array.from({ length: 120 }, (_, index) => ({
       id: 'n' + index,

@@ -1,11 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  HostListener,
-  input,
-  output,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, model, output, signal } from '@angular/core';
 
 import { GenericButtonStyle, GenericPopover } from '@2026-p4-fe/ui';
 
@@ -31,7 +24,7 @@ interface EmojiGroupView {
 }
 
 /** Emojis per row of the grid; the arrow keys move by this much up and down. */
-const COLUMNS = 8;
+const COLUMNS = 9;
 
 /** How far each arrow key moves the focus along the list. */
 const ARROW_STEP: Readonly<Record<string, number>> = {
@@ -59,12 +52,8 @@ function buildGroups(): readonly EmojiGroupView[] {
 }
 
 /**
- * The emoji the person wants, out of the 103 the chat accepts.
- *
- * Presentational and keyboard complete: the button opens a popover with the four agreed groups, the
- * arrow keys walk the grid (one tab stop, not one per emoji), Enter or Space picks, Escape closes
- * and gives the focus back to the button. Picking emits the emoji in the form that renders as an
- * emoji and closes the picker, so the field the composer owns is ready to take it.
+ * Inline emoji picker for chat. Renders inside the chat composer/dropdown so it stays within the
+ * chat panel. Arrow keys walk the grid, Enter/Space picks, Escape closes.
  */
 @Component({
   selector: 'app-chat-emoji-picker',
@@ -74,50 +63,41 @@ function buildGroups(): readonly EmojiGroupView[] {
     <generic-popover
       [triggerLabel]="'chat.emoji.trigger' | t"
       [panelLabel]="'chat.emoji.panel' | t"
-      [placement]="'bottom'"
-      [alignment]="'end'"
-      [gap]="6"
-      [width]="308"
       [open]="open()"
-      (openChange)="onOpenChange($event)"
+      (openChange)="open.set($event)"
+      (opened)="onOpened()"
+      placement="top"
+      alignment="start"
+      triggerAppearance="ghost-icon"
       [disabled]="disabled()"
+      [width]="360"
     >
-      <!-- The kit draws the button; the glyph is only its picture, so it is not read twice. -->
-      <span
-        popoverTrigger
-        class="tpi-btn tpi-btn-ghost tpi-btn-icon emoji-trigger"
-        aria-hidden="true"
-      >
-        &#128578;
-      </span>
-
-      @if (open()) {
-        <div class="picker">
-          @for (group of groups; track group.id) {
-            <div class="group" role="group" [attr.aria-label]="'chat.emoji.groups.' + group.id | t">
-              <p class="group-title" aria-hidden="true">
-                {{ 'chat.emoji.groups.' + group.id | t }}
-              </p>
-              <div class="grid">
-                @for (cell of group.cells; track cell.index) {
-                  <button
-                    genericButton
-                    variant="quiet"
-                    size="sm"
-                    type="button"
-                    class="cell"
-                    [attr.tabindex]="cell.index === active() ? 0 : -1"
-                    (click)="pick(cell.display)"
-                    (keydown)="onCellKeydown($event, cell)"
-                  >
-                    {{ cell.display }}
-                  </button>
-                }
-              </div>
+      <span popoverTrigger class="emoji-trigger-content" aria-hidden="true">&#128578;</span>
+      <div class="picker" [attr.aria-label]="'chat.emoji.panel' | t">
+        @for (group of groups; track group.id) {
+          <div class="group" role="group" [attr.aria-label]="'chat.emoji.groups.' + group.id | t">
+            <p class="group-title" aria-hidden="true">
+              {{ 'chat.emoji.groups.' + group.id | t }}
+            </p>
+            <div class="grid">
+              @for (cell of group.cells; track cell.index) {
+                <button
+                  genericButton
+                  variant="quiet"
+                  size="sm"
+                  type="button"
+                  class="cell"
+                  [attr.tabindex]="cell.index === active() ? 0 : -1"
+                  (click)="pick(cell.display)"
+                  (keydown)="onCellKeydown($event, cell)"
+                >
+                  {{ cell.display }}
+                </button>
+              }
             </div>
-          }
-        </div>
-      }
+          </div>
+        }
+      </div>
     </generic-popover>
   `,
   styleUrl: './chat-emoji-picker.component.css',
@@ -127,26 +107,29 @@ export class ChatEmojiPickerComponent {
   /** True while the composer cannot take text, so it cannot take an emoji either. */
   readonly disabled = input(false);
 
+  /** Whether the picker panel is open. */
+  readonly open = model(false);
+
   /** An emoji of the agreed list, in the form that renders as an emoji. */
   readonly emojiSelected = output<string>();
-
-  protected readonly open = signal(false);
 
   /** The emoji that holds the single tab stop of the grid. */
   protected readonly active = signal(0);
 
   protected readonly groups = buildGroups();
 
-  private readonly cellsInOrder = this.groups.flatMap(group => group.cells);
-
-  protected onOpenChange(open: boolean): void {
-    this.open.set(open);
-    if (open) {
-      this.active.set(0);
-    }
+  protected onOpened(): void {
+    this.active.set(0);
+    queueMicrotask(() => this.focusActiveCell());
   }
 
-  /** Hands the emoji up and closes, so the focus the kit gives back ends up in the field. */
+  private focusActiveCell(): void {
+    const panel = document.querySelector<HTMLElement>('.picker');
+    const cells = panel ? Array.from(panel.querySelectorAll<HTMLButtonElement>('.cell')) : [];
+    cells[this.active()]?.focus();
+  }
+
+  /** Hands the emoji up and closes. */
   protected pick(display: string): void {
     this.emojiSelected.emit(display);
     this.open.set(false);
@@ -156,28 +139,23 @@ export class ChatEmojiPickerComponent {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       this.pick(cell.display);
+      return;
     }
+    this.moveWithinGroup(event, cell);
   }
 
   /**
-   * Walks the grid with the arrow keys from the emoji in focus, or from the one holding the tab
-   * stop when the focus is still on the dialog. A move never leaves its group, so each heading keeps
-   * its meaning; at an edge the focus stays where it is. The kit renders the dialog in an overlay
-   * and keeps the focus on it, so the keys are read at the document and kept to that dialog.
+   * Walks the grid with the arrow keys, keeping the focus inside the emoji's own group.
    */
-  @HostListener('document:keydown', ['$event'])
-  protected onPickerKeydown(event: KeyboardEvent): void {
+  private moveWithinGroup(event: KeyboardEvent, cell: EmojiCell): void {
     const step = ARROW_STEP[event.key];
-    const dialog = event.target instanceof Element ? event.target.closest('[role="dialog"]') : null;
-    if (step === undefined || !this.open() || dialog === null) {
+    if (step === undefined || !this.open()) {
       return;
     }
     event.preventDefault();
-    const buttons = dialog.querySelectorAll<HTMLButtonElement>('.cell');
-    const focused = Array.from(buttons).findIndex(button => button === document.activeElement);
-    const from = this.cellsInOrder[focused === -1 ? this.active() : focused];
-    const target = Math.min(Math.max(from.index + step, from.groupStart), from.groupEnd);
+    const target = Math.min(Math.max(cell.index + step, cell.groupStart), cell.groupEnd);
     this.active.set(target);
-    buttons[target].focus();
+    const picker = (event.currentTarget as HTMLElement | null)?.closest('.picker');
+    picker?.querySelectorAll<HTMLButtonElement>('.cell')[target]?.focus();
   }
 }

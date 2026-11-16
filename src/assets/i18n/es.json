@@ -10371,6 +10371,10 @@
         "hearts": "Corazones y símbolos"
       }
     },
+    "soundboard": {
+      "trigger": "Enviar sonido",
+      "panel": "Sonidos del chat"
+    },
     "channel": {
       "send": "Enviar",
       "saveAndResend": "Guardar y reenviar",
@@ -10875,7 +10879,7 @@
       "modeSingle": "Una opción",
       "modeMultiple": "Varias opciones",
       "cancel": "Cancelar",
-      "create": "Publicar encuesta",
+      "create": "Publicar",
       "creating": "Publicando…",
       "errorTitle": "No se publicó la encuesta",
       "errors": {
@@ -10884,7 +10888,9 @@
         "gone": "La encuesta ya no está disponible.",
         "invalid": "Revisá la encuesta: necesita una pregunta y al menos dos opciones con texto.",
         "generic": "No pudimos guardar la encuesta. Probá de nuevo en un momento."
-      }
+      },
+      "expand": "Ampliar encuesta",
+      "nameLabel": "Nombre de encuesta"
     },
     "audio": {
       "open": "Grabar nota de voz",
@@ -13120,10 +13126,18 @@
           "description": "Las opiniones aparecen cuando la encuesta cierra y hay suficientes respuestas."
         },
         "error": "No se pudieron cargar las opiniones. Revisá tu conexión.",
-        "moreError": "No se pudieron cargar más opiniones.",
-        "loadMore": "Cargar más opiniones",
-        "loadedMore": "Opiniones nuevas cargadas: {{ count }}. Total mostrado: {{ total }}.",
-        "truncated": "Hay más opiniones de las que se pueden leer: se muestran solo las 1000 más recientes."
+        "loaded": "Opiniones cargadas: {{ count }}.",
+        "noun": "opiniones",
+        "listLabel": "Lista de opiniones",
+        "view": {
+          "label": "Vista de opiniones",
+          "cards": "Tarjetas",
+          "cardsTitle": "Ver como tarjetas",
+          "list": "Lista",
+          "listTitle": "Ver como lista"
+        },
+        "truncated": "No se muestran todas las opiniones. Se cargaron {{ count }}; el límite de lectura es {{ max }}.",
+        "reportedTotal": "Total informado por Cursos: {{ total }}."
       },
       "empty": {
         "title": "Sin KPIs",
@@ -13205,6 +13219,12 @@
           "step1": "Muestra cuántas respuestas recibió cada puntaje, de 1 a 5 estrellas.",
           "step2": "Cuenta solo respuestas emitidas, sin abstenciones, y aparece cuando los porcentajes no están ocultos.",
           "staff": "Cuántas respuestas recibió cada puntaje, de 1 a 5 estrellas, sin abstenciones. Aparece cuando los porcentajes no están ocultos."
+        },
+        "npsDistribution": {
+          "title": "Distribución del NPS",
+          "step1": "Muestra cuántas respuestas correspondieron a Promotores (puntajes 9 y 10), Pasivos (7 y 8) y Detractores (1 a 6).",
+          "step2": "Se cuenta en cantidad de respuestas y aparece solo cuando la encuesta cerró y alcanza el mínimo de respuestas (PAR-18, 5 por defecto).",
+          "staff": "Cantidad de respuestas por grupo: Promotores (9-10), Pasivos (7-8) y Detractores (1-6). Aparece cuando la encuesta cerró y alcanza el mínimo PAR-18."
         }
       }
     },
@@ -29274,9 +29294,10 @@
     "listLabel": "Ítems con los que entrás",
     "count": "×{{ count }}",
     "note": "Al iniciar, el desafío puede aceptar menos ítems: en la pantalla del intento ves con cuáles entraste.",
-    "unequipHint": "Si no querés usarlos, desequipalos en tu inventario antes de entrar.",
+    "unequipHint": "Si no querés usarlos esta vez, entrá sin ítems: siguen equipados y no se gastan.",
     "confirm": "Entrar con los ítems",
     "cancel": "Ahora no",
+    "withoutItems": "Entrar sin ítems",
     "blocked": {
       "message": "Tus ítems equipados no entran en este desafío, así que entrás sin ítems.",
       "listLabel": "Ítems bloqueados por el desafío",
@@ -33355,7 +33376,7 @@
       "telegramThreadIdInvalid": "Escribí solo el número del tema, o dejalo vacío para usar el tema General."
     },
     "guide": {
-      "openButton": "Guía interactiva",
+      "openButton": "Guía",
       "title": "Guía de notificaciones",
       "subtitle": "El grupo del curso lo ven todos. Los avisos privados te llegan solo a vos.",
       "closeLabel": "Cerrar guía",
@@ -33971,7 +33992,6 @@
         "created": "Se crearon {{ count }} pruebas.",
         "split": "Puntos repartidos en partes iguales.",
         "button": "Deshacer",
-        "closeAriaLabel": "Cerrar aviso",
         "pendingCount": " ({{ count }} en espera)"
       },
       "nouns": {
@@ -41377,7 +41397,7 @@
     "course": {
       "availabilityTitle": "Disponibilidad",
       "visible": "Visible para los alumnos",
-      "visibleHint": "Al agregarlo, el desafío se publica y el nodo queda disponible para los alumnos. Para publicarlo necesitás el contenido listo.",
+      "visibleHint": "Al guardar con esta opción activa, el desafío se publica. Para iniciarlo, el alumno también debe cumplir las fechas y los prerrequisitos del nodo. Publicar requiere el contenido listo.",
       "visibleHintExisting": "Si lo desmarcás, el nodo queda no disponible hasta que lo habilites.",
       "prerequisitesTitle": "Prerrequisito para desbloquear el nodo",
       "modeLabel": "El alumno tiene que completar",
@@ -41388,7 +41408,6 @@
       "examTimeMissing": "Un examen necesita tiempo por intento.",
       "examGoToRules": "Definilo en Reglas",
       "examNoLives": "Un examen se rinde sin vidas.",
-      "examUnitsMissing": "Un examen necesita al menos una unidad completa: elegila arriba.",
       "pickChallenges": "Seleccioná el desafío que desbloquea este",
       "pickUnits": "Seleccioná la unidad a completar para habilitarlo",
       "noNode": "Sin nodo",

@@ -10884,7 +10884,9 @@
         "gone": "A enquete não está mais disponível.",
         "invalid": "Revise a enquete: ela precisa de uma pergunta e de pelo menos duas opções com texto.",
         "generic": "Não conseguimos salvar a enquete. Tente novamente em um momento."
-      }
+      },
+      "expand": "Ampliar enquete",
+      "nameLabel": "Nome da enquete"
     },
     "audio": {
       "open": "Gravar nota de voz",
@@ -10924,6 +10926,10 @@
         "forbidden": "Você não pode enviar mensagens nesta conversa.",
         "generic": "Não conseguimos enviar a nota de voz. Tente novamente em um momento."
       }
+    },
+    "soundboard": {
+      "panel": "Sons do chat",
+      "trigger": "Enviar som"
     }
   },
   "theoretical": {
@@ -13120,10 +13126,18 @@
           "description": "As opiniões aparecem quando a pesquisa fecha e há respostas suficientes."
         },
         "error": "Não foi possível carregar as opiniões. Verifique sua conexão.",
-        "moreError": "Não foi possível carregar mais opiniões.",
-        "loadMore": "Carregar mais opiniões",
-        "loadedMore": "Novas opiniões carregadas: {{ count }}. Total exibido: {{ total }}.",
-        "truncated": "Há mais opiniões do que podem ser lidas: só as 1000 mais recentes são exibidas."
+        "loaded": "Opiniões carregadas: {{ count }}.",
+        "noun": "opiniões",
+        "listLabel": "Lista de opiniões",
+        "view": {
+          "label": "Visualização das opiniões",
+          "cards": "Cartões",
+          "cardsTitle": "Ver como cartões",
+          "list": "Lista",
+          "listTitle": "Ver como lista"
+        },
+        "truncated": "Nem todas as opiniões são exibidas. Foram carregadas {{ count }}; o limite de leitura é {{ max }}.",
+        "reportedTotal": "Total informado por Cursos: {{ total }}."
       },
       "empty": {
         "title": "Sem KPIs",
@@ -13205,6 +13219,12 @@
           "step1": "Mostra quantas respostas cada nota recebeu, de 1 a 5 estrelas.",
           "step2": "Conta apenas as respostas emitidas, sem abstenções, e aparece quando os percentuais não estão ocultos.",
           "staff": "Quantas respostas cada nota recebeu, de 1 a 5 estrelas, sem abstenções. Aparece quando os percentuais não estão ocultos."
+        },
+        "npsDistribution": {
+          "title": "Distribuição do NPS",
+          "step1": "Mostra quantas respostas corresponderam a Promotores (notas 9 e 10), Neutros (7 e 8) e Detratores (1 a 6).",
+          "step2": "É contabilizada em quantidade de respostas e aparece apenas quando a pesquisa foi encerrada e atinge o mínimo de respostas (PAR-18, 5 por padrão).",
+          "staff": "Quantidade de respostas por grupo: Promotores (9-10), Neutros (7-8) e Detratores (1-6). Aparece quando a pesquisa encerra e atinge o mínimo PAR-18."
         }
       }
     },
@@ -29274,9 +29294,10 @@
     "listLabel": "Itens com que você entra",
     "count": "×{{ count }}",
     "note": "Ao começar, o desafio pode aceitar menos itens: na tela da tentativa você vê com quais entrou.",
-    "unequipHint": "Se não quiser usá-los, desequipe-os no seu inventário antes de entrar.",
+    "unequipHint": "Se não quiser usá-los desta vez, entre sem itens: eles continuam equipados e não são gastos.",
     "confirm": "Entrar com os itens",
     "cancel": "Agora não",
+    "withoutItems": "Entrar sem itens",
     "blocked": {
       "message": "Seus itens equipados não entram neste desafio, então você entra sem itens.",
       "listLabel": "Itens bloqueados pelo desafio",
@@ -34108,7 +34129,6 @@
         "created": "Foram criados {{ count }} testes.",
         "split": "Pontos distribuídos igualmente.",
         "button": "Desfazer",
-        "closeAriaLabel": "Fechar aviso",
         "pendingCount": "({{ count }} aguardando)"
       },
       "nouns": {
@@ -41388,7 +41408,6 @@
       "examTimeMissing": "Uma prova precisa de tempo por tentativa.",
       "examGoToRules": "Defina em Regras",
       "examNoLives": "Uma prova é feita sem vidas.",
-      "examUnitsMissing": "Uma prova precisa de pelo menos uma unidade completa: escolha-a acima.",
       "pickChallenges": "Selecione o desafio que desbloqueia este",
       "pickUnits": "Selecione a unidade a concluir para habilitá-lo",
       "noNode": "Sem nó",

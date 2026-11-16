@@ -13,7 +13,6 @@ import { ExportService } from '../../../../../../core/services/export.service';
 import { DashboardAccessibleChartComponent } from '../../../../../dashboard/ui/dashboard-accessible-chart/dashboard-accessible-chart.component';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
-import { REPORT_CONFIG_ERROR_MESSAGES } from '../../../15-report-builder/data-access/report-config.validation';
 import { CsatKpi } from '../../data-access/csat-kpi.models';
 import { KpiDashboardService } from '../../data-access/kpi-dashboard.service';
 import { SURVEY_COMMENTS_ENABLED } from '../../data-access/survey-comments.flag';
@@ -196,15 +195,25 @@ describe('KpiDashboardPageComponent', () => {
       ]);
     });
 
-    it('gives both charts a fixed height, so they do not stretch to the width of the page', () => {
+    it('gives both charts a fixed height and shared view height so they stay aligned across views', () => {
       kpi.set({ ...PLATFORM_KPI, nps: NPS });
       fixture.detectChanges();
 
       expect(charts().map(chart => chart.height())).toEqual([240, 240]);
+      expect(charts().map(chart => chart.viewHeight())).toEqual([293, 293]);
     });
 
-    it('keeps the list of stars as the text alternative of the chart', () => {
-      expect(host().querySelectorAll('.star-distribution .star-row')).toHaveLength(5);
+    it('removes the duplicate star list and pairs star and NPS charts inside the charts container', () => {
+      kpi.set({ ...PLATFORM_KPI, nps: NPS });
+      fixture.detectChanges();
+
+      expect(host().querySelector('dl.star-distribution')).toBeNull();
+      expect(
+        host().querySelector('.kpi-charts > .kpi-distribution app-dashboard-accessible-chart'),
+      ).not.toBeNull();
+      expect(
+        host().querySelector('.kpi-charts > .kpi-nps app-dashboard-accessible-chart'),
+      ).not.toBeNull();
     });
 
     it('draws no chart while the distribution is hidden', () => {
@@ -239,6 +248,7 @@ describe('KpiDashboardPageComponent', () => {
       fixture.detectChanges();
 
       expect(charts()).toHaveLength(1);
+      expect(host().querySelector('.kpi-nps')).toBeNull();
     });
   });
 
@@ -329,12 +339,40 @@ describe('KpiDashboardPageComponent', () => {
       }
     });
 
-    it('leaves the date fields without a heading or a help, as the backend applies no period', () => {
-      // GIVEN the toolbar of the dates
-      const toolbar = host().querySelector('.export-toolbar');
+    it('adds the NPS distribution help beside its heading when the NPS chart is visible', () => {
+      kpi.set({
+        ...PLATFORM_KPI,
+        nps: {
+          score: 60,
+          promotersPct: 70,
+          passivesPct: 20,
+          detractorsPct: 10,
+          responses: 50,
+          distribution: { '1': 2, '6': 3, '7': 4, '8': 6, '9': 10, '10': 25 },
+        },
+      });
+      fixture.detectChanges();
+
+      expect(labels()).toEqual([
+        'Ayuda: KPIs de satisfacción',
+        'Ayuda: Distribución por estrellas',
+        'Ayuda: Distribución del NPS',
+      ]);
+      const npsTrigger = host().querySelector<HTMLButtonElement>(
+        '.kpi-nps > .title-row app-help-hint button[aria-haspopup]',
+      );
+      expect(npsTrigger).not.toBeNull();
+      expect(npsTrigger?.closest('h1, h2, h3, legend, label, [role="heading"]')).toBeNull();
+    });
+
+    it('offers only course selection and export, without dates the API would ignore', () => {
+      // GIVEN the toolbar of the filters and dates
+      const toolbar = host().querySelector('.course-actions');
 
       // WHEN / THEN
       expect(toolbar).not.toBeNull();
+      expect(toolbar?.querySelectorAll('generic-input').length).toBe(0);
+      expect(host().querySelector('#kpi-period-error')).toBeNull();
       expect(toolbar?.querySelector('[role="heading"]')).toBeNull();
       expect(toolbar?.querySelector('app-help-hint')).toBeNull();
     });
@@ -421,12 +459,9 @@ describe('KpiDashboardPageComponent', () => {
     expect(host().querySelector('.title-row app-help-hint')).not.toBeNull();
   });
 
-  it('writes the star in the singular only for the first row of the distribution', () => {
-    const rows = Array.from(host().querySelectorAll('.star-row dt')).map(term =>
-      (term.textContent ?? '').trim(),
-    );
-
-    expect(rows).toEqual([
+  it('writes the star in the singular only for the first entry of the distribution', () => {
+    expect(host().querySelector('.star-distribution')).toBeNull();
+    expect(component.starChartPoints().map(point => point.label)).toEqual([
       '1 estrella',
       '2 estrellas',
       '3 estrellas',
@@ -435,11 +470,11 @@ describe('KpiDashboardPageComponent', () => {
     ]);
   });
 
-  it('renders the distribution values while the KPI is available', () => {
-    const values = Array.from(host().querySelectorAll('.star-row dd')).map(value =>
-      (value.textContent ?? '').trim(),
+  it('renders the distribution values in the chart while the KPI is available', () => {
+    const chartSvg = host().querySelector('.kpi-distribution svg[role="img"]');
+    expect(chartSvg?.getAttribute('aria-label')).toBe(
+      '1 estrella 12, 2 estrellas 18, 3 estrellas 40, 4 estrellas 80, 5 estrellas 150',
     );
-    expect(values).toEqual(['12', '18', '40', '80', '150']);
   });
 
   it('hides the distribution while the KPI is hidden by anonymity', () => {
@@ -447,7 +482,6 @@ describe('KpiDashboardPageComponent', () => {
     fixture.detectChanges();
 
     expect(host().querySelector('.kpi-distribution')).toBeNull();
-    expect(host().querySelectorAll('.star-row').length).toBe(0);
   });
 
   it('shows skeleton cards and says it is loading while the KPIs load without data yet', () => {
@@ -543,7 +577,6 @@ describe('KpiDashboardPageComponent', () => {
       fixture.detectChanges();
 
       expect(host().querySelector('.kpi-distribution')).toBeNull();
-      expect(host().querySelectorAll('.star-row').length).toBe(0);
     });
 
     it.each([
@@ -589,7 +622,7 @@ describe('KpiDashboardPageComponent', () => {
 
       it('shows the empty state and no date toolbar, course picker or download menu', () => {
         expect(host().textContent).toContain('Sin datos todavía');
-        expect(host().querySelector('.export-toolbar')).toBeNull();
+        expect(host().querySelector('.course-actions')).toBeNull();
         expect(host().querySelector('app-course-picker')).toBeNull();
         expect(host().querySelector('app-kpi-export-menu')).toBeNull();
       });
@@ -900,10 +933,11 @@ describe('KpiDashboardPageComponent', () => {
       const picker = (): HTMLElement | null => host().querySelector('app-course-picker');
       const csvButtons = (): NodeListOf<Element> => host().querySelectorAll('app-kpi-export-menu');
       const periodInputs = (): NodeListOf<Element> =>
-        host().querySelectorAll('.export-toolbar generic-input');
+        host().querySelectorAll('.course-actions generic-input');
 
-      it('offers the course picker and a single download menu in General, below the tabs', () => {
+      it('offers only the course picker and a single download menu in General, below the tabs', () => {
         expect(picker()).not.toBeNull();
+        expect(periodInputs().length).toBe(0);
         expect(csvButtons().length).toBe(1);
 
         // The tab row must not jump when the picker comes and goes, so the picker sits under it.
@@ -913,19 +947,20 @@ describe('KpiDashboardPageComponent', () => {
         );
       });
 
-      it('leaves only the period and the cards in Cursos', () => {
+      it('leaves only the cards in Cursos', () => {
         openTab('Cursos');
 
         expect(picker()).toBeNull();
+        expect(periodInputs().length).toBe(0);
         expect(csvButtons().length).toBe(2);
-        expect(periodInputs().length).toBe(2);
       });
 
-      it('brings the picker and the download menu back in General', () => {
+      it('brings the picker and download menu back in General, without unused dates', () => {
         openTab('Cursos');
         openTab('General');
 
         expect(picker()).not.toBeNull();
+        expect(periodInputs().length).toBe(0);
         expect(csvButtons().length).toBe(1);
       });
     });
@@ -1039,7 +1074,7 @@ describe('KpiDashboardPageComponent', () => {
         expect(text).toContain('Answers are anonymous and who answered is never shown');
       });
 
-      it('translates the title and the period of the page, without the anonymity notice', () => {
+      it('translates the title and course picker, without unsupported period controls', () => {
         const text = host().textContent ?? '';
         const labels = Array.from(host().querySelectorAll('label')).map(label =>
           (label.textContent ?? '').trim(),
@@ -1049,18 +1084,23 @@ describe('KpiDashboardPageComponent', () => {
         expect(text).not.toContain('CSAT metrics, consolidated and aggregated by course.');
         expect(text).not.toContain('Anonymity protected');
         expect(text).not.toContain('Results are shown aggregated by course');
-        expect(labels.join('|')).toContain('From');
-        expect(labels.join('|')).toContain('To');
+        expect(labels.join('|')).not.toContain('From');
+        expect(labels.join('|')).not.toContain('To');
         expect(text).not.toContain('Desde');
       });
 
       it('translates the distribution by stars', () => {
-        const rows = Array.from(host().querySelectorAll('.star-row dt')).map(term =>
-          (term.textContent ?? '').trim(),
-        );
-
         expect(host().textContent).toContain('Distribution by stars');
-        expect(rows).toEqual(['1 star', '2 stars', '3 stars', '4 stars', '5 stars']);
+        expect(component.starChartPoints().map(point => point.label)).toEqual([
+          '1 star',
+          '2 stars',
+          '3 stars',
+          '4 stars',
+          '5 stars',
+        ]);
+        expect(
+          host().querySelector('.kpi-distribution svg[role="img"]')?.getAttribute('aria-label'),
+        ).toBe('1 star 12, 2 stars 18, 3 stars 40, 4 stars 80, 5 stars 150');
       });
 
       it('translates the warnings, the load error and its retry', () => {
@@ -1186,18 +1226,6 @@ describe('KpiDashboardPageComponent', () => {
         );
       });
 
-      it('still downloads while the period on screen is too short: the KPIs have no period', () => {
-        component.fromDate.set('2026-10-13');
-        component.toDate.set('2026-10-18');
-        fixture.detectChanges();
-        openTab('Cursos');
-
-        cardMenus()[0]?.pick({ id: 'CSV', label: 'CSV' });
-
-        expect(component.isPeriodInvalid()).toBe(true);
-        expect(downloadKpisExportMock).toHaveBeenCalledWith('C-101', 'CSV');
-      });
-
       it('marks as downloading only the card of the course being downloaded', () => {
         // GIVEN a download that has not answered yet
         downloadKpisExportMock.mockReturnValue(new Subject<Blob>());
@@ -1219,120 +1247,7 @@ describe('KpiDashboardPageComponent', () => {
     });
   });
 
-  describe('Period selector and KPI download (HU22 / S3-26)', () => {
-    it('defaults to a 30-day period ending today (SYS-05)', () => {
-      expect(component.periodDays()).toBe(30);
-      expect(component.isPeriodInvalid()).toBe(false);
-      expect(component.periodError()).toBeNull();
-    });
-
-    it('defaults to the last 30 days with both ends included (S3-24)', () => {
-      // GIVEN today is 20 Oct 2026
-      vi.useFakeTimers({ toFake: ['Date'] });
-      vi.setSystemTime(new Date(2026, 9, 20, 12, 0, 0));
-      try {
-        // WHEN a fresh page is created
-        const fresh = TestBed.createComponent(KpiDashboardPageComponent).componentInstance;
-
-        // THEN the period starts 29 days before today, as the backend resolves a missing start
-        expect(fresh.fromDate()).toBe('2026-09-21');
-        expect(fresh.toDate()).toBe('2026-10-20');
-        expect(fresh.periodDays()).toBe(30);
-        expect(fresh.isPeriodInvalid()).toBe(false);
-      } finally {
-        vi.useRealTimers();
-      }
-    });
-
-    it('accepts a period of exactly 7 days, both ends included (S3-24)', () => {
-      // GIVEN 12 to 18 Oct 2026, seven days with both ends included
-      component.fromDate.set('2026-10-12');
-      component.toDate.set('2026-10-18');
-
-      // WHEN / THEN
-      expect(component.periodDays()).toBe(7);
-      expect(component.isPeriodInvalid()).toBe(false);
-      expect(component.periodError()).toBeNull();
-    });
-
-    it('flags a period of 6 days as too short, with the message of the report builder', () => {
-      // GIVEN 13 to 18 Oct 2026, one day under the minimum
-      component.fromDate.set('2026-10-13');
-      component.toDate.set('2026-10-18');
-
-      // WHEN
-      const error = component.periodError();
-
-      // THEN the user reads how to fix it, not the name of a parameter
-      expect(component.periodDays()).toBe(6);
-      expect(component.isPeriodInvalid()).toBe(true);
-      expect(error).toBe(REPORT_CONFIG_ERROR_MESSAGES.PERIOD_TOO_SHORT);
-      expect(error).not.toContain('SYS-05');
-    });
-
-    it('flags a single day as too short', () => {
-      // GIVEN the same day twice
-      component.fromDate.set('2026-10-18');
-      component.toDate.set('2026-10-18');
-
-      // WHEN / THEN
-      expect(component.periodDays()).toBe(1);
-      expect(component.isPeriodInvalid()).toBe(true);
-      expect(component.periodError()).toBe(REPORT_CONFIG_ERROR_MESSAGES.PERIOD_TOO_SHORT);
-    });
-
-    it('flags a period of 4 days as too short, which no longer blocks the download', () => {
-      // GIVEN 15 to 18 Oct 2026, four days with both ends included
-      component.fromDate.set('2026-10-15');
-      component.toDate.set('2026-10-18');
-
-      // WHEN the user downloads
-      component.downloadExport({ courseId: 'C-101', format: 'CSV' });
-
-      // THEN the period is flagged, and the KPIs, which have no period, are downloaded anyway
-      expect(component.periodDays()).toBe(4);
-      expect(component.isPeriodInvalid()).toBe(true);
-      expect(component.periodError()).toBe(REPORT_CONFIG_ERROR_MESSAGES.PERIOD_TOO_SHORT);
-      expect(downloadKpisExportMock).toHaveBeenCalledWith('C-101', 'CSV');
-    });
-
-    it('shows the minimum under the end date when the period is too short', () => {
-      // GIVEN a period of 6 days
-      component.fromDate.set('2026-10-13');
-      component.toDate.set('2026-10-18');
-
-      // WHEN the page renders
-      fixture.detectChanges();
-
-      // THEN
-      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-      expect(text).toContain(REPORT_CONFIG_ERROR_MESSAGES.PERIOD_TOO_SHORT);
-    });
-
-    it('flags an inverted period, even by one day', () => {
-      // GIVEN an end before the start
-      component.fromDate.set('2026-10-18');
-      component.toDate.set('2026-10-12');
-
-      // WHEN
-      const farApart = component.periodError();
-      component.toDate.set('2026-10-17');
-      const byOneDay = component.periodError();
-
-      // THEN
-      expect(farApart).toBe('La fecha Desde no puede ser posterior a la fecha Hasta.');
-      expect(byOneDay).toBe('La fecha Desde no puede ser posterior a la fecha Hasta.');
-    });
-
-    it('asks for both dates when one of them is empty', () => {
-      // GIVEN no start date
-      component.fromDate.set('');
-
-      // WHEN / THEN
-      expect(component.periodError()).toBe('Debe ingresar las fechas Desde y Hasta.');
-      expect(component.isPeriodInvalid()).toBe(true);
-    });
-
+  describe('KPI download without period controls (HU22)', () => {
     it('downloads the KPI file of a course and saves the blob on success', () => {
       component.downloadExport({ courseId: 'C-101', format: 'CSV' });
 
