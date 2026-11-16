@@ -25,7 +25,10 @@
           }
         </span>
         <div class="chat-panel-host">
-          <app-chat-panel-page (expandedChange)="chatExpanded.set($event)" />
+          <!-- The chat panel arrives while the browser is idle, so the first opening is not a wait. -->
+          @defer (when chatPanel.isOpen(); prefetch on idle) {
+            <app-chat-panel-page (expandedChange)="chatExpanded.set($event)" />
+          }
         </div>
       </generic-popover>
     }
