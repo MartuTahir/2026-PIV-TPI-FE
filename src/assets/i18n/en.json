@@ -18882,7 +18882,7 @@
         "days30": "Last 30 days"
       },
       "filtersLabel": "Movement filters",
-      "searchPlaceholder": "Search student by name…",
+      "searchPlaceholder": "Search student by name or student number…",
       "filter": {
         "chest": "Chests",
         "all": "All types",
@@ -20637,6 +20637,7 @@
       "settings": "Settings",
       "aiConsumption": "AI",
       "market": "Shop",
+      "economy": "Economy",
       "inventory": "Inventory",
       "parameters": "Parameters",
       "community": "Community"

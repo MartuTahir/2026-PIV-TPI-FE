@@ -18882,7 +18882,7 @@
         "days30": "Últimos 30 días"
       },
       "filtersLabel": "Filtros de los movimientos",
-      "searchPlaceholder": "Buscar alumno por nombre…",
+      "searchPlaceholder": "Buscar alumno por nombre o legajo…",
       "filter": {
         "chest": "Cofres",
         "all": "Todos los tipos",
@@ -20637,6 +20637,7 @@
       "settings": "Configuración",
       "aiConsumption": "IA",
       "market": "Tienda",
+      "economy": "Economía",
       "inventory": "Inventario",
       "parameters": "Parámetros",
       "community": "Comunidad"
