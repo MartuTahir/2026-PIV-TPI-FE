@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
+import { SKIP_ERROR_TOAST } from '../../../core/http';
 import { AssistantKeyService } from './assistant-key.service';
 
 describe('AssistantKeyService', () => {
@@ -167,5 +168,66 @@ describe('AssistantKeyService', () => {
 
     http.expectNone(req => req.url.includes('/courses'));
     expect(result).toEqual({ offeredProviders: [], courses: [] });
+  });
+
+  it('starts the ChatGPT device login with the consent in snake_case and camelCases the answer', () => {
+    let result: unknown;
+    service.startCodexLogin('byok-v1').subscribe(value => (result = value));
+
+    const request = http.expectOne(req =>
+      req.url.endsWith('/llm/me/assistant-key/chatgpt-codex/device-authorization'),
+    );
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ consent_version: 'byok-v1', consent_accepted: true });
+    request.flush({
+      login_handle: 'h-1',
+      user_code: 'ABCD-1234',
+      verification_uri: 'https://auth.openai.com/codex/device',
+      interval_seconds: 5,
+      expires_at: '2026-11-16T10:40:53.015840Z',
+    });
+
+    expect(result).toEqual({
+      loginHandle: 'h-1',
+      userCode: 'ABCD-1234',
+      verificationUri: 'https://auth.openai.com/codex/device',
+      intervalSeconds: 5,
+      expiresAt: '2026-11-16T10:40:53.015840Z',
+    });
+  });
+
+  it('polls the ChatGPT device login with the handle in the body', () => {
+    let result: unknown;
+    service.pollCodexLogin('h-1').subscribe(value => (result = value));
+
+    const request = http.expectOne(req =>
+      req.url.endsWith('/llm/me/assistant-key/chatgpt-codex/device-authorization/poll'),
+    );
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ login_handle: 'h-1' });
+    expect(request.request.urlWithParams).not.toContain('h-1');
+    request.flush({
+      status: 'CONNECTED',
+      key: { provider: 'chatgpt-codex', masked_key: 'ChatGPT · plus' },
+    });
+
+    expect(result).toEqual({
+      status: 'CONNECTED',
+      key: { provider: 'chatgpt-codex', maskedKey: 'ChatGPT · plus' },
+    });
+  });
+
+  it('skips the global error toast on both ChatGPT requests', () => {
+    service.startCodexLogin('byok-v1').subscribe();
+    const start = http.expectOne(req => req.url.endsWith('/chatgpt-codex/device-authorization'));
+    expect(start.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    start.flush({});
+
+    service.pollCodexLogin('h-1').subscribe();
+    const poll = http.expectOne(req =>
+      req.url.endsWith('/chatgpt-codex/device-authorization/poll'),
+    );
+    expect(poll.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    poll.flush({ status: 'PENDING' });
   });
 });
