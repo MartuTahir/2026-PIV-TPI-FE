@@ -501,6 +501,7 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
                     @if (usesShopCards()) {
                       <app-shop-card
                         role="listitem"
+                        [style.--i]="$index"
                         [attr.data-offer-id]="shopOffer.offer.id"
                         [shop]="shopOffer"
                         [courseClosed]="courseClosed()"
@@ -514,6 +515,7 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
                     } @else {
                       <app-shop-offer-card
                         role="listitem"
+                        [style.--i]="$index"
                         [attr.data-offer-id]="shopOffer.offer.id"
                         [offer]="shopOffer.view"
                         [view]="showcase() ? 'cards' : view()"

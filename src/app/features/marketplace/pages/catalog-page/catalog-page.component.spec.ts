@@ -386,6 +386,17 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(element().querySelector('.hero-art')).toBeNull();
     });
 
+    it('sets the stagger index on each offer', () => {
+      mockValue.set([OFFER]);
+      fixture.detectChanges();
+
+      const items = Array.from(element().querySelectorAll<HTMLElement>('.offers > *'));
+      expect(items.length).toBeGreaterThan(0);
+      items.forEach((item, index) => {
+        expect(item.style.getPropertyValue('--i')).toBe(String(index));
+      });
+    });
+
     it('draws the store as shop cards', () => {
       mockValue.set([OFFER]);
       fixture.detectChanges();

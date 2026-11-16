@@ -141,6 +141,14 @@ describe('TeacherCatalogTableComponent', () => {
       expect(element.querySelector('h3 .title-toggle')).not.toBeNull();
     });
 
+    it('sets the stagger index on each card', () => {
+      const items = Array.from(element.querySelectorAll<HTMLElement>('.cards > li'));
+      expect(items.length).toBeGreaterThan(0);
+      items.forEach((item, index) => {
+        expect(item.style.getPropertyValue('--i')).toBe(String(index));
+      });
+    });
+
     it('emits selectChallenge from the card title and marks the open card', async () => {
       let selected: Challenge | null = null;
       component.selectChallenge.subscribe(item => {

@@ -98,6 +98,21 @@ time {
   min-width: 0;
 }
 
+/* Staggered entrance: only when motion is welcome; `backwards` fill keeps items visible after. */
+@media (prefers-reduced-motion: no-preference) {
+  .cards > li {
+    animation: card-enter 240ms ease-out backwards;
+    animation-delay: calc(min(var(--i, 0), 10) * 40ms);
+  }
+
+  @keyframes card-enter {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+}
+
 /* Selected card mirrors the row selection with outline plus underline, never color alone. */
 .is-selected-card {
   outline: 2px solid var(--tpi-primary);

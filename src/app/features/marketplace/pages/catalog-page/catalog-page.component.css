@@ -98,6 +98,21 @@
   gap: var(--space-3);
 }
 
+/* Staggered entrance: only when motion is welcome; `backwards` fill keeps items visible after. */
+@media (prefers-reduced-motion: no-preference) {
+  .offers > * {
+    animation: offer-enter 240ms ease-out backwards;
+    animation-delay: calc(min(var(--i, 0), 10) * 40ms);
+  }
+
+  @keyframes offer-enter {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+}
+
 .order-tracking-bar {
   display: flex;
   gap: var(--space-3);

@@ -1,7 +1,7 @@
 @if (viewMode() === 'cards') {
   <ul class="cards" [attr.aria-label]="'teacherCatalog.title' | t">
-    @for (item of challenges(); track item.id) {
-      <li>
+    @for (item of challenges(); track item.id; let i = $index) {
+      <li [style.--i]="i">
         <generic-card padding="md" [class.is-selected-card]="item.id === selectedChallengeId()">
           <div class="card-top">
             <h3 class="card-title">
