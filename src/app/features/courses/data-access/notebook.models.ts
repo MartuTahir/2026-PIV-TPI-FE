@@ -10,8 +10,8 @@ export const NOTEBOOK_MAX_QUESTION_OWN_SOURCES = 10;
 /** Where a source comes from: the course material, or something the student added. */
 export type NotebookSourceOrigin = 'course' | 'own';
 
-/** What a source is. Course sources report `file`, `link` or `video` too. */
-export type NotebookSourceKind = 'file' | 'link' | 'video';
+/** What a source is. Course sources report `file`, `link` or `video` too; `other` is the rest. */
+export type NotebookSourceKind = 'file' | 'link' | 'video' | 'other';
 
 /** Where an own source stands: only `ready` ones can be asked from. */
 export type NotebookSourceState = 'queued' | 'running' | 'ready' | 'failed';
@@ -72,15 +72,6 @@ export const DEFAULT_NOTEBOOK_LIMITS: NotebookLimits = {
   maxFileBytes: NOTEBOOK_MAX_FILE_BYTES,
   acceptedTypes: [],
 };
-
-/** The citation of an answer: the source and the fragment the answer rests on. */
-export interface NotebookCitation {
-  readonly sourceId: string;
-  readonly sourceName: string;
-  readonly origin: NotebookSourceOrigin;
-  readonly pageNumber: number | null;
-  readonly excerpt: string;
-}
 
 /** Whether a source can be asked from now. */
 export function isAskable(source: NotebookSource): boolean {

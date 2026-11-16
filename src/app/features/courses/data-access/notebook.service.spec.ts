@@ -22,6 +22,10 @@ class HttpStub {
     this.requestFn = fn;
     return {};
   }
+  get(url: string, options?: RequestOptions): Observable<object> {
+    this.calls.push({ method: 'GET', url, options });
+    return of({});
+  }
   post(url: string, body: unknown, options?: RequestOptions): Observable<object> {
     this.calls.push({ method: 'POST', url, body, options });
     return of({});
@@ -106,5 +110,51 @@ describe('NotebookService', () => {
     expect(http.calls[0].url).toBe('/llm/courses/c1/agent/notebook/labels');
     expect(http.calls[0].body).toEqual({ name: 'Parcial', color: null });
     expect(http.calls[1].url).toBe('/llm/courses/c1/agent/notebook/labels/l%201');
+  });
+
+  it('asks with the chosen sources and the key, without a mode', () => {
+    const { http, service } = setup();
+    service
+      .ask('c1', 'Qué es un árbol?', 'key-3', { documentIds: ['d1'], ownSourceIds: ['o1'] })
+      .subscribe();
+    service.ask('c1', 'Hola', 'key-4').subscribe();
+
+    expect(http.calls[0].url).toBe('/llm/courses/c1/agent/notebook/messages');
+    expect(http.calls[0].body).toEqual({
+      text: 'Qué es un árbol?',
+      documentIds: ['d1'],
+      ownSourceIds: ['o1'],
+    });
+    expect(http.calls[0].options?.headers).toEqual({ 'Idempotency-Key': 'key-3' });
+    expect(http.calls[1].body).toEqual({ text: 'Hola' });
+  });
+
+  it('reads the history of the default or of a given conversation', () => {
+    const { http, service } = setup();
+    const cohortId = signal<string | undefined>(undefined);
+    const conversationId = signal<string | undefined>(undefined);
+
+    service.history(cohortId, conversationId);
+    expect(http.requestFn?.()).toBeUndefined();
+    cohortId.set('c1');
+    const plain = http.requestFn?.() as HttpResourceRequest;
+    expect(plain.url).toBe('/llm/courses/c1/agent/notebook/messages');
+    expect(plain.params).toBeUndefined();
+    conversationId.set('v1');
+    expect((http.requestFn?.() as HttpResourceRequest).params).toEqual({ conversation_id: 'v1' });
+  });
+
+  it('reads one own source and changes a label', () => {
+    const { http, service } = setup();
+    service.source('c1', 's 1').subscribe();
+    service.changeLabel('c1', 'l 1', { name: 'TP', color: null }).subscribe();
+
+    expect(http.calls[0].method + ' ' + http.calls[0].url).toBe(
+      'GET /llm/courses/c1/agent/notebook/sources/s%201',
+    );
+    expect(http.calls[1].method + ' ' + http.calls[1].url).toBe(
+      'PATCH /llm/courses/c1/agent/notebook/labels/l%201',
+    );
+    expect(http.calls[1].body).toEqual({ name: 'TP', color: null });
   });
 });
