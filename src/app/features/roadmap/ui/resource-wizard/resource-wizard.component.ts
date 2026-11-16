@@ -129,7 +129,7 @@ interface ItemStatus {
     class: 'resource-wizard',
   },
   templateUrl: './resource-wizard.component.html',
-  styleUrl: './resource-wizard.component.css',
+  styleUrls: ['./resource-wizard.component.css', './resource-wizard.batch.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ResourceWizardComponent {
