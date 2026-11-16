@@ -33,10 +33,23 @@ const STATUS_KEYS: ReadonlyMap<string, string> = new Map([
 
 /** Course membership roles, distinct from the actor's global role. */
 const ROLE_KEYS: ReadonlyMap<string, string> = new Map([
+  ['GESTOR', 'manager'],
   ['MANAGER', 'manager'],
   ['PROFESSOR', 'professor'],
   ['PROFESSOR_READ_ONLY', 'professorReadOnly'],
 ]);
+
+/** Stored field names holding a professor identifier, kept hidden when a readable name is present. */
+export const PROFESSOR_ID_FIELDS: readonly string[] = ['professor_id', 'professorId'];
+
+/** Stored field names holding a professor display name. */
+export const PROFESSOR_NAME_FIELDS: readonly string[] = ['professor_name', 'professorName'];
+
+/** All stored field names representing a professor, shared by labels and diff rows. */
+export const PROFESSOR_FIELDS: readonly string[] = [
+  ...PROFESSOR_ID_FIELDS,
+  ...PROFESSOR_NAME_FIELDS,
+];
 
 /** Closed codes added by the Backoffice auditors; unknown codes remain visible verbatim. */
 const VALUE_CODES: ReadonlyMap<string, readonly string[]> = new Map([
@@ -126,7 +139,7 @@ export function auditValueLabel(
     return i18n.t(DIFF_KEYS + '.ai.' + (value ? 'enabled' : 'disabled'));
   }
   if (
-    (name === 'professorId' || name === 'professorName') &&
+    PROFESSOR_FIELDS.some(candidate => camelCase(candidate) === name) &&
     isUuid(typeof value === 'string' ? value : null)
   ) {
     return i18n.t(DIFF_KEYS + '.professorNameMissing');

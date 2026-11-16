@@ -14,6 +14,7 @@ import {
   SystemSettingsService,
 } from '../../../../../../core/config/system-settings';
 import { createSystemSettingsStub } from '../../../../../../core/config/system-settings/system-settings.testing';
+import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 import {
   AdminCourseCatalogService,
   CourseCatalogEntry,
@@ -38,10 +39,12 @@ describe('AdminAuditFiltersComponent', () => {
   /** What the bar emitted on start, before any test touched it. */
   let initial: AuditFilters[];
   let settingsSignal: WritableSignal<SystemSettings>;
+  let scopeRevision: WritableSignal<number>;
 
   beforeEach(async () => {
     const systemSettingsStub = createSystemSettingsStub();
     settingsSignal = systemSettingsStub.settings;
+    scopeRevision = signal(0);
     await TestBed.configureTestingModule({
       imports: [AdminAuditFiltersComponent],
       providers: [
@@ -55,6 +58,10 @@ describe('AdminAuditFiltersComponent', () => {
           },
         },
         provideSpanishI18n(),
+        {
+          provide: TokenStoreService,
+          useValue: { scopeRevision },
+        },
         {
           provide: SystemSettingsService,
           useValue: systemSettingsStub,
@@ -174,6 +181,7 @@ describe('AdminAuditFiltersComponent', () => {
     expect(element.textContent).toContain('Resolución de alerta');
     expect(element.textContent).toContain('Exportación de reporte');
     expect(element.textContent).toContain('Cambio de integración con Git');
+    expect(element.textContent).toContain('Configuración de IA de la comisión');
   });
 
   it('entityTypeOptions_integratedPhases_haveLocalizedNames', () => {
@@ -992,5 +1000,17 @@ describe('AdminAuditFiltersComponent', () => {
 
     // THEN
     expect(emitted.at(-1)?.entityType).toBe('GLOBAL_PARAMETER,SYSTEM_SETTING');
+  });
+
+  it('organizationChanged_resetsCourseFilterAndEmitsEmptyCourseId', () => {
+    pickCourse('cohort-1');
+    expect(component.courseId()).toBe('cohort-1');
+    expect(emitted.at(-1)?.courseId).toBe('cohort-1');
+
+    scopeRevision.set(1);
+    settle();
+
+    expect(component.courseId()).toBe('');
+    expect(emitted.at(-1)?.courseId).toBe('');
   });
 });
