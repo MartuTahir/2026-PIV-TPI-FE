@@ -10,11 +10,8 @@ import { CourseHtmlPageService } from '../../../courses/data-access/course-html-
 import type { Activity, Section } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { ResourceWizardHostComponent } from './resource-wizard-host.component';
-import {
-  emptyResourceDraft,
-  type ResourceDraft,
-  type WizardSubmission,
-} from './resource-wizard.state';
+import type { BatchItemSubmission } from './resource-wizard.batch';
+import { emptyResourceDraft, type ResourceDraft } from './resource-wizard.state';
 
 type AddCallback = (created: unknown) => void;
 type AddError = (error: unknown) => void;
@@ -48,11 +45,14 @@ function linkDraft(overrides: Partial<ResourceDraft> = {}): ResourceDraft {
   };
 }
 
-function submission(overrides: Partial<WizardSubmission> = {}): WizardSubmission {
+/** One resource of the batch, as the wizard hands it over; the id is the one the wizard gave it. */
+function submission(overrides: Partial<BatchItemSubmission> = {}): BatchItemSubmission {
   return {
+    id: 1,
     draft: linkDraft(),
     availability: { kind: 'always', from: '', to: '' },
     requirement: { kind: 'order', picked: [] },
+    file: null,
     ...overrides,
   };
 }
@@ -62,6 +62,7 @@ describe('ResourceWizardHostComponent', () => {
   let publishContent: ReturnType<typeof vi.fn>;
   let deleteContent: ReturnType<typeof vi.fn>;
   let publishPage: ReturnType<typeof vi.fn>;
+  let updateContent: ReturnType<typeof vi.fn>;
   let show: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
@@ -72,6 +73,7 @@ describe('ResourceWizardHostComponent', () => {
     publishContent = vi.fn((): Observable<{ id: string }> => of({ id: 'content-1' }));
     deleteContent = vi.fn(() => of(undefined));
     publishPage = vi.fn((): Observable<{ id: string }> => of({ id: 'page-1' }));
+    updateContent = vi.fn((): Observable<{ id: string }> => of({ id: 'up-1' }));
     show = vi.fn();
 
     const store = {
@@ -88,7 +90,10 @@ describe('ResourceWizardHostComponent', () => {
       providers: [
         provideFakeI18n(),
         { provide: RoadmapStore, useValue: store },
-        { provide: CourseContentService, useValue: { publish: publishContent, deleteContent } },
+        {
+          provide: CourseContentService,
+          useValue: { publish: publishContent, deleteContent, updateContent },
+        },
         { provide: CourseHtmlPageService, useValue: { publish: publishPage } },
         { provide: ToastService, useValue: { show } },
       ],
@@ -105,7 +110,7 @@ describe('ResourceWizardHostComponent', () => {
   }
 
   interface HostHandle {
-    onSubmitted(value: WizardSubmission): void;
+    onSubmitted(value: readonly BatchItemSubmission[]): void;
     requestClose(): void;
     confirmLeave(): void;
     errorMessage: () => string;
@@ -113,10 +118,18 @@ describe('ResourceWizardHostComponent', () => {
     leaveConfirmation: () => boolean;
   }
 
+  /** Sends one resource as a batch of one, the way the wizard sends a batch. */
+  function submitOne(
+    fixture: ComponentFixture<ResourceWizardHostComponent>,
+    item: BatchItemSubmission,
+  ): void {
+    host(fixture).onSubmitted([item]);
+  }
+
   /** The protected members are read the way the template reads them. */
   function host(fixture: ComponentFixture<ResourceWizardHostComponent>): HostHandle {
     return fixture.componentInstance as unknown as {
-      onSubmitted(value: WizardSubmission): void;
+      onSubmitted(value: readonly BatchItemSubmission[]): void;
       requestClose(): void;
       confirmLeave(): void;
       errorMessage: () => string;
@@ -130,7 +143,7 @@ describe('ResourceWizardHostComponent', () => {
     const finished = vi.fn();
     fixture.componentInstance.finished.subscribe(finished);
 
-    host(fixture).onSubmitted(submission());
+    submitOne(fixture, submission());
 
     expect(publishContent).toHaveBeenCalledWith(
       'cohort-1',
@@ -158,7 +171,8 @@ describe('ResourceWizardHostComponent', () => {
   it('publishes an HTML text as a page and a Markdown text as a .md file', () => {
     const fixture = create();
 
-    host(fixture).onSubmitted(
+    submitOne(
+      fixture,
       submission({
         draft: linkDraft({
           kind: 'text',
@@ -174,7 +188,8 @@ describe('ResourceWizardHostComponent', () => {
       expect.not.stringContaining('<script'),
     );
 
-    host(fixture).onSubmitted(
+    submitOne(
+      fixture,
       submission({
         draft: linkDraft({ kind: 'text', textFormat: 'markdown', markdown: '# Hola' }),
       }),
@@ -187,7 +202,8 @@ describe('ResourceWizardHostComponent', () => {
   it('keeps the requirement that was picked and the availability window on the node', () => {
     const fixture = create();
 
-    host(fixture).onSubmitted(
+    submitOne(
+      fixture,
       submission({
         availability: { kind: 'range', from: '2026-11-18', to: '2026-11-30' },
         requirement: { kind: 'pick', picked: ['a'] },
@@ -204,7 +220,7 @@ describe('ResourceWizardHostComponent', () => {
     publishContent.mockReturnValueOnce(throwError(() => new Error('sin cuota')));
     const fixture = create();
 
-    host(fixture).onSubmitted(submission());
+    submitOne(fixture, submission());
 
     expect(addActivityAt).not.toHaveBeenCalled();
     expect(host(fixture).errorMessage()).toContain('resourceWizard.errors.contentFailed');
@@ -219,11 +235,11 @@ describe('ResourceWizardHostComponent', () => {
     const finished = vi.fn();
     fixture.componentInstance.finished.subscribe(finished);
 
-    host(fixture).onSubmitted(submission());
+    submitOne(fixture, submission());
     expect(host(fixture).errorMessage()).toContain('resourceWizard.errors.nodeFailed');
     expect(finished).not.toHaveBeenCalled();
 
-    host(fixture).onSubmitted(submission());
+    submitOne(fixture, submission());
 
     expect(publishContent).toHaveBeenCalledTimes(1);
     expect(addActivityAt).toHaveBeenCalledTimes(2);
@@ -239,10 +255,8 @@ describe('ResourceWizardHostComponent', () => {
     );
     const fixture = create();
 
-    host(fixture).onSubmitted(submission());
-    host(fixture).onSubmitted(
-      submission({ draft: linkDraft({ linkUrl: 'https://example.com/otra' }) }),
-    );
+    submitOne(fixture, submission());
+    submitOne(fixture, submission({ draft: linkDraft({ linkUrl: 'https://example.com/otra' }) }));
 
     expect(publishContent).toHaveBeenCalledTimes(2);
   });
@@ -258,7 +272,7 @@ describe('ResourceWizardHostComponent', () => {
     addActivityAt.mockImplementationOnce((_s, _d, _p, _ok, error: AddError) =>
       error(new Error('sin conexión')),
     );
-    host(fixture).onSubmitted(submission());
+    submitOne(fixture, submission());
     host(fixture).requestClose();
     expect(host(fixture).leaveConfirmation()).toBe(true);
     expect(closed).toHaveBeenCalledTimes(1);
@@ -266,5 +280,94 @@ describe('ResourceWizardHostComponent', () => {
     host(fixture).confirmLeave();
     expect(deleteContent).toHaveBeenCalledWith('content-1', { quiet: true });
     expect(closed).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps going after a failed resource, names it, and retries only that one', () => {
+    addActivityAt
+      .mockImplementationOnce((_s, _d, _p, ok: AddCallback) => ok({ id: 'n-1' }))
+      .mockImplementationOnce((_s, _d, _p, _ok, error: AddError) =>
+        error(new Error('sin conexión')),
+      );
+    const fixture = create();
+    const finished = vi.fn();
+    const progressed = vi.fn();
+    fixture.componentInstance.finished.subscribe(finished);
+    fixture.componentInstance.progressed.subscribe(progressed);
+    const first = submission({
+      id: 1,
+      draft: linkDraft({ title: 'Uno', linkUrl: 'https://example.com/1' }),
+    });
+    const second = submission({
+      id: 2,
+      draft: linkDraft({ title: 'Dos', linkUrl: 'https://example.com/2' }),
+    });
+    const third = submission({
+      id: 3,
+      draft: linkDraft({ title: 'Tres', linkUrl: 'https://example.com/3' }),
+    });
+
+    host(fixture).onSubmitted([first, second, third]);
+
+    expect(addActivityAt).toHaveBeenCalledTimes(3);
+    expect(finished).not.toHaveBeenCalled();
+    expect(progressed).toHaveBeenCalledTimes(1);
+    expect(host(fixture).errorMessage()).toContain('resourceWizard.errors.partialDone');
+    expect(host(fixture).errorMessage()).toContain('resourceWizard.errors.itemFailed');
+    expect(host(fixture).errorMessage()).toContain('resourceWizard.errors.nodeFailed');
+    const itemErrors = (
+      fixture.componentInstance as unknown as { itemErrors: () => Record<number, string> }
+    ).itemErrors;
+    expect(itemErrors()[2]).toContain('resourceWizard.errors.nodeFailed');
+
+    submitOne(fixture, second);
+
+    expect(publishContent).toHaveBeenCalledTimes(3);
+    expect(addActivityAt).toHaveBeenCalledTimes(4);
+    expect(finished).toHaveBeenCalledTimes(1);
+    expect(host(fixture).errorMessage()).toBe('');
+  });
+
+  it('chains the order of the unit: each resource requires the one added just before it', () => {
+    const original = [...unit.activities];
+    let counter = 0;
+    addActivityAt.mockImplementation((_s, _d, _p, ok: AddCallback) => {
+      counter++;
+      const created = node(`created-${counter}`);
+      unit.activities.push(created);
+      ok({ id: created.id });
+    });
+    try {
+      const fixture = create();
+      host(fixture).onSubmitted([
+        submission({ id: 1, draft: linkDraft({ title: 'Uno' }) }),
+        submission({ id: 2, draft: linkDraft({ title: 'Dos', linkUrl: 'https://example.com/2' }) }),
+      ]);
+
+      expect(callArgs(addActivityAt, 0)[5]).toEqual({ op: 'AND', operands: [{ elementId: 'b' }] });
+      expect(callArgs(addActivityAt, 1)[5]).toEqual({
+        op: 'AND',
+        operands: [{ elementId: 'created-1' }],
+      });
+    } finally {
+      unit.activities.splice(0, unit.activities.length, ...original);
+    }
+  });
+
+  it('adds a file the wizard already uploaded, renamed when the teacher changed its title', () => {
+    const fixture = create();
+    const uploaded = submission({
+      id: 1,
+      draft: { ...emptyResourceDraft(), kind: 'file', title: 'Apunte nuevo', file: null },
+      file: { contentId: 'up-1', title: 'Apunte', rowVersion: 4 },
+    });
+
+    submitOne(fixture, uploaded);
+
+    expect(publishContent).not.toHaveBeenCalled();
+    expect(updateContent).toHaveBeenCalledWith('up-1', { title: 'Apunte nuevo' }, 4);
+    expect(callArgs(addActivityAt, 0)[1]).toMatchObject({
+      contentId: 'up-1',
+      name: 'Apunte nuevo',
+    });
   });
 });

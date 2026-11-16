@@ -11,7 +11,16 @@
       "requirements": "Requisitos"
     },
     "list": {
-      "label": "Tipo de recurso"
+      "label": "Recursos de esta carga",
+      "heading": "Recursos",
+      "order": "Se agregan en este orden",
+      "count": "{{ count }} de {{ max }}",
+      "add": "Agregar recurso",
+      "full": "Llegaste al máximo de {{ max }} por carga.",
+      "remove": "Quitar {{ name }}",
+      "previous": "Recurso anterior",
+      "next": "Recurso siguiente",
+      "untitled": "Sin título"
     },
     "content": {
       "typeLabel": "Tipo de recurso",
@@ -47,7 +56,10 @@
       "courseNotLoaded": "El curso todavía no está cargado. Probá de nuevo en un momento.",
       "unknownReason": "sin detalle",
       "contentFailed": "No se pudo subir el recurso: {{ reason }}. Revisá lo escrito y probá de nuevo.",
-      "nodeFailed": "El recurso se subió, pero no se pudo agregar a la unidad: {{ reason }}. Probá de nuevo: no se sube otra vez."
+      "nodeFailed": "El recurso se subió, pero no se pudo agregar a la unidad: {{ reason }}. Probá de nuevo: no se sube otra vez.",
+      "uploadFailed": "No se pudo subir el archivo: {{ reason }}. Elegilo otra vez.",
+      "partialDone": "Se agregaron {{ created }} de {{ total }}.",
+      "itemFailed": "«{{ name }}»:"
     },
     "file": {
       "heading": "Archivo",
@@ -56,8 +68,10 @@
       "choose": "Elegir archivo",
       "hint": "PDF, presentación, documento o imagen de hasta {{ maxMb }} MB.",
       "pickerTitle": "Elegir archivo",
-      "pickerSubtitle": "Se sube cuando agregues el recurso.",
-      "dropzone": "Arrastrá el archivo o hacé clic para elegirlo"
+      "pickerSubtitle": "Se sube apenas lo elegís, mientras completás lo demás.",
+      "dropzone": "Arrastrá el archivo o hacé clic para elegirlo",
+      "uploading": "subiendo… {{ percent }} %",
+      "uploaded": "subido"
     },
     "link": {
       "label": "Dirección de la página",
@@ -101,7 +115,8 @@
       "importHint": "Markdown (.md) o HTML (.html)."
     },
     "scope": {
-      "one": "Esta configuración se aplicará al recurso que estás agregando."
+      "one": "Esta configuración se aplicará al recurso que estás agregando.",
+      "many": "Esta configuración se aplicará a los {{ count }} recursos que estás agregando."
     },
     "availability": {
       "question": "¿Cuándo lo pueden ver?",
@@ -165,15 +180,48 @@
       "cancel": "Cancelar",
       "back": "← Anterior",
       "next": "Continuar →",
-      "finish": "Agregar 1 recurso a {{ unit }}",
-      "adding": "Agregando…"
+      "adding": "Agregando…",
+      "finishOne": "Agregar 1 recurso a {{ unit }}",
+      "finishMany": "Agregar {{ count }} recursos a {{ unit }}",
+      "waitingOne": "Esperando 1 subida…",
+      "waitingMany": "Esperando {{ count }} subidas…"
     },
     "leave": {
       "title": "¿Salir sin agregar el recurso?",
       "body": "Se pierde lo que escribiste. No se puede deshacer.",
       "confirm": "Salir y descartar"
     },
-    "added": "Se agregó 1 recurso a {{ unit }}"
+    "added": "Se agregó 1 recurso a {{ unit }}",
+    "editor": {
+      "position": "Recurso {{ index }}",
+      "of": "de {{ total }}"
+    },
+    "batch": {
+      "failed": "No se pudo agregar",
+      "uploading": "Subiendo {{ percent }} %",
+      "ready": "Listo",
+      "missing": "Falta {{ what }}",
+      "what": {
+        "type": "tipo",
+        "title": "título",
+        "content": "contenido"
+      },
+      "invalid": "Revisar el contenido",
+      "stillUploading": "Hay archivos que se están subiendo. Podés agregar cuando terminen."
+    },
+    "leftovers": {
+      "title": "Se descarta contenido que no usás",
+      "body": "Cambiaste de tipo y quedó guardado contenido del tipo anterior en {{ lines }}. Se descarta al continuar.",
+      "line": "«{{ title }}» ({{ kinds }})",
+      "confirm": "Descartar y continuar",
+      "keep": "Volver"
+    },
+    "remove": {
+      "title": "¿Quitar «{{ name }}»?",
+      "body": "Se quita del lote y se pierde lo que escribiste.",
+      "confirm": "Quitar"
+    },
+    "addedMany": "Se agregaron {{ count }} recursos a {{ unit }}"
   },
   "mascot": {
     "settings": {

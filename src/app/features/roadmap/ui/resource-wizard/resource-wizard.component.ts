@@ -17,6 +17,7 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericCheckbox,
+  GenericConfirmModal,
   GenericDateField,
   GenericFileModal,
   GenericIcon,
@@ -37,6 +38,15 @@ import {
   MAX_CONTENT_FILE_MB,
 } from '../../../courses/data-access/course-content.models';
 import {
+  MAX_BATCH_RESOURCES,
+  ResourceBatchState,
+  type BatchEntry,
+  type BatchItemSubmission,
+  type MissingPart,
+  type ResourceUploadPort,
+  type UploadStatus,
+} from './resource-wizard.batch';
+import {
   RESOURCE_KINDS,
   ResourceWizardState,
   availabilityLabel,
@@ -55,7 +65,6 @@ import {
   type TextFormat,
   type WizardPanelRow,
   type WizardStep,
-  type WizardSubmission,
 } from './resource-wizard.state';
 
 const TEXT_IMPORT_ACCEPT = '.md,.markdown,.html,.htm';
@@ -79,10 +88,18 @@ interface RadioChoice<T extends string> {
   readonly description: string;
 }
 
+/** How one resource of the list reads: the tone of its state and its text. */
+interface ItemStatus {
+  readonly tone: 'ok' | 'bad' | 'miss' | 'up' | 'err';
+  readonly text: string;
+}
+
 /**
- * Wizard that adds one resource to a unit: a fixed-height screen with a three-step stepper. The
- * parent gives it the unit (its rows and the resources a requirement can pick) and listens to
- * `submitted`; it reports back through `busy` and `errorMessage`.
+ * Wizard that adds a batch of resources (up to eight) to a unit: a fixed-height screen with a list
+ * on the left, the editor of the resource on the right and a three-step stepper. The steps, the
+ * availability and the requirement are common to the batch. The parent gives it the unit (its rows
+ * and the resources a requirement can pick), the upload port of the files, and listens to
+ * `submitted`; it reports back through `busy`, `errorMessage` and `itemErrors`.
  */
 @Component({
   selector: 'app-resource-wizard',
@@ -91,6 +108,7 @@ interface RadioChoice<T extends string> {
     GenericButtonStyle,
     GenericCallout,
     GenericCheckbox,
+    GenericConfirmModal,
     GenericDateField,
     GenericFileModal,
     GenericIcon,
@@ -115,11 +133,11 @@ export class ResourceWizardComponent {
   private readonly host = inject(ElementRef) as ElementRef<HTMLElement>;
   private readonly injector = inject(Injector);
 
-  /** Name of the unit the resource goes into: the panel and the final button name it. */
+  /** Name of the unit the resources go into: the panel and the final button name it. */
   readonly unitTitle = input('');
-  /** Title of the resource the new one follows in its unit; null when the unit has none. */
+  /** Title of the resource the first new one follows in its unit; null when the unit has none. */
   readonly previousTitle = input<string | null>(null);
-  /** The rows of the unit as the list shows them, before the new resource. */
+  /** The rows of the unit as the list shows them, before the new resources. */
   readonly panelRows = input<readonly WizardPanelRow[]>([]);
   /** The resources the requirement can pick, unit by unit. */
   readonly requirementGroups = input<readonly RequirementGroup[]>([]);
@@ -127,17 +145,31 @@ export class ResourceWizardComponent {
   readonly busy = input(false);
   /** Why the last alta failed; the final button stays so it can be tried again. */
   readonly errorMessage = input('');
+  /** Why each resource of the batch failed in the last alta, by its id. */
+  readonly itemErrors = input<Readonly<Record<number, string>>>({});
+  /** Uploads the files as soon as they are picked; null keeps them until the alta. */
+  readonly uploadPort = input<ResourceUploadPort | null>(null);
 
-  /** The wizard's output: the resource, its availability and its requirement, all valid. */
-  readonly submitted = output<WizardSubmission>();
+  /** The wizard's output: the resources of the batch, all valid, with their common settings. */
+  readonly submitted = output<readonly BatchItemSubmission[]>();
   readonly cancelled = output<void>();
 
-  /** Public so the parent and the specs can read the step and the draft. */
-  readonly state = new ResourceWizardState();
+  /** The resources of the alta. Public so the parent and the specs can read them. */
+  readonly batch = new ResourceBatchState(() => this.uploadPort());
   protected readonly filePickerOpen = signal(false);
   protected readonly importPickerOpen = signal(false);
   /** Search of the «Recursos que elijo» list. */
   protected readonly requirementSearch = signal('');
+  /** Step that continuing goes to, while the content of another kind waits for its confirmation. */
+  protected readonly leftoverTarget = signal<WizardStep | null>(null);
+  /** Resource that waits for its removal confirmation, when it has something written. */
+  protected readonly removalTarget = signal<number | null>(null);
+  protected readonly maxResources = MAX_BATCH_RESOURCES;
+
+  /** The resource in the editor. Its steps and common settings are the batch's. */
+  get state(): ResourceWizardState {
+    return this.batch.state;
+  }
 
   protected readonly steps = STEP_KEYS.map((key, index) => ({
     number: (index + 1) as WizardStep,
@@ -238,12 +270,9 @@ export class ResourceWizardComponent {
 
   protected readonly keptText = computed(() => {
     this.i18n.lang();
-    const labels = this.state
-      .leftoverKinds()
-      .map(kind => this.i18n.t(`resourceWizard.kinds.${kind}`));
-    return labels.length < 2
-      ? labels.join('')
-      : `${labels.slice(0, -1).join(', ')} y ${labels[labels.length - 1]}`;
+    return listOf(
+      this.state.leftoverKinds().map(kind => this.i18n.t(`resourceWizard.kinds.${kind}`)),
+    );
   });
 
   protected readonly availabilityValues: readonly string[] = ['always', 'from', 'range'];
@@ -274,29 +303,165 @@ export class ResourceWizardComponent {
       : t('resourceWizard.availability.summary.range', { from, to, days });
   });
 
-  /** The new resource as the panel shows it while it is being written. */
-  protected readonly newPanelRow = computed<WizardPanelRow>(() => {
-    const draft = this.state.draft();
+  /**
+   * The new resources as the panel shows them while they are being written. Each one follows the
+   * one before it in the batch, and the first one follows the last resource of the unit.
+   */
+  protected readonly newPanelRows = computed<WizardPanelRow[]>(() => {
+    this.i18n.lang();
+    const t = (key: string, params?: Record<string, string | number>): string =>
+      this.i18n.t(key, params);
+    const untitled = t('resourceWizard.panel.untitled');
     const availability = this.state.availability();
     const requirement = this.state.requirement();
-    const previousTitle = this.previousTitle();
+    const entries = this.batch.items();
+    return entries.map((entry, index) => {
+      const draft = entry.state.draft();
+      const previous =
+        index === 0
+          ? this.previousTitle()
+          : entries[index - 1].state.draft().title.trim() || untitled;
+      return {
+        id: String(entry.id),
+        title: draft.title.trim() || untitled,
+        icon: draft.kind ? KIND_ICON[draft.kind] : 'book',
+        availability: availabilityLabel(availability, t),
+        requirement: requirementLabel(
+          requirement,
+          previous ? { title: previous } : null,
+          id => this.titleOfPicked(id),
+          t,
+        ),
+      };
+    });
+  });
+
+  /** Upload of the file of the resource in the editor. */
+  protected readonly activeUpload = computed<UploadStatus>(() => this.batch.active().upload());
+
+  /** The scope note: how many resources the common settings apply to. */
+  protected readonly scopeText = computed(() => {
     this.i18n.lang();
-    return {
-      id: 'new',
-      title: draft.title.trim() || this.i18n.t('resourceWizard.panel.untitled'),
-      icon: draft.kind ? KIND_ICON[draft.kind] : 'book',
-      availability: availabilityLabel(availability, (key, params) => this.i18n.t(key, params)),
-      requirement: requirementLabel(
-        requirement,
-        previousTitle ? { title: previousTitle } : null,
-        id => this.titleOfPicked(id),
-        (key, params) => this.i18n.t(key, params),
-      ),
-    };
+    const count = this.batch.count();
+    return count === 1
+      ? this.i18n.t('resourceWizard.scope.one')
+      : this.i18n.t('resourceWizard.scope.many', { count });
   });
 
   protected fileSize(file: File): string {
     return formatFileSize(file.size);
+  }
+
+  /** Position of the resource in the editor, one-based: «Recurso 2 de 3». */
+  protected activePosition(): number {
+    return this.batch.items().findIndex(entry => entry.id === this.batch.active().id) + 1;
+  }
+
+  protected isFirstActive(): boolean {
+    return this.activePosition() <= 1;
+  }
+
+  protected isLastActive(): boolean {
+    return this.activePosition() >= this.batch.count();
+  }
+
+  /** Name of a resource on the list: its title, or «Sin título». */
+  protected entryName(entry: BatchEntry): string {
+    return entry.state.draft().title.trim() || this.i18n.t('resourceWizard.list.untitled');
+  }
+
+  protected entryIcon(entry: BatchEntry): GenericIconName {
+    const kind = entry.state.draft().kind;
+    return kind ? KIND_ICON[kind] : 'book';
+  }
+
+  /**
+   * The state of a resource on the list, in the boceto's order: an error from the last alta, what is
+   * missing once the teacher tried to continue, the upload in progress, then ready.
+   */
+  protected entryStatus(entry: BatchEntry): ItemStatus {
+    this.i18n.lang();
+    if (this.itemErrors()[entry.id]) {
+      return { tone: 'err', text: this.i18n.t('resourceWizard.batch.failed') };
+    }
+    const missing = this.batch.missingOf(entry);
+    const upload = entry.upload();
+    if (missing.length > 0 && this.state.contentErrorsShown()) {
+      return { tone: 'bad', text: this.missingText(missing[0]) };
+    }
+    if (upload.kind === 'uploading') {
+      return {
+        tone: 'up',
+        text: this.i18n.t('resourceWizard.batch.uploading', { percent: upload.percent }),
+      };
+    }
+    if (missing.length === 0) {
+      return { tone: 'ok', text: this.i18n.t('resourceWizard.batch.ready') };
+    }
+    return { tone: 'miss', text: this.missingText(missing[0]) };
+  }
+
+  private missingText(part: MissingPart): string {
+    if (part === 'invalid') return this.i18n.t('resourceWizard.batch.invalid');
+    const what = this.i18n.t(`resourceWizard.batch.what.${part}`);
+    return this.i18n.t('resourceWizard.batch.missing', { what });
+  }
+
+  protected addResource(): void {
+    this.batch.add();
+  }
+
+  protected selectResource(id: number): void {
+    this.batch.select(id);
+  }
+
+  protected moveResource(delta: -1 | 1): void {
+    this.batch.move(delta);
+  }
+
+  /** Each resource but the last one can be removed from the list. */
+  protected canRemove(): boolean {
+    return this.batch.count() > 1;
+  }
+
+  /** The final button waits while a file of the batch still uploads. */
+  protected uploadsPending(): boolean {
+    return this.batch.pendingUploads() > 0;
+  }
+
+  /** Removes a resource; one with something written asks first. The last one stays. */
+  protected requestRemove(entry: BatchEntry): void {
+    if (this.batch.count() <= 1) return;
+    if (hasWrittenIn(entry)) {
+      this.removalTarget.set(entry.id);
+      return;
+    }
+    this.batch.remove(entry.id);
+  }
+
+  protected confirmRemove(): void {
+    const id = this.removalTarget();
+    this.removalTarget.set(null);
+    if (id !== null) this.batch.remove(id);
+  }
+
+  protected removalName(): string {
+    const id = this.removalTarget();
+    const entry = this.batch.items().find(item => item.id === id);
+    return entry ? this.entryName(entry) : '';
+  }
+
+  /** The leftovers that continuing would drop, one line per resource, in words. */
+  protected leftoverMessage(): string {
+    this.i18n.lang();
+    return this.batch
+      .leftovers()
+      .map(notice => {
+        const title = notice.title || this.i18n.t('resourceWizard.list.untitled');
+        const kinds = listOf(notice.kinds.map(kind => this.i18n.t(`resourceWizard.kinds.${kind}`)));
+        return this.i18n.t('resourceWizard.leftovers.line', { title, kinds });
+      })
+      .join('\n');
   }
 
   protected setKind(value: string | undefined): void {
@@ -349,13 +514,35 @@ export class ResourceWizardComponent {
     this.requirementSearch.set(value);
   }
 
+  /** The file goes to the resource in the editor, and its upload starts at once. */
   protected onResourceFilePicked(files: readonly File[]): void {
     const file = files[0];
-    if (file) this.state.patch({ file });
+    if (file) this.batch.attachFile(this.batch.active().id, file);
   }
 
   protected removeFile(): void {
-    this.state.patch({ file: null });
+    this.batch.removeFile(this.batch.active().id);
+  }
+
+  protected uploadPercent(): number {
+    const upload = this.activeUpload();
+    return upload.kind === 'uploading' ? upload.percent : 0;
+  }
+
+  /** The file in the editor, in words: «subiendo 35 %», «subido», or nothing when it was never uploaded. */
+  protected fileStatus(): string {
+    this.i18n.lang();
+    const upload = this.activeUpload();
+    if (upload.kind === 'uploading') {
+      return this.i18n.t('resourceWizard.file.uploading', { percent: upload.percent });
+    }
+    if (upload.kind === 'ready') return this.i18n.t('resourceWizard.file.uploaded');
+    return '';
+  }
+
+  protected uploadFailure(): string {
+    const upload = this.activeUpload();
+    return upload.kind === 'failed' ? upload.reason : '';
   }
 
   protected onTextImportPicked(files: readonly File[]): void {
@@ -383,30 +570,62 @@ export class ResourceWizardComponent {
   }
 
   protected next(): void {
-    if (!this.state.goTo((this.state.step() + 1) as WizardStep)) {
-      focusFirstInvalid(this.host.nativeElement, this.injector);
-    }
+    this.goTo((this.state.step() + 1) as WizardStep);
   }
 
   protected back(): void {
-    this.state.back();
+    this.batch.back();
   }
 
+  /**
+   * Moves the stepper. Leaving the content step while another kind is kept asks first, as the boceto
+   * does: the leftovers are dropped only when the teacher confirms.
+   */
   protected goTo(step: WizardStep): void {
-    if (!this.state.goTo(step)) {
+    if (step > this.state.step() && this.state.step() === 1 && this.batch.leftovers().length > 0) {
+      this.leftoverTarget.set(step);
+      return;
+    }
+    if (!this.batch.goTo(step)) {
       focusFirstInvalid(this.host.nativeElement, this.injector);
     }
   }
 
-  /** The final button: one submission when the three steps are valid, nothing while it is in flight. */
+  protected confirmLeftovers(): void {
+    const target = this.leftoverTarget();
+    this.leftoverTarget.set(null);
+    this.batch.discardLeftovers();
+    if (target !== null) this.goTo(target);
+  }
+
+  protected cancelLeftovers(): void {
+    this.leftoverTarget.set(null);
+  }
+
+  /** Drops resources that were added to the course: their content is in use, so nothing is deleted. */
+  forget(ids: readonly number[]): void {
+    this.batch.forget(ids);
+  }
+
+  /** Drops the uploads of the resources the alta will not use: the teacher left the wizard. */
+  discardUploads(): void {
+    this.batch.discardUploads();
+  }
+
+  /** Whether the wizard has something written, so leaving asks first. */
+  hasWritten(): boolean {
+    return this.batch.hasWritten();
+  }
+
+  /** The final button: the batch when every step is valid; nothing while it is in flight or uploading. */
   protected finish(): void {
-    if (this.busy()) return;
-    const submission = this.state.submission();
-    if (!submission) {
+    if (this.busy() || this.batch.pendingUploads() > 0) return;
+    const items = this.batch.submission();
+    if (!items) {
       focusFirstInvalid(this.host.nativeElement, this.injector);
       return;
     }
-    this.submitted.emit(submission);
+    this.submitted.emit(items);
   }
 
   protected cancel(): void {
@@ -455,10 +674,13 @@ export class ResourceWizardComponent {
     return this.i18n.t('resourceWizard.requirements.errors.pickEmpty');
   }
 
-  /** Message next to the final button: a failed alta, or what the current step still needs. */
+  /** Message next to the final button: a failed alta, the uploads still running, or what a step needs. */
   protected footMessage(): string {
     this.i18n.lang();
     if (this.errorMessage()) return this.errorMessage();
+    if (this.state.step() === 3 && this.batch.pendingUploads() > 0) {
+      return this.i18n.t('resourceWizard.batch.stillUploading');
+    }
     if (this.state.step() === 1 && this.state.contentErrorsShown() && !this.state.contentValid()) {
       return this.i18n.t('resourceWizard.errors.stepContent');
     }
@@ -479,11 +701,21 @@ export class ResourceWizardComponent {
     return this.i18n.t('resourceWizard.requirements.chosen', { count });
   }
 
-  /** Label of the final button: it names the unit, and says it waits while the alta runs. */
+  /**
+   * Label of the final button: it names the unit and the count, and says it waits while the alta runs
+   * or while files still upload.
+   */
   protected finishLabel(): string {
     this.i18n.lang();
     if (this.busy()) return this.i18n.t('resourceWizard.actions.adding');
-    return this.i18n.t('resourceWizard.actions.finish', { unit: this.unitTitle() });
+    const uploads = this.batch.pendingUploads();
+    if (uploads === 1) return this.i18n.t('resourceWizard.actions.waitingOne');
+    if (uploads > 1) return this.i18n.t('resourceWizard.actions.waitingMany', { count: uploads });
+    const count = this.batch.count();
+    if (count === 1) {
+      return this.i18n.t('resourceWizard.actions.finishOne', { unit: this.unitTitle() });
+    }
+    return this.i18n.t('resourceWizard.actions.finishMany', { count, unit: this.unitTitle() });
   }
 
   protected stepOf(step: WizardStep): string {
@@ -500,10 +732,30 @@ export class ResourceWizardComponent {
   }
 }
 
+function hasWrittenIn(entry: BatchEntry): boolean {
+  const draft = entry.state.draft();
+  return !!(
+    draft.kind !== null ||
+    draft.title.trim() ||
+    draft.description.trim() ||
+    draft.file !== null ||
+    draft.linkUrl.trim() ||
+    draft.videoUrl.trim() ||
+    draft.markdown.trim() ||
+    draft.html.trim()
+  );
+}
+
 /** Days in a range of two `yyyy-mm-dd` days, both ends counted. */
 function dayCount(from: string, to: string): number {
   const day = 864e5;
   return Math.round((Date.parse(to) - Date.parse(from)) / day) + 1;
+}
+
+/** «a», «a y b», «a, b y c»: the list in words, as the boceto joins it. */
+function listOf(items: readonly string[]): string {
+  if (items.length < 2) return items.join('');
+  return `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}`;
 }
 
 function radioDirection(key: string): 1 | -1 | 0 {

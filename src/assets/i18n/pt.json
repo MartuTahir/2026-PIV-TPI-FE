@@ -11,7 +11,16 @@
       "requirements": "Requisitos"
     },
     "list": {
-      "label": "Tipo de recurso"
+      "label": "Recursos desta carga",
+      "heading": "Recursos",
+      "order": "Serão adicionados nesta ordem",
+      "count": "{{ count }} de {{ max }}",
+      "add": "Adicionar recurso",
+      "full": "Você chegou ao máximo de {{ max }} por carga.",
+      "remove": "Remover {{ name }}",
+      "previous": "Recurso anterior",
+      "next": "Próximo recurso",
+      "untitled": "Sem título"
     },
     "content": {
       "typeLabel": "Tipo de recurso",
@@ -47,7 +56,10 @@
       "courseNotLoaded": "O curso ainda não foi carregado. Tente de novo em instantes.",
       "unknownReason": "sem detalhes",
       "contentFailed": "Não foi possível enviar o recurso: {{ reason }}. Revise o que escreveu e tente de novo.",
-      "nodeFailed": "O recurso foi enviado, mas não foi possível adicioná-lo à unidade: {{ reason }}. Tente de novo: não será enviado outra vez."
+      "nodeFailed": "O recurso foi enviado, mas não foi possível adicioná-lo à unidade: {{ reason }}. Tente de novo: não será enviado outra vez.",
+      "uploadFailed": "Não foi possível enviar o arquivo: {{ reason }}. Escolha-o de novo.",
+      "partialDone": "Foram adicionados {{ created }} de {{ total }}.",
+      "itemFailed": "“{{ name }}”:"
     },
     "file": {
       "heading": "Arquivo",
@@ -56,8 +68,10 @@
       "choose": "Escolher arquivo",
       "hint": "PDF, apresentação, documento ou imagem de até {{ maxMb }} MB.",
       "pickerTitle": "Escolher arquivo",
-      "pickerSubtitle": "É enviado quando você adicionar o recurso.",
-      "dropzone": "Arraste o arquivo ou clique para escolhê-lo"
+      "pickerSubtitle": "Ele é enviado assim que você o escolhe, enquanto completa o resto.",
+      "dropzone": "Arraste o arquivo ou clique para escolhê-lo",
+      "uploading": "enviando… {{ percent }} %",
+      "uploaded": "enviado"
     },
     "link": {
       "label": "Endereço da página",
@@ -101,7 +115,8 @@
       "importHint": "Markdown (.md) ou HTML (.html)."
     },
     "scope": {
-      "one": "Esta configuração será aplicada ao recurso que você está adicionando."
+      "one": "Esta configuração será aplicada ao recurso que você está adicionando.",
+      "many": "Esta configuração será aplicada aos {{ count }} recursos que você está adicionando."
     },
     "availability": {
       "question": "Quando eles podem vê-lo?",
@@ -165,15 +180,48 @@
       "cancel": "Cancelar",
       "back": "← Anterior",
       "next": "Continuar →",
-      "finish": "Adicionar 1 recurso a {{ unit }}",
-      "adding": "Adicionando…"
+      "adding": "Adicionando…",
+      "finishOne": "Adicionar 1 recurso a {{ unit }}",
+      "finishMany": "Adicionar {{ count }} recursos a {{ unit }}",
+      "waitingOne": "Aguardando 1 envio…",
+      "waitingMany": "Aguardando {{ count }} envios…"
     },
     "leave": {
       "title": "Sair sem adicionar o recurso?",
       "body": "Perde-se o que você escreveu. Não dá para desfazer.",
       "confirm": "Sair e descartar"
     },
-    "added": "1 recurso foi adicionado a {{ unit }}"
+    "added": "1 recurso foi adicionado a {{ unit }}",
+    "editor": {
+      "position": "Recurso {{ index }}",
+      "of": "de {{ total }}"
+    },
+    "batch": {
+      "failed": "Não foi possível adicionar",
+      "uploading": "Enviando {{ percent }} %",
+      "ready": "Pronto",
+      "missing": "Falta {{ what }}",
+      "what": {
+        "type": "tipo",
+        "title": "título",
+        "content": "conteúdo"
+      },
+      "invalid": "Revise o conteúdo",
+      "stillUploading": "Há arquivos sendo enviados. Você pode adicionar quando terminarem."
+    },
+    "leftovers": {
+      "title": "Descartar conteúdo não usado?",
+      "body": "Você mudou de tipo e o conteúdo do tipo anterior ficou guardado em {{ lines }}. Ele é descartado ao continuar.",
+      "line": "“{{ title }}” ({{ kinds }})",
+      "confirm": "Descartar e continuar",
+      "keep": "Voltar"
+    },
+    "remove": {
+      "title": "Remover “{{ name }}”?",
+      "body": "Ele sai do lote e o que você escreveu se perde.",
+      "confirm": "Remover"
+    },
+    "addedMany": "Foram adicionados {{ count }} recursos a {{ unit }}"
   },
   "mascot": {
     "settings": {

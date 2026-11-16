@@ -11,7 +11,16 @@
       "requirements": "Requirements"
     },
     "list": {
-      "label": "Resource type"
+      "label": "Resources in this batch",
+      "heading": "Resources",
+      "order": "Added in this order",
+      "count": "{{ count }} of {{ max }}",
+      "add": "Add resource",
+      "full": "You reached the maximum of {{ max }} per batch.",
+      "remove": "Remove {{ name }}",
+      "previous": "Previous resource",
+      "next": "Next resource",
+      "untitled": "Untitled"
     },
     "content": {
       "typeLabel": "Resource type",
@@ -47,7 +56,10 @@
       "courseNotLoaded": "The course is not loaded yet. Try again in a moment.",
       "unknownReason": "no details",
       "contentFailed": "The resource could not be uploaded: {{ reason }}. Check what you wrote and try again.",
-      "nodeFailed": "The resource was uploaded, but it could not be added to the unit: {{ reason }}. Try again: it will not be uploaded twice."
+      "nodeFailed": "The resource was uploaded, but it could not be added to the unit: {{ reason }}. Try again: it will not be uploaded twice.",
+      "uploadFailed": "The file could not be uploaded: {{ reason }}. Pick it again.",
+      "partialDone": "Added {{ created }} of {{ total }}.",
+      "itemFailed": "“{{ name }}”:"
     },
     "file": {
       "heading": "File",
@@ -56,8 +68,10 @@
       "choose": "Choose file",
       "hint": "PDF, presentation, document or image of up to {{ maxMb }} MB.",
       "pickerTitle": "Choose file",
-      "pickerSubtitle": "It is uploaded when you add the resource.",
-      "dropzone": "Drag the file here or click to choose it"
+      "pickerSubtitle": "It uploads as soon as you pick it, while you fill in the rest.",
+      "dropzone": "Drag the file here or click to choose it",
+      "uploading": "uploading… {{ percent }} %",
+      "uploaded": "uploaded"
     },
     "link": {
       "label": "Page address",
@@ -101,7 +115,8 @@
       "importHint": "Markdown (.md) or HTML (.html)."
     },
     "scope": {
-      "one": "This setting applies to the resource you are adding."
+      "one": "This setting applies to the resource you are adding.",
+      "many": "This setting applies to the {{ count }} resources you are adding."
     },
     "availability": {
       "question": "When can they see it?",
@@ -165,15 +180,48 @@
       "cancel": "Cancel",
       "back": "← Back",
       "next": "Continue →",
-      "finish": "Add 1 resource to {{ unit }}",
-      "adding": "Adding…"
+      "adding": "Adding…",
+      "finishOne": "Add 1 resource to {{ unit }}",
+      "finishMany": "Add {{ count }} resources to {{ unit }}",
+      "waitingOne": "Waiting for 1 upload…",
+      "waitingMany": "Waiting for {{ count }} uploads…"
     },
     "leave": {
       "title": "Leave without adding the resource?",
       "body": "What you wrote is lost. This cannot be undone.",
       "confirm": "Leave and discard"
     },
-    "added": "1 resource was added to {{ unit }}"
+    "added": "1 resource was added to {{ unit }}",
+    "editor": {
+      "position": "Resource {{ index }}",
+      "of": "of {{ total }}"
+    },
+    "batch": {
+      "failed": "Could not add",
+      "uploading": "Uploading {{ percent }} %",
+      "ready": "Ready",
+      "missing": "Missing {{ what }}",
+      "what": {
+        "type": "type",
+        "title": "title",
+        "content": "content"
+      },
+      "invalid": "Check the content",
+      "stillUploading": "Some files are still uploading. You can add them when they finish."
+    },
+    "leftovers": {
+      "title": "Unused content will be discarded",
+      "body": "You changed the type, and the content of the previous type was kept in {{ lines }}. It is discarded when you continue.",
+      "line": "“{{ title }}” ({{ kinds }})",
+      "confirm": "Discard and continue",
+      "keep": "Go back"
+    },
+    "remove": {
+      "title": "Remove “{{ name }}”?",
+      "body": "It is removed from the batch and what you wrote is lost.",
+      "confirm": "Remove"
+    },
+    "addedMany": "Added {{ count }} resources to {{ unit }}"
   },
   "mascot": {
     "settings": {

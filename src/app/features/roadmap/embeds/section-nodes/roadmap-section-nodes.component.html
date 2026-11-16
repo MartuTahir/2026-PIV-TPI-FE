@@ -343,6 +343,7 @@
       [courseSectionId]="roadmapOnly() ? '' : courseSectionId()"
       [unitRows]="wizardPanelRows()"
       (finished)="onResourceWizardFinished()"
+      (progressed)="onResourceUploaded()"
       (closed)="resourceWizardOpen.set(false)"
     />
   }

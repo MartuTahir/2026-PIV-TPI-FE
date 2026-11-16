@@ -1,0 +1,300 @@
+import { Subject } from 'rxjs';
+import { describe, expect, it } from 'vitest';
+
+import {
+  MAX_BATCH_RESOURCES,
+  ResourceBatchState,
+  titleFromFileName,
+  type ResourceUploadPort,
+} from './resource-wizard.batch';
+import type { ResourceUploadEvent } from './resource-wizard.upload';
+
+/** A port that records the uploads and lets the test answer each one. */
+function fakePort(): {
+  port: ResourceUploadPort;
+  starts: { file: File; title: string; events: Subject<ResourceUploadEvent> }[];
+  discarded: string[];
+} {
+  const starts: { file: File; title: string; events: Subject<ResourceUploadEvent> }[] = [];
+  const discarded: string[] = [];
+  const port: ResourceUploadPort = {
+    start: (file, title) => {
+      const events = new Subject<ResourceUploadEvent>();
+      starts.push({ file, title, events });
+      return events.asObservable();
+    },
+    discard: id => discarded.push(id),
+    describe: error => (error instanceof Error ? error.message : 'sin detalle'),
+  };
+  return { port, starts, discarded };
+}
+
+function pdf(name = 'apunte-unidad-2.pdf'): File {
+  return new File(['contenido'], name, { type: 'application/pdf' });
+}
+
+function batchWith(port: ResourceUploadPort | null = null): ResourceBatchState {
+  return new ResourceBatchState(() => port);
+}
+
+describe('ResourceBatchState: the list', () => {
+  it('holds up to eight resources and says when it is full', () => {
+    const batch = batchWith();
+    for (let i = 1; i < MAX_BATCH_RESOURCES; i++) expect(batch.add()).toBe(true);
+
+    expect(batch.count()).toBe(MAX_BATCH_RESOURCES);
+    expect(batch.canAdd()).toBe(false);
+    expect(batch.add()).toBe(false);
+    expect(batch.count()).toBe(MAX_BATCH_RESOURCES);
+  });
+
+  it('keeps the order in which the resources were added and moves between them', () => {
+    const batch = batchWith();
+    batch.add();
+    batch.add();
+    const ids = batch.items().map(entry => entry.id);
+
+    expect(ids).toEqual([...ids].sort((a, b) => a - b));
+    expect(batch.active().id).toBe(ids[2]);
+    batch.move(-1);
+    expect(batch.active().id).toBe(ids[1]);
+    batch.move(-1);
+    batch.move(-1);
+    expect(batch.active().id).toBe(ids[0]);
+  });
+
+  it('never removes the last resource', () => {
+    const batch = batchWith();
+    expect(batch.remove(batch.active().id)).toBe(false);
+    expect(batch.count()).toBe(1);
+
+    batch.add();
+    expect(batch.remove(batch.active().id)).toBe(true);
+    expect(batch.count()).toBe(1);
+  });
+
+  it('shows the resource that stays after removing the one in the editor', () => {
+    const batch = batchWith();
+    batch.add();
+    const [first, second] = batch.items().map(entry => entry.id);
+    batch.select(second);
+
+    batch.remove(second);
+    expect(batch.active().id).toBe(first);
+  });
+
+  it('gives the common availability and requirement to every resource', () => {
+    const batch = batchWith();
+    batch.add();
+    batch.state.setAvailability({ kind: 'from', from: '2026-11-20' });
+    for (const entry of batch.items()) {
+      expect(entry.state.availability().kind).toBe('from');
+    }
+  });
+});
+
+describe('ResourceBatchState: uploads', () => {
+  it('starts the upload when a file is picked, titled with the file name when none was written', () => {
+    const { port, starts } = fakePort();
+    const batch = batchWith(port);
+    batch.attachFile(batch.active().id, pdf());
+
+    expect(starts).toHaveLength(1);
+    expect(starts[0].title).toBe('Apunte unidad 2');
+    expect(batch.active().state.draft().title).toBe('Apunte unidad 2');
+  });
+
+  it('keeps the title the teacher wrote', () => {
+    const { port, starts } = fakePort();
+    const batch = batchWith(port);
+    batch.state.patch({ title: 'Guía de clase' });
+    batch.attachFile(batch.active().id, pdf());
+
+    expect(starts[0].title).toBe('Guía de clase');
+  });
+
+  it('follows the upload: created, then the progress, then ready with the content', () => {
+    const { port, starts } = fakePort();
+    const batch = batchWith(port);
+    const entry = batch.active();
+    batch.attachFile(entry.id, pdf());
+
+    starts[0].events.next({ kind: 'created', contentId: 'c1' });
+    starts[0].events.next({ kind: 'progress', percent: 40 });
+    expect(entry.upload()).toEqual({
+      kind: 'uploading',
+      percent: 40,
+      contentId: 'c1',
+      title: 'Apunte unidad 2',
+    });
+    expect(batch.pendingUploads()).toBe(1);
+
+    starts[0].events.next({ kind: 'done', contentId: 'c1', rowVersion: 3 });
+    expect(batch.pendingUploads()).toBe(0);
+    expect(batch.uploadedOf(entry)).toEqual({
+      contentId: 'c1',
+      title: 'Apunte unidad 2',
+      rowVersion: 3,
+    });
+  });
+
+  it('counts the uploads still running, so the alta can wait for them', () => {
+    const { port, starts } = fakePort();
+    const batch = batchWith(port);
+    batch.attachFile(batch.active().id, pdf('a.pdf'));
+    batch.add();
+    batch.attachFile(batch.active().id, pdf('b.pdf'));
+
+    expect(batch.pendingUploads()).toBe(2);
+    starts[0].events.next({ kind: 'done', contentId: 'c1', rowVersion: 1 });
+    expect(batch.pendingUploads()).toBe(1);
+  });
+
+  it('drops the file and keeps the reason when the upload fails', () => {
+    const { port, starts } = fakePort();
+    const batch = batchWith(port);
+    const entry = batch.active();
+    batch.attachFile(entry.id, pdf());
+
+    starts[0].events.error(new Error('Upload failed with status 500'));
+
+    expect(entry.state.draft().file).toBeNull();
+    expect(entry.upload()).toEqual({ kind: 'failed', reason: 'Upload failed with status 500' });
+    expect(batch.pendingUploads()).toBe(0);
+  });
+
+  it('deletes the content of a file that is replaced', () => {
+    const { port, starts, discarded } = fakePort();
+    const batch = batchWith(port);
+    const entry = batch.active();
+    batch.attachFile(entry.id, pdf('a.pdf'));
+    starts[0].events.next({ kind: 'done', contentId: 'c1', rowVersion: 1 });
+
+    batch.attachFile(entry.id, pdf('b.pdf'));
+
+    expect(discarded).toEqual(['c1']);
+    expect(starts).toHaveLength(2);
+    expect(batch.uploadedOf(entry)).toBeNull();
+  });
+
+  it('deletes the content of a resource that is removed, and keeps it when it was added to the course', () => {
+    const { port, starts, discarded } = fakePort();
+    const batch = batchWith(port);
+    batch.attachFile(batch.active().id, pdf('a.pdf'));
+    starts[0].events.next({ kind: 'done', contentId: 'c1', rowVersion: 1 });
+    batch.add();
+    batch.attachFile(batch.active().id, pdf('b.pdf'));
+    starts[1].events.next({ kind: 'done', contentId: 'c2', rowVersion: 1 });
+
+    batch.remove(batch.items()[0].id);
+    expect(discarded).toEqual(['c1']);
+
+    batch.forget([batch.items()[0].id]);
+    expect(discarded).toEqual(['c1']);
+    expect(batch.count()).toBe(1);
+  });
+
+  it('gives the batch a resource again when everything was forgotten', () => {
+    const batch = batchWith();
+    const ids = batch.items().map(entry => entry.id);
+    batch.forget(ids);
+
+    expect(batch.count()).toBe(1);
+    expect(batch.items()[0].id).not.toBe(ids[0]);
+  });
+
+  it('deletes every upload that the alta will not use when the teacher leaves', () => {
+    const { port, starts, discarded } = fakePort();
+    const batch = batchWith(port);
+    batch.attachFile(batch.active().id, pdf('a.pdf'));
+    starts[0].events.next({ kind: 'done', contentId: 'c1', rowVersion: 1 });
+
+    batch.discardUploads();
+
+    expect(discarded).toEqual(['c1']);
+  });
+
+  it('keeps files without uploading when there is no port', () => {
+    const batch = batchWith(null);
+    const entry = batch.active();
+    batch.attachFile(entry.id, pdf());
+
+    expect(entry.state.draft().file).not.toBeNull();
+    expect(entry.upload()).toEqual({ kind: 'none' });
+    expect(batch.pendingUploads()).toBe(0);
+  });
+});
+
+describe('ResourceBatchState: validity and submission', () => {
+  it('names what is missing in each resource', () => {
+    const batch = batchWith();
+    expect(batch.missingOf(batch.active())).toEqual(['type', 'title']);
+
+    batch.state.pickKind('link');
+    batch.state.patch({ title: 'Guía', linkUrl: 'https://example.com' });
+    expect(batch.missingOf(batch.active())).toEqual([]);
+  });
+
+  it('goes to the first resource that is not valid, and shows it', () => {
+    const batch = batchWith();
+    const first = batch.active();
+    first.state.pickKind('link');
+    first.state.patch({ title: 'Guía', linkUrl: 'https://example.com' });
+    batch.add();
+    const second = batch.active();
+
+    select(batch, first.id);
+    expect(batch.goTo(2)).toBe(false);
+    expect(batch.active().id).toBe(second.id);
+    expect(batch.state.step()).toBe(1);
+    expect(batch.state.contentErrorsShown()).toBe(true);
+  });
+
+  it('gives every resource, in order, with the common settings once all are valid', () => {
+    const batch = batchWith();
+    batch.state.pickKind('link');
+    batch.state.patch({ title: 'Guía', linkUrl: 'https://example.com/a' });
+    batch.add();
+    batch.state.pickKind('link');
+    batch.state.patch({ title: 'Lectura', linkUrl: 'https://example.com/b' });
+
+    const items = batch.submission();
+    expect(items?.map(item => item.draft.title)).toEqual(['Guía', 'Lectura']);
+    expect(items?.every(item => item.file === null)).toBe(true);
+    expect(items?.[0].availability.kind).toBe('always');
+  });
+
+  it('gives no submission while a resource is not valid', () => {
+    const batch = batchWith();
+    batch.add();
+    expect(batch.submission()).toBeNull();
+  });
+
+  it('drops what each resource keeps from other kinds when asked', () => {
+    const batch = batchWith();
+    batch.state.patch({ title: 'Texto' });
+    batch.state.pickKind('text');
+    batch.state.patch({ markdown: '# Hola' });
+    batch.state.pickKind('link');
+    batch.state.patch({ linkUrl: 'https://example.com' });
+
+    expect(batch.leftovers()).toEqual([
+      expect.objectContaining({ kinds: ['text'], title: 'Texto' }),
+    ]);
+    batch.discardLeftovers();
+
+    expect(batch.state.draft().markdown).toBe('');
+    expect(batch.state.draft().linkUrl).toBe('https://example.com');
+    expect(batch.leftovers()).toEqual([]);
+  });
+
+  it('reads a file name as a title the way the boceto does', () => {
+    expect(titleFromFileName('apunte-unidad-2.pdf')).toBe('Apunte unidad 2');
+    expect(titleFromFileName('clase_practica_2.pptx')).toBe('Clase practica 2');
+  });
+});
+
+/** Selects a resource of the batch by its id, as the list does. */
+function select(batch: ResourceBatchState, id: number): void {
+  batch.select(id);
+}

@@ -1,4 +1,4 @@
-import { computed, signal } from '@angular/core';
+import { type Signal, type WritableSignal, computed, signal } from '@angular/core';
 import { Marked } from 'marked';
 
 import type { GenericIconName } from '@2026-p4-fe/ui';
@@ -317,24 +317,38 @@ export interface PendingReplace {
   readonly apply: () => void;
 }
 
+/** The signals a batch shares among its resources: the steps and the common settings. */
+export interface SharedWizardSignals {
+  readonly availability: WritableSignal<AvailabilityDraft>;
+  readonly requirement: WritableSignal<RequirementDraft>;
+  readonly step: WritableSignal<WizardStep>;
+  readonly reached: WritableSignal<WizardStep>;
+  readonly contentErrorsShown: WritableSignal<boolean>;
+  readonly availabilityErrorsShown: WritableSignal<boolean>;
+  readonly requirementErrorsShown: WritableSignal<boolean>;
+  /** True when every resource of the batch has valid content. */
+  readonly contentValid: Signal<boolean>;
+}
+
 /**
  * Signal state of the wizard. It holds one resource with its availability and requirement. A step
  * only moves forward when it is valid; going back is always allowed.
  */
 export class ResourceWizardState {
   readonly draft = signal<ResourceDraft>(emptyResourceDraft());
-  readonly availability = signal<AvailabilityDraft>(emptyAvailability());
-  readonly requirement = signal<RequirementDraft>(emptyRequirement());
-  readonly step = signal<WizardStep>(1);
-  readonly reached = signal<WizardStep>(1);
+  readonly availability: WritableSignal<AvailabilityDraft>;
+  readonly requirement: WritableSignal<RequirementDraft>;
+  readonly step: WritableSignal<WizardStep>;
+  readonly reached: WritableSignal<WizardStep>;
   /** Errors of a step are shown only after the first attempt to leave it. */
-  readonly contentErrorsShown = signal(false);
-  readonly availabilityErrorsShown = signal(false);
-  readonly requirementErrorsShown = signal(false);
+  readonly contentErrorsShown: WritableSignal<boolean>;
+  readonly availabilityErrorsShown: WritableSignal<boolean>;
+  readonly requirementErrorsShown: WritableSignal<boolean>;
   readonly pendingReplace = signal<PendingReplace | null>(null);
 
   readonly issues = computed(() => contentIssues(this.draft()));
-  readonly contentValid = computed(() => this.issues().length === 0);
+  /** Whether the content step holds: this resource's own, or every resource of a batch. */
+  readonly contentValid: Signal<boolean>;
   readonly availabilityProblem = computed(() => availabilityIssue(this.availability()));
   readonly requirementProblem = computed(() => requirementIssue(this.requirement()));
   readonly embedUrl = computed(() => youTubeEmbedUrl(this.draft().videoUrl));
@@ -342,6 +356,21 @@ export class ResourceWizardState {
     const draft = this.draft();
     return RESOURCE_KINDS.filter(kind => kind !== draft.kind && hasWrittenFor(draft, kind));
   });
+
+  /**
+   * A resource of a batch gets the steps and the common availability and requirement of the batch
+   * (`shared`), so moving between steps is the batch's. Alone, it keeps its own.
+   */
+  constructor(shared?: SharedWizardSignals) {
+    this.availability = shared?.availability ?? signal<AvailabilityDraft>(emptyAvailability());
+    this.requirement = shared?.requirement ?? signal<RequirementDraft>(emptyRequirement());
+    this.step = shared?.step ?? signal<WizardStep>(1);
+    this.reached = shared?.reached ?? signal<WizardStep>(1);
+    this.contentErrorsShown = shared?.contentErrorsShown ?? signal(false);
+    this.availabilityErrorsShown = shared?.availabilityErrorsShown ?? signal(false);
+    this.requirementErrorsShown = shared?.requirementErrorsShown ?? signal(false);
+    this.contentValid = shared?.contentValid ?? computed(() => this.issues().length === 0);
+  }
 
   /** Changes the kind; what was written for the other kinds stays in the draft. */
   pickKind(kind: ResourceKind): void {
