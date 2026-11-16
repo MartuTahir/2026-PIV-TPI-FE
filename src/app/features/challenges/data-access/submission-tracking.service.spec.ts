@@ -201,6 +201,26 @@ describe('SubmissionTrackingService', () => {
     expect(result?.attempts).toHaveLength(501);
     expect(result?.attempts[0]?.attemptId).toBe('last');
   });
+  it('refreshes only the attempts of a loaded tracking, keeping the rest', () => {
+    let loaded: TrackingSnapshot | undefined;
+    service.load(context).subscribe(value => (loaded = value));
+    flushContext();
+    flushPage('enrollments', [enrolled('s1')]);
+    flushPage('students', []);
+    http.expectOne(attempts).flush([], { headers: { 'X-Total-Count': '0' } });
+
+    let refreshed: TrackingSnapshot | undefined;
+    service.refreshAttempts(loaded!).subscribe(value => (refreshed = value));
+    const read = http.expectOne(attempts);
+    expect(read.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    read.flush([attempt('a1', 's1', { status: 'SUBMITTED' })], {
+      headers: { 'X-Total-Count': '1' },
+    });
+
+    // No summary, cohort, roster or enrollment read: http.verify() fails on any of them.
+    expect(refreshed?.attempts.map(item => item.attemptId)).toEqual(['a1']);
+    expect(refreshed?.cohort).toBe(loaded?.cohort);
+  });
   it('rejects a repeated pagination page instead of looping indefinitely', () => {
     const error = vi.fn();
     service.load(context).subscribe({ error });

@@ -52,6 +52,7 @@ import { challengeErrorStatus } from '../../data-access/challenge-error-message'
 import {
   TrackingContext,
   TrackingRow,
+  TrackingSnapshot,
   canAnnulAttempt,
   isVariantAttempt,
   trackingRows,
@@ -160,15 +161,21 @@ export class SubmissionTrackingPageComponent {
       : this.router.createUrlTree(['/courses']);
   });
   readonly resource = this.service.resource(this.context);
-  /** A read started by {@link refreshQuietly}: the table stays on screen until it answers. */
-  private readonly quietRead = signal(false);
+  /**
+   * The tracking with its attempts read again by {@link refreshQuietly}; every read in front of the
+   * user drops it. A failed background read leaves it as it was, so the table stays on screen.
+   */
+  private readonly refreshed = signal<TrackingSnapshot | undefined>(undefined);
+  /** Whether a background read of the attempts is running. */
+  protected readonly refreshing = signal(false);
+  private refreshRead?: Subscription;
   readonly snapshot = computed(() =>
-    this.resource.hasValue() && (!this.resource.isLoading() || this.quietRead())
-      ? this.resource.value()
+    this.resource.hasValue() && !this.resource.isLoading()
+      ? (this.refreshed() ?? this.resource.value())
       : undefined,
   );
   /** The tracking is being read in front of the user: the first read, a retry or a new course. */
-  readonly loadingInFront = computed(() => this.resource.isLoading() && !this.quietRead());
+  readonly loadingInFront = computed(() => this.resource.isLoading());
   readonly rows = computed(() => (this.snapshot() ? trackingRows(this.snapshot()!) : []));
   readonly summary = computed(() => trackingSummary(this.rows()));
   readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
@@ -253,27 +260,48 @@ export class SubmissionTrackingPageComponent {
       untracked(() => this.readBoard(wanted ? tracked : undefined));
     });
     effect(() => {
-      if (!this.resource.isLoading()) untracked(() => this.quietRead.set(false));
+      if (this.resource.isLoading()) untracked(() => this.dropRefresh());
     });
-    this.destroyRef.onDestroy(() => this.boardRead?.unsubscribe());
+    this.destroyRef.onDestroy(() => {
+      this.boardRead?.unsubscribe();
+      this.refreshRead?.unsubscribe();
+    });
     // Students deliver while the professor has this page open. Nothing on screen announces a new
-    // delivery, so the tracking is read again in the background; a correction that lands is noticed
+    // delivery, so the attempts are read again in the background; a correction that lands is noticed
     // the same way. The table stays on screen during the read.
     pollEvery(() => this.refreshQuietly(), {
       intervalMs: TRACKING_REFRESH_MS,
-      isBusy: () => this.resource.isLoading(),
+      isBusy: () => this.resource.isLoading() || this.refreshing(),
     });
     afterNextRender(() => this.heading()?.nativeElement.focus());
   }
 
   /**
-   * Reads the tracking again in the background, keeping the table on screen meanwhile: for a
-   * screen that refreshes itself, where a skeleton on every read would make it blink.
+   * Reads the attempts again in the background, keeping the table on screen meanwhile: for a
+   * screen that refreshes itself, where a skeleton on every read would make it blink. Only the
+   * attempts change with a delivery or a correction, so the challenge, cohort and students are kept.
    */
   protected refreshQuietly(): void {
-    if (!this.snapshot()) return;
-    this.quietRead.set(true);
-    this.resource.reload();
+    const current = this.snapshot();
+    if (!current || this.refreshing()) return;
+    this.refreshing.set(true);
+    // error-toast-exempt: a background read nobody asked for; the table keeps the last good read.
+    this.refreshRead = this.service
+      .refreshAttempts(current)
+      .pipe(finalize(() => this.refreshing.set(false)))
+      .subscribe({
+        next: snapshot => {
+          if (this.sameContext(snapshot.context)) this.refreshed.set(snapshot);
+        },
+        error: () => undefined,
+      });
+  }
+
+  /** Cancels a background read and forgets its answer, for a read in front of the user. */
+  private dropRefresh(): void {
+    this.refreshRead?.unsubscribe();
+    this.refreshing.set(false);
+    this.refreshed.set(undefined);
   }
 
   /** Reads the signals of the challenge in the background, so a slow read never holds the table. */

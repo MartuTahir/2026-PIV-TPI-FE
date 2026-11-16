@@ -63,13 +63,7 @@ export class SubmissionTrackingService {
         .pipe(catchError(() => of(new Map<string, string>()))),
       students: paginateAll<EnrollmentResponse>(this.http, cohortPath + '/enrollments').pipe(
         switchMap(enrollments =>
-          this.attempts(context, trackingStudentIds(enrollments, context.cohortId)).pipe(
-            switchMap(attempts =>
-              this.variantPool(context, attempts).pipe(
-                map(variantPool => ({ enrollments, attempts, variantPool })),
-              ),
-            ),
-          ),
+          this.attemptsWithPool(context, enrollments).pipe(map(read => ({ enrollments, ...read }))),
         ),
       ),
     }).pipe(
@@ -82,6 +76,32 @@ export class SubmissionTrackingService {
         names,
         ...students,
       })),
+    );
+  }
+
+  /**
+   * Reads only the attempts of a loaded tracking again, for a background refresh: a new delivery
+   * or a correction changes the attempts, not the challenge, the cohort or its students. Quiet like
+   * {@link load}; the caller keeps what is on screen when it fails.
+   *
+   * @param snapshot the tracking on screen
+   * @returns the same tracking with its attempts and variant pool read again
+   */
+  refreshAttempts(snapshot: TrackingSnapshot): Observable<TrackingSnapshot> {
+    return this.attemptsWithPool(snapshot.context, snapshot.enrollments).pipe(
+      map(read => ({ ...snapshot, ...read })),
+    );
+  }
+
+  /** The attempts of the cohort's students and, when some ran on a variant, the variant pool. */
+  private attemptsWithPool(
+    context: TrackingContext,
+    enrollments: EnrollmentResponse[],
+  ): Observable<Pick<TrackingSnapshot, 'attempts' | 'variantPool'>> {
+    return this.attempts(context, trackingStudentIds(enrollments, context.cohortId)).pipe(
+      switchMap(attempts =>
+        this.variantPool(context, attempts).pipe(map(variantPool => ({ attempts, variantPool }))),
+      ),
     );
   }
 
