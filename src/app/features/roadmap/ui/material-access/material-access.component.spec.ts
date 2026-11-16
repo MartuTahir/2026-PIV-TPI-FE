@@ -155,6 +155,22 @@ describe('MaterialAccessComponent', () => {
     expect(root.querySelector('a[target="_blank"]')?.textContent).toContain('Abrir material');
   });
 
+  it('opens a YouTube VIDEO_EXTERNAL in the embedded player', async () => {
+    const videoUrl = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+    const { fixture, root } = setup(
+      { ...PUBLISHED, type: 'VIDEO_EXTERNAL', accessUrl: videoUrl },
+      { ...BASE_CONTENT, type: 'VIDEO_EXTERNAL', externalUrl: videoUrl },
+    );
+    await settle(fixture);
+    expect(root.querySelector('generic-badge')?.textContent).toContain('Video');
+    clickView(root);
+    await settle(fixture);
+    expect(document.querySelector('app-content-preview iframe')?.getAttribute('src')).toContain(
+      'youtube-nocookie.com/embed/dQw4w9WgXcQ',
+    );
+    expect(root.querySelector('a[target="_blank"]')).not.toBeNull();
+  });
+
   it('falls back to the URL extension when Courses metadata is unavailable', async () => {
     const material = { ...PUBLISHED, accessUrl: `${location.origin}/_s3/material.html?sig=1` };
     const { fixture, root } = setup(material, null);

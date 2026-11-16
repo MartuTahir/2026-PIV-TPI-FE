@@ -21341,7 +21341,7 @@
       "types": {
         "FILE": "File",
         "LINK": "Link",
-        "VIDEO_EXTERNAL": "External video",
+        "VIDEO_EXTERNAL": "Video",
         "GITHUB_REPO": "GitHub repository"
       },
       "youtube": {
@@ -27038,8 +27038,10 @@
     },
     "material": {
       "FILE": "File",
+      "video": "Video",
       "other": "Additional material",
       "LINK": "Link",
+      "VIDEO_EXTERNAL": "Video",
       "GITHUB_REPO": "GitHub repository",
       "QUIZ": "Quiz"
     }
@@ -27756,6 +27758,7 @@
     "externalResourceUrl": "URL",
     "externalResourceUrlPlaceholder": "https://…",
     "externalResourceError": "Enter a valid URL (http or https).",
+    "externalVideoYouTubeError": "To publish a video, paste a valid YouTube link. For another site, choose “Link”.",
     "linkedResourceMark": "Resource linked",
     "linkedResourceToast": "Resource linked successfully",
     "missingResourceTitle": "We could not find the new resource",

@@ -21341,7 +21341,7 @@
       "types": {
         "FILE": "Archivo",
         "LINK": "Enlace",
-        "VIDEO_EXTERNAL": "Video externo",
+        "VIDEO_EXTERNAL": "Video",
         "GITHUB_REPO": "Repositorio de GitHub"
       },
       "youtube": {
@@ -27038,8 +27038,10 @@
     },
     "material": {
       "FILE": "Archivo",
+      "video": "Video",
       "other": "Material complementario",
       "LINK": "Enlace",
+      "VIDEO_EXTERNAL": "Video",
       "GITHUB_REPO": "Repositorio de GitHub",
       "QUIZ": "Cuestionario"
     }
@@ -27756,6 +27758,7 @@
     "externalResourceUrl": "URL",
     "externalResourceUrlPlaceholder": "https://…",
     "externalResourceError": "Ingresá una URL válida (http o https).",
+    "externalVideoYouTubeError": "Para publicar un video, pegá un enlace de YouTube válido. Si es otro sitio, elegí «Enlace».",
     "linkedResourceMark": "Recurso enlazado",
     "linkedResourceToast": "Recurso enlazado con éxito",
     "missingResourceTitle": "No encontramos el recurso nuevo",

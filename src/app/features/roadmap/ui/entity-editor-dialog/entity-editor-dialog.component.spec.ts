@@ -4138,7 +4138,7 @@ describe('EntityEditorDialogComponent — YouTube links in the reading editor', 
     expect(component.materialSource()).toBe('video');
   });
 
-  it('leaves an external video from another site untouched', async () => {
+  it('requires a YouTube video when the teacher chooses external video', async () => {
     await open();
     component.setMaterialSource('video');
     component.onExternalUrlChange('https://web.telegram.org/a/');
@@ -4147,11 +4147,9 @@ describe('EntityEditorDialogComponent — YouTube links in the reading editor', 
     expect(component.externalUrlNotice()).toBeNull();
     component.submitExternalResource();
 
-    expect(publishContent).toHaveBeenCalledWith(
-      'cohort-1',
-      { type: 'VIDEO_EXTERNAL', title: 'Lectura de prueba', url: 'https://web.telegram.org/a/' },
-      undefined,
-    );
+    expect(component.externalError()).toBeTruthy();
+    expect(publishContent).not.toHaveBeenCalled();
+    expect(component.externalUrl()).toBe('https://web.telegram.org/a/');
   });
 });
 
