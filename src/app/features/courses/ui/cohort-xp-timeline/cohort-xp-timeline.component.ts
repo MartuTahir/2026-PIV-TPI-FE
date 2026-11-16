@@ -216,11 +216,28 @@ export class CohortXpTimelineComponent {
       const columns: GenericTableColumn[] = [
         { key: 'period', header: this.i18n.t(`${KEYS}.weekColumn`) },
         { key: 'xp', header: this.i18n.t(`${KEYS}.xpColumn`), align: 'right' },
+        { key: 'change', header: 'Cambio vs. semana anterior', align: 'right' },
+        { key: 'accumulated', header: 'XP acumulada', align: 'right' },
       ];
-      const rows: GenericTableRow[] = points.map(pt => ({
-        period: pt.label,
-        xp: this.valueFormat()(pt.value),
-      }));
+      let runningTotal = 0;
+      const rows: GenericTableRow[] = points.map((pt, index) => {
+        runningTotal += pt.value;
+        const delta = index === 0 ? null : pt.value - points[index - 1].value;
+        const changeText =
+          delta === null
+            ? '—'
+            : delta > 0
+              ? `↑ +${this.valueFormat()(delta)} XP`
+              : delta < 0
+                ? `↓ -${this.valueFormat()(Math.abs(delta))} XP`
+                : '0 XP';
+        return {
+          period: pt.label,
+          xp: `${this.valueFormat()(pt.value)} XP`,
+          change: changeText,
+          accumulated: `${this.valueFormat()(runningTotal)} XP`,
+        };
+      });
       return { columns, rows };
     }
 

@@ -60,6 +60,7 @@
       @if (hasBeenOpened()) {
         <app-dashboard-accessible-chart
           [chartType]="activeChartType()"
+          [allowedViews]="showFilters() ? ['bar', 'table'] : undefined"
           [caption]="caption()"
           [chartData]="chartData()"
           [tableData]="tableData()"

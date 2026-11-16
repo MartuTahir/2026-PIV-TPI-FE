@@ -72,7 +72,7 @@ import { StudentProgressViewComponent } from '../../ui/student-progress-view/stu
         [startOpen]="true"
         [showFilters]="true"
         [cohortStartDate]="cohortStartDate()"
-        [chartType]="'bar-horizontal'"
+        [chartType]="'bar'"
         [forbidden]="xpForbidden()"
         (filterRangeChange)="onXpFilterChange($event)"
         (retry)="xpRead.reload()"

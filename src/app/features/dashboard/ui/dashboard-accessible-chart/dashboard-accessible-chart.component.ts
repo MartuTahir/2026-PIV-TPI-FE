@@ -115,6 +115,9 @@ export class DashboardAccessibleChartComponent {
   /** Optional table alternative with matching columns and rows. */
   readonly tableData = input<DashboardAccessibleChartTableData | null>(null);
 
+  /** Optional subset of views to offer in the segmented toggle. */
+  readonly allowedViews = input<readonly DashboardChartView[] | undefined>(undefined);
+
   private readonly i18n = inject(I18nPort);
   private readonly regionalFormat = inject(RegionalFormatService, { optional: true });
   private readonly systemSettings = inject(SystemSettingsService, { optional: true });
@@ -141,10 +144,15 @@ export class DashboardAccessibleChartComponent {
           { value: 'bar-horizontal', label: this.i18n.t('dashboards.common.views.barHorizontal') },
         ];
 
-    return [
+    const allOptions: GenericSegmentedOption[] = [
       ...chartOptions,
       { value: 'table', label: this.i18n.t('dashboards.common.views.table') },
     ];
+    const allowed = this.allowedViews();
+    if (!allowed || allowed.length === 0) {
+      return allOptions;
+    }
+    return allOptions.filter(opt => allowed.includes(opt.value as DashboardChartView));
   });
 
   /** Manual view chosen by the user on this chart; resets only if the chartType input changes. */
