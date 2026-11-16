@@ -89,6 +89,8 @@ interface AutoGradingSelectionState {
   readonly selectedProfileId: string | null;
   readonly timeoutSec: number | null;
   readonly memoryMb: number | null;
+  /** True when a saved limit was below the profile minimum and was replaced by the default. */
+  readonly limitsRaised: boolean;
   readonly yamlInvalid: boolean;
   /** Line of the first `grading.yml` syntax error, or `null` when it has no position. */
   readonly yamlErrorLine: number | null;
@@ -99,6 +101,7 @@ const initialSelectionState: AutoGradingSelectionState = {
   selectedProfileId: null,
   timeoutSec: null,
   memoryMb: null,
+  limitsRaised: false,
   yamlInvalid: false,
   yamlErrorLine: null,
 };
@@ -168,6 +171,11 @@ export function resolveProfileLimits(
   return { timeoutSec, memoryMb };
 }
 
+/** True when a saved limit exists and is under the profile minimum (no minimum never raises). */
+function isBelowMinimum(saved: number | null, min: number | undefined): boolean {
+  return saved !== null && min !== undefined && saved < min;
+}
+
 function resolveSelectionOnLoad(
   profiles: GradingProfile[],
   previous: AutoGradingSelectionState,
@@ -199,6 +207,9 @@ function resolveSelectionOnLoad(
             selectedProfileId: targetProfile.id,
             timeoutSec,
             memoryMb,
+            limitsRaised:
+              isBelowMinimum(config.timeoutSec, targetProfile.limits.minTimeoutSec) ||
+              isBelowMinimum(config.memoryMb, targetProfile.limits.minMemoryMb),
             ...VALID_YAML,
           };
         }
@@ -226,6 +237,7 @@ function resolveSelectionOnLoad(
         selectedProfileId: existingSelectedProfile.id,
         timeoutSec,
         memoryMb,
+        limitsRaised: false,
         ...VALID_YAML,
       };
     }
@@ -239,6 +251,7 @@ function resolveSelectionOnLoad(
     selectedProfileId: firstProfile.id,
     timeoutSec,
     memoryMb,
+    limitsRaised: false,
     ...yamlValidity,
   };
 }
@@ -322,6 +335,7 @@ export const AutoGradingStore = signalStore(
     const selectedProfileId = computed((): string | null => store._selection().selectedProfileId);
     const timeoutSec = computed((): number | null => store._selection().timeoutSec);
     const memoryMb = computed((): number | null => store._selection().memoryMb);
+    const limitsRaised = computed((): boolean => store._selection().limitsRaised);
     const yamlInvalid = computed((): boolean => store._selection().yamlInvalid);
     const yamlErrorLine = computed((): number | null => store._selection().yamlErrorLine);
 
@@ -360,6 +374,7 @@ export const AutoGradingStore = signalStore(
       selectedProfileId,
       timeoutSec,
       memoryMb,
+      limitsRaised,
       yamlInvalid,
       yamlErrorLine,
       selectedProfile,
@@ -518,6 +533,7 @@ export const AutoGradingStore = signalStore(
           selectedProfileId: id,
           timeoutSec,
           memoryMb,
+          limitsRaised: false,
         },
       });
     },
@@ -533,6 +549,7 @@ export const AutoGradingStore = signalStore(
           _selection: {
             ...current,
             timeoutSec: n,
+            limitsRaised: false,
           },
         });
       }
@@ -546,6 +563,7 @@ export const AutoGradingStore = signalStore(
           _selection: {
             ...current,
             memoryMb: n,
+            limitsRaised: false,
           },
         });
       }

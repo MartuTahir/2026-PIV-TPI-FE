@@ -61,6 +61,18 @@ function customText(
   return options.includes(current) ? '' : String(current);
 }
 
+/**
+ * Space-separated ids for `aria-describedby`, keeping only the ones that are rendered.
+ * @param hintId id of the min/max hint
+ * @param hasHint whether the hint is rendered
+ * @param errorId id of the error message
+ * @param hasError whether the error is rendered
+ * @returns the ids, or an empty string
+ */
+function describedBy(hintId: string, hasHint: boolean, errorId: string, hasError: boolean): string {
+  return [hasHint ? hintId : '', hasError ? errorId : ''].filter(Boolean).join(' ');
+}
+
 @Component({
   selector: 'app-execution-limits-form',
   standalone: true,
@@ -92,6 +104,8 @@ export class ExecutionLimitsFormComponent {
   /** Profile minimums; null when the Sandbox declares none. */
   readonly timeoutMin = input<number | null>(null);
   readonly memoryMin = input<number | null>(null);
+  /** True when a saved limit was below the profile minimum and was raised to the default. */
+  readonly limitsRaised = input(false);
   readonly disabled = input<boolean>(false);
   /** Sandbox error texts of `profile`, `limits.timeoutSec` and `limits.memoryMb` (HU-8.3-T9). */
   readonly profileServerError = input('');
@@ -138,6 +152,26 @@ export class ExecutionLimitsFormComponent {
 
   readonly timeoutCustomError = signal('');
   readonly memoryCustomError = signal('');
+
+  /** Ids the "Otro" timeout input is described by: the min/max hint, plus the error when shown. */
+  readonly timeoutDescribedBy = computed(() =>
+    describedBy(
+      'execution-limits-timeout-hint',
+      this.timeoutMin() !== null || this.timeoutMax() !== null,
+      'execution-limits-timeout-custom-error',
+      this.timeoutCustomError() !== '',
+    ),
+  );
+
+  /** Ids the "Otro" memory input is described by: the min/max hint, plus the error when shown. */
+  readonly memoryDescribedBy = computed(() =>
+    describedBy(
+      'execution-limits-memory-hint',
+      this.memoryMin() !== null || this.memoryMax() !== null,
+      'execution-limits-memory-custom-error',
+      this.memoryCustomError() !== '',
+    ),
+  );
 
   /**
    * Internal Signal Forms model kept in sync with external inputs via linkedSignal.

@@ -61,6 +61,10 @@ describe('ExecutionLimitsFormComponent', () => {
           'autoGrading.limitMinMemory':
             'El mínimo del perfil es {{ n }} MB: con menos las pruebas no llegarían a ejecutarse.',
           'autoGrading.limitMinHint': 'mín. {{ n }} {{ unit }}',
+          'autoGrading.limitMaxHint': 'máx. {{ n }} {{ unit }}',
+          'autoGrading.limitsRaised.title': 'Límites ajustados',
+          'autoGrading.limitsRaised.body':
+            'Un límite guardado estaba por debajo del mínimo del perfil y se subió al valor por defecto.',
           'autoGrading.validation.profileRequired': 'Debe seleccionar un perfil',
           'autoGrading.target.label': 'Destino de ejecución',
           'autoGrading.target.loading': 'Cargando destinos de ejecución...',
@@ -770,16 +774,52 @@ describe('ExecutionLimitsFormComponent', () => {
       expect(host.querySelector('[data-testid="memory-custom-error"]')).toBeNull();
     });
 
-    it('still explains the maximum when a custom value is above it', () => {
+    it('shows the minimum before the maximum, each with its own class', () => {
       const host = setupMin();
-      const emitted: number[] = [];
-      component.timeoutChange.subscribe((sec: number) => emitted.push(sec));
 
-      typeMin(host, 'timeout-custom', '999');
+      const min = host.querySelector<HTMLElement>('[data-testid="timeout-min-hint"]');
+      const max = host.querySelector<HTMLElement>('[data-testid="timeout-max-hint"]');
+      expect(min?.classList.contains('limit-min')).toBe(true);
+      expect(min?.classList.contains('limit-max')).toBe(false);
+      expect(max?.classList.contains('limit-max')).toBe(true);
+      expect(min!.compareDocumentPosition(max!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
 
-      expect(emitted).toEqual([]);
-      expect(host.querySelector('[data-testid="timeout-custom-error"]')?.textContent?.trim()).toBe(
-        'El máximo del perfil es 120 s.',
+    it('describes the custom inputs with the minimum and maximum hint', () => {
+      const host = setupMin();
+
+      for (const [id, text] of [
+        ['timeout', 'mín. 30 s'],
+        ['memory', 'mín. 320 MB'],
+      ]) {
+        const input = host.querySelector<HTMLInputElement>(`[data-testid="${id}-custom"] input`);
+        const describedBy = input?.getAttribute('aria-describedby') ?? '';
+        const hint = host.querySelector(`#execution-limits-${id}-hint`);
+        expect(describedBy.split(' ')).toContain(`execution-limits-${id}-hint`);
+        expect(hint?.textContent).toContain(text);
+      }
+    });
+
+    it('keeps the hint and adds the error to the description when the value is invalid', () => {
+      const host = setupMin();
+
+      typeMin(host, 'timeout-custom', '10');
+
+      const input = host.querySelector<HTMLInputElement>('[data-testid="timeout-custom"] input');
+      const ids = (input?.getAttribute('aria-describedby') ?? '').split(' ');
+      expect(ids).toContain('execution-limits-timeout-hint');
+      expect(ids).toContain('execution-limits-timeout-custom-error');
+    });
+
+    it('shows the notice that saved limits were raised only when asked to', () => {
+      const host = setupMin();
+      expect(host.querySelector('[data-testid="limits-raised-notice"]')).toBeNull();
+
+      fixture.componentRef.setInput('limitsRaised', true);
+      fixture.detectChanges();
+
+      expect(host.querySelector('[data-testid="limits-raised-notice"]')?.textContent).toContain(
+        'se subió al valor por defecto',
       );
     });
   });

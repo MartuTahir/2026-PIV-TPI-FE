@@ -1003,6 +1003,54 @@ describe('AutoGradingStore profile minimums', () => {
     expect(store.timeoutSec()).toBe(45);
     expect(store.memoryMb()).toBe(400);
   });
+
+  describe('saved limits below the profile minimum', () => {
+    const savedYaml = (timeoutSec: number, memoryMb: number): string =>
+      `schemaVersion: 1
+profile: java21-spring
+limits:
+  timeoutSec: ${timeoutSec}
+  memoryMb: ${memoryMb}
+`;
+
+    beforeEach(() => {
+      fakeHttp.setResponse(
+        of({ profiles: [profileWire('java21-spring', { timeout: 30, memory: 320 })] }),
+      );
+    });
+
+    it('raises the saved values to the defaults and flags the notice', () => {
+      store.loadProfiles(savedYaml(10, 256));
+
+      expect(store.timeoutSec()).toBe(60);
+      expect(store.memoryMb()).toBe(512);
+      expect(store.limitsRaised()).toBe(true);
+    });
+
+    it('flags the notice when only one saved value is below the minimum', () => {
+      store.loadProfiles(savedYaml(10, 512));
+
+      expect(store.timeoutSec()).toBe(60);
+      expect(store.memoryMb()).toBe(512);
+      expect(store.limitsRaised()).toBe(true);
+    });
+
+    it('keeps saved values at or above the minimum without a notice', () => {
+      store.loadProfiles(savedYaml(30, 320));
+
+      expect(store.timeoutSec()).toBe(30);
+      expect(store.memoryMb()).toBe(320);
+      expect(store.limitsRaised()).toBe(false);
+    });
+
+    it('clears the notice once the teacher picks a value', () => {
+      store.loadProfiles(savedYaml(10, 256));
+
+      store.setTimeoutSec(45);
+
+      expect(store.limitsRaised()).toBe(false);
+    });
+  });
 });
 
 describe('AutoGradingStore validation wiring (HU-8.3-T9)', () => {

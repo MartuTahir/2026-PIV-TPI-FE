@@ -33806,6 +33806,10 @@
     "limitMinTimeout": "O mínimo do perfil é {{ n }} s: com menos, os testes não chegariam a ser executados.",
     "limitMinMemory": "O mínimo do perfil é {{ n }} MB: com menos, os testes não chegariam a ser executados.",
     "limitMinHint": "mín. {{ n }} {{ unit }}",
+    "limitsRaised": {
+      "title": "Limites ajustados",
+      "body": "Um limite salvo estava abaixo do mínimo do perfil e foi elevado ao valor padrão. Revise-o e salve novamente."
+    },
     "limitWholeNumber": "Escreva um número inteiro de 1 ou mais.",
     "validation": {
       "profileRequired": "Escolha um perfil de execução.",

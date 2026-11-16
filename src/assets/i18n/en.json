@@ -33669,6 +33669,10 @@
     "limitMinTimeout": "The profile minimum is {{ n }} s: with less, the tests would not get to run.",
     "limitMinMemory": "The profile minimum is {{ n }} MB: with less, the tests would not get to run.",
     "limitMinHint": "min. {{ n }} {{ unit }}",
+    "limitsRaised": {
+      "title": "Limits adjusted",
+      "body": "A saved limit was below the profile minimum and was raised to the default value. Review it and save again."
+    },
     "limitWholeNumber": "Enter a whole number of 1 or more.",
     "validation": {
       "profileRequired": "Choose an execution profile.",

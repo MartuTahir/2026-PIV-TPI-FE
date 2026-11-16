@@ -76,6 +76,7 @@ describe('AutoGradingPageComponent', () => {
   const memoryMbSignal = signal<number | null>(null);
   const timeoutOptionsSignal = signal<number[]>([]);
   const memoryOptionsSignal = signal<number[]>([]);
+  const limitsRaisedSignal = signal<boolean>(false);
   const yamlInvalidSignal = signal<boolean>(false);
   const yamlErrorLineSignal = signal<number | null>(null);
   const cardsSignal = signal<TestCard[]>([]);
@@ -119,6 +120,7 @@ describe('AutoGradingPageComponent', () => {
     memoryMb: memoryMbSignal,
     timeoutOptions: timeoutOptionsSignal,
     memoryOptions: memoryOptionsSignal,
+    limitsRaised: limitsRaisedSignal,
     yamlInvalid: yamlInvalidSignal,
     yamlErrorLine: yamlErrorLineSignal,
     cards: cardsSignal,
@@ -151,6 +153,7 @@ describe('AutoGradingPageComponent', () => {
     memoryMbSignal.set(null);
     timeoutOptionsSignal.set([]);
     memoryOptionsSignal.set([]);
+    limitsRaisedSignal.set(false);
     yamlInvalidSignal.set(false);
     yamlErrorLineSignal.set(null);
     cardsSignal.set([]);
@@ -376,6 +379,30 @@ describe('AutoGradingPageComponent', () => {
       fixture.detectChanges();
 
       expect(editView()).not.toBeNull();
+    });
+
+    it('tellsTheProfessorWhenASavedLimitWasRaisedToTheProfileMinimum', () => {
+      limitsRaisedSignal.set(true);
+      fixture.componentInstance.openLimitsEditor();
+      fixture.detectChanges();
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector(
+          '[data-testid="limits-raised-notice"]',
+        ),
+      ).not.toBeNull();
+    });
+
+    it('showsNoRaisedNoticeWhenTheSavedLimitsWereKept', () => {
+      limitsRaisedSignal.set(false);
+      fixture.componentInstance.openLimitsEditor();
+      fixture.detectChanges();
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector(
+          '[data-testid="limits-raised-notice"]',
+        ),
+      ).toBeNull();
     });
 
     it('isNotDirtyUntilAValueDiffersFromTheOneItOpenedWith', () => {

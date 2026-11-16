@@ -33,8 +33,23 @@
   max-width: 100%;
 }
 
-.limit-max {
+.limit-range {
   margin-inline-start: var(--space-2, 0.5rem);
+  font-weight: 400;
+  color: var(--tpi-text-secondary);
+}
+
+/* Minimum first, then the maximum: "mín. 5 s · máx. 120 s". */
+.limit-min + .limit-max {
+  margin-inline-start: var(--space-1, 0.25rem);
+}
+
+.limit-min + .limit-max::before {
+  content: '· ';
+}
+
+.limit-min,
+.limit-max {
   font-weight: 400;
   color: var(--tpi-text-secondary);
 }
