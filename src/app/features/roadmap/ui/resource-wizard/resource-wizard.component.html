@@ -169,7 +169,11 @@
           </aside>
         }
 
-        <section class="editor" [attr.aria-label]="'resourceWizard.content.heading' | t">
+        <section
+          class="editor"
+          [class.is-text]="state.draft().kind === 'text'"
+          [attr.aria-label]="'resourceWizard.content.heading' | t"
+        >
           <div class="editor-head">
             <span class="head-icon" [attr.data-kind]="state.draft().kind" aria-hidden="true">
               <generic-icon [name]="entryIcon(batch.active())" [size]="24" />
@@ -322,7 +326,9 @@
                     }
                   </div>
                   <generic-button variant="secondary" size="sm" (click)="filePickerOpen.set(true)">
-                    {{ (editing() ? 'resourceWizard.file.replace' : 'resourceWizard.file.change') | t }}
+                    {{
+                      (editing() ? 'resourceWizard.file.replace' : 'resourceWizard.file.change') | t
+                    }}
                   </generic-button>
                   @if (!editing()) {
                     <generic-button variant="ghost" size="sm" (click)="removeFile()">
@@ -727,9 +733,7 @@
         <span>{{ 'resourceWizard.batch.readyOne' | t: { ready: readyCount() } }}</span>
       } @else {
         <span>
-          {{
-            'resourceWizard.batch.readyCount' | t: { ready: readyCount(), total: batch.count() }
-          }}
+          {{ 'resourceWizard.batch.readyCount' | t: { ready: readyCount(), total: batch.count() } }}
         </span>
       }
       <span class="dots" aria-hidden="true">
@@ -738,11 +742,7 @@
         }
       </span>
     </p>
-    <generic-button
-      variant="secondary"
-      [disabled]="busy() || state.step() === 1"
-      (click)="back()"
-    >
+    <generic-button variant="secondary" [disabled]="busy() || state.step() === 1" (click)="back()">
       {{ 'resourceWizard.actions.back' | t }}
     </generic-button>
     @if (state.step() < 3) {
