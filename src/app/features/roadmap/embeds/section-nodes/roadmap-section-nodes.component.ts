@@ -1656,7 +1656,7 @@ export class RoadmapSectionNodesComponent {
     this.ensureUnit(unit => this.openCreationPage('challenge', unit.id));
   }
 
-  /** «Agregar recursos»: the wizard of one resource opens over the page, for the unit of this list. */
+  /** The assistant of one resource opens over the page, for the unit of this list. */
   openResourceWizard(): void {
     if (!this.unit()) return;
     this.resourceEdit.set(null);
@@ -1891,13 +1891,11 @@ export class RoadmapSectionNodesComponent {
   }
 
   /**
-   * «Añadir contenido → Actividad o recurso» opens the content creation page for this section or
-   * subsection.
-   * A missing roadmap zone is created or synchronized first, so the page never falls back to the
-   * separate resources screen.
+   * «+ Añadir a la sección → Actividad o recurso» opens the assistant of one resource over the
+   * page, for this section or subsection. A missing roadmap zone is created or synchronized first.
    */
   addContent(): boolean {
-    this.ensureUnit(unit => this.openCreationPage('content', unit.id));
+    this.ensureUnit(() => this.openResourceWizard());
     return true;
   }
 

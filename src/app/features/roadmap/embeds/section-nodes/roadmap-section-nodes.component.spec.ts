@@ -345,16 +345,18 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     );
   });
 
-  it('comes back to the section the teacher was in, not to the top of the course', () => {
+  it('opens the assistant of one resource on «Actividad o recurso», without leaving the page', () => {
     const { fixture } = unitWhere(() => true);
     fixture.componentRef.setInput('courseSectionId', 'course-section-1');
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
-    fixture.componentInstance.addContent();
+    expect(fixture.componentInstance.addContent()).toBe(true);
+    fixture.detectChanges();
 
-    expect(navigate.mock.calls[0]?.[1]?.queryParams?.['returnUrl']).toMatch(
-      /#section-course-section-1$/,
-    );
+    expect(navigate).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.editing()).toBeNull();
+    expect(fixture.componentInstance.resourceWizardOpen()).toBe(true);
+    expect(document.querySelector('app-resource-wizard-host')).not.toBeNull();
   });
 
   it('names the Courses section in the challenge page when the unit has one', () => {
@@ -415,49 +417,22 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     });
   });
 
-  it('synchronizes a missing section before opening the content page', () => {
+  it('synchronizes a missing section before opening the assistant of a resource', () => {
     const fixture = mount('Otra sección no sincronizada');
-    const { settle } = holdSync();
+    const { sync, settle } = holdSync();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
     expect(fixture.componentInstance.addContent()).toBe(true);
-    expect(fixture.componentInstance.editing()).toBeNull();
+    expect(fixture.componentInstance.resourceWizardOpen()).toBe(false);
     expect(navigate).not.toHaveBeenCalled();
 
     settle('Otra sección no sincronizada');
     fixture.detectChanges();
 
+    expect(sync).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.resourceWizardOpen()).toBe(true);
     expect(fixture.componentInstance.editing()).toBeNull();
-    expect(navigate).toHaveBeenCalledTimes(1);
-    expect(navigate.mock.calls[0]?.[0]).toEqual([
-      '/courses',
-      store().courseCohortId(),
-      'general',
-      'content',
-      'new',
-    ]);
-    expect(navigate.mock.calls[0]?.[1]?.queryParams).toMatchObject({
-      nodeUnitId: fixture.componentInstance.unit()?.id,
-    });
-  });
-
-  it('names the Courses section in the content page when the unit has one', () => {
-    const { fixture } = unitWhere(() => true);
-    fixture.componentRef.setInput('courseSectionId', 'course-section-1');
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-
-    expect(fixture.componentInstance.addContent()).toBe(true);
-
-    expect(fixture.componentInstance.editing()).toBeNull();
-    expect(navigate.mock.calls[0]?.[0]).toEqual([
-      '/courses',
-      store().courseCohortId(),
-      'general',
-      'sections',
-      'course-section-1',
-      'content',
-      'new',
-    ]);
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('leaves the biome to the section header (app-roadmap-unit-settings)', () => {
