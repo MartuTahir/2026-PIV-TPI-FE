@@ -18044,6 +18044,19 @@
       "nextPosition": "Puesto siguiente",
       "options": "Opciones de vista previa",
       "visibility": "Qué ven los alumnos",
+      "fieldsTitle": "Datos de los compañeros",
+      "fieldsDescription": "Elegí qué información aparece en las filas de otros alumnos. Cada vista guarda sus propias opciones y la vista previa muestra el resultado.",
+      "fieldVisible": "Visible",
+      "fieldHidden": "Difuminado",
+      "ownDataVisible": "Cada alumno siempre ve sus propios datos.",
+      "field": {
+        "name": "Nombre y avatar",
+        "level": "Nivel",
+        "xp": "Puntaje (XP o nota)",
+        "badges": "Insignias",
+        "percentile": "Percentil",
+        "state": "Estado"
+      },
       "reserved": "Vista compacta",
       "published": "Vista completa",
       "promotion": "El ranking ubica primero a quienes no perdieron vidas y aprobaron todos los obligatorios. Entre ellos, los puestos superiores pueden ocupar P90.",
@@ -18052,9 +18065,9 @@
       "cutoff": "Corte del 10 % superior:",
       "lowerCutoff": "Corte del 10 % inferior:",
       "scenePreview": "Participantes en el 3D",
-      "reservedPreview": "El alumno ve su puesto y hasta dos compañeros cercanos, con sus puntajes.",
+      "reservedPreview": "El alumno ve su puesto y hasta dos compañeros cercanos. Los datos se muestran según esta configuración.",
       "podiumHidden": "Podio 3D oculto.",
-      "publishedPreview": "Se muestra la clasificación completa con los nombres de los alumnos.",
+      "publishedPreview": "Se muestra la clasificación completa con los datos visibles que elijas abajo.",
       "podiumVisible": "Podio 3D disponible.",
       "order": "Criterio de orden"
     },
@@ -18104,6 +18117,7 @@
     },
     "podium3d": {
       "stageLabel": "Podio 3D del ranking",
+      "nearbyStageLabel": "Puestos cercanos en 3D",
       "loading": "Preparando el podio…",
       "unavailable": "No pudimos mostrar la escena 3D en este navegador. Los puestos están en las tarjetas de abajo.",
       "openList": "Ver ranking completo",
@@ -18116,6 +18130,7 @@
       "emptyStep": "Puesto libre",
       "viewTable": "Ver clasificación",
       "backToPodium": "Volver al podio",
+      "backToNearby": "Volver a puestos cercanos",
       "dance": "Bailar",
       "emotes": "Emotes",
       "previousEmotes": "Emotes anteriores",
@@ -18162,6 +18177,10 @@
     },
     "page": {
       "title": "Ranking",
+      "hidden": {
+        "student": "Alumno oculto",
+        "data": "Datos de este puesto ocultos"
+      },
       "subtitle": {
         "student": "Tu posición en el curso frente a tus compañeros, que aparecen con un nombre anónimo.",
         "staff": "Las posiciones del curso, con las zonas de promoción y de riesgo de cada alumno."
