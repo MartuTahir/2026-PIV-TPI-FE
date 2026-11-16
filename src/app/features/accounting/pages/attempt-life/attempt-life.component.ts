@@ -36,33 +36,47 @@ interface OutcomeQuery {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (summary() && life(); as outcome) {
-      <div class="life-summary">
-        <span class="life-icon" aria-hidden="true">
-          <generic-item-icon kind="heart" [size]="26" />
-        </span>
-        <div>
-          <span class="life-label">{{ 'attemptRewards.lives' | t }}</span>
-          <strong class="life-value">{{ currentLives() }}</strong>
-          <span class="life-hint">
-            {{
-              (outcome === 'lost'
-                ? lostHintKey()
-                : outcome === 'kept'
-                  ? 'attemptRewards.lifeKept'
-                  : 'attemptRewards.lifeUnknown'
-              ) | t
-            }}
-          </span>
+      @if (inline()) {
+        <!-- One line for the result card: heart, lives now, and what this attempt did to them. -->
+        <span class="life-inline">
+          <generic-item-icon kind="heart" [size]="22" aria-hidden="true" />
+          <strong class="life-inline-value">{{ currentLives() }}</strong>
+          <span class="life-inline-hint">{{ summaryHintKey() | t }}</span>
           @if (accountError()) {
-            <div class="account-error" role="alert">
-              <span class="account-error-text">{{ 'attemptRewards.accountError' | t }}</span>
-              <generic-button variant="quiet" size="sm" (click)="retryAccount()">
-                {{ 'common.actions.retry' | t }}
-              </generic-button>
-            </div>
+            <generic-button variant="quiet" size="sm" (click)="retryAccount()">
+              {{ 'common.actions.retry' | t }}
+            </generic-button>
           }
+        </span>
+      } @else {
+        <div class="life-summary">
+          <span class="life-icon" aria-hidden="true">
+            <generic-item-icon kind="heart" [size]="26" />
+          </span>
+          <div>
+            <span class="life-label">{{ 'attemptRewards.lives' | t }}</span>
+            <strong class="life-value">{{ currentLives() }}</strong>
+            <span class="life-hint">
+              {{
+                (outcome === 'lost'
+                  ? lostHintKey()
+                  : outcome === 'kept'
+                    ? 'attemptRewards.lifeKept'
+                    : 'attemptRewards.lifeUnknown'
+                ) | t
+              }}
+            </span>
+            @if (accountError()) {
+              <div class="account-error" role="alert">
+                <span class="account-error-text">{{ 'attemptRewards.accountError' | t }}</span>
+                <generic-button variant="quiet" size="sm" (click)="retryAccount()">
+                  {{ 'common.actions.retry' | t }}
+                </generic-button>
+              </div>
+            }
+          </div>
         </div>
-      </div>
+      }
     } @else {
       @switch (life()) {
         @case ('lost') {
@@ -123,6 +137,8 @@ export class AttemptLifeComponent {
   /** True once Motor may have settled the attempt result. */
   readonly ready = input(false);
   readonly summary = input(false);
+  /** With `summary`, draws the lives in one line instead of the boxed block. */
+  readonly inline = input(false);
   /** Retained for template compatibility; never used to infer life confirmation. */
   readonly startedAt = input<string | null>(null);
   /** Retained for template compatibility; never used to infer life confirmation. */
@@ -193,6 +209,12 @@ export class AttemptLifeComponent {
     return outcome?.kind === 'pending' && outcome.pendingReason
       ? lifeOutcomePendingBodyKey(outcome)
       : 'attemptRewards.lifeLoading';
+  });
+
+  protected readonly summaryHintKey = computed(() => {
+    const outcome = this.life();
+    if (outcome === 'lost') return this.lostHintKey();
+    return outcome === 'kept' ? 'attemptRewards.lifeKept' : 'attemptRewards.lifeUnknown';
   });
 
   protected readonly lostHintKey = computed(() => {

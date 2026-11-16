@@ -130,6 +130,42 @@
   text-align: right;
 }
 
+.sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sort-button:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--tpi-primary));
+  outline-offset: 2px;
+}
+
+/* Same look as the sortable headers of the kit tables: a faint ↕, a full ↑ / ↓ on the sorted one. */
+.table th[aria-sort] {
+  color: var(--tpi-text);
+}
+
+.table th[aria-sort] .tpi-sort-icon {
+  opacity: 1;
+  color: var(--tpi-primary);
+}
+
+.table th:has(.sort-button):hover {
+  background: color-mix(in srgb, var(--tpi-primary) 8%, var(--tpi-bg));
+  cursor: pointer;
+}
+
+.table th:has(.sort-button):hover .tpi-sort-icon {
+  opacity: 0.75;
+}
+
 .th-content {
   display: inline-flex;
   align-items: center;
@@ -271,8 +307,14 @@
 }
 
 .contrib {
-  font-size: var(--fs-small);
-  font-weight: 600;
+  font-size: var(--fs-h3);
+  font-weight: 700;
+}
+
+/* The weight (13 %) reads as large as the points it produces. */
+.cell-weight {
+  font-size: var(--fs-h3);
+  font-weight: 700;
 }
 
 .contrib.zero {
@@ -312,6 +354,14 @@
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
   font-weight: 600;
+}
+
+.evaluates-text {
+  max-width: 78ch;
+  margin: 0;
+  color: var(--tpi-text);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
 }
 
 .lines {
@@ -410,7 +460,8 @@
 }
 
 .total {
-  font-size: var(--fs-body);
+  font-size: var(--fs-h2);
+  font-weight: 700;
 }
 
 .facts.facts-compact {

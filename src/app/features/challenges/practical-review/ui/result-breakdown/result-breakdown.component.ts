@@ -45,6 +45,8 @@ const KEY = 'practicalReview.resultBreakdown';
 /** Columns of the table, in order; the numeric ones are right-aligned. */
 const COLUMNS = ['name', 'weight', 'score', 'contribution', 'xp'] as const;
 const NUMERIC_COLUMNS: ReadonlySet<string> = new Set(['weight', 'contribution', 'xp']);
+/** The name is not sortable: only the figures are. */
+const SORTABLE_COLUMNS: ReadonlySet<string> = new Set(['weight', 'score', 'contribution', 'xp']);
 
 const SEVERITY_TONES: Readonly<Record<string, 'danger' | 'gold' | 'primary'>> = {
   ERROR: 'danger',
@@ -85,11 +87,18 @@ interface ComponentView {
   readonly lines: readonly LineView[];
 }
 
+/** Column the table can be ordered by, and which way: biggest first, or smallest first. */
+interface SortState {
+  readonly key: string;
+  readonly direction: 'asc' | 'desc';
+}
+
 /** One column header of the table. */
 interface ColumnView {
   readonly key: string;
   readonly header: string;
   readonly numeric: boolean;
+  readonly sortable: boolean;
 }
 
 interface RowView {
@@ -109,6 +118,8 @@ interface RowView {
   /** Components of the run, when the correction graded it in parts. */
   readonly components: readonly ComponentView[];
   readonly facts: GenericDataItem[];
+  /** What the criterion measures, in the rubric's own words; null when nobody wrote it. */
+  readonly evaluates: string | null;
   readonly graderText: string | null;
   readonly graderHelp: string | null;
 }
@@ -192,6 +203,7 @@ export class ResultBreakdownComponent {
       key,
       header: this.t(`columns.${key}`),
       numeric: NUMERIC_COLUMNS.has(key),
+      sortable: SORTABLE_COLUMNS.has(key),
     }));
   });
 
@@ -201,6 +213,26 @@ export class ResultBreakdownComponent {
     return rows.flatMap((row, index) =>
       row.state === 'notApplicable' || row.weight === 0 ? [] : [this.viewOf(row, index)],
     );
+  });
+
+  /** Biggest weight first until the reader picks another column. */
+  readonly sort = signal<SortState>({ key: 'weight', direction: 'desc' });
+
+  /**
+   * The rows in the order the reader asked for. A row with no value in the column goes last either
+   * way, and rows that tie keep the order the back sent them in.
+   */
+  readonly sortedViews = computed<RowView[]>(() => {
+    const { key, direction } = this.sort();
+    const views = this.views();
+    if (!this.columns().some(column => column.key === key && column.sortable)) return views;
+    const sign = direction === 'asc' ? 1 : -1;
+    return [...views].sort((left, right) => {
+      const a = this.sortValue(left, key);
+      const b = this.sortValue(right, key);
+      if (a === null || b === null) return a === b ? 0 : a === null ? 1 : -1;
+      return sign * (a - b);
+    });
   });
 
   readonly defaultOpenId = linkedSignal(() =>
@@ -255,6 +287,47 @@ export class ResultBreakdownComponent {
       ? `${KEY}.total.quality`
       : `${KEY}.total.criteria`;
   });
+
+  /** Same as every table of the kit: a new column starts smallest first, the same one flips. */
+  sortBy(key: string): void {
+    this.sort.update(current =>
+      current.key === key
+        ? { key, direction: current.direction === 'asc' ? 'desc' : 'asc' }
+        : { key, direction: 'asc' },
+    );
+  }
+
+  /** ↕ on a column that can be sorted, ↑ / ↓ on the sorted one, as the kit tables draw it. */
+  sortIcon(key: string): 'sort' | 'arrow-up' | 'arrow-down' {
+    const { key: current, direction } = this.sort();
+    if (current !== key) return 'sort';
+    return direction === 'asc' ? 'arrow-up' : 'arrow-down';
+  }
+
+  ariaSort(key: string): 'ascending' | 'descending' | null {
+    const { key: current, direction } = this.sort();
+    if (current !== key) return null;
+    return direction === 'asc' ? 'ascending' : 'descending';
+  }
+
+  sortLabel(header: string): string {
+    return this.t('sortBy', { column: header });
+  }
+
+  private sortValue(view: RowView, key: string): number | null {
+    switch (key) {
+      case 'weight':
+        return view.row.weight;
+      case 'score':
+        return view.row.score;
+      case 'contribution':
+        return view.row.contribution;
+      case 'xp':
+        return this.experienceRow(view.row)?.xpAwarded ?? null;
+      default:
+        return null;
+    }
+  }
 
   isOpen(id: string): boolean {
     return this.selectionControlled()
@@ -320,6 +393,7 @@ export class ResultBreakdownComponent {
       lines: this.linesOf(row),
       components: this.componentsOf(row),
       facts: this.factsOf(row, name),
+      evaluates: this.evaluatesOf(row),
       graderText,
       graderHelp: row.grader ? this.t(`grader.${row.grader}Help`) : null,
     };
@@ -472,12 +546,6 @@ export class ResultBreakdownComponent {
     if (this.variant() === 'result' || row.contribution !== null) {
       facts.push({ label: this.t('facts.contribution'), value: this.accountOf(row) });
     }
-    const description =
-      row.description ??
-      (row.dimension ? this.i18n.t(`${KEY}.description.${row.dimension}`) : null);
-    if (description) {
-      facts.push({ label: this.t('facts.criterion'), value: description, wide: true });
-    }
     if (row.styleChecks !== null) {
       facts.push({
         label: this.t('facts.styleChecks'),
@@ -489,6 +557,13 @@ export class ResultBreakdownComponent {
       });
     }
     return facts;
+  }
+
+  /** What the row evaluates: the rubric's description, or the fixed text of its engine dimension. */
+  private evaluatesOf(row: BreakdownRow): string | null {
+    return (
+      row.description ?? (row.dimension ? this.i18n.t(`${KEY}.description.${row.dimension}`) : null)
+    );
   }
 
   /** "80 × 30 % = 24 points · +30 XP", or why the row does not add anything yet. */

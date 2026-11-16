@@ -1459,6 +1459,8 @@
       "requiredText": "Este texto no puede quedar vacío."
     },
     "resultBreakdown": {
+      "evaluates": "Qué evalúa esta rúbrica",
+      "sortBy": "Ordenar por {{ column }}",
       "hint": "Abrí una evaluación para ver qué encontró la corrección y cómo suma a tu resultado.",
       "aiUse": {
         "hint": "Abrí un criterio para ver por qué la evaluación le dio ese puntaje.",
@@ -1671,8 +1673,8 @@
         "xpTotal": "{{ xp }} XP"
       },
       "boosts": {
-        "title": "Boosts",
-        "none": "Sin boosts activos",
+        "title": "Ítems",
+        "none": "No se utilizaron ítems",
         "activeOne": "{{ count }} activo",
         "activeMany": "{{ count }} activos",
         "itemName": "Elixir de Sabiduría",
@@ -1681,12 +1683,12 @@
         "dailyDetail": "{{ count }} {{ unit }} · +{{ percent }} %",
         "challengeName": "Racha de desafíos",
         "challengeDetail": "{{ count }} {{ unit }} · +{{ percent }} %",
-        "formula": "{{ criteria }} XP de criterios + {{ boosts }} XP de boosts = {{ total }} XP",
+        "formula": "{{ criteria }} XP de criterios + {{ boosts }} XP de ítems = {{ total }} XP",
         "formulaNoBoosts": "{{ criteria }} XP de criterios = {{ total }} XP",
         "reward": "Recompensa",
         "lockedFailed": "No aplican al desaprobar",
-        "notAppliedFailed": "Boosts no aplicados al desaprobar",
-        "notAppliedLabel": "Sin boosts aplicados",
+        "notAppliedFailed": "Ítems no aplicados al desaprobar",
+        "notAppliedLabel": "Sin ítems aplicados",
         "discrepancy": "El total otorgado ({{ total }} XP) incluye ajustes o diferencias que no se representan en segmentos individuales.",
         "otherAdjustment": "Otro ajuste de XP: {{ delta }} XP",
         "dailyGoalName": "Meta diaria",
@@ -29946,6 +29948,28 @@
       "title": "Tu intento",
       "number": "Nº de intento: {{ number }}",
       "deliveredAt": "Fecha de entrega: {{ date }}",
+      "kpi": {
+        "time": "Tiempo",
+        "attempt": "Intento",
+        "delivered": "Entrega",
+        "passedMin": "Aprobado · mín. {{ min }}",
+        "failedMin": "Desaprobado · mín. {{ min }}",
+        "passed": "Aprobado",
+        "failed": "Desaprobado",
+        "ofTotal": "de {{ total }}",
+        "noneLeft": "Sin intentos restantes",
+        "leftCount": "Te quedan {{ count }}",
+        "unitMinutes": "min",
+        "unitHours": "h",
+        "clock": "{{ time }} h"
+      },
+      "earned": {
+        "label": "Recompensas",
+        "noXp": "Sin XP",
+        "coinsUnit": "monedas",
+        "noCoins": "Sin monedas",
+        "noItems": "Sin ítems consumidos"
+      },
       "duration": "Tiempo:",
       "durationFormat": {
         "hms": "{{ hours }} h {{ minutes }} min {{ seconds }} s",

@@ -36,16 +36,32 @@
       <thead>
         <tr>
           @for (column of columns(); track column.key) {
-            <th scope="col" [class.r]="column.numeric">
-              <span class="th-content">
-                {{ column.header }}
-              </span>
+            <th scope="col" [class.r]="column.numeric" [attr.aria-sort]="ariaSort(column.key)">
+              @if (column.sortable) {
+                <!-- ui-kit#270: GenericTable has no sortable header yet. -->
+                <button
+                  type="button"
+                  class="sort-button"
+                  [attr.aria-label]="sortLabel(column.header)"
+                  (click)="sortBy(column.key)"
+                >
+                  <span class="th-content">{{ column.header }}</span>
+                  <generic-icon
+                    class="tpi-sort-icon"
+                    [name]="sortIcon(column.key)"
+                    [size]="14"
+                    aria-hidden="true"
+                  />
+                </button>
+              } @else {
+                <span class="th-content">{{ column.header }}</span>
+              }
             </th>
           }
         </tr>
       </thead>
       <tbody>
-        @for (item of views(); track item.id) {
+        @for (item of sortedViews(); track item.id) {
           <tr
             #criterionRow
             class="row"
@@ -83,7 +99,7 @@
               </span>
             </td>
             @if (showWeight()) {
-              <td class="r num">
+              <td class="r num cell-weight">
                 {{ item.weightText ?? ('practicalReview.resultBreakdown.state.unavailable' | t) }}
               </td>
             }
@@ -158,6 +174,17 @@
                   [class.is-pass]="item.tone === 'success'"
                   [class.is-fail]="item.tone === 'danger'"
                 >
+                  @if (item.evaluates; as evaluates) {
+                    <section
+                      class="evidence evaluates"
+                      [attr.aria-labelledby]="'breakdown-evaluates-' + item.id"
+                    >
+                      <h3 class="evidence-title" [id]="'breakdown-evaluates-' + item.id">
+                        {{ 'practicalReview.resultBreakdown.evaluates' | t }}
+                      </h3>
+                      <p class="evaluates-text">{{ evaluates }}</p>
+                    </section>
+                  }
                   <section class="evidence" [attr.aria-labelledby]="'breakdown-found-' + item.id">
                     <h3 class="evidence-title" [id]="'breakdown-found-' + item.id">
                       {{ textKey() + '.found' | t }}
