@@ -195,6 +195,9 @@ const SCENE_WAIT_MS = 3000;
 /** The longest the arcade waits for the scene's images to download before it draws the walkway, in ms. */
 const ART_WAIT_MS = 4000;
 
+/** How often an attempt under manual review is asked again: a teacher grades minutes later. */
+const MANUAL_REVIEW_POLL_MS = 15_000;
+
 /** The view the student picked for this attempt, or null while they have not (HU97). */
 type ChosenMode = PresentationMode | null;
 
@@ -2313,6 +2316,30 @@ export class AttemptPageComponent {
   retryEngineWait(): void {
     this.awaitEngineClosure();
   }
+
+  /**
+   * A delivered attempt waiting for a teacher keeps its result open-ended: the correction can land
+   * minutes later, on another screen. While the result says it is under review, the page reads it
+   * again, so the grade appears without a reload. Nothing else is re-read and it stops as soon as
+   * the status changes, or when the tab is hidden since nobody is looking.
+   */
+  private readonly manualReviewWatch = effect(onCleanup => {
+    if (this.result()?.status !== 'UNDER_REVIEW' || this.arcade()) return;
+    const attemptId = this.attemptId();
+    const timer = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      this.attempts
+        .result(attemptId)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: result => {
+            if (result.status !== this.result()?.status) this.result.set(result);
+          },
+          error: () => undefined, // error-toast-exempt: the next tick asks again
+        });
+    }, MANUAL_REVIEW_POLL_MS);
+    onCleanup(() => clearInterval(timer));
+  });
 
   /**
    * HU102: asks for the result every few seconds until the engine closes the attempt: with

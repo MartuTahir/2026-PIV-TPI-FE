@@ -150,6 +150,9 @@ import { ResultOutcomeComponent } from '../../ui/result-outcome/result-outcome.c
 /** How often a pending re-correction is asked again. */
 const REGRADE_POLL_MS = 5000;
 
+/** How often a result that is still pending is read again: a correction lands while the page is open. */
+const RESULT_POLL_MS = 5000;
+
 /** What the screen shows as a whole, decided by Motor's answer before anything from Practical. */
 export type ReviewView =
   | 'unavailable'
@@ -838,6 +841,34 @@ export class PracticalReviewPageComponent {
       default:
         return 'notCorrected';
     }
+  });
+
+  /** States that a correction or an Accounting settlement can still change on its own. */
+  private readonly resultPending = computed(() => {
+    const view = this.view();
+    return (
+      view === 'notCorrected' ||
+      view === 'hidden' ||
+      view === 'lifePending' ||
+      view === 'lifeUnconfirmed'
+    );
+  });
+
+  /**
+   * Reads a pending result again while the page is open: the teacher grades, or Accounting settles,
+   * on another screen. It stops as soon as the result stops being pending, and while the tab is
+   * hidden nobody looks at it. The review cache only keeps available reviews, so a pending one is
+   * really read again.
+   */
+  private readonly resultPoll = effect(onCleanup => {
+    if (!this.resultPending()) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible' && !this.review.isLoading()) {
+        this.review.reload();
+        if (this.lifeOutcomeTarget()) this.lifeOutcomeResource.reload();
+      }
+    }, RESULT_POLL_MS);
+    onCleanup(() => clearInterval(timer));
   });
 
   /** Teachers can inspect a saved delivery before grading; students still need a visible grade. */

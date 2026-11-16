@@ -3380,6 +3380,44 @@ describe('PracticalReviewPageComponent', () => {
     });
   });
 
+  describe('a result that is still pending', () => {
+    it('reads it again while it waits, and shows the grade once the correction lands', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      await open();
+      http.expectOne(REVIEW('a1')).flush(review({ score: null, verdict: null }));
+      await answerList();
+      await tick();
+      expect(fixture.componentInstance.view()).toBe('hidden');
+
+      vi.advanceTimersByTime(5000);
+      await tick();
+      http.expectOne(REVIEW('a1')).flush(review({ score: 85, verdict: 'PASSED' }));
+      await tick();
+      expect(fixture.componentInstance.current()?.score).toBe(85);
+      expect(text()).not.toContain('practicalReview.states.hidden.title');
+
+      // Nothing is pending any more, so the timer stops asking.
+      vi.advanceTimersByTime(15000);
+      await tick();
+      expect(http.match(req => req.url === REVIEW('a1')).length).toBe(0);
+      await drain();
+    });
+
+    it('does not run a timer when the result is already available', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      await openReady();
+      http
+        .expectOne(PRACTICAL('a1', 'submission'))
+        .flush({ attempt_id: 'a1', files_available: false });
+      await tick();
+      expect(fixture.componentInstance.view()).toBe('ready');
+
+      vi.advanceTimersByTime(15000);
+      await tick();
+      expect(http.match(req => req.url === REVIEW('a1')).length).toBe(0);
+    });
+  });
+
   describe('attempt that counts for the node', () => {
     it('does not ask for the counted attempt of an attempt opened without a node', async () => {
       await openReady();
