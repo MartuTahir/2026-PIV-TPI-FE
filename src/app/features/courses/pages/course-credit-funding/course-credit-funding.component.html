@@ -16,15 +16,7 @@
     />
   } @else if (economy.hasValue()) {
     @if (economy.value(); as position) {
-      <div class="balance-metrics">
-        @for (key of financeKeys; track key) {
-          <app-credit-amount
-            [label]="'aiCredits.economy.finances.' + key | t"
-            [amount]="finance(position.finances, key)"
-            [exactOnlyWhenFractional]="true"
-          />
-        }
-      </div>
+      <app-credit-economy-finances [finances]="position.finances" />
     }
   } @else if (economy.isLoading()) {
     <p role="status">{{ 'aiCredits.loading' | t }}</p>

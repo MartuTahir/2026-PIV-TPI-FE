@@ -1,0 +1,281 @@
+@if (allowed) {
+  <generic-section-card
+    [title]="'admin.aiConsumption.credits.economy.title' | t"
+    [headingLevel]="2"
+    [description]="'admin.aiConsumption.credits.economy.description' | t"
+  >
+    <div class="block">
+      <!-- Position ------------------------------------------------------------------------- -->
+      @if (economy.error(); as error) {
+        <app-error-state
+          [title]="'aiCredits.errors.title' | t"
+          [description]="errorMessage(error)"
+          [retryLabel]="'aiCredits.retry' | t"
+          (retry)="economy.reload()"
+        />
+      } @else if (economy.hasValue()) {
+        @if (economy.value(); as position) {
+          <div class="head">
+            <generic-badge size="sm" tone="neutral">{{ modeKey() | t }}</generic-badge>
+            <span class="meta">{{ t('version', { version: position.version }) }}</span>
+          </div>
+          <app-credit-economy-finances [finances]="position.finances" />
+        }
+      } @else if (economy.isLoading()) {
+        <p class="meta" role="status">{{ 'aiCredits.loading' | t }}</p>
+      }
+
+      <!-- Activation ----------------------------------------------------------------------- -->
+      <section class="block" aria-labelledby="credit-activation-title">
+        <h3 id="credit-activation-title">{{ t('activation.title') }}</h3>
+        @if (activation.error()) {
+          <generic-callout tone="neutral">{{ t('activation.unavailable') }}</generic-callout>
+        } @else if (diagnosis(); as current) {
+          <ul class="checks">
+            @for (check of checks(); track check.key) {
+              <li>
+                <generic-badge size="sm" [tone]="check.ok ? 'success' : 'danger'">
+                  {{ check.ok ? t('activation.ok') : t('activation.missing') }}
+                </generic-badge>
+                {{ t('activation.checks.' + check.key) }}
+              </li>
+            }
+          </ul>
+          @if (!tracking()) {
+            <p class="meta">{{ t('activation.alreadyManaged') }}</p>
+          } @else {
+            <form class="form" novalidate (submit)="$event.preventDefault(); registerCheckpoint()">
+              <generic-input
+                [label]="t('activation.checkpoint')"
+                [hint]="t('activation.checkpointHint')"
+                [error]="referenceError('checkpoint', checkpointReference())"
+                [maxlength]="referenceMax"
+                [disabled]="!!saving()"
+                [(value)]="checkpointReference"
+              />
+              @if (failures().checkpoint; as failure) {
+                <generic-callout tone="danger" role="alert">
+                  {{ failureText(failure) }}
+                </generic-callout>
+              }
+              <div class="actions">
+                <generic-button type="submit" variant="secondary" [disabled]="!!saving()">
+                  {{ t('activation.registerCheckpoint') }}
+                </generic-button>
+              </div>
+            </form>
+            <form class="form" novalidate (submit)="$event.preventDefault(); activate()">
+              <generic-input
+                [label]="t('activation.transition')"
+                [error]="referenceError('activation', transitionReference())"
+                [maxlength]="referenceMax"
+                [disabled]="!!saving()"
+                [(value)]="transitionReference"
+              />
+              <generic-input
+                [label]="t('activation.compatibility')"
+                [error]="referenceError('activation', compatibilityReference())"
+                [maxlength]="referenceMax"
+                [disabled]="!!saving()"
+                [(value)]="compatibilityReference"
+              />
+              <generic-input
+                [label]="t('activation.reason')"
+                [error]="referenceError('activation', activationReason())"
+                [maxlength]="referenceMax"
+                [disabled]="!!saving()"
+                [(value)]="activationReason"
+              />
+              @if (!ready()) {
+                <p class="meta">{{ t('activation.notReady') }}</p>
+              }
+              @if (failures().activation; as failure) {
+                <generic-callout tone="danger" role="alert">
+                  {{ failureText(failure) }}
+                </generic-callout>
+              }
+              <div class="actions">
+                <generic-button type="submit" [disabled]="!!saving() || !activationValid()">
+                  {{ saving() === 'activation' ? t('saving') : t('activation.activate') }}
+                </generic-button>
+              </div>
+              <p class="meta">{{ t('activation.version', { version: current.version }) }}</p>
+            </form>
+          }
+        } @else if (activation.isLoading()) {
+          <p class="meta" role="status">{{ 'aiCredits.loading' | t }}</p>
+        }
+      </section>
+
+      <!-- Sources -------------------------------------------------------------------------- -->
+      <section class="block" aria-labelledby="credit-sources-title">
+        <h3 id="credit-sources-title">{{ t('sources.title') }}</h3>
+        @if (sources.error(); as error) {
+          <app-error-state
+            [title]="'aiCredits.errors.title' | t"
+            [description]="errorMessage(error)"
+            [retryLabel]="'aiCredits.retry' | t"
+            (retry)="sources.reload()"
+          />
+        } @else if (sources.isLoading() && !sources.hasValue()) {
+          <p class="meta" role="status">{{ 'aiCredits.loading' | t }}</p>
+        } @else {
+          <generic-table
+            rowKey="id"
+            [columns]="columns()"
+            [rows]="rows()"
+            [searchable]="false"
+            [caption]="t('sources.title')"
+            [emptyMessage]="t('sources.empty')"
+          >
+            <ng-template genericTableCell="kind" let-row>{{ row.kindKey | t }}</ng-template>
+            <ng-template genericTableCell="approval" let-row>{{ row.approvalKey | t }}</ng-template>
+            <ng-template genericTableCell="backing" let-row>
+              {{ row.backingKey | t }}
+              @if (row.reasonKey) {
+                <span class="reason">{{ row.reasonKey | t }}</span>
+              }
+            </ng-template>
+            <ng-template genericTableCell="actions" let-row>
+              <div class="row-actions">
+                @for (action of actionsOf(row.id); track action) {
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    [disabled]="!!saving() || cohortVersion() === null"
+                    (click)="prepare(row.id, action)"
+                  >
+                    {{ t('sources.action.' + action) }}
+                  </generic-button>
+                }
+              </div>
+            </ng-template>
+          </generic-table>
+        }
+
+        @if (pending(); as current) {
+          <div class="form" role="group" [attr.aria-label]="t('sources.action.' + current.action)">
+            <p>{{ t('sources.confirm.' + current.action) }}</p>
+            @if (current.action === 'substitute') {
+              <generic-input
+                [label]="'aiCredits.economy.form.amount' | t"
+                [hint]="'aiCredits.economy.form.amountHint' | t"
+                [error]="amountError('source', substitutionAmount())"
+                prefix="USD"
+                inputmode="decimal"
+                [disabled]="saving() === 'source'"
+                [(value)]="substitutionAmount"
+              />
+            }
+            <generic-input
+              [label]="'aiCredits.economy.form.evidence' | t"
+              [hint]="'aiCredits.economy.form.evidenceHint' | t"
+              [error]="referenceError('source', sourceEvidence())"
+              [maxlength]="referenceMax"
+              [disabled]="saving() === 'source'"
+              [(value)]="sourceEvidence"
+            />
+            @if (failures().source; as failure) {
+              <generic-callout tone="danger" role="alert">
+                {{ failureText(failure) }}
+              </generic-callout>
+            }
+            <div class="actions">
+              <generic-button
+                [variant]="
+                  current.action === 'reject' || current.action === 'freeze' ? 'danger' : 'primary'
+                "
+                [disabled]="!!saving()"
+                (click)="confirmSource()"
+              >
+                {{ saving() === 'source' ? t('saving') : t('sources.action.' + current.action) }}
+              </generic-button>
+              <generic-button
+                variant="ghost"
+                [disabled]="saving() === 'source'"
+                (click)="closeSource()"
+              >
+                {{ 'aiCredits.economy.cancel.back' | t }}
+              </generic-button>
+            </div>
+          </div>
+        }
+      </section>
+
+      <!-- Limit and institutional contribution ---------------------------------------------- -->
+      <div class="forms">
+        <form class="form" novalidate (submit)="$event.preventDefault(); saveLimit()">
+          <h3>{{ t('limit.title') }}</h3>
+          @if (limits.error()) {
+            <generic-callout tone="neutral">{{ t('limit.unavailable') }}</generic-callout>
+          } @else if (limitText(); as text) {
+            <p class="meta">{{ text }}</p>
+          } @else if (limits.hasValue()) {
+            <p class="meta">{{ t('limit.none') }}</p>
+          }
+          <generic-input
+            [label]="t('limit.amount')"
+            [hint]="t('limit.amountHint')"
+            [error]="amountError('limit', limitAmount(), true)"
+            prefix="USD"
+            inputmode="decimal"
+            [disabled]="!!saving() || !!limits.error()"
+            [(value)]="limitAmount"
+          />
+          <generic-input
+            [label]="'aiCredits.economy.form.evidence' | t"
+            [error]="referenceError('limit', limitEvidence())"
+            [maxlength]="referenceMax"
+            [disabled]="!!saving() || !!limits.error()"
+            [(value)]="limitEvidence"
+          />
+          @if (failures().limit; as failure) {
+            <generic-callout tone="danger" role="alert">{{ failureText(failure) }}</generic-callout>
+          }
+          <div class="actions">
+            <generic-button
+              type="submit"
+              variant="secondary"
+              [disabled]="!!saving() || !!limits.error()"
+            >
+              {{ saving() === 'limit' ? t('saving') : t('limit.save') }}
+            </generic-button>
+          </div>
+        </form>
+
+        <form class="form" novalidate (submit)="$event.preventDefault(); contribute()">
+          <h3>{{ t('contribution.title') }}</h3>
+          <p class="meta">{{ t('contribution.hint') }}</p>
+          <generic-input
+            [label]="'aiCredits.economy.form.amount' | t"
+            [hint]="'aiCredits.economy.form.amountHint' | t"
+            [error]="amountError('contribution', contributionAmount())"
+            prefix="USD"
+            inputmode="decimal"
+            [disabled]="!!saving() || cohortVersion() === null"
+            [(value)]="contributionAmount"
+          />
+          <generic-input
+            [label]="'aiCredits.economy.form.evidence' | t"
+            [error]="referenceError('contribution', contributionEvidence())"
+            [maxlength]="referenceMax"
+            [disabled]="!!saving() || cohortVersion() === null"
+            [(value)]="contributionEvidence"
+          />
+          @if (failures().contribution; as failure) {
+            <generic-callout tone="danger" role="alert">{{ failureText(failure) }}</generic-callout>
+          }
+          <div class="actions">
+            <generic-button
+              type="submit"
+              variant="secondary"
+              [disabled]="!!saving() || cohortVersion() === null"
+            >
+              {{ saving() === 'contribution' ? t('saving') : t('contribution.save') }}
+            </generic-button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </generic-section-card>
+}

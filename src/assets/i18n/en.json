@@ -14076,6 +14076,81 @@
           },
           "distributableHint": "What teachers can distribute among students now.",
           "revision": "Version {{ version }} · updated: {{ date }}"
+        },
+        "economy": {
+          "title": "Course economy and contributions",
+          "description": "Backing of the course credits according to llm-service: managed mode activation, teacher contributions, limits and institutional contribution.",
+          "version": "Version {{ version }}",
+          "saving": "Saving…",
+          "activation": {
+            "title": "Managed mode activation",
+            "unavailable": "Activation is not available for this course.",
+            "ok": "Met",
+            "missing": "Missing",
+            "checks": {
+              "reconciled": "Balances reconciled with the checkpoint",
+              "backed": "Enough active backing",
+              "drained": "No pending operations",
+              "configured": "Service configuration enabled"
+            },
+            "alreadyManaged": "The course is already in managed mode.",
+            "checkpoint": "Checkpoint reference",
+            "checkpointHint": "Register it before activating and use the same one when activating.",
+            "registerCheckpoint": "Register checkpoint",
+            "transition": "Approved transition reference",
+            "compatibility": "Compatibility evidence",
+            "reason": "Activation reason",
+            "notReady": "Not every condition is met yet: llm-service does not allow activating.",
+            "activate": "Activate managed mode",
+            "version": "It activates on version {{ version }}; if it changed, llm-service rejects it and it is read again.",
+            "done": "Activation recorded"
+          },
+          "checkpoint": {
+            "done": "Checkpoint recorded"
+          },
+          "sources": {
+            "title": "Backing sources",
+            "empty": "The course has no backing sources.",
+            "kind": "Origin",
+            "requested": "Requested (credits)",
+            "funded": "Backed (credits)",
+            "approval": "Status",
+            "backing": "Backing",
+            "actions": "Actions",
+            "action": {
+              "approve": "Approve",
+              "reject": "Reject",
+              "freeze": "Freeze",
+              "review": "Send to review",
+              "reactivate": "Reactivate",
+              "substitute": "Substitute backing"
+            },
+            "confirm": {
+              "approve": "Approve the contribution: its credits become backed by the teacher key.",
+              "reject": "Reject the contribution: it will not back credits.",
+              "freeze": "Freeze the backing: the credits that depend on it can no longer be spent.",
+              "review": "Send the backing to review: its credits stay restricted until a decision.",
+              "reactivate": "Reactivate the backing with the same approved key.",
+              "substitute": "Substitute the backing with institutional funds for the given amount."
+            },
+            "done": "Change recorded"
+          },
+          "limit": {
+            "title": "Course contribution limit",
+            "unavailable": "We could not read the course limits.",
+            "current": "Limit: {{ limit }} credits · used: {{ used }} · remaining: {{ remaining }}",
+            "none": "The course has no limit: teachers cannot request contributions until it is set.",
+            "amount": "New limit in USD",
+            "amountHint": "Zero or more, with a dot and up to four decimals.",
+            "save": "Save limit",
+            "done": "Limit recorded"
+          },
+          "contribution": {
+            "title": "Institutional contribution",
+            "hint": "Adds institutional backing to the course; it applies on the version read.",
+            "save": "Record contribution",
+            "done": "Institutional contribution recorded"
+          }
         }
       }
     },

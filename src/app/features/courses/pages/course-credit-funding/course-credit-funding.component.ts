@@ -38,10 +38,7 @@ import {
   creditEconomyMode,
   type CreditCommandFailure,
 } from '../../../../shared/ai-credits/data-access/credit-economy-presentation';
-import type {
-  CourseCreditFinances,
-  CreditFundingSource,
-} from '../../../../shared/ai-credits/data-access/credit-economy-v2.models';
+import type { CreditFundingSource } from '../../../../shared/ai-credits/data-access/credit-economy-v2.models';
 import {
   CreditEconomyV2Service,
   type CreditEconomyScope,
@@ -52,21 +49,10 @@ import {
   isValidCreditReference,
   isValidFundingAmount,
 } from '../../../../shared/ai-credits/data-access/credit-funding-v2.service';
-import { CreditAmountComponent } from '../../../../shared/ai-credits/ui/credit-amount/credit-amount.component';
+import { CreditEconomyFinancesComponent } from '../../../../shared/ai-credits/ui/credit-economy-finances/credit-economy-finances.component';
 import { MINE_SCOPE } from '../../../admin/slices/09-llm-providers/data-access/llm-provider.models';
 import { LlmProvidersService } from '../../../admin/slices/09-llm-providers/data-access/llm-providers.service';
 import { canRetryCourseCredits } from '../../data-access/course-ai-credit-context';
-
-/** Cohort finances in the order the card shows them; each is an exact credit string. */
-const FINANCE_KEYS: readonly (keyof CourseCreditFinances)[] = [
-  'total',
-  'institutional',
-  'teacher',
-  'assigned',
-  'market',
-  'frozen',
-  'distributable',
-];
 
 /** A request of the signed-in teacher, ready for the list. */
 interface FundingRequestRow extends GenericTableRow {
@@ -106,7 +92,7 @@ const APPROVAL_TONES: Readonly<Record<string, FundingRequestRow['approvalTone']>
     GenericSelect,
     GenericTable,
     GenericTableCell,
-    CreditAmountComponent,
+    CreditEconomyFinancesComponent,
     ErrorStateComponent,
   ],
   templateUrl: './course-credit-funding.component.html',
@@ -135,7 +121,6 @@ export class CourseCreditFundingComponent {
     this.canWrite() && this.scope() ? MINE_SCOPE : undefined,
   );
 
-  readonly financeKeys = FINANCE_KEYS;
   readonly referenceMax = CREDIT_REFERENCE_MAX_LENGTH;
   readonly canRetry = canRetryCourseCredits;
   readonly errorMessage = (error: unknown): string => userErrorMessage(error, this.i18n);
@@ -144,17 +129,6 @@ export class CourseCreditFundingComponent {
     const mode = this.economy.hasValue() ? creditEconomyMode(this.economy.value()?.mode) : null;
     return mode ? 'aiCredits.economy.mode.' + mode : 'aiCredits.economy.mode.unknown';
   });
-
-  /** Credit amount of a finance, for `app-credit-amount`. */
-  finance(
-    finances: CourseCreditFinances,
-    key: keyof CourseCreditFinances,
-  ): {
-    credits: string;
-    exactCredits: string;
-  } {
-    return { credits: finances[key], exactCredits: finances[key] };
-  }
 
   readonly rows = computed<FundingRequestRow[]>(() => {
     const locale = this.i18n.locale();

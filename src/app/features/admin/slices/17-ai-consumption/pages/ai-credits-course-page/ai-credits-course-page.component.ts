@@ -91,6 +91,7 @@ import { AdminCreditTokenUsageComponent } from '../../ui/admin-credit-token-usag
 import { ConsumptionPageHeadComponent } from '../../ui/consumption-page-head/consumption-page-head.component';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
 import { CourseBudgetEditorComponent } from '../../ui/course-budget-editor/course-budget-editor.component';
+import { CourseCreditEconomyAdminComponent } from '../course-credit-economy-admin/course-credit-economy-admin.component';
 
 /** `409` of a total change in a course whose teachers contribute; nothing was written. */
 const CONTRIBUTIONS_MANAGED = 'economic_contract_upgrade_required';
@@ -189,6 +190,7 @@ interface FeatureRow extends GenericTableRow {
     TPipe,
     ErrorStateComponent,
     CourseBudgetEditorComponent,
+    CourseCreditEconomyAdminComponent,
   ],
   templateUrl: './ai-credits-course-page.component.html',
   styleUrl: './ai-credits-course-page.component.css',

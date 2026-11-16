@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ApplicationRef, signal } from '@angular/core';
+import { ApplicationRef, Component, input, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 
@@ -23,6 +23,13 @@ import {
   ADMIN_CREDITS_POLL_MS,
   AiCreditsCoursePageComponent,
 } from './ai-credits-course-page.component';
+import { CourseCreditEconomyAdminComponent } from '../course-credit-economy-admin/course-credit-economy-admin.component';
+
+/** The economy block reads the V2 funding position on its own and has its own spec. */
+@Component({ selector: 'app-course-credit-economy-admin', template: '' })
+class EconomyAdminStub {
+  readonly cohortId = input<string>();
+}
 
 const BASE = `/api/llm/courses/${COURSE}/ai-budget`;
 const PUT = `/api/llm/admin/courses/${COURSE}/ai-budget`;
@@ -104,6 +111,9 @@ describe('ADMIN course budget workflow', () => {
           },
         },
       ],
+    }).overrideComponent(AiCreditsCoursePageComponent, {
+      remove: { imports: [CourseCreditEconomyAdminComponent] },
+      add: { imports: [EconomyAdminStub] },
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(AiCreditsCoursePageComponent);

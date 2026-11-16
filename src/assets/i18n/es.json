@@ -14076,6 +14076,81 @@
           },
           "distributableHint": "Lo que los profesores pueden repartir ahora entre estudiantes.",
           "revision": "Versión {{ version }} · actualizada: {{ date }}"
+        },
+        "economy": {
+          "title": "Economía y aportes del curso",
+          "description": "Respaldo de los créditos del curso según llm-service: activación del modo gestionado, aportes docentes, límites y aporte institucional.",
+          "version": "Versión {{ version }}",
+          "saving": "Guardando…",
+          "activation": {
+            "title": "Activación del modo gestionado",
+            "unavailable": "La activación no está disponible para este curso.",
+            "ok": "Cumple",
+            "missing": "Falta",
+            "checks": {
+              "reconciled": "Saldos conciliados con el checkpoint",
+              "backed": "Respaldo activo suficiente",
+              "drained": "Sin operaciones pendientes",
+              "configured": "Configuración del servicio habilitada"
+            },
+            "alreadyManaged": "El curso ya está en modo gestionado.",
+            "checkpoint": "Referencia del checkpoint",
+            "checkpointHint": "Registrala antes de activar y usá la misma al activar.",
+            "registerCheckpoint": "Registrar checkpoint",
+            "transition": "Referencia de la transición aprobada",
+            "compatibility": "Evidencia de compatibilidad",
+            "reason": "Motivo de la activación",
+            "notReady": "Todavía no se cumplen todas las condiciones: llm-service no permite activar.",
+            "activate": "Activar modo gestionado",
+            "version": "Se activa sobre la versión {{ version }}; si cambió, llm-service lo rechaza y se vuelve a leer.",
+            "done": "Activación registrada"
+          },
+          "checkpoint": {
+            "done": "Checkpoint registrado"
+          },
+          "sources": {
+            "title": "Fuentes de respaldo",
+            "empty": "El curso no tiene fuentes de respaldo.",
+            "kind": "Origen",
+            "requested": "Pedido (créditos)",
+            "funded": "Respaldado (créditos)",
+            "approval": "Estado",
+            "backing": "Respaldo",
+            "actions": "Acciones",
+            "action": {
+              "approve": "Aprobar",
+              "reject": "Rechazar",
+              "freeze": "Congelar",
+              "review": "Pasar a revisión",
+              "reactivate": "Reactivar",
+              "substitute": "Sustituir respaldo"
+            },
+            "confirm": {
+              "approve": "Aprobar el aporte: sus créditos quedan respaldados por la clave del docente.",
+              "reject": "Rechazar el aporte: no respaldará créditos.",
+              "freeze": "Congelar el respaldo: los créditos que dependen de él dejan de poder gastarse.",
+              "review": "Pasar el respaldo a revisión: sus créditos quedan restringidos hasta decidir.",
+              "reactivate": "Reactivar el respaldo con la misma clave aprobada.",
+              "substitute": "Sustituir el respaldo con fondos institucionales por el monto indicado."
+            },
+            "done": "Cambio registrado"
+          },
+          "limit": {
+            "title": "Límite de aportes del curso",
+            "unavailable": "No pudimos leer los límites del curso.",
+            "current": "Límite: {{ limit }} créditos · usado: {{ used }} · restante: {{ remaining }}",
+            "none": "El curso no tiene límite: los docentes no pueden pedir aportes hasta definirlo.",
+            "amount": "Nuevo límite en USD",
+            "amountHint": "Cero o más, con punto y hasta cuatro decimales.",
+            "save": "Guardar límite",
+            "done": "Límite registrado"
+          },
+          "contribution": {
+            "title": "Aporte institucional",
+            "hint": "Suma respaldo institucional al curso; se aplica sobre la versión leída.",
+            "save": "Registrar aporte",
+            "done": "Aporte institucional registrado"
+          }
         }
       }
     },

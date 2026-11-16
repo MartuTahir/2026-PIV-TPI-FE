@@ -1,0 +1,490 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
+
+import { type Observable, finalize } from 'rxjs';
+
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  GenericInput,
+  GenericSectionCard,
+  GenericTable,
+  GenericTableCell,
+  type GenericTableColumn,
+  type GenericTableRow,
+} from '@2026-p4-fe/ui';
+
+import { userErrorMessage } from '../../../../../../core/http/user-error-message';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
+import { ToastService } from '../../../../../../core/services/toast.service';
+import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error-state.component';
+import { formatCreditDecimal } from '../../../../../../shared/ai-credits/data-access/ai-credit-format';
+import {
+  activationReady,
+  creditCommandFailure,
+  creditEconomyLabelKey,
+  creditEconomyMode,
+  type CreditCommandFailure,
+} from '../../../../../../shared/ai-credits/data-access/credit-economy-presentation';
+import type {
+  CreditCommandResult,
+  CreditFundingSource,
+} from '../../../../../../shared/ai-credits/data-access/credit-economy-v2.models';
+import {
+  CreditEconomyV2Service,
+  type CreditEconomyScope,
+} from '../../../../../../shared/ai-credits/data-access/credit-economy-v2.service';
+import {
+  CREDIT_REFERENCE_MAX_LENGTH,
+  CreditFundingV2Service,
+  isValidCreditReference,
+  isValidFundingAmount,
+} from '../../../../../../shared/ai-credits/data-access/credit-funding-v2.service';
+import { CreditEconomyFinancesComponent } from '../../../../../../shared/ai-credits/ui/credit-economy-finances/credit-economy-finances.component';
+
+/** What an ADMIN can do with one funding source, by its approval and backing. */
+export type SourceAction = 'approve' | 'reject' | 'freeze' | 'review' | 'reactivate' | 'substitute';
+
+/** Actions a source offers: only a pending one is decided, only an approved one changes backing. */
+export function sourceActions(source: CreditFundingSource): SourceAction[] {
+  if (source.approval === 'PENDING') return ['approve', 'reject'];
+  if (source.approval !== 'APPROVED') return [];
+  switch (source.backing) {
+    case 'ACTIVE':
+      return ['freeze', 'review'];
+    case 'FROZEN':
+    case 'REVIEW_REQUIRED':
+      return ['reactivate', 'substitute'];
+    default:
+      return [];
+  }
+}
+
+/** A non-negative exact USD amount with up to four decimals: the shape a limit accepts. */
+function isValidLimitAmount(value: string): boolean {
+  return /^\d+(\.\d{1,4})?$/.test(value);
+}
+
+interface SourceRow extends GenericTableRow {
+  id: string;
+  kindKey: string;
+  requested: string;
+  funded: string;
+  approvalKey: string;
+  backingKey: string;
+  reasonKey: string | null;
+}
+
+/** One form of the screen in flight; each keeps its own outcome. */
+type Form = 'checkpoint' | 'activation' | 'source' | 'limit' | 'contribution';
+
+/**
+ * ADMIN side of the credit economy V2 for one cohort: the funding position, the MANAGED activation
+ * diagnosis, the funding sources with their decisions and backing changes, the cohort limit and the
+ * institutional contribution. Every command carries the versions just read; an accepted command is
+ * shown only from the next reads, and a version conflict re-reads before anything is retried.
+ */
+@Component({
+  selector: 'app-course-credit-economy-admin',
+  imports: [
+    TPipe,
+    GenericBadge,
+    GenericButton,
+    GenericCallout,
+    GenericInput,
+    GenericSectionCard,
+    GenericTable,
+    GenericTableCell,
+    CreditEconomyFinancesComponent,
+    ErrorStateComponent,
+  ],
+  templateUrl: './course-credit-economy-admin.component.html',
+  styleUrl: './course-credit-economy-admin.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class CourseCreditEconomyAdminComponent {
+  readonly cohortId = input<string>();
+
+  readonly i18n = inject(I18nPort);
+  private readonly reads = inject(CreditEconomyV2Service);
+  private readonly commands = inject(CreditFundingV2Service);
+  private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
+  /** The same capability that edits the course budget (`llm.budget-admin.write`). */
+  readonly allowed = inject(PermissionsService).can('manageCourseAiBudget');
+
+  private readonly scope = computed<CreditEconomyScope | undefined>(() => {
+    const cohortId = this.cohortId();
+    return cohortId && this.allowed ? { cohortId } : undefined;
+  });
+  readonly economy = this.reads.fundingEconomyResource(this.scope);
+  readonly activation = this.reads.activationResource(this.scope);
+  readonly sources = this.reads.fundingSourcesResource(this.scope);
+  readonly limits = this.reads.fundingLimitsResource(this.scope);
+
+  readonly referenceMax = CREDIT_REFERENCE_MAX_LENGTH;
+  readonly errorMessage = (error: unknown): string => userErrorMessage(error, this.i18n);
+
+  /** Cohort version of the last good read; commands are not offered without it. */
+  readonly cohortVersion = computed(() =>
+    this.economy.hasValue() ? (this.economy.value()?.version ?? null) : null,
+  );
+  readonly modeKey = computed(() => {
+    const mode = this.economy.hasValue() ? creditEconomyMode(this.economy.value()?.mode) : null;
+    return 'aiCredits.economy.mode.' + (mode ?? 'unknown');
+  });
+
+  // Activation -------------------------------------------------------------------------------
+  readonly diagnosis = computed(() =>
+    this.activation.hasValue() ? this.activation.value() : undefined,
+  );
+  readonly checks = computed(() => {
+    const diagnosis = this.diagnosis();
+    if (!diagnosis) return [];
+    return (['reconciled', 'backed', 'drained', 'configured'] as const).map(key => ({
+      key,
+      ok: diagnosis[key],
+    }));
+  });
+  readonly tracking = computed(() => creditEconomyMode(this.diagnosis()?.mode) === 'TRACKING');
+  readonly ready = computed(() => activationReady(this.diagnosis()));
+  readonly checkpointReference = signal('');
+  readonly transitionReference = signal('');
+  readonly compatibilityReference = signal('');
+  readonly activationReason = signal('');
+  readonly activationValid = computed(
+    () =>
+      this.ready() &&
+      [
+        this.checkpointReference(),
+        this.transitionReference(),
+        this.compatibilityReference(),
+        this.activationReason(),
+      ].every(isValidCreditReference),
+  );
+
+  // Sources ----------------------------------------------------------------------------------
+  private readonly sourceList = computed(() =>
+    this.sources.hasValue() ? (this.sources.value() ?? []) : [],
+  );
+  readonly rows = computed<SourceRow[]>(() => {
+    const locale = this.i18n.locale();
+    return this.sourceList().map(source => ({
+      id: source.id,
+      kindKey: creditEconomyLabelKey('funding', source.kind),
+      requested: formatCreditDecimal(source.requested, locale),
+      funded: formatCreditDecimal(source.funded, locale),
+      approvalKey: creditEconomyLabelKey('approval', source.approval),
+      backingKey: creditEconomyLabelKey('backing', source.backing),
+      reasonKey: source.reason ? creditEconomyLabelKey('reason', source.reason) : null,
+    }));
+  });
+  private readonly actionsById = computed(
+    () => new Map(this.sourceList().map(source => [source.id, sourceActions(source)])),
+  );
+  /** Actions the row of a source offers. */
+  actionsOf(id: string): SourceAction[] {
+    return this.actionsById().get(id) ?? [];
+  }
+  readonly columns = computed<GenericTableColumn[]>(() => [
+    { key: 'kind', header: this.t('sources.kind') },
+    { key: 'requested', header: this.t('sources.requested'), align: 'right' },
+    { key: 'funded', header: this.t('sources.funded'), align: 'right' },
+    { key: 'approval', header: this.t('sources.approval') },
+    { key: 'backing', header: this.t('sources.backing') },
+    { key: 'actions', header: this.t('sources.actions') },
+  ]);
+  /** Source and action being prepared; one at a time, with its own evidence. */
+  readonly pending = signal<{ id: string; action: SourceAction } | null>(null);
+  readonly pendingSource = computed(() => {
+    const pending = this.pending();
+    return pending ? this.sourceList().find(source => source.id === pending.id) : undefined;
+  });
+  readonly sourceEvidence = signal('');
+  readonly substitutionAmount = signal('');
+
+  // Limit and contribution -------------------------------------------------------------------
+  readonly cohortLimit = computed(() =>
+    this.limits.hasValue()
+      ? (this.limits.value() ?? []).find(
+          policy => policy.kind === 'COHORT' && policy.subject === this.cohortId(),
+        )
+      : undefined,
+  );
+  /** The cohort limit as the service counts it, in credits. */
+  readonly limitText = computed(() => {
+    const limit = this.cohortLimit();
+    if (!limit) return '';
+    const locale = this.i18n.locale();
+    return this.t('limit.current', {
+      limit: formatCreditDecimal(limit.limit, locale),
+      used: formatCreditDecimal(limit.used, locale),
+      remaining: formatCreditDecimal(limit.remaining, locale),
+    });
+  });
+  readonly limitAmount = signal('');
+  readonly limitEvidence = signal('');
+  readonly contributionAmount = signal('');
+  readonly contributionEvidence = signal('');
+
+  // Shared state -----------------------------------------------------------------------------
+  readonly saving = signal<Form | null>(null);
+  readonly submitted = signal<Form | null>(null);
+  readonly failures = signal<Partial<Record<Form, CreditCommandFailure>>>({});
+
+  constructor() {
+    // Another cohort starts clean: nothing prepared for one course is sent to another.
+    effect(() => {
+      this.cohortId();
+      untracked(() => this.resetAll());
+    });
+  }
+
+  private resetAll(): void {
+    this.pending.set(null);
+    this.resetSourceForm();
+    for (const field of [
+      this.checkpointReference,
+      this.transitionReference,
+      this.compatibilityReference,
+      this.activationReason,
+      this.limitAmount,
+      this.limitEvidence,
+      this.contributionAmount,
+      this.contributionEvidence,
+    ])
+      field.set('');
+    this.submitted.set(null);
+    this.failures.set({});
+  }
+
+  t(key: string, params?: Record<string, string | number>): string {
+    return this.i18n.t('admin.aiConsumption.credits.economy.' + key, params);
+  }
+
+  failureText(failure: CreditCommandFailure): string {
+    return this.i18n.t('aiCredits.economy.failure.' + failure);
+  }
+
+  /** Error of a required reference, said once the form was submitted or when too long. */
+  referenceError(form: Form, value: string): string {
+    if (value.trim().length > CREDIT_REFERENCE_MAX_LENGTH)
+      return this.i18n.t('aiCredits.economy.form.evidenceTooLong', {
+        max: CREDIT_REFERENCE_MAX_LENGTH,
+      });
+    return this.submitted() === form && !value.trim()
+      ? this.i18n.t('aiCredits.economy.form.evidenceRequired')
+      : '';
+  }
+
+  amountError(form: Form, value: string, allowZero = false): string {
+    const amount = value.trim();
+    const valid = allowZero ? isValidLimitAmount(amount) : isValidFundingAmount(amount);
+    return (amount || this.submitted() === form) && !valid
+      ? this.i18n.t('aiCredits.economy.form.amountInvalid')
+      : '';
+  }
+
+  // Commands ---------------------------------------------------------------------------------
+
+  registerCheckpoint(): void {
+    this.submitted.set('checkpoint');
+    const cohortId = this.cohortId();
+    if (!cohortId || !isValidCreditReference(this.checkpointReference())) return;
+    this.run(
+      'checkpoint',
+      cohortId,
+      this.commands.checkpoint(cohortId, {
+        reference: this.checkpointReference(),
+      }),
+      () => this.toast.success(this.t('checkpoint.done')),
+    );
+  }
+
+  activate(): void {
+    this.submitted.set('activation');
+    const cohortId = this.cohortId();
+    const version = this.diagnosis()?.version;
+    if (!cohortId || !version || !this.activationValid()) return;
+    this.run(
+      'activation',
+      cohortId,
+      this.commands.activate(cohortId, {
+        checkpointReference: this.checkpointReference().trim(),
+        transitionReference: this.transitionReference().trim(),
+        compatibilityReference: this.compatibilityReference().trim(),
+        reason: this.activationReason().trim(),
+        version,
+      }),
+      () => {
+        this.transitionReference.set('');
+        this.compatibilityReference.set('');
+        this.activationReason.set('');
+        this.toast.success(this.t('activation.done'));
+      },
+    );
+  }
+
+  prepare(id: string, action: SourceAction): void {
+    if (this.saving()) return;
+    this.pending.set({ id, action });
+    this.resetSourceForm();
+  }
+
+  closeSource(): void {
+    if (this.saving() === 'source') return;
+    this.pending.set(null);
+    this.resetSourceForm();
+  }
+
+  confirmSource(): void {
+    this.submitted.set('source');
+    const cohortId = this.cohortId();
+    const pending = this.pending();
+    const source = this.pendingSource();
+    const cohortVersion = this.cohortVersion();
+    const evidence = this.sourceEvidence();
+    if (!cohortId || !pending || !source || cohortVersion === null) return;
+    if (!isValidCreditReference(evidence)) return;
+    if (pending.action === 'substitute' && !isValidFundingAmount(this.substitutionAmount().trim()))
+      return;
+    const versions = { sourceVersion: source.version, cohortVersion };
+    const command: Observable<CreditCommandResult> = ((): Observable<CreditCommandResult> => {
+      switch (pending.action) {
+        case 'approve':
+        case 'reject':
+          return this.commands.decide(cohortId, {
+            source: source.id,
+            approve: pending.action === 'approve',
+            evidence,
+            ...versions,
+          });
+        case 'freeze':
+        case 'review':
+        case 'reactivate':
+          return this.commands.changeBacking(cohortId, {
+            source: source.id,
+            state:
+              pending.action === 'freeze'
+                ? 'FROZEN'
+                : pending.action === 'review'
+                  ? 'REVIEW_REQUIRED'
+                  : 'ACTIVE',
+            evidence,
+            ...versions,
+          });
+        case 'substitute':
+          return this.commands.substitute(cohortId, {
+            source: source.id,
+            amountUsd: this.substitutionAmount().trim(),
+            evidence,
+            ...versions,
+          });
+      }
+    })();
+    this.run('source', cohortId, command, () => {
+      this.pending.set(null);
+      this.resetSourceForm();
+      this.toast.success(this.t('sources.done'));
+    });
+  }
+
+  saveLimit(): void {
+    this.submitted.set('limit');
+    const cohortId = this.cohortId();
+    const amount = this.limitAmount().trim();
+    if (!cohortId || !isValidLimitAmount(amount) || !isValidCreditReference(this.limitEvidence()))
+      return;
+    this.run(
+      'limit',
+      cohortId,
+      this.commands.setLimit(cohortId, {
+        kind: 'COHORT',
+        subject: cohortId,
+        amountUsd: amount,
+        version: this.cohortLimit()?.version ?? 0,
+        evidence: this.limitEvidence(),
+      }),
+      () => {
+        this.limitAmount.set('');
+        this.limitEvidence.set('');
+        this.toast.success(this.t('limit.done'));
+      },
+    );
+  }
+
+  contribute(): void {
+    this.submitted.set('contribution');
+    const cohortId = this.cohortId();
+    const version = this.cohortVersion();
+    const amount = this.contributionAmount().trim();
+    if (
+      !cohortId ||
+      version === null ||
+      !isValidFundingAmount(amount) ||
+      !isValidCreditReference(this.contributionEvidence())
+    )
+      return;
+    this.run(
+      'contribution',
+      cohortId,
+      this.commands.contribute(cohortId, {
+        amountUsd: amount,
+        version,
+        evidence: this.contributionEvidence(),
+      }),
+      () => {
+        this.contributionAmount.set('');
+        this.contributionEvidence.set('');
+        this.toast.success(this.t('contribution.done'));
+      },
+    );
+  }
+
+  /** Reads everything again: the screen never adds an accepted command on its own. */
+  refresh(): void {
+    if (!this.scope()) return;
+    this.economy.reload();
+    this.activation.reload();
+    this.sources.reload();
+    this.limits.reload();
+  }
+
+  private run(form: Form, cohortId: string, command: Observable<unknown>, done: () => void): void {
+    if (this.saving()) return;
+    this.saving.set(form);
+    this.failures.update(failures => ({ ...failures, [form]: undefined }));
+    command.pipe(finalize(() => this.saving.set(null))).subscribe({
+      next: () => {
+        if (this.destroyRef.destroyed || this.cohortId() !== cohortId) return;
+        this.submitted.set(null);
+        done();
+        this.refresh();
+      },
+      error: (error: unknown) => {
+        if (this.destroyRef.destroyed || this.cohortId() !== cohortId) return;
+        this.failures.update(failures => ({ ...failures, [form]: creditCommandFailure(error) }));
+        // A conflict or an unknown outcome means the versions or the state may have moved.
+        this.refresh();
+      },
+    });
+  }
+
+  private resetSourceForm(): void {
+    this.sourceEvidence.set('');
+    this.substitutionAmount.set('');
+    if (this.submitted() === 'source') this.submitted.set(null);
+    this.failures.update(failures => ({ ...failures, source: undefined }));
+  }
+}
