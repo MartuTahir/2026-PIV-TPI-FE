@@ -400,7 +400,11 @@ export class AuctionDetailStudentPageComponent {
    * standing (ranking banner), the top row of the ranking and the status (clock card).
    */
   protected readonly changeFlash = createMarketChangeFlash<string>({
-    scope: () => `${this.courseId()}/${this.auctionId()}`,
+    // Whether the ranking could be read is part of the scope: a read that fails (or recovers)
+    // switches `place` between the ranking and the own-bid fallback, which is not a change made by
+    // anyone, so it must not flash nor announce "outbid". A ranking that never loads still flashes.
+    scope: () =>
+      `${this.courseId()}/${this.auctionId()}`,
     fromBackground: () => this.backgroundRead,
     snapshot: () => {
       const auction = this.auction();

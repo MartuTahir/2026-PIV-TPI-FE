@@ -1163,6 +1163,33 @@ describe('AuctionDetailStudentPageComponent', () => {
         expect(flashed()).toEqual([]);
         expect(announce).not.toHaveBeenCalled();
       });
+
+      it('says nothing when a background read of the ranking fails and then recovers', () => {
+        // A blind auction the student leads: only the ranking knows the place.
+        rankingResource.value.set({
+          mode: 'BLIND',
+          totalBidders: 3,
+          myPosition: 1,
+          myAmount: 60,
+          myPlacedAt: '2026-10-24T12:00:00',
+          missingToLead: 0,
+          entries: [],
+        });
+        openPolling('auc-2');
+        fixture.detectChanges();
+
+        vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+        rankingResource.error.set(new HttpErrorResponse({ status: 503 }));
+        fixture.detectChanges();
+        expect(flashed()).toEqual([]);
+        expect(announce).not.toHaveBeenCalled();
+
+        vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+        rankingResource.error.set(undefined);
+        fixture.detectChanges();
+        expect(flashed()).toEqual([]);
+        expect(announce).not.toHaveBeenCalled();
+      });
     });
 
     it('keeps quiet when the background read of the own bid fails', () => {

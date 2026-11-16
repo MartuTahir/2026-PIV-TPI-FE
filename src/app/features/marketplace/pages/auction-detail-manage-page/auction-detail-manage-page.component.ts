@@ -69,10 +69,10 @@ function minutesBefore(iso: string, minutes: number): string {
   )}:${pad(moment.getMinutes())}:00`;
 }
 
-/** Slug and code of the 409 tpi-market sends while some bid confirmations are still in flight. */
 /** How long a bid that just arrived keeps its row tone: under the 5 s of the next read. */
 const NEW_BID_MARK_MS = 4_500;
 
+/** Slug and code of the 409 tpi-market sends while some bid confirmations are still in flight. */
 const PENDING_BIDS_SLUG = 'auction-close-pending-bids';
 const PENDING_BIDS_CODE = 'MARKET_AUCTION_CLOSE_PENDING_BIDS';
 
