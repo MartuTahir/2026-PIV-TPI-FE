@@ -423,7 +423,6 @@
 .guidance {
   display: grid;
   align-content: start;
-  gap: var(--space-1);
   min-width: 0;
 }
 
@@ -437,5 +436,4 @@
 
 .language-note {
   color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
 }

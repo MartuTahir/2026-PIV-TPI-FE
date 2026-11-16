@@ -124,21 +124,13 @@ h4 {
 
 .criterion-item {
   display: grid;
-  gap: var(--space-1);
 }
 
 .criterion-section {
   display: grid;
-  gap: var(--space-1);
 }
 
 .criterion-section-title {
   color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
   font-weight: 600;
-}
-
-.language-note {
-  margin-top: var(--space-1);
-  font-size: var(--fs-small);
 }
