@@ -297,6 +297,53 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     expect(text()).not.toContain('Material de la unidad');
   });
 
+  it('shows the one resource of a node without the source cards, with a replace action', async () => {
+    await open(READY, 'mat-1');
+    fixture.componentRef.setInput('canAddResource', true);
+    component.publishedResources.set([{ id: 'mat-1', title: 'Guía de lectura' }]);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('generic-option-cards')).toBeNull();
+    expect(root.textContent).toContain(es.entityEditor.resourceOfNodeTitle);
+    expect(root.textContent).toContain(es.entityEditor.replaceResource);
+  });
+
+  it('asks before replacing the resource and shows the source cards only after the teacher confirms', async () => {
+    await open(READY, 'mat-1');
+    fixture.componentRef.setInput('canAddResource', true);
+    component.publishedResources.set([{ id: 'mat-1', title: 'Guía de lectura' }]);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const replaceButton = Array.from(root.querySelectorAll<HTMLElement>('generic-button')).find(
+      button => button.textContent?.includes(es.entityEditor.replaceResource),
+    );
+    if (!replaceButton) throw new Error('The replace action was not rendered');
+    replaceButton.click();
+    fixture.detectChanges();
+
+    expect(component.replaceConfirmOpen()).toBe(true);
+    expect(root.querySelector('generic-option-cards')).toBeNull();
+
+    component.confirmReplaceResource();
+    fixture.detectChanges();
+
+    expect(root.querySelector('generic-option-cards')).not.toBeNull();
+    expect(root.textContent).toContain(es.entityEditor.replaceChoiceHint);
+  });
+
+  it('shows the source cards without a replace action when the node has no resource yet', async () => {
+    await open(READY);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('generic-option-cards')).not.toBeNull();
+    expect(root.textContent).toContain(es.entityEditor.chooseNodeResourceTitle);
+    expect(root.textContent).not.toContain(es.entityEditor.replaceResource);
+  });
+
   it('has no AI switch on an activity or resource: it is only for challenges', async () => {
     await open(READY, 'mat-1');
     component.activeTab.set('availability');

@@ -568,6 +568,11 @@
   font-size: var(--fs-small);
 }
 
+.material-source-heading {
+  margin: 0;
+  font-size: var(--fs-small);
+}
+
 .uploaded-resources ul {
   display: grid;
   gap: var(--space-1);

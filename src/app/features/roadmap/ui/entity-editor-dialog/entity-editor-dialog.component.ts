@@ -1029,6 +1029,14 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** Offers every resource source when the hosting Courses section can publish it. */
   readonly offerResourceChoice = computed(() => this.kind() === 'node' && this.canAddResource());
+  /** Opens the confirmation before the node's one resource is replaced. */
+  readonly replaceConfirmOpen = signal(false);
+  /** The teacher confirmed the replacement: the source cards show again to pick the new one. */
+  readonly replaceChoiceOpen = signal(false);
+  /** A node shows one resource: the cards pick it, or appear to replace the one it has. */
+  readonly showSourceCards = computed(
+    () => this.offerResourceChoice() && (!this.hasAssociatedResource() || this.replaceChoiceOpen()),
+  );
 
   /** Existing readings keep their chosen file visible; new ones reveal it after the source choice. */
   readonly materialSourceOptions = computed<GenericOptionCard[]>(() => {
@@ -2044,6 +2052,7 @@ export class EntityEditorDialogComponent implements OnInit {
   private closeHtmlEditor(): void {
     this.htmlEditorOpen.set(false);
     this.replacingResource.set(null);
+    this.replaceChoiceOpen.set(false);
     this.editingResource.set(null);
     this.clearMaterialSourceSelection();
   }
@@ -2158,6 +2167,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.isUploadDragging.set(false);
     this.selectedUploadFiles.set([]);
     this.replacingResource.set(null);
+    this.replaceChoiceOpen.set(false);
     this.uploadError.set('');
     this.clearMaterialSourceSelection();
   }
@@ -2204,6 +2214,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.autoSwitched = false;
     this.editingResource.set(null);
     this.replacingResource.set(null);
+    this.replaceChoiceOpen.set(false);
     this.externalUrlNotice.set(null);
     this.clearMaterialSourceSelection();
   }
@@ -2270,6 +2281,7 @@ export class EntityEditorDialogComponent implements OnInit {
               this.url.set('');
               this.recordPublishedResource(content, editingResource.id);
               this.replacingResource.set(null);
+              this.replaceChoiceOpen.set(false);
               this.editingResource.set(null);
               this.externalModalOpen.set(false);
               this.autoSwitched = false;
@@ -2339,6 +2351,7 @@ export class EntityEditorDialogComponent implements OnInit {
           });
         }
         this.replacingResource.set(null);
+        this.replaceChoiceOpen.set(false);
         this.externalModalOpen.set(false);
         this.autoSwitched = false;
         this.clearMaterialSourceSelection();
@@ -2440,6 +2453,7 @@ export class EntityEditorDialogComponent implements OnInit {
           });
         }
         this.replacingResource.set(null);
+        this.replaceChoiceOpen.set(false);
         // The success callback runs before `finalize` clears the busy flag, so close directly.
         this.uploadModalOpen.set(false);
         this.selectedUploadFiles.set([]);
@@ -2457,6 +2471,25 @@ export class EntityEditorDialogComponent implements OnInit {
   /** A source card is a launcher, not a persistent selection: clear it when its flow ends. */
   private clearMaterialSourceSelection(): void {
     this.materialSource.set(undefined);
+  }
+
+  askReplaceResource(): void {
+    this.replaceConfirmOpen.set(true);
+  }
+
+  confirmReplaceResource(): void {
+    this.replaceConfirmOpen.set(false);
+    this.replaceChoiceOpen.set(true);
+  }
+
+  cancelReplaceResource(): void {
+    this.replaceConfirmOpen.set(false);
+  }
+
+  cancelReplaceChoice(): void {
+    this.replaceChoiceOpen.set(false);
+    this.replacingResource.set(null);
+    this.clearMaterialSourceSelection();
   }
 
   /** Keeps newly published resources visible and manageable until the drawer is saved or closed. */
