@@ -1,7 +1,15 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  inject,
+  signal,
+} from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { GenericButton, GenericButtonStyle, GenericCallout, GenericInput } from '@2026-p4-fe/ui';
+import { focusFirstInvalid } from '../../../../core/forms';
 import { TPipe } from '../../../../core/i18n';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
@@ -27,6 +35,8 @@ import { AuthShell } from '../../ui/auth-shell/auth-shell';
 export class ResendActivationPageComponent {
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   protected readonly loginUrl = authScopedPath(inject(Router), 'login');
 
   protected readonly form = this.fb.nonNullable.group({
@@ -40,6 +50,7 @@ export class ResendActivationPageComponent {
   submit(): void {
     if (this.form.invalid || this.loading()) {
       this.form.markAllAsTouched();
+      focusFirstInvalid(this.host.nativeElement, this.injector);
       return;
     }
     this.loading.set(true);

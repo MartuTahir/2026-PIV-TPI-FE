@@ -5,6 +5,7 @@ import {
   computed,
   ElementRef,
   inject,
+  Injector,
   input,
   output,
 } from '@angular/core';
@@ -20,6 +21,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { focusFirstInvalid } from '../../../../core/forms';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { NotificationTrigger, TriggerStatus } from '../../data-access/notification-trigger.models';
 
@@ -223,6 +225,7 @@ export class TriggerStatusDialogComponent implements AfterViewInit {
   readonly error = input<string | null>(null);
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   /** Target status after transition */
   readonly targetStatus = computed<TriggerStatus>(() => {
@@ -284,6 +287,7 @@ export class TriggerStatusDialogComponent implements AfterViewInit {
 
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      focusFirstInvalid(this.host.nativeElement, this.injector);
       return;
     }
 

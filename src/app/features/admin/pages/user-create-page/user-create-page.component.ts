@@ -2,6 +2,8 @@ import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
   computed,
   inject,
   input,
@@ -13,6 +15,7 @@ import { Router } from '@angular/router';
 import { AdminUsersService } from '../../data-access/admin-users.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { focusFirstInvalid } from '../../../../core/forms';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { WhitelistableRole } from '../../data-access/admin-users.model';
@@ -54,6 +57,8 @@ const ROLE_ORDER: WhitelistableRole[] = ['ADMIN', 'GESTOR', 'PROFESSOR'];
 })
 export class UserCreatePageComponent {
   private readonly fb = inject(FormBuilder);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private readonly adminService = inject(AdminUsersService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
@@ -103,6 +108,7 @@ export class UserCreatePageComponent {
   submit(): void {
     if (this.form.invalid || this.loading()) {
       this.form.markAllAsTouched();
+      focusFirstInvalid(this.host.nativeElement, this.injector);
       return;
     }
     this.loading.set(true);

@@ -136,4 +136,18 @@ describe('WhitelistRequestDrawerComponent', () => {
     expect(send?.disabled).toBe(true);
     expect(send?.textContent?.trim()).toBe('Enviando…');
   });
+
+  it('focuses the first invalid field inside the drawer and emits nothing', async () => {
+    await setup();
+    document.body.appendChild(host);
+
+    submit();
+
+    const active = document.activeElement as HTMLElement;
+    expect(active.tagName).toBe('INPUT');
+    expect(active.getAttribute('aria-invalid')).toBe('true');
+    expect(host.querySelector('form')?.contains(active)).toBe(true);
+    expect(submitted).toEqual([]);
+    host.remove();
+  });
 });

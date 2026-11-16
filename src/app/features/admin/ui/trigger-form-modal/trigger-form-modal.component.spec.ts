@@ -558,4 +558,24 @@ describe('TriggerFormModalComponent', () => {
       expect(cancelledEmitted).toBe(true);
     });
   });
+
+  describe('focus on an invalid submit', () => {
+    it('focuses the first invalid field of the modal without calling the service', () => {
+      fixture.componentRef.setInput('mode', 'create');
+      fixture.componentRef.setInput('trigger', null);
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      document.body.appendChild(root);
+
+      root.querySelector('form#trigger-form')!.dispatchEvent(new Event('submit'));
+      fixture.detectChanges();
+
+      const first = root.querySelector<HTMLElement>('[aria-invalid="true"]');
+      expect(first).not.toBeNull();
+      expect(document.activeElement).toBe(first);
+      expect(root.querySelector('form#trigger-form')?.contains(first)).toBe(true);
+      expect(serviceStub.createPayload).toBeNull();
+      root.remove();
+    });
+  });
 });

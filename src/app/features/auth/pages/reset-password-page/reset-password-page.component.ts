@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  inject,
+  signal,
+} from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
@@ -15,6 +22,7 @@ import {
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
+import { focusFirstInvalid } from '../../../../core/forms';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { OrganizationBrandAccentDirective } from '../../../../core/organization/organization-brand-accent';
@@ -61,6 +69,8 @@ export class ResetPasswordPageComponent {
   protected readonly loginUrl = authScopedPath(this.router, 'login');
   protected readonly forgotPasswordUrl = authScopedPath(this.router, 'forgot-password');
   private readonly i18n = inject(I18nPort);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   protected readonly token = this.route.snapshot.queryParamMap.get('token') ?? '';
   protected readonly newPassword = signal('');
@@ -102,6 +112,7 @@ export class ResetPasswordPageComponent {
     this.newPassword.set(this.form.controls.newPassword.value);
     if (!this.token || this.form.invalid || this.loading()) {
       this.form.markAllAsTouched();
+      focusFirstInvalid(this.host.nativeElement, this.injector);
       return;
     }
 

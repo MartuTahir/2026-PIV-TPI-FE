@@ -1,6 +1,8 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
   effect,
   inject,
   input,
@@ -19,6 +21,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { focusFirstInvalid } from '../../../../core/forms';
 import { TPipe } from '../../../../core/i18n';
 import type { CreateWhitelistRequest } from '../../../admin/data-access/admin-users.model';
 
@@ -127,6 +130,8 @@ const REASON_MAX_LENGTH = 500;
 })
 export class WhitelistRequestDrawerComponent {
   private readonly fb = inject(FormBuilder);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   protected readonly reasonMaxLength = REASON_MAX_LENGTH;
 
@@ -171,6 +176,7 @@ export class WhitelistRequestDrawerComponent {
   protected submit(): void {
     if (this.form.invalid || this.saving()) {
       this.form.markAllAsTouched();
+      focusFirstInvalid(this.host.nativeElement, this.injector);
       return;
     }
     this.submitted.emit(this.form.getRawValue());

@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  computed,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 
@@ -12,6 +21,7 @@ import {
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
+import { focusFirstInvalid } from '../../../../core/forms';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { PASSWORD_MIN_LENGTH, PASSWORD_PATTERN } from '../../data-access/account-field-limits';
@@ -64,6 +74,8 @@ export class ChangePasswordFormComponent {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   /** Set by `/change-password` for the mandatory flow; left `false` for the profile drawer. */
   readonly forced = input(false);
@@ -136,6 +148,7 @@ export class ChangePasswordFormComponent {
     this.newPassword.set(this.form.controls.newPassword.value);
     if (this.form.invalid || this.loading()) {
       this.form.markAllAsTouched();
+      focusFirstInvalid(this.host.nativeElement, this.injector);
       return;
     }
 

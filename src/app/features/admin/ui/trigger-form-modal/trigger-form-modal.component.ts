@@ -6,6 +6,7 @@ import {
   effect,
   ElementRef,
   inject,
+  Injector,
   input,
   output,
   signal,
@@ -33,6 +34,7 @@ import {
 } from '../../data-access/notification-trigger.models';
 import { NotificationTriggerService } from '../../data-access/notification-trigger.service';
 import { errorCode, userErrorMessage } from '../../../../core/http/user-error-message';
+import { focusFirstInvalid } from '../../../../core/forms';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
 /** Pattern for uppercase snake_case trigger identifiers */
@@ -299,6 +301,7 @@ export class TriggerFormModalComponent implements AfterViewInit {
   readonly errorMessage = computed(() => this.errorSource()?.() ?? null);
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   /** Options of the channel select. */
   readonly channelOptions = computed<GenericSelectOption[]>(() => {
@@ -400,6 +403,7 @@ export class TriggerFormModalComponent implements AfterViewInit {
 
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      focusFirstInvalid(this.host.nativeElement, this.injector);
       return;
     }
 

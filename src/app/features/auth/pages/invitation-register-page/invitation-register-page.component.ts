@@ -2,6 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
   computed,
   inject,
   OnDestroy,
@@ -14,6 +16,7 @@ import { Router } from '@angular/router';
 
 import { GenericBadge, GenericButton, GenericInput } from '@2026-p4-fe/ui';
 
+import { focusFirstInvalid } from '../../../../core/forms';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
 import {
@@ -87,6 +90,8 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
   private readonly invitationService = inject(InvitationService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   /** Present when the page renders inside the auth stage; without it every change is immediate. */
   private readonly stage = inject(AuthStageController, { optional: true });
   protected readonly i18n = inject(I18nPort);
@@ -178,6 +183,7 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
     ].some(control => control.invalid);
     if (incomplete || this.form.hasError('mismatch')) {
       this.form.markAllAsTouched();
+      focusFirstInvalid(this.host.nativeElement, this.injector);
       this.startled();
       return;
     }
@@ -259,6 +265,7 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
     this.form.controls.confirmPassword.setValue(this.form.controls.confirmPassword.value.trim());
     if (this.form.invalid || this.loading()) {
       this.form.markAllAsTouched();
+      focusFirstInvalid(this.host.nativeElement, this.injector);
       // The mistakes are shown on the details screen.
       this.phase.set('data');
       this.startled();

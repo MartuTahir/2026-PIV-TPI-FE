@@ -4,7 +4,7 @@ import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { provideFakeI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ProfileService } from '../../../profile/data-access/profile.service';
@@ -118,4 +118,33 @@ describe('ForgotPasswordPageComponent backup reset', () => {
       ?.click();
     fixture.detectChanges();
   }
+});
+
+describe('ForgotPasswordPageComponent invalid submit focus', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('focuses the email field and never calls the API', () => {
+    const requestPasswordReset = vi.fn(() => of(undefined));
+    TestBed.configureTestingModule({
+      imports: [ForgotPasswordPageComponent],
+      providers: [
+        provideRouter([]),
+        provideFakeI18n(),
+        { provide: AuthService, useValue: { requestPasswordReset } },
+        { provide: ToastService, useValue: { error: vi.fn(), success: vi.fn() } },
+      ],
+    });
+    const fixture = TestBed.createComponent(ForgotPasswordPageComponent);
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+    fixture.detectChanges();
+
+    root.querySelector('form')!.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+
+    expect(document.activeElement).toBe(root.querySelector('input[type="email"]'));
+    expect(document.activeElement?.getAttribute('aria-invalid')).toBe('true');
+    expect(requestPasswordReset).not.toHaveBeenCalled();
+    root.remove();
+  });
 });

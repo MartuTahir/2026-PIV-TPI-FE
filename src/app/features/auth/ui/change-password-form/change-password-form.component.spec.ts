@@ -227,4 +227,16 @@ describe('ChangePasswordFormComponent', () => {
     expect(callout.tone()).toBe('warning');
     expect(callout.density()).toBe('compact');
   });
+
+  it('focuses the first invalid field on an invalid submit without calling the API', () => {
+    document.body.appendChild(root());
+
+    submit();
+
+    const first = root().querySelector('input');
+    expect(document.activeElement).toBe(first);
+    expect(first?.getAttribute('aria-invalid')).toBe('true');
+    expect(auth.changePassword).not.toHaveBeenCalled();
+    root().remove();
+  });
 });

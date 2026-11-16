@@ -324,4 +324,24 @@ describe('UserCreatePageComponent', () => {
       expect(internals().errorMessage()).toBeNull();
     });
   });
+
+  describe('focus on an invalid submit', () => {
+    it.each([true, false])(
+      'focuses the invalid email field without sending anything (embedded: %s)',
+      embedded => {
+        setup(embedded);
+        const root = fixture.nativeElement as HTMLElement;
+        document.body.appendChild(root);
+
+        root.querySelector('form')!.dispatchEvent(new Event('submit'));
+        fixture.detectChanges();
+
+        const email = root.querySelector('input[type="email"]');
+        expect(document.activeElement).toBe(email);
+        expect(email?.getAttribute('aria-invalid')).toBe('true');
+        http.expectNone(API.whitelist);
+        root.remove();
+      },
+    );
+  });
 });

@@ -3,6 +3,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
   computed,
   effect,
   inject,
@@ -33,6 +35,7 @@ import {
   isPlatformNamespace,
 } from '../../../../core/auth/auth-navigation.util';
 import { OrganizationContextService } from '../../../../core/organization/organization-context.service';
+import { focusFirstInvalid } from '../../../../core/forms';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { httpStatusOf } from '../../../../core/interceptors/auth.interceptor';
@@ -150,6 +153,8 @@ export class StaffInvitationComponent {
   private readonly authService = inject(AuthService);
   private readonly format = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private readonly title = inject(Title);
   private readonly destroyRef = inject(DestroyRef);
   /** Present when the page renders inside the auth stage; without it every change is immediate. */
@@ -358,6 +363,7 @@ export class StaffInvitationComponent {
     );
     if (incomplete || this.form.hasError('mismatch')) {
       this.form.markAllAsTouched();
+      focusFirstInvalid(this.host.nativeElement, this.injector);
       this.startled();
       return;
     }
@@ -513,6 +519,7 @@ export class StaffInvitationComponent {
     );
     if (this.form.invalid || this.busy() || this.uploadingPhoto()) {
       this.form.markAllAsTouched();
+      focusFirstInvalid(this.host.nativeElement, this.injector);
       // The mistakes are shown on the details screen.
       this.registerPhase.set('data');
       this.startled();

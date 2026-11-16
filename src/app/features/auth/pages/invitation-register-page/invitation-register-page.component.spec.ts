@@ -420,4 +420,19 @@ describe('InvitationRegisterPageComponent', () => {
     fixture.componentInstance.submit();
     expect(service.registerCalls[0].password).toBe('Password12345');
   });
+
+  it('focuses the first invalid field on an invalid submit without calling the API', () => {
+    const { fixture, host } = setup();
+    document.body.appendChild(host);
+
+    host.querySelector('form')!.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+
+    const active = document.activeElement as HTMLElement;
+    expect(active.getAttribute('aria-invalid')).toBe('true');
+    expect(host.contains(active)).toBe(true);
+    expect(host.querySelector('[aria-invalid="true"]')).toBe(active);
+    expect(service.registerCalls).toHaveLength(0);
+    host.remove();
+  });
 });

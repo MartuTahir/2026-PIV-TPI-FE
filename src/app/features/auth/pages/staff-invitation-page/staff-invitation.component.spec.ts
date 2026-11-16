@@ -1342,4 +1342,23 @@ describe('StaffInvitationComponent', () => {
     );
     expect(root.querySelector('.strength-warning')?.textContent).toContain('Podés usarla igual');
   });
+
+  it('focuses the first invalid field on an invalid submit without calling the API', () => {
+    create();
+    (fixture.componentInstance as unknown as { state: { set(v: string): void } }).state.set(
+      'register',
+    );
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+
+    root.querySelector('form')!.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+
+    const active = document.activeElement as HTMLElement;
+    expect(active.getAttribute('aria-invalid')).toBe('true');
+    expect(root.querySelector('[aria-invalid="true"]')).toBe(active);
+    expect(api.register).not.toHaveBeenCalled();
+    root.remove();
+  });
 });

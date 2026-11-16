@@ -207,4 +207,27 @@ describe('TriggerStatusDialogComponent', () => {
       expect(cancelledEmitted).toBe(true);
     });
   });
+
+  describe('focus on an invalid confirm', () => {
+    it('focuses the reason textarea inside the dialog and emits nothing', () => {
+      fixture.componentRef.setInput('trigger', normalActiveTrigger);
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      document.body.appendChild(root);
+      let confirmedEmitted = false;
+      component.confirmed.subscribe(() => (confirmedEmitted = true));
+
+      const confirm = fixture.debugElement
+        .queryAll(By.css('generic-button'))
+        .find(button => button.attributes['variant'] !== 'ghost');
+      (confirm!.nativeElement as HTMLElement).click();
+      fixture.detectChanges();
+
+      const textarea = root.querySelector('.reason-field textarea');
+      expect(textarea?.getAttribute('aria-invalid')).toBe('true');
+      expect(document.activeElement).toBe(textarea);
+      expect(confirmedEmitted).toBe(false);
+      root.remove();
+    });
+  });
 });

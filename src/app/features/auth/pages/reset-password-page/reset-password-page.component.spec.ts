@@ -191,3 +191,23 @@ describe('ResetPasswordPageComponent', () => {
     });
   });
 });
+
+describe('ResetPasswordPageComponent invalid submit focus', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('focuses the first invalid field and never calls the API', () => {
+    const confirmPasswordReset = vi.fn(() => of(undefined));
+    const fixture = render('reset-token', confirmPasswordReset);
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+
+    root.querySelector('form')!.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+
+    const first = root.querySelector('input[type="password"]');
+    expect(document.activeElement).toBe(first);
+    expect(first?.getAttribute('aria-invalid')).toBe('true');
+    expect(confirmPasswordReset).not.toHaveBeenCalled();
+    root.remove();
+  });
+});
