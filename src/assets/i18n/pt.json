@@ -3270,6 +3270,49 @@
         "label": "Mostrar eventos técnicos",
         "hidden": "Há {{ count }} eventos do sistema ocultos (batimentos, cópias de arquivos, envios automáticos, carga do código inicial). Continuam na evidência.",
         "shown": "Os {{ count }} eventos do sistema são mostrados; não são ações do aluno."
+      },
+      "subfilters": {
+        "label": "Filtrar dentro da categoria",
+        "fileChanges": "Alterações",
+        "fileSnapshots": "Cópias de arquivos",
+        "aiRequests": "Pedidos",
+        "aiResponses": "Respostas",
+        "aiTools": "Ferramentas",
+        "agentEdits": "Edições do agente",
+        "aiTurns": "Fim de turno",
+        "aiBlocked": "Rejeições e bloqueios",
+        "aiSettings": "Ajustes de IA",
+        "terminalCommands": "Comandos",
+        "terminalOutput": "Saída",
+        "terminalRuns": "Execuções",
+        "terminalGit": "Git",
+        "devtoolsConsole": "Console do DevTools"
+      },
+      "grouping": {
+        "label": "Agrupar as ações do agente",
+        "hint": "Cada turno aparece sob o seu pedido e cada edição ou comando do agente numa só linha. Os eventos continuam na evidência.",
+        "foldedTitle": "Eventos desta ação"
+      },
+      "actions": {
+        "agentEdit": "Edição do agente",
+        "agentCommand": "Comando do agente",
+        "agentReads": "O agente leu ({{ count }})",
+        "inSubmission": "chegou à entrega",
+        "reachedTerminal": "foi executado no terminal",
+        "more": "e mais {{ count }}"
+      },
+      "turn": {
+        "subject": "Turno do agente",
+        "expand": "Mostrar os {{ count }} eventos do turno",
+        "collapse": "Ocultar os eventos do turno",
+        "stepsOne": "{{ count }} passo",
+        "stepsMany": "{{ count }} passos",
+        "toolsOne": "{{ count }} ferramenta",
+        "toolsMany": "{{ count }} ferramentas",
+        "editsOne": "{{ count }} edição",
+        "editsMany": "{{ count }} edições",
+        "commandsOne": "{{ count }} comando",
+        "commandsMany": "{{ count }} comandos"
       }
     },
     "detail": {
@@ -31754,7 +31797,6 @@
       "typescriptRefactoringReadme": "# Ingressos: tabela de preços\n\nProjeto de exemplo em TypeScript (Node 22 e Vitest) para um desafio de **refatoração**.\n\n## O que faz\n\n`priceCents`, em `src/ticket-pricer.ts`, calcula o preço de um ingresso em centavos (inteiros) conforme a idade, se a pessoa é estudante, se é fim de semana e se é sócia.\n\n## Regras (o comportamento atual está correto)\n\n| Categoria | Quem | Preço base | Acréscimo de fim de semana |\n| --- | --- | --- | --- |\n| Criança | menos de 12 anos | 600 | 100 |\n| Idoso | 65 anos ou mais | 800 | 100 |\n| Estudante | de 12 a 64 anos, estudante | 900 | 200 |\n| Geral | os demais | 1200 | 200 |\n\n- A idade decide antes do indicador de estudante.\n- Ser sócio desconta 100 centavos de qualquer ingresso.\n- Uma idade negativa é rejeitada com `RangeError`.\n\n## O que se pede\n\nRefatore `priceCents` para que o código fique mais simples e menos repetitivo **sem mudar nenhum preço**. Os testes que você não vê verificam que o comportamento é mantido e a política do desafio mede quanto o código melhorou.\n\n## Como validar\n\n```\nnpm ci\nnpm run build\nnpm test\n```\n\nUm erro de compilação do TypeScript, ou um `npm` que não inicia, não faz parte do exercício: revise seu código antes de continuar.",
       "unavailableNotJava": "O exemplo de desafio existe para Java e, em correção de erros e refatoração, também para TypeScript e C#; em correção de erros, também para JavaScript: este desafio usa outra linguagem ou tipo.",
       "unavailableBackendExcluded": "O exemplo de desafio é o projeto Java e a avaliação não seleciona o backend. Adicione-o a selected_components em tests/composition-evaluation.json para carregá-lo.",
-
       "unavailableComposed": "O exemplo de desafio não é oferecido sobre um projeto composto (pasta components/), porque o deixaria com duas árvores incompatíveis.",
       "unavailablePending": "Espere o modelo do repositório terminar de ser preparado: depois você poderá carregar o exemplo.",
       "tooltipBugFixing": "Substitui os arquivos por um exemplo de correção de erros: seu código inicial tem um erro que um teste privado detecta de propósito",

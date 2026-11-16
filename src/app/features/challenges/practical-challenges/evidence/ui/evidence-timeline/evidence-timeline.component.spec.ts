@@ -1079,4 +1079,157 @@ describe('EvidenceTimelineComponent', () => {
     // Picking a dot is the professor navigating on their own: the mark must go.
     expect(selected).toBe(1);
   });
+
+  describe('agent turns and actions', () => {
+    const turn = 'turn-1';
+    const agentItems = (): TimelineItem[] => [
+      item({
+        eventId: 'req',
+        type: 'AI_REQUEST',
+        serverTs: '2026-01-01T00:00:00Z',
+        preview: { ...preview, turnId: turn },
+      }),
+      item({
+        eventId: 'list',
+        type: 'AI_TOOL_CALL',
+        serverTs: '2026-01-01T00:00:03Z',
+        preview: {
+          ...preview,
+          subject: '.',
+          detail: 'list_dir',
+          turnId: turn,
+          toolKind: 'LIST',
+          toolCallId: 'c1',
+        },
+      }),
+      item({
+        eventId: 'edit',
+        type: 'AI_TOOL_CALL',
+        serverTs: '2026-01-01T00:00:10Z',
+        preview: {
+          ...preview,
+          subject: 'src/A.js',
+          turnId: turn,
+          toolKind: 'EDIT',
+          toolCallId: 'c2',
+        },
+      }),
+      item({
+        eventId: 'resolved',
+        type: 'AGENT_EDIT_RESOLVED',
+        serverTs: '2026-01-01T00:00:12Z',
+        preview: {
+          ...preview,
+          subject: 'src/A.js',
+          detail: 'ACCEPTED',
+          turnId: turn,
+          toolCallId: 'c2',
+        },
+      }),
+      item({
+        eventId: 'changed',
+        type: 'FILE_CHANGED',
+        serverTs: '2026-01-01T00:00:13Z',
+        preview: {
+          ...preview,
+          subject: 'src/A.js',
+          detail: 'MODIFY',
+          addedLines: 3,
+          removedLines: 1,
+        },
+      }),
+      item({
+        eventId: 'resp',
+        type: 'AI_RESPONSE',
+        serverTs: '2026-01-01T00:00:20Z',
+        preview: { ...preview, turnId: turn },
+      }),
+    ];
+    const rowIds = (): string[] =>
+      component.rows().map(row => (row.kind === 'item' ? row.item.eventId : 'gap'));
+
+    it('shows a turn as its request with what it did, and opens it under the request', async () => {
+      render(agentItems());
+
+      expect(rowIds()).toEqual(['req']);
+      await renderRows();
+      const row = (fixture.nativeElement as HTMLElement).querySelector('.timeline__row');
+      expect(row?.textContent).toContain('Turno del agente');
+      expect(row?.textContent).toContain('1 paso');
+      expect(row?.textContent).toContain('2 herramientas');
+      expect(row?.textContent).toContain('1 edición');
+      const toggle = row?.querySelector<HTMLButtonElement>('.timeline__turn-toggle');
+      expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+
+      toggle?.click();
+      fixture.detectChanges();
+
+      expect(rowIds()).toEqual(['req', 'list', 'edit', 'resp']);
+    });
+
+    it('shows an accepted agent edit, its resolution and the file it wrote as one row', async () => {
+      render(agentItems());
+      component.toggleTurn(turn);
+      fixture.detectChanges();
+      await renderRows(4);
+
+      const rows = (fixture.nativeElement as HTMLElement).querySelectorAll('.timeline__row');
+      expect(rows[2].textContent).toContain('src/A.js');
+      expect(rows[2].textContent).toContain('Edición del agente');
+      expect(rows[2].textContent).toContain('+3');
+      expect(rows[2].classList.contains('timeline__row--member')).toBe(true);
+      expect(text()).not.toContain('aplicado en el editor');
+    });
+
+    it('lists the events of the action in the inspector, one click away', async () => {
+      render(agentItems());
+      component.toggleTurn(turn);
+      fixture.detectChanges();
+      await renderRows(4);
+
+      component.selectRow(2);
+      fixture.detectChanges();
+
+      expect(component.inspectedFolded()).toEqual(['resolved', 'changed']);
+      expect(text()).toContain('Eventos de esta acción');
+    });
+
+    it('shows the events one by one when the professor turns the grouping off or searches', () => {
+      render(agentItems());
+      component.groupActions.set(false);
+      fixture.detectChanges();
+      expect(rowIds()).toEqual(['req', 'list', 'edit', 'resolved', 'changed', 'resp']);
+
+      component.groupActions.set(true);
+      component.query.set('src/A.js');
+      fixture.detectChanges();
+      expect(rowIds()).toEqual(['edit', 'resolved', 'changed']);
+    });
+  });
+
+  it('splits the tutor into requests and answers and asks the server only for the chosen ones', () => {
+    fixture.componentRef.setInput('availableTypes', ['AI_REQUEST', 'AI_RESPONSE', 'AI_TOOL_CALL']);
+    render([item()]);
+    const emitted: { types?: readonly string[] }[] = [];
+    component.filtersChanged.subscribe(value => emitted.push(value));
+
+    component.onCategory(['ai']);
+    fixture.componentRef.setInput('typeSelections', ['AI_REQUEST']);
+    fixture.detectChanges();
+    expect(component.subfilterOptions().map(option => option.label)).toEqual([
+      'Pedidos',
+      'Respuestas',
+      'Herramientas',
+    ]);
+
+    component.onSubfilter(['aiResponses']);
+    expect(emitted.at(-1)?.types).toEqual(['AI_RESPONSE']);
+    component.onSubfilter(['aiRequests', 'aiResponses']);
+    expect(emitted.at(-1)?.types).toEqual(['AI_REQUEST', 'AI_RESPONSE']);
+    component.onSubfilter([]);
+    expect(emitted.at(-1)?.types).toContain('AI_TOOL_CALL');
+
+    component.onCategory(['files']);
+    expect(component.subfilter()).toEqual([]);
+  });
 });
