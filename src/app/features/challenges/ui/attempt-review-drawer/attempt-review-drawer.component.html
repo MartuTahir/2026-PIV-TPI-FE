@@ -1,0 +1,246 @@
+<generic-drawer
+  [(open)]="open"
+  side="right"
+  size="xl"
+  [title]="'studentAttempts.review.drawerTitle' | t"
+  [subtitle]="subtitle()"
+  [closeLabel]="'common.actions.close' | t"
+>
+  <div class="review">
+    <p class="tpi-sr-only" aria-live="polite" aria-atomic="true">
+      {{ statusAnnouncement() }}
+    </p>
+
+    @if (loading()) {
+      <div class="review-loading" aria-busy="true">
+        <generic-skeleton variant="text" [lines]="4" aria-hidden="true" />
+        <generic-skeleton variant="text" [lines]="4" aria-hidden="true" />
+      </div>
+    } @else if (errorMessage(); as message) {
+      <generic-callout
+        tone="danger"
+        [title]="'studentAttempts.review.errorTitle' | t"
+        [live]="true"
+      >
+        <p>{{ message }}</p>
+        <generic-button action variant="ghost" size="sm" (click)="retry.emit()">
+          {{ 'common.actions.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    } @else if (isEmpty()) {
+      <generic-empty-state
+        [title]="'studentAttempts.review.emptyTitle' | t"
+        [description]="'studentAttempts.review.emptyDescription' | t"
+      />
+    } @else if (reviewPackage(); as pkg) {
+      <generic-data-list
+        [items]="items()"
+        [columns]="1"
+        [emptyText]="'studentAttempts.review.emptyValue' | t"
+      >
+        <ng-template genericDataValue="sha" let-item>
+          <code class="sha">{{ item.value }}</code>
+        </ng-template>
+        <ng-template genericDataValue="submittedAt" let-item>
+          <time [attr.datetime]="submittedAtIso()">{{ item.value }}</time>
+        </ng-template>
+      </generic-data-list>
+
+      @if (canPreview()) {
+        <section class="review-section" aria-labelledby="attempt-review-desktop-title">
+          <generic-title id="attempt-review-desktop-title" [level]="3">
+            {{ 'studentAttempts.review.desktop.title' | t }}
+          </generic-title>
+          <app-attempt-review-desktop-action
+            [state]="reviewSessionState()"
+            [session]="reviewSession()"
+            [errorMessage]="reviewSessionError()"
+            [launchHelpVisible]="desktopLaunchHelp()"
+            (prepare)="prepareSession.emit()"
+            (expired)="sessionExpired.emit()"
+          />
+        </section>
+      }
+
+      @if (tabs().length > 0) {
+        <section class="review-section" aria-labelledby="attempt-review-sections-title">
+          <generic-title id="attempt-review-sections-title" [level]="3">
+            {{ 'studentAttempts.review.sectionsTitle' | t }}
+          </generic-title>
+
+          <generic-tabs
+            #reviewTabs
+            idPrefix="attempt-review"
+            [tabs]="tabs()"
+            [(activeId)]="activeTab"
+          />
+
+          @if (pkg.files) {
+            <div
+              class="review-panel"
+              role="tabpanel"
+              [id]="reviewTabs.panelId('files')"
+              [attr.aria-labelledby]="reviewTabs.tabId('files')"
+              [hidden]="activeTab() !== 'files'"
+            >
+              @if (filesRows().length > 0) {
+                <generic-table
+                  [columns]="filesColumns()"
+                  [rows]="filesRows()"
+                  [caption]="'studentAttempts.review.files.caption' | t"
+                  [searchable]="false"
+                  [pageSize]="filesPageSize"
+                >
+                  <ng-template genericTableCell="path" let-row>
+                    <code class="file-path">{{ row['path'] }}</code>
+                  </ng-template>
+
+                  <ng-template genericTableCell="status" let-row>
+                    <generic-badge
+                      [tone]="fileStatusTone(row['status'])"
+                      appearance="soft"
+                      size="sm"
+                    >
+                      {{ fileStatusLabel(row['status']) }}
+                    </generic-badge>
+                  </ng-template>
+
+                  <ng-template genericTableCell="additions" let-row>
+                    <span class="line-add">{{ lineCount(row['additions'], '+') }}</span>
+                  </ng-template>
+
+                  <ng-template genericTableCell="deletions" let-row>
+                    <span class="line-remove">{{ lineCount(row['deletions'], '-') }}</span>
+                  </ng-template>
+                </generic-table>
+
+                @if (pkg.filesTruncated) {
+                  <p class="section-note">
+                    {{ 'studentAttempts.review.files.truncated' | t: { max: maxFiles } }}
+                  </p>
+                }
+              } @else {
+                <p class="section-empty">{{ 'studentAttempts.review.files.empty' | t }}</p>
+              }
+            </div>
+          }
+
+          @if (pkg.tests) {
+            <div
+              class="review-panel"
+              role="tabpanel"
+              [id]="reviewTabs.panelId('tests')"
+              [attr.aria-labelledby]="reviewTabs.tabId('tests')"
+              [hidden]="activeTab() !== 'tests'"
+            >
+              <generic-data-list
+                [items]="testItems()"
+                [columns]="2"
+                [emptyText]="'studentAttempts.review.notReported' | t"
+              />
+              <p class="section-note">{{ 'studentAttempts.review.tests.note' | t }}</p>
+            </div>
+          }
+
+          @if (pkg.correction) {
+            <div
+              class="review-panel"
+              role="tabpanel"
+              [id]="reviewTabs.panelId('correction')"
+              [attr.aria-labelledby]="reviewTabs.tabId('correction')"
+              [hidden]="activeTab() !== 'correction'"
+            >
+              <generic-data-list
+                [items]="correctionItems()"
+                [columns]="2"
+                [emptyText]="'studentAttempts.review.notReported' | t"
+              />
+
+              @if (correctionFeedback().length > 0) {
+                <generic-title [level]="3">
+                  {{ 'studentAttempts.review.correctionSection.feedbackTitle' | t }}
+                </generic-title>
+                <ul class="feedback">
+                  @for (item of correctionFeedback(); track $index) {
+                    <li>{{ item }}</li>
+                  }
+                </ul>
+              } @else {
+                <p class="section-empty">
+                  {{ 'studentAttempts.review.correctionSection.noFeedback' | t }}
+                </p>
+              }
+            </div>
+          }
+
+          @if (pkg.sql) {
+            <div
+              class="review-panel"
+              role="tabpanel"
+              [id]="reviewTabs.panelId('sql')"
+              [attr.aria-labelledby]="reviewTabs.tabId('sql')"
+              [hidden]="activeTab() !== 'sql'"
+            >
+              <p class="section-note">{{ 'studentAttempts.review.sql.readOnly' | t }}</p>
+
+              @if (pkg.sql.answerScript; as script) {
+                <generic-code-block
+                  [code]="script"
+                  language="sql"
+                  [filename]="'studentAttempts.review.sql.answerTitle' | t"
+                  [showCopyButton]="true"
+                />
+              } @else {
+                <p class="section-empty">{{ 'studentAttempts.review.sql.noAnswer' | t }}</p>
+              }
+
+              @if (pkg.sql.schema; as schema) {
+                <generic-code-block
+                  [code]="schema"
+                  language="sql"
+                  [filename]="'studentAttempts.review.sql.schemaTitle' | t"
+                  [showCopyButton]="true"
+                />
+              }
+
+              @if (pkg.sql.visibleDataset; as dataset) {
+                <generic-title [level]="3">
+                  {{ 'studentAttempts.review.sql.datasetTitle' | t }}
+                </generic-title>
+                @if (dataset.seed; as seed) {
+                  <generic-code-block
+                    [code]="seed"
+                    language="sql"
+                    [filename]="'studentAttempts.review.sql.datasetTitle' | t"
+                    [showCopyButton]="true"
+                  />
+                } @else {
+                  <p class="section-empty">{{ 'studentAttempts.review.sql.datasetEmpty' | t }}</p>
+                }
+                <p class="section-note">{{ 'studentAttempts.review.sql.datasetHint' | t }}</p>
+              }
+
+              <generic-title [level]="3">
+                {{ 'studentAttempts.review.sql.tablesTitle' | t }}
+              </generic-title>
+              @if (sqlTables().length > 0) {
+                <ul class="sql-tables">
+                  @for (table of sqlTables(); track table.name) {
+                    <li class="sql-table">
+                      <code>{{ table.name }}</code>
+                      @if (table.columns.length > 0) {
+                        <span class="sql-columns">{{ table.columns.join(', ') }}</span>
+                      }
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p class="section-empty">{{ 'studentAttempts.review.sql.tablesEmpty' | t }}</p>
+              }
+            </div>
+          }
+        </section>
+      }
+    }
+  </div>
+</generic-drawer>

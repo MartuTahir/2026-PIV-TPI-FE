@@ -139,6 +139,9 @@
       "PAYLOAD_TOO_LARGE": "El contenido que enviaste supera el tamaño máximo permitido. Reducilo y volvé a intentar.",
       "PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED": "Para crear o guardar un práctico necesitás vincular tu cuenta de GitHub y completar tu usuario y correo de autor. Vinculalos desde tu perfil y volvé a intentar.",
       "PRACTICAL_AUTHORING_ELIGIBILITY_UNAVAILABLE": "No pudimos verificar si tu cuenta está habilitada para crear prácticos. Reintentá en unos instantes; tu formulario quedó completo.",
+      "REVIEW_ATTEMPT_NOT_SUBMITTED": "Esta entrega no tiene un commit congelado, así que todavía no hay nada para revisar. Pedile al alumno que vuelva a entregar.",
+      "REVIEW_ARCHIVE_UNAVAILABLE": "La entrega es demasiado grande para descargarla completa. Podés revisar el diff y los archivos en pantalla.",
+      "REVIEW_SESSION_CONFLICT": "No pudimos generar el código para abrir la entrega en la app. Probá de nuevo en unos segundos.",
       "THEORY_ITEM_EXPORT_NOT_REPRESENTABLE": "Ese formato no conserva todas las preguntas o sus criterios. Elegí JSON para descargar el banco completo.",
       "THEORY_ITEM_EXPORT_TOO_MANY_ITEMS": "No se pudo descargar el banco: supera el máximo de {{ max }} preguntas por exportación. Consultá con quien administra el curso para continuar.",
       "FRONTEND_KIND_UNKNOWN": "El frontend elegido no está disponible. Recargá la página y elegí una opción del listado.",
@@ -33103,6 +33106,123 @@
       "verdict": "Veredicto",
       "duration": "Duración",
       "dates": "Fechas"
+    },
+    "review": {
+      "column": "Revisión",
+      "action": "Revisar entrega",
+      "actionAria": "Revisar la entrega de {{ student }} (intento {{ number }})",
+      "hintPending": "Se habilita cuando el alumno entrega",
+      "hintClosed": "El intento se cerró sin una entrega para revisar",
+      "drawerTitle": "Revisar entrega",
+      "subtitle": "Intento {{ number }} · {{ student }}",
+      "student": "Alumno",
+      "attemptNumber": "Intento",
+      "challenge": "Desafío",
+      "submittedAt": "Entregado",
+      "submittedSha": "Commit de la entrega",
+      "correction": "Corrección",
+      "available": "Disponible",
+      "notAvailable": "No disponible",
+      "emptyValue": "—",
+      "emptyTitle": "Todavía no hay una entrega para revisar",
+      "emptyDescription": "Cuando el alumno entregue, el paquete de revisión va a estar disponible acá.",
+      "loading": "Cargando el paquete de revisión...",
+      "loaded": "Entrega cargada.",
+      "errorTitle": "No pudimos cargar la entrega",
+      "sectionsTitle": "Detalle de la entrega",
+      "notReported": "Sin informar",
+      "tabs": {
+        "files": "Archivos",
+        "tests": "Pruebas",
+        "correction": "Corrección",
+        "sql": "SQL"
+      },
+      "files": {
+        "caption": "Archivos de la entrega",
+        "path": "Archivo",
+        "status": "Estado",
+        "additions": "Agregadas",
+        "deletions": "Quitadas",
+        "empty": "La entrega no informa archivos.",
+        "truncated": "Se muestran los primeros {{ max }} archivos de la entrega.",
+        "statuses": {
+          "ADDED": "Nuevo",
+          "MODIFIED": "Modificado",
+          "REMOVED": "Eliminado",
+          "RENAMED": "Renombrado",
+          "UNKNOWN": "Sin informar"
+        }
+      },
+      "tests": {
+        "total": "Pruebas",
+        "passed": "Aprobadas",
+        "failed": "Fallidas",
+        "skipped": "Omitidas",
+        "note": "Solo mostramos el resumen que informa la entrega: las pruebas no se ejecutan desde acá."
+      },
+      "correctionSection": {
+        "status": "Estado",
+        "verdict": "Veredicto",
+        "quality": "Nota",
+        "qualityValue": "{{ value }} / 100",
+        "feedbackTitle": "Comentarios de la corrección",
+        "noFeedback": "La corrección no incluye comentarios.",
+        "statuses": {
+          "PARTIAL_PENDING": "Evaluación en curso",
+          "COMPLETED": "Corrección completada",
+          "NO_COMPILE": "La entrega no compila",
+          "ERROR": "No se pudo evaluar la entrega"
+        },
+        "verdicts": {
+          "PASSED": "Aprobado",
+          "NOT_PASSED": "No aprobado"
+        }
+      },
+      "sql": {
+        "readOnly": "Solo lectura: no se muestran la consulta de referencia ni los datos ocultos.",
+        "answerTitle": "Script de respuesta",
+        "schemaTitle": "Esquema",
+        "datasetTitle": "Dataset visible",
+        "datasetEmpty": "La entrega no informa el dataset visible.",
+        "datasetHint": "Son los datos que el alumno ya vio. Los datasets ocultos no forman parte de la revisión.",
+        "tablesTitle": "Tablas visibles",
+        "tablesEmpty": "La entrega no informa tablas visibles.",
+        "noAnswer": "La entrega no incluye el script de respuesta."
+      },
+      "desktop": {
+        "title": "Ejecución en la app de escritorio",
+        "action": "Ver ejecución",
+        "actionHint": "Abre la entrega en la app de escritorio con un código de un solo uso. La ejecución no se abre en el navegador.",
+        "actionInSentence": "Abrir la ejecución",
+        "preparing": "Preparando la ejecución...",
+        "preparingHint": "Estamos generando el código para abrir la entrega en la app.",
+        "readyBody": "Intentamos abrir la app de escritorio. Si no se abrió, ejecutá el comando de abajo o usá «Abrir Desktop» con el código.",
+        "codeLabel": "Código de un solo uso",
+        "copy": "Copiar el código",
+        "copied": "Código copiado",
+        "copyFailed": "No se pudo copiar el código",
+        "validity": "Vence en",
+        "countdownLabel": "Tiempo del código",
+        "open": "Abrir Desktop",
+        "download": "Descargar la entrega",
+        "helpTitle": "¿No se abrió la app?",
+        "helpHint": "Ejecutá el comando de tu sistema: descarga la app Desktop y abre esta revisión con el código ya cargado.",
+        "helpUnavailable": "El lanzador de la app todavía no está publicado. Mientras tanto, podés revisar la entrega desde este panel.",
+        "regenerate": "Generar otro código",
+        "expiredTitle": "El código venció",
+        "expiredBody": "Generá otro código para volver a abrir la ejecución.",
+        "errorTitle": "No pudimos preparar la ejecución",
+        "announcementReady": "Código de ejecución listo.",
+        "announcementExpired": "El código de ejecución venció."
+      },
+      "errors": {
+        "sessionExpired": "Tu sesión venció. Iniciá sesión de nuevo para revisar la entrega.",
+        "forbidden": "No tenés permisos para revisar esta entrega. Pedí acceso al titular del curso o a un administrador.",
+        "notFound": "No encontramos este intento. Volvé a la lista de intentos y probá de nuevo.",
+        "unavailable": "El servicio de revisión no está disponible en este momento. Volvé a intentarlo en unos minutos.",
+        "network": "Revisá tu conexión y volvé a intentarlo.",
+        "generic": "Volvé a intentarlo en unos minutos."
+      }
     },
     "errors": {
       "title": "No pudimos cargar los intentos",

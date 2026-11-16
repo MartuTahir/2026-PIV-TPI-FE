@@ -189,6 +189,19 @@
   font-size: var(--fs-xs);
 }
 
+.review-cell {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+
+.review-hint {
+  display: inline-block;
+  max-width: 14rem;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+}
+
 /* The pagination host declares `container-type: inline-size`, so its intrinsic inline size is
    zero: it needs an explicit full width to give the inline container query the row's width and
    lay the page buttons out horizontally instead of stacking them. */

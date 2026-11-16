@@ -1,0 +1,92 @@
+.review {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.review-loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.review-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--tpi-border);
+}
+
+.review-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* The flex display above would otherwise override the UA rule of the `hidden` attribute. */
+.review-panel[hidden] {
+  display: none;
+}
+
+.sha,
+.file-path {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+
+.file-path {
+  display: inline-block;
+  max-width: 100%;
+}
+
+.line-add {
+  color: var(--tpi-success);
+  font-family: var(--font-mono);
+}
+
+.line-remove {
+  color: var(--tpi-danger);
+  font-family: var(--font-mono);
+}
+
+.section-note,
+.section-empty {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.section-empty {
+  font-style: italic;
+}
+
+.feedback,
+.sql-tables {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.sql-table {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.sql-table code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+
+.sql-columns {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}

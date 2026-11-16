@@ -139,6 +139,9 @@
       "PAYLOAD_TOO_LARGE": "What you sent exceeds the maximum allowed size. Reduce it and try again.",
       "PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED": "To create or save a practical challenge you need to link your GitHub account and complete your username and author email. Link them from your profile and try again.",
       "PRACTICAL_AUTHORING_ELIGIBILITY_UNAVAILABLE": "We could not verify whether your account is eligible to create practical challenges. Try again in a moment; your form was kept.",
+      "REVIEW_ATTEMPT_NOT_SUBMITTED": "This submission has no frozen commit, so there is nothing to review yet. Ask the student to submit again.",
+      "REVIEW_ARCHIVE_UNAVAILABLE": "The submission is too large to download in full. You can review the diff and the files on screen.",
+      "REVIEW_SESSION_CONFLICT": "We could not generate the code that opens the submission in the app. Try again in a few seconds.",
       "THEORY_ITEM_EXPORT_NOT_REPRESENTABLE": "This format cannot preserve every question or grading rule. Choose JSON for a complete backup.",
       "THEORY_ITEM_EXPORT_TOO_MANY_ITEMS": "The question bank exceeds the export limit of {{ max }} questions, so it could not be downloaded. Contact the course administrator to continue.",
       "FRONTEND_KIND_UNKNOWN": "The selected frontend is unavailable. Reload the page and choose an option from the list.",
@@ -33103,6 +33106,123 @@
       "verdict": "Verdict",
       "duration": "Duration",
       "dates": "Dates"
+    },
+    "review": {
+      "column": "Review",
+      "action": "Review submission",
+      "actionAria": "Review {{ student }}'s submission (attempt {{ number }})",
+      "hintPending": "Available once the student submits",
+      "hintClosed": "The attempt closed without a submission to review",
+      "drawerTitle": "Review submission",
+      "subtitle": "Attempt {{ number }} · {{ student }}",
+      "student": "Student",
+      "attemptNumber": "Attempt",
+      "challenge": "Challenge",
+      "submittedAt": "Submitted",
+      "submittedSha": "Submission commit",
+      "correction": "Correction",
+      "available": "Available",
+      "notAvailable": "Not available",
+      "emptyValue": "—",
+      "emptyTitle": "There is no submission to review yet",
+      "emptyDescription": "Once the student submits, the review package will be available here.",
+      "loading": "Loading the review package...",
+      "loaded": "Submission loaded.",
+      "errorTitle": "We couldn't load the submission",
+      "sectionsTitle": "Submission detail",
+      "notReported": "Not reported",
+      "tabs": {
+        "files": "Files",
+        "tests": "Tests",
+        "correction": "Correction",
+        "sql": "SQL"
+      },
+      "files": {
+        "caption": "Submission files",
+        "path": "File",
+        "status": "Status",
+        "additions": "Added",
+        "deletions": "Removed",
+        "empty": "The submission does not report files.",
+        "truncated": "Showing the first {{ max }} files of the submission.",
+        "statuses": {
+          "ADDED": "New",
+          "MODIFIED": "Modified",
+          "REMOVED": "Removed",
+          "RENAMED": "Renamed",
+          "UNKNOWN": "Not reported"
+        }
+      },
+      "tests": {
+        "total": "Tests",
+        "passed": "Passed",
+        "failed": "Failed",
+        "skipped": "Skipped",
+        "note": "Only the summary the submission reports is shown: the tests are not run from here."
+      },
+      "correctionSection": {
+        "status": "Status",
+        "verdict": "Verdict",
+        "quality": "Grade",
+        "qualityValue": "{{ value }} / 100",
+        "feedbackTitle": "Correction feedback",
+        "noFeedback": "The correction does not include feedback.",
+        "statuses": {
+          "PARTIAL_PENDING": "Evaluation in progress",
+          "COMPLETED": "Correction completed",
+          "NO_COMPILE": "The submission does not compile",
+          "ERROR": "The submission could not be evaluated"
+        },
+        "verdicts": {
+          "PASSED": "Passed",
+          "NOT_PASSED": "Not passed"
+        }
+      },
+      "sql": {
+        "readOnly": "Read only: the reference query and the hidden data are not shown.",
+        "answerTitle": "Answer script",
+        "schemaTitle": "Schema",
+        "datasetTitle": "Visible dataset",
+        "datasetEmpty": "The submission does not report the visible dataset.",
+        "datasetHint": "This is the data the student already saw. Hidden datasets are not part of the review.",
+        "tablesTitle": "Visible tables",
+        "tablesEmpty": "The submission does not report visible tables.",
+        "noAnswer": "The submission does not include the answer script."
+      },
+      "desktop": {
+        "title": "Run in the desktop app",
+        "action": "View run",
+        "actionHint": "Opens the submission in the desktop app with a one-time code. The run never opens in the browser.",
+        "actionInSentence": "Open the run",
+        "preparing": "Preparing the run...",
+        "preparingHint": "We are generating the code that opens the submission in the app.",
+        "readyBody": "We tried to open the desktop app. If it did not open, run the command below or use “Open Desktop” with the code.",
+        "codeLabel": "One-time code",
+        "copy": "Copy the code",
+        "copied": "Code copied",
+        "copyFailed": "The code could not be copied",
+        "validity": "Expires in",
+        "countdownLabel": "Code time",
+        "open": "Open Desktop",
+        "download": "Download the submission",
+        "helpTitle": "The app did not open?",
+        "helpHint": "Run the command for your system: it downloads the Desktop app and opens this review with the code already loaded.",
+        "helpUnavailable": "The app launcher is not published yet. You can still review the submission from this panel.",
+        "regenerate": "Generate another code",
+        "expiredTitle": "The code expired",
+        "expiredBody": "Generate another code to open the run again.",
+        "errorTitle": "We couldn't prepare the run",
+        "announcementReady": "Run code ready.",
+        "announcementExpired": "The run code expired."
+      },
+      "errors": {
+        "sessionExpired": "Your session has expired. Sign in again to review the submission.",
+        "forbidden": "You do not have permission to review this submission. Ask the course owner or an administrator for access.",
+        "notFound": "We could not find this attempt. Go back to the attempt list and try again.",
+        "unavailable": "The review service is not available right now. Try again in a few minutes.",
+        "network": "Check your connection and try again.",
+        "generic": "Try again in a few minutes."
+      }
     },
     "errors": {
       "title": "We could not load the attempts",

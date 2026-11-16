@@ -1,7 +1,9 @@
+import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   computed,
   effect,
@@ -10,11 +12,13 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
+  GenericButton,
   GenericButtonStyle,
   GenericCallout,
   GenericCellName,
@@ -54,6 +58,18 @@ import {
   StudentInfo,
 } from '../../data-access/student-attempts.models';
 import { StudentAttemptsService } from '../../data-access/student-attempts.service';
+import { AssessmentDeepLinkService } from '../../practical-challenges/data-access/assessment-deep-link.service';
+import {
+  AttemptReviewPackage,
+  AttemptReviewSession,
+} from '../../practical-challenges/data-access/attempt-review-package.models';
+import { AttemptReviewPackageService } from '../../practical-challenges/data-access/attempt-review-package.service';
+import {
+  describeWriteHttpError,
+  describeWriteHttpResponseError,
+} from '../../practical-challenges/data-access/write-http-error';
+import { AttemptReviewDrawerComponent } from '../../ui/attempt-review-drawer/attempt-review-drawer.component';
+import { ReviewSessionState } from '../../ui/attempt-review-desktop-action/attempt-review-desktop-action.component';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 export type AttemptFilterOption =
@@ -62,14 +78,23 @@ export type AttemptFilterOption =
 /** Attempts per page, the same as the challenge catalog table. */
 export const ATTEMPTS_PAGE_SIZE = PAGE_SIZE.list;
 
+/**
+ * Grace period of the desktop deep link. A browser cannot ask whether the protocol handler is
+ * installed, so after this wait a tab that still has the focus is taken as "the app did not open"
+ * and the drawer offers the launch command. It matches the installer delay of the launch flow.
+ */
+export const DESKTOP_LAUNCH_GRACE_MS = 2500;
+
 @Component({
   selector: 'app-challenge-student-attempts-page',
   standalone: true,
   imports: [
     AnnouncePaginationDirective,
+    AttemptReviewDrawerComponent,
     ErrorStateComponent,
     GenericTitle,
     GenericBadge,
+    GenericButton,
     GenericButtonStyle,
     GenericCallout,
     GenericCellName,
@@ -98,6 +123,10 @@ export class ChallengeStudentAttemptsPageComponent {
   private readonly attemptsService = inject(StudentAttemptsService);
   private readonly challengesService = inject(ChallengesService);
   private readonly coursesService = inject(CoursesService);
+  private readonly reviewPackageService = inject(AttemptReviewPackageService);
+  private readonly deepLink = inject(AssessmentDeepLinkService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly document = inject(DOCUMENT);
   readonly i18n = inject(I18nPort);
   private readonly breadcrumbs = inject(BreadcrumbService);
 
@@ -182,6 +211,48 @@ export class ChallengeStudentAttemptsPageComponent {
     this.challengeId,
     inlineErrors(),
   );
+
+  /** Attempt whose review drawer is open; null before the first action. */
+  protected readonly reviewAttempt = signal<EnrichedCourseAttempt | null>(null);
+  protected readonly reviewOpen = signal(false);
+
+  /**
+   * Review package of the selected attempt. The drawer tells its failure in place, so the read is
+   * quiet (the service passes `skipErrorToast()`).
+   */
+  protected readonly reviewResource = this.reviewPackageService.getReviewPackageResource(
+    () => this.reviewAttempt()?.attemptId ?? null,
+  );
+
+  /** `value()` throws while the resource errored, so the error state keeps its own branch. */
+  protected readonly reviewPackage = computed<AttemptReviewPackage | null>(() => {
+    if (this.reviewResource.status() === 'error') return null;
+    return this.reviewResource.value() ?? null;
+  });
+
+  /** Loading covers the first tick too, so the drawer never flashes its empty state. */
+  protected readonly reviewLoading = computed(() => {
+    if (!this.reviewAttempt()) return false;
+    return this.reviewResource.isLoading() || this.reviewResource.status() === 'idle';
+  });
+
+  /** Desktop session of the reviewed attempt, or null before the teacher asks for one. */
+  protected readonly reviewSession = signal<AttemptReviewSession | null>(null);
+  /**
+   * Moment of the desktop session request. `expired` is set by the countdown of the current code,
+   * so the drawer offers a new one instead of an expired link.
+   */
+  protected readonly reviewSessionState = signal<ReviewSessionState>('idle');
+  /** Localized failure of the session request, or null. The drawer tells it in its own callout. */
+  protected readonly reviewSessionError = signal<string | null>(null);
+  /**
+   * Set when the deep link did not take the browser focus after a short grace period. A browser
+   * cannot ask whether a protocol handler is installed, so this is the best-effort signal that
+   * shows the launch command instead of leaving the teacher with a link that did nothing.
+   */
+  protected readonly desktopLaunchHelp = signal(false);
+  /** Timer of the deep-link grace period, cleared on every state change and on destroy. */
+  private desktopLaunchTimer: ReturnType<typeof setTimeout> | undefined;
 
   readonly errorMessage = computed<string | null>(() => {
     const err =
@@ -374,6 +445,11 @@ export class ChallengeStudentAttemptsPageComponent {
       { key: 'score', header: this.i18n.t('studentAttempts.columns.score'), align: 'center' },
       { key: 'duration', header: this.i18n.t('studentAttempts.columns.duration'), align: 'center' },
       { key: 'dates', header: this.i18n.t('studentAttempts.columns.dates') },
+      {
+        key: 'review',
+        header: this.i18n.t('studentAttempts.review.column'),
+        align: 'center',
+      },
     ];
   });
 
@@ -424,6 +500,7 @@ export class ChallengeStudentAttemptsPageComponent {
 
   constructor() {
     this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
+    this.destroyRef.onDestroy(() => this.clearDesktopLaunchTimer());
     effect(onCleanup => {
       this.retryAssignments();
       const chId = this.challengeId();
@@ -559,6 +636,112 @@ export class ChallengeStudentAttemptsPageComponent {
 
   rowFor(row: GenericTableRow): EnrichedCourseAttempt {
     return this.rowMap().get(String(row['id']))!;
+  }
+
+  /**
+   * Whether the attempt already has a submission the review package can describe. A live or
+   * closed attempt without a delivery keeps the action out of the row, with a short hint instead.
+   */
+  canReviewAttempt(attempt: CourseAttempt): boolean {
+    return (
+      attempt.status === 'SUBMITTED' ||
+      attempt.status === 'EVALUATING' ||
+      attempt.status === 'COMPLETED' ||
+      attempt.status === 'PENDING_MANUAL'
+    );
+  }
+
+  /** Why the row has no review action yet. */
+  reviewHint(attempt: CourseAttempt): string {
+    this.i18n.lang();
+    return attempt.status === 'FAILED'
+      ? this.i18n.t('studentAttempts.review.hintClosed')
+      : this.i18n.t('studentAttempts.review.hintPending');
+  }
+
+  /** Opens the review drawer of the attempt and lets the resource read its package. */
+  openReview(attempt: EnrichedCourseAttempt): void {
+    if (!this.canReviewAttempt(attempt)) return;
+    this.reviewAttempt.set(attempt);
+    this.resetReviewSession();
+    this.reviewOpen.set(true);
+  }
+
+  /**
+   * Asks for a one-time code that opens the frozen submission in the desktop assessment app and
+   * hands its deep link to the operating system. The drawer keeps the code and the explicit link on
+   * screen, because a browser cannot know whether the app opened.
+   */
+  prepareReviewSession(): void {
+    const attemptId = this.reviewAttempt()?.attemptId;
+    if (!attemptId || this.reviewSessionState() === 'preparing') return;
+
+    this.reviewSessionState.set('preparing');
+    this.reviewSessionError.set(null);
+    this.clearDesktopLaunchHelp();
+    this.reviewPackageService
+      .createReviewSession(attemptId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: session => {
+          // The drawer may have moved to another attempt while the code was being issued.
+          if (this.reviewAttempt()?.attemptId !== attemptId) return;
+          this.reviewSession.set(session);
+          this.reviewSessionState.set('ready');
+          this.deepLink.open(session.launchUri);
+          this.armDesktopLaunchHelp();
+        },
+        error: (error: unknown) => {
+          if (this.reviewAttempt()?.attemptId !== attemptId) return;
+          this.clearDesktopLaunchHelp();
+          const action = this.i18n.t('studentAttempts.review.desktop.actionInSentence');
+          this.reviewSession.set(null);
+          this.reviewSessionError.set(
+            describeWriteHttpError(this.i18n, error, action) ??
+              describeWriteHttpResponseError(this.i18n, error, action) ??
+              this.i18n.t('studentAttempts.review.errors.generic'),
+          );
+          this.reviewSessionState.set('error');
+        },
+      });
+  }
+
+  /** The countdown of the current desktop code reached zero: the drawer offers a new one. */
+  onReviewSessionExpired(): void {
+    this.clearDesktopLaunchHelp();
+    this.reviewSessionState.set('expired');
+  }
+
+  private resetReviewSession(): void {
+    this.clearDesktopLaunchHelp();
+    this.reviewSession.set(null);
+    this.reviewSessionError.set(null);
+    this.reviewSessionState.set('idle');
+  }
+
+  /**
+   * The deep link has no callback: after a short grace period, if the tab still has the focus, the
+   * app probably did not open, so the drawer shows the install command advertised by the backend.
+   */
+  private armDesktopLaunchHelp(): void {
+    this.clearDesktopLaunchTimer();
+    this.desktopLaunchTimer = setTimeout(() => {
+      this.desktopLaunchTimer = undefined;
+      if (this.document.visibilityState === 'visible' && this.document.hasFocus()) {
+        this.desktopLaunchHelp.set(true);
+      }
+    }, DESKTOP_LAUNCH_GRACE_MS);
+  }
+
+  private clearDesktopLaunchHelp(): void {
+    this.clearDesktopLaunchTimer();
+    this.desktopLaunchHelp.set(false);
+  }
+
+  private clearDesktopLaunchTimer(): void {
+    if (this.desktopLaunchTimer === undefined) return;
+    clearTimeout(this.desktopLaunchTimer);
+    this.desktopLaunchTimer = undefined;
   }
 
   /** Secondary line of the student cell: the student number and the email, when known. */

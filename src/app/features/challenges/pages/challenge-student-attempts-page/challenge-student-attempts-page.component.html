@@ -247,6 +247,27 @@
             }
           </div>
         </ng-template>
+
+        <ng-template genericTableCell="review" let-row>
+          @let item = rowFor(row);
+          <div class="review-cell">
+            @if (canReviewAttempt(item)) {
+              <generic-button
+                variant="secondary"
+                size="sm"
+                [ariaLabel]="
+                  'studentAttempts.review.actionAria'
+                    | t: { student: item.studentName, number: item.attemptNumber }
+                "
+                (click)="openReview(item)"
+              >
+                {{ 'studentAttempts.review.action' | t }}
+              </generic-button>
+            } @else {
+              <span class="review-hint">{{ reviewHint(item) }}</span>
+            }
+          </div>
+        </ng-template>
       </generic-table>
     </div>
 
@@ -274,4 +295,20 @@
       </div>
     }
   }
+
+  <app-attempt-review-drawer
+    [(open)]="reviewOpen"
+    [attempt]="reviewAttempt()"
+    [challengeTitle]="challengeTitle()"
+    [reviewPackage]="reviewPackage()"
+    [loading]="reviewLoading()"
+    [error]="reviewResource.error()"
+    [reviewSession]="reviewSession()"
+    [reviewSessionState]="reviewSessionState()"
+    [reviewSessionError]="reviewSessionError()"
+    [desktopLaunchHelp]="desktopLaunchHelp()"
+    (retry)="reviewResource.reload()"
+    (prepareSession)="prepareReviewSession()"
+    (sessionExpired)="onReviewSessionExpired()"
+  />
 </section>

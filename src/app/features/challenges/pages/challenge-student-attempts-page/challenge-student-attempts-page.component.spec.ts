@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Provider, Signal, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import {
   ActivatedRoute,
   convertToParamMap,
@@ -30,7 +31,20 @@ import {
   CourseStudentsResult,
   StudentAttemptsService,
 } from '../../data-access/student-attempts.service';
-import { ChallengeStudentAttemptsPageComponent } from './challenge-student-attempts-page.component';
+import { AssessmentDeepLinkService } from '../../practical-challenges/data-access/assessment-deep-link.service';
+import {
+  AttemptReviewPackage,
+  AttemptReviewSession,
+} from '../../practical-challenges/data-access/attempt-review-package.models';
+import {
+  AttemptReviewPackageService,
+  AttemptReviewSessionError,
+} from '../../practical-challenges/data-access/attempt-review-package.service';
+import { AttemptReviewDesktopActionComponent } from '../../ui/attempt-review-desktop-action/attempt-review-desktop-action.component';
+import {
+  ChallengeStudentAttemptsPageComponent,
+  DESKTOP_LAUNCH_GRACE_MS,
+} from './challenge-student-attempts-page.component';
 
 /** Directory result of a fully successful load. */
 function loaded(directory: Map<string, StudentInfo>): CourseStudentsResult {
@@ -122,10 +136,47 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     }> => cohortResponse$,
   };
 
+  const mockReviewPackage = signal<AttemptReviewPackage | null | undefined>(undefined);
+  const mockReviewError = signal<unknown>(undefined);
+  const mockReviewLoading = signal(false);
+  const reloadReview = vi.fn();
+  const createReviewSession = vi.fn();
+  const openDeepLink = vi.fn();
+
+  const mockReviewPackageService = {
+    getReviewPackageResource: (
+      attemptId: () => string | null,
+    ): {
+      value: Signal<AttemptReviewPackage | null | undefined>;
+      error: Signal<unknown>;
+      isLoading: Signal<boolean>;
+      status: Signal<'idle' | 'loading' | 'error' | 'resolved'>;
+      reload: typeof reloadReview;
+    } => ({
+      value: computed(() => (attemptId() ? mockReviewPackage() : undefined)),
+      error: computed(() => (attemptId() ? mockReviewError() : undefined)),
+      isLoading: computed(() => (attemptId() ? mockReviewLoading() : false)),
+      status: computed(() => {
+        if (!attemptId()) return 'idle';
+        if (mockReviewError()) return 'error';
+        if (mockReviewLoading()) return 'loading';
+        return 'resolved';
+      }),
+      reload: reloadReview,
+    }),
+    createReviewSession,
+  };
+
   beforeEach(async () => {
     granted.clear();
     granted.add('authorChallenges');
     granted.add('listOwnCohorts');
+    mockReviewPackage.set(undefined);
+    mockReviewError.set(undefined);
+    mockReviewLoading.set(false);
+    reloadReview.mockClear();
+    createReviewSession.mockReset();
+    openDeepLink.mockReset();
     mockAttempts.set(undefined);
     mockAttemptsError.set(undefined);
     mockAttemptsLoading.set(false);
@@ -184,6 +235,8 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
           provide: PermissionsService,
           useValue: { can: (capability: string): boolean => granted.has(capability) },
         },
+        { provide: AttemptReviewPackageService, useValue: mockReviewPackageService },
+        { provide: AssessmentDeepLinkService, useValue: { open: openDeepLink } },
       ],
     }).compileComponents();
   }
@@ -1134,6 +1187,316 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
         { label: 'Programación IV', path: '/courses/course-1/general' },
       ]);
       expect(JSON.stringify(crumbs)).not.toContain('/challenges');
+    });
+  });
+
+  describe('A+F review package', () => {
+    const REVIEW_PACKAGE: AttemptReviewPackage = {
+      attemptId: 'att-review',
+      studentId: 'stud-1',
+      studentName: 'Carlos Tevez',
+      studentNumber: '10101',
+      attemptNumber: 1,
+      challengeId: 'challenge-1',
+      challengeTitle: 'Desafío Algoritmos',
+      submittedSha: '0123456789abcdef0123456789abcdef01234567',
+      submittedAt: '2026-10-10T10:30:00Z',
+      reviewMode: 'PREVIEW_FRONT',
+      archiveAvailable: true,
+      correctionAvailable: false,
+      files: null,
+      filesTruncated: false,
+      diff: null,
+      tests: null,
+      correction: null,
+      sql: null,
+    };
+
+    const SESSION: AttemptReviewSession = {
+      code: '7KQX-M2XP',
+      expiresAt: '2099-01-01T00:00:00Z',
+      launchUri: 'tpi-assessment://review?code=7KQX-M2XP',
+      downloadUrl: 'https://preview.invalid/desktop-app',
+      windowsLaunchCommand: "irm 'https://preview.invalid/review.ps1?code=7KQX-M2XP' | iex",
+      unixLaunchCommand: "curl -fsSL 'https://preview.invalid/review.sh?code=7KQX-M2XP' | sh",
+    };
+
+    function attemptWithStatus(status: CourseAttempt['status']): CourseAttempt {
+      return {
+        attemptId: 'att-review',
+        studentId: 'stud-1',
+        courseId: 'course-1',
+        challengeId: 'challenge-1',
+        attemptNumber: 1,
+        status,
+        startedAt: '2026-10-10T10:00:00Z',
+        submittedAt: '2026-10-10T10:30:00Z',
+        completedAt: null,
+        durationMinutes: 30,
+        score: null,
+        effectiveScore: null,
+        verdict: null,
+        late: false,
+        closureReason: null,
+      };
+    }
+
+    function reviewButton(): HTMLButtonElement | null {
+      return (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '.review-cell generic-button button',
+      );
+    }
+
+    function drawerHost(): HTMLElement | null {
+      return (fixture.nativeElement as HTMLElement).querySelector(
+        'app-attempt-review-drawer generic-drawer',
+      );
+    }
+
+    function prepareButton(): HTMLButtonElement | null {
+      return (
+        drawerHost()?.querySelector<HTMLButtonElement>(
+          'app-attempt-review-desktop-action generic-button button',
+        ) ?? null
+      );
+    }
+
+    function actionComponent(): AttemptReviewDesktopActionComponent {
+      return fixture.debugElement.query(By.directive(AttemptReviewDesktopActionComponent))
+        .componentInstance as AttemptReviewDesktopActionComponent;
+    }
+
+    it('always offers the review column and the action, with no flag to turn it on', () => {
+      mockAttempts.set([attemptWithStatus('SUBMITTED')]);
+      fixture.detectChanges();
+
+      expect(component.columns().map(column => column.key)).toContain('review');
+      const button = reviewButton();
+      expect(button?.textContent).toContain('Revisar entrega');
+      expect(button?.getAttribute('aria-label')).toContain('Carlos Tevez');
+      expect(button?.getAttribute('aria-label')).toContain('1');
+    });
+
+    for (const status of ['STARTED', 'PROVISIONING'] as const) {
+      it(`shows a short hint instead of the action while the attempt is ${status}`, () => {
+        mockAttempts.set([attemptWithStatus(status)]);
+        fixture.detectChanges();
+
+        const cell = (fixture.nativeElement as HTMLElement).querySelector('.review-cell');
+        expect(cell?.textContent).toContain('Se habilita cuando el alumno entrega');
+        expect(reviewButton()).toBeNull();
+      });
+    }
+
+    it('explains that a failed attempt has no submission to review', () => {
+      mockAttempts.set([attemptWithStatus('FAILED')]);
+      fixture.detectChanges();
+
+      const cell = (fixture.nativeElement as HTMLElement).querySelector('.review-cell');
+      expect(cell?.textContent).toContain('El intento se cerró sin una entrega para revisar');
+      expect(reviewButton()).toBeNull();
+    });
+
+    it('opens the drawer with a skeleton, then shows the metadata and the desktop action', () => {
+      mockAttempts.set([attemptWithStatus('SUBMITTED')]);
+      fixture.detectChanges();
+
+      mockReviewLoading.set(true);
+      reviewButton()?.click();
+      fixture.detectChanges();
+
+      expect(drawerHost()?.querySelector('.review-loading')?.getAttribute('aria-busy')).toBe(
+        'true',
+      );
+
+      mockReviewLoading.set(false);
+      mockReviewPackage.set(REVIEW_PACKAGE);
+      fixture.detectChanges();
+
+      const text = drawerHost()?.textContent ?? '';
+      expect(text).not.toContain('Modo de revisión');
+      expect(text).not.toContain('Archivo de la entrega');
+      expect(text).toContain('No disponible');
+      expect(text).toContain('0123456');
+      expect(text).not.toContain('0123456789abcdef0123456789abcdef01234567');
+      expect(prepareButton()?.textContent).toContain('Ver ejecución');
+    });
+
+    it('tells a failed package in the drawer and retries it there', () => {
+      mockAttempts.set([attemptWithStatus('SUBMITTED')]);
+      fixture.detectChanges();
+      reviewButton()?.click();
+      mockReviewError.set(new HttpErrorResponse({ status: 503 }));
+      fixture.detectChanges();
+
+      const drawer = drawerHost();
+      expect(drawer?.textContent).toContain('No pudimos cargar la entrega');
+
+      drawer?.querySelector<HTMLButtonElement>('generic-callout button')?.click();
+      expect(reloadReview).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the empty state when the package has no submission to describe', () => {
+      mockAttempts.set([attemptWithStatus('COMPLETED')]);
+      fixture.detectChanges();
+      reviewButton()?.click();
+      fixture.detectChanges();
+
+      expect(drawerHost()?.querySelector('generic-empty-state')).not.toBeNull();
+      expect(prepareButton()).toBeNull();
+    });
+
+    it('prepares the desktop run, hands the deep link to the system and keeps the manual path', () => {
+      createReviewSession.mockReturnValue(of(SESSION));
+      mockAttempts.set([attemptWithStatus('SUBMITTED')]);
+      fixture.detectChanges();
+      reviewButton()?.click();
+      mockReviewPackage.set(REVIEW_PACKAGE);
+      fixture.detectChanges();
+
+      prepareButton()?.click();
+      fixture.detectChanges();
+
+      expect(createReviewSession).toHaveBeenCalledWith('att-review');
+      expect(openDeepLink).toHaveBeenCalledWith('tpi-assessment://review?code=7KQX-M2XP');
+
+      const text = drawerHost()?.textContent ?? '';
+      expect(text).toContain('7KQX-M2XP');
+      expect(text).toContain('Abrir Desktop');
+      expect(text).toContain('Descargar la entrega');
+
+      const open = drawerHost()?.querySelector<HTMLAnchorElement>(
+        'app-attempt-review-desktop-action a[href="tpi-assessment://review?code=7KQX-M2XP"]',
+      );
+      expect(open?.textContent).toContain('Abrir Desktop');
+      const download = drawerHost()?.querySelector<HTMLAnchorElement>(
+        'app-attempt-review-desktop-action a[href="https://preview.invalid/desktop-app"]',
+      );
+      expect(download?.textContent).toContain('Descargar la entrega');
+    });
+
+    it('shows the launch command when the deep link did not take the focus', () => {
+      vi.useFakeTimers();
+      const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+      const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+      try {
+        createReviewSession.mockReturnValue(of(SESSION));
+        mockAttempts.set([attemptWithStatus('SUBMITTED')]);
+        fixture.detectChanges();
+        reviewButton()?.click();
+        mockReviewPackage.set(REVIEW_PACKAGE);
+        fixture.detectChanges();
+
+        prepareButton()?.click();
+        fixture.detectChanges();
+
+        expect(drawerHost()?.textContent).not.toContain('¿No se abrió la app?');
+        vi.advanceTimersByTime(DESKTOP_LAUNCH_GRACE_MS);
+        fixture.detectChanges();
+
+        expect(drawerHost()?.textContent).toContain('¿No se abrió la app?');
+      } finally {
+        visibility.mockRestore();
+        focus.mockRestore();
+        vi.useRealTimers();
+      }
+    });
+
+    it('keeps the launch help hidden when the app took the focus', () => {
+      vi.useFakeTimers();
+      const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+      try {
+        createReviewSession.mockReturnValue(of(SESSION));
+        mockAttempts.set([attemptWithStatus('SUBMITTED')]);
+        fixture.detectChanges();
+        reviewButton()?.click();
+        mockReviewPackage.set(REVIEW_PACKAGE);
+        fixture.detectChanges();
+
+        prepareButton()?.click();
+        fixture.detectChanges();
+        vi.advanceTimersByTime(DESKTOP_LAUNCH_GRACE_MS);
+        fixture.detectChanges();
+
+        expect(drawerHost()?.textContent).not.toContain('¿No se abrió la app?');
+      } finally {
+        focus.mockRestore();
+        vi.useRealTimers();
+      }
+    });
+
+    it('keeps the run button busy while the code is being prepared', () => {
+      createReviewSession.mockReturnValue(new Subject());
+      mockAttempts.set([attemptWithStatus('SUBMITTED')]);
+      fixture.detectChanges();
+      reviewButton()?.click();
+      mockReviewPackage.set(REVIEW_PACKAGE);
+      fixture.detectChanges();
+
+      prepareButton()?.click();
+      fixture.detectChanges();
+
+      const busy = prepareButton();
+      expect(busy?.disabled).toBe(true);
+      expect(busy?.textContent).toContain('Preparando la ejecución...');
+      expect(openDeepLink).not.toHaveBeenCalled();
+    });
+
+    it('tells a failed run request with the shared write copy and lets it retry', () => {
+      createReviewSession.mockReturnValue(
+        throwError(() => new AttemptReviewSessionError(503, 'x')),
+      );
+      mockAttempts.set([attemptWithStatus('SUBMITTED')]);
+      fixture.detectChanges();
+      reviewButton()?.click();
+      mockReviewPackage.set(REVIEW_PACKAGE);
+      fixture.detectChanges();
+
+      prepareButton()?.click();
+      fixture.detectChanges();
+
+      const text = drawerHost()?.textContent ?? '';
+      expect(text).toContain('No pudimos preparar la ejecución');
+      expect(text).toContain('Abrir la ejecución: el servidor tuvo un problema.');
+      expect(openDeepLink).not.toHaveBeenCalled();
+    });
+
+    it('offers another code once the current one expires', () => {
+      createReviewSession.mockReturnValue(of(SESSION));
+      mockAttempts.set([attemptWithStatus('SUBMITTED')]);
+      fixture.detectChanges();
+      reviewButton()?.click();
+      mockReviewPackage.set(REVIEW_PACKAGE);
+      fixture.detectChanges();
+
+      prepareButton()?.click();
+      fixture.detectChanges();
+      actionComponent().expired.emit();
+      fixture.detectChanges();
+
+      const text = drawerHost()?.textContent ?? '';
+      expect(text).toContain('El código venció');
+      expect(text).toContain('Generar otro código');
+    });
+
+    it('resets the desktop session when another attempt is reviewed', () => {
+      createReviewSession.mockReturnValue(of(SESSION));
+      mockAttempts.set([attemptWithStatus('SUBMITTED')]);
+      fixture.detectChanges();
+      reviewButton()?.click();
+      mockReviewPackage.set(REVIEW_PACKAGE);
+      fixture.detectChanges();
+      prepareButton()?.click();
+      fixture.detectChanges();
+      expect(drawerHost()?.textContent).toContain('7KQX-M2XP');
+
+      mockReviewPackage.set(null);
+      fixture.detectChanges();
+      reviewButton()?.click();
+      fixture.detectChanges();
+
+      expect(drawerHost()?.textContent).not.toContain('7KQX-M2XP');
+      expect(prepareButton()).toBeNull();
     });
   });
 });
