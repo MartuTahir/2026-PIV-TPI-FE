@@ -257,15 +257,16 @@
               @for (zone of links.zones; track zone.id) {
                 <li>
                   @if (zone.lock; as lock) {
-                    <generic-button variant="ghost" size="sm" [disabled]="true">
+                    <button genericButton variant="ghost" size="sm" class="hud-zone-link" disabled>
                       {{ 'hexWorld.zoneLinkLocked' | t: { name: zone.name } }}
-                    </generic-button>
+                    </button>
                     <p class="hud-hint">{{ lock }}</p>
                   } @else {
                     <a
                       genericButton
                       variant="ghost"
                       size="sm"
+                      class="hud-zone-link"
                       [routerLink]="['/roadmap/play', aid(), zone.id]"
                     >
                       🌀
