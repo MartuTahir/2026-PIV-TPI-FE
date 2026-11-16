@@ -78,23 +78,6 @@
               (valueChange)="course.set($event)"
             />
           </div>
-          <div class="toolbar-field">
-            <generic-input
-              type="date"
-              [label]="'admin.kpiDashboard.period.from' | t"
-              [value]="fromDate()"
-              (valueChange)="fromDate.set($event)"
-            />
-          </div>
-          <div class="toolbar-field">
-            <generic-input
-              type="date"
-              [label]="'admin.kpiDashboard.period.to' | t"
-              [value]="toDate()"
-              [ariaDescribedBy]="periodError() ? 'kpi-period-error' : ''"
-              (valueChange)="toDate.set($event)"
-            />
-          </div>
           <div class="export-action">
             <!-- "Toda la plataforma" downloads the platform; a picked course downloads that course. -->
             <app-kpi-export-menu
@@ -105,11 +88,6 @@
             />
           </div>
         </div>
-        @if (periodError(); as error) {
-          <generic-callout id="kpi-period-error" class="period-error" tone="warning" [live]="true">
-            {{ error }}
-          </generic-callout>
-        }
       }
 
       @if (insufficientSample()) {

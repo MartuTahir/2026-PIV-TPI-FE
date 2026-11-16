@@ -1,5 +1,6 @@
 :host {
   display: block;
+  container-type: inline-size;
 }
 
 .kpi-dashboard-page {
@@ -29,7 +30,7 @@
   min-width: 0;
 }
 
-/* The picker, period inputs, and CSV menu centered and aligned along the 38px control row. */
+/* Center the course picker and export menu on the same control row. */
 .course-actions {
   display: flex;
   align-items: flex-end;
@@ -43,22 +44,10 @@
   max-width: min(100%, 24rem);
 }
 
-.toolbar-field {
-  min-width: 10rem;
-  flex: 0 1 12rem;
-  max-width: 100%;
-}
-
 .export-action {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-}
-
-.period-error {
-  width: 100%;
-  max-width: 48rem;
-  margin-inline: auto;
 }
 
 .tab-panel {
@@ -109,7 +98,7 @@
 }
 
 /* On desktop, pair the two charts side by side and share their title/chart row tracks so both charts start aligned. */
-@media (width >= 60rem) {
+@container (inline-size >= 60rem) {
   .kpi-charts:has(> .kpi-nps) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
