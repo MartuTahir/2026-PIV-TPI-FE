@@ -474,10 +474,12 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         ? (navigationChallenge?.opensAt ?? null)
         : (this.openingResource.value()?.opensAt ?? null),
       settings: resolveChallengeSettings(source.settings),
+      // The token of the version that supplied these fields. The catalogue's number is only a
+      // fallback for the navigation copy: preferring it would let stale fields save as the
+      // newest version, which is exactly what the engine's stale check is meant to catch.
       currentVersion:
-        currentCatalog?.currentVersion ??
+        (apiVersionReady ? version?.versionNumber : undefined) ??
         navigationChallenge?.currentVersion ??
-        version?.versionNumber ??
         1,
     };
   });
