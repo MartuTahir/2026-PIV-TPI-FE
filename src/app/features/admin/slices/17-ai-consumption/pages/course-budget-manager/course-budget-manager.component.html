@@ -81,6 +81,7 @@
             }
             @if (budgetPool()?.configured) {
               <div class="toolbar">
+                <!-- ui-review: configure and modify are exclusive branches; one primary action shows at a time. -->
                 <generic-button
                   size="sm"
                   variant="primary"

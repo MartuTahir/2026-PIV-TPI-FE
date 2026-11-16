@@ -104,7 +104,7 @@
               {{ t('access.unauthenticated') }}
             </generic-callout>
           } @else if (activation.error()) {
-            <generic-callout tone="neutral">
+            <generic-callout tone="info">
               <p>{{ t('activation.unavailable') }}</p>
               <generic-button action variant="ghost" size="sm" (click)="activation.reload()">
                 {{ 'aiCredits.retry' | t }}
@@ -259,6 +259,7 @@
                       <span class="reason">{{ row.reasonKey | t }}</span>
                     }
                   </ng-template>
+                  <!-- ui-review: each row offers only the actions its approval, backing and the session capabilities allow, so the kit row menu (the same on every row) does not fit. -->
                   <ng-template genericTableCell="actions" let-row>
                     <div class="row-actions">
                       @for (action of actionsOf(row.id); track action) {
@@ -365,7 +366,7 @@
                 @if (!canReadFunding() || limitsAccess() === 'forbidden') {
                   <p class="meta">{{ t('capability.readLimits') }}</p>
                 } @else if (limits.error()) {
-                  <generic-callout tone="neutral">{{ t('limit.unavailable') }}</generic-callout>
+                  <generic-callout tone="info">{{ t('limit.unavailable') }}</generic-callout>
                 } @else if (limitText(); as text) {
                   <p class="meta">{{ text }}</p>
                 } @else if (limits.hasValue()) {
@@ -461,6 +462,7 @@
                 }
                 <div class="actions">
                   @if (reductionPending() && contributionReduces() && !isHeld('contribution')) {
+                    <!-- ui-review: lowering the institutional total withdraws backing from the course, a destructive change. -->
                     <generic-button
                       variant="danger"
                       [disabled]="!!saving()"

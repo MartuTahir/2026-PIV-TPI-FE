@@ -72,6 +72,7 @@
                 <span class="reason">{{ row.reasonKey | t }}</span>
               }
             </ng-template>
+            <!-- ui-review: only a pending request offers its cancellation, so the kit row menu (the same on every row) does not fit. -->
             <ng-template genericTableCell="actions" let-row>
               @if (row.cancellable) {
                 <generic-button
@@ -116,6 +117,7 @@
                   {{ 'aiCredits.economy.cancel.back' | t }}
                 </generic-button>
               }
+              <!-- ui-review: withdrawing a funding request cannot be undone. -->
               <generic-button
                 variant="danger"
                 [disabled]="cancelSaving()"
@@ -159,7 +161,7 @@
             </generic-button>
           </generic-callout>
         } @else if (!keys.isLoading() && !keyOptions().length) {
-          <generic-callout tone="neutral">
+          <generic-callout tone="info">
             {{ 'aiCredits.economy.form.noKeys' | t }}
           </generic-callout>
         }
