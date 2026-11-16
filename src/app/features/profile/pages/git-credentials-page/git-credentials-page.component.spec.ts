@@ -372,7 +372,11 @@ describe('GitCredentialsPageComponent', () => {
   it('opens the detail from its row without showing a revoke button in the table', () => {
     render();
     const component = fixture.componentInstance;
-    component.onRowAction(credential(), { id: 'detail', label: 'Ver detalle' });
+    const button = [...host.querySelectorAll<HTMLButtonElement>('generic-table button')].find(
+      element =>
+        element.textContent?.trim() === i18n.t('profile.gitCredentials.actions.viewDetail'),
+    );
+    button?.click();
     fixture.detectChanges();
     expect(service['revokeCredential']).not.toHaveBeenCalled();
     expect(component.detailId()).toBe('auth-1');
@@ -611,18 +615,12 @@ describe('GitCredentialsPageComponent', () => {
     expect(host.querySelector('.selection-bar')).toBeNull();
   });
 
-  it('triggers reduce and revoke from row action menu items', () => {
+  it('shows only a view-detail button in the row actions', () => {
     render();
-    const component = fixture.componentInstance;
-    const items = component.rowMenuItems(credential());
-    expect(items.map(i => i.id)).toEqual(['detail', 'reduce', 'revoke']);
 
-    component.onRowAction(credential(), { id: 'reduce', label: 'Reducir' });
-    expect(component.confirm()?.kind).toBe('reduce');
-
-    component.cancelConfirm();
-    component.onRowAction(credential(), { id: 'revoke', label: 'Revocar' });
-    expect(component.confirm()?.kind).toBe('revoke');
+    const cell = host.querySelector('generic-table tbody tr td:last-child');
+    expect(cell?.querySelector('generic-dropdown')).toBeNull();
+    expect(cell?.textContent?.trim()).toBe(i18n.t('profile.gitCredentials.actions.viewDetail'));
   });
 
   it('triggers revoke all from toolbar action menu item', () => {

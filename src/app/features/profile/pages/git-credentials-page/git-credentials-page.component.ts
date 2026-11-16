@@ -966,43 +966,6 @@ export class GitCredentialsPageComponent {
     return this.i18n.t('profile.gitCredentials.credential.openChallenge');
   }
 
-  rowActionsLabel(credential: GitCredential): string {
-    return `${this.i18n.t('kit.table.actions')}: ${credential.deviceLabel}`;
-  }
-
-  rowMenuItems(credential: GitCredential): GenericMenuItem[] {
-    const items: GenericMenuItem[] = [
-      {
-        id: 'detail',
-        label: this.i18n.t('profile.gitCredentials.actions.viewDetail'),
-      },
-    ];
-    if (this.canWrite() && credential.status !== 'REVOKED') {
-      if (credential.accessMode !== 'READ_ONLY') {
-        items.push({
-          id: 'reduce',
-          label: this.i18n.t('profile.gitCredentials.actions.reduce'),
-        });
-      }
-      items.push({
-        id: 'revoke',
-        label: this.i18n.t('profile.gitCredentials.actions.revoke'),
-        danger: true,
-      });
-    }
-    return items;
-  }
-
-  onRowAction(credential: GitCredential, item: GenericMenuItem): void {
-    if (item.id === 'detail') {
-      this.openDetail(credential);
-    } else if (item.id === 'reduce') {
-      this.askReduce(credential);
-    } else if (item.id === 'revoke') {
-      this.askRevoke(credential);
-    }
-  }
-
   onToolbarAction(item: GenericMenuItem): void {
     if (item.id === 'revokeAll') {
       this.askRevokeAll();

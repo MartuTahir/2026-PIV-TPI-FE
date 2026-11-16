@@ -6438,9 +6438,8 @@
       },
       "actions": {
         "viewDetail": "Ver detalle",
+        "viewDetailOf": "Ver detalle de {{ name }}",
         "edit": "Editar",
-        "reduce": "Reducir a solo lectura",
-        "revoke": "Revocar",
         "revokeSelected": "Revocar seleccionadas",
         "revokeAll": "Revocar todas mis credenciales",
         "clearSelection": "Quitar selección",

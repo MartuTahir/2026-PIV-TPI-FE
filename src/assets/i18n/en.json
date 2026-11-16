@@ -6438,9 +6438,8 @@
       },
       "actions": {
         "viewDetail": "View details",
+        "viewDetailOf": "View details of {{ name }}",
         "edit": "Edit",
-        "reduce": "Reduce to read only",
-        "revoke": "Revoke",
         "revokeSelected": "Revoke selected",
         "revokeAll": "Revoke all my credentials",
         "clearSelection": "Clear selection",
