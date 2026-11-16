@@ -40537,6 +40537,31 @@
     }
   },
   "contentNodeCreate": {
+    "batch": {
+      "tabsLabel": "Recursos a criar",
+      "add": "Adicionar outro recurso",
+      "addMax": "No máximo {{ max }} recursos por vez.",
+      "tabDefault": "Recurso {{ number }}",
+      "closeTab": "Fechar a aba {{ name }}",
+      "closeTitle": "Fechar esta aba?",
+      "closeWithResource": "O recurso que você enviou em «{{ name }}» será excluído: {{ resources }}.",
+      "closeWithText": "O que você escreveu em «{{ name }}» será perdido.",
+      "closeConfirm": "Fechar e excluir",
+      "closeFailed": "Não foi possível excluir o recurso. Tente de novo.",
+      "sharedNote": "A disponibilidade e os pré-requisitos valem para todos os nós desta carga ({{ count }}).",
+      "firstTabHint": "A primeira aba guarda a disponibilidade e os pré-requisitos de todos: para removê-la, substitua o recurso dela.",
+      "duplicateName": "Outra aba tem o mesmo nome.",
+      "announceAdded": "Aba {{ number }} adicionada.",
+      "announceClosed": "Aba fechada.",
+      "announceCreated": "{{ done }} de {{ total }} nós criados.",
+      "createN": "Criar {{ count }} nós",
+      "createRemaining": "Criar os {{ count }} restantes",
+      "created": "{{ count }} nós criados.",
+      "failed": "Não foi possível criar «{{ name }}»: {{ reason }}. {{ done }} de {{ total }} criados.",
+      "createdUnlinked": "«{{ name }}» foi criado, mas não foi possível vincular o recurso: ele ficou como «Recurso sem nó».",
+      "goToTab": "Ir para a aba",
+      "leaveMessage": "Você enviou {{ count }} recursos que ainda não estão em um nó: {{ names }}. Para que nenhum fique solto, crie os nós ou exclua os recursos."
+    },
     "leaveWithResources": {
       "title": "Você enviou recursos que ainda não estão em um nó",
       "message": "Os recursos que você enviou ainda não pertencem a nenhum nó: {{ names }}. Para que nenhum fique solto, salve o nó ou exclua os recursos.",

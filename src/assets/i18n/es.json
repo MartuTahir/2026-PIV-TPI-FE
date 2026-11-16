@@ -40537,6 +40537,31 @@
     }
   },
   "contentNodeCreate": {
+    "batch": {
+      "tabsLabel": "Recursos a crear",
+      "add": "Agregar otro recurso",
+      "addMax": "Máximo {{ max }} recursos por vez.",
+      "tabDefault": "Recurso {{ number }}",
+      "closeTab": "Cerrar la pestaña {{ name }}",
+      "closeTitle": "¿Cerrar esta pestaña?",
+      "closeWithResource": "Se elimina el recurso que subiste en «{{ name }}»: {{ resources }}.",
+      "closeWithText": "Se pierde lo que escribiste en «{{ name }}».",
+      "closeConfirm": "Cerrar y eliminar",
+      "closeFailed": "No se pudo eliminar el recurso. Probá de nuevo.",
+      "sharedNote": "La disponibilidad y los prerrequisitos valen para todos los nodos de esta carga ({{ count }}).",
+      "firstTabHint": "La primera pestaña guarda la disponibilidad y los prerrequisitos de todos: para quitarla, reemplazá su recurso.",
+      "duplicateName": "Hay otra pestaña con el mismo nombre.",
+      "announceAdded": "Pestaña {{ number }} agregada.",
+      "announceClosed": "Pestaña cerrada.",
+      "announceCreated": "Se crearon {{ done }} de {{ total }} nodos.",
+      "createN": "Crear {{ count }} nodos",
+      "createRemaining": "Crear los {{ count }} restantes",
+      "created": "Se crearon {{ count }} nodos.",
+      "failed": "No se pudo crear «{{ name }}»: {{ reason }}. Se crearon {{ done }} de {{ total }}.",
+      "createdUnlinked": "Se creó «{{ name }}» pero no se pudo vincular su recurso: quedó como «Recurso sin nodo».",
+      "goToTab": "Ir a la pestaña",
+      "leaveMessage": "Subiste {{ count }} recursos que todavía no están en un nodo: {{ names }}. Para que no queden sueltos, creá los nodos o eliminá los recursos."
+    },
     "leaveWithResources": {
       "title": "Subiste recursos que todavía no están en un nodo",
       "message": "Los recursos que subiste todavía no pertenecen a ningún nodo: {{ names }}. Para que no queden sueltos, guardá el nodo o eliminá los recursos.",

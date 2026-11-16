@@ -40537,6 +40537,31 @@
     }
   },
   "contentNodeCreate": {
+    "batch": {
+      "tabsLabel": "Resources to create",
+      "add": "Add another resource",
+      "addMax": "Up to {{ max }} resources at a time.",
+      "tabDefault": "Resource {{ number }}",
+      "closeTab": "Close the {{ name }} tab",
+      "closeTitle": "Close this tab?",
+      "closeWithResource": "The resource you uploaded in \"{{ name }}\" is deleted: {{ resources }}.",
+      "closeWithText": "What you typed in \"{{ name }}\" is lost.",
+      "closeConfirm": "Close and delete",
+      "closeFailed": "The resource could not be deleted. Try again.",
+      "sharedNote": "Availability and prerequisites apply to all the nodes of this load ({{ count }}).",
+      "firstTabHint": "The first tab keeps the availability and prerequisites of all of them: to remove it, replace its resource.",
+      "duplicateName": "Another tab has the same name.",
+      "announceAdded": "Tab {{ number }} added.",
+      "announceClosed": "Tab closed.",
+      "announceCreated": "{{ done }} of {{ total }} nodes created.",
+      "createN": "Create {{ count }} nodes",
+      "createRemaining": "Create the {{ count }} remaining",
+      "created": "{{ count }} nodes created.",
+      "failed": "Could not create \"{{ name }}\": {{ reason }}. {{ done }} of {{ total }} created.",
+      "createdUnlinked": "\"{{ name }}\" was created but its resource could not be linked: it stays as \"Resource without node\".",
+      "goToTab": "Go to the tab",
+      "leaveMessage": "You uploaded {{ count }} resources that are not in a node yet: {{ names }}. So that none is left loose, create the nodes or delete the resources."
+    },
     "leaveWithResources": {
       "title": "You uploaded resources that are not in a node yet",
       "message": "The resources you uploaded do not belong to any node yet: {{ names }}. So that none is left loose, save the node or delete the resources.",
