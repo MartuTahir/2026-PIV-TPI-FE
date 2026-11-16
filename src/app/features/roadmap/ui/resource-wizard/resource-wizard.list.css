@@ -70,8 +70,7 @@
   cursor: pointer;
 }
 
-.item-pick:focus-visible,
-.list-toggle:focus-visible {
+.item-pick:focus-visible {
   outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--accent-primary));
   outline-offset: calc(var(--focus-ring-offset, 2px) * -1);
 }
@@ -136,7 +135,7 @@
   place-items: center;
   width: 16px;
   height: 16px;
-  border: 1.5px solid currentColor;
+  border: 1.5px solid currentcolor;
   border-radius: 50%;
 }
 
@@ -185,9 +184,12 @@
 }
 
 /* The ⋮ shows with the mouse over the row, or focus inside it, or while its menu is open. */
-.item:hover .item-actions,
-.item:focus-within .item-actions,
 .item-actions:has([aria-expanded='true']) {
+  opacity: 1;
+}
+
+.item:hover .item-actions,
+.item:focus-within .item-actions {
   opacity: 1;
 }
 
@@ -216,6 +218,11 @@
   font: inherit;
   text-align: start;
   cursor: pointer;
+}
+
+.list-toggle:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--accent-primary));
+  outline-offset: calc(var(--focus-ring-offset, 2px) * -1);
 }
 
 .list-toggle .chev {
