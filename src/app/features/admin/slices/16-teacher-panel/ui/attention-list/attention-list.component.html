@@ -18,9 +18,15 @@
         role="list"
         [attr.aria-label]="'admin.teacherPanel.attention.listLabel' | t"
       >
+        <!-- On the panel of the platform a student has a row per course: the title says which. -->
         @for (row of rows(); track row.id) {
           <generic-list-item
-            [title]="row.name"
+            [title]="
+              row.course
+                ? ('admin.teacherPanel.attention.nameInCourse'
+                  | t: { name: row.name, course: row.course })
+                : row.name
+            "
             [meta]="row.sentence"
             clickable
             (itemClick)="opened.emit(row.id)"

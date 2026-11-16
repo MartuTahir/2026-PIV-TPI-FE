@@ -447,6 +447,8 @@ export class TeacherPanelPageComponent {
       !this.userLookup.unknown().has(studentId) &&
       !this.userLookup.failed().has(studentId),
     rowIdOf: student => this.rowIdOf(student),
+    // On the platform a student has a row per course: the block says which one, as the table does.
+    courseOf: student => (this.isPlatform() ? this.courseLabel(student.courseId) : ''),
     i18n: this.i18n,
   });
 
@@ -624,10 +626,17 @@ export class TeacherPanelPageComponent {
       return toTableRows(this.rows());
     }
     this.i18n.lang();
-    const names = this.courseNames();
-    const unnamed = this.i18n.t('admin.courseCatalog.unnamed');
-    return toTableRows(this.rows(), courseId => names.get(courseId) ?? unnamed);
+    return toTableRows(this.rows(), courseId => this.courseLabel(courseId));
   });
+
+  /**
+   * A course in words for the panel of the platform: its name in the course catalog, the only
+   * source of names the page has (the panel only carries the id), or "unnamed course" when the
+   * catalog does not list it. The id is never shown.
+   */
+  private courseLabel(courseId: string): string {
+    return this.courseNames().get(courseId) ?? this.i18n.t('admin.courseCatalog.unnamed');
+  }
 
   /** Id of a row: the student, or on the platform the course and the student. */
   private rowIdOf(row: Pick<StudentRowView, 'courseId' | 'studentId'>): string {

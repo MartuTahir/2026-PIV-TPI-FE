@@ -566,6 +566,7 @@ describe('toAttentionRows', () => {
       {
         id: 'known',
         name: 'Rosa Rojo',
+        course: '',
         sentence: 'Su riesgo empeoró: pasó de «Riesgo medio» a «Riesgo alto».',
         riskWords: 'Riesgo alto',
         riskTone: 'danger',
@@ -573,6 +574,7 @@ describe('toAttentionRows', () => {
       {
         id: 'unknown-id-123',
         name: 'Alumno sin datos de cuenta',
+        course: '',
         sentence: 'Se quedó sin vidas.',
         riskWords: '',
         riskTone: 'neutral',
@@ -595,6 +597,36 @@ describe('toAttentionRows', () => {
     // THEN
     expect(rows[0].id).toBe('CURS-1|known');
   });
+
+  it('toAttentionRows_platformPanel_saysTheCourseOfEachRowOfTheSameStudent', () => {
+    // GIVEN: the same student, out of lives in two courses
+    const items = studentsNeedingAttention(
+      [
+        student({ courseId: 'CURS-1', studentId: 'known', currentLives: 0 }),
+        student({ courseId: 'CURS-2', studentId: 'known', currentLives: 0 }),
+      ],
+      NOW,
+    );
+    const names = new Map([
+      ['CURS-1', 'Programación IV'],
+      ['CURS-2', 'Redes'],
+    ]);
+
+    // WHEN
+    const rows = toAttentionRows(
+      items,
+      identities,
+      i18n,
+      candidate => `${candidate.courseId}|${candidate.studentId}`,
+      candidate => names.get(candidate.courseId) ?? '',
+    );
+
+    // THEN: one name, two courses
+    expect(rows.map(row => [row.name, row.course])).toEqual([
+      ['Rosa Rojo', 'Programación IV'],
+      ['Rosa Rojo', 'Redes'],
+    ]);
+  });
 });
 
 describe('attention block dictionary', () => {
@@ -604,6 +636,7 @@ describe('attention block dictionary', () => {
     'listLabel',
     'empty',
     'moreNote',
+    'nameInCourse',
     'moreReasonsOne',
     'moreReasonsMany',
     'reasons.riskWorsened',

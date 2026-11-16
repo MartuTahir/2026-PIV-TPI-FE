@@ -16992,6 +16992,7 @@
         "listLabel": "Students who need attention, from the most to the least urgent",
         "empty": "No student needs attention right now.",
         "moreNote": "Showing the {{ shown }} most urgent of {{ total }}.",
+        "nameInCourse": "{{ name }} · {{ course }}",
         "moreReasonsOne": "(and 1 more reason)",
         "moreReasonsMany": "(and {{ count }} more reasons)",
         "reasons": {

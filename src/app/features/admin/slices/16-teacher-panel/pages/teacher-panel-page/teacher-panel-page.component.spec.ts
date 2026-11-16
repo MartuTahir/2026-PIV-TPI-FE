@@ -4616,6 +4616,32 @@ describe('TeacherPanelPageComponent', () => {
       expect(element().querySelector('generic-table thead')?.textContent).toContain('Curso');
     });
 
+    it('attention_onThePlatform_saysTheCourseOfEachRowSoTheSameStudentIsToldApart', async () => {
+      // WHEN: the same student needs attention in two courses
+      await openPlatformAsAdmin();
+
+      // THEN: each row of the block names its course, as the table does
+      const rows = fixture.componentInstance.attentionRows();
+      expect(
+        rows
+          .filter(row => row.name === 'Rosa Rojo')
+          .map(row => row.course)
+          .sort(),
+      ).toEqual(['Programación IV', 'Redes']);
+      expect(new Set(rows.map(row => row.id)).size).toBe(rows.length);
+    });
+
+    it('attention_insideOneCourse_namesNoCourse', async () => {
+      // GIVEN / WHEN: a course on screen, where every row is of that course
+      openCourse();
+      await answer(panel());
+
+      // THEN
+      const rows = fixture.componentInstance.attentionRows();
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.map(row => row.course)).toEqual(rows.map(() => ''));
+    });
+
     it('opens the detail of the row picked, not the other course of the same student', async () => {
       // GIVEN
       await openPlatformAsAdmin();

@@ -435,6 +435,8 @@ describe('TeacherPanelPageComponent · attention block and course insights', () 
         {
           id: 'red-0001',
           name: 'Rosa Rojo',
+          // inside one course the rows do not repeat it
+          course: '',
           sentence: 'Su riesgo empeoró: pasó de «Riesgo medio» a «Riesgo alto». (y 1 motivo más)',
           riskWords: 'Riesgo alto',
           riskTone: 'danger',
@@ -442,6 +444,8 @@ describe('TeacherPanelPageComponent · attention block and course insights', () 
         {
           id: 'yellow01',
           name: 'Yago Amarillo',
+          // inside one course the rows do not repeat it
+          course: '',
           sentence: 'Se quedó sin vidas.',
           riskWords: 'Riesgo medio',
           riskTone: 'gold',

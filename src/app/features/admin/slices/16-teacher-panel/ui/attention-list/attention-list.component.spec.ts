@@ -11,6 +11,7 @@ import { TeacherPanelAttentionListComponent } from './attention-list.component';
 const row = (overrides: Partial<AttentionRowView> = {}): AttentionRowView => ({
   id: 'red-0001',
   name: 'Rosa Rojo',
+  course: '',
   sentence: 'Hace 12 días que no registra actividad.',
   riskWords: 'Riesgo alto',
   riskTone: 'danger',
@@ -75,6 +76,33 @@ describe('TeacherPanelAttentionListComponent', () => {
     expect(element().querySelector('[role="list"]')?.getAttribute('aria-label')).toBe(
       'Alumnos que necesitan atención, del más urgente al menos urgente',
     );
+  });
+
+  it('attentionList_platformRows_sayTheCourseOfEachSoAStudentInTwoCoursesIsToldApart', () => {
+    // GIVEN: the same student in two courses, on the panel of the platform
+    const rows = [
+      row({ id: 'CURS-1|red-0001', course: 'Programación IV' }),
+      row({ id: 'CURS-2|red-0001', course: 'Redes' }),
+    ];
+
+    // WHEN
+    show(rows);
+
+    // THEN: the title names the student and the course, and the button reads both
+    expect(items().map(item => item.title())).toEqual([
+      'Rosa Rojo · Programación IV',
+      'Rosa Rojo · Redes',
+    ]);
+    expect(buttonWith('Rosa Rojo · Redes')).toBeDefined();
+  });
+
+  it('attentionList_rowsOfOneCourse_nameOnlyTheStudent', () => {
+    // GIVEN / WHEN: inside a course the rows carry no course
+    show([row()]);
+
+    // THEN
+    expect(items().map(item => item.title())).toEqual(['Rosa Rojo']);
+    expect(element().textContent).not.toContain(' · ');
   });
 
   it('attentionList_heading_saysWhatTheListIsAndTheRuleBehindIt', () => {

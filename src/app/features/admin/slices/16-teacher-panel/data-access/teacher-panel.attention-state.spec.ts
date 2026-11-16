@@ -114,6 +114,40 @@ describe('createAttentionState', () => {
     expect(state.namesPending()).toBe(false);
   });
 
+  it('attentionState_courseOfEachStudent_isSaidByTheRowsWhenGiven', () => {
+    // GIVEN: the panel of the platform names the course of every row
+    students.set([
+      student({ courseId: 'CURS-1', studentId: 'need-0', currentLives: 0 }),
+      student({ courseId: 'CURS-2', studentId: 'need-0', currentLives: 0 }),
+    ]);
+    const courses = new Map([
+      ['CURS-1', 'Programación IV'],
+      ['CURS-2', 'Redes'],
+    ]);
+
+    // WHEN
+    const state = createAttentionState({
+      students,
+      identities,
+      visibleStudentIds: visible,
+      rowIdOf: candidate => `${candidate.courseId}|${candidate.studentId}`,
+      courseOf: candidate => courses.get(candidate.courseId) ?? '',
+      i18n: spanishI18n(),
+      now: () => NOW,
+    });
+
+    // THEN
+    expect(state.rows().map(row => row.course)).toEqual(['Programación IV', 'Redes']);
+  });
+
+  it('attentionState_withoutACourse_rowsSayNone', () => {
+    // GIVEN / WHEN: inside one course
+    students.set(needing(1));
+
+    // THEN
+    expect(build().rows()[0].course).toBe('');
+  });
+
   it('attentionState_withoutALookup_isNeverPending', () => {
     // GIVEN / WHEN
     students.set(needing(2));
