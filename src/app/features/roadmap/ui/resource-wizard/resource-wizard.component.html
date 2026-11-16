@@ -146,14 +146,29 @@
           }
 
           @if (!editing()) {
-            <generic-option-cards
-              name="resource-kind"
-              density="compact"
-              [label]="'resourceWizard.content.typeLabel' | t"
-              [options]="kindOptions()"
-              [value]="state.draft().kind ?? undefined"
-              (valueChange)="setKind($event)"
-            />
+            <div
+              class="kind-row"
+              role="radiogroup"
+              [attr.aria-label]="'resourceWizard.content.typeLabel' | t"
+            >
+              @for (choice of kindChoices(); track choice.value) {
+                <button
+                  type="button"
+                  role="radio"
+                  class="kind-card"
+                  [attr.data-value]="choice.value"
+                  [attr.aria-checked]="state.draft().kind === choice.value"
+                  [attr.tabindex]="kindTabStop() === choice.value ? 0 : -1"
+                  (click)="setKind(choice.value)"
+                  (keydown)="onRadioKeydown($event, kindValues, kindTabStop())"
+                >
+                  <span class="kind-icon" aria-hidden="true">
+                    <generic-icon [name]="choice.icon" [size]="16" />
+                  </span>
+                  <span class="kind-title">{{ choice.title }}</span>
+                </button>
+              }
+            </div>
             @if (issueFor('kind')) {
               <p class="err" role="alert">{{ 'resourceWizard.errors.kindMissing' | t }}</p>
             }

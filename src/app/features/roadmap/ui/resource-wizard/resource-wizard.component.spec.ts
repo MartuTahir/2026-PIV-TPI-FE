@@ -45,6 +45,35 @@ describe('ResourceWizardComponent', () => {
     expect((el(steps[2]) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it('offers the four kinds as one row of radio buttons', async () => {
+    const fixture = await create();
+    const kinds = fixture.debugElement.queryAll(By.css('.kind-row [role="radio"]'));
+    expect(kinds.map(kind => el(kind).getAttribute('data-value'))).toEqual([
+      'file',
+      'link',
+      'video',
+      'text',
+    ]);
+    expect(el(kinds[0]).getAttribute('tabindex')).toBe('0');
+    expect(el(kinds[1]).getAttribute('tabindex')).toBe('-1');
+  });
+
+  it('picks a kind with a click or with the arrow keys', async () => {
+    const fixture = await create();
+    const state = fixture.componentInstance.state;
+    const kinds = fixture.debugElement.queryAll(By.css('.kind-row [role="radio"]'));
+
+    el(kinds[1]).click();
+    fixture.detectChanges();
+    expect(state.draft().kind).toBe('link');
+    expect(el(kinds[1]).getAttribute('aria-checked')).toBe('true');
+
+    el(kinds[1]).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    fixture.detectChanges();
+    expect(state.draft().kind).toBe('video');
+    expect(el(kinds[2]).getAttribute('aria-checked')).toBe('true');
+  });
+
   it('does not advance with an invalid content step and shows the errors', async () => {
     const fixture = await create();
     nextButton(fixture)?.triggerEventHandler('click', null);

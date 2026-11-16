@@ -277,6 +277,68 @@ h3 {
   font-size: var(--fs-small);
 }
 
+/* The four kinds of resource in one line (2 by 2 on phones), as the boceto's type buttons. */
+.kind-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.kind-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 40px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: inherit;
+  font: inherit;
+  font-size: var(--fs-small);
+  font-weight: 550;
+  text-align: start;
+  cursor: pointer;
+}
+
+.kind-card:hover {
+  border-color: var(--text-muted);
+}
+
+.kind-card[aria-checked='true'] {
+  border-color: var(--accent-primary);
+  background: color-mix(in srgb, var(--accent-primary) 8%, transparent);
+}
+
+.kind-card:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--accent-primary));
+  outline-offset: var(--focus-ring-offset, 2px);
+}
+
+.kind-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  color: var(--text-muted);
+}
+
+.kind-card[aria-checked='true'] .kind-icon {
+  color: var(--accent-primary);
+}
+
+.kind-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (width <= 600px) {
+  .kind-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .pick-hint {
   display: flex;
   flex-direction: column;

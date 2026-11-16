@@ -24,11 +24,9 @@ import {
   GenericFileModal,
   GenericIcon,
   GenericInput,
-  GenericOptionCards,
   GenericSegmented,
   GenericTextarea,
   type GenericIconName,
-  type GenericOptionCard,
   type GenericSegmentedOption,
 } from '@2026-p4-fe/ui';
 
@@ -94,6 +92,12 @@ interface RadioChoice<T extends string> {
   readonly description: string;
 }
 
+interface KindChoice {
+  readonly value: ResourceKind;
+  readonly title: string;
+  readonly icon: GenericIconName;
+}
+
 /** How one resource of the list reads: the tone of its state and its text. */
 interface ItemStatus {
   readonly tone: 'ok' | 'bad' | 'miss' | 'up' | 'err';
@@ -119,7 +123,6 @@ interface ItemStatus {
     GenericFileModal,
     GenericIcon,
     GenericInput,
-    GenericOptionCards,
     GenericSegmented,
     GenericTextarea,
     NgTemplateOutlet,
@@ -254,7 +257,8 @@ export class ResourceWizardComponent {
   protected readonly textImportAccept = TEXT_IMPORT_ACCEPT;
   protected readonly resourceFileMaxMb = MAX_CONTENT_FILE_MB;
 
-  protected readonly kindOptions = computed<GenericOptionCard[]>(() => {
+  /** The four kinds of resource, in one row: icon and name, as the boceto's type buttons. */
+  protected readonly kindChoices = computed<KindChoice[]>(() => {
     this.i18n.lang();
     return RESOURCE_KINDS.map(kind => ({
       value: kind,
@@ -262,6 +266,11 @@ export class ResourceWizardComponent {
       icon: KIND_ICON[kind],
     }));
   });
+  protected readonly kindValues: readonly string[] = RESOURCE_KINDS;
+  /** The kind that takes the Tab stop: the picked one, or the first when none is picked. */
+  protected readonly kindTabStop = computed<string>(
+    () => this.state.draft().kind ?? RESOURCE_KINDS[0],
+  );
 
   protected readonly formatOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
