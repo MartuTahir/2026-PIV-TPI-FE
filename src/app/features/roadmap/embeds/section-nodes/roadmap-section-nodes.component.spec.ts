@@ -562,14 +562,14 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(document.activeElement).toBe(rowWithKey(beforeLastKey));
   });
 
-  it('keeps «Editar nodo» and «Eliminar» inside the ⋮ menu, named after the node', () => {
+  it('keeps only «Eliminar» in the ⋮ menu of a node, named after the node; «Editar» is the row button', () => {
     const { fixture, section } = unitWhere(s => s.activities.length >= 2);
     const component = fixture.componentInstance;
     const root = fixture.nativeElement as HTMLElement;
     const row = component.rows().find(r => r.kind === 'node')!;
     const menu = component.rowMenus().get(component.rowKey(row)) ?? [];
 
-    expect(menu.map(item => item.label)).toEqual(['Editar nodo', 'Eliminar']);
+    expect(menu.map(item => item.label)).toEqual(['Eliminar']);
     expect(menu.find(item => item.id === 'delete')?.danger).toBe(true);
     expect(root.querySelector('li .row-menu button')?.getAttribute('aria-label')).toBe(
       `Acciones del nodo ${section.activities[0].name}`,
@@ -1768,15 +1768,14 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(removed).toEqual([]);
     });
 
-    it('offers every node action on a resource', () => {
+    it('offers replace and delete in the ⋮ menu of a resource, editing being the row button', () => {
       const { fixture } = mountWith([FILE]);
       const component = fixture.componentInstance;
       const row = component.rows().find(r => r.resource?.id === FILE.id);
       if (!row) throw new Error('no row for the material');
       const labels = (component.rowMenus().get(component.rowKey(row)) ?? []).map(i => i.label);
 
-      // A material that is not a node yet has nothing to move.
-      expect(labels).toEqual(['Crear nodo', 'Editar datos', 'Reemplazar archivo', 'Eliminar']);
+      expect(labels).toEqual(['Reemplazar archivo', 'Eliminar']);
       // Rules are edited inside the node dialog now: the row's only buttons are the two actions.
       expect(buttonTexts(rowOf(fixture, FILE.title))).toEqual(['Editar', 'Eliminar']);
     });
@@ -1908,13 +1907,8 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
         return (component.rowMenus().get(component.rowKey(row)) ?? []).map(i => i.label);
       };
 
-      expect(labelsOf(LINK.id)).toEqual([
-        'Crear nodo',
-        'Editar datos',
-        'Editar enlace o video',
-        'Eliminar',
-      ]);
-      expect(labelsOf('repo-1')).toEqual(['Crear nodo', 'Eliminar']);
+      expect(labelsOf(LINK.id)).toEqual(['Editar enlace o video', 'Eliminar']);
+      expect(labelsOf('repo-1')).toEqual(['Eliminar']);
     });
 
     it('opens the replacement of a material and asks the page to read it again once done', () => {

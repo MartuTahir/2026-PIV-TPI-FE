@@ -856,9 +856,10 @@ export class RoadmapSectionNodesComponent {
   }
 
   /**
-   * «Editar nodo», «Reemplazar archivo» or «Editar enlace o video», and «Eliminar» of each row's ⋮
-   * menu. Editing needs the unit in the roadmap, like removing a node; a material not linked yet can
-   * always be replaced or removed. Replacing keeps the material's id, so its node stays linked.
+   * «Reemplazar archivo» or «Editar enlace o video», and «Eliminar» of each row's ⋮ menu. Editing
+   * is the row's own «Editar» button, so the menu does not repeat it. Removing needs the unit in the
+   * roadmap; a material not linked yet can always be replaced or removed. Replacing keeps the
+   * material's id, so its node stays linked.
    */
   readonly rowMenus = computed(() => {
     this.i18n.lang();
@@ -867,18 +868,6 @@ export class RoadmapSectionNodesComponent {
     for (const row of this.rows()) {
       const replace = replaceActionOf(row.resource);
       menus.set(this.rowKey(row), [
-        {
-          id: 'edit',
-          label: this.i18n.t(
-            row.kind === 'resource'
-              ? 'roadmapNodes.createNodeFromResource'
-              : 'roadmapNodes.editNode',
-          ),
-          disabled: !inRoadmap,
-        },
-        ...(row.resource && !row.resource.repository
-          ? [{ id: 'details', label: this.i18n.t('roadmapNodes.editDetails') }]
-          : []),
         ...(replace
           ? [
               {
