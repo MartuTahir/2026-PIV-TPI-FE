@@ -1459,7 +1459,6 @@
       "requiredText": "Este texto no puede quedar vacío."
     },
     "resultBreakdown": {
-      "evaluates": "Qué evalúa esta rúbrica",
       "sortBy": "Ordenar por {{ column }}",
       "hint": "Abrí una evaluación para ver qué encontró la corrección y cómo suma a tu resultado.",
       "aiUse": {

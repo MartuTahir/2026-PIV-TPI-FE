@@ -356,14 +356,6 @@
   font-weight: 600;
 }
 
-.evaluates-text {
-  max-width: 78ch;
-  margin: 0;
-  color: var(--tpi-text);
-  line-height: 1.55;
-  overflow-wrap: anywhere;
-}
-
 .lines {
   display: grid;
   gap: var(--space-3);

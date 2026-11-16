@@ -1459,7 +1459,6 @@
       "requiredText": "This text cannot be left empty."
     },
     "resultBreakdown": {
-      "evaluates": "What this rubric evaluates",
       "sortBy": "Sort by {{ column }}",
       "hint": "Open an evaluation to see what the correction found and how it adds to your result.",
       "aiUse": {

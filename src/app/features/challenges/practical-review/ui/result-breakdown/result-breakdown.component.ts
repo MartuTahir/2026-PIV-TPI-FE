@@ -118,8 +118,6 @@ interface RowView {
   /** Components of the run, when the correction graded it in parts. */
   readonly components: readonly ComponentView[];
   readonly facts: GenericDataItem[];
-  /** What the criterion measures, in the rubric's own words; null when nobody wrote it. */
-  readonly evaluates: string | null;
   readonly graderText: string | null;
   readonly graderHelp: string | null;
 }
@@ -393,7 +391,6 @@ export class ResultBreakdownComponent {
       lines: this.linesOf(row),
       components: this.componentsOf(row),
       facts: this.factsOf(row, name),
-      evaluates: this.evaluatesOf(row),
       graderText,
       graderHelp: row.grader ? this.t(`grader.${row.grader}Help`) : null,
     };
@@ -557,13 +554,6 @@ export class ResultBreakdownComponent {
       });
     }
     return facts;
-  }
-
-  /** What the row evaluates: the rubric's description, or the fixed text of its engine dimension. */
-  private evaluatesOf(row: BreakdownRow): string | null {
-    return (
-      row.description ?? (row.dimension ? this.i18n.t(`${KEY}.description.${row.dimension}`) : null)
-    );
   }
 
   /** "80 × 30 % = 24 points · +30 XP", or why the row does not add anything yet. */
