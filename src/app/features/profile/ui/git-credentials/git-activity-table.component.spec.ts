@@ -16,7 +16,6 @@ describe('GitActivityTableComponent', () => {
     'profile.gitCredentials.history.columns.action': 'Acción',
     'profile.gitCredentials.history.columns.outcome': 'Resultado',
     'profile.gitCredentials.history.columns.credential': 'Credencial',
-    'profile.gitCredentials.history.columns.detail': 'Detalle',
   };
 
   function createActivity(overrides: Partial<GitCredentialActivity> = {}): GitCredentialActivity {
@@ -131,22 +130,16 @@ describe('GitActivityTableComponent', () => {
     expect(component.outcomeDotColor(rows[2])).toBe('var(--tpi-warning)');
   });
 
-  it('formats detail with reason and changes', () => {
-    const activityWithChanges = createActivity({
-      eventId: 'evt-change',
-      reasonCode: 'EXPIRED',
-      changes: [
-        { field: 'group', oldValue: 'Sin grupo', newValue: 'Mi notebook' },
-        { field: 'access_mode', oldValue: 'READ_WRITE', newValue: 'READ_ONLY' },
-      ],
-    });
+  it('has no detail or device column', () => {
+    setup({ activities: [createActivity({ reasonCode: 'EXPIRED' })], total: 1 });
 
-    setup({ activities: [activityWithChanges], total: 1 });
-    const rows = component.rows();
-    expect(rows[0]['detail']).toContain('Motivo:');
-    expect(rows[0]['detail']).toContain('Grupo:');
-    expect(rows[0]['detail']).toContain('Permisos:');
-    expect(rows[0]['detail']).toContain(' · ');
+    expect(component.columns().map(column => column.key)).toEqual([
+      'occurredAt',
+      'action',
+      'outcome',
+      'credential',
+    ]);
+    expect(component.rows()[0]['detail']).toBeUndefined();
   });
 
   it('formats groupName when deviceLabel is absent', () => {

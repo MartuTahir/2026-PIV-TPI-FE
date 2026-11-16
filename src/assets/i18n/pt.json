@@ -6327,7 +6327,6 @@
       "adminDataFailed": "Não foi possível carregar todos os dados deste usuário. Alguns podem estar faltando; Atualize a página para tentar novamente."
     },
     "gitCredentials": {
-      "back": "Voltar ao perfil",
       "title": "Minhas credenciais de Git",
       "intro": "Estas credenciais permitem clonar seus repositórios de desafios no seu computador. Elas são criadas no botão Clonar de um desafio prático.",
       "summary": {
@@ -6575,7 +6574,6 @@
         "emptyTitle": "Ainda não há eventos",
         "emptyBody": "A atividade das suas credenciais e grupos aparecerá aqui.",
         "loadErrorTitle": "Não foi possível carregar o histórico",
-        "loadErrorBody": "Verifique sua conexão e tente novamente.",
         "filters": {
           "label": "Filtros do histórico",
           "credential": "Credencial",
@@ -6599,18 +6597,12 @@
             "custom": "Personalizado"
           }
         },
-        "unknownAction": "Ação desconhecida",
-        "unknownReason": "Motivo não informado",
-        "device": "Dispositivo: {{ device }}",
-        "group": "Grupo: {{ group }}",
-        "reason": "Motivo",
         "tableCaption": "Histórico de credenciais Git",
         "columns": {
           "occurredAt": "Data e hora",
           "action": "Ação",
           "outcome": "Resultado",
-          "credential": "Credencial",
-          "detail": "Detalhe"
+          "credential": "Credencial"
         }
       },
       "error": {
@@ -6654,14 +6646,6 @@
           "interrupted": "Operação interrompida",
           "unverifiedResult": "Não foi possível confirmar o resultado",
           "unknown": "Motivo não informado"
-        },
-        "changes": {
-          "device_label": "Nome",
-          "group": "Grupo",
-          "access_mode": "Permissões",
-          "name": "Nome do grupo",
-          "value": "{{ old }} → {{ new }}",
-          "none": "—"
         }
       },
       "list": {

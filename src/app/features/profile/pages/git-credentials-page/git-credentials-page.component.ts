@@ -12,7 +12,7 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { forkJoin, map, Observable, switchMap } from 'rxjs';
 
 import {
@@ -84,8 +84,6 @@ import {
   GROUP_PICKER_NONE,
 } from '../../ui/git-credentials/git-group-picker.component';
 
-export const PROFILE_RETURN_URL = '/profile';
-
 const PICKER_PAGE_SIZE = 8;
 const MAX_SELECTION = 100;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -156,7 +154,6 @@ function destroyResource(ref: unknown): void {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GitCredentialsPageComponent {
-  private readonly router = inject(Router);
   private readonly service = inject(GitCredentialsService);
   private readonly permissions = inject(PermissionsService);
   private readonly tokenStore = inject(TokenStoreService);
@@ -165,8 +162,6 @@ export class GitCredentialsPageComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly helpTopics = PROFILE_HELP_TOPICS;
-  readonly backTree = computed(() => this.router.parseUrl(PROFILE_RETURN_URL));
-
   readonly canRead = computed(() => this.permissions.can('viewPersonalGitCredentials'));
   readonly canWrite = computed(() => this.permissions.can('manageChallengeGitAuthorizations'));
   private readonly hasOrganization = computed(() => this.tokenStore.organizationId() != null);

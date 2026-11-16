@@ -17,18 +17,9 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import {
   GitCredentialActivity,
-  GitCredentialChangeField,
   gitCredentialActivityActionKey,
   gitCredentialActivityOutcomeKey,
-  gitCredentialActivityReasonKey,
 } from '../../data-access/git-credentials.models';
-
-const CHANGE_KEY: Readonly<Record<GitCredentialChangeField, string>> = {
-  device_label: 'profile.gitCredentials.activity.changes.device_label',
-  group: 'profile.gitCredentials.activity.changes.group',
-  access_mode: 'profile.gitCredentials.activity.changes.access_mode',
-  name: 'profile.gitCredentials.activity.changes.name',
-};
 
 /**
  * Presentational table displaying personal Git credentials activity audit records.
@@ -85,10 +76,6 @@ export class GitActivityTableComponent {
         key: 'credential',
         header: this.i18n.t('profile.gitCredentials.history.columns.credential'),
       },
-      {
-        key: 'detail',
-        header: this.i18n.t('profile.gitCredentials.history.columns.detail'),
-      },
     ];
   });
 
@@ -104,7 +91,6 @@ export class GitActivityTableComponent {
       outcome: activity.outcome,
       outcomeLabel: this.outcomeLabel(activity),
       credential: this.credentialLabel(activity),
-      detail: this.detailLabel(activity),
     };
   }
 
@@ -139,31 +125,5 @@ export class GitActivityTableComponent {
       return activity.groupName;
     }
     return '—';
-  }
-
-  private detailLabel(activity: GitCredentialActivity): string {
-    const parts: string[] = [];
-
-    if (activity.reasonCode) {
-      const reasonText = this.i18n.t(gitCredentialActivityReasonKey(activity.reasonCode));
-      const reasonPrefix = this.i18n.t('profile.gitCredentials.history.reason');
-      parts.push(`${reasonPrefix}: ${reasonText}`);
-    }
-
-    if (activity.changes && activity.changes.length > 0) {
-      const empty = this.i18n.t('profile.gitCredentials.activity.changes.none');
-      for (const change of activity.changes) {
-        const fieldKey =
-          CHANGE_KEY[change.field] ?? 'profile.gitCredentials.activity.changes.device_label';
-        const fieldName = this.i18n.t(fieldKey);
-        const val = this.i18n.t('profile.gitCredentials.activity.changes.value', {
-          old: change.oldValue ?? empty,
-          new: change.newValue ?? empty,
-        });
-        parts.push(`${fieldName}: ${val}`);
-      }
-    }
-
-    return parts.join(' · ');
   }
 }

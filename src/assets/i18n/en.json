@@ -6327,7 +6327,6 @@
       "adminDataFailed": "We could not load all the data of this user. Some may be missing; reload the page to try again."
     },
     "gitCredentials": {
-      "back": "Back to profile",
       "title": "My Git credentials",
       "intro": "These credentials let you clone your challenge repositories on your own computer. Create them from the Clone button of a practical challenge.",
       "summary": {
@@ -6575,7 +6574,6 @@
         "emptyTitle": "There are no events yet",
         "emptyBody": "Activity from your credentials and groups will appear here.",
         "loadErrorTitle": "History could not be loaded",
-        "loadErrorBody": "Check your connection and try again.",
         "filters": {
           "label": "History filters",
           "credential": "Credential",
@@ -6599,18 +6597,12 @@
             "custom": "Custom"
           }
         },
-        "unknownAction": "Unknown action",
-        "unknownReason": "Reason unavailable",
-        "device": "Device: {{ device }}",
-        "group": "Group: {{ group }}",
-        "reason": "Reason",
         "tableCaption": "Git credentials history",
         "columns": {
           "occurredAt": "Date and time",
           "action": "Action",
           "outcome": "Result",
-          "credential": "Credential",
-          "detail": "Detail"
+          "credential": "Credential"
         }
       },
       "error": {
@@ -6654,14 +6646,6 @@
           "interrupted": "Operation interrupted",
           "unverifiedResult": "The result could not be confirmed",
           "unknown": "Reason unavailable"
-        },
-        "changes": {
-          "device_label": "Name",
-          "group": "Group",
-          "access_mode": "Permissions",
-          "name": "Group name",
-          "value": "{{ old }} → {{ new }}",
-          "none": "—"
         }
       },
       "list": {
