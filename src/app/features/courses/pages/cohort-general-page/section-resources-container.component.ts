@@ -257,6 +257,8 @@ export class SectionResourcesContainerComponent {
   }
 
   readonly countedAttempts = signal<ReadonlyMap<string, NodeCountedAttempt>>(new Map());
+  /** Course the badges on screen belong to, so a change of course starts them from scratch. */
+  private countedCourse: string | null = null;
 
   /**
    * Counted attempts the engine refused with 403/404, keyed by course, node and challenge. A denial is an
@@ -367,7 +369,7 @@ export class SectionResourcesContainerComponent {
 
   private readonly sectionLoadTracker = inject(SectionLoadTracker, { optional: true });
 
-  private readonly loadCountedAttemptsEffect = effect(() => {
+  private readonly loadCountedAttemptsEffect = effect(onCleanup => {
     if (!(this.sectionLoadTracker?.settled() ?? true)) return;
     // A counted attempt is the signed-in student's own. Engine answers 403 to `students/me`
     // from a professor, a manager or any viewer who is not a student of this course, and a
@@ -379,6 +381,9 @@ export class SectionResourcesContainerComponent {
     // The counted attempt is the student's own: a professor would only get a 403 for each node.
     if (this.cohortFacade?.isStudent() === false) return;
     if (!service || !courseId || nodes.length === 0) return;
+    // A later run supersedes this one: its answers are dropped instead of landing on a newer map.
+    const run = new Subscription();
+    onCleanup(() => run.unsubscribe());
     untracked(() => {
       if (this.countedAttemptsCourseId !== courseId) {
         this.countedAttemptsCourseId = courseId;

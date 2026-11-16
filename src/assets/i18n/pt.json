@@ -25288,7 +25288,6 @@
         "correct": "Corrigir",
         "noun": "tentativas",
         "range": "Mostrando {{ from }}–{{ to }} de {{ total }} tentativas",
-        "partial": "Não foi possível ler as tentativas de alguns desafios: a lista pode estar incompleta.",
         "error": {
           "title": "Não foi possível carregar os pendentes",
           "description": "Tente novamente em instantes."

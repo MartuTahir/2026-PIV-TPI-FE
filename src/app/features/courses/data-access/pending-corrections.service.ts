@@ -1,19 +1,18 @@
 import { Injectable, inject } from '@angular/core';
 
-import { Observable, catchError, from, map, mergeMap, of, toArray } from 'rxjs';
+import { Observable, map, of } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { skipErrorToast } from '../../../core/interceptors/auth.interceptor';
-import {
-  CourseAttemptItem,
-  courseAttemptsEndpoint,
-} from '../../challenges/data-access/submission-tracking.models';
+import { fetchAllCourseAttempts } from '../../challenges/data-access/course-attempts-pages';
+import { CourseAttemptItem } from '../../challenges/data-access/submission-tracking.models';
 
 /** Attempt statuses that wait for a professor: delivered and not yet graded. */
-const AWAITING_CORRECTION = new Set(['SUBMITTED', 'EVALUATING', 'PENDING_MANUAL']);
+const AWAITING_CORRECTION = ['SUBMITTED', 'EVALUATING', 'PENDING_MANUAL'] as const;
 
-/** Requests in flight at once: a course with many pending challenges must not open them all together. */
-const MAX_CONCURRENT_READS = 4;
+/** Motor's queue of a cohort: every attempt of every challenge, filtered by status on the server. */
+const courseQueueEndpoint = (cohortId: string): string =>
+  `/engine-challenge/courses/${encodeURIComponent(cohortId)}/attempts`;
 
 /** A challenge of the course whose attempts may be waiting. */
 export interface PendingChallengeRef {
@@ -45,8 +44,6 @@ export interface PendingCorrection {
 export interface PendingCorrectionsResult {
   /** Oldest delivery first: the one that has waited longest is corrected first. */
   items: PendingCorrection[];
-  /** Challenges whose attempts could not be read; the list is incomplete when above zero. */
-  failedChallenges: number;
 }
 
 /** Router commands of the screen where this attempt is corrected. */
@@ -57,11 +54,10 @@ export function pendingReviewCommands(item: PendingCorrection): string[] {
 }
 
 /**
- * Every attempt of the course that waits for a correction, across challenges. The grades matrix only
- * counts them per student and challenge, so the attempts themselves are read from the same Motor list
- * the submission tracking uses, one request per challenge of the scope, a few at a time. The caller
- * narrows the scope to the challenges that have something pending; this service reads every challenge
- * it is given.
+ * Every attempt of the course that waits for a correction, across challenges, from Motor's cohort
+ * queue: one list filtered by status on the server and read page by page, instead of one request per
+ * challenge. Only the challenges of the scope (the course's columns) and its students are kept.
+ * The read is quiet: the page and the bar tell a failure themselves.
  */
 @Injectable({ providedIn: 'root' })
 export class PendingCorrectionsService {
@@ -69,55 +65,48 @@ export class PendingCorrectionsService {
 
   load(scope: PendingScope): Observable<PendingCorrectionsResult> {
     if (!scope.challenges.length) {
-      return of({ items: [], failedChallenges: 0 });
+      return of({ items: [] });
     }
-    return from(scope.challenges).pipe(
-      mergeMap(
-        challenge =>
-          this.http
-            .get<CourseAttemptItem[]>(
-              courseAttemptsEndpoint(scope.cohortId, challenge.challengeId),
-              { context: skipErrorToast() },
-            )
-            .pipe(
-              map(attempts => ({ ok: true, items: this.pendingOf(scope, challenge, attempts) })),
-              // The page tells the user the list is incomplete; no global toast repeats it.
-              catchError(() => of({ ok: false, items: [] as PendingCorrection[] })),
-            ),
-        MAX_CONCURRENT_READS,
-      ),
-      toArray(),
-      map(results => ({
-        items: results
-          .flatMap(result => result.items)
-          .sort(
-            (a, b) =>
-              (a.submittedAt ?? '9999').localeCompare(b.submittedAt ?? '9999') ||
-              a.attemptId.localeCompare(b.attemptId),
-          ),
-        failedChallenges: results.filter(result => !result.ok).length,
+    const challenges = new Map(scope.challenges.map(ref => [ref.challengeId, ref]));
+    return fetchAllCourseAttempts<CourseAttemptItem>(
+      this.http,
+      courseQueueEndpoint(scope.cohortId),
+      { status: AWAITING_CORRECTION.join(',') },
+      skipErrorToast(),
+    ).pipe(
+      map(attempts => ({
+        items: this.pendingOf(scope, challenges, attempts).sort(
+          (a, b) =>
+            (a.submittedAt ?? '9999').localeCompare(b.submittedAt ?? '9999') ||
+            a.attemptId.localeCompare(b.attemptId),
+        ),
       })),
     );
   }
 
   private pendingOf(
     scope: PendingScope,
-    challenge: PendingChallengeRef,
+    challenges: ReadonlyMap<string, PendingChallengeRef>,
     attempts: readonly CourseAttemptItem[],
   ): PendingCorrection[] {
-    return attempts
-      .filter(
-        attempt => AWAITING_CORRECTION.has(attempt.status) && scope.students.has(attempt.studentId),
-      )
-      .map(attempt => ({
-        attemptId: attempt.attemptId,
-        challengeId: challenge.challengeId,
-        challengeTitle: challenge.title,
-        contentType: challenge.contentType,
-        studentId: attempt.studentId,
-        studentName: scope.students.get(attempt.studentId) ?? '',
-        attemptNumber: attempt.attemptNumber ?? null,
-        submittedAt: attempt.submittedAt ?? null,
-      }));
+    const awaiting = new Set<string>(AWAITING_CORRECTION);
+    return attempts.flatMap(attempt => {
+      const challenge = attempt.challengeId ? challenges.get(attempt.challengeId) : undefined;
+      if (!challenge || !awaiting.has(attempt.status) || !scope.students.has(attempt.studentId)) {
+        return [];
+      }
+      return [
+        {
+          attemptId: attempt.attemptId,
+          challengeId: challenge.challengeId,
+          challengeTitle: challenge.title,
+          contentType: challenge.contentType,
+          studentId: attempt.studentId,
+          studentName: scope.students.get(attempt.studentId) ?? '',
+          attemptNumber: attempt.attemptNumber ?? null,
+          submittedAt: attempt.submittedAt ?? null,
+        },
+      ];
+    });
   }
 }

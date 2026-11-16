@@ -54,6 +54,7 @@ import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.di
 import { RegionalFormatService } from '../../../../../core/format';
 import { errorCodeMessage, userErrorMessage } from '../../../../../core/http/user-error-message';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
+import { pollEvery } from '../../../../../core/utils/poll-every';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
   BreadcrumbService,
@@ -194,6 +195,9 @@ const SCENE_WAIT_MS = 3000;
 
 /** The longest the arcade waits for the scene's images to download before it draws the walkway, in ms. */
 const ART_WAIT_MS = 4000;
+
+/** How often an attempt under manual review is asked again: a teacher grades minutes later. */
+const MANUAL_REVIEW_POLL_MS = 15_000;
 
 /** The view the student picked for this attempt, or null while they have not (HU97). */
 type ChosenMode = PresentationMode | null;
@@ -2313,6 +2317,39 @@ export class AttemptPageComponent {
   retryEngineWait(): void {
     this.awaitEngineClosure();
   }
+
+  /** Whether a read of the manual review watch is running. */
+  private readonly manualReviewRead = signal(false);
+
+  /**
+   * A delivered attempt waiting for a teacher keeps its result open-ended: the correction can land
+   * minutes later, on another screen. While the result says it is under review, the page reads it
+   * again, so the grade appears without a reload. Nothing else is re-read and a tick does nothing
+   * once the status changes; a read still running skips the tick.
+   */
+  private readonly manualReviewWatch = pollEvery(
+    () => {
+      if (this.result()?.status !== 'UNDER_REVIEW' || this.arcade()) return;
+      const attemptId = this.attemptId();
+      this.manualReviewRead.set(true);
+      // error-toast-exempt: a background read nobody asked for; the next tick asks again.
+      this.attempts
+        .result(attemptId)
+        .pipe(
+          takeUntilDestroyed(this.destroyRef),
+          finalize(() => this.manualReviewRead.set(false)),
+        )
+        .subscribe({
+          next: result => {
+            if (attemptId === this.attemptId() && result.status !== this.result()?.status) {
+              this.result.set(result);
+            }
+          },
+          error: () => undefined,
+        });
+    },
+    { intervalMs: MANUAL_REVIEW_POLL_MS, isBusy: () => this.manualReviewRead() },
+  );
 
   /**
    * HU102: asks for the result every few seconds until the engine closes the attempt: with
