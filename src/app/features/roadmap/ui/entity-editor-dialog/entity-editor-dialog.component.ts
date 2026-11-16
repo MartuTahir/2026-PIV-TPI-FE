@@ -3781,9 +3781,14 @@ export class EntityEditorDialogComponent implements OnInit {
   /** Lives of a challenge node: consuming one per attempt, or recovering one. */
   readonly livesOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
+    // La recuperación la provisiona el backend; solo un nodo que ya la tenía la conserva.
     return [
       { value: 'STANDARD', label: this.i18n.t('entityEditor.lives.consume') },
-      { value: 'RECOVERY', label: this.i18n.t('entityEditor.lives.recovery') },
+      {
+        value: 'RECOVERY',
+        label: this.i18n.t('entityEditor.lives.recovery'),
+        disabled: this.livesPolicy() !== 'RECOVERY',
+      },
     ];
   });
 

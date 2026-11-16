@@ -685,6 +685,11 @@
                             [disabled]="saving() || (challengeLocked() && !nodeId())"
                             [required]="true"
                           />
+                          @if (recoveryJobId()) {
+                            <generic-button variant="link" size="sm" (click)="openRecoveryChange()">
+                              {{ 'recovery.change' | t }}
+                            </generic-button>
+                          }
                           @if (modalityHint()) {
                             <p class="cn-field-hint">{{ modalityHint() }}</p>
                           }
@@ -1288,9 +1293,11 @@
                 [hostChallenge]="quizChallenge()"
                 [suggestedDocumentIds]="recoverySuggestedDocumentIds()"
                 [suggestedDocumentNames]="recoverySuggestedDocumentNames()"
+                [aiRetryDelaysMs]="recoveryRetryDelays()"
                 [autoOpenAi]="
                   recoveryIsGuided() && !!recoveryGeneratedTitle() && step() === 'content'
                 "
+                (aiRetryExhausted)="onRecoveryGenerationExhausted()"
                 (saved)="onContentSaved()"
                 (saveFailed)="onContentFailed()"
               />
@@ -1315,6 +1322,16 @@
           </generic-button>
           <!-- ui-review: one primary per step; the last step's primary saves instead of advancing -->
           @if (recoveryJobId()) {
+            <generic-button
+              variant="ghost"
+              [disabled]="saving()"
+              (click)="openRecoveryRegenerate()"
+            >
+              {{ 'recovery.regenerate' | t }}
+            </generic-button>
+            <generic-button variant="ghost" [disabled]="saving()" (click)="openRecoveryChange()">
+              {{ 'recovery.change' | t }}
+            </generic-button>
             <generic-button variant="secondary" [disabled]="saving()" (click)="saveRecoveryDraft()">
               {{ 'recovery.saveDraft' | t }}
             </generic-button>
@@ -1348,6 +1365,52 @@
     }
   }
 </app-page>
+
+@if (recoveryRegenerateOpen()) {
+  <generic-modal
+    size="sm"
+    [open]="true"
+    [title]="'recovery.regenerateTitle' | t"
+    [closeLabel]="'common.actions.close' | t"
+    (closed)="recoveryRegenerateOpen.set(false)"
+  >
+    <p>{{ 'recovery.regenerateBody' | t }}</p>
+    <div footer class="recovery-modal-actions">
+      <generic-button variant="secondary" (click)="confirmRecoveryRegenerate(true)">
+        {{ 'recovery.saveDraftRegenerate' | t }}
+      </generic-button>
+      <generic-button variant="ghost" (click)="recoveryRegenerateOpen.set(false)">
+        {{ 'common.actions.cancel' | t }}
+      </generic-button>
+      <generic-button variant="primary" (click)="confirmRecoveryRegenerate(false)">
+        {{ 'recovery.confirmRegenerate' | t }}
+      </generic-button>
+    </div>
+  </generic-modal>
+}
+
+@if (recoveryChangeOpen()) {
+  <generic-modal
+    size="sm"
+    [open]="true"
+    [title]="'recovery.changeTitle' | t"
+    [closeLabel]="'common.actions.close' | t"
+    (closed)="recoveryChangeOpen.set(false)"
+  >
+    <p>{{ 'recovery.changeBody' | t }}</p>
+    <div footer class="recovery-modal-actions">
+      <generic-button variant="secondary" (click)="confirmRecoveryChange(true)">
+        {{ 'recovery.saveAndChange' | t }}
+      </generic-button>
+      <generic-button variant="ghost" (click)="recoveryChangeOpen.set(false)">
+        {{ 'common.actions.cancel' | t }}
+      </generic-button>
+      <generic-button variant="danger" (click)="confirmRecoveryChange(false)">
+        {{ 'recovery.discardAndChange' | t }}
+      </generic-button>
+    </div>
+  </generic-modal>
+}
 
 @if (pendingNavigation()) {
   <generic-confirm-modal

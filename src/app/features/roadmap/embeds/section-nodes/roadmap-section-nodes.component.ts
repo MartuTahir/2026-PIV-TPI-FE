@@ -444,6 +444,8 @@ export class RoadmapSectionNodesComponent {
         nodeUnitId: job.sectionId,
         roadmapId: this.store.roadmapId(),
         group: this.store.selectedGroupId(),
+        recoveryOnly: '1',
+        recoveryGenerate: '1',
         recoveryJobId: job.id,
         recoveryType: job.modality,
         returnUrl: this.router.url,

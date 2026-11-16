@@ -1,8 +1,10 @@
-import { computed, effect, inject, Injectable, signal } from '@angular/core';
+import { computed, DestroyRef, effect, inject, Injectable, signal } from '@angular/core';
 import type { Observable } from 'rxjs';
 
 import { I18nPort } from '../../../../core/i18n';
+import { ToastService } from '../../../../core/services/toast.service';
 import { RoadmapStore } from '../roadmap/roadmap.store';
+import { RecoveryEventsService, type RecoveryStreamEvent } from './recovery-events.service';
 import {
   recoveryJobIsPending,
   type RecoveryJob,
@@ -21,6 +23,9 @@ export class RecoveryStore {
   private readonly service = inject(RecoveryService);
   private readonly roadmap = inject(RoadmapStore);
   private readonly i18n = inject(I18nPort);
+  private readonly events = inject(RecoveryEventsService);
+  private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** Jobs de la cohorte abierta. */
   readonly jobs = signal<readonly RecoveryJob[]>([]);
@@ -42,7 +47,35 @@ export class RecoveryStore {
       if (!courseId || courseId === this.courseCohortId) return;
       this.courseCohortId = courseId;
       this.reload();
+      this.events.connect(courseId, (type, payload) => this.onEvent(type, payload));
     });
+    this.destroyRef.onDestroy(() => this.events.disconnect());
+  }
+
+  /** Aplica un evento SSE: refresca solo lo que cambió. */
+  private onEvent(type: RecoveryStreamEvent, _payload: unknown): void {
+    switch (type) {
+      case 'progress_changed':
+        this.roadmap.refreshProgress();
+        return;
+      case 'recovery_node_created':
+      case 'recovery_candidate_added':
+      case 'roadmap_section_changed':
+        this.roadmap.reload();
+        this.roadmap.refreshProgress();
+        this.reload();
+        return;
+      case 'recovery_retry_exhausted':
+        this.reload();
+        this.toast.error(this.i18n.t('recovery.retryExhausted'));
+        return;
+      case 'recovery_review_required':
+        this.reload();
+        this.toast.show('info', this.i18n.t('recovery.reviewPending'));
+        return;
+      default:
+        this.reload();
+    }
   }
 
   /** Job que pinta la fila de una sección, si hay uno activo. */
@@ -79,9 +112,9 @@ export class RecoveryStore {
     });
   }
 
-  /** "Nuevo desafío" del drawer. */
-  newChallenge(sectionId: string): void {
-    this.run(this.service.manual(sectionId));
+  /** "Nuevo desafío" del drawer; avisa el job creado para abrir su revisión. */
+  newChallenge(sectionId: string, onDone?: (job: RecoveryJob) => void): void {
+    this.run(this.service.manual(sectionId), onDone);
   }
 
   /** El docente empieza a generar la propuesta. */

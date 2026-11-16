@@ -109,11 +109,11 @@ export class RecoveryDrawerComponent {
 
   /** "Nuevo desafío": con IA genera; sin IA abre la creación de nodo de desafío. */
   newChallenge(): void {
-    this.open.set(false);
     if (this.aiEnabled()) {
-      this.store.newChallenge(this.sectionId());
+      this.store.newChallenge(this.sectionId(), job => this.reviewJob(job));
       return;
     }
+    this.open.set(false);
     this.createChallengeNode.emit();
   }
 
@@ -137,9 +137,14 @@ export class RecoveryDrawerComponent {
     return job.status === 'QUEUED' || job.status === 'GENERATING' || job.status === 'PUBLISHING';
   }
 
-  /** A row that can be reviewed. */
+  /** A row that can be opened in the review screen, including an abandoned generation. */
   reviewable(job: RecoveryJob): boolean {
-    return job.status === 'READY_FOR_REVIEW' || job.status === 'DRAFT_SAVED';
+    return (
+      job.status === 'READY_FOR_REVIEW' ||
+      job.status === 'DRAFT_SAVED' ||
+      job.status === 'QUEUED' ||
+      job.status === 'GENERATING'
+    );
   }
 
   /** A row that can be resumed. */

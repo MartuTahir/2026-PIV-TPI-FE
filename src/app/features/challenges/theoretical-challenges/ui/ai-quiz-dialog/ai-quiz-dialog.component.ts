@@ -201,6 +201,12 @@ export class AiQuizDialogComponent {
   /** Whether the dialog is open. */
   readonly open = model(false);
 
+  /** Backoff between automatic retries, in ms. Empty keeps the manual retry only. */
+  readonly retryDelaysMs = input<readonly number[]>([]);
+
+  /** Every retry failed (or the failure was not retryable): the recovery job must be marked. */
+  readonly retryExhausted = output<void>();
+
   /** The draft is ready: its questions wait for the professor's review in the quiz. */
   readonly generated = output<AiQuizDraft>();
 
@@ -290,6 +296,8 @@ export class AiQuizDialogComponent {
   /** One key per submission: asking again after a failure returns the same request. */
   private submission: { form: GenerationFormValue; key: string } | null = null;
   private subscription: Subscription | undefined;
+  private retryAttempt = 0;
+  private retryTimer: ReturnType<typeof setTimeout> | undefined;
 
   protected readonly steps = computed<StepLine[]>(() => {
     this.i18n.lang();
@@ -310,7 +318,10 @@ export class AiQuizDialogComponent {
   });
 
   constructor() {
-    this.destroyRef.onDestroy(() => this.subscription?.unsubscribe());
+    this.destroyRef.onDestroy(() => {
+      this.subscription?.unsubscribe();
+      this.clearRetryTimer();
+    });
   }
 
   /** Validates the form and starts the flow. */
@@ -327,10 +338,12 @@ export class AiQuizDialogComponent {
     if (this.submission?.form !== form) {
       this.submission = { form, key: crypto.randomUUID() };
     }
+    this.retryAttempt = 0;
     this.start(this.submission.key, form);
   }
 
   private start(key: string, form: GenerationFormValue): void {
+    this.clearRetryTimer();
     this.phase.set('running');
     this.failure.set(null);
     this.progress.set({ stage: 'requesting', done: 0, total: 0 });
@@ -346,21 +359,49 @@ export class AiQuizDialogComponent {
           this.generated.emit(draft);
         },
         error: (error: unknown) => {
-          this.phase.set('failed');
           const view = aiQuizErrorView(error, (name, params) => this.i18n.t(name, params));
+          if (this.scheduleRetry(view.retryable, key, form)) return;
+          this.phase.set('failed');
           this.failure.set(view);
           // A request that failed or ended with nothing usable would fail the same way: a new key.
           if (!view.retryable) {
             this.submission = null;
           }
+          if (this.retryDelaysMs().length > 0) this.retryExhausted.emit();
         },
       });
+  }
+
+  /**
+   * Agenda el siguiente intento con la misma clave (la petición ya hecha se reutiliza).
+   * @param retryable si el error admite reintento
+   * @param key clave de idempotencia de la petición
+   * @param form formulario de la petición
+   * @returns true si quedó un reintento agendado
+   */
+  private scheduleRetry(retryable: boolean, key: string, form: GenerationFormValue): boolean {
+    const delays = this.retryDelaysMs();
+    if (!retryable || this.retryAttempt >= delays.length) return false;
+    const delay = delays[this.retryAttempt];
+    this.retryAttempt += 1;
+    this.phase.set('running');
+    this.retryTimer = setTimeout(() => this.start(key, form), delay);
+    return true;
+  }
+
+  private clearRetryTimer(): void {
+    if (this.retryTimer !== undefined) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = undefined;
+    }
   }
 
   /** Stops following the request; it keeps going in the generator, under "Tus pedidos". */
   protected cancel(): void {
     this.subscription?.unsubscribe();
     this.subscription = undefined;
+    this.clearRetryTimer();
+    this.retryAttempt = 0;
     this.phase.set('form');
     this.progress.set(null);
   }
@@ -380,6 +421,8 @@ export class AiQuizDialogComponent {
 
   private reset(): void {
     this.subscription = undefined;
+    this.clearRetryTimer();
+    this.retryAttempt = 0;
     this.submission = null;
     this.phase.set('form');
     this.failure.set(null);

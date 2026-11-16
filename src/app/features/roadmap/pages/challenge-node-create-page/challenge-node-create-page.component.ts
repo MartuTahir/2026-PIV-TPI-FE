@@ -34,6 +34,7 @@ import {
   GenericIconPicker,
   type GenericIconPickerOption,
   GenericIconPickerPreview,
+  GenericModal,
   GenericPageLoading,
   GenericSectionCard,
   GenericSegmented,
@@ -406,6 +407,7 @@ const NOTHING_SAVED: Progress = {
     GenericIcon,
     GenericIconPicker,
     GenericIconPickerPreview,
+    GenericModal,
     GenericPageLoading,
     GenericSectionCard,
     GenericSegmented,
@@ -489,6 +491,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly recoveryRemaining = input<string>();
   /** Query `recoveryJobId`: the page reviews an automatic recovery instead of creating a node. */
   readonly recoveryJobId = input<string>();
+  /** Resto de recuperaciones de una importación: `jobId:sectionId:MODALITY,...`. */
+  readonly recoveryQueue = input<string>();
   /** Query `recoveryGenerate`: the guided recovery flow, which prefills the challenge from the unit. */
   readonly recoveryGenerate = input<string>();
   /** Query `recoveryType`: the modality the recovery batch chose for this unit. */
@@ -536,6 +540,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly recoveryIsGuided = computed(
     () => this.recoveryOnly() === '1' && this.recoveryGenerate() === '1',
   );
+  /** Retries of the AI request while the teacher keeps the recovery review open. */
+  readonly recoveryRetryDelays = computed<readonly number[]>(() =>
+    this.recoveryJobId() ? [30_000, 120_000, 300_000] : [],
+  );
+  private recoveryGenerationReported = false;
   /** Documents of the section llm-service can read: its ready Courses files. */
   private readonly recoveryDocuments = computed(() =>
     this.recoveryContents().filter(
@@ -2020,8 +2029,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   // ---- Leaving.
   readonly pendingNavigation = signal<{ url: string } | null>(null);
   private leaveConfirmed = false;
-  /** What the recovery footer asked for: keep the proposal or publish it. */
-  private recoveryAction: 'draft' | 'publish' = 'draft';
+  /** What the recovery footer asked for: keep the proposal, change its type or publish it. */
+  private recoveryAction: 'draft' | 'draft-change' | 'publish' = 'draft';
   /**
    * Anything typed, chosen or composed that differs from what the page opened with: a pristine page leaves
    * without asking, and walking through the steps alone is not an edit. An existing node opens with its own
@@ -2260,6 +2269,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   ngOnInit(): void {
     if (!this.permissions.can('authorChallenges')) this.source.set('existing');
     if (this.recoveryOnly() === '1') this.livesMode.set('RECOVERY');
+    if (this.recoveryJobId()) {
+      this.recoveryGenerationReported = false;
+      this.recoveryStore.generationStarted(this.recoveryJobId()!);
+    }
     if (this.recoveryIsGuided())
       this.form.type.set(this.recoveryType() === 'PRACTICAL' ? 'PRACTICAL' : 'THEORETICAL');
     const type = this.type();
@@ -3452,7 +3465,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       if (this.recoveryAction === 'publish') {
         this.publishRecoveryAndLeave(challengeId);
       } else {
-        this.saveRecoveryCandidateAndLeave(challengeId);
+        this.saveRecoveryDraftAndContinue(challengeId, this.recoveryAction === 'draft-change');
       }
       return;
     }
@@ -3473,7 +3486,59 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.leaveWithChallenge(challengeId);
   }
 
-  /** Guarda la propuesta de recuperación y vuelve a la sección. */
+  /** El front agotó los reintentos automáticos de generación. */
+  onRecoveryGenerationExhausted(): void {
+    const jobId = this.recoveryJobId();
+    if (!jobId || this.recoveryGenerationReported) return;
+    this.recoveryGenerationReported = true;
+    this.recoveryStore.generationFailed(jobId, 'recovery.generation-failed');
+    this.toast.error(this.i18n.t('recovery.generationExhausted'));
+  }
+
+  /** Modal de «Regenerar» (mismo tipo). */
+  readonly recoveryRegenerateOpen = signal(false);
+  /** Modal de «Cambiar» (otro tipo). */
+  readonly recoveryChangeOpen = signal(false);
+
+  /** Abre el modal de regeneración. */
+  openRecoveryRegenerate(): void {
+    this.recoveryRegenerateOpen.set(true);
+  }
+
+  /** Abre el modal de cambio de tipo. */
+  openRecoveryChange(): void {
+    this.recoveryChangeOpen.set(true);
+  }
+
+  /**
+   * Regenerar: guarda el borrador y sigue en revisión, o descarta y genera otra propuesta.
+   * @param keepCurrent true para guardar la propuesta actual antes de regenerar
+   */
+  confirmRecoveryRegenerate(keepCurrent: boolean): void {
+    this.recoveryRegenerateOpen.set(false);
+    this.recoveryAction = 'draft';
+    if (!keepCurrent) {
+      this.regenerateRecovery('SAME', false);
+      return;
+    }
+    this.submit();
+  }
+
+  /**
+   * Cambiar: guarda el borrador y cambia de tipo, o descarta y cambia.
+   * @param keepCurrent true para guardar la propuesta actual antes de cambiar
+   */
+  confirmRecoveryChange(keepCurrent: boolean): void {
+    this.recoveryChangeOpen.set(false);
+    if (!keepCurrent) {
+      this.regenerateRecovery('OTHER', false);
+      return;
+    }
+    this.recoveryAction = 'draft-change';
+    this.submit();
+  }
+
+  /** Guarda la propuesta y sigue en la pantalla de revisión con una propuesta nueva. */
   saveRecoveryDraft(): void {
     if (this.saving()) return;
     this.recoveryAction = 'draft';
@@ -3487,21 +3552,64 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.submit();
   }
 
-  private saveRecoveryCandidateAndLeave(challengeId: string): void {
+  private saveRecoveryDraftAndContinue(challengeId: string, changeType: boolean): void {
     const jobId = this.recoveryJobId();
     if (!jobId) return;
     this.saving.set(true);
     this.errorMessage.set('');
     this.recoveryService.saveDraft(jobId, challengeId, this.form.title()).subscribe({
-      next: () => {
+      next: job => {
         this.recoveryStore.reload();
         this.leaveConfirmed = true;
         this.clearDraft();
         this.toast.success(this.i18n.t('recovery.savedForReview'));
-        this.leaveRecovery();
+        if (changeType) {
+          this.regenerateRecovery('OTHER', true, false);
+          return;
+        }
+        this.restartRecoveryReview(job.modality);
       },
       error: () => this.fail(this.i18n.t('recovery.saveFailed')),
     });
+  }
+
+  private regenerateRecovery(
+    mode: 'SAME' | 'OTHER',
+    keepCurrent: boolean,
+    finishSaving = true,
+  ): void {
+    const jobId = this.recoveryJobId();
+    if (!jobId) return;
+    this.saving.set(true);
+    this.errorMessage.set('');
+    this.recoveryService.regenerate(jobId, mode, keepCurrent).subscribe({
+      next: job => {
+        this.recoveryStore.reload();
+        if (finishSaving) this.leaveConfirmed = true;
+        this.clearDraft();
+        this.restartRecoveryReview(job.modality);
+      },
+      error: () => this.fail(this.i18n.t('recovery.regenerateFailed')),
+    });
+  }
+
+  /**
+   * Vuelve a abrir la revisión con un estado limpio para la nueva propuesta. Pasa por la página
+   * del curso sin cambiar la URL visible para forzar una instancia nueva del componente (no F5).
+   * @param modality modalidad con la que se genera la próxima propuesta
+   */
+  private restartRecoveryReview(modality: string): void {
+    const target = this.router.parseUrl(this.router.url);
+    target.queryParams = {
+      ...target.queryParams,
+      recoveryType: modality,
+      recoveryAttempt: String(Date.now()),
+    };
+    const exit = this.router.parseUrl(this.exitUrl());
+    void this.router
+      .navigateByUrl(exit, { skipLocationChange: true })
+      .then(() => this.router.navigateByUrl(target))
+      .finally(() => this.saving.set(false));
   }
 
   private publishRecoveryAndLeave(challengeId: string): void {
@@ -3545,7 +3653,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         this.recoveryStore.reload();
         this.store.reload();
         this.toast.success(this.i18n.t('recovery.published'));
-        this.leaveRecovery();
+        this.leaveToNextRecovery();
       },
       error: () => this.fail(this.i18n.t('recovery.publishFailed')),
     });
@@ -3554,6 +3662,37 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   private leaveRecovery(): void {
     this.saving.set(false);
     void this.router.navigateByUrl(this.exitUrl());
+  }
+
+  /** Después de publicar: abre la siguiente recuperación de la importación, o vuelve al curso. */
+  private leaveToNextRecovery(): void {
+    const queue = this.recoveryQueue();
+    if (!queue) {
+      this.leaveRecovery();
+      return;
+    }
+    const [next, ...remaining] = queue.split(',');
+    const [jobId, sectionId, modality] = (next ?? '').split(':');
+    const cohortId = this.cohortId();
+    if (!jobId || !sectionId || !modality || !cohortId) {
+      this.leaveRecovery();
+      return;
+    }
+    this.leaveConfirmed = true;
+    this.clearDraft();
+    void this.router.navigate(['/courses', cohortId, 'general', 'challenge', 'new'], {
+      queryParams: {
+        nodeUnitId: sectionId,
+        roadmapId: this.roadmapId(),
+        group: this.group(),
+        recoveryOnly: '1',
+        recoveryGenerate: '1',
+        recoveryJobId: jobId,
+        recoveryType: modality,
+        ...(remaining.length > 0 ? { recoveryQueue: remaining.join(',') } : {}),
+        returnUrl: this.exitUrl(),
+      },
+    });
   }
 
   /** Challenge of a node already stored, for a page reopened without its draft. */

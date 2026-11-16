@@ -1602,6 +1602,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       untracked(() => this.rebuildWorld());
     });
 
+    // Un nodo nuevo (la recuperación publicada) o uno que cambia de tipo reconstruye el mundo.
+    // La estructura se compara aparte del progreso: vidas o monedas no reconstruyen el 3D.
+    effect(() => {
+      const key = this.structureKey();
+      if (!this.worldReady() || key === this.appliedStructureKey) return;
+      this.appliedStructureKey = key;
+      untracked(() => this.rebuildWorld());
+    });
+
     // Listen to real-time events (removal or edition of the section)
     this.syncSub = this.syncChannel.events$.subscribe(msg => {
       if (msg.type === 'unit_deleted') {
@@ -1622,6 +1631,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   /** Tears the current world down and builds it again from the route inputs (param/biome change). */
   private rebuildWorld(): void {
+    if (this.worldReady()) this.pendingView = this.view();
     this.closeRewardChest();
     this.nearRewardChest.set(false);
     // The ring and the camera trip belong to the world that is going away.
@@ -1651,6 +1661,23 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     current.replaceWith(fresh);
     this.freshCanvas = fresh;
   }
+
+  /** Estructura de las secciones y nodos que el mundo dibuja; un cambio obliga a reconstruirlo. */
+  private readonly structureKey = computed(() =>
+    withSubsections(this.store.sections())
+      .map(
+        section =>
+          `${section.id}:${section.activities
+            .filter(isEditableActivity)
+            .map(activity => `${activity.id}:${activity.type}:${activity.livesPolicy ?? ''}`)
+            .join(',')}`,
+      )
+      .join('|'),
+  );
+  /** Última estructura con la que se construyó el mundo. */
+  private appliedStructureKey = '';
+  /** Modo de cámara que se restaura después de una reconstrucción. */
+  private pendingView: View | null = null;
 
   /** Route id/section/biome/roadmap the world is drawn from, with the snapshot as fallback. */
   private worldKey(): string {
@@ -1770,7 +1797,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       () => {
         this.world3d.setEffectsEnabled(this.theme.effects());
         this.syncRewardChestAvailability();
-        this.setView(this.theme.cameraView());
+        this.setView(this.pendingView ?? this.theme.cameraView());
+        this.pendingView = null;
+        this.appliedStructureKey = this.structureKey();
         const savedPos = consumeReturnPosition(id, u.id);
         if (savedPos) {
           this.world3d.placeCharacter?.(savedPos.x, savedPos.z, savedPos.rotY, savedPos.camYaw);

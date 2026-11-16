@@ -779,8 +779,10 @@
     [context]="aiQuizContext()"
     [suggestedDocumentIds]="suggestedDocumentIds()"
     [suggestedDocumentNames]="suggestedDocumentNames()"
+    [retryDelaysMs]="aiRetryDelaysMs()"
     [(open)]="aiQuizOpen"
     (generated)="onAiDraftGenerated($event)"
+    (retryExhausted)="aiRetryExhausted.emit()"
     (reviewDraft)="onAiQuizReviewDraft($event)"
   />
 }

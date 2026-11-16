@@ -89,6 +89,7 @@ import {
   type MaterialChoices,
   type Section as RoadmapSection,
 } from '../../../roadmap/data-access/roadmap/roadmap.models';
+import { RecoveryStore } from '../../../roadmap/data-access/recovery/recovery.store';
 import {
   CreateTypeChooserComponent,
   type CreateChoice,
@@ -559,7 +560,10 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   private readonly permissions = inject(PermissionsService);
   private readonly courseRoadmaps = inject(CourseRoadmapsService);
   protected readonly roadmapStore = inject(RoadmapStore);
+  private readonly recoveryStore = inject(RecoveryStore);
   private readonly sectionLoads = inject(SectionLoadTracker);
+  /** Una importación terminó: se ofrece la revisión secuencial de las recuperaciones pendientes. */
+  private recoveryQueuePending = false;
 
   /** Last time the student view revalidated its copy; throttles the visibility handler. */
   private lastRevalidationAt = 0;
@@ -1032,6 +1036,22 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
 
   constructor() {
     this.bindStudentRevalidation();
+    // Después de importar, las recuperaciones pendientes se revisan una detrás de otra.
+    effect(() => {
+      if (!this.recoveryQueuePending || !this.canWrite()) return;
+      if (this.recoveryStore.loading()) return;
+      const pending = this.recoveryStore
+        .jobs()
+        .filter(job => job.status === 'READY_FOR_REVIEW' || job.status === 'QUEUED');
+      if (pending.length === 0) {
+        this.recoveryQueuePending = false;
+        return;
+      }
+      untracked(() => {
+        this.recoveryQueuePending = false;
+        this.openRecoveryQueue(pending);
+      });
+    });
     // Coming back from a creation page the address names the section the teacher was working in:
     // the page scrolls to it once its card is there (the sections arrive after the page).
     effect(() => {
@@ -1485,6 +1505,30 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   /** The resumed run finished: the banner is read again, so a completed import leaves it. */
   onResumedImportFinished(): void {
     this.openImports.reload();
+    this.recoveryQueuePending = true;
+    this.recoveryStore.reload();
+  }
+
+  /** Abre la primera recuperación pendiente y deja el resto en la cola de la revisión. */
+  private openRecoveryQueue(
+    jobs: readonly { id: string; sectionId: string; modality: string }[],
+  ): void {
+    const [first, ...remaining] = jobs;
+    const cohortId = this.cohortId();
+    if (!first || !cohortId) return;
+    void this.router.navigate(['/courses', cohortId, 'general', 'challenge', 'new'], {
+      queryParams: {
+        nodeUnitId: first.sectionId,
+        roadmapId: this.roadmapStore.roadmapId(),
+        group: this.roadmapStore.selectedGroupId(),
+        recoveryOnly: '1',
+        recoveryGenerate: '1',
+        recoveryJobId: first.id,
+        recoveryType: first.modality,
+        recoveryQueue: remaining.map(job => `${job.id}:${job.sectionId}:${job.modality}`).join(','),
+        returnUrl: this.router.url,
+      },
+    });
   }
 
   closeResumedImport(): void {

@@ -513,6 +513,10 @@ export class ComposeQuizPageComponent {
   readonly suggestedDocumentNames = input<readonly string[]>([]);
   /** Opens «Crear con IA» once the course allows it, for the guided recovery flow. */
   readonly autoOpenAi = input(false);
+  /** Backoff for automatic retries of the AI request; empty keeps the manual retry only. */
+  readonly aiRetryDelaysMs = input<readonly number[]>([]);
+  /** Every automatic retry of the AI request failed. */
+  readonly aiRetryExhausted = output<void>();
   /** Embedded: the quiz of this challenge was saved. */
   readonly saved = output<string>();
   /** Embedded: the save stopped (failed or cancelled); its reason is shown here as always. */
