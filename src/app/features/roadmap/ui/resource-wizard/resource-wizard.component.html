@@ -218,7 +218,19 @@
           </div>
 
           @if (!editing()) {
-            <span class="field-label">{{ 'resourceWizard.content.typeLabel' | t }}</span>
+            <div class="label-row">
+              <span class="field-label">{{ 'resourceWizard.content.typeLabel' | t }}</span>
+              @if (issueFor('kind')) {
+                <p class="note err" role="alert">{{ 'resourceWizard.errors.kindMissing' | t }}</p>
+              } @else if (state.leftoverKinds().length > 0 && state.draft().kind) {
+                <p
+                  class="note kept"
+                  [attr.title]="'resourceWizard.content.kept' | t: { kinds: keptText() }"
+                >
+                  {{ 'resourceWizard.content.kept' | t: { kinds: keptText() } }}
+                </p>
+              }
+            </div>
             <div
               class="kind-row"
               role="radiogroup"
@@ -242,12 +254,6 @@
                 </button>
               }
             </div>
-            @if (issueFor('kind')) {
-              <p class="err" role="alert">{{ 'resourceWizard.errors.kindMissing' | t }}</p>
-            }
-            @if (state.leftoverKinds().length > 0 && state.draft().kind) {
-              <p class="kept">{{ 'resourceWizard.content.kept' | t: { kinds: keptText() } }}</p>
-            }
           } @else {
             <p class="locked">
               <strong>{{ editKindLabel() }}</strong>

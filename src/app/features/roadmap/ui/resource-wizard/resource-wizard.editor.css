@@ -214,6 +214,10 @@
     white-space: nowrap;
   }
 
+  .editor.is-text .label-row {
+    min-height: 0;
+  }
+
   .editor.is-text .kind-row {
     gap: var(--space-2);
   }

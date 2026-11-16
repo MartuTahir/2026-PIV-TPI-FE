@@ -49,6 +49,27 @@
   font-weight: 600;
 }
 
+/* The label of the type and, on its right, the note about what was kept or the error of the type: one
+   line of a fixed height, so a notice never pushes the form down. */
+.label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 1.5em;
+}
+
+.label-row .note {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--fs-micro, 0.75rem);
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .kind-row {
   gap: var(--space-3);
 }
@@ -74,12 +95,26 @@
   --control-height: 44px;
 }
 
+/* The drop zone always looks the same: vertical, centred and of one height. It never wraps into
+   columns (the old flex-wrap did when the card was short), and its errors are drawn over its bottom
+   edge instead of making it taller. */
 .file-empty {
-  flex-direction: column;
+  position: relative;
+  flex: none;
+  flex-flow: column nowrap;
   justify-content: center;
-  min-height: 160px;
-  padding: var(--space-5);
+  height: 184px;
+  padding: var(--space-3) var(--space-5) var(--space-6, 32px);
   text-align: center;
+}
+
+.file-empty .err {
+  position: absolute;
+  inset: auto var(--space-3) var(--space-2);
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .drop-icon,
