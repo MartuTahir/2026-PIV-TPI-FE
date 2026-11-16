@@ -13735,6 +13735,7 @@
         "authoring": "Practical generator",
         "openAnswerGrader": "Theory evaluator",
         "practicalGrader": "Practical evaluator",
+        "assistant": "Code agent",
         "platform": "Platform",
         "unattributed": "No feature reported",
         "unknown": "Other domain"

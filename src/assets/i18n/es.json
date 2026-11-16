@@ -13735,6 +13735,7 @@
         "authoring": "Generador prácticos",
         "openAnswerGrader": "Evaluador Teórico",
         "practicalGrader": "Evaluador Práctico",
+        "assistant": "Agente de código",
         "platform": "Plataforma",
         "unattributed": "Sin funcionalidad informada",
         "unknown": "Otro dominio"

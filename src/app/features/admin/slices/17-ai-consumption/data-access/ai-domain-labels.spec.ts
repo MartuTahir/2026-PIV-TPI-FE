@@ -28,6 +28,7 @@ const FUNCTION_BY_DOMAIN: Readonly<Record<string, string>> = {
   practical_grader: 'PRACTICAL_GRADER',
   authoring: 'AUTHORING',
   rag: 'EMBEDDING',
+  assistant: 'CODE_AGENT',
 };
 
 describe('domainLabelKey', () => {

@@ -13892,6 +13892,7 @@
         "authoring": "Copiloto de autoria",
         "openAnswerGrader": "Corretor de desafios teóricos",
         "practicalGrader": "Corretor de desafios práticos",
+        "assistant": "Agente de código",
         "platform": "Plataforma",
         "unattributed": "Nenhuma funcionalidade relatada",
         "unknown": "Outro domínio"

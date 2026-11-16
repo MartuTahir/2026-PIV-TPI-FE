@@ -31,6 +31,7 @@ export const AI_DOMAINS = [
   'authoring',
   'open_answer_grader',
   'practical_grader',
+  'assistant',
   'platform',
   'unattributed',
 ] as const;
