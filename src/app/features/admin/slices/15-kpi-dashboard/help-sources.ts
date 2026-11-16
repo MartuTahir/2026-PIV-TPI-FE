@@ -36,7 +36,7 @@ const NPS_BE =
 const NPS_FE = '2026-PIV-TPI-FE@1c0dc17687:src/app/features/admin/slices/15-kpi-dashboard';
 
 /** Approval record for the NPS distribution help text. */
-const NPS_OWNER = 'approved by Luciano Paz, 2026-11-16';
+const NPS_OWNER = 'defined by Luciano Paz (Group 06, Architect), 2026-11-16';
 
 /**
  * Evidence behind the text of each help. Only the spec and the documentation read this file, so
@@ -62,7 +62,8 @@ export const KPI_DASHBOARD_HELP_SOURCES: Readonly<
     `${NPS_BE}/CsatKpiCalculator.java (L58-72, L143-165)`,
     `${NPS_BE}/PlatformCsatAggregator.java (L39-56)`,
     `${NPS_FE}/data-access/csat-kpi.models.ts (L32-50)`,
-    `${NPS_FE}/pages/kpi-dashboard-page/kpi-dashboard-page.component.ts (L69-73, L215-241)`,
+    `${NPS_FE}/pages/kpi-dashboard-page/kpi-dashboard-page.component.ts (L69-73, L212-238)`,
+    `${NPS_FE}/pages/kpi-dashboard-page/kpi-dashboard-page.component.html (L211-224)`,
     NPS_OWNER,
   ],
 };
