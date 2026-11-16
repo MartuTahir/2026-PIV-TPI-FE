@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import { GenericButton } from '@2026-p4-fe/ui';
+import { GenericButtonStyle } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 
@@ -18,7 +18,7 @@ export interface CopilotSummaryDimension {
 @Component({
   selector: 'app-copilot-summary',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GenericButton, TPipe],
+  imports: [GenericButtonStyle, TPipe],
   templateUrl: './copilot-summary.component.html',
   styleUrl: './copilot-summary.component.scss',
 })

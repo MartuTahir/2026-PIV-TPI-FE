@@ -14,7 +14,7 @@ import {
 import { Router } from '@angular/router';
 
 import {
-  GenericButton,
+  GenericButtonStyle,
   GenericEmptyState,
   GenericSegmented,
   GenericSegmentedOption,
@@ -84,7 +84,7 @@ interface FocusRequest {
     CopilotPhaseBarComponent,
     CopilotSummaryComponent,
     CopilotTaskListComponent,
-    GenericButton,
+    GenericButtonStyle,
     GenericEmptyState,
     GenericSegmented,
     GenericSkeleton,

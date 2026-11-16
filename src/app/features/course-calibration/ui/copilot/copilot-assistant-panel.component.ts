@@ -9,7 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { GenericButton, GenericCallout } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericCallout } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { AssistantChatBodyComponent } from '../../../../core/ui/assistant-chat/assistant-chat-body.component';
@@ -39,7 +39,7 @@ export interface CopilotFailureView {
 @Component({
   selector: 'app-copilot-assistant-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AssistantChatBodyComponent, GenericButton, GenericCallout, TPipe],
+  imports: [AssistantChatBodyComponent, GenericButtonStyle, GenericCallout, TPipe],
   templateUrl: './copilot-assistant-panel.component.html',
   styleUrl: './copilot-assistant-panel.component.scss',
 })

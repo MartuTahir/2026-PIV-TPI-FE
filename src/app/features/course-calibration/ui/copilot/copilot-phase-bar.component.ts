@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import { GenericButton } from '@2026-p4-fe/ui';
+import { GenericButtonStyle } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { CopilotPhaseKey, CopilotPhaseView } from './copilot-journey';
@@ -12,7 +12,7 @@ import { CopilotPhaseKey, CopilotPhaseView } from './copilot-journey';
 @Component({
   selector: 'app-copilot-phase-bar',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GenericButton, TPipe],
+  imports: [GenericButtonStyle, TPipe],
   templateUrl: './copilot-phase-bar.component.html',
   styleUrl: './copilot-phase-bar.component.scss',
 })

@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericButton, GenericInput, GenericTextarea } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericInput, GenericTextarea } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CaseRehearsal, SkillsDecision } from '../../data-access/copilot/copilot.models';
@@ -46,7 +46,7 @@ const REHEARSAL_KEY: Readonly<Record<CaseRehearsal, string>> = {
 @Component({
   selector: 'app-copilot-draft-items',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GenericButton, GenericInput, GenericTextarea, TPipe],
+  imports: [GenericButtonStyle, GenericInput, GenericTextarea, TPipe],
   templateUrl: './copilot-draft-items.component.html',
   styleUrl: './copilot-draft-items.component.scss',
 })

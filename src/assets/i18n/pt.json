@@ -13892,7 +13892,8 @@
         "practicalGrader": "Corretor de desafios práticos",
         "platform": "Plataforma",
         "unattributed": "Nenhuma funcionalidade relatada",
-        "unknown": "Outro domínio"
+        "unknown": "Outro domínio",
+        "calibrationCopilot": "Copiloto de calibração"
       },
       "summary": {
         "title": "Resumo do mês",
@@ -16693,6 +16694,10 @@
           "title": "Sua organização não tem IA configurada",
           "body": "Cada organização usa apenas suas próprias chaves. Até você cadastrar a chave de um provedor, o tutor, a avaliação e as demais funções da sua organização não usam IA.",
           "action": "Cadastrar um provedor"
+        },
+        "CALIBRATION_COPILOT": {
+          "name": "Copiloto de calibração",
+          "description": "Assistente que guia o docente para montar a calibração do avaliador."
         }
       }
     },
@@ -42773,15 +42778,15 @@
     "title": "Assistente de calibração",
     "saving": "Salvando…",
     "saved": "Salvo",
-    "turnCounter": "Mensagem {n} de {max}",
-    "nearLimit": "Restam {left} mensagens nesta conversa.",
+    "turnCounter": "Mensagem {{ n }} de {{ max }}",
+    "nearLimit": "Restam {{ left }} mensagens nesta conversa.",
     "thinking": "Pensando…",
     "phases": {
       "readingContext": "Lendo o programa do curso",
       "drafting": "Montando a proposta",
       "validating": "Verificando se é válida",
-      "generatingCase": "Montando a conversa {current} de {total}",
-      "rehearsingCase": "Ensaiando a conversa {current} de {total}"
+      "generatingCase": "Montando a conversa {{ current }} de {{ total }}",
+      "rehearsingCase": "Ensaiando a conversa {{ current }} de {{ total }}"
     },
     "stages": {
       "scope": "Escopo",
@@ -42843,7 +42848,7 @@
     },
     "phase": {
       "label": "Fases",
-      "progress": "{done} de {total}",
+      "progress": "{{ done }} de {{ total }}",
       "complete": "✓ Completa"
     },
     "taskState": {
@@ -42873,17 +42878,17 @@
     "done": {
       "scopeCourse": "Curso completo",
       "scopeChallenge": "Um desafio",
-      "dimensions": "{count} dimensões · pesos {weights}",
-      "criteria": "{count} critérios redigidos",
-      "cases": "{count} conversas · {confirmed} com notas confirmadas",
+      "dimensions": "{{ count }} dimensões · pesos {{ weights }}",
+      "criteria": "{{ count }} critérios redigidos",
+      "cases": "{{ count }} conversas · {{ confirmed }} com notas confirmadas",
       "skillsUse": "Com skills",
       "skillsSkip": "Sem skills",
-      "rehearsal": "{done} de {total} ensaiadas"
+      "rehearsal": "{{ done }} de {{ total }} ensaiadas"
     },
     "weights": {
-      "ok": "{sum} de 100 ✓",
-      "missing": "{sum} de 100 · faltam {missing}",
-      "extra": "{sum} de 100 · sobram {extra}",
+      "ok": "{{ sum }} de 100 ✓",
+      "missing": "{{ sum }} de 100 · faltam {{ missing }}",
+      "extra": "{{ sum }} de 100 · sobram {{ extra }}",
       "hint": "Os pesos precisam somar 100"
     },
     "edit": {
@@ -42894,7 +42899,7 @@
       "name": "Nome",
       "weight": "Peso",
       "criterion": "Critério",
-      "noteFor": "Notas de {name}",
+      "noteFor": "Notas de {{ name }}",
       "editedByYou": "Editado por você",
       "changedByAssistant": "Alterado pelo assistente",
       "invalidWeight": "O peso tem que estar entre 1 e 100",
@@ -42907,18 +42912,18 @@
       "rehearse": "Ensaiar",
       "rehearseAll": "Ensaiar as conversas",
       "skipRehearsal": "Pular o ensaio",
-      "teacherScore": "Você: {score}",
-      "evaluatorScore": "Avaliador: {score}",
+      "teacherScore": "Você: {{ score }}",
+      "evaluatorScore": "Avaliador: {{ score }}",
       "noRehearsal": "Sem ensaiar",
       "skillsQuestion": "O avaliador segue alguma diretriz da sua disciplina?",
       "skillsSkip": "Seguir sem skills",
       "skillsUse": "Usar skills",
       "toReview": "A revisar",
       "confirmed": "Confirmado",
-      "caseName": "Conversa {n}"
+      "caseName": "Conversa {{ n }}"
     },
     "focus": {
-      "label": "Pedido de mudança sobre: {label}",
+      "label": "Pedido de mudança sobre: {{ label }}",
       "remove": "Tirar o tema",
       "placeholder": "Conte o que você quer mudar…"
     },
@@ -42928,7 +42933,7 @@
       "emptyTitle": "Ainda não há mensagens",
       "emptyBody": "O assistente faz a primeira pergunta ao abrir a calibração.",
       "legend": "Propõe no guia; você confirma o que fica.",
-      "counter": "Mensagem {n} de {max}",
+      "counter": "Mensagem {{ n }} de {{ max }}",
       "failure": "Não consegui responder agora. Seu trabalho está salvo.",
       "retry": "Tentar de novo",
       "otherMethod": "Seguir com o outro método",
@@ -42944,11 +42949,11 @@
     "map": {
       "open": "Ver todo o percurso",
       "title": "Percurso da calibração",
-      "go": "Ir para {task}",
+      "go": "Ir para {{ task }}",
       "close": "Fechar"
     },
     "summary": {
-      "sentence": "Você vai calibrar com {cases} conversas e {notes} notas que revisou.",
+      "sentence": "Você vai calibrar com {{ cases }} conversas e {{ notes }} notas que revisou.",
       "dimensions": "Dimensões",
       "criteria": "Critérios",
       "cases": "Conversas",
