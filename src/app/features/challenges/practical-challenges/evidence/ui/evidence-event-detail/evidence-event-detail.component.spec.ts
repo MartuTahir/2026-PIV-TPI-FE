@@ -703,7 +703,9 @@ describe('EvidenceEventDetailComponent', () => {
     expect(text()).toContain('Error');
     expect(text()).toContain('Info');
     expect(text()).toContain('5 mensajes más');
-    expect(text()).toContain('no se registra si no hace que la página imprima algo');
+    expect(text()).toContain(
+      'lo que el alumno escribe en la consola de las herramientas de desarrollo',
+    );
   });
 
   it('shows the console of the preview as the text of a terminal, with the table behind a disclosure', () => {
