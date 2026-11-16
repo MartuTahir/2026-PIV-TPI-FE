@@ -40,16 +40,27 @@ export class RecoveryStore {
   readonly pendingJobs = computed(() => this.jobs().filter(job => recoveryJobIsPending(job)));
 
   private courseCohortId = '';
+  private eventsConnected = false;
 
   constructor() {
     effect(() => {
       const courseId = this.roadmap.courseCohortId();
       if (!courseId || courseId === this.courseCohortId) return;
       this.courseCohortId = courseId;
+      this.eventsConnected = false;
       this.reload();
-      this.events.connect(courseId, (type, payload) => this.onEvent(type, payload));
     });
     this.destroyRef.onDestroy(() => this.events.disconnect());
+  }
+
+  /**
+   * Abre el SSE de la cohorte. Lo llama la vista del docente: un alumno no tiene permiso y el
+   * navegador reintentaría el stream en vano.
+   */
+  connectEvents(): void {
+    if (this.eventsConnected || !this.courseCohortId) return;
+    this.eventsConnected = true;
+    this.events.connect(this.courseCohortId, (type, payload) => this.onEvent(type, payload));
   }
 
   /** Aplica un evento SSE: refresca solo lo que cambió. */
@@ -115,6 +126,25 @@ export class RecoveryStore {
   /** "Nuevo desafío" del drawer; avisa el job creado para abrir su revisión. */
   newChallenge(sectionId: string, onDone?: (job: RecoveryJob) => void): void {
     this.run(this.service.manual(sectionId), onDone);
+  }
+
+  /**
+   * Marca el inicio de la generación solo si el job todavía no tiene una propuesta esperando
+   * revisión: abrir una propuesta ya generada no debe borrar su desafío actual.
+   * @param jobId job
+   */
+  beginGeneration(jobId: string): void {
+    const job = this.jobs().find(candidate => candidate.id === jobId);
+    if (
+      job &&
+      job.status !== 'QUEUED' &&
+      job.status !== 'FAILED' &&
+      job.status !== 'EXHAUSTED' &&
+      job.status !== 'DEFERRED'
+    ) {
+      return;
+    }
+    this.run(this.service.generationStarted(jobId));
   }
 
   /** El docente empieza a generar la propuesta. */

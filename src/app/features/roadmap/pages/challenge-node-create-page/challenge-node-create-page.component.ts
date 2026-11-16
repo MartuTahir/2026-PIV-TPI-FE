@@ -2031,6 +2031,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   private leaveConfirmed = false;
   /** What the recovery footer asked for: keep the proposal, change its type or publish it. */
   private recoveryAction: 'draft' | 'draft-change' | 'publish' = 'draft';
+  /** La recuperación práctica ya abrió el editor/copiloto una vez en esta visita. */
+  private recoveryPracticalOpened = false;
   /**
    * Anything typed, chosen or composed that differs from what the page opened with: a pristine page leaves
    * without asking, and walking through the steps alone is not an edit. An existing node opens with its own
@@ -2271,7 +2273,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     if (this.recoveryOnly() === '1') this.livesMode.set('RECOVERY');
     if (this.recoveryJobId()) {
       this.recoveryGenerationReported = false;
-      this.recoveryStore.generationStarted(this.recoveryJobId()!);
+      this.recoveryStore.beginGeneration(this.recoveryJobId()!);
     }
     if (this.recoveryIsGuided())
       this.form.type.set(this.recoveryType() === 'PRACTICAL' ? 'PRACTICAL' : 'THEORETICAL');
@@ -3242,6 +3244,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       return;
     }
     if (this.recoveryJobId()) {
+      // La recuperación práctica se revisa en el editor/copiloto antes de guardar la propuesta.
+      if (this.progress().challenge?.type === 'PRACTICAL' && !this.recoveryPracticalOpened) {
+        this.recoveryPracticalOpened = true;
+        this.openPracticalEditor();
+        return;
+      }
       this.saveContent();
       return;
     }

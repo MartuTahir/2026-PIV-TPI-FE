@@ -50,6 +50,13 @@ it by hand:
   section; the node's anchor `challenge_id` is never replaced by activating another one.
 - The teacher's section list shows the node with a red border and a «Revisión pendiente» badge; its
   drawer lists the active challenge, the rotation and the drafts.
+- The review screen keeps the proposal out of the section until it is published: «Guardar como
+  borrador» saves it and opens a fresh proposal; «Regenerar» and «Cambiar» offer saving or
+  discarding the current one first.
+- After publishing, the list and the 3D world refresh through SSE; the world is rebuilt from the
+  structural signature while keeping the avatar and camera mode.
+- An import that leaves several sections with pending recovery opens their reviews one after the
+  other with a `recoveryQueue`.
 
 ## Limitations
 

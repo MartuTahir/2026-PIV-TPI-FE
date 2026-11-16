@@ -576,6 +576,10 @@ export class RoadmapSectionNodesComponent {
     effect(() => {
       if (this.dialogOpen()) untracked(() => this.challengePoolStore.enable());
     });
+    // Solo el docente abre el SSE de recuperación.
+    effect(() => {
+      if (this.canWrite() && this.unit()) untracked(() => this.recovery.connectEvents());
+    });
     // Back from uploading a resource or authoring the challenge of this unit: the dialog opens
     // again with the state it had, and a created challenge arrives selected.
     effect(() => {
