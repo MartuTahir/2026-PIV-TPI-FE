@@ -1,5 +1,8 @@
 import { isKeyAuthoredType } from '../practical-challenges/data-access/inline-attempt.models';
-import { ProgrammingLanguage } from '../practical-challenges/data-access/practical-challenges.models';
+import {
+  ChallengeType,
+  ProgrammingLanguage,
+} from '../practical-challenges/data-access/practical-challenges.models';
 import type { Challenge } from '../types/challenge-response';
 import type { ChallengeAuthoringContext } from './challenge-authoring-context.util';
 
@@ -37,7 +40,15 @@ export function challengeAuthoringDestination(
       queryParams: { ...input.context },
     };
   }
-  // Inline and SQL challenges are authored with their answer key editor,
+  if (input.practicalType === String(ChallengeType.VirtualPeerCodeReview)) {
+    return {
+      commands: ['/challenges', 'practical', 'review-authoring', challenge.id],
+      queryParams: {
+        ...input.context,
+        ...(input.destinationCohortId ? { courseCohortId: input.destinationCohortId } : {}),
+      },
+    };
+  } // Inline and SQL challenges are authored with their answer key editor,
   // which lives on the setup page; the template editor would only redirect it there.
   const screen = isKeyAuthoredType(input.practicalType) ? 'setup' : 'edit';
   return {

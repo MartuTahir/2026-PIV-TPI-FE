@@ -1,46 +1,91 @@
-import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { environment } from '../../../../../../environments/environment';
-import { Observable, of, delay, tap } from 'rxjs';
+import { HttpContext } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { HttpResourceRef } from '@angular/common/http';
+import { Observable } from 'rxjs';
 
-export interface ReviewChallengeRequest {
-  title: string;
-  description: string;
-  files_original: Record<string, string>;
-  files_modified: Record<string, string>;
-}
+import { HttpGenericService } from '../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 
-export interface ReviewChallengeResponse {
-  id: string;
-  title: string;
-  description: string;
-}
+import {
+  VpcrAnchorPreviewRequest,
+  VpcrAnchorPreviewResponse,
+  VpcrContentStatusResponse,
+  VpcrReviewChallengeAuthoringResponse,
+  VpcrReviewChallengePreviewResponse,
+  VpcrReviewChallengeRequest,
+} from './review-challenge.models';
 
-@Injectable({
-  providedIn: 'root',
-})
+const VPCR_API_PATH = '/practical-challenge';
+
+const inlineErrors = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);
+
+/** Reads and writes the private authoring content of a virtual peer code review challenge. */
+@Injectable({ providedIn: 'root' })
 export class ReviewChallengeAuthoringService {
-  private readonly http = inject(HttpClient);
-  private readonly apiUrl = `${environment.apiUrl}/challenges/review`;
+  private readonly http = inject(HttpGenericService);
 
-  /**
-   * Creates a new review challenge.
-   * Currently mocked to return a success response.
-   */
-  createChallenge(request: ReviewChallengeRequest): Observable<ReviewChallengeResponse> {
-    // Mock implementation for Phase 2
-    const mockResponse: ReviewChallengeResponse = {
-      id: crypto.randomUUID(),
-      title: request.title,
-      description: request.description,
-    };
+  /** Reads the current authoring aggregate, optionally for one content version. */
+  getAuthoring(
+    challengeId: string,
+    version?: number,
+  ): HttpResourceRef<VpcrReviewChallengeAuthoringResponse | undefined> {
+    return this.http.resource<VpcrReviewChallengeAuthoringResponse>(() => ({
+      url: `${VPCR_API_PATH}/challenges/${challengeId}/review-content`,
+      context: inlineErrors(),
+      ...(version === undefined ? {} : { params: { version } }),
+    }));
+  }
 
-    return of(mockResponse).pipe(
-      delay(800),
-      tap(() => console.log('Mock: ReviewChallenge created', request))
+  /** Reads whether the authoring content is READY and which version carries it. */
+  contentStatus(challengeId: string): HttpResourceRef<VpcrContentStatusResponse | undefined> {
+    return this.http.resource<VpcrContentStatusResponse>(() => ({
+      url: `${VPCR_API_PATH}/challenges/${challengeId}/review-content/status`,
+      context: inlineErrors(),
+    }));
+  }
+
+  /** Saves the draft. An existing draft must carry the lock version it was read with. */
+  saveDraft(
+    challengeId: string,
+    request: VpcrReviewChallengeRequest,
+  ): Observable<VpcrReviewChallengeAuthoringResponse> {
+    return this.http.put<VpcrReviewChallengeAuthoringResponse, VpcrReviewChallengeRequest>(
+      `${VPCR_API_PATH}/challenges/${challengeId}/review-content`,
+      request,
+      { context: inlineErrors() },
     );
+  }
 
-    // Real implementation:
-    // return this.http.post<ReviewChallengeResponse>(this.apiUrl, request);
+  /** Generates the structured preview without persisting it. */
+  preview(
+    challengeId: string,
+    request: VpcrReviewChallengeRequest,
+  ): Observable<VpcrReviewChallengePreviewResponse> {
+    return this.http.post<VpcrReviewChallengePreviewResponse, VpcrReviewChallengeRequest>(
+      `${VPCR_API_PATH}/challenges/${challengeId}/review-content/preview`,
+      request,
+      { context: inlineErrors() },
+    );
+  }
+
+  /** Resolves the diff identity and fingerprint of one selected anchor range. */
+  anchorPreview(
+    challengeId: string,
+    request: VpcrAnchorPreviewRequest,
+  ): Observable<VpcrAnchorPreviewResponse> {
+    return this.http.post<VpcrAnchorPreviewResponse, VpcrAnchorPreviewRequest>(
+      `${VPCR_API_PATH}/challenges/${challengeId}/review-content/anchors/preview`,
+      request,
+      { context: inlineErrors() },
+    );
+  }
+
+  /** Publishes the current draft as the next READY version. */
+  markReady(challengeId: string): Observable<VpcrReviewChallengeAuthoringResponse> {
+    return this.http.post<VpcrReviewChallengeAuthoringResponse, null>(
+      `${VPCR_API_PATH}/challenges/${challengeId}/review-content/ready`,
+      null,
+      { context: inlineErrors() },
+    );
   }
 }
