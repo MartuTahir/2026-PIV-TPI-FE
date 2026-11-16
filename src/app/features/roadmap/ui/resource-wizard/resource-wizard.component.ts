@@ -152,6 +152,7 @@ interface ItemStatus {
     './resource-wizard.list.css',
     './resource-wizard.form.css',
     './resource-wizard.editor.css',
+    './resource-wizard.steps.css',
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
