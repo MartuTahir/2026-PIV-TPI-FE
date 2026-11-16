@@ -1,3 +1,5 @@
+import type { IntroRules } from '../../../courses/data-access/challenge-intro-facts';
+
 import { LivesPolicy } from '../roadmap/roadmap.models';
 
 /**
@@ -85,6 +87,10 @@ export interface OpenAttemptCommand {
   /** Challenge configured on the node; the gate can override it with the Motor's own id. */
   challengeId: string;
   nodeType: AttemptNodeType;
+  /** Rules already shown by the introduction, carried to the launch screen. */
+  introRules?: IntroRules;
+  /** Description already shown on the introduction, kept for the launch wizard. */
+  introStatement?: string;
   /** Unit the node belongs to, so the attempt can offer a way back to that unit (roadmap). */
   sectionId?: string;
   /**

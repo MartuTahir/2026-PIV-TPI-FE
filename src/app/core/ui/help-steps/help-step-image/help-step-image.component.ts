@@ -6,7 +6,7 @@ import { TPipe } from '../../../i18n';
 import { HelpStepImageService } from '../help-step-image.service';
 import { HelpStepImage, thumbnailCrop } from '../help-steps.models';
 
-// TODO(ui-kit#445): replace with a kit component
+// TODO(ui-kit#507): replace with GenericStepsCarousel once its steps take inline bold, details and an app-rendered image
 @Component({
   selector: 'app-help-step-image',
   standalone: true,

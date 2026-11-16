@@ -1034,9 +1034,6 @@ export class AdminDashboardHomeComponent {
     if (parameterKey && entry.eventType === 'PARAMETER_CHANGED') {
       return this.i18n.t('admin.backoffice.home.changes.parameterChanged', parameterKey);
     }
-    if (parameterKey && entry.eventType === 'PARAMETER_CONFIRMED') {
-      return this.i18n.t('admin.backoffice.home.changes.parameterConfirmed', parameterKey);
-    }
     return key ? this.i18n.t(key) : entry.eventType;
   }
 

@@ -61,11 +61,20 @@
   width: 11rem;
 }
 
-.row-xp {
-  display: block;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
+.w-xp {
+  width: 6.5rem;
+}
+
+.xp-cell,
+.xp-value {
+  color: var(--tpi-warning);
+  font-weight: 700;
   white-space: nowrap;
+}
+
+.xp-missing {
+  color: var(--tpi-text-secondary);
+  font-weight: 600;
 }
 
 .table th {
@@ -130,6 +139,7 @@
 /* The whole row can be clicked; the name is the real control for keyboard and screen readers. */
 .row {
   cursor: pointer;
+  scroll-margin-top: 5.5rem;
 }
 
 .row:hover {
@@ -222,16 +232,28 @@
 }
 
 .mini {
+  position: relative;
   height: 4px;
-  overflow: hidden;
+  overflow: visible;
   border-radius: 9999px;
   background: var(--tpi-bg);
 }
 
 .mini i {
   display: block;
+  max-width: 100%;
   height: 100%;
   border-radius: inherit;
+}
+
+.mini-min {
+  position: absolute;
+  top: -2px;
+  width: 2px;
+  height: calc(100% + 4px);
+  background: var(--tpi-text);
+  border-radius: 1px;
+  transform: translateX(-1px);
 }
 
 .score.fail .mini i {
