@@ -37145,7 +37145,9 @@
     "confirm": "Confirmar",
     "confirmTitle": "¿Configurar estos roadmaps?",
     "confirmMessage": "Se crearán los roadmaps seleccionados para el curso.",
-    "loadErrorTitle": "No pudimos cargar los roadmaps y los grupos",
+    "multipleBlockedTitle": "No se pueden crear más roadmaps",
+    "settingsLink": "Ir a los ajustes de roadmaps",
+    "loadErrorTitle": "No pudimos cargar los roadmaps, los grupos o los ajustes",
     "loadErrorBody": "Probá de nuevo en unos segundos."
   },
   "wellbeing": {

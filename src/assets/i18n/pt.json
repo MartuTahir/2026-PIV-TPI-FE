@@ -37282,7 +37282,9 @@
     "confirm": "Confirmar",
     "confirmTitle": "Configurar esses roteiros?",
     "confirmMessage": "Serão criados os roteiros selecionados para o curso.",
-    "loadErrorTitle": "Não foi possível carregar os roteiros e grupos",
+    "multipleBlockedTitle": "Não é possível criar mais roteiros",
+    "settingsLink": "Ir para as configurações dos roteiros",
+    "loadErrorTitle": "Não foi possível carregar os roteiros, os grupos ou as configurações",
     "loadErrorBody": "Tente novamente em alguns segundos."
   },
   "wellbeing": {

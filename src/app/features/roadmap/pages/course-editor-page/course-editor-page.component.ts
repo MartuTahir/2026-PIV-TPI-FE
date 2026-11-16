@@ -27,6 +27,9 @@ type EditorTab = 'nodes' | 'roadmaps' | 'badges' | 'chest';
 /** Child route of the roadmaps tab (T-57.3). */
 const ROADMAPS_PATH = 'roadmaps';
 
+/** Setup is part of the roadmaps tab, never the nodes map. */
+const ROADMAP_SETUP_PATH = `${ROADMAPS_PATH}/setup`;
+
 /** Child route of the badges tab; it reuses the existing badge catalog page. */
 const BADGES_PATH = 'badges';
 
@@ -123,11 +126,12 @@ export class CourseEditorPageComponent {
 
   /**
    * Tab whose page the child route holds: the nodes map (default, as «Ver mapa» always opened),
-   * the roadmaps of the course (T-57.3) or the badges. The chest tab opens over it without changing
-   * the route.
+   * the roadmaps of the course (T-57.3) or the badges. The chest keeps normal tab routes;
+   * opening it from setup first returns to the roadmaps list.
    */
   private readonly routedTab = computed<Exclude<EditorTab, 'chest'>>(() => {
-    if (this.childPath() === ROADMAPS_PATH) return 'roadmaps';
+    if (this.childPath() === ROADMAPS_PATH || this.childPath() === ROADMAP_SETUP_PATH)
+      return 'roadmaps';
     if (this.childPath() === BADGES_PATH) return 'badges';
     return 'nodes';
   });
@@ -161,9 +165,13 @@ export class CourseEditorPageComponent {
    */
   selectTab(id: string): void {
     if (id === 'chest') {
-      void this.router.navigate([], {
+      // Leave setup so the chest does not inherit its URL and breadcrumb.
+      const leavingSetup = this.childPath() === ROADMAP_SETUP_PATH;
+      void this.router.navigate(leavingSetup ? [ROADMAPS_PATH] : [], {
         relativeTo: this.route,
-        queryParams: { tab: CHEST_TAB_PARAM },
+        queryParams: leavingSetup
+          ? { tab: CHEST_TAB_PARAM, roadmap: null }
+          : { tab: CHEST_TAB_PARAM },
         queryParamsHandling: 'merge',
         replaceUrl: true,
       });
@@ -171,7 +179,7 @@ export class CourseEditorPageComponent {
     }
     // The map edits one roadmap (`?roadmap=`); the roadmaps tab drops it, and leaving that tab
     // opens the primary roadmap.
-    const keepRoadmap = isRoadmapTab(id) && this.childPath() !== ROADMAPS_PATH;
+    const keepRoadmap = isRoadmapTab(id) && this.routedTab() !== 'roadmaps';
     const path = TAB_PATHS[id] ?? 'map';
     void this.router.navigate([path], {
       relativeTo: this.route,
