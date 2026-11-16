@@ -651,6 +651,18 @@ interface QuestionSuggestion {
         (cancelled)="cancelLeave()"
       />
     }
+
+    @if (annulmentConfirmOpen()) {
+      <generic-confirm-modal
+        [open]="true"
+        [title]="'teacherAttempt.annulled.rectifyTitle' | t"
+        [message]="'teacherAttempt.annulled.rectifyMessage' | t"
+        [confirmLabel]="'teacherAttempt.annulled.rectifyConfirm' | t"
+        [cancelLabel]="'teacherAttempt.annulled.rectifyCancel' | t"
+        (confirmed)="confirmAnnulmentCorrect()"
+        (cancelled)="cancelAnnulmentCorrect()"
+      />
+    }
   `,
   styles: [
     `
@@ -1112,6 +1124,9 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
   /** Set once the professor agreed to leave; the guard then lets the navigation through. */
   private leaveConfirmed = false;
 
+  /** Open while the professor is asked to confirm a rectification that lifts an integrity annulment. */
+  protected readonly annulmentConfirmOpen = signal(false);
+
   constructor() {
     this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
     // The same page serves every attempt of the student: what was typed for one is not for the next.
@@ -1119,6 +1134,7 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
       this.attemptId();
       untracked(() => {
         this.discard();
+        this.annulmentConfirmOpen.set(false);
         this.savedNotice.set(false);
         this.leaveConfirmed = false;
         this.historyOpen.set(false);
@@ -1518,6 +1534,30 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
    * is sent when the fields are not valid. The reason is shared and optional.
    */
   protected correct(): void {
+    const current = this.current();
+    if (!current || !this.canSave()) {
+      return;
+    }
+    // Rectifying an annulled attempt (or one with an annulled question) lifts the annulment: ask first.
+    if (current.annulled || current.questions.some(question => question.annulled)) {
+      this.annulmentConfirmOpen.set(true);
+      return;
+    }
+    this.sendCorrections();
+  }
+
+  /** The professor confirmed the rectification of an annulled attempt: it goes on as any other save. */
+  protected confirmAnnulmentCorrect(): void {
+    this.annulmentConfirmOpen.set(false);
+    this.sendCorrections();
+  }
+
+  /** The professor backed out: nothing is sent and the changes stay on the page. */
+  protected cancelAnnulmentCorrect(): void {
+    this.annulmentConfirmOpen.set(false);
+  }
+
+  private sendCorrections(): void {
     const current = this.current();
     if (!current || !this.canSave()) {
       return;
