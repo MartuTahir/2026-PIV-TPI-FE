@@ -1019,6 +1019,15 @@ describe('SectionResourcesContainerComponent', () => {
         ['page-1', 'html'],
       ]);
       expect(fixture.componentInstance.resources()[1].detail).toBe('Página HTML');
+      expect(fixture.componentInstance.resources()[1].icon).toBe('book');
+    });
+
+    it('shows a file with the file icon whatever its type, as the assistant does', () => {
+      service.contentsValue.set([
+        { ...FILE_CONTENT, contentType: 'text/csv', fileName: 'datos.csv' },
+      ]);
+
+      expect(fixture.componentInstance.resources()[0].icon).toBe('pdf');
     });
 
     it('opens a page in its sandboxed viewer, never as a raw file', () => {
