@@ -1574,6 +1574,14 @@
       },
       "requiredText": "This text cannot be left empty."
     },
+    "feedbackLanguage": {
+      "note": "Explanation in {{ language }}",
+      "names": {
+        "es": "Spanish",
+        "en": "English",
+        "pt": "Portuguese"
+      }
+    },
     "resultBreakdown": {
       "hint": "Open an evaluation to see what the correction found and how it adds to your result.",
       "aiUse": {
@@ -1607,6 +1615,8 @@
         "unavailable": "Unavailable"
       },
       "found": "What we found",
+      "whatIsEvaluated": "What is evaluated",
+      "howToScoreMore": "How to score higher",
       "noEvidence": "The correction reported no details for this evaluation.",
       "xpExact": "XP per row before applying adjustments and the item boost.",
       "showMore": "Show {{ count }} more",

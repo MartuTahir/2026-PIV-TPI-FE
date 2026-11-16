@@ -33,6 +33,8 @@ const row = (patch: Partial<BreakdownRow>): BreakdownRow => ({
   timedOutCount: null,
   summaries: [],
   feedback: null,
+  scoringGuidance: null,
+  feedbackLanguage: null,
   findings: [],
   styleChecks: null,
   ...patch,
@@ -537,5 +539,98 @@ describe('ResultBreakdownComponent', () => {
     } finally {
       HTMLElement.prototype.scrollIntoView = originalScroll;
     }
+  });
+
+  it('shows Qué se evalúa and Cómo sumar más puntaje for automatic and LLM criteria and hides missing ones', () => {
+    fixture.componentRef.setInput('breakdown', {
+      kind: 'criteria',
+      total: 80,
+      passingThreshold: 60,
+      thresholdInclusive: true,
+      minimumsMet: true,
+      rows: [
+        row({
+          id: 'auto_tests',
+          dimension: null,
+          label: 'Casos de prueba',
+          grader: 'automatic',
+          description: 'Verifica la salida para entradas límite.',
+          scoringGuidance: 'Agregá manejo de listas vacías.',
+          feedback: null,
+          feedbackLanguage: null,
+        }),
+        row({
+          id: 'llm_quality',
+          dimension: null,
+          label: 'Claridad del código',
+          grader: 'ai',
+          description: 'Nombres expresivos y funciones cortas.',
+          scoringGuidance: 'Extraé el ciclo interno a un helper.',
+          feedback: 'Good naming overall.',
+          feedbackLanguage: 'en',
+        }),
+        row({
+          id: 'legacy_row',
+          dimension: null,
+          label: 'Legado',
+          grader: 'ai',
+          description: null,
+          scoringGuidance: null,
+          feedback: 'Comentario legado.',
+          feedbackLanguage: null,
+        }),
+      ],
+    });
+    fixture.componentRef.setInput('selectionControlled', true);
+
+    fixture.componentRef.setInput('selectedRowId', 'auto_tests');
+    fixture.detectChanges();
+    let detailText = host.querySelector('.detail-row')?.textContent ?? '';
+    expect(detailText).toContain('Qué se evalúa');
+    expect(detailText).toContain('Verifica la salida para entradas límite.');
+    expect(detailText).toContain('Cómo sumar más puntaje');
+    expect(detailText).toContain('Agregá manejo de listas vacías.');
+    expect(detailText).not.toContain('Explicación en');
+
+    fixture.componentRef.setInput('selectedRowId', 'llm_quality');
+    fixture.detectChanges();
+    detailText = host.querySelector('.detail-row')?.textContent ?? '';
+    expect(detailText).toContain('Qué se evalúa');
+    expect(detailText).toContain('Nombres expresivos y funciones cortas.');
+    expect(detailText).toContain('Cómo sumar más puntaje');
+    expect(detailText).toContain('Extraé el ciclo interno a un helper.');
+    expect(detailText).toContain('Explicación en inglés');
+
+    fixture.componentRef.setInput('selectedRowId', 'legacy_row');
+    fixture.detectChanges();
+    detailText = host.querySelector('.detail-row')?.textContent ?? '';
+    expect(detailText).not.toContain('Qué se evalúa');
+    expect(detailText).not.toContain('Cómo sumar más puntaje');
+    expect(detailText).not.toContain('Explicación en');
+  });
+
+  it('hides the language note when feedbackLanguage matches the active UI language', () => {
+    fixture.componentRef.setInput('breakdown', {
+      kind: 'criteria',
+      total: 90,
+      passingThreshold: 60,
+      thresholdInclusive: true,
+      minimumsMet: true,
+      rows: [
+        row({
+          id: 'llm_es',
+          dimension: null,
+          label: 'Claridad',
+          grader: 'ai',
+          feedback: 'Buen trabajo.',
+          feedbackLanguage: 'es',
+        }),
+      ],
+    });
+    fixture.componentRef.setInput('selectionControlled', true);
+    fixture.componentRef.setInput('selectedRowId', 'llm_es');
+    fixture.detectChanges();
+
+    expect(host.querySelector('.detail-row')?.textContent).not.toContain('Explicación en');
   });
 });

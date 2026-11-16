@@ -121,3 +121,24 @@ h4 {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.criterion-item {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.criterion-section {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.criterion-section-title {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.language-note {
+  margin-top: 0.2rem;
+  font-size: var(--fs-small);
+}

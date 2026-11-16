@@ -33,6 +33,7 @@ import {
 } from '../../data-access/attempt-feedback.rules';
 import { FeedbackSeverity } from '../../data-access/attempt-feedback.models';
 import { breakdownRowName, rowNamers } from '../../data-access/breakdown-row-name';
+import { feedbackLanguageNote, nonBlank } from '../../data-access/feedback-language';
 import { findingLocation, findingText } from '../../data-access/finding-text';
 import { breakdownColor } from './breakdown-colors';
 
@@ -105,6 +106,9 @@ interface RowView {
   readonly contributionText: string | null;
   readonly experienceText: string | null;
   readonly experienceSuppressed: boolean;
+  readonly description: string | null;
+  readonly scoringGuidance: string | null;
+  readonly feedbackLanguageNote: string | null;
   readonly lines: readonly LineView[];
   /** Components of the run, when the correction graded it in parts. */
   readonly components: readonly ComponentView[];
@@ -299,6 +303,9 @@ export class ResultBreakdownComponent {
     const rowExperience = this.experienceRow(row)?.xpAwarded;
     const experienceSuppressed =
       row.belowMinimum && (rowExperience === undefined || rowExperience <= 0);
+    const description =
+      row.description ??
+      (row.dimension ? this.i18n.t(`${KEY}.description.${row.dimension}`) : null);
     return {
       id: row.id,
       name,
@@ -317,6 +324,11 @@ export class ResultBreakdownComponent {
           ? null
           : this.regional.number(rowExperience, '1.0-2'),
       experienceSuppressed,
+      description: nonBlank(description),
+      scoringGuidance: nonBlank(row.scoringGuidance),
+      feedbackLanguageNote: row.feedback
+        ? feedbackLanguageNote(this.i18n, row.feedbackLanguage)
+        : null,
       lines: this.linesOf(row),
       components: this.componentsOf(row),
       facts: this.factsOf(row, name),
@@ -471,12 +483,6 @@ export class ResultBreakdownComponent {
     // The short facts go side by side in one row; the long texts take a full row below them.
     if (this.variant() === 'result' || row.contribution !== null) {
       facts.push({ label: this.t('facts.contribution'), value: this.accountOf(row) });
-    }
-    const description =
-      row.description ??
-      (row.dimension ? this.i18n.t(`${KEY}.description.${row.dimension}`) : null);
-    if (description) {
-      facts.push({ label: this.t('facts.criterion'), value: description, wide: true });
     }
     if (row.styleChecks !== null) {
       facts.push({

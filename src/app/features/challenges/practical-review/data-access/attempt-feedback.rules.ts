@@ -689,6 +689,10 @@ export interface BreakdownRow {
   readonly summaries: readonly string[];
   /** Published explanation of a rubric criterion. */
   readonly feedback: string | null;
+  /** Actionable guidance on how to score higher on a criterion; null when absent. */
+  readonly scoringGuidance: string | null;
+  /** Language code of the stored criterion feedback (`es`, `en`, `pt`), or null when localized/legacy. */
+  readonly feedbackLanguage: string | null;
   /** Findings of the row, errors first. */
   readonly findings: readonly FeedbackItem[];
   /** Active style criteria; only for the style dimension. */
@@ -863,6 +867,8 @@ function dimensionBreakdown(
         timedOutCount: toNumber(evidence?.timedOutCount),
         summaries: evidence?.findings ?? [],
         feedback: null,
+        scoringGuidance: null,
+        feedbackLanguage: null,
         findings: findings.get(dimension) ?? [],
         styleChecks: dimension === 'STYLE' ? (rubric?.styleChecks ?? null) : null,
       },
@@ -898,6 +904,13 @@ function nonBlankText(value: string | null | undefined): string | null {
   const text = value?.trim();
   if (text === undefined || text.length === 0) return null;
   return text;
+}
+
+/** Normalizes a language tag (`es`, `en`, `pt`) to its base code, or null when blank. */
+function normalizeLanguage(value: string | null | undefined): string | null {
+  const text = nonBlankText(value);
+  if (!text) return null;
+  return text.toLowerCase().split(/[-_]/)[0] || null;
 }
 
 /** Result criteria enriched only with the attempt-pinned public rubric. */
@@ -964,6 +977,13 @@ function criteriaBreakdown(
       // What the student reads is the published explanation, which the teacher may have edited;
       // Motor's copy is only the original, kept for when nothing was published.
       feedback: nonBlankText(explanation?.feedback) ?? nonBlankText(criterion.feedback),
+      scoringGuidance:
+        nonBlankText(criterion.scoringGuidance) ?? nonBlankText(explanation?.scoringGuidance),
+      feedbackLanguage:
+        criterion.source === 'DETERMINISTIC'
+          ? normalizeLanguage(criterion.feedbackLanguage)
+          : (normalizeLanguage(criterion.feedbackLanguage) ??
+            normalizeLanguage(published?.content.language)),
       findings: [],
       styleChecks: null,
     };

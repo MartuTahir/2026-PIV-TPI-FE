@@ -1574,6 +1574,14 @@
       },
       "requiredText": "Este texto não pode ficar vazio."
     },
+    "feedbackLanguage": {
+      "note": "Explicação em {{ language }}",
+      "names": {
+        "es": "espanhol",
+        "en": "inglês",
+        "pt": "português"
+      }
+    },
     "resultBreakdown": {
       "hint": "Abra uma avaliação para ver o que a correção encontrou e como ela soma ao seu resultado.",
       "aiUse": {
@@ -1607,6 +1615,8 @@
         "unavailable": "Indisponível"
       },
       "found": "O que encontramos",
+      "whatIsEvaluated": "O que é avaliado",
+      "howToScoreMore": "Como somar mais pontuação",
       "noEvidence": "A correção não informou detalhes para esta avaliação.",
       "xpExact": "XP de cada linha antes dos ajustes e do multiplicador do item.",
       "showMore": "Ver mais {{ count }}",

@@ -1183,6 +1183,7 @@ export class PracticalReviewPageComponent {
     return (criteria ?? []).map(criterion => ({
       criterionId: criterion.criterionId,
       label: criterion.label,
+      description: criterion.description,
     }));
   });
   /** A feedback write is in flight; the panel waits for it. */

@@ -6,6 +6,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SKIP_ERROR_TOAST } from '../../../../core/http';
+import { I18nPort } from '../../../../core/i18n';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 
@@ -129,6 +130,24 @@ describe('AttemptFeedbackService', () => {
     expect(submission.request.headers.has('Accept-Language')).toBe(false);
     expect(submission.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     submission.flush({});
+  });
+
+  it('re-requests the review with the new Accept-Language when the UI language changes', () => {
+    const attemptId = signal<string | undefined>('a1');
+    const i18n = TestBed.inject(I18nPort);
+    TestBed.runInInjectionContext(() => {
+      service.review(attemptId);
+    });
+    TestBed.tick();
+    const first = http.expectOne(REVIEW('a1'));
+    expect(first.request.headers.get('Accept-Language')).toBe('es-AR');
+    first.flush({ feedbackState: 'AVAILABLE', result: {} });
+
+    void i18n.setLang('en');
+    TestBed.tick();
+    const second = http.expectOne(REVIEW('a1'));
+    expect(second.request.headers.get('Accept-Language')).toBe('en');
+    second.flush({ feedbackState: 'AVAILABLE', result: {} });
   });
 
   it('no longer reads the latest correction from Practical', () => {
