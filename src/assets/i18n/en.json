@@ -11391,6 +11391,8 @@
         "restart": "Play again (dev)"
       },
       "practice": {
+        "title": "Practice challenge",
+        "backHome": "Back to home",
         "banner": "Practice — it does not count toward your course. It gives no XP or coins and costs no lives.",
         "resultNote": "In a real challenge, passing earns you XP and coins. Nothing was credited here: it is only so you can get to know the screen.",
         "restart": "Try again"

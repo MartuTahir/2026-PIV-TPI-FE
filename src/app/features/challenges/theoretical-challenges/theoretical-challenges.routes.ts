@@ -127,7 +127,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
     path: `attempts/${PRACTICE_ATTEMPT_ID}`,
     // The page reads `attemptId` as a component input: route data feeds it like the param would.
     data: { attemptId: PRACTICE_ATTEMPT_ID },
-    title: () => inject(I18nPort).t('theoretical.attempt.header.title'),
+    title: () => inject(I18nPort).t('theoretical.attempt.practice.title'),
     loadComponent: () =>
       import('./pages/attempt-page/attempt-page.component').then(m => m.AttemptPageComponent),
   },

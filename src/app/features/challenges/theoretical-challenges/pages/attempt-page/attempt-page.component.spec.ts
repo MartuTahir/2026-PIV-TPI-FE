@@ -2541,6 +2541,26 @@ describe('AttemptPageComponent', () => {
       expect(host.textContent).toContain('theoretical.attempt.practice.restart');
       expect(host.textContent).not.toContain('theoretical.attempt.dev.restart');
     });
+
+    it('is titled as practice, never claims a save and leads back home, not to the attempts', async () => {
+      const page = await openPractice('CLASSIC');
+      const [id, response] = RIGHT_ANSWERS[0];
+      page.answer(id, response);
+      vi.advanceTimersByTime(ANIMATION_MS);
+      fixture.detectChanges();
+
+      expect(page.title()).toBe('theoretical.attempt.practice.title');
+      expect(page.showSaveBadge()).toBe(false);
+
+      for (const [itemId, answer] of RIGHT_ANSWERS) page.answer(itemId, answer);
+      page.submit();
+      vi.advanceTimersByTime(ANIMATION_MS);
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.textContent).toContain('theoretical.attempt.practice.backHome');
+      expect(host.textContent).not.toContain('theoretical.attempt.review.backToAttempts');
+    });
   });
 
   for (const attemptId of ['dev-arcade-bridge', 'dev-arcade-order', 'dev-arcade-cyberpunk']) {

@@ -11391,6 +11391,8 @@
         "restart": "Jugar de nuevo (dev)"
       },
       "practice": {
+        "title": "Desafío de práctica",
+        "backHome": "Volver al inicio",
         "banner": "Práctica — no cuenta para tu cursada. No suma XP ni monedas ni gasta vidas.",
         "resultNote": "En un desafío real, aprobar te da XP y monedas. Acá no se acreditó nada: es solo para que conozcas la pantalla.",
         "restart": "Volver a intentar"
