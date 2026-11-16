@@ -1,0 +1,296 @@
+<header class="wizard-head">
+  <div>
+    <div class="eyebrow">{{ 'resourceWizard.eyebrow' | t }}</div>
+    <h1>{{ 'resourceWizard.title' | t }}</h1>
+    <p class="lead">{{ 'resourceWizard.lead' | t }}</p>
+  </div>
+
+  <nav class="stepper" [attr.aria-label]="'resourceWizard.stepsLabel' | t">
+    @for (step of steps; track step.number) {
+      <button
+        genericButton
+        variant="ghost"
+        type="button"
+        class="step"
+        [class.active]="state.step() === step.number"
+        [class.done]="state.reached() > step.number && state.step() !== step.number"
+        [class.err]="step.number === 1 && state.contentErrorsShown() && !state.contentValid()"
+        [disabled]="step.number > state.reached()"
+        [attr.aria-current]="state.step() === step.number ? 'step' : null"
+        (click)="goTo(step.number)"
+      >
+        <span class="num">{{ step.number }}</span>
+        {{ step.key | t }}
+      </button>
+    }
+  </nav>
+</header>
+
+<section class="content">
+  @switch (state.step()) {
+    @case (1) {
+      <div class="content-grid">
+        <aside class="resource-list" [attr.aria-label]="'resourceWizard.list.label' | t">
+          <h2>{{ 'resourceWizard.content.typeLabel' | t }}</h2>
+          <generic-option-cards
+            name="resource-kind"
+            density="compact"
+            [label]="'resourceWizard.content.typeLabel' | t"
+            [options]="kindOptions()"
+            [value]="state.draft().kind ?? undefined"
+            (valueChange)="setKind($event)"
+          />
+          @if (issueFor('kind')) {
+            <p class="err" role="alert">{{ 'resourceWizard.errors.kindMissing' | t }}</p>
+          }
+        </aside>
+
+        <section class="editor" [attr.aria-label]="'resourceWizard.content.heading' | t">
+          <div class="fields">
+            <generic-input
+              [label]="'resourceWizard.content.titleLabel' | t"
+              [placeholder]="'resourceWizard.content.titlePlaceholder' | t"
+              [required]="true"
+              [value]="state.draft().title"
+              [error]="issueFor('title') ? ('resourceWizard.errors.titleMissing' | t) : ''"
+              (valueChange)="state.patch({ title: $event })"
+            />
+            <generic-input
+              [label]="
+                ('resourceWizard.content.descriptionLabel' | t) +
+                ' ' +
+                ('resourceWizard.content.optional' | t)
+              "
+              [placeholder]="'resourceWizard.content.descriptionPlaceholder' | t"
+              [value]="state.draft().description"
+              (valueChange)="state.patch({ description: $event })"
+            />
+          </div>
+
+          <div class="separator"></div>
+
+          @switch (state.draft().kind) {
+            @case ('file') {
+              <h3>{{ 'resourceWizard.file.heading' | t }}</h3>
+              @if (state.draft().file; as file) {
+                <div class="file-card">
+                  <div class="file-main">
+                    <strong>{{ file.name }}</strong>
+                    <span class="small">{{ fileSize(file) }}</span>
+                  </div>
+                  <generic-button variant="secondary" size="sm" (click)="filePickerOpen.set(true)">
+                    {{ 'resourceWizard.file.replace' | t }}
+                  </generic-button>
+                  <generic-button variant="ghost" size="sm" (click)="removeFile()">
+                    {{ 'resourceWizard.file.remove' | t }}
+                  </generic-button>
+                </div>
+              } @else {
+                <div class="file-empty" [class.bad]="issueFor('file')">
+                  <generic-button variant="secondary" (click)="filePickerOpen.set(true)">
+                    {{ 'resourceWizard.file.choose' | t }}
+                  </generic-button>
+                  <span class="small">{{ 'resourceWizard.file.hint' | t }}</span>
+                  @if (issueFor('file')) {
+                    <p class="err" role="alert">{{ 'resourceWizard.errors.fileMissing' | t }}</p>
+                  }
+                </div>
+              }
+            }
+            @case ('link') {
+              <generic-input
+                type="url"
+                [label]="'resourceWizard.link.label' | t"
+                [placeholder]="'resourceWizard.link.placeholder' | t"
+                [hint]="'resourceWizard.link.hint' | t"
+                [value]="state.draft().linkUrl"
+                [error]="
+                  issueFor('link') === 'invalid'
+                    ? ('resourceWizard.errors.linkInvalid' | t)
+                    : issueFor('link') === 'missing'
+                      ? ('resourceWizard.errors.linkMissing' | t)
+                      : ''
+                "
+                (valueChange)="state.patch({ linkUrl: $event })"
+              />
+            }
+            @case ('video') {
+              <div class="video-grid">
+                <generic-input
+                  type="url"
+                  [label]="'resourceWizard.video.label' | t"
+                  [placeholder]="'resourceWizard.video.placeholder' | t"
+                  [hint]="'resourceWizard.video.hint' | t"
+                  [value]="state.draft().videoUrl"
+                  [error]="
+                    issueFor('video') === 'invalid'
+                      ? ('resourceWizard.errors.videoInvalid' | t)
+                      : issueFor('video') === 'missing'
+                        ? ('resourceWizard.errors.videoMissing' | t)
+                        : ''
+                  "
+                  (valueChange)="state.patch({ videoUrl: $event })"
+                />
+                <div class="video-frame">
+                  @if (trustedEmbed(); as embed) {
+                    <iframe
+                      class="yt-frame"
+                      [src]="embed"
+                      [title]="'resourceWizard.video.frameTitle' | t"
+                      allow="
+                        accelerometer;
+                        clipboard-write;
+                        encrypted-media;
+                        gyroscope;
+                        picture-in-picture;
+                      "
+                      referrerpolicy="strict-origin-when-cross-origin"
+                      allowfullscreen
+                    ></iframe>
+                  } @else if (state.draft().videoUrl.trim()) {
+                    <p class="empty bad">{{ 'resourceWizard.video.invalidPreview' | t }}</p>
+                  } @else {
+                    <p class="empty">{{ 'resourceWizard.video.emptyPreview' | t }}</p>
+                  }
+                </div>
+              </div>
+            }
+            @case ('text') {
+              <div class="text-head">
+                <generic-segmented
+                  [label]="'resourceWizard.text.formatLabel' | t"
+                  [options]="formatOptions()"
+                  [value]="state.draft().textFormat"
+                  (valueChange)="setFormat($event)"
+                />
+                <div class="text-actions">
+                  @if (state.draft().textFormat === 'markdown') {
+                    <generic-button
+                      variant="secondary"
+                      size="sm"
+                      [disabled]="!canConvert()"
+                      (click)="convertToHtml()"
+                    >
+                      {{ 'resourceWizard.text.convert' | t }}
+                    </generic-button>
+                  }
+                  <generic-button
+                    variant="secondary"
+                    size="sm"
+                    (click)="importPickerOpen.set(true)"
+                  >
+                    {{ 'resourceWizard.text.import' | t }}
+                  </generic-button>
+                </div>
+              </div>
+
+              @if (state.pendingReplace(); as pending) {
+                <generic-callout
+                  tone="warning"
+                  [title]="'resourceWizard.text.replaceTitle.' + pending.label | t"
+                >
+                  {{ 'resourceWizard.text.replaceBody' | t }}
+                  <div class="callout-actions">
+                    <generic-button variant="ghost" size="sm" (click)="state.cancelReplace()">
+                      {{ 'resourceWizard.text.keepMine' | t }}
+                    </generic-button>
+                    <generic-button variant="primary" size="sm" (click)="confirmReplace()">
+                      {{ 'resourceWizard.text.replaceConfirm' | t }}
+                    </generic-button>
+                  </div>
+                </generic-callout>
+              }
+
+              <div class="text-editor">
+                <generic-textarea
+                  [label]="'resourceWizard.text.sourceLabel.' + state.draft().textFormat | t"
+                  [placeholder]="'resourceWizard.text.placeholder.' + state.draft().textFormat | t"
+                  [rows]="12"
+                  [value]="textValue(state.draft().textFormat)"
+                  [error]="issueFor('text') ? ('resourceWizard.errors.textMissing' | t) : ''"
+                  (valueChange)="onTextInput($event)"
+                />
+                <div class="preview-box">
+                  <span class="label">{{ 'resourceWizard.text.previewLabel' | t }}</span>
+                  <div class="preview" [innerHTML]="textPreview()"></div>
+                </div>
+              </div>
+              @if (hasOtherFormatText()) {
+                <p class="hint">{{ 'resourceWizard.text.otherFormatKept' | t }}</p>
+              }
+            }
+            @default {
+              <div class="pick-hint">
+                <h3>{{ 'resourceWizard.content.pickFirstTitle' | t }}</h3>
+                <p class="small">{{ 'resourceWizard.content.pickFirstBody' | t }}</p>
+              </div>
+            }
+          }
+
+          @if (state.leftoverKinds().length > 0 && state.draft().kind) {
+            <p class="kept">{{ 'resourceWizard.content.kept' | t: { kinds: keptText() } }}</p>
+          }
+        </section>
+      </div>
+
+      <generic-file-modal
+        [(open)]="filePickerOpen"
+        [title]="'resourceWizard.file.pickerTitle' | t"
+        [subtitle]="'resourceWizard.file.pickerSubtitle' | t"
+        [dropzoneLabel]="'resourceWizard.file.dropzone' | t"
+        [dropzoneHint]="'resourceWizard.file.hint' | t"
+        [accept]="resourceFileAccept"
+        [multiple]="false"
+        (filesChange)="onResourceFilePicked($event)"
+      />
+      <generic-file-modal
+        [(open)]="importPickerOpen"
+        [title]="'resourceWizard.text.importTitle' | t"
+        [subtitle]="'resourceWizard.text.importSubtitle' | t"
+        [dropzoneLabel]="'resourceWizard.text.importDropzone' | t"
+        [dropzoneHint]="'resourceWizard.text.importHint' | t"
+        [accept]="textImportAccept"
+        [multiple]="false"
+        (filesChange)="onTextImportPicked($event)"
+      />
+    }
+    @case (2) {
+      <div class="placeholder">
+        <div class="eyebrow">{{ 'resourceWizard.steps.availability' | t }}</div>
+        <h2>{{ 'resourceWizard.availability.question' | t }}</h2>
+        <p class="small">{{ 'resourceWizard.placeholder' | t }}</p>
+      </div>
+    }
+    @case (3) {
+      <div class="placeholder">
+        <div class="eyebrow">{{ 'resourceWizard.steps.requirements' | t }}</div>
+        <h2>{{ 'resourceWizard.requirements.question' | t }}</h2>
+        <p class="small">{{ 'resourceWizard.placeholder' | t }}</p>
+      </div>
+    }
+  }
+</section>
+
+<footer class="footer">
+  <generic-button variant="ghost" (click)="cancel()">
+    {{ 'resourceWizard.actions.cancel' | t }}
+  </generic-button>
+  <span class="spacer"></span>
+  @if (state.contentErrorsShown() && !state.contentValid() && state.step() === 1) {
+    <p class="foot-msg" role="alert">{{ 'resourceWizard.errors.stepContent' | t }}</p>
+  }
+  @if (state.step() > 1) {
+    <generic-button variant="secondary" (click)="back()">
+      {{ 'resourceWizard.actions.back' | t }}
+    </generic-button>
+  }
+  @if (state.step() < 3) {
+    <generic-button variant="primary" (click)="next()">
+      {{ 'resourceWizard.actions.next' | t }}
+    </generic-button>
+  } @else {
+    <generic-button variant="primary" (click)="finish()">
+      {{ 'resourceWizard.actions.finish' | t }}
+    </generic-button>
+  }
+</footer>

@@ -1,4 +1,111 @@
 {
+  "resourceWizard": {
+    "eyebrow": "Unit · Resources",
+    "title": "Add resource",
+    "lead": "Prepare the content, then set when and how students see it.",
+    "stepsLabel": "Steps",
+    "steps": {
+      "content": "Content",
+      "availability": "Availability",
+      "requirements": "Requirements"
+    },
+    "list": {
+      "label": "Resource type"
+    },
+    "content": {
+      "typeLabel": "Resource type",
+      "heading": "Content",
+      "titleLabel": "Title",
+      "titlePlaceholder": "E.g. Introduction to SQL",
+      "descriptionLabel": "Description",
+      "descriptionPlaceholder": "What is this resource about?",
+      "optional": "(optional)",
+      "pickFirstTitle": "Pick a type to load the content",
+      "pickFirstBody": "File, link, video, or a page written in Markdown or HTML.",
+      "kept": "What you wrote in {{ kinds }} is kept. Only the type you choose is used when adding."
+    },
+    "kinds": {
+      "file": "File",
+      "link": "Link",
+      "video": "Video",
+      "text": "Text / HTML"
+    },
+    "errors": {
+      "kindMissing": "Choose what kind of resource this is.",
+      "titleMissing": "Write a title: it is what students see.",
+      "fileMissing": "The file is missing.",
+      "linkMissing": "Paste the address.",
+      "linkInvalid": "The address is not valid. It must start with https://",
+      "videoMissing": "Paste the video link.",
+      "videoInvalid": "We do not recognise that YouTube link.",
+      "textMissing": "Write the content or import a file.",
+      "stepContent": "Complete the content to continue."
+    },
+    "file": {
+      "heading": "File",
+      "replace": "Replace",
+      "remove": "Remove",
+      "choose": "Choose file",
+      "hint": "PDF, presentation, document or image.",
+      "pickerTitle": "Choose file",
+      "pickerSubtitle": "It is uploaded when you add the resource.",
+      "dropzone": "Drag the file here or click to choose it"
+    },
+    "link": {
+      "label": "Page address",
+      "placeholder": "https://…",
+      "hint": "Opens in another tab when the student enters the resource."
+    },
+    "video": {
+      "label": "Video link (YouTube)",
+      "placeholder": "https://www.youtube.com/watch?v=…",
+      "hint": "Links from youtube.com/watch?v=, youtu.be/ and shorts/ work.",
+      "frameTitle": "Video preview",
+      "invalidPreview": "We do not recognise that link. Try youtube.com/watch?v=… or youtu.be/…",
+      "emptyPreview": "Paste the link and you will see the video here."
+    },
+    "text": {
+      "formatLabel": "Format",
+      "formatMarkdown": "Markdown",
+      "formatHtml": "HTML",
+      "convert": "Convert to HTML",
+      "import": "Import .md / .html",
+      "replaceTitle": {
+        "import": "Replace your text with the file?",
+        "convert": "Replace the HTML with the conversion?"
+      },
+      "replaceBody": "What you already wrote in this format is replaced.",
+      "keepMine": "Keep as is",
+      "replaceConfirm": "Replace",
+      "sourceLabel": {
+        "markdown": "Markdown content",
+        "html": "HTML content"
+      },
+      "placeholder": {
+        "markdown": "# Title\n\nWrite in Markdown…",
+        "html": "<h2>Title</h2>\n<p>Paste your HTML…</p>"
+      },
+      "previewLabel": "Preview",
+      "otherFormatKept": "You also have text in the other format. The selected format is the one saved.",
+      "importTitle": "Import text",
+      "importSubtitle": "Choose a .md or .html file.",
+      "importDropzone": "Drag the file here or click to choose it",
+      "importHint": "Markdown (.md) or HTML (.html)."
+    },
+    "availability": {
+      "question": "When can they see it?"
+    },
+    "requirements": {
+      "question": "What do they have to complete first?"
+    },
+    "placeholder": "This step is completed in the next delivery.",
+    "actions": {
+      "cancel": "Cancel",
+      "back": "← Back",
+      "next": "Continue →",
+      "finish": "Add resource"
+    }
+  },
   "mascot": {
     "settings": {
       "title": "Mascot",

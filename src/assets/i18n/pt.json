@@ -1,4 +1,111 @@
 {
+  "resourceWizard": {
+    "eyebrow": "Unidade · Recursos",
+    "title": "Adicionar recurso",
+    "lead": "Prepare o conteúdo e depois defina quando e como os alunos o veem.",
+    "stepsLabel": "Etapas",
+    "steps": {
+      "content": "Conteúdo",
+      "availability": "Disponibilidade",
+      "requirements": "Requisitos"
+    },
+    "list": {
+      "label": "Tipo de recurso"
+    },
+    "content": {
+      "typeLabel": "Tipo de recurso",
+      "heading": "Conteúdo",
+      "titleLabel": "Título",
+      "titlePlaceholder": "Ex.: Introdução ao SQL",
+      "descriptionLabel": "Descrição",
+      "descriptionPlaceholder": "Do que trata este recurso?",
+      "optional": "(opcional)",
+      "pickFirstTitle": "Escolha um tipo para carregar o conteúdo",
+      "pickFirstBody": "Arquivo, link, vídeo ou uma página escrita em Markdown ou HTML.",
+      "kept": "O que você escreveu em {{ kinds }} fica guardado. Só o tipo que você escolher é usado ao adicionar."
+    },
+    "kinds": {
+      "file": "Arquivo",
+      "link": "Link",
+      "video": "Vídeo",
+      "text": "Texto / HTML"
+    },
+    "errors": {
+      "kindMissing": "Escolha que tipo de recurso é.",
+      "titleMissing": "Escreva um título: é o que os alunos veem.",
+      "fileMissing": "Falta o arquivo.",
+      "linkMissing": "Cole o endereço.",
+      "linkInvalid": "O endereço não é válido. Precisa começar com https://",
+      "videoMissing": "Cole o link do vídeo.",
+      "videoInvalid": "Não reconhecemos esse link do YouTube.",
+      "textMissing": "Escreva o conteúdo ou importe um arquivo.",
+      "stepContent": "Complete o conteúdo para continuar."
+    },
+    "file": {
+      "heading": "Arquivo",
+      "replace": "Substituir",
+      "remove": "Remover",
+      "choose": "Escolher arquivo",
+      "hint": "PDF, apresentação, documento ou imagem.",
+      "pickerTitle": "Escolher arquivo",
+      "pickerSubtitle": "Ele é enviado quando você adicionar o recurso.",
+      "dropzone": "Arraste o arquivo aqui ou clique para escolhê-lo"
+    },
+    "link": {
+      "label": "Endereço da página",
+      "placeholder": "https://…",
+      "hint": "Abre em outra aba quando o aluno entra no recurso."
+    },
+    "video": {
+      "label": "Link do vídeo (YouTube)",
+      "placeholder": "https://www.youtube.com/watch?v=…",
+      "hint": "Servem links de youtube.com/watch?v=, youtu.be/ e shorts/.",
+      "frameTitle": "Prévia do vídeo",
+      "invalidPreview": "Não reconhecemos esse link. Tente youtube.com/watch?v=… ou youtu.be/…",
+      "emptyPreview": "Cole o link e você verá o vídeo aqui."
+    },
+    "text": {
+      "formatLabel": "Formato",
+      "formatMarkdown": "Markdown",
+      "formatHtml": "HTML",
+      "convert": "Converter para HTML",
+      "import": "Importar .md / .html",
+      "replaceTitle": {
+        "import": "Substituir seu texto pelo arquivo?",
+        "convert": "Substituir o HTML pela conversão?"
+      },
+      "replaceBody": "O que você já escreveu neste formato será substituído.",
+      "keepMine": "Manter como está",
+      "replaceConfirm": "Substituir",
+      "sourceLabel": {
+        "markdown": "Conteúdo em Markdown",
+        "html": "Conteúdo em HTML"
+      },
+      "placeholder": {
+        "markdown": "# Título\n\nEscreva em Markdown…",
+        "html": "<h2>Título</h2>\n<p>Cole seu HTML…</p>"
+      },
+      "previewLabel": "Prévia",
+      "otherFormatKept": "Você também tem texto no outro formato. O formato escolhido é o que fica salvo.",
+      "importTitle": "Importar texto",
+      "importSubtitle": "Escolha um arquivo .md ou .html.",
+      "importDropzone": "Arraste o arquivo aqui ou clique para escolhê-lo",
+      "importHint": "Markdown (.md) ou HTML (.html)."
+    },
+    "availability": {
+      "question": "Quando eles podem vê-lo?"
+    },
+    "requirements": {
+      "question": "O que eles precisam completar antes?"
+    },
+    "placeholder": "Esta etapa é concluída na próxima entrega.",
+    "actions": {
+      "cancel": "Cancelar",
+      "back": "← Voltar",
+      "next": "Continuar →",
+      "finish": "Adicionar recurso"
+    }
+  },
   "mascot": {
     "settings": {
       "title": "Mascote",

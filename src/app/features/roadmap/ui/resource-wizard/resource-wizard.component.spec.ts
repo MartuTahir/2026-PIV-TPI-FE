@@ -1,0 +1,127 @@
+import { type DebugElement } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By, DomSanitizer } from '@angular/platform-browser';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { ResourceWizardComponent } from './resource-wizard.component';
+
+function el(debug: DebugElement): HTMLElement {
+  return debug.nativeElement as HTMLElement;
+}
+
+describe('ResourceWizardComponent', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  async function create(): Promise<ComponentFixture<ResourceWizardComponent>> {
+    await TestBed.configureTestingModule({
+      imports: [ResourceWizardComponent],
+      providers: [provideFakeI18n()],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(ResourceWizardComponent);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  function stepButtons(fixture: ComponentFixture<ResourceWizardComponent>): DebugElement[] {
+    return fixture.debugElement.queryAll(By.css('.stepper button'));
+  }
+
+  function nextButton(
+    fixture: ComponentFixture<ResourceWizardComponent>,
+  ): DebugElement | undefined {
+    return fixture.debugElement
+      .queryAll(By.css('.footer generic-button'))
+      .find(button => el(button).textContent.trim() === 'resourceWizard.actions.next');
+  }
+
+  it('renders the three-step stepper with the content step active', async () => {
+    const fixture = await create();
+    const steps = stepButtons(fixture);
+    expect(steps).toHaveLength(3);
+    expect(el(steps[0]).classList).toContain('active');
+    expect(el(steps[0]).getAttribute('aria-current')).toBe('step');
+    expect((el(steps[1]) as HTMLButtonElement).disabled).toBe(true);
+    expect((el(steps[2]) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('does not advance with an invalid content step and shows the errors', async () => {
+    const fixture = await create();
+    nextButton(fixture)?.triggerEventHandler('click', null);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.state.step()).toBe(1);
+    expect(fixture.componentInstance.state.contentErrorsShown()).toBe(true);
+    expect(el(fixture.debugElement).textContent).toContain('resourceWizard.errors.kindMissing');
+  });
+
+  it('moves to the placeholder steps once the content is valid', async () => {
+    const fixture = await create();
+    const state = fixture.componentInstance.state;
+    state.pickKind('link');
+    state.patch({ title: 'Guía', linkUrl: 'https://example.com/guia' });
+    fixture.detectChanges();
+
+    nextButton(fixture)?.triggerEventHandler('click', null);
+    fixture.detectChanges();
+
+    expect(state.step()).toBe(2);
+    const steps = stepButtons(fixture);
+    expect(el(steps[1]).classList).toContain('active');
+    expect((el(steps[1]) as HTMLButtonElement).disabled).toBe(false);
+    expect(el(fixture.debugElement).textContent).toContain('resourceWizard.availability.question');
+  });
+
+  it('embeds a YouTube video from youtube-nocookie.com only', async () => {
+    const fixture = await create();
+    const state = fixture.componentInstance.state;
+    state.pickKind('video');
+    state.patch({ videoUrl: 'https://youtu.be/dQw4w9WgXcQ' });
+    fixture.detectChanges();
+
+    const iframe = fixture.debugElement.query(By.css('iframe.yt-frame'));
+    expect(iframe).not.toBeNull();
+    expect(el(iframe).getAttribute('src')).toBe(
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ',
+    );
+  });
+
+  it('does not trust or render a video address that is not the no-cookie embed', async () => {
+    const fixture = await create();
+    const bypass = vi.spyOn(TestBed.inject(DomSanitizer), 'bypassSecurityTrustResourceUrl');
+    const state = fixture.componentInstance.state;
+    state.pickKind('video');
+    state.patch({ videoUrl: 'https://evil.example/embed/dQw4w9WgXcQ' });
+    fixture.detectChanges();
+
+    expect(bypass).not.toHaveBeenCalled();
+    expect(fixture.debugElement.query(By.css('iframe'))).toBeNull();
+  });
+
+  it('keeps the link typed when the kind is switched and back', async () => {
+    const fixture = await create();
+    const state = fixture.componentInstance.state;
+    state.pickKind('link');
+    state.patch({ linkUrl: 'https://example.com/guia' });
+    fixture.detectChanges();
+    state.pickKind('text');
+    fixture.detectChanges();
+    state.pickKind('link');
+    fixture.detectChanges();
+
+    const input = fixture.debugElement.query(By.css('input[type="url"]'));
+    expect((el(input) as HTMLInputElement).value).toBe('https://example.com/guia');
+  });
+
+  it('shows the sanitized text preview for a text resource', async () => {
+    const fixture = await create();
+    const state = fixture.componentInstance.state;
+    state.pickKind('text');
+    state.patch({ textFormat: 'html', html: '<p>hola</p><script>alert(1)</script>' });
+    fixture.detectChanges();
+
+    const preview = el(fixture.debugElement.query(By.css('.preview')));
+    expect(preview.innerHTML).toContain('hola');
+    expect(preview.querySelector('script')).toBeNull();
+  });
+});
