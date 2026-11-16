@@ -125,6 +125,10 @@ h3 {
   min-height: 0;
 }
 
+.content-grid.single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .resource-list,
 .editor {
   min-height: 0;

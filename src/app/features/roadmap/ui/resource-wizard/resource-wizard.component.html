@@ -34,7 +34,7 @@
 <section class="content">
   @switch (state.step()) {
     @case (1) {
-      <div class="content-grid">
+      <div class="content-grid" [class.single]="editing()">
         @if (!editing()) {
           <aside class="resource-list" [attr.aria-label]="'resourceWizard.list.label' | t">
             <div class="list-head">

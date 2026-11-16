@@ -159,6 +159,13 @@ describe('ResourceWizardHostComponent in edit mode', () => {
     });
   });
 
+  it('gives the content step the whole width when editing, as there is no list of resources', () => {
+    const fixture = create(target());
+    fixture.detectChanges();
+    const grid = (fixture.nativeElement as HTMLElement).querySelector('.content-grid');
+    expect(grid?.classList).toContain('single');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.resource-list')).toBeNull();
+  });
   it('sends only the title that changed, with the revision it read, and renames the node too', () => {
     const fixture = create(target());
     const finished = vi.fn();
