@@ -19,16 +19,13 @@ export const FUNCTION_OF_USE: Readonly<Record<PersonalKeyUse, LlmFunction>> = {
   embedding: 'EMBEDDING',
 };
 
-/**
- * Uses the course panel does not render yet: `embedding` takes an embedding model, not a chat one,
- * and its row arrives with the embedding activation screen.
- */
-const UNRENDERED_USES: readonly PersonalKeyUse[] = ['embedding'];
-
 /** Every use of a personal key the panel shows, in the order the cards show them. */
-export const PERSONAL_KEY_USES = (Object.keys(FUNCTION_OF_USE) as PersonalKeyUse[]).filter(
-  use => !UNRENDERED_USES.includes(use),
-) as readonly PersonalKeyUse[];
+export const PERSONAL_KEY_USES = Object.keys(FUNCTION_OF_USE) as readonly PersonalKeyUse[];
+
+/** Kind of model a use takes from the teacher's keys: the embedding use takes embedding models. */
+export function modelKindOfUse(use: PersonalKeyUse): 'embedding' | 'chat' {
+  return use === 'embedding' ? 'embedding' : 'chat';
+}
 
 /**
  * Functions llm-service recommends a model for: a personal key only turns on those models there
@@ -65,6 +62,9 @@ export function admitsPersonalModel(
 export function noPersonalModelsKey(use: PersonalKeyUse): string {
   if (use === 'evaluator') {
     return 'courses.aiSettings.personal.noSameModel';
+  }
+  if (use === 'embedding') {
+    return 'courses.aiSettings.personal.noEmbeddingModels';
   }
   return RECOMMENDED_ONLY.includes(FUNCTION_OF_USE[use])
     ? 'courses.aiSettings.personal.noRecommendedModels'

@@ -23474,6 +23474,7 @@
         "changeModel": "Alterar modelo",
         "noKeys": "Você ainda não carregou uma key pessoal. Carregue-a na aba Provedores. Ela fica na sua conta e vale para todos os seus cursos, mas só é usada onde você a ativar.",
         "noModels": "Suas keys ainda não oferecem modelos de chat.",
+        "noEmbeddingModels": "Suas keys ainda não oferecem modelos de embeddings.",
         "model": "Modelo da sua key",
         "modelPlaceholder": "Escolha um modelo",
         "use": "Usar minha chave",
@@ -23544,6 +23545,10 @@
         "embeddingDimensions": "O modelo precisa gerar vetores de 768 dimensões.",
         "embeddingReindex": "Ao ativá-la, os documentos do curso são reindexados com sua key, o que consome saldo do seu provedor.",
         "embeddingLexical": "Enquanto reindexa, o tutor busca por texto.",
+        "embeddingEstimate": "{{ chunks }} trechos dos documentos do curso serão reindexados. Modelo atual do índice: {{ model }}.",
+        "embeddingEstimateNoModel": "{{ chunks }} trechos dos documentos do curso serão indexados.",
+        "embeddingEstimateFailed": "Não foi possível calcular a reindexação. Tente de novo antes de ativar sua key.",
+        "embeddingDimensionsMismatch": "Esse modelo gera vetores de {{ actual }} dimensões e o índice precisa de {{ expected }}. Escolha outro modelo.",
         "terms": {
           "title": "Termos de uso de dados",
           "intro": "Leia e aceite estes termos antes de ativar sua key.",

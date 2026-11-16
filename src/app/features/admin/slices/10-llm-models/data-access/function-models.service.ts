@@ -20,6 +20,7 @@ import {
   CourseAgentSetting,
   CourseAssignment,
   CourseFunctionPolicy,
+  EmbeddingReindexEstimate,
   CourseDeployment,
   CourseOverride,
   EvaluatorDeployment,
@@ -32,10 +33,14 @@ import {
   FunctionPolicyImpact,
   LlmFunction,
   PersonalKeyActivation,
+  PersonalKeyActivationOptions,
+  PersonalKeyStudentCap,
+  PersonalKeyTerms,
   PersonalKeyUse,
   SingleAssignment,
   TutorChain,
 } from './function-models.models';
+import { CourseAiFunction } from '../../../../courses/data-access/personal-key-row.models';
 
 /** Platform-wide assignments of llm-service, through the Gateway. */
 export const MODEL_ASSIGNMENTS_BASE = '/llm/model-assignments';
@@ -45,6 +50,9 @@ export const EVALUATOR_MODELS_BASE = '/llm/admin/evaluator-models';
 
 /** Per-function availability policies of the organization (ADR-032), through the Gateway. */
 export const FUNCTION_POLICIES_BASE = '/llm/function-policies';
+
+/** The data terms in force for a personal key. */
+const PERSONAL_KEY_TERMS_URL = '/llm/personal-keys/terms';
 
 /** Functions with a single platform model, without backups or calibration. */
 type SingleFunction =
@@ -550,6 +558,44 @@ export class FunctionModelsService {
   }
 
   /**
+   * "Reindexar al activar": how many chunks the course would re-embed with the new embedding key.
+   * Quiet: the drawer says a failed read itself.
+   *
+   * @param courseId course (cohort) id
+   * @param when whether to fetch (only where the embedding use is on screen with keys)
+   * @returns the size of the index and the model it is tied to now
+   */
+  embeddingReindexEstimateResource(
+    courseId: () => string | undefined,
+    when: () => boolean,
+  ): HttpResourceRef<EmbeddingReindexEstimate | undefined> {
+    return this.http.resource<EmbeddingReindexEstimate>(() => {
+      const id = courseId();
+      return id && when()
+        ? { url: `${coursePath(id)}/personal-keys/embedding/reindex-estimate`, context: quiet() }
+        : undefined;
+    });
+  }
+
+  /**
+   * "Estado de la IA del curso": read only, the screen shows a load failure itself.
+   *
+   * @param courseId course (cohort) id
+   * @returns how each AI function stands in the course for the teacher looking at it
+   */
+  courseAiFunctionsResource(
+    courseId: () => string | undefined,
+  ): HttpResourceRef<readonly CourseAiFunction[]> {
+    return this.http.resource<readonly CourseAiFunction[]>(
+      () => {
+        const id = courseId();
+        return id ? { url: `${coursePath(id)}/ai-functions`, context: quiet() } : undefined;
+      },
+      { defaultValue: [], parse: itemsOf<CourseAiFunction> },
+    ) as HttpResourceRef<readonly CourseAiFunction[]>;
+  }
+
+  /**
    * The card shows a load failure itself, so it raises no toast.
    *
    * @param when whether to fetch (only an ADMIN with `manageAiModels` reads the policies)
@@ -815,17 +861,50 @@ export class FunctionModelsService {
    * @param courseId the course
    * @param use generator or tutor
    * @param modelDeploymentId registered chat model of one of my keys
+   * @param options the terms version I accept, the optional student cap and the replace confirmation
    * @returns the activation as it stays
    */
   activatePersonalKey(
     courseId: string,
     use: PersonalKeyUse,
     modelDeploymentId: string,
+    options: PersonalKeyActivationOptions,
   ): Observable<PersonalKeyActivation> {
     return this.http.put<PersonalKeyActivation>(
       `${coursePath(courseId)}/personal-keys/${use}`,
-      { modelDeploymentId },
+      { modelDeploymentId, ...options },
       { context: quiet() },
+    );
+  }
+
+  /**
+   * Changes the per-student cap of my activation (only its owner; not for the generator or
+   * authoring).
+   *
+   * @param courseId the course
+   * @param use the use of the key
+   * @param cap the new cap; a `null` amount removes it
+   * @returns the activation as it stays
+   */
+  updatePersonalKeyStudentCap(
+    courseId: string,
+    use: PersonalKeyUse,
+    cap: PersonalKeyStudentCap,
+  ): Observable<PersonalKeyActivation> {
+    return this.http.patch<PersonalKeyActivation>(
+      `${coursePath(courseId)}/personal-keys/${use}/student-cap`,
+      cap,
+      { context: quiet() },
+    );
+  }
+
+  /**
+   * @param when whether to fetch (only a teacher with personal keys needs the terms)
+   * @returns the data terms in force; a teacher accepts their version to activate a key
+   */
+  personalKeyTermsResource(when: () => boolean): HttpResourceRef<PersonalKeyTerms | undefined> {
+    return this.http.resource<PersonalKeyTerms>(() =>
+      when() ? { url: PERSONAL_KEY_TERMS_URL, context: quiet() } : undefined,
     );
   }
 
