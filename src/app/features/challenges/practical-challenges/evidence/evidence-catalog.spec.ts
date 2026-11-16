@@ -1,6 +1,4 @@
 import { FakeI18nPort, spanishI18n } from '../../../../core/i18n/i18n-testing';
-import es from '../../../../../assets/i18n/es.json';
-import en from '../../../../../assets/i18n/en.json';
 
 import {
   EVIDENCE_CATALOG_VERSION,
@@ -12,6 +10,7 @@ import {
   evidenceValueText,
 } from './evidence-catalog';
 import { TimelineItem } from './evidence-panel.models';
+import { en, es } from '../../../../core/i18n/dictionaries.testing';
 
 describe('versioned evidence presentation catalog', () => {
   it('covers every current client, server and supported historical event in both languages', () => {

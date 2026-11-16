@@ -8,17 +8,14 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { CORE, flatten as flattenEntries, readDictionary, scopeNames } from './i18n-scopes-lib.mjs';
+
 const ROOT = process.cwd();
 const LOCALES = ['es', 'en', 'pt'];
 const USAGE = /'([A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+)'\s*\|\s*t\b/g;
 
-function flatten(node, prefix, out) {
-  for (const [key, value] of Object.entries(node)) {
-    const path = prefix ? `${prefix}.${key}` : key;
-    if (value && typeof value === 'object') flatten(value, path, out);
-    else out.add(path);
-  }
-  return out;
+function flattenKeys(node) {
+  return flattenEntries(node).keys();
 }
 
 function walk(dir, out = []) {
@@ -31,14 +28,13 @@ function walk(dir, out = []) {
 }
 
 const dictionaries = Object.fromEntries(
-  LOCALES.map(locale => [
-    locale,
-    flatten(
-      JSON.parse(readFileSync(join(ROOT, 'src/assets/i18n', `${locale}.json`), 'utf8')),
-      '',
-      new Set(),
-    ),
-  ]),
+  LOCALES.map(locale => {
+    // The core dictionary and every scope folder together: a key may live in any of them.
+    const keys = new Set();
+    for (const scope of [CORE, ...scopeNames(ROOT)])
+      for (const key of flattenKeys(readDictionary(ROOT, scope, locale))) keys.add(key);
+    return [locale, keys];
+  }),
 );
 
 const missing = [];

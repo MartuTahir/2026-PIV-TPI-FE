@@ -25,8 +25,7 @@ import { ToastService } from '../services/toast.service';
 import { TokenStoreService } from '../services/token-store.service';
 import { ApiError, ERROR_MESSAGES, GENERIC_ERROR_MESSAGE } from '../models/problem-details.model';
 import { I18nPort } from '../i18n/i18n.port';
-import en from '../../../assets/i18n/en.json';
-import es from '../../../assets/i18n/es.json';
+import { en, es } from '../i18n/dictionaries.testing';
 
 describe('authInterceptor', () => {
   let httpClient: HttpClient;

@@ -1,7 +1,3 @@
-import en from '../../../../../assets/i18n/en.json';
-import es from '../../../../../assets/i18n/es.json';
-import pt from '../../../../../assets/i18n/pt.json';
-
 import { isValidAuthoringPath } from './authoring-file-templates';
 import { bugFixPreviewProblem } from './bug-fix-baseline-notice';
 import { languageDefinition, validLanguageTestPath } from './language-registry';
@@ -10,6 +6,7 @@ import {
   CSHARP_BUG_FIXING_SAMPLE_MAIN_PATH,
   replaceCsharpBugFixingExercise,
 } from './sample-csharp-bug-fixing.fixture';
+import { en, es, pt } from '../../../../core/i18n/dictionaries.testing';
 
 /** Shape checks of the C# bug-fixing sample; compiling it is proven by running it with the .NET SDK. */
 describe('C# bug-fixing sample fixture', () => {

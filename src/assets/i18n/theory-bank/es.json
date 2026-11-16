@@ -1,0 +1,326 @@
+{
+  "theoryBank": {
+    "errors": {
+      "library": {
+        "criterion": {
+          "version_required": "Falta la versión del criterio de la biblioteca",
+          "not_found": "Este criterio ya no está en la biblioteca del curso",
+          "version_not_found": "Esa versión del criterio ya no existe en la biblioteca",
+          "version_stale": "Otro docente cambió este criterio en la biblioteca (va por la versión {{ currentVersion }})"
+        },
+        "rubric": {
+          "name_required": "Poné un nombre a la rúbrica",
+          "name_too_long": "El nombre admite hasta 100 caracteres",
+          "description_too_long": "La descripción admite hasta 1000 caracteres"
+        },
+        "penalty": {
+          "key_taken": "Ya hay una penalización guardada con esa clave",
+          "version_required": "Falta la versión de la penalización de la biblioteca",
+          "not_found": "Esta penalización ya no está en la biblioteca del curso",
+          "version_not_found": "Esa versión de la penalización ya no existe en la biblioteca",
+          "version_stale": "Otro docente cambió esta penalización en la biblioteca (va por la versión {{ currentVersion }})"
+        },
+        "penalty_set": {
+          "content_required": "El conjunto tiene que tener al menos una penalización",
+          "name_required": "Poné un nombre al conjunto",
+          "name_too_long": "El nombre admite hasta 100 caracteres",
+          "description_too_long": "La descripción admite hasta 1000 caracteres"
+        }
+      },
+      "item": {
+        "statement": {
+          "required": "El enunciado no puede estar vacío"
+        },
+        "type": {
+          "required": "El tipo de pregunta es obligatorio",
+          "deferred": "Este tipo de pregunta está diferido y todavía no se puede usar"
+        },
+        "payload": {
+          "required": "La configuración del contenido es obligatoria",
+          "inconsistent": "El contenido no corresponde al tipo de pregunta",
+          "multiple_choice": {
+            "options_min_size": "Ingresá al menos 2 opciones.",
+            "options_must_be_text": "Todas las opciones deben ser texto",
+            "options_duplicated": "Hay opciones repetidas"
+          },
+          "true_false": {
+            "must_be_object": "La configuración de verdadero o falso no es válida"
+          },
+          "matching": {
+            "elements_must_be_text": "Todos los elementos deben ser texto",
+            "left_required": "Agregá al menos un elemento en la columna izquierda.",
+            "right_required": "Agregá al menos un elemento en la columna derecha.",
+            "duplicate_left_elements": "Existen elementos duplicados en la columna izquierda",
+            "duplicate_right_elements": "Existen elementos duplicados en la columna derecha"
+          },
+          "ordering": {
+            "items_min_size": "Agregá al menos 2 elementos para ordenar.",
+            "items_must_be_text": "Todos los elementos deben ser texto",
+            "items_duplicated": "Hay elementos repetidos"
+          },
+          "open_answer": {
+            "instructions_required": "Falta la consigna"
+          },
+          "short_answer": {
+            "must_be_object": "La configuración de respuesta corta no es válida"
+          },
+          "numeric": {
+            "must_be_object": "La configuración numérica no es válida"
+          },
+          "missing_word": {
+            "interaction_invalid": "El tipo de interacción no es válido",
+            "text_required": "El texto con marcadores de espacio es obligatorio",
+            "gaps_min_size": "Configurá al menos un hueco.",
+            "gaps_marker_mismatch": "La cantidad de marcadores ___ no coincide con los espacios configurados",
+            "options_min_size": "Cada espacio debe tener al menos 2 opciones"
+          },
+          "drag_and_drop_image": {
+            "image_url_required": "Falta la imagen de fondo",
+            "image_url_invalid": "La dirección de la imagen no es válida"
+          },
+          "colliding_keys": "El contenido trae el mismo dato dos veces",
+          "option_ids": {
+            "must_be_text": "Los identificadores de las opciones tienen que ser texto",
+            "size_mismatch": "Tiene que haber un identificador por opción",
+            "blank": "Hay una opción sin identificador",
+            "too_long": "Un identificador de opción es demasiado largo",
+            "duplicated": "Hay identificadores de opción repetidos"
+          },
+          "cloze": {
+            "text_required": "El texto con los espacios no puede estar vacío",
+            "blanks_mismatch": "Tiene que haber una configuración por cada ___ del texto"
+          },
+          "calculated": {
+            "must_be_object": "La configuración de la pregunta calculada no es válida",
+            "formula_must_be_in_criterion": "La fórmula va en el criterio de corrección, no en el contenido",
+            "variables_required": "Declará al menos una variable.",
+            "too_many_variables": "Puede tener como máximo 10 variables",
+            "variable_duplicated": "Hay dos variables con el mismo nombre",
+            "variable_must_be_object": "Cada variable tiene que tener nombre, mínimo, máximo y tipo",
+            "variable_name_invalid": "El nombre de la variable no es válido: letras, números o guion bajo, sin empezar por número",
+            "variable_name_reserved": "Ese nombre está reservado para la fórmula (por ejemplo pi, e o sqrt)",
+            "variable_type_required": "Elegí si la variable es entera o decimal",
+            "variable_type_invalid": "El tipo de la variable no es válido",
+            "variable_range_invalid": "El mínimo tiene que ser un número menor que el máximo",
+            "variable_range_too_large": "Los límites de la variable son demasiado grandes (hasta 1.000.000.000)",
+            "variable_range_not_integer": "Una variable entera necesita límites enteros",
+            "variable_range_too_precise": "Una variable decimal admite hasta 2 decimales en sus límites",
+            "unused_variable_declared": "Hay variables declaradas que la fórmula no usa"
+          },
+          "calculated_simple": {
+            "single_variable_only": "La calculada simple tiene que tener exactamente una variable"
+          }
+        },
+        "criterion": {
+          "required": "El criterio de corrección es obligatorio",
+          "multiple_choice": {
+            "correct_index_required": "Marcá la opción correcta.",
+            "correct_index_out_of_range": "La opción correcta seleccionada no es válida",
+            "scoring_mode_invalid": "El modo de corrección no es válido",
+            "weights_must_be_array": "Los pesos de las opciones no son válidos",
+            "weights_count_mismatch": "Tiene que haber un peso por opción",
+            "weights_out_of_range": "Cada peso tiene que ser un número entre -100 y 100 %, con hasta 2 decimales",
+            "positive_weights_must_sum_100": "Las opciones correctas tienen que sumar 100 %",
+            "correct_indexes_required": "Marcá al menos una opción correcta",
+            "correct_indexes_out_of_range": "Una opción marcada como correcta no existe o está repetida"
+          },
+          "scoring": {
+            "must_be_object": "La configuración de corrección no es válida",
+            "floor_invalid": "La penalización tiene que ser 0 o -100 %"
+          },
+          "true_false": {
+            "correct_value_required": "Indicá si la afirmación es verdadera o falsa."
+          },
+          "matching": {
+            "pairs_required": "Definí los pares de correspondencia.",
+            "duplicate_left": "Un elemento izquierdo no puede asociarse a dos derechos",
+            "unknown_left_element": "El par contiene un elemento izquierdo que no existe",
+            "unknown_right_element": "El par contiene un elemento derecho que no existe",
+            "unpaired_left_element": "Todos los elementos izquierdos deben estar emparejados"
+          },
+          "ordering": {
+            "order_required": "Definí el orden correcto.",
+            "unknown_element": "El orden contiene un elemento que no existe",
+            "duplicate_element": "El orden repite un elemento",
+            "missing_element": "Al orden le falta un elemento"
+          },
+          "open_answer": {
+            "must_be_object": "La rúbrica no es válida",
+            "rubric_must_be_text": "La rúbrica tiene que ser texto",
+            "criteria_must_be_array": "Los criterios no son válidos",
+            "criteria_count": "La rúbrica tiene que tener entre 1 y 10 criterios",
+            "criteria_key_invalid": "La clave del criterio no es válida",
+            "criteria_key_repeated": "Hay dos criterios con la misma clave",
+            "criteria_name_required": "Poné un nombre al criterio",
+            "criteria_name_too_long": "El nombre admite hasta 100 caracteres",
+            "criteria_description_required": "Describí el criterio",
+            "criteria_description_too_long": "La descripción admite hasta 1000 caracteres",
+            "criteria_weight_invalid": "El peso tiene que ser mayor que 0 y hasta 100",
+            "criteria_weight_scale": "El peso admite hasta 2 decimales",
+            "criteria_weights_sum": "Los pesos tienen que sumar 100",
+            "criteria_text_too_long": "Entre criterios e instrucción general se pasan de 4000 caracteres",
+            "saved_rubric_ref_invalid": "La rúbrica guardada no es válida",
+            "rubric_ref_requires_grading_instructions": "La rúbrica predefinida necesita una instrucción para la IA",
+            "saved_criterion_ref_invalid": "El criterio de la biblioteca no es válido",
+            "penalties_must_be_array": "Las penalizaciones no son válidas",
+            "penalties_count": "La pregunta admite hasta 10 penalizaciones",
+            "penalties_key_invalid": "La clave de la penalización no es válida",
+            "penalties_key_repeated": "Hay dos penalizaciones con la misma clave",
+            "penalties_key_matches_criterion": "La clave de la penalización coincide con la de un criterio",
+            "penalties_name_required": "Poné un nombre a la penalización",
+            "penalties_name_too_long": "El nombre admite hasta 100 caracteres",
+            "penalties_description_required": "Describí qué tiene que cumplir la respuesta",
+            "penalties_description_too_long": "La descripción admite hasta 1000 caracteres",
+            "penalties_weight_invalid": "El descuento tiene que ser mayor que 0 y hasta 100",
+            "penalties_weight_scale": "El descuento admite hasta 2 decimales",
+            "penalties_weights_sum": "Las penalizaciones pueden descontar hasta 100 en total",
+            "penalties_text_too_long": "Entre criterios, penalizaciones e instrucción general se pasan de 4000 caracteres",
+            "saved_penalty_set_ref_invalid": "El conjunto de penalizaciones guardado no es válido",
+            "saved_penalty_ref_invalid": "La penalización de la biblioteca no es válida"
+          },
+          "short_answer": {
+            "answers_min_size": "Ingresá al menos una respuesta válida.",
+            "answers_must_be_text": "Todas las respuestas deben ser texto",
+            "answers_must_not_be_blank": "Las respuestas no pueden estar en blanco"
+          },
+          "numeric": {
+            "expected_value_required": "Ingresá un número como valor esperado.",
+            "tolerance_required": "Ingresá un número mayor o igual que 0 como tolerancia.",
+            "tolerance_negative": "La tolerancia no puede ser negativa"
+          },
+          "missing_word": {
+            "gaps_count_mismatch": "Los criterios de corrección no coinciden con los espacios",
+            "correct_index_out_of_range": "La opción correcta de un espacio está fuera de rango"
+          },
+          "colliding_keys": "El criterio de corrección trae el mismo dato dos veces",
+          "cloze": {
+            "blanks_required": "Tiene que haber al menos un espacio",
+            "unsupported_subtype": "El tipo de un espacio no es válido",
+            "total_points_required": "Falta el puntaje total",
+            "points_required": "Cada espacio necesita sus puntos",
+            "points_must_be_positive": "Los puntos de cada espacio tienen que ser mayores que 0",
+            "points_sum_mismatch": "Los puntos de los espacios tienen que sumar el total"
+          },
+          "calculated": {
+            "must_be_object": "El criterio de la pregunta calculada no es válido",
+            "formula_required": "Falta la fórmula",
+            "formula_too_long": "La fórmula es demasiado larga (hasta 500 caracteres)",
+            "formula_invalid": "La fórmula no es válida: revisá los operadores y los paréntesis",
+            "undeclared_variable_in_formula": "La fórmula usa una variable que no está declarada",
+            "formula_not_finite_in_range": "La fórmula no da un número válido con algunos valores de las variables (por ejemplo, divide por cero)",
+            "tolerance_required": "Falta la tolerancia",
+            "tolerance_negative": "La tolerancia no puede ser negativa",
+            "tolerance_positive_required": "Con resultados decimales, la tolerancia tiene que ser mayor que 0"
+          },
+          "calculated_simple": {
+            "formula_not_linear": "La calculada simple tiene que ser lineal, de la forma a * x + b"
+          },
+          "calculated_multiple_choice": {
+            "distractor_count_invalid": "La cantidad de distractores tiene que ser un entero de 2 a 5",
+            "distractors_not_distinct": "No se pueden armar distractores distintos entre sí y del correcto: cambiá los rangos o la fórmula"
+          }
+        },
+        "edit": {
+          "option_id_reused": "Una opción cambió a la vez su texto y si es correcta: ya es otra opción. Creá una pregunta nueva",
+          "teacher_review_in_immediate_content": "La pregunta está en un contenido de corrección inmediata y no puede pasar a corregirla un profesor",
+          "course_archived": "La pregunta está en un curso archivado: ya no se puede editar",
+          "recalculation_confirmation_required": "Este cambio recalcula notas y hay que confirmarlo. Volvé a guardar para ver a qué entregas afecta"
+        },
+        "reason": {
+          "too_long": "El motivo del cambio es demasiado largo: hasta 500 caracteres"
+        },
+        "category": {
+          "name": {
+            "required": "Escribí un nombre para la categoría",
+            "too_long": "El nombre puede tener hasta 60 caracteres"
+          },
+          "name_taken": "Ya hay una categoría con ese nombre en el curso",
+          "limit_reached": "El curso ya tiene 100 categorías. Borrá alguna para crear otra.",
+          "subcategory_limit_reached": "Una categoría puede tener hasta 20 subcategorías.",
+          "too_deep": "Una subcategoría no puede tener subcategorías: solo hay un nivel.",
+          "too_many": "Una pregunta puede estar en hasta 20 categorías"
+        },
+        "category_ids": {
+          "required": "Elegí las categorías de la pregunta"
+        }
+      },
+      "content": {
+        "wizard": {
+          "multiple_choice_only": "La pregunta está en un cuestionario del mago y tiene que seguir siendo de opción múltiple",
+          "min_options": "La pregunta está en un cuestionario del mago y necesita al menos 4 opciones",
+          "single_correct": "La pregunta está en un cuestionario del mago: tiene que tener una sola opción correcta, sin puntaje parcial",
+          "penalty_not_allowed": "La pregunta está en un cuestionario del mago: una respuesta incorrecta no puede restar puntos",
+          "attempts_in_progress": "Hay alumnos que ya respondieron esta pregunta en un cuestionario del mago que todavía no terminaron: no se puede cambiar cómo se corrige hasta que terminen. Podés corregir los textos, o recomponer el desafío para usar la pregunta arreglada"
+        },
+        "course_cohort": {
+          "not_member": "No sos docente con permiso de edición en el curso de este desafío",
+          "mismatch": "Este desafío ya está publicado en otro curso"
+        },
+        "points": {
+          "has_attempts": "Hay intentos abiertos: sus puntajes ya vistos quedan congelados. Cerrá esos intentos antes de cambiar los puntajes. Las entregas existentes se recalculan y su nota puede subir o bajar."
+        },
+        "edit": {
+          "type_change_with_open_attempts": "Hay intentos abiertos: no se puede cambiar el tipo de una pregunta hasta que se cierren. Podés corregir la clave sin cambiar el tipo."
+        }
+      },
+      "item_import": {
+        "type": {
+          "unknown": "El tipo no existe: tiene que ser exactamente uno de los cinco de la plantilla",
+          "not_supported": "Ese tipo de pregunta no se puede importar desde un archivo"
+        },
+        "correct_option": {
+          "invalid": "La opción correcta tiene que ser un número"
+        },
+        "ai_correction": {
+          "invalid": "La marca de IA tiene que ser true o false"
+        },
+        "correct_value": {
+          "invalid": "Tiene que ser true o false"
+        },
+        "number": {
+          "invalid": "No es un número escrito como en tu planilla: con «;» el decimal es la coma (1.234,5) y con «,» es el punto (1,234.5)",
+          "ambiguous": "El número está escrito como texto y se puede leer de dos formas (1.000 puede ser mil o uno): escribilo como número en la celda, o sin separador de miles"
+        },
+        "row": {
+          "rejected": "La fila no se pudo importar"
+        },
+        "cell": {
+          "error": "La celda tiene un error de Excel (#N/A, #DIV/0!, #REF!…): corregila o escribí el valor"
+        },
+        "moodle": {
+          "multiple_correct": "Esta importación admite una sola respuesta correcta por pregunta. Ajustá la pregunta en Moodle y volvé a exportarla.",
+          "multiple_answer_mode": "Esta importación no admite preguntas con selección de varias respuestas. En Moodle, elegí «Solo una respuesta» y volvé a exportar.",
+          "partial_credit": "Esta importación no admite puntajes parciales ni penalizaciones por opción. Ajustá los puntajes en Moodle antes de exportar.",
+          "multiple_numeric": "Tiene más de una respuesta numérica que da puntos: el banco admite una sola, con su tolerancia",
+          "embedded_file": "Tiene una imagen, un video o un archivo de Moodle: el banco todavía no los importa",
+          "case_sensitive": "Distingue mayúsculas de minúsculas: el banco corrige sin distinguirlas, así que la pregunta corregiría distinto",
+          "wildcard": "Usa el comodín *: el banco corrige sin comodines, así que la pregunta corregiría distinto",
+          "malformed": "La pregunta no se pudo leer del archivo de Moodle XML"
+        },
+        "gift": {
+          "malformed": "La pregunta no tiene el formato GIFT: revisá las llaves { } y los símbolos = y ~ de sus respuestas"
+        }
+      }
+    },
+    "type": {
+      "MULTIPLE_CHOICE": "Opción múltiple",
+      "TRUE_FALSE": "Verdadero o falso",
+      "MATCHING": "Emparejamiento",
+      "ORDERING": "Ordenamiento",
+      "SHORT_ANSWER": "Respuesta corta",
+      "NUMERIC": "Numérica",
+      "MISSING_WORD": "Palabra faltante",
+      "RANDOM_MATCHING": "Emparejamiento aleatorio",
+      "OPEN_ANSWER": "Respuesta abierta",
+      "CLOZE": "Respuestas anidadas (Cloze)",
+      "CALCULATED": "Calculada",
+      "CALCULATED_SIMPLE": "Calculada simple",
+      "CALCULATED_MULTIPLE_CHOICE": "Calculada de opción múltiple",
+      "DRAG_AND_DROP_MARKERS": "Arrastrar marcadores",
+      "DRAG_AND_DROP_IMAGE": "Arrastrar sobre una imagen"
+    },
+    "invalidField": "Revisá este campo.",
+    "unexpected": "Ocurrió un error inesperado al procesar la solicitud",
+    "serverValidation": "Error de validación en el servidor"
+  }
+}

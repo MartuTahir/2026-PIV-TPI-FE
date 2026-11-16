@@ -1,8 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 
-import en from '../../../../../assets/i18n/en.json';
-import es from '../../../../../assets/i18n/es.json';
 import { describeDraftError, validateQuestionEdit } from './draft-review.rules';
 import {
   describeGeneratorError,
@@ -11,6 +9,7 @@ import {
 } from './question-generator.rules';
 import { importFailureReason } from './question-import';
 import { TheoryTranslate } from './theory-translate';
+import { en, es } from '../../../../core/i18n/dictionaries.testing';
 
 const translator =
   (dictionary: unknown): TheoryTranslate =>

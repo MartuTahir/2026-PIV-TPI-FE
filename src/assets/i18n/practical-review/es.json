@@ -1,0 +1,910 @@
+{
+  "practicalReview": {
+    "sql": {
+      "loading": "Cargando la consulta entregada…",
+      "failed": "No se pudo cargar la consulta",
+      "failedBody": "La consulta no se pudo recuperar. Reintentá para volver a cargarla.",
+      "filename": "Consulta entregada.sql",
+      "absent": "Sin consulta entregada",
+      "forbidden": "No podés ver la consulta de este intento",
+      "forbiddenBody": "El intento no existe o no tenés acceso a su entrega.",
+      "conflict": "La consulta no está disponible en esta vista",
+      "conflictBody": "El intento guardó la entrega de otra forma. Recargá la página; si el problema sigue, avisá a tu docente.",
+      "modeFailed": "No pudimos leer cómo se resolvió el intento",
+      "modeFailedBody": "Reintentá para volver a cargar la entrega.",
+      "absentBody": "Este intento no tiene una consulta SQL guardada al entregar."
+    },
+    "tabs": {
+      "summary": {
+        "title": "Resumen",
+        "description": "Consultá la nota y el resultado de este intento. En Revisión de la entrega encontrás la devolución; en Tu entrega, el código enviado y su ejecución."
+      },
+      "review": {
+        "title": "Revisión de la entrega",
+        "description": "Entendé qué se corrigió y qué podés mejorar. La corrección técnica, la evaluación del uso de IA y las marcas docentes se presentan por separado: no significan lo mismo."
+      },
+      "technical": {
+        "title": "Tu entrega",
+        "description": "Consultá los archivos que enviaste y los datos de ejecución disponibles. Este código corresponde a la entrega guardada, no a cambios posteriores del espacio de trabajo."
+      },
+      "openReview": "Ver devolución",
+      "openTechnical": "Ver revisión",
+      "openSubmission": "Ver tu entrega",
+      "markNotice": "Hay una marca docente para consultar",
+      "markNoticeBody": "Encontrá el fundamento y el estado en Revisión de la entrega. La marca no modifica tu nota.",
+      "runScope": "Estos datos describen las pruebas y los recursos de ejecución disponibles; no miden cuánto trabajaste ni demuestran autoría.",
+      "noRun": "No hay datos de ejecución publicados para este intento. Eso no significa que las pruebas hayan fallado."
+    },
+    "reviewMark": {
+      "loadError": "No pudimos consultar la revisión docente",
+      "loadErrorBody": "Esto no indica que tengas una marca ni que no la tengas. La nota y la corrección técnica se consultan por separado.",
+      "title": "La cátedra marcó este intento",
+      "body": "La cátedra marcó este intento por {{ motive }}.",
+      "grade": "La nota del intento no cambió.",
+      "rationaleTitle": "Fundamento de la cátedra",
+      "next": "La cátedra te va a indicar cómo dar tu versión."
+    },
+    "help": {
+      "grade": {
+        "title": "Cómo interpretar tu nota",
+        "step1": "La nota del intento muestra el resultado después de la penalización por reintentos, cuando está disponible; si solo se conoce la nota original, se identifica como tal.",
+        "step2": "La nota que cuenta para el desafío aparece en «Más detalles» y puede ser distinta de la del intento seleccionado.",
+        "step3": "La calidad técnica es otro indicador, de 0 a 100, cuyo desglose muestra el puntaje, el peso y el aporte de cada dimensión evaluada.",
+        "staff": "Nota del intento, con penalización por reintentos. La que cuenta para el desafío está en «Más detalles» y puede diferir. Calidad técnica: otro indicador (0 a 100)."
+      },
+      "review": {
+        "title": "Qué muestra esta revisión",
+        "step1": "Esta revisión corresponde al intento seleccionado y muestra su nota, veredicto y devolución cuando están disponibles.",
+        "step2": "En «Tu entrega» podés consultar el código disponible y en «Más detalles», el desglose técnico, las pruebas y los criterios de evaluación informados.",
+        "step3": "Si el intento sigue pendiente o su resultado todavía no está publicado, se indica ese estado sin mostrar una nota.",
+        "staff": "Revisión del intento seleccionado: nota, veredicto y devolución. En «Tu entrega» está el código; en «Más detalles», el desglose técnico, las pruebas y los criterios."
+      },
+      "technicalRubric": {
+        "title": "Rúbrica técnica",
+        "step1": "Es el conjunto de criterios usado para evaluar la calidad técnica de tu código.",
+        "step2": "Muestra los pesos y las comprobaciones disponibles para este intento."
+      },
+      "aiEvaluation": {
+        "title": "Evaluación del uso de IA",
+        "step1": "Es la valoración del uso del tutor de IA durante este intento.",
+        "step2": "Muestra el puntaje original y las explicaciones por criterio; si hubo una revisión docente, su puntaje aparece por separado.",
+        "step3": "No es la calidad técnica del código.",
+        "staff": "Valoración del uso del tutor de IA en este intento (puntaje y explicaciones por criterio; la revisión docente va aparte). No es la calidad técnica del código."
+      }
+    },
+    "title": "Revisión del intento",
+    "fallbackTitle": "Desafío práctico",
+    "back": "Volver a mis intentos",
+    "retry": "Reintentar",
+    "previousAttempt": "Intento anterior",
+    "nextAttempt": "Intento siguiente",
+    "refresh": "Actualizar resultado",
+    "details": {
+      "title": "Más detalles",
+      "summary": "Calidad técnica, tiempos y corrección"
+    },
+    "header": {
+      "attemptOf": "Intento {{ number }} de {{ total }}",
+      "attempt": "Intento {{ number }}",
+      "late": "Entrega tardía"
+    },
+    "timeline": {
+      "label": "Intentos de este desafío",
+      "attempt": "Intento {{ number }}",
+      "unnumbered": "Intento",
+      "score": "Nota",
+      "noScore": "Sin nota",
+      "current": "Estás viendo este intento",
+      "previous": "Intento anterior",
+      "next": "Intento siguiente",
+      "all": "Ver todos los intentos"
+    },
+    "states": {
+      "loading": "Cargando la revisión del intento",
+      "ready": "Revisión del intento cargada",
+      "unavailable": {
+        "title": "Revisión no disponible",
+        "body": "No hay una revisión disponible para este intento."
+      },
+      "error": {
+        "title": "No pudimos cargar la revisión",
+        "body": "Hubo un problema al consultar el resultado. Probá de nuevo en unos instantes."
+      },
+      "notCorrected": {
+        "title": "Este intento todavía no tiene revisión",
+        "body": "La revisión aparece cuando el intento está corregido. Los intentos en curso o pendientes de corrección no se revisan."
+      },
+      "hidden": {
+        "title": "Disponible cuando cierre el desafío",
+        "body": "Este desafío muestra las notas y el detalle de la corrección una vez que cierra. Volvé a mirar después del cierre."
+      },
+      "lifePending": {
+        "title": "Confirmando el resultado de tus vidas",
+        "body": "La nota, las correcciones y el resumen se muestran juntos apenas se confirme si este intento descontó vidas."
+      },
+      "lifeUnconfirmed": {
+        "title": "Todavía no pudimos confirmar el resultado de tus vidas",
+        "body": "Para no mostrar información parcial, la devolución completa aparece cuando se confirme el estado de tus vidas. Reintentá en unos instantes."
+      }
+    },
+    "metrics": {
+      "label": "Resumen del intento",
+      "counted": {
+        "label": "Nota que cuenta",
+        "hint": "La nota del desafío según el sistema académico."
+      },
+      "attempt": {
+        "label": "Nota del intento",
+        "hint": "Nota académica de este intento.",
+        "penalized": "Nota original {{ original }}, antes de la penalización por reintento."
+      },
+      "original": {
+        "label": "Nota original del intento",
+        "hint": "No pudimos obtener la nota con penalización por reintento. Esta es la nota sin penalización."
+      },
+      "verdict": {
+        "label": "Veredicto",
+        "hint": "Resultado académico del intento.",
+        "PASSED": "Aprobado",
+        "FAILED": "Desaprobado"
+      },
+      "quality": {
+        "label": "Calidad técnica",
+        "hint": "Medición técnica del corrector. No es la nota.",
+        "loading": "Cargando",
+        "none": "Sin calificar",
+        "noCompile": "El código no compiló, así que no hay calidad técnica.",
+        "notScored": "Ninguno de los componentes seleccionados tiene tests ocultos, así que no hay calidad técnica.",
+        "error": "Un problema del entorno impidió calcularla.",
+        "pending": "La corrección técnica todavía no terminó."
+      },
+      "delivery": {
+        "label": "Entrega",
+        "onTime": "A tiempo",
+        "late": "Tardía",
+        "hint": "Respecto del plazo del desafío."
+      }
+    },
+    "progress": {
+      "used": "Intentos usados: {{ count }}.",
+      "left": "Intentos restantes: {{ count }}."
+    },
+    "technical": {
+      "title": "Feedback técnico",
+      "scope": "Lo que midió el corrector automático sobre tu código. Es independiente de la nota académica.",
+      "unavailable": "Feedback técnico no disponible",
+      "unavailableBody": "No hay feedback técnico para este intento.",
+      "failed": "No pudimos cargar el feedback técnico",
+      "failedBody": "Este problema no modifica la nota publicada en Resumen. Probá de nuevo en unos instantes.",
+      "pending": "La corrección técnica está pendiente",
+      "pendingBody": "Todavía no hay calidad técnica ni desglose por dimensión. Si el corrector ya detectó observaciones, aparecen abajo.",
+      "noCompile": "El código no compiló",
+      "noCompileBody": "Mientras no compile, no se calcula la calidad técnica. Los errores del compilador figuran en los hallazgos.",
+      "notScored": "Los componentes seleccionados no tienen tests ocultos",
+      "notScoredBody": "La entrega se corrigió, pero ninguno de los componentes seleccionados tiene tests ocultos: esta corrida no suma puntos. No es un error de compilación.",
+      "error": "No se pudo evaluar por un problema del entorno",
+      "errorBody": "No es un error tuyo: el intento no recibió calidad técnica.",
+      "evaluatedAt": "Corrección del {{ date }}. Es la corrección más reciente del intento.",
+      "legacy": "Este intento tiene feedback en texto, sin hallazgos estructurados.",
+      "noFeedback": "El corrector no dejó feedback detallado para este intento."
+    },
+    "dimension": {
+      "CORRECTNESS": "Correctitud",
+      "PERFORMANCE": "Rendimiento",
+      "COMPLEXITY": "Complejidad",
+      "STYLE": "Estilo",
+      "GENERAL": "General",
+      "CUSTOM_CRITERIA": "Criterios del profesor"
+    },
+    "criterion": {
+      "clear_naming": "Nombres claros y convenciones",
+      "error_handling": "Manejo de errores",
+      "inheritance_polymorphism": "Herencia y polimorfismo",
+      "no_dead_code": "Sin código muerto",
+      "no_debug_code": "Sin código de depuración",
+      "no_duplicated_code": "Sin duplicación de código",
+      "project_structure": "Estructura del proyecto",
+      "short_functions": "Funciones cortas y simples",
+      "single_responsibility": "Responsabilidad única",
+      "student_tests": "Pruebas escritas por el alumno",
+      "text_count": "Conteo de texto en el proyecto"
+    },
+    "dimensionState": {
+      "PENDING_SANDBOX": "Pendiente de ejecución",
+      "NOT_APPLICABLE": "No aplica",
+      "NOT_GRADED": "Sin calificar",
+      "PENDING_REVIEW": "Pendiente de revisión docente"
+    },
+    "breakdown": {
+      "title": "Cómo se calculó tu resultado",
+      "loading": "Cargando el desglose…",
+      "failed": "No pudimos cargar el desglose",
+      "failedBody": "Probá de nuevo para consultar los criterios y resultados disponibles.",
+      "unavailable": "El desglose no está disponible: no se informaron resultados por criterio ni por dimensión.",
+      "labelsFailed": "No pudimos cargar los nombres de la rúbrica fijada. Podés reintentar.",
+      "partialScore": "{{ score }} de 100",
+      "score": "Puntaje parcial",
+      "weight": "Peso",
+      "contribution": "Aporte a la calidad"
+    },
+    "telemetry": {
+      "title": "Telemetría de la corrección",
+      "tests": "Casos de prueba pasados",
+      "testsValue": "{{ passed }} de {{ total }}",
+      "testsNote": "Los casos pasados son informativos: la calidad técnica se pondera por dimensión y no sale de este conteo.",
+      "avgTime": "Tiempo de ejecución promedio",
+      "avgRam": "Memoria promedio",
+      "timeouts": "Casos con tiempo agotado",
+      "milliseconds": "{{ value }} ms",
+      "kilobytes": "{{ value }} KB",
+      "megabytes": "{{ value }} MB",
+      "failedCases": "Casos que no pasaron ({{ count }})"
+    },
+    "severity": {
+      "ERROR": "Error",
+      "WARNING": "Advertencia",
+      "INFO": "Información"
+    },
+    "findings": {
+      "title": "Hallazgos",
+      "singleCasePassed": "El caso de prueba registrado aprobó",
+      "passedScope": "Este resultado corresponde a las pruebas registradas por el corrector; no es una revisión docente ni una nota adicional.",
+      "noText": "Observación sin descripción.",
+      "line": "línea {{ line }}"
+    },
+    "findingCodes": {
+      "PRACTICAL_FEEDBACK_ENVIRONMENT_ERROR": "Un problema del entorno impidió evaluar el intento. No es un error tuyo: el intento no fue calificado.",
+      "PRACTICAL_FEEDBACK_PENDING": "La evaluación de este intento todavía está en curso.",
+      "PRACTICAL_FEEDBACK_ALL_CASES_PASSED": "Pasaste los {{ total }} casos de prueba.",
+      "PRACTICAL_FEEDBACK_CASE_FAILED": "No pasó el caso «{{ caseName }}».",
+      "PRACTICAL_FEEDBACK_MORE_CASES_FAILED": "Otros {{ count }} casos tampoco pasaron.",
+      "PRACTICAL_FEEDBACK_PERFORMANCE": "Rendimiento: puntaje {{ score }} con un tiempo promedio de {{ averageMs }} ms. Revisá si hay bucles o cálculos repetidos que se puedan evitar.",
+      "PRACTICAL_FEEDBACK_BUG_FIXED": "Arreglaste el bug: ahora pasan los {{ required }} tests que fallaban con el código original.",
+      "PRACTICAL_FEEDBACK_BUG_NOT_FIXED": "Todavía no arreglaste el bug: de los {{ required }} tests que fallaban con el código original, pasan {{ fixed }}.",
+      "PRACTICAL_FEEDBACK_BUG_FIX_REGRESSIONS": "{{ count }} test(s) que pasaban con el código original ahora fallan: revisá que el arreglo no rompa lo que ya funcionaba.",
+      "PRACTICAL_FEEDBACK_REFACTORING_BEHAVIOR_PRESERVED": "Comportamiento preservado: pasan {{ passed }} de {{ total }} tests de regresión ocultos.",
+      "PRACTICAL_FEEDBACK_REFACTORING_BEHAVIOR_BROKEN": "Comportamiento no preservado: solo pasan {{ passed }} de {{ total }} tests de regresión ocultos.",
+      "PRACTICAL_FEEDBACK_REFACTORING_MAINTAINABILITY_IMPROVED": "La mantenibilidad cumple la política (mejora mínima de complejidad {{ minImprovement }} %).",
+      "PRACTICAL_FEEDBACK_REFACTORING_MAINTAINABILITY_NOT_IMPROVED": "La mantenibilidad no cumple la política (mejora mínima de complejidad {{ minImprovement }} %)."
+    },
+    "refactoring": {
+      "title": "Corrección de refactoring",
+      "scope": "Comportamiento y mantenibilidad de la solución, comparados con la línea base congelada del desafío.",
+      "behavior": {
+        "title": "Comportamiento",
+        "preserved": "Preservado",
+        "broken": "No preservado",
+        "unknown": "Sin evaluar",
+        "tests": "{{ passed }} de {{ total }} tests de regresión ocultos.",
+        "unavailable": "La corrección no informó el comportamiento."
+      },
+      "maintainability": {
+        "title": "Mantenibilidad",
+        "improved": "Cumple la política",
+        "notImproved": "No cumple la política",
+        "unknown": "Sin evaluar",
+        "unavailable": "La corrección no informó la mantenibilidad."
+      },
+      "metrics": {
+        "title": "Métricas de mantenibilidad",
+        "baseline": "Línea base",
+        "submitted": "Entregado",
+        "complexityIssueCount": "Hallazgos de complejidad",
+        "styleIssueCount": "Hallazgos de estilo",
+        "delta": "Diferencia y umbrales",
+        "complexityScore": "Complejidad (0-100)",
+        "styleScore": "Estilo (0-100)",
+        "cyclomaticComplexity": "Complejidad ciclomática",
+        "maxNestingDepth": "Profundidad de anidamiento",
+        "complexityImprovement": "Mejora de complejidad",
+        "styleRegression": "Regresión de estilo",
+        "minimum": "mínimo {{ value }} %",
+        "maximum": "máximo {{ value }} %",
+        "met": "cumple",
+        "notMet": "no cumple",
+        "unavailable": "—",
+        "empty": "No hay métricas de mantenibilidad disponibles para esta corrección."
+      },
+      "audit": {
+        "title": "Datos de auditoría",
+        "policyVersion": "Versión de la política",
+        "testsSha": "Commit de los tests"
+      },
+      "error": {
+        "title": "No pudimos cargar la corrección de refactoring",
+        "body": "La nota y el resto de la revisión siguen disponibles. Probá de nuevo."
+      },
+      "noEvidence": "Esta corrección no incluye la comparación de refactoring."
+    },
+    "aiEvaluation": {
+      "title": "Evaluación del uso de IA",
+      "originalScore": "Puntaje original del evaluador",
+      "currentScore": "Puntaje vigente tras revisión docente",
+      "evaluatedAt": "Evaluación original: {{ date }}",
+      "weight": "Peso en el resultado: {{ weight }} %",
+      "noJustification": "El evaluador no publicó una explicación para este criterio.",
+      "dimensions": {
+        "clarity": "Claridad",
+        "autonomy": "Autonomía",
+        "compliance": "Cumplimiento",
+        "efficiency": "Eficiencia",
+        "progression": "Progresión"
+      },
+      "noCriteria": "No hay un desglose de criterios disponible.",
+      "loading": "Cargando la evaluación del uso de IA…",
+      "unavailable": "No hay una evaluación del uso de IA publicada para este intento. Esto no indica un puntaje de cero.",
+      "failed": "No se pudo consultar la evaluación del uso de IA",
+      "failedBody": "La revisión técnica sigue disponible. Intentá consultar esta evaluación nuevamente."
+    },
+    "rubric": {
+      "title": "Rúbrica de la evaluación técnica",
+      "mode": {
+        "preset": "Esquema predefinido",
+        "custom": "Rúbrica personalizada"
+      },
+      "base": "Base: {{ name }}",
+      "profile": "Perfil de evaluación",
+      "threshold": "Umbral de correctitud",
+      "weights": "Pesos por dimensión",
+      "styleChecks": "Criterios de estilo activos",
+      "styleChecksUnknown": "La corrección no informó los criterios de estilo.",
+      "styleChecksNone": "No hubo criterios de estilo activos.",
+      "unavailable": "Rúbrica no disponible para este intento."
+    },
+    "delivery": {
+      "title": "Tu entrega",
+      "metadataFailed": "No se pudieron cargar los detalles del desafío",
+      "metadataFailedBody": "La entrega se recupera por separado. Reintentá para cargar los detalles del desafío y mostrar el visor correspondiente.",
+      "submittedAt": "Entregado el",
+      "elapsed": "Tiempo entre creación del intento y entrega",
+      "version": "Versión entregada"
+    },
+    "code": {
+      "disclosure": "Ver el código que entregaste",
+      "title": "Código no disponible",
+      "loading": "Cargando el código entregado",
+      "readOnly": "Solo lectura: es el código guardado con la entrega.",
+      "noSubmission": "Este intento no tiene una entrega guardada.",
+      "tooLarge": "La entrega es demasiado grande para mostrarla acá.",
+      "serviceDown": "El lector de código no está disponible en este momento. Probá de nuevo en unos instantes.",
+      "notAvailable": "El código de esta entrega no está disponible.",
+      "failed": "No pudimos cargar el código. La nota y el feedback siguen disponibles.",
+      "view": {
+        "label": "Vista del código",
+        "files": "Archivos",
+        "changes": "Cambios"
+      },
+      "summary": "{{ count }} archivos cambiados",
+      "filter": {
+        "label": "Filtrar archivos",
+        "placeholder": "Filtrar archivos…",
+        "clear": "Borrar el filtro",
+        "none": "Ningún archivo coincide con el filtro."
+      },
+      "tree": {
+        "label": "Archivos de la entrega"
+      },
+      "noChanges": "La entrega no tiene cambios respecto de la plantilla inicial.",
+      "truncated": "No se muestran todos los archivos cambiados: la entrega es demasiado grande.",
+      "diffUnavailable": "El diff de este archivo no se puede mostrar.",
+      "loadingChanges": "Cargando los cambios de la entrega",
+      "collapseFile": "Contraer {{ path }}",
+      "expandFile": "Expandir {{ path }}",
+      "viewed": "Visto",
+      "renamedFrom": "Renombrado desde {{ path }}",
+      "status": {
+        "ADDED": "Nuevo",
+        "MODIFIED": "Modificado",
+        "REMOVED": "Eliminado",
+        "RENAMED": "Renombrado"
+      },
+      "row": {
+        "added": "línea agregada",
+        "removed": "línea eliminada"
+      },
+      "binary": "BIN",
+      "showMore": "Mostrar más líneas",
+      "loadingLines": "Cargando las líneas…",
+      "review": {
+        "label": "Revisión de la entrega",
+        "none": "Sin revisión pendiente.",
+        "pending": "Pendiente",
+        "pendingOne": "Revisión pendiente · {{ count }} comentario",
+        "pendingMany": "Revisión pendiente · {{ count }} comentarios",
+        "publish": "Publicar revisión",
+        "publishTitle": "Publicar revisión",
+        "publishConfirm": "Se publican {{ count }} comentarios. Después de publicarlos ya no se pueden editar.",
+        "publishConfirmEmpty": "La revisión se publica sin comentarios. Después de publicarla ya no se puede editar.",
+        "summaryLabel": "Resumen (opcional)",
+        "summaryHint": "Un mensaje general para toda la revisión.",
+        "commentLine": "Comentar la línea {{ line }}",
+        "lineTitle": "Línea {{ line }}",
+        "rangeTitle": "Líneas {{ start }} a {{ end }}",
+        "editing": "Editar comentario",
+        "publishedOn": "Publicado el {{ date }}",
+        "reviewer": "Docente",
+        "summaries": "Resumen de la revisión",
+        "bodyLabel": "Comentario",
+        "suggest": "Sugerir cambio",
+        "removeSuggestion": "Quitar sugerencia",
+        "suggestionLabel": "Código sugerido",
+        "suggestionHint": "Reemplaza las líneas comentadas. Vacío para borrarlas.",
+        "suggested": "Cambio sugerido",
+        "add": "Agregar comentario",
+        "saveEdit": "Guardar cambios",
+        "cancel": "Cancelar",
+        "edit": "Editar",
+        "delete": "Eliminar",
+        "fields": {
+          "body": "Escribí el comentario antes de guardarlo.",
+          "suggestion": "El cambio sugerido no es válido."
+        },
+        "errors": {
+          "validation": "Revisá los datos del comentario.",
+          "forbidden": "No tenés permiso para revisar esta entrega.",
+          "notFound": "No encontramos la entrega o el comentario. Recargá la página.",
+          "conflictSave": "La entrega no está disponible para comentar.",
+          "conflictPublish": "La revisión ya no se puede publicar. Recargá la página.",
+          "serviceDown": "El servicio de membresías no responde. Probá de nuevo en unos instantes.",
+          "failed": "Ocurrió un problema al procesar la revisión. Probá de nuevo.",
+          "regrade": {
+            "conflict": "No se pudo re-corregir esta revisión. Revisá la entrega y sus sugerencias antes de intentar de nuevo.",
+            "notFound": "La re-corrección no está disponible por ahora.",
+            "serviceDown": "El servicio de ejecución o la entrega guardada no están disponibles ahora. Probá de nuevo en unos minutos.",
+            "validation": "Elegí una revisión publicada para re-corregir."
+          },
+          "adjust": {
+            "validation": "Revisá la nota y el motivo.",
+            "conflict": "No se puede ajustar la nota de este intento: todavía no tiene una corrección final o el curso está cerrado.",
+            "manualGrading": "La nota de este intento la pone el docente en el Motor, así que no se ajusta desde acá.",
+            "serviceDown": "El servicio de membresías no responde. Mirá la nota vigente antes de volver a intentar.",
+            "failed": "No sabemos si la nota se guardó. Mirá la nota vigente antes de volver a intentar."
+          }
+        },
+        "readOnlyTeacher": "Código guardado con la entrega. Pasá el cursor por una línea y usá + para comentarla (Shift+clic en otra línea para un rango).",
+        "deleteTitle": "Eliminar comentario",
+        "deleteConfirm": "El comentario se borra de la revisión. No se puede deshacer.",
+        "regrade": {
+          "action": "Re-corregir con sugerencias",
+          "hint": "Publicá una revisión con al menos un cambio sugerido para re-corregir la entrega con él.",
+          "pending": "Re-corrigiendo la entrega con las sugerencias…",
+          "completed": "Nota con las sugerencias: {{ quality }} / 100",
+          "verdict": {
+            "passed": "Aprobado",
+            "notPassed": "No aprobado"
+          },
+          "noCompile": "La entrega no compila con las sugerencias aplicadas.",
+          "error": "La re-corrección no pudo terminar. Probá de nuevo."
+        },
+        "grade": {
+          "title": "Ajustar la nota (opcional)",
+          "current": "Nota vigente",
+          "none": "Sin nota",
+          "regraded": "Nota con las sugerencias",
+          "useRegrade": "Usar esta nota",
+          "finalLabel": "Nota de la solución (0 a 100)",
+          "finalHint": "Es la nota antes de las penalizaciones (por ejemplo, entrega tardía). Hasta dos decimales. Para publicar sin cambiar la nota, dejá vacíos la nota y el motivo.",
+          "reasonLabel": "Motivo de la nota (opcional)",
+          "line": "Nota vigente: {{ quality }} (revisión {{ revision }})",
+          "lineWaived": "Nota vigente: {{ quality }} (revisión {{ revision }}, mínimos dispensados)",
+          "adjustAction": "Ajustar nota",
+          "adjustTitle": "Ajustar la nota",
+          "confirm": "Confirmar nota",
+          "minimums": {
+            "failedNotice": "Este intento no cumplió los mínimos obligatorios del plan de corrección. Si solo cambiás la nota, el alumno va a seguir desaprobado.",
+            "waiveLabel": "Aprobar aunque no cumpla los mínimos obligatorios",
+            "waiveNotice": "Vas a dispensar los mínimos obligatorios de este intento. Si la nota alcanza el umbral de aprobación, el alumno aprueba, recibe las monedas y la experiencia, y se desbloquean los desafíos que dependen de este. La decisión queda registrada con tu nombre y, si lo escribís, el motivo.",
+            "confirmTitle": "¿Aprobar sin cumplir los mínimos?",
+            "confirmMessage": "Revisá la nota y el motivo. Un ajuste posterior sin esta opción vuelve a aplicar los mínimos.",
+            "confirmAction": "Aprobar igualmente"
+          },
+          "errors": {
+            "quality": {
+              "required": "Ingresá la nota de la solución, o borrá también el motivo para publicar sin cambiar la nota.",
+              "invalid": "Ingresá una nota de 0 a 100 con hasta dos decimales."
+            },
+            "reason": {
+              "tooLong": "El motivo es demasiado largo (2000 caracteres como máximo)."
+            }
+          },
+          "integrity": {
+            "title": "Nota 0 automática por una interrupción de la captura.",
+            "message": "Se aplicó una nota 0 automática porque otra extensión del entorno vio deshabilitada la extensión que registra la actividad. Revisá la evidencia y, si corresponde, corregí la nota con «Ajustar nota»."
+          }
+        }
+      }
+    },
+    "teacher": {
+      "back": "Volver al seguimiento",
+      "crumbTracking": "Seguimiento",
+      "openDelivery": "Ver la entrega",
+      "tabs": {
+        "summary": {
+          "title": "Resumen",
+          "description": "Consultá la nota y el resultado de este intento. La devolución, las marcas docentes y el código entregado están en las pestañas siguientes."
+        },
+        "review": {
+          "title": "Revisión de la entrega",
+          "description": "La corrección técnica, la evaluación del uso de IA y las marcas docentes se presentan por separado: no significan lo mismo."
+        },
+        "delivery": {
+          "title": "Entrega",
+          "description": "Archivos entregados por el alumno, sus cambios respecto de la plantilla y los datos de ejecución de la entrega guardada."
+        },
+        "telemetry": {
+          "title": "Telemetría",
+          "description": "Actividad registrada durante el intento, con el mismo panel de evidencia que usa el seguimiento."
+        }
+      }
+    },
+    "gradingFeedback": {
+      "title": "Devolución automática",
+      "scope": "La escribe el evaluador configurado para el desafío. La nota del evaluador y la corrección técnica se muestran por separado.",
+      "grade": "Nota del evaluador: {{ grade }}",
+      "teacherModified": "Revisada por la cátedra",
+      "publishedAt": "Publicada el {{ date }}",
+      "draftBadge": "Borrador sin publicar",
+      "draftNotice": "El alumno sigue viendo la última publicación. Los cambios aparecen cuando publiques el borrador.",
+      "openDraft": "Abrir borrador",
+      "openDraftHint": "Podés ajustar los textos y los comentarios de la devolución automática. El alumno no ve el borrador.",
+      "emptyTitle": "Todavía no hay una devolución automática publicada",
+      "emptyBody": "Cuando el evaluador termine, la devolución aparece acá con su nota, sus criterios y sus comentarios.",
+      "summaryTitle": "Resumen",
+      "criteriaTitle": "Por criterio",
+      "commentsTitle": "Comentarios sobre el código",
+      "editorTitle": "Editar la devolución",
+      "summaryLabel": "Resumen general",
+      "summaryHint": "Un mensaje que enmarca toda la devolución.",
+      "commentBodyLabel": "Comentario",
+      "removeComment": "Quitar comentario",
+      "willRemove": "Se quita al publicar.",
+      "undoRemove": "Mantenerlo",
+      "addCommentTitle": "Agregar un comentario",
+      "addCommentHint": "El archivo y las líneas se validan contra la entrega guardada.",
+      "noCriterion": "Observación general",
+      "criterionField": "Criterio",
+      "pathField": "Archivo",
+      "pathPlaceholder": "src/Calculator.java",
+      "startLine": "Línea inicial",
+      "endLine": "Línea final",
+      "addComment": "Agregar comentario",
+      "save": "Guardar cambios",
+      "publish": "Publicar",
+      "discard": "Descartar borrador",
+      "cancel": "Cancelar",
+      "discardTitle": "Descartar el borrador",
+      "discardBody": "Se descartan tus cambios privados. La devolución publicada no cambia y el alumno sigue viendo la misma.",
+      "errors": {
+        "validation": "Revisá el archivo, las líneas y el comentario.",
+        "forbidden": "No tenés permiso para revisar esta entrega.",
+        "notFound": "No encontramos la entrega o la devolución. Recargá la página.",
+        "conflictSave": "No se pudo guardar el borrador porque cambió mientras lo editabas. Recargá la página.",
+        "conflictPublish": "No se pudo publicar: el borrador necesita al menos un comentario o cambió mientras lo editabas.",
+        "serviceDown": "El servicio de evaluación no responde. Probá de nuevo en unos instantes.",
+        "failed": "No se pudo completar la acción. Probá de nuevo.",
+        "pathRequired": "Indicá el archivo del comentario.",
+        "bodyRequired": "Escribí el comentario antes de agregarlo.",
+        "startLine": "La línea inicial debe ser un número mayor o igual a 1.",
+        "endLine": "La línea final debe ser mayor o igual a la inicial."
+      },
+      "requiredText": "Este texto no puede quedar vacío."
+    },
+    "resultBreakdown": {
+      "hint": "Abrí una evaluación para ver qué encontró la corrección y cómo suma a tu resultado.",
+      "aiUse": {
+        "hint": "Abrí un criterio para ver por qué la evaluación le dio ese puntaje.",
+        "found": "Por qué este puntaje",
+        "noEvidence": "El evaluador no publicó una explicación para este criterio.",
+        "total": "Puntaje del uso de IA",
+        "caption": "Desglose de la evaluación del uso de IA por criterio"
+      },
+      "caption": "Desglose del resultado por evaluación",
+      "columns": {
+        "name": "Evaluación",
+        "weight": "Peso",
+        "score": "Logro",
+        "contribution": "Puntaje que aporta",
+        "xp": "XP"
+      },
+      "percent": "{{ value }} %",
+      "scoreOf": "{{ score }} / 100",
+      "belowMinimum": "Bajo el mínimo",
+      "xpMissing": "XP no informado",
+      "xpTotal": "{{ value }} XP",
+      "meetsMinimumMarker": "Cumple el mínimo:",
+      "capped": "No suma",
+      "state": {
+        "graded": "Corregida",
+        "pending": "Pendiente",
+        "pendingReview": "En revisión docente",
+        "notApplicable": "No aplica",
+        "notGraded": "Sin calificar",
+        "unavailable": "No disponible"
+      },
+      "found": "Qué encontramos",
+      "noEvidence": "La corrección no informó detalles para esta evaluación.",
+      "xpExact": "XP de cada fila antes de aplicar ajustes y el boost del ítem.",
+      "showMore": "Ver {{ count }} más",
+      "lines": {
+        "tests": "{{ passed }} de {{ total }} casos de prueba superados.",
+        "failedCases": "No pasaron: {{ cases }}.",
+        "suite": "Suite {{ id }}: {{ detail }}.",
+        "suitePoints": "{{ earned }} de {{ max }} puntos",
+        "suiteApproved": "aprobada",
+        "suiteNotApproved": "no aprobada",
+        "avgTime": "Tiempo de ejecución promedio: {{ value }} ms.",
+        "avgRam": "Memoria promedio: {{ value }}.",
+        "timeouts": "{{ count }} casos agotaron el tiempo."
+      },
+      "components": {
+        "title": "Componentes",
+        "points": "{{ earned }} de {{ max }} puntos",
+        "state": {
+          "doesNotScore": "No puntúa",
+          "failedCompile": "No compiló",
+          "timedOut": "Agotó el tiempo",
+          "outOfMemory": "Sin memoria",
+          "unknown": "Sin datos"
+        }
+      },
+      "grader": {
+        "automatic": "Automática",
+        "automaticHelp": "La corrige el sistema con reglas fijas: la misma entrega siempre da el mismo resultado.",
+        "ai": "Con IA",
+        "aiHelp": "La corrige una IA siguiendo los criterios de tu profesor; por eso viene con lo que encontró en tu código."
+      },
+      "measuredBy": {
+        "SANDBOX": "Ejecutando tu código con casos de prueba",
+        "STATIC": "Leyendo tu código, sin ejecutarlo"
+      },
+      "facts": {
+        "grader": "Corrección",
+        "measuredBy": "Cómo se mide",
+        "criterion": "Criterio",
+        "minimum": "Mínimo",
+        "minimumValue": "{{ value }} / 100",
+        "minimumCorrectness": "{{ value }} / 100 para que sumen las demás evaluaciones",
+        "configuredWeight": "Peso configurado",
+        "styleChecks": "Criterios de estilo",
+        "contribution": "Aporta"
+      },
+      "account": {
+        "graded": "{{ score }} × {{ weight }} % = {{ contribution }} puntos",
+        "notGraded": "{{ state }} · vale {{ weight }} % del resultado",
+        "capped": "No suma porque la correctitud quedó por debajo de su mínimo."
+      },
+      "description": {
+        "CORRECTNESS": "Cuántos casos de prueba pasa tu solución. Es la evaluación principal: si queda por debajo de su mínimo, las demás no suman.",
+        "PERFORMANCE": "Tiempo de ejecución y memoria de tu solución en los casos de prueba.",
+        "COMPLEXITY": "Complejidad estructural de tu código: anidamiento y ramificaciones.",
+        "STYLE": "Convenciones de nombres y tamaño de los métodos.",
+        "CUSTOM_CRITERIA": "Criterios que configuró tu profesor para este desafío."
+      },
+      "total": {
+        "quality": "Calidad técnica",
+        "criteria": "Resultado de la corrección"
+      },
+      "rectified": {
+        "title": "La nota se corrigió después de esta corrección",
+        "body": "El desglose muestra la corrección original; la nota vigente es la del encabezado."
+      },
+      "xpBelowMinimum": "Sin XP por quedar bajo el mínimo"
+    },
+    "resultSummary": {
+      "checksLabel": "Motivos del resultado",
+      "status": {
+        "pass": "Cumplido:",
+        "fail": "No cumplido:",
+        "pending": "Pendiente:",
+        "off": "No suma:"
+      },
+      "result": "Resultado del desafío",
+      "pending": "Pendiente",
+      "reward": "Recompensa",
+      "experience": "Experiencia",
+      "xpUnit": "XP",
+      "xpRow": "+{{ value }} XP",
+      "aiAdjustment": "Ajuste por uso de IA ({{ score }}): {{ delta }} XP",
+      "capAdjustment": "Ajuste por tope del desafío: {{ delta }} XP",
+      "baseExperience": "XP base sin desglose por rúbrica: {{ value }}",
+      "streakDailyBoost": "Racha diaria de {{ count }} {{ unit }} (+{{ percent }} %)",
+      "streakChallengeBoost": "Racha de desafíos de {{ count }} {{ unit }} (+{{ percent }} %)",
+      "streakBoostAnnotation": "boost por racha",
+      "dailyGoalBonus": "Meta diaria ({{ count }}): {{ delta }} XP, +{{ coins }} monedas",
+      "dailyStreakBonus": "Racha diaria ({{ count }}): {{ delta }} XP, +{{ coins }} monedas",
+      "challengeStreakBonus": "Racha de desafíos ({{ count }}): {{ delta }} XP, +{{ coins }} monedas",
+      "streakDayOne": "día",
+      "streakDayOther": "días",
+      "streakChallengeOne": "desafío",
+      "streakChallengeOther": "desafíos",
+      "xpBeforeBoost": "XP por criterios antes de los boosts",
+      "xpCriterionTotal": "de {{ total }} XP por criterios",
+      "xpBoostAnnotation": "boost del ítem, no suma puntos",
+      "xpSegmentAria": "{{ name }}: +{{ xp }} XP",
+      "openReview": "Abrir Revisión de la entrega",
+      "goToReview": "Ir a Revisión de la entrega para ver {{ name }} (+{{ xp }} XP)",
+      "xpBoostName": "Elixir de Sabiduría ({{ multiplier }}×)",
+      "xpBarAria": "XP ganada: {{ awarded }} de {{ max }}. XP por criterios antes de los boosts: {{ base }}. {{ criteria }}",
+      "baseCriterion": "XP base",
+      "xpBoostSegment": "Boost de experiencia ({{ multiplier }}×)",
+      "xpBoostItem": "Elixir de Sabiduría ({{ multiplier }}×): {{ delta }} XP",
+      "openCriterion": "Abrir el desglose de {{ name }}",
+      "adjustmentsLabel": "Ajustes aplicados a la experiencia",
+      "noExperience": "Sin XP",
+      "whenDone": "al terminar",
+      "coinsLabel": "Monedas",
+      "coinsAmount": "+{{ value }}",
+      "verdict": {
+        "passed": "Aprobaste el desafío.",
+        "passedOver": "Superaste los {{ value }} puntos y cumpliste todas las condiciones.",
+        "failed": "No aprobaste el desafío.",
+        "failedUnder": "Tu resultado no llegó a los {{ value }} puntos.",
+        "failedAtThreshold": "Tu resultado llegó a los {{ value }} puntos, pero para aprobar hay que superarlos.",
+        "failedMinimum": "Tu resultado supera los {{ value }} puntos, pero {{ names }} quedó por debajo de su mínimo.",
+        "failedMinimumOnly": "{{ names }} quedó por debajo de su mínimo.",
+        "pending": "La corrección todavía no terminó."
+      },
+      "check": {
+        "over": "Más de {{ value }} puntos",
+        "atLeast": "{{ value }} puntos o más",
+        "minimum": "{{ name }}: al menos {{ value }}",
+        "percent": "{{ value }} %",
+        "pending": "Pendiente",
+        "capped": "{{ name }} no suma (correctitud bajo el mínimo)"
+      },
+      "segmentPending": "pendiente",
+      "marker": {
+        "over": "Para aprobar: más de {{ value }}",
+        "atLeast": "Para aprobar: {{ value }} o más"
+      },
+      "gateFlag": "{{ name }} bajo el mínimo",
+      "barTotal": "Total {{ value }} de 100",
+      "xpBoostMarketLink": "Conseguir más en la tienda",
+      "aiUsage": {
+        "open": "Ver cómo usaste la IA",
+        "none": {
+          "label": "No usaste la IA en este intento",
+          "hint": "No hay recomendaciones sobre el asistente."
+        },
+        "good": {
+          "label": "Buen uso de la IA",
+          "hint": "Mirá lo que hiciste bien y qué podés seguir mejorando."
+        },
+        "improve": {
+          "label": "Uso de la IA a mejorar",
+          "hint": "Tenés consejos concretos para aprovechar mejor el asistente."
+        }
+      }
+    },
+    "outcome": {
+      "eyebrow": "Resultado de la corrección",
+      "resultLabel": "Resultado",
+      "rewardLabel": "Recompensa",
+      "coinsLabel": "Monedas",
+      "verdict": {
+        "passed": "Aprobaste el desafío.",
+        "passedOver": "Superaste los {{ value }} puntos.",
+        "passedDetail": "Cumpliste todas las condiciones.",
+        "failed": "No aprobaste el desafío.",
+        "failedUnder": "No llegaste a los {{ value }} puntos.",
+        "failedDetail": "No cumpliste las condiciones para aprobar.",
+        "failedMinimum": "Superaste los {{ value }} puntos, pero hay criterios bajo su mínimo: {{ names }}.",
+        "failedMinimumOnly": "Hay criterios bajo su mínimo: {{ names }}.",
+        "pending": "Corrección pendiente",
+        "pendingDetail": "Todavía no podemos mostrar el resultado de este intento."
+      },
+      "criteria": {
+        "title": "Criterios",
+        "count": "{{ count }} criterios",
+        "over": "{{ met }} de {{ total }} sobre el mínimo",
+        "below": "{{ below }} de {{ total }} bajo el mínimo",
+        "scoreTotal": "{{ score }} / {{ max }} pts",
+        "xpTotal": "{{ xp }} XP"
+      },
+      "boosts": {
+        "title": "Boosts",
+        "none": "Sin boosts activos",
+        "activeOne": "{{ count }} activo",
+        "activeMany": "{{ count }} activos",
+        "itemName": "Elixir de Sabiduría",
+        "itemDetail": "Boost de XP · x{{ multiplier }}",
+        "dailyName": "Racha diaria",
+        "dailyDetail": "{{ count }} {{ unit }} · +{{ percent }} %",
+        "challengeName": "Racha de desafíos",
+        "challengeDetail": "{{ count }} {{ unit }} · +{{ percent }} %",
+        "formula": "{{ criteria }} XP de criterios + {{ boosts }} XP de boosts = {{ total }} XP",
+        "formulaNoBoosts": "{{ criteria }} XP de criterios = {{ total }} XP",
+        "reward": "Recompensa",
+        "lockedFailed": "No aplican al desaprobar",
+        "notAppliedFailed": "Boosts no aplicados al desaprobar",
+        "notAppliedLabel": "Sin boosts aplicados",
+        "discrepancy": "El total otorgado ({{ total }} XP) incluye ajustes o diferencias que no se representan en segmentos individuales.",
+        "otherAdjustment": "Otro ajuste de XP: {{ delta }} XP",
+        "dailyGoalName": "Meta diaria",
+        "bonusDetail": "{{ count }} {{ unit }} · +{{ coins }} monedas",
+        "coinItemName": "Boost de monedas",
+        "coinItemDetail": "Boost de monedas · x{{ multiplier }}",
+        "coinsDelta": "+{{ coins }} monedas"
+      },
+      "streakDayOne": "día",
+      "streakDayOther": "días",
+      "streakChallengeOne": "desafío",
+      "streakChallengeOther": "desafíos",
+      "bar": {
+        "criteria": "Criterios",
+        "boosts": "Boosts",
+        "total": "Total: {{ value }} XP",
+        "totalOfMax": "Total: {{ value }} de {{ max }} XP",
+        "aria": "Recompensa: {{ parts }}",
+        "miniOne": "{{ name }}: {{ score }} puntos, mínimo {{ minimum }}",
+        "miniAria": "Criterios del intento. {{ parts }}",
+        "goToCriterion": "Ir al criterio {{ name }} ({{ xp }} XP)",
+        "goToBoost": "Ir al boost {{ name }} (+{{ xp }} XP)",
+        "detailUnavailable": "Sin detalle disponible"
+      }
+    },
+    "inline": {
+      "title": "Respuesta del alumno",
+      "failed": "No pudimos cargar la respuesta del alumno",
+      "failedBody": "Probá de nuevo en unos segundos.",
+      "bugs": {
+        "hint": "Los renglones que marcó el alumno: subrayados en verde los que coinciden con un bug y en rojo los que no. Mantené presionado el ojo para ver las respuestas correctas.",
+        "revealHint": "Estás viendo los bugs que marcaste al crear el desafío. Soltá el botón para volver a la respuesta del alumno.",
+        "reveal": "Mantené presionado para ver las respuestas correctas",
+        "revealing": "Mostrando las respuestas correctas",
+        "summary": "Rangos marcados: {{ marked }}. Correctos: {{ right }}. Incorrectos: {{ wrong }}. Bugs del desafío: {{ bugs }}.",
+        "none": "El alumno no marcó ningún renglón.",
+        "keySummary": "Bugs del desafío: {{ bugs }}.",
+        "codeLabel": "Código con los renglones que marcó el alumno",
+        "keyCodeLabel": "Código con los bugs del desafío",
+        "rightTag": "Correcto",
+        "wrongTag": "Incorrecto",
+        "bugTag": "Bug {{ n }}"
+      },
+      "completion": {
+        "hint": "Pasá el mouse sobre un hueco o enfocalo para ver si la respuesta es correcta.",
+        "summary": "Huecos correctos: {{ right }} de {{ total }}.",
+        "right": "La respuesta es correcta",
+        "wrong": "La respuesta correcta era {{ expected }}",
+        "empty": "Sin respuesta",
+        "blankRight": "Hueco {{ n }}: {{ answer }}. La respuesta es correcta.",
+        "blankWrong": "Hueco {{ n }}: {{ answer }}. La respuesta correcta era {{ expected }}."
+      }
+    },
+    "aiUsageFeedback": {
+      "title": "Cómo usaste la IA",
+      "subtitle": "Es una guía para que aprendas de tu forma de trabajar con el asistente. No cambia tu nota.",
+      "failed": "No se pudo cargar cómo usaste la IA",
+      "failedBody": "Tu resultado sigue disponible. Intentá consultar esta sección nuevamente.",
+      "noAiUsed": "No usaste el asistente en este intento.",
+      "strengths": "Lo que hiciste bien",
+      "improvements": "Para mejorar",
+      "summary": {
+        "label": "Resumen de tu uso de la IA",
+        "prompts": "Pedidos al asistente",
+        "turns": "Turnos",
+        "ownCode": "Código propio",
+        "verified": "Cambios verificados"
+      },
+      "items": {
+        "TRIED_BEFORE_ASKING": "Trabajaste por tu cuenta antes de consultar. Ese primer intento te ayuda a entender mejor la respuesta.",
+        "ASKED_FOR_EXPLANATIONS": "Pediste explicaciones y no solo código: así se aprende más.",
+        "GAVE_CONTEXT": "Diste contexto en tus pedidos (archivos, errores o partes del código). Eso hace que la ayuda sea más precisa.",
+        "REVIEWED_AGENT_CHANGES": "Revisaste los cambios que propuso el asistente en lugar de aceptarlos sin mirar.",
+        "VERIFIED_AI_CHANGES": "Ejecutaste tu código después de incorporar cambios de la IA para comprobar que funcionaban.",
+        "ITERATED_WITH_OWN_WORK": "Alternaste entre consultar, probar y ajustar tu propio código. Es un buen ritmo de trabajo.",
+        "PLANNED_FIRST": "Planteaste un plan por pasos antes de pedir ayuda. Pensar primero hace que los pedidos sean más claros.",
+        "OWN_CODE_MAJORITY": "La mayor parte de tu código final la escribiste vos.",
+        "ASKED_FOR_FULL_SOLUTION": "En {{ count }} de {{ total }} pedidos buscabas la solución completa. La próxima vez probá pedir una pista o una explicación y armá vos el resto.",
+        "NO_ATTEMPT_BEFORE_ASKING": "Hiciste tu primera consulta a los {{ minutes }} minutos de empezar. Intentar avanzar un poco por tu cuenta antes de preguntar te ayudará a entender mejor.",
+        "ACCEPTED_WITHOUT_VERIFYING": "Aceptaste {{ count }} de {{ total }} cambios de la IA sin ejecutar tu código después. Probar después de cada cambio te ayuda a detectar errores a tiempo.",
+        "PROMPTS_WITHOUT_CONTEXT": "{{ count }} de {{ total }} pedidos no incluían contexto. Si agregás el archivo, el error o la parte del código, la respuesta será más útil.",
+        "REPEATED_SAME_QUESTION": "Repetiste la misma consulta {{ count }} veces. Si la respuesta no te sirve, probá reformular la pregunta o contar qué intentaste.",
+        "PASTED_AI_CODE_UNCHANGED": "Pegaste {{ lines }} líneas de código de la IA sin cambios. Leerlas y adaptarlas a tu solución te ayuda a hacerlas tuyas.",
+        "ANSWERS_NOT_USED": "{{ count }} respuestas de la IA no se usaron después en tu trabajo. Si una respuesta no te sirvió, vale la pena preguntar qué le faltaba.",
+        "HIT_LIMITS": "Tropezaste {{ count }} veces con los límites del asistente. Revisá qué permite este ejercicio para sacarle más provecho.",
+        "NO_AI_USED": "No usaste el asistente en este intento."
+      }
+    }
+  }
+}

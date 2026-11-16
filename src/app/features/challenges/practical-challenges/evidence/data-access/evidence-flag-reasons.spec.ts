@@ -1,7 +1,7 @@
 import { EvidenceFlag } from '../evidence-panel.models';
-import es from '../../../../../../assets/i18n/es.json';
 import { evidenceFlagReasons, evidenceFlagReasonsOf } from './evidence-flag-reasons';
 import { evidenceFlagTone } from './evidence-review-signals';
+import { es } from '../../../../../core/i18n/dictionaries.testing';
 
 /** Looks a dotted key up in the real Spanish dictionary. */
 const lookup = (key: string): string | undefined =>

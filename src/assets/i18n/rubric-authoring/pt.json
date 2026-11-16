@@ -1,0 +1,792 @@
+{
+  "rubricAuthoring": {
+    "mandatory": {
+      "BUG_FIXING": {
+        "title": "Condição obrigatória: corrigir o erro sem quebrar o que já funcionava",
+        "condition1": "Todos os testes que falhavam com o código original devem passar.",
+        "condition2": "Todos os testes que já passavam com o código original devem continuar sendo executados e passando. Vale para as tentativas iniciadas daqui em diante; as anteriores são corrigidas com a regra que tinham ao começar."
+      },
+      "REFACTORING": {
+        "title": "Condição obrigatória: preservar o comportamento e atingir a melhoria configurada",
+        "condition1": "Todos os testes de regressão devem ser executados e passar.",
+        "condition2": "A complexidade deve melhorar e o estilo não pode piorar mais do que a política permite.",
+        "thresholds": "Melhoria mínima de complexidade: {{ improvement }} %. Piora máxima de estilo: {{ regression }} %.",
+        "noThresholds": "Os limites são lidos de tests/refactoring.yml. Teste o rascunho para ver os que se aplicam.",
+        "editPolicy": "Editar a política"
+      },
+      "reference": {
+        "label": "Referência do código inicial:",
+        "ready": "pronta.",
+        "pending": "sendo calculada.",
+        "notRun": "ainda não foi calculada. Salve o modelo para validá-la.",
+        "stale": "está desatualizada: o modelo mudou desde que foi calculada.",
+        "invalid": "não é válida: o código inicial ou seus testes têm um problema. Corrija e salve novamente.",
+        "failed": "não pôde ser lida ou calculada por um problema do serviço, não do código. Tente novamente mais tarde."
+      },
+      "lead": "Para ser aprovada, a tentativa deve cumprir as duas coisas, independentemente da nota.",
+      "cannotBeDisabled": "Nenhum peso, preset, perfil da biblioteca nem critério de IA pode desativar estas condições; os pesos e critérios abaixo só somam nota."
+    },
+    "plan": {
+      "title": "Seu plano",
+      "groupSystem": "Corrigidas pelo sistema",
+      "groupAi": "Corrigidas pela IA",
+      "instructions": "Instruções para a IA",
+      "assigned": "Peso atribuído",
+      "assignedValue": "{{ total }} % de 100%",
+      "over": "Sobram {{ n }} %",
+      "under": "Faltam {{ n }} %",
+      "adjust": "Ajustar para 100%",
+      "review": "Revisar",
+      "notApplicable": "Não se aplica a esta linguagem",
+      "collapse": "Recolher o plano",
+      "expand": "Expandir o plano",
+      "looksAt": "O que observa",
+      "untitled": "Critério sem nome",
+      "sections": "{{ count }} seções",
+      "noSections": "Ainda sem seções",
+      "weightLabel": "Peso no resultado",
+      "relative": "Peso relativo {{ position }}",
+      "weightDown": "Diminuir o peso de {{ name }}",
+      "weightUp": "Subir o peso de {{ name }}",
+      "whenTitle": "Quando soma",
+      "always": "Sempre",
+      "never": "Não se aplica",
+      "whenAlways": "Sempre soma na nota: não há nenhuma condição.",
+      "minimumTitle": "Mínimo para aprovar",
+      "approveTitle": "Para aprovar",
+      "minimumMeta": "Mínimo {{ value }} %",
+      "thresholdNote": "Limiar de correção: {{ n }} %. Se a solução não o alcançar, as outras áreas não somam.",
+      "whenGate": "Só soma se Correção chegar a {{ n }} %. Se não chegar, esta área não soma.",
+      "gated": "Com Correção a partir de {{ n }} %"
+    },
+    "notApplicable": "Esta linguagem não avalia esta dimensão. Não adiciona peso à nota.",
+    "style": {
+      "summary": "{{ active }} de {{ total }} critérios ativos",
+      "weightless": "Estilo não pesa na nota",
+      "avoid": "Evitar",
+      "prefer": "Preferir",
+      "note": "Nomes pouco descritivos (por exemplo, tmp ou data) só são sugeridos como melhoria: não descontam pontos, estejam ou não ativos os critérios de nomes.",
+      "blockedTitle": "Estilo não tem critérios ativos",
+      "blocked": "Estilo pesa {{ weight }}% da nota, mas não há nenhum critério ativo, então não haveria nada a avaliar. Ative pelo menos um critério ou defina o peso de Estilo como 0 para poder salvar.",
+      "dialog": {
+        "intro": "Estilo mede a legibilidade do código do aluno. Cada achado subtrai pontos da dimensão. Escolha quais critérios se aplicam neste desafio; a mudança vale para as novas entregas e as já corrigidas não são recalculadas.",
+        "close": "Fechar"
+      },
+      "groups": {
+        "common": {
+          "title": "Habituais",
+          "hint": "São aplicados por padrão em toda rubrica."
+        },
+        "optional": {
+          "title": "Opcionais",
+          "hint": "Só contam se você os ativar."
+        }
+      },
+      "criteria": {
+        "NAMING": {
+          "title": "Nomes",
+          "description": "Os métodos e variáveis vão em camelCase e as classes em PascalCase.",
+          "penalty": "Subtrai 10 pontos por achado.",
+          "bad": "class order_service {\n    int Total_Price(int item_count) {\n        return item_count * 5;\n    }\n}",
+          "good": "class OrderService {\n    int totalPrice(int itemCount) {\n        return itemCount * 5;\n    }\n}"
+        },
+        "LONG_METHOD": {
+          "title": "Métodos curtos",
+          "description": "Cada método tem até 30 linhas; convém dividir os mais longos.",
+          "penalty": "Subtrai 8 pontos por achado.",
+          "bad": "void processOrder(Order order) {\n    // validar, calcular, descontar, guardar,\n    // notificar... mais de 30 linhas\n    // em um único método\n}",
+          "good": "void processOrder(Order order) {\n    validate(order);\n    applyDiscount(order);\n    save(order);\n}"
+        },
+        "DUPLICATE_LITERAL": {
+          "title": "Sem literais repetidos",
+          "description": "Um texto que se repete na solução é extraído para uma constante.",
+          "penalty": "Subtrai 5 pontos por achado.",
+          "bad": "log(\"Order not found\");\nthrow new NotFoundException(\"Order not found\");",
+          "good": "private static final String NOT_FOUND = \"Order not found\";\nlog(NOT_FOUND);\nthrow new NotFoundException(NOT_FOUND);"
+        },
+        "UNUSED_CODE": {
+          "title": "Sem código sem uso",
+          "description": "Não restam imports nem variáveis locais sem uso.",
+          "penalty": "Subtrai 5 pontos por achado.",
+          "bad": "import java.util.List;\n\nint total(int quantity) {\n    int unused = 3;\n    return quantity * 5;\n}",
+          "good": "int total(int quantity) {\n    return quantity * 5;\n}"
+        },
+        "EMPTY_OR_BROAD_CATCH": {
+          "title": "Capturas de erros precisas",
+          "description": "Um catch não permanece vazio nem captura Exception ou Throwable: o erro específico é capturado e atendido.",
+          "penalty": "Subtrai 8 pontos por achado.",
+          "bad": "try {\n    save(order);\n} catch (Exception e) {\n}",
+          "good": "try {\n    save(order);\n} catch (IOException e) {\n    log.error(\"Could not save the order\", e);\n}"
+        },
+        "SYSTEM_OUT_OUTSIDE_MAIN": {
+          "title": "Sem System.out fora do main",
+          "description": "System.out e System.err só são usados em main; no resto usa-se um logger. Conta um achado por método.",
+          "penalty": "Subtrai 5 pontos por achado.",
+          "bad": "void process(Order order) {\n    System.out.println(\"Processing \" + order.id());\n}",
+          "good": "void process(Order order) {\n    log.info(\"Processing {}\", order.id());\n}"
+        },
+        "LARGE_CLASS": {
+          "title": "Aulas limitadas",
+          "description": "Uma classe não ultrapassa 15 métodos ou 300 linhas: se crescer, é dividida em classes menores.",
+          "penalty": "Subtrai 8 pontos por achado.",
+          "bad": "class OrderManager {\n    // mais de 15 métodos ou 300 linhas:\n    // validar, calcular, descontar,\n    // salvar, notificar...\n}",
+          "good": "class OrderValidator { }\nclass OrderPricing { }\nclass OrderRepository { }"
+        }
+      }
+    },
+    "tabs": {
+      "label": "Seções da autoria",
+      "content": "Conteúdo",
+      "rubric": "Rubrica",
+      "calibration": "Calibração"
+    },
+    "title": "Rubrica de avaliação",
+    "intro": "Defina o que o sistema avalia e quanto vale cada coisa. Primeiro distribua a nota entre as áreas; depois, se quiser, escolha critérios de qualidade para o código. O peso é relativo: o sistema distribui proporcionalmente até somar 100%.",
+    "loading": "Carregando a rubrica…",
+    "loadError": "Não foi possível carregar a rubrica",
+    "loadErrorDescription": "Ocorreu um problema temporário. Verifique sua conexão e tente novamente.",
+    "retry": "Tentar novamente",
+    "preset": {
+      "label": "Ponto de partida",
+      "placeholder": "Escolha um ponto de partida",
+      "option": "{{ name }}",
+      "custom": "Personalizado",
+      "hint": "Carregue um nível já pronto e ajuste-o ao seu gosto. Se mudar algo, passa para Personalizada.",
+      "replaceConfirm": {
+        "title": "Substituir as avaliações?",
+        "message": "O ponto de partida substitui todas as avaliações do rascunho, e as alterações que você não salvou são perdidas.",
+        "confirm": "Substituir"
+      }
+    },
+    "conflictNotice": {
+      "title": "A rubrica mudou enquanto você a editava",
+      "body": "Alguém salvou outra versão. Se você carregar a versão atual, perde as alterações que fez. Se continuar editando, salve de novo quando terminar."
+    },
+    "dimensions": {
+      "correctness": "Correção",
+      "performance": "Desempenho",
+      "complexity": "Complexidade",
+      "style": "Estilo",
+      "customCriteria": "Critérios personalizados"
+    },
+    "threshold": {
+      "label": "Limite de correção"
+    },
+    "save": "Salvar rubrica",
+    "saving": "Salvando…",
+    "saved": "Rubrica salva. Aplica-se a novas tentativas.",
+    "saveError": "A rubrica não pôde ser salva. Verifique os dados e tente novamente.",
+    "dimensionHints": {
+      "correctness": "Se a solução cumpre o enunciado e passa nos testes automáticos.",
+      "performance": "Quanto tempo a solução leva e quanta memória usa.",
+      "complexity": "Se o código está organizado, sem aninhamento nem emaranhado demais.",
+      "style": "Se o código se lê bem e respeita as convenções de nomes e estrutura.",
+      "customCriteria": "Os critérios de qualidade que você ativa abaixo: o peso é dividido conforme a importância de cada um."
+    },
+    "dimensionDetails": {
+      "labels": {
+        "example": "Exemplo"
+      },
+      "correctness": {
+        "lead": "Mede se a solução resolve o enunciado e passa nos testes automáticos do desafio.",
+        "point1": "O sistema executa os testes sobre o código entregue e conta quantos terminam corretamente.",
+        "point2": "A pontuação da área cresce na proporção dos testes que passam.",
+        "point3": "É a dimensão principal: se não alcança o limite, as demais áreas não somam.",
+        "example": "Com 60 % em Correção, seis de cada dez pontos dependem de que os testes passem; se não alcança o limite, os 40 % restantes também não somam."
+      },
+      "performance": {
+        "lead": "Mede o custo de execução: quanto tempo a solução leva e quanta memória usa.",
+        "point1": "O sistema registra o tempo e a memória de cada caso de teste.",
+        "point2": "Um caso que passa do tempo máximo admitido conta como não terminado.",
+        "point3": "Não julga a forma do código, mas o efeito das decisões algorítmicas quando os dados crescem.",
+        "example": "Percorrer a coleção dentro de outro laço multiplica as operações e eleva o tempo nos casos grandes: pode passar nos testes e ainda assim baixar a pontuação."
+      },
+      "complexity": {
+        "lead": "Mede quanto esforço é necessário para entender e modificar o código.",
+        "point1": "Conta as decisões de cada método (complexidade ciclomática) e a profundidade de aninhamento.",
+        "point2": "Também soma os achados de complexidade informados pelas ferramentas de análise.",
+        "point3": "Um valor alto indica uma estrutura que convém dividir em unidades menores.",
+        "example": "Um condicional dentro de um laço dentro de outro laço é mais difícil de ler e manter do que três métodos com um único laço cada."
+      },
+      "style": {
+        "lead": "Mede o cumprimento das convenções de legibilidade da linguagem.",
+        "point1": "Aplica as regras ativadas abaixo: nomes, extensão dos métodos, literais repetidos e os demais critérios.",
+        "point2": "Cada achado desconta os pontos que o seu critério define.",
+        "point3": "Avalia a forma do código, não o seu funcionamento: uma solução correta pode perder pontos aqui.",
+        "example": "Uma variável chamada tmp ou data é um achado de «Nomes» e desconta 10 pontos da área."
+      },
+      "customCriteria": {
+        "lead": "Agrupa os critérios de qualidade opcionais que você escolhe do catálogo institucional.",
+        "point1": "Cada critério é avaliado por análise estática.",
+        "point2": "O peso da área é dividido conforme a importância de cada critério.",
+        "point3": "Os parâmetros do critério (por exemplo, máximo de sentenças) definem quando é cumprido.",
+        "example": "Com «Funções curtas» em 25 sentenças, um método de 40 é informado como achado; com no máximo 50, cumpre o critério."
+      }
+    },
+    "split": {
+      "title": "Distribuição aplicada pelo sistema (soma 100%)",
+      "allZero": "Aumente pelo menos um peso acima de 0 para poder salvar."
+    },
+    "invalid": "A rubrica tem dados que o corretor não aceita.",
+    "invalidDetail": "Confira se os critérios de estilo escolhidos existem para esta linguagem e se, caso Estilo pese na nota, ele tem pelo menos um critério ativo.",
+    "library": {
+      "title": "Meus perfis de rubrica",
+      "intro": "Rubricas personalizadas que você pode reutilizar em desafios da mesma linguagem.",
+      "loading": "Carregando seus perfis…",
+      "loadError": "Não foi possível carregar seus perfis",
+      "loadErrorBody": "Ocorreu um problema temporário. Verifique sua conexão e tente novamente.",
+      "emptyTitle": "Sem perfis salvos",
+      "empty": "Você ainda não tem perfis salvos para {{ language }}.",
+      "listLabel": "Perfis salvos",
+      "inUse": "Em uso neste desafio",
+      "weights": "Correção {{ correctness }}% · Desempenho {{ performance }}% · Complexidade {{ complexity }}% · Estilo {{ style }}%",
+      "apply": "Usar neste desafio",
+      "applying": "Aplicando…",
+      "applyAria": "Usar neste desafio: {{ name }}",
+      "applyingAria": "Aplicando… {{ name }}",
+      "applyBlocked": "Você tem alterações não salvas na rubrica. Salve-as ou descarte-as antes de aplicar um perfil.",
+      "applied": "Perfil “{{ name }}” aplicado. Aplica-se a novas tentativas.",
+      "appliedKeptEdits": "Perfil “{{ name }}” aplicado. Como você tem alterações não salvas no editor, não o recarregamos: salve-as ou descarte-as para ver o perfil.",
+      "applyInvalid": "Não foi possível aplicar o perfil. Ele pode ter sido excluído ou ser de outra linguagem; atualizamos a lista.",
+      "applyError": "Não foi possível aplicar o perfil. Tente novamente.",
+      "deleteAria": "Excluir: {{ name }}",
+      "deleteInUseHint": "Está em uso neste desafio: escolha outra rubrica antes de excluí-lo.",
+      "deleteTitle": "Excluir este perfil?",
+      "deleteMessage": "“{{ name }}” deixará de aparecer na sua biblioteca.",
+      "deleteConfirm": "Excluir perfil",
+      "applyConfirmTitle": "Usar esta rubrica?",
+      "applyConfirmMessage": "“{{ name }}” passa a ser a rubrica deste desafio e substitui a atual.",
+      "applyConfirm": "Usar rubrica",
+      "deleted": "Perfil “{{ name }}” excluído da sua biblioteca.",
+      "deleteInUse": "Não é possível excluir “{{ name }}” porque um dos seus desafios ainda o usa. Escolha outra rubrica nesse desafio e tente novamente.",
+      "deleteMissing": "O perfil “{{ name }}” não está mais na sua biblioteca. Atualizamos a lista.",
+      "deleteError": "Não foi possível excluir “{{ name }}”. Tente novamente.",
+      "saveTitle": "Salvar a rubrica atual na minha biblioteca",
+      "nameLabel": "Nome do perfil",
+      "nameHint": "Obrigatório. Até 100 caracteres. Os pesos e os critérios de estilo são salvos; o desafio só muda quando você aplicar o perfil.",
+      "name": {
+        "required": "Escreva um nome para o perfil.",
+        "tooLong": "O nome pode ter até 100 caracteres.",
+        "duplicate": "Você já tem um perfil com esse nome. Escolha outro."
+      },
+      "block": {
+        "criteria": "Esta rubrica usa critérios personalizados, que ainda não são salvos na biblioteca. Coloque o peso deles em 0 para salvar os pesos e o estilo.",
+        "incomplete": "Atribua peso a pelo menos uma dimensão para poder salvar a rubrica.",
+        "invalid": "Corrija os problemas da rubrica antes de salvá-la na sua biblioteca."
+      },
+      "save": "Salvar na minha biblioteca",
+      "saved": "Perfil “{{ name }}” salvo. Para usá-lo neste desafio, aplique-o a partir da lista.",
+      "saveInvalid": "Não foi possível salvar o perfil. Verifique se o nome não está repetido e se a rubrica é válida.",
+      "saveError": "Não foi possível salvar o perfil. Tente novamente."
+    },
+    "areas": {
+      "share": "{{ value }} % da nota",
+      "shareLabel": "Peso relativo {{ position }}. Fica em {{ value }}% da nota.",
+      "criteriaCount": "{{ active }} de {{ total }} critérios ativos",
+      "criteriaSeeBelow": "São escolhidos mais abaixo"
+    },
+    "summary": {
+      "title": "Como a nota é distribuída",
+      "total": "Soma 100%",
+      "barLabel": "Distribuição da nota entre as áreas",
+      "segment": "{{ name }} · {{ value }}%",
+      "percent": "{{ value }}%"
+    },
+    "criteria": {
+      "title": "Critérios personalizados",
+      "intro": "Escolha o que mais deseja avaliar no código. Os critérios que você ativar dividem o peso da área conforme a importância deles.",
+      "counter": "{{ active }} de {{ total }} ativos",
+      "blockOff": "A área «Critérios personalizados» pesa 0%: os critérios ativos não contam na nota até que você dê peso a ela.",
+      "empty": "Este desafio não tem critérios disponíveis.",
+      "categorySummary": "{{ active }} de {{ total }} ativos",
+      "pending": {
+        "label": "Se um critério não puder ser avaliado",
+        "hint": "Acontece quando uma ferramenta falha ou não termina. Não é contado como zero.",
+        "hold": "Aguardar a revisão de um docente",
+        "exclude": "Deixe de fora e calcule com o resto"
+      }
+    },
+    "criterion": {
+      "importanceLabel": "Importância de {{ name }}",
+      "importance": {
+        "LOW": "Baixo",
+        "MEDIUM": "Médio",
+        "HIGH": "Alto",
+        "EXACT": "Fixo {{ value }}%"
+      },
+      "adjust": "Ajustar",
+      "adjustHide": "Ocultar configurações",
+      "adjustAria": "Configurações de {{ name }}",
+      "info": "Mais informações sobre {{ name }}",
+      "weightOfTotal": "Pesa {{ value }}% da nota",
+      "notApplicable": "Não se aplica a esta linguagem",
+      "partial": "Cobre apenas parte",
+      "reason": "Motivo: {{ reason }}",
+      "off": "Desativado"
+    },
+    "params": {
+      "listHint": "Um por linha.",
+      "range": "Entre {{ min }} e {{ max }}.",
+      "rangeList": "Até {{ max }} elementos.",
+      "optionPlaceholder": "Escolha uma opção"
+    },
+    "validation": {
+      "checking": "Revendo a rubrica…",
+      "valid": "A rubrica está pronta para ser salva.",
+      "failed": "Não foi possível revisar a rubrica agora. É verificado novamente ao salvar.",
+      "summaryTitle": "Corrija isso para poder salvar",
+      "warningsTitle": "Para ter em conta",
+      "where": {
+        "areas": "Pesos por área",
+        "style": "Estilo",
+        "policy": "Se um critério não puder ser avaliado",
+        "criteria": "Critérios personalizados"
+      }
+    },
+    "issues": {
+      "UNREADABLE": "Não conseguimos ler a rubrica.",
+      "REQUIRED": "Falta completar este dado.",
+      "INVALID_TYPE": "O valor não está no formato esperado: verifique se é um número quando apropriado.",
+      "OUT_OF_RANGE": "O valor está fora dos limites permitidos.",
+      "UNKNOWN_FIELD": "Há um dado que o sistema não reconhece.",
+      "UNKNOWN_VALUE": "O valor escolhido não é uma das opções permitidas.",
+      "DUPLICATE": "Este critério é repetido.",
+      "WEIGHTS_TOTAL": "Os pesos não somam 100%.",
+      "UNKNOWN_CRITERION": "Este critério não existe mais no catálogo.",
+      "UNKNOWN_PARAM": "Este critério não possui essa configuração.",
+      "INVALID_PARAM": "O valor não pode ser usado como está (por exemplo, um padrão escrito incorretamente).",
+      "LANGUAGE_UNSUPPORTED": "Esta linguagem não está habilitada.",
+      "DIMENSION_NOT_APPLICABLE": "A linguagem do desafio não avalia esta área: dê a ela peso 0.",
+      "STYLE_CHECK_NOT_APPLICABLE": "Um dos critérios de estilo não se aplica a esta linguagem.",
+      "STYLE_WITHOUT_CHECKS": "O estilo tem peso, mas não há critérios de estilo ativos.",
+      "NO_APPLICABLE_CRITERION": "“Critérios personalizados” tem peso, mas nenhum critério ativo pode ser avaliado nesta linguagem. Ative algum ou coloque peso 0.",
+      "WEIGHT_CONFLICT": "Os pesos fixos dos critérios não fecham com o resto.",
+      "INERT_CRITERIA": "Há critérios ativos, mas a área «Critérios personalizados» pesa 0%, então não contam na nota.",
+      "CRITERION_NOT_APPLICABLE": "Um critério ativo não se aplica a esta linguagem e fica de fora.",
+      "CRITERION_PARTIAL": "Um critério ativo cobre apenas parte do seu significado nesta linguagem.",
+      "generic": "Verifique esta informação."
+    },
+    "gradingPlan": {
+      "title": "Plano de avaliação",
+      "intro": "Um só plano com o que o sistema corrige e o que a IA corrige. Os pesos são percentuais da nota final e precisam somar exatamente 100%. Ao salvar, é criada uma versão candidata: ela é ativada sozinha se nenhuma avaliação de IA estiver esperando que você aprove o prompt dela.",
+      "conflict": "O plano mudou enquanto você o editava. Suas alterações continuam aqui: você pode carregar a versão atual ou continuar editando.",
+      "invalidDetail": "Os pesos, as referências, os parâmetros ou a linguagem do plano não são válidos. Confira se os pesos somam 100% e se cada avaliação se aplica à linguagem do desafio.",
+      "threshold": {
+        "label": "Nota para aprovar",
+        "hint": "Nota final (0 a 100) que é preciso alcançar para ser aprovado."
+      },
+      "preset": {
+        "replaces": "Escolher um nível substitui as avaliações do plano. Você pode descartá-lo antes de salvar."
+      },
+      "templates": {
+        "groupBuiltIn": "Níveis predefinidos",
+        "groupMine": "Meus modelos",
+        "save": "Salvar como modelo",
+        "invalidReason": "Corrija os problemas do plano para poder salvá-lo como modelo.",
+        "saved": "Modelo «{{ name }}» salvo",
+        "deleted": "Modelo «{{ name }}» excluído",
+        "applied": "Você carregou o modelo «{{ name }}»: ele substituiu as avaliações, a nota para aprovar e as instruções do plano. Você pode descartá-lo antes de salvar.",
+        "loadError": "Não foi possível carregar seus modelos",
+        "manage": {
+          "title": "Gerenciar meus modelos",
+          "delete": "Excluir modelo {{ name }}",
+          "deleteTitle": "Excluir o modelo «{{ name }}»?",
+          "deleteMessage": "Ele é removido da sua lista e você não poderá mais usá-lo em outros desafios. Não é possível desfazer. O plano que você está editando não muda.",
+          "subtitle": "Seus templates desta linguagem. São privados."
+        },
+        "dialog": {
+          "title": "Salvar como modelo",
+          "description": "O plano completo é salvo: nota para aprovar, avaliações com seus pesos e mínimos, critérios de IA e instruções. É privado e você poderá escolhê-lo em seus outros desafios da mesma linguagem.",
+          "name": "Nome do modelo",
+          "required": "Informe um nome para o modelo.",
+          "tooLong": "O nome pode ter até 100 caracteres.",
+          "clash": "Você já tem um modelo com esse nome em {{ language }}. Escolha outro nome.",
+          "capReached": "Você já tem 50 modelos, o máximo. Exclua um que você não usa ou substitua um usando o mesmo nome.",
+          "overwrite": "Você já tem um modelo com esse nome. Se continuar, o conteúdo dele é substituído pelo plano que você está editando.",
+          "save": "Salvar modelo",
+          "replace": "Substituir modelo"
+        },
+        "errors": {
+          "rejected": "Não foi possível salvar o modelo: o nome não pode se repetir em nenhuma linguagem, o máximo é de 50 modelos e o plano precisa ser válido e não grande demais (até 100.000 caracteres).",
+          "unsupportedLanguage": "Esta linguagem não aceita modelos por enquanto, então não foi possível salvar. Tente com um desafio de outra linguagem.",
+          "notFound": "Esse modelo não existe mais, então não foi possível substituí-lo. Salve-o novamente para criar um novo.",
+          "unexpected": "Não foi possível salvar o modelo. Verifique sua conexão e tente novamente.",
+          "deleteFailed": "Não foi possível excluir o modelo. Tente novamente em alguns segundos.",
+          "deleteNotFound": "Esse modelo não existe mais. Nós o removemos da sua lista."
+        }
+      },
+      "status": {
+        "ok": "Sem problemas para revisar: o plano pode ser salvo.",
+        "issues": "Para revisar antes de salvar: {{ count }}."
+      },
+      "state": {
+        "active": "Ativa: versão {{ version }}",
+        "noActive": "Ainda não há uma versão ativa",
+        "candidate": "Candidata: versão {{ version }}",
+        "waitingTitle": "A versão salva aguarda a aprovação da IA",
+        "waitingBody": "Ainda não foi ativada: falta aprovar {{ count }} prompts das avaliações de IA. As novas tentativas continuam usando a versão ativa."
+      },
+      "publish": {
+        "title": "O que acontece ao salvar",
+        "activates": "É ativado agora mesmo: as novas tentativas usarão este plano.",
+        "waits": "Fica como candidata até você aprovar o prompt de: {{ items }} (se esse mesmo conteúdo já foi aprovado em outra versão deste desafio, é ativada ao salvar). Enquanto isso, as novas tentativas seguem com a versão em uso."
+      },
+      "saved": {
+        "active": "Plano salvo e ativado",
+        "waiting": "Plano salvo como candidato: falta aprovar os prompts da IA"
+      },
+      "add": {
+        "open": "Adicionar avaliação",
+        "title": "Adicionar avaliação",
+        "subtitle": "Adicione mais algo para corrigir. Depois você ajusta o peso.",
+        "kind": "O que você quer adicionar?",
+        "kinds": {
+          "dimension": "Dimensão",
+          "catalog": "Critério do catálogo",
+          "ai": "Critério de IA"
+        },
+        "add": "Adicionar",
+        "addNamed": "Adicionar {{ name }}",
+        "alreadyAdded": "Já está no plano",
+        "removeNamed": "Remover {{ name }} do plano",
+        "notApplicable": "Esta linguagem não avalia esta dimensão",
+        "noCatalog": "Não há critérios do catálogo para esta linguagem.",
+        "full": "O plano atingiu o máximo de avaliações.",
+        "aiHint": "A IA corrige este critério lendo o código. Escreva o que ela deve olhar: o aluno vê o nome e a descrição.",
+        "criterionNotApplicable": "Esta linguagem não avalia este critério"
+      },
+      "item": {
+        "absolute": "Porcentagem da nota final",
+        "minimum": "Mínimo para aprovar",
+        "minimumHint": "Se ficar abaixo deste valor (0 a 100), a tentativa não é aprovada. Vazio: sem mínimo.",
+        "noMinimum": "Sem mínimo",
+        "advanced": "Peso exato e prioridade",
+        "advancedSummary": "Peso {{ weight }} % · prioridade {{ priority }}",
+        "priority": "Prioridade",
+        "priorityHint": "Número inteiro a partir de 1. As mais altas são corrigidas primeiro.",
+        "noParams": "Esta avaliação não tem parâmetros para configurar.",
+        "remove": "Remover do plano",
+        "removeConfirm": {
+          "title": "Remover do plano?",
+          "message": "Esta avaliação sai do plano e o que você escreveu nela é perdido.",
+          "confirm": "Remover"
+        }
+      },
+      "prompt": {
+        "title": "Prompt da IA",
+        "navLabel": "Prompt da IA",
+        "pending": "Falta aprovar",
+        "approved": "Aprovado",
+        "review": "Revisar prompt",
+        "criteriaTitle": "Critérios que a IA lê",
+        "guidanceNote": "A orientação privada da rubrica viaja no prompt junto com estes critérios; os alunos nunca a veem.",
+        "guidanceTitle": "Orientação privada da rubrica",
+        "guidanceHint": "A IA a lê junto com os critérios para corrigir. Só a equipe docente a vê: os alunos nunca a veem.",
+        "note": "Isto é o que a IA recebe para corrigir. Revise: ao aprová-lo, aprova-se exatamente esta versão. Você pode editar os critérios e a orientação da rubrica com «Editar»; as regras da plataforma são definidas pelo sistema.",
+        "perItemNote": "Cada critério é corrigido separadamente: a IA vê apenas o seu, não os outros. Aqui você os lê juntos e os aprova de uma só vez.",
+        "system": "Instruções do sistema",
+        "input": "Dados de entrada",
+        "schema": "Formato da resposta",
+        "template": "Template {{ version }}",
+        "approvedBy": "por {{ by }}",
+        "approve": "Aprovar prompt",
+        "approving": "Aprovando…",
+        "draft": "Rascunho",
+        "draftNote": "Este é o prompt completo. Você pode editar os critérios e a orientação da rubrica com «Editar»; as regras da plataforma são definidas pelo sistema. Salve as alterações e depois aprove.",
+        "edit": "Editar",
+        "doneEditing": "Terminar de editar",
+        "custom": "Regras próprias",
+        "locked": "Esta parte é preenchida pelo sistema e não pode ser editada: a resposta da IA é lida contra ela.",
+        "lockedLabel": "Parte do prompt que o sistema preenche",
+        "approveAfterSave": "Salve as alterações para poder aprovar este prompt.",
+        "notStored": "O servidor não guardou o texto do seu prompt: ainda não aceita regras próprias. Suas alterações continuam aqui, sem salvar.",
+        "confirmTitle": "Aprovar o prompt definitivamente",
+        "confirmBody": "As novas tentativas serão corrigidas com este prompt assim que a versão salva do plano estiver ativa. Se você mudar o critério ou a orientação da rubrica, terá de aprová-lo novamente.",
+        "confirmYes": "Aprovar",
+        "confirmNo": "Continuar revisando",
+        "approvedToast": "Prompt aprovado",
+        "approveError": "Não foi possível aprovar o prompt. Tente novamente.",
+        "loadFailed": "Não foi possível carregar o prompt para revisão."
+      },
+      "validation": {
+        "noItems": "O plano precisa de pelo menos uma avaliação.",
+        "weightTotal": "Os pesos somam {{ total }} % e precisam somar exatamente 100%.",
+        "weightRange": "O peso precisa ser maior que 0 e até 100.",
+        "weightDecimals": "O peso admite até duas casas decimais.",
+        "minimumRange": "O mínimo precisa estar entre 0 e 100.",
+        "thresholdRange": "A nota para aprovar precisa estar entre 0 e 100.",
+        "priorityInvalid": "A prioridade é um número inteiro a partir de 1.",
+        "labelRequired": "Falta o nome do critério.",
+        "descriptionRequired": "Falta a descrição do critério.",
+        "duplicateItem": "Há duas avaliações com o mesmo identificador.",
+        "sectionTitleRequired": "Falta o título da seção.",
+        "sectionContentRequired": "Falta o conteúdo da seção.",
+        "server": "O servidor não aceitou este dado. Revise e salve novamente.",
+        "paramRange": "O valor precisa estar entre {{ min }} e {{ max }}.",
+        "paramInvalid": "O valor não é válido para este parâmetro.",
+        "criterionNotApplicable": "Esta linguagem não avalia este critério: remova-o do plano.",
+        "dimensionNotApplicable": "Esta linguagem não avalia esta dimensão: remova-a do plano.",
+        "duplicateRef": "Esta avaliação já está no plano. Não pode ser repetida.",
+        "thresholdDecimals": "A nota para aprovar admite até duas casas decimais.",
+        "minimumDecimals": "O mínimo admite até duas casas decimais.",
+        "labelTooLong": "O nome pode ter até 160 caracteres.",
+        "descriptionTooLong": "A descrição pode ter até 8000 caracteres.",
+        "tooManyParams": "Uma avaliação admite até 32 parâmetros.",
+        "styleChecksEmpty": "Escolha pelo menos um critério de estilo."
+      },
+      "look": {
+        "system": "É corrigida pelo sistema com regras fixas.",
+        "systemNote": "O resultado sai do código, sem interpretação: sempre dá o mesmo.",
+        "ai": "É corrigida pela IA lendo o código.",
+        "aiNote": "Os estudantes veem o nome e a descrição; as instruções privadas não."
+      },
+      "when": {
+        "always": "Soma na nota em todas as tentativas desta linguagem.",
+        "partial": "Aplica-se em parte",
+        "order": "É avaliada na ordem {{ order }}: as de maior prioridade rodam primeiro.",
+        "minimum": "Se não chegar a {{ value }} %, a tentativa não é aprovada mesmo que a nota final some o necessário."
+      },
+      "conflictTitle": "O plano mudou enquanto você o editava",
+      "conflictBody": "Alguém salvou outra versão. Se você carregar a versão atual, perderá as alterações que fez. Se continuar editando, o próximo salvamento será feito sobre a versão atual.",
+      "conflictLoad": "Carregar a versão atual",
+      "conflictKeep": "Continuar editando",
+      "simulation": {
+        "tabEdit": "Editar",
+        "tabTest": "Testar",
+        "title": "Teste você mesmo",
+        "intro": "Mova as pontuações e veja como atuam os mínimos e o limite. É uma simulação: não altera o plano.",
+        "draftOnly": "Não salva alterações",
+        "limit": "Até 20 casos. Nenhum código é executado nem a IA é consultada.",
+        "exampleStudent": "Desempenho do aluno",
+        "scenarioHigh": "Alto",
+        "scenarioBorderline": "Perto do mínimo",
+        "scenarioLow": "Baixo",
+        "reset": "Restaurar",
+        "casesLabel": "Casos",
+        "caseHint": "Altere as pontuações para ver como cada avaliação impacta.",
+        "rulesLabel": "Condições que definem a aprovação",
+        "thresholdRule": "Limite",
+        "ruleMet": "Cumpre",
+        "ruleFailed": "Não cumpre",
+        "thresholdShort": "Limite",
+        "contributionSummary": "Contribuições ponderadas. Nota {{ grade }} de 100; limite {{ threshold }}.",
+        "caseTitle": "Caso {{ number }}",
+        "caseDefault": "Aluno simulado {{ number }}",
+        "caseLabel": "Nome do caso",
+        "stateLabel": "Estado de {{ item }}",
+        "evaluated": "Avaliado",
+        "notApplicable": "Não se aplica",
+        "scoreLabel": "Pontuação de {{ item }} (0 a 100)",
+        "notApplicableNote": "Não soma; o peso dela é repartido entre as demais avaliações aplicáveis.",
+        "addCase": "Adicionar caso",
+        "removeCase": "Remover {{ label }}",
+        "run": "Simular resultados",
+        "running": "Calculando…",
+        "oneCaseRequired": "Deixe pelo menos um caso para testar o plano.",
+        "noPlanItems": "Adicione pelo menos uma avaliação ao plano antes de testá-lo.",
+        "scoreRequired": "Informe uma pontuação entre 0 e 100.",
+        "scoreRange": "A pontuação precisa estar entre 0 e 100.",
+        "aiInteger": "Os critérios de IA só aceitam pontuações inteiras.",
+        "errorTitle": "Não conseguimos calcular a simulação",
+        "errorBody": "Verifique se o rascunho e os casos são válidos. Suas alterações continuam intactas; corrija-as e teste novamente.",
+        "resultsTitle": "Resultados da simulação",
+        "threshold": "Nota necessária para aprovar:",
+        "passed": "Aprova",
+        "notPassed": "Não aprova",
+        "noGrade": "Sem nota",
+        "itemResults": "Detalhe por avaliação",
+        "criterion": "Avaliação",
+        "systemSource": "Sistema",
+        "aiSource": "IA",
+        "weight": "de peso",
+        "minimumShort": "mínimo",
+        "state": "Estado",
+        "noXp": "O XP não é calculado nesta simulação.",
+        "weightedResult": "Nota ponderada",
+        "verdict": "Veredicto",
+        "score": "Pontuação",
+        "effectiveWeight": "Peso efetivo",
+        "contribution": "Contribuição",
+        "minimum": "Mínimo",
+        "noMinimum": "Sem mínimo",
+        "minimumMet": "cumprido",
+        "minimumFailed": "não alcançado",
+        "reason": {
+          "passed": "A nota alcança o limite e os mínimos configurados são cumpridos.",
+          "belowThreshold": "A nota fica abaixo do limite para aprovar.",
+          "minimumNotMet": "A nota alcança o limite, mas um mínimo por avaliação não é cumprido.",
+          "combinedFailure": "A nota fica abaixo do limite e também não é cumprido um mínimo por avaliação.",
+          "allNotApplicable": "Não há avaliações aplicáveis neste caso, então não é possível calcular uma nota.",
+          "unknown": "Não foi possível determinar o resultado deste caso."
+        },
+        "fixPlanFirst": "Corrija os problemas do plano antes de iniciar a simulação.",
+        "scorePrecision": "A pontuação admite até 12 casas decimais.",
+        "scoreHint": "Até 12 casas decimais; os critérios de IA exigem um número inteiro."
+      },
+      "heading": {
+        "title": "Como este desafio é corrigido?",
+        "help": "Escolha o que é avaliado em cada entrega e quanto vale. A nota vai de 0 a 100: o resumo à direita mostra como ela é dividida e se o plano está pronto para salvar.",
+        "helpFirstRun": "Comece por um nível pronto. Depois você pode mudar tudo: o que é avaliado, quanto vale e quão exigente é.",
+        "active": "Em uso: versão {{ version }}",
+        "noActive": "Ainda não é usado em nenhuma tentativa"
+      },
+      "start": {
+        "label": "Ponto de partida: {{ name }}",
+        "custom": "Você mudou o nível com que começou. Pode salvá-lo como template para reutilizá-lo.",
+        "change": "Alterar",
+        "dialogTitle": "Alterar o ponto de partida",
+        "dialogSubtitle": "Substitui o que o plano tem agora. Se você não salvar, pode descartar.",
+        "levels": "Níveis",
+        "mine": "Meus templates",
+        "useLevel": "Usar este nível",
+        "useTemplate": "Usar",
+        "noTemplates": "Você ainda não tem templates desta linguagem.",
+        "savedName": "o plano salvo",
+        "savedText": "É o plano que este desafio usa. Altere-o abaixo ou escolha outro ponto de partida com «Alterar».",
+        "blankName": "só Correção",
+        "blankText": "Você começou só com Correção. Adicione revisões abaixo ou escolha um nível com «Alterar».",
+        "customFrom": "Você partiu de «{{ name }}» e o alterou. Pode salvá-lo como template para reutilizá-lo.",
+        "customEdited": "Você alterou o plano salvo. Pode salvá-lo como template para reutilizá-lo.",
+        "savedAsTemplate": "Você salvou este plano como o template «{{ name }}». Pode usá-lo em outros desafios da mesma linguagem."
+      },
+      "firstRun": {
+        "title": "Escolha um ponto de partida",
+        "noLevels": "Não há níveis prontos para esta linguagem.",
+        "templates": "Usar um dos meus templates",
+        "blank": "Começar só com Correção",
+        "templatesHint": "Os templates são seus planos salvos de outros desafios da mesma linguagem.",
+        "tag": "Correção {{ weight }}% · {{ count }} critérios",
+        "tagOne": "Correção {{ weight }}% · {{ count }} critério"
+      },
+      "groups": {
+        "system": "Corrigido pelo sistema",
+        "ai": "Corrigido pela IA",
+        "aiHelp": "Antes de ser usada, você revisa e aprova o que ela recebe.",
+        "optional": "Opcional",
+        "sum": "{{ count }} · {{ weight }}% da nota"
+      },
+      "quality": {
+        "title": "Qualidade do código",
+        "count": "{{ count }} revisões",
+        "note": "Os {{ weight }}% são divididos entre estas revisões. Você pode mudar quanto vale cada uma ou quão exigente é.",
+        "moreNames": "{{ names }} e mais {{ count }}"
+      },
+      "row": {
+        "weightOf": "Peso de {{ name }}",
+        "expand": "Ajustar {{ name }}",
+        "collapse": "Ocultar ajustes de {{ name }}",
+        "aiLabel": "Nome que o aluno vê",
+        "aiDescription": "O que se espera",
+        "aiDescriptionHint": "Escreva como você diria ao aluno: ele vê na devolutiva. Se mudar, o prompt precisa ser aprovado de novo.",
+        "aiEmpty": "Escreva o que a IA tem que observar.",
+        "exampleBad": "Não cumpre",
+        "exampleBadLabel": "Exemplo que não cumpre",
+        "exampleGood": "Cumpre",
+        "exampleGoodLabel": "Exemplo que cumpre",
+        "strictness": "Quão exigente",
+        "noParams": "Esta revisão não tem nada para ajustar: aplica-se como está.",
+        "required": "É obrigatória?",
+        "requireMinimum": "Exigir um mínimo para aprovar",
+        "minimumOff": "Se ativar, abaixo do mínimo a tentativa não é aprovada.",
+        "minimumOn": "Se não chegar a {{ value }}%, a tentativa não é aprovada mesmo que a nota seja suficiente.",
+        "advanced": "Avançado",
+        "promptNote": {
+          "approved": "A IA vai usar o prompt que você aprovou.",
+          "pending": "Até você aprovar, este critério não é usado.",
+          "draft": "Depois de salvar, você revisa o prompt e o aprova. Até lá este critério não é usado."
+        },
+        "promptBadge": {
+          "approved": "Prompt aprovado",
+          "pending": "Falta aprovar o prompt",
+          "draft": "Prompt não salvo"
+        },
+        "viewPrompt": "Ver prompt",
+        "reviewPrompt": "Revisar e aprovar",
+        "remove": "Remover",
+        "removeBalanced": "Esta avaliação sai do plano, o que você escreveu nela se perde e o peso dela é dividido entre as demais."
+      },
+      "addSystem": {
+        "title": "Adicionar uma revisão automática",
+        "subtitle": "O sistema a mede com regras fixas. Depois você ajusta quanto vale.",
+        "independent": {
+          "title": "Avaliações independentes",
+          "hint": "Cada uma vale por si só e tem o seu próprio peso",
+          "count": "{{ count }} avaliações",
+          "countOne": "1 avaliação"
+        },
+        "composite": {
+          "title": "Avaliação composta",
+          "hint": "Uma única avaliação formada por várias revisões. Você escolhe quais a compõem e o peso dela é um só",
+          "count": "1 avaliação · {{ count }} revisões",
+          "countOne": "1 avaliação · 1 revisão"
+        },
+        "done": "Pronto"
+      },
+      "addAi": {
+        "title": "Adicionar um critério para a IA",
+        "subtitle": "A IA lê o código e o pontua de 0 a 100 conforme o que você escrever aqui.",
+        "ideasTitle": "Ideias para começar",
+        "ideas": {
+          "explains": {
+            "label": "Explica a solução",
+            "description": "O README explica com palavras próprias como resolveu o problema e por que escolheu essa abordagem."
+          },
+          "classTools": {
+            "label": "Usa o que foi visto em aula",
+            "description": "A solução usa as estruturas vistas na unidade em vez de atalhos de bibliotecas."
+          },
+          "comments": {
+            "label": "Comentários úteis",
+            "description": "Os comentários explicam o porquê das partes difíceis e não repetem o que cada linha faz."
+          }
+        },
+        "descriptionHint": "Escreva como você diria ao aluno. Ele vê na devolutiva.",
+        "approveNote": "Depois de salvar, você revisa o prompt completo e o aprova. Até lá a IA não corrige este critério.",
+        "submit": "Adicionar critério"
+      },
+      "summary": {
+        "title": "Resumo",
+        "menu": "Templates",
+        "passHint": "Nota mínima, de 0 a 100",
+        "split": "Como a nota é dividida",
+        "autoBalance": "Manter o total em 100%",
+        "autoBalanceHint": "Ao mover um peso, os demais se ajustam sozinhos.",
+        "nothingToSplit": "Ainda não há nada para dividir.",
+        "beforeSave": "Antes de salvar",
+        "fixFirst": "Corrija o que está marcado para poder salvar.",
+        "simulate": "Testar com um aluno de exemplo",
+        "advanced": "Mostrar opções avançadas",
+        "advancedHint": "Prioridade de cada avaliação.",
+        "recalculate": "Recalcular notas de tentativas anteriores",
+        "recalculateHint": "Recalcula as notas já publicadas com a versão em uso. Não executa o código nem a IA de novo, nem gera novas devolutivas.",
+        "checks": {
+          "what": "O que é avaliado",
+          "whatOne": "1 coisa para corrigir",
+          "whatMany": "{{ count }} coisas para corrigir",
+          "whatNone": "Escolha um ponto de partida",
+          "split": "Divisão",
+          "splitOk": "Soma exatamente 100%",
+          "splitOver": "Sobram {{ n }}%: o total passa de 100%",
+          "splitUnder": "Faltam {{ n }}% para chegar a 100%",
+          "data": "Dados",
+          "dataOk": "Tudo completo",
+          "dataOne": "1 dado para revisar",
+          "dataMany": "{{ count }} dados para revisar",
+          "prompt": "Prompt da IA",
+          "promptOk": "Aprovado",
+          "promptPending": "Falta aprovar {{ count }}",
+          "promptAfterSave": "Falta aprovar {{ count }}: é aprovado depois de salvar",
+          "splitNone": "Definida pelo ponto de partida",
+          "dataNone": "Nada para revisar ainda"
+        },
+        "firstRunSave": "Quando você escolher um ponto de partida, verá aqui o que acontece ao salvar.",
+        "noChanges": "Não há mudanças sem salvar: as novas tentativas são corrigidas com a versão em uso.",
+        "autoBalanceNote": "O total não soma 100%: ao mover um peso, os demais se reajustam para chegar a 100%. Você também pode usar «Ajustar para 100%»."
+      },
+      "promptDrawer": {
+        "subtitle": "Isto é exatamente o que a IA recebe. Ao aprová-lo, esta versão é aprovada.",
+        "empty": "O plano não tem critérios para a IA."
+      }
+    }
+  }
+}

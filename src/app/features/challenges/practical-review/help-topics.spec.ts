@@ -1,10 +1,9 @@
-import en from '../../../../assets/i18n/en.json';
-import es from '../../../../assets/i18n/es.json';
 import { EVIDENCE_HELP_SOURCES } from '../practical-challenges/evidence/help-sources';
 import { EVIDENCE_HELP_TOPICS } from '../practical-challenges/evidence/help-topics';
 
 import { PRACTICAL_REVIEW_HELP_SOURCES } from './help-sources';
 import { PRACTICAL_REVIEW_HELP_TOPICS } from './help-topics';
+import { en, es } from '../../../core/i18n/dictionaries.testing';
 
 function textOf(dictionary: unknown, key: string): string {
   const value = key

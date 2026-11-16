@@ -1,8 +1,10 @@
+import { Injector, runInInjectionContext } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Route, Routes, provideRouter } from '@angular/router';
 
 import { I18nPort } from '../../core/i18n';
 import { provideSpanishI18n } from '../../core/i18n/i18n-testing';
+import { FakeI18nPort } from '../../core/i18n/i18n-testing';
 import { CHALLENGES_ROUTES } from './challenges.routes';
 import { ChallengeDetailPageComponent } from './pages/challenge-detail-page/challenge-detail-page.component';
 
@@ -15,12 +17,21 @@ const ROUTES = flat(CHALLENGES_ROUTES);
 const loadAll = async (routes: readonly Route[]): Promise<Route[]> => {
   const nested = await Promise.all(
     routes.map(async route => {
-      const lazy = route.loadChildren ? ((await route.loadChildren()) as Routes) : [];
+      const lazy = route.loadChildren ? ((await loadLazy(route.loadChildren)) as Routes) : [];
       return [route, ...(await loadAll([...(route.children ?? []), ...lazy]))];
     }),
   );
   return nested.flat();
 };
+
+/** Loads a lazy route the way the router does: in an injection context that has the i18n port. */
+const loadLazy = (load: () => unknown): Promise<unknown> =>
+  Promise.resolve(
+    runInInjectionContext(
+      Injector.create({ providers: [{ provide: I18nPort, useValue: new FakeI18nPort() }] }),
+      load,
+    ),
+  );
 
 describe('CHALLENGES_ROUTES titles', () => {
   beforeEach(() => {

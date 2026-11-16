@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import en from '../../../../../assets/i18n/en.json';
-import es from '../../../../../assets/i18n/es.json';
-import pt from '../../../../../assets/i18n/pt.json';
 import { isValidAuthoringPath } from './authoring-file-templates';
 import {
   buildTypeScriptBugFixingSample,
@@ -13,6 +10,7 @@ import {
   TYPESCRIPT_REFACTORING_SAMPLE_MAIN_PATH,
   TYPESCRIPT_REFACTORING_SAMPLE_POLICY_PATH,
 } from './sample-typescript-refactoring.fixture';
+import { en, es, pt } from '../../../../core/i18n/dictionaries.testing';
 
 /**
  * Shape checks of the TypeScript samples. They cannot prove that the code type-checks or which tests fail: that was

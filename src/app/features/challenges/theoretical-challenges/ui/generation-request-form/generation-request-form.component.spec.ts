@@ -2,7 +2,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import en from '../../../../../../assets/i18n/en.json';
 import { I18nPort } from '../../../../../core/i18n';
 import { FakeI18nPort, provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
@@ -17,6 +16,7 @@ import { GeneratorSectionComponent } from '../generator-section/generator-sectio
 import { QuestionTypeCountsComponent } from '../question-type-counts/question-type-counts.component';
 import { TypeDifficultyCustomComponent } from '../type-difficulty-custom/type-difficulty-custom.component';
 import { GenerationRequestFormComponent } from './generation-request-form.component';
+import { en } from '../../../../../core/i18n/dictionaries.testing';
 
 describe('GenerationRequestFormComponent (HU85, HU120)', () => {
   let fixture: ComponentFixture<GenerationRequestFormComponent>;

@@ -6,6 +6,7 @@ import { I18nPort } from '../../core/i18n';
 import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { ChallengeDetailPageComponent } from './pages/challenge-detail-page/challenge-detail-page.component';
 import { theoreticalTrackingGuard } from './theoretical-challenges/data-access/theoretical-tracking.guard';
+import { withI18n } from '../../core/i18n/with-i18n';
 
 /**
  * Routes for the challenges feature.
@@ -70,18 +71,48 @@ export const CHALLENGES_ROUTES: Routes = [
       },
       {
         path: 'practical',
-        loadChildren: () =>
-          import('./practical-challenges/practical-challenges.routes').then(
-            m => m.PRACTICAL_CHALLENGES_ROUTES,
-          ),
+        loadChildren: withI18n(
+          [
+            'attempt-launch',
+            'auto-grading',
+            'challenge-form',
+            'challenges-misc',
+            'courses',
+            'evidence-panel',
+            'practical-authoring-v2',
+            'practical-review',
+            'roadmap-misc',
+            'rubric-authoring',
+            'sql-attempt',
+          ],
+          () =>
+            import('./practical-challenges/practical-challenges.routes').then(
+              m => m.PRACTICAL_CHALLENGES_ROUTES,
+            ),
+        ),
       },
       {
         path: 'theoretical',
         title: () => inject(I18nPort).t('teacherCatalog.theoreticalBank'),
-        loadChildren: () =>
-          import('./theoretical-challenges/theoretical-challenges.routes').then(
-            m => m.THEORETICAL_CHALLENGES_ROUTES,
-          ),
+        loadChildren: withI18n(
+          [
+            'challenge-form',
+            'challenges-misc',
+            'courses',
+            'manual-correction',
+            'my-quiz',
+            'practical-review',
+            'roadmap-misc',
+            'theoretical',
+            'theory-bank',
+            'theory-bank-ui',
+            'theory-form',
+          ],
+          () =>
+            import('./theoretical-challenges/theoretical-challenges.routes').then(
+              m => m.THEORETICAL_CHALLENGES_ROUTES,
+            ),
+        ),
       },
       {
         path: ':challengeId/tracking',

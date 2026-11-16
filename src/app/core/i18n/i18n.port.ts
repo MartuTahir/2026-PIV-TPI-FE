@@ -1,6 +1,7 @@
 import { Signal, computed, signal } from '@angular/core';
 
 import { HTML_LANG, I18nParams, LangCode } from './i18n.models';
+import { I18nScope } from './i18n-scopes.generated';
 import { storeLang } from './lang-preference';
 
 /**
@@ -37,6 +38,18 @@ export abstract class I18nPort {
    * used when a key is missing in the active dictionary.
    */
   abstract setDefaultLang(lang: LangCode): Promise<void>;
+
+  /**
+   * Loads the dictionaries of `scopes` for the active language, on top of the core one; from then
+   * on they follow the language, so a later `setLang()` waits for them too. Routes declare their
+   * scopes with `withI18n`, which calls this. The default does nothing: a port that holds the
+   * whole dictionary (the fakes of the specs) has no scopes to load.
+   * @param scopes names of the scope dictionaries
+   */
+  loadScopes(scopes: readonly I18nScope[]): Promise<void> {
+    void scopes;
+    return Promise.resolve();
+  }
 
   /** Language the person picked whose dictionary is still downloading, null otherwise. */
   private readonly pendingChoice = signal<LangCode | null>(null);

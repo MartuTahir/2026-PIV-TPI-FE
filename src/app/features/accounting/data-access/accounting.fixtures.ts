@@ -1,6 +1,6 @@
-import es from '../../../../assets/i18n/es.json';
 import type { BackendEquipmentRow } from './accounting-http/backend-accounting.dto';
 import { AccountingItem, CourseAccounting } from './accounting.models';
+import { es } from '../../../core/i18n/dictionaries.testing';
 
 /**
  * An item as Accounting reports it EQUIPPED: every unit in `row`. Units without instance ids get

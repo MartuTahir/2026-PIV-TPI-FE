@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import en from '../../../../../assets/i18n/en.json';
-import es from '../../../../../assets/i18n/es.json';
-import pt from '../../../../../assets/i18n/pt.json';
 import { CHEST_EDITOR_HELP_TOPICS } from './chest-editor-help';
 import { CHEST_EDITOR_HELP_SOURCES } from './chest-editor-help-sources';
+import { en, es, pt } from '../../../../core/i18n/dictionaries.testing';
 
 /** The text of a dot-separated key, or an empty string when it is missing or not a text. */
 function textOf(dictionary: unknown, key: string): string {

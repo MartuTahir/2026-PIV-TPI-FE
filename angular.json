@@ -38,6 +38,7 @@
               {
                 "glob": "**/*",
                 "input": "src/assets",
+                "ignore": ["i18n/**"],
                 "output": "/assets"
               },
               {

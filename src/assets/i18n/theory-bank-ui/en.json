@@ -1,0 +1,470 @@
+{
+  "theoryBankUi": {
+    "searchTooShort": "Type at least {{ n }} letters to search.",
+    "duplicateNoCourse": "Open the bank from a course to duplicate this question.",
+    "help": {
+      "types": {
+        "MULTIPLE_CHOICE": {
+          "step1": "The student picks among several options; you mark the correct ones and choose how it is graded."
+        },
+        "TRUE_FALSE": {
+          "step1": "The student decides whether the statement is true or false."
+        },
+        "MATCHING": {
+          "step1": "The student matches each item with its pair."
+        },
+        "ORDERING": {
+          "step1": "You enter the items in the right order; the student sees them shuffled and puts them in order."
+        },
+        "SHORT_ANSWER": {
+          "step1": "The student writes a short answer; any of the ones you enter counts, ignoring capitals."
+        },
+        "NUMERIC": {
+          "step1": "The student answers with a number; with tolerance 0 only the exact value counts."
+        },
+        "MISSING_WORD": {
+          "step1": "You write a paragraph with “___” gaps and the student picks the right option for each one."
+        },
+        "OPEN_ANSWER": {
+          "step1": "The student answers in their own words and you grade it later."
+        },
+        "CLOZE": {
+          "step1": "A text with several gaps, each with its own answer type and points."
+        },
+        "CALCULATED": {
+          "step1": "The system draws values for the variables of the statement and grades with your formula."
+        },
+        "CALCULATED_MULTIPLE_CHOICE": {
+          "step1": "Like the calculated one, but the student picks between the result and calculated wrong options."
+        }
+      },
+      "categories": {
+        "title": "Categories",
+        "step1": "Categories group your questions by topic. Each question can have up to 20.",
+        "step2": "Before you type, we show the 4 you use most. Type to search all of them, ignoring accents and capitals.",
+        "step3": "If you change only the categories, the question does not get a new version.",
+        "staff": "They group your questions by topic (up to 20 per question). Type to search them all; changing only the categories does not create a new version."
+      },
+      "draftVersion": {
+        "title": "Version",
+        "step1": "A version is the set of questions the AI generated for this request.",
+        "step2": "To approve it, none can be pending and at least one has to be approved.",
+        "step3": "An approved version no longer changes: to fix it, open a new version.",
+        "staff": "The set of questions the AI generated for this request. To approve it, none can be pending and one must be approved; once approved it does not change."
+      },
+      "draftImport": {
+        "title": "Add to the bank",
+        "step1": "Adding copies the approved questions to the course bank.",
+        "step2": "A question already in the bank is not duplicated."
+      }
+    },
+    "title": "Question bank",
+    "countOne": "{{ n }} question",
+    "countMany": "{{ n }} questions",
+    "pageStatus": "Page {{ page }} of {{ pages }}",
+    "countFilteredOne": "{{ n }} question with these filters",
+    "countFilteredMany": "{{ n }} questions with these filters",
+    "createdNotice": {
+      "message": "The question was created in {{ where }}, but the current filters hide it.",
+      "show": "Show",
+      "dismiss": "Dismiss notice"
+    },
+    "generate": "Generate with AI",
+    "newQuestion": "New question",
+    "newQuestionByHand": "Write it by hand",
+    "newQuestionMenu": "How to create the question",
+    "created": "Question created",
+    "close": "Close",
+    "searchLabel": "Search by statement",
+    "searchPlaceholder": "E.g.: encapsulation",
+    "typeLabel": "Question type",
+    "searching": "Looking for your questions...",
+    "loadFailedTitle": "We could not load the bank",
+    "loadFailedBody": "We could not load the questions. Try again.",
+    "retry": "Retry",
+    "refreshFailedTitle": "We could not update the questions",
+    "refreshFailedBody": "We could not refresh the questions. Try again.",
+    "allTypes": "All types",
+    "emptySearch": "No question matches «{{ search }}»",
+    "emptyType": "You have no {{ type }} questions",
+    "emptyBank": "You have not added any question yet",
+    "emptyTryOther": "Try other words or another question type.",
+    "emptyStart": "When you add a question, it will appear here with its version number.",
+    "table": {
+      "unused": "Unused",
+      "usedOne": "Used in {{ n }} quiz",
+      "usedMany": "Used in {{ n }} quizzes",
+      "version": "v{{ number }} of {{ total }}",
+      "empty": "There are no questions on this page.",
+      "statement": "Statement",
+      "type": "Type",
+      "versionHeader": "Version",
+      "usage": "Usage",
+      "lastEdit": "Last edit",
+      "categories": "Categories",
+      "actions": "Actions",
+      "versionLatest": "v{{ number }}"
+    },
+    "editor": {
+      "versionSavedCategoriesFailed": "{{ saved }}, but the categories were not saved ({{ reason }}). Save again to retry.",
+      "editTitle": "Edit question",
+      "newTitle": "New question",
+      "discard": "Retire",
+      "loading": "Loading the question data...",
+      "attention": "Check the question",
+      "typeLabel": "Question type",
+      "cancel": "Cancel",
+      "saving": "Saving...",
+      "saveChanges": "Save changes",
+      "createAndNew": "Save and create another",
+      "done": "Done",
+      "saveShortcut": "Shortcut: {{ keys }}",
+      "discardConfirm": {
+        "title": "Retire this question?",
+        "message": "It is no longer available for new quizzes. Its previous versions and the students' submissions are kept.",
+        "confirm": "Retire"
+      },
+      "discarding": "Retiring...",
+      "notFound": "The question does not exist or is not yours.",
+      "loadFailed": "We could not load the question. Open it from the bank again or retry.",
+      "updated": "Question saved as v{{ number }}",
+      "discardFailed": "The question could not be retired",
+      "copyOf": "Copy of an existing question: change what you need before creating it.",
+      "copyFailed": "We could not load the question to duplicate. You can start from scratch.",
+      "newSubtitle": "It is saved in the question bank of this course.",
+      "editSubtitle": "Version {{ number }} of {{ total }}. The type cannot be changed.",
+      "close": "Close the editor",
+      "backToBank": "Back to the bank",
+      "recalculationLost": "This change requires recalculating the scores of previous attempts. Confirm the action to continue.",
+      "forbidden": "You do not have permission to open this question. Return to the bank.",
+      "notAvailable": "This question is not available to open. Return to the bank."
+    },
+    "impact": {
+      "title": "Confirm the recalculation",
+      "attention": "Some grades may go down",
+      "warning": "This recalculates {{ count }} submissions; some grades may go down.",
+      "warningOne": "This recalculates 1 submission; some grades may go down.",
+      "requeued": "{{ count }} answers go back to your grading queue.",
+      "requeuedOne": "1 answer goes back to your grading queue.",
+      "contentsTitle": "Affected contents",
+      "content": "Content {{ number }} · course {{ course }}",
+      "contentWithoutCourse": "Content {{ number }} · course not identified",
+      "submissions": "{{ count }} submissions",
+      "submissionsOne": "1 submission",
+      "reasonLabel": "Reason for the change (optional)",
+      "reasonHint": "It is recorded with the recalculation.",
+      "confirm": "Recalculate and save",
+      "warningMany": "These changes recalculate submissions of {{ questions }} questions; some grades may go down.",
+      "questionsTitle": "Questions that recalculate",
+      "question": "Question {{ number }}: {{ statement }}",
+      "recalculations": "{{ count }} recalculations",
+      "recalculationsOne": "1 recalculation",
+      "cancel": "Cancel",
+      "confirmQuiz": "Confirm and recalculate",
+      "studentsTitle": "Submissions whose grade changes",
+      "increased": "{{ count }} submissions go up.",
+      "increasedOne": "1 submission goes up.",
+      "decreased": "{{ count }} submissions go down.",
+      "decreasedOne": "1 submission goes down.",
+      "unchanged": "{{ count }} submissions stay the same.",
+      "unchangedOne": "1 submission stays the same.",
+      "passedToFailed": "Pass to fail: {{ count }}.",
+      "passedToFailedOne": "Pass to fail: 1.",
+      "failedToPassed": "Fail to pass: {{ count }}.",
+      "failedToPassedOne": "Fail to pass: 1.",
+      "incompatible": "{{ count }} submissions cannot be recalculated.",
+      "incompatibleOne": "1 submission cannot be recalculated.",
+      "manualTotal": "{{ count }} submissions have a total grade set by hand: it is kept and left for you to decide.",
+      "manualTotalOne": "1 submission has a total grade set by hand: it is kept and left for you to decide."
+    },
+    "categories": {
+      "manage": "Categories",
+      "title": "Bank categories",
+      "subtitle": "They belong to the course and its professors share them. Deleting one does not delete its questions.",
+      "filterLabel": "Category",
+      "all": "All",
+      "none": "Uncategorized",
+      "optionWithCount": "{{ name }} ({{ n }})",
+      "emptyFilter": "There are no questions in this category",
+      "newLabel": "New category",
+      "newPlaceholder": "E.g.: Modern Angular – signals",
+      "nameHint": "Up to {{ max }} characters. It cannot repeat.",
+      "add": "Add",
+      "listLabel": "Your categories",
+      "noun": "categories",
+      "emptyTitle": "No categories",
+      "empty": "You have no categories yet. Create the first one to organize the bank.",
+      "loadFailed": "The categories could not be loaded",
+      "countOne": "1 question",
+      "countMany": "{{ n }} questions",
+      "rename": "Rename",
+      "actionsFor": "Actions for {{ name }}",
+      "renameLabel": "New name of {{ name }}",
+      "delete": "Delete",
+      "save": "Save",
+      "cancel": "Cancel",
+      "created": "The category {{ name }} was created",
+      "renamed": "The category is now called {{ name }}",
+      "deleted": "The category {{ name }} was deleted. Its questions stay in the bank.",
+      "deleteFailed": "We could not delete the category. Try again.",
+      "saveFailed": "We could not save the category. Try again.",
+      "deleteConfirm": {
+        "title": "Delete the category {{ name }}?",
+        "message": "Its questions are neither deleted nor changed: the ones only in this category become “Uncategorized”. This cannot be undone.",
+        "messageWithSubs": "Its {{ n }} subcategories are deleted too. The questions are not deleted or changed: the ones only in these categories move to “No category”. This cannot be undone.",
+        "confirm": "Delete category"
+      },
+      "rowAction": "Categories",
+      "assignTitle": "Question categories",
+      "assignFailed": "The categories could not be saved",
+      "pickerLabel": "Categories of the question",
+      "pickerEmpty": "You have no categories yet. Create them from the “Categories” button of the bank.",
+      "chosenCount": "{{ n }} of {{ max }}",
+      "chosenSuffix": "categories chosen",
+      "moreChosen": "+{{ n }} chosen",
+      "moreToChoose": "+{{ n }} to choose",
+      "moreMatchesLabel": "See the other {{ n }} categories matching “{{ q }}”",
+      "matchesTitle": "Matching “{{ q }}”",
+      "moreChosenLabel": "See the other {{ n }} chosen categories",
+      "chosenTitle": "Chosen categories",
+      "searchLabel": "Search category",
+      "searchPlaceholder": "Search your {{ n }} categories…",
+      "searchClear": "Clear search",
+      "noMatch": "No results for “{{ q }}”",
+      "editorTitle": "Categories",
+      "savedNoVersion": "The categories were saved. The question stays in version {{ number }}.",
+      "readOnly": "Your role in this course is read-only: you can see the categories but not change them.",
+      "addSub": "Add subcategory",
+      "subLabel": "New subcategory of {{ name }}",
+      "subHint": "There is only one level: a subcategory has no others inside.",
+      "subLimit": "It reached the maximum of {{ max }} subcategories.",
+      "subFilterLabel": "Subcategory",
+      "allSubs": "All subcategories",
+      "subPickerLabel": "Subcategories",
+      "noneSub": "No subcategory",
+      "assignFailedDetail": "The question categories could not be updated. Review the selection and try again.",
+      "prevPage": "Previous categories",
+      "nextPage": "More categories"
+    },
+    "questionsNoun": "questions",
+    "clearSearchLabel": "Clear the search",
+    "discarded": "Question retired",
+    "actions": {
+      "view": "View",
+      "edit": "Edit",
+      "duplicate": "Duplicate",
+      "discard": "Retire"
+    },
+    "preview": {
+      "version": "Version {{ number }}",
+      "moreActions": "More actions",
+      "studentView": "How the student sees it",
+      "loading": "Loading the question...",
+      "failed": "We could not load the question"
+    },
+    "view": {
+      "label": "Bank view",
+      "cards": "Cards",
+      "cardsTitle": "Show the questions as cards",
+      "list": "List",
+      "listTitle": "Show the questions in a table"
+    },
+    "cards": {
+      "label": "Questions of the bank",
+      "edited": "Edited on {{ date }}"
+    },
+    "subtitle": "Create and manage the available questions.",
+    "import": {
+      "open": "Import/Export",
+      "title": "Import/Export questions",
+      "intro": "Import questions from a file or export this course's question bank.",
+      "template": {
+        "title": "Download the template in the format you will use",
+        "body": "There is a column for each value and examples of multiple choice, true/false, short answer, numeric, open answer, matching and ordering.",
+        "jsonOnly": "Cloze, calculated, drag and drop and missing word questions require JSON. GIFT supports matching but not ordering.",
+        "format": "Template format",
+        "download": "Download template",
+        "formats": {
+          "xlsx": "Excel (.xlsx)",
+          "csv": "CSV (.csv)",
+          "json": "JSON (.json)",
+          "xml": "Moodle XML (.xml)",
+          "gift": "GIFT (.gift)"
+        },
+        "excel": "Fill it in Excel and upload it as it is. If you prefer the CSV, save it as \"CSV UTF-8 (Comma delimited)\": the plain CSV breaks accented characters and the file is rejected.",
+        "downloading": "Downloading…",
+        "failedTitle": "The template was not downloaded",
+        "failed": "We could not download the template. Try again in a few minutes.",
+        "moodle": "Are your questions in Moodle? You do not need the template: export them from the Moodle question bank as \"Moodle XML\" or \"GIFT\" and upload that file."
+      },
+      "file": {
+        "title": "Choose an action",
+        "choose": "Import",
+        "hint": "A .json, .xlsx, .csv, .gift, .xml or .txt file, up to {{ maxSize }} and {{ maxQuestions }} questions.",
+        "selected": "Chosen file:",
+        "remove": "Remove",
+        "send": "Confirm import",
+        "sending": "Importing…"
+      },
+      "invalidFile": {
+        "title": "That file cannot be imported",
+        "extension": "Choose an .xlsx, .csv, .json, .xml, .gift or .txt file.",
+        "empty": "The file is empty.",
+        "size": "The file is larger than {{ maxSize }}."
+      },
+      "failure": {
+        "title": "No question was imported",
+        "empty": "The file is empty.",
+        "format": "That format cannot be imported. Supported formats: {{ allowed }}.",
+        "tooLarge": "The file is larger than {{ max }}.",
+        "encoding": "The file is not in UTF-8. If it is a CSV, save it in Excel as \"CSV UTF-8 (Comma delimited)\"; if it is a GIFT, save it with the UTF-8 encoding. Then upload it again.",
+        "malformed": "We could not read the file. For JSON, use a bank export; for Excel or CSV, follow the template; for Moodle, use XML or GIFT.",
+        "headerMissing": "Required columns are missing: {{ columns }}.",
+        "headerUnknown": "The file has columns we do not recognize: {{ columns }}. Use the names of the template.",
+        "tooManyRows": "The file has more than {{ max }} questions. Split it into several files.",
+        "notTeacher": "Only a teacher who can edit this course can import questions into its bank.",
+        "coursesUnavailable": "We could not check the course. Try again in a few minutes.",
+        "network": "There is no connection to the server. Check your connection and try again.",
+        "unexpected": "We could not complete the import. Check the bank before uploading the file again.",
+        "tooLargeUnknown": "The file exceeds the size allowed for this import. Choose a smaller file.",
+        "rowsEmpty": "No questions are selected. Select at least one valid question.",
+        "rowsUnknown": "The selection had rows absent from this file. We previewed it again: check the selected questions and confirm again.",
+        "previewTitle": "We could not preview the file",
+        "malformedCsvRow": "We could not read row {{ row }} of the file. Check it: a cell with commas, line breaks or quotes must be wrapped in quotes, and each quote inside it is written twice: \"Hello \"\"World\"\"\".",
+        "malformedSheet": "The file does not follow the template. Download it again and copy the questions into its columns.",
+        "malformedJson": "The JSON cannot be read. Use a copy exported by the bank, without editing it by hand.",
+        "malformedMoodle": "The Moodle file cannot be read. Export it again from Moodle as XML or GIFT."
+      },
+      "result": {
+        "title": "Result",
+        "doneTitle": "Import finished",
+        "partialTitle": "Import finished, with rows to review",
+        "summary": "{{ added }} of {{ processed }} questions were imported. {{ duplicates }} were already in your bank and {{ rejected }} were not imported.",
+        "processed": "Read",
+        "added": "Created",
+        "duplicates": "Already there",
+        "rejected": "With errors",
+        "duplicatesTitle": "Already in your bank",
+        "duplicatesBody": "These rows did not create a new question: the question was already in your bank.",
+        "duplicatesCaption": "Rows whose question was already in the bank, with the question and a button to view it",
+        "errorsTitle": "Not imported",
+        "errorsBody": "Fix the questions listed below and upload the file again: previously imported questions are not duplicated.",
+        "errorsCaption": "Rows that were not imported, with the column and the reason of each error",
+        "row": "Row",
+        "column": "Column",
+        "reason": "Reason",
+        "question": "Question",
+        "questionNumber": "Question #{{ id }}",
+        "open": "View question",
+        "actions": "Actions",
+        "wholeRow": "Whole row",
+        "unknownReason": "The row could not be imported.",
+        "another": "Import another file",
+        "backToBank": "Back to the bank",
+        "moodle": {
+          "row": "No. in the file",
+          "name": "Name in Moodle",
+          "partialTitle": "Import finished, with questions to review",
+          "duplicatesBody": "These questions of the file did not create a new one: they were already in your bank.",
+          "duplicatesCaption": "Questions of the file that were already in the bank, with their number in the file and a button to view them",
+          "errorsBody": "Fix these questions in Moodle, export them again and upload the file: the ones already imported are not repeated.",
+          "errorsCaption": "Questions that were not imported, with their number and name in the file and the reason of each error",
+          "unknownReason": "The question could not be imported."
+        }
+      },
+      "preview": {
+        "title": "Preview and select questions",
+        "body": "No questions have been created yet. Only valid questions can be selected; duplicates and invalid questions are excluded.",
+        "loading": "Preparing preview…",
+        "retry": "Preview file",
+        "selectAll": "Select all valid questions",
+        "selectPage": "Select valid questions on this page",
+        "selectRow": "Select question {{ row }}",
+        "selected": "{{ count }} of {{ total }} selected",
+        "empty": "The file contains no questions. Choose another file.",
+        "columns": {
+          "row": "Row / position",
+          "type": "Type",
+          "statement": "Statement",
+          "categories": "Category and subcategory",
+          "status": "Status"
+        },
+        "status": {
+          "VALID": "Valid",
+          "DUPLICATE": "Duplicate",
+          "INVALID": "Invalid"
+        },
+        "categoryStatus": {
+          "EXISTING": "Existing",
+          "NEW": "New"
+        },
+        "warnings": {
+          "title": "Some new categories exceed the limit",
+          "body": "These warnings assume you import all valid questions. Select fewer questions with new categories so they may fit. Warnings do not prevent selection; the bank validates the file again when importing.",
+          "categoryLimit": "Warning: this would exceed 100 categories per course.",
+          "subcategoryLimit": "Warning: this would exceed 20 subcategories per category.",
+          "unknown": "Warning: this question may fail to import. Review its category."
+        },
+        "cancel": "Cancel import",
+        "range": {
+          "label": "Mark rows",
+          "placeholder": "12-16 or 2, 5, 8-10",
+          "invalid": "Type rows or ranges separated by commas, such as 12-16.",
+          "none": "There are no valid questions in that range.",
+          "mark": "Mark"
+        },
+        "search": "Search by statement, type or category",
+        "clearSearch": "Clear search",
+        "searchLabel": "Search"
+      },
+      "formats": {
+        "title": "Supported formats and question types",
+        "format": "Format",
+        "extensions": "Extensions",
+        "types": "Supported types",
+        "both": "Each format takes the same types when importing and exporting."
+      },
+      "categoriesHelp": {
+        "title": "Categories when importing",
+        "sheet": "In CSV and XLSX, category and subcategory columns are optional. A subcategory requires a category.",
+        "json": "In JSON, use categories: a list of objects with category and subcategory. A question may have several categories.",
+        "moodle": "Moodle XML uses a category question; GIFT uses a $CATEGORY: line. They apply to subsequent questions.",
+        "created": "A category or subcategory that does not exist is created when importing. Preview creates nothing."
+      },
+      "help": {
+        "title": "Help: formats, types and categories",
+        "summary": "Applies to importing and exporting",
+        "files": "Files to import",
+        "exportCategories": "Categories when exporting"
+      },
+      "setup": {
+        "title": "File, template and export"
+      }
+    },
+    "export": {
+      "open": "Export",
+      "format": "Format",
+      "download": "Download",
+      "downloading": "Downloading…",
+      "checking": "Checking…",
+      "downloadSome": "Download the {{ count }} that fit",
+      "omitted": {
+        "title": "{{ count }} questions do not fit this format",
+        "body": "The other {{ count }} will be downloaded. To keep them all, choose JSON.",
+        "none": "No question fits this format. Choose JSON or change the filters."
+      },
+      "failedTitle": "The bank was not downloaded",
+      "categoriesNote": {
+        "all": "JSON keeps every category of each question.",
+        "first": "This format keeps only the first category of each question. To keep them all, choose JSON."
+      },
+      "formats": {
+        "json": "JSON (.json)",
+        "xlsx": "Excel (.xlsx)",
+        "csv": "CSV (.csv)",
+        "gift": "GIFT (.gift)",
+        "xml": "Moodle XML (.xml)"
+      }
+    }
+  }
+}

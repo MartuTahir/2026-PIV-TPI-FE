@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import en from '../../../../../assets/i18n/en.json';
-import es from '../../../../../assets/i18n/es.json';
-import pt from '../../../../../assets/i18n/pt.json';
 import { isValidAuthoringPath } from './authoring-file-templates';
 import { bugFixPreviewProblem } from './bug-fix-baseline-notice';
 import {
@@ -10,6 +7,7 @@ import {
   JAVASCRIPT_BUG_FIXING_SAMPLE_MAIN_PATH,
   replaceJavaScriptBugFixingExercise,
 } from './sample-javascript-bug-fixing.fixture';
+import { en, es, pt } from '../../../../core/i18n/dictionaries.testing';
 
 /**
  * Shape checks of the JavaScript bug-fixing sample. They cannot prove which tests fail: that was proven by running

@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import en from '../../../../../assets/i18n/en.json';
-import es from '../../../../../assets/i18n/es.json';
-import pt from '../../../../../assets/i18n/pt.json';
 import {
   AI_FEEDBACK_CODES,
   AI_PROFILE_PATTERNS,
 } from '../../practical-challenges/evidence/data-access/evidence-ai-usage-profile';
 import { AI_USAGE_FEEDBACK_CODES } from './ai-usage-feedback.models';
+import { en, es, pt } from '../../../../core/i18n/dictionaries.testing';
 
 type Dictionary = Record<string, unknown>;
 

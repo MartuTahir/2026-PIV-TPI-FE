@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import es from '../../../../../assets/i18n/es.json';
-import en from '../../../../../assets/i18n/en.json';
-
 import { SqlItemFeedback } from './sql-attempt.models';
 import { SqlErrorInfo, SqlTranslate, describeSqlError } from './sql-error-text';
 import { describeSqlFeedback } from './sql-feedback-text';
+import { en, es } from '../../../../core/i18n/dictionaries.testing';
 
 /** Looks a key up in a real dictionary and interpolates it, failing on a missing key. */
 const translatorOf =

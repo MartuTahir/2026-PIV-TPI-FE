@@ -1,7 +1,3 @@
-import en from '../../../../../../assets/i18n/en.json';
-import es from '../../../../../../assets/i18n/es.json';
-import pt from '../../../../../../assets/i18n/pt.json';
-
 import {
   connectionKey,
   disabledReasonKey,
@@ -19,6 +15,7 @@ import {
   IngestionFailureStage,
   IngestionSourceStatus,
 } from './ingestion-monitor.model';
+import { en, es, pt } from '../../../../../core/i18n/dictionaries.testing';
 
 function textOf(dictionary: unknown, key: string): string {
   const value = key

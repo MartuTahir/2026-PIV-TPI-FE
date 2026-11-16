@@ -2,8 +2,6 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { describe, expect, it } from 'vitest';
 
-import en from '../../../assets/i18n/en.json';
-import es from '../../../assets/i18n/es.json';
 import { I18nPort } from '../../core/i18n';
 import { FakeI18nPort } from '../../core/i18n/i18n-testing';
 import { ITEM_REJECTION_CODES } from './data-access/accounting-error';
@@ -20,6 +18,7 @@ import { ITEM_MOVEMENT_MEANINGS, UNKNOWN_ITEM_MOVEMENT_KEY } from './data-access
 import { COURSES_FIXTURE } from './data-access/accounting.fixtures';
 import { BAG_ROW_SECTIONS, ITEM_SCOPE_SECTIONS } from './data-access/accounting.models';
 import { EconomyStatsComponent } from './ui/economy-stats/economy-stats.component';
+import { en, es } from '../../core/i18n/dictionaries.testing';
 
 /** Flattens a nested dictionary into dot-separated keys, e.g. `accounting.page.title`. */
 function flatten(node: unknown, prefix = ''): Record<string, string> {

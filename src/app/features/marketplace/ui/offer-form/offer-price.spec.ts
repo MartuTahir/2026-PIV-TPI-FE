@@ -1,10 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import en from '../../../../../assets/i18n/en.json';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseCatalogManageOffer } from '../../data-access/catalog-manage.models';
 import { togglePayload } from '../../data-access/catalog-manage-update';
 import { OfferFormComponent } from './offer-form.component';
+import { en } from '../../../../core/i18n/dictionaries.testing';
 
 const OFFER: CourseCatalogManageOffer = {
   id: 7,

@@ -1,7 +1,6 @@
 import { toEventDetail } from '../../evidence-event-detail.state';
 import { eventFacts, EventFactsContext } from './evidence-event-facts';
-
-import es from '../../../../../../../assets/i18n/es.json';
+import { es } from '../../../../../../core/i18n/dictionaries.testing';
 
 /** Looks a dotted key up in the real Spanish dictionary. */
 const lookup = (key: string): string | undefined =>

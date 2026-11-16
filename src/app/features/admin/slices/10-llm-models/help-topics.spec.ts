@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import en from '../../../../../assets/i18n/en.json';
-import es from '../../../../../assets/i18n/es.json';
 import { LLM_MODELS_HELP_SOURCES } from './help-sources';
 import { LLM_MODELS_HELP_TOPICS } from './help-topics';
+import { en, es } from '../../../../core/i18n/dictionaries.testing';
 
 function lookup(dictionary: unknown, key: string): unknown {
   return key

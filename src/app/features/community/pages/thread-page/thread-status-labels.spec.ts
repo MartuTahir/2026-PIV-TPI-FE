@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import en from '../../../../../assets/i18n/en.json';
-import es from '../../../../../assets/i18n/es.json';
 import type { PostStatus } from '../../data-access/community.models';
+import { en, es } from '../../../../core/i18n/dictionaries.testing';
 
 /**
  * The thread badge reads `community.thread.status.<status>`; the key is built at run time, so a

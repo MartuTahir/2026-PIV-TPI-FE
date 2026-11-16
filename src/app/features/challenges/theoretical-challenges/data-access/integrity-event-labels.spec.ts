@@ -1,14 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import en from '../../../../../assets/i18n/en.json';
-import es from '../../../../../assets/i18n/es.json';
-import pt from '../../../../../assets/i18n/pt.json';
-
 import {
   INTEGRITY_EVENT_LABEL_KEYS,
   UNKNOWN_INTEGRITY_EVENT_KEY,
   integrityEventLabelKey,
 } from './integrity-event-labels';
+import { en, es, pt } from '../../../../core/i18n/dictionaries.testing';
 
 /** The text of a dotted key in a nested dictionary, or `undefined`. */
 const textOf = (dictionary: unknown, key: string): unknown =>

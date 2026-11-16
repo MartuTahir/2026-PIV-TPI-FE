@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import en from '../../../../../assets/i18n/en.json';
-import es from '../../../../../assets/i18n/es.json';
-import pt from '../../../../../assets/i18n/pt.json';
-
 import { previewExecutionErrorKey } from './preview-execution-error';
+import { en, es, pt } from '../../../../core/i18n/dictionaries.testing';
 
 describe('preview execution errors', () => {
   it.each([

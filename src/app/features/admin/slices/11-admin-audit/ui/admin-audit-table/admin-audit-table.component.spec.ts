@@ -5,13 +5,13 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { GenericTable, GenericDropdown } from '@2026-p4-fe/ui';
 
-import en from '../../../../../../../assets/i18n/en.json';
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { I18nPort } from '../../../../../../core/i18n';
 import { FakeI18nPort, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AuditEntry } from '../../data-access/admin-audit.models';
 import { MISSING_VALUE, resourceOf } from '../../data-access/audit-entry.view';
 import { AdminAuditTableComponent } from './admin-audit-table.component';
+import { en } from '../../../../../../core/i18n/dictionaries.testing';
 
 const entry: AuditEntry = {
   eventId: 'evt-1',

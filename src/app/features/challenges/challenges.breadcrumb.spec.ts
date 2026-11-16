@@ -1,8 +1,10 @@
-import { Component } from '@angular/core';
+import { Component, Injector, runInInjectionContext } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Route, Router, provideRouter } from '@angular/router';
 
 import { provideSpanishI18n } from '../../core/i18n/i18n-testing';
+import { FakeI18nPort } from '../../core/i18n/i18n-testing';
+import { I18nPort } from '../../core/i18n/i18n.port';
 import { BreadcrumbService } from '../../core/layout/breadcrumb/breadcrumb.service';
 import { PermissionsService } from '../../core/services/permissions.service';
 import { TokenStoreService } from '../../core/services/token-store.service';
@@ -15,13 +17,22 @@ class ScreenStub {}
 const withStubScreens = async (routes: readonly Route[]): Promise<Route[]> =>
   Promise.all(
     routes.map(async route => {
-      const lazy = route.loadChildren ? ((await route.loadChildren()) as Route[]) : [];
+      const lazy = route.loadChildren ? ((await loadLazy(route.loadChildren)) as Route[]) : [];
       const children = [...(route.children ?? []), ...lazy];
       const { title, data, path, pathMatch, redirectTo } = route;
       const base: Route = { title, data, path, pathMatch, redirectTo };
       if (children.length) return { ...base, children: await withStubScreens(children) };
       return redirectTo ? base : { ...base, component: ScreenStub };
     }),
+  );
+
+/** Loads a lazy route the way the router does: in an injection context that has the i18n port. */
+const loadLazy = (load: () => unknown): Promise<unknown> =>
+  Promise.resolve(
+    runInInjectionContext(
+      Injector.create({ providers: [{ provide: I18nPort, useValue: new FakeI18nPort() }] }),
+      load,
+    ),
   );
 
 describe('breadcrumb of the challenge screens', () => {

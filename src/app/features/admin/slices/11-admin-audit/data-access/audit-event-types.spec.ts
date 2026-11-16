@@ -1,6 +1,3 @@
-import pt from '../../../../../../assets/i18n/pt.json';
-import en from '../../../../../../assets/i18n/en.json';
-import es from '../../../../../../assets/i18n/es.json';
 import {
   ENTITY_TYPES,
   GROUPED_EVENT_CATEGORIES,
@@ -11,6 +8,7 @@ import {
   eventTone,
   serviceRoleLabelKey,
 } from './audit-event-types';
+import { en, es, pt } from '../../../../../core/i18n/dictionaries.testing';
 
 /** Text of a dotted i18n key in a real dictionary, or undefined when it is missing. */
 function textOf(key: string | null, dictionary: object = es): unknown {

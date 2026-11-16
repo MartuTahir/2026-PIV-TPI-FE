@@ -1,0 +1,792 @@
+{
+  "rubricAuthoring": {
+    "mandatory": {
+      "BUG_FIXING": {
+        "title": "Mandatory condition: fix the bug without breaking what already worked",
+        "condition1": "Every test that failed with the original code must pass.",
+        "condition2": "Every test that already passed with the original code must still run and pass. This applies to attempts started from now on; earlier ones are graded with the rule they started under."
+      },
+      "REFACTORING": {
+        "title": "Mandatory condition: preserve behavior and reach the configured improvement",
+        "condition1": "Every regression test must run and pass.",
+        "condition2": "Complexity must improve and style must not get worse than the policy allows.",
+        "thresholds": "Minimum complexity improvement: {{ improvement }} %. Maximum style regression: {{ regression }} %.",
+        "noThresholds": "The thresholds are read from tests/refactoring.yml. Try the draft to see the ones that apply.",
+        "editPolicy": "Edit the policy"
+      },
+      "reference": {
+        "label": "Reference run of the starter code:",
+        "ready": "ready.",
+        "pending": "being computed.",
+        "notRun": "not computed yet. Save the template to validate it.",
+        "stale": "is out of date: the template changed since it was computed.",
+        "invalid": "is not valid: the starter code or its tests have a problem. Fix it and save again.",
+        "failed": "could not be read or computed because of a service problem, not your code. Try again later."
+      },
+      "lead": "To pass, the attempt must meet both, whatever the score.",
+      "cannotBeDisabled": "No weight, preset, library profile or AI criterion can disable these conditions; the weights and criteria below only add scoring."
+    },
+    "plan": {
+      "title": "Your plan",
+      "groupSystem": "Corrected by the system",
+      "groupAi": "Corrected by the AI",
+      "instructions": "Instructions for the AI",
+      "assigned": "Assigned weight",
+      "assignedValue": "{{ total }} % of 100 %",
+      "over": "Over by {{ n }} %",
+      "under": "{{ n }} % left to assign",
+      "adjust": "Adjust to 100 %",
+      "review": "Review",
+      "notApplicable": "Does not apply to this language",
+      "collapse": "Collapse the plan",
+      "expand": "Expand the plan",
+      "looksAt": "What it looks at",
+      "untitled": "Untitled criterion",
+      "sections": "{{ count }} sections",
+      "noSections": "No sections yet",
+      "weightLabel": "Weight in the result",
+      "relative": "Relative weight {{ position }}",
+      "weightDown": "Lower the weight of {{ name }}",
+      "weightUp": "Raise the weight of {{ name }}",
+      "whenTitle": "When it counts",
+      "always": "Always",
+      "never": "Not applicable",
+      "whenAlways": "It always counts towards the grade: there is no condition.",
+      "minimumTitle": "Minimum to pass",
+      "approveTitle": "To pass",
+      "minimumMeta": "Minimum {{ value }} %",
+      "thresholdNote": "Correctness threshold: {{ n }} %. If the solution does not reach it, the other areas do not count.",
+      "whenGate": "Counts only if Correctness reaches {{ n }} %. If it does not, this area does not count.",
+      "gated": "With Correctness from {{ n }} %"
+    },
+    "notApplicable": "This language does not evaluate this dimension. It contributes no weight to the grade.",
+    "style": {
+      "summary": "{{ active }} of {{ total }} criteria active",
+      "weightless": "Style has no weight in the grade",
+      "avoid": "Avoid",
+      "prefer": "Prefer",
+      "note": "Names that say little (for example tmp or data) are only suggested as an improvement: they do not take points off, whether the naming criterion is active or not.",
+      "blockedTitle": "Style has no active criteria",
+      "blocked": "Style weighs {{ weight }}% of the grade but no criterion is active, so there would be nothing to evaluate. Turn on at least one criterion or set the Style weight to 0 to be able to save.",
+      "dialog": {
+        "intro": "Style measures how readable the student's code is. Every finding takes points off the dimension. Choose which criteria apply to this challenge; the change affects new submissions and the ones already graded are not recalculated.",
+        "close": "Close"
+      },
+      "groups": {
+        "common": {
+          "title": "Usual",
+          "hint": "They apply by default in every rubric."
+        },
+        "optional": {
+          "title": "Optional",
+          "hint": "They only count if you turn them on."
+        }
+      },
+      "criteria": {
+        "NAMING": {
+          "title": "Naming",
+          "description": "Methods and variables use camelCase and classes use PascalCase.",
+          "penalty": "Takes off 10 points per finding.",
+          "bad": "class order_service {\n    int Total_Price(int item_count) {\n        return item_count * 5;\n    }\n}",
+          "good": "class OrderService {\n    int totalPrice(int itemCount) {\n        return itemCount * 5;\n    }\n}"
+        },
+        "LONG_METHOD": {
+          "title": "Short methods",
+          "description": "Every method has at most 30 lines; longer ones are better split.",
+          "penalty": "Takes off 8 points per finding.",
+          "bad": "void processOrder(Order order) {\n    // validate, price, discount, save,\n    // notify... more than 30 lines\n    // in a single method\n}",
+          "good": "void processOrder(Order order) {\n    validate(order);\n    applyDiscount(order);\n    save(order);\n}"
+        },
+        "DUPLICATE_LITERAL": {
+          "title": "No repeated literals",
+          "description": "A text that repeats in the solution is extracted into a constant.",
+          "penalty": "Takes off 5 points per finding.",
+          "bad": "log(\"Order not found\");\nthrow new NotFoundException(\"Order not found\");",
+          "good": "private static final String NOT_FOUND = \"Order not found\";\nlog(NOT_FOUND);\nthrow new NotFoundException(NOT_FOUND);"
+        },
+        "UNUSED_CODE": {
+          "title": "No unused code",
+          "description": "No unused imports or local variables are left.",
+          "penalty": "Takes off 5 points per finding.",
+          "bad": "import java.util.List;\n\nint total(int quantity) {\n    int unused = 3;\n    return quantity * 5;\n}",
+          "good": "int total(int quantity) {\n    return quantity * 5;\n}"
+        },
+        "EMPTY_OR_BROAD_CATCH": {
+          "title": "Precise error handling",
+          "description": "A catch is never empty and never catches Exception or Throwable: the specific error is caught and handled.",
+          "penalty": "Takes off 8 points per finding.",
+          "bad": "try {\n    save(order);\n} catch (Exception e) {\n}",
+          "good": "try {\n    save(order);\n} catch (IOException e) {\n    log.error(\"Could not save the order\", e);\n}"
+        },
+        "SYSTEM_OUT_OUTSIDE_MAIN": {
+          "title": "No System.out outside main",
+          "description": "System.out and System.err are only used in main; everywhere else a logger is used. One finding is counted per method.",
+          "penalty": "Takes off 5 points per finding.",
+          "bad": "void process(Order order) {\n    System.out.println(\"Processing \" + order.id());\n}",
+          "good": "void process(Order order) {\n    log.info(\"Processing {}\", order.id());\n}"
+        },
+        "LARGE_CLASS": {
+          "title": "Bounded classes",
+          "description": "A class does not exceed 15 methods or 300 lines: when it grows, it is split into smaller classes.",
+          "penalty": "Takes off 8 points per finding.",
+          "bad": "class OrderManager {\n    // more than 15 methods or 300 lines:\n    // validate, price, discount,\n    // save, notify...\n}",
+          "good": "class OrderValidator { }\nclass OrderPricing { }\nclass OrderRepository { }"
+        }
+      }
+    },
+    "tabs": {
+      "label": "Authoring sections",
+      "content": "Content",
+      "rubric": "Rubric",
+      "calibration": "Calibration"
+    },
+    "title": "Evaluation rubric",
+    "intro": "Define what the system evaluates and how much each thing is worth. First split the grade between the areas; then, if you want, pick code quality criteria. The weight is relative: the system splits it proportionally until it adds up to 100%.",
+    "loading": "Loading the rubric…",
+    "loadError": "The rubric could not be loaded",
+    "loadErrorDescription": "A temporary problem occurred. Check your connection and try again.",
+    "retry": "Retry",
+    "preset": {
+      "label": "Starting point",
+      "placeholder": "Choose a starting point",
+      "option": "{{ name }}",
+      "custom": "Custom",
+      "hint": "Load a ready-made level and adjust it. If you change anything, it becomes Custom.",
+      "replaceConfirm": {
+        "title": "Replace the evaluations?",
+        "message": "The starting point replaces every evaluation of the draft, and the changes you did not save are lost.",
+        "confirm": "Replace"
+      }
+    },
+    "conflictNotice": {
+      "title": "The rubric changed while you were editing it",
+      "body": "Someone saved another version. If you load the current version, you lose your changes. If you keep editing, save again when you are done."
+    },
+    "dimensions": {
+      "correctness": "Correctness",
+      "performance": "Performance",
+      "complexity": "Complexity",
+      "style": "Style",
+      "customCriteria": "Custom criteria"
+    },
+    "threshold": {
+      "label": "Correctness threshold"
+    },
+    "save": "Save rubric",
+    "saving": "Saving…",
+    "saved": "Rubric saved. It applies to new attempts.",
+    "saveError": "The rubric could not be saved. Check the values and try again.",
+    "dimensionHints": {
+      "correctness": "Whether the solution meets the statement and passes the automated tests.",
+      "performance": "How long the solution takes and how much memory it uses.",
+      "complexity": "Whether the code is organised, without excess nesting or tangling.",
+      "style": "Whether the code reads well and follows the naming and structure conventions.",
+      "customCriteria": "The quality criteria you turn on below: its weight is divided among them by importance."
+    },
+    "dimensionDetails": {
+      "labels": {
+        "example": "Example"
+      },
+      "correctness": {
+        "lead": "Measures whether the solution solves the statement and passes the challenge's automated tests.",
+        "point1": "The system runs the tests against the submitted code and counts how many finish successfully.",
+        "point2": "The score of the area grows with the proportion of tests that pass.",
+        "point3": "It is the main dimension: when it does not reach the threshold, the other areas add nothing.",
+        "example": "With 60 % in Correctness, six out of every ten points depend on the tests passing; if it does not reach the threshold, the remaining 40 % is not added either."
+      },
+      "performance": {
+        "lead": "Measures the execution cost: how long the solution takes and how much memory it uses.",
+        "point1": "The system records the time and memory of every test case.",
+        "point2": "A case that goes over the maximum allowed time counts as not finished.",
+        "point3": "It does not judge the shape of the code, but the effect of its algorithmic decisions as data grows.",
+        "example": "Walking the collection inside another loop multiplies the operations and raises the time on the big cases: it may pass the tests and still lower the score."
+      },
+      "complexity": {
+        "lead": "Measures how much effort it takes to understand and change the code.",
+        "point1": "It counts the decisions of each method (cyclomatic complexity) and the nesting depth.",
+        "point2": "It also adds the complexity findings reported by the analysis tools.",
+        "point3": "A high value points to a structure that should be split into smaller units.",
+        "example": "A conditional inside a loop inside another loop is harder to read and maintain than three methods with a single loop each."
+      },
+      "style": {
+        "lead": "Measures compliance with the language's readability conventions.",
+        "point1": "It applies the rules enabled below: names, method length, repeated literals and the other criteria.",
+        "point2": "Every finding takes off the points its criterion defines.",
+        "point3": "It judges the form of the code, not what it does: a correct solution can lose points here.",
+        "example": "A variable named tmp or data is a finding of «Naming» and takes 10 points off the area."
+      },
+      "customCriteria": {
+        "lead": "Groups the optional quality criteria you pick from the institutional catalog.",
+        "point1": "Each criterion is evaluated with static analysis.",
+        "point2": "The area weight is shared according to the importance of each criterion.",
+        "point3": "The criterion parameters (for example, maximum statements) decide when it is met.",
+        "example": "With «Short functions» at 25 statements, a 40-statement method is reported as a finding; with 50 at most, it meets the criterion."
+      }
+    },
+    "split": {
+      "title": "Split the system applies (adds up to 100%)",
+      "allZero": "Raise at least one weight above 0 to be able to save."
+    },
+    "invalid": "The rubric has values the grader does not accept.",
+    "invalidDetail": "Check that the selected style criteria exist for this language and that, if Style weighs in the grade, it has at least one active criterion.",
+    "library": {
+      "title": "My rubric profiles",
+      "intro": "Custom rubrics you can reuse on challenges of the same language.",
+      "loading": "Loading your profiles…",
+      "loadError": "Your profiles could not be loaded",
+      "loadErrorBody": "A temporary problem occurred. Check your connection and try again.",
+      "emptyTitle": "No saved profiles",
+      "empty": "You have no saved profiles for {{ language }} yet.",
+      "listLabel": "Saved profiles",
+      "inUse": "In use on this challenge",
+      "weights": "Correctness {{ correctness }}% · Performance {{ performance }}% · Complexity {{ complexity }}% · Style {{ style }}%",
+      "apply": "Use on this challenge",
+      "applying": "Applying…",
+      "applyAria": "Use on this challenge: {{ name }}",
+      "applyingAria": "Applying… {{ name }}",
+      "applyBlocked": "You have unsaved changes in the rubric. Save or discard them before applying a profile.",
+      "applied": "Profile “{{ name }}” applied. It applies to new attempts.",
+      "appliedKeptEdits": "Profile “{{ name }}” applied. Because you have unsaved changes in the editor, we did not reload it: save or discard them to see the profile.",
+      "applyInvalid": "The profile could not be applied. It may have been deleted or belong to another language; we refreshed the list.",
+      "applyError": "The profile could not be applied. Try again.",
+      "deleteAria": "Delete: {{ name }}",
+      "deleteInUseHint": "It is in use on this challenge: choose another rubric before deleting it.",
+      "deleteTitle": "Delete this profile?",
+      "deleteMessage": "“{{ name }}” will no longer appear in your library.",
+      "deleteConfirm": "Delete profile",
+      "applyConfirmTitle": "Use this rubric?",
+      "applyConfirmMessage": "“{{ name }}” becomes the rubric of this challenge and replaces the current one.",
+      "applyConfirm": "Use rubric",
+      "deleted": "Profile “{{ name }}” deleted from your library.",
+      "deleteInUse": "“{{ name }}” cannot be deleted because one of your challenges still uses it. Choose another rubric on that challenge and try again.",
+      "deleteMissing": "The profile “{{ name }}” is no longer in your library. We refreshed the list.",
+      "deleteError": "“{{ name }}” could not be deleted. Try again.",
+      "saveTitle": "Save the current rubric to my library",
+      "nameLabel": "Profile name",
+      "nameHint": "Required. Up to 100 characters. The weights and the style criteria are saved; the challenge does not change until you apply the profile.",
+      "name": {
+        "required": "Enter a name for the profile.",
+        "tooLong": "The name can have up to 100 characters.",
+        "duplicate": "You already have a profile with that name. Choose another one."
+      },
+      "block": {
+        "criteria": "This rubric uses custom criteria, which are not saved to the library yet. Set their weight to 0 to save the weights and the style.",
+        "incomplete": "Give weight to at least one dimension to be able to save the rubric.",
+        "invalid": "Fix the problems of the rubric before saving it to your library."
+      },
+      "save": "Save to my library",
+      "saved": "Profile “{{ name }}” saved. To use it on this challenge, apply it from the list.",
+      "saveInvalid": "The profile could not be saved. Check that the name is not already taken and that the rubric is valid.",
+      "saveError": "The profile could not be saved. Try again."
+    },
+    "areas": {
+      "share": "{{ value }}% of the grade",
+      "shareLabel": "Relative weight {{ position }}. It ends up at {{ value }}% of the grade.",
+      "criteriaCount": "{{ active }} of {{ total }} criteria active",
+      "criteriaSeeBelow": "Chosen below"
+    },
+    "summary": {
+      "title": "How the grade is split",
+      "total": "Adds up to 100%",
+      "barLabel": "Split of the grade between the areas",
+      "segment": "{{ name }} · {{ value }} %",
+      "percent": "{{ value }} %"
+    },
+    "criteria": {
+      "title": "Custom criteria",
+      "intro": "Choose what else you want to evaluate in the code. The criteria you turn on share the weight of the area according to their importance.",
+      "counter": "{{ active }} of {{ total }} active",
+      "blockOff": "The “Custom criteria” area weighs 0%: active criteria do not count in the grade until you give it weight.",
+      "empty": "This challenge has no criteria available.",
+      "categorySummary": "{{ active }} of {{ total }} active",
+      "pending": {
+        "label": "If a criterion cannot be evaluated",
+        "hint": "It happens when a tool fails or does not finish. It is not counted as zero.",
+        "hold": "Wait for a teacher to review it",
+        "exclude": "Leave it out and compute with the rest"
+      }
+    },
+    "criterion": {
+      "importanceLabel": "Importance of {{ name }}",
+      "importance": {
+        "LOW": "Low",
+        "MEDIUM": "Medium",
+        "HIGH": "High",
+        "EXACT": "Fixed {{ value }}%"
+      },
+      "adjust": "Adjust",
+      "adjustHide": "Hide settings",
+      "adjustAria": "Settings of {{ name }}",
+      "info": "More information about {{ name }}",
+      "weightOfTotal": "Weighs {{ value }}% of the grade",
+      "notApplicable": "Does not apply to this language",
+      "partial": "Covers only part of it",
+      "reason": "Reason: {{ reason }}",
+      "off": "Off"
+    },
+    "params": {
+      "listHint": "One per line.",
+      "range": "Between {{ min }} and {{ max }}.",
+      "rangeList": "Up to {{ max }} items.",
+      "optionPlaceholder": "Choose an option"
+    },
+    "validation": {
+      "checking": "Checking the rubric…",
+      "valid": "The rubric is ready to save.",
+      "failed": "We could not check the rubric right now. It is checked again when you save.",
+      "summaryTitle": "Fix this to be able to save",
+      "warningsTitle": "Worth knowing",
+      "where": {
+        "areas": "Weights per area",
+        "style": "Style",
+        "policy": "If a criterion cannot be evaluated",
+        "criteria": "Custom criteria"
+      }
+    },
+    "issues": {
+      "UNREADABLE": "We could not read the rubric.",
+      "REQUIRED": "This value is missing.",
+      "INVALID_TYPE": "The value does not have the expected format: check it is a number where one is needed.",
+      "OUT_OF_RANGE": "The value is outside the allowed limits.",
+      "UNKNOWN_FIELD": "There is a value the system does not recognize.",
+      "UNKNOWN_VALUE": "The chosen value is not one of the allowed options.",
+      "DUPLICATE": "This criterion is repeated.",
+      "WEIGHTS_TOTAL": "The weights do not add up to 100%.",
+      "UNKNOWN_CRITERION": "This criterion no longer exists in the catalog.",
+      "UNKNOWN_PARAM": "This criterion has no such setting.",
+      "INVALID_PARAM": "The value cannot be used as is (for example, a badly written pattern).",
+      "LANGUAGE_UNSUPPORTED": "This language is not enabled.",
+      "DIMENSION_NOT_APPLICABLE": "The language of the challenge does not evaluate this area: set it to 0.",
+      "STYLE_CHECK_NOT_APPLICABLE": "One of the style criteria does not apply to this language.",
+      "STYLE_WITHOUT_CHECKS": "Style has weight but no style criterion is active.",
+      "NO_APPLICABLE_CRITERION": "“Custom criteria” has weight, but no active criterion can be evaluated in this language. Turn one on or set its weight to 0.",
+      "WEIGHT_CONFLICT": "The fixed weights of the criteria do not fit with the rest.",
+      "INERT_CRITERIA": "There are active criteria but the “Custom criteria” area weighs 0%, so they do not count in the grade.",
+      "CRITERION_NOT_APPLICABLE": "An active criterion does not apply to this language and is left out.",
+      "CRITERION_PARTIAL": "An active criterion covers only part of its meaning in this language.",
+      "generic": "Check this value."
+    },
+    "gradingPlan": {
+      "title": "Evaluation plan",
+      "intro": "One plan with what the system grades and what the AI grades. Weights are percentages of the final grade and must add up to exactly 100 %. Saving creates a candidate version: it activates by itself unless an AI evaluation is waiting for its prompt to be approved.",
+      "conflict": "The plan changed while you were editing. Your changes are still here: you can load the current version or keep editing.",
+      "invalidDetail": "The weights, references, parameters or language of the plan are not valid. Check that the weights add up to 100 % and that every evaluation applies to the challenge language.",
+      "threshold": {
+        "label": "Passing grade",
+        "hint": "Final grade (0 to 100) needed to pass."
+      },
+      "preset": {
+        "replaces": "Choosing a level replaces the evaluations of the plan. You can discard it before saving."
+      },
+      "templates": {
+        "groupBuiltIn": "Built-in levels",
+        "groupMine": "My templates",
+        "save": "Save as template",
+        "invalidReason": "Fix the problems in the plan to be able to save it as a template.",
+        "saved": "Template \"{{ name }}\" saved",
+        "deleted": "Template \"{{ name }}\" deleted",
+        "applied": "You loaded the template \"{{ name }}\": it replaced the evaluations, the passing grade and the instructions of the plan. You can discard it before saving.",
+        "loadError": "We could not load your templates",
+        "manage": {
+          "title": "Manage my templates",
+          "delete": "Delete template {{ name }}",
+          "deleteTitle": "Delete the template \"{{ name }}\"?",
+          "deleteMessage": "It is removed from your list and you will no longer be able to use it in other challenges. This cannot be undone. The plan you are editing does not change.",
+          "subtitle": "Your templates for this language. They are private."
+        },
+        "dialog": {
+          "title": "Save as template",
+          "description": "The whole plan is saved: passing grade, evaluations with their weights and minimums, AI criteria and instructions. It is private and you will be able to pick it in your other challenges of the same language.",
+          "name": "Template name",
+          "required": "Enter a name for the template.",
+          "tooLong": "The name can have up to 100 characters.",
+          "clash": "You already have a template with that name in {{ language }}. Choose another name.",
+          "capReached": "You already have 50 templates, the maximum. Delete one you do not use or replace one by using its name.",
+          "overwrite": "You already have a template with that name. If you continue, its content is replaced by the plan you are editing.",
+          "save": "Save template",
+          "replace": "Replace template"
+        },
+        "errors": {
+          "rejected": "The template could not be saved: the name cannot repeat across any language, the maximum is 50 templates, and the plan has to be valid and not too large (up to 100,000 characters).",
+          "unsupportedLanguage": "This language does not support templates for now, so it could not be saved. Try a challenge in another language.",
+          "notFound": "That template no longer exists, so it could not be replaced. Save it again to create a new one.",
+          "unexpected": "We could not save the template. Check your connection and try again.",
+          "deleteFailed": "We could not delete the template. Try again in a few seconds.",
+          "deleteNotFound": "That template no longer exists. We removed it from your list."
+        }
+      },
+      "status": {
+        "ok": "Nothing to review: the plan can be saved.",
+        "issues": "To review before saving: {{ count }}."
+      },
+      "state": {
+        "active": "Active: version {{ version }}",
+        "noActive": "There is no active version yet",
+        "candidate": "Candidate: version {{ version }}",
+        "waitingTitle": "The saved version is waiting for AI approval",
+        "waitingBody": "It is not active yet: {{ count }} AI prompts still need approval. New attempts keep using the active version."
+      },
+      "publish": {
+        "title": "What happens when you save",
+        "activates": "It activates right away: new attempts will use this plan.",
+        "waits": "It stays as a candidate until you approve the prompt of: {{ items }} (if that same content was already approved in another version of this challenge, it goes live on save). Meanwhile, new attempts keep the version in use."
+      },
+      "saved": {
+        "active": "Plan saved and activated",
+        "waiting": "Plan saved as a candidate: the AI prompts still need approval"
+      },
+      "add": {
+        "open": "Add evaluation",
+        "title": "Add evaluation",
+        "subtitle": "Add something else to grade. You adjust its weight afterwards.",
+        "kind": "What do you want to add?",
+        "kinds": {
+          "dimension": "Dimension",
+          "catalog": "Catalog criterion",
+          "ai": "AI criterion"
+        },
+        "add": "Add",
+        "addNamed": "Add {{ name }}",
+        "alreadyAdded": "Already in the plan",
+        "removeNamed": "Remove {{ name }} from the plan",
+        "notApplicable": "This language does not evaluate this dimension",
+        "noCatalog": "There are no catalog criteria for this language.",
+        "full": "The plan reached its maximum number of evaluations.",
+        "aiHint": "The AI grades this criterion by reading the code. Write what it should look at: students see the name and the description.",
+        "criterionNotApplicable": "This language does not evaluate this criterion"
+      },
+      "item": {
+        "absolute": "Percentage of the final grade",
+        "minimum": "Minimum to pass",
+        "minimumHint": "Below this value (0 to 100) the attempt does not pass. Empty: no minimum.",
+        "noMinimum": "No minimum",
+        "advanced": "Exact weight and priority",
+        "advancedSummary": "Weight {{ weight }} % · priority {{ priority }}",
+        "priority": "Priority",
+        "priorityHint": "Whole number from 1. Higher ones are graded first.",
+        "noParams": "This evaluation has no parameters to configure.",
+        "remove": "Remove from the plan",
+        "removeConfirm": {
+          "title": "Remove it from the plan?",
+          "message": "This evaluation leaves the plan and what you wrote in it is lost.",
+          "confirm": "Remove"
+        }
+      },
+      "prompt": {
+        "title": "AI prompt",
+        "navLabel": "AI prompt",
+        "pending": "Needs approval",
+        "approved": "Approved",
+        "review": "Review prompt",
+        "criteriaTitle": "Criteria the AI reads",
+        "guidanceNote": "The rubric's private guidance travels in the prompt with these criteria; students never see it.",
+        "guidanceTitle": "Private rubric guidance",
+        "guidanceHint": "The AI reads it together with the criteria to grade. Only course staff see it: students never do.",
+        "note": "This is what the AI receives to grade. Review it: approving it approves exactly this version. You can edit the criteria and the rubric guidance with \"Edit\"; the platform rules are set by the system.",
+        "perItemNote": "Each criterion is graded on its own: the AI sees only its own, not the others. Here you read them together and approve them in one step.",
+        "system": "System instructions",
+        "input": "Input data",
+        "schema": "Response format",
+        "template": "Template {{ version }}",
+        "approvedBy": "by {{ by }}",
+        "approve": "Approve prompt",
+        "approving": "Approving…",
+        "draft": "Draft",
+        "draftNote": "This is the full prompt. You can edit the criteria and the rubric guidance with \"Edit\"; the platform rules are set by the system. Save the changes and then approve it.",
+        "edit": "Edit",
+        "doneEditing": "Done editing",
+        "custom": "Own rules",
+        "locked": "The system completes this part and it cannot be edited: the answer of the AI is read against it.",
+        "lockedLabel": "Part of the prompt the system completes",
+        "approveAfterSave": "Save the changes to be able to approve this prompt.",
+        "notStored": "The server did not store your prompt text: it does not support your own rules yet. Your changes are still here, unsaved.",
+        "confirmTitle": "Approve the prompt for good",
+        "confirmBody": "New attempts will be graded with this prompt as soon as the saved version of the plan is active. If you change the criterion or the rubric guidance, you will have to approve it again.",
+        "confirmYes": "Approve",
+        "confirmNo": "Keep reviewing",
+        "approvedToast": "Prompt approved",
+        "approveError": "The prompt could not be approved. Try again.",
+        "loadFailed": "The prompt could not be loaded for review."
+      },
+      "validation": {
+        "noItems": "The plan needs at least one evaluation.",
+        "weightTotal": "The weights add up to {{ total }} % and must add up to exactly 100 %.",
+        "weightRange": "The weight must be greater than 0 and at most 100.",
+        "weightDecimals": "The weight allows up to two decimals.",
+        "minimumRange": "The minimum must be between 0 and 100.",
+        "thresholdRange": "The passing grade must be between 0 and 100.",
+        "priorityInvalid": "The priority is a whole number from 1.",
+        "labelRequired": "The criterion name is missing.",
+        "descriptionRequired": "The criterion description is missing.",
+        "duplicateItem": "Two evaluations share the same identifier.",
+        "sectionTitleRequired": "The section title is missing.",
+        "sectionContentRequired": "The section content is missing.",
+        "server": "The server did not accept this value. Review it and save again.",
+        "paramRange": "The value must be between {{ min }} and {{ max }}.",
+        "paramInvalid": "The value is not valid for this parameter.",
+        "criterionNotApplicable": "This language does not evaluate this criterion: remove it from the plan.",
+        "dimensionNotApplicable": "This language does not evaluate this dimension: remove it from the plan.",
+        "duplicateRef": "This evaluation is already in the plan. It cannot be repeated.",
+        "thresholdDecimals": "The passing grade allows up to two decimals.",
+        "minimumDecimals": "The minimum allows up to two decimals.",
+        "labelTooLong": "The name can have up to 160 characters.",
+        "descriptionTooLong": "The description can have up to 8000 characters.",
+        "tooManyParams": "An evaluation allows up to 32 parameters.",
+        "styleChecksEmpty": "Choose at least one style criterion."
+      },
+      "look": {
+        "system": "The system grades it with fixed rules.",
+        "systemNote": "The result comes from the code, with no interpretation: it is always the same.",
+        "ai": "The AI grades it by reading the code.",
+        "aiNote": "Students see the name and the description; the private instructions stay hidden."
+      },
+      "when": {
+        "always": "It counts towards the grade in every attempt of this language.",
+        "partial": "Applies in part",
+        "order": "It is graded in position {{ order }}: higher priorities run first.",
+        "minimum": "If it does not reach {{ value }} %, the attempt does not pass even if the final grade adds up."
+      },
+      "conflictTitle": "The plan changed while you were editing",
+      "conflictBody": "Someone saved another version. If you load the current version, you lose your changes. If you keep editing, the next save is made on top of the current version.",
+      "conflictLoad": "Load the current version",
+      "conflictKeep": "Keep editing",
+      "simulation": {
+        "tabEdit": "Edit",
+        "tabTest": "Try it",
+        "title": "Try it yourself",
+        "intro": "Move the scores to see how minimums and the passing threshold affect the result. This simulation does not change the plan.",
+        "draftOnly": "Does not save changes",
+        "limit": "You can try up to 20 cases. No code is run and no AI model is called.",
+        "exampleStudent": "Student performance",
+        "scenarioHigh": "High",
+        "scenarioBorderline": "Near the minimum",
+        "scenarioLow": "Low",
+        "reset": "Reset",
+        "casesLabel": "Cases",
+        "caseHint": "Change the scores to see how each evaluation affects the result.",
+        "rulesLabel": "Conditions that determine whether the student passes",
+        "thresholdRule": "Passing threshold",
+        "ruleMet": "Meets",
+        "ruleFailed": "Not met",
+        "thresholdShort": "Threshold",
+        "contributionSummary": "Weighted contributions. Grade {{ grade }} out of 100; threshold {{ threshold }}.",
+        "caseTitle": "Case {{ number }}",
+        "caseDefault": "Simulated student {{ number }}",
+        "caseLabel": "Case name",
+        "stateLabel": "{{ item }} state",
+        "evaluated": "Evaluated",
+        "notApplicable": "Not applicable",
+        "scoreLabel": "Score for {{ item }} (0 to 100)",
+        "notApplicableNote": "Does not count; its weight is redistributed among the other applicable evaluations.",
+        "addCase": "Add case",
+        "removeCase": "Remove {{ label }}",
+        "run": "Simulate results",
+        "running": "Calculating…",
+        "oneCaseRequired": "Keep at least one case to try the plan.",
+        "noPlanItems": "Add at least one evaluation to the plan before trying it.",
+        "scoreRequired": "Enter a score between 0 and 100.",
+        "scoreRange": "The score must be between 0 and 100.",
+        "aiInteger": "AI criteria only accept whole-number scores.",
+        "errorTitle": "We could not calculate the simulation",
+        "errorBody": "Check that the draft and cases are valid. Your changes are still here; correct them and try again.",
+        "resultsTitle": "Simulation results",
+        "threshold": "Grade needed to pass:",
+        "passed": "Passes",
+        "notPassed": "Does not pass",
+        "noGrade": "No grade",
+        "itemResults": "Evaluation details",
+        "criterion": "Evaluation",
+        "systemSource": "System",
+        "aiSource": "AI",
+        "weight": "weight",
+        "minimumShort": "minimum",
+        "state": "State",
+        "noXp": "XP is not calculated in this simulation.",
+        "weightedResult": "Weighted grade",
+        "verdict": "Verdict",
+        "score": "Score",
+        "effectiveWeight": "Effective weight",
+        "contribution": "Contribution",
+        "minimum": "Minimum",
+        "noMinimum": "No minimum",
+        "minimumMet": "met",
+        "minimumFailed": "not met",
+        "reason": {
+          "passed": "The grade reaches the threshold and all configured minimums are met.",
+          "belowThreshold": "The grade is below the passing threshold.",
+          "minimumNotMet": "The grade reaches the threshold, but an evaluation minimum is not met.",
+          "combinedFailure": "The grade is below the threshold and an evaluation minimum is not met.",
+          "allNotApplicable": "No evaluations apply in this case, so a grade cannot be calculated.",
+          "unknown": "The outcome for this case could not be determined."
+        },
+        "fixPlanFirst": "Fix the plan issues before starting the simulation.",
+        "scorePrecision": "Scores may have up to 12 decimal places.",
+        "scoreHint": "Up to 12 decimals; AI criteria require a whole number."
+      },
+      "heading": {
+        "title": "How is this challenge graded?",
+        "help": "Choose what is checked in each submission and how much it is worth. The grade goes from 0 to 100: the summary on the right shows how it is split and whether the plan is ready to save.",
+        "helpFirstRun": "Start from a ready-made level. Then you can change everything: what is checked, how much it is worth and how strict it is.",
+        "active": "In use: version {{ version }}",
+        "noActive": "Not used by any attempt yet"
+      },
+      "start": {
+        "label": "Starting point: {{ name }}",
+        "custom": "You changed the level you started from. You can save it as a template to reuse it.",
+        "change": "Change",
+        "dialogTitle": "Change the starting point",
+        "dialogSubtitle": "It replaces what the plan has now. If you do not save, you can discard it.",
+        "levels": "Levels",
+        "mine": "My templates",
+        "useLevel": "Use this level",
+        "useTemplate": "Use",
+        "noTemplates": "You have no templates for this language yet.",
+        "savedName": "the saved plan",
+        "savedText": "This is the plan this challenge uses. Change it below or choose another starting point with «Change».",
+        "blankName": "Correctness only",
+        "blankText": "You started with Correctness only. Add checks below or choose a level with «Change».",
+        "customFrom": "You started from «{{ name }}» and changed it. You can save it as a template to reuse it.",
+        "customEdited": "You changed the saved plan. You can save it as a template to reuse it.",
+        "savedAsTemplate": "You saved this plan as the template «{{ name }}». You can use it in other challenges of the same language."
+      },
+      "firstRun": {
+        "title": "Choose a starting point",
+        "noLevels": "There are no ready-made levels for this language.",
+        "templates": "Use one of my templates",
+        "blank": "Start with Correctness only",
+        "templatesHint": "Templates are your saved plans from other challenges in the same language.",
+        "tag": "Correctness {{ weight }} % · {{ count }} criteria",
+        "tagOne": "Correctness {{ weight }} % · {{ count }} criterion"
+      },
+      "groups": {
+        "system": "Graded by the system",
+        "ai": "Graded by the AI",
+        "aiHelp": "Before it is used, you review and approve what it receives.",
+        "optional": "Optional",
+        "sum": "{{ count }} · {{ weight }} % of the grade"
+      },
+      "quality": {
+        "title": "Code quality",
+        "count": "{{ count }} checks",
+        "note": "The {{ weight }} % is shared among these checks. You can change how much each one is worth or how strict it is.",
+        "moreNames": "{{ names }} and {{ count }} more"
+      },
+      "row": {
+        "weightOf": "Weight of {{ name }}",
+        "expand": "Adjust {{ name }}",
+        "collapse": "Hide the settings of {{ name }}",
+        "aiLabel": "Name the student sees",
+        "aiDescription": "What is expected",
+        "aiDescriptionHint": "Write it as you would tell the student: they see it in their feedback. If you change it, the prompt has to be approved again.",
+        "aiEmpty": "Write what the AI has to look at.",
+        "exampleBad": "Does not comply",
+        "exampleBadLabel": "Example that does not comply",
+        "exampleGood": "Complies",
+        "exampleGoodLabel": "Example that complies",
+        "strictness": "How strict",
+        "noParams": "This check has nothing to adjust: it applies as it is.",
+        "required": "Is it required?",
+        "requireMinimum": "Require a minimum to pass",
+        "minimumOff": "If you turn it on, an attempt below the minimum does not pass.",
+        "minimumOn": "If it does not reach {{ value }} %, the attempt does not pass even if the grade is enough.",
+        "advanced": "Advanced",
+        "promptNote": {
+          "approved": "The AI will use the prompt you approved.",
+          "pending": "Until you approve it, this criterion is not used.",
+          "draft": "After saving, you review the prompt and approve it. Until then this criterion is not used."
+        },
+        "promptBadge": {
+          "approved": "Prompt approved",
+          "pending": "Prompt to approve",
+          "draft": "Prompt not saved"
+        },
+        "viewPrompt": "View prompt",
+        "reviewPrompt": "Review and approve",
+        "remove": "Remove",
+        "removeBalanced": "This evaluation leaves the plan, what you wrote in it is lost and its weight is shared among the others."
+      },
+      "addSystem": {
+        "title": "Add an automatic check",
+        "subtitle": "The system measures it with fixed rules. Then you set how much it is worth.",
+        "independent": {
+          "title": "Independent evaluations",
+          "hint": "Each one counts on its own and has its own weight",
+          "count": "{{ count }} evaluations",
+          "countOne": "1 evaluation"
+        },
+        "composite": {
+          "title": "Composite evaluation",
+          "hint": "A single evaluation made of several reviews. You choose which ones make it up and it has one weight",
+          "count": "1 evaluation · {{ count }} reviews",
+          "countOne": "1 evaluation · 1 review"
+        },
+        "done": "Done"
+      },
+      "addAi": {
+        "title": "Add a criterion for the AI",
+        "subtitle": "The AI reads the code and scores it from 0 to 100 against what you write here.",
+        "ideasTitle": "Ideas to start with",
+        "ideas": {
+          "explains": {
+            "label": "Explains the solution",
+            "description": "The README explains in the student’s own words how they solved the problem and why they chose that approach."
+          },
+          "classTools": {
+            "label": "Uses what was seen in class",
+            "description": "The solution uses the structures seen in the unit instead of library shortcuts."
+          },
+          "comments": {
+            "label": "Useful comments",
+            "description": "The comments explain the why of the hard parts and do not repeat what each line does."
+          }
+        },
+        "descriptionHint": "Write it as you would tell the student. They see it in their feedback.",
+        "approveNote": "After saving, you review the whole prompt and approve it. Until then the AI does not grade this criterion.",
+        "submit": "Add criterion"
+      },
+      "summary": {
+        "title": "Summary",
+        "menu": "Templates",
+        "passHint": "Lowest grade, from 0 to 100",
+        "split": "How the grade is split",
+        "autoBalance": "Keep the total at 100 %",
+        "autoBalanceHint": "When you move a weight, the others adjust by themselves.",
+        "nothingToSplit": "There is nothing to split yet.",
+        "beforeSave": "Before saving",
+        "fixFirst": "Fix what is marked to be able to save.",
+        "simulate": "Try it with a sample student",
+        "advanced": "Show advanced options",
+        "advancedHint": "Priority of each evaluation.",
+        "recalculate": "Recalculate grades of earlier attempts",
+        "recalculateHint": "Recalculates the published grades with the version in use. It does not run the code or the AI again, nor create new feedback.",
+        "checks": {
+          "what": "What is checked",
+          "whatOne": "1 thing to grade",
+          "whatMany": "{{ count }} things to grade",
+          "whatNone": "Choose a starting point",
+          "split": "Split",
+          "splitOk": "Adds up to exactly 100 %",
+          "splitOver": "{{ n }} % over 100 %",
+          "splitUnder": "{{ n }} % missing to reach 100 %",
+          "data": "Data",
+          "dataOk": "All complete",
+          "dataOne": "1 item to review",
+          "dataMany": "{{ count }} items to review",
+          "prompt": "AI prompt",
+          "promptOk": "Approved",
+          "promptPending": "{{ count }} to approve",
+          "promptAfterSave": "{{ count }} to approve: it is approved after saving",
+          "splitNone": "Set by the starting point",
+          "dataNone": "Nothing to review yet"
+        },
+        "firstRunSave": "Once you choose a starting point you will see here what saving does.",
+        "noChanges": "No unsaved changes: new attempts are graded with the version in use.",
+        "autoBalanceNote": "The total is not 100 %: when you move a weight, the others adjust to reach 100 %. You can also use «Adjust to 100 %»."
+      },
+      "promptDrawer": {
+        "subtitle": "This is exactly what the AI receives. Approving it approves this version.",
+        "empty": "The plan has no criteria for the AI."
+      }
+    }
+  }
+}

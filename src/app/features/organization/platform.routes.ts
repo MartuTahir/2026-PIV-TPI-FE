@@ -9,6 +9,7 @@ import { MainLayoutComponent } from '../../core/layout/main-layout/main-layout.c
 import { I18nPort } from '../../core/i18n';
 import { platformContextGuard } from '../../core/organization/organization-context.guard';
 import { TokenStoreService } from '../../core/services/token-store.service';
+import { withI18n } from '../../core/i18n/with-i18n';
 
 /** Platform console mounted beneath `/platform`, separate from organization routes. */
 export const PLATFORM_ROUTES: Routes = [
@@ -33,7 +34,9 @@ export const PLATFORM_ROUTES: Routes = [
           {
             // The account menu links here for a platform account too: same profile feature as `/profile`.
             path: 'profile',
-            loadChildren: () => import('../profile/profile.routes').then(m => m.PROFILE_ROUTES),
+            loadChildren: withI18n(['admin', 'courses'], () =>
+              import('../profile/profile.routes').then(m => m.PROFILE_ROUTES),
+            ),
           },
           {
             // The sidebar footer links here for a platform account: same page as `/terms`.
@@ -135,7 +138,9 @@ export const PLATFORM_ROUTES: Routes = [
       },
       {
         path: '',
-        loadChildren: () => import('../auth/auth.routes').then(m => m.PLATFORM_AUTH_ROUTES),
+        loadChildren: withI18n([], () =>
+          import('../auth/auth.routes').then(m => m.PLATFORM_AUTH_ROUTES),
+        ),
       },
       {
         // An unknown path with a session (also a route hidden from this account) gets the 404 with

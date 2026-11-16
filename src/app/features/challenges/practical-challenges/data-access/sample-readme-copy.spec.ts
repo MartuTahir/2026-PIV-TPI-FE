@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-
-import en from '../../../../../assets/i18n/en.json';
-import es from '../../../../../assets/i18n/es.json';
-import pt from '../../../../../assets/i18n/pt.json';
+import { en, es, pt } from '../../../../core/i18n/dictionaries.testing';
 
 interface SampleCopy {
   readonly bugFixingReadme: string;

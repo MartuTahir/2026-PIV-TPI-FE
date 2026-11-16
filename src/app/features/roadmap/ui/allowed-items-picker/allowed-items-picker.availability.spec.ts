@@ -1,11 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import es from '../../../../../assets/i18n/es.json';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
 import type { ItemEffect } from '../../data-access/roadmap/roadmap.models';
 import { itemOffer } from '../../testing/item-offer.fixtures';
 import { AllowedItemsPickerComponent } from './allowed-items-picker.component';
+import { en, es, pt } from '../../../../core/i18n/dictionaries.testing';
 
 const LIST = es.entityEditor.itemList;
 
@@ -273,10 +273,7 @@ describe('AllowedItemsPickerComponent with the challenge effects', () => {
     expect(note('items-some-unavailable')).toBe(LIST.someUnavailable);
   });
 
-  it('has the new texts in every language', async () => {
-    const en = (await import('../../../../../assets/i18n/en.json')).default;
-    const pt = (await import('../../../../../assets/i18n/pt.json')).default;
-
+  it('has the new texts in every language', () => {
     for (const dictionary of [es, en, pt]) {
       const list = dictionary.entityEditor.itemList;
       expect(list.unavailable).toBeTruthy();

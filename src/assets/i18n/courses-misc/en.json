@@ -1,0 +1,847 @@
+{
+  "cohort": {
+    "invitations": {
+      "title": "Invitations",
+      "exporting": "Exporting...",
+      "export": "Export undelivered",
+      "exportFileName": "undelivered-invitations",
+      "sendToNotInvited": "Send pending",
+      "refresh": "Refresh statuses",
+      "summary": {
+        "label": "Invitation summary",
+        "stats": {
+          "total": "people",
+          "enrolled": "enrolled",
+          "invited": "invited",
+          "expired": "expired",
+          "unfinished": "pending {{ days }}+ days"
+        }
+      },
+      "search": "Search",
+      "searchPlaceholder": "Student number or institutional email",
+      "status": {
+        "label": "Invitation status",
+        "all": "All statuses"
+      },
+      "loadingDescription": "Loading the course invitations...",
+      "loadFailed": "The invitations could not be loaded",
+      "retry": "Try again",
+      "empty": {
+        "filteredTitle": "No results for this filter",
+        "title": "No invitations in the roster",
+        "filteredDescription": "Try another status or clear the search.",
+        "description": "Load the roster and activate the course to send invitations."
+      },
+      "goToRoster": "Go to roster",
+      "columns": {
+        "sent": "Sent",
+        "status": "Status",
+        "reason": "Reason",
+        "attempts": "Attempts",
+        "actions": "Actions",
+        "participant": "Participant"
+      },
+      "resendFor": "Resend invitation to {{ email }}",
+      "resend": "Resend",
+      "resending": "Resending…",
+      "pagination": {
+        "label": "Pagination of",
+        "noun": "invitations",
+        "showing": "Showing",
+        "of": "of",
+        "page": "Page",
+        "previous": "Previous page",
+        "next": "Next page"
+      },
+      "confirm": {
+        "title": "Send invitations",
+        "subtitle": "Everyone on the roster who has not received an invitation yet will be invited.",
+        "close": "Close confirmation",
+        "message": "Do you want to send this course's pending invitations? Sending is asynchronous, so you can track the status from this panel.",
+        "cancel": "Cancel",
+        "sending": "Sending...",
+        "submit": "Confirm send"
+      },
+      "sent": {
+        "unconfirmed": "Send not confirmed"
+      },
+      "errors": {
+        "loadFailed": "The course invitations could not be retrieved.",
+        "summaryFailed": "We could not load the invitations summary. The list below is up to date; try again to see the totals."
+      },
+      "actions": {
+        "sendSuccessTitle": "Invitations sent",
+        "sendSuccess": "Invitations were requested for {{ count }} people who did not have one yet.",
+        "resendSuccessTitle": "Invitation resent",
+        "resendSuccess": "A new link was created and sent to {{ email }}.",
+        "cannotResend": "This invitation cannot be resent.",
+        "busyTitle": "Action in progress",
+        "busy": "Another action is in progress. Wait for it to finish and try again.",
+        "resendRejectedTitle": "Not resent",
+        "exportFailedTitle": "Could not export",
+        "exportFailed": "We couldn't generate the undelivered CSV.",
+        "cannotResendStatus": "The invitation is in the “{{ status }}” status and can't be resent in that status."
+      },
+      "searchClear": "Clear search",
+      "moreActions": "More actions",
+      "filtersButton": "Filters",
+      "filtersButtonActive": "Filters ({{ count }} active)",
+      "filtersTitle": "Invitation filters",
+      "filtersDone": "Done",
+      "clearFilters": "Clear filters",
+      "rowActionsAria": "Actions for {{ email }}"
+    },
+    "settings": {
+      "invitations": {
+        "legend": "Invitations",
+        "linkTtl": "Link validity (hours)",
+        "alertDays": "Days before notifying the professor",
+        "linkTtlError": "Enter an integer between {{ min }} and {{ max }}.",
+        "alertDaysError": "Enter an integer between {{ min }} and {{ max }}.",
+        "hint": "The invitation link expires after {{ linkTtl }} hours (between {{ minLinkTtl }} and {{ maxLinkTtl }}; default {{ defaultLinkTtl }}). The professor is notified after {{ alertDays }} days without completion (between {{ minAlertDays }} and {{ maxAlertDays }}; default {{ defaultAlertDays }})."
+      }
+    }
+  },
+  "csvImport": {
+    "addedTitle": "Student added",
+    "addedMessage": "We added {{ email }} to the roster. The invitation is sent when you activate the course.",
+    "invitedTitle": "Student invited",
+    "invitedMessage": "We sent the invitation to {{ email }}. You can follow its status under Invitations.",
+    "importedTitle": "Roster imported",
+    "duplicateEntry": "That email is already in the course roster.",
+    "addFailed": "We couldn't add this person. Check the email and try again.",
+    "intro": {
+      "newTemplate": "The new template only needs the column",
+      "legacyTemplate": "; the backend also accepts the previous four-column sheet (",
+      "legacyTemplateSuffix": ") if you already have it filled out."
+    },
+    "singleEmail": {
+      "title": "Add one email",
+      "label": "Institutional email",
+      "placeholder": "student@frc.utn.edu.ar",
+      "adding": "Adding...",
+      "add": "Add to roster",
+      "hint": "Adds one row to the roster. If the course is active, the invitation is sent right away; in a draft, it waits until activation.",
+      "required": "Enter the institutional email.",
+      "invalid": "Enter a valid email."
+    },
+    "processed": "{{ processed }} rows were processed ({{ added }} added).",
+    "importFailed": "Something went wrong while reading the CSV file. Check that the file isn't damaged and try again."
+  },
+  "dashboard": {
+    "greeting": "Welcome!",
+    "greetingNamed": "Welcome, {{ name }}!",
+    "subtitle": "Personal area",
+    "subtitleStudent": "Personal area · Overview of your studies and pending activities.",
+    "viewCourses": "View My Courses",
+    "loadingCourses": "Loading your courses...",
+    "loadErrorTitle": "We couldn't load your courses",
+    "loadErrorHint": "Please try again in a few seconds.",
+    "retry": "Retry",
+    "emptyTitle": "Your home has no summary yet",
+    "emptyDescription": "Manage your courses from My Courses.",
+    "recentCourses": {
+      "title": "My active courses",
+      "emptyTitle": "No active courses",
+      "emptyDescription": "You are not enrolled in any active course yet.",
+      "continue": "Continue course"
+    },
+    "timeline": {
+      "title": "Timeline",
+      "filterLabel": "Filter activities",
+      "sortLabel": "Sort activities",
+      "searchLabel": "Search activity",
+      "searchPlaceholder": "Search activity or subject...",
+      "clearSearch": "Clear search",
+      "filterAll": "All deadlines",
+      "filterOverdue": "Overdue (Critical)",
+      "filterUpcoming": "Upcoming deadlines",
+      "sortDate": "Sort by date",
+      "sortCourse": "Sort by subject",
+      "emptyTitle": "No deadlines",
+      "emptyDescription": "Your submissions and deadlines will show up here.",
+      "noMatchTitle": "No activities",
+      "noMatchDescription": "No activities match the current filter.",
+      "clearFilters": "Clear filters"
+    },
+    "studentProgress": {
+      "title": "My progress",
+      "errorTitle": "We could not load this section",
+      "errorHint": "Try again in a few seconds.",
+      "retry": "Retry",
+      "roadmap": {
+        "title": "Roadmap progress",
+        "xp": "Total XP",
+        "streak": "Current streak",
+        "locked": "{{ count }} locked nodes",
+        "empty": "There is no roadmap progress yet.",
+        "open": "Open the roadmap",
+        "nodesOf": "{{ done }} of {{ total }} nodes completed"
+      },
+      "level": {
+        "title": "Level and experience",
+        "label": "Level",
+        "xpUnit": "XP",
+        "max": "Maximum level",
+        "next": "{{ xp }} XP left for the next level.",
+        "empty": "Your level is not available yet.",
+        "progress": "{{ current }} of {{ required }} XP to complete this level."
+      },
+      "account": {
+        "title": "Course economy",
+        "empty": "The course account is not available yet.",
+        "livesOf": "{{ lives }} of {{ max }} lives",
+        "coinsLabel": "Coins:",
+        "coinsUnit": "coins"
+      },
+      "grade": {
+        "title": "Grade",
+        "pendingCorrection": "Pending correction",
+        "untitled": "Untitled challenge",
+        "noChallenges": "There are no graded challenges yet.",
+        "empty": "There is no grade for this course yet.",
+        "open": "View my attempts",
+        "statusApproved": "Passed",
+        "statusFailed": "Failed",
+        "statusInProgress": "In progress",
+        "statusNotStarted": "Not started",
+        "verdictPassed": "Passed",
+        "verdictFailed": "Failed",
+        "verdictPending": "Pending",
+        "verdictNone": "Not graded",
+        "verdictNotDelivered": "Not delivered",
+        "drawer": {
+          "gradedButton": "Graded ({{ count }})",
+          "ungradedButton": "Not graded ({{ count }})",
+          "gradedTitle": "Graded challenges",
+          "ungradedTitle": "Challenges not graded",
+          "gradedEmpty": "There are no graded challenges yet.",
+          "ungradedEmpty": "There are no challenges left to grade.",
+          "close": "Close"
+        },
+        "current": "Current grade",
+        "passed": "Passed",
+        "failed": "Failed",
+        "pending": "Pending",
+        "inCorrection": "Awaiting correction"
+      },
+      "attendance": {
+        "title": "Attendance",
+        "percent": "Attendance",
+        "flagged": "You reached the course absence threshold.",
+        "flaggedStaff": "The student reached the course absence threshold.",
+        "empty": "There is no attendance recorded yet.",
+        "open": "View my attendance",
+        "absences": "Absences",
+        "classes": "Classes held"
+      },
+      "ranking": {
+        "title": "Ranking",
+        "zoneP90": "Top 10%",
+        "zoneP10": "Bottom 10%",
+        "zoneNone": "No zone",
+        "empty": "The ranking is not available yet.",
+        "open": "View ranking",
+        "position": "Place",
+        "percentile": "Percentile",
+        "ofTotal": "{{ position }} of {{ total }}"
+      },
+      "staff": {
+        "routeTitle": "Student progress",
+        "practical": {
+          "title": "Practical deliveries",
+          "empty": "This student has no practical deliveries yet.",
+          "noAccess": "Only the professor of the course can open the delivery and the evidence of each attempt.",
+          "summary": "Challenges: {{ challenges }} · Attempts: {{ attempts }}"
+        },
+        "attendanceClasses": {
+          "title": "Attendance by class",
+          "empty": "There is no attendance to show for this student.",
+          "cellAria": "Status of the student in the class of {{ date }}: {{ status }}",
+          "summary": "Classes: {{ classes }} · Absences: {{ absences }}"
+        },
+        "title": "Student progress",
+        "titleNamed": "{{ name }}'s progress",
+        "rosterError": {
+          "title": "We could not read the student in the course",
+          "body": "That is why their name and commission may be missing. Try again in a few seconds."
+        },
+        "subtitle": "The student's progress, economy and results in this course.",
+        "group": {
+          "title": "Pick a group",
+          "hint": "This student is in more than one group. Pick one to see their progress on the map.",
+          "label": "Group",
+          "placeholder": "Pick a group",
+          "waiting": "Pick a group to see the progress on the map."
+        },
+        "notInCourse": {
+          "title": "This student is not in the course",
+          "body": "We could not find them among the students of this course, so there is no progress to show."
+        },
+        "risk": {
+          "title": "Academic risk",
+          "empty": "There is no risk computed for this student yet.",
+          "level": {
+            "high": "High risk",
+            "medium": "Medium risk",
+            "low": "Low risk",
+            "none": "Not computed"
+          },
+          "trend": {
+            "worsened": "Worse than the previous measurement",
+            "improved": "Better than the previous measurement",
+            "same": "Same as the previous measurement",
+            "unknown": "First measurement"
+          },
+          "factorsLabel": "Reasons for the risk level",
+          "noFactors": "There are no reasons recorded.",
+          "computedAt": "Computed on {{ date }}",
+          "factors": {
+            "inactivityOver10Days": "More than 10 days without activity",
+            "inactivity5To10Days": "Between 5 and 10 days without activity",
+            "failureRateOver60": "More than 60% of challenges failed",
+            "failureRate40To60": "Between 40% and 60% of challenges failed",
+            "approvalRate70Plus": "70% approval or more",
+            "insufficientSample": "Fewer than 3 challenges evaluated",
+            "livesExhausted": "Ran out of lives",
+            "moderatePerformanceGap": "Performance somewhat below expected"
+          },
+          "summary": "{{ level }} · Factors: {{ count }}"
+        }
+      },
+      "activity": {
+        "weekXp": "XP this week",
+        "day": "day",
+        "days": "days",
+        "bestStreak": "Best streak"
+      },
+      "game": {
+        "title": "Your game in this course"
+      },
+      "standing": {
+        "title": "Your coursework"
+      }
+    }
+  },
+  "studentNodeStatus": {
+    "viewed": "Viewed",
+    "redo": "Redo",
+    "redoWithGradeAndRetries": "Redo · {{ score }}/{{ max }} · {{ count }} attempts that do not consume lives",
+    "redoWithGradeAndOneRetry": "Redo · {{ score }}/{{ max }} · 1 attempt that does not consume a life",
+    "redoWithGrade": "Redo · {{ score }}/{{ max }}",
+    "redoWithRetries": "Redo · {{ count }} attempts that do not consume lives",
+    "redoWithOneRetry": "Redo · 1 attempt that does not consume a life",
+    "redoRiskLife": "Redo · next attempt risks a life",
+    "redoRiskLifeWithGrade": "Redo · {{ score }}/{{ max }} · next attempt risks a life",
+    "passed": "Passed",
+    "passedWithGrade": "Passed · {{ score }}/{{ max }}",
+    "toGrade": "To be graded",
+    "pendingReading": "Pending reading",
+    "read": "Read"
+  },
+  "surveys": {
+    "header": {
+      "institution": "National Technological University",
+      "faculty": "Córdoba Regional Faculty",
+      "defaultTitle": "Satisfaction Survey",
+      "subject": "Subject",
+      "anonymityTitle": "100% Anonymous Survey",
+      "anonymityText": "Your responses are strictly confidential and consolidated in aggregate to guarantee your anonymity."
+    },
+    "banner": {
+      "title": "Pending academic evaluation",
+      "description": "You have a mandatory survey to complete for {{ course }}.",
+      "action": "Complete evaluation"
+    },
+    "list": {
+      "title": "Course Evaluations",
+      "subtitle": "Academic satisfaction surveys and feedback for continuous improvement.",
+      "loading": "Loading pending surveys...",
+      "errorTitle": "Error loading surveys",
+      "loadError": "We couldn't load your pending surveys. Select Retry; if it keeps happening, try again in a few minutes.",
+      "retry": "Retry",
+      "emptyTitle": "You're all caught up!",
+      "emptyDescription": "You have no pending surveys to complete right now.",
+      "startSurvey": "Complete evaluation"
+    },
+    "respond": {
+      "leave": {
+        "title": "Leave without sending the survey?",
+        "message": "The answers you picked have not been sent yet. If you leave now, they are lost.",
+        "confirm": "Leave without sending",
+        "cancel": "Keep answering"
+      },
+      "sectionLabel": "Section {{ n }}",
+      "subtitle": "{{ subject }} • UTN FRC",
+      "subtitleFallback": "National Technological University",
+      "title": "Satisfaction Survey",
+      "loading": "Loading evaluation form...",
+      "errorTitle": "Error loading evaluation",
+      "loadError": "We couldn't load the course evaluation. Check that the survey is still open or try again.",
+      "retry": "Retry",
+      "noProfessorsTitle": "No instructors assigned",
+      "noProfessorsText": "This section does not have instructors to evaluate.",
+      "textPlaceholder": "Write your feedback or suggestions here...",
+      "allCompleted": "All mandatory questions completed!",
+      "missingRequired": "You have {{ count }} mandatory questions remaining",
+      "prevStep": "Previous",
+      "nextStep": "Next",
+      "submit": "Submit evaluation",
+      "submitting": "Submitting...",
+      "successToastTitle": "Survey submitted successfully!",
+      "successToastBody": "Thank you for your evaluation. You have completed the mandatory survey.",
+      "errorToastTitle": "We couldn't send your evaluation",
+      "errorToastBody": "Your answers are still here. Check your connection and try again.",
+      "noCohort": "We don't know which course this evaluation belongs to. Go back to the survey list and open it from there.",
+      "scaleHint": "Rate from 1 to 5 stars"
+    },
+    "matrix": {
+      "label": "Evaluation matrix",
+      "promptHeader": "Criterion",
+      "empty": "No questions in this category.",
+      "required": "Required"
+    },
+    "frequency": {
+      "label": "Frequency matrix",
+      "promptHeader": "Criterion"
+    },
+    "professor": {
+      "anonymous": "Confidential evaluation",
+      "criteriaAnswered": "criteria answered"
+    },
+    "nps": {
+      "notLikely": "Not likely at all",
+      "veryLikely": "Extremely likely"
+    },
+    "scale": {
+      "utn": {
+        "excelente": "Excellent",
+        "muyBueno": "Very Good",
+        "bueno": "Good",
+        "regular": "Fair",
+        "malo": "Poor",
+        "noContesta": "Doesn't know / Prefer not to say"
+      },
+      "frequency": {
+        "siempre": "Always",
+        "muchasVeces": "Often",
+        "aVeces": "Sometimes",
+        "casiNunca": "Rarely",
+        "nunca": "Never",
+        "noDeseaContestar": "Prefer not to say"
+      },
+      "importance": {
+        "muyImportante": "Very important",
+        "importante": "Important",
+        "pocoImportante": "Low importance",
+        "sinImportancia": "Not important",
+        "noDeseaContestar": "Prefer not to say"
+      }
+    },
+    "error": {
+      "loadTitle": "Error checking mandatory surveys",
+      "loadDescription": "We could not verify your pending academic evaluations. Please retry to confirm if you have required surveys.",
+      "retry": "Retry check"
+    }
+  },
+  "aiCredits": {
+    "retry": "Retry",
+    "loading": "Loading credits…",
+    "unknown": "Unknown",
+    "unknownHint": "There is insufficient evidence; this does not mean zero.",
+    "exactAmount": "Exact amount: {{ value }} credits",
+    "asOf": "Balance observed: {{ date }}",
+    "disabled": {
+      "title": "AI is not enabled for this course",
+      "description": "You can keep using the other course sections."
+    },
+    "balance": {
+      "title": "Current balance",
+      "allocated": "Allocated",
+      "consumed": "Consumed",
+      "reserved": "Reserved",
+      "available": "Available",
+      "debt": "Debt",
+      "commitmentShortfall": "Commitment shortfall",
+      "current": "AI credits are not the course coins.",
+      "notEnforced": "In this course your balance does not limit AI use."
+    },
+    "availability": {
+      "title": "AI assistance availability",
+      "status": {
+        "NOT_ENFORCED": "No credit limit",
+        "INITIALIZATION_REQUIRED": "Activates on first use",
+        "PENDING_COURSE_POOL": "Blocked: the course budget is short",
+        "INSUFFICIENT_BUDGET": "Blocked: no credits left",
+        "CHECK_ON_REQUEST": "Checked on each request"
+      },
+      "explanation": {
+        "NOT_ENFORCED": "AI assistance in this course is not limited by credits.",
+        "INITIALIZATION_REQUIRED": "The credit account opens on its own the first time AI is used in the course.",
+        "PENDING_COURSE_POOL": "The course pool is not enough to open the credit account. The course needs more budget.",
+        "INSUFFICIENT_BUDGET": "The available credits are not enough for new AI use. More credits need to be added.",
+        "CHECK_ON_REQUEST": "Balance, pricing and capacity are checked when you request assistance. This status does not guarantee the next request can proceed."
+      },
+      "initialization": {
+        "UNINITIALIZED": "The credit account is not open yet.",
+        "PENDING_POOL": "The credit account is waiting for course budget to open.",
+        "READY": "Credit account open."
+      }
+    },
+    "debt": {
+      "title": "Some commitments remain uncovered",
+      "description": "Debt is posted consumption above the allocation. The shortfall also includes reservations: it is not another charge and must not be added to the debt."
+    },
+    "financialQuality": {
+      "title": "Some information is pending or estimated",
+      "pending": "Pending requests: {{ count }}. Later evidence may adjust credits.",
+      "estimated": "Consumption includes estimated settlements.",
+      "partial": "Consumption includes settlements with partial evidence."
+    },
+    "breakdown": {
+      "title": "Recorded totals",
+      "description": "These amounts are already included in the balance; do not add them again.",
+      "historicalConsumption": "Historical consumption",
+      "settledConsumption": "Settled consumption",
+      "topUps": "Top-ups",
+      "settlementAdjustments": "Settlement adjustments",
+      "unavailable": "A complete adjustment breakdown is unavailable. Net consumption remains the amount shown in the balance."
+    },
+    "tokens": {
+      "period": "Reported period: {{ from }} to {{ to }} (UTC).",
+      "input": "Input tokens",
+      "output": "Output tokens",
+      "total": "Total tokens",
+      "incomplete": "Known subtotal · incomplete",
+      "recorded": "Reported total",
+      "attempts": "Recorded requests: {{ recorded }} · partial: {{ partial }} · unknown: {{ unknown }} · pending: {{ pending }}.",
+      "estimates": "Includes estimates",
+      "legacy": "Includes legacy records"
+    },
+    "usage": {
+      "title": "Your AI usage",
+      "description": "Measured in tokens (pieces of text). They are not credits.",
+      "period": "From {{ from }} to {{ to }}",
+      "input": "What you sent",
+      "output": "What the AI answered",
+      "total": "Total"
+    },
+    "period": {
+      "from": "From",
+      "to": "To",
+      "apply": "Apply period",
+      "clear": "Clear dates",
+      "invalid": "Enter both valid dates in order, covering no more than 366 days."
+    },
+    "history": {
+      "view": "History presentation",
+      "cards": "Cards",
+      "list": "List",
+      "emptyTitle": "No records to display",
+      "emptyPage": "This page is empty, but a continuation is available. Select Load more.",
+      "empty": "There are no records in this view yet.",
+      "loaded": "Loaded records: {{ count }}.",
+      "asOf": "Last page observed: {{ date }}. Pages may reflect different moments.",
+      "more": "Load more",
+      "late": "Later evidence"
+    },
+    "direction": {
+      "CREDIT": "Credits returned or added",
+      "DEBIT": "Credits deducted",
+      "NONE": "No posted change",
+      "NOT_POSTED": "Reservation without a posted charge"
+    },
+    "reservation": {
+      "title": "Reservation details",
+      "description": "The reservation is not added to consumption.",
+      "unknownRelease": "The released amount is not fully recorded. It is neither reconstructed nor treated as zero.",
+      "closed": "Recorded closure: {{ date }}."
+    },
+    "reservationStates": {
+      "OPEN": "Open",
+      "CLOSED": "Closed",
+      "HELD": "Held",
+      "NO_RETAINED_BALANCE": "No retained balance",
+      "EXPOSED": "Exposed",
+      "CONFIRMED": "Confirmed",
+      "RELEASED": "Released",
+      "unknown": "State lacks sufficient evidence"
+    },
+    "kinds": {
+      "INITIAL_ALLOCATION": "Initial allocation",
+      "TOP_UP": "Top-up",
+      "ALLOCATION": "Allocation change",
+      "HISTORICAL_CONSUMPTION": "Historical consumption",
+      "CONSUMPTION": "Consumption",
+      "ADJUSTMENT": "Adjustment",
+      "RECONCILIATION": "Reconciliation",
+      "SETTLEMENT": "Settlement",
+      "REQUEST_ENVELOPE": "Request reservation",
+      "ATTEMPT_RETENTION": "Assistance retention",
+      "FIXED_RESERVATION": "Operation reservation",
+      "unknown": "Recorded movement"
+    },
+    "qualities": {
+      "CALCULATED": "Calculated",
+      "ESTIMATED": "Estimated",
+      "PARTIAL": "Partial",
+      "UNKNOWN": "Insufficient evidence",
+      "RECORDED": "Recorded",
+      "CURRENT_STATE": "Current state",
+      "PENDING": "Pending",
+      "unknown": "Quality not reported"
+    },
+    "errors": {
+      "title": "Credits could not be loaded",
+      "authentication": "Your session is unavailable. Sign in again to view your credits."
+    }
+  },
+  "courseAiCredits": {
+    "title": "Credits",
+    "description": "View balances and manage your students’ credit allocations.",
+    "studentTitle": "Student credits",
+    "studentDescription": "Current balance, availability and student history in this course.",
+    "readOnly": "You can view this information, but cannot change it.",
+    "financial": {
+      "title": "Student credits",
+      "current": "The current balance does not change with date filters. Top-ups and adjustments are already included.",
+      "aggregate": "The total does not guarantee funds for each student. Debt and shortfall are shown separately."
+    },
+    "period": {
+      "title": "Activity period",
+      "description": "Without dates: the whole history. Dates include both days and use UTC.",
+      "granularity": "Group evolution by",
+      "day": "Day",
+      "week": "Week",
+      "month": "Month"
+    },
+    "physical": {
+      "title": "AI activity",
+      "separation": "AI cost for the period. Some usage does not debit student credits.",
+      "tokens": "Recorded tokens",
+      "scope": "AI usage for the course or selected student. Includes all attributed activity, beyond assistance.",
+      "group": "Feature / period",
+      "cost": "Cost in USD",
+      "incomplete": "{{ value }} · incomplete subtotal",
+      "quality": "{{ reported }} attempts with reported tokens; {{ estimated }} estimated costs; {{ unknown }} unknown costs.",
+      "domains": "Usage by feature",
+      "evolution": "Evolution by period",
+      "chart": "Reported tokens by period",
+      "chartHint": "Includes tokens with available data. If records are missing, the total may be partial.",
+      "unknownPeriod": "Unidentified period",
+      "empty": "No recorded activity for this period",
+      "tokenDetails": "Token and data quality details",
+      "caveats": "Some records have limited or estimated coverage. See token details."
+    },
+    "students": {
+      "title": "Spend per student",
+      "name": "Student",
+      "unknownName": "Student name unavailable",
+      "namesUnavailable": "Names could not be loaded. Amounts are still available.",
+      "cost": "Spent in the period (USD)",
+      "consumed": "Consumed",
+      "domains": "On what",
+      "moreDomains": "+{{ count }}",
+      "alert": "Status",
+      "actions": "Actions",
+      "charge": "Add credits",
+      "chargeFor": "Add credits to {{ name }}",
+      "noLimit": "In this course credits do not limit AI use.",
+      "noMatches": "No student in the list matches the search.",
+      "creditsTitle": "Credits per student",
+      "allocated": "Allocated",
+      "available": "Available",
+      "noRecords": "No credit account",
+      "noRecordsValue": "—",
+      "noStudents": "No students to show",
+      "status": {
+        "overspent": "Spent more than allocated"
+      },
+      "noUsage": "No AI use in the period"
+    },
+    "reservation": {
+      "original": "Original amount",
+      "currentHeld": "Currently held",
+      "releasedAmount": "Recorded release"
+    },
+    "layout": {
+      "students": "Students",
+      "activity": "Activity",
+      "history": "History",
+      "balanceTitle": "Current balance",
+      "balanceHint": "Current balance; date filters do not affect it.",
+      "exactBalance": "Exact balance details",
+      "exactHint": "View amounts with all decimal places.",
+      "filterHint": "No date filter",
+      "consumedHint": "Consumed since the start, including adjustments.",
+      "availableHint": "Available now for AI assistance.",
+      "held": "{{ amount }} credits held for pending requests.",
+      "accountDetails": "Account and availability details",
+      "balanceTab": "Exact balance",
+      "movementsTab": "Movements"
+    },
+    "activity": {
+      "show": "Show",
+      "movements": "Credit movements",
+      "reservations": "Credit reservations",
+      "reservationHint": "Funds held for pending requests. This is not a charge: they may be used or released when the request closes.",
+      "movementsHint": "Recorded allocations, top-ups, consumption and adjustments."
+    },
+    "summary": {
+      "updated": "Updated: {{ date }}"
+    },
+    "balance": {
+      "title": "Course credits",
+      "hint": "Current balance of every student account.",
+      "refreshFailed": "We could not update the credits. Showing the latest data received."
+    },
+    "administration": {
+      "title": "Distribute credits",
+      "allocation": "Set allocated total",
+      "topUp": "Add credits",
+      "topUpDescription": "Adds the amount to what each student already has allocated.",
+      "allocationDescription": "Replaces each student's allocated total. It can lower it down to the minimum their usage allows.",
+      "amountAllocation": "New allocated total per student",
+      "reviewAllocation": "Review allocation",
+      "confirmAllocationAction": "Set total",
+      "confirmReason": "Reason: {{ reason }}",
+      "retryAllocation": "Review and retry the same allocation",
+      "operation": "Operation",
+      "amount": "Credits to add per student",
+      "amountHint": "Enter a positive whole multiple of 10, up to 13 digits, without separators. Example: 50000.",
+      "reason": "Comments",
+      "allocationHint": "Replaces the total of each selected student; it does not add to the previous one. Selecting all includes the whole course, regardless of the search or the page.",
+      "topUpHint": "A top-up adds this amount to the student’s current allocation.",
+      "incomplete": "Administration requires the complete roster. Retry loading it before continuing.",
+      "readOnly": "You have read-only access. Administration requires a teacher with write permission.",
+      "review": "Review top-up",
+      "confirm": "Add Credits",
+      "confirmAllocation": "The allocated total of {{ count }} student(s) will be set to {{ credits }} credits. It replaces their previous allocation.",
+      "confirmTopUp": "Add {{ credits }} credits to the student’s current allocation.",
+      "success": "Operation confirmed. Credit balances are being refreshed.",
+      "successTitle": "Credits added",
+      "successOne": "{{ name }} received +{{ credits }} credits. They now have {{ total }} allocated.",
+      "successMany": "Each of the {{ count }} students received +{{ credits }} credits ({{ total }} in total).",
+      "saving": "Applying credits…",
+      "invalidCredits": "Enter a positive integer multiple of 10, up to 13 digits, without separators.",
+      "reasonRequired": "Write a comment for a top-up.",
+      "reasonTooLong": "Comments can have up to {{ max }} characters.",
+      "tooManyRecipients": "You selected {{ count }} students and one operation allows up to {{ max }}. Choose fewer recipients.",
+      "budgetExceeded": "The course does not have enough credits for this operation. {{ available }} credits can still be allocated; check the amount or the recipients.",
+      "belowMinimum": "The total cannot go below {{ minimum }} credits for this student: they already used or reserved them.",
+      "idempotencyConflict": "This operation is still being processed or was already recorded with other data. Wait a few seconds and check the balances before retrying.",
+      "retryAfter": "Try again in {{ seconds }} seconds.",
+      "timeout": "There was no answer in time and we do not know if it was applied. Retry the same operation to learn its result.",
+      "recipientRequired": "Choose at least one student.",
+      "fieldInvalid": "Check this field and try again.",
+      "recipients": "Recipients",
+      "noneSelected": "No student selected.",
+      "replacedSelection": "Only {{ name }} is chosen now; the previous selection was cleared.",
+      "selectedCount": "{{ count }} student(s) selected",
+      "clearSelection": "Remove all",
+      "allStudents": "Select all active students in this course ({{ count }})",
+      "search": "Find a student",
+      "searchPlaceholder": "Type a name",
+      "noMatches": "No active student matches the search.",
+      "noStudents": "There are no active students in the course yet. Students whose enrollment is pending do not receive credits.",
+      "unconfiguredTitle": "You cannot distribute credits yet",
+      "unconfigured": "The course has no Credits budget yet.",
+      "moreMatches": "{{ count }} more. Keep typing to narrow it down.",
+      "allChosen": "All active students selected ({{ count }})",
+      "moreSelected": "and {{ count }} more",
+      "remove": "Remove {{ name }}",
+      "incrementHint": "The same amount is added to each selected student. Select all includes the entire course, regardless of search or page.",
+      "confirmIncrement": "{{ count }} recipient(s) × {{ credits }} Credits per student = {{ total }} Credits. Reason: {{ reason }}",
+      "uncertain": "An operation is awaiting confirmation and may already have been applied. Retry the same operation to retrieve its result. Recipients, amount and reason remain locked.",
+      "retryOperation": "Review and retry the same top-up"
+    },
+    "refresh": "Refresh data",
+    "pool": {
+      "title": "Course budget",
+      "total": "Total budget in Credits",
+      "distributable": "Credits available to distribute",
+      "unconfigured": "The course budget is not configured yet. Top-ups are unavailable."
+    }
+  },
+  "myAiCredits": {
+    "title": "My AI credits",
+    "description": "How much you have left to use AI assistance in this course.",
+    "balanceTitle": "Your balance",
+    "available": "Available",
+    "availableHint": "Credits you can still use.",
+    "allocated": "Allocated",
+    "consumed": "Consumed",
+    "debt": "You used {{ amount }} credits more than you were allocated. Ask the teaching team.",
+    "blocked": {
+      "INSUFFICIENT_BUDGET": "While you have no credits, the AI assistance will not answer your questions. Ask your teaching team to assign you more credits. You can keep working and submit as usual.",
+      "PENDING_COURSE_POOL": "While the course has no budget, the AI assistance will not answer your questions. Let your teaching team know. You can keep working and submit as usual."
+    },
+    "updated": "Updated: {{ date }}",
+    "settling": "Some of your uses of AI assistance are still being confirmed: your balance may change.",
+    "history": {
+      "title": "Your movements",
+      "reserved": "You have {{ amount }} credits reserved while your AI requests are answered. They are not a use: when each request ends, only what was used is deducted.",
+      "empty": "There are no movements yet.",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "unit": "credits",
+      "filters": "Filter movements by date",
+      "emptyRange": "There are no movements in those dates.",
+      "kinds": {
+        "allocation": "Course allocation",
+        "topUp": "Top-up",
+        "usage": "Assistance use",
+        "refund": "Credits refunded",
+        "extraCharge": "Extra charge",
+        "confirmed": "Cost confirmed",
+        "reservation": "Reservation",
+        "other": "Recorded movement"
+      },
+      "notes": {
+        "refund": "The use cost less than estimated",
+        "extraCharge": "The use cost more than estimated",
+        "confirmed": "No change to your credits"
+      }
+    }
+  },
+  "sectionDrawer": {
+    "title": "Edit {{ name }}",
+    "subtitle": "Adjust the identity, the map and the unit rules.",
+    "save": "Save changes",
+    "saving": "Saving…",
+    "tabs": {
+      "identity": "Identity",
+      "rules": "Rules"
+    },
+    "map": {
+      "title": "Map",
+      "biome": "Biome",
+      "biomeHint": "Visual look of the unit on the 2D map and in the 3D world."
+    },
+    "visibility": {
+      "title": "Visibility",
+      "summary": "Filter by group or commission and by date.",
+      "hint": "If you do not select any, all groups in the roadmap can see it. Dates apply to the selected groups.",
+      "loadError": "The current restrictions could not be read. The other changes are saved without touching them.",
+      "groupsLegend": "Groups that see the section"
+    },
+    "rules": {
+      "title": "Unit rules",
+      "intro": "Choose which units must be completed before entering this one.",
+      "noUnit": "This section is not synced with the map yet. Sync it to edit its rules.",
+      "empty": "There are no other units to choose from yet.",
+      "blocked": {
+        "nodeContainment": "You cannot choose a node from this same section.",
+        "sectionContainment": "Cannot choose: it contains this section or is inside it.",
+        "self": "This is the same section.",
+        "cycle": "Cannot choose: it already depends on this section and would close a cycle.",
+        "other": "Cannot choose: {{reason}}"
+      }
+    }
+  },
+  "assistantChat": {
+    "typing": "Typing…",
+    "agentLabel": "Course material",
+    "selectorLabel": "What do you want to ask about?"
+  }
+}

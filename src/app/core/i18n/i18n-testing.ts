@@ -3,11 +3,9 @@ import localeEsAr from '@angular/common/locales/es-AR';
 import localePt from '@angular/common/locales/pt';
 import { Provider, Signal, computed, signal } from '@angular/core';
 
-import en from '../../../assets/i18n/en.json';
-import es from '../../../assets/i18n/es.json';
-import pt from '../../../assets/i18n/pt.json';
 import { I18nParams, LangCode, SUPPORTED_LANGS } from './i18n.models';
 import { I18nPort } from './i18n.port';
+import { en, es, pt } from './dictionaries.testing';
 
 // The app registers `es-AR` in `provideI18n()`; specs that format dates with the
 // active locale need the same data, so the fake mirrors it.

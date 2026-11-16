@@ -1,7 +1,17 @@
 import { I18nPort } from '../../../../core/i18n/i18n.port';
-import es from '../../../../../assets/i18n/es.json';
 
 import { EvidenceSkippedKey, EvidenceTokenCap, TimelineItem } from './evidence-panel.models';
+
+/**
+ * Last resort when no dictionary has the unknown-event texts (the scope is still loading): a screen
+ * never shows a key or a wire code. The dictionaries hold the same texts.
+ */
+const UNKNOWN_FALLBACK: Readonly<Record<'name' | 'help', string>> = {
+  // i18n-exempt: last-resort copy for a dictionary that is not loaded yet, same text as the es dictionary
+  name: 'Información no clasificada',
+  // i18n-exempt: last-resort copy for a dictionary that is not loaded yet, same text as the es dictionary
+  help: 'Este registro no tiene una explicación disponible en esta versión. Podés revisar su detalle autorizado; no se infiere su significado.',
+};
 
 /** Shared with the telemetry API; wire and signed codes never change. */
 export const EVIDENCE_CATALOG_VERSION = '1';
@@ -126,11 +136,9 @@ export function evidenceTrailCategory(type: string): EvidenceTrailCategory {
 /** Never render a missing translation key or an unknown wire code as a label. */
 export function evidenceText(i18n: I18nPort, key: string): string {
   i18n.lang();
-  return i18n.has(key)
-    ? i18n.t(key)
-    : i18n.t('evidencePanel.catalog.unknown.name') === 'evidencePanel.catalog.unknown.name'
-      ? es.evidencePanel.catalog.unknown.name
-      : i18n.t('evidencePanel.catalog.unknown.name');
+  if (i18n.has(key)) return i18n.t(key);
+  const unknown = i18n.t('evidencePanel.catalog.unknown.name');
+  return unknown === 'evidencePanel.catalog.unknown.name' ? UNKNOWN_FALLBACK.name : unknown;
 }
 
 export function evidenceEventText(
@@ -144,7 +152,7 @@ export function evidenceEventText(
   const key = `evidencePanel.catalog.events.${entry?.key}.${part}`;
   if (entry && i18n.has(key)) return evidenceText(i18n, key);
   const fallback = `evidencePanel.catalog.unknown.${part}`;
-  return i18n.has(fallback) ? i18n.t(fallback) : es.evidencePanel.catalog.unknown[part];
+  return i18n.has(fallback) ? i18n.t(fallback) : UNKNOWN_FALLBACK[part];
 }
 
 /** Structured envelope only: no parsing or replacement of backend English prose. */

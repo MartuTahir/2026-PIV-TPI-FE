@@ -11,7 +11,10 @@ import {
   Route,
   Routes,
 } from '@angular/router';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+import { I18nPort } from '../i18n/i18n.port';
+import { provideFakeI18n } from '../i18n/i18n-testing';
 
 import { routes } from '../../app.routes';
 import { authGuard, platformGuard } from '../auth/auth.guard';
@@ -56,7 +59,8 @@ function joinPath(parent: string, path: string): string {
 async function childrenOf(route: Route): Promise<Routes> {
   const eager = route.children ?? [];
   if (!route.loadChildren) return eager;
-  const loaded: unknown = await route.loadChildren();
+  const load = route.loadChildren;
+  const loaded: unknown = await TestBed.runInInjectionContext(() => load());
   if (!Array.isArray(loaded)) {
     throw new Error(`Route "${route.path}" did not resolve to a Routes array.`);
   }
@@ -129,6 +133,12 @@ async function walk(
 }
 
 describe('route authentication coverage', () => {
+  // `withI18n` loads the dictionaries of a route through the port; the spec only walks the routes.
+  beforeAll(() => {
+    TestBed.configureTestingModule({ providers: [provideFakeI18n()] });
+    TestBed.inject(I18nPort);
+  });
+
   let walking: Promise<Walk> | undefined;
   // One walk for both tests: every lazy `loadChildren` is resolved once.
   const walked = (): Promise<Walk> =>

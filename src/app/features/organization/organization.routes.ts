@@ -6,6 +6,7 @@ import { permissionGuard } from '../../core/guards/permission.guard';
 import { AUTHENTICATED_SHELL_ROUTE } from '../../core/routing/authenticated-shell.routes';
 import { organizationContextGuard } from '../../core/organization/organization-context.guard';
 import { OrganizationContextErrorPageComponent } from '../../core/organization/organization-context-error-page.component';
+import { withI18n } from '../../core/i18n/with-i18n';
 
 /** Chooses the directory permission for `/admin/users` and any Backoffice entry permission otherwise. */
 export function organizationAdminCapability(
@@ -31,12 +32,13 @@ export const ORGANIZATION_ROUTES: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'login' },
       {
         path: 'attendance',
-        loadChildren: () =>
+        loadChildren: withI18n(['courses'], () =>
           import('../courses/attendance-scan.routes').then(m => m.ATTENDANCE_SCAN_ROUTES),
+        ),
       },
       {
         path: '',
-        loadChildren: () => import('../auth/auth.routes').then(m => m.AUTH_ROUTES),
+        loadChildren: withI18n([], () => import('../auth/auth.routes').then(m => m.AUTH_ROUTES)),
       },
       {
         path: 'organization-not-found',
@@ -57,7 +59,9 @@ export const ORGANIZATION_ROUTES: Routes = [
       {
         path: 'harbor',
         canActivate: [authGuard, gatesGuard],
-        loadChildren: () => import('../harbor/harbor.routes').then(m => m.HARBOR_ROUTES),
+        loadChildren: withI18n(['courses', 'roadmap-misc'], () =>
+          import('../harbor/harbor.routes').then(m => m.HARBOR_ROUTES),
+        ),
       },
       AUTHENTICATED_SHELL_ROUTE,
       { path: '**', redirectTo: 'login' },

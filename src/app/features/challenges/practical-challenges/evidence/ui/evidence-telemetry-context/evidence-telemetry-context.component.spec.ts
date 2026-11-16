@@ -6,13 +6,12 @@ import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { I18nParams } from '../../../../../../core/i18n/i18n.models';
 import { FakeI18nPort } from '../../../../../../core/i18n/i18n-testing';
 import { RegionalFormatService } from '../../../../../../core/format';
-import en from '../../../../../../../assets/i18n/en.json';
-import es from '../../../../../../../assets/i18n/es.json';
 import {
   EvidenceTelemetry,
   EvidenceTelemetryReference,
 } from '../../data-access/evidence-telemetry.models';
 import { EvidenceTelemetryContextComponent } from './evidence-telemetry-context.component';
+import { en, es } from '../../../../../../core/i18n/dictionaries.testing';
 
 const at = '2026-10-01T10:00:00Z';
 const ref: EvidenceTelemetryReference = {

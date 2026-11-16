@@ -1,0 +1,470 @@
+{
+  "theoryBankUi": {
+    "searchTooShort": "Escribí al menos {{ n }} letras para buscar.",
+    "duplicateNoCourse": "Abrí el banco desde un curso para duplicar esta pregunta.",
+    "help": {
+      "types": {
+        "MULTIPLE_CHOICE": {
+          "step1": "El alumno elige entre varias opciones; vos marcás las correctas y elegís cómo se corrige."
+        },
+        "TRUE_FALSE": {
+          "step1": "El alumno decide si la afirmación es verdadera o falsa."
+        },
+        "MATCHING": {
+          "step1": "El alumno une cada elemento con su pareja."
+        },
+        "ORDERING": {
+          "step1": "Cargás los elementos en el orden correcto; el alumno los ve desordenados y los ordena."
+        },
+        "SHORT_ANSWER": {
+          "step1": "El alumno escribe una respuesta breve; vale cualquiera de las que cargues, sin distinguir mayúsculas."
+        },
+        "NUMERIC": {
+          "step1": "El alumno responde con un número; con tolerancia 0 solo vale el valor exacto."
+        },
+        "MISSING_WORD": {
+          "step1": "Escribís un párrafo con espacios «___» y el alumno elige la opción correcta de cada uno."
+        },
+        "OPEN_ANSWER": {
+          "step1": "El alumno responde con sus palabras y la corregís vos, en diferido."
+        },
+        "CLOZE": {
+          "step1": "Un texto con varios espacios, cada uno con su propio tipo de respuesta y sus puntos."
+        },
+        "CALCULATED": {
+          "step1": "El sistema sortea valores para las variables del enunciado y corrige con tu fórmula."
+        },
+        "CALCULATED_MULTIPLE_CHOICE": {
+          "step1": "Como la calculada, pero el alumno elige entre el resultado y opciones falsas calculadas."
+        }
+      },
+      "categories": {
+        "title": "Categorías",
+        "step1": "Las categorías agrupan tus preguntas por tema. Cada pregunta puede tener hasta 20.",
+        "step2": "Antes de escribir te mostramos las 4 que más usás. Escribí para buscar entre todas, sin importar tildes ni mayúsculas.",
+        "step3": "Si cambiás solo las categorías, la pregunta no pasa a una versión nueva.",
+        "staff": "Agrupan tus preguntas por tema (hasta 20 por pregunta). Escribí para buscar entre todas; cambiar solo las categorías no genera una versión nueva."
+      },
+      "draftVersion": {
+        "title": "Versión",
+        "step1": "Una versión es el conjunto de preguntas que generó la IA para este pedido.",
+        "step2": "Para aprobarla no puede quedar ninguna pendiente y tiene que haber al menos una aprobada.",
+        "step3": "Una versión aprobada ya no cambia: para corregirla, abrí una versión nueva.",
+        "staff": "Preguntas que generó la IA para este pedido. Para aprobarla no puede haber pendientes y debe haber una aprobada; aprobada, ya no cambia."
+      },
+      "draftImport": {
+        "title": "Añadir al banco",
+        "step1": "Añadir copia las preguntas aprobadas al banco del curso.",
+        "step2": "Si una pregunta ya estaba en el banco, no se duplica."
+      }
+    },
+    "title": "Banco de preguntas",
+    "countOne": "{{ n }} pregunta",
+    "countMany": "{{ n }} preguntas",
+    "pageStatus": "Página {{ page }} de {{ pages }}",
+    "countFilteredOne": "{{ n }} pregunta con estos filtros",
+    "countFilteredMany": "{{ n }} preguntas con estos filtros",
+    "createdNotice": {
+      "message": "Creaste la pregunta en {{ where }}, pero los filtros actuales no la muestran.",
+      "show": "Ver",
+      "dismiss": "Cerrar aviso"
+    },
+    "generate": "Generar con IA",
+    "newQuestion": "Nueva pregunta",
+    "newQuestionByHand": "Escribirla a mano",
+    "newQuestionMenu": "Cómo crear la pregunta",
+    "created": "Pregunta creada",
+    "close": "Cerrar",
+    "searchLabel": "Buscar por enunciado",
+    "searchPlaceholder": "Ej.: encapsulamiento",
+    "typeLabel": "Tipo de pregunta",
+    "searching": "Buscando tus preguntas...",
+    "loadFailedTitle": "No pudimos traer el banco",
+    "loadFailedBody": "No pudimos cargar las preguntas. Volvé a intentar.",
+    "retry": "Reintentar",
+    "refreshFailedTitle": "No pudimos actualizar las preguntas",
+    "refreshFailedBody": "No pudimos actualizar las preguntas. Volvé a intentar.",
+    "allTypes": "Todos los tipos",
+    "emptySearch": "Ninguna pregunta coincide con «{{ search }}»",
+    "emptyType": "No tenés preguntas de tipo {{ type }}",
+    "emptyBank": "Todavía no cargaste ninguna pregunta",
+    "emptyTryOther": "Probá con otras palabras o con otro tipo de pregunta.",
+    "emptyStart": "Cuando cargues una pregunta, va a aparecer acá con su número de versión.",
+    "table": {
+      "unused": "Sin usar",
+      "usedOne": "Usada en {{ n }} cuestionario",
+      "usedMany": "Usada en {{ n }} cuestionarios",
+      "version": "v{{ number }} de {{ total }}",
+      "empty": "No hay preguntas en esta página.",
+      "statement": "Enunciado",
+      "type": "Tipo",
+      "versionHeader": "Versión",
+      "usage": "Uso",
+      "lastEdit": "Última edición",
+      "categories": "Categorías",
+      "actions": "Acciones",
+      "versionLatest": "v{{ number }}"
+    },
+    "editor": {
+      "versionSavedCategoriesFailed": "{{ saved }}, pero las categorías no se guardaron ({{ reason }}). Guardá de nuevo para reintentarlo.",
+      "editTitle": "Editar pregunta",
+      "newTitle": "Nueva pregunta",
+      "discard": "Dar de baja",
+      "loading": "Cargando datos de la pregunta...",
+      "attention": "Revisá la pregunta",
+      "typeLabel": "Tipo de pregunta",
+      "cancel": "Cancelar",
+      "saving": "Guardando...",
+      "saveChanges": "Guardar cambios",
+      "createAndNew": "Guardar y crear otra",
+      "done": "Listo",
+      "saveShortcut": "Atajo: {{ keys }}",
+      "discardConfirm": {
+        "title": "¿Dar de baja esta pregunta?",
+        "message": "Deja de estar disponible para cuestionarios nuevos. Se conservan sus versiones anteriores y las entregas de los alumnos.",
+        "confirm": "Dar de baja"
+      },
+      "discarding": "Dando de baja...",
+      "notFound": "La pregunta no existe o no es tuya.",
+      "loadFailed": "No pudimos cargar la pregunta. Volvé a abrirla desde el banco o intentá nuevamente.",
+      "updated": "Pregunta guardada como v{{ number }}",
+      "discardFailed": "No se pudo dar de baja la pregunta",
+      "copyOf": "Copia de una pregunta existente: cambiá lo que necesites antes de crearla.",
+      "copyFailed": "No pudimos cargar la pregunta a duplicar. Podés cargarla desde cero.",
+      "newSubtitle": "Se guarda en el banco de preguntas de este curso.",
+      "editSubtitle": "Versión {{ number }} de {{ total }}. El tipo no se puede cambiar.",
+      "close": "Cerrar el editor",
+      "backToBank": "Volver al banco",
+      "recalculationLost": "Esta modificación requiere recalcular los puntajes de intentos previos. Confirmá la acción para continuar.",
+      "forbidden": "No tenés permiso para abrir esta pregunta. Volvé al banco.",
+      "notAvailable": "Esta pregunta no está disponible para abrirla. Volvé al banco."
+    },
+    "impact": {
+      "title": "Confirmar el recálculo",
+      "attention": "Algunas notas pueden bajar",
+      "warning": "Esto recalcula {{ count }} entregas; algunas notas pueden bajar.",
+      "warningOne": "Esto recalcula 1 entrega; algunas notas pueden bajar.",
+      "requeued": "{{ count }} respuestas vuelven a tu cola de corrección.",
+      "requeuedOne": "1 respuesta vuelve a tu cola de corrección.",
+      "contentsTitle": "Contenidos afectados",
+      "content": "Contenido {{ number }} · curso {{ course }}",
+      "contentWithoutCourse": "Contenido {{ number }} · curso sin identificar",
+      "submissions": "{{ count }} entregas",
+      "submissionsOne": "1 entrega",
+      "reasonLabel": "Motivo del cambio (opcional)",
+      "reasonHint": "Queda registrado junto al recálculo.",
+      "confirm": "Recalcular y guardar",
+      "warningMany": "Estos cambios recalculan entregas de {{ questions }} preguntas; algunas notas pueden bajar.",
+      "questionsTitle": "Preguntas que recalculan",
+      "question": "Pregunta {{ number }}: {{ statement }}",
+      "recalculations": "{{ count }} recálculos",
+      "recalculationsOne": "1 recálculo",
+      "cancel": "Cancelar",
+      "confirmQuiz": "Confirmar y recalcular",
+      "studentsTitle": "Entregas que cambian de nota",
+      "increased": "Suben {{ count }} entregas.",
+      "increasedOne": "Sube 1 entrega.",
+      "decreased": "Bajan {{ count }} entregas.",
+      "decreasedOne": "Baja 1 entrega.",
+      "unchanged": "Quedan igual {{ count }} entregas.",
+      "unchangedOne": "Queda igual 1 entrega.",
+      "passedToFailed": "Pasan de aprobado a desaprobado: {{ count }}.",
+      "passedToFailedOne": "Pasa de aprobado a desaprobado: 1.",
+      "failedToPassed": "Pasan de desaprobado a aprobado: {{ count }}.",
+      "failedToPassedOne": "Pasa de desaprobado a aprobado: 1.",
+      "incompatible": "{{ count }} entregas no se pueden recalcular.",
+      "incompatibleOne": "1 entrega no se puede recalcular.",
+      "manualTotal": "{{ count }} entregas tienen la nota total fijada a mano: se conserva y queda para que decidas.",
+      "manualTotalOne": "1 entrega tiene la nota total fijada a mano: se conserva y queda para que decidas."
+    },
+    "categories": {
+      "manage": "Categorías",
+      "title": "Categorías del banco",
+      "subtitle": "Son del curso y las comparten sus docentes. Borrar una no borra sus preguntas.",
+      "filterLabel": "Categoría",
+      "all": "Todas",
+      "none": "Sin categoría",
+      "optionWithCount": "{{ name }} ({{ n }})",
+      "emptyFilter": "No hay preguntas con esta categoría",
+      "newLabel": "Nueva categoría",
+      "newPlaceholder": "Ej.: Angular moderno – signals",
+      "nameHint": "Hasta {{ max }} caracteres. No se puede repetir.",
+      "add": "Agregar",
+      "listLabel": "Tus categorías",
+      "noun": "categorías",
+      "emptyTitle": "Sin categorías",
+      "empty": "Todavía no tenés categorías. Creá la primera para ordenar el banco.",
+      "loadFailed": "No se pudieron cargar las categorías",
+      "countOne": "1 pregunta",
+      "countMany": "{{ n }} preguntas",
+      "rename": "Renombrar",
+      "actionsFor": "Acciones para {{ name }}",
+      "renameLabel": "Nuevo nombre de {{ name }}",
+      "delete": "Borrar",
+      "save": "Guardar",
+      "cancel": "Cancelar",
+      "created": "Se creó la categoría {{ name }}",
+      "renamed": "La categoría ahora se llama {{ name }}",
+      "deleted": "Se borró la categoría {{ name }}. Sus preguntas siguen en el banco.",
+      "deleteFailed": "No pudimos eliminar la categoría. Volvé a intentar.",
+      "saveFailed": "No pudimos guardar la categoría. Volvé a intentar.",
+      "deleteConfirm": {
+        "title": "¿Borrar la categoría {{ name }}?",
+        "message": "Sus preguntas no se borran ni cambian: las que solo estaban en esta categoría pasan a «Sin categoría». No se puede deshacer.",
+        "messageWithSubs": "También se borran sus {{ n }} subcategorías. Las preguntas no se borran ni cambian: las que solo estaban en estas categorías pasan a «Sin categoría». No se puede deshacer.",
+        "confirm": "Borrar categoría"
+      },
+      "rowAction": "Categorías",
+      "assignTitle": "Categorías de la pregunta",
+      "assignFailed": "No se pudieron guardar las categorías",
+      "pickerLabel": "Categorías de la pregunta",
+      "pickerEmpty": "Todavía no tenés categorías. Crealas desde el botón «Categorías» del banco.",
+      "chosenCount": "{{ n }} de {{ max }}",
+      "chosenSuffix": "categorías elegidas",
+      "moreChosen": "+{{ n }} elegidas",
+      "moreToChoose": "+{{ n }} para elegir",
+      "moreMatchesLabel": "Ver las otras {{ n }} categorías que coinciden con «{{ q }}»",
+      "matchesTitle": "Coinciden con «{{ q }}»",
+      "moreChosenLabel": "Ver las otras {{ n }} categorías elegidas",
+      "chosenTitle": "Categorías elegidas",
+      "searchLabel": "Buscar categoría",
+      "searchPlaceholder": "Buscar entre tus {{ n }} categorías…",
+      "searchClear": "Borrar búsqueda",
+      "noMatch": "Sin resultados para «{{ q }}»",
+      "editorTitle": "Categorías",
+      "savedNoVersion": "Se guardaron las categorías. La pregunta sigue en la versión {{ number }}.",
+      "readOnly": "Tu rol en este curso es de solo lectura: podés ver las categorías, pero no cambiarlas.",
+      "addSub": "Agregar subcategoría",
+      "subLabel": "Nueva subcategoría de {{ name }}",
+      "subHint": "Solo hay un nivel: una subcategoría no tiene otras dentro.",
+      "subLimit": "Llegó al máximo de {{ max }} subcategorías.",
+      "subFilterLabel": "Subcategoría",
+      "allSubs": "Todas las subcategorías",
+      "subPickerLabel": "Subcategorías",
+      "noneSub": "Sin subcategoría",
+      "assignFailedDetail": "No se pudieron actualizar las categorías de la pregunta. Revisá la selección e intentá de nuevo.",
+      "prevPage": "Categorías anteriores",
+      "nextPage": "Más categorías"
+    },
+    "questionsNoun": "preguntas",
+    "clearSearchLabel": "Borrar la búsqueda",
+    "discarded": "Pregunta dada de baja",
+    "actions": {
+      "view": "Ver",
+      "edit": "Editar",
+      "duplicate": "Duplicar",
+      "discard": "Dar de baja"
+    },
+    "preview": {
+      "version": "Versión {{ number }}",
+      "moreActions": "Más acciones",
+      "studentView": "Así la ve el alumno",
+      "loading": "Cargando la pregunta...",
+      "failed": "No pudimos cargar la pregunta"
+    },
+    "view": {
+      "label": "Vista del banco",
+      "cards": "Tarjetas",
+      "cardsTitle": "Ver las preguntas como tarjetas",
+      "list": "Lista",
+      "listTitle": "Ver las preguntas en una tabla"
+    },
+    "cards": {
+      "label": "Preguntas del banco",
+      "edited": "Editada el {{ date }}"
+    },
+    "subtitle": "Creá y administrá las preguntas disponibles.",
+    "import": {
+      "open": "Importar/Exportar",
+      "title": "Importar/Exportar preguntas",
+      "intro": "Importá preguntas desde un archivo o exportá el banco del curso.",
+      "template": {
+        "title": "Descargá la plantilla en el formato que vas a usar",
+        "body": "Tiene una columna por dato y ejemplos de opción múltiple, verdadero/falso, respuesta corta, numérica, abierta, relacionar y ordenar.",
+        "jsonOnly": "Completar, calculadas, arrastrar y soltar y completar huecos requieren JSON. GIFT permite relacionar, pero no ordenar.",
+        "format": "Formato de la plantilla",
+        "download": "Descargar plantilla",
+        "formats": {
+          "xlsx": "Excel (.xlsx)",
+          "csv": "CSV (.csv)",
+          "json": "JSON (.json)",
+          "xml": "Moodle XML (.xml)",
+          "gift": "GIFT (.gift)"
+        },
+        "excel": "Completala en Excel y subila tal cual. Si preferís el CSV, guardalo como «CSV UTF-8 (delimitado por comas)»: el CSV común rompe las tildes y el archivo se rechaza.",
+        "downloading": "Descargando…",
+        "failedTitle": "No se descargó la plantilla",
+        "failed": "No pudimos descargar la plantilla. Volvé a intentar en unos minutos.",
+        "moodle": "¿Tus preguntas están en Moodle? No necesitás la plantilla: exportalas desde el banco de preguntas de Moodle en formato «Moodle XML» o «GIFT» y subí ese archivo."
+      },
+      "file": {
+        "title": "Elegí una acción",
+        "choose": "Importar",
+        "hint": "Un archivo .json, .xlsx, .csv, .gift, .xml o .txt, de hasta {{ maxSize }} y {{ maxQuestions }} preguntas.",
+        "selected": "Archivo elegido:",
+        "remove": "Quitar",
+        "send": "Confirmar importación",
+        "sending": "Importando…"
+      },
+      "invalidFile": {
+        "title": "No se puede importar ese archivo",
+        "extension": "Tiene que ser un archivo .xlsx, .csv, .json, .xml, .gift o .txt.",
+        "empty": "El archivo está vacío.",
+        "size": "El archivo pasa el máximo de {{ maxSize }}."
+      },
+      "failure": {
+        "title": "No se importó ninguna pregunta",
+        "empty": "El archivo está vacío.",
+        "format": "Ese formato no se puede importar. Formatos admitidos: {{ allowed }}.",
+        "tooLarge": "El archivo pasa el máximo de {{ max }}.",
+        "encoding": "El archivo no está en UTF-8. Si es un CSV, en Excel guardalo como «CSV UTF-8 (delimitado por comas)»; si es un GIFT, guardalo con la codificación UTF-8. Después volvé a subirlo.",
+        "malformed": "No pudimos leer el archivo. Si es JSON, usá una copia exportada por el banco; si es Excel o CSV, respetá la plantilla; si proviene de Moodle, usá XML o GIFT.",
+        "headerMissing": "Faltan columnas obligatorias: {{ columns }}.",
+        "headerUnknown": "El archivo tiene columnas que no reconocemos: {{ columns }}. Usá los nombres de la plantilla.",
+        "tooManyRows": "El archivo tiene más de {{ max }} preguntas. Dividilo en varios archivos.",
+        "notTeacher": "Solo un docente con permiso de edición de este curso puede importar preguntas a su banco.",
+        "coursesUnavailable": "No pudimos verificar el curso. Probá de nuevo en unos minutos.",
+        "network": "No hay conexión con el servidor. Revisá tu conexión y volvé a intentar.",
+        "unexpected": "No pudimos completar la importación. Revisá el banco antes de volver a subir el archivo.",
+        "tooLargeUnknown": "El archivo supera el tamaño admitido para esta importación. Elegí un archivo más pequeño.",
+        "rowsEmpty": "No hay preguntas seleccionadas. Elegí al menos una pregunta válida.",
+        "rowsUnknown": "La selección tenía filas que no están en este archivo. Volvimos a previsualizarlo: revisá las preguntas seleccionadas y confirmá de nuevo.",
+        "previewTitle": "No pudimos previsualizar el archivo",
+        "malformedCsvRow": "No pudimos leer la fila {{ row }} del archivo. Revisala: una celda con comas, saltos de línea o comillas tiene que ir entre comillas, y cada comilla de adentro se escribe dos veces: \"Hola \"\"Mundo\"\"\".",
+        "malformedSheet": "El archivo no respeta la plantilla. Descargala de nuevo y copiá las preguntas en sus columnas.",
+        "malformedJson": "El JSON no se puede leer. Usá una copia exportada por el banco, sin editarla a mano.",
+        "malformedMoodle": "El archivo de Moodle no se puede leer. Exportalo de nuevo desde Moodle en formato XML o GIFT."
+      },
+      "result": {
+        "title": "Resultado",
+        "doneTitle": "Importación terminada",
+        "partialTitle": "Importación terminada, con filas para revisar",
+        "summary": "Se importaron {{ added }} de {{ processed }} preguntas. {{ duplicates }} ya estaban en tu banco y {{ rejected }} no se importaron.",
+        "processed": "Leídas",
+        "added": "Creadas",
+        "duplicates": "Ya estaban",
+        "rejected": "Con errores",
+        "duplicatesTitle": "Ya estaban en tu banco",
+        "duplicatesBody": "Estas filas no crearon una pregunta nueva: la pregunta ya estaba en tu banco.",
+        "duplicatesCaption": "Filas cuya pregunta ya estaba en el banco, con la pregunta y un botón para verla",
+        "errorsTitle": "No se importaron",
+        "errorsBody": "Corregí las preguntas indicadas y volvé a subir el archivo: las preguntas que ya se importaron no se repiten.",
+        "errorsCaption": "Filas que no se importaron, con la columna y el motivo de cada error",
+        "row": "Fila",
+        "column": "Columna",
+        "reason": "Motivo",
+        "question": "Pregunta",
+        "questionNumber": "Pregunta #{{ id }}",
+        "open": "Ver pregunta",
+        "actions": "Acciones",
+        "wholeRow": "Toda la fila",
+        "unknownReason": "La fila no se pudo importar.",
+        "another": "Importar otro archivo",
+        "backToBank": "Volver al banco",
+        "moodle": {
+          "row": "N.º en el archivo",
+          "name": "Nombre en Moodle",
+          "partialTitle": "Importación terminada, con preguntas para revisar",
+          "duplicatesBody": "Estas preguntas del archivo no crearon una nueva: ya estaban en tu banco.",
+          "duplicatesCaption": "Preguntas del archivo que ya estaban en el banco, con su número en el archivo y un botón para verlas",
+          "errorsBody": "Corregí estas preguntas en Moodle, exportalas de nuevo y subí el archivo: las que ya se importaron no se repiten.",
+          "errorsCaption": "Preguntas que no se importaron, con su número y su nombre en el archivo y el motivo de cada error",
+          "unknownReason": "La pregunta no se pudo importar."
+        }
+      },
+      "preview": {
+        "title": "Previsualizar y seleccionar preguntas",
+        "body": "Todavía no se creó ninguna pregunta. Solo podés seleccionar las válidas; las repetidas y las inválidas quedan fuera.",
+        "loading": "Previsualizando…",
+        "retry": "Previsualizar archivo",
+        "selectAll": "Seleccionar todas las válidas",
+        "selectPage": "Seleccionar las válidas de esta página",
+        "selectRow": "Seleccionar pregunta {{ row }}",
+        "selected": "{{ count }} de {{ total }} seleccionadas",
+        "empty": "El archivo no contiene preguntas. Elegí otro archivo.",
+        "columns": {
+          "row": "Fila / posición",
+          "type": "Tipo",
+          "statement": "Enunciado",
+          "categories": "Categoría y subcategoría",
+          "status": "Estado"
+        },
+        "status": {
+          "VALID": "Válida",
+          "DUPLICATE": "Repetida",
+          "INVALID": "Inválida"
+        },
+        "categoryStatus": {
+          "EXISTING": "Existente",
+          "NEW": "Nueva"
+        },
+        "warnings": {
+          "title": "Algunas categorías nuevas superan el límite",
+          "body": "Estos avisos suponen que importás todas las válidas. Elegí menos preguntas con categorías nuevas: así pueden entrar. Los avisos no impiden seleccionarlas y el banco vuelve a validarlas al importar.",
+          "categoryLimit": "Aviso: se superaría el límite de 100 categorías por curso.",
+          "subcategoryLimit": "Aviso: se superaría el límite de 20 subcategorías por categoría.",
+          "unknown": "Aviso: esta pregunta puede fallar al importar. Revisá su categoría."
+        },
+        "cancel": "Cancelar importación",
+        "range": {
+          "label": "Marcar filas",
+          "placeholder": "12-16 o 2, 5, 8-10",
+          "invalid": "Escribí filas o rangos separados por comas, como 12-16.",
+          "none": "No hay preguntas válidas en ese rango.",
+          "mark": "Marcar"
+        },
+        "search": "Buscar por enunciado, tipo o categoría",
+        "clearSearch": "Borrar búsqueda",
+        "searchLabel": "Buscar"
+      },
+      "formats": {
+        "title": "Formatos y tipos de pregunta admitidos",
+        "format": "Formato",
+        "extensions": "Extensiones",
+        "types": "Tipos admitidos",
+        "both": "Cada formato admite los mismos tipos al importar y al exportar."
+      },
+      "categoriesHelp": {
+        "title": "Categorías al importar",
+        "sheet": "En CSV y XLSX, las columnas category y subcategory son opcionales. Subcategory necesita una category.",
+        "json": "En JSON, usá categories: una lista de objetos con category y subcategory. Una pregunta puede tener varias categorías.",
+        "moodle": "En Moodle XML se usa la pregunta de tipo category; en GIFT, la línea $CATEGORY:. Se aplican a las preguntas que siguen.",
+        "created": "La categoría o subcategoría que no existe se crea al importar. Previsualizar no crea nada."
+      },
+      "help": {
+        "title": "Ayuda: formatos, tipos y categorías",
+        "summary": "Vale para importar y para exportar",
+        "files": "Archivos para importar",
+        "exportCategories": "Categorías al exportar"
+      },
+      "setup": {
+        "title": "Archivo, plantilla y exportación"
+      }
+    },
+    "export": {
+      "open": "Exportar",
+      "format": "Formato",
+      "download": "Descargar",
+      "downloading": "Descargando…",
+      "checking": "Revisando…",
+      "downloadSome": "Descargar las {{ count }} que entran",
+      "omitted": {
+        "title": "{{ count }} preguntas no entran en este formato",
+        "body": "Se van a descargar las otras {{ count }}. Para llevarlas todas, elegí JSON.",
+        "none": "Ninguna pregunta entra en este formato. Elegí JSON o cambiá los filtros."
+      },
+      "failedTitle": "No se descargó el banco",
+      "categoriesNote": {
+        "all": "JSON guarda todas las categorías de cada pregunta.",
+        "first": "Este formato guarda solo la primera categoría de cada pregunta. Para conservarlas todas, elegí JSON."
+      },
+      "formats": {
+        "json": "JSON (.json)",
+        "xlsx": "Excel (.xlsx)",
+        "csv": "CSV (.csv)",
+        "gift": "GIFT (.gift)",
+        "xml": "Moodle XML (.xml)"
+      }
+    }
+  }
+}

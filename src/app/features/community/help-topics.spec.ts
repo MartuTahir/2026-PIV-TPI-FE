@@ -1,8 +1,6 @@
-import en from '../../../assets/i18n/en.json';
-import es from '../../../assets/i18n/es.json';
-import pt from '../../../assets/i18n/pt.json';
 import { COMMUNITY_HELP_SOURCES } from './help-sources';
 import { COMMUNITY_HELP_TOPICS } from './help-topics';
+import { en, es, pt } from '../../core/i18n/dictionaries.testing';
 
 /** Reads a dot-separated key out of a nested dictionary; `undefined` when it is not there. */
 function lookup(dictionary: unknown, key: string): unknown {

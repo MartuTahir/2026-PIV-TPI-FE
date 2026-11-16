@@ -1,7 +1,6 @@
-import en from '../../../../../assets/i18n/en.json';
-import es from '../../../../../assets/i18n/es.json';
 import { BADGES_CATALOG_HELP_SOURCES } from './help-sources';
 import { BADGES_CATALOG_HELP_TOPICS } from './help-topics';
+import { en, es } from '../../../../core/i18n/dictionaries.testing';
 
 function lookup(dictionary: unknown, key: string): unknown {
   return key

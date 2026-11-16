@@ -2,12 +2,12 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { vi } from 'vitest';
 
-import en from '../../../../../assets/i18n/en.json';
 import { provideFakeI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseCatalogManageOffer } from '../../data-access/catalog-manage.models';
 import { publicationState } from '../../data-access/offer-publication';
 import { togglePayload } from '../../data-access/catalog-manage-update';
 import { OfferFormComponent } from './offer-form.component';
+import { en } from '../../../../core/i18n/dictionaries.testing';
 
 const OFFER: CourseCatalogManageOffer = {
   id: 7,

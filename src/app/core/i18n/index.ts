@@ -10,3 +10,5 @@ export {
 } from './lang-preference';
 export { provideI18n } from './provide-i18n';
 export { TPipe } from './t.pipe';
+export { withI18n } from './with-i18n';
+export type { I18nScope } from './i18n-scopes.generated';

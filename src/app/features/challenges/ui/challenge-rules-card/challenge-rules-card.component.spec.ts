@@ -1,12 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
-import es from '../../../../../assets/i18n/es.json';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { provideFakeAuthoringParameters } from '../../data-access/authoring-parameters.testing';
 import { CHALLENGE_SETTINGS_DEFAULTS, ChallengeSettings } from '../../types/challenge-settings';
 import { ChallengeRulesCardComponent } from './challenge-rules-card.component';
+import { es } from '../../../../core/i18n/dictionaries.testing';
 
 const settings = (overrides: Partial<ChallengeSettings> = {}): ChallengeSettings => ({
   ...CHALLENGE_SETTINGS_DEFAULTS,

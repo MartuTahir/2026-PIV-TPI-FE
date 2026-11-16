@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HttpErrorResponse } from '@angular/common/http';
 
-import en from '../../../assets/i18n/en.json';
-import es from '../../../assets/i18n/es.json';
 import { FakeI18nPort, englishI18n, spanishI18n } from '../i18n/i18n-testing';
 import {
   ApiError,
@@ -21,6 +19,7 @@ import {
   toProblemDetails,
   translatedAgreedMessage,
 } from './problem-details.model';
+import { en, es } from '../i18n/dictionaries.testing';
 
 function problem(slug: string, detail = 'Raw backend detail'): ProblemDetails {
   return {

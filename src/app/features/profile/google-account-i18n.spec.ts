@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
-
-import en from '../../../assets/i18n/en.json';
-import es from '../../../assets/i18n/es.json';
+import { en, es } from '../../core/i18n/dictionaries.testing';
 
 const KEYS = [
   'profile.googleAccount.title',

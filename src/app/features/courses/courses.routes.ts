@@ -32,6 +32,7 @@ import {
   courseCalibrationScope,
 } from '../course-calibration/data-access/authoring-scope';
 import { BackofficeStatusService } from '../admin/slices/07-admin-dashboard-shell/data-access/backoffice-status.service';
+import { withI18n } from '../../core/i18n/with-i18n';
 
 /**
  * Breadcrumb title of a route, from an i18n key. Resolved on each navigation, so it follows the
@@ -187,7 +188,9 @@ export const COURSES_ROUTES: Routes = [
       {
         path: 'community',
         data: { preload: true },
-        loadChildren: () => import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
+        loadChildren: withI18n(['challenges-misc', 'courses'], () =>
+          import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
+        ),
       },
       {
         path: 'general/resources/new',
@@ -688,8 +691,9 @@ export const COURSES_ROUTES: Routes = [
         // so they land on `/accounting?course=` (COURSE_INVENTORY_ROUTES).
         path: 'inventory',
         canActivate: [cohortStudentGuard],
-        loadChildren: () =>
+        loadChildren: withI18n([], () =>
           import('../accounting/accounting.routes').then(m => m.COURSE_INVENTORY_ROUTES),
+        ),
       },
       {
         path: 'ranking/settings',
@@ -938,8 +942,9 @@ export const COURSES_ROUTES: Routes = [
           courseId: (route: ActivatedRouteSnapshot) =>
             route.pathFromRoot.find(r => r.params['cohortId'])?.params['cohortId'] as string,
         },
-        loadChildren: () =>
+        loadChildren: withI18n(['courses', 'marketplace'], () =>
           import('../marketplace/marketplace.routes').then(m => m.MANAGE_COURSE_ROUTES),
+        ),
       },
       {
         path: 'groups',

@@ -1,4 +1,4 @@
-import { Component, signal, Type } from '@angular/core';
+import { Component, Injector, runInInjectionContext, signal, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   ActivatedRouteSnapshot,
@@ -14,6 +14,8 @@ import { Observable, of } from 'rxjs';
 import { afterEach, it } from 'vitest';
 
 import { spanishI18n } from '../../core/i18n/i18n-testing';
+import { FakeI18nPort } from '../../core/i18n/i18n-testing';
+import { I18nPort } from '../../core/i18n/i18n.port';
 import { TokenStoreService } from '../../core/services/token-store.service';
 import {
   CapabilityLoadState,
@@ -82,6 +84,15 @@ function providesRoadmapPort(route: Route | undefined): boolean {
       (provider as { provide?: unknown }).provide === RoadmapDataPort,
   );
 }
+
+/** Loads a lazy route the way the router does: in an injection context that has the i18n port. */
+const loadLazy = (load: () => unknown): Promise<unknown> =>
+  Promise.resolve(
+    runInInjectionContext(
+      Injector.create({ providers: [{ provide: I18nPort, useValue: new FakeI18nPort() }] }),
+      load,
+    ),
+  );
 
 describe('COURSES_ROUTES', () => {
   describe('the course question bank (#204)', () => {
@@ -230,7 +241,7 @@ describe('COURSES_ROUTES', () => {
     expect(community?.component).toBeUndefined();
     // Guards come from the layout route: repeating them here would run them twice.
     expect(community?.canActivate).toBeUndefined();
-    expect(await community?.loadChildren?.()).toBe(COMMUNITY_ROUTES);
+    expect(await loadLazy(() => community?.loadChildren?.())).toBe(COMMUNITY_ROUTES);
   });
 
   it('lazy loads AI consumption inside the professor-only cohort context', async () => {

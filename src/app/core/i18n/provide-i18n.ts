@@ -20,7 +20,7 @@ import {
   readStoredLang,
   resolveActiveLang,
 } from './lang-preference';
-import { TranslocoHttpLoader } from './transloco-http.loader';
+import { TranslocoDictionaryLoader } from './transloco-dictionary.loader';
 import { TranslocoI18nAdapter } from './transloco-i18n.adapter';
 
 /**
@@ -42,7 +42,7 @@ export function provideI18n(): EnvironmentProviders {
         missingHandler: { useFallbackTranslation: true },
         prodMode: !isDevMode(),
       },
-      loader: TranslocoHttpLoader,
+      loader: TranslocoDictionaryLoader,
     }),
     { provide: I18nPort, useClass: TranslocoI18nAdapter },
     // Restores the saved language (default otherwise) before the first render, then keeps

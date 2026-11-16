@@ -1,0 +1,847 @@
+{
+  "cohort": {
+    "invitations": {
+      "title": "Invitaciones",
+      "exporting": "Exportando...",
+      "export": "Exportar no entregadas",
+      "exportFileName": "invitaciones-no-entregadas",
+      "sendToNotInvited": "Enviar pendientes",
+      "refresh": "Actualizar estados",
+      "summary": {
+        "label": "Resumen de invitaciones",
+        "stats": {
+          "total": "personas",
+          "enrolled": "matriculadas",
+          "invited": "invitadas",
+          "expired": "vencidas",
+          "unfinished": "pendientes +{{ days }} días"
+        }
+      },
+      "search": "Buscar",
+      "searchPlaceholder": "Legajo o email institucional",
+      "status": {
+        "label": "Estado de la invitación",
+        "all": "Todos los estados"
+      },
+      "loadingDescription": "Cargando las invitaciones del curso...",
+      "loadFailed": "No se pudieron cargar las invitaciones",
+      "retry": "Reintentar",
+      "empty": {
+        "filteredTitle": "Sin resultados para el filtro",
+        "title": "Padrón sin invitaciones",
+        "filteredDescription": "Probá con otro estado o limpiá la búsqueda.",
+        "description": "Cargá el padrón y activá el curso para que salgan las invitaciones."
+      },
+      "goToRoster": "Ir al padrón",
+      "columns": {
+        "sent": "Enviado",
+        "status": "Estado",
+        "reason": "Motivo",
+        "attempts": "Intentos",
+        "actions": "Acciones",
+        "participant": "Participante"
+      },
+      "resendFor": "Reenviar invitación a {{ email }}",
+      "resend": "Reenviar",
+      "resending": "Reenviando…",
+      "pagination": {
+        "label": "Paginación de",
+        "noun": "invitaciones",
+        "showing": "Mostrando",
+        "of": "de",
+        "page": "Página",
+        "previous": "Página anterior",
+        "next": "Página siguiente"
+      },
+      "confirm": {
+        "title": "Enviar invitaciones",
+        "subtitle": "Se invita a todas las personas del padrón que todavía no recibieron ninguna.",
+        "close": "Cerrar confirmación",
+        "message": "¿Confirmás el envío de las invitaciones pendientes de este curso? El envío es asíncrono: podés seguir el estado desde este panel.",
+        "cancel": "Cancelar",
+        "sending": "Enviando...",
+        "submit": "Confirmar envío"
+      },
+      "sent": {
+        "unconfirmed": "Sin confirmación de envío"
+      },
+      "errors": {
+        "loadFailed": "No se pudieron obtener las invitaciones del curso.",
+        "summaryFailed": "No pudimos cargar el resumen de invitaciones. La lista de abajo está al día; probá de nuevo para ver los totales."
+      },
+      "actions": {
+        "sendSuccessTitle": "Invitaciones enviadas",
+        "sendSuccess": "Se pidieron {{ count }} invitaciones para las personas que todavía no tenían ninguna.",
+        "resendSuccessTitle": "Invitación reenviada",
+        "resendSuccess": "Se generó y envió un link nuevo a {{ email }}.",
+        "cannotResend": "La invitación no se puede reenviar.",
+        "busyTitle": "Acción en curso",
+        "busy": "Hay otra acción en curso. Esperá a que termine e intentá de nuevo.",
+        "resendRejectedTitle": "No se reenvió",
+        "exportFailedTitle": "No se pudo exportar",
+        "exportFailed": "No pudimos generar el CSV de no entregadas.",
+        "cannotResendStatus": "La invitación está en estado «{{ status }}» y en ese estado no se puede reenviar."
+      },
+      "searchClear": "Limpiar búsqueda",
+      "moreActions": "Más acciones",
+      "filtersButton": "Filtros",
+      "filtersButtonActive": "Filtros ({{ count }} activos)",
+      "filtersTitle": "Filtros de invitaciones",
+      "filtersDone": "Listo",
+      "clearFilters": "Limpiar filtros",
+      "rowActionsAria": "Acciones de {{ email }}"
+    },
+    "settings": {
+      "invitations": {
+        "legend": "Invitaciones",
+        "linkTtl": "Vigencia del link (horas)",
+        "alertDays": "Días para avisar al profesor",
+        "linkTtlError": "Ingresá un número entero entre {{ min }} y {{ max }}.",
+        "alertDaysError": "Ingresá un número entero entre {{ min }} y {{ max }}.",
+        "hint": "El link de invitación vence a las {{ linkTtl }} horas (entre {{ minLinkTtl }} y {{ maxLinkTtl }}; por defecto {{ defaultLinkTtl }}). El aviso al profesor llega a los {{ alertDays }} días sin completar (entre {{ minAlertDays }} y {{ maxAlertDays }}; por defecto {{ defaultAlertDays }})."
+      }
+    }
+  },
+  "csvImport": {
+    "addedTitle": "Alumno agregado",
+    "addedMessage": "Agregamos a {{ email }} al padrón. La invitación se envía cuando actives el curso.",
+    "invitedTitle": "Alumno invitado",
+    "invitedMessage": "Le enviamos la invitación a {{ email }}. Podés seguir su estado en Invitaciones.",
+    "importedTitle": "Padrón importado",
+    "duplicateEntry": "Ese mail ya está en el padrón del curso.",
+    "addFailed": "No pudimos agregar a esta persona. Revisá el correo y volvé a intentarlo.",
+    "intro": {
+      "newTemplate": "La plantilla nueva solo necesita la columna",
+      "legacyTemplate": "; el backend también acepta la planilla anterior de cuatro columnas (",
+      "legacyTemplateSuffix": ") si ya la tenés completa."
+    },
+    "singleEmail": {
+      "title": "Alta de un mail suelto",
+      "label": "Email institucional",
+      "placeholder": "alumno@frc.utn.edu.ar",
+      "adding": "Agregando...",
+      "add": "Agregar al padrón",
+      "hint": "Agrega una sola fila al padrón. Si el curso ya está activo, la invitación se envía enseguida; en un borrador espera a la activación.",
+      "required": "Ingresá el email institucional.",
+      "invalid": "Ingresá un email válido."
+    },
+    "processed": "Se procesaron {{ processed }} filas ({{ added }} agregadas).",
+    "importFailed": "Ocurrió un problema durante la lectura del archivo CSV. Comprobá que el archivo no esté dañado e intentá de nuevo."
+  },
+  "dashboard": {
+    "greeting": "¡Bienvenido!",
+    "greetingNamed": "¡Bienvenido, {{ name }}!",
+    "subtitle": "Área personal",
+    "subtitleStudent": "Área personal · Resumen de cursada y actividades pendientes.",
+    "viewCourses": "Ver Mis Cursos",
+    "loadingCourses": "Cargando tus cursos...",
+    "loadErrorTitle": "No pudimos cargar tus cursos",
+    "loadErrorHint": "Probá de nuevo en unos segundos.",
+    "retry": "Reintentar",
+    "emptyTitle": "Tu inicio todavía no tiene resumen",
+    "emptyDescription": "Gestioná tus cursos desde Mis Cursos.",
+    "recentCourses": {
+      "title": "Mis cursos activos",
+      "emptyTitle": "Sin cursos activos",
+      "emptyDescription": "Todavía no estás inscripto en ningún curso activo.",
+      "continue": "Continuar cursada"
+    },
+    "timeline": {
+      "title": "Línea de tiempo",
+      "filterLabel": "Filtrar actividades",
+      "sortLabel": "Ordenar actividades",
+      "searchLabel": "Buscar actividad",
+      "searchPlaceholder": "Buscar actividad o materia...",
+      "clearSearch": "Limpiar búsqueda",
+      "filterAll": "Todos los plazos",
+      "filterOverdue": "Atrasados (Críticos)",
+      "filterUpcoming": "Próximos vencimientos",
+      "sortDate": "Ordenar por fecha",
+      "sortCourse": "Ordenar por materia",
+      "emptyTitle": "Sin vencimientos",
+      "emptyDescription": "Tus entregas y fechas límite van a aparecer acá.",
+      "noMatchTitle": "Sin actividades",
+      "noMatchDescription": "No hay actividades que coincidan con el filtro actual.",
+      "clearFilters": "Limpiar filtros"
+    },
+    "studentProgress": {
+      "title": "Mi progreso",
+      "errorTitle": "No pudimos cargar esta sección",
+      "errorHint": "Probá de nuevo en unos segundos.",
+      "retry": "Reintentar",
+      "roadmap": {
+        "title": "Progreso en el mapa",
+        "xp": "XP total",
+        "streak": "Racha actual",
+        "locked": "{{ count }} nodos bloqueados",
+        "empty": "Todavía no hay progreso en el mapa.",
+        "open": "Abrir el mapa",
+        "nodesOf": "{{ done }} de {{ total }} nodos completados"
+      },
+      "level": {
+        "title": "Nivel y experiencia",
+        "label": "Nivel",
+        "xpUnit": "XP",
+        "max": "Nivel máximo",
+        "next": "Faltan {{ xp }} XP para el siguiente nivel.",
+        "empty": "El nivel todavía no está disponible.",
+        "progress": "{{ current }} de {{ required }} XP para completar el nivel."
+      },
+      "account": {
+        "title": "Economía del curso",
+        "empty": "La cuenta del curso todavía no está disponible.",
+        "livesOf": "{{ lives }} de {{ max }} vidas",
+        "coinsLabel": "Monedas:",
+        "coinsUnit": "monedas"
+      },
+      "grade": {
+        "title": "Calificación",
+        "pendingCorrection": "Corrección pendiente",
+        "untitled": "Desafío sin título",
+        "noChallenges": "Todavía no hay desafíos calificados.",
+        "empty": "Todavía no hay una calificación para este curso.",
+        "open": "Ver mis intentos",
+        "statusApproved": "Aprobado",
+        "statusFailed": "Desaprobado",
+        "statusInProgress": "En curso",
+        "statusNotStarted": "Sin empezar",
+        "verdictPassed": "Aprobado",
+        "verdictFailed": "Desaprobado",
+        "verdictPending": "Pendiente",
+        "verdictNone": "Sin corregir",
+        "verdictNotDelivered": "Sin entrega",
+        "drawer": {
+          "gradedButton": "Corregidos ({{ count }})",
+          "ungradedButton": "Sin corregir ({{ count }})",
+          "gradedTitle": "Desafíos corregidos",
+          "ungradedTitle": "Desafíos sin corregir",
+          "gradedEmpty": "Todavía no hay desafíos corregidos.",
+          "ungradedEmpty": "No hay desafíos sin corregir.",
+          "close": "Cerrar"
+        },
+        "current": "Nota actual",
+        "passed": "Aprobados",
+        "failed": "Desaprobados",
+        "pending": "Pendientes",
+        "inCorrection": "En corrección"
+      },
+      "attendance": {
+        "title": "Asistencia",
+        "percent": "Asistencia",
+        "flagged": "Alcanzaste el umbral de faltas del curso.",
+        "flaggedStaff": "Alcanzó el umbral de faltas del curso.",
+        "empty": "Todavía no hay asistencias registradas.",
+        "open": "Ver mi asistencia",
+        "absences": "Faltas",
+        "classes": "Clases dadas"
+      },
+      "ranking": {
+        "title": "Ranking",
+        "zoneP90": "Top 10%",
+        "zoneP10": "Último 10%",
+        "zoneNone": "Sin zona",
+        "empty": "El ranking todavía no está disponible.",
+        "open": "Ver ranking",
+        "position": "Puesto",
+        "percentile": "Percentil",
+        "ofTotal": "{{ position }} de {{ total }}"
+      },
+      "staff": {
+        "routeTitle": "Progreso del alumno",
+        "practical": {
+          "title": "Entregas prácticas",
+          "empty": "Todavía no hay entregas prácticas de este alumno.",
+          "noAccess": "Solo el profesor del curso puede abrir la entrega y la evidencia de cada intento.",
+          "summary": "Desafíos: {{ challenges }} · Intentos: {{ attempts }}"
+        },
+        "attendanceClasses": {
+          "title": "Asistencia por clase",
+          "empty": "No hay asistencia para mostrar de este alumno.",
+          "cellAria": "Estado del alumno en la clase del {{ date }}: {{ status }}",
+          "summary": "Clases: {{ classes }} · Ausencias: {{ absences }}"
+        },
+        "title": "Progreso del alumno",
+        "titleNamed": "Progreso de {{ name }}",
+        "rosterError": {
+          "title": "No pudimos leer al alumno en el curso",
+          "body": "Por eso puede faltar su nombre y su comisión. Probá de nuevo en unos segundos."
+        },
+        "subtitle": "Avance, economía y resultados del alumno en este curso.",
+        "group": {
+          "title": "Elegí un grupo",
+          "hint": "Este alumno está en más de un grupo. Elegí uno para ver su avance en el mapa.",
+          "label": "Grupo",
+          "placeholder": "Elegí un grupo",
+          "waiting": "Elegí un grupo para ver el avance en el mapa."
+        },
+        "notInCourse": {
+          "title": "Este alumno no está en el curso",
+          "body": "No lo encontramos entre los alumnos de este curso, así que no hay un avance para mostrar."
+        },
+        "risk": {
+          "title": "Riesgo académico",
+          "empty": "Todavía no hay un riesgo calculado para este alumno.",
+          "level": {
+            "high": "Riesgo alto",
+            "medium": "Riesgo medio",
+            "low": "Riesgo bajo",
+            "none": "Sin calcular"
+          },
+          "trend": {
+            "worsened": "Empeoró desde la medición anterior",
+            "improved": "Mejoró desde la medición anterior",
+            "same": "Igual que en la medición anterior",
+            "unknown": "Primera medición"
+          },
+          "factorsLabel": "Motivos del nivel de riesgo",
+          "noFactors": "No hay motivos registrados.",
+          "computedAt": "Calculado el {{ date }}",
+          "factors": {
+            "inactivityOver10Days": "Más de 10 días sin actividad",
+            "inactivity5To10Days": "Entre 5 y 10 días sin actividad",
+            "failureRateOver60": "Más del 60 % de desafíos reprobados",
+            "failureRate40To60": "Entre 40 % y 60 % de desafíos reprobados",
+            "approvalRate70Plus": "Aprobación del 70 % o más",
+            "insufficientSample": "Menos de 3 desafíos evaluados",
+            "livesExhausted": "Se quedó sin vidas",
+            "moderatePerformanceGap": "Rendimiento algo por debajo del esperado"
+          },
+          "summary": "{{ level }} · Factores: {{ count }}"
+        }
+      },
+      "activity": {
+        "weekXp": "XP esta semana",
+        "day": "día",
+        "days": "días",
+        "bestStreak": "Mejor racha"
+      },
+      "game": {
+        "title": "Tu juego en el curso"
+      },
+      "standing": {
+        "title": "Tu cursada"
+      }
+    }
+  },
+  "studentNodeStatus": {
+    "viewed": "Visto",
+    "redo": "Rehacer",
+    "redoWithGradeAndRetries": "Rehacer · {{ score }}/{{ max }} · {{ count }} intentos que no consumen vidas",
+    "redoWithGradeAndOneRetry": "Rehacer · {{ score }}/{{ max }} · 1 intento que no consume vidas",
+    "redoWithGrade": "Rehacer · {{ score }}/{{ max }}",
+    "redoWithRetries": "Rehacer · {{ count }} intentos que no consumen vidas",
+    "redoWithOneRetry": "Rehacer · 1 intento que no consume vidas",
+    "redoRiskLife": "Rehacer · el próximo intento arriesga una vida",
+    "redoRiskLifeWithGrade": "Rehacer · {{ score }}/{{ max }} · el próximo intento arriesga una vida",
+    "passed": "Aprobado",
+    "passedWithGrade": "Aprobado · {{ score }}/{{ max }}",
+    "toGrade": "Para corregir",
+    "pendingReading": "Pendiente de lectura",
+    "read": "Leído"
+  },
+  "surveys": {
+    "header": {
+      "institution": "Universidad Tecnológica Nacional",
+      "faculty": "Facultad Regional Córdoba",
+      "defaultTitle": "Encuesta de Satisfacción",
+      "subject": "Materia",
+      "anonymityTitle": "Encuesta 100% Anónima",
+      "anonymityText": "Tus respuestas son estrictamente confidenciales. Se consolidan de forma agregada para garantizar tu total anonimato."
+    },
+    "banner": {
+      "title": "Evaluación académica pendiente",
+      "description": "Tienes una encuesta obligatoria pendiente de completar para {{ course }}.",
+      "action": "Completar evaluación"
+    },
+    "list": {
+      "title": "Evaluaciones de Cursos",
+      "subtitle": "Encuestas académicas de satisfacción y retroalimentación para la mejora continua.",
+      "loading": "Cargando encuestas pendientes...",
+      "errorTitle": "Error al cargar las encuestas",
+      "loadError": "No pudimos cargar las encuestas pendientes. Tocá Reintentar; si sigue pasando, probá de nuevo en unos minutos.",
+      "retry": "Reintentar",
+      "emptyTitle": "¡Estás al día!",
+      "emptyDescription": "No tienes encuestas pendientes de completar en este momento.",
+      "startSurvey": "Completar evaluación"
+    },
+    "respond": {
+      "leave": {
+        "title": "¿Salir sin enviar la encuesta?",
+        "message": "Las respuestas que marcaste todavía no se enviaron. Si salís ahora, se pierden.",
+        "confirm": "Salir sin enviar",
+        "cancel": "Seguir respondiendo"
+      },
+      "sectionLabel": "Sección {{ n }}",
+      "subtitle": "{{ subject }} • UTN FRC",
+      "subtitleFallback": "Universidad Tecnológica Nacional",
+      "title": "Encuesta de Satisfacción",
+      "loading": "Cargando formulario de evaluación...",
+      "errorTitle": "Error al cargar la evaluación",
+      "loadError": "No pudimos cargar la evaluación del curso. Verificá si la encuesta sigue vigente o reintentá.",
+      "retry": "Reintentar",
+      "noProfessorsTitle": "Sin docentes asignados",
+      "noProfessorsText": "Esta sección no cuenta con docentes para evaluar.",
+      "textPlaceholder": "Escribe tus observaciones o sugerencias aquí...",
+      "allCompleted": "¡Completaste todas las obligatorias!",
+      "missingRequired": "Te faltan responder {{ count }} preguntas obligatorias",
+      "prevStep": "Anterior",
+      "nextStep": "Siguiente",
+      "submit": "Enviar evaluación",
+      "submitting": "Enviando...",
+      "successToastTitle": "¡Encuesta enviada con éxito!",
+      "successToastBody": "Muchas gracias por tu evaluación. Has completado la encuesta obligatoria.",
+      "errorToastTitle": "No pudimos enviar tu evaluación",
+      "errorToastBody": "Tus respuestas no se perdieron. Revisá tu conexión y volvé a intentar.",
+      "noCohort": "No sabemos de qué curso es esta evaluación. Volvé a la lista de encuestas y abrila desde ahí.",
+      "scaleHint": "Calificá de 1 a 5 estrellas"
+    },
+    "matrix": {
+      "label": "Matriz de evaluación",
+      "promptHeader": "Criterio",
+      "empty": "No hay preguntas en esta categoría.",
+      "required": "Obligatorio"
+    },
+    "frequency": {
+      "label": "Matriz de frecuencia",
+      "promptHeader": "Criterio"
+    },
+    "professor": {
+      "anonymous": "Evaluación confidencial",
+      "criteriaAnswered": "criterios respondidos"
+    },
+    "nps": {
+      "notLikely": "Nada probable",
+      "veryLikely": "Muy probable"
+    },
+    "scale": {
+      "utn": {
+        "excelente": "Excelente",
+        "muyBueno": "Muy Bueno",
+        "bueno": "Bueno",
+        "regular": "Regular",
+        "malo": "Malo",
+        "noContesta": "No sabe / No contesta"
+      },
+      "frequency": {
+        "siempre": "Siempre",
+        "muchasVeces": "Muchas veces",
+        "aVeces": "A veces",
+        "casiNunca": "Casi nunca",
+        "nunca": "Nunca",
+        "noDeseaContestar": "No desea contestar"
+      },
+      "importance": {
+        "muyImportante": "Muy importante",
+        "importante": "Importante",
+        "pocoImportante": "Poco importante",
+        "sinImportancia": "Sin importancia",
+        "noDeseaContestar": "No desea contestar"
+      }
+    },
+    "error": {
+      "loadTitle": "Error al verificar encuestas obligatorias",
+      "loadDescription": "No pudimos comprobar el estado de tus evaluaciones académicas pendientes. Por favor reintenta para verificar si tienes encuestas requeridas.",
+      "retry": "Reintentar verificación"
+    }
+  },
+  "aiCredits": {
+    "retry": "Reintentar",
+    "loading": "Cargando créditos…",
+    "unknown": "Sin datos",
+    "unknownHint": "No hay evidencia suficiente; no significa cero.",
+    "exactAmount": "Detalle exacto: {{ value }} créditos",
+    "asOf": "Saldo consultado: {{ date }}",
+    "disabled": {
+      "title": "Este curso no tiene IA habilitada",
+      "description": "Podés seguir usando las demás secciones del curso."
+    },
+    "balance": {
+      "title": "Saldo actual",
+      "allocated": "Asignados",
+      "consumed": "Consumidos",
+      "reserved": "Reservados",
+      "available": "Disponibles",
+      "debt": "Deuda",
+      "commitmentShortfall": "Faltante para cubrir compromisos",
+      "current": "Los créditos de IA no son las monedas del curso.",
+      "notEnforced": "En este curso tu saldo no limita el uso de IA."
+    },
+    "availability": {
+      "title": "Disponibilidad de asistencia con IA",
+      "status": {
+        "NOT_ENFORCED": "Sin límite de créditos",
+        "INITIALIZATION_REQUIRED": "Se activa en el primer uso",
+        "PENDING_COURSE_POOL": "Bloqueado: falta presupuesto del curso",
+        "INSUFFICIENT_BUDGET": "Bloqueado: sin créditos",
+        "CHECK_ON_REQUEST": "Se verifica en cada solicitud"
+      },
+      "explanation": {
+        "NOT_ENFORCED": "La asistencia con IA de este curso no se limita por créditos.",
+        "INITIALIZATION_REQUIRED": "La cuenta de créditos se abre sola la primera vez que se usa la IA en el curso.",
+        "PENDING_COURSE_POOL": "La bolsa del curso no alcanza para abrir la cuenta de créditos. Hace falta cargarle presupuesto al curso.",
+        "INSUFFICIENT_BUDGET": "Los créditos disponibles no alcanzan para nuevos usos de la IA. Hace falta agregar créditos.",
+        "CHECK_ON_REQUEST": "Al pedir asistencia se verifican saldo, precio y capacidad. Este estado no garantiza que la próxima solicitud pueda realizarse."
+      },
+      "initialization": {
+        "UNINITIALIZED": "La cuenta de créditos todavía no se abrió.",
+        "PENDING_POOL": "La cuenta de créditos espera presupuesto del curso para abrirse.",
+        "READY": "Cuenta de créditos abierta."
+      }
+    },
+    "debt": {
+      "title": "Hay compromisos pendientes de cubrir",
+      "description": "La deuda corresponde a consumo contabilizado por encima de la asignación. El faltante también contempla reservas: no es otro cargo ni se suma a la deuda."
+    },
+    "financialQuality": {
+      "title": "Hay información pendiente o estimada",
+      "pending": "Solicitudes pendientes: {{ count }}. La evidencia posterior puede ajustar los créditos.",
+      "estimated": "El consumo incluye liquidaciones estimadas.",
+      "partial": "El consumo incluye liquidaciones con evidencia parcial."
+    },
+    "breakdown": {
+      "title": "Detalle de movimientos acumulados",
+      "description": "Estos importes ya están incluidos en el saldo: no se suman otra vez.",
+      "historicalConsumption": "Consumo histórico",
+      "settledConsumption": "Consumo liquidado",
+      "topUps": "Recargas",
+      "settlementAdjustments": "Ajustes de liquidación",
+      "unavailable": "No hay desglose completo de los ajustes. El consumo neto informado sigue siendo el del saldo."
+    },
+    "tokens": {
+      "period": "Período informado: {{ from }} al {{ to }} (UTC).",
+      "input": "Tokens de entrada",
+      "output": "Tokens de salida",
+      "total": "Tokens totales",
+      "incomplete": "Subtotal conocido · incompleto",
+      "recorded": "Total informado",
+      "attempts": "Solicitudes registradas: {{ recorded }} · parciales: {{ partial }} · sin evidencia: {{ unknown }} · pendientes: {{ pending }}.",
+      "estimates": "Incluye estimaciones",
+      "legacy": "Incluye registros históricos"
+    },
+    "usage": {
+      "title": "Tu uso de IA",
+      "description": "Medido en tokens (partes de texto). No son créditos.",
+      "period": "Del {{ from }} al {{ to }}",
+      "input": "Lo que enviaste",
+      "output": "Lo que respondió la IA",
+      "total": "Total"
+    },
+    "period": {
+      "from": "Desde",
+      "to": "Hasta",
+      "apply": "Aplicar período",
+      "clear": "Limpiar fechas",
+      "invalid": "Completá ambas fechas válidas, en orden, con un máximo de 366 días."
+    },
+    "history": {
+      "view": "Presentación del historial",
+      "cards": "Tarjetas",
+      "list": "Lista",
+      "emptyTitle": "No hay registros para mostrar",
+      "emptyPage": "Esta página está vacía, pero hay una continuación disponible. Usá Ver más.",
+      "empty": "Todavía no hay registros en esta vista.",
+      "loaded": "Registros cargados: {{ count }}.",
+      "asOf": "Última página consultada: {{ date }}. Las páginas pueden reflejar momentos distintos.",
+      "more": "Ver más",
+      "late": "Evidencia posterior"
+    },
+    "direction": {
+      "CREDIT": "Créditos a favor",
+      "DEBIT": "Créditos descontados",
+      "NONE": "Sin cambio contabilizado",
+      "NOT_POSTED": "Reserva sin cargo contabilizado"
+    },
+    "reservation": {
+      "title": "Detalle de la reserva",
+      "description": "La reserva no se suma al consumo.",
+      "unknownRelease": "El importe liberado no está registrado de forma completa. No se reconstruye ni se interpreta como cero.",
+      "closed": "Cierre registrado: {{ date }}."
+    },
+    "reservationStates": {
+      "OPEN": "Abierta",
+      "CLOSED": "Cerrada",
+      "HELD": "Con retención",
+      "NO_RETAINED_BALANCE": "Sin saldo retenido",
+      "EXPOSED": "Expuesta",
+      "CONFIRMED": "Confirmada",
+      "RELEASED": "Liberada",
+      "unknown": "Estado sin evidencia suficiente"
+    },
+    "kinds": {
+      "INITIAL_ALLOCATION": "Asignación inicial",
+      "TOP_UP": "Recarga",
+      "ALLOCATION": "Cambio de asignación",
+      "HISTORICAL_CONSUMPTION": "Consumo histórico",
+      "CONSUMPTION": "Consumo",
+      "ADJUSTMENT": "Ajuste",
+      "RECONCILIATION": "Conciliación",
+      "SETTLEMENT": "Liquidación",
+      "REQUEST_ENVELOPE": "Reserva de solicitud",
+      "ATTEMPT_RETENTION": "Retención de asistencia",
+      "FIXED_RESERVATION": "Reserva de operación",
+      "unknown": "Movimiento registrado"
+    },
+    "qualities": {
+      "CALCULATED": "Calculado",
+      "ESTIMATED": "Estimado",
+      "PARTIAL": "Parcial",
+      "UNKNOWN": "Sin evidencia suficiente",
+      "RECORDED": "Registrado",
+      "CURRENT_STATE": "Estado actual",
+      "PENDING": "Pendiente",
+      "unknown": "Calidad no informada"
+    },
+    "errors": {
+      "title": "No se pudieron cargar los créditos",
+      "authentication": "Tu sesión no está disponible. Volvé a iniciar sesión para consultar tus créditos."
+    }
+  },
+  "courseAiCredits": {
+    "title": "Créditos",
+    "description": "Consultá los saldos y administrá las asignaciones de créditos de tus alumnos.",
+    "studentTitle": "Créditos del alumno",
+    "studentDescription": "Saldo actual, disponibilidad e historial del alumno en este curso.",
+    "readOnly": "Podés consultar estos datos, pero no modificarlos.",
+    "financial": {
+      "title": "Créditos de los alumnos",
+      "current": "El saldo es actual y no cambia al filtrar fechas. Ya incluye recargas y ajustes.",
+      "aggregate": "El total no garantiza saldo para cada alumno. La deuda y el faltante se muestran aparte."
+    },
+    "period": {
+      "title": "Período de actividad",
+      "description": "Sin fechas: todo el historial. Las fechas incluyen ambos días y usan UTC.",
+      "granularity": "Agrupar evolución por",
+      "day": "Día",
+      "week": "Semana",
+      "month": "Mes"
+    },
+    "physical": {
+      "title": "Actividad de IA",
+      "separation": "Costo de IA del período. Puede incluir usos que no descuentan créditos al alumno.",
+      "tokens": "Tokens registrados",
+      "scope": "IA del curso o del alumno consultado. Incluye toda su actividad atribuida, no solo asistencia.",
+      "group": "Funcionalidad / período",
+      "cost": "Costo en USD",
+      "incomplete": "{{ value }} · subtotal incompleto",
+      "quality": "{{ reported }} intentos con tokens reportados; {{ estimated }} costos estimados; {{ unknown }} costos desconocidos.",
+      "domains": "Consumo por funcionalidad",
+      "evolution": "Evolución por período",
+      "chart": "Tokens informados por período",
+      "chartHint": "Incluye los tokens con datos disponibles. Si faltan registros, el total puede ser parcial.",
+      "unknownPeriod": "Período sin identificar",
+      "empty": "Sin actividad registrada para este período",
+      "tokenDetails": "Detalle de tokens y calidad de los datos",
+      "caveats": "Hay registros con cobertura limitada o estimada. Consultá el detalle de tokens."
+    },
+    "students": {
+      "title": "Gasto por alumno",
+      "name": "Alumno",
+      "unknownName": "Nombre del alumno no disponible",
+      "namesUnavailable": "No pudimos cargar los nombres. Los importes siguen disponibles.",
+      "cost": "Gastó en el período (USD)",
+      "consumed": "Consumidos",
+      "domains": "En qué",
+      "moreDomains": "+{{ count }}",
+      "alert": "Estado",
+      "actions": "Acciones",
+      "charge": "Cargar créditos",
+      "chargeFor": "Cargar créditos a {{ name }}",
+      "noLimit": "En este curso los créditos no limitan el uso de IA.",
+      "noMatches": "Ningún alumno de la lista coincide con la búsqueda.",
+      "creditsTitle": "Créditos por alumno",
+      "allocated": "Asignados",
+      "available": "Disponibles",
+      "noRecords": "Sin cuenta de créditos",
+      "noRecordsValue": "—",
+      "noStudents": "Sin alumnos para mostrar",
+      "status": {
+        "overspent": "Gastó más de lo asignado"
+      },
+      "noUsage": "Sin uso de IA en el período"
+    },
+    "reservation": {
+      "original": "Importe original",
+      "currentHeld": "Retenido actualmente",
+      "releasedAmount": "Liberación acreditada"
+    },
+    "layout": {
+      "students": "Alumnos",
+      "activity": "Actividad",
+      "history": "Historial",
+      "balanceTitle": "Saldo actual",
+      "balanceHint": "Saldo actual; no cambia al filtrar fechas.",
+      "exactBalance": "Detalle exacto del saldo",
+      "exactHint": "Ver los importes con todos sus decimales.",
+      "filterHint": "Sin filtro de fechas",
+      "consumedHint": "Consumidos desde el inicio, con ajustes aplicados.",
+      "availableHint": "Disponibles ahora para asistencia con IA.",
+      "held": "{{ amount }} créditos reservados para solicitudes pendientes.",
+      "accountDetails": "Detalle de la cuenta y disponibilidad",
+      "balanceTab": "Saldo exacto",
+      "movementsTab": "Movimientos"
+    },
+    "activity": {
+      "show": "Ver",
+      "movements": "Movimientos de créditos",
+      "reservations": "Reservas de créditos",
+      "reservationHint": "Saldo apartado para solicitudes pendientes. No es un cargo: puede usarse o liberarse al cerrar la solicitud.",
+      "movementsHint": "Asignaciones, recargas, consumos y ajustes registrados."
+    },
+    "summary": {
+      "updated": "Actualizado: {{ date }}"
+    },
+    "balance": {
+      "title": "Créditos del curso",
+      "hint": "Saldo actual de todas las cuentas de alumnos.",
+      "refreshFailed": "No pudimos actualizar los créditos. Se muestran los últimos datos obtenidos."
+    },
+    "administration": {
+      "title": "Distribuir créditos",
+      "allocation": "Fijar total asignado",
+      "topUp": "Agregar créditos",
+      "topUpDescription": "Suma la cantidad a lo que ya tiene asignado cada alumno.",
+      "allocationDescription": "Reemplaza el total asignado de cada alumno. Puede bajarlo hasta el mínimo que permite su consumo.",
+      "amountAllocation": "Nuevo total asignado por alumno",
+      "reviewAllocation": "Revisar asignación",
+      "confirmAllocationAction": "Fijar total",
+      "confirmReason": "Motivo: {{ reason }}",
+      "retryAllocation": "Revisar y reintentar la misma asignación",
+      "operation": "Operación",
+      "amount": "Créditos a agregar por alumno",
+      "amountHint": "Ingresá un entero positivo múltiplo de 10, de hasta 13 dígitos y sin separadores. Ejemplo: 50000.",
+      "reason": "Comentarios",
+      "allocationHint": "Reemplaza el total de cada alumno seleccionado; no se suma a lo anterior. Seleccionar todos incluye todo el curso, sin importar la búsqueda o la página.",
+      "topUpHint": "La recarga suma esta cantidad a la asignación vigente del alumno.",
+      "incomplete": "La administración requiere cargar la nómina completa. Reintentá su carga antes de continuar.",
+      "readOnly": "Tenés permiso de consulta. La administración requiere un profesor con permiso de escritura.",
+      "review": "Revisar recarga",
+      "confirm": "Agregar Créditos",
+      "confirmAllocation": "Se fijará en {{ credits }} créditos el total asignado de {{ count }} alumno(s). Reemplaza su asignación anterior.",
+      "confirmTopUp": "Se sumarán {{ credits }} créditos a la asignación vigente del alumno.",
+      "success": "Operación confirmada. Se están actualizando los saldos de créditos.",
+      "successTitle": "Créditos cargados",
+      "successOne": "{{ name }} recibió +{{ credits }} créditos. Ahora tiene {{ total }} asignados.",
+      "successMany": "Cada uno de los {{ count }} alumnos recibió +{{ credits }} créditos ({{ total }} en total).",
+      "saving": "Aplicando créditos…",
+      "invalidCredits": "Ingresá un entero positivo múltiplo de 10, de hasta 13 dígitos y sin separadores.",
+      "reasonRequired": "En una recarga, escribí un comentario.",
+      "reasonTooLong": "Los comentarios pueden tener hasta {{ max }} caracteres.",
+      "tooManyRecipients": "Seleccionaste {{ count }} alumnos y una operación admite hasta {{ max }}. Elegí menos destinatarios.",
+      "budgetExceeded": "El curso no tiene créditos suficientes para esta operación. Todavía se pueden asignar {{ available }} créditos; revisá la cantidad o los destinatarios.",
+      "belowMinimum": "El total no puede bajar de {{ minimum }} créditos para este alumno: ya los consumió o reservó.",
+      "idempotencyConflict": "Esta operación todavía se está procesando o ya se registró con otros datos. Esperá unos segundos y revisá los saldos antes de reintentar.",
+      "retryAfter": "Probá de nuevo en {{ seconds }} segundos.",
+      "timeout": "No hubo respuesta a tiempo y no sabemos si se aplicó. Reintentá la misma operación para conocer su resultado.",
+      "recipientRequired": "Elegí al menos un alumno.",
+      "fieldInvalid": "Revisá este campo y volvé a intentarlo.",
+      "recipients": "Destinatarios",
+      "noneSelected": "Ningún alumno seleccionado.",
+      "replacedSelection": "Se eligió solo a {{ name }}; la selección anterior se quitó.",
+      "selectedCount": "{{ count }} alumno(s) seleccionado(s)",
+      "clearSelection": "Quitar todos",
+      "allStudents": "Seleccionar todos los alumnos activos del curso ({{ count }})",
+      "search": "Buscar alumno",
+      "searchPlaceholder": "Escribí un nombre",
+      "noMatches": "Ningún alumno activo coincide con la búsqueda.",
+      "noStudents": "Todavía no hay alumnos activos en el curso. Los alumnos con la inscripción pendiente no reciben créditos.",
+      "unconfiguredTitle": "Todavía no podés distribuir créditos",
+      "unconfigured": "El curso todavía no tiene presupuesto de Créditos.",
+      "moreMatches": "Hay {{ count }} más. Seguí escribiendo para acotar.",
+      "allChosen": "Todos los alumnos activos seleccionados ({{ count }})",
+      "moreSelected": "y {{ count }} más",
+      "remove": "Quitar a {{ name }}",
+      "incrementHint": "Se agrega la misma cantidad a cada alumno seleccionado. Seleccionar todos incluye todo el curso, sin importar la búsqueda o la página.",
+      "confirmIncrement": "{{ count }} destinatario(s) × {{ credits }} Créditos por alumno = {{ total }} Créditos. Motivo: {{ reason }}",
+      "uncertain": "Hay una operación pendiente de confirmación. Puede haberse aplicado. Reintentá la misma operación para recuperar su resultado; los destinatarios, el importe y el motivo quedan protegidos.",
+      "retryOperation": "Revisar y reintentar la misma recarga"
+    },
+    "refresh": "Actualizar datos",
+    "pool": {
+      "title": "Presupuesto del curso",
+      "total": "Presupuesto total en Créditos",
+      "distributable": "Créditos disponibles para repartir",
+      "unconfigured": "El presupuesto del curso todavía no está configurado. Las recargas no están disponibles."
+    }
+  },
+  "myAiCredits": {
+    "title": "Mis créditos de IA",
+    "description": "Cuánto te queda para usar la asistencia con IA en este curso.",
+    "balanceTitle": "Tu saldo",
+    "available": "Disponibles",
+    "availableHint": "Créditos que todavía podés usar.",
+    "allocated": "Asignados",
+    "consumed": "Consumidos",
+    "debt": "Usaste {{ amount }} créditos más de los que tenías asignados. Consultá al equipo docente.",
+    "blocked": {
+      "INSUFFICIENT_BUDGET": "Mientras no tengas créditos, la asistencia con IA no va a responder tus consultas. Pedile a tu equipo docente que te asigne más créditos. Podés seguir resolviendo y entregar normalmente.",
+      "PENDING_COURSE_POOL": "Mientras el curso no tenga presupuesto, la asistencia con IA no va a responder tus consultas. Avisale a tu equipo docente. Podés seguir resolviendo y entregar normalmente."
+    },
+    "updated": "Actualizado: {{ date }}",
+    "settling": "Tenés usos de la asistencia con IA que todavía se están confirmando: tu saldo puede cambiar.",
+    "history": {
+      "title": "Tus movimientos",
+      "reserved": "Tenés {{ amount }} créditos reservados mientras se responden tus solicitudes de IA. No son un consumo: al terminar cada solicitud se descuenta solo lo usado.",
+      "empty": "Todavía no hay movimientos.",
+      "today": "Hoy",
+      "yesterday": "Ayer",
+      "unit": "créditos",
+      "filters": "Filtrar movimientos por fecha",
+      "emptyRange": "No hay movimientos en esas fechas.",
+      "kinds": {
+        "allocation": "Asignación del curso",
+        "topUp": "Recarga",
+        "usage": "Uso de asistencia",
+        "refund": "Reintegro de créditos",
+        "extraCharge": "Cobro adicional",
+        "confirmed": "Costo confirmado",
+        "reservation": "Reserva",
+        "other": "Movimiento registrado"
+      },
+      "notes": {
+        "refund": "El uso costó menos de lo estimado",
+        "extraCharge": "El uso costó más de lo estimado",
+        "confirmed": "Sin cambios en tus créditos"
+      }
+    }
+  },
+  "sectionDrawer": {
+    "title": "Editar {{ name }}",
+    "subtitle": "Ajustá la identidad, el mapa y las reglas de la unidad.",
+    "save": "Guardar cambios",
+    "saving": "Guardando…",
+    "tabs": {
+      "identity": "Identidad",
+      "rules": "Reglas"
+    },
+    "map": {
+      "title": "Mapa",
+      "biome": "Bioma",
+      "biomeHint": "Aspecto visual de la unidad en el mapa 2D y el mundo 3D."
+    },
+    "visibility": {
+      "title": "Visibilidad",
+      "summary": "Filtrar por grupo o comisión y por fecha.",
+      "hint": "Si no marcás ninguno, la ven todos los grupos del roadmap. Las fechas aplican a los grupos marcados.",
+      "loadError": "No se pudieron leer las restricciones actuales. Se guardarán los demás cambios sin tocarlas.",
+      "groupsLegend": "Grupos que ven la sección"
+    },
+    "rules": {
+      "title": "Reglas de la unidad",
+      "intro": "Elegí qué unidades tienen que completarse antes de entrar a esta.",
+      "noUnit": "Esta sección todavía no está sincronizada con el mapa. Sincronizala para editar sus reglas.",
+      "empty": "No hay otras unidades para elegir todavía.",
+      "blocked": {
+        "nodeContainment": "No podés elegir un nodo de esta misma sección.",
+        "sectionContainment": "No se puede elegir: contiene a esta sección o está dentro de ella.",
+        "self": "Es esta misma sección.",
+        "cycle": "No se puede elegir: ya depende de esta sección y cerraría un ciclo.",
+        "other": "No se puede elegir: {{reason}}"
+      }
+    }
+  },
+  "assistantChat": {
+    "typing": "Escribiendo…",
+    "agentLabel": "Material",
+    "selectorLabel": "¿Qué querés consultar?"
+  }
+}

@@ -49,24 +49,24 @@ The status is only posted when tracked files are clean, so it always describes t
 
 ### Rule → check map
 
-| Rule                                                                    | Enforced by                                                                 |
-| ----------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| #1 No hardcoded hosts/ports                                             | ESLint `no-restricted-syntax` (`eslint.config.mjs`)                         |
-| #2 No `NgModule`                                                        | ESLint `no-restricted-syntax`, `@angular-eslint/prefer-standalone`          |
-| #3 No `*ngIf/*ngFor/*ngSwitch`                                          | ESLint `@angular-eslint/template/prefer-control-flow`                       |
-| #4 No `@Input/@Output/@ViewChild/...`                                   | ESLint `no-restricted-syntax`                                               |
-| #5 No constructor DI                                                    | ESLint `@angular-eslint/prefer-inject`                                      |
-| #6 `readonly` on signals/inputs/outputs                                 | ESLint `no-restricted-syntax`                                               |
-| #8 No `zone.js`                                                         | ESLint `no-restricted-syntax`                                               |
-| #9 No `console.log`                                                     | ESLint `no-console`                                                         |
-| #10 No tokens/roles in `localStorage`                                   | ESLint `no-restricted-syntax` (keys matching token/role/jwt/session/secret) |
-| #11 No native `<button>/<table>/<input>/...`                            | `scripts/harness/check-ui-kit-usage.mjs` (`npm run check:ui-kit`)           |
-| Design tokens (no hex/rgb, literal font sizes/families)                 | `scripts/harness/check-tokens.mjs` (`npm run check:tokens`)                 |
-| #12 No direct Transloco import, i18n keys in both dictionaries          | ESLint `no-restricted-imports`, `dictionaries.spec.ts`, `check:i18n`        |
-| #13 Accessibility                                                       | ESLint `templateAccessibility`, `scripts/check-overlay-focus-coverage.mjs`  |
-| #14 A request failure is told just once: by its screen, or by the toast | `scripts/harness/check-error-toasts.mjs` (`npm run check:error-toasts`)     |
-| Conventional Commits, no AI attribution                                 | `.husky/commit-msg` (re-run in CI for every commit)                         |
-| OnPush change detection                                                 | ESLint `prefer-on-push-component-change-detection`                          |
+| Rule                                                                    | Enforced by                                                                               |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| #1 No hardcoded hosts/ports                                             | ESLint `no-restricted-syntax` (`eslint.config.mjs`)                                       |
+| #2 No `NgModule`                                                        | ESLint `no-restricted-syntax`, `@angular-eslint/prefer-standalone`                        |
+| #3 No `*ngIf/*ngFor/*ngSwitch`                                          | ESLint `@angular-eslint/template/prefer-control-flow`                                     |
+| #4 No `@Input/@Output/@ViewChild/...`                                   | ESLint `no-restricted-syntax`                                                             |
+| #5 No constructor DI                                                    | ESLint `@angular-eslint/prefer-inject`                                                    |
+| #6 `readonly` on signals/inputs/outputs                                 | ESLint `no-restricted-syntax`                                                             |
+| #8 No `zone.js`                                                         | ESLint `no-restricted-syntax`                                                             |
+| #9 No `console.log`                                                     | ESLint `no-console`                                                                       |
+| #10 No tokens/roles in `localStorage`                                   | ESLint `no-restricted-syntax` (keys matching token/role/jwt/session/secret)               |
+| #11 No native `<button>/<table>/<input>/...`                            | `scripts/harness/check-ui-kit-usage.mjs` (`npm run check:ui-kit`)                         |
+| Design tokens (no hex/rgb, literal font sizes/families)                 | `scripts/harness/check-tokens.mjs` (`npm run check:tokens`)                               |
+| #12 No direct Transloco import, i18n keys in both dictionaries          | ESLint `no-restricted-imports`, `dictionaries.spec.ts`, `check:i18n`, `check:i18n-scopes` |
+| #13 Accessibility                                                       | ESLint `templateAccessibility`, `scripts/check-overlay-focus-coverage.mjs`                |
+| #14 A request failure is told just once: by its screen, or by the toast | `scripts/harness/check-error-toasts.mjs` (`npm run check:error-toasts`)                   |
+| Conventional Commits, no AI attribution                                 | `.husky/commit-msg` (re-run in CI for every commit)                                       |
+| OnPush change detection                                                 | ESLint `prefer-on-push-component-change-detection`                                        |
 
 Rules without a check (architecture, naming, import order) are reviewed in the PR. If you find yourself breaking one repeatedly, propose a check instead of relying on memory.
 
@@ -165,7 +165,7 @@ Whenever an AI agent works on this project (scaffolding features, generating doc
 12. **FORBIDDEN: Importing the translation library directly**:
     - Never import `@jsverse/transloco` outside `src/app/core/i18n/` (enforced by ESLint `no-restricted-imports`).
     - In templates use the `t` pipe (`{{ 'navbar.items.dashboard' | t }}`); in code inject `I18nPort`. Both come from `core/i18n`. Swapping the library only touches the adapter and `provideI18n()`.
-    - Dictionaries live in `src/assets/i18n/{es,en}.json` with English, nested, camelCase keys per domain (`navbar.items.aiTutor`). Every key must exist in both files (enforced by `dictionaries.spec.ts`).
+    - Dictionaries live in `src/assets/i18n/<lang>.json` (core, loaded before the first render) and `src/assets/i18n/<scope>/<lang>.json` (one per feature group, loaded by the lazy routes that declare it with `withI18n`), with English, nested, camelCase keys per domain (`navbar.items.aiTutor`). Every key must exist in es, en and pt (enforced by `dictionaries.spec.ts` and `check:i18n-scopes`). A new top-level group goes to the scope of its feature, never to the core unless the login or the shell read it. See [`docs/i18n-scopes.md`](./docs/i18n-scopes.md).
     - Specs for components that use `I18nPort` or the `t` pipe provide `provideFakeI18n()` from `core/i18n/i18n-testing`.
     - **Backend error texts**: the user never sees a backend `detail` or `title`, with or without a `code`, and no exception: not for field validation (its `detail` names DTO fields in English) and not while the dictionary is loading (`ApiError` then uses the agreed Spanish text of the type, or `GENERIC_ERROR_MESSAGE`). `resolveErrorMessage()` (`core/models/problem-details.model.ts`, used by the auth interceptor and by `mapBlobProblem` for downloads) looks the text up in `errors.byCode.<CODE>` (the code exactly as the service sends it, e.g. `NOTIFICATIONS_CHAT_NOT_A_MEMBER`), then, for field validation, `errors.validation.byCode.<CODE>` of each item of `errors[]` (one sentence per distinct code, plus `errors.validation.retry`), then `errors.byType.<slug>`, then `errors.byStatus.<status>` (`5xx` for 500+), then `errors.unexpected`. Every `ErrorTypeSlug` but `validation` must have an agreed text in `ERROR_MESSAGES` (`satisfies` a `Record` over the slugs, so a slug without one does not compile) and in `errors.byType` of both dictionaries. To add or change a message, follow [`docs/skills/add-backend-error-messages/SKILL.md`](./docs/skills/add-backend-error-messages/SKILL.md): edit that entry in **both** `es.json` and `en.json`; no TypeScript changes. Write it as _what happened + why (if known) + what to do next_, never as a generic "an error occurred". Interpolate the contract `params` with `{{ name }}` (e.g. `{{ retryAfterSeconds }}`); both languages must use the same params (`problem-details.model.spec.ts`). Forms mark their fields from `ApiError.errors` (the `field` of each item), never from the message. A body without a `code` and without an agreed type (field validation of an unmigrated service included) gets the text of its status (`ApiError.hidesServerDetail` is `true`: use your own screen text if you have a better one).
     - Which channel tells a request failure (the screen or the global toast) is FORBIDDEN #14.

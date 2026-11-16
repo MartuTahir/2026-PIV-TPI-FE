@@ -13,6 +13,7 @@ import { PermissionsService } from '../services/permissions.service';
 import { TokenStoreService } from '../services/token-store.service';
 import { UserCapabilitiesService } from '../services/user-capabilities.service';
 import { onboardingGuard } from '../../features/onboarding/onboarding.guard';
+import { withI18n } from '../i18n/with-i18n';
 
 /**
  * Tab title of a section whose pages have none of their own, named like its sidebar entry. It is
@@ -88,8 +89,9 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
     {
       path: 'onboarding',
       canActivate: [onboardingGuard],
-      loadChildren: () =>
+      loadChildren: withI18n([], () =>
         import('../../features/onboarding/onboarding.routes').then(m => m.ONBOARDING_ROUTES),
+      ),
     },
     {
       // Legacy alias of `onboarding/github/callback`, kept because the GitHub
@@ -97,10 +99,11 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
       // Same component, not a redirect: `code` and `state` are single-use.
       // Delete once both are switched, planned with the next OAuth key rotation.
       path: 'vinculacion/callback',
-      loadComponent: () =>
+      loadComponent: withI18n([], () =>
         import('../../features/onboarding/pages/git-link-callback-page/git-link-callback-page.component').then(
           m => m.GitLinkCallbackPageComponent,
         ),
+      ),
     },
     // Account-ready check. Onboarding and the GitHub return stay outside:
     // they are the screens this guard sends people to while setup is unfinished.
@@ -110,28 +113,57 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
       children: [
         {
           path: 'help',
-          loadChildren: () => import('../../features/help/help.routes').then(m => m.HELP_ROUTES),
+          loadChildren: withI18n(['admin', 'challenge-create', 'courses'], () =>
+            import('../../features/help/help.routes').then(m => m.HELP_ROUTES),
+          ),
         },
         {
           path: 'profile',
           data: { preload: true },
-          loadChildren: () =>
+          loadChildren: withI18n(['admin', 'courses'], () =>
             import('../../features/profile/profile.routes').then(m => m.PROFILE_ROUTES),
+          ),
         },
         {
           // "Términos y condiciones" of the sidebar footer: a placeholder page until legal lands.
           path: 'terms',
           title: () => inject(I18nPort).t('navbar.sidebar.terms'),
           data: { preload: true },
-          loadComponent: () =>
+          loadComponent: withI18n([], () =>
             import('../ui/terms-page/terms-page.component').then(m => m.TermsPageComponent),
+          ),
         },
         {
           path: 'courses',
           title: sectionTitle('courses'),
           data: { preload: true },
-          loadChildren: () =>
-            import('../../features/courses/courses.routes').then(m => m.COURSES_ROUTES),
+          loadChildren: withI18n(
+            [
+              'admin',
+              'attempt-launch',
+              'badges',
+              'challenge-create',
+              'challenge-form',
+              'challenge-node-create',
+              'challenges-misc',
+              'courses',
+              'courses-misc',
+              'dashboards',
+              'entity-editor',
+              'graph-editor',
+              'manual-correction',
+              'marketplace',
+              'my-quiz',
+              'requirements-picker',
+              'roadmap-misc',
+              'rubric-authoring',
+              'theoretical',
+              'theory-bank',
+              'theory-bank-ui',
+              'theory-form',
+            ],
+            () => import('../../features/courses/courses.routes').then(m => m.COURSES_ROUTES),
+          ),
         },
         {
           path: 'challenges',
@@ -139,15 +171,38 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
           // the sidebar entry (`breadcrumbHidden`). The same for attempts, chat, notifications, admin.
           title: sectionTitle('challenges'),
           data: { breadcrumbHidden: true },
-          loadChildren: () =>
-            import('../../features/challenges/challenges.routes').then(m => m.CHALLENGES_ROUTES),
+          loadChildren: withI18n(
+            [
+              'challenge-create',
+              'challenge-form',
+              'challenges-misc',
+              'courses',
+              'practical-authoring-v2',
+              'roadmap-misc',
+              'rubric-authoring',
+              'theory-bank',
+              'theory-bank-ui',
+            ],
+            () =>
+              import('../../features/challenges/challenges.routes').then(m => m.CHALLENGES_ROUTES),
+          ),
         },
         {
           path: 'attempts',
           title: sectionTitle('challenges'),
           data: { breadcrumbHidden: true },
-          loadChildren: () =>
-            import('../../features/challenges/attempts.routes').then(m => m.ATTEMPTS_ROUTES),
+          loadChildren: withI18n(
+            [
+              'challenges-misc',
+              'courses',
+              'evidence-panel',
+              'practical-review',
+              'roadmap-misc',
+              'rubric-authoring',
+              'sql-attempt',
+            ],
+            () => import('../../features/challenges/attempts.routes').then(m => m.ATTEMPTS_ROUTES),
+          ),
         },
         {
           path: 'accounting',
@@ -155,41 +210,58 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
           // The sidebar item (Billetera) and the page's own section name the trail.
           data: { breadcrumbHidden: true },
           canMatch: [permissionGuard('viewOwnWallet')],
-          loadChildren: () =>
+          loadChildren: withI18n([], () =>
             import('../../features/accounting/accounting.routes').then(m => m.ACCOUNTING_ROUTES),
+          ),
         },
         {
           path: 'marketplace',
           title: sectionTitle('marketplace'),
-          loadChildren: () =>
+          loadChildren: withI18n(['courses', 'marketplace'], () =>
             import('../../features/marketplace/marketplace.routes').then(m => m.MARKETPLACE_ROUTES),
+          ),
         },
         {
           path: 'roadmap',
-          loadChildren: () =>
-            import('../../features/roadmap/roadmap.routes').then(m => m.ROADMAP_ROUTES),
+          loadChildren: withI18n(
+            [
+              'badges',
+              'challenges-misc',
+              'courses',
+              'courses-misc',
+              'graph-editor',
+              'marketplace',
+              'requirements-picker',
+              'roadmap-misc',
+            ],
+            () => import('../../features/roadmap/roadmap.routes').then(m => m.ROADMAP_ROUTES),
+          ),
         },
         {
           path: 'ranking',
           title: sectionTitle('ranking'),
           data: { preload: true },
-          loadChildren: () =>
+          loadChildren: withI18n(['badges', 'courses', 'graph-editor', 'roadmap-misc'], () =>
             import('../../features/ranking/ranking.routes').then(m => m.RANKING_ROUTES),
+          ),
         },
         {
           path: 'chat',
           title: sectionTitle('chat'),
           data: { breadcrumbHidden: true },
-          loadChildren: () => import('../../features/chat/chat.routes').then(m => m.CHAT_ROUTES),
+          loadChildren: withI18n([], () =>
+            import('../../features/chat/chat.routes').then(m => m.CHAT_ROUTES),
+          ),
         },
         {
           path: 'notifications',
           title: sectionTitle('notifications'),
           data: { breadcrumbHidden: true },
-          loadChildren: () =>
+          loadChildren: withI18n([], () =>
             import('../../features/notifications/notifications.routes').then(
               m => m.NOTIFICATIONS_ROUTES,
             ),
+          ),
         },
         // The pending surveys live under the courses; the old top-level path only forwards there.
         // The router rejects `canMatch` next to `redirectTo`, so the destination carries the guard.
@@ -201,10 +273,11 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         {
           path: 'admin/ia-governance',
           canMatch: [hiddenPermissionGuard('viewIaGovernanceAlerts')],
-          loadChildren: () =>
+          loadChildren: withI18n(['admin'], () =>
             import('../../features/ia-governance/ia-governance.routes').then(
               m => m.IA_GOVERNANCE_ROUTES,
             ),
+          ),
         },
         // The teacher panel of a PROFESSOR: the same URL as the Backoffice staff, declared before
         // `admin` like the AI-governance console, so a professor does not need the Backoffice to
@@ -212,24 +285,36 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         {
           path: 'admin/reports/teacher',
           canMatch: [teacherPanelOutsideBackofficeGuard],
-          loadChildren: () =>
+          loadChildren: withI18n(['admin'], () =>
             import('../../features/admin/slices/16-teacher-panel/teacher-panel.routes').then(
               m => m.TEACHER_PANEL_ROUTES,
             ),
+          ),
         },
         {
           path: 'admin',
           title: sectionTitle('admin'),
           data: { breadcrumbHidden: true },
           canMatch: [backofficeEntryGuard],
-          loadChildren: () => import('../../features/admin/admin.routes').then(m => m.ADMIN_ROUTES),
+          loadChildren: withI18n(
+            [
+              'admin',
+              'challenges-misc',
+              'courses',
+              'courses-misc',
+              'dashboards',
+              'rubric-authoring',
+            ],
+            () => import('../../features/admin/admin.routes').then(m => m.ADMIN_ROUTES),
+          ),
         },
         {
           path: 'dashboard',
           title: sectionTitle('dashboard'),
           data: { preload: true },
-          loadChildren: () =>
+          loadChildren: withI18n(['challenges-misc', 'courses', 'courses-misc'], () =>
             import('../../features/dashboard/dashboard.routes').then(m => m.DASHBOARD_ROUTES),
+          ),
         },
 
         // ── Unknown path with a session: the 404 keeps the topbar and the sidebar ──
@@ -238,10 +323,11 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         {
           path: '**',
           canMatch: [(): boolean => inject(TokenStoreService).isAuthenticated()],
-          loadComponent: () =>
+          loadComponent: withI18n([], () =>
             import('../ui/not-found-page/not-found-page.component').then(
               m => m.NotFoundPageComponent,
             ),
+          ),
         },
       ],
     },

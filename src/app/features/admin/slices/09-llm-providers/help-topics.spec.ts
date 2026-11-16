@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import en from '../../../../../assets/i18n/en.json';
-import es from '../../../../../assets/i18n/es.json';
 import { LLM_PROVIDERS_HELP_SOURCES } from './help-sources';
 import { LLM_PROVIDERS_HELP_TOPICS } from './help-topics';
+import { en, es } from '../../../../core/i18n/dictionaries.testing';
 
 function textOf(dictionary: unknown, key: string): string {
   const value = key

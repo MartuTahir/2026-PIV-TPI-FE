@@ -1,0 +1,386 @@
+{
+  "attemptLaunch": {
+    "wizard": {
+      "label": "Etapas del desafío",
+      "detailUnavailable": "No pudimos cargar los datos del desafío. Volvé a intentarlo más tarde.",
+      "levels": "Niveles",
+      "level": "NIVEL {{ n }}",
+      "levelState": {
+        "done": "Superado",
+        "current": "En juego",
+        "pending": "Pendiente"
+      },
+      "levelHint": {
+        "1": "Requisitos y registro",
+        "2": "Descargá la app (solo la primera vez)",
+        "3": "Generá el código y conectá la app"
+      },
+      "stages": {
+        "1": "Equipo",
+        "2": "Descarga",
+        "3": "Conectar"
+      },
+      "titles": {
+        "0": "El desafío",
+        "1": "Tu equipo",
+        "2": "Descargá la app",
+        "3": "Conectá la app"
+      },
+      "back": "Atrás",
+      "next": "Siguiente",
+      "start": "Comenzar",
+      "skip": "Ya tengo la app",
+      "readme": "README",
+      "help": "Ayuda",
+      "drawerClose": "Cerrar",
+      "helpComputer": "Los requisitos de tu computadora y el chequeo rápido están en la",
+      "helpComputerLink": "etapa 1 · Tu equipo",
+      "summary": "Resumen",
+      "app": "App",
+      "repo": "Repositorio",
+      "language": "Lenguaje",
+      "modality": "Modalidad",
+      "closes": "cierra {{ date }}",
+      "deadlineHint": "Tiempo que falta para el plazo de entrega",
+      "details": "Detalles del desafío",
+      "repoState": {
+        "done": "¡Listo! La aventura puede empezar.",
+        "slow": "Está tardando más de lo normal, pero seguimos en eso. No cierres esta página.",
+        "bar": "Creación del repositorio",
+        "ready": "Listo",
+        "creating": "Creando…"
+      },
+      "phrases": {
+        "0": "Forjando el repositorio que te acompañará en esta aventura…",
+        "1": "Afilando los tests para tu primera batalla…",
+        "2": "Invocando tu código base desde la plantilla ancestral…",
+        "3": "Encendiendo las antorchas del repositorio…",
+        "4": "Alistando tu mochila: carpetas, tests y README…",
+        "5": "Los bugs ya sienten que llegás. Preparando tu arsenal…",
+        "6": "Trazando el mapa del desafío…",
+        "7": "Pulimos la armadura de tu rama main…"
+      },
+      "computer": {
+        "osLabel": "Sistema operativo",
+        "need": "Qué necesitás",
+        "verify": "Verificalo en 10 segundos",
+        "verifyIntro": "Pegá esto en tu terminal. Si responde con una versión, tu equipo está listo.",
+        "errorLead": "¿Dio error?",
+        "errorLink": "Mirá los errores más comunes",
+        "recordTitle": "Qué registra la app mientras resolvés",
+        "recordBody": "Solo la actividad dentro del entorno de evaluación (archivos, terminal, Git y conversaciones con el tutor de IA), no el resto de tu computadora. La app te muestra el texto completo y te pide aceptarlo antes de empezar.",
+        "os": {
+          "windows": "Windows",
+          "macos": "macOS",
+          "linux": "Linux"
+        }
+      },
+      "download": {
+        "lead": "Un solo comando, una sola vez. No necesita ningún código. Se ejecuta en tu terminal: esta página no ve su avance.",
+        "open": "Abrí tu terminal",
+        "paste": "Pegá el comando y ejecutalo",
+        "wait": "Esperá a que vuelva el cursor",
+        "sample": "Qué vas a ver",
+        "afterCode": "El comando para descargar la app aparece cuando generes tu código en el nivel 3.",
+        "unavailable": "El comando de instalación todavía no está publicado. Avisale a tu docente."
+      },
+      "os": {
+        "windows": {
+          "open": "Buscá PowerShell en el inicio de Windows.",
+          "paste": "Con Docker abierto.",
+          "wait": "Ahí terminó la descarga: pasá a la etapa siguiente.",
+          "term": "Pulling from tpi/assessment\na1b2c3d4: Downloading [=====>      ]\ne5f6a7b8: Pull complete\nStatus: Downloaded newer image",
+          "dlAlert": "La primera vez puede tardar varios minutos; las siguientes, nada. Hacerlo ahora evita que el código de la etapa siguiente venza (dura 5 minutos) mientras se descarga."
+        },
+        "linux": {
+          "open": "Abrí la Terminal de tu distribución.",
+          "paste": "Con Docker abierto.",
+          "wait": "Ahí terminó la descarga: pasá a la etapa siguiente.",
+          "term": "Pulling from tpi/assessment\na1b2c3d4: Downloading [=====>      ]\ne5f6a7b8: Pull complete\nStatus: Downloaded newer image",
+          "dlAlert": "La primera vez puede tardar varios minutos; las siguientes, nada. Hacerlo ahora evita que el código de la etapa siguiente venza (dura 5 minutos) mientras se descarga.",
+          "note": "Necesita un servidor X11 (DISPLAY) y Docker en marcha. Si no aparece la ventana, mirá la ayuda.",
+          "reqs": {
+            "0": "Linux",
+            "1": "Docker en marcha",
+            "2": "Servidor X11 (variable DISPLAY)",
+            "3": "8 GB de memoria y 15 GB libres"
+          }
+        },
+        "macos": {
+          "open": "Abrí la app Terminal (Cmd + Espacio y escribí Terminal).",
+          "paste": "Instala la app en ~/Applications. No la bajes con el navegador: macOS la bloquea.",
+          "wait": "Ahí terminó la instalación: pasá a la etapa siguiente.",
+          "term": "Descargando TPI Assessment (~570 MB)…\nVerificando integridad (SHA-256) ✓\nInstalado en ~/Applications/TPI Assessment.app",
+          "dlAlert": "La descarga pesa unos 570 MB y se hace una sola vez. Hacerlo ahora evita esperar cuando abras el desafío.",
+          "reqs": {
+            "0": "macOS 13 (Ventura) o más nuevo",
+            "1": "Mac con chip Apple (M1 o posterior) o Intel",
+            "2": "4 GB de RAM y 3 GB de disco libres",
+            "3": "Virtualización de hardware disponible (viene con tu Mac)"
+          }
+        }
+      },
+      "link": {
+        "generate": "Generar código de vinculación",
+        "waitActivation": "Esperá a que el intento esté listo para generar el código.",
+        "waitRepo": "Esperá a que el repositorio esté listo (barra de arriba) para generar el código.",
+        "preGen": "Vincula la app con este intento. Dura 5 minutos y se usa una sola vez.",
+        "generated": {
+          "command": "Código generado. Pegá el comando en tu terminal.",
+          "app": "Código generado. Tocá Iniciar en la app."
+        },
+        "expired": "El código venció. Generá otro.",
+        "codeLabel": "Código de vinculación",
+        "validity": "Vence en",
+        "openApp": "Iniciar en la app",
+        "openAppHint": "Abre TPI Assessment con el código ya cargado. No hay que pegar nada.",
+        "empty": "El código y el comando aparecen acá cuando generes el código.",
+        "steps": {
+          "0": "La app se abre y se vincula sola",
+          "1": "Seguí en la app (consentimiento y preparación)"
+        },
+        "linkedBadge": "App vinculada",
+        "closedApp": "Cerré la app: código nuevo",
+        "linkedBody": "App vinculada. Todavía falta preparar tu entorno. Seguí en la ventana de la app.",
+        "next": {
+          "0": {
+            "title": "Aceptá el consentimiento",
+            "body": "La app te lo pide al abrir."
+          },
+          "1": {
+            "title": "Esperá la preparación",
+            "body": "Es la parte larga: jugá en la app y te avisamos cuando el editor esté listo."
+          },
+          "2": {
+            "title": "Resolvé y entregá en la app",
+            "body": "La entrega se hace desde la app, no desde esta página."
+          }
+        },
+        "reopen": "¿Cerraste la app? Generá un código nuevo y volvé a abrirla: el trabajo se conserva.",
+        "waiting": "Esperando que la app se conecte…",
+        "waitingBody": {
+          "command": "Cuando ejecutes el comando, la app se abre y se vincula sola.",
+          "app": "Cuando toques Iniciar en la app, la app se abre y se vincula sola."
+        }
+      },
+      "bugGuard": {
+        "brand": "BUG GUARD",
+        "title": "Protegé tu código",
+        "play": "Jugar mientras carga",
+        "lost": "¡Los bugs ganaron!",
+        "restarting": "Recompilando… nueva partida en un instante",
+        "paused": "En pausa",
+        "continue": "Continuar",
+        "pause": "Pausar",
+        "restart": "Reiniciar partida",
+        "canvasLabel": "Bug Guard. A y D o flechas laterales para mover; W o flecha arriba para disparar. P pausa. R reinicia.",
+        "controls": "← → / A D mover · ↑ / W disparar",
+        "bugs": "BUGS",
+        "best": "RÉCORD",
+        "loading": "Cargando…"
+      }
+    },
+    "firstLanguageDownload": "La primera ejecución descarga el entorno del lenguaje del desafío y puede tardar unos minutos.",
+    "title": "Resolver el desafío práctico",
+    "backToRoadmap": "Volver al roadmap",
+    "notOpenTitle": "No se pudo abrir el intento",
+    "notOpenBody": "Volvé al desafío y abrilo de nuevo.",
+    "statusTitle": "Estado de la app",
+    "lastSignal": "Última señal recibida: {{ time }}",
+    "statusStale": "No pudimos actualizar el estado. Mostramos el último que conocemos y seguimos intentando.",
+    "requestFailedTitle": "No se pudo pedir el código",
+    "requestAnother": "Generar otro código",
+    "terminalLabel": "Terminal",
+    "commandErrorTitle": "No se pudo armar el comando",
+    "contactTeacher": "Consultá a tu docente.",
+    "imageMissingTitle": "La app todavía no está publicada",
+    "imageMissingBody": "Todavía no hay una imagen de la app de evaluación disponible. Usá el código de abajo cuando la app esté instalada, o consultá a tu docente.",
+    "codeExpiredTitle": "El código venció",
+    "codeExpiredBody": "Pedí otro código. Si la app ya está abierta, escribilo en su ventana.",
+    "troubleTitle": "Si la terminal muestra un error",
+    "diagnosticsIntro": "Para revisar que Docker y WSL estén listos podés ejecutar:",
+    "requirementsTitle": "Requisitos de tu computadora",
+    "requirementOs": "Windows 10 (21H2 o posterior) u 11.",
+    "requirementDocker": "Docker Desktop instalado, con el backend WSL 2, y en ejecución.",
+    "requirementWsl": "WSL actualizado con WSLg: \"wsl --version\" tiene que mostrar una versión de WSLg.",
+    "requirementResources": "Al menos 8 GB de memoria y 15 GB libres en disco.",
+    "requirementsNote": "Contar con un equipo adecuado es responsabilidad de cada estudiante.",
+    "recordTitle": "Qué se registra mientras resolvés",
+    "recordBody": "La app registra la actividad dentro del entorno de evaluación: archivos, terminal, versiones de Git y conversaciones con el tutor de IA. No registra el resto de tu computadora. Los registros se conservan cinco años y los ven tus docentes del curso. La app te muestra el texto completo y te pide aceptarlo antes de empezar.",
+    "shells": {
+      "cmd": "Símbolo del sistema (cmd)"
+    },
+    "status": {
+      "expired": "Intento cerrado: venció el plazo",
+      "submitted": "Intento entregado",
+      "revoked": "Sesión cerrada, pedí otro código",
+      "ended": "Sesión terminada, pedí otro código",
+      "none": "App sin vincular",
+      "online": "App conectada",
+      "offline": "App sin conexión, el plazo corre",
+      "unknown": "App vinculada"
+    },
+    "failure": {
+      "generic": "No se pudo pedir el código. Revisá tu conexión y probá de nuevo.",
+      "accessDenied": "No encontramos este intento entre los tuyos. Volvé al desafío y abrilo de nuevo.",
+      "attemptNotActive": "Este intento ya no está en curso: fue entregado o venció su plazo.",
+      "environmentNotEligible": "El proyecto de este desafío todavía no está habilitado para el entorno de evaluación: hay que regenerarlo. Avisale a tu docente.",
+      "assessmentDisabled": "El entorno de evaluación no está habilitado en este momento. Probá más tarde.",
+      "assessmentNotConfigured": "El entorno de evaluación todavía no está disponible. Probá de nuevo en unos minutos.",
+      "pairingCodeConflict": "No se pudo generar el código. Pedí otro.",
+      "rateLimited": "Pediste demasiados códigos seguidos. Esperá un momento y pedí otro.",
+      "rateLimitedWait": "Pediste demasiados códigos seguidos. Esperá {{ wait }} y pedí otro.",
+      "oneSecond": "1 segundo",
+      "seconds": "{{ count }} segundos",
+      "oneMinute": "1 minuto",
+      "minutes": "{{ count }} minutos"
+    },
+    "commandError": {
+      "invalid-pairing-code": "El código de vinculación no es válido: son dos grupos de cuatro caracteres, como 7KQX-M2XP.",
+      "image-not-pinned": "La imagen de la app tiene que estar fijada por digest (<repositorio>@sha256:<64 hex>) o ser el id de una imagen local (sha256:<64 hex>).",
+      "invalid-image-reference": "La referencia de la imagen de la app tiene caracteres o una forma que un comando docker no puede llevar.",
+      "invalid-volume-name": "El nombre del volumen de datos tiene que empezar con una letra o un dígito y usar solo letras, dígitos, \"_\", \".\" y \"-\" (64 como máximo).",
+      "extra-arg-not-allowed": "Solo se pueden agregar --add-host=<host>:<dirección> y --pull=always|missing|never al comando."
+    },
+    "troubles": {
+      "notRecognized": {
+        "symptom": "'docker' no se reconoce como un comando (\"is not recognized\")",
+        "remedy": "Docker Desktop no está instalado o la terminal se abrió antes de instalarlo. Instalalo (con el backend WSL 2), abrilo una vez, abrí una terminal nueva y pegá el comando otra vez."
+      },
+      "daemon": {
+        "symptom": "\"error during connect\" o \"Cannot connect to the Docker daemon\"",
+        "remedy": "Docker Desktop no está corriendo. Abrilo, esperá a que diga que está listo y pegá el comando otra vez."
+      },
+      "nameInUse": {
+        "symptom": "\"Conflict. The container name \"/{{ name }}\" is already in use\"",
+        "remedy": "La app ya está abierta en esta computadora: usá su ventana o cerrala. Si no ves ninguna ventana, ejecutá \"docker stop {{ name }}\", esperá a que termine y pegá el comando otra vez."
+      },
+      "noDisplay": {
+        "symptom": "\"TPI Assessment cannot start: no display.\"",
+        "remedy": "La app no llega a la pantalla de Windows (WSLg). En PowerShell ejecutá \"wsl --update\" y después \"wsl --shutdown\", reiniciá Docker Desktop y pegá el comando otra vez. Si sigue igual, actualizá el driver de tu placa de video: algunos drivers viejos hacen fallar la pantalla de WSL."
+      },
+      "sandbox": {
+        "symptom": "\"TPI Assessment cannot start: no browser sandbox.\" o \"could not switch to its unprivileged user.\"",
+        "remedy": "El comando quedó incompleto. Copialo otra vez con el botón Copiar y pegalo sin cambios."
+      },
+      "extraArguments": {
+        "symptom": "\"unexpected arguments after the image name.\"",
+        "remedy": "Se agregó algo después del comando. Copialo otra vez y ejecutalo sin cambios."
+      },
+      "pullDenied": {
+        "symptom": "\"manifest unknown\", \"pull access denied\" o \"denied\"",
+        "remedy": "La imagen no se pudo descargar. Recargá esta página; si sigue pasando, avisale a tu docente."
+      },
+      "invalidCode": {
+        "symptom": "La app dice que el código no es válido",
+        "remedy": "El código vence a los 5 minutos y sirve una sola vez. Pedí otro código acá y escribilo en el campo de la app: no hace falta volver a ejecutar el comando."
+      }
+    },
+    "eyebrow": "Desafío práctico · Poné tus conocimientos en práctica",
+    "briefChipsLabel": "Datos del desafío",
+    "difficultyChip": "Dificultad: {{ level }}",
+    "timeLeft": {
+      "remaining": "faltan {{ amount }}",
+      "lessThanMinute": "falta menos de 1 min",
+      "elapsed": "el plazo venció",
+      "oneDay": "1 día",
+      "days": "{{ count }} días",
+      "hours": "{{ count }} h",
+      "minutes": "{{ count }} min"
+    },
+    "statementErrorTitle": "No pudimos cargar la consigna",
+    "statementErrorBody": "Podés abrir la app igual. Recargá la página para volver a intentarlo.",
+    "pairHint": "Tu código de un solo uso:",
+    "closedTitle": "Este intento está cerrado",
+    "closedBody": "Ya no se puede abrir la app para este intento.",
+    "helpTitle": "¿Necesitás una mano?",
+    "troubleSummary": "Docker, permisos, ventana de la app o código vencido.",
+    "requirementsSummary": "Lo que necesitás para ejecutar la app.",
+    "recordSummary": "Archivos, terminal, Git y conversaciones con el tutor.",
+    "requirementLabels": {
+      "os": "Sistema operativo",
+      "docker": "Docker Desktop",
+      "wsl": "WSL y WSLg",
+      "resources": "Memoria y almacenamiento"
+    },
+    "manualPairTitle": "¿Ya tenés la app abierta?",
+    "manualPairSummary": "Vinculá este intento sin volver a descargarla.",
+    "fullCommand": {
+      "title": "Comando completo (si el corto no te funciona)",
+      "hint": "Desplegá los pasos para descargar la app y abrir el intento.",
+      "intro": "Usá esta alternativa si el comando corto está bloqueado o querés ejecutar cada paso por separado."
+    },
+    "shortCommand": {
+      "shown": "Mostrando el comando para {{ os }}",
+      "title": "Comando corto",
+      "osLabel": "Sistema operativo",
+      "os": {
+        "windows": "Windows (PowerShell)",
+        "linux": "Linux",
+        "macos": "macOS"
+      },
+      "linuxExperimental": "Linux es experimental: necesita un servidor X11 (DISPLAY) y Docker en marcha. Si no aparece la ventana, mirá la ayuda.",
+      "macosExperimental": "macOS es experimental y todavía no se validó en una Mac real. Docker Desktop debe permitir emulación linux/amd64, incluso en Apple Silicon.",
+      "macosInstall": "Primero instalá Docker Desktop. Si ya tenés Homebrew, instalá XQuartz con este comando en una terminal de macOS:",
+      "macosManualInstall": "Si no tenés Homebrew, descargá XQuartz desde ",
+      "macosManualInstallLink": "el sitio oficial de XQuartz.",
+      "macosSetup": "En Preferencias > Seguridad de XQuartz, activá Permitir conexiones de clientes de red, luego cerrá y volvé a abrir XQuartz. Ejecutá este comando de preparación en una terminal de XQuartz y después el comando del desafío que aparece debajo. Al terminar, revocá el permiso con /opt/X11/bin/xhost -localhost. Nunca uses xhost +.",
+      "unavailable": "No hay comando corto disponible para este sistema."
+    },
+    "helpLead": "Abrí la ayuda que corresponda a tu caso.",
+    "pairPending": "Generá un código arriba y va a aparecer acá.",
+    "pairSteps": {
+      "open": "En la app, abrí la opción para vincular un intento.",
+      "enter": "Ingresá el código de un solo uso.",
+      "consent": "Revisá el consentimiento para comenzar."
+    },
+    "statementTitle": "La consigna",
+    "deadlineLabel": "Plazo",
+    "deadlineValue": "{{ date }} · {{ left }}",
+    "requirementsIntro": "Para el entorno Windows de esta guía:",
+    "motorPending": {
+      "title": "Estamos preparando el intento",
+      "checkingTitle": "Comprobando el intento",
+      "checking": "Estamos comprobando el intento con el servicio de preparación. No se puede pedir un código hasta que responda.",
+      "unavailable": "No pudimos comprobar el intento con el servicio de preparación. Ahora no se puede pedir un código; volvé a intentarlo en unos minutos."
+    },
+    "activation": {
+      "preparing": "Estamos preparando el repositorio. El intento todavía no empezó: el cronómetro académico no está corriendo.",
+      "waitingDesktop": "El repositorio está listo. El intento empieza cuando la app de evaluación se conecte; el cronómetro académico todavía no está corriendo.",
+      "activating": "La app está conectada. Estamos confirmando el inicio; el cronómetro académico arranca cuando el servidor lo confirme.",
+      "active": "El intento ya está iniciado: el cronómetro académico está corriendo."
+    },
+    "aborted": {
+      "title": "No pudimos iniciar el intento",
+      "status": "Intento cancelado por un problema técnico",
+      "notStarted": "El intento no llegó a empezar: no hay tiempo académico consumido.",
+      "startAgain": "Volver al desafío",
+      "recheck": "Volver a comprobar",
+      "reasons": {
+        "PREPARATION_TIMEOUT": "La preparación del repositorio superó el límite de 2 minutos.",
+        "PROVIDER_TERMINAL_FAILURE": "El proveedor de Git rechazó la creación del repositorio.",
+        "ABSOLUTE_DEADLINE_BEFORE_ACTIVATION": "La fecha límite del desafío llegó antes de que el intento pudiera empezar.",
+        "ACTIVATION_REFUSED": "El intento no pudo empezar. Volvé al desafío para intentarlo de nuevo; si habías elegido ítems, revisá que sigan disponibles.",
+        "ACTIVATION_IDENTITY_MISMATCH": "El intento no coincide con tu sesión, así que no se inició.",
+        "DESKTOP_WAIT_LIFETIME_EXPIRED": "Pasó el tiempo máximo de espera para conectar la app.",
+        "generic": "No pudimos completar la preparación del intento por un problema técnico."
+      },
+      "cleanup": {
+        "PENDING": "La limpieza del repositorio del intento está pendiente de confirmación. El resultado se actualizará cuando termine.",
+        "PENDING_RETRY": "La limpieza del repositorio del intento sigue pendiente de confirmación. Volvemos a intentarlo.",
+        "PRESERVED_STUDENT_WORK": "Conservamos el repositorio porque contiene trabajo.",
+        "PRESERVED_OWNERSHIP": "Conservamos el repositorio porque no pudimos comprobar su propiedad.",
+        "CONFIRMED": "La limpieza del repositorio del intento se confirmó.",
+        "PRESERVED": "Conservamos el repositorio por seguridad."
+      },
+      "compensation": {
+        "NOT_REQUIRED": "No hubo recursos reservados que devolver.",
+        "PENDING": "La devolución de los recursos reservados está pendiente de confirmación. El resultado se actualizará cuando el servidor lo confirme.",
+        "CONFIRMED": "La devolución de los recursos reservados quedó confirmada.",
+        "REJECTED": "No pudimos confirmar la devolución de los recursos reservados. Queda pendiente de revisión técnica.",
+        "UNKNOWN": "No pudimos consultar el estado de la devolución de recursos desde este enlace. Volvé a abrir el intento desde Mis intentos.",
+        "CHECKING": "Estamos consultando el estado de la devolución de recursos."
+      }
+    }
+  }
+}

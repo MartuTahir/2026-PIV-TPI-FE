@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import en from '../../../../../assets/i18n/en.json';
-import es from '../../../../../assets/i18n/es.json';
 import { ADMIN_DASHBOARD_HELP_SOURCES } from './help-sources';
 import { ADMIN_DASHBOARD_HELP_TOPICS } from './help-topics';
+import { en, es } from '../../../../core/i18n/dictionaries.testing';
 
 /** Reads a dot-separated key out of a nested dictionary; `undefined` when it is not there. */
 function lookup(dictionary: unknown, key: string): unknown {

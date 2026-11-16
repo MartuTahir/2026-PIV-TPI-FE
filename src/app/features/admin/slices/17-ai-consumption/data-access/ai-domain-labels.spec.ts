@@ -1,8 +1,6 @@
-import es from '../../../../../../assets/i18n/es.json';
-import en from '../../../../../../assets/i18n/en.json';
-
 import { AI_DOMAINS } from './ai-consumption.models';
 import { domainLabel, domainLabelKey } from './ai-domain-labels';
+import { en, es } from '../../../../../core/i18n/dictionaries.testing';
 
 /** Reads a dotted key from a nested dictionary. */
 function lookup(dictionary: unknown, key: string): unknown {

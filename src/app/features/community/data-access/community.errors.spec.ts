@@ -1,6 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
-import es from '../../../../assets/i18n/es.json';
 import { ApiError, type ProblemDetails } from '../../../core/models/problem-details.model';
 import {
   communityFailureCause,
@@ -8,6 +7,7 @@ import {
   type CommunityAction,
   type CommunityFailureCause,
 } from './community.errors';
+import { es } from '../../../core/i18n/dictionaries.testing';
 
 const problem = (status: number, type: string, extra: object = {}): ProblemDetails => ({
   type,

@@ -1,5 +1,4 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import es from '../../../../../assets/i18n/es.json';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type {
@@ -9,6 +8,7 @@ import type {
 import { ITEM_EFFECTS, type ItemEffect } from '../../data-access/roadmap/roadmap.models';
 import { itemOffer } from '../../testing/item-offer.fixtures';
 import { AllowedItemsPickerComponent } from './allowed-items-picker.component';
+import { es } from '../../../../core/i18n/dictionaries.testing';
 
 const LIST = es.entityEditor.itemList;
 const SELECT_ALL = es.entityEditor.allowedItemsSelectAll;

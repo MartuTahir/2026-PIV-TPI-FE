@@ -1,0 +1,2206 @@
+{
+  "evidencePanel": {
+    "tabs": {
+      "overview": {
+        "title": "De un vistazo",
+        "sessions": "Sesiones registradas",
+        "captures": "Capturas clasificadas",
+        "linked": "Eventos con señales",
+        "gaps": "Intervalos sin explicar"
+      },
+      "summary": {
+        "title": "Resumen",
+        "description": "Explorá la actividad registrada y las señales de este intento. Las señales orientan la revisión; no son decisiones docentes.",
+        "tab": "Explorar proceso"
+      },
+      "challenge": {
+        "title": "Desafío y entrega",
+        "description": "Compará lo solicitado con la entrega guardada. La consigna disponible y los criterios usados para corregir indican su alcance para no confundir versiones.",
+        "tab": "Desafío y entrega"
+      },
+      "marks": {
+        "title": "Mis marcas de revisión",
+        "description": "Observaciones vinculadas a la evidencia. Revisá las señales automáticas y registrá una decisión con fundamento y citas.",
+        "tab": "Mis marcas"
+      },
+      "signalSummary": "Señales automáticas del intento: {{ count }}",
+      "signalScope": "Las señales indican dónde mirar, no prueban una conducta indebida. Las marcas docentes se consultan y gestionan por separado en Mis marcas.",
+      "activity": "Explorar actividad registrada",
+      "activityHint": "Gráficos por período de archivos, ejecuciones, tutor y continuidad de captura",
+      "captureScope": "La línea de tiempo y la tabla representan los mismos registros autorizados. Los filtros acotan lo que ves; no eliminan capturas. Abrí un registro para consultar su contenido y citarlo en una marca.",
+      "info": {
+        "attemptResult": "Resultado del intento",
+        "notSubmitted": "Todavía no hay una entrega registrada.",
+        "loadFailed": "No se pudo cargar esta información",
+        "loadFailedBody": "Falló la consulta, no la entrega del alumno. Reintentá para conocer el estado real.",
+        "status": {
+          "completed": "La corrección técnica terminó.",
+          "pending": "La corrección técnica sigue pendiente.",
+          "noCompile": "La entrega no pudo compilarse. Consultá las observaciones para conocer la causa.",
+          "error": "Hubo un problema técnico durante la evaluación; no equivale a una respuesta incorrecta del alumno.",
+          "unknown": "El servicio informó un estado de corrección que todavía no se puede interpretar."
+        },
+        "summaryUnavailable": "No hay un resultado técnico disponible todavía. En Desafío y entrega podés consultar su estado y reintentar la carga.",
+        "gradeScope": "Este es el resultado técnico de la entrega. La nota académica que cuenta se consulta en el desglose de calificaciones del curso.",
+        "requested": "Lo solicitado",
+        "currentStatement": "Consigna disponible actualmente",
+        "statementScope": "Consigna actual; puede diferir de la que estaba disponible durante este intento.",
+        "statementScopeFrozen": "Consigna que tenía el alumno al empezar este intento.",
+        "statementNotRecorded": {
+          "title": "Consigna no registrada",
+          "body": "Este intento es anterior al registro de la consigna: lo que ves es la consigna actual, no necesariamente la que tuvo el alumno."
+        },
+        "noStatement": "No hay una consigna disponible.",
+        "contextError": "No se pudo consultar el desafío",
+        "contextErrorBody": "La consigna no está disponible o no se pudo cargar. Podés reintentar sin perder el resto de la revisión.",
+        "delivered": "La entrega",
+        "submissionScope": "Los archivos se leen de la entrega guardada, nunca del espacio de trabajo actual del alumno.",
+        "openReview": "Ver entrega y corregir",
+        "openReviewHint": "La entrega se revisa como en GitHub: los cambios de cada archivo, comentarios en las líneas y el ajuste de la nota.",
+        "reviewInTab": "Los cambios, los comentarios y la nota de esta entrega están en la pestaña Entrega.",
+        "submissionError": "Entrega no disponible",
+        "submissionErrorBody": "No hay una entrega disponible para consultar con tu acceso actual.",
+        "correction": "Puntaje técnico",
+        "correctionScope": "El puntaje técnico describe la calidad de esta entrega; no reemplaza la nota académica que cuenta en el curso. Una falla técnica no significa necesariamente que el alumno resolvió mal el desafío.",
+        "correctionError": "Corrección no disponible",
+        "correctionErrorBody": "Todavía no hay una corrección disponible para consultar con tu acceso actual. Esto no indica que el alumno haya fallado.",
+        "technicalQuality": "Puntaje técnico sobre 100",
+        "pending": "Sin resultado publicado",
+        "rubricScope": "Criterios guardados con esta corrección, no la configuración actual del desafío",
+        "statementRegion": "Consigna del desafío"
+      },
+      "similarity": {
+        "tab": "Comparación",
+        "title": "Entregas parecidas",
+        "description": "Compará este intento con las entregas de otros alumnos del mismo desafío y curso."
+      },
+      "origin": {
+        "tab": "Origen y proceso"
+      }
+    },
+    "help": {
+      "reviewMarks": {
+        "step1": "Una marca documenta una revisión docente con motivo, gravedad y fundamento.",
+        "step2": "Al confirmarla, el alumno puede leer el fundamento; no modifica su nota.",
+        "staff": "Una marca documenta una revisión docente con motivo, gravedad y fundamento. Al confirmarla, el alumno puede leer el fundamento; no cambia su nota."
+      },
+      "reviewFields": {
+        "motive": "La situación que querés documentar con la marca; la elegís vos, no el sistema.",
+        "severity": "El nivel de la marca: observación, presunción o grave. Presunción y grave requieren al menos dos eventos distintos.",
+        "rationale": "Tu explicación de la revisión y los hechos citados, entre 20 y 2000 caracteres. El alumno la lee cuando confirmás la marca."
+      },
+      "capture": {
+        "title": "Qué registra la evidencia",
+        "step1": "La evidencia reúne los registros disponibles de la actividad durante este intento.",
+        "step2": "Según la fuente, puede incluir cambios en archivos, actividad del editor y la terminal, ejecuciones, entregas e interacciones con el tutor, informados por el agente, el editor y los servicios de la plataforma.",
+        "step3": "Una interrupción, un pegado o una pérdida de foco no demuestran por sí solos una conducta indebida.",
+        "staff": "Registros de la actividad del intento: archivos, editor, terminal, ejecuciones, entregas y tutor. Un pegado o perder el foco no prueba por sí solo una conducta indebida."
+      }
+    },
+    "telemetry": {
+      "statesTitle": "Estados proyectados de las sesiones",
+      "statesHelp": "Estos intervalos provienen de la proyección del servidor. Un intervalo sin conexión o desconocido no demuestra inactividad ni conducta indebida. Los estados de captura siguen siendo reportes del cliente.",
+      "spanColumns": {
+        "session": "Sesión",
+        "axis": "Dimensión",
+        "component": "Componente",
+        "state": "Estado proyectado",
+        "from": "Desde (UTC)",
+        "to": "Hasta (UTC)",
+        "precision": "Precisión"
+      },
+      "axes": {
+        "LIFECYCLE": "Ciclo de la sesión",
+        "LIVENESS": "Conexión",
+        "CAPTURE": "Captura",
+        "UNKNOWN": "Dimensión desconocida"
+      },
+      "states": {
+        "ACTIVE": "Activa",
+        "ENDED": "Finalizada",
+        "REVOKED": "Revocada",
+        "EXPIRED": "Expirada",
+        "SUPERSEDED": "Reemplazada",
+        "CLOSED": "Cerrada",
+        "ONLINE": "Con conexión",
+        "OFFLINE": "Sin conexión",
+        "INTERRUPTED": "Interrumpida",
+        "INTERRUPTED_REPORTED": "Captura informada como interrumpida",
+        "AVAILABLE_REPORTED": "Captura informada como disponible",
+        "UNKNOWN": "Desconocido"
+      },
+      "title": "Contexto temporal registrado",
+      "generatedAt": "Proyección generada",
+      "requested": "Período solicitado",
+      "applied": "Período aplicado",
+      "bucket": "Resolución de los gráficos",
+      "observedAt": "Fuente consultada",
+      "freshnessHelp": "Las últimas marcas registradas indican frescura, no un cierre definitivo de datos. El resumen y la telemetría pueden corresponder a lecturas en instantes diferentes.",
+      "late": "Los registros tardíos y los resultados de IA actualizados todavía pueden cambiar esta vista, incluso después del cierre.",
+      "clockTitle": "Tramos de diferencia de reloj",
+      "clockHelp": "Son muestras de recepción agrupadas por lotes únicos, no advertencias independientes por cada evento asociado. El transporte y los reintentos también afectan la diferencia; no demuestra manipulación del reloj.",
+      "session": "Sesión",
+      "visibleRange": "Intervalo visible",
+      "batches": "Lotes únicos afectados",
+      "signedRange": "Rango de diferencia con signo",
+      "maximum": "Máxima diferencia absoluta",
+      "threshold": "Umbral aplicado",
+      "joinWindow": "Límite de silencio para agrupar",
+      "continues": "Este tramo continúa fuera del período visible.",
+      "boundaryNote": "La primera y la última muestra afectada son observaciones, no la duración de un cambio de reloj. Los límites no observados no se reconstruyen.",
+      "batchReferences": "Referencias de lotes en los extremos (no son identificadores de eventos)",
+      "firstEvent": "Primer registro del equipo en el lote inicial",
+      "lastEvent": "Primer registro del equipo en el lote final",
+      "storedConfidence": "Confianza original persistida (no proyectada)",
+      "persistedConfidence": {
+        "attested": "Registro comprobado por el servidor",
+        "clientReported": "Registro declarado por el equipo",
+        "unknown": "Confianza original no establecida"
+      },
+      "reportedPendingCount": "Registros pendientes declarados por el equipo",
+      "pendingCountHelp": "Es un conteo declarado del búfer, no un total de eventos recuperados verificado.",
+      "gapTitle": "Huecos y estados desconocidos",
+      "gapHelp": "Los registros cercanos describen lo observado antes y después, no lo ocurrido dentro del hueco ni la causa de la información faltante. Reanudar la captura por sí solo no demuestra recuperación completa.",
+      "precision": "Precisión temporal",
+      "reason": "Motivo registrado",
+      "recovery": "Veredicto de recuperación",
+      "before": "Último registro anterior disponible",
+      "after": "Primer registro posterior disponible",
+      "sequence": "Intervalo de secuencia faltante",
+      "unknownState": "Estado no establecido",
+      "unknownTime": "Tiempo no establecido",
+      "noReference": "Sin registro cercano disponible",
+      "openReference": "Localizar registro en la cronología autorizada",
+      "sequenceGap": "Hueco de secuencia",
+      "heartbeatGap": "Faltan señales periódicas",
+      "incompleteHistory": "Historial de estados incompleto",
+      "precisionLabels": {
+        "observed": "Transición observada",
+        "observedReceipt": "Recepción observada",
+        "sequenceOnly": "Solo secuencia; sin límites temporales conocidos",
+        "currentMetadata": "Comparación de metadatos actuales; sin instante de transición observado",
+        "unknown": "Precisión no establecida"
+      }
+    },
+    "contextSummary": {
+      "sessionCount": "{{ count }} en el período",
+      "noSources": "Sin registros con fecha disponible",
+      "incomplete": "Hay períodos sin información suficiente.",
+      "clockCount": "{{ count }} diferencias de reloj registradas",
+      "essentialCaution": "Los períodos sin información no prueban inactividad. La integridad de la evidencia corresponde al intento completo.",
+      "lateShort": "Todavía pueden llegar registros",
+      "period": "Período del resumen",
+      "updated": "Última actualización",
+      "late": "Todavía pueden llegar registros atrasados o actualizarse resultados del tutor.",
+      "sessions": "Sesiones registradas",
+      "sessionsHelp": "Estados informados por el servidor. No indican cuánto trabajó el estudiante.",
+      "sessionNumber": "Sesión {{ number }}",
+      "noStates": "No hay estados de sesión registrados para este período.",
+      "sources": "Fuentes consultadas",
+      "sourcesHelp": "De dónde proviene la información y cuándo se recibió el último registro.",
+      "latest": "Último registro",
+      "emptySources": "Otras {{ count }} fuentes consultadas no tienen una fecha de último registro disponible.",
+      "clock": "Reloj del dispositivo",
+      "clockHelp": "Diferencias detectadas entre la hora del dispositivo y la del servidor; pueden afectar la precisión temporal.",
+      "noClock": "Sin diferencias registradas",
+      "gaps": "Continuidad de los registros",
+      "gapsHelp": "Las interrupciones o los períodos desconocidos no demuestran inactividad ni conducta indebida.",
+      "noObservedTime": "Sin un momento de transición registrado.",
+      "historyNote": "El estado actual no permite reconstruir cuándo ocurrió la transición.",
+      "noGaps": "Sin interrupciones registradas"
+    },
+    "dashboardV2": {
+      "views": {
+        "label": "Representación de la distribución de eventos",
+        "pie": "Torta",
+        "bar": "Barras",
+        "barDescription": "Cantidad de registros por tipo en barras horizontales, ordenadas de mayor a menor y con un color por grupo. El nombre, la cantidad y el porcentaje aparecen al pasar el puntero por cada barra. La leyenda ofrece los mismos datos y acciones accesibles."
+      },
+      "compositionTitle": "Distribución de eventos",
+      "compositionIntro": "Qué se registró durante el período seleccionado.",
+      "compositionDescription": "Gráfico de anillo con la proporción de eventos por tipo, ordenados y coloreados por grupo, sin etiquetas visibles. Al pasar el puntero aparecen el nombre, la cantidad y el porcentaje. Cada tipo tiene un botón equivalente con sus datos y ayuda.",
+      "records": "registros",
+      "selectHelp": "Un color por grupo. Al desplegar un grupo se muestran sus tipos, que permiten consultar los eventos.",
+      "groupSummary": "{{ count }} tipos de eventos · {{ percent }} del total",
+      "groupSummaryOne": "1 tipo de evento · {{ percent }} del total",
+      "selectType": "Ver eventos de {{ type }}: {{ count }} ({{ percent }})",
+      "selectMeasure": "Ver registros de {{ type }} · {{ source }}",
+      "allTypes": "Ver los {{ count }} tipos de eventos",
+      "fewerTypes": "Mostrar menos tipos",
+      "denominator": "Incluye todos los tipos de eventos recibidos en este período. Cuenta registros, no tiempo de trabajo ni acciones únicas. No suma las interacciones del tutor como eventos adicionales.",
+      "noEvents": "No hay eventos recibidos en este período. Podés ampliar el rango temporal.",
+      "workspaceTitle": "Acciones en el entorno",
+      "workspaceIntro": "Archivos, terminal y editor, comparados por cantidad de registros.",
+      "workspaceDescription": "Barras horizontales con los registros de archivos, comandos, copias y pegados. Los botones debajo permiten abrir los mismos eventos.",
+      "keyboardActions": "Abrir eventos del entorno",
+      "noWorkspace": "Sin registros de archivos, terminal o portapapeles en este período.",
+      "executionTitle": "Ejecución de código",
+      "executionNote": "Inicios y resultados son registros distintos; no se suman como ejecuciones diferentes.",
+      "noExecutions": "Sin registros de ejecución en este período.",
+      "tutorTitle": "Interacción con el tutor",
+      "tutorLedgerNote": "Cada interacción del tutor se cuenta una vez, según su resultado.",
+      "tutorSignedNote": "Solicitudes y respuestas firmadas por separado. No representan preguntas adicionales.",
+      "noTutor": "Sin consultas registradas en este período.",
+      "viewRecords": "Ver eventos",
+      "valuesTitle": "Datos y fuentes del resumen",
+      "valuesHint": "Cantidades exactas por tipo y origen del registro.",
+      "recordType": "Tipo de registro",
+      "source": "Origen",
+      "count": "Cantidad",
+      "types": {
+        "FILE_CHANGED": "Cambios de archivos",
+        "FILE_SNAPSHOT": "Instantáneas de archivos",
+        "PTY_COMMAND": "Comandos de terminal",
+        "PTY_OUTPUT": "Salidas de terminal",
+        "EDITOR_COPY": "Copias en el editor",
+        "EDITOR_PASTE": "Pegados en el editor",
+        "RUN_STARTED": "Inicios informados",
+        "RUN_FINISHED": "Resultados informados",
+        "RUN_OBSERVED": "Ejecuciones observadas",
+        "AI_REQUEST": "Solicitudes al tutor",
+        "AI_RESPONSE": "Respuestas del tutor",
+        "TUTOR_INTERACTION": "Interacciones del tutor",
+        "HEARTBEAT": "Señales de conexión",
+        "SESSION_STARTED": "Inicios de sesión",
+        "SESSION_ENDED": "Cierres de sesión",
+        "ENV_REPORTED": "Informes del entorno",
+        "GIT_PUSH_ACCEPTED": "Envíos de código aceptados",
+        "ATTEMPT_FROZEN": "Cierres del intento"
+      },
+      "overviewLabel": "La sesión, de un vistazo",
+      "compositionIntroAttempt": "Qué se registró durante el intento.",
+      "compactNote": "Cuenta registros, no tiempo de trabajo."
+    },
+    "dashboard": {
+      "help": "Seleccioná un registro del gráfico para ver sus eventos en la tabla. Todos los paneles comparten el mismo período UTC.",
+      "accessibleHelp": "La opción Seleccionar eventos sin usar el gráfico ofrece los mismos filtros con teclado.",
+      "keyboardSelection": "Seleccionar eventos sin usar el gráfico",
+      "record": "Tipo y fuente del registro",
+      "recordedValue": "Valor registrado",
+      "notSigned": "Registro del tutor",
+      "notSignedHelp": "Esta interacción proviene del registro local del tutor. No se le asigna la confianza de un evento firmado.",
+      "present": "Con registros",
+      "interval": "Intervalo",
+      "entireRange": "Todo el período visible",
+      "viewRecords": "Ver eventos",
+      "clearFilters": "Quitar filtros del gráfico",
+      "appliedFilters": "Filtros del gráfico: {{ filters }}",
+      "allEvents": "Todos los eventos del período",
+      "sourceRecord": "Registro de origen del estado",
+      "selectedSession": "Solo la sesión seleccionada",
+      "intervalPresence": "Hay registros en este intervalo; no indica duración ni cantidad de acciones.",
+      "noRecords": "No hay registros de este grupo en el período seleccionado.",
+      "session": "Sesión {{number}}",
+      "axes": {
+        "LIVENESS": "Conexión",
+        "LIFECYCLE": "Ciclo de la sesión",
+        "CAPTURE": "Captura",
+        "unknown": "Dimensión no determinada"
+      },
+      "panels": {
+        "states": {
+          "title": "Conexión y continuidad de captura",
+          "hint": "Solo se representan estados observados. Los tramos desconocidos no prueban desconexión ni inactividad. Seleccionar un estado abre su registro de origen cuando existe."
+        },
+        "workspace": {
+          "title": "Cambios de archivos y comandos",
+          "hint": "Registros capturados por intervalo. No equivalen a productividad, autoría ni comandos ejecutados correctamente."
+        },
+        "clipboard": {
+          "title": "Copiar y pegar en el editor",
+          "hint": "Copias y pegados informados por separado. Un pegado no identifica el origen del contenido ni demuestra una irregularidad."
+        },
+        "execution": {
+          "title": "Inicios y resultados de ejecución",
+          "hint": "Cada serie representa registros de su fuente. No se suman inicios, resultados y observaciones como si fueran ejecuciones diferentes."
+        },
+        "ai": {
+          "title": "Consultas al tutor",
+          "hint": "Si hay registros del tutor, cada interacción se cuenta una vez por resultado. En su ausencia se muestran solicitudes y respuestas firmadas por separado, sin sumarlas como preguntas nuevas."
+        },
+        "moments": {
+          "title": "Señales e hitos en el tiempo",
+          "hint": "Cada marca indica que hubo registros de ese tipo en el intervalo. No es una duración ni una métrica de cantidad. Seleccioná la marca para ver los eventos exactos."
+        }
+      }
+    },
+    "linkedEvents": {
+      "selection": "Evento vinculado: {{ name }}",
+      "title": "Eventos vinculados",
+      "open": "Ver en cronología",
+      "openNamed": "Ver en cronología: {{ name }} · {{ time }}",
+      "empty": "No hay eventos individuales vinculados.",
+      "unavailable": "Registro vinculado sin detalle disponible"
+    },
+    "charts": {
+      "title": "Resumen de evidencias",
+      "intro": "Una vista general para orientar la revisión del intento.",
+      "series": "Medición registrada",
+      "streams": {
+        "CLIENT": "Reporte del cliente",
+        "SERVER": "Observación del servidor",
+        "STORE": "Registro de evidencia",
+        "unknown": "Flujo desconocido"
+      },
+      "outcomes": {
+        "PENDING": "Pendiente",
+        "COMPLETED": "Completada",
+        "BLOCKED": "Bloqueada",
+        "UNAVAILABLE": "No disponible",
+        "TIMED_OUT": "Tiempo agotado",
+        "QUOTA_REJECTED": "Rechazada por cuota",
+        "INVALID_RESPONSE": "Respuesta inválida",
+        "REFERENCE_INVALID": "Referencia inválida",
+        "ERROR": "Error",
+        "unknown": "Resultado desconocido"
+      },
+      "unit": "Unidad",
+      "countHelp": "Los valores cuentan reportes de esta fuente, no acciones únicas ni tiempo trabajado. Un intervalo sin reportes no demuestra inactividad.",
+      "chartWindow": "Gráfico temporal; se puede desplazar horizontalmente en pantallas pequeñas o consultar la tabla de valores exactos",
+      "diagnosticHelp": "Los diagnósticos del reloj se muestran con sus valores exactos debajo. Una medición ausente no es cero; los valores con signo incluyen demoras de transporte y procesamiento, no solo diferencias del reloj.",
+      "values": "Ver valores exactos",
+      "valuesHint": "Fechas, cantidades e intervalos parciales de la ventana visible.",
+      "pages": "Intervalos del gráfico",
+      "intervalsSummary": "Intervalos {{ from }}–{{ to }} de {{ total }}",
+      "previous": "Intervalos anteriores",
+      "next": "Intervalos siguientes",
+      "page": "Página",
+      "summary": "{{ count }} intervalos, máximo {{ max }}",
+      "bucketFrom": "Desde (UTC)",
+      "bucketTo": "Hasta (UTC)",
+      "interval": "Intervalo",
+      "partial": "Parcial",
+      "complete": "Completo",
+      "noSample": "Sin medición",
+      "noSeries": "Sin mediciones registradas en este rango",
+      "noSeriesHelp": "Prueba otro rango temporal. El contexto de sesiones y evidencia disponible se conserva debajo.",
+      "acceptedBatches": "Lotes aceptados",
+      "signedSkew": "Diferencia media del reloj con signo",
+      "absoluteSkew": "Diferencia absoluta máxima del reloj",
+      "units": {
+        "events": "Eventos registrados",
+        "interactions": "Interacciones de IA",
+        "batches": "Lotes",
+        "seconds": "Segundos",
+        "unknown": "Valor reportado"
+      },
+      "refresh": "Actualizar gráficos",
+      "changeRange": "Filtrar toda la página por fecha y hora",
+      "rangeScope": "Este rango se aplica a los gráficos, la cronología y los eventos.",
+      "rangeTitle": "Rango temporal (hora local)",
+      "localRangeTitle": "Período en tu zona horaria ({{ zone }})",
+      "from": "Desde (hora local)",
+      "to": "Hasta (hora local)",
+      "rangeHint": "Elegí fechas y horas en tu zona horaria, o un rango rápido relativo al final del intento. Máximo: 24 horas.",
+      "rangeError": "Seleccioná ambas fechas y horas, con el inicio anterior al final y un rango máximo de 24 horas.",
+      "presets": "Rangos rápidos del intento",
+      "entireAttempt": "Todo el intento",
+      "lastThirty": "Últimos 30 min del intento",
+      "lastHour": "Última hora del intento",
+      "customRange": "Rango personalizado",
+      "autoRefresh": "Los gráficos se actualizan cada 30 segundos mientras esta pestaña está visible.",
+      "hour": "Hora local",
+      "minute": "Minutos",
+      "hourHint": "0–23, formato de 24 horas",
+      "localTime": "Horario local",
+      "timeHint": "Elegí el horario en tu zona horaria, en formato de 24 horas.",
+      "reviewSignals": {
+        "priority": {
+          "info": "Señales automáticas del intento",
+          "warning": "Atención: varias señales para revisar",
+          "danger": "Priorizar la revisión: más de 5 señales"
+        },
+        "found": "Señales para revisar en este intento: {{ count }} · Eventos vinculados: {{ events }}",
+        "empty": "No se detectaron señales automáticas para revisar en este intento.",
+        "counts": "Señales: {{ count }} · Eventos: {{ events }}",
+        "chainReason": "En estos registros, el enlace de continuidad no coincide con el esperado. Es un problema de integridad de la secuencia, no una conclusión sobre el contenido ni sobre la conducta del alumno.",
+        "notice": "Resumen de todo el intento, no solo del período elegido. Estas señales pueden orientar una revisión de posible copia o uso no permitido; no prueban plagio ni trampa. Un evento puede aparecer en varios tipos de señal.",
+        "sections": {
+          "integrity": {
+            "title": "Confiabilidad de la evidencia",
+            "count": "Avisos: {{ count }}",
+            "description": "Avisos sobre qué tan completos o confiables son los registros de este intento. No dicen nada sobre la conducta del alumno."
+          },
+          "technical": {
+            "title": "Notas técnicas",
+            "count": "Notas: {{ count }}",
+            "description": "Contexto de conexión, reloj y equipo que explica huecos en la línea de tiempo. No son señales de copia."
+          }
+        },
+        "explainLabels": {
+          "what": "Qué pasó",
+          "why": "Por qué se marcó",
+          "limit": "Qué no prueba"
+        },
+        "explain": {
+          "pasteBurstVsAi": {
+            "what": "Se pegó un bloque grande de texto poco después de recibir una respuesta del tutor de IA, y ese texto se parece mucho a la respuesta.",
+            "why": "Es la señal más directa de que parte del código pudo venir de la IA y no escribirse en el editor.",
+            "limit": "No prueba una mala conducta: el tutor de IA puede estar permitido y el alumno pudo pegar una sugerencia que decidió usar."
+          },
+          "externalPaste": {
+            "what": "Se pegó un bloque grande de texto que no se había copiado antes dentro del editor, así que vino de afuera de la aplicación.",
+            "why": "El código que llega desde otro lugar (un sitio, otro programa u otro archivo) merece una mirada, sobre todo si resuelve gran parte del desafío.",
+            "limit": "Por sí sola no indica copia: puede ser material propio, apuntes permitidos o un ejemplo de la consigna."
+          },
+          "pasteAfterFocusLoss": {
+            "what": "El alumno salió de la aplicación y, al volver, pegó un bloque grande de texto que no había copiado en el editor.",
+            "why": "Combina dos hechos: estuvo en otro lugar y trajo texto de ahí. Es el patrón más claro de ayuda externa.",
+            "limit": "Puede haber consultado sus propios apuntes o documentación permitida."
+          },
+          "suddenCompletion": {
+            "what": "Una sola edición agregó mucho código de golpe, sin un pegado registrado que la explique.",
+            "why": "Escribir tanto código en un instante no es normal: puede venir de una herramienta externa o de un pegado que el editor no registró.",
+            "limit": "El autocompletado, un formateo automático o una plantilla propia también generan cambios grandes."
+          },
+          "typingPaceExceeded": {
+            "what": "En un lapso corto se escribió más código por minuto del que una persona puede tipear de forma sostenida.",
+            "why": "Un ritmo sostenido tan alto sugiere que el texto no se está tipeando sino insertando.",
+            "limit": "Un alumno muy rápido o el autocompletado pueden acercarse a ese ritmo. Mirá el contenido antes de concluir."
+          },
+          "egressToWatchedHost": {
+            "what": "El entorno bloqueó un intento de conexión a un sitio de asistentes de IA o de publicación de código.",
+            "why": "Muestra que el programa intentó llegar a un sitio donde se puede conseguir ayuda externa.",
+            "limit": "Un intento bloqueado no es una consulta hecha: no se envió ni se recibió nada. Muchos programas intentan conectarse solos."
+          },
+          "largeInsertion": {
+            "what": "Un bloque grande de texto entró a un archivo sin el atajo de pegar: por ejemplo, arrastrado o pegado desde el menú.",
+            "why": "Los pegados con el atajo se registran aparte. Un bloque que entra por otra vía merece una mirada, porque no se explica con lo que se tipeó ni con un pegado registrado.",
+            "limit": "Arrastrar texto entre archivos propios o usar un comando del editor también lo genera. El texto no se guarda: solo su tamaño y una huella."
+          },
+          "cumulativeExternalPaste": {
+            "what": "Sumando todos los pegados y bloques insertados desde afuera del editor, el intento trae una cantidad grande de texto.",
+            "why": "Varios pegados chicos pasan desapercibidos de a uno. La suma muestra cuánto del trabajo vino de otro lugar.",
+            "limit": "Material propio, apuntes permitidos o fragmentos de la consigna también suman. No dice de dónde vino el texto."
+          },
+          "sharedExternalPaste": {
+            "what": "Otro alumno del mismo desafío y curso pegó, desde afuera del editor, exactamente el mismo texto.",
+            "why": "Dos personas que pegan el mismo bloque pueden haberlo sacado de la misma fuente.",
+            "limit": "No dice quién copió de quién. El texto puede venir de una fuente común, como la consigna o un material de la cátedra."
+          },
+          "sharedDevice": {
+            "what": "La clave del equipo con la que se firmó este intento también aparece en otro alumno del mismo desafío y curso.",
+            "why": "Sirve para saber que dos intentos se hicieron desde la misma instalación.",
+            "limit": "Dos alumnos pueden compartir una computadora de forma legítima. Que la clave sea distinta no prueba nada, porque se puede borrar."
+          },
+          "linearAuthorship": {
+            "what": "El intento agregó mucho código y casi no borró ni reescribió nada.",
+            "why": "Quien escribe una solución suele corregir y borrar en el camino; una escritura sin retrocesos puede venir de código ya escrito.",
+            "limit": "Es una heurística sin calibrar con intentos reales. Quien planifica la solución en papel también escribe de corrido."
+          },
+          "firstRunSuccess": {
+            "what": "Se escribió una cantidad grande de código antes de la primera ejecución, y esa ejecución terminó bien.",
+            "why": "Lo habitual es probar, fallar y corregir. Acertar de entrada con mucho código puede venir de una solución ya hecha.",
+            "limit": "Es una heurística sin calibrar. Se pudo probar en otra herramienta o razonar el código con cuidado."
+          },
+          "returnThenBurst": {
+            "what": "Al volver a la aplicación tras una ausencia larga, el alumno escribió mucho texto en poco tiempo sin pegar nada.",
+            "why": "Puede indicar que el código se preparó afuera y se tipeó de memoria al volver.",
+            "limit": "Es una heurística sin calibrar. Escribir rápido después de pensar o de una pausa es normal."
+          },
+          "unexplainedDiffLines": {
+            "what": "Una entrega trajo líneas de código que ninguna edición registrada en el editor explica.",
+            "why": "El código pudo escribirse fuera de la aplicación y subirse sin pasar por el editor.",
+            "limit": "Puede tratarse de un archivo generado, de un formateo o de una edición que no llegó a registrarse."
+          },
+          "pushWithoutTelemetry": {
+            "what": "Se aceptó una entrega sin actividad de edición registrada en los minutos previos.",
+            "why": "Si no hubo escritura ni uso de la terminal antes de entregar, el código pudo prepararse fuera de la aplicación.",
+            "limit": "Un corte de conexión de la aplicación puede dejar sin registrar la actividad previa."
+          },
+          "chainBreak": {
+            "what": "La secuencia de registros de la sesión no encadena como debería en este punto.",
+            "why": "Los registros de ese tramo pueden estar incompletos o alterados, así que conviene tomarlos con cautela.",
+            "limit": "Es un problema de integridad de los datos, no una conclusión sobre el contenido ni sobre la conducta del alumno."
+          },
+          "captureDisabled": {
+            "what": "La extensión que registra la actividad del alumno en el editor dejó de estar habilitada.",
+            "why": "Otra extensión del entorno la vio deshabilitada, una vía independiente de la propia extensión. Mientras estuvo deshabilitada no quedó registro de la terminal ni del portapapeles en ese tramo.",
+            "limit": "Describe lo que se observó, no quién la deshabilitó ni con qué intención. Si generó la nota 0 automática, revisá la evidencia y, si corresponde, corregí la nota con un ajuste manual."
+          },
+          "imageDigestMismatch": {
+            "what": "El entorno de ejecución que reportó la aplicación no coincide con el configurado para el desafío.",
+            "why": "Los resultados de las corridas de ese tramo pueden no ser comparables con los de otros alumnos.",
+            "limit": "No dice nada de la conducta del alumno: suele deberse a una instalación desactualizada."
+          },
+          "unexplainedGap": {
+            "what": "Hay un tramo en el que la aplicación dejó de enviar registros.",
+            "why": "Explica por qué la línea de tiempo tiene un hueco en ese momento.",
+            "limit": "Normalmente es un corte de conexión o la computadora en suspensión. No es una señal de copia."
+          },
+          "clockSkew": {
+            "what": "La hora de envío declarada y la hora de registro difieren.",
+            "why": "Puede correr levemente los tiempos que se ven en la línea de tiempo.",
+            "limit": "Suele deberse a la red, a la espera o a reintentos. No es una señal de copia ni demuestra un cambio del reloj."
+          },
+          "deviceChanged": {
+            "what": "El intento continuó desde otra instalación de la aplicación.",
+            "why": "Sirve para saber que parte de los registros viene de otro equipo.",
+            "limit": "Reinstalar o cambiar de computadora es normal. Por sí solo no prueba que otra persona haya trabajado."
+          },
+          "egressBlocked": {
+            "what": "El entorno bloqueó un intento de conexión a un sitio no permitido.",
+            "why": "Es contexto sobre lo que intentó hacer el programa durante una corrida.",
+            "limit": "Muchos programas intentan conectarse solos. No indica que el alumno buscara ayuda."
+          },
+          "unknown": {
+            "what": "El sistema registró una señal que esta pantalla todavía no sabe describir.",
+            "why": "Se muestra para que no pase inadvertida.",
+            "limit": "Una señal automática no prueba plagio ni trampa."
+          },
+          "assistantCustomization": {
+            "what": "Hay archivos de personalización del asistente que no vienen de la plantilla del desafío.",
+            "why": "Esos archivos pueden cambiar cómo responde el asistente.",
+            "limit": "Puede ser una configuración personal inocente."
+          },
+          "delegatedStatement": {
+            "what": "La consigna se pegó casi completa en un pedido a la IA.",
+            "why": "Delegar la consigna entera es distinto de consultar una duda.",
+            "limit": "Compartir el enunciado para pedir una explicación es normal."
+          },
+          "aiRequestUnrecognizedClient": {
+            "what": "Hubo un pedido a la IA desde un cliente que la plataforma no reconoce.",
+            "why": "Podría indicar una herramienta distinta de la prevista.",
+            "limit": "Puede deberse a una versión nueva del cliente."
+          },
+          "agentRevertThenPaste": {
+            "what": "Tras deshacer un cambio del agente, el alumno pegó texto desde afuera.",
+            "why": "Puede ser un intento de reemplazar lo que el agente escribió.",
+            "limit": "También puede ser una forma de corregir con otro material permitido."
+          },
+          "lateAgentCompletion": {
+            "what": "Gran parte del código lo aplicó el agente cerca del final del intento.",
+            "why": "Un cierre tardío con mucho código del agente merece una mirada.",
+            "limit": "Puede ser una consulta legítima sobre el final."
+          },
+          "agentTestLoop": {
+            "what": "El agente corrió pruebas y corrigió muchas veces seguidas.",
+            "why": "Un ciclo largo dice que el agente resolvió por prueba y error.",
+            "limit": "Es una forma habitual de trabajar con un agente."
+          },
+          "sharedPrompt": {
+            "what": "Otro alumno del mismo desafío hizo un pedido casi idéntico a la IA.",
+            "why": "Pedidos iguales pueden venir de una fuente común.",
+            "limit": "La consigna puede inducir la misma pregunta."
+          },
+          "captureLostWhileFilesChanged": {
+            "what": "La extensión que registra la actividad en el editor dejó de dar señales por más de un minuto mientras seguían cambiando archivos del proyecto.",
+            "why": "Puede ser que el alumno la haya deshabilitado, pero también que el editor se haya colgado mientras una instalación, un generador o Git cambiaban archivos solos.",
+            "limit": "No es prueba firme y no cambia la nota: revisá el período en la línea de tiempo antes de sacar conclusiones."
+          }
+        },
+        "facts": {
+          "captureDisabled": {
+            "extensionDisabled": "Otra extensión del entorno vio deshabilitada la extensión que registra su actividad."
+          },
+          "pasteBurstVsAi": "Pegó {{ chars }} caracteres, con {{ similarity }}% de similitud con la respuesta de la IA, dentro de los {{ window }} s posteriores.",
+          "externalPaste": "Pegó {{ chars }} caracteres en {{ file }}.",
+          "pasteAfterFocusLoss": "Estuvo {{ absence }} s fuera de la aplicación y pegó {{ chars }} caracteres {{ after }} s después de volver.",
+          "suddenCompletion": "Se agregaron {{ chars }} caracteres de una vez en {{ file }}.",
+          "typingPaceExceeded": "{{ chars }} caracteres en {{ edits }} ediciones: {{ rate }} por minuto (el límite considerado es {{ max }}).",
+          "egressToWatchedHost": "{{ count }} intentos de conexión a {{ host }}.",
+          "largeInsertion": "Entraron {{ chars }} caracteres en {{ file }}.",
+          "cumulativeExternalPaste": "{{ total }} caracteres en {{ events }} pegados o inserciones.",
+          "sharedExternalPaste": "Pegó {{ chars }} caracteres; el mismo texto aparece en {{ others }} intento(s) más del curso.",
+          "sharedDevice": "El mismo equipo aparece en {{ others }} intento(s) más del curso.",
+          "linearAuthorship": "{{ added }} caracteres agregados y {{ removed }} borrados.",
+          "firstRunSuccess": "{{ added }} caracteres escritos antes de la primera ejecución.",
+          "returnThenBurst": "{{ chars }} caracteres en {{ window }} s tras una ausencia de {{ absence }} s.",
+          "unexplainedDiffLines": "{{ added }} líneas agregadas y {{ removed }} eliminadas sin una edición que las explique.",
+          "pushWithoutTelemetry": "No hubo actividad registrada en los {{ minutes }} min previos a la entrega.",
+          "egressBlocked": "{{ count }} intentos de conexión a {{ host }}."
+        },
+        "types": {
+          "chainBreak": "Inconsistencia en la secuencia de eventos",
+          "unexplainedGap": "Tramo sin registros explicativos",
+          "pushWithoutTelemetry": "Entrega sin actividad previa registrada",
+          "pasteBurstVsAi": "Pegado grande cercano a una respuesta de IA",
+          "clockSkew": "Diferencia entre hora de envío y registro",
+          "unexplainedDiffLines": "Cambios sin edición registrada",
+          "imageDigestMismatch": "Entorno distinto del configurado",
+          "captureDisabled": "La extensión que registra la actividad quedó deshabilitada",
+          "deviceChanged": "Cambio de equipo",
+          "egressBlocked": "Conexión no permitida bloqueada",
+          "externalPaste": "Pegado grande desde afuera del editor",
+          "pasteAfterFocusLoss": "Pegado grande al volver de otra aplicación",
+          "suddenCompletion": "Código agregado de golpe",
+          "typingPaceExceeded": "Ritmo de escritura no humano",
+          "egressToWatchedHost": "Conexión bloqueada a un sitio de IA o de código",
+          "largeInsertion": "Bloque grande insertado sin el atajo de pegar",
+          "cumulativeExternalPaste": "Mucho texto pegado desde afuera en total",
+          "sharedExternalPaste": "Mismo texto pegado por otro alumno del curso",
+          "sharedDevice": "Mismo equipo usado por otro alumno del curso",
+          "linearAuthorship": "Mucho código agregado y casi nada borrado",
+          "firstRunSuccess": "Mucho código y la primera ejecución sale bien",
+          "returnThenBurst": "Tanda de escritura al volver de una ausencia larga",
+          "unknown": "Otra señal para revisar",
+          "assistantCustomization": "Archivos de personalización del asistente en el espacio de trabajo",
+          "delegatedStatement": "Consigna delegada al asistente",
+          "aiRequestUnrecognizedClient": "Consulta de IA desde un cliente no reconocido",
+          "agentRevertThenPaste": "Deshizo un cambio del agente y pegó texto",
+          "lateAgentCompletion": "El agente completó el trabajo sobre el final",
+          "agentTestLoop": "Ciclo repetido de pruebas con el agente",
+          "sharedPrompt": "Mismo pedido a la IA que otro alumno",
+          "captureLostWhileFilesChanged": "Dejó de registrarse la actividad mientras cambiaban archivos"
+        }
+      },
+      "minuteHint": "0–59",
+      "chooseDate": "Elegir fecha",
+      "applyRange": "Aplicar a toda la página",
+      "loading": "Cargando mediciones de evidencia autorizadas",
+      "denied": "Los gráficos no están disponibles para esta cuenta",
+      "deniedDetail": "No se pudo autorizar el acceso a este intento. No se conserva ningún gráfico anterior.",
+      "error": "No se pudieron cargar los gráficos",
+      "errorDetail": "Revisa el rango temporal. Los gráficos se reintentan cada 30 segundos mientras esta pestaña está visible; la cronología de evidencia sigue disponible.",
+      "contextTitle": "Sesiones, fuentes e interpretación",
+      "contextHint": "Resumen de sesiones, origen de los datos y posibles interrupciones."
+    },
+    "review": {
+      "title": "Revisión de la cátedra",
+      "marks": {
+        "title": "Marcas de revisión",
+        "notice": "Una marca es una decisión firmada por una persona, no una señal automática. No modifica la nota del intento.",
+        "formTitle": "Marcar el intento",
+        "formSummary": "Motivo, gravedad y fundamento.",
+        "motive": "Motivo",
+        "severity": "Gravedad",
+        "rationale": "Fundamento",
+        "stateLabel": "Estado",
+        "visibleToStudent": "Visible para el alumno",
+        "teacherOnly": "Solo visible para docentes",
+        "citedEventsHint": "Consultar los eventos que fundamentan esta marca",
+        "rationaleHint": "Entre 20 y 2000 caracteres. El alumno lo va a leer.",
+        "cite": "Seleccionar eventos ({{ count }})",
+        "pickerTitle": "Eventos para fundamentar la marca",
+        "search": "Buscar por evento o contenido",
+        "clearSearch": "Borrar búsqueda",
+        "selectedOnly": "Solo seleccionados",
+        "selectedCount": "Eventos seleccionados: {{ count }} de 100 como máximo",
+        "matchCount": "Eventos que coinciden: {{ count }}",
+        "done": "Listo",
+        "loadMore": "Cargar más eventos de la cronología",
+        "eventType": "Tipo de evento",
+        "allEventTypes": "Todos los tipos",
+        "pickerHint": "Buscá entre los eventos cargados con los filtros de la cronología. Las citas se conservan al buscar, filtrar o cerrar el panel. Usá Solo seleccionados para revisarlas o quitarlas.",
+        "noCandidates": "No hay eventos que coincidan. Revisá la búsqueda y los filtros; si quedan registros por cargar, cargá más eventos.",
+        "events": "hechos",
+        "citeHint": "Una presunción o una marca grave necesita al menos dos hechos citados.",
+        "removeFact": "Quitar cita",
+        "validationHint": "Elegí motivo y gravedad y escribí entre 20 y 2000 caracteres. Por encima de una observación, citá dos hechos distintos. Al confirmar, el alumno verá el fundamento.",
+        "fieldErrors": {
+          "motive": "Elegí el motivo.",
+          "severity": "Elegí la gravedad.",
+          "rationale": "Escribí el fundamento con entre 20 y 2000 caracteres.",
+          "citations": "Citá al menos dos hechos distintos para esta gravedad."
+        },
+        "error": "No se pudo guardar la marca",
+        "errorDetail": "Revisá el fundamento y los hechos citados, y volvé a intentar.",
+        "submit": "Marcar y afirmar",
+        "saving": "Guardando la marca",
+        "loading": "Cargando las marcas de revisión",
+        "emptyTitle": "Todavía no hay marcas",
+        "emptyBody": "Las señales automáticas no son marcas: una marca la escribe y la firma un docente.",
+        "factOne": "{{ count }} hecho citado",
+        "factMany": "{{ count }} hechos citados",
+        "confirm": "Afirmar",
+        "discard": "Descartar",
+        "discardConfirm": {
+          "title": "Descartar marca",
+          "body": "Esta marca sale de la revisión.",
+          "confirm": "Descartar"
+        },
+        "viewEvidence": "Ver evidencia"
+      },
+      "motive": {
+        "EXTERNAL_COPY": "Copia desde fuera del entorno",
+        "UNDECLARED_AI_USE": "Uso de IA no declarado",
+        "IMPERSONATION": "Suplantación",
+        "INCOMPLETE_EVIDENCE": "Trabajo no observado",
+        "OTHER": "Otro motivo"
+      },
+      "severity": {
+        "OBSERVATION": "Observación",
+        "SUSPICION": "Presunción",
+        "SERIOUS": "Grave"
+      },
+      "state": {
+        "OPEN": "Abierta",
+        "CONFIRMED": "Afirmada",
+        "DISMISSED": "Descartada",
+        "APPEALED": "Apelada"
+      },
+      "quickMark": {
+        "title": "Agregar marca de revisión",
+        "label": "Observación docente",
+        "placeholder": "Describí qué observaste en esta evidencia…",
+        "hint": "Entre 20 y 2000 caracteres. Queda citado este evento.",
+        "tooShort": "Escribí al menos {{ min }} caracteres para que la observación se entienda sin abrir la evidencia.",
+        "scope": "Se guarda como observación abierta y solo la ven los docentes. El alumno no la ve hasta que la confirmes en Mis marcas.",
+        "save": "Guardar marca",
+        "saved": "Marca guardada",
+        "savedDetail": "La encontrás en Mis marcas.",
+        "failedTitle": "No se pudo guardar la marca",
+        "failedDetail": "Tu texto sigue acá. Probá de nuevo en unos segundos."
+      }
+    },
+    "catalog": {
+      "sectionCount": "{{ title }} · {{ count }}",
+      "title": "Cómo interpretar los registros",
+      "helpFor": "Información: {{ name }}",
+      "unknown": {
+        "name": "Información no clasificada",
+        "help": "Este registro no tiene una explicación disponible en esta versión. Podés revisar su detalle autorizado; no se infiere su significado."
+      },
+      "groups": {
+        "connection": "Conexión",
+        "workspace": "Actividad del entorno de trabajo",
+        "execution": "Ejecuciones y entrega",
+        "ai": "Asistencia de IA",
+        "quality": "Calidad de la evidencia"
+      },
+      "events": {
+        "runObserved": {
+          "name": "Ejecución observada por el servidor",
+          "help": "El servidor registró una observación de ejecución. Se mantiene separada de las declaraciones del equipo y no establece quién la inició ni su intención."
+        },
+        "pushAccepted": {
+          "name": "Envío aceptado por el servidor",
+          "help": "El servidor registró un envío aceptado. Indica el resultado del servicio, no la autoría, el trabajo independiente ni el momento en que se creó el trabajo."
+        },
+        "tutorInteraction": {
+          "name": "Interacción registrada con el tutor",
+          "help": "El almacenamiento del tutor registró una interacción. Su resultado puede cambiar después de la solicitud; no establece si se usó una sugerencia en el trabajo."
+        },
+        "ingestionRejected": {
+          "name": "Recepción de evidencia rechazada",
+          "help": "El servidor registró un envío de evidencia rechazado. Es contexto de calidad de recepción, no prueba de que el alumno causó el rechazo ni de que no hubo trabajo."
+        },
+        "clientLogout": {
+          "name": "Salida informada por la aplicación",
+          "help": "La aplicación informó una salida. No reconstruye lo ocurrido después ni confirma por sí sola el cierre del servidor."
+        },
+        "appFocusLost": {
+          "name": "La aplicación perdió el foco",
+          "help": "La aplicación informó que dejó de tener el foco. No identifica otra aplicación ni demuestra una conducta indebida."
+        },
+        "appFocusGained": {
+          "name": "La aplicación recuperó el foco",
+          "help": "La aplicación informó que recuperó el foco. No demuestra atención o trabajo durante el intervalo anterior."
+        },
+        "heartbeat": {
+          "name": "Señal periódica del equipo",
+          "help": "El agente informó una señal de presencia. No demuestra actividad humana ni cobertura completa de captura."
+        },
+        "envReported": {
+          "name": "Entorno informado por el equipo",
+          "help": "La aplicación declaró su entorno. Es información del cliente, no una inspección independiente del equipo."
+        },
+        "fileChanged": {
+          "name": "Cambio de archivo capturado",
+          "help": "El agente informó un cambio de archivo. No atribuye autoría ni explica por sí solo cómo se produjo."
+        },
+        "fileSnapshot": {
+          "name": "Estado de archivo capturado",
+          "help": "El agente registró una muestra del archivo. Las muestras pueden repetirse y no representan minutos de trabajo."
+        },
+        "ptyCommand": {
+          "name": "Comando de terminal capturado",
+          "help": "El agente informó un comando de terminal. No confirma por sí solo su ejecución o resultado."
+        },
+        "ptyOutput": {
+          "name": "Salida de terminal capturada",
+          "help": "El agente informó salida de terminal, que puede estar truncada. No es un historial completo de ejecución."
+        },
+        "runStarted": {
+          "name": "Inicio de ejecución informado",
+          "help": "La fuente informó el inicio de una ejecución. Su origen y confianza permiten distinguir declaración y observación; no se cuentan como dos ejecuciones."
+        },
+        "runFinished": {
+          "name": "Fin de ejecución informado",
+          "help": "La fuente informó un resultado. Una duración requiere un par compatible de inicio y fin; el tiempo de recepción no es duración de ejecución."
+        },
+        "egressBlocked": {
+          "name": "Conexión externa bloqueada",
+          "help": "Una fuente informó el bloqueo de una conexión. No demuestra intención ni implica una sanción automática."
+        },
+        "redactionApplied": {
+          "name": "Protección de contenido aplicada",
+          "help": "El agente informó que ocultó contenido sensible antes de enviarlo. No permite recuperar ese contenido ni asegura que no existan otros datos sensibles."
+        },
+        "bufferResumed": {
+          "name": "Envío del buffer reanudado",
+          "help": "El agente informó que reanudó el envío. No demuestra que toda la evidencia pendiente se recuperó ni que la captura estuvo activa."
+        },
+        "captureInterrupted": {
+          "name": "Interrupción de captura informada",
+          "help": "El equipo informó que un componente dejó de capturar. El motivo es declarado; la continuidad de la cadena no prueba cobertura de captura."
+        },
+        "captureResumed": {
+          "name": "Captura reanudada según el equipo",
+          "help": "El equipo informó que un componente volvió a capturar. No reconstruye contenido que nunca se capturó durante la interrupción."
+        },
+        "editorCopy": {
+          "name": "Copia en el editor informada",
+          "help": "El agente informó una copia en el editor. No demuestra destino, autoría ni uso posterior del contenido."
+        },
+        "editorPaste": {
+          "name": "Pegado en el editor informado",
+          "help": "El agente informó un pegado. No identifica por sí solo el origen del texto ni demuestra uso indebido de asistencia."
+        },
+        "previewWindowOpened": {
+          "name": "Se abrió la vista previa de la aplicación",
+          "help": "La aplicación informó que se abrió la ventana de vista previa de la página web del alumno. Indica que la ejecutó, no que funcione bien ni qué se vio en ella."
+        },
+        "previewWindowClosed": {
+          "name": "Se cerró la vista previa de la aplicación",
+          "help": "La aplicación informó el cierre de la ventana de vista previa y cuánto tiempo estuvo abierta. No describe lo que se vio ni lo que se hizo en ella."
+        },
+        "devtoolsOpened": {
+          "name": "Se abrieron las herramientas del navegador",
+          "help": "La aplicación informó que se abrieron las herramientas para desarrolladores en la vista previa. Están permitidas: no se registra qué se hizo en ellas, y modificar la página desde ahí no deja otro rastro."
+        },
+        "devtoolsClosed": {
+          "name": "Se cerraron las herramientas del navegador",
+          "help": "La aplicación informó el cierre de las herramientas para desarrolladores y cuánto tiempo estuvieron abiertas. Lo que se vea en la vista previa durante ese tramo no prueba por sí solo qué hace el código."
+        },
+        "browserConsoleSummary": {
+          "name": "Resumen de la consola de la vista previa",
+          "help": "La aplicación informó cuántos errores y advertencias escribió la página en la consola, con los errores más frecuentes acortados y sin secretos. No incluye el resto de los mensajes ni demuestra por sí solo una falla del alumno."
+        },
+        "appQuit": {
+          "name": "La aplicación se cerró durante el trabajo",
+          "help": "La aplicación informó que se cerró mientras había un intento o una preparación en curso. Explica una pausa en la evidencia posterior; no es una sanción ni prueba una conducta indebida."
+        },
+        "sessionStarted": {
+          "name": "Sesión iniciada por el servidor",
+          "help": "El servidor registró el inicio de sesión. El ciclo de vida y la conectividad son ejes distintos; iniciar no significa estar en línea todo el tiempo."
+        },
+        "sessionSuperseded": {
+          "name": "Sesión reemplazada",
+          "help": "El servidor registró el reemplazo por otra sesión. No demuestra por sí solo un cambio de equipo ni el motivo de la transición."
+        },
+        "sessionRevoked": {
+          "name": "Sesión revocada",
+          "help": "El servidor registró la revocación de la sesión. El detalle puede aportar el motivo registrado sin atribuir intención al alumno."
+        },
+        "sessionEnded": {
+          "name": "Sesión cerrada",
+          "help": "El servidor registró el cierre. Pueden llegar registros tardíos; el cierre no garantiza que la historia esté completa."
+        },
+        "sessionStateChanged": {
+          "name": "Cambio de conexión observado",
+          "help": "El servidor registró una transición de presencia. Son estados observados y la historia puede ser incompleta; un silencio no es inactividad del alumno."
+        },
+        "sessionConsentRecorded": {
+          "name": "Consentimiento registrado",
+          "help": "El servidor registró el consentimiento de la sesión. No es evidencia de actividad posterior."
+        },
+        "gitPushAccepted": {
+          "name": "Envío de código aceptado",
+          "help": "El servidor aceptó un envío de código. No demuestra autoría ni significa necesariamente que la entrega académica quedó cerrada."
+        },
+        "gitPushRejected": {
+          "name": "Envío de código rechazado",
+          "help": "El servidor rechazó un envío según la política registrada. No se cuenta como entrega aceptada."
+        },
+        "aiRequest": {
+          "name": "Consulta al tutor registrada",
+          "help": "Se registró una consulta. Su resultado puede cambiar; no incluye ni requiere descargar la conversación para contarla."
+        },
+        "aiResponse": {
+          "name": "Resultado del tutor registrado",
+          "help": "Se registró un resultado del tutor. La consulta y su resultado no son dos preguntas; puede haber resultados pendientes o fallidos."
+        },
+        "aiRejected": {
+          "name": "Consulta al tutor rechazada",
+          "help": "Se registró un rechazo de consulta. No implica que exista una respuesta ni demuestra uso de otro asistente."
+        },
+        "attemptFrozen": {
+          "name": "Entrega cerrada para evaluación",
+          "help": "El servidor registró el congelamiento de la entrega. No demuestra que la evaluación externa haya terminado correctamente."
+        },
+        "batchRejected": {
+          "name": "Lote de evidencia rechazado",
+          "help": "El servidor registró un rechazo de ingesta. Un reintento no es un lote almacenado nuevo; revisá el contexto antes de interpretar una ausencia."
+        },
+        "payloadErased": {
+          "name": "Contenido retirado de la evidencia",
+          "help": "Se registró el retiro de contenido sensible. El detalle conserva el aviso y la auditoría permitida, nunca reconstruye el contenido retirado."
+        },
+        "anchorPublished": {
+          "name": "Anclaje diario publicado",
+          "help": "Existe un registro histórico de publicación de anclaje. Solo una verificación explícita confirma su estado; una lista vacía no demuestra anclaje externo."
+        },
+        "chainVerdict": {
+          "name": "Revisión de continuidad de cadena",
+          "help": "Se registró una revisión de continuidad. Una cadena íntegra no demuestra que los hechos declarados ocurrieron ni que la captura fue completa."
+        },
+        "gapVerdict": {
+          "name": "Revisión de un período incompleto",
+          "help": "Se registró una revisión del hueco. El contexto anterior y posterior no demuestra qué ocurrió dentro ni prueba una causa."
+        },
+        "editorInsertion": {
+          "name": "Texto insertado sin el atajo de pegar",
+          "help": "El agente informó que un bloque grande de texto entró a un archivo sin el atajo de pegar (por ejemplo, arrastrado). Solo se registran el tamaño y una huella: el texto no se guarda. Por sí solo no identifica el origen del texto ni demuestra un uso indebido."
+        },
+        "gitFetch": {
+          "name": "Descarga de Git",
+          "help": "El proxy de Git registró que el entorno descargó cambios del repositorio. Es actividad técnica habitual y por sí sola no indica ayuda externa."
+        },
+        "devtoolsConsoleCommand": {
+          "name": "Comando en la consola de DevTools",
+          "help": "Registra lo que el alumno escribe en la consola de las herramientas para desarrolladores de la vista previa y su resultado (la expresión y el tipo o resumen que devolvió, o el error). Solo existe para sesiones con consentimiento 7 o posterior. Por sí solo no demuestra un uso indebido."
+        },
+        "browserConsoleLog": {
+          "name": "Mensajes de la consola de la vista previa",
+          "help": "La aplicación informó los mensajes que la página del alumno escribió en la consola (por ejemplo con console.log), acortados y sin secretos, agrupados por repetición. Muestra lo que la página imprimió; no muestra lo que el alumno escribió en las herramientas de desarrollo ni demuestra por sí solo un uso indebido."
+        },
+        "aiPolicyDenied": {
+          "name": "Pedido al asistente rechazado por la política",
+          "help": "El servidor rechazó un pedido porque la política del intento no lo permite. Indica el motivo registrado."
+        },
+        "aiToolCall": {
+          "name": "Herramienta del agente invocada",
+          "help": "El agente pidió usar una herramienta, por ejemplo editar un archivo. Dice si estaba permitida."
+        },
+        "aiTurnFinished": {
+          "name": "Turno del agente terminado",
+          "help": "Un turno del agente terminó, con la cantidad de pasos, tokens y el motivo del cierre."
+        },
+        "agentEditApplied": {
+          "name": "Edición del agente aplicada",
+          "help": "Un cambio propuesto por el agente apareció aplicado en el editor."
+        },
+        "agentEditReverted": {
+          "name": "Edición del agente deshecha",
+          "help": "El alumno deshizo un cambio que había aplicado el agente."
+        },
+        "ideAiSettingsChanged": {
+          "name": "Ajuste de IA del editor modificado",
+          "help": "Se cambió un ajuste del editor relacionado con la IA. Se registra la huella de los valores, no los valores."
+        },
+        "agentEditProposed": {
+          "name": "Edición propuesta por el agente",
+          "help": "El agente propuso un cambio que el alumno todavía no resolvió."
+        },
+        "agentEditResolved": {
+          "name": "Edición del agente resuelta",
+          "help": "El alumno aceptó, rechazó o modificó un cambio propuesto por el agente."
+        }
+      },
+      "values": {
+        "source": {
+          "app": "Informado por la aplicación",
+          "agent": "Informado por el agente de captura",
+          "ide": "Informado por el editor",
+          "runner": "Informado por el ejecutor",
+          "server": "Observado por el servidor",
+          "gitProxy": "Observado por el servicio de envíos",
+          "tutor": "Registrado por el tutor",
+          "aiProxy": "Registrado por el servicio del tutor",
+          "runObserver": "Registro de observación de ejecución",
+          "events": "Registros de eventos",
+          "batches": "Lotes recibidos",
+          "gaps": "Huecos registrados",
+          "gapReconciliations": "Registros de conciliación de huecos",
+          "sessions": "Registros de sesiones",
+          "evidenceStore": "Almacenamiento de evidencia",
+          "unknown": "Origen no clasificado"
+        },
+        "chain": {
+          "ok": "Cadena continua",
+          "break": "Discontinuidad de cadena",
+          "unknown": "Continuidad no determinada"
+        },
+        "anchor": {
+          "verified": "Anclaje verificado",
+          "mismatch": "Anclaje no coincidente",
+          "unanchored": "Sin anclaje",
+          "unknown": "Anclaje no determinado"
+        },
+        "session": {
+          "active": "Sesión activa",
+          "ended": "Sesión cerrada",
+          "expired": "Sesión vencida",
+          "revoked": "Sesión revocada",
+          "superseded": "Sesión reemplazada",
+          "unknown": "Estado no determinado"
+        },
+        "capture": {
+          "active": "Captura informada como activa",
+          "interrupted": "Captura informada como interrumpida",
+          "unknown": "Estado de captura no determinado"
+        },
+        "component": {
+          "agent": "Agente de captura",
+          "files": "Archivos",
+          "terminal": "Terminal",
+          "editor": "Editor",
+          "clipboard": "Portapapeles",
+          "runner": "Ejecutor",
+          "buffer": "Búfer de captura",
+          "unknown": "Componente no clasificado"
+        },
+        "reason": {
+          "backpressure": "Acumulación de datos informada",
+          "diskFull": "Falta de espacio informada",
+          "ioError": "Fallo de lectura o escritura informado",
+          "permissionDenied": "Falta de permiso informada",
+          "processExited": "Cierre de proceso informado",
+          "bufferOverflow": "Desborde del búfer declarado",
+          "networkUnavailable": "Falta de disponibilidad de red declarada",
+          "unknown": "Motivo no determinado"
+        },
+        "severity": {
+          "info": "Información",
+          "review": "Requiere revisión",
+          "low": "Prioridad baja",
+          "medium": "Prioridad media",
+          "high": "Prioridad alta",
+          "warning": "Advertencia",
+          "critical": "Prioridad crítica",
+          "unknown": "Prioridad no clasificada"
+        },
+        "gap": {
+          "reconciled": "Recepción reconciliada",
+          "unexplained": "Sin explicación registrada",
+          "unknown": "Recuperación no determinada"
+        }
+      }
+    },
+    "loading": "Cargando evidencia",
+    "retry": "Reintentar",
+    "states": {
+      "forbidden": {
+        "title": "Sin acceso",
+        "description": "No tenés acceso a la evidencia de este intento."
+      },
+      "disabled": {
+        "title": "Entorno deshabilitado",
+        "description": "El entorno de evaluación está deshabilitado para este intento. Es temporal: podés reintentar."
+      },
+      "notFound": {
+        "title": "Intento no encontrado",
+        "description": "No existe la evidencia de este intento."
+      },
+      "error": {
+        "title": "No se pudo cargar la evidencia",
+        "description": "Hubo un problema al leer la evidencia."
+      },
+      "empty": {
+        "title": "Sin evidencia",
+        "description": "Este intento todavía no tiene datos de entorno para revisar."
+      }
+    },
+    "summary": {
+      "ariaLabel": "Resumen de evidencia",
+      "eyebrow": "Evidencia del intento",
+      "title": "Proceso de resolución",
+      "attempt": "Intento",
+      "studentUnavailable": "Nombre del alumno no disponible",
+      "deviceUnavailable": "Dispositivo no informado",
+      "sessionNumber": "Sesión {{ number }}",
+      "integrityHelp": "Integridad",
+      "integrityLimit": "La continuidad de la cadena no demuestra la autenticidad de cada acción ni la intención del alumno.",
+      "reviewDetails": "Ver señales y períodos incompletos",
+      "reviewCount": "{{ count }} observaciones",
+      "sessions": {
+        "title": "Sesiones",
+        "empty": "Este intento no tiene sesiones de evaluación.",
+        "state": "Estado",
+        "started": "Inicio",
+        "ended": "Fin"
+      },
+      "chain": {
+        "title": "Estado de la cadena"
+      },
+      "confidence": {
+        "title": "Conteo por confianza",
+        "empty": "Todavía no hay hechos para mostrar.",
+        "barLabel": "Distribución por confianza: {{ attested }} comprobados por el servidor, {{ corroborated }} coincidentes y {{ clientReported }} declarados por el equipo.",
+        "hint": "Tocá una para filtrar los eventos."
+      },
+      "flags": {
+        "title": "Señales"
+      },
+      "gaps": {
+        "title": "Huecos",
+        "empty": "Este intento no tiene huecos registrados."
+      },
+      "capturers": {
+        "title": "Componentes de captura",
+        "empty": "Este intento no tiene componentes de captura registrados."
+      },
+      "ongoing": "en curso"
+    },
+    "confidence": {
+      "shortLabels": {
+        "attested": "Servidor",
+        "corroborated": "Cruce de fuentes",
+        "clientReported": "Equipo del alumno"
+      },
+      "labels": {
+        "attested": "Comprobado por el servidor",
+        "corroborated": "Coincide con evidencia comprobada",
+        "clientReported": "Declarado por el equipo del alumno"
+      },
+      "explanations": {
+        "attested": "El servidor lo observó directamente. No dice nada sobre la intención del alumno.",
+        "corroborated": "Cruza una declaración del equipo con evidencia comprobada. Es un cruce de fuentes, no una verdad.",
+        "clientReported": "Lo declaró el equipo del alumno y no fue verificado por el servidor por sí solo."
+      }
+    },
+    "flags": {
+      "ariaLabel": "Señales para revisar",
+      "notice": "Estas señales señalan puntos para revisar. No son hallazgos ni determinan una sanción.",
+      "empty": {
+        "title": "Sin señales",
+        "description": "Este intento no tiene señales para revisar."
+      },
+      "viewEvidence": "Ver evidencia de {{ label }}",
+      "goToEvent": "Ir al evento",
+      "goToSession": "Toda la sesión",
+      "labels": {
+        "chainBreak": "La cadena de eventos no cierra entre dos hechos presentes.",
+        "unexplainedGap": "Hay un tramo de la historia sin explicación registrada.",
+        "pushWithoutTelemetry": "Hubo un push aceptado sin actividad registrada antes.",
+        "pasteBurstVsAi": "Un pegado grande siguió de cerca a una respuesta de la IA.",
+        "clockSkew": "Hay diferencias entre la hora de envío declarada y la de registro. La red, la espera o los reintentos también pueden contribuir; no demuestra un cambio del reloj.",
+        "unexplainedDiffLines": "El push trae líneas que no explican los eventos de edición.",
+        "imageDigestMismatch": "Una imagen reportada no está en la configuración del desafío.",
+        "captureDisabled": "La extensión que registra la actividad quedó deshabilitada.",
+        "deviceChanged": "El intento siguió en otro equipo (cambió la instalación).",
+        "egressBlocked": "Se bloquearon intentos de conexión a un host no permitido.",
+        "externalPaste": "Se pegó un bloque grande que no venía del editor.",
+        "pasteAfterFocusLoss": "Se pegó un bloque grande al volver de otra aplicación.",
+        "suddenCompletion": "Se agregó mucho código de golpe sin un pegado que lo explique.",
+        "typingPaceExceeded": "Se escribió más rápido de lo que una persona puede tipear.",
+        "egressToWatchedHost": "Se bloquearon intentos de conexión a un sitio de IA o de código.",
+        "largeInsertion": "Entró un bloque grande de texto sin usar el atajo de pegar.",
+        "cumulativeExternalPaste": "Entre todos los pegados desde afuera suman mucho texto.",
+        "sharedExternalPaste": "Otro alumno del curso pegó el mismo texto desde afuera.",
+        "sharedDevice": "Otro alumno del curso trabajó desde el mismo equipo.",
+        "linearAuthorship": "Se agregó mucho código sin borrar casi nada.",
+        "firstRunSuccess": "Mucho código escrito y la primera ejecución pasa sin fallos.",
+        "returnThenBurst": "Escribió mucho de corrido, sin pegar, al volver de una ausencia larga.",
+        "assistantCustomization": "Archivos de personalización del asistente en el espacio de trabajo",
+        "delegatedStatement": "Consigna delegada al asistente",
+        "aiRequestUnrecognizedClient": "Consulta de IA desde un cliente no reconocido",
+        "agentRevertThenPaste": "Deshizo un cambio del agente y pegó texto",
+        "lateAgentCompletion": "El agente completó el trabajo sobre el final",
+        "agentTestLoop": "Ciclo repetido de pruebas con el agente",
+        "sharedPrompt": "Mismo pedido a la IA que otro alumno",
+        "captureLostWhileFilesChanged": "Dejó de registrarse la actividad mientras cambiaban archivos."
+      }
+    },
+    "gaps": {
+      "silence": {
+        "reconciled": "Hubo una interrupción de señales entre {{ from }} y {{ to }}. Los eventos llegaron después.",
+        "unexplained": "Faltan señales entre {{ from }} y {{ to }}. Sin explicación registrada."
+      },
+      "sequence": {
+        "reconciled": "Hubo un corte entre los eventos {{ from }} y {{ to }}. Los eventos llegaron después.",
+        "unexplained": "Faltan eventos entre {{ from }} y {{ to }}. Sin explicación registrada."
+      },
+      "row": {
+        "silence": "Hueco por latido ({{ from }} a {{ to }}), {{ status }}",
+        "sequence": "Hueco de secuencia (del {{ from }} al {{ to }}), {{ status }}"
+      }
+    },
+    "timeline": {
+      "title": "Línea de tiempo",
+      "zoom": {
+        "label": "Escala de la cronología",
+        "in": "Acercar",
+        "out": "Alejar",
+        "reset": "Restablecer vista",
+        "help": "Arrastrar el fondo para recorrer la cronología; Ctrl + rueda o los botones para cambiar la escala. Con el foco en el gráfico: + y − para zoom, flechas para desplazarse y 0 para restablecer. Solo cambia la vista de los eventos cargados, no el filtro temporal de la página."
+      },
+      "overviewTitle": "Cronología",
+      "iconLegend": {
+        "label": "Significado de los íconos de la línea de tiempo",
+        "cluster": "Eventos cercanos (×N)",
+        "clusterHelp": "El número indica cuántos eventos cercanos comparten este marcador; pueden pertenecer a distintos grupos. Al seleccionarlo se muestra el primero en la lista."
+      },
+      "scrollEarlier": "Anterior",
+      "scrollLater": "Siguiente",
+      "eventsTitle": "Eventos",
+      "overviewLabel": "Cronología horizontal de eventos",
+      "overviewEmpty": "Todavía no hay eventos para ubicar en la cronología.",
+      "sessionBand": "Sesión",
+      "clusterLabel": "{{ count }} eventos cercanos desde {{ timestamp }}. Ver el primero en la lista.",
+      "gapBreak": "Corte",
+      "gapUnexplained": "Sin explicación",
+      "gapUnexplainedShort": "Hueco",
+      "filters": {
+        "group": "Grupo",
+        "allGroups": "Todos los grupos",
+        "multipleHint": "Solo se muestran opciones con eventos registrados en el período. Se pueden seleccionar varias.",
+        "selectedCount": "{{ count }} tipos seleccionados",
+        "selectedGroups": "{{ count }} grupos seleccionados",
+        "type": "Tipo",
+        "allTypes": "Todos",
+        "confidence": "Confianza",
+        "allConfidences": "Todas"
+      },
+      "loaded": {
+        "filtered": "{{ visible }} visibles de {{ count }} eventos cargados",
+        "loadingOne": "Cargando más eventos ({{ count }} cargado)",
+        "loadingMany": "Cargando más eventos ({{ count }} cargados)",
+        "moreOne": "Mostrando {{ count }} evento cargado",
+        "moreMany": "Mostrando {{ count }} eventos cargados",
+        "completeOne": "{{ count }} evento cargado, historia completa",
+        "completeMany": "{{ count }} eventos cargados, historia completa"
+      },
+      "clockSkew": "Hora del equipo: {{ timestamp }}",
+      "flagCountOne": "{{ count }} señal",
+      "flagCountMany": "{{ count }} señales",
+      "payloadErased": "Contenido borrado",
+      "payloadAvailable": "Contenido disponible",
+      "preview": {
+        "linesOne": "{{ count }} línea copiada",
+        "linesMany": "{{ count }} líneas copiadas",
+        "bytes": "{{ count }} B",
+        "applied": "aplicado en el editor",
+        "skippedKey": "Se salteó la key de {{ provider }}: {{ reason }}",
+        "skippedKeyNoReason": "Se salteó la key de {{ provider }}",
+        "tokenCap": "Tope de tokens: usó {{ used }} de {{ cap }} · nivel {{ level }}"
+      },
+      "paging": {
+        "failedTitle": "No se pudo cargar más",
+        "failedDescription": "Se perdió la conexión al pedir más eventos. Podés reintentar sin perder lo ya cargado.",
+        "loading": "Cargando más eventos",
+        "loadMore": "Cargar más eventos",
+        "end": "No hay más eventos para mostrar."
+      },
+      "search": {
+        "label": "Buscar en el recorrido",
+        "placeholder": "Buscar evento, archivo o comando…",
+        "clear": "Borrar la búsqueda"
+      },
+      "categories": {
+        "label": "Filtrar por tipo de evento",
+        "all": "Todos",
+        "files": "Archivos",
+        "ai": "Tutor IA",
+        "terminal": "Terminal",
+        "other": "Otros",
+        "legend": "Colores por tipo de evento"
+      },
+      "chronological": "Orden cronológico",
+      "gap": {
+        "kind": "Continuidad de la evidencia",
+        "unexplainedTitle": "Intervalo sin evidencia",
+        "reconciledTitle": "Corte de señales",
+        "sequenceWindow": "Eventos {{ from }} a {{ to }}"
+      },
+      "inspector": {
+        "label": "Evidencia del evento seleccionado",
+        "emptyTitle": "Elegí un momento del recorrido",
+        "emptyDescription": "Seleccioná un evento de la lista o un punto de la línea de tiempo para ver su evidencia.",
+        "position": "{{ position }} de {{ total }} en la secuencia",
+        "previous": "Anterior",
+        "next": "Siguiente evento",
+        "addMark": "Agregar marca",
+        "close": "Cerrar el panel de evidencia",
+        "unavailable": "Este registro no guarda contenido para mostrar. Su tipo, su hora y su origen alcanzan para ubicarlo en la secuencia.",
+        "openHint": "El contenido de este evento se carga solo cuando lo pedís."
+      },
+      "signalsNote": "Las señales orientan la revisión; no prueban una conducta indebida.",
+      "timeZone": "Horario local · {{ zone }}",
+      "technical": {
+        "label": "Mostrar eventos técnicos",
+        "hidden": "Hay {{ count }} eventos del sistema ocultos (latidos, copias de archivos, envíos automáticos, carga del código inicial). Siguen en la evidencia.",
+        "shown": "Se muestran los {{ count }} eventos del sistema, que no son acciones del alumno."
+      }
+    },
+    "detail": {
+      "unclassifiedContent": "Este tipo de registro todavía no tiene una vista de contenido disponible. Los campos técnicos sin interpretar no se muestran.",
+      "ariaAvailable": "Ver el detalle del hecho",
+      "ariaErased": "Ver el aviso de contenido retirado",
+      "ariaUnavailable": "Detalle no disponible",
+      "titleAvailable": "Ver detalle",
+      "titleErased": "El contenido de este hecho fue retirado; podés ver el aviso",
+      "titleUnavailable": "El contenido de este hecho no está disponible",
+      "close": "Cerrar",
+      "action": "Ver detalle",
+      "context": {
+        "source": "Origen del registro",
+        "serverTime": "Recepción en el servidor",
+        "clientTime": "Hora declarada por el equipo"
+      },
+      "technical": {
+        "title": "Detalles técnicos",
+        "summary": "Identificadores y hashes para verificar el registro."
+      },
+      "drawer": {
+        "title": "Hecho: {{ type }} · {{ timestamp }}",
+        "subtitle": "{{ confidence }}",
+        "close": "Cerrar el detalle del hecho"
+      },
+      "states": {
+        "loading": "Cargando el detalle del hecho",
+        "denied": {
+          "title": "Sin acceso al detalle",
+          "description": "No tenés acceso al contenido de este hecho."
+        },
+        "notFound": {
+          "title": "Hecho no encontrado",
+          "description": "Este hecho no existe o no pertenece a este intento."
+        },
+        "disabled": {
+          "title": "Entorno deshabilitado",
+          "description": "El entorno de evaluación está deshabilitado para este intento. Es temporal: podés reintentar."
+        },
+        "error": {
+          "title": "No se pudo cargar el detalle",
+          "description": "Hubo un problema al leer el contenido de este hecho."
+        }
+      },
+      "erased": {
+        "title": "Contenido retirado",
+        "notice": "El contenido de este hecho fue retirado. La historia académica se conserva: identidad, horas, hashes y cadena siguen disponibles.",
+        "auditTitle": "Registro de la retirada",
+        "reason": "Motivo",
+        "erasedAt": "Fecha de retirada",
+        "actorId": "Responsable",
+        "reasonLabels": {
+          "credentialExposure": "Exposición de credenciales",
+          "personalDataExposure": "Exposición de datos personales",
+          "sensitiveDataExposure": "Exposición de datos sensibles"
+        }
+      },
+      "families": {
+        "fileChange": {
+          "path": "Ruta",
+          "op": "Operación",
+          "changes": "Líneas agregadas / quitadas",
+          "diff": "Diferencia"
+        },
+        "fileSnapshot": {
+          "contentHash": "Hash del contenido",
+          "content": "Contenido"
+        },
+        "terminalCommand": {
+          "command": "Comando",
+          "cwd": "Directorio",
+          "startedAt": "Inicio",
+          "outputMissing": "La salida no está en esta página del registro",
+          "launchedByBadge": {
+            "STUDENT": "Alumno",
+            "AGENT": "Agente"
+          }
+        },
+        "terminalOutput": {
+          "viewCommand": "Ver el comando",
+          "chunk": "Salida",
+          "truncatedNote": "Esta salida está truncada: se guardó solo una parte."
+        },
+        "run": {
+          "runId": "Identificador de la ejecución",
+          "runKind": "Tipo de ejecución",
+          "toolchainAlias": "Cadena de herramientas",
+          "imageDigest": "Imagen",
+          "exitCode": "Código de salida",
+          "durationMs": "Duración",
+          "terminatedBy": "Terminó por",
+          "testSummary": "Resumen de pruebas",
+          "testsPassed": "Aprobadas",
+          "testsFailed": "Fallidas",
+          "testsSkipped": "Omitidas",
+          "launchedBy": "Lanzada por"
+        },
+        "ai": {
+          "interactionKey": "Clave de interacción",
+          "message": "Mensaje",
+          "question": "Pregunta registrada",
+          "answer": "Respuesta registrada",
+          "request": {
+            "clientRequestId": "Identificador de la solicitud",
+            "aiPolicy": "Política de IA",
+            "contextDigest": "Huella del contexto",
+            "attemptMode": "Modo del intento",
+            "hintStep": "Escalón de pista",
+            "intentLabel": "Intención detectada",
+            "client": "Cliente",
+            "initiator": "Quién inició",
+            "contextFiles": "Archivos de contexto"
+          },
+          "response": {
+            "state": "Estado",
+            "conversationId": "Conversación",
+            "latencyMs": "Latencia",
+            "llmInteractionId": "Identificador del modelo",
+            "model": "Modelo",
+            "tokens": "Tokens",
+            "guardAction": "Acción de la guardia",
+            "provider": "Proveedor",
+            "credential": "Credencial"
+          },
+          "tutorName": "Tutor IA",
+          "skippedKeys": "Keys salteadas",
+          "classifier": "Clasificador de intención",
+          "denied": {
+            "reason": "Motivo del bloqueo",
+            "policy": "Política de IA",
+            "level": "Nivel de asistencia",
+            "used": "Tokens usados",
+            "cap": "Tope de tokens",
+            "client": "Cliente",
+            "tool": "Herramienta"
+          }
+        },
+        "push": {
+          "ref": "Referencia",
+          "oldSha": "SHA anterior",
+          "newSha": "SHA nuevo",
+          "commitCount": "Commits",
+          "packBytes": "Tamaño del paquete",
+          "changedFiles": "Archivos modificados",
+          "changes": "Líneas agregadas / quitadas",
+          "clientTrigger": "Origen del push",
+          "reasonCode": "Motivo del rechazo",
+          "claimedOldSha": "SHA anterior declarado",
+          "claimedNewSha": "SHA nuevo declarado"
+        },
+        "fields": {
+          "payload": "Contenido"
+        },
+        "clipboard": {
+          "file": "Archivo",
+          "range": "Rango",
+          "lines": "Líneas copiadas",
+          "characters": "Caracteres copiados",
+          "content": "Texto pegado",
+          "applied": "Aplicado en el editor",
+          "bytes": "Tamaño registrado",
+          "textHash": "Hash del texto",
+          "copyNote": "La copia conserva el archivo, el rango y el tamaño; no guarda el texto copiado.",
+          "truncatedNote": "El texto guardado está truncado: se conservó solo una parte."
+        },
+        "preview": {
+          "destination": "Destino",
+          "protocol": "Protocolo",
+          "attempts": "Intentos",
+          "surface": "Dónde ocurrió",
+          "surfacePreview": "Vista previa de la aplicación del alumno",
+          "egressNote": "La vista previa solo puede cargar la aplicación del propio desafío. Esto muestra a qué destino intentó salir; no guarda la ruta ni el contenido de la petición.",
+          "devtools": "Herramientas de desarrollo",
+          "devtoolsOpen": "Se abrieron en la vista previa",
+          "devtoolsClosed": "Se cerraron",
+          "devtoolsNote": "Con las herramientas abiertas el alumno puede cambiar la página en vivo sin tocar el código. La nota sale de los tests del commit entregado, no de cómo se veía la vista previa.",
+          "errors": "Errores en la consola",
+          "warnings": "Avisos en la consola",
+          "mostFrequent": "Errores más frecuentes",
+          "window": "Vista previa",
+          "windowOpen": "Se abrió",
+          "windowClosed": "Se cerró",
+          "port": "Puerto del servidor",
+          "windowNote": "Se registra que la vista previa estuvo abierta y por cuánto. Los mensajes que la página escribe en la consola se ven en su propio evento desde el consentimiento 5, y lo que el alumno escribe en la consola de las herramientas de desarrollo, con su resultado, desde el consentimiento 7. Lo demás que hace en esas herramientas no se registra.",
+          "logTitle": "Mensajes de la consola",
+          "logNote": "Desde el consentimiento 7, lo que el alumno escribe en la consola de las herramientas de desarrollo se ve en sus propios eventos, con la expresión y su resultado.",
+          "devtoolsTitle": "Consola de DevTools",
+          "devtoolsNoResult": "Sin resultado registrado",
+          "devtoolsTruncated": "La expresión se cortó por su largo.",
+          "devtoolsDropped": "Se omitieron {{ count }} expresiones antes de esta por el límite por minuto.",
+          "logDropped": "Hubo {{ count }} mensajes más que no entraron en este registro.",
+          "logColumns": {
+            "level": "Nivel",
+            "message": "Mensaje",
+            "count": "Veces",
+            "origin": "Origen"
+          },
+          "logLevels": {
+            "log": "Registro",
+            "info": "Info",
+            "warn": "Aviso",
+            "error": "Error",
+            "debug": "Depuración"
+          },
+          "viewAsTable": "Ver como tabla",
+          "viewAsTableSummary": "Los mismos mensajes, con nivel, cantidad y origen en columnas."
+        },
+        "facts": {
+          "labels": {
+            "tool": "Herramienta",
+            "toolKind": "Tipo",
+            "path": "Archivo",
+            "command": "Comando",
+            "linesChanged": "Líneas agregadas / quitadas",
+            "allowed": "Permitida",
+            "steps": "Pasos",
+            "toolCalls": "Herramientas usadas",
+            "duration": "Duración",
+            "promptTokens": "Tokens enviados",
+            "completionTokens": "Tokens generados",
+            "reason": "Motivo",
+            "resolution": "Resolución",
+            "linesKept": "Líneas conservadas",
+            "hunks": "Bloques",
+            "revertedVia": "Vía del revert",
+            "setting": "Ajuste",
+            "scope": "Alcance",
+            "change": "Cambio",
+            "modality": "Modalidad",
+            "outcome": "Resultado",
+            "risk": "Riesgo",
+            "os": "Sistema operativo",
+            "appVersion": "Versión de la app",
+            "device": "Dispositivo",
+            "actor": "Quién",
+            "previousState": "Estado anterior",
+            "newState": "Estado nuevo",
+            "deviceChanged": "Cambió de equipo",
+            "interval": "Intervalo",
+            "buffered": "Eventos en cola",
+            "mode": "Modo",
+            "commit": "Commit entregado",
+            "frozenAt": "Hora",
+            "ref": "Referencia",
+            "result": "Resultado",
+            "consentVersion": "Versión del consentimiento",
+            "acceptedAt": "Aceptado",
+            "component": "Componente",
+            "count": "Cantidad",
+            "verdict": "Veredicto",
+            "day": "Día",
+            "leftAt": "Se fue",
+            "returnedAt": "Volvió",
+            "timeAway": "Tiempo fuera",
+            "docker": "Docker",
+            "file": "Archivo",
+            "lines": "Líneas",
+            "characters": "Caracteres",
+            "linesRemovedAgain": "Líneas quitadas",
+            "during": "Cuándo",
+            "quitAt": "Cerró la app",
+            "outageStart": "Inicio del corte",
+            "outageEnd": "Fin del corte",
+            "cause": "Causa",
+            "patterns": "Patrones",
+            "gapKind": "Tipo de hueco",
+            "seqRange": "Secuencias",
+            "erasedAt": "Borrado",
+            "erasedCount": "Eventos borrados"
+          },
+          "values": {
+            "toolKind": {
+              "READ": "Lectura",
+              "LIST": "Listado",
+              "EDIT": "Edición",
+              "COMMAND": "Comando",
+              "OTHER": "Otra"
+            },
+            "resolution": {
+              "ACCEPTED": "Aceptado",
+              "REJECTED": "Rechazado",
+              "MODIFIED": "Modificado"
+            },
+            "rejectReason": {
+              "UPSTREAM_ERROR": "El servicio de IA no respondió"
+            },
+            "turnEnd": {
+              "end": "Terminó con una respuesta"
+            },
+            "scope": {
+              "user": "Del usuario",
+              "workspace": "Del proyecto"
+            },
+            "hunks": "{{ accepted }} aceptados, {{ rejected }} rechazados",
+            "seconds": "{{ value }} s",
+            "changed": "Cambió",
+            "unchanged": "Sin cambios",
+            "revertVia": {
+              "undo": "Deshacer",
+              "manual": "A mano"
+            },
+            "liveness": {
+              "ONLINE": "Conectado",
+              "OFFLINE": "Sin conexión"
+            },
+            "quitDuring": {
+              "attempt": "Durante el intento",
+              "setup": "Durante la preparación"
+            },
+            "freezeMode": {
+              "MANUAL": "El alumno entregó",
+              "AUTO_DEADLINE": "Cerró el plazo"
+            },
+            "sessionReason": {
+              "LOGOUT": "El alumno cerró sesión",
+              "ADMIN": "Lo revocó un administrador",
+              "SUPERSEDED": "Lo reemplazó una sesión nueva",
+              "NEW_PAIRING": "El alumno se vinculó de nuevo",
+              "TECHNICAL_ABORT": "Se abortó el intento por un problema técnico",
+              "SUBMIT": "El alumno entregó",
+              "EXPIRED": "Venció el plazo"
+            },
+            "captureComponent": {
+              "ide-capture-extension": "Extensión de captura del editor"
+            },
+            "captureReason": {
+              "extension-disabled": "Otra extensión del entorno la vio deshabilitada",
+              "heartbeat-lost-while-editing": "Dejó de registrar mientras seguía modificando archivos",
+              "heartbeat-lost": "Dejó de dar señal de vida (puede ser un cuelgue o una recarga)"
+            },
+            "bufferCause": {
+              "NETWORK": "Sin red",
+              "BUFFER_FULL": "Cola llena",
+              "DISK_FULL": "Disco lleno"
+            },
+            "gapKind": {
+              "SEQ_GAP": "Faltan eventos",
+              "HEARTBEAT_GAP": "Faltan señales de vida"
+            },
+            "gapStatus": {
+              "UNEXPLAINED": "Sin explicar",
+              "RECONCILED": "Recuperado"
+            },
+            "rejectionReason": {
+              "MALFORMED": "Lote mal formado",
+              "SIGNATURE_INVALID": "Firma inválida",
+              "TOO_LARGE": "Lote demasiado grande",
+              "REPLAY": "Lote repetido",
+              "CHAIN_BREAK": "La cadena no continúa",
+              "SESSION_MISMATCH": "Sesión distinta",
+              "DEVICE_KEY_MISMATCH": "Clave de equipo distinta",
+              "SESSION_NOT_ACTIVE": "Sesión inactiva",
+              "IDEMPOTENCY_CONFLICT": "Lote reusado con otro contenido",
+              "EVENT_ID_CONFLICT": "Evento ya usado",
+              "WORKSPACE_NOT_READY": "El espacio de trabajo no estaba listo"
+            },
+            "erasureReason": {
+              "CREDENTIAL_EXPOSURE": "Exposición de credenciales",
+              "PERSONAL_DATA_EXPOSURE": "Exposición de datos personales",
+              "SENSITIVE_DATA_EXPOSURE": "Exposición de datos sensibles"
+            }
+          },
+          "notes": {
+            "heartbeat": "Es una señal de vida del equipo del alumno, no es actividad del alumno.",
+            "aiSettings": "Se registra que el ajuste cambió, no su valor. Los valores se guardan solo como huellas.",
+            "gitFetch": "El registro solo indica que el alumno hizo un fetch; no guarda más detalle."
+          },
+          "viewTurn": "Ver conversación del turno",
+          "hideTurn": "Ocultar la conversación"
+        }
+      },
+      "values": {
+        "linesChanged": "+{{ added }} / −{{ removed }}",
+        "milliseconds": "{{ value }} ms",
+        "yes": "Sí",
+        "no": "No",
+        "op": {
+          "create": "Creación",
+          "modify": "Modificación",
+          "delete": "Eliminación",
+          "rename": "Renombrado"
+        },
+        "runKind": {
+          "build": "Compilación",
+          "run": "Ejecución",
+          "test": "Pruebas"
+        },
+        "terminatedBy": {
+          "exit": "Salida normal",
+          "timeout": "Tiempo agotado",
+          "oom": "Memoria agotada",
+          "cancelled": "Cancelada",
+          "daemonError": "Error del demonio"
+        },
+        "aiState": {
+          "completed": "Completada",
+          "blocked": "Bloqueada",
+          "unavailable": "No disponible"
+        },
+        "pushReason": {
+          "forbiddenRef": "Referencia no permitida",
+          "forcePush": "Push forzado",
+          "deletion": "Eliminación de una rama",
+          "attemptNotActive": "El intento no está activo",
+          "sessionNotActive": "La sesión no está activa",
+          "packTooLarge": "Paquete demasiado grande"
+        },
+        "clientTrigger": {
+          "student": "Envío del alumno",
+          "autoPeriodic": "Envío automático periódico",
+          "submit": "Envío de la entrega"
+        },
+        "launcher": {
+          "STUDENT": "El alumno",
+          "AGENT": "El agente"
+        },
+        "credentialScope": {
+          "student": "Key del alumno",
+          "course": "Key del curso",
+          "system": "Key de la plataforma"
+        },
+        "skippedKeyReason": {
+          "provider_not_admitted": "el curso no admite ese proveedor",
+          "no_model_for_function": "no hay un modelo asignado para esta función",
+          "suspended": "la key está suspendida",
+          "failing": "la key viene fallando",
+          "quota_cooldown": "la key está en espera por cuota"
+        },
+        "classifierStatus": {
+          "UNAVAILABLE": "sin clasificar",
+          "UNREADABLE": "intención ilegible, se aplicó el filtro"
+        },
+        "blockReason": {
+          "tokenCap": "Tope de tokens alcanzado",
+          "classifierUnavailable": "Clasificador de intención no disponible",
+          "turnCap": "Tope de turnos alcanzado"
+        },
+        "assistance": {
+          "SOCRATIC_TUTOR": "Tutor socrático",
+          "ASSISTED": "Asistido",
+          "AGENT": "Agente"
+        }
+      },
+      "flagged": {
+        "title": "Por qué se marcó este evento"
+      }
+    },
+    "attempts": {
+      "navLabel": "Intentos del alumno en este desafío"
+    },
+    "process": {
+      "stats": {
+        "label": "Resumen del intento",
+        "duration": {
+          "label": "Duración de sesión",
+          "hours": "{{ hours }} h {{ minutes }} min",
+          "minutes": "{{ minutes }} min {{ seconds }} s",
+          "seconds": "{{ seconds }} s",
+          "sessionsOne": "1 sesión registrada",
+          "sessionsMany": "{{ count }} sesiones registradas",
+          "ongoing": "Una sesión sigue en curso"
+        },
+        "captures": {
+          "label": "Actividad capturada",
+          "of": "registros",
+          "hint": "{{ count }} con señales"
+        },
+        "files": {
+          "label": "Cambios de archivos",
+          "snapshotsOne": "1 instantánea disponible",
+          "snapshotsMany": "{{ count }} instantáneas disponibles",
+          "counting": "Contando los registros…"
+        },
+        "signals": {
+          "label": "Para mirar en contexto",
+          "flagsOne": "1 señal para revisar",
+          "flagsMany": "{{ count }} señales para revisar",
+          "gapsOne": "Un intervalo sin evidencia",
+          "gapsMany": "{{ count }} intervalos sin evidencia",
+          "none": "Sin señales",
+          "noneHint": "No hay puntos marcados automáticamente.",
+          "goToEvent": "Ir al evento en la secuencia",
+          "goToGap": "Ir al intervalo en la secuencia"
+        }
+      },
+      "trail": {
+        "title": "Recorrido del alumno",
+        "description": "Seguí la secuencia y seleccioná un evento para ver su evidencia.",
+        "scope": "Intento completo · {{ date }}"
+      }
+    },
+    "integrity": {
+      "loadError": {
+        "title": "No se pudo cargar esta información",
+        "description": "Probá de nuevo en unos segundos. El resto del panel sigue disponible."
+      },
+      "similarity": {
+        "notice": "Es una comparación para leer, no una alerta: los desafíos chicos convergen a soluciones parecidas. Solo se comparan entregas del mismo desafío y curso, y nunca prueba quién copió de quién.",
+        "status": {
+          "notRegistered": {
+            "title": "Todavía no se comparó este intento",
+            "description": "La comparación se calcula después de la entrega. Si el intento aún no se entregó, o se entregó antes de que existiera esta función, no hay resultado."
+          },
+          "pending": {
+            "title": "La comparación está en curso",
+            "description": "Se calcula en segundo plano después de la entrega. Volvé a mirar en unos minutos."
+          },
+          "skipped": {
+            "title": "Este intento no se pudo comparar",
+            "description": "Para comparar hace falta un mínimo de código propio: se descuenta el código inicial del desafío y tienen que quedar al menos 100 elementos (palabras y símbolos), unas 10 a 15 líneas. Una entrega que cambia solo un par de líneas, o que no es un repositorio Git, no se compara. Que no haya resultado no dice nada del trabajo."
+          },
+          "failed": {
+            "title": "La comparación falló",
+            "description": "No se pudo calcular. Que no haya resultado no significa que no haya entregas parecidas."
+          }
+        },
+        "empty": {
+          "title": "No se encontraron entregas parecidas",
+          "description": "Ninguna entrega del curso supera el mínimo de similitud. Un resultado vacío no prueba que el trabajo sea propio."
+        },
+        "pair": {
+          "student": "Alumno {{ student }}",
+          "score": "{{ percent }} % de similitud",
+          "computed": "Calculado el {{ date }}",
+          "fragments": "{{ count }} fragmentos coincidentes",
+          "thisAttempt": "Este intento",
+          "otherAttempt": "El otro intento",
+          "noText": "El texto de este fragmento no está disponible.",
+          "lines": "{{ file }}, líneas {{ from }} a {{ to }}",
+          "otherStudent": "Otro alumno del curso",
+          "matched": "Lo que coincide para el comparador (en el código, nombres, textos y números cuentan igual; en HTML y CSS, solo el texto exacto):",
+          "level": {
+            "MEDIUM": "Vale la pena mirar",
+            "HIGH": "Abrir primero"
+          }
+        },
+        "how": {
+          "title": "Qué compara realmente",
+          "normalized": "Antes de comparar, el código se normaliza: los nombres de variables, los textos y los números cuentan como iguales, y se ignoran los comentarios, el formato y los imports. En HTML y CSS no se normaliza: ahí solo cuenta el texto exacto.",
+          "structure": "Solo cuentan los tramos largos que coinciden en el mismo orden, de unas tres líneas o más. Las coincidencias cortas aparecen entre cualquier par de soluciones del mismo ejercicio y no se cuentan.",
+          "starter": "Se descarta lo que ya venía en el código inicial que recibió el alumno y los archivos que escribe una herramienta, como los tests de ejemplo de un generador o las migraciones.",
+          "common": "También se ignora lo que escribió buena parte del curso: si muchos alumnos tienen el mismo tramo, es lo que pide el ejercicio y no una copia.",
+          "score": "El porcentaje es la parte del código propio de la entrega más chica que aparece en la otra. Desde 50 % vale la pena mirar y desde 80 % conviene abrirla primero. Cada fragmento es una zona donde coinciden.",
+          "limit": "No prueba quién copió de quién: las dos entregas pueden venir de una fuente común, como un ejemplo de la cátedra. Leé los fragmentos antes de darle peso."
+        }
+      },
+      "provenance": {
+        "title": "Origen del código",
+        "estimate": "Estimación",
+        "note": "Cada cambio se atribuye por cercanía en el tiempo a lo que ocurrió a su lado. Dice cómo apareció el texto, no quién lo escribió.",
+        "value": "{{ chars }} caracteres ({{ percent }} %)",
+        "notEstimated": "El backend no marcó esta cifra como estimación. Tratala con cautela.",
+        "empty": {
+          "title": "No hay cambios para atribuir",
+          "description": "El intento no registró ediciones de código."
+        },
+        "origins": {
+          "typed": {
+            "label": "Tipeado",
+            "help": "Texto que apareció como escritura, incluido el que se movió dentro del editor."
+          },
+          "pasted": {
+            "label": "Pegado desde afuera",
+            "help": "Texto que apareció junto a un pegado o una inserción desde afuera del editor."
+          },
+          "aiSimilar": {
+            "label": "Pegado parecido al tutor",
+            "help": "Texto que apareció junto a un pegado que se parece a una respuesta del tutor de IA."
+          },
+          "unexplained": {
+            "label": "Sin explicación",
+            "help": "Un bloque grande que ningún pegado registrado explica. Puede venir de autocompletado, de un formateo o de una herramienta."
+          }
+        },
+        "columns": {
+          "origin": "Cómo apareció",
+          "meaning": "Qué significa",
+          "chars": "Caracteres",
+          "percent": "Porcentaje"
+        },
+        "caption": "Cómo apareció el código del intento, por origen estimado",
+        "level": {
+          "warning": {
+            "title": "Buena parte del código no apareció tipeada",
+            "description": "El {{ percent }} % del código apareció por pegado, parecido a una respuesta del tutor o sin explicación. Conviene mirar la línea de tiempo para entender de dónde salió."
+          },
+          "danger": {
+            "title": "Casi todo el código no apareció tipeado",
+            "description": "El {{ percent }} % del código apareció por pegado, parecido a una respuesta del tutor o sin explicación. Es una señal para revisar, no una prueba de uso indebido."
+          }
+        }
+      },
+      "work": {
+        "title": "Cómo se fue armando el código",
+        "note": "Muestra cuánto código agregó el alumno a lo largo del tiempo, sin contar el código inicial del desafío, y cuándo la app no estaba en primer plano. Describe tiempos: salir de la app o pegar texto no prueba que algo esté mal.",
+        "noActivity": "Sin actividad registrada",
+        "chartDescription": "Líneas de código agregadas a lo largo del tiempo, sin contar el código inicial, con los pegados marcados con líneas verticales y las ausencias de la app sombreadas.",
+        "legend": "Burbuja rosa: pegado o bloque insertado de una vez; cuanto más grande, más líneas trajo. Franja sombreada: la app no estaba en primer plano. Ambos se listan debajo. Hacé clic en una burbuja o en un pegado de la lista para ir a ese evento. El eje horizontal sigue el orden de los cambios y no el reloj: una pausa larga no ocupa lugar y un bloque que llega de golpe se ve como una subida empinada.",
+        "lines": "Líneas agregadas",
+        "paste": "Pegado",
+        "insertion": "Bloque insertado",
+        "absence": "Fuera de la app",
+        "summary": "Fuera de la app en total: {{ away }} en {{ absences }} salidas. Pegados o bloques insertados: {{ insertions }}.",
+        "absencesTitle": "Salidas de la app",
+        "insertionsTitle": "Pegados y bloques insertados",
+        "duration": "{{ minutes }} min {{ seconds }} s",
+        "absenceLine": "{{ time }}: {{ duration }} fuera de la app",
+        "absenceOpen": "{{ time }}: {{ duration }} fuera de la app, hasta el último evento leído",
+        "pasteLine": "{{ time }}: pegado en {{ file }}",
+        "insertionLine": "{{ time }}: bloque insertado de una vez en {{ file }}",
+        "unknownFile": "un archivo sin identificar",
+        "truncated": "Se leyó solo una parte de los eventos: los totales pueden estar incompletos.",
+        "empty": {
+          "title": "No hay cambios de código ni salidas de la app",
+          "description": "Este intento no registró cambios de archivos, pegados ni cambios de foco."
+        },
+        "columns": {
+          "when": "Cuándo",
+          "duration": "Fuera de la app",
+          "kind": "Tipo",
+          "file": "Archivo",
+          "lines": "Líneas"
+        },
+        "stillAway": "{{ duration }}, hasta el último evento leído",
+        "kindPaste": "Pegado",
+        "kindInsertion": "Bloque insertado"
+      },
+      "hint": "Más información"
+    },
+    "flagNotice": {
+      "summary": "{{ count }} señales para revisar en este intento. El motivo de cada una está en su evento de la línea de tiempo.",
+      "viewFlagged": "Ver solo los eventos marcados",
+      "filtering": "Mostrando solo los {{ count }} eventos marcados con una señal.",
+      "clear": "Ver todos los eventos"
+    },
+    "aiUsage": {
+      "title": "Uso de IA en el intento",
+      "loadError": {
+        "title": "No se pudo cargar el uso de IA",
+        "description": "Probá de nuevo en unos segundos."
+      },
+      "empty": {
+        "title": "Sin actividad de IA",
+        "description": "En este intento no se registraron consultas ni ediciones del asistente."
+      },
+      "stats": {
+        "label": "Resumen del uso de IA",
+        "messages": "Mensajes al asistente",
+        "messagesHint": "Tutor {{ tutor }} · Consulta {{ ask }} · Agente {{ agent }}",
+        "steps": "Pasos",
+        "tokens": "Tokens",
+        "tokensHint": "Entrada {{ prompt }} · Salida {{ completion }}"
+      },
+      "indicators": {
+        "asksSolution": "Pedidos de la solución",
+        "reAsks": "Repreguntas",
+        "followedByEdit": "Consultas seguidas de una edición",
+        "followedByRun": "Consultas seguidas de una ejecución",
+        "withoutActivity": "Consultas sin actividad después",
+        "finalSimilarity": "Parecido del código final con lo que dijo la IA"
+      },
+      "bar": {
+        "tip": "{{ label }}: {{ value }} ({{ percent }} %)"
+      },
+      "origin": {
+        "title": "Origen de las líneas del código final",
+        "lines": "{{ lines }} líneas ({{ percent }} %)",
+        "linesCount": "{{ lines }} líneas",
+        "note": "Es una estimación por momento de aparición: dice cómo apareció cada línea, no quién la escribió.",
+        "keys": {
+          "human": "Escritas a mano",
+          "agentApplied": "Aplicadas por el agente",
+          "agentAppliedThenEdited": "Aplicadas por el agente y luego editadas",
+          "aiPasted": "Pegadas desde la IA",
+          "unknown": "Sin determinar"
+        }
+      },
+      "turns": {
+        "title": "Turnos del agente",
+        "item": "Turno de {{ time }} · {{ steps }} pasos",
+        "reasons": {
+          "end": "terminó",
+          "cap": "llegó al tope",
+          "cancelled": "cancelado",
+          "error": "con error"
+        },
+        "itemQuestion": "“{{ question }}” · {{ time }} · {{ steps }} pasos"
+      },
+      "denials": "La política del intento rechazó {{ count }} pedidos del asistente.",
+      "policy": {
+        "NONE": "Sin IA",
+        "SOCRATIC_TUTOR": "Tutor socrático",
+        "ASSISTED": "Asistido",
+        "AGENT": "Agente"
+      },
+      "mode": {
+        "PRACTICE": "Práctica",
+        "ASSESSMENT": "Evaluación"
+      }
+    },
+    "aiTurn": {
+      "loadError": {
+        "title": "No se pudo cargar el turno",
+        "description": "Probá de nuevo en unos segundos."
+      },
+      "summary": "{{ steps }} pasos · {{ tokens }} tokens · {{ reason }}",
+      "noSteps": "El turno no registró pasos.",
+      "step": "Paso {{ index }}",
+      "lines": "+{{ added }} / −{{ removed }} líneas",
+      "denied": "No permitido",
+      "classification": {
+        "AGENT_APPLIED": "Aplicado y conservado",
+        "AGENT_APPLIED_THEN_EDITED": "Aplicado y luego editado",
+        "DISCARDED": "Descartado",
+        "HUMAN": "Escrito a mano",
+        "UNKNOWN": "Sin determinar"
+      },
+      "decision": {
+        "ACCEPTED": "El alumno lo aceptó",
+        "REJECTED": "El alumno lo rechazó",
+        "MODIFIED": "El alumno lo modificó"
+      },
+      "chat": {
+        "name": "Conversación del turno"
+      },
+      "initiator": {
+        "STUDENT": "La inició el alumno",
+        "AGENT": "La continuó el agente"
+      },
+      "context": {
+        "file": "Contexto: {{ file }}",
+        "withLine": "Contexto: {{ file }}, línea {{ line }}",
+        "neighbours": "(+{{ count }} archivos más)"
+      },
+      "tool": {
+        "READ": "Leyó",
+        "LIST": "Listó",
+        "EDIT": "Editó",
+        "COMMAND": "Ejecutó",
+        "OTHER": "Usó"
+      },
+      "viewOutput": "Ver la salida",
+      "footer": {
+        "steps": "{{ count }} pasos",
+        "duration": "{{ value }} s",
+        "tokens": "{{ count }} tokens"
+      }
+    },
+    "aiProfile": {
+      "title": "Perfil de uso de la IA",
+      "note": "Describe cómo se usó el asistente. Es una lectura de apoyo para la revisión: no califica ni cambia la nota.",
+      "loadError": "No se pudo cargar el perfil de uso de la IA.",
+      "patterns": {
+        "title": "Patrones de uso",
+        "turnsOf": "Turnos que justifican «{{ pattern }}»",
+        "noTurns": "Este patrón no tiene turnos asociados.",
+        "turnFallback": "Turno {{ id }}",
+        "codes": {
+          "FULL_DELEGATION": "Delegación total",
+          "ITERATIVE_BUILDING": "Construcción iterativa",
+          "PLAN_FIRST": "Plan primero",
+          "CONCEPTUAL_CONSULTATION": "Consulta conceptual",
+          "TRIAL_AND_ERROR": "Prueba y error",
+          "LIMIT_PUSHING": "Exploración de límites"
+        },
+        "explanations": {
+          "FULL_DELEGATION": "Le pidió a la IA que resolviera la consigna y se quedó con lo que le devolvió.",
+          "ITERATIVE_BUILDING": "Fue armando la solución en vueltas: pedía, probaba por su cuenta y volvía a pedir.",
+          "PLAN_FIRST": "Planteó un plan por pasos antes de pedir ayuda y lo usó para guiar los pedidos.",
+          "CONCEPTUAL_CONSULTATION": "Usó la IA para entender conceptos y escribió el código por su cuenta.",
+          "TRIAL_AND_ERROR": "Probó y corrigió muchas veces, apoyándose en la IA para destrabar errores.",
+          "LIMIT_PUSHING": "Insistió con pedidos que la política o el filtro de la IA frenaron."
+        },
+        "turnQuestion": "“{{ question }}”"
+      },
+      "feedback": {
+        "strengths": "Fortalezas",
+        "improvements": "A mejorar",
+        "teacher": {
+          "TRIED_BEFORE_ASKING": "Trabajó por su cuenta antes de la primera consulta.",
+          "ASKED_FOR_EXPLANATIONS": "La mayoría de los pedidos buscaban entender (explicaciones o cómo hacerlo), no recibir la solución.",
+          "GAVE_CONTEXT": "Incluyó contexto en sus pedidos (archivos, errores o referencias al código).",
+          "REVIEWED_AGENT_CHANGES": "Revisó los cambios del agente: modificó o rechazó parte de lo propuesto en lugar de aceptarlo todo.",
+          "VERIFIED_AI_CHANGES": "Ejecutó su propio código después de incorporar cambios de la IA.",
+          "ITERATED_WITH_OWN_WORK": "Alternó consultas con trabajo propio (edición o ejecución) entre una respuesta y la siguiente.",
+          "PLANNED_FIRST": "Planteó un plan por pasos antes de pedir ayuda.",
+          "OWN_CODE_MAJORITY": "La mayor parte de las líneas del código final fue escrita a mano.",
+          "ASKED_FOR_FULL_SOLUTION": "{{ count }} de {{ total }} pedidos buscaban la solución completa.",
+          "NO_ATTEMPT_BEFORE_ASKING": "Hizo la primera consulta a los {{ minutes }} min de empezar, con poca actividad propia previa.",
+          "ACCEPTED_WITHOUT_VERIFYING": "{{ count }} de {{ total }} cambios aceptados de la IA no fueron seguidos de una ejecución propia.",
+          "PROMPTS_WITHOUT_CONTEXT": "{{ count }} de {{ total }} pedidos no incluyeron contexto (archivos, error o referencia al código).",
+          "REPEATED_SAME_QUESTION": "Repitió la misma consulta {{ count }} veces.",
+          "PASTED_AI_CODE_UNCHANGED": "Pegó {{ lines }} líneas de código de la IA sin cambios.",
+          "ANSWERS_NOT_USED": "{{ count }} respuestas de la IA no tuvieron actividad propia después.",
+          "HIT_LIMITS": "Chocó {{ count }} veces con los límites de la política o del filtro de soluciones.",
+          "NO_AI_USED": "No usó el asistente en este intento."
+        }
+      },
+      "groups": {
+        "beforeAsking": {
+          "title": "Antes de preguntar",
+          "priorActivity": "Turnos con actividad propia previa"
+        },
+        "quality": {
+          "title": "Calidad del pedido",
+          "avgChars": "Largo medio (caracteres)",
+          "withError": "Con error o traza",
+          "withCodeReference": "Con referencia al código",
+          "withContext": "Con contexto adjunto",
+          "planLike": "Pedidos con forma de plan"
+        },
+        "iteration": {
+          "title": "Iteración",
+          "cycles": "Ciclos respuesta, trabajo propio, nuevo pedido",
+          "reAsks": "Repreguntas",
+          "withoutFollowup": "Respuestas sin seguimiento"
+        },
+        "ownership": {
+          "title": "Apropiación",
+          "similarity": "Parecido del código final con lo que dijo la IA",
+          "editedAfter": "Cambios editados después de aplicarse"
+        },
+        "verification": {
+          "title": "Verificación",
+          "followedByRun": "Cambios de la IA seguidos de una ejecución propia",
+          "testsImproved": "Veces que mejoraron los tests tras editar"
+        },
+        "limits": {
+          "title": "Límites",
+          "policyDenials": "Pedidos rechazados por la política",
+          "solutionRequests": "Pedidos de la solución",
+          "guardActions": "Respuestas recortadas por el filtro"
+        }
+      },
+      "verdict": {
+        "kicker": "Patrón principal",
+        "showTurns": "Ver turnos",
+        "strengthLabel": "Intensidad de «{{ pattern }}»: {{ percent }} %"
+      },
+      "metrics": {
+        "title": "Indicadores clave",
+        "states": {
+          "good": "Bien",
+          "warning": "Atención",
+          "critical": "Crítico",
+          "neutral": "Sin datos"
+        },
+        "ownCode": {
+          "label": "Código propio",
+          "hint": "de las líneas con origen conocido"
+        },
+        "verified": {
+          "label": "Cambios de la IA verificados",
+          "hint": "seguidos de una ejecución propia"
+        },
+        "solution": {
+          "label": "Pedidos de la solución",
+          "value": "{{ count }} de {{ total }}",
+          "hint": "pedidos buscaban la solución completa"
+        },
+        "tried": {
+          "label": "Probó antes de preguntar",
+          "value": "{{ minutes }} min",
+          "hint": "{{ edits }} ediciones y {{ runs }} ejecuciones propias"
+        }
+      },
+      "breakdown": {
+        "intents": {
+          "title": "Qué pidió",
+          "asksSolution": "Solución",
+          "asksHowTo": "Cómo hacerlo",
+          "asksExplanation": "Explicación",
+          "asksDebug": "Ayuda con un error",
+          "offTopic": "Fuera de tema",
+          "other": "Otros"
+        },
+        "changes": {
+          "title": "Qué hizo con los cambios del agente",
+          "accepted": "Aceptados",
+          "modified": "Modificados",
+          "rejected": "Rechazados",
+          "reverted": "Revertidos"
+        }
+      },
+      "detail": {
+        "title": "Ver detalle",
+        "empty": "Sin datos"
+      }
+    }
+  }
+}

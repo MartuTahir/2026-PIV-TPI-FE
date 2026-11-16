@@ -1,0 +1,326 @@
+{
+  "theoryBank": {
+    "errors": {
+      "library": {
+        "criterion": {
+          "version_required": "The version of the library criterion is missing",
+          "not_found": "This criterion is no longer in the course library",
+          "version_not_found": "That version of the criterion no longer exists in the library",
+          "version_stale": "Another professor changed this criterion in the library (it is at version {{ currentVersion }})"
+        },
+        "rubric": {
+          "name_required": "Give the rubric a name",
+          "name_too_long": "The name takes up to 100 characters",
+          "description_too_long": "The description takes up to 1000 characters"
+        },
+        "penalty": {
+          "key_taken": "A saved penalty already has that key",
+          "version_required": "The version of the library penalty is missing",
+          "not_found": "This penalty is no longer in the course library",
+          "version_not_found": "That version of the penalty no longer exists in the library",
+          "version_stale": "Another professor changed this penalty in the library (it is at version {{ currentVersion }})"
+        },
+        "penalty_set": {
+          "content_required": "The set needs at least one penalty",
+          "name_required": "Give the set a name",
+          "name_too_long": "The name takes up to 100 characters",
+          "description_too_long": "The description takes up to 1000 characters"
+        }
+      },
+      "item": {
+        "statement": {
+          "required": "The statement cannot be empty"
+        },
+        "type": {
+          "required": "The question type is required",
+          "deferred": "This question type is deferred and cannot be used yet"
+        },
+        "payload": {
+          "required": "The content setup is required",
+          "inconsistent": "The content does not match the question type",
+          "multiple_choice": {
+            "options_min_size": "Enter at least 2 options.",
+            "options_must_be_text": "All the options must be text",
+            "options_duplicated": "Some options are repeated"
+          },
+          "true_false": {
+            "must_be_object": "The true or false setup is not valid"
+          },
+          "matching": {
+            "elements_must_be_text": "All the elements must be text",
+            "left_required": "Add at least one item to the left column.",
+            "right_required": "Add at least one item to the right column.",
+            "duplicate_left_elements": "There are duplicated elements in the left column",
+            "duplicate_right_elements": "There are duplicated elements in the right column"
+          },
+          "ordering": {
+            "items_min_size": "Add at least 2 items to order.",
+            "items_must_be_text": "All the items must be text",
+            "items_duplicated": "Some items are repeated"
+          },
+          "open_answer": {
+            "instructions_required": "The prompt is missing"
+          },
+          "short_answer": {
+            "must_be_object": "The short answer setup is not valid"
+          },
+          "numeric": {
+            "must_be_object": "The numeric setup is not valid"
+          },
+          "missing_word": {
+            "interaction_invalid": "The interaction type is not valid",
+            "text_required": "The text with gap markers is required",
+            "gaps_min_size": "Configure at least one blank.",
+            "gaps_marker_mismatch": "The number of ___ markers does not match the configured gaps",
+            "options_min_size": "Each gap must have at least 2 options"
+          },
+          "drag_and_drop_image": {
+            "image_url_required": "The background image is missing",
+            "image_url_invalid": "The image address is not valid"
+          },
+          "colliding_keys": "The content carries the same datum twice",
+          "option_ids": {
+            "must_be_text": "The option identifiers must be text",
+            "size_mismatch": "There must be one identifier per option",
+            "blank": "An option has no identifier",
+            "too_long": "An option identifier is too long",
+            "duplicated": "Some option identifiers are repeated"
+          },
+          "cloze": {
+            "text_required": "The text with the blanks cannot be empty",
+            "blanks_mismatch": "There must be one setup for each ___ of the text"
+          },
+          "calculated": {
+            "must_be_object": "The calculated question setup is not valid",
+            "formula_must_be_in_criterion": "The formula goes in the grading criterion, not in the content",
+            "variables_required": "Declare at least one variable.",
+            "too_many_variables": "It can have at most 10 variables",
+            "variable_duplicated": "Two variables have the same name",
+            "variable_must_be_object": "Each variable must have a name, minimum, maximum and type",
+            "variable_name_invalid": "The variable name is not valid: letters, numbers or underscore, not starting with a number",
+            "variable_name_reserved": "That name is reserved for the formula (for example pi, e or sqrt)",
+            "variable_type_required": "Choose whether the variable is an integer or a decimal",
+            "variable_type_invalid": "The variable type is not valid",
+            "variable_range_invalid": "The minimum must be a number lower than the maximum",
+            "variable_range_too_large": "The variable bounds are too large (up to 1,000,000,000)",
+            "variable_range_not_integer": "An integer variable needs integer bounds",
+            "variable_range_too_precise": "A decimal variable allows up to 2 decimals in its bounds",
+            "unused_variable_declared": "Some declared variables are not used by the formula"
+          },
+          "calculated_simple": {
+            "single_variable_only": "The simple calculated question must have exactly one variable"
+          }
+        },
+        "criterion": {
+          "required": "The grading criterion is required",
+          "multiple_choice": {
+            "correct_index_required": "Select the correct option.",
+            "correct_index_out_of_range": "The selected correct option is not valid",
+            "scoring_mode_invalid": "The grading mode is not valid",
+            "weights_must_be_array": "The option weights are not valid",
+            "weights_count_mismatch": "There must be one weight per option",
+            "weights_out_of_range": "Each weight must be a number between -100 and 100 %, with up to 2 decimals",
+            "positive_weights_must_sum_100": "The correct options must add up to 100 %",
+            "correct_indexes_required": "Mark at least one correct option",
+            "correct_indexes_out_of_range": "An option marked as correct does not exist or is repeated"
+          },
+          "scoring": {
+            "must_be_object": "The grading setup is not valid",
+            "floor_invalid": "The penalty must be 0 or -100 %"
+          },
+          "true_false": {
+            "correct_value_required": "Indicate whether the statement is true or false."
+          },
+          "matching": {
+            "pairs_required": "Define the matching pairs.",
+            "duplicate_left": "A left element cannot be matched to two right ones",
+            "unknown_left_element": "The pair contains a left element that does not exist",
+            "unknown_right_element": "The pair contains a right element that does not exist",
+            "unpaired_left_element": "All the left elements must be matched"
+          },
+          "ordering": {
+            "order_required": "Define the correct order.",
+            "unknown_element": "The order contains an item that does not exist",
+            "duplicate_element": "The order repeats an item",
+            "missing_element": "The order is missing an item"
+          },
+          "open_answer": {
+            "must_be_object": "The rubric is not valid",
+            "rubric_must_be_text": "The rubric must be text",
+            "criteria_must_be_array": "The criteria are not valid",
+            "criteria_count": "The rubric must have between 1 and 10 criteria",
+            "criteria_key_invalid": "The key of the criterion is not valid",
+            "criteria_key_repeated": "Two criteria have the same key",
+            "criteria_name_required": "Give the criterion a name",
+            "criteria_name_too_long": "The name allows up to 100 characters",
+            "criteria_description_required": "Describe the criterion",
+            "criteria_description_too_long": "The description allows up to 1000 characters",
+            "criteria_weight_invalid": "The weight must be greater than 0 and up to 100",
+            "criteria_weight_scale": "The weight takes up to 2 decimals",
+            "criteria_weights_sum": "The weights must add up to 100",
+            "criteria_text_too_long": "The criteria and the general instruction go over 4000 characters",
+            "saved_rubric_ref_invalid": "The saved rubric is not valid",
+            "rubric_ref_requires_grading_instructions": "The predefined rubric needs an instruction for the AI",
+            "saved_criterion_ref_invalid": "The library criterion is not valid",
+            "penalties_must_be_array": "The penalties are not valid",
+            "penalties_count": "The question takes up to 10 penalties",
+            "penalties_key_invalid": "The key of the penalty is not valid",
+            "penalties_key_repeated": "Two penalties have the same key",
+            "penalties_key_matches_criterion": "The key of the penalty is the same as a criterion's",
+            "penalties_name_required": "Give the penalty a name",
+            "penalties_name_too_long": "The name takes up to 100 characters",
+            "penalties_description_required": "Describe what the answer has to keep",
+            "penalties_description_too_long": "The description takes up to 1000 characters",
+            "penalties_weight_invalid": "What it takes off has to be more than 0 and up to 100",
+            "penalties_weight_scale": "What it takes off takes up to 2 decimals",
+            "penalties_weights_sum": "The penalties can take off up to 100 in total",
+            "penalties_text_too_long": "Criteria, penalties and general instruction together go over 4000 characters",
+            "saved_penalty_set_ref_invalid": "The saved penalty set is not valid",
+            "saved_penalty_ref_invalid": "The library penalty is not valid"
+          },
+          "short_answer": {
+            "answers_min_size": "Enter at least one accepted answer.",
+            "answers_must_be_text": "All the answers must be text",
+            "answers_must_not_be_blank": "The answers cannot be blank"
+          },
+          "numeric": {
+            "expected_value_required": "Enter a number as the expected value.",
+            "tolerance_required": "Enter a number greater than or equal to 0 as the tolerance.",
+            "tolerance_negative": "The tolerance cannot be negative"
+          },
+          "missing_word": {
+            "gaps_count_mismatch": "The grading criteria do not match the gaps",
+            "correct_index_out_of_range": "The correct option of a gap is out of range"
+          },
+          "colliding_keys": "The grading criterion carries the same datum twice",
+          "cloze": {
+            "blanks_required": "There must be at least one blank",
+            "unsupported_subtype": "The type of a blank is not valid",
+            "total_points_required": "The total score is missing",
+            "points_required": "Each blank needs its points",
+            "points_must_be_positive": "The points of each blank must be greater than 0",
+            "points_sum_mismatch": "The points of the blanks must add up to the total"
+          },
+          "calculated": {
+            "must_be_object": "The calculated question criterion is not valid",
+            "formula_required": "The formula is missing",
+            "formula_too_long": "The formula is too long (up to 500 characters)",
+            "formula_invalid": "The formula is not valid: check the operators and the parentheses",
+            "undeclared_variable_in_formula": "The formula uses a variable that is not declared",
+            "formula_not_finite_in_range": "The formula does not give a valid number with some values of the variables (for example, it divides by zero)",
+            "tolerance_required": "The tolerance is missing",
+            "tolerance_negative": "The tolerance cannot be negative",
+            "tolerance_positive_required": "With decimal results, the tolerance must be greater than 0"
+          },
+          "calculated_simple": {
+            "formula_not_linear": "The simple calculated question must be linear, of the form a * x + b"
+          },
+          "calculated_multiple_choice": {
+            "distractor_count_invalid": "The number of distractors must be a whole number from 2 to 5",
+            "distractors_not_distinct": "Distractors that differ from each other and from the correct one cannot be built: change the ranges or the formula"
+          }
+        },
+        "edit": {
+          "option_id_reused": "An option changed both its text and whether it is correct: it is now another option. Create a new question",
+          "teacher_review_in_immediate_content": "The question is in an immediate-grading content and cannot switch to teacher grading",
+          "course_archived": "The question belongs to an archived course: it can no longer be edited",
+          "recalculation_confirmation_required": "This change recalculates grades and has to be confirmed. Save again to see which submissions it affects"
+        },
+        "reason": {
+          "too_long": "The reason for the change is too long: up to 500 characters"
+        },
+        "category": {
+          "name": {
+            "required": "Write a name for the category",
+            "too_long": "The name can have up to 60 characters"
+          },
+          "name_taken": "The course already has a category with that name",
+          "limit_reached": "The course already has 100 categories. Delete one to create another.",
+          "subcategory_limit_reached": "A category can have up to 20 subcategories.",
+          "too_deep": "A subcategory cannot have subcategories: there is only one level.",
+          "too_many": "A question can be in up to 20 categories"
+        },
+        "category_ids": {
+          "required": "Choose the categories of the question"
+        }
+      },
+      "content": {
+        "wizard": {
+          "multiple_choice_only": "The question is in a wizard quiz and has to stay multiple choice",
+          "min_options": "The question is in a wizard quiz and needs at least 4 options",
+          "single_correct": "The question is in a wizard quiz: it must have a single correct option, with no partial score",
+          "penalty_not_allowed": "The question is in a wizard quiz: a wrong answer cannot subtract points",
+          "attempts_in_progress": "Some students already answered this question in a wizard quiz they have not finished yet: how it is graded cannot be changed until they finish. You can fix the texts, or recompose the challenge to use the fixed question"
+        },
+        "course_cohort": {
+          "not_member": "You are not a teacher with edit permission in the course of this challenge",
+          "mismatch": "This challenge is already published in another course"
+        },
+        "points": {
+          "has_attempts": "There are open attempts: the scores they have already seen stay frozen. Close those attempts before changing the scores. Existing submissions are recalculated and their grade may go up or down."
+        },
+        "edit": {
+          "type_change_with_open_attempts": "There are open attempts: the type of a question cannot change until they close. You can fix the key without changing the type."
+        }
+      },
+      "item_import": {
+        "type": {
+          "unknown": "The type does not exist: it must be exactly one of the five in the template",
+          "not_supported": "That question type cannot be imported from a file"
+        },
+        "correct_option": {
+          "invalid": "The correct option must be a number"
+        },
+        "ai_correction": {
+          "invalid": "The AI flag must be true or false"
+        },
+        "correct_value": {
+          "invalid": "It must be true or false"
+        },
+        "number": {
+          "invalid": "It is not a number written as in your spreadsheet: with \";\" the decimal separator is the comma (1.234,5) and with \",\" it is the dot (1,234.5)",
+          "ambiguous": "The number is written as text and can be read in two ways (1.000 may be one thousand or one): type it as a number in the cell, or without a thousands separator"
+        },
+        "row": {
+          "rejected": "The row could not be imported"
+        },
+        "cell": {
+          "error": "The cell has an Excel error (#N/A, #DIV/0!, #REF!…): fix it or type the value"
+        },
+        "moodle": {
+          "multiple_correct": "This import supports one correct answer per question. Adjust the question in Moodle and export it again.",
+          "multiple_answer_mode": "This import does not support selecting multiple answers. In Moodle, choose “One answer only” and export again.",
+          "partial_credit": "This import does not support partial credit or per-option penalties. Adjust the scores in Moodle before exporting.",
+          "multiple_numeric": "It has more than one numeric answer that gives points: the bank takes only one, with its tolerance",
+          "embedded_file": "It has an image, a video or a Moodle file: the bank does not import them yet",
+          "case_sensitive": "It tells upper case from lower case: the bank grades without telling them apart, so the question would grade differently",
+          "wildcard": "It uses the * wildcard: the bank grades without wildcards, so the question would grade differently",
+          "malformed": "The question could not be read from the Moodle XML file"
+        },
+        "gift": {
+          "malformed": "The question is not in GIFT format: check the braces { } and the = and ~ signs of its answers"
+        }
+      }
+    },
+    "type": {
+      "MULTIPLE_CHOICE": "Multiple choice",
+      "TRUE_FALSE": "True or false",
+      "MATCHING": "Matching",
+      "ORDERING": "Ordering",
+      "SHORT_ANSWER": "Short answer",
+      "NUMERIC": "Numeric",
+      "MISSING_WORD": "Missing word",
+      "RANDOM_MATCHING": "Random matching",
+      "OPEN_ANSWER": "Open answer",
+      "CLOZE": "Nested answers (Cloze)",
+      "CALCULATED": "Calculated",
+      "CALCULATED_SIMPLE": "Simple calculated",
+      "CALCULATED_MULTIPLE_CHOICE": "Calculated multiple choice",
+      "DRAG_AND_DROP_MARKERS": "Drag markers",
+      "DRAG_AND_DROP_IMAGE": "Drag onto an image"
+    },
+    "invalidField": "Check this field.",
+    "unexpected": "An unexpected error occurred while processing the request",
+    "serverValidation": "Validation error on the server"
+  }
+}

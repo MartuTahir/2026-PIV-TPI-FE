@@ -1,14 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import es from '../../../../assets/i18n/es.json';
-import en from '../../../../assets/i18n/en.json';
-import pt from '../../../../assets/i18n/pt.json';
 import {
   DEFAULT_MAX_SCORE,
   resolveStudentNodeStatus,
   type StudentNodeBadge,
 } from './node-student-status';
 import type { LivesPolicy } from '../data-access/roadmap/roadmap.models';
+import { en, es, pt } from '../../../core/i18n/dictionaries.testing';
 
 /**
  * Front issue #2374: the student card showed «80/10». The score comes from the Motor over the

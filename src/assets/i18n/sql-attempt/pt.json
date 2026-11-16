@@ -1,0 +1,347 @@
+{
+  "sqlAttempt": {
+    "loading": "Carregando o desafio…",
+    "loadFailedTitle": "Não foi possível carregar a tentativa",
+    "loadFailedBody": "Verifique sua conexão e tente novamente.",
+    "unsupportedTitle": "Os desafios SQL não estão habilitados",
+    "unsupportedBody": "Este ambiente ainda não tem os desafios de SQL ativados. Avise seu docente.",
+    "retry": "Tentar novamente",
+    "reload": "Recarregar",
+    "timeLeft": "Tempo restante:",
+    "schema": {
+      "title": "Esquema",
+      "file": "esquema.sql"
+    },
+    "data": {
+      "title": "Dados de exemplo",
+      "file": "dados-de-exemplo.sql"
+    },
+    "editor": {
+      "title": "Seu script",
+      "label": "Editor de SQL. Escreva seu script de SQL Server.",
+      "keyboardHint": "No editor, Tab insere uma parada de tabulação. Pressione Esc para sair do editor com o teclado e Ctrl+Enter para testar o script.",
+      "dialect": "SQL Server",
+      "file": "consulta.sql",
+      "historyLabel": "Histórico de alterações da sua consulta",
+      "undo": "Desfazer",
+      "redo": "Refazer",
+      "resetStarter": "Voltar ao texto inicial"
+    },
+    "toolbar": {
+      "label": "Ações de script",
+      "run": "Testar",
+      "running": "Testando…",
+      "submit": "Entregar",
+      "shortcut": "Ctrl + Enter",
+      "notSubmission": "Não conta como entrega."
+    },
+    "chars": "{{ count }} / {{ max }} caracteres",
+    "charsOver": "você passou do máximo",
+    "save": {
+      "idle": "Seu script é salvo sozinho enquanto você trabalha.",
+      "pending": "Alterações não salvas…",
+      "saving": "Salvando…",
+      "saved": "Script salvo.",
+      "error": "Não foi possível salvar. Vamos tentar novamente com sua próxima alteração.",
+      "conflict": "Seu script mudou em outra aba.",
+      "closed": "A tentativa não aceita mais alterações."
+    },
+    "conflictTitle": "Existe uma versão mais recente",
+    "conflictBody": "Você salvou este script em outra aba. Recarregue para continuar com a última versão.",
+    "timeUpTitle": "O tempo acabou",
+    "timeUpBody": "Será entregue o que foi salvo por último.",
+    "run": {
+      "resultTitle": "Resultado da sua consulta",
+      "stateTitle": "Estado deixado pelo seu script",
+      "stateHint": "Mostra como ficam os dados depois de executar seu script, não o que cada instrução devolve.",
+      "running": "Executando seu script…",
+      "truncatedTitle": "Resultado recortado",
+      "truncatedBody": "Há mais resultados do que os mostrados (até {{ max }} linhas). Adicione um filtro ou um TOP para ver menos.",
+      "serverMessage": "Mensagem do servidor:",
+      "failedTitle": "Não foi possível testar o script",
+      "rateLimitedTitle": "Você executou muitas vezes",
+      "rateLimitedBody": "São permitidos até {{ max }} testes por minuto. Você pode tentar novamente em {{ seconds }} segundos.",
+      "busyTitle": "O serviço está ocupado",
+      "busyBody": "Nada foi executado e nada mudou. Aguarde alguns segundos e tente novamente.",
+      "failure": {
+        "closed": "A tentativa não aceita mais execuções: foi entregue ou o tempo acabou.",
+        "unsupported": "Os desafios SQL não estão habilitados neste ambiente.",
+        "stale": "Existe uma versão mais recente da sua tentativa. Recarregue a tela.",
+        "other": "Algo deu errado ao executar o script. Tente novamente em alguns segundos."
+      },
+      "error": {
+        "REJECTED": {
+          "title": "O script não é permitido",
+          "body": "Este desafio não aceita essa instrução. Veja que tipo de script o enunciado pede."
+        },
+        "SCRIPT_ERROR": {
+          "title": "O script tem um erro",
+          "body": "O SQL Server não conseguiu executá-lo. Confira a sintaxe e os nomes das tabelas e colunas."
+        },
+        "TIMEOUT": {
+          "title": "O script demorou demais",
+          "body": "Parou por superar o tempo máximo de execução. Tente uma versão mais simples ou com mais filtros."
+        },
+        "MEMORY": {
+          "title": "O script usou muita memória",
+          "body": "Parou por consumir mais memória do que a permitida. Evite produtos cartesianos e resultados enormes."
+        }
+      },
+      "hint": {
+        "closed": "A tentativa não aceita mais alterações, portanto não pode ser testada.",
+        "cooldown": "Você pode tentar novamente em {{ seconds }} segundos.",
+        "tooLong": "Seu script supera {{ max }} caracteres: encurte-o para testar ou entregar."
+      },
+      "technicalDetail": "Detalhe técnico",
+      "status": {
+        "ok": "Teste · {{ count }} linhas · {{ ms }} ms",
+        "error": "Revise sua consulta",
+        "modified": "Consulta alterada · teste novamente"
+      },
+      "idleTitle": "Seu primeiro resultado começa aqui.",
+      "idleBody": "Escreva sua consulta e escolha «Testar consulta». Você pode testar quantas vezes precisar antes de entregar.",
+      "noRowsTitle": "A consulta não retornou linhas.",
+      "noRowsBody": "Verifique suas condições e os dados de teste.",
+      "okHint": "A consulta foi executada. Compare as colunas, os filtros e a ordem com o enunciado antes de entregar."
+    },
+    "submit": {
+      "confirmTitle": "Entregar seu script?",
+      "confirmAction": "Sim, entregar",
+      "cancel": "Continuar editando",
+      "failedTitle": "Não foi possível entregar",
+      "failure": {
+        "busy": "O serviço está ocupado e nada foi entregue: sua tentativa ainda está aberta. Tente novamente em alguns segundos.",
+        "closed": "Esta tentativa não está mais aceitando entregas: já foi entregue ou o tempo acabou.",
+        "stale": "Seu script mudou em outra aba. Recarregue para continuar com a última versão.",
+        "unsupported": "Os desafios SQL não estão habilitados neste ambiente.",
+        "other": "Tente novamente em alguns segundos. Conservamos seu script."
+      },
+      "confirmTested": "A versão atual da sua consulta será enviada para avaliação. Depois, você não poderá alterá-la.",
+      "confirmUntested": "Você ainda não testou esta versão. Volte ao editor para testá-la ou confirme a entrega."
+    },
+    "result": {
+      "title": "Resultado",
+      "loading": "Carregando o resultado…",
+      "failed": "O resultado não pôde ser carregado.",
+      "quality": "Nota: {{ quality }} de 100",
+      "visibleDataset": "Dados de exemplo",
+      "hiddenDataset": "Dados ocultos {{ n }}",
+      "verdict": {
+        "MATCH": "Corresponde",
+        "DIFFERS": "Difere",
+        "ERROR": "Falhou"
+      },
+      "explain": {
+        "visible": {
+          "MATCH": "Seu resultado é o esperado.",
+          "DIFFERS": "Seu resultado não é o esperado. Compare os dois resultados.",
+          "ERROR": "Seu script não chegou a dar um resultado."
+        },
+        "hidden": {
+          "MATCH": "Seu script deu o resultado esperado.",
+          "DIFFERS": "Seu script deu um resultado diferente do esperado. Por segurança não mostramos estes dados.",
+          "ERROR": "Seu script falhou com estes dados. Por segurança não mostramos o detalhe."
+        }
+      },
+      "serverMessage": "Detalhe do servidor:",
+      "notComparable": "Alguns dos resultados são cortados, por isso não marcamos quais linhas diferem.",
+      "expected": "Esperado",
+      "actual": "Obtido",
+      "expectedCaption": "Resultado esperado",
+      "actualCaption": "Resultado obtido com seu script",
+      "rowCount": "{{ count }} linhas no total"
+    },
+    "table": {
+      "noRows": "Sem linhas",
+      "rowState": "Linha",
+      "mark": {
+        "match": "Corresponde",
+        "missing": "Falta no seu resultado",
+        "extra": "Sobra no seu resultado"
+      },
+      "showing": "Mostrando {{ shown }} de {{ total }} linhas",
+      "showAll": "Ver as {{ total }} linhas",
+      "showMore": "Mostrar mais {{ count }}",
+      "showLess": "Mostrar menos"
+    },
+    "announce": {
+      "running": "Executando seu script.",
+      "runOk": "Pronto: {{ count }} linhas em {{ ms }} milissegundos.",
+      "runError": {
+        "REJECTED": "O script não é permitido.",
+        "SCRIPT_ERROR": "O script contém um erro.",
+        "TIMEOUT": "O script demorou muito e parou.",
+        "MEMORY": "O script usou muita memória e parou."
+      },
+      "run": {
+        "rate-limited": "Você testou vezes demais. Pode testar de novo em {{ seconds }} segundos.",
+        "busy": "O serviço está ocupado. Nada foi executado: tente novamente em alguns segundos.",
+        "closed": "A tentativa não aceita mais execuções.",
+        "stale": "Existe uma versão mais recente da sua tentativa.",
+        "unsupported": "Os desafios SQL não estão habilitados.",
+        "other": "O script não pôde ser executado. Tente novamente."
+      },
+      "cooldownOver": "Agora você pode testar seu script de novo.",
+      "submitted": "Você entregou seu script. Nota: {{ quality }} de 100.",
+      "submit": {
+        "busy": "O serviço está ocupado. Nada foi entregue: sua tentativa ainda está aberta.",
+        "closed": "A tentativa não está mais aceitando entregas.",
+        "stale": "Seu script mudou em outra aba.",
+        "unsupported": "Os desafios SQL não estão habilitados.",
+        "other": "Não foi possível entregar. Tente novamente."
+      }
+    },
+    "timer": {
+      "label": "Tempo restante",
+      "day": "d",
+      "hour": "h",
+      "minute": "min"
+    },
+    "reference": {
+      "title": "Dados de referência",
+      "tabs": {
+        "data": "Dados de teste",
+        "structure": "Estrutura da tabela"
+      },
+      "tablesLabel": "Tabela para mostrar",
+      "rowCount": "{{ count }} linhas",
+      "truncated": "Mostram-se {{ shown }} de {{ total }} linhas.",
+      "gridCaption": "Linhas da tabela {{ table }}",
+      "note": "Testar usa estes dados. Entregar também avalia casos ocultos.",
+      "viewSql": "Ver SQL",
+      "tableCount": "{{ count }} tabelas"
+    },
+    "reasons": {
+      "MATCH": "Seu resultado coincide com o esperado.",
+      "ROW_COUNT_DIFFERS": "Sua consulta devolve {{ actual_rows }} linhas e eram esperadas {{ expected_rows }}. Compare as duas tabelas.",
+      "COLUMN_COUNT_DIFFERS": "Seu resultado tem {{ actual_columns }} colunas e eram esperadas {{ expected_columns }}. Confira quais colunas o enunciado pede.",
+      "COLUMN_NAMES_DIFFER": "Os nomes das colunas não coincidem: eram esperados «{{ expected_names }}» e sua consulta retorna «{{ actual_names }}». Dica: use alias (AS) para nomeá-las.",
+      "VALUES_DIFFER": "Os valores de algumas linhas não coincidem com os esperados. Veja nas tabelas as linhas marcadas.",
+      "ORDER_DIFFERS": "As linhas são as esperadas, mas em outra ordem. Dica: confira se o enunciado pede para ordenar o resultado.",
+      "NO_RESULT": "Seu script não devolveu um resultado para comparar. Dica: a última instrução precisa devolver linhas.",
+      "hidden": "Seu script falha com outros dados que você não vê: confira se não depende de valores concretos do exemplo.",
+      "hiddenMatch": "Seu script deu o resultado esperado com esses dados."
+    },
+    "errors": {
+      "SYNTAX_ERROR": {
+        "title": "Erro de sintaxe",
+        "body": "O SQL Server não entende como o script está escrito. Confira a ordem das cláusulas (SELECT, FROM, WHERE…), as vírgulas e os parênteses. Dica: tente com uma consulta mais curta e acrescente uma cláusula por vez.",
+        "bodyWith": "Há um erro de sintaxe perto de «{{ near }}». Olhe essa parte e o que você escreveu logo antes. Dica: costuma ser uma vírgula a mais ou a menos, um parêntese sem fechar ou uma palavra escrita errada."
+      },
+      "TABLE_NOT_FOUND": {
+        "title": "A tabela não existe",
+        "body": "Você usou uma tabela que não existe neste desafio. Os nomes estão em «Tabelas disponíveis». Dica: confira como se escreve cada nome.",
+        "bodyNamed": "A tabela «{{ name }}» não existe. As tabelas do desafio estão em «Tabelas disponíveis». Dica: confira como se escreve o nome.",
+        "bodyWith": "A tabela «{{ name }}» não existe. Você quis dizer «{{ suggestion }}»? As tabelas do desafio estão em «Tabelas disponíveis»."
+      },
+      "COLUMN_NOT_FOUND": {
+        "title": "A coluna não existe",
+        "body": "Você usou uma coluna que não existe. As colunas de cada tabela estão em «Tabelas disponíveis». Dica: confira como se escreve cada nome.",
+        "bodyNamed": "A coluna «{{ name }}» não existe. As colunas de cada tabela estão em «Tabelas disponíveis». Dica: confira como se escreve o nome.",
+        "bodyWith": "A coluna «{{ name }}» não existe. Você quis dizer «{{ suggestion }}»? As colunas de cada tabela estão em «Tabelas disponíveis»."
+      },
+      "AMBIGUOUS_COLUMN": {
+        "title": "Coluna ambígua",
+        "body": "Uma coluna aparece em mais de uma tabela e o SQL Server não sabe a qual você se refere. Veja em «Tabelas disponíveis» quais tabelas a têm. Dica: coloque antes o nome da tabela ou um alias.",
+        "bodyNamed": "A coluna «{{ name }}» existe em mais de uma tabela e o SQL Server não sabe a qual você se refere. Veja em «Tabelas disponíveis» quais tabelas a têm. Dica: coloque na frente o nome da tabela ou um alias."
+      },
+      "UNSUPPORTED_SYNTAX": {
+        "title": "Sintaxe não disponível neste ambiente",
+        "body": "Você usou uma construção de T-SQL que este ambiente não suporta. Dica: procure uma forma equivalente com o que está disponível.",
+        "constructs": {
+          "FULL_JOIN": "Neste ambiente, FULL JOIN não está disponível. O mesmo pode ser conseguido combinando LEFT JOIN e RIGHT JOIN com UNION.",
+          "UPDATE_FROM_JOIN": "Neste ambiente você não pode usar UPDATE… FROM… JOIN. Dica: tente filtrar as linhas com uma subconsulta no WHERE.",
+          "DELETE_FROM_JOIN": "Neste ambiente você não pode usar DELETE… FROM… JOIN. Dica: tente filtrar as linhas com uma subconsulta no WHERE.",
+          "CONVERT_STYLE": "CONVERT com um terceiro argumento (estilo) não está disponível. Dica: use CONVERT(tipo, valor) com dois argumentos ou CAST.",
+          "CONSTRAINT_DEFAULT": "Não é possível nomear um DEFAULT com CONSTRAINT. Dica: escreva DEFAULT e o valor diretamente na definição da coluna.",
+          "SYS_CATALOG": "As views do catálogo sys.* não estão disponíveis. Dica: a estrutura das tabelas está em «Tabelas disponíveis».",
+          "SELECT_INTO": "SELECT … INTO não está disponível neste ambiente. Dica: veja no enunciado quais instruções são permitidas.",
+          "VARIABLES": "As variáveis (DECLARE e @nome) não estão disponíveis. Dica: escreva os valores diretamente na consulta.",
+          "EXEC": "EXEC e os procedimentos armazenados não estão disponíveis. Dica: escreva a lógica como uma consulta comum."
+        }
+      },
+      "STATEMENT_NOT_ALLOWED": {
+        "title": "Instrução não permitida",
+        "body": "Esta instrução não é permitida neste desafio. Veja no enunciado que tipo de script é pedido.",
+        "bodyWith": "«{{ statement }}» não é permitido neste desafio. {{ allowed }}",
+        "allowed": {
+          "QUERY": "É um desafio de consulta: você só pode usar SELECT (e WITH...SELECT).",
+          "DML": "É um desafio de dados: além de SELECT você pode usar INSERT, UPDATE e DELETE.",
+          "DDL": "É um desafio de definição de tabelas: além do anterior, você pode usar CREATE TABLE, CREATE INDEX, ALTER TABLE e DROP TABLE."
+        }
+      },
+      "CONSTRAINT_VIOLATION": {
+        "title": "Uma restrição foi violada",
+        "body": "Seu script quebra uma regra das tabelas (chave primária, chave estrangeira, NOT NULL, CHECK ou UNIQUE). As restrições estão em «Dados de referência», aba «Estrutura de tabelas». Dica: confira os valores que você insere ou modifica.",
+        "bodyWith": "Seu script viola a restrição «{{ constraint }}». As restrições estão em «Dados de referência», aba «Estrutura de tabelas». Dica: confira os valores que você insere ou modifica."
+      },
+      "DATA_CONVERSION": {
+        "title": "Não foi possível converter um valor",
+        "body": "Um valor não tem o tipo que a coluna ou a operação esperam. Os tipos estão em «Estrutura de tabelas». Dica: confira as aspas e o formato das datas."
+      },
+      "DIVISION_BY_ZERO": {
+        "title": "Divisão por zero",
+        "body": "Alguma linha divide por zero. Observe o divisor do seu cálculo. Dica: pense em como evitar esse caso."
+      },
+      "EMPTY_SCRIPT": {
+        "title": "O script está vazio",
+        "body": "Não há nenhuma instrução para executar: os comentários não contam. Escreva seu script no editor. Dica: comece pelo SELECT."
+      },
+      "SCRIPT_TOO_LONG": {
+        "title": "O script é longo demais",
+        "body": "Você superou o máximo de caracteres permitido. Dica: deixe só o necessário e tire os comentários longos."
+      },
+      "TOO_MANY_STATEMENTS": {
+        "title": "Muitas instruções",
+        "body": "O script tem mais instruções do que o permitido. Dica: um desafio se resolve com poucas; confira se não há instruções a mais."
+      },
+      "TIMEOUT": {
+        "title": "O script demorou demais",
+        "body": "A consulta é pesada demais e foi interrompida. Revise os produtos cruzados (joins sem condição). Dica: confira se cada JOIN tem sua condição ON."
+      },
+      "MEMORY": {
+        "title": "O script usou muita memória",
+        "body": "A consulta é pesada demais e foi interrompida. Revise os produtos cruzados (joins sem condição). Dica: confira se cada JOIN tem sua condição ON."
+      },
+      "UNKNOWN": {
+        "title": "Algo deu errado",
+        "body": "O servidor não conseguiu executar o script e não sabemos mais. Confira o script e tente de novo. Dica: abra o «Detalhe técnico», pode ajudar."
+      }
+    },
+    "eyebrow": "{{ kind }} · Prática",
+    "kindShort": {
+      "QUERY": "Consulta SQL",
+      "DML": "Modificação de dados SQL",
+      "DDL": "Definição de tabelas SQL"
+    },
+    "objective": {
+      "title": "Seu objetivo",
+      "badge": "Enunciado"
+    },
+    "toast": {
+      "emptyRun": "Escreva uma consulta para testá-la.",
+      "emptySubmit": "Escreva sua consulta antes de entregar.",
+      "submitted": "Entrega concluída"
+    },
+    "reset": {
+      "title": "Voltar ao texto inicial?",
+      "body": "Sua consulta atual será substituída pelo texto inicial do exercício.",
+      "confirm": "Voltar ao texto inicial",
+      "cancel": "Continuar editando"
+    },
+    "explorer": {
+      "intro": "Explore as tabelas",
+      "zoomGroup": "Zoom das tabelas",
+      "zoomOut": "Reduzir",
+      "zoomIn": "Ampliar",
+      "zoomReset": "Restaurar o zoom para 100 %. Zoom atual: {{ percent }} %",
+      "percent": "{{ percent }} %",
+      "fit": "Ajustar",
+      "viewport": "Diagrama das tabelas. Arraste para movê-lo; com o foco aqui, + e − alteram o zoom, 0 ajusta o diagrama e as setas o movem.",
+      "hint": "Arraste para mover · + / − para ampliar ou reduzir",
+      "table": "Tabela",
+      "primaryKey": "Chave primária",
+      "foreignKey": "FK → {{ table }}.{{ column }}"
+    }
+  }
+}

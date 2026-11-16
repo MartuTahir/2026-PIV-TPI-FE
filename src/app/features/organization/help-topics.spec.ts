@@ -1,7 +1,6 @@
-import en from '../../../assets/i18n/en.json';
-import es from '../../../assets/i18n/es.json';
 import { ORGANIZATION_HELP_SOURCES } from './help-sources';
 import { ORGANIZATION_HELP_TOPICS } from './help-topics';
+import { en, es } from '../../core/i18n/dictionaries.testing';
 
 /** Reads a dot-separated key from a nested dictionary. */
 function lookup(dictionary: unknown, key: string): unknown {

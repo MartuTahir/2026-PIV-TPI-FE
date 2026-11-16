@@ -1,10 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import es from '../../../../../assets/i18n/es.json';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { TotpSetup, TotpStatus } from '../../data-access/totp.api';
 import { TotpCardComponent } from './totp-card.component';
+import { es } from '../../../../core/i18n/dictionaries.testing';
 
 const OFF: TotpStatus = { enabled: false, pending: false, recoveryCodesRemaining: 0 };
 const ON: TotpStatus = { enabled: true, pending: false, recoveryCodesRemaining: 8 };

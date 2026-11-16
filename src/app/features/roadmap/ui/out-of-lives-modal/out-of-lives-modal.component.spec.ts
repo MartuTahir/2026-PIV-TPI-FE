@@ -2,9 +2,9 @@ import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import es from '../../../../../assets/i18n/es.json';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { OutOfLivesModalComponent } from './out-of-lives-modal.component';
+import { es } from '../../../../core/i18n/dictionaries.testing';
 
 describe('OutOfLivesModalComponent', () => {
   let fixture: ComponentFixture<OutOfLivesModalComponent>;

@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import en from '../../../../../assets/i18n/en.json';
-import es from '../../../../../assets/i18n/es.json';
 import { THEORY_ITEM_TYPES } from './theory-bank.models';
+import { en, es } from '../../../../core/i18n/dictionaries.testing';
 
 describe('myQuiz.types labels (H1)', () => {
   it.each([

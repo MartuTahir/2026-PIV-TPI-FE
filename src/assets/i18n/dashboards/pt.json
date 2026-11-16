@@ -1,0 +1,605 @@
+{
+  "dashboards": {
+    "common": {
+      "loading": "Carregando métricas...",
+      "loadError": "Os dados do bloco não puderam ser carregados.",
+      "retry": "Tentar novamente",
+      "empty": "Sem dados registrados para este período.",
+      "period": "Período",
+      "from": "Desde",
+      "to": "Até",
+      "filter": "Filtrar",
+      "all": "Todos",
+      "chartView": "Gráfico",
+      "tableView": "Tabela acessível",
+      "toggleViewLabel": "Selecionar visualização de dados",
+      "chartViewTitle": "Ver dados como um gráfico",
+      "tableViewTitle": "Ver os mesmos dados como tabela acessível",
+      "chartSummary": "{{ count }} valores, máximo {{ max }}",
+      "labelColumn": "Categoria",
+      "valueColumn": "Valor",
+      "views": {
+        "donut": "Pizza",
+        "barVertical": "Barras",
+        "barHorizontal": "Horizontal",
+        "line": "Linha",
+        "table": "Tabela acessível"
+      },
+      "actions": {
+        "exportCsv": "Baixar CSV",
+        "refresh": "Atualizar dados",
+        "viewDetails": "Ver detalhes"
+      }
+    },
+    "myProgress": {
+      "title": "Meu progresso",
+      "subtitle": "Desempenho acadêmico, avanço e gamificação em seus cursos",
+      "cards": {
+        "xp": {
+          "title": "Experiência (XP)",
+          "current": "XP acumulado",
+          "level": "Nível"
+        },
+        "streak": {
+          "title": "Sequência atual",
+          "unit": "dias consecutivos"
+        },
+        "lives": {
+          "title": "Vidas disponíveis",
+          "unit": "vidas restantes"
+        },
+        "coins": {
+          "title": "Carteira",
+          "unit": "moedas"
+        },
+        "grade": {
+          "title": "Nota média",
+          "passingThreshold": "Aprovação: {{ grade }}"
+        },
+        "ranking": {
+          "title": "Posição de classificação",
+          "suffix": "do curso"
+        },
+        "attendance": {
+          "title": "Presença nas aulas",
+          "unit": "% de presença"
+        }
+      },
+      "charts": {
+        "xpHistory": {
+          "title": "Evolução do XP ao longo do tempo",
+          "caption": "Gráfico de linhas com a evolução da XP do aluno ao longo do tempo",
+          "dateCol": "Data",
+          "xpCol": "Pontos de XP"
+        },
+        "gradeBreakdown": {
+          "title": "Detalhamento das notas por tipo de desafio",
+          "caption": "Gráfico com a nota média do aluno de acordo com o tipo de desafio",
+          "typeCol": "Tipo de desafio",
+          "gradeCol": "Nota média"
+        }
+      }
+    },
+    "studentDetail": {
+      "title": "Detalhe do aluno",
+      "subtitle": "Ficha acadêmica (visão docente), fatores de risco e progresso individual",
+      "cohortComparison": "Comparação com a média do curso",
+      "riskStatus": {
+        "label": "Estado de risco",
+        "low": "Baixo risco",
+        "medium": "Risco médio",
+        "high": "Alto risco"
+      },
+      "attendanceDetail": {
+        "title": "Presença por aula",
+        "classCol": "Classe",
+        "statusCol": "Estado",
+        "dateCol": "Data"
+      }
+    },
+    "course": {
+      "title": "Painel do curso",
+      "subtitle": "Métricas acadêmicas, desempenho e atividade geral do curso",
+      "cohortSelector": "Curso selecionado",
+      "summary": {
+        "loading": "Carregando o resumo do curso…",
+        "sectionLoading": "Carregando…",
+        "filters": {
+          "label": "Filtros do resumo",
+          "student": "Aluno",
+          "wholeCohort": "Todo o curso",
+          "studentNotFound": "O aluno do link não está neste curso: mostramos todo o curso.",
+          "upcomingStart": "O curso começa em {{ date }}. Até lá não há aulas nem XP no período; a matrícula e a equipe já aparecem.",
+          "studentsLoading": "Carregando alunos…",
+          "studentsError": {
+            "title": "Não conseguimos carregar os alunos",
+            "description": "Você pode continuar vendo os dados de todo o curso. Tente de novo em alguns minutos."
+          },
+          "studentsForbidden": {
+            "title": "Você não tem acesso à lista de alunos",
+            "description": "Você pode continuar vendo os dados de todo o curso."
+          },
+          "from": "De",
+          "to": "Até",
+          "periodHint": "Até 366 dias, sem passar de hoje. Muda o XP, a presença e o uso de IA; o resto é do momento.",
+          "outOfRange": "Escolha uma data até hoje.",
+          "problem": {
+            "incomplete": "Revise as duas datas: elas devem estar completas e não passar de hoje.",
+            "inverted": "A data de início deve ser anterior ou igual à de fim.",
+            "future": "Escolha datas até hoje.",
+            "tooLong": "O período pode abranger até 366 dias, contando o primeiro e o último."
+          },
+          "stale": {
+            "title": "Não atualizamos o resumo",
+            "description": "{{ problem }} O que você vê continua sendo de {{ from }} a {{ to }}."
+          },
+          "reset": "Redefinir filtros",
+          "viewProgress": "Ver progresso completo",
+          "applied": "Mostrando {{ scope }}, de {{ from }} a {{ to }}.",
+          "appliedCohort": "todo o curso",
+          "cohortOnly": "Matrícula, presença do curso e progresso são de todo o curso. Cada bloco indica quais números são do período e quais são do momento.",
+          "cohortOnlyStudent": "Matrícula, presença do curso e progresso continuam sendo de todo o curso, não de {{ name }}. Cada bloco indica quais números são do período e quais são do momento."
+        },
+        "studentAttendance": {
+          "title": "Presença de {{ name }}",
+          "summary": "{{ percent }} · Presente em {{ present }} de {{ total }} aulas",
+          "summaryEmpty": "Sem aulas no período",
+          "loading": "Carregando a presença do aluno…",
+          "percent": "Presença no período",
+          "present": "Aulas com presença",
+          "presentValue": "{{ present }} de {{ total }}",
+          "noClasses": "Sem aulas",
+          "noClassesHint": "Não houve aulas que contem no período.",
+          "period": "De {{ from }} a {{ to }}. Uma aula com QR que continua aberta ainda não conta.",
+          "notInRoster": "Este aluno não aparece na presença do curso.",
+          "error": {
+            "title": "Não conseguimos carregar a presença do aluno",
+            "description": "O serviço de cursos não respondeu. Tente de novo em alguns minutos."
+          },
+          "forbidden": {
+            "title": "Você não tem acesso à presença do aluno",
+            "description": "Ela é vista por quem administra o curso e pela equipe docente."
+          }
+        },
+        "updatedAt": "Dados de Cursos em {{ date }}",
+        "currentFigures": "Números do momento: não dependem do período.",
+        "progress": {
+          "title": "Progresso e atividade",
+          "summary": "Progresso médio: {{ progress }} · Ativos em 7 dias: {{ active }}",
+          "loading": "Carregando o progresso do curso…",
+          "updatedAt": "Dados de Roadmap em {{ date }}",
+          "averageProgress": "Progresso médio",
+          "averageXp": "XP médio",
+          "active": "Ativos nos últimos 7 dias",
+          "activeHint": "De {{ total }} alunos do roadmap. Conta atividade de aprendizagem, não conexão.",
+          "xpPeriodHint": "XP líquido ganho no período: as retificações o descontam.",
+          "periodNote": "XP médio de {{ from }} a {{ to }}. Progresso médio e ativos em 7 dias são do momento.",
+          "cumulativeNote": "XP médio acumulado. Progresso médio e ativos em 7 dias são do momento.",
+          "notAvailable": "Não disponível",
+          "reason": {
+            "noData": "Ainda não há atividade nem nós concluídos neste curso.",
+            "insufficientSample": "Estatísticas indisponíveis pela regra de amostra mínima.",
+            "unavailable": "O serviço não informou este dado."
+          },
+          "error": {
+            "title": "Não conseguimos carregar o progresso",
+            "description": "O serviço de progresso não respondeu. Tente novamente em alguns minutos."
+          },
+          "forbidden": {
+            "title": "Você não tem acesso a este progresso",
+            "description": "Quem administra o curso e quem o leciona, se for dono do curso, o vê."
+          }
+        },
+        "community": {
+          "title": "Comunidade",
+          "summary": "Publicações: {{ posts }} · Perguntas sem resposta: {{ unanswered }}",
+          "summaryNoData": "Ainda não há publicações",
+          "summaryNotProvisioned": "Ainda não está ativa",
+          "loading": "Carregando a atividade da comunidade…",
+          "updatedAt": "Dados de Comunidade em {{ date }}",
+          "posts": "Publicações",
+          "questionsUnanswered": "Perguntas sem resposta",
+          "questionsResolved": "Perguntas resolvidas",
+          "questionsResolvedHint": "Com uma resposta aceita.",
+          "answersValidated": "Respostas validadas por docentes",
+          "openReports": "Denúncias abertas",
+          "activeParticipants": "Participantes ativos (7 dias)",
+          "medianFirstResponse": "Primeira resposta (mediana)",
+          "notAvailable": "Não disponível",
+          "noData": "Ainda não há publicações na comunidade.",
+          "notProvisioned": "A comunidade deste curso ainda não está ativa. Ela é habilitada quando o curso é ativada.",
+          "reason": {
+            "insufficientSample": "Oculto porque ainda há poucas respostas.",
+            "noAnswers": "Ainda não há perguntas respondidas.",
+            "noQuestions": "Ainda não há perguntas.",
+            "unavailable": "O serviço não informou este dado."
+          },
+          "duration": {
+            "seconds": "{{ count }} s",
+            "minutes": "{{ count }} min",
+            "hours": "{{ count }} h",
+            "days": "{{ count }} d"
+          },
+          "goToCommunity": "Ir para a comunidade",
+          "error": {
+            "title": "Não conseguimos carregar a atividade da comunidade",
+            "description": "O serviço de comunidade não respondeu. Tente novamente em alguns minutos."
+          },
+          "forbidden": {
+            "title": "Você não tem acesso à atividade da comunidade",
+            "description": "Quem administra o curso e a equipe docente do curso a veem."
+          }
+        },
+        "xp": {
+          "title": "XP gerado por semana",
+          "summary": "Últimas {{ weeks }} semanas, até {{ to }}",
+          "loading": "Carregando o XP semanal…",
+          "updatedAt": "Dados de Roadmap em {{ date }}",
+          "period": "Últimas {{ weeks }} semanas, até {{ to }}. Só altera o XP semanal e a presença do aluno escolhido.",
+          "caption": "XP gerado por semana nas últimas {{ weeks }} semanas, até {{ to }}",
+          "weekColumn": "Semana",
+          "xpColumn": "XP gerado",
+          "activeColumn": "Alunos ativos",
+          "weekLabel": "Semana {{ week }} ({{ range }})",
+          "studentTitle": "XP gerado por semana: {{ name }}",
+          "studentCaption": "XP gerado por semana por {{ name }} nas últimas {{ weeks }} semanas, até {{ to }}",
+          "negativeNote": "O gráfico mostra como 0 as semanas com XP negativo por correções; o valor real está na tabela.",
+          "notAvailable": "Não disponível",
+          "noData": {
+            "title": "Ainda não há XP nestas semanas",
+            "description": "Quando os alunos começarem a somar XP, você o verá aqui semana a semana."
+          },
+          "insufficientSample": {
+            "title": "Série indisponível pela regra de amostra mínima",
+            "description": "Com poucos alunos o XP por semana não é exibido, pois seria o de uma única pessoa."
+          },
+          "unavailable": {
+            "title": "Não conseguimos ler a série",
+            "description": "O serviço de progresso enviou semanas que não podem ser exibidas."
+          },
+          "error": {
+            "title": "Não conseguimos carregar o XP semanal",
+            "description": "O serviço de progresso não respondeu. Tente novamente em alguns minutos."
+          },
+          "forbidden": {
+            "title": "Você não tem acesso ao XP semanal",
+            "description": "Quem administra o curso e quem o leciona, se for dono do curso, o vê."
+          },
+          "own": {
+            "title": "Seu XP por semana",
+            "caption": "Seu XP por semana nas últimas {{ weeks }} semanas, até {{ to }}",
+            "period": "Últimas {{ weeks }} semanas, até {{ to }}.",
+            "noData": {
+              "description": "Quando você somar XP no curso, vai vê-lo aqui semana a semana."
+            },
+            "titleWeek": "Seu XP por semana",
+            "titleMonth": "Seu XP por mês",
+            "titleYear": "Seu XP por ano",
+            "weekCaption": "Seu XP por semana em {{ label }}",
+            "monthCaption": "Seu XP por mês em {{ label }}",
+            "yearCaption": "Seu XP por ano em {{ label }}"
+          },
+          "filters": {
+            "unit": "Período",
+            "range": "Alcance",
+            "unitWeek": "Semana",
+            "unitMonth": "Mês",
+            "unitYear": "Ano",
+            "lastOneWeek": "Última semana",
+            "lastWeeks": "Últimas {{ count }} semanas",
+            "lastOneMonth": "Último mês",
+            "lastMonths": "Últimos {{ count }} meses",
+            "lastOneYear": "Último ano",
+            "lastYears": "Últimos {{ count }} anos",
+            "yearOption": "Ano {{ year }}"
+          }
+        },
+        "error": {
+          "title": "Não conseguimos carregar o resumo",
+          "description": "O serviço de cursos não respondeu. Tente novamente em alguns minutos."
+        },
+        "forbidden": {
+          "title": "Você não tem acesso a este resumo",
+          "description": "Quem administra o curso e a equipe docente com permissão de edição o veem."
+        },
+        "enrollment": {
+          "title": "Matrícula",
+          "summary": "Validadas: {{ validated }} · Pendentes: {{ pending }} · Cancelamentos: {{ withdrawn }}",
+          "validated": "Inscrições validadas",
+          "pending": "Pendentes",
+          "rejected": "Rejeitadas",
+          "withdrawn": "Cancelamentos",
+          "withdrawnHint": "São contados à parte: não somam às inscrições.",
+          "empty": "Ainda não há inscrições, desligamentos nem convites neste curso.",
+          "unfinished": "Convites não concluídos fora do prazo",
+          "unfinishedHint": "O curso não tem um prazo de aviso configurado.",
+          "unfinishedHintDays": "Dias de aviso do curso: {{ days }}. Ainda não terminaram de se inscrever.",
+          "groups": "Grupos",
+          "team": "Pessoas da equipe atribuídas",
+          "teamHint": "Inclui quem gerencia o curso."
+        },
+        "attendance": {
+          "title": "Presença",
+          "summary": "Média: {{ average }} · Aulas dadas: {{ classes }}",
+          "average": "Presença média",
+          "classes": "Aulas dadas",
+          "flagged": "Alunos sinalizados por presença",
+          "flaggedHint": "Chegaram ao limite de faltas do curso.",
+          "periodNote": "Conta só as aulas de {{ from }} a {{ to }}.",
+          "cumulativeNote": "Conta todas as aulas do curso, sem período.",
+          "notAvailable": "Não disponível",
+          "reason": {
+            "noData": "Ainda não houve aulas.",
+            "noClassesInPeriod": "Não houve aulas no período.",
+            "insufficientSample": "Média indisponível pela regra de amostra mínima.",
+            "unavailable": "O serviço não informou a média."
+          }
+        },
+        "risk": {
+          "title": "Risco acadêmico",
+          "loading": "Carregando o painel de risco...",
+          "approvalRate": "Taxa de aprovação",
+          "approvalRateHint": "Porcentagem de alunos com desempenho regular ou promovido.",
+          "lowRisk": "Baixo risco",
+          "mediumRisk": "Risco médio",
+          "highRisk": "Alto risco",
+          "highRiskAlert": "Há {{ count }} aluno(s) em situação de alto risco acadêmico que exigem acompanhamento.",
+          "caption": "Distribuição de alunos por nível de risco acadêmico no curso",
+          "notAvailable": "Não disponível",
+          "error": {
+            "title": "Não foi possível carregar o painel de risco",
+            "description": "O serviço de relatórios do Backoffice não respondeu. Tente novamente em alguns minutos."
+          },
+          "forbidden": {
+            "title": "Você não tem acesso a este painel de risco",
+            "description": "Apenas administradores e professores deste curso podem visualizá-lo."
+          }
+        },
+        "ai": {
+          "title": "Consumo de tutores de IA",
+          "loading": "Carregando métricas de IA...",
+          "calls": "Chamadas de modelos",
+          "tokens": "Tokens consumidos",
+          "tokensHint": "Soma de tokens de entrada e saída.",
+          "cost": "Custo estimado",
+          "costHint": "Gasto acumulado estimado em dólares.",
+          "providersChartTitle": "Chamadas por provedor",
+          "caption": "Distribuição de chamadas a modelos de IA por provedor no curso",
+          "noData": {
+            "title": "Ainda não há consumo de IA registrado",
+            "description": "Quando alunos ou professores interagirem com os tutores de IA, os consumos aparecerão aqui."
+          },
+          "error": {
+            "title": "Não foi possível carregar o consumo de IA",
+            "description": "O serviço de IA não respondeu. Tente novamente em alguns minutos."
+          },
+          "forbidden": {
+            "title": "Você não tem acesso ao consumo de IA",
+            "description": "Apenas administradores e professores atribuídos à curso podem visualizá-lo."
+          }
+        },
+        "survey": {
+          "title": "Pesquisas de satisfação (CSAT / NPS)",
+          "loading": "Carregando métricas de pesquisas...",
+          "responses": "Respostas recebidas",
+          "abstentions": "Abstenções",
+          "satisfied": "Satisfação (CSAT)",
+          "satisfiedHint": "Porcentagem de avaliações positivas (4 e 5 estrelas).",
+          "detractors": "Detratores",
+          "detractorsHint": "Porcentagem de avaliações críticas (1 e 2 estrelas).",
+          "caption": "Distribuição de avaliações por quantidade de estrelas (1 a 5)",
+          "starLabel": "{{ stars }} estrelas",
+          "downloadCsv": "Baixar CSV anônimo",
+          "insufficientSample": {
+            "title": "Resultados não disponíveis por amostra mínima",
+            "description": "São necessárias pelo menos 5 respostas (regra PAR-18) para garantir o anonimato dos participantes."
+          },
+          "pendingClose": {
+            "title": "Pesquisa em andamento",
+            "description": "As métricas consolidadas serão publicadas após o término do período letivo e encerramento da pesquisa."
+          },
+          "error": {
+            "title": "Não foi possível carregar as pesquisas",
+            "description": "O serviço de pesquisas não respondeu. Tente novamente em alguns minutos."
+          },
+          "forbidden": {
+            "title": "Você não tem acesso a estas pesquisas",
+            "description": "Apenas administradores e professores atribuídos podem visualizá-las."
+          }
+        },
+        "surveyComments": {
+          "title": "Comentários da pesquisa",
+          "anonymity": "São anônimos: não é mostrado quem os escreveu.",
+          "loading": "Carregando comentários da pesquisa...",
+          "listLabel": "Comentários dos alunos",
+          "loadMore": "Ver mais comentários",
+          "loadingMore": "Carregando mais comentários...",
+          "noMore": "Não há mais comentários.",
+          "moreError": "Não foi possível carregar mais comentários. Os que você já vê continuam disponíveis.",
+          "empty": {
+            "title": "Ainda não há comentários para mostrar",
+            "description": "Os comentários são mostrados quando a pesquisa está encerrada e atinge a quantidade mínima de respostas."
+          },
+          "error": {
+            "title": "Não foi possível carregar os comentários",
+            "description": "O serviço de cursos não respondeu. Tente novamente em alguns minutos."
+          },
+          "forbidden": {
+            "title": "Você não tem acesso a estes comentários",
+            "description": "Administradores, gestores e os professores atribuídos à curso podem visualizá-los."
+          }
+        },
+        "grades": {
+          "title": "Notas e aprovação",
+          "summary": "Aprovados: {{ approved }} de {{ total }} · A corrigir: {{ pending }}",
+          "summaryNoData": "Ainda sem notas",
+          "loading": "Carregando as notas do curso…",
+          "approved": "Aprovados",
+          "approvedHint": "{{ percent }} de {{ total }} alunos",
+          "failed": "Reprovados",
+          "inProgress": "Em andamento",
+          "notStarted": "Não iniciados",
+          "pending": "Tentativas a corrigir",
+          "pendingHint": "Entregas que aguardam a correção de um docente.",
+          "scoreTitle": "Nota final",
+          "average": "Média",
+          "median": "Mediana",
+          "noScore": "Sem notas",
+          "distributionCaption": "Distribuição da nota final dos alunos que já têm nota",
+          "largeCohort": "Este curso tem mais de {{ limit }} alunos: as contas são feitas no navegador e podem demorar para carregar.",
+          "sourceLocal": "Calculado no navegador com as notas do Engine.",
+          "updatedAt": "Dados em {{ date }}.",
+          "noData": {
+            "title": "Ainda não há notas",
+            "description": "Quando houver alunos e desafios com tentativas, você verá aqui a aprovação e a distribuição."
+          },
+          "error": {
+            "title": "Não conseguimos carregar as notas",
+            "description": "O serviço de notas não respondeu. Tente novamente em alguns minutos."
+          },
+          "forbidden": {
+            "title": "Você não tem acesso às notas",
+            "description": "Elas são vistas por quem administra o curso e por quem o leciona."
+          },
+          "challenges": {
+            "title": "Dificuldade por desafio",
+            "caption": "Aprovação, tentativas médias e correções pendentes de cada desafio",
+            "challenge": "Desafio",
+            "approval": "Aprovação",
+            "attempts": "Tentativas médias",
+            "pending": "A corrigir",
+            "noData": "Sem dados"
+          },
+          "heatmap": {
+            "caption": "Mapa de notas por aluno e desafio",
+            "showing": "Mostrando {{ shown }} de {{ total }} alunos",
+            "viewAll": "Ver todas as notas"
+          }
+        },
+        "practical": {
+          "title": "Práticos",
+          "summary": "Entregues: {{ submitted }} de {{ total }} · Atrasados: {{ late }}",
+          "summaryNoData": "Ainda sem entregas",
+          "loading": "Carregando os práticos do curso…",
+          "notAvailable": "Não disponível",
+          "noSubmissions": "Sem entregas",
+          "submitted": "Entregues",
+          "inProgress": "Em andamento",
+          "late": "Atrasados",
+          "lateHint": "Entregues fora do prazo, segundo Práticos.",
+          "pendingReview": "A revisar",
+          "timeTitle": "Tempo de entrega",
+          "timeAverage": "Tempo de entrega, média",
+          "timeMedian": "Tempo de entrega, mediana",
+          "tutorTitle": "Uso do tutor",
+          "tutorStudents": "Alunos que usaram o tutor",
+          "tutorInteractions": "Consultas ao tutor",
+          "tutorAverage": "Consultas por tentativa",
+          "tutorHint": "Só se contam as consultas, nunca o que foi escrito.",
+          "updatedAt": "Dados de Práticos em {{ date }}",
+          "challenges": {
+            "title": "Por desafio",
+            "caption": "Entregas, atrasos e nota média de cada desafio prático",
+            "challenge": "Desafio",
+            "submitted": "Entregues",
+            "late": "Atrasados",
+            "score": "Nota média",
+            "noData": "Sem dados",
+            "untitled": "Prático {{ number }}"
+          },
+          "noData": {
+            "title": "Ainda não há entregas",
+            "description": "Quando os alunos abrirem tentativas de práticos, você verá aqui as entregas e o uso do tutor."
+          },
+          "error": {
+            "title": "Não conseguimos carregar os práticos",
+            "description": "O serviço de práticos não respondeu. Tente novamente em alguns minutos."
+          },
+          "forbidden": {
+            "title": "Você não tem acesso aos práticos",
+            "description": "Eles são vistos por quem administra o curso e por quem o leciona."
+          }
+        }
+      },
+      "kpis": {
+        "enrollment": "Matrícula total",
+        "activeStudents": "Alunos ativos",
+        "passingRate": "Taxa de aprovação",
+        "averageGrade": "Nota média do curso"
+      },
+      "charts": {
+        "gradeDistribution": {
+          "title": "Distribuição de notas",
+          "caption": "Histograma da quantidade de alunos por faixa de notas (0 a 10)",
+          "rangeCol": "Intervalo de notas",
+          "countCol": "Número de alunos"
+        },
+        "weeklyActivity": {
+          "title": "Atividade semanal do curso",
+          "caption": "Gráfico com o número de alunos ativos do curso por semana letiva",
+          "weekCol": "Semana",
+          "activeStudentsCol": "Alunos ativos"
+        },
+        "riskBreakdown": {
+          "title": "Proporção de estudantes em risco",
+          "caption": "Gráfico donut com a distribuição do risco acadêmico no curso",
+          "levelCol": "Nível de risco",
+          "studentsCol": "Alunos",
+          "pctCol": "Porcentagem"
+        },
+        "aiConsumption": {
+          "title": "Consumo de tutores de IA",
+          "caption": "Total de interações e custo econômico gerado por consultas a modelos de linguagem",
+          "metricCol": "Indicador",
+          "valueCol": "Valor"
+        },
+        "economy": {
+          "title": "Economia do curso",
+          "caption": "Fluxo de moedas ganhas, moedas gastas e vidas consumidas",
+          "conceptCol": "Conceito",
+          "amountCol": "Total"
+        },
+        "survey": {
+          "title": "Satisfação (CSAT/NPS)",
+          "caption": "Resumo da satisfação geral e participação no encerramento de pesquisas",
+          "metricCol": "Métrica",
+          "scoreCol": "Pontuação"
+        }
+      }
+    },
+    "platform": {
+      "title": "Métricas globais da plataforma",
+      "subtitle": "Visão institucional: usuários, cursos, consumo de IA e economia global",
+      "users": {
+        "title": "Distribuição de usuários por função",
+        "caption": "Gráfico de rosca classificando usuários registrados em alunos, professores e administradores",
+        "roleCol": "Função institucional",
+        "totalCol": "Total de usuários"
+      },
+      "cohorts": {
+        "title": "Status do curso",
+        "caption": "Quantidade de cursos ativos, planejadas e finalizadas",
+        "statusCol": "Estado",
+        "countCol": "Cursos"
+      },
+      "globalAi": {
+        "title": "Consumo consolidado de IA",
+        "caption": "Chamadas para a API LLM e custo acumulado em USD no nível da plataforma",
+        "providerCol": "Fornecedor",
+        "costCol": "Custo (USD)"
+      },
+      "globalEconomy": {
+        "title": "Equilíbrio econômico global",
+        "caption": "Volume de transações na loja e moedas em circulação",
+        "indicatorCol": "Indicador econômico",
+        "totalCol": "Plataforma total"
+      }
+    },
+    "a11y": {
+      "chartDescriptionNotice": "Esses dados também estão disponíveis em uma tabela acessível: use o seletor de visualização.",
+      "tableSummary": "Tabela contendo os mesmos valores numéricos apresentados no gráfico",
+      "valueAxisLabel": "Eixo de valor",
+      "categoryAxisLabel": "Categorias"
+    }
+  }
+}

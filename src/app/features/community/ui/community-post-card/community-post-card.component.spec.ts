@@ -5,12 +5,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GenericBadge, GenericDropdown, GenericIcon, GenericTooltip } from '@2026-p4-fe/ui';
 
-import es from '../../../../../assets/i18n/es.json';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
 import { FeedCard } from '../../data-access/feed-view';
 import { ThreadViewerContext } from '../../data-access/thread-permissions';
 import { CommunityPostCardComponent, tagTone } from './community-post-card.component';
+import { es } from '../../../../core/i18n/dictionaries.testing';
 
 const card = (overrides: Partial<FeedCard> = {}): FeedCard => ({
   id: 'p1',

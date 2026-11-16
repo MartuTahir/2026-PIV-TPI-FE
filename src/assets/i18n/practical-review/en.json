@@ -1,0 +1,910 @@
+{
+  "practicalReview": {
+    "sql": {
+      "loading": "Loading the submitted query…",
+      "failed": "Could not load the query",
+      "failedBody": "The query could not be retrieved. Retry to load it again.",
+      "filename": "Submitted query.sql",
+      "absent": "No submitted query",
+      "forbidden": "You cannot see this attempt's query",
+      "forbiddenBody": "The attempt does not exist or you do not have access to its submission.",
+      "conflict": "The query is not available in this view",
+      "conflictBody": "The attempt stored the submission another way. Reload the page; if it persists, tell your teacher.",
+      "modeFailed": "We could not read how the attempt was solved",
+      "modeFailedBody": "Retry to load the submission again.",
+      "absentBody": "This attempt has no SQL query saved at submission."
+    },
+    "tabs": {
+      "summary": {
+        "title": "Summary",
+        "description": "Check the grade and result for this attempt. Submission review explains the feedback; Your submission shows the saved code and execution."
+      },
+      "review": {
+        "title": "Submission review",
+        "description": "Understand what was assessed and what you can improve. Technical correction, AI-use assessment and teacher marks are shown separately: they are not the same thing."
+      },
+      "technical": {
+        "title": "Your submission",
+        "description": "Inspect submitted files and available execution data. This is the saved submission, not later workspace changes."
+      },
+      "openReview": "Read feedback",
+      "openTechnical": "View review",
+      "openSubmission": "View your submission",
+      "markNotice": "A teacher mark is available",
+      "markNoticeBody": "Read its rationale and status in Submission review. The mark does not change your grade.",
+      "runScope": "These data describe available tests and execution resources; they do not measure time spent working or establish authorship.",
+      "noRun": "No execution data are published for this attempt. This does not mean that tests failed."
+    },
+    "reviewMark": {
+      "loadError": "We could not retrieve the teacher review",
+      "loadErrorBody": "This does not tell you whether a review mark exists. The published grade and technical correction are retrieved separately.",
+      "title": "The course marked this attempt",
+      "body": "The course marked this attempt for {{ motive }}.",
+      "grade": "The attempt grade did not change.",
+      "rationaleTitle": "The course's rationale",
+      "next": "The course will tell you how to give your account."
+    },
+    "help": {
+      "grade": {
+        "title": "How to interpret your grade",
+        "step1": "The attempt grade shows the result after the retry penalty when available; if only the original grade is known, it is labeled accordingly.",
+        "step2": "The grade that counts toward the challenge appears under “More details” and may differ from the selected attempt’s grade.",
+        "step3": "Technical quality is a separate indicator from 0 to 100, with a breakdown showing each evaluated dimension’s score, weight and contribution.",
+        "staff": "Attempt grade, after the retry penalty. The one that counts is under “More details” and may differ. Technical quality is a separate 0–100 indicator."
+      },
+      "review": {
+        "title": "What this review shows",
+        "step1": "This review belongs to the selected attempt and shows its grade, verdict and feedback when available.",
+        "step2": "Under “Your submission” you can inspect the available code; “More details” contains the reported technical breakdown, tests and evaluation criteria.",
+        "step3": "If the attempt is still pending or its result has not been published, that status is shown without a grade.",
+        "staff": "Review of the selected attempt: grade, verdict and feedback. “Your submission” has the code; “More details” has the technical breakdown, tests and criteria."
+      },
+      "technicalRubric": {
+        "title": "Technical rubric",
+        "step1": "This is the set of criteria used to evaluate the technical quality of your code.",
+        "step2": "It shows the weights and checks available for this attempt."
+      },
+      "aiEvaluation": {
+        "title": "AI-use evaluation",
+        "step1": "This is the assessment of how the AI tutor was used during this attempt.",
+        "step2": "It shows the original score and explanations for each criterion; if a teacher reviewed it, that score appears separately.",
+        "step3": "It is not the technical quality of the code.",
+        "staff": "Assessment of the AI tutor use in this attempt (score and per-criterion explanations; teacher review shown apart). Not the code's technical quality."
+      }
+    },
+    "title": "Attempt review",
+    "fallbackTitle": "Practical challenge",
+    "back": "Back to my attempts",
+    "retry": "Try again",
+    "previousAttempt": "Previous attempt",
+    "nextAttempt": "Next attempt",
+    "refresh": "Refresh result",
+    "details": {
+      "title": "More details",
+      "summary": "Technical quality, timing and grading"
+    },
+    "header": {
+      "attemptOf": "Attempt {{ number }} of {{ total }}",
+      "attempt": "Attempt {{ number }}",
+      "late": "Late submission"
+    },
+    "timeline": {
+      "label": "Attempts at this challenge",
+      "attempt": "Attempt {{ number }}",
+      "unnumbered": "Attempt",
+      "score": "Score",
+      "noScore": "No score",
+      "current": "You are viewing this attempt",
+      "previous": "Previous attempt",
+      "next": "Next attempt",
+      "all": "View all attempts"
+    },
+    "states": {
+      "loading": "Loading the attempt review",
+      "ready": "Attempt review loaded",
+      "unavailable": {
+        "title": "Review not available",
+        "body": "There is no review available for this attempt."
+      },
+      "error": {
+        "title": "We could not load the review",
+        "body": "There was a problem reading the result. Try again in a few moments."
+      },
+      "notCorrected": {
+        "title": "This attempt has no review yet",
+        "body": "The review appears once the attempt is corrected. Attempts in progress or waiting for correction are not reviewed."
+      },
+      "hidden": {
+        "title": "Available when the challenge closes",
+        "body": "This challenge shows grades and correction details once it closes. Check again after the closing date."
+      },
+      "lifePending": {
+        "title": "Confirming your lives outcome",
+        "body": "Your grade, corrections and summary are shown together as soon as we confirm whether this attempt deducted a life."
+      },
+      "lifeUnconfirmed": {
+        "title": "We could not confirm your lives outcome yet",
+        "body": "To avoid showing partial information, the full feedback is displayed once your lives status is confirmed. Try again in a few moments."
+      }
+    },
+    "metrics": {
+      "label": "Attempt summary",
+      "counted": {
+        "label": "Score that counts",
+        "hint": "The challenge score according to the academic system."
+      },
+      "attempt": {
+        "label": "Attempt score",
+        "hint": "Academic score of this attempt.",
+        "penalized": "Original score {{ original }}, before the retry penalty."
+      },
+      "original": {
+        "label": "Original attempt score",
+        "hint": "The score after the retry penalty could not be loaded. This is the score before any penalty."
+      },
+      "verdict": {
+        "label": "Verdict",
+        "hint": "Academic result of the attempt.",
+        "PASSED": "Passed",
+        "FAILED": "Not passed"
+      },
+      "quality": {
+        "label": "Technical quality",
+        "hint": "Technical measurement by the grader. It is not the score.",
+        "loading": "Loading",
+        "none": "Not graded",
+        "noCompile": "The code did not compile, so there is no technical quality.",
+        "notScored": "None of the selected components has hidden tests, so there is no technical quality.",
+        "error": "An environment problem prevented it from being computed.",
+        "pending": "The technical correction has not finished yet."
+      },
+      "delivery": {
+        "label": "Submission",
+        "onTime": "On time",
+        "late": "Late",
+        "hint": "Against the challenge deadline."
+      }
+    },
+    "progress": {
+      "used": "Attempts used: {{ count }}.",
+      "left": "Attempts left: {{ count }}."
+    },
+    "technical": {
+      "title": "Technical feedback",
+      "scope": "What the automatic grader measured on your code. It is independent from the academic score.",
+      "unavailable": "Technical feedback not available",
+      "unavailableBody": "There is no technical feedback for this attempt.",
+      "failed": "We could not load the technical feedback",
+      "failedBody": "This issue does not change the grade published in Summary. Try again in a few moments.",
+      "pending": "The technical correction is pending",
+      "pendingBody": "There is no technical quality or per-dimension breakdown yet. Any observations the grader already found appear below.",
+      "noCompile": "The code did not compile",
+      "noCompileBody": "While it does not compile, technical quality is not computed. Compiler errors are listed in the findings.",
+      "notScored": "The selected components have no hidden tests",
+      "notScoredBody": "The submission was graded, but none of the selected components has hidden tests: this run does not score. It is not a compilation error.",
+      "error": "It could not be evaluated because of an environment problem",
+      "errorBody": "This is not your mistake: the attempt received no technical quality.",
+      "evaluatedAt": "Correction of {{ date }}. It is the most recent correction of the attempt.",
+      "legacy": "This attempt has text feedback without structured findings.",
+      "noFeedback": "The grader left no detailed feedback for this attempt."
+    },
+    "dimension": {
+      "CORRECTNESS": "Correctness",
+      "PERFORMANCE": "Performance",
+      "COMPLEXITY": "Complexity",
+      "STYLE": "Style",
+      "GENERAL": "General",
+      "CUSTOM_CRITERIA": "Teacher criteria"
+    },
+    "criterion": {
+      "clear_naming": "Clear names and conventions",
+      "error_handling": "Error handling",
+      "inheritance_polymorphism": "Inheritance and polymorphism",
+      "no_dead_code": "No dead code",
+      "no_debug_code": "No debugging code",
+      "no_duplicated_code": "No duplicated code",
+      "project_structure": "Project structure",
+      "short_functions": "Short and simple functions",
+      "single_responsibility": "Single responsibility",
+      "student_tests": "Tests written by the student",
+      "text_count": "Text count in the project"
+    },
+    "dimensionState": {
+      "PENDING_SANDBOX": "Waiting for execution",
+      "NOT_APPLICABLE": "Does not apply",
+      "NOT_GRADED": "Not graded",
+      "PENDING_REVIEW": "Pending teacher review"
+    },
+    "breakdown": {
+      "title": "How your result was computed",
+      "loading": "Loading the breakdown…",
+      "failed": "We could not load the breakdown",
+      "failedBody": "Try again to read the available criteria and results.",
+      "unavailable": "The breakdown is unavailable: no criterion or dimension results were provided.",
+      "labelsFailed": "We could not load the pinned rubric names. You can retry.",
+      "partialScore": "{{ score }} out of 100",
+      "score": "Partial score",
+      "weight": "Weight",
+      "contribution": "Contribution to quality"
+    },
+    "telemetry": {
+      "title": "Correction telemetry",
+      "tests": "Test cases passed",
+      "testsValue": "{{ passed }} of {{ total }}",
+      "testsNote": "Passed cases are informative: technical quality is weighted by dimension and is not derived from this count.",
+      "avgTime": "Average execution time",
+      "avgRam": "Average memory",
+      "timeouts": "Cases that timed out",
+      "milliseconds": "{{ value }} ms",
+      "kilobytes": "{{ value }} KB",
+      "megabytes": "{{ value }} MB",
+      "failedCases": "Cases that did not pass ({{ count }})"
+    },
+    "severity": {
+      "ERROR": "Error",
+      "WARNING": "Warning",
+      "INFO": "Information"
+    },
+    "findings": {
+      "title": "Findings",
+      "singleCasePassed": "The recorded test case passed",
+      "passedScope": "This result covers the tests recorded by the grader; it is neither a teacher review nor an additional grade.",
+      "noText": "Observation without a description.",
+      "line": "line {{ line }}"
+    },
+    "findingCodes": {
+      "PRACTICAL_FEEDBACK_ENVIRONMENT_ERROR": "An environment problem prevented the attempt from being evaluated. This is not your mistake: the attempt was not graded.",
+      "PRACTICAL_FEEDBACK_PENDING": "The evaluation of this attempt is still in progress.",
+      "PRACTICAL_FEEDBACK_ALL_CASES_PASSED": "You passed all {{ total }} test cases.",
+      "PRACTICAL_FEEDBACK_CASE_FAILED": "Case \"{{ caseName }}\" did not pass.",
+      "PRACTICAL_FEEDBACK_MORE_CASES_FAILED": "{{ count }} more cases did not pass either.",
+      "PRACTICAL_FEEDBACK_PERFORMANCE": "Performance: score {{ score }} with an average time of {{ averageMs }} ms. Check for loops or repeated calculations that could be avoided.",
+      "PRACTICAL_FEEDBACK_BUG_FIXED": "You fixed the bug: the {{ required }} tests that failed with the original code pass now.",
+      "PRACTICAL_FEEDBACK_BUG_NOT_FIXED": "The bug is not fixed yet: of the {{ required }} tests that failed with the original code, {{ fixed }} pass.",
+      "PRACTICAL_FEEDBACK_BUG_FIX_REGRESSIONS": "{{ count }} test(s) that passed with the original code fail now: check that the fix does not break what already worked.",
+      "PRACTICAL_FEEDBACK_REFACTORING_BEHAVIOR_PRESERVED": "Behavior preserved: {{ passed }} of {{ total }} hidden regression tests pass.",
+      "PRACTICAL_FEEDBACK_REFACTORING_BEHAVIOR_BROKEN": "Behavior not preserved: only {{ passed }} of {{ total }} hidden regression tests pass.",
+      "PRACTICAL_FEEDBACK_REFACTORING_MAINTAINABILITY_IMPROVED": "Maintainability met the policy (minimum complexity improvement {{ minImprovement }} %).",
+      "PRACTICAL_FEEDBACK_REFACTORING_MAINTAINABILITY_NOT_IMPROVED": "Maintainability did not meet the policy (minimum complexity improvement {{ minImprovement }} %)."
+    },
+    "refactoring": {
+      "title": "Refactoring correction",
+      "scope": "Behavior and maintainability of the solution, compared with the challenge's frozen baseline.",
+      "behavior": {
+        "title": "Behavior",
+        "preserved": "Preserved",
+        "broken": "Not preserved",
+        "unknown": "Not evaluated",
+        "tests": "{{ passed }} of {{ total }} hidden regression tests.",
+        "unavailable": "The correction did not report behavior."
+      },
+      "maintainability": {
+        "title": "Maintainability",
+        "improved": "Meets the policy",
+        "notImproved": "Does not meet the policy",
+        "unknown": "Not evaluated",
+        "unavailable": "The correction did not report maintainability."
+      },
+      "metrics": {
+        "title": "Maintainability metrics",
+        "baseline": "Baseline",
+        "submitted": "Submitted",
+        "complexityIssueCount": "Complexity findings",
+        "styleIssueCount": "Style findings",
+        "delta": "Difference and thresholds",
+        "complexityScore": "Complexity (0-100)",
+        "styleScore": "Style (0-100)",
+        "cyclomaticComplexity": "Cyclomatic complexity",
+        "maxNestingDepth": "Nesting depth",
+        "complexityImprovement": "Complexity improvement",
+        "styleRegression": "Style regression",
+        "minimum": "minimum {{ value }} %",
+        "maximum": "maximum {{ value }} %",
+        "met": "meets",
+        "notMet": "does not meet",
+        "unavailable": "—",
+        "empty": "No maintainability metrics are available for this correction."
+      },
+      "audit": {
+        "title": "Audit data",
+        "policyVersion": "Policy version",
+        "testsSha": "Tests commit"
+      },
+      "error": {
+        "title": "We could not load the refactoring correction",
+        "body": "The grade and the rest of the review are still available. Try again."
+      },
+      "noEvidence": "This correction does not include the refactoring comparison."
+    },
+    "aiEvaluation": {
+      "title": "AI-use evaluation",
+      "originalScore": "Original evaluator score",
+      "currentScore": "Current score after teacher review",
+      "evaluatedAt": "Original evaluation: {{ date }}",
+      "weight": "Weight in the result: {{ weight }}%",
+      "noJustification": "The evaluator did not publish an explanation for this criterion.",
+      "dimensions": {
+        "clarity": "Clarity",
+        "autonomy": "Autonomy",
+        "compliance": "Compliance",
+        "efficiency": "Efficiency",
+        "progression": "Progression"
+      },
+      "noCriteria": "No criterion breakdown is available.",
+      "loading": "Loading the AI-use evaluation…",
+      "unavailable": "No AI-use evaluation has been published for this attempt. This does not mean a score of zero.",
+      "failed": "Could not retrieve the AI-use evaluation",
+      "failedBody": "The technical review is still available. Try retrieving this evaluation again."
+    },
+    "rubric": {
+      "title": "Technical evaluation rubric",
+      "mode": {
+        "preset": "Preset scheme",
+        "custom": "Custom rubric"
+      },
+      "base": "Base: {{ name }}",
+      "profile": "Evaluation profile",
+      "threshold": "Correctness threshold",
+      "weights": "Weights by dimension",
+      "styleChecks": "Active style criteria",
+      "styleChecksUnknown": "The correction did not report the style criteria.",
+      "styleChecksNone": "There were no active style criteria.",
+      "unavailable": "Rubric not available for this attempt."
+    },
+    "delivery": {
+      "title": "Your submission",
+      "metadataFailed": "Could not load the challenge details",
+      "metadataFailedBody": "The submission is retrieved separately. Retry to load the challenge details and identify the correct submission viewer.",
+      "submittedAt": "Submitted on",
+      "elapsed": "Time between attempt creation and submission",
+      "version": "Submitted version"
+    },
+    "code": {
+      "disclosure": "View the code you submitted",
+      "title": "Code not available",
+      "loading": "Loading the submitted code",
+      "readOnly": "Read-only: this is the code saved with the submission.",
+      "noSubmission": "This attempt has no saved submission.",
+      "tooLarge": "The submission is too large to show here.",
+      "serviceDown": "The code reader is not available right now. Try again in a few moments.",
+      "notAvailable": "The code of this submission is not available.",
+      "failed": "We could not load the code. The score and the feedback are still available.",
+      "view": {
+        "label": "Code view",
+        "files": "Files",
+        "changes": "Changes"
+      },
+      "summary": "{{ count }} changed files",
+      "filter": {
+        "label": "Filter files",
+        "placeholder": "Filter files…",
+        "clear": "Clear the filter",
+        "none": "No file matches the filter."
+      },
+      "tree": {
+        "label": "Files of the submission"
+      },
+      "noChanges": "The submission has no changes from the starting template.",
+      "truncated": "Not every changed file is shown: the submission is too large.",
+      "diffUnavailable": "The diff of this file cannot be shown.",
+      "loadingChanges": "Loading the changes of the submission",
+      "collapseFile": "Collapse {{ path }}",
+      "expandFile": "Expand {{ path }}",
+      "viewed": "Viewed",
+      "renamedFrom": "Renamed from {{ path }}",
+      "status": {
+        "ADDED": "Added",
+        "MODIFIED": "Modified",
+        "REMOVED": "Removed",
+        "RENAMED": "Renamed"
+      },
+      "row": {
+        "added": "added line",
+        "removed": "removed line"
+      },
+      "binary": "BIN",
+      "showMore": "Show more lines",
+      "loadingLines": "Loading lines…",
+      "review": {
+        "label": "Review of the submission",
+        "none": "No pending review.",
+        "pending": "Pending",
+        "pendingOne": "Pending review · {{ count }} comment",
+        "pendingMany": "Pending review · {{ count }} comments",
+        "publish": "Publish review",
+        "publishTitle": "Publish review",
+        "publishConfirm": "{{ count }} comments will be published. Once published they can't be edited.",
+        "publishConfirmEmpty": "The review will be published without comments. Once published it can't be edited.",
+        "summaryLabel": "Summary (optional)",
+        "summaryHint": "A general message for the whole review.",
+        "commentLine": "Comment on line {{ line }}",
+        "lineTitle": "Line {{ line }}",
+        "rangeTitle": "Lines {{ start }} to {{ end }}",
+        "editing": "Edit comment",
+        "publishedOn": "Published on {{ date }}",
+        "reviewer": "Teacher",
+        "summaries": "Review summary",
+        "bodyLabel": "Comment",
+        "suggest": "Suggest change",
+        "removeSuggestion": "Remove suggestion",
+        "suggestionLabel": "Suggested code",
+        "suggestionHint": "Replaces the commented lines. Leave empty to delete them.",
+        "suggested": "Suggested change",
+        "add": "Add comment",
+        "saveEdit": "Save changes",
+        "cancel": "Cancel",
+        "edit": "Edit",
+        "delete": "Delete",
+        "fields": {
+          "body": "Write the comment before saving it.",
+          "suggestion": "The suggested change is not valid."
+        },
+        "errors": {
+          "validation": "Check the comment data.",
+          "forbidden": "You are not allowed to review this submission.",
+          "notFound": "We could not find the submission or the comment. Reload the page.",
+          "conflictSave": "The submission is not available for comments.",
+          "conflictPublish": "The review can no longer be published. Reload the page.",
+          "serviceDown": "The membership service is not responding. Try again in a moment.",
+          "failed": "A problem occurred while processing the review. Try again.",
+          "regrade": {
+            "conflict": "Could not re-grade this review. Check the submission and its suggestions before trying again.",
+            "notFound": "Re-grading is not available right now.",
+            "serviceDown": "The runner or the saved submission is not available right now. Try again in a few minutes.",
+            "validation": "Choose a published review to re-grade."
+          },
+          "adjust": {
+            "validation": "Check the grade and the reason.",
+            "conflict": "This attempt's grade cannot be adjusted: it has no final correction yet or the course is closed.",
+            "manualGrading": "The teacher sets this attempt's grade in the Motor, so it cannot be adjusted from here.",
+            "serviceDown": "The membership service is not responding. Check the grade in force before trying again.",
+            "failed": "We do not know if the grade was saved. Check the grade in force before trying again."
+          }
+        },
+        "readOnlyTeacher": "Code saved with the submission. Hover over a line and use + to comment on it (Shift+click another line for a range).",
+        "deleteTitle": "Delete comment",
+        "deleteConfirm": "The comment is removed from the review. This cannot be undone.",
+        "regrade": {
+          "action": "Re-grade with suggestions",
+          "hint": "Publish a review with at least one suggested change to re-grade the delivery with it.",
+          "pending": "Re-grading the delivery with the suggestions…",
+          "completed": "Grade with the suggestions: {{ quality }} / 100",
+          "verdict": {
+            "passed": "Passed",
+            "notPassed": "Not passed"
+          },
+          "noCompile": "The delivery does not compile with the suggestions applied.",
+          "error": "The re-grade could not finish. Try again."
+        },
+        "grade": {
+          "title": "Adjust the grade (optional)",
+          "current": "Grade in force",
+          "none": "Not graded",
+          "regraded": "Grade with the suggestions",
+          "useRegrade": "Use this grade",
+          "finalLabel": "Solution grade (0 to 100)",
+          "finalHint": "This is the grade before penalties (for example, late submission). Up to two decimals. To publish without changing the grade, leave both the grade and the reason empty.",
+          "reasonLabel": "Reason for the grade (optional)",
+          "line": "Grade in force: {{ quality }} (revision {{ revision }})",
+          "lineWaived": "Grade in force: {{ quality }} (revision {{ revision }}, minimums waived)",
+          "adjustAction": "Adjust grade",
+          "adjustTitle": "Adjust the grade",
+          "confirm": "Confirm grade",
+          "minimums": {
+            "failedNotice": "This attempt did not meet the required minimums of the grading plan. If you only change the grade, the student will still fail.",
+            "waiveLabel": "Pass even though it does not meet the required minimums",
+            "waiveNotice": "You are going to waive the required minimums of this attempt. If the grade reaches the passing threshold, the student passes, receives the coins and the experience, and the challenges that depend on this one unlock. The decision is recorded with your name and, if you write one, the reason.",
+            "confirmTitle": "Pass without meeting the minimums?",
+            "confirmMessage": "Check the grade and the reason. A later adjustment without this option applies the minimums again.",
+            "confirmAction": "Pass anyway"
+          },
+          "errors": {
+            "quality": {
+              "required": "Enter the solution grade, or also clear the reason to publish without changing the grade.",
+              "invalid": "Enter a grade from 0 to 100 with up to two decimals."
+            },
+            "reason": {
+              "tooLong": "The reason is too long (2000 characters at most)."
+            }
+          },
+          "integrity": {
+            "title": "Automatic grade 0 after a capture interruption.",
+            "message": "An automatic grade 0 was applied because another extension in the environment saw the extension that records the activity disabled. Review the evidence and, if warranted, correct the grade with “Adjust grade”."
+          }
+        }
+      }
+    },
+    "teacher": {
+      "back": "Back to tracking",
+      "crumbTracking": "Tracking",
+      "openDelivery": "View the delivery",
+      "tabs": {
+        "summary": {
+          "title": "Summary",
+          "description": "Check the grade and result of this attempt. The feedback, the teacher marks and the delivered code are in the tabs that follow."
+        },
+        "review": {
+          "title": "Submission review",
+          "description": "The technical correction, the AI-use assessment and the teacher marks are shown separately: they are not the same thing."
+        },
+        "delivery": {
+          "title": "Delivery",
+          "description": "Files delivered by the student, their changes from the template and the execution data of the saved delivery."
+        },
+        "telemetry": {
+          "title": "Telemetry",
+          "description": "Activity recorded during the attempt, shown with the same evidence panel used in the tracking."
+        }
+      }
+    },
+    "gradingFeedback": {
+      "title": "Automatic feedback",
+      "scope": "Written by the evaluator configured for the challenge. The evaluator grade and the technical correction are shown separately.",
+      "grade": "Evaluator grade: {{ grade }}",
+      "teacherModified": "Reviewed by the course staff",
+      "publishedAt": "Published on {{ date }}",
+      "draftBadge": "Unpublished draft",
+      "draftNotice": "The student still sees the last publication. The changes appear when you publish the draft.",
+      "openDraft": "Open draft",
+      "openDraftHint": "You can adjust the texts and comments of the automatic feedback. The student never sees the draft.",
+      "emptyTitle": "No automatic feedback has been published yet",
+      "emptyBody": "When the evaluator finishes, the feedback appears here with its grade, criteria and comments.",
+      "summaryTitle": "Summary",
+      "criteriaTitle": "By criterion",
+      "commentsTitle": "Code comments",
+      "editorTitle": "Edit the feedback",
+      "summaryLabel": "General summary",
+      "summaryHint": "A message that frames the whole feedback.",
+      "commentBodyLabel": "Comment",
+      "removeComment": "Remove comment",
+      "willRemove": "It is removed when published.",
+      "undoRemove": "Keep it",
+      "addCommentTitle": "Add a comment",
+      "addCommentHint": "The file and lines are validated against the saved submission.",
+      "noCriterion": "General observation",
+      "criterionField": "Criterion",
+      "pathField": "File",
+      "pathPlaceholder": "src/Calculator.java",
+      "startLine": "Start line",
+      "endLine": "End line",
+      "addComment": "Add comment",
+      "save": "Save changes",
+      "publish": "Publish",
+      "discard": "Discard draft",
+      "cancel": "Cancel",
+      "discardTitle": "Discard the draft",
+      "discardBody": "Your private changes are discarded. The published feedback does not change and the student keeps seeing the same one.",
+      "errors": {
+        "validation": "Check the file, the lines and the comment.",
+        "forbidden": "You do not have permission to review this submission.",
+        "notFound": "We could not find the submission or the feedback. Reload the page.",
+        "conflictSave": "The draft could not be saved because it changed while you were editing it. Reload the page.",
+        "conflictPublish": "It could not be published: the draft needs at least one comment or changed while you were editing it.",
+        "serviceDown": "The evaluation service is not responding. Try again in a moment.",
+        "failed": "The action could not be completed. Try again.",
+        "pathRequired": "Name the file of the comment.",
+        "bodyRequired": "Write the comment before adding it.",
+        "startLine": "The start line must be a number greater than or equal to 1.",
+        "endLine": "The end line must be greater than or equal to the start line."
+      },
+      "requiredText": "This text cannot be left empty."
+    },
+    "resultBreakdown": {
+      "hint": "Open an evaluation to see what the correction found and how it adds to your result.",
+      "aiUse": {
+        "hint": "Open a criterion to see why the evaluation gave it that score.",
+        "found": "Why this score",
+        "noEvidence": "The evaluator did not publish an explanation for this criterion.",
+        "total": "AI use score",
+        "caption": "Breakdown of the AI-use evaluation by criterion"
+      },
+      "caption": "Result breakdown by evaluation",
+      "columns": {
+        "name": "Evaluation",
+        "weight": "Weight",
+        "score": "Score",
+        "contribution": "Points it adds",
+        "xp": "XP"
+      },
+      "percent": "{{ value }}%",
+      "scoreOf": "{{ score }} / 100",
+      "belowMinimum": "Below the minimum",
+      "xpMissing": "XP not reported",
+      "xpTotal": "{{ value }} XP",
+      "meetsMinimumMarker": "Meets the minimum:",
+      "capped": "Adds nothing",
+      "state": {
+        "graded": "Graded",
+        "pending": "Pending",
+        "pendingReview": "Under teacher review",
+        "notApplicable": "Does not apply",
+        "notGraded": "Not graded",
+        "unavailable": "Unavailable"
+      },
+      "found": "What we found",
+      "noEvidence": "The correction reported no details for this evaluation.",
+      "xpExact": "XP per row before applying adjustments and the item boost.",
+      "showMore": "Show {{ count }} more",
+      "lines": {
+        "tests": "{{ passed }} of {{ total }} test cases passed.",
+        "failedCases": "Failed: {{ cases }}.",
+        "suite": "Suite {{ id }}: {{ detail }}.",
+        "suitePoints": "{{ earned }} of {{ max }} points",
+        "suiteApproved": "passed",
+        "suiteNotApproved": "not passed",
+        "avgTime": "Average execution time: {{ value }} ms.",
+        "avgRam": "Average memory: {{ value }}.",
+        "timeouts": "{{ count }} cases ran out of time."
+      },
+      "components": {
+        "title": "Components",
+        "points": "{{ earned }} of {{ max }} points",
+        "state": {
+          "doesNotScore": "Does not score",
+          "failedCompile": "Did not compile",
+          "timedOut": "Timed out",
+          "outOfMemory": "Out of memory",
+          "unknown": "No data"
+        }
+      },
+      "grader": {
+        "automatic": "Automatic",
+        "automaticHelp": "The system grades it with fixed rules: the same submission always gets the same result.",
+        "ai": "With AI",
+        "aiHelp": "An AI grades it following your teacher's criteria, so it comes with what it found in your code."
+      },
+      "measuredBy": {
+        "SANDBOX": "Running your code against test cases",
+        "STATIC": "Reading your code, without running it"
+      },
+      "facts": {
+        "grader": "Grading",
+        "measuredBy": "How it is measured",
+        "criterion": "Criterion",
+        "minimum": "Minimum",
+        "minimumValue": "{{ value }} / 100",
+        "minimumCorrectness": "{{ value }} / 100 for the other evaluations to count",
+        "configuredWeight": "Configured weight",
+        "styleChecks": "Style criteria",
+        "contribution": "Adds"
+      },
+      "account": {
+        "graded": "{{ score }} × {{ weight }}% = {{ contribution }} points",
+        "notGraded": "{{ state }} · worth {{ weight }}% of the result",
+        "capped": "It adds nothing because correctness stayed below its minimum."
+      },
+      "description": {
+        "CORRECTNESS": "How many test cases your solution passes. It is the main evaluation: below its minimum, the others add nothing.",
+        "PERFORMANCE": "Execution time and memory of your solution in the test cases.",
+        "COMPLEXITY": "Structural complexity of your code: nesting and branching.",
+        "STYLE": "Naming conventions and method size.",
+        "CUSTOM_CRITERIA": "Criteria your teacher configured for this challenge."
+      },
+      "total": {
+        "quality": "Technical quality",
+        "criteria": "Correction result"
+      },
+      "rectified": {
+        "title": "The grade was corrected after this correction",
+        "body": "The breakdown shows the original correction; the current grade is the one in the header."
+      },
+      "xpBelowMinimum": "No XP for scoring below minimum"
+    },
+    "resultSummary": {
+      "checksLabel": "Reasons for the result",
+      "status": {
+        "pass": "Met:",
+        "fail": "Not met:",
+        "pending": "Pending:",
+        "off": "Adds nothing:"
+      },
+      "result": "Challenge result",
+      "pending": "Pending",
+      "reward": "Reward",
+      "experience": "Experience",
+      "xpUnit": "XP",
+      "xpRow": "+{{ value }} XP",
+      "aiAdjustment": "AI usage adjustment ({{ score }}): {{ delta }} XP",
+      "capAdjustment": "Challenge cap adjustment: {{ delta }} XP",
+      "baseExperience": "Base XP without a rubric split: {{ value }}",
+      "streakDailyBoost": "Daily streak of {{ count }} {{ unit }} (+{{ percent }} %)",
+      "streakChallengeBoost": "Challenge streak of {{ count }} {{ unit }} (+{{ percent }} %)",
+      "streakBoostAnnotation": "streak boost",
+      "dailyGoalBonus": "Daily goal ({{ count }}): {{ delta }} XP, +{{ coins }} coins",
+      "dailyStreakBonus": "Daily streak ({{ count }}): {{ delta }} XP, +{{ coins }} coins",
+      "challengeStreakBonus": "Challenge streak ({{ count }}): {{ delta }} XP, +{{ coins }} coins",
+      "streakDayOne": "day",
+      "streakDayOther": "days",
+      "streakChallengeOne": "challenge",
+      "streakChallengeOther": "challenges",
+      "xpBeforeBoost": "XP by criteria before boosts",
+      "xpCriterionTotal": "of {{ total }} XP from criteria",
+      "xpBoostAnnotation": "item boost, does not add points",
+      "xpSegmentAria": "{{ name }}: +{{ xp }} XP",
+      "openReview": "Open Delivery review",
+      "goToReview": "Go to Delivery review to see {{ name }} (+{{ xp }} XP)",
+      "xpBoostName": "Wisdom Elixir ({{ multiplier }}×)",
+      "xpBarAria": "XP earned: {{ awarded }} of {{ max }}. XP by criteria before boosts: {{ base }}. {{ criteria }}",
+      "baseCriterion": "Base XP",
+      "xpBoostSegment": "Experience boost ({{ multiplier }}×)",
+      "xpBoostItem": "Wisdom Elixir ({{ multiplier }}×): {{ delta }} XP",
+      "openCriterion": "Open the {{ name }} breakdown",
+      "adjustmentsLabel": "Experience adjustments applied",
+      "noExperience": "No XP",
+      "whenDone": "when it ends",
+      "coinsLabel": "Coins",
+      "coinsAmount": "+{{ value }}",
+      "verdict": {
+        "passed": "You passed the challenge.",
+        "passedOver": "You scored more than {{ value }} points and met every condition.",
+        "failed": "You did not pass the challenge.",
+        "failedUnder": "Your result did not reach {{ value }} points.",
+        "failedAtThreshold": "Your result reached {{ value }} points, but passing requires exceeding them.",
+        "failedMinimum": "Your result is over {{ value }} points, but {{ names }} stayed below its minimum.",
+        "failedMinimumOnly": "{{ names }} stayed below its minimum.",
+        "pending": "The correction has not finished yet."
+      },
+      "check": {
+        "over": "More than {{ value }} points",
+        "atLeast": "{{ value }} points or more",
+        "minimum": "{{ name }}: at least {{ value }}",
+        "percent": "{{ value }}%",
+        "pending": "Pending",
+        "capped": "{{ name }} adds nothing (correctness below its minimum)"
+      },
+      "segmentPending": "pending",
+      "marker": {
+        "over": "To pass: more than {{ value }}",
+        "atLeast": "To pass: {{ value }} or more"
+      },
+      "gateFlag": "{{ name }} below the minimum",
+      "barTotal": "Total {{ value }} of 100",
+      "xpBoostMarketLink": "Get more in the shop",
+      "aiUsage": {
+        "open": "See how you used the AI",
+        "none": {
+          "label": "You did not use the AI in this attempt",
+          "hint": "There are no recommendations about the assistant."
+        },
+        "good": {
+          "label": "Good use of the AI",
+          "hint": "See what you did well and what you can keep improving."
+        },
+        "improve": {
+          "label": "AI use to improve",
+          "hint": "You have concrete tips to get more out of the assistant."
+        }
+      }
+    },
+    "outcome": {
+      "eyebrow": "Result of the correction",
+      "resultLabel": "Result",
+      "rewardLabel": "Reward",
+      "coinsLabel": "Coins",
+      "verdict": {
+        "passed": "You passed the challenge.",
+        "passedOver": "You went past {{ value }} points.",
+        "passedDetail": "You met every condition.",
+        "failed": "You did not pass the challenge.",
+        "failedUnder": "You did not reach {{ value }} points.",
+        "failedDetail": "You did not meet the conditions to pass.",
+        "failedMinimum": "You went past {{ value }} points, but some criteria are below their minimum: {{ names }}.",
+        "failedMinimumOnly": "Some criteria are below their minimum: {{ names }}.",
+        "pending": "Correction pending",
+        "pendingDetail": "We cannot show this attempt's result yet."
+      },
+      "criteria": {
+        "title": "Criteria",
+        "count": "{{ count }} criteria",
+        "over": "{{ met }} of {{ total }} over the minimum",
+        "below": "{{ below }} of {{ total }} below the minimum",
+        "scoreTotal": "{{ score }} / {{ max }} pts",
+        "xpTotal": "{{ xp }} XP"
+      },
+      "boosts": {
+        "title": "Boosts",
+        "none": "No active boosts",
+        "activeOne": "{{ count }} active",
+        "activeMany": "{{ count }} active",
+        "itemName": "Elixir of Wisdom",
+        "itemDetail": "XP boost · x{{ multiplier }}",
+        "dailyName": "Daily streak",
+        "dailyDetail": "{{ count }} {{ unit }} · +{{ percent }} %",
+        "challengeName": "Challenge streak",
+        "challengeDetail": "{{ count }} {{ unit }} · +{{ percent }} %",
+        "formula": "{{ criteria }} XP from criteria + {{ boosts }} XP from boosts = {{ total }} XP",
+        "formulaNoBoosts": "{{ criteria }} XP from criteria = {{ total }} XP",
+        "reward": "Reward",
+        "lockedFailed": "Not applied when failing",
+        "notAppliedFailed": "Boosts not applied when failing",
+        "notAppliedLabel": "No boosts applied",
+        "discrepancy": "The awarded total ({{ total }} XP) includes adjustments or differences that cannot be represented as individual segments.",
+        "otherAdjustment": "Other XP adjustment: {{ delta }} XP",
+        "dailyGoalName": "Daily goal",
+        "bonusDetail": "{{ count }} {{ unit }} · +{{ coins }} coins",
+        "coinItemName": "Coin boost",
+        "coinItemDetail": "Coin boost · x{{ multiplier }}",
+        "coinsDelta": "+{{ coins }} coins"
+      },
+      "streakDayOne": "day",
+      "streakDayOther": "days",
+      "streakChallengeOne": "challenge",
+      "streakChallengeOther": "challenges",
+      "bar": {
+        "criteria": "Criteria",
+        "boosts": "Boosts",
+        "total": "Total: {{ value }} XP",
+        "totalOfMax": "Total: {{ value }} of {{ max }} XP",
+        "aria": "Reward: {{ parts }}",
+        "miniOne": "{{ name }}: {{ score }} points, minimum {{ minimum }}",
+        "miniAria": "Attempt criteria. {{ parts }}",
+        "goToCriterion": "Go to criterion {{ name }} ({{ xp }} XP)",
+        "goToBoost": "Go to boost {{ name }} (+{{ xp }} XP)",
+        "detailUnavailable": "Detail unavailable"
+      }
+    },
+    "inline": {
+      "title": "Student answer",
+      "failed": "We could not load the student answer",
+      "failedBody": "Try again in a few seconds.",
+      "bugs": {
+        "hint": "The lines the student marked: underlined in green when they match a bug and in red when they do not. Press and hold the eye to see the correct answers.",
+        "revealHint": "You are seeing the bugs you marked when you created the challenge. Release the button to go back to the student answer.",
+        "reveal": "Press and hold to see the correct answers",
+        "revealing": "Showing the correct answers",
+        "summary": "Marked ranges: {{ marked }}. Right: {{ right }}. Wrong: {{ wrong }}. Bugs in the challenge: {{ bugs }}.",
+        "none": "The student did not mark any line.",
+        "keySummary": "Bugs in the challenge: {{ bugs }}.",
+        "codeLabel": "Code with the lines the student marked",
+        "keyCodeLabel": "Code with the bugs of the challenge",
+        "rightTag": "Right",
+        "wrongTag": "Wrong",
+        "bugTag": "Bug {{ n }}"
+      },
+      "completion": {
+        "hint": "Hover over a blank or focus it to see whether the answer is right.",
+        "summary": "Right blanks: {{ right }} of {{ total }}.",
+        "right": "The answer is right",
+        "wrong": "The right answer was {{ expected }}",
+        "empty": "No answer",
+        "blankRight": "Blank {{ n }}: {{ answer }}. The answer is right.",
+        "blankWrong": "Blank {{ n }}: {{ answer }}. The right answer was {{ expected }}."
+      }
+    },
+    "aiUsageFeedback": {
+      "title": "How you used the AI",
+      "subtitle": "This is a guide to learn from how you worked with the assistant. It does not change your grade.",
+      "failed": "Could not load how you used the AI",
+      "failedBody": "Your result is still available. Try loading this section again.",
+      "noAiUsed": "You did not use the assistant in this attempt.",
+      "strengths": "What you did well",
+      "improvements": "To improve",
+      "summary": {
+        "label": "Summary of your AI use",
+        "prompts": "Requests to the assistant",
+        "turns": "Turns",
+        "ownCode": "Own code",
+        "verified": "Verified changes"
+      },
+      "items": {
+        "TRIED_BEFORE_ASKING": "You worked on your own before asking. That first try helps you understand the answer better.",
+        "ASKED_FOR_EXPLANATIONS": "You asked for explanations, not just code: that is how you learn more.",
+        "GAVE_CONTEXT": "You gave context in your requests (files, errors or parts of the code). That makes the help more precise.",
+        "REVIEWED_AGENT_CHANGES": "You reviewed the changes the assistant proposed instead of accepting them blindly.",
+        "VERIFIED_AI_CHANGES": "You ran your code after taking in AI changes to check that they worked.",
+        "ITERATED_WITH_OWN_WORK": "You alternated between asking, testing and adjusting your own code. That is a good working rhythm.",
+        "PLANNED_FIRST": "You laid out a step-by-step plan before asking for help. Thinking first makes your requests clearer.",
+        "OWN_CODE_MAJORITY": "You wrote most of your final code yourself.",
+        "ASKED_FOR_FULL_SOLUTION": "In {{ count }} of {{ total }} requests you were after the full solution. Next time, try asking for a hint or an explanation and build the rest yourself.",
+        "NO_ATTEMPT_BEFORE_ASKING": "You made your first request {{ minutes }} minutes after starting. Trying to get a bit further on your own before asking will help you understand better.",
+        "ACCEPTED_WITHOUT_VERIFYING": "You accepted {{ count }} of {{ total }} AI changes without running your code afterwards. Testing after each change helps you catch errors early.",
+        "PROMPTS_WITHOUT_CONTEXT": "{{ count }} of {{ total }} requests had no context. If you add the file, the error or the part of the code, the answer will be more useful.",
+        "REPEATED_SAME_QUESTION": "You repeated the same request {{ count }} times. If the answer does not help, try rewording the question or saying what you tried.",
+        "PASTED_AI_CODE_UNCHANGED": "You pasted {{ lines }} lines of AI code unchanged. Reading them and adapting them to your solution helps you make them your own.",
+        "ANSWERS_NOT_USED": "{{ count }} AI answers were not used in your work afterwards. If an answer did not help, it is worth asking what was missing.",
+        "HIT_LIMITS": "You ran into the assistant limits {{ count }} times. Check what this exercise allows to get more out of it.",
+        "NO_AI_USED": "You did not use the assistant in this attempt."
+      }
+    }
+  }
+}

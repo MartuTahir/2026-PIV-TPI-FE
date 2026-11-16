@@ -7,6 +7,7 @@ import {
 } from './core/auth/session-namespace.guard';
 import { gatesGuard } from './core/guards/gates.guard';
 import { AUTHENTICATED_SHELL_ROUTE } from './core/routing/authenticated-shell.routes';
+import { withI18n } from './core/i18n/with-i18n';
 
 /**
  * Root application routes.
@@ -20,14 +21,16 @@ export const routes: Routes = [
   {
     path: 'o/:slug',
     canMatch: [organizationSessionRestoreGuard],
-    loadChildren: () =>
+    loadChildren: withI18n([], () =>
       import('./features/organization/organization.routes').then(m => m.ORGANIZATION_ROUTES),
+    ),
   },
   {
     path: 'platform',
     canMatch: [platformSessionNamespaceGuard],
-    loadChildren: () =>
+    loadChildren: withI18n(['admin'], () =>
       import('./features/organization/platform.routes').then(m => m.PLATFORM_ROUTES),
+    ),
   },
   // ── Auth (public, guest-only and gate screens; guards live in AUTH_ROUTES) ─
   {
@@ -39,14 +42,17 @@ export const routes: Routes = [
     // Empty path on purpose: when no auth screen matches, the router backtracks
     // to the shell below. Keep it before the shell and without pathMatch: 'full'.
     path: '',
-    loadChildren: () => import('./features/auth/auth.routes').then(m => m.AUTH_ROUTES),
+    loadChildren: withI18n([], () =>
+      import('./features/auth/auth.routes').then(m => m.AUTH_ROUTES),
+    ),
   },
 
   // ── Attendance scan: public on purpose, the student logs in from the page itself ──
   {
     path: 'attendance',
-    loadChildren: () =>
+    loadChildren: withI18n(['courses'], () =>
       import('./features/courses/attendance-scan.routes').then(m => m.ATTENDANCE_SCAN_ROUTES),
+    ),
   },
 
   // ── Harbor world (fullscreen 3D dock, outside the navbar shell) ─
@@ -58,7 +64,9 @@ export const routes: Routes = [
   {
     path: 'harbor',
     canActivate: [authGuard, gatesGuard],
-    loadChildren: () => import('./features/harbor/harbor.routes').then(m => m.HARBOR_ROUTES),
+    loadChildren: withI18n(['courses', 'roadmap-misc'], () =>
+      import('./features/harbor/harbor.routes').then(m => m.HARBOR_ROUTES),
+    ),
   },
 
   // ── Protected Routes (require authentication, rendered with the navbar) ─
@@ -67,9 +75,10 @@ export const routes: Routes = [
   // ── Fallback (no session) ──────────────────────────────────────
   {
     path: '**',
-    loadComponent: () =>
+    loadComponent: withI18n([], () =>
       import('./core/ui/not-found-page/not-found-page.component').then(
         m => m.NotFoundPageComponent,
       ),
+    ),
   },
 ];

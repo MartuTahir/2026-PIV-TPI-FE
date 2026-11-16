@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-
-import en from '../../../../assets/i18n/en.json';
-import es from '../../../../assets/i18n/es.json';
-import pt from '../../../../assets/i18n/pt.json';
+import { en, es, pt } from '../../i18n/dictionaries.testing';
 
 /** Prefixes the crop dialog is used with; its keys are built at runtime, so nothing else checks them. */
 const PREFIXES = ['banner', 'photo'] as const;
