@@ -203,7 +203,41 @@ describe('DomainsRankingPageComponent', () => {
     component.openDetail('tutor');
     await harness.fixture.whenStable();
 
-    expect(router.url).toBe('/admin/ai-consumption/domains/tutor?q=tut');
+    expect(router.url).toBe(
+      `/admin/ai-consumption/domains/tutor?from=${component.defaultFrom}&to=${component.today}&q=tut`,
+    );
+  });
+
+  it('openDetail_fromTheDefaultWeek_writesThatWeekSoTheDetailMeasuresTheSameDays', async () => {
+    // GIVEN the list on its default period: the URL has no dates
+    harness = await RouterTestingHarness.create();
+    const component = await harness.navigateByUrl(
+      '/admin/ai-consumption/domains',
+      DomainsRankingPageComponent,
+    );
+    const router = TestBed.inject(Router);
+
+    // WHEN
+    component.openDetail('tutor');
+    await harness.fixture.whenStable();
+
+    // THEN the detail gets the week of the list, not the default of the service
+    expect(router.url).toBe(
+      `/admin/ai-consumption/domains/tutor?from=${component.defaultFrom}&to=${component.today}`,
+    );
+  });
+
+  it('callsNote_besideTheRanking_saysItCountsCallsNotTheAttemptsOfACourse', async () => {
+    // GIVEN
+    harness = await RouterTestingHarness.create();
+
+    // WHEN
+    await harness.navigateByUrl('/admin/ai-consumption/domains', DomainsRankingPageComponent);
+
+    // THEN
+    const note = harness.routeNativeElement!.querySelector('.measure-note');
+    expect(note?.textContent).toContain('«Llamadas»');
+    expect(note?.textContent).toContain('«Intentos»');
   });
 
   it('ignores a domain the service does not measure', async () => {

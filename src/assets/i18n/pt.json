@@ -14075,6 +14075,7 @@
         "avgCost": "Média/chamada",
         "errors": "Erros",
         "errorRate": "Taxa de erro",
+        "callsNote": "«Chamadas» conta cada pedido a um modelo em toda a organização, sem as keys pessoais de docentes e alunos. Não coincide com as «Tentativas» de Consumo por curso, que as incluem.",
         "shareChart": "Participação no custo",
         "shareSource": "Custo registrado para cada funcionalidade de IA no mês escolhido.",
         "shareSourceLink": "Ver detalhes por funcionalidade",

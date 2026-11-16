@@ -13915,6 +13915,7 @@
         "avgCost": "Avg / call",
         "errors": "Errors",
         "errorRate": "Error rate",
+        "callsNote": "\"Calls\" counts every request to a model across the organization, without the personal keys of teachers and students. It does not match the \"Attempts\" of Usage by course, which do include them.",
         "shareChart": "Cost share",
         "shareSource": "Cost recorded for each AI feature in the chosen month.",
         "shareSourceLink": "See detail by feature",

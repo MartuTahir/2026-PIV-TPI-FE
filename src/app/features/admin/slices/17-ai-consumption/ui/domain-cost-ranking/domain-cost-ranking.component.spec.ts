@@ -124,6 +124,19 @@ describe('DomainCostRankingComponent', () => {
     expect(host().querySelector('a')?.getAttribute('href')).toBe('/admin/ai-consumption/domains');
   });
 
+  it('link_withThePeriodOfTheFigures_opensTheTableOnThatPeriod', () => {
+    // GIVEN the ranking of September, a closed month
+    fixture.componentRef.setInput('period', { from: '2026-09-01', to: '2026-09-30' });
+
+    // WHEN
+    render(SAMPLE_ITEMS);
+
+    // THEN the link carries the month instead of landing on the default last week
+    expect(host().querySelector('a')?.getAttribute('href')).toBe(
+      '/admin/ai-consumption/domains?from=2026-09-01&to=2026-09-30',
+    );
+  });
+
   it('shows the empty notice when all domain costs are zero', () => {
     render([costItem('tutor', '0.0000')]);
 
