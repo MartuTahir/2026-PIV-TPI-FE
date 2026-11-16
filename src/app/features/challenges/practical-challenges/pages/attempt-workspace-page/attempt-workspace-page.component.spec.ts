@@ -291,6 +291,42 @@ describe('AttemptWorkspacePageComponent', () => {
       expect(tutorPanel?.textContent).toContain('No se pudo enviar la consulta');
     });
 
+    const POLICY_CASES: readonly (readonly [number, string, string])[] = [
+      [409, 'LLM_FUNCTION_OFF', 'apagada'],
+      [409, 'LLM_FUNCTION_REQUIRES_TEACHER_KEY', 'todavía no está disponible'],
+      [429, 'LLM_TEACHER_KEY_STUDENT_CAP_REACHED', 'límite de uso'],
+      [429, 'LLM_FALLBACK_CAP_REACHED', 'límite de uso'],
+      [503, 'LLM_TEACHER_KEY_UNAVAILABLE', 'no está disponible'],
+      [409, 'LLM_FUNCTION_DEPENDENCY_UNAVAILABLE', 'no está disponible'],
+    ];
+    for (const [status, code, text] of POLICY_CASES) {
+      it(`shows a neutral message, not the session or usage-limit one, for ${status} ${code}`, () => {
+        serviceStub.sendTutorMessage.mockReturnValue(
+          throwError(
+            () =>
+              new WorkspaceWriteError(status, 'policy', {
+                code,
+                type: undefined,
+                title: undefined,
+                detail: 'teacher@example.com key sk-secret',
+                retryAfter: undefined,
+              }),
+          ),
+        );
+        makeReady(files);
+        fixture.detectChanges();
+
+        fixture.componentInstance.onTutorQuestionSubmitted('Ayuda');
+        fixture.detectChanges();
+
+        const message = fixture.componentInstance.tutorError() ?? '';
+        expect(message).toContain(text);
+        expect(message).not.toContain('sesión del tutor');
+        expect(message).not.toContain('sk-secret');
+        expect(fixture.componentInstance.tutorUsageLimitReached()).toBe(false);
+      });
+    }
+
     it('keeps the submitted question and warns when the tutor usage limit is reached', () => {
       serviceStub.sendTutorMessage.mockReturnValue(
         throwError(() => new WorkspaceWriteError(429, 'usage limit reached')),

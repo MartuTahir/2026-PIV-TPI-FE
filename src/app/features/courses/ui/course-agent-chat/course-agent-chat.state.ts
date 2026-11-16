@@ -14,6 +14,7 @@ export type AgentChatFailure =
   | 'quotaExceeded'
   | 'balanceExhausted'
   | 'unavailable'
+  | 'policy'
   | 'blocked'
   | 'forbidden'
   | 'noSources'
@@ -27,6 +28,29 @@ export type AgentChatFailure =
  */
 export type AgentChatSourcesStatus = 'loading' | 'ready' | 'unavailable';
 
+/**
+ * Codes of the per-function policy (ADR-032). They arrive as 409, 429 or 503, but the code says
+ * what happened: none of them is "the same key is still being answered" nor "no questions left".
+ * Each has a neutral message: nothing about the teacher or the key reaches the student.
+ */
+const POLICY_MESSAGE_KEYS: Readonly<Record<string, string>> = {
+  LLM_FUNCTION_OFF: 'courses.aiPolicy.student.off',
+  LLM_FUNCTION_REQUIRES_TEACHER_KEY: 'courses.aiPolicy.student.requiresTeacherKey',
+  LLM_FUNCTION_DEPENDENCY_UNAVAILABLE: 'courses.aiPolicy.student.dependencyUnavailable',
+  LLM_TEACHER_KEY_UNAVAILABLE: 'courses.aiPolicy.student.unavailable',
+  LLM_TEACHER_KEY_STUDENT_CAP_REACHED: 'courses.aiPolicy.student.studentCapReached',
+  LLM_FALLBACK_CAP_REACHED: 'courses.aiPolicy.student.fallbackCapReached',
+};
+
+/**
+ * @param error a failed request to llm-service
+ * @returns the neutral student message of a policy code, or null when the error is not one
+ */
+export function policyMessageKey(error: unknown): string | null {
+  const code = errorCode(error);
+  return code ? (POLICY_MESSAGE_KEYS[code] ?? null) : null;
+}
+
 /** A question on its way, with the key that makes its retry idempotent. */
 export interface AgentChatPending {
   readonly text: string;
@@ -39,6 +63,9 @@ export interface AgentChatPending {
 export function agentChatFailure(error: unknown): AgentChatFailure {
   const code = errorCode(error);
   const status = errorStatus(error);
+  // The policy codes go before the status rules: a 409 retries with the same key and a 429 is a
+  // spent quota, and neither is true here.
+  if (policyMessageKey(error)) return 'policy';
   if (code === 'LLM_QUOTA_EXCEEDED') return 'quotaExceeded';
   if (code === 'LLM_AI_BALANCE_EXHAUSTED') return 'balanceExhausted';
   if (code === 'LLM_AGENT_CHAT_UNAVAILABLE') return 'unavailable';
@@ -80,6 +107,8 @@ export class AgentChatState {
   readonly failure = signal<AgentChatFailure | null>(null);
   /** The backend's own explanation of a `blocked` failure (e.g. the question was too long). */
   readonly failureDetail = signal<string | null>(null);
+  /** Translation key of the neutral message of a `policy` failure. */
+  readonly policyMessageKey = signal<string | null>(null);
   readonly pending = signal<AgentChatPending | null>(null);
   readonly open = signal(false);
   /** The sources the student can pick; empty when the course has none or they could not be read. */
@@ -145,6 +174,7 @@ export class AgentChatState {
     this.sending.set(false);
     this.failure.set(null);
     this.failureDetail.set(null);
+    this.policyMessageKey.set(null);
     this.pending.set(null);
     this.open.set(false);
     this.sources.set([]);
@@ -229,6 +259,7 @@ export class AgentChatState {
     this.pending.set(pending);
     this.failure.set(null);
     this.failureDetail.set(null);
+    this.policyMessageKey.set(null);
     this.sending.set(true);
     return pending;
   }
@@ -253,10 +284,15 @@ export class AgentChatState {
    * Only a server or network failure (`failed`) keeps the key to retry; any other drops it. The
    * draft stays to edit it.
    */
-  fail(failure: AgentChatFailure, detail: string | null = null): void {
+  fail(
+    failure: AgentChatFailure,
+    detail: string | null = null,
+    policyKey: string | null = null,
+  ): void {
     this.sending.set(false);
     this.failure.set(failure);
     this.failureDetail.set(failure === 'blocked' ? detail : null);
+    this.policyMessageKey.set(failure === 'policy' ? policyKey : null);
     if (failure !== 'failed') this.pending.set(null);
     if (failure === 'quotaExceeded') this.remaining.set(0);
   }
