@@ -14081,8 +14081,8 @@
           "periodSpent": "Gasto del período"
         },
         "filters": {
-          "search": "Buscar proveedor",
-          "searchPlaceholder": "Buscar por nombre o clave...",
+          "search": "Buscar proveedor o key",
+          "searchPlaceholder": "Buscar proveedor o key...",
           "status": "Estado del saldo",
           "statusAll": "Todos los estados",
           "sort": "Ordenar por",
@@ -14245,10 +14245,10 @@
           "usageTitle": "Uso de IA en el período",
           "physicalCost": "Costo físico registrado",
           "costIncomplete": "(subtotal conocido · incompleto)",
-          "featuresTitle": "Por funcionalidad",
           "attemptsNote": "«Intentos» cuenta cada pedido a un modelo hecho para este curso, también con keys personales. No coincide con las «Llamadas» de Funcionalidades, que no las incluyen.",
           "costUnpriced": "Sin precio",
           "costUnpricedHint": "(los modelos usados no tienen precio cargado)",
+          "featuresTitle": "Por funcionalidad",
           "partialValue": "{{ value }} (incompleto)",
           "columns": {
             "feature": "Funcionalidad",

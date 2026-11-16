@@ -14241,8 +14241,8 @@
           "periodSpent": "Despesa do período"
         },
         "filters": {
-          "search": "Pesquisar fornecedor",
-          "searchPlaceholder": "Pesquise por nome ou chave...",
+          "search": "Pesquisar fornecedor ou key",
+          "searchPlaceholder": "Pesquise fornecedor ou key...",
           "status": "Status do saldo",
           "statusAll": "Todos os estados",
           "sort": "Classificar por",

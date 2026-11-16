@@ -14081,8 +14081,8 @@
           "periodSpent": "Spent in period"
         },
         "filters": {
-          "search": "Search provider",
-          "searchPlaceholder": "Search by name or key...",
+          "search": "Search provider or key",
+          "searchPlaceholder": "Search provider or key...",
           "status": "Balance status",
           "statusAll": "All statuses",
           "sort": "Sort by",
@@ -14245,10 +14245,10 @@
           "usageTitle": "AI usage in the period",
           "physicalCost": "Recorded physical cost",
           "costIncomplete": "(known subtotal · incomplete)",
-          "featuresTitle": "By feature",
           "attemptsNote": "\"Attempts\" counts every request to a model made for this course, personal keys included. It does not match the \"Calls\" of Features, which leave them out.",
           "costUnpriced": "No price",
           "costUnpricedHint": "(the models used have no price loaded)",
+          "featuresTitle": "By feature",
           "partialValue": "{{ value }} (incomplete)",
           "columns": {
             "feature": "Feature",
