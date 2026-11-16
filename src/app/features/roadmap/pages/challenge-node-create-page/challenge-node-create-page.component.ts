@@ -212,6 +212,7 @@ import {
 import type { EditorResult } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
 import { Icon3dComponent } from '../../ui/icon-3d/icon-3d.component';
 import { ICON_KEY_LABEL } from '../../ui/labels';
+import { StickyActionsDirective } from '../../../../core/ui/sticky-actions/sticky-actions.directive';
 
 /**
  * Steps of the page, in order: the challenge, its rules, its place in the course, its content and
@@ -386,6 +387,7 @@ const NOTHING_SAVED: Progress = {
   selector: 'app-challenge-node-create-page',
   standalone: true,
   imports: [
+    StickyActionsDirective,
     AllowedItemsPickerComponent,
     ErrorStateComponent,
     ChallengeDefinitionCardComponent,

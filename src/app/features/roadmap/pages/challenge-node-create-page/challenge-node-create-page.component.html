@@ -1287,7 +1287,7 @@
           }
         </section>
 
-        <footer class="cn-actions">
+        <footer class="cn-actions" appStickyActions>
           <!-- Back on the far left (from the second step); cancel and go on on the right. -->
           @if (stepIndex() > 0) {
             <generic-button class="cn-back" variant="ghost" [disabled]="saving()" (click)="back()">
