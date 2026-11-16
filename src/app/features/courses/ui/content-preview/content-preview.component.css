@@ -1,6 +1,6 @@
 /*
  * ViewEncapsulation.None: every rule starts with the host selector, so the styles reach the HTML
- * that arrives through [innerHTML] and nothing outside this component.
+ * drawn by the kit view and nothing outside this component.
  */
 app-content-preview {
   display: grid;
@@ -46,7 +46,7 @@ app-content-preview .viewer-markdown {
   overflow-wrap: anywhere;
 }
 
-app-content-preview :is(.markdown-html, .markdown-plain) {
+app-content-preview .markdown-html {
   font-family: var(--font-body);
   font-size: var(--fs-body);
   line-height: 1.6;
@@ -54,12 +54,8 @@ app-content-preview :is(.markdown-html, .markdown-plain) {
   overflow-wrap: anywhere;
 }
 
-app-content-preview .markdown-html :is(p, ul, ol, blockquote, pre, hr) {
+app-content-preview .markdown-html :is(p, ul, ol, blockquote, hr) {
   margin: 0 0 var(--space-3);
-}
-
-app-content-preview .markdown-html > :last-child {
-  margin-bottom: 0;
 }
 
 app-content-preview .markdown-html :is(ul, ol) {
@@ -96,13 +92,6 @@ app-content-preview .markdown-html code {
   font-size: var(--fs-small);
 }
 
-app-content-preview .markdown-html pre {
-  padding: var(--space-3);
-  overflow-x: auto;
-  background: var(--tpi-bg);
-  border-radius: var(--radius-control);
-}
-
 app-content-preview .markdown-html blockquote {
   padding-inline-start: var(--space-3);
   border-inline-start: var(--border-width) solid var(--tpi-border);
@@ -112,9 +101,4 @@ app-content-preview .markdown-html blockquote {
 app-content-preview .markdown-html hr {
   border: 0;
   border-top: var(--border-width) solid var(--tpi-border);
-}
-
-app-content-preview .markdown-plain {
-  margin: 0;
-  white-space: pre-wrap;
 }

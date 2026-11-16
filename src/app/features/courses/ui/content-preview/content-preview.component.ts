@@ -1,4 +1,3 @@
-import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -13,13 +12,13 @@ import {
   GenericCallout,
   GenericCodeBlock,
   GenericEmptyState,
+  GenericMarkupView,
   GenericTable,
   type GenericTableColumn,
   type GenericTableRow,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { renderMarkdown } from '../../../community/data-access/markdown-renderer';
 
 import {
   PREVIEW_TABLE_MAX_ROWS,
@@ -38,7 +37,14 @@ const TABLE_PAGE_SIZE = 25;
 @Component({
   selector: 'app-content-preview',
   standalone: true,
-  imports: [GenericCallout, GenericCodeBlock, GenericEmptyState, GenericTable, TPipe],
+  imports: [
+    GenericCallout,
+    GenericCodeBlock,
+    GenericEmptyState,
+    GenericMarkupView,
+    GenericTable,
+    TPipe,
+  ],
   template: `
     @switch (preview().kind) {
       @case ('pdf') {
@@ -83,20 +89,14 @@ const TABLE_PAGE_SIZE = 25;
             {{ 'courses.preview.textTruncated' | t }}
           </generic-callout>
         }
-        <div class="viewer viewer-markdown">
-          @for (segment of markdownSegments(); track $index) {
-            @if (segment.kind === 'code') {
-              <generic-code-block
-                [code]="segment.code"
-                [language]="segment.language"
-                [showCopyButton]="true"
-              />
-            } @else if (segment.kind === 'text') {
-              <p class="markdown-plain">{{ segment.text }}</p>
-            } @else {
-              <div class="markdown-html" [innerHTML]="segment.html"></div>
-            }
-          }
+        <div class="viewer viewer-markdown markdown-html">
+          <generic-markup-view
+            [source]="markdownText()"
+            lineBreaks="soft"
+            [newTabLabel]="newTabLabel()"
+            [tableLabel]="tableLabel()"
+            [footnotesLabel]="footnotesLabel()"
+          />
         </div>
       }
       @case ('table') {
@@ -128,10 +128,11 @@ const TABLE_PAGE_SIZE = 25;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ContentPreviewComponent {
-  private readonly document = inject(DOCUMENT);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly i18n = inject(I18nPort);
-  private readonly newTabLabel = this.i18n.translate('community.markdown.opensInNewTab');
+  protected readonly newTabLabel = this.i18n.translate('community.markdown.opensInNewTab');
+  protected readonly tableLabel = this.i18n.translate('community.markdown.table');
+  protected readonly footnotesLabel = this.i18n.translate('community.markdown.footnotes');
 
   /** The file, read and parsed for its viewer. */
   readonly preview = input.required<ContentPreview>();
@@ -176,13 +177,9 @@ export class ContentPreviewComponent {
     return preview.kind === 'text' ? preview.text : '';
   });
 
-  protected readonly markdownSegments = computed(() => {
+  protected readonly markdownText = computed(() => {
     const preview = this.preview();
-    if (preview.kind !== 'markdown') return [];
-    return renderMarkdown(preview.text, {
-      hardLineBreaks: false,
-      links: { baseUrl: this.document.baseURI, newTabLabel: this.newTabLabel() },
-    });
+    return preview.kind === 'markdown' ? preview.text : '';
   });
 
   protected readonly truncated = computed(() => {

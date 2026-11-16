@@ -1,6 +1,6 @@
 /*
  * ViewEncapsulation.None: every rule starts with the host selector, so the styles reach the HTML
- * that arrives through [innerHTML] and nothing outside this component.
+ * drawn by the kit view and nothing outside this component.
  */
 app-section-markdown .section-markdown {
   display: grid;
@@ -8,7 +8,7 @@ app-section-markdown .section-markdown {
   overflow-wrap: anywhere;
 }
 
-app-section-markdown .section-markdown :is(.markdown-html, .markdown-plain) {
+app-section-markdown .section-markdown .markdown-html {
   font-family: var(--font-body);
   font-size: var(--fs-body);
   line-height: 1.6;
@@ -16,12 +16,8 @@ app-section-markdown .section-markdown :is(.markdown-html, .markdown-plain) {
   overflow-wrap: anywhere;
 }
 
-app-section-markdown .section-markdown .markdown-html :is(p, ul, ol, blockquote, pre, hr) {
+app-section-markdown .section-markdown .markdown-html :is(p, ul, ol, blockquote, hr) {
   margin: 0 0 var(--space-3);
-}
-
-app-section-markdown .section-markdown .markdown-html > :last-child {
-  margin-bottom: 0;
 }
 
 app-section-markdown .section-markdown .markdown-html :is(ul, ol) {
@@ -54,13 +50,6 @@ app-section-markdown .section-markdown .markdown-html code {
   font-size: var(--fs-small);
 }
 
-app-section-markdown .section-markdown .markdown-html pre {
-  padding: var(--space-3);
-  overflow-x: auto;
-  background: var(--tpi-bg);
-  border-radius: var(--radius-control);
-}
-
 app-section-markdown .section-markdown .markdown-html blockquote {
   padding-inline-start: var(--space-3);
   border-inline-start: var(--border-width) solid var(--tpi-border);
@@ -70,9 +59,4 @@ app-section-markdown .section-markdown .markdown-html blockquote {
 app-section-markdown .section-markdown .markdown-html hr {
   border: 0;
   border-top: var(--border-width) solid var(--tpi-border);
-}
-
-app-section-markdown .section-markdown .markdown-plain {
-  margin: 0;
-  white-space: pre-wrap;
 }
