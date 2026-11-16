@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { AgentChat, AgentChatTurn } from './agent-chat.models';
 import { NotebookInfo, NotebookLabel, NotebookSource, NotebookSources } from './notebook.models';
 
 /** The page tells every failure itself, so no call raises the global toast. */
@@ -20,6 +21,25 @@ export interface NotebookSourceChanges {
   readonly name?: string;
   /** Ids of the labels the source ends up with. */
   readonly labelIds?: readonly string[];
+}
+
+/** What a question can narrow down; without `documentIds` it asks the whole course material. */
+export interface NotebookQuestionOptions {
+  readonly documentIds?: readonly string[];
+  readonly ownSourceIds?: readonly string[];
+  /** Conversation to ask in; without it, the default one (F5). */
+  readonly conversationId?: string;
+}
+
+/** The body of a question; the case interceptor sends the ids in snake case. */
+interface NotebookQuestion extends NotebookQuestionOptions {
+  readonly text: string;
+}
+
+/** What a student can change about a label. */
+export interface NotebookLabelChanges {
+  readonly name?: string;
+  readonly color?: string | null;
 }
 
 /** The notebook of a student in a course (llm-service): sources, own uploads and labels. */
@@ -41,6 +61,42 @@ export class NotebookService {
       const id = cohortId();
       return id ? { url: `${notebookPath(id)}/sources`, context: QUIET() } : undefined;
     });
+  }
+
+  /** The messages of a conversation, oldest first; idle while there is no cohort. */
+  history(
+    cohortId: () => string | undefined,
+    conversationId: () => string | undefined = () => undefined,
+  ): HttpResourceRef<AgentChat | undefined> {
+    return this.http.resource<AgentChat>(() => {
+      const id = cohortId();
+      if (!id) return undefined;
+      const conversation = conversationId();
+      return {
+        url: `${notebookPath(id)}/messages`,
+        params: conversation ? { conversation_id: conversation } : undefined,
+        context: QUIET(),
+      };
+    });
+  }
+
+  /** Asks the agent as the notebook. The same key on a retry replays the stored turn. */
+  ask(
+    cohortId: string,
+    text: string,
+    idempotencyKey: string,
+    options: NotebookQuestionOptions = {},
+  ): Observable<AgentChatTurn> {
+    return this.http.post<AgentChatTurn, NotebookQuestion>(
+      `${notebookPath(cohortId)}/messages`,
+      { text, ...options },
+      { context: QUIET(), headers: { 'Idempotency-Key': idempotencyKey } },
+    );
+  }
+
+  /** The state of one own source. */
+  source(cohortId: string, sourceId: string): Observable<NotebookSource> {
+    return this.http.get<NotebookSource>(sourcePath(cohortId, sourceId), { context: QUIET() });
   }
 
   /** Adds a file as an own source. The same key on a retry returns the same source. */
@@ -98,6 +154,19 @@ export class NotebookService {
     return this.http.post<NotebookLabel, { name: string; color: string | null }>(
       `${notebookPath(cohortId)}/labels`,
       { name: name.trim(), color },
+      { context: QUIET() },
+    );
+  }
+
+  /** Renames a label or changes its colour. */
+  changeLabel(
+    cohortId: string,
+    labelId: string,
+    changes: NotebookLabelChanges,
+  ): Observable<NotebookLabel> {
+    return this.http.patch<NotebookLabel, NotebookLabelChanges>(
+      `${notebookPath(cohortId)}/labels/${encodeURIComponent(labelId)}`,
+      changes,
       { context: QUIET() },
     );
   }
