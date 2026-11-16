@@ -75,6 +75,10 @@ import {
   LlmChatProbeComponent,
 } from '../llm-chat-probe/llm-chat-probe.component';
 import { openFunctionPolicyImpactDialog } from '../function-policy-impact-dialog/function-policy-impact-dialog.component';
+import {
+  ModelDiscoveryComponent,
+  ModelDiscoverySource,
+} from '../model-discovery/model-discovery.component';
 import { LlmFunctionPolicyComponent, PolicyChangeDecision } from './llm-function-policy.component';
 import { cardBadge, PolicyBadge, summarizePolicy } from './llm-function-policy-summary';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
@@ -148,6 +152,7 @@ export interface EvaluatorState {
     OverlayFocusDirective,
     LlmChatProbeComponent,
     LlmFunctionPolicyComponent,
+    ModelDiscoveryComponent,
     TPipe,
     CoursePickerComponent,
   ],
@@ -386,6 +391,10 @@ export class LlmFunctionCardComponent {
 
   readonly saveRequested = output<FunctionDraft>();
   readonly testRequested = output<string>();
+  /** The keys the person can ask for the models they offer but have not registered. */
+  readonly discoverySources = input<readonly ModelDiscoverySource[]>([]);
+  /** The person asked a key for its models: nothing is discovered before that. */
+  readonly discoveryRequested = output<string>();
   /** "Probar en chat" of a saved or picked model. */
   readonly chatRequested = output<string>();
   readonly chatSent = output<string>();

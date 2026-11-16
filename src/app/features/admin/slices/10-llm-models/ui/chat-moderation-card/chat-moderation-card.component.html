@@ -299,6 +299,12 @@
         {{ 'admin.llm.chatModeration.noClassifiers' | t }}
       </generic-callout>
     }
+    @if (!loading() && !failed()) {
+      <app-model-discovery
+        [sources]="discoverySources()"
+        (requested)="discoveryRequested.emit($event)"
+      />
+    }
   </div>
 
   <div footer class="drawer-actions">

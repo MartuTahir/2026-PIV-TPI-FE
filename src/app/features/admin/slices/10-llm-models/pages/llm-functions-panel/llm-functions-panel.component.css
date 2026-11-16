@@ -110,9 +110,15 @@
   border-bottom: 0;
 }
 
-.byok-row .mono {
+.byok-model {
+  display: flex;
   flex: 1 1 14rem;
+  flex-direction: column;
+  gap: var(--space-1);
   min-width: 0;
+}
+
+.byok-row .mono {
   overflow-wrap: anywhere;
   font-size: var(--fs-small);
   color: var(--tpi-text);

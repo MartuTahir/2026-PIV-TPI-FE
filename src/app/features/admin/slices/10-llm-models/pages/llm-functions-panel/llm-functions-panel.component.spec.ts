@@ -43,10 +43,14 @@ import {
 } from '../../data-access/chat-stream';
 import { FunctionModelsService } from '../../data-access/function-models.service';
 import { LlmFunctionCardComponent } from '../../ui/llm-function-card/llm-function-card.component';
+import { byokGroupKey } from '../../data-access/byok-model-groups';
+import { ByokModel } from '../../data-access/byok-models.models';
 import { ByokModelsService } from '../../data-access/byok-models.service';
 import { LlmFunctionsPanelComponent } from './llm-functions-panel.component';
 
 const COURSE: LlmScope = { kind: 'course', courseId: 'c1' };
+/** The group of the only BYOK model of the fixture. */
+const BYOK_KEY = byokGroupKey({ provider: 'openai', modelId: 'gpt-x' });
 
 /** What the interceptor throws for a ProblemDetail with that status. */
 const problem = (status: number, code?: string): ApiError =>
@@ -245,6 +249,20 @@ describe('LlmFunctionsPanelComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  /**
+   * GIVEN the admin asked every active key for its models: nothing is discovered on load, so the
+   * tests that pick a model that is not registered yet ask for it first, as a person would.
+   */
+  function renderDiscovered(...args: Parameters<typeof render>): HTMLElement {
+    const host = render(...args);
+    for (const source of panel.discoverySources()) {
+      panel.discoverModels(source.id);
+    }
+    fixture.detectChanges();
+    TestBed.tick();
+    return host;
+  }
+
   describe('anOrganizationWithoutProviders', () => {
     it('saysItHasNoAiConfiguredAndLinksToTheProviders', () => {
       const host = render(GLOBAL_SCOPE, []);
@@ -340,15 +358,64 @@ describe('LlmFunctionsPanelComponent', () => {
     });
   }
 
-  it('discoversTheModelsOfEachProviderOnce_andReadsWhatEachFunctionUses', () => {
+  it('givenTheModelsScreen_whenItLoads_thenNoKeyIsTestedAndTheRegisteredModelsAreOffered', () => {
     const host = render();
 
-    expect(providers['testExisting']).toHaveBeenCalledTimes(2);
+    // A connection test can be a paid inference: loading the screen must not run one per key.
+    expect(providers['testExisting']).not.toHaveBeenCalled();
+    expect(panel.choices().every(choice => !!choice.deploymentId)).toBe(true);
+    expect(panel.discoverySources()).toEqual([
+      { id: 'p1', name: 'Groq', state: 'idle', found: 0 },
+      { id: 'p2', name: 'Anthropic', state: 'idle', found: 0 },
+    ]);
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(10);
+  });
+
+  it('givenTwoKeys_whenThePersonAsksOneForItsModels_thenOnlyThatKeyIsTested', () => {
+    render();
+
+    panel.discoverModels('p1');
+
+    expect(providers['testExisting']).toHaveBeenCalledTimes(1);
+    expect(providers['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p1', { quiet: true });
     expect(
       panel
         .choices()
         .some(choice => choice.modelId === 'llama-3.1-8b-instant' && !choice.deploymentId),
     ).toBe(true);
+    expect(panel.discoverySources()).toEqual([
+      { id: 'p1', name: 'Groq', state: 'done', found: 1 },
+      { id: 'p2', name: 'Anthropic', state: 'idle', found: 0 },
+    ]);
+  });
+
+  it('givenAKeyBeingAsked_whenItIsAskedAgain_thenThereIsNoSecondRequest', () => {
+    render();
+    const pending = new Subject<ConnectionTest>();
+    providers['testExisting'].mockReturnValue(pending);
+
+    panel.discoverModels('p2');
+    panel.discoverModels('p2');
+
+    expect(providers['testExisting']).toHaveBeenCalledTimes(1);
+    expect(panel.discoverySources()[1].state).toBe('loading');
+  });
+
+  it('givenAFunctionCard_whenItAsksAKeyForItsModels_thenThePanelDiscoversThatKey', () => {
+    render();
+    const card = fixture.debugElement.query(By.directive(LlmFunctionCardComponent))
+      .componentInstance as LlmFunctionCardComponent;
+
+    expect(card.discoverySources().map(source => source.id)).toEqual(['p1', 'p2']);
+    card.discoveryRequested.emit('p2');
+
+    expect(providers['testExisting']).toHaveBeenCalledTimes(1);
+    expect(providers['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p2', { quiet: true });
+  });
+
+  it('readsWhatEachFunctionUses', () => {
+    const host = render();
+
     expect(panel.savedDrafts().TUTOR).toEqual({
       principal: 'p1|llama-3.3-70b-versatile',
       backups: ['p2|claude-haiku-5-5'],
@@ -1017,7 +1084,7 @@ describe('LlmFunctionsPanelComponent', () => {
   });
 
   it('savingADiscoveredModelRegistersItFirst', () => {
-    render();
+    renderDiscovered();
 
     panel.save('TUTOR', { principal: 'p1|llama-3.1-8b-instant', backups: ['p2|claude-haiku-5-5'] });
 
@@ -1043,7 +1110,7 @@ describe('LlmFunctionsPanelComponent', () => {
 
   describe('theChatProbeOfAFunction', () => {
     it('registersADiscoveredModelFirst_andStreamsTheReplyWithItsTokens', () => {
-      render();
+      renderDiscovered();
 
       panel.openChat('GENERATOR', 'p1|llama-3.1-8b-instant');
       expect(panel.chatStates().GENERATOR?.modelLabel).toBe('Groq · llama-3.1-8b-instant');
@@ -1078,7 +1145,7 @@ describe('LlmFunctionsPanelComponent', () => {
     });
 
     it('registersADiscoveredModelOnlyOnce_acrossTurns', () => {
-      render();
+      renderDiscovered();
 
       panel.openChat('GENERATOR', 'p1|llama-3.1-8b-instant');
       panel.sendChat('Hola');
@@ -1176,7 +1243,7 @@ describe('LlmFunctionsPanelComponent', () => {
     });
 
     it('explainsTheProviderLimitLikeSavingDoes', () => {
-      render();
+      renderDiscovered();
       providers['registerModel'].mockReturnValue(
         throwError(() => new HttpErrorResponse({ status: 409, error: { error: 'model_limit' } })),
       );
@@ -1311,7 +1378,7 @@ describe('LlmFunctionsPanelComponent', () => {
     });
 
     it('aStaleCloseDoesNotDropAnotherFunctionsChat', () => {
-      render();
+      renderDiscovered();
 
       panel.openChat('GENERATOR', 'p1|llama-3.3-70b-versatile');
       panel.openChat('TUTOR', 'p1|llama-3.1-8b-instant');
@@ -1501,7 +1568,7 @@ describe('LlmFunctionsPanelComponent', () => {
     });
 
     it('aNewModel_isRegisteredInTheFirstFreeSlot_thenProposedWithTheReturnedId', () => {
-      render();
+      renderDiscovered();
 
       panel.save('EVALUATOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
 
@@ -1539,7 +1606,7 @@ describe('LlmFunctionsPanelComponent', () => {
     });
 
     it('aModelThatAlreadyHoldsASlot_isProposedDirectly', () => {
-      render();
+      renderDiscovered();
       models['listEvaluatorCandidates'].mockReturnValue(
         of([slotted('d7', 2, 'llama-3.1-8b-instant')]),
       );
@@ -1552,7 +1619,7 @@ describe('LlmFunctionsPanelComponent', () => {
     });
 
     it('withoutAFreeSlot_registersNothing_andAsksToDropACandidate', () => {
-      const host = render();
+      const host = renderDiscovered();
       models['listEvaluatorCandidates'].mockReturnValue(
         of([slotted('d7', 1), slotted('d8', 2), slotted('d3', 3)]),
       );
@@ -1581,7 +1648,7 @@ describe('LlmFunctionsPanelComponent', () => {
     });
 
     it('withoutAFreeSlot_neverOffersToDropTheEvaluatorInUse', () => {
-      const host = render();
+      const host = renderDiscovered();
       resources['active'].value.set({ ...slotted('d3', 3), state: 'ACTIVE' });
       models['listEvaluatorCandidates'].mockReturnValue(
         of([slotted('d7', 1), slotted('d8', 2), { ...slotted('d3', 3), state: 'ACTIVE' }]),
@@ -1596,7 +1663,7 @@ describe('LlmFunctionsPanelComponent', () => {
     });
 
     it('aDisabledCandidateOfTheSameModel_isNotReused_aFreeSlotIsTakenInstead', () => {
-      render();
+      renderDiscovered();
       models['listEvaluatorCandidates'].mockReturnValue(
         of([{ ...slotted('d7', 1, 'llama-3.1-8b-instant'), state: 'DISABLED' }]),
       );
@@ -1612,7 +1679,7 @@ describe('LlmFunctionsPanelComponent', () => {
     });
 
     it('neverPicksTheSlotOfTheEvaluatorInUse_evenWhenTheListMissesIt', () => {
-      render();
+      renderDiscovered();
       resources['active'].value.set({ ...slotted('d3', 1, 'claude-haiku-5-5'), state: 'ACTIVE' });
       models['listEvaluatorCandidates'].mockReturnValue(of([]));
 
@@ -1645,7 +1712,7 @@ describe('LlmFunctionsPanelComponent', () => {
     });
 
     it('aCandidateTheServerNoLongerFinds_saysItIsGoneAndReadsTheEvaluatorAgain', () => {
-      render();
+      renderDiscovered();
       models['proposeEvaluator'].mockReturnValue(throwError(() => problem(404)));
 
       panel.save('EVALUATOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
@@ -1660,7 +1727,7 @@ describe('LlmFunctionsPanelComponent', () => {
     });
 
     it('aConflictWhileProposing_saysTheEvaluatorChangedAndReadsItAgain', () => {
-      render();
+      renderDiscovered();
       // Before llm-service 4.66.0 another organization holding the evaluator answered this 409.
       models['proposeEvaluator'].mockReturnValue(throwError(() => problem(409, 'CONFLICT')));
 
@@ -1690,7 +1757,7 @@ describe('LlmFunctionsPanelComponent', () => {
     });
 
     it('theOtherFunctions_stillRegisterThroughModels', () => {
-      render();
+      renderDiscovered();
 
       panel.save('TUTOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
       panel.save('MODERATOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
@@ -1703,7 +1770,7 @@ describe('LlmFunctionsPanelComponent', () => {
     });
 
     it('aCourseEvaluator_staysOnTheCourseAssignment', () => {
-      render(COURSE);
+      renderDiscovered(COURSE);
 
       panel.save('EVALUATOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
 
@@ -1716,7 +1783,7 @@ describe('LlmFunctionsPanelComponent', () => {
   });
 
   it('theProviderLimitIsExplained', () => {
-    render();
+    renderDiscovered();
     providers['registerModel'].mockReturnValue(
       throwError(() => new HttpErrorResponse({ status: 409, error: { error: 'model_limit' } })),
     );
@@ -1751,22 +1818,102 @@ describe('LlmFunctionsPanelComponent', () => {
     );
   });
 
-  it('testingAModelRunsItsProviderTest', () => {
-    render();
+  describe('testingAModel', () => {
+    it('givenARegisteredChatModel_whenTested_thenTheModelItselfIsAskedAndItsLatencyShown', () => {
+      render();
+      const now = vi.spyOn(performance, 'now').mockReturnValueOnce(1000).mockReturnValueOnce(1420);
 
-    panel.test('p1|llama-3.3-70b-versatile');
-    expect(panel.tests()['p1|llama-3.3-70b-versatile']).toEqual({
-      status: 'error',
-      message: 'El proveedor ya no ofrece este modelo',
+      panel.test('p1|llama-3.3-70b-versatile');
+
+      expect(models['chatStream']).toHaveBeenCalledWith('d1', expect.any(String));
+      // The key test is not the proof any more: it said OK for a model that failed every request.
+      expect(providers['testExisting']).not.toHaveBeenCalled();
+      expect(panel.tests()['p1|llama-3.3-70b-versatile']).toEqual({ status: 'ok', latencyMs: 420 });
+      now.mockRestore();
     });
 
-    panel.test('p1|llama-3.1-8b-instant');
-    expect(panel.tests()['p1|llama-3.1-8b-instant']).toEqual({ status: 'ok', latencyMs: 50 });
-    expect(providers['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p1', { quiet: true });
+    it('givenAModelThatFails_whenTested_thenItSaysTheModelDidNotAnswer_evenIfItsKeyWorks', () => {
+      render();
+      models['chatStream'].mockReturnValue(
+        of({ type: 'error' as const, message: 'deepseek: 402 insufficient balance' }),
+      );
+
+      panel.test('p1|llama-3.3-70b-versatile');
+
+      expect(panel.tests()['p1|llama-3.3-70b-versatile']).toEqual({
+        status: 'error',
+        message: 'El modelo no respondió',
+      });
+      expect(logger.warn).toHaveBeenCalled();
+    });
+
+    it('givenARequestThatFails_whenTested_thenItSaysTheModelDidNotAnswerWithoutTheServerText', () => {
+      render();
+      models['chatStream'].mockReturnValue(
+        throwError(
+          () => new HttpErrorResponse({ status: 502, error: { detail: 'upstream secret' } }),
+        ),
+      );
+
+      panel.test('p1|llama-3.3-70b-versatile');
+
+      expect(panel.tests()['p1|llama-3.3-70b-versatile']).toEqual({
+        status: 'error',
+        message: 'El modelo no respondió',
+      });
+    });
+
+    it('givenAStreamThatClosesWithoutFinishing_whenTested_thenItIsNotAnAnswer', () => {
+      render();
+      models['chatStream'].mockReturnValue(of({ type: 'delta' as const, text: 'O' }));
+
+      panel.test('p1|llama-3.3-70b-versatile');
+
+      expect(panel.tests()['p1|llama-3.3-70b-versatile']?.status).toBe('error');
+    });
+
+    it('givenAModelStillAnswering_whenTested_thenTheTestIsRunning', () => {
+      render();
+      models['chatStream'].mockReturnValue(new Subject<ChatStreamEvent>());
+
+      panel.test('p1|llama-3.3-70b-versatile');
+
+      expect(panel.tests()['p1|llama-3.3-70b-versatile']).toEqual({ status: 'running' });
+    });
+
+    it('givenAModelThatIsOnlyDiscovered_whenTested_thenItsKeyIsTested_notRegisteringIt', () => {
+      renderDiscovered();
+      providers['testExisting'].mockClear();
+
+      panel.test('p1|llama-3.1-8b-instant');
+
+      expect(panel.tests()['p1|llama-3.1-8b-instant']).toEqual({ status: 'ok', latencyMs: 50 });
+      expect(providers['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p1', { quiet: true });
+      expect(providers['registerModel']).not.toHaveBeenCalled();
+      expect(models['chatStream']).not.toHaveBeenCalled();
+    });
+
+    it('givenAnEmbeddingModel_whenTested_thenItsKeyIsTested_becauseItCannotAnswerAChat', () => {
+      render(GLOBAL_SCOPE, [
+        {
+          ...GROQ_CARD,
+          models: [...GROQ_CARD.models, { id: 'e1', modelId: 'text-embed-3', kind: 'embedding' }],
+        },
+      ]);
+
+      panel.test('p1|text-embed-3');
+
+      expect(models['chatStream']).not.toHaveBeenCalled();
+      expect(providers['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p1', { quiet: true });
+      expect(panel.tests()['p1|text-embed-3']).toEqual({
+        status: 'error',
+        message: 'El proveedor ya no ofrece este modelo',
+      });
+    });
   });
 
   it('aProviderTestFailureUsesSafeLocalizedCopy', () => {
-    render();
+    renderDiscovered();
     providers['testExisting'].mockReturnValue(
       throwError(
         () =>
@@ -1987,7 +2134,7 @@ describe('LlmFunctionsPanelComponent', () => {
   });
 
   it('aCourseFunctionWithoutPrincipalShowsNoModelInUse_notADiscoveredOne', () => {
-    render(COURSE, [GROQ_CARD], {
+    renderDiscovered(COURSE, [GROQ_CARD], {
       assignments: [
         {
           function: 'MODERATOR',
@@ -2003,15 +2150,21 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.courseState('MODERATOR')?.currentLabel).toBe('');
   });
 
-  it('theBackgroundDiscoverySkipsDisabledKeys_andDoesNotToastItsFailures', () => {
+  it('theDiscoverySkipsDisabledKeys_andDoesNotToastItsFailures', () => {
     render(GLOBAL_SCOPE, [GROQ_CARD, { ...ANTHROPIC_CARD, state: 'DISABLED' }]);
 
+    // A disabled key is not offered, and asking for it anyway tests nothing.
+    expect(panel.discoverySources().map(source => source.id)).toEqual(['p1']);
+    panel.discoverModels('p2');
+    expect(providers['testExisting']).not.toHaveBeenCalled();
+
+    panel.discoverModels('p1');
     expect(providers['testExisting']).toHaveBeenCalledTimes(1);
     expect(providers['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p1', { quiet: true });
   });
 
   it('refreshAndRetryReuseRecentProviderDiscovery', () => {
-    render();
+    renderDiscovered();
     expect(providers['testExisting']).toHaveBeenCalledTimes(2);
 
     resources['cards'].value.set([GROQ_CARD, ANTHROPIC_CARD]);
@@ -2022,6 +2175,9 @@ describe('LlmFunctionsPanelComponent', () => {
     resources['cards'].value.set([GROQ_CARD, ANTHROPIC_CARD]);
     TestBed.tick();
     expect(resources['cards'].reload).toHaveBeenCalled();
+    // Neither the refresh nor asking the same keys again goes back to the provider.
+    panel.discoverModels('p1');
+    panel.discoverModels('p2');
     expect(providers['testExisting']).toHaveBeenCalledTimes(2);
   });
 
@@ -2035,23 +2191,30 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(resources['cards'].reload).toHaveBeenCalled();
   });
   it('reopeningTheModelsPanelReusesRecentDiscovery', () => {
-    render();
+    renderDiscovered();
     fixture.destroy();
     fixture = TestBed.createComponent(LlmFunctionsPanelComponent);
     fixture.componentRef.setInput('scope', GLOBAL_SCOPE);
     fixture.detectChanges();
     TestBed.tick();
+    // Reopening asks nothing by itself; asking the same key again is answered from the cache.
+    expect(fixture.componentInstance.discovered()).toEqual({});
+    fixture.componentInstance.discoverModels('p1');
     expect(providers['testExisting']).toHaveBeenCalledTimes(2);
     expect(fixture.componentInstance.discovered()['p1']).toHaveLength(1);
   });
 
   it('aCredentialRotationRefreshesOnlyThatProvidersDiscovery', () => {
-    render();
+    renderDiscovered();
     resources['cards'].value.set([
       { ...GROQ_CARD, rotatedAt: '2026-10-24T12:00:01Z' },
       ANTHROPIC_CARD,
     ]);
     TestBed.tick();
+    // The rotation alone asks nothing; the next time each key is asked, only the rotated one is new.
+    expect(providers['testExisting']).toHaveBeenCalledTimes(2);
+    panel.discoverModels('p1');
+    panel.discoverModels('p2');
     expect(providers['testExisting']).toHaveBeenCalledTimes(3);
     expect(providers['testExisting']).toHaveBeenLastCalledWith(GLOBAL_SCOPE, 'p1', { quiet: true });
   });
@@ -2062,6 +2225,8 @@ describe('LlmFunctionsPanelComponent', () => {
     providers['testExisting'].mockReturnValue(pending);
     resources['cards'].value.set([{ ...GROQ_CARD, id: 'late' }]);
     TestBed.tick();
+    panel.discoverModels('late');
+    expect(providers['testExisting']).toHaveBeenCalledTimes(1);
     fixture.componentRef.setInput('scope', COURSE);
     resources['cards'].value.set([]);
     fixture.detectChanges();
@@ -2120,12 +2285,199 @@ describe('LlmFunctionsPanelComponent', () => {
     });
   });
 
+  describe('aFunctionScreen', () => {
+    /** The condition a read was created with: the fake resources ignore it. */
+    const condition = (mock: ReturnType<typeof vi.fn>, call = 0): (() => boolean) =>
+      (mock.mock.calls[call] as unknown[]).find(
+        (argument): argument is () => boolean => typeof argument === 'function',
+      )!;
+    const singleCondition = (fn: string): (() => boolean) =>
+      condition(
+        models['singleResource'],
+        models['singleResource'].mock.calls.findIndex(call => call[0] === fn),
+      );
+
+    it('givenTheOverview_whenItLoads_thenEveryFunctionIsRead', () => {
+      render();
+
+      expect(condition(models['tutorResource'])()).toBe(true);
+      expect(condition(models['chainResource'])()).toBe(true);
+      expect(singleCondition('EMBEDDING')()).toBe(true);
+      expect(singleCondition('MODERATOR')()).toBe(true);
+      expect(condition(models['activeEvaluatorResource'])()).toBe(true);
+      expect(condition(models['evaluatorPlacesResource'])()).toBe(true);
+      expect(condition(models['overridesResource'])()).toBe(true);
+      expect(condition(models['chatModerationChainResource'])()).toBe(true);
+      expect(condition(models['policiesResource'])()).toBe(true);
+      expect(condition(byokApi['resource'])()).toBe(true);
+    });
+
+    it('givenTheEmbeddingScreen_whenItLoads_thenOnlyItsOwnModelIsRead', () => {
+      render();
+      fixture.componentRef.setInput('functionFilter', 'EMBEDDING');
+      fixture.componentRef.setInput('hostPolicies', [TUTOR_POLICY]);
+      fixture.detectChanges();
+
+      expect(singleCondition('EMBEDDING')()).toBe(true);
+      for (const other of [
+        'MODERATOR',
+        'PRACTICAL_GRADER',
+        'GENERATOR',
+        'AUTHORING',
+        'OPEN_ANSWER_GRADER',
+        'AGENT',
+      ]) {
+        expect(singleCondition(other)()).toBe(false);
+      }
+      expect(condition(models['tutorResource'])()).toBe(false);
+      expect(condition(models['chainResource'])()).toBe(false);
+      expect(condition(models['activeEvaluatorResource'])()).toBe(false);
+      expect(condition(models['evaluatorCandidateResource'])()).toBe(false);
+      expect(condition(models['evaluatorPlacesResource'])()).toBe(false);
+      expect(condition(models['overridesResource'])()).toBe(false);
+      expect(condition(models['chatModerationChainResource'])()).toBe(false);
+      // Student keys do not apply to the search in the material.
+      expect(condition(byokApi['resource'])()).toBe(false);
+    });
+
+    it('givenTheEvaluatorScreen_whenItLoads_thenTheEvaluatorReadsAreTheOnlyOnes', () => {
+      render();
+      fixture.componentRef.setInput('functionFilter', 'EVALUATOR');
+      fixture.detectChanges();
+
+      expect(condition(models['activeEvaluatorResource'])()).toBe(true);
+      expect(condition(models['evaluatorCandidateResource'])()).toBe(true);
+      expect(condition(models['evaluatorPlacesResource'])()).toBe(true);
+      expect(condition(models['tutorResource'])()).toBe(false);
+      expect(singleCondition('EMBEDDING')()).toBe(false);
+    });
+
+    it('givenPoliciesFromTheHostScreen_whenItLoads_thenThePanelDoesNotReadThemAgain', () => {
+      const host = render();
+      fixture.componentRef.setInput('hostPolicies', [{ ...TUTOR_POLICY, mode: 'OFF' }]);
+      fixture.detectChanges();
+
+      expect(condition(models['policiesResource'])()).toBe(false);
+      expect(panel.policyOf('TUTOR')?.mode).toBe('OFF');
+      expect(panel.policyOf('MODERATOR')).toBeNull();
+      expect(host.querySelectorAll('app-llm-function-card').length).toBe(10);
+    });
+
+    it('givenAHostThatCouldNotReadThePolicies_whenItLoads_thenThePanelStillDoesNotReadThem', () => {
+      render();
+      fixture.componentRef.setInput('hostPolicies', null);
+      fixture.detectChanges();
+
+      expect(condition(models['policiesResource'])()).toBe(false);
+      expect(panel.policyOf('TUTOR')).toBeNull();
+    });
+  });
+
   describe('byokModels', () => {
+    const deployment = (deploymentId: string, tutorEnabled: boolean): ByokModel => ({
+      deploymentId,
+      provider: 'api-groq-com',
+      modelId: 'openai/gpt-oss-120b',
+      displayName: 'openai/gpt-oss-120b',
+      tutorEnabled,
+      codeAgentEnabled: false,
+    });
+    const GROQ_KEY = byokGroupKey({ provider: 'api-groq-com', modelId: 'openai/gpt-oss-120b' });
+
+    it('givenAModelServedByThreeKeys_whenListed_thenItIsOneRowThatSaysHowManyKeys', () => {
+      const host = render();
+      resources['byok'].value.set([
+        deployment('g1', false),
+        deployment('g2', false),
+        deployment('g3', false),
+      ]);
+      fixture.detectChanges();
+
+      const rows = host.querySelectorAll('.byok-row');
+      expect(rows.length).toBe(1);
+      expect(rows[0].textContent).toContain('openai/gpt-oss-120b · api-groq-com');
+      expect(rows[0].textContent).toContain('3 keys de la organización');
+    });
+
+    it('givenAGroup_whenAMarkIsToggled_thenTheSaveSendsItForEveryDeploymentOfTheGroup', () => {
+      render();
+      resources['byok'].value.set([
+        deployment('g1', false),
+        deployment('g2', false),
+        { ...deployment('other', false), modelId: 'llama-3.3-70b' },
+      ]);
+
+      panel.toggleByokGroup(GROQ_KEY, 'tutorEnabled', true);
+      expect(panel.byokDirty()).toBe(true);
+      panel.saveByok();
+
+      expect(byokApi['save']).toHaveBeenCalledWith({
+        models: [
+          { deploymentId: 'g1', tutorEnabled: true, codeAgentEnabled: false },
+          { deploymentId: 'g2', tutorEnabled: true, codeAgentEnabled: false },
+          { deploymentId: 'other', tutorEnabled: false, codeAgentEnabled: false },
+        ],
+      });
+    });
+
+    it('givenKeysThatDisagree_whenListed_thenTheMarkIsMixedAndSaysSo', () => {
+      const host = render();
+      resources['byok'].value.set([deployment('g1', true), deployment('g2', false)]);
+      fixture.detectChanges();
+
+      expect(panel.byokGroups()[0].tutorEnabled).toBe('mixed');
+      expect(panel.byokGroups()[0].codeAgentEnabled).toBe(false);
+      expect(host.querySelector('.byok-row')?.textContent).toContain(
+        'Mixto: solo algunas de sus keys lo tienen habilitado',
+      );
+      // Mixed is not a change: nothing is dirty until the ADMIN decides.
+      expect(panel.byokDirty()).toBe(false);
+
+      panel.toggleByokGroup(GROQ_KEY, 'tutorEnabled', true);
+      fixture.detectChanges();
+
+      expect(panel.byokGroups()[0].tutorEnabled).toBe(true);
+      expect(host.querySelector('.byok-row')?.textContent).not.toContain('Mixto');
+    });
+
+    it('givenTheTutorScreen_whenItLoads_thenOnlyTheTutorMarkIsShown', () => {
+      const host = render();
+      fixture.componentRef.setInput('functionFilter', 'TUTOR');
+      fixture.detectChanges();
+
+      expect(panel.byokFields()).toEqual(['tutorEnabled']);
+      const section = host.querySelector('.byok');
+      expect(section?.textContent).toContain('Tutor socrático');
+      expect(section?.textContent).not.toContain('Ask/Agent');
+    });
+
+    it('givenTheCodeAgentScreen_whenItLoads_thenOnlyTheCodeAgentMarkIsShown', () => {
+      const host = render();
+      fixture.componentRef.setInput('functionFilter', 'CODE_AGENT');
+      fixture.detectChanges();
+
+      expect(panel.byokFields()).toEqual(['codeAgentEnabled']);
+      const section = host.querySelector('.byok');
+      expect(section?.textContent).toContain('Ask/Agent');
+      expect(section?.textContent).not.toContain('Tutor socrático');
+    });
+
+    it('givenAFunctionWithoutStudentKeys_whenItsScreenLoads_thenTheSectionIsNotShown', () => {
+      const host = render();
+      for (const fn of ['EMBEDDING', 'MODERATOR', 'EVALUATOR', 'GENERATOR', 'AGENT']) {
+        fixture.componentRef.setInput('functionFilter', fn);
+        fixture.detectChanges();
+
+        expect(panel.byokFields()).toEqual([]);
+        expect(host.querySelector('.byok')).toBeNull();
+      }
+    });
+
     it('theAdminMarksTheSocraticTutorAndAskAgentOfAModelAndSaves', () => {
       const host = render();
       expect(panel.byokDirty()).toBe(false);
-      panel.toggleByok('b1', 'tutorEnabled', true);
-      panel.toggleByok('b1', 'codeAgentEnabled', true);
+      panel.toggleByokGroup(BYOK_KEY, 'tutorEnabled', true);
+      panel.toggleByokGroup(BYOK_KEY, 'codeAgentEnabled', true);
       fixture.detectChanges();
       expect(panel.byokDirty()).toBe(true);
       expect(host.textContent).toContain('Tutor socrático');
@@ -2143,7 +2495,7 @@ describe('LlmFunctionsPanelComponent', () => {
     it('keepsTheMarksAndToastsWhenSavingFails', () => {
       render();
       byokApi['save'].mockReturnValue(throwError(() => new Error('x')));
-      panel.toggleByok('b1', 'tutorEnabled', true);
+      panel.toggleByokGroup(BYOK_KEY, 'tutorEnabled', true);
       panel.saveByok();
       expect(toast.error).toHaveBeenCalled();
       expect(panel.byokDraft()[0].tutorEnabled).toBe(true);

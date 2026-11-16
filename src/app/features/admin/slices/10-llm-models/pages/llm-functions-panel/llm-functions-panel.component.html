@@ -115,6 +115,8 @@
             (moveRequested)="moveCard(index, $event)"
             (saveRequested)="save(fn.key, $event)"
             (testRequested)="test($event)"
+            [discoverySources]="discoverySources()"
+            (discoveryRequested)="discoverModels($event)"
             (chatRequested)="openChat(fn.key, $event)"
             (chatSent)="sendChat($event)"
             (chatClosed)="closeChat(fn.key)"
@@ -141,13 +143,15 @@
             (moveRequested)="moveCard(index, $event)"
             (saveRequested)="saveChatModeration($event)"
             (testRequested)="test($event)"
+            [discoverySources]="discoverySources()"
+            (discoveryRequested)="discoverModels($event)"
             (retry)="chatModerationChain.reload()"
           />
         }
       }
     </div>
 
-    @if (isGlobal() && (byokFailed() || byokDraft().length > 0)) {
+    @if (byokFields().length > 0 && (byokFailed() || byokGroups().length > 0)) {
       <generic-card padding="md">
         <section class="byok" aria-labelledby="byok-title">
           <generic-title id="byok-title" [level]="2">
@@ -160,21 +164,30 @@
             </generic-callout>
           } @else {
             <ul class="byok-list" [attr.aria-label]="'admin.llm.functions.byok.title' | t">
-              @for (model of byokDraft(); track model.deploymentId) {
+              @for (group of byokGroups(); track group.key) {
                 <li class="byok-row">
-                  <span class="mono">{{ model.displayName }} · {{ model.provider }}</span>
-                  <generic-checkbox
-                    [label]="'admin.llm.functions.byok.tutor' | t"
-                    [disabled]="byokBusy()"
-                    [checked]="model.tutorEnabled"
-                    (checkedChange)="toggleByok(model.deploymentId, 'tutorEnabled', $event)"
-                  />
-                  <generic-checkbox
-                    [label]="'admin.llm.functions.byok.codeAgent' | t"
-                    [disabled]="byokBusy()"
-                    [checked]="model.codeAgentEnabled"
-                    (checkedChange)="toggleByok(model.deploymentId, 'codeAgentEnabled', $event)"
-                  />
+                  <span class="byok-model">
+                    <span class="mono">{{ group.displayName }} · {{ group.provider }}</span>
+                    <span class="hint-text">
+                      {{
+                        (group.deploymentIds.length === 1
+                          ? 'admin.llm.functions.byok.keysOne'
+                          : 'admin.llm.functions.byok.keys'
+                        ) | t: { count: group.deploymentIds.length }
+                      }}
+                    </span>
+                  </span>
+                  @for (field of byokFields(); track field) {
+                    <generic-checkbox
+                      [label]="byokLabelKey(field) | t"
+                      [description]="
+                        group[field] === 'mixed' ? ('admin.llm.functions.byok.mixed' | t) : ''
+                      "
+                      [disabled]="byokBusy()"
+                      [checked]="group[field] === true"
+                      (checkedChange)="toggleByokGroup(group.key, field, $event)"
+                    />
+                  }
                 </li>
               }
             </ul>

@@ -1,0 +1,13 @@
+@if (sources().length > 0) {
+  <div class="discovery">
+    <generic-select
+      [label]="'admin.llm.functions.discovery.label' | t"
+      [placeholder]="'admin.llm.functions.discovery.placeholder' | t"
+      [hint]="'admin.llm.functions.discovery.hint' | t"
+      [options]="options()"
+      [value]="picked()"
+      (valueChange)="pick($event)"
+    />
+    <p class="discovery-status" role="status">{{ status() }}</p>
+  </div>
+}

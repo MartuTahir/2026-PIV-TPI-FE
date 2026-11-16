@@ -16546,6 +16546,9 @@
           "lede": "Marcá, por modelo, para qué función puede usarlo un alumno con su propia key.",
           "tutor": "Tutor socrático",
           "codeAgent": "Ask/Agent",
+          "keysOne": "{{ count }} key de la organización",
+          "keys": "{{ count }} keys de la organización",
+          "mixed": "Mixto: solo algunas de sus keys lo tienen habilitado. Al marcarlo o desmarcarlo se aplica a todas.",
           "save": "Guardar modelos",
           "saved": "Modelos guardados",
           "saveFailed": "No pudimos guardar los modelos. Probá de nuevo.",
@@ -16656,6 +16659,16 @@
           "tooLong": "El mensaje es demasiado largo (máximo {{ max }} caracteres)."
         },
         "notOffered": "El proveedor ya no ofrece este modelo",
+        "modelTestFailed": "El modelo no respondió",
+        "discovery": {
+          "label": "Buscar más modelos en una credencial",
+          "placeholder": "Elegí una credencial",
+          "hint": "El selector muestra los modelos ya registrados. Consultar una credencial puede consumir una inferencia mínima del proveedor.",
+          "loading": "Buscando los modelos de {{ name }}…",
+          "none": "No encontramos modelos nuevos en {{ name }}.",
+          "foundOne": "{{ name }} ofrece {{ count }} modelo más: ya podés elegirlo en el selector.",
+          "found": "{{ name }} ofrece {{ count }} modelos más: ya podés elegirlos en el selector."
+        },
         "notApplied": "Los cambios no se aplican hasta que guardes.",
         "discard": "Descartar",
         "discardConfirm": {

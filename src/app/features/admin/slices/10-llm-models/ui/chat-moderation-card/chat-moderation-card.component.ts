@@ -38,6 +38,10 @@ import {
   ModelChoice,
   sameDraft,
 } from '../../data-access/function-models.models';
+import {
+  ModelDiscoveryComponent,
+  ModelDiscoverySource,
+} from '../model-discovery/model-discovery.component';
 
 /**
  * "Moderador del chat": the classifier that reviews the chat between people.
@@ -58,6 +62,7 @@ import {
     GenericSelect,
     GenericSkeleton,
     GenericStatusIcon,
+    ModelDiscoveryComponent,
     OverlayFocusDirective,
     TPipe,
   ],
@@ -90,6 +95,10 @@ export class ChatModerationCardComponent {
 
   readonly saveRequested = output<FunctionDraft>();
   readonly testRequested = output<string>();
+  /** The keys the person can ask for the classifiers they offer but have not registered. */
+  readonly discoverySources = input<readonly ModelDiscoverySource[]>([]);
+  /** The person asked a key for its models: nothing is discovered before that. */
+  readonly discoveryRequested = output<string>();
   /** "Reintentar" after the assignment failed to load. */
   readonly retry = output<void>();
 

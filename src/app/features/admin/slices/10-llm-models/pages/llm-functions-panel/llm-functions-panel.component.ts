@@ -100,10 +100,16 @@ import {
   NoFreeEvaluatorSlotError,
   SingleAssignment,
 } from '../../data-access/function-models.models';
+import {
+  ByokMarkField,
+  groupByokModels,
+  setByokGroupMark,
+} from '../../data-access/byok-model-groups';
 import { ByokModel, byokListOf, toByokRequest } from '../../data-access/byok-models.models';
 import { ByokModelsService } from '../../data-access/byok-models.service';
 import { FunctionModelsService } from '../../data-access/function-models.service';
 import { EvaluatorSlot, evaluatorSlotsOf, placesFull } from '../../data-access/evaluator-slots';
+import { ModelDiscoverySource } from '../../ui/model-discovery/model-discovery.component';
 import { ChatModerationCardComponent } from '../../ui/chat-moderation-card/chat-moderation-card.component';
 import { FunctionChatState } from '../../ui/llm-chat-probe/llm-chat-probe.component';
 import {
@@ -116,6 +122,8 @@ const VIEW_KEY = 'tpi.view.admin.llmModels';
 const CHAT_MODERATION_ID = 'CHAT_MODERATION';
 /** The code of the 409 for an evaluator another organization held (llm-service before 4.66.0). */
 const HELD_ELSEWHERE_CODE = 'CONFLICT';
+/** What "Probar" asks a model: short, so the answer costs a few tokens. */
+const MODEL_PROBE_PROMPT = 'Reply with the single word: OK';
 
 /** A card of the screen: a function, or the chat moderator (no spec). */
 interface PanelItem {
@@ -217,6 +225,11 @@ export class LlmFunctionsPanelComponent {
   readonly scope = input.required<LlmScope>();
   readonly functionFilter = input<LlmFunction | null>(null);
   readonly inlineModelEditor = input(false);
+  /**
+   * The mode policies when the host screen already read them (the function screen does): the panel
+   * then reads none. `undefined` means nobody hands them over and the panel reads its own.
+   */
+  readonly hostPolicies = input<readonly FunctionPolicy[] | null | undefined>(undefined);
   /** "Ir a Calibración" from the platform evaluator candidate. */
   readonly goToCalibration = output<void>();
   /** The end of a model save asked through `saveModel()`: `true` once it is stored. */
@@ -289,28 +302,49 @@ export class LlmFunctionsPanelComponent {
     return [...defaults].sort((a, b) => rank(a) - rank(b));
   });
   private readonly isGlobal = (): boolean => this.scope().kind === 'global';
+  /**
+   * Whether a platform read is needed: the overview shows every function, a function screen only
+   * its own, so it must not ask for the model of the other nine.
+   *
+   * @param fns the functions whose card uses the read
+   * @returns the condition of the read
+   */
+  private readonly reads =
+    (...fns: readonly LlmFunction[]) =>
+    (): boolean => {
+      const only = this.functionFilter();
+      return this.isGlobal() && (!only || fns.includes(only));
+    };
+  /** The overview only: a function screen shows neither the chat moderator nor the override counts. */
+  private readonly isOverview = (): boolean => this.isGlobal() && !this.functionFilter();
   private readonly keys = computed<LlmScope>(() => this.scope());
   readonly cards = this.providers.cardsResource(() => this.keys());
 
   // Platform
-  readonly tutor = this.models.tutorResource(this.isGlobal);
+  readonly tutor = this.models.tutorResource(this.reads('TUTOR'));
   /** Optional: without a model (404) the code agent is disabled, so it never fails the screen. */
-  readonly codeAgent = this.models.chainResource('CODE_AGENT', this.isGlobal);
-  readonly moderator = this.models.singleResource('MODERATOR', this.isGlobal);
+  readonly codeAgent = this.models.chainResource('CODE_AGENT', this.reads('CODE_AGENT'));
+  readonly moderator = this.models.singleResource('MODERATOR', this.reads('MODERATOR'));
   /**
    * The practical grader and authoring are read only globally; an llm-service that cannot read
    * them hides their card instead of failing the screen, so they stay out of `singles`. The
    * grader's 503 means "no model" (see `isGraderUnassigned`). In a course both come from the
    * course assignments.
    */
-  readonly practicalGrader = this.models.singleResource('PRACTICAL_GRADER', this.isGlobal);
-  readonly generator = this.models.singleResource('GENERATOR', this.isGlobal);
-  readonly authoring = this.models.singleResource('AUTHORING', this.isGlobal);
+  readonly practicalGrader = this.models.singleResource(
+    'PRACTICAL_GRADER',
+    this.reads('PRACTICAL_GRADER'),
+  );
+  readonly generator = this.models.singleResource('GENERATOR', this.reads('GENERATOR'));
+  readonly authoring = this.models.singleResource('AUTHORING', this.reads('AUTHORING'));
   /** Like the practical grader: shown only while llm-service knows the function. */
-  readonly openAnswerGrader = this.models.singleResource('OPEN_ANSWER_GRADER', this.isGlobal);
+  readonly openAnswerGrader = this.models.singleResource(
+    'OPEN_ANSWER_GRADER',
+    this.reads('OPEN_ANSWER_GRADER'),
+  );
   /** Without a model of its own the Agent uses the Tutor's (`inheritedFrom`). */
-  readonly agent = this.models.singleResource('AGENT', this.isGlobal);
-  readonly embedding = this.models.singleResource('EMBEDDING', this.isGlobal);
+  readonly agent = this.models.singleResource('AGENT', this.reads('AGENT'));
+  readonly embedding = this.models.singleResource('EMBEDDING', this.reads('EMBEDDING'));
   private readonly singles = (): readonly HttpResourceRef<SingleAssignment | undefined>[] => [
     this.moderator,
     this.generator,
@@ -333,20 +367,26 @@ export class LlmFunctionsPanelComponent {
   readonly agentHasOwnModel = computed(
     () => !this.agent.error() && !!this.agent.value() && !this.agentInheritedFrom(),
   );
-  readonly activeEvaluator = this.models.activeEvaluatorResource(this.isGlobal);
+  readonly activeEvaluator = this.models.activeEvaluatorResource(this.reads('EVALUATOR'));
   /** The calibration target asks `llm.calibrations.read`; without it the card shows no candidate. */
   readonly evaluatorCandidate = this.models.evaluatorCandidateResource(
-    () => this.isGlobal() && this.permissions.can('viewAiCalibration'),
+    () => this.reads('EVALUATOR')() && this.permissions.can('viewAiCalibration'),
   );
   /** The evaluator places (principal and candidates), read before saving so a full set is seen. */
-  readonly evaluatorPlaces = this.models.evaluatorPlacesResource(this.isGlobal);
-  readonly overrides = this.models.overridesResource(this.isGlobal);
-  /** Mode policy of every function: only the platform scope and an admin with `manageAiModels`. */
+  readonly evaluatorPlaces = this.models.evaluatorPlacesResource(this.reads('EVALUATOR'));
+  readonly overrides = this.models.overridesResource(this.isOverview);
+  /**
+   * Mode policy of every function: only the platform scope and an admin with `manageAiModels`, and
+   * only when the host screen did not read them already (one request, not two).
+   */
   readonly policies = this.models.policiesResource(
-    () => this.isGlobal() && this.permissions.can('manageAiModels'),
+    () =>
+      this.isGlobal() &&
+      this.hostPolicies() === undefined &&
+      this.permissions.can('manageAiModels'),
   );
   /** The classifiers assigned to the chat moderation; none until an admin picks them. */
-  readonly chatModerationChain = this.models.chatModerationChainResource(this.isGlobal);
+  readonly chatModerationChain = this.models.chatModerationChainResource(this.isOverview);
   readonly chatModerationBusy = signal(false);
   /**
    * The read failed for a reason other than "no assignment": the card says so instead of showing
@@ -364,13 +404,38 @@ export class LlmFunctionsPanelComponent {
   });
 
   // Models students may use with their own key (BYOK)
-  readonly byokResource = this.byokApi.resource(this.isGlobal);
+  /**
+   * Which marks the section shows: both on the overview, and on a function screen only the one of
+   * a function students bring their own key to (Tutor, Code agent). Empty hides the section, and
+   * the list is then not read at all.
+   */
+  readonly byokFields = computed<readonly ByokMarkField[]>(() => {
+    if (!this.isGlobal()) {
+      return [];
+    }
+    switch (this.functionFilter()) {
+      case null:
+        return ['tutorEnabled', 'codeAgentEnabled'];
+      case 'TUTOR':
+        return ['tutorEnabled'];
+      case 'CODE_AGENT':
+        return ['codeAgentEnabled'];
+      default:
+        return [];
+    }
+  });
+  readonly byokResource = this.byokApi.resource(() => this.byokFields().length > 0);
   /** The marks as the ADMIN leaves them; reset whenever the server answer changes. */
   readonly byokDraft = linkedSignal<readonly ByokModel[]>(() =>
     byokListOf(this.byokResource.value()),
   );
+  /**
+   * One row per model: llm-service lists a model once per organization key (31 rows for 9 models
+   * in production on 2026-11-16) and those rows read the same on screen.
+   */
+  readonly byokGroups = computed(() => groupByokModels(this.byokDraft()));
   readonly byokBusy = signal(false);
-  readonly byokFailed = computed(() => this.isGlobal() && !!this.byokResource.error());
+  readonly byokFailed = computed(() => this.byokFields().length > 0 && !!this.byokResource.error());
   readonly byokDirty = computed(() => {
     const saved = byokListOf(this.byokResource.value());
     return this.byokDraft().some((item, index) => {
@@ -382,14 +447,26 @@ export class LlmFunctionsPanelComponent {
     });
   });
 
-  toggleByok(
-    deploymentId: string,
-    field: 'tutorEnabled' | 'codeAgentEnabled',
-    checked: boolean,
-  ): void {
-    this.byokDraft.update(list =>
-      list.map(item => (item.deploymentId === deploymentId ? { ...item, [field]: checked } : item)),
-    );
+  /**
+   * Sets a mark on every deployment of a model: the save sends the full list, so each key of the
+   * group gets the value the ADMIN left on its row.
+   *
+   * @param key the model, as its group names it
+   * @param field which mark
+   * @param checked its new value
+   */
+  toggleByokGroup(key: string, field: ByokMarkField, checked: boolean): void {
+    this.byokDraft.update(list => setByokGroupMark(list, key, field, checked));
+  }
+
+  /**
+   * @param field a mark
+   * @returns the label key of its checkbox
+   */
+  byokLabelKey(field: ByokMarkField): string {
+    return field === 'tutorEnabled'
+      ? 'admin.llm.functions.byok.tutor'
+      : 'admin.llm.functions.byok.codeAgent';
   }
 
   saveByok(): void {
@@ -423,8 +500,29 @@ export class LlmFunctionsPanelComponent {
   private readonly assignmentList = computed(() => valueOr(this.courseAssignments, []));
   private readonly deploymentList = computed(() => valueOr(this.courseDeployments, []));
 
-  /** Models each provider offers, from one connection test per provider. */
+  /** Models each provider offers, from one connection test of the keys the person asked about. */
   readonly discovered = signal<Readonly<Record<string, readonly DiscoveredModel[]>>>({});
+  /** The keys asked for their models in this scope, and whether the answer is in. */
+  private readonly discoveryStates = signal<Readonly<Record<string, 'loading' | 'done'>>>({});
+  /**
+   * The keys the person can ask for more models. A disabled key cannot be tested (404): it only
+   * offers what it already registered.
+   */
+  readonly discoverySources = computed<readonly ModelDiscoverySource[]>(() => {
+    const states = this.discoveryStates();
+    const discovered = this.discovered();
+    return this.cardList()
+      .filter(card => card.state === 'ACTIVE')
+      .map(card => {
+        const known = new Set(card.models.map(model => model.modelId));
+        return {
+          id: card.id,
+          name: card.displayName,
+          state: states[card.id] ?? 'idle',
+          found: (discovered[card.id] ?? []).filter(model => !known.has(model.modelId)).length,
+        };
+      });
+  });
   readonly tests = signal<Readonly<Record<string, ProviderTestState>>>({});
   readonly busy = signal<Partial<Record<LlmFunction, boolean>>>({});
   /**
@@ -567,16 +665,12 @@ export class LlmFunctionsPanelComponent {
         this.discoveryContext = context;
         untracked(() => {
           this.discovered.set({});
+          this.discoveryStates.set({});
           this.tests.set({});
         });
       }
-      if (this.cards.isLoading()) {
-        return;
-      }
-      // A disabled key cannot be tested (404): it only offers what it already registered.
-      for (const card of this.cardList().filter(item => item.state === 'ACTIVE')) {
-        untracked(() => this.discover(scope, card, context));
-      }
+      // Nothing is discovered here: a connection test can be a paid inference (probe mode
+      // CHAT_1_TOKEN), so a key is only asked for its models when the person asks (`discoverModels`).
     });
 
     // The open chat belongs to the scope it was opened in: switching between the platform and a
@@ -750,7 +844,14 @@ export class LlmFunctionsPanelComponent {
    * @returns its policy for the card, or null in a course, without `manageAiModels` or while loading
    */
   policyOf(fn: LlmFunction): FunctionPolicy | null {
-    if (this.isCourse() || this.policies.error()) {
+    if (this.isCourse()) {
+      return null;
+    }
+    const fromHost = this.hostPolicies();
+    if (fromHost !== undefined) {
+      return fromHost?.find(policy => policy.function === fn) ?? null;
+    }
+    if (this.policies.error()) {
       return null;
     }
     return this.policies.value().find(policy => policy.function === fn) ?? null;
@@ -767,13 +868,21 @@ export class LlmFunctionsPanelComponent {
   }
 
   /**
-   * "Probar": runs the connection test of the model's provider.
+   * "Probar": asks the model itself for a short answer through the administrator test chat, so a
+   * model that fails says so even when its key is fine (a key test said OK for a Tutor model that
+   * failed every request). Only a chat model registered on the platform can be asked: a course
+   * deployment, an embedding or moderation model, and a model that is only discovered (asking it
+   * would register it) keep the connection test of their provider.
    *
    * @param ref selector value
    */
   test(ref: string): void {
     const choice = this.choices().find(item => item.ref === ref);
     if (!choice) {
+      return;
+    }
+    if (this.isGlobal() && choice.deploymentId && choice.kind === 'chat') {
+      this.probeModel(ref, choice.deploymentId);
       return;
     }
     if (choice.credentialId.startsWith('platform:')) {
@@ -805,6 +914,50 @@ export class LlmFunctionsPanelComponent {
               message: this.i18n.t('admin.llm.providers.errors.unreachableShort'),
             },
           })),
+      });
+  }
+
+  /**
+   * Sends the probe prompt to a registered model and tells whether the model answered, with the
+   * time it took to finish.
+   *
+   * @param ref selector value, the key of the result
+   * @param deploymentId the registered model
+   */
+  private probeModel(ref: string, deploymentId: string): void {
+    const fail = (): void =>
+      this.tests.update(current => ({
+        ...current,
+        [ref]: { status: 'error', message: this.i18n.t('admin.llm.functions.modelTestFailed') },
+      }));
+    this.tests.update(current => ({ ...current, [ref]: { status: 'running' } }));
+    const started = performance.now();
+    let outcome: 'done' | 'error' | null = null;
+    this.models
+      .chatStream(deploymentId, MODEL_PROBE_PROMPT)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: event => {
+          if (event.type === 'error') {
+            // The provider text is never shown to a person: it is logged for diagnosis.
+            this.logger.warn('The model probe ended with an error', { message: event.message });
+            outcome = 'error';
+          } else if (event.type === 'done' && outcome === null) {
+            outcome = 'done';
+          }
+        },
+        error: () => fail(),
+        complete: () => {
+          // A stream that closes without `done` (a proxy timeout) is not an answer.
+          if (outcome !== 'done') {
+            fail();
+            return;
+          }
+          this.tests.update(current => ({
+            ...current,
+            [ref]: { status: 'ok', latencyMs: Math.round(performance.now() - started) },
+          }));
+        },
       });
   }
 
@@ -1225,6 +1378,22 @@ export class LlmFunctionsPanelComponent {
     }
   }
 
+  /**
+   * Asks one key which models it offers, when the person asks for them in a model selector. The
+   * answer is shared and cached by `ProviderModelDiscoveryService`, so asking again is free while
+   * it is recent.
+   *
+   * @param credentialId the key to ask
+   */
+  discoverModels(credentialId: string): void {
+    const card = this.cardList().find(item => item.id === credentialId && item.state === 'ACTIVE');
+    if (!card || this.discoveryStates()[credentialId] === 'loading') {
+      return;
+    }
+    this.discoveryStates.update(current => ({ ...current, [credentialId]: 'loading' }));
+    this.discover(this.keys(), card, this.discoveryContext);
+  }
+
   private discover(scope: LlmScope, card: ProviderCard, context: string): void {
     const request = Symbol();
     this.discoveryRequests.set(card.id, request);
@@ -1235,6 +1404,7 @@ export class LlmFunctionsPanelComponent {
         // An earlier course's response must not populate the current course's selectors.
         if (context === this.discoveryContext && this.discoveryRequests.get(card.id) === request) {
           this.discovered.update(current => ({ ...current, [card.id]: models }));
+          this.discoveryStates.update(current => ({ ...current, [card.id]: 'done' }));
         }
       });
   }
