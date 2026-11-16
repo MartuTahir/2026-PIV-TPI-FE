@@ -170,9 +170,7 @@ const STUDENT_REVALIDATION_MS = 45_000;
            or the student has no way back to the other roadmaps. -->
       @if (cardSections().length > 0 || canWrite() || hasMultipleRoadmaps()) {
         <app-course-tab-header
-          [heading]="
-            (isStudent() ? 'courses.studentOverview.sections' : 'courses.general.contentTitle') | t
-          "
+          [heading]="'courses.general.contentTitle' | t"
           [description]="isStudent() ? '' : contentSummary()"
         >
           <span titleExtra>

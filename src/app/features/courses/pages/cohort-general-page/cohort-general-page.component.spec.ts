@@ -641,7 +641,7 @@ describe('CohortGeneralPageComponent', () => {
     expect(compiled.querySelector('h2 app-help-hint')).toBeNull();
   });
 
-  it('titles the content "Secciones" for a student', () => {
+  it('titles the content "Contenido del curso" for a student', () => {
     facade.setCohort({ ...mockCohort, professorRole: undefined });
     facade.setMembership({
       courseCohortId: mockCohort.id,
@@ -652,7 +652,9 @@ describe('CohortGeneralPageComponent', () => {
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('.tab-header-title-row')?.textContent).toContain('Secciones');
+    expect(host.querySelector('.tab-header-title-row')?.textContent).toContain(
+      'Contenido del curso',
+    );
     expect(host.querySelector('.tab-header-title-row app-help-hint')).toBeNull();
   });
 
@@ -669,7 +671,7 @@ describe('CohortGeneralPageComponent', () => {
     const title = (fixture.nativeElement as HTMLElement).querySelector(
       'app-course-tab-header generic-title',
     );
-    expect(title?.textContent?.trim()).toBe('Secciones');
+    expect(title?.textContent?.trim()).toBe('Contenido del curso');
     expect(title?.classList.contains('tpi-sr-only')).toBe(false);
   });
 
@@ -1687,7 +1689,7 @@ describe('CohortGeneralPageComponent', () => {
 
       expect(root.querySelector('.roadmap-select')).toBeTruthy();
       expect(root.querySelector('app-course-tab-header generic-title')?.textContent).toContain(
-        'Secciones',
+        'Contenido del curso',
       );
     });
 
