@@ -3270,6 +3270,49 @@
         "label": "Show technical events",
         "hidden": "{{ count }} system events are hidden (heartbeats, file copies, automatic pushes, loading of the starter code). They remain in the evidence.",
         "shown": "The {{ count }} system events are shown; they are not student actions."
+      },
+      "subfilters": {
+        "label": "Filter within the category",
+        "fileChanges": "Changes",
+        "fileSnapshots": "File copies",
+        "aiRequests": "Requests",
+        "aiResponses": "Responses",
+        "aiTools": "Tools",
+        "agentEdits": "Agent edits",
+        "aiTurns": "End of turn",
+        "aiBlocked": "Rejections and blocks",
+        "aiSettings": "AI settings",
+        "terminalCommands": "Commands",
+        "terminalOutput": "Output",
+        "terminalRuns": "Runs",
+        "terminalGit": "Git",
+        "devtoolsConsole": "DevTools console"
+      },
+      "grouping": {
+        "label": "Group the agent actions",
+        "hint": "Each turn shows under its request, and each agent edit or command in a single row. The events stay in the evidence.",
+        "foldedTitle": "Events of this action"
+      },
+      "actions": {
+        "agentEdit": "Agent edit",
+        "agentCommand": "Agent command",
+        "agentReads": "The agent read ({{ count }})",
+        "inSubmission": "reached the submission",
+        "reachedTerminal": "ran in the terminal",
+        "more": "and {{ count }} more"
+      },
+      "turn": {
+        "subject": "Agent turn",
+        "expand": "Show the {{ count }} events of the turn",
+        "collapse": "Hide the events of the turn",
+        "stepsOne": "{{ count }} step",
+        "stepsMany": "{{ count }} steps",
+        "toolsOne": "{{ count }} tool",
+        "toolsMany": "{{ count }} tools",
+        "editsOne": "{{ count }} edit",
+        "editsMany": "{{ count }} edits",
+        "commandsOne": "{{ count }} command",
+        "commandsMany": "{{ count }} commands"
       }
     },
     "detail": {
@@ -31617,7 +31660,6 @@
       "typescriptRefactoringReadme": "# Tickets: price table\n\nSample TypeScript project (Node 22 and Vitest) for a **refactoring** challenge.\n\n## What it does\n\n`priceCents`, in `src/ticket-pricer.ts`, computes the price of a ticket in cents (integers) from the age, whether the person is a student, whether it is the weekend and whether they are a member.\n\n## Rules (the current behavior is correct)\n\n| Category | Who | Base price | Weekend surcharge |\n| --- | --- | --- | --- |\n| Child | under 12 | 600 | 100 |\n| Senior | 65 or older | 800 | 100 |\n| Student | 12 to 64, student | 900 | 200 |\n| General | everyone else | 1200 | 200 |\n\n- Age decides before the student flag.\n- Being a member takes 100 cents off any ticket.\n- A negative age is rejected with `RangeError`.\n\n## What is asked\n\nRefactor `priceCents` so the code is simpler and less repetitive **without changing any price**. The tests you cannot see check that the behavior is kept, and the challenge policy measures how much the code improved.\n\n## How to check\n\n```\nnpm ci\nnpm run build\nnpm test\n```\n\nA TypeScript compile error, or an `npm` that does not start, is not part of the exercise: check your code before going on.",
       "unavailableNotJava": "The sample challenge exists for Java and, for bug fixing and refactoring, also for TypeScript and C#; for bug fixing, also for JavaScript: this challenge uses another language or type.",
       "unavailableBackendExcluded": "The sample challenge is the Java project and the evaluation does not select the backend. Add it to selected_components in tests/composition-evaluation.json to load it.",
-
       "unavailableComposed": "The sample challenge is not offered over a composed project (components/ folder), because it would leave it with two incompatible trees.",
       "unavailablePending": "Wait until the repository template finishes preparing: then you can load the sample.",
       "tooltipBugFixing": "Replace the files with a bug-fixing sample: its starter code has a defect that a private test detects on purpose",

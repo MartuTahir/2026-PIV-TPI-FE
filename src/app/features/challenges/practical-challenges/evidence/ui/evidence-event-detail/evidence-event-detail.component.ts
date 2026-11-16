@@ -1280,7 +1280,12 @@ export class EvidenceEventDetailComponent {
   }
 
   /** The agent turn the event belongs to, when its payload says so. */
+  /**
+   * The turn whose conversation this detail offers. Only the request that opened the turn offers it: every
+   * other event of the turn is part of that same conversation, so offering it again on each one repeats it.
+   */
   protected readonly turnId = computed(() => {
+    if (this.item().type !== 'AI_REQUEST') return undefined;
     const d = this.detail();
     return 'turnId' in d && d.turnId ? d.turnId : undefined;
   });

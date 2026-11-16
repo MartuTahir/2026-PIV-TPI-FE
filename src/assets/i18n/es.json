@@ -3270,6 +3270,49 @@
         "label": "Mostrar eventos técnicos",
         "hidden": "Hay {{ count }} eventos del sistema ocultos (latidos, copias de archivos, envíos automáticos, carga del código inicial). Siguen en la evidencia.",
         "shown": "Se muestran los {{ count }} eventos del sistema, que no son acciones del alumno."
+      },
+      "subfilters": {
+        "label": "Filtrar dentro de la categoría",
+        "fileChanges": "Cambios",
+        "fileSnapshots": "Copias de archivos",
+        "aiRequests": "Pedidos",
+        "aiResponses": "Respuestas",
+        "aiTools": "Herramientas",
+        "agentEdits": "Ediciones del agente",
+        "aiTurns": "Fin de turno",
+        "aiBlocked": "Rechazos y bloqueos",
+        "aiSettings": "Ajustes de IA",
+        "terminalCommands": "Comandos",
+        "terminalOutput": "Salida",
+        "terminalRuns": "Ejecuciones",
+        "terminalGit": "Git",
+        "devtoolsConsole": "Consola de DevTools"
+      },
+      "grouping": {
+        "label": "Agrupar las acciones del agente",
+        "hint": "Cada turno se muestra bajo su pedido y cada edición o comando del agente en una sola fila. Los eventos siguen en la evidencia.",
+        "foldedTitle": "Eventos de esta acción"
+      },
+      "actions": {
+        "agentEdit": "Edición del agente",
+        "agentCommand": "Comando del agente",
+        "agentReads": "El agente leyó ({{ count }})",
+        "inSubmission": "llegó a la entrega",
+        "reachedTerminal": "se ejecutó en la terminal",
+        "more": "y {{ count }} más"
+      },
+      "turn": {
+        "subject": "Turno del agente",
+        "expand": "Mostrar los {{ count }} eventos del turno",
+        "collapse": "Ocultar los eventos del turno",
+        "stepsOne": "{{ count }} paso",
+        "stepsMany": "{{ count }} pasos",
+        "toolsOne": "{{ count }} herramienta",
+        "toolsMany": "{{ count }} herramientas",
+        "editsOne": "{{ count }} edición",
+        "editsMany": "{{ count }} ediciones",
+        "commandsOne": "{{ count }} comando",
+        "commandsMany": "{{ count }} comandos"
       }
     },
     "detail": {
@@ -31617,7 +31660,6 @@
       "typescriptRefactoringReadme": "# Entradas: tabla de precios\n\nProyecto de ejemplo en TypeScript (Node 22 y Vitest) para un desafío de **refactorización**.\n\n## Qué hace\n\n`priceCents`, en `src/ticket-pricer.ts`, calcula el precio de una entrada en centavos (enteros) según la edad, si la persona es estudiante, si es fin de semana y si es socia.\n\n## Reglas (el comportamiento actual es correcto)\n\n| Categoría | Quién | Precio base | Recargo de fin de semana |\n| --- | --- | --- | --- |\n| Niñez | menos de 12 años | 600 | 100 |\n| Mayores | 65 años o más | 800 | 100 |\n| Estudiante | de 12 a 64 años, estudiante | 900 | 200 |\n| General | el resto | 1200 | 200 |\n\n- La edad decide antes que el indicador de estudiante.\n- Ser socia o socio descuenta 100 centavos a cualquier entrada.\n- Una edad negativa se rechaza con `RangeError`.\n\n## Qué se pide\n\nRefactorizá `priceCents` para que el código sea más simple y menos repetitivo **sin cambiar ningún precio**. Los tests que no ves comprueban que el comportamiento se mantiene y la política del desafío mide cuánto mejoró el código.\n\n## Cómo validar\n\n```\nnpm ci\nnpm run build\nnpm test\n```\n\nUn error de compilación de TypeScript, o un `npm` que no arranca, no es parte del ejercicio: revisá tu código antes de seguir.",
       "unavailableNotJava": "El desafío de ejemplo solo existe para Java y, en corrección de errores y refactorización, también para TypeScript y C#; en corrección de errores, también para JavaScript: este desafío usa otro lenguaje o tipo.",
       "unavailableBackendExcluded": "El desafío de ejemplo es el proyecto Java y la evaluación no selecciona al backend. Agregalo a selected_components en tests/composition-evaluation.json para cargarlo.",
-
       "unavailableComposed": "El desafío de ejemplo no se ofrece sobre un proyecto compuesto (carpeta components/), porque lo dejaría con dos árboles incompatibles.",
       "unavailablePending": "Esperá a que termine de prepararse la plantilla del repositorio: después vas a poder cargar el ejemplo.",
       "tooltipBugFixing": "Reemplaza los archivos por un ejemplo de corrección de errores: su código inicial tiene un error que un test privado detecta a propósito",
