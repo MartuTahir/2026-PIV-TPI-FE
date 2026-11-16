@@ -122,6 +122,8 @@ import {
   type RulesChoice,
   RulesWizardComponent,
 } from '../../ui/rules-wizard/rules-wizard.component';
+import { ResourceWizardHostComponent } from '../../ui/resource-wizard/resource-wizard-host.component';
+import type { WizardPanelRow } from '../../ui/resource-wizard/resource-wizard.state';
 import type { SectionResource } from './section-resource';
 import { ContentDetailsDialogComponent } from './content-details-dialog/content-details-dialog.component';
 import {
@@ -255,6 +257,7 @@ export type ResourceTarget = 'file' | 'html' | 'repository';
     ContentDetailsDialogComponent,
     OverlayFocusDirective,
     PrerequisiteChipsComponent,
+    ResourceWizardHostComponent,
     RulesWizardComponent,
     GenericBadge,
     GenericButton,
@@ -478,6 +481,19 @@ export class RoadmapSectionNodesComponent {
   readonly replacingResource = signal<SectionResource | null>(null);
   /** The resource whose title and description are being edited. */
   readonly editingDetails = signal<SectionResource | null>(null);
+  /** «Agregar recursos»: the wizard that adds one resource to the unit is open. */
+  readonly resourceWizardOpen = signal(false);
+
+  /** The rows of the unit as the wizard's panel «Así queda» shows them. */
+  readonly wizardPanelRows = computed<WizardPanelRow[]>(() =>
+    this.rows().map(row => ({
+      id: this.rowKey(row),
+      title: this.titleOf(row),
+      icon: this.iconOf(row),
+      availability: this.availabilityText(row),
+      requirement: this.requirementText(row),
+    })),
+  );
 
   /** Whether the node dialog, the assistant, the rules or a removal confirmation are open. */
   readonly dialogOpen = computed(
@@ -500,7 +516,11 @@ export class RoadmapSectionNodesComponent {
   constructor() {
     effect(() => {
       // Replacing a material draws its dialog in the same layer, but offers no challenges.
-      const open = this.dialogOpen() || !!this.replacingResource() || !!this.editingDetails();
+      const open =
+        this.dialogOpen() ||
+        !!this.replacingResource() ||
+        !!this.editingDetails() ||
+        this.resourceWizardOpen();
       untracked(() => this.attachDialogs(open));
     });
     // The pool is only read when a dialog that offers challenges opens: mounting the unit must not
@@ -1615,6 +1635,18 @@ export class RoadmapSectionNodesComponent {
    */
   addChallenge(): void {
     this.ensureUnit(unit => this.openCreationPage('challenge', unit.id));
+  }
+
+  /** «Agregar recursos»: the wizard of one resource opens over the page, for the unit of this list. */
+  openResourceWizard(): void {
+    if (!this.unit()) return;
+    this.resourceWizardOpen.set(true);
+  }
+
+  /** The resource was added: the list reads its files and the course reloads its resources. */
+  onResourceWizardFinished(): void {
+    this.resourceWizardOpen.set(false);
+    this.onResourceUploaded();
   }
 
   /**

@@ -232,7 +232,7 @@
         variant="secondary"
         [disabled]="!un"
         [ariaLabel]="'roadmapNodes.addResourcesAria' | t: { title: sectionTitle() }"
-        (click)="addResource.emit('file')"
+        (click)="openResourceWizard()"
       >
         {{ 'roadmapNodes.addResources' | t }}
       </generic-button>
@@ -334,6 +334,16 @@
       [resource]="resource"
       (saved)="onDetailsSaved()"
       (closed)="editingDetails.set(null)"
+    />
+  }
+
+  @if (resourceWizardOpen() && unit(); as un) {
+    <app-resource-wizard-host
+      [unitId]="un.id"
+      [courseSectionId]="roadmapOnly() ? '' : courseSectionId()"
+      [unitRows]="wizardPanelRows()"
+      (finished)="onResourceWizardFinished()"
+      (closed)="resourceWizardOpen.set(false)"
     />
   }
 

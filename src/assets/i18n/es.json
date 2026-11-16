@@ -4,6 +4,7 @@
     "title": "Agregar recurso",
     "lead": "Preparás el contenido y después definís cuándo y cómo lo ven los alumnos.",
     "stepsLabel": "Pasos",
+    "stepOf": "Paso {{ step }} de {{ total }}",
     "steps": {
       "content": "Contenido",
       "availability": "Disponibilidad",
@@ -34,19 +35,26 @@
       "kindMissing": "Elegí qué tipo de recurso es.",
       "titleMissing": "Escribí un título: es lo que ven los alumnos.",
       "fileMissing": "Falta el archivo.",
+      "fileInvalid": "Ese archivo no se puede subir. Elegí un PDF, presentación, documento o imagen de hasta {{ maxMb }} MB.",
       "linkMissing": "Pegá la dirección.",
       "linkInvalid": "La dirección no es válida. Tiene que empezar con https://",
       "videoMissing": "Pegá el link del video.",
       "videoInvalid": "No reconocemos ese link de YouTube.",
       "textMissing": "Escribí el contenido o importá un archivo.",
-      "stepContent": "Falta completar el contenido para seguir."
+      "stepContent": "Falta completar el contenido para seguir.",
+      "stepAvailability": "Falta completar la disponibilidad para seguir.",
+      "stepRequirements": "Falta completar los requisitos para agregar.",
+      "courseNotLoaded": "El curso todavía no está cargado. Probá de nuevo en un momento.",
+      "unknownReason": "sin detalle",
+      "contentFailed": "No se pudo subir el recurso: {{ reason }}. Revisá lo escrito y probá de nuevo.",
+      "nodeFailed": "El recurso se subió, pero no se pudo agregar a la unidad: {{ reason }}. Probá de nuevo: no se sube otra vez."
     },
     "file": {
       "heading": "Archivo",
       "replace": "Reemplazar",
       "remove": "Quitar",
       "choose": "Elegir archivo",
-      "hint": "PDF, presentación, documento o imagen.",
+      "hint": "PDF, presentación, documento o imagen de hasta {{ maxMb }} MB.",
       "pickerTitle": "Elegir archivo",
       "pickerSubtitle": "Se sube cuando agregues el recurso.",
       "dropzone": "Arrastrá el archivo o hacé clic para elegirlo"
@@ -92,19 +100,80 @@
       "importDropzone": "Arrastrá el archivo o hacé clic para elegirlo",
       "importHint": "Markdown (.md) o HTML (.html)."
     },
+    "scope": {
+      "one": "Esta configuración se aplicará al recurso que estás agregando."
+    },
     "availability": {
-      "question": "¿Cuándo lo pueden ver?"
+      "question": "¿Cuándo lo pueden ver?",
+      "label": "Disponibilidad",
+      "always": "Siempre",
+      "alwaysHint": "Sin límite de tiempo, mientras la unidad esté visible para los estudiantes.",
+      "from": "Desde una fecha",
+      "fromHint": "Queda oculto hasta ese día.",
+      "range": "Durante un período",
+      "rangeHint": "Se ve solo entre dos fechas.",
+      "datesTitle": "Fechas",
+      "fromLabel": "Desde",
+      "toLabel": "Hasta",
+      "noDate": "Falta la fecha",
+      "errors": {
+        "fromMissing": "Elegí la fecha de inicio.",
+        "rangeMissing": "Elegí las dos fechas.",
+        "rangeOrder": "La fecha final tiene que ser posterior a la inicial."
+      },
+      "summary": {
+        "always": "No hace falta elegir fechas: lo ven mientras la unidad esté visible.",
+        "from": "Lo ven a partir del {{ date }}, sin fecha de cierre.",
+        "fromEmpty": "Elegí desde cuándo lo ven.",
+        "rangeEmpty": "Elegí las dos fechas.",
+        "rangeOne": "Lo ven del {{ from }} al {{ to }} (1 día). Después deja de verse.",
+        "range": "Lo ven del {{ from }} al {{ to }} ({{ days }} días). Después deja de verse."
+      }
     },
     "requirements": {
-      "question": "¿Qué tienen que completar antes?"
+      "question": "¿Qué tienen que completar antes?",
+      "label": "Requisitos",
+      "order": "Seguir el orden de la unidad",
+      "orderHint": "Cada recurso se desbloquea cuando el estudiante completa el que está justo antes.",
+      "none": "Nada",
+      "noneHint": "Lo pueden abrir en cualquier momento.",
+      "pick": "Recursos que elijo",
+      "pickHint": "Tienen que completar los que marques. Solo se puede elegir lo que está antes en el recorrido.",
+      "searchLabel": "Buscar recursos",
+      "searchPlaceholder": "Buscar en el curso…",
+      "noneChosen": "Ninguno elegido",
+      "chosenOne": "1 elegido",
+      "chosen": "{{ count }} elegidos",
+      "noneHere": "No hay recursos para elegir en esta unidad.",
+      "noResults": "No hay recursos con ese nombre.",
+      "laterNote": "Los grises están más adelante: si los eligieras, el estudiante quedaría bloqueado.",
+      "laterUnit": "Está más adelante en el recorrido",
+      "afterMany": "Después de {{ count }} recursos",
+      "pending": "Requisito sin elegir",
+      "errors": {
+        "pickEmpty": "Marcá al menos un recurso, o elegí otra opción."
+      }
     },
-    "placeholder": "Este paso se completa en la próxima entrega.",
+    "panel": {
+      "aria": "Vista previa de {{ unit }}",
+      "title": "Así queda {{ unit }}",
+      "legend": "En verde, lo que vas a agregar.",
+      "untitled": "Sin título",
+      "new": "Nuevo"
+    },
     "actions": {
       "cancel": "Cancelar",
       "back": "← Anterior",
       "next": "Continuar →",
-      "finish": "Agregar recurso"
-    }
+      "finish": "Agregar 1 recurso a {{ unit }}",
+      "adding": "Agregando…"
+    },
+    "leave": {
+      "title": "¿Salir sin agregar el recurso?",
+      "body": "Se pierde lo que escribiste. No se puede deshacer.",
+      "confirm": "Salir y descartar"
+    },
+    "added": "Se agregó 1 recurso a {{ unit }}"
   },
   "mascot": {
     "settings": {

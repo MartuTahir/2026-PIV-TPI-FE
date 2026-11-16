@@ -124,4 +124,34 @@ describe('ResourceWizardComponent', () => {
     expect(preview.innerHTML).toContain('hola');
     expect(preview.querySelector('script')).toBeNull();
   });
+  it('shows the unit as it is in step 2, with the new resource marked as the last row', async () => {
+    const fixture = await create();
+    fixture.componentRef.setInput('unitTitle', 'Unidad 1');
+    fixture.componentRef.setInput('panelRows', [
+      {
+        id: 'a',
+        title: 'Nodo a',
+        icon: 'file',
+        availability: 'Sin límite de tiempo',
+        requirement: null,
+      },
+      {
+        id: 'b',
+        title: 'Nodo b',
+        icon: 'file',
+        availability: 'Sin límite de tiempo',
+        requirement: null,
+      },
+    ]);
+    fixture.componentInstance.state.pickKind('link');
+    fixture.componentInstance.state.patch({ title: 'Guía', linkUrl: 'https://example.com/guia' });
+    fixture.componentInstance.state.goTo(2);
+    fixture.detectChanges();
+
+    const rows = fixture.debugElement.queryAll(By.css('.result .row'));
+    expect(rows).toHaveLength(3);
+    expect(el(rows[2]).classList).toContain('mine');
+    expect(el(rows[0]).classList).not.toContain('mine');
+    expect(el(rows[2]).textContent).toContain('Guía');
+  });
 });

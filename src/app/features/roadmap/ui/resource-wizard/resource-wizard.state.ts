@@ -1,7 +1,10 @@
 import { computed, signal } from '@angular/core';
 import { Marked } from 'marked';
 
+import type { GenericIconName } from '@2026-p4-fe/ui';
+
 import { cleanRichHtml } from '../../../../core/ui/html-sanitize/html-sanitize';
+import { validateContentFile } from '../../../courses/data-access/course-content.models';
 import { parseYouTubeUrl } from '../../../courses/data-access/youtube-url';
 
 /** The four kinds of resource the wizard can add. */
@@ -49,6 +52,64 @@ export function emptyResourceDraft(): ResourceDraft {
 export interface ContentIssue {
   readonly field: 'kind' | 'title' | 'file' | 'link' | 'video' | 'text';
   readonly reason: 'missing' | 'invalid';
+}
+
+/** When the resource is visible: always, from a day on, or between two days (`yyyy-mm-dd`). */
+export type AvailabilityKind = 'always' | 'from' | 'range';
+
+export interface AvailabilityDraft {
+  readonly kind: AvailabilityKind;
+  readonly from: string;
+  readonly to: string;
+}
+
+export function emptyAvailability(): AvailabilityDraft {
+  return { kind: 'always', from: '', to: '' };
+}
+
+/** What the resource requires: the previous resource of the unit, nothing, or the ones picked. */
+export type RequirementKind = 'order' | 'none' | 'pick';
+
+export interface RequirementDraft {
+  readonly kind: RequirementKind;
+  /** Ids of the resources picked (roadmap activities), only read for `pick`. */
+  readonly picked: readonly string[];
+}
+
+export function emptyRequirement(): RequirementDraft {
+  return { kind: 'order', picked: [] };
+}
+
+export type AvailabilityIssue = 'from-missing' | 'range-missing' | 'range-order';
+export type RequirementIssue = 'pick-empty';
+
+/** A row of the unit as the panel «Así queda» shows it, read from the unit list. */
+export interface WizardPanelRow {
+  readonly id: string;
+  readonly title: string;
+  readonly icon: GenericIconName;
+  readonly availability: string;
+  readonly requirement: string | null;
+}
+
+/** One resource that the requirement can pick. A later one comes with the reason it cannot. */
+export interface RequirementOption {
+  readonly id: string;
+  readonly title: string;
+  readonly disabledReason: string | null;
+}
+
+export interface RequirementGroup {
+  readonly id: string;
+  readonly unit: string;
+  readonly options: readonly RequirementOption[];
+}
+
+/** What the wizard hands over when the three steps are valid. */
+export interface WizardSubmission {
+  readonly draft: ResourceDraft;
+  readonly availability: AvailabilityDraft;
+  readonly requirement: RequirementDraft;
 }
 
 const NOCOOKIE_EMBED_HOST = 'www.youtube-nocookie.com';
@@ -103,6 +164,7 @@ export function contentIssues(draft: ResourceDraft): readonly ContentIssue[] {
   switch (draft.kind) {
     case 'file':
       if (!draft.file) issues.push({ field: 'file', reason: 'missing' });
+      else if (validateContentFile(draft.file)) issues.push({ field: 'file', reason: 'invalid' });
       break;
     case 'link':
       if (!draft.linkUrl.trim()) issues.push({ field: 'link', reason: 'missing' });
@@ -127,6 +189,97 @@ export function contentIssues(draft: ResourceDraft): readonly ContentIssue[] {
 
 export function isContentValid(draft: ResourceDraft): boolean {
   return contentIssues(draft).length === 0;
+}
+
+/**
+ * The first thing wrong with the availability, or null. Dates are `yyyy-mm-dd`, so they compare as
+ * text. The end day may be the start day, as in the boceto, but never an earlier one.
+ */
+export function availabilityIssue(availability: AvailabilityDraft): AvailabilityIssue | null {
+  if (availability.kind === 'from' && !availability.from) return 'from-missing';
+  if (availability.kind === 'range') {
+    if (!availability.from || !availability.to) return 'range-missing';
+    if (availability.to < availability.from) return 'range-order';
+  }
+  return null;
+}
+
+export function requirementIssue(requirement: RequirementDraft): RequirementIssue | null {
+  return requirement.kind === 'pick' && requirement.picked.length === 0 ? 'pick-empty' : null;
+}
+
+/**
+ * The window the node is saved with: the first day from its start of day, the last one until its
+ * end of day. Empty when the availability has no date to keep.
+ */
+export function availabilityWindow(availability: AvailabilityDraft): {
+  availableFrom?: string;
+  availableUntil?: string;
+} {
+  if (availabilityIssue(availability)) return {};
+  if (availability.kind === 'from') return { availableFrom: startOfDayIso(availability.from) };
+  if (availability.kind === 'range') {
+    return {
+      availableFrom: startOfDayIso(availability.from),
+      availableUntil: endOfDayIso(availability.to),
+    };
+  }
+  return {};
+}
+
+function startOfDayIso(day: string): string {
+  const [year, month, date] = day.split('-').map(Number);
+  return new Date(year, month - 1, date, 0, 0, 0, 0).toISOString();
+}
+
+function endOfDayIso(day: string): string {
+  const [year, month, date] = day.split('-').map(Number);
+  return new Date(year, month - 1, date, 23, 59, 59, 999).toISOString();
+}
+
+/** A day of the form fields in the boceto's style: `20/11/2026`. */
+export function dayText(day: string): string {
+  return day ? day.split('-').reverse().join('/') : '';
+}
+
+type Translate = (key: string, params?: Record<string, string | number>) => string;
+
+/** The availability in words, with the keys of the unit list: «Sin límite de tiempo», «Desde el …», «Del … al …». */
+export function availabilityLabel(availability: AvailabilityDraft, t: Translate): string {
+  if (availability.kind === 'always') return t('roadmapNodes.availability.always');
+  if (availability.kind === 'from') {
+    return availability.from
+      ? t('roadmapNodes.availability.from', { date: dayText(availability.from) })
+      : t('resourceWizard.availability.noDate');
+  }
+  if (!availability.from || !availability.to) return t('resourceWizard.availability.noDate');
+  return t('roadmapNodes.availability.range', {
+    from: dayText(availability.from),
+    to: dayText(availability.to),
+  });
+}
+
+/**
+ * The requirement in words for the panel: the previous resource of the unit when it follows the
+ * order, otherwise the picked ones («Después de «X»» or how many there are).
+ */
+export function requirementLabel(
+  requirement: RequirementDraft,
+  previous: { title: string } | null,
+  titleOf: (id: string) => string,
+  t: Translate,
+): string {
+  if (requirement.kind === 'none') return t('roadmapNodes.requirement.none');
+  if (requirement.kind === 'order') {
+    return previous
+      ? t('roadmapNodes.requirement.after', { name: previous.title })
+      : t('roadmapNodes.requirement.none');
+  }
+  if (requirement.picked.length === 0) return t('resourceWizard.requirements.pending');
+  if (requirement.picked.length === 1) {
+    return t('roadmapNodes.requirement.after', { name: titleOf(requirement.picked[0]) });
+  }
+  return t('resourceWizard.requirements.afterMany', { count: requirement.picked.length });
 }
 
 export function textSourceOf(draft: ResourceDraft, format: TextFormat): string {
@@ -165,19 +318,25 @@ export interface PendingReplace {
 }
 
 /**
- * Signal state of the wizard. It holds one resource; the steps only move forward when the step
- * is valid, and going back is always allowed.
+ * Signal state of the wizard. It holds one resource with its availability and requirement. A step
+ * only moves forward when it is valid; going back is always allowed.
  */
 export class ResourceWizardState {
   readonly draft = signal<ResourceDraft>(emptyResourceDraft());
+  readonly availability = signal<AvailabilityDraft>(emptyAvailability());
+  readonly requirement = signal<RequirementDraft>(emptyRequirement());
   readonly step = signal<WizardStep>(1);
   readonly reached = signal<WizardStep>(1);
-  /** Errors of the content step are shown only after the first attempt to leave it. */
+  /** Errors of a step are shown only after the first attempt to leave it. */
   readonly contentErrorsShown = signal(false);
+  readonly availabilityErrorsShown = signal(false);
+  readonly requirementErrorsShown = signal(false);
   readonly pendingReplace = signal<PendingReplace | null>(null);
 
   readonly issues = computed(() => contentIssues(this.draft()));
   readonly contentValid = computed(() => this.issues().length === 0);
+  readonly availabilityProblem = computed(() => availabilityIssue(this.availability()));
+  readonly requirementProblem = computed(() => requirementIssue(this.requirement()));
   readonly embedUrl = computed(() => youTubeEmbedUrl(this.draft().videoUrl));
   readonly leftoverKinds = computed<readonly ResourceKind[]>(() => {
     const draft = this.draft();
@@ -193,13 +352,64 @@ export class ResourceWizardState {
     this.draft.update(draft => ({ ...draft, ...changes }));
   }
 
-  /** Moves to a step. Leaving the content step with errors keeps the user there and shows them. */
-  goTo(target: WizardStep): boolean {
-    if (target > this.step() && this.step() === 1 && !this.contentValid()) {
-      this.contentErrorsShown.set(true);
-      return false;
+  /** Changes the availability; the dates typed stay when the kind changes. */
+  setAvailability(changes: Partial<AvailabilityDraft>): void {
+    this.availability.update(current => ({ ...current, ...changes }));
+  }
+
+  setRequirementKind(kind: RequirementKind): void {
+    this.requirement.update(current => ({ ...current, kind }));
+  }
+
+  /** Marks or unmarks one resource of the «Recursos que elijo» list. */
+  togglePicked(id: string, picked: boolean): void {
+    this.requirement.update(current => ({
+      ...current,
+      picked: picked
+        ? [...current.picked.filter(item => item !== id), id]
+        : current.picked.filter(item => item !== id),
+    }));
+  }
+
+  /** Whether a step holds what it needs to be left behind. */
+  stepValid(step: WizardStep): boolean {
+    if (step === 1) return this.contentValid();
+    if (step === 2) return this.availabilityProblem() === null;
+    return this.requirementProblem() === null;
+  }
+
+  /** The first step that is not valid, in order; null when all three are. */
+  firstInvalidStep(): WizardStep | null {
+    for (const step of [1, 2, 3] as const) {
+      if (!this.stepValid(step)) return step;
     }
-    if (target > this.step() && target > this.reached()) {
+    return null;
+  }
+
+  /** Shows the errors of a step, after the first try to leave it. */
+  showErrors(step: WizardStep): void {
+    if (step === 1) this.contentErrorsShown.set(true);
+    else if (step === 2) this.availabilityErrorsShown.set(true);
+    else this.requirementErrorsShown.set(true);
+  }
+
+  /**
+   * Moves to a step. Going forward checks every step on the way: the first one that is not valid
+   * keeps the user there (or on it) and shows its errors.
+   */
+  goTo(target: WizardStep): boolean {
+    const current = this.step();
+    if (target > current) {
+      for (let step = current; step < target; step++) {
+        const wizardStep = step;
+        if (!this.stepValid(wizardStep)) {
+          this.showErrors(wizardStep);
+          if (wizardStep !== current) this.step.set(wizardStep);
+          return false;
+        }
+      }
+    }
+    if (target > current && target > this.reached()) {
       this.reached.set(target);
     }
     this.step.set(target);
@@ -215,6 +425,24 @@ export class ResourceWizardState {
   back(): void {
     const step = this.step();
     if (step > 1) this.step.set((step - 1) as WizardStep);
+  }
+
+  /**
+   * The final confirmation: the submission when every step is valid. Otherwise the first step that
+   * is not valid is shown with its errors, and null is returned.
+   */
+  submission(): WizardSubmission | null {
+    const invalid = this.firstInvalidStep();
+    if (invalid) {
+      this.goTo(invalid);
+      this.showErrors(invalid);
+      return null;
+    }
+    return {
+      draft: this.draft(),
+      availability: this.availability(),
+      requirement: this.requirement(),
+    };
   }
 
   /**

@@ -1,0 +1,31 @@
+<div
+  class="layer"
+  role="dialog"
+  aria-modal="true"
+  [attr.aria-label]="'resourceWizard.title' | t"
+  (keydown.escape)="requestClose()"
+>
+  <app-resource-wizard
+    [unitTitle]="unitTitle()"
+    [previousTitle]="previousTitle()"
+    [panelRows]="unitRows()"
+    [requirementGroups]="requirementGroups()"
+    [busy]="busy()"
+    [errorMessage]="errorMessage()"
+    (submitted)="onSubmitted($event)"
+    (cancelled)="requestClose()"
+  />
+</div>
+
+@if (leaveConfirmation()) {
+  <generic-confirm-modal
+    [open]="true"
+    [title]="'resourceWizard.leave.title' | t"
+    [message]="'resourceWizard.leave.body' | t"
+    [confirmLabel]="'resourceWizard.leave.confirm' | t"
+    [cancelLabel]="'courses.common.cancel' | t"
+    [destructive]="true"
+    (confirmed)="confirmLeave()"
+    (cancelled)="leaveConfirmation.set(false)"
+  />
+}

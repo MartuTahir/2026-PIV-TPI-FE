@@ -85,12 +85,19 @@
                     {{ 'resourceWizard.file.remove' | t }}
                   </generic-button>
                 </div>
+                @if (issueFor('file') === 'invalid') {
+                  <p class="err" role="alert">
+                    {{ 'resourceWizard.errors.fileInvalid' | t: { maxMb: resourceFileMaxMb } }}
+                  </p>
+                }
               } @else {
                 <div class="file-empty" [class.bad]="issueFor('file')">
                   <generic-button variant="secondary" (click)="filePickerOpen.set(true)">
                     {{ 'resourceWizard.file.choose' | t }}
                   </generic-button>
-                  <span class="small">{{ 'resourceWizard.file.hint' | t }}</span>
+                  <span class="small">
+                    {{ 'resourceWizard.file.hint' | t: { maxMb: resourceFileMaxMb } }}
+                  </span>
                   @if (issueFor('file')) {
                     <p class="err" role="alert">{{ 'resourceWizard.errors.fileMissing' | t }}</p>
                   }
@@ -238,7 +245,7 @@
         [title]="'resourceWizard.file.pickerTitle' | t"
         [subtitle]="'resourceWizard.file.pickerSubtitle' | t"
         [dropzoneLabel]="'resourceWizard.file.dropzone' | t"
-        [dropzoneHint]="'resourceWizard.file.hint' | t"
+        [dropzoneHint]="'resourceWizard.file.hint' | t: { maxMb: resourceFileMaxMb }"
         [accept]="resourceFileAccept"
         [multiple]="false"
         (filesChange)="onResourceFilePicked($event)"
@@ -254,33 +261,180 @@
         (filesChange)="onTextImportPicked($event)"
       />
     }
+
     @case (2) {
-      <div class="placeholder">
-        <div class="eyebrow">{{ 'resourceWizard.steps.availability' | t }}</div>
-        <h2>{{ 'resourceWizard.availability.question' | t }}</h2>
-        <p class="small">{{ 'resourceWizard.placeholder' | t }}</p>
+      <div class="split">
+        <div class="question-col">
+          <div class="eyebrow">{{ stepOf(2) }}</div>
+          <h2 class="question">{{ 'resourceWizard.availability.question' | t }}</h2>
+          <div class="scope">
+            <span class="scope-count" aria-hidden="true">1</span>
+            <span>{{ 'resourceWizard.scope.one' | t }}</span>
+          </div>
+
+          <div
+            class="radio-row"
+            role="radiogroup"
+            [attr.aria-label]="'resourceWizard.availability.label' | t"
+          >
+            @for (choice of availabilityChoices(); track choice.value) {
+              <button
+                type="button"
+                role="radio"
+                class="radio-card"
+                [attr.data-value]="choice.value"
+                [attr.aria-checked]="state.availability().kind === choice.value"
+                [attr.tabindex]="state.availability().kind === choice.value ? 0 : -1"
+                (click)="setAvailabilityKind(choice.value)"
+                (keydown)="onRadioKeydown($event, availabilityValues, state.availability().kind)"
+              >
+                <span class="radio-dot" aria-hidden="true"></span>
+                <span class="radio-text">
+                  <strong>{{ choice.title }}</strong>
+                  <span>{{ choice.description }}</span>
+                </span>
+              </button>
+            }
+          </div>
+
+          <section
+            class="datebox"
+            [class.off]="state.availability().kind === 'always'"
+            aria-labelledby="resource-dates-title"
+          >
+            <h3 id="resource-dates-title" class="dates-title">
+              {{ 'resourceWizard.availability.datesTitle' | t }}
+            </h3>
+            <div class="date-fields">
+              <generic-date-field
+                [label]="'resourceWizard.availability.fromLabel' | t"
+                [placeholder]="'common.dateField.placeholder' | t"
+                [pickerLabel]="'common.dateField.picker' | t"
+                [previousMonthLabel]="'common.dateField.previousMonth' | t"
+                [nextMonthLabel]="'common.dateField.nextMonth' | t"
+                [invalidLabel]="'common.dateField.invalid' | t"
+                [locale]="locale()"
+                [disabled]="state.availability().kind === 'always'"
+                [value]="state.availability().from"
+                (valueChange)="state.setAvailability({ from: $event })"
+              />
+              <generic-date-field
+                [label]="'resourceWizard.availability.toLabel' | t"
+                [placeholder]="'common.dateField.placeholder' | t"
+                [pickerLabel]="'common.dateField.picker' | t"
+                [previousMonthLabel]="'common.dateField.previousMonth' | t"
+                [nextMonthLabel]="'common.dateField.nextMonth' | t"
+                [invalidLabel]="'common.dateField.invalid' | t"
+                [locale]="locale()"
+                [min]="state.availability().from"
+                [disabled]="state.availability().kind !== 'range'"
+                [value]="state.availability().to"
+                (valueChange)="state.setAvailability({ to: $event })"
+              />
+            </div>
+            <div class="errslot">
+              @if (availabilityError(); as error) {
+                <p class="err" role="alert">{{ error }}</p>
+              } @else {
+                <p class="hint">{{ availabilitySummary() }}</p>
+              }
+            </div>
+          </section>
+        </div>
+
+        <ng-container *ngTemplateOutlet="resultPanel" />
       </div>
     }
+
     @case (3) {
-      <div class="placeholder">
-        <div class="eyebrow">{{ 'resourceWizard.steps.requirements' | t }}</div>
-        <h2>{{ 'resourceWizard.requirements.question' | t }}</h2>
-        <p class="small">{{ 'resourceWizard.placeholder' | t }}</p>
+      <div class="split">
+        <div class="question-col">
+          <div class="eyebrow">{{ stepOf(3) }}</div>
+          <h2 class="question">{{ 'resourceWizard.requirements.question' | t }}</h2>
+          <div class="scope">
+            <span class="scope-count" aria-hidden="true">1</span>
+            <span>{{ 'resourceWizard.scope.one' | t }}</span>
+          </div>
+
+          <div
+            class="radio-stack"
+            role="radiogroup"
+            [attr.aria-label]="'resourceWizard.requirements.label' | t"
+          >
+            @for (choice of requirementChoices(); track choice.value) {
+              <button
+                type="button"
+                role="radio"
+                class="radio-option"
+                [attr.data-value]="choice.value"
+                [attr.aria-checked]="state.requirement().kind === choice.value"
+                [attr.tabindex]="state.requirement().kind === choice.value ? 0 : -1"
+                (click)="setRequirementKind(choice.value)"
+                (keydown)="onRadioKeydown($event, requirementValues, state.requirement().kind)"
+              >
+                <span class="radio-dot" aria-hidden="true"></span>
+                <span class="radio-text">
+                  <strong>{{ choice.title }}</strong>
+                  <span>{{ choice.description }}</span>
+                </span>
+              </button>
+            }
+          </div>
+
+          @if (state.requirement().kind === 'pick') {
+            <div class="picker" [class.bad]="!!requirementError()">
+              <input
+                type="search"
+                class="search"
+                [attr.aria-label]="'resourceWizard.requirements.searchLabel' | t"
+                [placeholder]="'resourceWizard.requirements.searchPlaceholder' | t"
+                [value]="requirementSearch()"
+                (input)="onRequirementSearch($any($event.target).value)"
+              />
+              <div class="picklist">
+                @for (group of visibleGroups(); track group.id) {
+                  <div class="pgroup">{{ group.unit }}</div>
+                  @for (option of group.options; track option.id) {
+                    <generic-checkbox
+                      [label]="option.title"
+                      [description]="option.disabledReason ?? ''"
+                      [disabled]="!!option.disabledReason"
+                      [checked]="isPicked(option.id)"
+                      (checkedChange)="togglePicked(option.id, $event)"
+                    />
+                  } @empty {
+                    <p class="small">{{ 'resourceWizard.requirements.noneHere' | t }}</p>
+                  }
+                } @empty {
+                  <p class="small">{{ 'resourceWizard.requirements.noResults' | t }}</p>
+                }
+              </div>
+              <p class="small">
+                {{ pickedText() }} · {{ 'resourceWizard.requirements.laterNote' | t }}
+              </p>
+            </div>
+            @if (requirementError(); as error) {
+              <p class="err" role="alert">{{ error }}</p>
+            }
+          }
+        </div>
+
+        <ng-container *ngTemplateOutlet="resultPanel" />
       </div>
     }
   }
 </section>
 
 <footer class="footer">
-  <generic-button variant="ghost" (click)="cancel()">
+  <generic-button variant="ghost" [disabled]="busy()" (click)="cancel()">
     {{ 'resourceWizard.actions.cancel' | t }}
   </generic-button>
   <span class="spacer"></span>
-  @if (state.contentErrorsShown() && !state.contentValid() && state.step() === 1) {
-    <p class="foot-msg" role="alert">{{ 'resourceWizard.errors.stepContent' | t }}</p>
+  @if (footMessage(); as message) {
+    <p class="foot-msg" role="alert">{{ message }}</p>
   }
   @if (state.step() > 1) {
-    <generic-button variant="secondary" (click)="back()">
+    <generic-button variant="secondary" [disabled]="busy()" (click)="back()">
       {{ 'resourceWizard.actions.back' | t }}
     </generic-button>
   }
@@ -289,8 +443,50 @@
       {{ 'resourceWizard.actions.next' | t }}
     </generic-button>
   } @else {
-    <generic-button variant="primary" (click)="finish()">
-      {{ 'resourceWizard.actions.finish' | t }}
+    <generic-button variant="primary" [disabled]="busy()" (click)="finish()">
+      {{ finishLabel() }}
     </generic-button>
   }
 </footer>
+
+<ng-template #resultPanel>
+  <aside class="result" [attr.aria-label]="'resourceWizard.panel.aria' | t: { unit: unitTitle() }">
+    <div class="result-head">
+      <h3>{{ 'resourceWizard.panel.title' | t: { unit: unitTitle() } }}</h3>
+      <p class="small">{{ 'resourceWizard.panel.legend' | t }}</p>
+    </div>
+    <ul class="rows">
+      @for (row of panelRows(); track row.id) {
+        <li class="row">
+          <span class="row-icon" aria-hidden="true">
+            <generic-icon [name]="row.icon" [size]="16" />
+          </span>
+          <div class="row-main">
+            <span class="row-title">{{ row.title }}</span>
+            <span class="row-meta">
+              <span>{{ row.availability }}</span>
+              @if (row.requirement; as requirement) {
+                <span>{{ requirement }}</span>
+              }
+            </span>
+          </div>
+        </li>
+      }
+      <li class="row mine">
+        <span class="row-icon" aria-hidden="true">
+          <generic-icon [name]="newPanelRow().icon" [size]="16" />
+        </span>
+        <div class="row-main">
+          <span class="row-title">{{ newPanelRow().title }}</span>
+          <span class="row-meta">
+            <span>{{ newPanelRow().availability }}</span>
+            @if (newPanelRow().requirement; as requirement) {
+              <span>{{ requirement }}</span>
+            }
+          </span>
+        </div>
+        <span class="tag-new">{{ 'resourceWizard.panel.new' | t }}</span>
+      </li>
+    </ul>
+  </aside>
+</ng-template>

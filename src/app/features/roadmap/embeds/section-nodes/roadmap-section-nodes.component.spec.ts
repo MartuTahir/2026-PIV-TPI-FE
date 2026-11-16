@@ -1856,7 +1856,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(labels.filter(label => label === 'Eliminar')).toHaveLength(1);
     });
 
-    it('offers «Agregar recursos» under the list, which asks for the alta of a file', () => {
+    it('offers «Agregar recursos» under the list, which opens the wizard of one resource', () => {
       const { fixture } = mountWith([FILE]);
       const component = fixture.componentInstance;
       fixture.componentRef.setInput('canLeaveToCreate', true);
@@ -1868,8 +1868,28 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       ).find(button => button.textContent?.includes('Agregar recursos'));
       if (!add) throw new Error('no «Agregar recursos» button');
       add.click();
+      fixture.detectChanges();
 
-      expect(added).toEqual(['file']);
+      expect(component.resourceWizardOpen()).toBe(true);
+      expect(document.querySelector('app-resource-wizard-host')).not.toBeNull();
+      expect(added).toEqual([]);
+    });
+
+    it('the wizard of a resource reads the unit as it is, and closes when it is left', () => {
+      const { fixture } = mountWith([FILE]);
+      const component = fixture.componentInstance;
+      fixture.componentRef.setInput('canLeaveToCreate', true);
+      fixture.detectChanges();
+      component.openResourceWizard();
+      fixture.detectChanges();
+
+      expect(component.wizardPanelRows().map(row => row.id)).toEqual(
+        component.rows().map(row => component.rowKey(row)),
+      );
+
+      component.resourceWizardOpen.set(false);
+      fixture.detectChanges();
+      expect(document.querySelector('app-resource-wizard-host')).toBeNull();
     });
 
     it('reads the availability of a node row from its dates, in words', () => {

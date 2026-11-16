@@ -2,8 +2,9 @@
   "resourceWizard": {
     "eyebrow": "Unit · Resources",
     "title": "Add resource",
-    "lead": "Prepare the content, then set when and how students see it.",
+    "lead": "Prepare the content, then set when and how students can see it.",
     "stepsLabel": "Steps",
+    "stepOf": "Step {{ step }} of {{ total }}",
     "steps": {
       "content": "Content",
       "availability": "Availability",
@@ -20,9 +21,9 @@
       "descriptionLabel": "Description",
       "descriptionPlaceholder": "What is this resource about?",
       "optional": "(optional)",
-      "pickFirstTitle": "Pick a type to load the content",
-      "pickFirstBody": "File, link, video, or a page written in Markdown or HTML.",
-      "kept": "What you wrote in {{ kinds }} is kept. Only the type you choose is used when adding."
+      "pickFirstTitle": "Choose a type to load the content",
+      "pickFirstBody": "File, link, video or a page written in Markdown or HTML.",
+      "kept": "We keep what you wrote in {{ kinds }}. Only the type you choose is used when you add it."
     },
     "kinds": {
       "file": "File",
@@ -31,22 +32,29 @@
       "text": "Text / HTML"
     },
     "errors": {
-      "kindMissing": "Choose what kind of resource this is.",
-      "titleMissing": "Write a title: it is what students see.",
+      "kindMissing": "Choose what kind of resource it is.",
+      "titleMissing": "Write a title: students see it.",
       "fileMissing": "The file is missing.",
+      "fileInvalid": "That file cannot be uploaded. Choose a PDF, presentation, document or image of up to {{ maxMb }} MB.",
       "linkMissing": "Paste the address.",
       "linkInvalid": "The address is not valid. It must start with https://",
       "videoMissing": "Paste the video link.",
-      "videoInvalid": "We do not recognise that YouTube link.",
+      "videoInvalid": "We do not recognize that YouTube link.",
       "textMissing": "Write the content or import a file.",
-      "stepContent": "Complete the content to continue."
+      "stepContent": "Complete the content to continue.",
+      "stepAvailability": "Complete the availability to continue.",
+      "stepRequirements": "Complete the requirements to add.",
+      "courseNotLoaded": "The course is not loaded yet. Try again in a moment.",
+      "unknownReason": "no details",
+      "contentFailed": "The resource could not be uploaded: {{ reason }}. Check what you wrote and try again.",
+      "nodeFailed": "The resource was uploaded, but it could not be added to the unit: {{ reason }}. Try again: it will not be uploaded twice."
     },
     "file": {
       "heading": "File",
       "replace": "Replace",
       "remove": "Remove",
       "choose": "Choose file",
-      "hint": "PDF, presentation, document or image.",
+      "hint": "PDF, presentation, document or image of up to {{ maxMb }} MB.",
       "pickerTitle": "Choose file",
       "pickerSubtitle": "It is uploaded when you add the resource.",
       "dropzone": "Drag the file here or click to choose it"
@@ -54,14 +62,14 @@
     "link": {
       "label": "Page address",
       "placeholder": "https://…",
-      "hint": "Opens in another tab when the student enters the resource."
+      "hint": "It opens in another tab when the student enters the resource."
     },
     "video": {
       "label": "Video link (YouTube)",
       "placeholder": "https://www.youtube.com/watch?v=…",
       "hint": "Links from youtube.com/watch?v=, youtu.be/ and shorts/ work.",
       "frameTitle": "Video preview",
-      "invalidPreview": "We do not recognise that link. Try youtube.com/watch?v=… or youtu.be/…",
+      "invalidPreview": "We do not recognize that link. Try youtube.com/watch?v=… or youtu.be/…",
       "emptyPreview": "Paste the link and you will see the video here."
     },
     "text": {
@@ -75,36 +83,97 @@
         "convert": "Replace the HTML with the conversion?"
       },
       "replaceBody": "What you already wrote in this format is replaced.",
-      "keepMine": "Keep as is",
+      "keepMine": "Keep as it is",
       "replaceConfirm": "Replace",
       "sourceLabel": {
-        "markdown": "Markdown content",
-        "html": "HTML content"
+        "markdown": "Content in Markdown",
+        "html": "Content in HTML"
       },
       "placeholder": {
         "markdown": "# Title\n\nWrite in Markdown…",
         "html": "<h2>Title</h2>\n<p>Paste your HTML…</p>"
       },
       "previewLabel": "Preview",
-      "otherFormatKept": "You also have text in the other format. The selected format is the one saved.",
+      "otherFormatKept": "You also have text in the other format. The chosen format is saved.",
       "importTitle": "Import text",
       "importSubtitle": "Choose a .md or .html file.",
       "importDropzone": "Drag the file here or click to choose it",
       "importHint": "Markdown (.md) or HTML (.html)."
     },
+    "scope": {
+      "one": "This setting applies to the resource you are adding."
+    },
     "availability": {
-      "question": "When can they see it?"
+      "question": "When can they see it?",
+      "label": "Availability",
+      "always": "Always",
+      "alwaysHint": "No time limit, while the unit is visible to students.",
+      "from": "From a date",
+      "fromHint": "Hidden until that day.",
+      "range": "For a period",
+      "rangeHint": "Visible only between two dates.",
+      "datesTitle": "Dates",
+      "fromLabel": "From",
+      "toLabel": "Until",
+      "noDate": "Date missing",
+      "errors": {
+        "fromMissing": "Choose the start date.",
+        "rangeMissing": "Choose both dates.",
+        "rangeOrder": "The end date must be after the start date."
+      },
+      "summary": {
+        "always": "No need to choose dates: they see it while the unit is visible.",
+        "from": "They see it from {{ date }}, with no end date.",
+        "fromEmpty": "Choose from when they see it.",
+        "rangeEmpty": "Choose both dates.",
+        "rangeOne": "They see it from {{ from }} to {{ to }} (1 day). Then it stops being visible.",
+        "range": "They see it from {{ from }} to {{ to }} ({{ days }} days). Then it stops being visible."
+      }
     },
     "requirements": {
-      "question": "What do they have to complete first?"
+      "question": "What do they have to complete first?",
+      "label": "Requirements",
+      "order": "Follow the unit order",
+      "orderHint": "Each resource unlocks when the student completes the one just before it.",
+      "none": "None",
+      "noneHint": "They can open it at any time.",
+      "pick": "Resources I choose",
+      "pickHint": "They have to complete the ones you mark. Only resources before it in the path can be chosen.",
+      "searchLabel": "Search resources",
+      "searchPlaceholder": "Search the course…",
+      "noneChosen": "None chosen",
+      "chosenOne": "1 chosen",
+      "chosen": "{{ count }} chosen",
+      "noneHere": "There are no resources to choose in this unit.",
+      "noResults": "No resources with that name.",
+      "laterNote": "Greyed ones come later: if you chose them, the student would be blocked.",
+      "laterUnit": "It comes later in the path",
+      "afterMany": "After {{ count }} resources",
+      "pending": "Requirement not chosen",
+      "errors": {
+        "pickEmpty": "Mark at least one resource, or choose another option."
+      }
     },
-    "placeholder": "This step is completed in the next delivery.",
+    "panel": {
+      "aria": "Preview of {{ unit }}",
+      "title": "This is how {{ unit }} looks",
+      "legend": "In green, what you are adding.",
+      "untitled": "Untitled",
+      "new": "New"
+    },
     "actions": {
       "cancel": "Cancel",
       "back": "← Back",
       "next": "Continue →",
-      "finish": "Add resource"
-    }
+      "finish": "Add 1 resource to {{ unit }}",
+      "adding": "Adding…"
+    },
+    "leave": {
+      "title": "Leave without adding the resource?",
+      "body": "What you wrote is lost. This cannot be undone.",
+      "confirm": "Leave and discard"
+    },
+    "added": "1 resource was added to {{ unit }}"
   },
   "mascot": {
     "settings": {
