@@ -3,6 +3,7 @@ import { Routes } from '@angular/router';
 
 import { hiddenPermissionGuard, permissionGuard } from '../../core/guards/permission.guard';
 import { I18nPort } from '../../core/i18n';
+import { withI18n } from '../../core/i18n/with-i18n';
 
 /**
  * Routes for the Profile feature.
@@ -19,34 +20,38 @@ export const PROFILE_ROUTES: Routes = [
         path: '',
         pathMatch: 'full',
         title: () => inject(I18nPort).t('navbar.account.profile'),
-        loadComponent: () =>
+        loadComponent: withI18n(['auth', 'profile'], () =>
           import('./pages/profile-page/profile-page.component').then(m => m.ProfilePageComponent),
+        ),
       },
       {
         path: 'sessions',
         title: () => inject(I18nPort).t('profile.sessions.title'),
-        loadComponent: () =>
+        loadComponent: withI18n(['profile'], () =>
           import('./pages/active-sessions-page/active-sessions-page.component').then(
             m => m.ActiveSessionsPageComponent,
           ),
+        ),
       },
       {
         path: 'ai-keys',
         title: () => inject(I18nPort).t('profile.aiKeys.title'),
         // A role without personal keys (ADMIN, STUDENT) gets the 404, not a redirect.
         canMatch: [hiddenPermissionGuard('managePersonalAiKeys')],
-        loadComponent: () =>
+        loadComponent: withI18n(['admin', 'courses', 'profile'], () =>
           import('./pages/ai-keys-page/ai-keys-page.component').then(m => m.AiKeysPageComponent),
+        ),
       },
       {
         // The student's own AI key for the IDE assistant (BYOK). A role without it gets the 404.
         path: 'assistant-key',
         title: () => inject(I18nPort).t('profile.assistantKey.title'),
         canMatch: [hiddenPermissionGuard('manageOwnAssistantKey')],
-        loadComponent: () =>
+        loadComponent: withI18n(['admin', 'courses', 'profile'], () =>
           import('./pages/assistant-key-page/assistant-key-page.component').then(
             m => m.AssistantKeyPageComponent,
           ),
+        ),
       },
       {
         // Personal Git credentials: organization-scoped metadata management. Keys are issued
@@ -54,19 +59,21 @@ export const PROFILE_ROUTES: Routes = [
         path: 'git-credentials',
         title: () => inject(I18nPort).t('profile.gitCredentials.title'),
         canMatch: [permissionGuard('viewPersonalGitCredentials')],
-        loadComponent: () =>
+        loadComponent: withI18n(['profile'], () =>
           import('./pages/git-credentials-page/git-credentials-page.component').then(
             m => m.GitCredentialsPageComponent,
           ),
+        ),
       },
     ],
   },
   {
     path: 'public/:ref',
     title: () => inject(I18nPort).t('profile.publicProfile.title'),
-    loadComponent: () =>
+    loadComponent: withI18n(['profile'], () =>
       import('./pages/public-profile-page/public-profile-page.component').then(
         m => m.PublicProfilePageComponent,
       ),
+    ),
   },
 ];

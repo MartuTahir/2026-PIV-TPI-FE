@@ -51,4 +51,10 @@ describe('withI18n', () => {
 
     await expect(loading).rejects.toThrow('stale chunk');
   });
+
+  it('loads the route outside an injection context, where there is no port to ask', async () => {
+    await expect(withI18n(['courses'] as never, () => Promise.resolve('routes'))()).resolves.toBe(
+      'routes',
+    );
+  });
 });

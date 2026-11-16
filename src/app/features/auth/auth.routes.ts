@@ -4,6 +4,7 @@ import { ResolveFn, Routes } from '@angular/router';
 import { authGuard, guestGuard, rootAuthNamespaceGuard } from '../../core/auth/auth.guard';
 import { I18nPort } from '../../core/i18n';
 import { organizationBrandResolver } from '../../core/organization/organization-context.guard';
+import { withI18n } from '../../core/i18n/with-i18n';
 
 /** Tab title of an auth screen, read again when the language changes (`LocalizedTitleStrategy`). */
 const authTitle =
@@ -27,14 +28,17 @@ export const AUTH_ROUTES: Routes = [
     // Login steps share the stage (mascot + spinning card), which stays mounted
     // between them. A pathless parent keeps the public URLs unchanged.
     path: '',
-    loadComponent: () => import('./ui/auth-stage/auth-stage').then(m => m.AuthStage),
+    loadComponent: withI18n(['auth'], () =>
+      import('./ui/auth-stage/auth-stage').then(m => m.AuthStage),
+    ),
     children: [
       {
         path: 'login',
         title: authTitle('auth.login.title'),
         canActivate: [rootAuthNamespaceGuard, guestGuard],
-        loadComponent: () =>
+        loadComponent: withI18n(['auth'], () =>
           import('./pages/login-page/login-page.component').then(m => m.LoginPageComponent),
+        ),
       },
       {
         // guestGuard only checks for a session. Being mid-login is enforced by the
@@ -42,10 +46,11 @@ export const AUTH_ROUTES: Routes = [
         path: 'verify-code',
         title: authTitle('auth.verify.title'),
         canActivate: [rootAuthNamespaceGuard, guestGuard],
-        loadComponent: () =>
+        loadComponent: withI18n(['auth'], () =>
           import('./pages/verify-2fa-page/verify-2fa-page.component').then(
             m => m.Verify2faPageComponent,
           ),
+        ),
       },
       {
         // No session guard: an unusable public reset link must still offer recovery when a
@@ -53,10 +58,11 @@ export const AUTH_ROUTES: Routes = [
         path: 'forgot-password',
         title: authTitle('auth.passwordReset.title'),
         canActivate: [rootAuthNamespaceGuard],
-        loadComponent: () =>
+        loadComponent: withI18n(['auth'], () =>
           import('./pages/forgot-password-page/forgot-password-page.component').then(
             m => m.ForgotPasswordPageComponent,
           ),
+        ),
       },
       // ── Invitation flows: public email links, deliberately NO guard ──
       {
@@ -65,10 +71,11 @@ export const AUTH_ROUTES: Routes = [
         path: 'staff-invitation',
         title: authTitle('auth.staffInvitation.title'),
         data: { authWide: true },
-        loadComponent: () =>
+        loadComponent: withI18n(['auth', 'profile'], () =>
           import('./pages/staff-invitation-page/staff-invitation.component').then(
             m => m.StaffInvitationComponent,
           ),
+        ),
       },
       {
         // Invitation magic link: `{FRONT_URL}/invitation#token=...`. The token
@@ -79,10 +86,11 @@ export const AUTH_ROUTES: Routes = [
         // without the fragment and the token would never reach the page.
         path: 'invitation',
         data: { authWide: true },
-        loadComponent: () =>
+        loadComponent: withI18n(['auth'], () =>
           import('./pages/invitation-page/invitation-page.component').then(
             m => m.InvitationPageComponent,
           ),
+        ),
       },
       {
         // Steps of the same magic link. They also have no guard, and each one
@@ -90,26 +98,29 @@ export const AUTH_ROUTES: Routes = [
         // empty (a reload on a step page loses the token by design).
         path: 'invitation/register',
         data: { authWide: true },
-        loadComponent: () =>
+        loadComponent: withI18n(['auth', 'profile'], () =>
           import('./pages/invitation-register-page/invitation-register-page.component').then(
             m => m.InvitationRegisterPageComponent,
           ),
+        ),
       },
       {
         path: 'invitation/verify',
         data: { authWide: true },
-        loadComponent: () =>
+        loadComponent: withI18n(['auth'], () =>
           import('./pages/invitation-verify-page/invitation-verify-page.component').then(
             m => m.InvitationVerifyPageComponent,
           ),
+        ),
       },
       {
         path: 'invitation/redeem',
         data: { authWide: true },
-        loadComponent: () =>
+        loadComponent: withI18n(['auth'], () =>
           import('./pages/invitation-redeem-page/invitation-redeem-page.component').then(
             m => m.InvitationRedeemPageComponent,
           ),
+        ),
       },
     ],
   },
@@ -117,10 +128,11 @@ export const AUTH_ROUTES: Routes = [
     path: 'resend-activation',
     title: authTitle('auth.resendActivation.title'),
     canActivate: [rootAuthNamespaceGuard, guestGuard],
-    loadComponent: () =>
+    loadComponent: withI18n(['auth'], () =>
       import('./pages/resend-activation-page/resend-activation-page.component').then(
         m => m.ResendActivationPageComponent,
       ),
+    ),
   },
   // ── Public email links: deliberately NO guard ──────────────────
   // The backend emails `{FRONT_URL}/activate?token=...` and
@@ -136,51 +148,57 @@ export const AUTH_ROUTES: Routes = [
   {
     path: 'activate',
     title: authTitle('auth.activate.title'),
-    loadComponent: () =>
+    loadComponent: withI18n(['auth'], () =>
       import('./pages/activate-page/activate-page.component').then(m => m.ActivatePageComponent),
+    ),
   },
   {
     path: 'reset',
     title: authTitle('auth.resetPassword.title'),
-    loadComponent: () =>
+    loadComponent: withI18n(['auth'], () =>
       import('./pages/reset-password-page/reset-password-page.component').then(
         m => m.ResetPasswordPageComponent,
       ),
+    ),
   },
   {
     path: 'secondary-email',
     title: authTitle('auth.secondaryEmailLink.title'),
-    loadComponent: () =>
+    loadComponent: withI18n(['auth', 'profile'], () =>
       import('./pages/secondary-email-page/secondary-email-page.component').then(
         m => m.SecondaryEmailPageComponent,
       ),
+    ),
   },
   // ── Session required, gates skipped ────────────────────────────
   {
     path: 'account-pending',
     canActivate: [authGuard],
-    loadComponent: () =>
+    loadComponent: withI18n(['auth'], () =>
       import('./pages/account-pending-page/account-pending-page.component').then(
         m => m.AccountPendingPageComponent,
       ),
+    ),
   },
   {
     path: 'change-password',
     title: authTitle('auth.changePassword.title'),
     canActivate: [authGuard],
-    loadComponent: () =>
+    loadComponent: withI18n(['auth'], () =>
       import('./pages/change-password-page/change-password-page.component').then(
         m => m.ChangePasswordPageComponent,
       ),
+    ),
   },
   {
     path: 'accept-terms',
     title: authTitle('auth.acceptTerms.title'),
     canActivate: [authGuard],
-    loadComponent: () =>
+    loadComponent: withI18n(['auth'], () =>
       import('./pages/accept-terms-page/accept-terms-page.component').then(
         m => m.AcceptTermsPageComponent,
       ),
+    ),
   },
 ];
 
@@ -190,14 +208,17 @@ export const PLATFORM_AUTH_ROUTES: Routes = [
     path: 'login',
     title: authTitle('auth.login.title'),
     resolve: { organization: organizationBrandResolver },
-    loadComponent: () => import('./ui/auth-stage/auth-stage').then(m => m.AuthStage),
+    loadComponent: withI18n(['auth'], () =>
+      import('./ui/auth-stage/auth-stage').then(m => m.AuthStage),
+    ),
     children: [
       {
         path: '',
         pathMatch: 'full',
         canActivate: [guestGuard],
-        loadComponent: () =>
+        loadComponent: withI18n(['auth'], () =>
           import('./pages/login-page/login-page.component').then(m => m.LoginPageComponent),
+        ),
       },
     ],
   },
@@ -205,16 +226,19 @@ export const PLATFORM_AUTH_ROUTES: Routes = [
     path: 'verify-code',
     title: authTitle('auth.verify.title'),
     resolve: { organization: organizationBrandResolver },
-    loadComponent: () => import('./ui/auth-stage/auth-stage').then(m => m.AuthStage),
+    loadComponent: withI18n(['auth'], () =>
+      import('./ui/auth-stage/auth-stage').then(m => m.AuthStage),
+    ),
     children: [
       {
         path: '',
         pathMatch: 'full',
         canActivate: [guestGuard],
-        loadComponent: () =>
+        loadComponent: withI18n(['auth'], () =>
           import('./pages/verify-2fa-page/verify-2fa-page.component').then(
             m => m.Verify2faPageComponent,
           ),
+        ),
       },
     ],
   },
@@ -223,15 +247,18 @@ export const PLATFORM_AUTH_ROUTES: Routes = [
     path: 'forgot-password',
     title: authTitle('auth.passwordReset.title'),
     resolve: { organization: organizationBrandResolver },
-    loadComponent: () => import('./ui/auth-stage/auth-stage').then(m => m.AuthStage),
+    loadComponent: withI18n(['auth'], () =>
+      import('./ui/auth-stage/auth-stage').then(m => m.AuthStage),
+    ),
     children: [
       {
         path: '',
         pathMatch: 'full',
-        loadComponent: () =>
+        loadComponent: withI18n(['auth'], () =>
           import('./pages/forgot-password-page/forgot-password-page.component').then(
             m => m.ForgotPasswordPageComponent,
           ),
+        ),
       },
     ],
   },
@@ -241,16 +268,19 @@ export const PLATFORM_AUTH_ROUTES: Routes = [
     path: 'staff-invitation',
     title: authTitle('auth.staffInvitation.title'),
     resolve: { organization: organizationBrandResolver },
-    loadComponent: () => import('./ui/auth-stage/auth-stage').then(m => m.AuthStage),
+    loadComponent: withI18n(['auth'], () =>
+      import('./ui/auth-stage/auth-stage').then(m => m.AuthStage),
+    ),
     children: [
       {
         path: '',
         pathMatch: 'full',
         data: { authWide: true },
-        loadComponent: () =>
+        loadComponent: withI18n(['auth', 'profile'], () =>
           import('./pages/staff-invitation-page/staff-invitation.component').then(
             m => m.StaffInvitationComponent,
           ),
+        ),
       },
     ],
   },
@@ -258,43 +288,48 @@ export const PLATFORM_AUTH_ROUTES: Routes = [
     path: 'resend-activation',
     title: authTitle('auth.resendActivation.title'),
     canActivate: [guestGuard],
-    loadComponent: () =>
+    loadComponent: withI18n(['auth'], () =>
       import('./pages/resend-activation-page/resend-activation-page.component').then(
         m => m.ResendActivationPageComponent,
       ),
+    ),
   },
   {
     path: 'reset',
     title: authTitle('auth.resetPassword.title'),
-    loadComponent: () =>
+    loadComponent: withI18n(['auth'], () =>
       import('./pages/reset-password-page/reset-password-page.component').then(
         m => m.ResetPasswordPageComponent,
       ),
+    ),
   },
   {
     path: 'account-pending',
     canActivate: [authGuard],
-    loadComponent: () =>
+    loadComponent: withI18n(['auth'], () =>
       import('./pages/account-pending-page/account-pending-page.component').then(
         m => m.AccountPendingPageComponent,
       ),
+    ),
   },
   {
     path: 'change-password',
     title: authTitle('auth.changePassword.title'),
     canActivate: [authGuard],
-    loadComponent: () =>
+    loadComponent: withI18n(['auth'], () =>
       import('./pages/change-password-page/change-password-page.component').then(
         m => m.ChangePasswordPageComponent,
       ),
+    ),
   },
   {
     path: 'accept-terms',
     title: authTitle('auth.acceptTerms.title'),
     canActivate: [authGuard],
-    loadComponent: () =>
+    loadComponent: withI18n(['auth'], () =>
       import('./pages/accept-terms-page/accept-terms-page.component').then(
         m => m.AcceptTermsPageComponent,
       ),
+    ),
   },
 ];

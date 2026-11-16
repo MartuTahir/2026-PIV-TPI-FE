@@ -1,0 +1,188 @@
+{
+  "homeSummary": {
+    "unavailable": "Unavailable for now",
+    "loadError": "We couldn't load this information.",
+    "retry": "Retry",
+    "openCourse": "Open course",
+    "attendance": {
+      "mine": "My attendance",
+      "alerts": "Course attendance",
+      "noClasses": "No classes recorded",
+      "alert": "At risk",
+      "flaggedCount": "{{ count }} at risk"
+    },
+    "student": {
+      "coursesTitle": "My courses",
+      "summaryTitle": "My summary",
+      "view": {
+        "group": "Courses view",
+        "cards": "Cards",
+        "threeD": "3D"
+      },
+      "courses": {
+        "region": "My courses",
+        "previous": "Show previous courses",
+        "next": "Show next courses",
+        "level": "Level",
+        "lives": "Lives",
+        "progress": "{{ percent }}% · {{ xp }} XP to go",
+        "progressAria": "Level progress in {{ course }}",
+        "emptyTitle": "You have no courses yet",
+        "emptyDescription": "When you enroll in a course, it will show up here."
+      },
+      "widgets": {
+        "grid": "My summary widgets",
+        "empty": "Click here to add widgets",
+        "add": "Add widgets",
+        "menu": "{{ title }} options",
+        "resize": "Change size",
+        "remove": "Remove widget",
+        "loading": "Loading {{ title }}",
+        "sizeGroup": "{{ title }} size",
+        "sizes": {
+          "mini": "Small",
+          "medium": "Medium",
+          "large": "Large"
+        },
+        "addOne": "Add",
+        "addFor": "Add {{ title }} in {{ size }} size",
+        "allAdded": "You have added every widget.",
+        "move": "Move {{ title }}, position {{ position }} of {{ total }}. Drag it or use the arrow keys.",
+        "moved": "{{ title }} is now in position {{ position }} of {{ total }}.",
+        "removed": "{{ title }} removed.",
+        "preview": {
+          "course": "Programming IV",
+          "grade1": "Normalization exam",
+          "grade2": "Assignment 2",
+          "survey": "Course survey",
+          "item1": "Health potion",
+          "item2": "Hint scroll"
+        },
+        "grades": {
+          "title": "Grades",
+          "description": "Scores of your latest challenges",
+          "action": "View attempts",
+          "delivered": "Delivered",
+          "empty": "You have no graded challenges yet.",
+          "untitled": "Untitled challenge"
+        },
+        "attendance": {
+          "title": "Attendance",
+          "description": "Your attendance in each course",
+          "detail": "{{ absences }} absences out of {{ classes }} classes",
+          "barFor": "Attendance in {{ course }}",
+          "empty": "No attendance has been taken in your courses yet."
+        },
+        "surveys": {
+          "title": "Pending surveys",
+          "description": "Surveys you still have to answer",
+          "action": "View surveys",
+          "pending": "Pending",
+          "subtitle": "Surveys to answer",
+          "empty": "You have no surveys to answer."
+        },
+        "backpack": {
+          "title": "Backpack",
+          "description": "The items you own in each course",
+          "action": "View inventory",
+          "total": "{{ count }} items",
+          "more": "+ {{ count }} more courses",
+          "itemsOf": "Items of {{ course }}",
+          "empty": "Your backpack is empty."
+        }
+      }
+    },
+    "professor": {
+      "retry": "Try again",
+      "welcome": {
+        "title": "You have no courses yet",
+        "body": "Create the first one or wait to be assigned; here you will see how it goes and what needs your attention.",
+        "create": "Create course"
+      },
+      "firstSteps": {
+        "title": "First steps",
+        "content": "Prepare the content",
+        "contentHint": "Add sections and challenges to your course",
+        "contentAction": "Go to course",
+        "invite": "Invite your students",
+        "inviteHint": "Share the invitation link",
+        "attendance": "Take the first attendance",
+        "attendanceHint": "When classes start",
+        "attendanceAction": "See attendance"
+      },
+      "tasks": {
+        "title": "To do",
+        "doneBody": "Nothing to grade or answer.",
+        "answers": "Challenges to grade: {{ count }}",
+        "appeals": "Appeals: {{ count }}",
+        "requests": "Enrollment requests: {{ count }}",
+        "answersAction": "Grade",
+        "appealsAction": "Review",
+        "requestsAction": "See",
+        "due": "Due {{ when }}",
+        "overdue": "Overdue since {{ date }}",
+        "more": "And {{ count }} more."
+      },
+      "dashboard": {
+        "title": "Your courses",
+        "panel": "Teacher panel",
+        "active": "{{ active }} of {{ enrolled }} active",
+        "noStudents": "No students enrolled",
+        "noActivity": "No activity this week",
+        "more": "And {{ count }} more in My courses"
+      },
+      "activeCourses": "Active courses",
+      "flagged": "Students with alerts",
+      "pending": "Pending requests",
+      "visibleHint": "In the courses shown",
+      "coursesTitle": "My active courses",
+      "noCourses": "You have no active courses assigned yet.",
+      "attendance": "Students with attendance alerts",
+      "pendingRequests": "Pending enrollments",
+      "grades": "View grades and corrections",
+      "nextSteps": "Teaching shortcuts",
+      "nextStepsHint": "Open a course to review full attendance and its gradebook.",
+      "reviewAttendance": "View attendance",
+      "reviewGrades": "View grades",
+      "summary": {
+        "title": "Today at a glance",
+        "youHave": "You have",
+        "challengesOne": "1 challenge to grade",
+        "challengesOther": "{{ count }} challenges to grade",
+        "firstDue": "the first one is due",
+        "otherPending": "You have pending items in your courses.",
+        "clear": "You are up to date in your {{ count }} courses.",
+        "active": "This week {{ active }} of {{ enrolled }} students took part."
+      },
+      "stats": {
+        "challenges": "Challenges to grade",
+        "appeals": "Appeals",
+        "requests": "Enrollment requests",
+        "active": "Active students this week",
+        "firstDue": "the first one is due {{ when }}",
+        "none": "nothing pending"
+      },
+      "when": {
+        "today": "today",
+        "tomorrow": "tomorrow",
+        "date": "on {{ date }}"
+      }
+    },
+    "manager": {
+      "pendingAccess": "Access requests",
+      "pendingAccounts": "Pending accounts",
+      "activeCourses": "Active managed courses",
+      "accessTitle": "Whitelist requests",
+      "viewWhitelist": "Open whitelist",
+      "noRequests": "No pending requests.",
+      "accessRequest": "Access request",
+      "pending": "Pending",
+      "accountsTitle": "Accounts to complete",
+      "viewUsers": "View users",
+      "pendingEmail": "Pending email",
+      "pendingCourse": "Pending course",
+      "coursesTitle": "Courses you manage",
+      "noCourses": "You have no active courses to manage."
+    }
+  }
+}

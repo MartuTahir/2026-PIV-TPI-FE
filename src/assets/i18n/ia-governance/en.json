@@ -1,0 +1,46 @@
+{
+  "iaGovernance": {
+    "calibration": {
+      "title": "Course calibration",
+      "seeAll": "See all alerts",
+      "seeAllAria": "See the full list of governance alerts",
+      "loading": "Loading the calibration status...",
+      "restrictedTitle": "Restricted console",
+      "restrictedText": "The calibration console is reserved for platform administrators. If you are the head teacher of the course, ask an administrator to review the calibration.",
+      "notFoundRegion": "Course without a calibration projection",
+      "noDataTitle": "No calibration data",
+      "noDataText": "No calibration has been projected for this course yet.",
+      "errorTitle": "Error loading the calibration",
+      "retry": "Retry",
+      "retryAria": "Retry loading the calibration status",
+      "cardAria": "Calibration status of the course",
+      "statusAria": "Calibration status: {{ status }}",
+      "lastDeviation": "Last measured deviation",
+      "noMeasurements": "No measurements",
+      "courseStart": "Course start",
+      "noProjectedDate": "No projected date",
+      "approvedOn": "Approved on",
+      "notApproved": "Not approved",
+      "approvedBy": "Approved by",
+      "titular": "Head teacher",
+      "unassigned": "Unassigned",
+      "lastUpdate": "Last update",
+      "unnamedTeacher": "Unnamed teacher",
+      "status": {
+        "NO_CALIBRADA": "Not calibrated",
+        "EN_PROCESO": "In progress",
+        "APROBADA": "Approved"
+      },
+      "courseStatus": {
+        "DRAFT": "In preparation",
+        "ACTIVE": "Running",
+        "CLOSED": "Finished"
+      },
+      "errors": {
+        "offline": "We couldn't reach the calibration server. Check your internet connection and press Retry.",
+        "server": "The calibration server is not responding or had an internal problem. Try again in a moment.",
+        "generic": "We couldn't get the calibration status of the course. Check your connection and try again."
+      }
+    }
+  }
+}

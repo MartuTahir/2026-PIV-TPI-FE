@@ -1,0 +1,1428 @@
+{
+  "community": {
+    "agentNote": {
+      "label": "Agent note",
+      "status": {
+        "PENDING": "The agent is preparing its note…",
+        "READY": "The agent did not find this in the course material.",
+        "BLOCKED": "The agent could not answer this.",
+        "DISCARDED": "The agent is not available in this course.",
+        "LIMITED": "The agent limit was reached. Try again later.",
+        "FAILED": "The agent is not available right now. Try again later."
+      },
+      "timeout": {
+        "message": "The agent is taking longer than usual. Its note may arrive in a few minutes.",
+        "keepWaiting": "Keep waiting"
+      }
+    },
+    "attachments": {
+      "title": "Attachments",
+      "description": "Add code, text, JSON, ZIP, or image files. You have {{ remaining }} spots left.",
+      "chooseFiles": "Choose files",
+      "queueLabel": "Selected files",
+      "pickerTitle": "Attach files",
+      "pickerDescription": "Up to 10 files, 5 MB each: .java, .sql, .txt, .pdf, .json, .zip, .png, or .jpg.",
+      "dropzoneLabel": "Drop files here",
+      "dropzoneHint": "or choose them from your device",
+      "maxSizeHint": "Up to {{ maxSizeMb }} MB per file",
+      "cancel": "Cancel",
+      "addSelected": "Add selected files",
+      "upload": "Upload files",
+      "retry": "Try again",
+      "remove": "Remove file",
+      "removeAria": "Remove {{ filename }}",
+      "status": {
+        "invalid": "Check this file",
+        "queued": "Queued",
+        "uploading": "Uploading",
+        "confirming": "Confirming file",
+        "failed": "Upload failed",
+        "percent": "{{ percent }} percent transferred"
+      },
+      "errors": {
+        "unsupportedType": "{{ filename }}: this file type is not supported.",
+        "unsupportedSelection": "Files with unsupported formats were skipped. Choose only the file types listed above.",
+        "tooLarge": "{{ filename }} exceeds the 5 MB limit.",
+        "tooMany": "You cannot attach more than 10 files to a post.",
+        "uploadFailed": "We could not upload {{ filename }}. Check your connection and try again.",
+        "forbidden": "{{ filename }}: you do not have permission to attach files to this post.",
+        "conflict": "{{ filename }}: the post or community does not accept attachments.",
+        "serverRejected": "{{ filename }}: the server rejected this file."
+      },
+      "success": "Attachments uploaded.",
+      "rejectionMessage": "File {{ name }} exceeds the {{ maxSizeMb }} MB limit. Select a smaller file or compress it before continuing."
+    },
+    "moderators": {
+      "status": {
+        "active": "Active",
+        "revoked": "Revoked",
+        "expired": "Expired"
+      },
+      "table": {
+        "caption": "Course moderators history",
+        "student": "Student",
+        "assignedBy": "Assigned by",
+        "assignedAt": "Assigned at",
+        "expiresAt": "Expires at",
+        "status": "Status",
+        "reason": "Reason",
+        "actions": "Actions",
+        "actionsFor": "Actions for {{ name }}",
+        "revoke": "Revoke",
+        "reassign": "Reassign",
+        "unknownStudent": "Student name unavailable",
+        "noExpiry": "No expiry",
+        "revocationReasonLabel": "Revocation reason:",
+        "revokedByLabel": "Revoked by",
+        "loading": "Loading moderators history",
+        "emptyTitle": "No moderators yet",
+        "emptyDescription": "When you assign a student as moderator, they will show up here with their history.",
+        "noun": "assignments"
+      },
+      "assign": {
+        "title": "Assign moderator",
+        "reassignTitle": "Reassign moderator",
+        "subtitle": "The student will be able to moderate this course's community.",
+        "closeLabel": "Close assign moderator panel",
+        "requiredText": "Fields marked as required must be completed.",
+        "studentLabel": "Student",
+        "studentPlaceholder": "Search a student by name",
+        "studentNumber": "Student ID {{ number }}",
+        "reasonLabel": "Reason (optional)",
+        "reasonHint": "Why this student is being assigned. Up to 1000 characters.",
+        "reasonPlaceholder": "For example: active and helpful in the forums",
+        "expiresAtLabel": "Expires at (optional)",
+        "expiresAtHint": "Leave empty for no end date. It must be in the future.",
+        "submit": "Assign moderator",
+        "submitting": "Assigning...",
+        "cancel": "Cancel",
+        "errors": {
+          "studentRequired": "Select a student.",
+          "reasonTooLong": "The reason can have at most 1000 characters.",
+          "expiresAtPast": "The expiration must be a future date and time."
+        }
+      },
+      "revoke": {
+        "title": "Revoke {{ name }}",
+        "message": "They will stop being a moderator of this course. This action is recorded in the history.",
+        "unknownStudent": "this student",
+        "requiredText": "The reason is required.",
+        "reasonLabel": "Revocation reason (required)",
+        "reasonHint": "It is saved in the moderators history.",
+        "reasonPlaceholder": "For example: did not follow the community guidelines",
+        "confirm": "Revoke",
+        "confirming": "Revoking...",
+        "cancel": "Cancel",
+        "errors": {
+          "reasonRequired": "Write the reason for the revocation."
+        }
+      },
+      "page": {
+        "subtitle": "Assign students as moderators of the course and review the assignment history.",
+        "assignButton": "Assign moderator",
+        "loadError": {
+          "title": "We could not load the moderators",
+          "description": "We could not load the moderators. Try again in a moment."
+        },
+        "retry": "Try again",
+        "toast": {
+          "assigned": "Moderator assigned.",
+          "revoked": "Assignment revoked."
+        }
+      },
+      "filters": {
+        "searchLabel": "Search moderators",
+        "searchPlaceholder": "Student, who assigned, reason or date…",
+        "statusLabel": "Status",
+        "all": "All",
+        "results": "Moderators found: {{ count }}.",
+        "noResultsTitle": "No moderator matches the filters",
+        "noResultsDescription": "Try another search or change the status.",
+        "reset": "Clear filters"
+      }
+    },
+    "markdown": {
+      "opensInNewTab": "(opens in a new tab)",
+      "table": "Table",
+      "footnotes": "Footnotes"
+    },
+    "title": "Community",
+    "composer": {
+      "prompt": "What do you want to share?"
+    },
+    "about": {
+      "title": "About the community",
+      "stats": {
+        "posts": "Posts",
+        "unanswered": "Unanswered questions",
+        "active": "Active participants (7 days)",
+        "median": "First response",
+        "noMedian": "No answers yet",
+        "loading": "Loading community activity…",
+        "error": "We could not load the community activity."
+      },
+      "duration": {
+        "seconds": "{{ count }} s",
+        "minutes": "{{ count }} min",
+        "hours": "{{ count }} h",
+        "days": "{{ count }} d"
+      },
+      "rules": {
+        "title": "Forum purpose and rules",
+        "soon": "Coming soon",
+        "placeholder": "This is where you will see what this forum is for and the rules that keep it friendly."
+      }
+    },
+    "askQuestion": "Ask question",
+    "readOnlyTitle": "Archived community",
+    "readOnlyBody": "You can browse past questions and discussions, but new posts and replies are not allowed.",
+    "feedPlaceholder": "Posts for this forum will be available soon.",
+    "feedLifecycleExplanation": {
+      "DUPLICATE": "This post was marked as a duplicate of another question.",
+      "LOCKED": "This post is locked: it does not accept answers or votes.",
+      "CLOSED": "This post is closed: it does not accept new answers."
+    },
+    "feed": {
+      "tabs": {
+        "all": "All",
+        "popular": "Popular",
+        "recent": "Recent",
+        "answered": "Answered",
+        "unanswered": "Unanswered",
+        "featured": "Featured",
+        "resolutions": "Resolutions",
+        "sort": "Sort by"
+      },
+      "status": {
+        "resolved": "Solved",
+        "answered": "Answered",
+        "unanswered": "Unanswered"
+      },
+      "card": {
+        "featured": "Featured",
+        "resolution": "Resolution",
+        "teacherValidated": "Teacher validated",
+        "hidden": "Hidden",
+        "tags": "Tags",
+        "filterByTag": "Filter by the tag {{ tag }}",
+        "moreTags": "{{ count }} more tags",
+        "votes": "votes",
+        "answers": "answers",
+        "noAnswers": "no answers",
+        "oneAnswer": "1 answer",
+        "multipleAnswers": "{{ count }} answers",
+        "oneVote": "1 vote",
+        "multipleVotes": "{{ count }} votes",
+        "answersCount": "{{ count }} answers",
+        "answersCountOne": "1 answer",
+        "feature": "Feature",
+        "unfeature": "Unfeature",
+        "share": "Copy link",
+        "shareCopied": "Post link copied.",
+        "shareFailed": "The link could not be copied. Copy it from the address bar.",
+        "images": "Post images",
+        "files": "Post files"
+      },
+      "search": {
+        "label": "Search the forum",
+        "placeholder": "Search questions",
+        "clear": "Clear the search",
+        "hint": "Searches whole words in titles and content."
+      },
+      "activeTag": "Tag:",
+      "clearTag": "Remove",
+      "backToNews": "Back to news",
+      "clearTagLabel": "Remove the filter by the tag {{ tag }}",
+      "summary": "Showing {{ from }}–{{ to }} of {{ total }} questions",
+      "loading": "Loading the questions…",
+      "noun": "questions",
+      "error": {
+        "title": "We could not load the questions.",
+        "description": "Check your connection and try again.",
+        "retry": "Retry"
+      },
+      "filteredOut": {
+        "title": "No questions match those filters.",
+        "description": "Try other words or another tag.",
+        "clear": "Clear filters",
+        "searchInForumTitle": "No questions in {{ forum }} match “{{ query }}”.",
+        "searchInForumWithTagTitle": "No questions in {{ forum }} with tag “{{ tag }}” match “{{ query }}”.",
+        "searchAllTitle": "No questions match “{{ query }}”.",
+        "tagTitle": "No questions in {{ forum }} with tag “{{ tag }}”.",
+        "descriptionSearch": "Try searching with other words, removing filters or searching all forums.",
+        "clearSearch": "Remove search",
+        "clearTag": "Remove tag",
+        "searchAllForums": "Search all forums",
+        "clearAll": "Clear all filters"
+      },
+      "empty": {
+        "title": "There are no questions here yet.",
+        "description": "When someone asks in this forum, the question will show up in this list."
+      },
+      "lockedResolutions": {
+        "title": "Locked resolutions",
+        "single": "There is 1 hidden resolution to protect the challenge solving experience.",
+        "multiple": "There are {{ count }} hidden resolutions to protect the challenge solving experience.",
+        "unlocksAt": "Estimated release date: {{ date }}."
+      },
+      "emptyResolutions": {
+        "title": "There are no resolutions here yet.",
+        "description": "Solutions shared by students and teachers will show up here once released."
+      },
+      "publishResolution": "Publish resolution",
+      "pageUnavailable": {
+        "title": "No questions are available on this page.",
+        "description": "Reload this page or use the pager to find available questions."
+      },
+      "activeFilters": "Active filters",
+      "chips": {
+        "forum": "Forum: {{ forum }}",
+        "search": "Search: {{ query }}",
+        "tag": "Tag: {{ tag }}",
+        "clearForum": "Search all forums",
+        "clearSearch": "Remove search",
+        "clearTag": "Remove tag {{ tag }}",
+        "clearAll": "Clear all filters"
+      },
+      "emptyRecent": {
+        "title": "There are no questions here yet.",
+        "description": "When someone asks in this forum, the question will show up in this list."
+      },
+      "emptyPopular": {
+        "title": "No popular questions yet.",
+        "description": "Questions with community votes and answers will appear here."
+      },
+      "emptyUnanswered": {
+        "title": "No unanswered questions.",
+        "description": "All questions in this forum have already received at least one answer."
+      },
+      "emptyFeatured": {
+        "title": "No featured questions yet.",
+        "description": "Questions featured by the teaching team will appear here.",
+        "descriptionTeacher": "You can feature a question from its moderation menu."
+      }
+    },
+    "emptyForums": {
+      "title": "No forums available",
+      "description": "No official forums have been created in this community yet."
+    },
+    "accessDenied": {
+      "title": "You do not have access to this community",
+      "description": "Only enrolled students and assigned teachers of this course can participate in the community.",
+      "backToCourses": "Back to Courses",
+      "moderationTitle": "This section is only for the moderation team",
+      "moderationDescription": "You can keep taking part in the community, but only the moderators of this course can see the moderation tray.",
+      "backToCommunity": "Back to the community"
+    },
+    "errorState": {
+      "title": "Could not load community",
+      "description": "An error occurred while contacting the server. Check your connection and try again.",
+      "retry": "Try again",
+      "notFound": {
+        "title": "We could not find this thread",
+        "description": "It may have been deleted or moved. Go back to the community or try loading it again."
+      },
+      "forbidden": {
+        "title": "You don't have access to this thread",
+        "description": "This thread belongs to a community you are not part of. Go back to the community or ask a teacher."
+      }
+    },
+    "forumsError": {
+      "title": "Error loading forums",
+      "description": "Could not retrieve the official forums.",
+      "retry": "Try again"
+    },
+    "help": {
+      "community": {
+        "title": "Community",
+        "step1": "The course community is a space for discussion and questions between students and teachers.",
+        "step2": "You can participate in official forums, ask questions, and share solutions following community guidelines.",
+        "staff": "The space for discussion and questions between students and teachers of the course: official forums, questions and shared solutions."
+      },
+      "moderators": {
+        "title": "Moderators",
+        "step1": "A moderator is a student of the course to whom the teaching team gives permissions to help look after the community.",
+        "step2": "They can hide and restore content, resolve reports, close questions, mark them as duplicates and fix titles and tags.",
+        "step3": "They cannot assign other moderators or give the official seal; their assignment can expire or be revoked and stays in the history.",
+        "staff": "A course student the teaching team gives permissions to look after the community: hides content, resolves reports and closes questions."
+      },
+      "answers": {
+        "title": "Community answers",
+        "step1": "All answers are listed here sorted by score and relevance.",
+        "step2": "Only the question author can mark the answer that solves the issue; teachers endorse answers through teacher validation."
+      },
+      "yourAnswer": {
+        "title": "How to answer",
+        "step1": "Write your answer clearly and respectfully.",
+        "step2": "You can include detailed explanations and code snippets to help your peers."
+      },
+      "firstResponse": {
+        "title": "First response",
+        "step1": "Half of the questions got their first answer in this time or less."
+      },
+      "reports": {
+        "title": "Reports",
+        "step1": "Each report points at a question, answer or comment someone in the course finds inappropriate, with its reason.",
+        "step2": "The arrow on the left of each row expands the detail: the whole content, the description of the report, its status, the author and, once decided, who reviewed it, when and why.",
+        "step3": "From the ⋮ menu you can open the thread, hide the content, restore it or reject the report; hiding and restoring are recorded in Audit.",
+        "staff": "Each report flags inappropriate content, with its reason. From the ⋮ menu you can open the thread, hide or restore the content, or reject the report."
+      },
+      "audit": {
+        "title": "Audit",
+        "step1": "Every moderation action on content (hide, restore, close, lock, feature or edit) is recorded and cannot be deleted.",
+        "step2": "It shows who did it, with which role, whether they acted as a student moderator and the reason they wrote.",
+        "step3": "Teachers, managers and administrators see it; student moderators do not.",
+        "staff": "Every moderation action is recorded and cannot be deleted: who did it, with which role and why. Teachers, managers and administrators see it."
+      },
+      "forums": {
+        "title": "Forums management",
+        "step1": "Forums organize course posts into thematic spaces.",
+        "step2": "Use «+ New forum» to create a space and «Reorder forums» to organize the list.",
+        "step3": "An archived forum becomes read-only; only forums without posts can be deleted."
+      },
+      "validation": {
+        "title": "Teacher validation",
+        "step1": "«Validate» certifies with staff endorsement that an answer or resolution is technically correct.",
+        "step2": "The answer receives the «Validated by teacher» badge and is highlighted in the course feed."
+      }
+    },
+    "moderation": {
+      "title": "Moderation",
+      "subtitle": "Community reports",
+      "subtitleNamed": "Community reports · {{ cohort }}",
+      "loading": "Loading the reports of the course",
+      "readOnlyDescription": "The community is archived: you can read the reports, but you cannot resolve them.",
+      "tabs": {
+        "reports": "Reports",
+        "audit": "Audit",
+        "moderators": "Moderators"
+      },
+      "statusFilter": {
+        "label": "Status",
+        "pending": "Pending",
+        "resolved": "Resolved",
+        "dismissed": "Rejected"
+      },
+      "audit": {
+        "title": "Moderation Audit",
+        "subtitle": "Immutable history of moderation actions in the course",
+        "emptyTitle": "No audit records",
+        "emptyDescription": "No moderation actions have been recorded in this course yet.",
+        "filterActionLabel": "Action",
+        "filterActionAll": "All actions",
+        "filterModeratorLabel": "Moderator",
+        "filterModeratorAll": "All moderators",
+        "filterReset": "Clear filters",
+        "filteredEmptyTitle": "No results for selected filters",
+        "filteredEmptyDescription": "Try another search or change the action or moderator filters.",
+        "search": {
+          "label": "Search the audit",
+          "placeholder": "Moderator, action, content or reason…",
+          "results": "Entries found: {{ count }}."
+        },
+        "table": {
+          "caption": "Moderation audit history",
+          "date": "Date",
+          "moderator": "Moderator",
+          "role": "Role",
+          "delegated": "Delegated",
+          "action": "Action",
+          "target": "Target",
+          "reason": "Reason"
+        },
+        "delegated": {
+          "yes": "Yes",
+          "no": "No"
+        },
+        "actions": {
+          "EDIT_TAGS": "Edit tags",
+          "EDIT_TITLE": "Edit title",
+          "EDIT_BODY": "Edit content",
+          "HIDE_CONTENT": "Hide content",
+          "RESTORE_CONTENT": "Restore content",
+          "MARK_DUPLICATE": "Mark as duplicate",
+          "FEATURE_POST": "Feature post",
+          "CLOSE_POST": "Close post",
+          "REOPEN_POST": "Reopen post",
+          "LOCK_POST": "Lock post",
+          "UNLOCK_POST": "Unlock post",
+          "DISMISS_REPORT": "Dismiss report",
+          "unknown": "Unknown action"
+        },
+        "roles": {
+          "STUDENT": "Student",
+          "PROFESSOR": "Professor",
+          "PROFESSOR_READ_ONLY": "Professor (read-only)",
+          "GESTOR": "Manager",
+          "ADMIN": "Administrator",
+          "unknown": "Unknown"
+        },
+        "target": {
+          "viewPost": "View question",
+          "viewAnswer": "View answer",
+          "viewComment": "View comment",
+          "unknown": "View target"
+        },
+        "pagination": {
+          "noun": "records",
+          "showing": "Showing",
+          "of": "of",
+          "pageSize": "Per page",
+          "nav": "Audit pagination",
+          "previous": "Previous page",
+          "next": "Next page",
+          "page": "Page"
+        }
+      },
+      "column": {
+        "content": "Content",
+        "reason": "Reason",
+        "reporter": "Reported by",
+        "date": "Date",
+        "actions": "Actions"
+      },
+      "kind": {
+        "post": "Question",
+        "answer": "Answer",
+        "comment": "Comment"
+      },
+      "reason": {
+        "spam": "Spam",
+        "offensive": "Offensive",
+        "duplicate": "Duplicate",
+        "inappropriate": "Inappropriate",
+        "other": "Other"
+      },
+      "status": {
+        "pending": "Pending",
+        "resolved": "Resolved",
+        "dismissed": "Rejected"
+      },
+      "actions": {
+        "menu": "Report actions",
+        "viewThread": "View thread",
+        "hide": "Hide",
+        "dismiss": "Reject",
+        "restore": "Restore"
+      },
+      "table": {
+        "noContent": "The content is no longer available",
+        "notAvailable": "—",
+        "caption": "Reports in status {{ status }}"
+      },
+      "detail": {
+        "reportDescription": "Report description",
+        "noDescription": "No description",
+        "state": "Status",
+        "targetAuthor": "Content author",
+        "decision": "Decision reason",
+        "noDecision": "No decision has been recorded yet.",
+        "reviewedBy": "Reviewed by",
+        "reviewedAt": "Reviewed on",
+        "lastModified": "Last modified"
+      },
+      "empty": {
+        "pending": {
+          "title": "No pending reports",
+          "description": "When someone reports content, you will see it here."
+        },
+        "resolved": {
+          "title": "No resolved reports",
+          "description": "The reports you resolve will be listed here."
+        },
+        "dismissed": {
+          "title": "No rejected reports",
+          "description": "The reports you reject will be listed here."
+        }
+      },
+      "pagination": {
+        "noun": "reports",
+        "showing": "Showing",
+        "of": "of",
+        "pageSize": "Per page",
+        "nav": "Report pagination",
+        "previous": "Previous page",
+        "next": "Next page",
+        "page": "Page"
+      },
+      "denied": {
+        "title": "You cannot moderate this course",
+        "description": "The report tray is available to professors and moderators of the course."
+      },
+      "load": {
+        "title": "We could not load the reports",
+        "retry": "Try again"
+      },
+      "search": {
+        "label": "Search reports",
+        "placeholder": "Content, reason, user or date…",
+        "searching": "Searching…",
+        "results": "Reports found: {{ count }}.",
+        "clear": "Clear search",
+        "noResultsTitle": "The search found no reports",
+        "noResultsDescription": "No report with this status matches “{{ term }}”. Try another word or clear the search."
+      },
+      "permissionsError": {
+        "title": "We could not load your permissions in this course",
+        "description": "Without them we cannot tell whether you can moderate. Check your connection and retry.",
+        "retry": "Retry"
+      },
+      "entry": {
+        "label": "Moderation"
+      },
+      "contentState": {
+        "label": "Content status",
+        "hidden": "Hidden",
+        "visible": "Visible",
+        "restored": "Restored",
+        "gone": "No longer exists"
+      },
+      "intro": {
+        "reports": "Review what the community reported and decide what to do with each piece of content.",
+        "audit": "History of the moderation actions of the course: who did what and why."
+      }
+    },
+    "postModeration": {
+      "title": {
+        "CLOSE": "Close question",
+        "REOPEN": "Reopen question",
+        "LOCK": "Lock question",
+        "UNLOCK": "Unlock question",
+        "FEATURE": "Feature question",
+        "UNFEATURE": "Remove feature"
+      },
+      "body": {
+        "CLOSE": "The question stops accepting new answers. You can reopen it at any time.",
+        "REOPEN": "The question is open again and accepts new answers.",
+        "LOCK": "The question is frozen: it accepts no answers or votes from non-moderators.",
+        "UNLOCK": "The question goes back to the state it had before it was locked.",
+        "FEATURE": "The question shows first in its forum and carries the \"Featured\" mark.",
+        "UNFEATURE": "The question is sorted like the others again and loses the \"Featured\" mark."
+      },
+      "confirm": {
+        "CLOSE": "Close question",
+        "REOPEN": "Reopen question",
+        "LOCK": "Lock question",
+        "UNLOCK": "Unlock question",
+        "FEATURE": "Feature question",
+        "UNFEATURE": "Remove feature"
+      },
+      "reasonLabel": "Reason",
+      "reasonHint": "It is recorded in the moderation history.",
+      "reasonRequired": "The reason is required",
+      "cancel": "Cancel",
+      "toast": {
+        "CLOSE": "Question closed.",
+        "REOPEN": "Question reopened.",
+        "LOCK": "Question locked.",
+        "UNLOCK": "Question unlocked.",
+        "FEATURE": "Question featured.",
+        "UNFEATURE": "Feature removed."
+      },
+      "errors": {
+        "conflict": "The question state changed while you were looking at it. It was refreshed so you can see the result.",
+        "forbidden": "You do not have permission to moderate this question.",
+        "readOnly": "The community is archived: it cannot be moderated.",
+        "notFound": "That question is not available.",
+        "invalid": "We could not apply the action with that data. Check the reason and try again.",
+        "generic": "We could not apply the action. Try again in a moment."
+      },
+      "reasonOptionalHint": "Optional. If you leave it empty, the audit records «Sin motivo» (no reason)."
+    },
+    "duplicate": {
+      "title": "Mark as duplicate",
+      "subtitle": "Find the original question in the course",
+      "searchLabel": "Search original question",
+      "searchPlaceholder": "Type part of the title or the text",
+      "searchClear": "Clear search",
+      "searchHint": "Type at least 2 letters to search.",
+      "searching": "Searching questions",
+      "searchError": "We could not search questions. Try again in a moment.",
+      "noResults": "No question in the course matches that search.",
+      "originalLabel": "Original question",
+      "originalRequired": "Pick the original question",
+      "originalPlaceholder": "Pick the original question",
+      "reasonLabel": "Reason",
+      "reasonHint": "It is recorded in the history and the author can see it.",
+      "reasonRequired": "The reason is required",
+      "cancel": "Cancel",
+      "submit": "Mark as duplicate",
+      "submitting": "Marking...",
+      "toast": "Question marked as duplicate.",
+      "errors": {
+        "conflict": "That question is already hidden or marked as a duplicate. It was refreshed so you can see the result.",
+        "invalid": "That original does not work: it has to be another visible question of the same course that is not a duplicate itself. Pick another one.",
+        "forbidden": "You do not have permission to mark duplicates in this course.",
+        "readOnly": "The community is archived: it cannot be moderated.",
+        "notFound": "That question or its original is not available.",
+        "generic": "We could not mark the question. Try again in a moment."
+      },
+      "notice": "This question already has an answer in:",
+      "noticeFallback": "the original question",
+      "noticeLabel": "Duplicate question notice"
+    },
+    "report": {
+      "action": "Report",
+      "title": "Report content",
+      "subtitle": "{{ kind }} by {{ author }}",
+      "reasonLabel": "Reason",
+      "reasonRequired": "Pick a reason",
+      "descriptionLabel": "Description",
+      "descriptionHint": "Required when you pick “Other”.",
+      "descriptionPlaceholder": "Tell us what happened…",
+      "descriptionRequired": "Tell us what happened: it is required when you pick “Other”.",
+      "submit": "Send",
+      "cancel": "Cancel",
+      "success": "Thanks, we will look into it",
+      "duplicate": {
+        "title": "You already reported this content",
+        "description": "It is under review. There is no need to report it again."
+      }
+    },
+    "decision": {
+      "title": {
+        "hide": "Hide content",
+        "restore": "Restore content",
+        "dismiss": "Reject report"
+      },
+      "subtitle": "By {{ author }} · reported by {{ reporter }}",
+      "subtitleAuthorOnly": "By {{ author }}",
+      "subtitleReporterOnly": "Reported by {{ reporter }}",
+      "body": {
+        "hide": "The content is hidden from the course and every pending report about it is resolved with this reason.",
+        "restore": "The content becomes visible to the whole course again. Pending reports about it are rejected with this reason.",
+        "dismiss": "The content stays visible and every pending report about it is rejected."
+      },
+      "reasonLabel": "Reason for the decision",
+      "reasonHint": "It is logged in the history and the author sees it.",
+      "reasonPlaceholder": {
+        "hide": "Explain why you hide this content…",
+        "restore": "Explain why you restore this content…",
+        "dismiss": "Explain why you reject this report…"
+      },
+      "reasonRequired": "The reason is required",
+      "confirm": {
+        "hide": "Hide content",
+        "restore": "Restore content",
+        "dismiss": "Reject report"
+      },
+      "cancel": "Cancel",
+      "reasonOptionalHint": "Optional. If you leave it empty, the audit records «Sin motivo» (no reason)."
+    },
+    "hidden": {
+      "badge": "Hidden",
+      "reason": "Content hidden by moderation",
+      "reasonWithText": "Content hidden by moderation · reason: “{{ reason }}”",
+      "by": "Hidden by {{ name }} · {{ date }}",
+      "byName": "Hidden by {{ name }}",
+      "byDate": "Hidden on {{ date }}",
+      "restore": "Restore"
+    },
+    "toast": {
+      "hidden": "Content hidden. The author can see the reason.",
+      "dismissed": "Report rejected.",
+      "restored": "Content restored."
+    },
+    "errors": {
+      "readOnly": "The community is archived",
+      "report": {
+        "offline": "We could not send the report: there is no connection to the server. Check your internet and try again.",
+        "session": "Your session ended before the report was sent. Sign in again and report it again.",
+        "forbidden": "You cannot report in this course because you are not an active member.",
+        "notFound": "This content is not available, so it cannot be reported.",
+        "conflict": "You already reported this content",
+        "readOnly": "The community is archived and no longer takes reports.",
+        "invalid": "Check the reason and the description: if you picked “Other”, describe what is wrong.",
+        "tooMany": "You sent many reports in a row. Wait a few seconds and try again.",
+        "unavailable": "The community service is not available right now and your report was not sent. Try again in a few minutes.",
+        "server": "The server had a problem saving your report and it was not sent. Try again in a while.",
+        "contract": "This version of the app cannot send reports to the server. Reload the page; if it keeps happening, tell the team.",
+        "unexpected": "Something unexpected stopped the report. Reload the page and try again; if it keeps happening, tell the team."
+      },
+      "hide": {
+        "offline": "We could not hide the content: there is no connection to the server. Check your internet and try again.",
+        "session": "Your session ended before hiding the content. Sign in again to keep moderating.",
+        "forbidden": "You can no longer moderate this course; your moderator assignment may have expired.",
+        "notFound": "That content is not available, so it cannot be hidden. Refresh the tray.",
+        "conflict": "Another moderator already resolved this report. Refresh the tray to see the outcome.",
+        "readOnly": "The community is archived: content cannot be hidden.",
+        "invalid": "We could not hide the content with that data. Check the reason and try again.",
+        "tooMany": "You took many actions in a row. Wait a few seconds and hide it again.",
+        "unavailable": "The community service is not available right now and the content is still visible. Try again in a few minutes.",
+        "server": "The server had a problem and the content is still visible. Try again in a while.",
+        "contract": "This version of the app cannot hide content on the server. Reload the page; if it keeps happening, tell the team.",
+        "unexpected": "Something unexpected stopped hiding the content. Reload the page and try again; if it keeps happening, tell the team."
+      },
+      "dismiss": {
+        "offline": "We could not reject the report: there is no connection to the server. Check your internet and try again.",
+        "session": "Your session ended before rejecting the report. Sign in again to keep moderating.",
+        "forbidden": "You can no longer resolve reports of this course; your moderator assignment may have expired.",
+        "notFound": "That report no longer exists. Refresh the tray.",
+        "conflict": "Another moderator already resolved this report. Refresh the tray to see the outcome.",
+        "readOnly": "The community is archived: reports cannot be resolved.",
+        "invalid": "We could not reject the report with that data. Check the reason and try again.",
+        "tooMany": "You took many actions in a row. Wait a few seconds and reject it again.",
+        "unavailable": "The community service is not available right now and the report is still pending. Try again in a few minutes.",
+        "server": "The server had a problem and the report is still pending. Try again in a while.",
+        "contract": "This version of the app cannot resolve reports on the server. Reload the page; if it keeps happening, tell the team.",
+        "unexpected": "Something unexpected stopped rejecting the report. Reload the page and try again; if it keeps happening, tell the team."
+      },
+      "restore": {
+        "offline": "We could not restore the content: there is no connection to the server. Check your internet and try again.",
+        "session": "Your session ended before restoring the content. Sign in again to keep moderating.",
+        "forbidden": "You can no longer restore content in this course; your moderator assignment may have expired.",
+        "notFound": "That content is not available, so it cannot be restored.",
+        "conflict": "Another moderator already changed this content. Refresh to see the outcome.",
+        "readOnly": "The community is archived: content cannot be restored.",
+        "invalid": "We could not restore the content with that data. Check the reason and try again.",
+        "tooMany": "You took many actions in a row. Wait a few seconds and restore it again.",
+        "unavailable": "The community service is not available right now and the content is still hidden. Try again in a few minutes.",
+        "server": "The server had a problem and the content is still hidden. Try again in a while.",
+        "contract": "This version of the app cannot restore content on the server. Reload the page; if it keeps happening, tell the team.",
+        "unexpected": "Something unexpected stopped restoring the content. Reload the page and try again; if it keeps happening, tell the team."
+      },
+      "load": {
+        "offline": "We could not load the reports: there is no connection to the server. Check your internet and retry.",
+        "session": "Your session ended. Sign in again to see the tray.",
+        "forbidden": "You are not allowed to see the reports of this course.",
+        "notFound": "This course has no community yet, so there are no reports to show.",
+        "conflict": "The tray changed while it was loading. Retry to see the current version.",
+        "readOnly": "The community is archived. Retry to see its reports; they cannot be resolved.",
+        "invalid": "The search or the requested page is not valid. Clear the search and retry.",
+        "tooMany": "You asked for the tray many times in a row. Wait a few seconds and retry.",
+        "unavailable": "The community service is not available right now. Retry in a few minutes.",
+        "server": "The server had a problem reading the reports. Retry in a while.",
+        "contract": "This version of the app cannot read the tray from the server. Reload the page; if it keeps happening, tell the team.",
+        "unexpected": "Something unexpected stopped loading the reports. Reload the page; if it keeps happening, tell the team."
+      },
+      "field": {
+        "reportReason": "Pick one of the reasons in the list.",
+        "description": "Describe what is wrong: the description is required when the reason is “Other”.",
+        "moderationReason": "Write the reason for the decision (up to 500 characters).",
+        "moderatorReason": "Write the reason for the assignment (up to 1000 characters).",
+        "resolutionNotes": "Write the reason for the decision (up to 500 characters).",
+        "reportId": "That report does not belong to this content. Refresh the tray and try again.",
+        "action": "The chosen action is not valid. Refresh the tray and try again.",
+        "status": "The chosen status is not valid. Refresh the tray and try again.",
+        "target": "We could not identify the content. Reload the page and try again.",
+        "page": "The requested page does not exist. Go back to the first page.",
+        "search": "The search is not valid. Try other words.",
+        "challengeId": "Please enter a valid challenge ID.",
+        "postTitle": "The title must be between 10 and 255 characters.",
+        "content": "Content cannot be empty (up to 30,000 characters).",
+        "tags": "Enter between 1 and 5 valid tags separated by commas.",
+        "postType": "The selected post type is not valid.",
+        "forumId": "Please select a target forum.",
+        "student": "Only students of this course can be assigned. Pick someone else from the list.",
+        "expiresAt": "The expiry must be a future date. Pick another date or time.",
+        "revocationReason": "Write the reason for the revocation to continue."
+      },
+      "publish": {
+        "offline": "Could not publish: no connection to server. Check your internet connection and try again.",
+        "session": "Your session expired before publishing. Please sign in again to continue.",
+        "forbidden": "You do not have permission to publish in this course.",
+        "notFound": "The target forum does not exist or is no longer available.",
+        "conflict": "The selected forum is archived or the community is in read-only mode.",
+        "readOnly": "The community is archived: new posts cannot be created.",
+        "invalid": "Could not publish with provided data. Please review the highlighted fields and try again.",
+        "tooMany": "You made too many posts in a short time. Please wait a few seconds and try again.",
+        "unavailable": "The community service is currently unavailable. Please try again in a few minutes.",
+        "server": "The server encountered an error while publishing content. Please try again later.",
+        "contract": "This version of the application cannot publish to the server. Reload the page; if it persists, contact support.",
+        "resolutionNotAllowed": "You cannot publish a resolution until your attempt is closed or the challenge deadline has passed.",
+        "challengeNotFound": "The specified challenge does not exist in the catalog.",
+        "challengeNotPublished": "The specified challenge is not published yet.",
+        "unexpected": "An unexpected error prevented publishing. Reload the page and try again; if it persists, contact support."
+      },
+      "assign": {
+        "offline": "We could not assign the moderator: there is no connection to the server. Check your internet and try again.",
+        "session": "Your session ended before assigning the moderator. Sign in again to continue.",
+        "forbidden": "You can no longer assign moderators in this course. Go back to the tray or ask the teaching team.",
+        "notFound": "We could not find that student in this course. Reload the page and pick someone else.",
+        "conflict": "That student is already an active moderator. To change it, revoke the current assignment first.",
+        "readOnly": "The community is archived: moderators cannot be assigned.",
+        "invalid": "We could not assign the moderator with that data. Check the student, the reason and the expiry, and try again.",
+        "tooMany": "You took many actions in a row. Wait a few seconds and assign again.",
+        "unavailable": "The community service is not available right now and nobody was assigned. Try again in a few minutes.",
+        "server": "The server had a problem and nobody was assigned. Try again in a while.",
+        "contract": "This version of the app cannot assign moderators on the server. Reload the page; if it keeps happening, tell the team.",
+        "unexpected": "Something unexpected stopped assigning the moderator. Reload the page and try again; if it keeps happening, tell the team."
+      },
+      "revoke": {
+        "offline": "We could not revoke the assignment: there is no connection to the server. Check your internet and try again.",
+        "session": "Your session ended before revoking the assignment. Sign in again to continue.",
+        "forbidden": "You can no longer revoke moderators in this course. Go back to the tray or ask the teaching team.",
+        "notFound": "That assignment is no longer active, so there is nothing to revoke. Close this notice and reload the page.",
+        "conflict": "Someone else already changed this assignment. Reload the page to see the outcome.",
+        "readOnly": "The community is archived: moderators cannot be revoked.",
+        "invalid": "We could not revoke the assignment with that data. Check the reason and try again.",
+        "tooMany": "You took many actions in a row. Wait a few seconds and revoke again.",
+        "unavailable": "The community service is not available right now and the assignment is still active. Try again in a few minutes.",
+        "server": "The server had a problem and the assignment is still active. Try again in a while.",
+        "contract": "This version of the app cannot revoke moderators on the server. Reload the page; if it keeps happening, tell the team.",
+        "unexpected": "Something unexpected stopped revoking the assignment. Reload the page and try again; if it keeps happening, tell the team."
+      }
+    },
+    "forums": {
+      "errors": {
+        "validation": "Check the forum data and try again.",
+        "field": {
+          "title": "Check the title: it must be 1 to 150 characters long with some content.",
+          "description": "Check the description: it contains characters that cannot be saved."
+        },
+        "readOnly": "This community is archived and read-only: forums cannot be created, edited or deleted.",
+        "forbidden": "You do not have permission to create, edit or delete forums in this course.",
+        "hasPosts": "This forum has posts, so it cannot be deleted. Archive it to make it read-only.",
+        "deleteUnknown": "We could not delete the forum. Try again.",
+        "notFound": "We could not find the forum or the community. Reload the page and try again.",
+        "unavailable": "The community service is not available right now. Try again in a few minutes.",
+        "unknown": "We could not save the forum. Try again.",
+        "limitReached": "This course already has the maximum of {{ max }} forums. Archive or delete one to create another.",
+        "reorderFailed": "We could not save the new order of the forums, so the previous order was restored. If the problem continues, reload the page: the list may have changed."
+      },
+      "form": {
+        "fields": {
+          "title": {
+            "label": "Title",
+            "hint": "Required. Up to {{ max }} characters."
+          },
+          "description": {
+            "label": "Description (optional)"
+          }
+        },
+        "summary": {
+          "title": "Review these fields to be able to save"
+        },
+        "actions": {
+          "cancel": "Cancel",
+          "create": "Create forum",
+          "creating": "Creating…",
+          "save": "Save changes",
+          "saving": "Saving…"
+        },
+        "errors": {
+          "title": {
+            "required": "Enter a title for the forum.",
+            "tooLong": "The title can have up to {{ max }} characters. Shorten it to continue.",
+            "invalidCharacter": "The title has a character that cannot be saved. Delete it and try again."
+          },
+          "description": {
+            "tooLong": "The description can have up to {{ max }} characters. Shorten it to continue.",
+            "invalidCharacter": "The description has a character that cannot be saved. Delete it and try again."
+          }
+        }
+      },
+      "actions": {
+        "create": "New forum",
+        "menuLabel": "Actions for forum {{ title }}",
+        "edit": "Edit",
+        "archive": "Archive",
+        "restore": "Restore",
+        "delete": "Delete",
+        "readOnlyHint": "This community is archived, so forums cannot be created or changed.",
+        "limitHint": "You reached the maximum of {{ max }} forums.",
+        "createShort": "+ New forum",
+        "editShort": "Edit forum",
+        "archiveShort": "Archive"
+      },
+      "allForums": "All forums",
+      "sectionLabel": "Community forums",
+      "listTitle": "Forums",
+      "archivedBadge": "Archived",
+      "archivedNotice": "This forum is archived: you can read what is there, but no new questions can be asked.",
+      "emptyManageDescription": "There are no forums in this community yet. Create the first one with \"New forum\".",
+      "toast": {
+        "created": "Forum \"{{ title }}\" created.",
+        "updated": "Forum \"{{ title }}\" updated.",
+        "archived": "Forum \"{{ title }}\" archived.",
+        "restored": "Forum \"{{ title }}\" restored.",
+        "deleted": "Forum \"{{ title }}\" deleted."
+      },
+      "reorder": {
+        "start": "Reorder forums",
+        "upAria": "Move {{ title }} up",
+        "downAria": "Move {{ title }} down",
+        "moved": "{{ title }} moved to position {{ position }} of {{ total }}",
+        "listAria": "Order of the forums",
+        "handleAria": "Reorder {{ title }}, position {{ position }} of {{ total }}",
+        "grabbed": "Picked up {{ title }}, position {{ position }} of {{ total }}. Use the up or down arrow to move it, Space or Enter to drop it, or Escape to cancel.",
+        "dropped": "{{ title }} dropped at position {{ position }} of {{ total }}.",
+        "cancelled": "Reordering cancelled. {{ title }} went back to its original position.",
+        "drawerTitle": "Reorder forums",
+        "drawerSubtitle": "Drag the forums or use the arrows. Every change is saved right away.",
+        "drawerClose": "Close the reorder panel"
+      },
+      "list": {
+        "showMore": "Show {{ count }} more forums",
+        "showOneMore": "Show 1 more forum",
+        "showLess": "Show less"
+      },
+      "drawer": {
+        "createTitle": "New forum",
+        "createSubtitle": "Forums group the questions of the course.",
+        "editTitle": "Edit forum",
+        "editSubtitle": "Change the title, the description or the place it takes in the forum list.",
+        "close": "Close without saving"
+      },
+      "deleteConfirm": {
+        "title": "Delete this forum?",
+        "message": "\"{{ title }}\" will be deleted. Only a forum without posts can be deleted; if it has any, archive it instead. This cannot be undone.",
+        "confirm": "Delete forum",
+        "cancel": "Cancel"
+      },
+      "archiveConfirm": {
+        "title": "Archive this forum?",
+        "message": "\"{{ title }}\" will stay visible and readable, but nobody will be able to ask new questions. You can restore it whenever you want.",
+        "confirm": "Archive",
+        "cancel": "Cancel"
+      },
+      "discardConfirm": {
+        "title": "Discard your changes?",
+        "message": "What you wrote for this forum will be lost.",
+        "confirm": "Discard",
+        "cancel": "Keep editing"
+      },
+      "selectLabel": "Forum"
+    },
+    "thread": {
+      "resolutionOfLabel": "Resolution of:",
+      "resolutionUntitled": "Untitled challenge",
+      "answersCount": "Answers ({{ count }})",
+      "viewsCount": "{{ count }} views",
+      "answersTitle": "Answers",
+      "yourAnswerTitle": "Your answer",
+      "joinConversation": "Join the conversation",
+      "answerPlaceholder": "Write your answer here...",
+      "submitAnswer": "Post answer",
+      "submitting": "Posting...",
+      "answerRequired": "Answer cannot be empty",
+      "emptyAnswers": {
+        "title": "No answers yet",
+        "description": "When someone in the course answers, the answer will show up here."
+      },
+      "acceptedBadge": "Accepted answer",
+      "teacherValidatedBadge": "Teacher validated",
+      "acceptAsSolution": "Accept answer",
+      "unacceptSolution": "Unaccept answer",
+      "lockedNotice": "This post is locked. Answers and votes are not allowed.",
+      "closedNotice": "This post is closed. New answers are not allowed.",
+      "readOnlyNotice": "The community is currently in read-only mode.",
+      "deletedPost": "This post has been deleted.",
+      "deletedAnswer": "This answer has been deleted.",
+      "status": {
+        "OPEN": "Open",
+        "ANSWERED": "Answered",
+        "SOLVED": "Solved",
+        "CLOSED": "Closed",
+        "LOCKED": "Locked",
+        "DUPLICATE": "Duplicate",
+        "HIDDEN": "HIDDEN"
+      },
+      "badgeFeatured": "Featured",
+      "attachments": {
+        "title": "Attachments",
+        "download": "Download",
+        "downloadAria": "Download {{ filename }}",
+        "delete": "Delete",
+        "deleteAria": "Delete attachment {{ filename }}",
+        "deleteConfirmTitle": "Delete attachment",
+        "deleteConfirmMessage": "Are you sure you want to delete \"{{ filename }}\"? This action cannot be undone.",
+        "deleteConfirm": "Delete",
+        "deleteCancel": "Cancel",
+        "deleteSuccess": "Attachment successfully deleted.",
+        "deleteError": "Could not delete the attachment. Please try again later.",
+        "downloadError": "Could not retrieve the download link. Please try again later.",
+        "preview": {
+          "open": "View {{ filename }} larger",
+          "close": "Close preview",
+          "previous": "Previous image",
+          "next": "Next image",
+          "position": "Image {{ current }} of {{ total }}",
+          "loading": "Loading preview",
+          "error": "Could not show {{ filename }}. Try downloading it.",
+          "thumbnailError": "No preview",
+          "viewPdf": "Preview",
+          "viewPdfAria": "Open preview of {{ filename }}",
+          "openInNewTab": "Open in new tab",
+          "pdfError": "Could not display the PDF \"{{ filename }}\". Try downloading it."
+        },
+        "text": {
+          "copy": "Copy",
+          "copyAria": "Copy the content of {{ filename }}",
+          "copied": "Copied",
+          "copyError": "Could not copy. Download the file to use its content.",
+          "loading": "Loading the file content",
+          "error": "Could not show the file content. Try downloading it.",
+          "truncated": "The file is larger than 1 MB: only its start is shown. Download it to see it all."
+        }
+      },
+      "errors": {
+        "submitFailed": "Could not post your answer. Please try again later.",
+        "answerAttachmentsFailed": "Your answer was published, but we could not upload: {{ filenames }}.",
+        "acceptFailed": "Could not update the solution status. Please try again later.",
+        "locked": "This post is locked.",
+        "readOnly": "The community is in read-only mode.",
+        "accessDenied": "You do not have permission to perform this action.",
+        "notAuthor": "Only the question author or a teacher can accept a solution.",
+        "validateFailed": "Could not update teacher validation. Please try again later.",
+        "hidden": "This content was hidden by moderation and cannot be edited.",
+        "unavailable": "This content is no longer available."
+      },
+      "report": "Report",
+      "reportSent": "Report sent for moderation.",
+      "loadMore": "Load more answers",
+      "loadingMore": "Loading more answers...",
+      "tagsAria": "Post tags",
+      "validateOfficially": "Validate",
+      "unvalidateOfficially": "Remove validation",
+      "actions": {
+        "postLabel": "Post actions",
+        "answerLabel": "Answer actions",
+        "edit": "Edit",
+        "delete": "Delete",
+        "duplicate": "Mark as duplicate",
+        "feature": "Feature",
+        "unfeature": "Remove feature",
+        "close": "Close",
+        "reopen": "Reopen",
+        "lock": "Lock",
+        "unlock": "Unlock"
+      },
+      "edit": {
+        "title": "Edit post",
+        "answerTitle": "Edit answer",
+        "contentLabel": "Content",
+        "reasonLabel": "Edit reason",
+        "reasonHint": "Mandatory when editing someone else's content.",
+        "save": "Save changes",
+        "saving": "Saving...",
+        "cancel": "Cancel",
+        "errors": {
+          "contentRequired": "Content cannot be empty.",
+          "contentLength": "Content cannot exceed 30,000 characters.",
+          "reasonRequired": "Reason is required when editing third-party content.",
+          "reasonLength": "Reason cannot exceed 500 characters.",
+          "validationFailed": "Please review the information entered in the edit form."
+        },
+        "summary": {
+          "title": "Review the following fields:"
+        },
+        "unsavedWarning": "You have unsaved changes in the current editor. Save or cancel them before editing other content.",
+        "successPost": "Post updated successfully.",
+        "successAnswer": "Answer updated successfully.",
+        "error": "Could not save changes. Please try again later."
+      },
+      "deleteConfirm": {
+        "postTitle": "Delete post?",
+        "postMessage": "Are you sure you want to delete this post? Existing answers will be kept, but the post content will no longer be visible.",
+        "answerTitle": "Delete answer?",
+        "answerMessage": "Are you sure you want to delete this answer? This action cannot be undone.",
+        "confirm": "Delete",
+        "cancel": "Cancel",
+        "successPost": "Post deleted successfully.",
+        "successAnswer": "Answer deleted successfully.",
+        "error": "Could not delete content. Please try again later."
+      },
+      "leaveConfirm": {
+        "title": "Leave without saving?",
+        "message": "What you wrote in this thread and did not save yet will be lost.",
+        "confirm": "Leave without saving",
+        "cancel": "Keep editing"
+      },
+      "deletedContent": "Deleted content",
+      "comments": {
+        "add": "Comment",
+        "toggleAria": "Comment. Comments: {{ count }}",
+        "countAria": "Comments: {{ count }}",
+        "toggleConversationAria": "Comment. Answers and comments: {{ count }}",
+        "countConversationAria": "Answers and comments: {{ count }}",
+        "listLabel": "Comments",
+        "deleted": "Comment deleted",
+        "hidden": "Comment hidden by moderation",
+        "delete": "Delete comment",
+        "actionsLabel": "Comment actions",
+        "composerLabel": "Your comment",
+        "placeholder": "Write a comment...",
+        "submit": "Comment",
+        "submitting": "Posting...",
+        "cancel": "Cancel",
+        "success": "Comment posted.",
+        "errors": {
+          "required": "Write a comment before sending it.",
+          "tooLong": "The comment cannot be longer than 1000 characters.",
+          "submitFailed": "The comment could not be posted. Try again in a few minutes.",
+          "locked": "This post is closed and does not accept comments.",
+          "readOnly": "The community is in read-only mode.",
+          "accessDenied": "You do not have permission to comment in this course.",
+          "notFound": "The content you want to comment on is no longer available.",
+          "validationFailed": "Check the comment: it must be between 1 and 1000 characters long."
+        },
+        "deleteConfirm": {
+          "question": "Delete this comment?",
+          "confirm": "Delete",
+          "cancel": "Cancel",
+          "deleting": "Deleting...",
+          "success": "Comment deleted."
+        }
+      },
+      "filterByTag": "See questions tagged {{ tag }}",
+      "forumArchivedNotice": "This forum is archived: it is read only. You cannot answer, comment, vote or edit.",
+      "pageTitle": "Question"
+    },
+    "votes": {
+      "upvote": "Upvote",
+      "downvote": "Downvote",
+      "ownContent": "You cannot vote on your own content",
+      "cancelUpvote": "Remove upvote",
+      "cancelDownvote": "Remove downvote",
+      "score": "Post score: {{ score }}",
+      "errors": {
+        "selfVote": "You cannot vote on your own content.",
+        "locked": "This post is locked and does not accept votes.",
+        "generic": "Could not register your vote. Please try again later.",
+        "conflict": "This post is locked.",
+        "readOnly": "The community is in read-only mode.",
+        "forbidden": "You do not have permission to vote in this course."
+      }
+    },
+    "postEditor": {
+      "titleQuestion": "Ask a Question",
+      "titleResolution": "Publish Challenge Resolution",
+      "subtitle": "Questions and answers from your course · {{ course }}",
+      "typeLabel": "Post type",
+      "typeQuestion": "Question",
+      "typeResolution": "Challenge Resolution",
+      "forumLabel": "Target forum",
+      "forumPlaceholder": "Select a forum",
+      "titleInputLabel": "Title",
+      "titleInputPlaceholder": "What is your question or the objective of your resolution?",
+      "titleHint": "Between 10 and 255 characters.",
+      "contentLabel": "Content",
+      "contentPlaceholder": "Describe the problem in detail or explain your resolution...",
+      "backToThread": "Back to the post",
+      "editNotAllowed": "You cannot edit this post. It may be closed or deleted, or belong to someone else.",
+      "lockedHint": "The type and the forum of a post cannot be changed while editing it.",
+      "bodyLockedHint": "Only the author or the teaching staff can change the text. You can edit the title and the tags.",
+      "challengeSelectLabel": "Select challenge",
+      "challengeSelectPlaceholder": "Choose the corresponding challenge",
+      "tagsLabel": "Tags",
+      "tagsPlaceholder": "java, spring, algorithms",
+      "tagsHint": "Optional. Up to 5, separated by commas.",
+      "submitQuestion": "Publish question",
+      "submitResolution": "Publish resolution",
+      "retryAttachments": "Retry attachments",
+      "attachmentsPendingNotice": "Your post is already published and cannot be edited. Retrying will only upload pending files and will not duplicate the post.",
+      "submitting": "Publishing...",
+      "cancel": "Cancel",
+      "validationSummary": "Please check the errors before submitting:",
+      "successToastTitle": "Post published",
+      "successQuestionBody": "Your question was successfully published.",
+      "successResolutionBody": "Your resolution was successfully published.",
+      "challengesLoading": "Loading challenges…",
+      "challengesFailure": "We couldn't load the challenges. Try again in a moment.",
+      "challengeUntitled": "Untitled challenge",
+      "challengesEmptyTitle": "There are no challenges to pick yet",
+      "challengesEmptyDescription": "To publish a resolution, a student must have completed the challenge of this course first.",
+      "titleCount": "{{ count }}/{{ max }} characters",
+      "removeTag": "Remove tag {{ tag }}",
+      "maxTagsReached": "Maximum of 5 tags reached",
+      "tagTooLong": "Each tag must be between 1 and 50 characters. Shorten the text or delete it.",
+      "tagPending": "Finish the tag with a comma or Enter, or delete the text, before publishing.",
+      "tagUsage": "{{ count }} questions",
+      "tagsCount": "{{ current }}/{{ max }} tags"
+    },
+    "questionEditor": {
+      "heading": "Ask a question",
+      "back": "Back to the community",
+      "forumContext": "Publishing in",
+      "titleLabel": "Title (required)",
+      "titleHint": "Between 10 and 255 characters. Describe what you need to solve.",
+      "bodyLabel": "Question (required)",
+      "bodyHint": "Use Markdown to explain the problem, what you tried and the expected result. Up to 30,000 characters.",
+      "tagsLabel": "Tags (optional)",
+      "tagsHint": "Optional. Up to 5, separated by commas.",
+      "selectedTags": "Question tags",
+      "write": "Write",
+      "preview": "Preview",
+      "previewEmpty": "Write your question to see the preview.",
+      "suggestions": "Choose a suggestion or write a new tag.",
+      "tagsLoading": "Finding tags…",
+      "tagsFailure": "We could not load suggestions. You can write your tags or try again.",
+      "retry": "Try again",
+      "publish": "Publish question",
+      "publishing": "Publishing…",
+      "loading": "Loading the community…",
+      "readOnly": "This community is read-only. You can read questions but cannot publish new ones.",
+      "forumUnavailable": "This forum is not available for publication. Return to the community and choose an active forum.",
+      "forbidden": "You do not have permission to publish in this community. Contact the teaching team.",
+      "leaveTitle": "Leave without publishing?",
+      "leaveMessage": "The content of this question will be lost.",
+      "leaveConfirm": "Leave without publishing",
+      "leaveEditTitle": "Leave without saving?",
+      "leaveEditMessage": "Your changes to this post will be lost.",
+      "leaveEditConfirm": "Leave without saving",
+      "leaveCancel": "Keep writing",
+      "validation": {
+        "summary": "Review the marked fields before publishing.",
+        "title": "Enter a title between 10 and 255 characters, without null characters.",
+        "body": "Enter a question up to 30,000 characters, without null characters.",
+        "tags": "You can enter up to 5 tags. Each must contain between 1 and 50 valid characters.",
+        "serverField": "The server did not accept this field. Review it and publish again."
+      },
+      "errors": {
+        "offline": "You are offline. Your question is still here; check your connection and publish again.",
+        "session": "Your session expired. Sign in to publish.",
+        "forbidden": "You no longer have permission to publish. Your question is still here; contact the teaching team.",
+        "notFound": "This forum is no longer available. Copy your question and return to the community to choose another.",
+        "conflict": "The forum changed or was archived. Copy your question and return to the community.",
+        "readOnly": "The community became read-only. Your question is still here so you can copy it.",
+        "invalid": "We could not validate the question. Review the title, body and tags, then publish again.",
+        "tooMany": "You made several attempts in a row. Wait a moment and publish again.",
+        "unavailable": "The community is unavailable. Your question is still here; try again in a few minutes.",
+        "server": "We could not publish the question. Your content is still here; try again.",
+        "contract": "We could not contact the community. Your question is still here; try again later.",
+        "unexpected": "We could not publish the question. Your content is still here; try again.",
+        "serverField": "Check this field and try again."
+      },
+      "newTags": "You can create a new tag by typing it in the field."
+    },
+    "questionDrawer": {
+      "title": "Ask a question",
+      "subtitle": "Share your question or challenge resolution with your course.",
+      "close": "Close the editor"
+    },
+    "author": {
+      "unknown": "Unknown author"
+    },
+    "explore": {
+      "title": "Explore"
+    },
+    "hero": {
+      "search": {
+        "landmark": "Search the community",
+        "filters": {
+          "title": "Filters",
+          "forum": "Forum",
+          "tag": "Tag",
+          "tagAria": "Filter by tag",
+          "allTags": "All tags",
+          "noTags": "No tags match",
+          "tagPlaceholder": "Search tag",
+          "status": "Status"
+        },
+        "status": {
+          "all": "All",
+          "featured": "Featured",
+          "answered": "Answered",
+          "unanswered": "Unanswered",
+          "resolutions": "Resolutions"
+        },
+        "suggestions": {
+          "tags": "Popular tags",
+          "tagAria": "Filter by the tag {{ tag }}",
+          "recent": "Recent searches",
+          "recentAria": "Search again for {{ term }}",
+          "clearRecent": "Clear recent"
+        },
+        "active": {
+          "title": "Active filters",
+          "remove": "Remove the filter {{ filter }}",
+          "clear": "Clear filters",
+          "q": "Search: {{ value }}",
+          "tag": "Tag: {{ value }}",
+          "status": "Status: {{ value }}",
+          "none": "No active filters",
+          "count": "Active filters: {{ count }}"
+        }
+      }
+    },
+    "discovery": {
+      "loading": "Loading…",
+      "seeAll": "See all",
+      "seeAllLabel": "See all in {{ section }}",
+      "error": {
+        "title": "We could not load this section.",
+        "retry": "Retry"
+      },
+      "trending": {
+        "title": "Popular tags",
+        "description": "Tags ordered by the total number of times they were used.",
+        "usage": "{{ count }} uses",
+        "tagAria": "Filter by the tag {{ tag }}, used {{ count }} times",
+        "empty": "No tags are in use yet.",
+        "error": "We could not load the trending topics."
+      },
+      "news": {
+        "title": "News",
+        "emptyTitle": "No news yet",
+        "emptyDescription": "When someone posts a question, you will see it here."
+      },
+      "mostRated": {
+        "title": "Most rated",
+        "emptyTitle": "No rated questions yet",
+        "emptyDescription": "The questions with the most votes show up here."
+      }
+    },
+    "side": {
+      "tags": {
+        "title": "Popular tags",
+        "error": "We could not load the tags."
+      },
+      "unanswered": {
+        "title": "Help a classmate",
+        "error": "We could not load the unanswered questions."
+      },
+      "featured": {
+        "title": "Featured",
+        "error": "We could not load the featured posts."
+      }
+    },
+    "management": {
+      "title": "Management",
+      "moderation": "Moderation",
+      "pendingAria": "{{ count }} pending reports"
+    },
+    "tagExplorer": {
+      "viewAll": "View all ({{ count }})",
+      "subtitle": "{{ count }} tags, sorted by usage.",
+      "close": "Close the tag list",
+      "search": {
+        "label": "Search tags",
+        "placeholder": "Search tags…",
+        "clear": "Clear the search"
+      },
+      "empty": {
+        "title": "No tag matches",
+        "description": "Try another text."
+      }
+    },
+    "richEditor": {
+      "tabs": {
+        "write": "Write",
+        "preview": "Preview",
+        "emptyPreview": "Nothing to preview"
+      },
+      "counter": {
+        "count": "{used} of {max} characters",
+        "limit": "Character limit reached",
+        "nearLimit": "You are close to the character limit"
+      },
+      "toolbar": {
+        "label": "Text formatting",
+        "bold": "Bold (Ctrl+B)",
+        "italic": "Italic (Ctrl+I)",
+        "code": "Code",
+        "link": "Link (Ctrl+K)",
+        "list": "List",
+        "heading": "Heading",
+        "quote": "Quote"
+      },
+      "format": {
+        "label": "Content format",
+        "markdown": "Markdown",
+        "html": "HTML",
+        "htmlHint": "Only a safe subset of HTML is shown: no styles, images become links and scripts do not run."
+      }
+    }
+  }
+}

@@ -1,0 +1,767 @@
+{
+  "calibrationFlow": {
+    "routes": {
+      "createDescription": "Critérios, níveis e casos de teste de uma rubrica nova, antes de calibrar.",
+      "launch": "Lançar calibração",
+      "launchDescription": "Calibre uma rubrica que já está pronta e veja o histórico do curso."
+    },
+    "common": {
+      "loading": "Carregando…",
+      "close": "Fechar",
+      "cancel": "Cancelar",
+      "previous": "Voltar",
+      "retry": "Tentar de novo",
+      "backToHub": "Voltar para Calibração",
+      "notYet": "Ainda não disponível.",
+      "andMore": "e mais {{ n }}",
+      "forbidden": "Você não tem permissão para fazer isso neste curso.",
+      "notEnabled": "Esta opção ainda não está habilitada no servidor.",
+      "failed": "Não foi possível concluir. Tente de novo daqui a pouco."
+    },
+    "state": {
+      "active": "Ativa",
+      "inactive": "Inativa"
+    },
+    "hub": {
+      "title": "Calibração",
+      "intro": "Teste o avaliador de IA com conversas de exemplo para ver se ele dá as notas que você daria.",
+      "current": "Calibração atual:",
+      "currentUnnamed": "uma rubrica que já não aparece no curso",
+      "currentUnknown": "não foi possível consultar.",
+      "none": "Não existe calibração",
+      "noneHint": "monte uma com as opções abaixo.",
+      "readOnlyTitle": "Somente leitura",
+      "readOnlyBody": "Você pode ver as calibrações e o histórico, mas não criar rubricas nem lançar calibrações neste curso.",
+      "pendingTitle": "Você tem uma proposta em andamento",
+      "pendingBody": "A IA da organização está montando «{{ name }}». Você pode voltar a ela.",
+      "resume": "Retomar",
+      "howTitle": "Como você quer montar a rubrica?",
+      "viewLabel": "Como ver as opções",
+      "viewCards": "Cartões",
+      "viewList": "Lista",
+      "needsWrite": "Você precisa de permissão de escrita no curso.",
+      "options": {
+        "manual": {
+          "title": "Montar à mão",
+          "description": "Você escreve os níveis e os casos de teste.",
+          "cta": "Começar",
+          "action": "Começar: montar à mão"
+        },
+        "ai": {
+          "title": "Com a IA da organização",
+          "description": "A IA propõe os níveis e os casos; você os revisa.",
+          "cta": "Começar",
+          "action": "Começar: com a IA da organização"
+        },
+        "external": {
+          "title": "Com IA externa",
+          "description": "Você copia um texto na sua IA e cola aqui a resposta.",
+          "cta": "Começar",
+          "action": "Começar: com IA externa"
+        },
+        "launch": {
+          "title": "Lançar calibração",
+          "description": "Você calibra uma rubrica que já está pronta.",
+          "cta": "Abrir",
+          "action": "Abrir: lançar calibração"
+        }
+      }
+    },
+    "modes": {
+      "ai": {
+        "title": "Com a IA da organização",
+        "intro": "Você informa os critérios e a IA propõe níveis e casos de teste. Você os revisa."
+      },
+      "external": {
+        "title": "Com IA externa",
+        "intro": "Você informa os critérios, copia um texto na IA que usa e cola aqui a resposta."
+      },
+      "manual": {
+        "title": "Montar à mão",
+        "intro": "Você carrega os critérios e escreve os níveis e os casos de teste."
+      }
+    },
+    "start": {
+      "question": "De onde você começa?",
+      "blank": "Do zero",
+      "blankHint": "Rubrica nova. No próximo passo você pode partir de um modelo.",
+      "existing": "De uma rubrica que já existe",
+      "existingHint": "Você a altera e ela é salva como versão nova.",
+      "existingUnavailable": "Ainda não disponível: o servidor ainda não salva a versão seguinte de uma rubrica.",
+      "existingNone": "O curso ainda não tem rubricas publicadas.",
+      "whichRubric": "Qual rubrica você quer alterar?",
+      "rubricOption": "{{ name }} · v{{ version }} · {{ state }}",
+      "versionNote": "Uma rubrica publicada não é modificada: as mudanças ficam na versão {{ next }} e as calibrações anteriores continuam apontando para a versão {{ version }}.",
+      "begin": "Começar"
+    },
+    "steps": {
+      "criteria": "Critérios",
+      "request": {
+        "ai": "Pedido à IA",
+        "external": "Copiar e colar",
+        "manual": "Montar à mão"
+      },
+      "levels": "Níveis",
+      "cases": "Casos de teste"
+    },
+    "crumb": {
+      "review": "Revisão"
+    },
+    "name": {
+      "label": "Nome da rubrica",
+      "placeholder": "Por exemplo: Entrega TP3 · Pilhas e filas",
+      "hint": "Escreva e confirme com o visto ou com Enter.",
+      "countLabel": "Caracteres usados:",
+      "confirm": "Confirmar o nome",
+      "edit": "Editar o nome",
+      "nextVersion": "passa a v{{ version }}",
+      "fixedHint": "Você está alterando esta rubrica: o nome não muda entre versões.",
+      "problem": {
+        "empty": "Escreva um nome para a rubrica.",
+        "taken": "O curso já tem uma rubrica com esse nome. Escolha outro.",
+        "tooLong": "O nome pode ter até {{ max }} caracteres."
+      }
+    },
+    "criteria": {
+      "title": "O que você vai avaliar",
+      "intro": "Escreva o que você quer avaliar. Os pesos têm que somar 100.",
+      "introNext": "Você vai criar a versão {{ version }} desta rubrica. Altere o que precisar; os pesos têm que somar 100.",
+      "template": "Modelo",
+      "templateHint": "Opcional: carregue os critérios de um modelo ou de outra rubrica do curso.",
+      "templateLoaded": "Os critérios foram carregados. Altere pelo menos um para que seja uma rubrica nova.",
+      "templateLoadedReusable": "Os critérios foram carregados. Você pode usá-los como estão ou alterá-los.",
+      "templateChanged": "Você já a alterou: será salva como uma rubrica nova.",
+      "blankTemplate": "Em branco",
+      "platformTemplate": "Modelo institucional · {{ name }} · {{ n }} critérios",
+      "courseTemplate": "{{ name }} · v{{ version }} (do curso)",
+      "caseCount": "Casos de teste",
+      "templateUnchanged": "Você carregou «{{ name }}» e ainda não a alterou. Modifique, adicione ou remova algum critério para que seja uma rubrica nova.",
+      "duplicate": "Estes critérios são iguais aos de «{{ name }}» (mesmo nome, descrição e peso). Use essa rubrica ou altere algo.",
+      "listLabel": "Critérios da rubrica",
+      "listTitle": "Critérios",
+      "count": "{{ n }} de {{ max }}",
+      "unnamed": "Sem nome",
+      "needsFix": "tem algo para corrigir",
+      "add": "Adicionar critério",
+      "undo": "Desfazer",
+      "undoTitle": "Desfazer: {{ change }} (Ctrl+Z)",
+      "nothingToUndo": "Desfazer: não há mudanças desde o ponto de partida",
+      "newCriterion": "Critério novo",
+      "remove": "Remover critério",
+      "name": "Nome",
+      "namePlaceholder": "Por exemplo: Clareza da explicação",
+      "nameRequired": "Escreva o nome do critério.",
+      "weight": "Peso",
+      "weightBar": "Peso de «{{ name }}»",
+      "weightExact": "Peso exato",
+      "description": "Descrição",
+      "descriptionField": "O que a IA tem que observar",
+      "descriptionPlaceholder": "Conte qual conduta do aluno a IA tem que observar na conversa.",
+      "descriptionHint": "Mínimo de {{ min }} caracteres.",
+      "descriptionShort": "Escreva pelo menos {{ min }} caracteres para que se entenda o que observar.",
+      "block": {
+        "name": "Escreva e confirme o nome da rubrica.",
+        "weights": "Os pesos somam {{ total }}: têm que somar 100.",
+        "criterionName": "Há um critério sem nome.",
+        "repeatedName": "Há dois critérios com o mesmo nome.",
+        "shortDescription": "Há uma descrição muito curta.",
+        "templateUnchanged": "Altere algo do modelo.",
+        "duplicate": "É igual a uma rubrica que já existe."
+      },
+      "next": {
+        "ai": "Criar prompt",
+        "external": "Gerar texto para copiar",
+        "manual": "Escrever os níveis"
+      }
+    },
+    "proposal": {
+      "title": "Usar a calibração que a administração propõe?",
+      "message": "Propomos «{{ name }}», com {{ n }} critérios. Se você aceitar, começa com esses critérios e pode usá-los como estão ou alterá-los. Se não, começa em branco. Depois você pode trocá-la em «Modelo».",
+      "accept": "Usar a proposta",
+      "decline": "Começar em branco",
+      "stale": "A administração publicou outra calibração enquanto você decidia. Revise a nova proposta.",
+      "notSaved": "Não conseguimos salvar sua decisão. Você mantém a escolha por ora, mas perguntaremos de novo."
+    },
+    "undo": {
+      "name": "alterar o nome de «{{ name }}»",
+      "weight": "alterar o peso de «{{ name }}»",
+      "description": "alterar a descrição de «{{ name }}»",
+      "add": "adicionar um critério",
+      "remove": "remover «{{ name }}»",
+      "adjust": "ajustar os pesos a 100"
+    },
+    "changes": {
+      "title": "Salvar as mudanças em «{{ name }}»?",
+      "body": "Serão salvas como versão {{ next }}; a versão {{ version }} não é modificada e suas calibrações continuam valendo.",
+      "removed": "«{{ name }}» foi removido.",
+      "added": "«{{ name }}» foi adicionado.",
+      "weight": "«{{ name }}»: o peso passa de {{ from }} % para {{ to }} %.",
+      "description": "«{{ name }}»: a descrição mudou.",
+      "confirm": "Continuar"
+    },
+    "prompt": {
+      "savedFailed": "Não foi possível ler o prompt salvo: este texto é o sugerido, não o seu pedido anterior.",
+      "title": {
+        "closed": "Pedido à IA",
+        "loading": "Pedido à IA",
+        "edit": "Pedido à IA",
+        "checking": "Prompt enviado",
+        "proposing": "Prompt enviado",
+        "missing": "A IA precisa de mais dados",
+        "blocked": "Tente de novo daqui a pouco",
+        "ready": "A proposta está pronta",
+        "failed": "Não foi possível montar a proposta"
+      },
+      "loading": "Preparando o pedido…",
+      "editIntro": "Este é o pedido enviado à IA. Você pode ajustá-lo. Antes de montar qualquer coisa, a IA confere se a informação de cada critério é suficiente.",
+      "label": "Pedido à IA",
+      "empty": "O pedido não pode ficar vazio.",
+      "attempts": "Tentativas sem informação suficiente: {{ used }} de {{ max }}.",
+      "send": "Enviar",
+      "phase": {
+        "checking": "A IA está revisando o seu pedido.",
+        "proposing": "A IA está montando a proposta."
+      },
+      "mayTake": "Pode levar alguns minutos.",
+      "elapsed": "Em andamento há {{ time }}",
+      "cannotClose": "Esta janela não fecha até terminar. Se você sair da página, retome-a em Calibração.",
+      "missingIntro": "Ela revisou o seu pedido critério por critério e encontrou isto:",
+      "attemptsUsed": "Tentativas usadas",
+      "lastAttemptHint": "Se a terceira tentativa também não for suficiente, você vai ter que esperar alguns minutos.",
+      "editAgain": "Editar o pedido",
+      "fixCriteria": "Corrigir critérios",
+      "blocked": "Você tentou 3 vezes seguidas sem informação suficiente. Pode tentar de novo em",
+      "blockOver": "Você já pode tentar de novo.",
+      "blockedHint": "Enquanto isso, você pode melhorar as descrições ou usar «Com IA externa».",
+      "backToCriteria": "Voltar aos critérios",
+      "tryAgain": "Tentar de novo",
+      "keepWaiting": "Continuar esperando",
+      "received": "Proposta recebida",
+      "readyBody": "A IA montou 3 níveis por critério e {{ n }} casos de teste. Revise-os antes de iniciar a calibração.",
+      "review": "Revisar a proposta",
+      "failedTitle": "Não foi possível montar a proposta",
+      "failure": {
+        "CONNECTION": "Perdemos a conexão com o servidor, mas seu pedido continua em andamento. Você pode continuar esperando ou retomá-lo depois em Calibração.",
+        "AI_DISABLED": "A IA está desligada neste curso. Habilite-a em Calibração e tente de novo.",
+        "BUDGET_EXHAUSTED": "O curso não tem orçamento de IA disponível. Avise o administrador.",
+        "INVALID_MODEL_OUTPUT": "A IA não respondeu bem. Tente de novo.",
+        "AUTHORING_FAILED": "A IA não respondeu bem. Tente de novo.",
+        "JOB_ACTIVE": "Você já tem outro pedido em andamento neste curso. Espere terminar ou retome-o em Calibração.",
+        "PREFLIGHT_REQUIRED": "O pedido mudou desde a revisão. Envie-o de novo.",
+        "FORBIDDEN": "Você não tem permissão para fazer isso neste curso.",
+        "NOT_ENABLED": "Esta opção ainda não está habilitada no servidor.",
+        "UNKNOWN": "Algo falhou no servidor. Não é a sua rubrica: tente de novo daqui a pouco."
+      },
+      "preloaded": "É o último pedido que você salvou para esta rubrica.",
+      "staleTitle": "O pedido cita outros pesos",
+      "staleOnSend": "O texto cita pesos diferentes dos seus critérios, e a IA vai receber os dois. Você pode regenerá-lo com os pesos atuais (o que você escreveu é substituído) ou enviá-lo assim mesmo.",
+      "staleOnLoad": "É o último pedido que você salvou para esta rubrica, mas cita pesos diferentes dos atuais. Você pode regenerá-lo com os pesos atuais (o texto é substituído) ou mantê-lo.",
+      "regenerate": "Regenerar com os pesos atuais",
+      "regenerating": "Regenerando…",
+      "regenerateFailed": "Não foi possível regenerar o pedido. O texto ficou como estava: tente de novo daqui a pouco.",
+      "sendAnyway": "Enviar assim mesmo",
+      "keepText": "Manter meu texto"
+    },
+    "scores": {
+      "intro": "Você ajusta as pontuações de «{{ name }}»: o peso de cada critério, a pontuação de cada nível e as de cada caso de teste. O resto fica como está. Ao terminar, a versão {{ version }} é salva e calibrada de novo.",
+      "next": "Revisar as pontuações dos níveis",
+      "levelsIntro": "Só muda a pontuação de cada nível. O que o aluno faz e o exemplo ficam como estão.",
+      "casesIntro": "Só mudam as pontuações de cada caso. A conversa, o nível do caso e as justificativas ficam como estão.",
+      "noBase": "Não encontramos a rubrica para ajustar suas pontuações. Volte para Calibração e escolha-a de novo.",
+      "backToHub": "Voltar para Calibração",
+      "casesMissing": "Não foi possível ler os casos de teste desta rubrica, então suas pontuações não podem ser ajustadas. Tente de novo daqui a pouco.",
+      "start": "Salvar pontuações e recalibrar",
+      "promptStaleTitle": "O pedido salvo cita os pesos anteriores",
+      "promptStale": "Você mudou pesos, e o pedido salvo com a rubrica pode citar os anteriores. Você pode regenerá-lo com os pesos novos. Se não, o anterior é mantido e a calibração começa assim mesmo.",
+      "promptRegenerated": "O pedido com os pesos novos vai ser salvo.",
+      "keepPreviousPrompt": "Manter o pedido anterior",
+      "publishNote": "Ao publicar, é criada uma versão nova do conjunto de casos com estas mudanças e seus motivos, e ela é calibrada de novo, com a mesma rubrica e o mesmo modelo. A versão atual e as execuções anteriores não mudam.",
+      "publish": "Publicar e recalibrar",
+      "publishing": "Publicando…",
+      "published": "A versão {{ version }} do conjunto de casos foi publicada. Você já pode calibrar com ela.",
+      "relaunched": "A versão {{ version }} do conjunto de casos foi publicada e a nova calibração começou.",
+      "relaunchFailed": "A versão {{ version }} do conjunto de casos foi publicada, mas não foi possível iniciar a calibração. Inicie-a daqui.",
+      "waitingModels": "Aguardando a lista de modelos para publicar."
+    },
+    "external": {
+      "title": "Use uma IA externa",
+      "intro": "Copie o texto da esquerda, cole na sua IA e cole a resposta à direita. Não se gasta IA da organização.",
+      "copyTitle": "1. Copie isto na sua IA",
+      "copyHint": "Cole tal como está no ChatGPT, Gemini ou na IA que você usa. Inclui as regras e o modelo que ela tem que preencher.",
+      "copyFile": "Texto para copiar",
+      "copyFailed": "Não foi possível copiar. Clique no texto, selecione tudo (Ctrl+A) e copie (Ctrl+C).",
+      "loadErrorTitle": "Não foi possível preparar o texto",
+      "templateHeading": "Modelo JSON:",
+      "pasteTitle": "2. Cole aqui a resposta",
+      "pasteHint": "Cole tudo o que ela devolveu, mesmo com texto em volta.",
+      "pasteLabel": "Resposta da IA",
+      "length": "{{ n }} de {{ max }} caracteres",
+      "validate": "Validar",
+      "checking": "Validando…",
+      "valid": "A resposta é válida.",
+      "invalid": "Encontramos {{ n }} problemas na resposta",
+      "invalidHint": "Peça à sua IA que corrija e cole a resposta de novo.",
+      "review": "Revisar a proposta"
+    },
+    "levels": {
+      "title": "Níveis de cada critério",
+      "intro": "Revise o que foi proposto. Arraste a barra ou escreva o número; a pontuação tem que subir de baixo para alto.",
+      "pickLabel": "Escolher critério",
+      "previous": "Critério anterior",
+      "next": "Próximo critério",
+      "position": "Critério {{ n }} de {{ total }}",
+      "levelName": {
+        "low": "Nível baixo",
+        "medium": "Nível médio",
+        "high": "Nível alto"
+      },
+      "levelLower": {
+        "low": "nível baixo",
+        "medium": "nível médio",
+        "high": "nível alto"
+      },
+      "behavior": "O que o aluno faz",
+      "example": "Exemplo",
+      "required": "Obrigatório",
+      "optional": "Opcional",
+      "behaviorMissing": "Falta descrever o que o aluno faz.",
+      "exampleMissing": "Falta o exemplo deste nível.",
+      "score": "Pontuação",
+      "scoreBar": "Pontuação do {{ level }}",
+      "scoreExact": "Pontuação exata do {{ level }}",
+      "notOrdered": "Tem que ser maior que o nível anterior.",
+      "toCases": "Seguinte: casos de teste",
+      "toCasesBlocked": "Corrija os níveis indicados para continuar."
+    },
+    "score": {
+      "of100": "de 100",
+      "none": "Sem pontuação",
+      "zone": {
+        "low": "Zona baixa",
+        "medium": "Zona média",
+        "high": "Zona alta"
+      }
+    },
+    "cases": {
+      "unchangedFromBase": "Ainda é igual à versão da qual você partiu: mude um critério, um nível ou um caso de teste para iniciar a calibração.",
+      "unchangedHint": "Você ainda não mudou nada: mude algo para continuar.",
+      "baseMissing": "Não foi possível carregar os casos de teste da versão anterior; escreva os desta versão.",
+      "title": "Casos de teste",
+      "intro": "Escreva ou corrija a conversa e dê a pontuação que você daria. Toque em um caso ou em uma célula para abri-lo.",
+      "summary": "Resumo das pontuações",
+      "summaryHint": "Toque em uma célula",
+      "caseColumn": "Caso",
+      "caseNumber": "Caso {{ n }}",
+      "levelLabel": "Nível do caso",
+      "levelPlaceholder": "Escolha o nível",
+      "levelNone": "Sem nível",
+      "levelMissing": "Escolha qual nível é este caso: baixo, médio ou alto.",
+      "missing": "falta",
+      "cellLabel": "Caso {{ n }}, {{ criterion }}: {{ score }}",
+      "cellMissingLabel": "Caso {{ n }}, {{ criterion }}: falta a pontuação",
+      "listLabel": "Casos de teste",
+      "missingCount": "Faltam {{ n }}",
+      "allSet": "Tudo pronto",
+      "conversationTitle": "Caso {{ n }} · conversa",
+      "messageCount": "{{ n }} de {{ max }} mensagens · mínimo {{ min }}",
+      "role": {
+        "STUDENT": "Aluno",
+        "TUTOR": "Tutor"
+      },
+      "flipRole": "Mudar o papel desta mensagem ({{ role }})",
+      "removeMessage": "Remover a mensagem {{ n }}",
+      "messageLabel": "Mensagem {{ n }} · {{ role }}",
+      "messagePlaceholder": "Escreva a mensagem",
+      "messageEmpty": "A mensagem está vazia.",
+      "addStudent": "+ Mensagem do aluno",
+      "addTutor": "+ Mensagem do tutor",
+      "scoresTitle": "Caso {{ n }} · pontuação por critério",
+      "scoreBar": "Pontuação de «{{ criterion }}»",
+      "scoreExact": "Pontuação exata de «{{ criterion }}»",
+      "scoreMissing": "Falta a pontuação: arraste a barra ou escreva o número.",
+      "justification": "Por que esta pontuação em «{{ criterion }}»",
+      "justificationPlaceholder": "Por que esta pontuação (opcional)"
+    },
+    "problems": {
+      "whereLevel": "{{ criterion }} · {{ level }}",
+      "whereCriterion": "{{ criterion }}",
+      "whereCase": "Caso {{ n }}",
+      "whereCaseCriterion": "Caso {{ n }} · {{ criterion }}",
+      "whereAllCases": "Casos de teste",
+      "whereRubric": "Rubrica",
+      "missingBehavior": "falta o que o aluno faz",
+      "missingExample": "falta o exemplo",
+      "levelsNotOrdered": "a pontuação tem que subir de baixo para alto",
+      "fewMessages": "a conversa precisa de pelo menos {{ min }} mensagens",
+      "rolesMissing": "tem que haver uma mensagem do aluno e uma do tutor",
+      "emptyMessage": "há uma mensagem vazia",
+      "messageTooLong": "uma mensagem passa de {{ max }} caracteres",
+      "missingScore": "falta a pontuação",
+      "missingLevel": "falta escolher o nível do caso",
+      "required": {
+        "behavior": "falta o que o aluno faz",
+        "example": "falta o exemplo",
+        "score": "falta a pontuação",
+        "message": "falta o texto de uma mensagem"
+      },
+      "code": {
+        "REQUIRED": "falta preencher",
+        "INVALID_TYPE": "tem um valor de outro tipo",
+        "TOO_LONG": "é longo demais",
+        "OUT_OF_RANGE": "tem que ser um número de 0 a 100",
+        "UNKNOWN_FIELD": "traz um campo que não é usado",
+        "INVALID_VALUE": "não é válido",
+        "KEYS_MISMATCH": "não tem exatamente os mesmos critérios",
+        "ROLES_MISSING": "tem que haver mensagens do aluno e do tutor",
+        "LEVELS_NOT_ORDERED": "a pontuação tem que subir de baixo para alto",
+        "NOT_JSON": "não encontramos um JSON válido no que você colou",
+        "DIMENSIONS_INVALID": "os critérios não coincidem com os que você informou",
+        "WEIGHTS_INVALID": "os pesos têm que somar 100"
+      }
+    },
+    "confirm": {
+      "start": "Iniciar calibração",
+      "starting": "Iniciando…",
+      "started": "Calibração iniciada. Leva alguns minutos.",
+      "errorTitle": "Não foi possível iniciar a calibração",
+      "invalid": "O servidor encontrou coisas para corrigir; estão marcadas abaixo.",
+      "unavailable": "Não há um modelo pronto para calibrar; avise o administrador.",
+      "blocked": "Você tentou 3 vezes seguidas sem informação suficiente; espere alguns minutos.",
+      "failed": "Algo falhou no servidor.",
+      "uncertain": "Não foi possível confirmar se foi salvo. Tente novamente para verificar.",
+      "nothingSaved": "Nada foi salvo: você pode tentar de novo.",
+      "nameTaken": "Já existe uma rubrica com esse nome no curso. Mude o nome.",
+      "duplicate": "Já existe uma rubrica com estes mesmos critérios e níveis. Mude algo ou use essa.",
+      "unchanged": "A nova versão é igual à anterior (critérios, níveis e casos). Mude algo para criá-la."
+    },
+    "leave": {
+      "title": "Sair sem terminar?",
+      "message": "O que você informou nesta rubrica não é salvo até iniciar a calibração. Se sair agora, será perdido.",
+      "messageNext": "O que você alterou em «{{ name }}» não é salvo até iniciar a calibração. Se sair agora, será perdido.",
+      "confirm": "Sair",
+      "cancel": "Continuar aqui"
+    },
+    "launch": {
+      "intro": "Escolha uma rubrica e seus casos de teste prontos. A calibração leva alguns minutos.",
+      "readOnly": "Você pode ver o histórico, mas não lançar calibrações neste curso.",
+      "rubric": "Rubrica",
+      "cases": "Casos de teste",
+      "caseOption": "{{ name }} · v{{ version }} · {{ n }} casos",
+      "noRubrics": "O curso ainda não tem rubricas publicadas",
+      "noCases": "Sem casos de teste",
+      "noCasesError": "Esta rubrica ainda não tem casos de teste. Crie casos novos para poder calibrá-la.",
+      "profileSaved": "O perfil institucional já ficou com esta rubrica e estes casos, mas a calibração não começou.",
+      "profileChange": "Lançar com esta rubrica e estes casos altera o perfil institucional da sua organização.",
+      "profileUnknown": "Não foi possível ler o perfil institucional atual, então nada é lançado para não substituí-lo sem vê-lo. Tente novamente.",
+      "casesHint": "Só aparecem os casos de teste preparados para a rubrica escolhida.",
+      "newCases": "Casos de teste novos",
+      "launch": "Lançar",
+      "launching": "Lançando…",
+      "errors": {
+        "generic": "Não foi possível lançar a calibração. Tente de novo daqui a pouco.",
+        "CALIBRATION_VERSIONS_NOT_PUBLISHED": "A rubrica ou seus casos de teste já não estão publicados. Escolha outros.",
+        "CALIBRATION_MODEL_NOT_SELECTED": "Não há um modelo pronto para calibrar; avise o administrador.",
+        "CALIBRATION_PREVIEW_INVALID": "Não foi possível lançar a calibração. Tente de novo daqui a pouco.",
+        "CALIBRATION_RUN_NOT_PASSED": "Não foi possível lançar a calibração. Tente de novo daqui a pouco.",
+        "CALIBRATION_RECALIBRATION_REQUIRED": "É preciso calibrar de novo antes de continuar.",
+        "CALIBRATION_ACTIVATION_CONFLICT": "Outra pessoa mudou a calibração do curso. Recarregue a página.",
+        "CALIBRATION_PRECONDITION_REQUIRED": "Não foi possível lançar a calibração. Recarregue a página.",
+        "CALIBRATION_CHALLENGE_DRAFT_REQUIRED": "Não foi possível lançar a calibração. Recarregue a página.",
+        "CALIBRATION_REBASE_REQUIRED": "Não foi possível lançar a calibração. Recarregue a página.",
+        "CALIBRATION_CHALLENGE_LOCKED": "Não foi possível lançar a calibração. Recarregue a página.",
+        "CALIBRATION_OVERLAY_CHANGE_UNSUPPORTED": "Não foi possível lançar a calibração. Recarregue a página.",
+        "CALIBRATION_GOLDEN_SET_INCOMPLETE": "Os casos de teste não têm pontuação para todos os critérios da rubrica."
+      },
+      "rubricsError": "Não foi possível ler as rubricas. Os casos, o modelo e o histórico continuam carregando; \"Lançar\" fica desabilitado.",
+      "casesError": "Não foi possível ler os casos de teste. As rubricas, o modelo e o histórico continuam carregando; \"Lançar\" fica desabilitado."
+    },
+    "model": {
+      "label": "Modelo para a calibração",
+      "hintDefault": "Se você não mudar, será usado {{ name }}.",
+      "hintPick": "Escolha com qual modelo a calibração é feita.",
+      "loading": "Buscando os modelos disponíveis…",
+      "loadFailed": "Não foi possível ler os modelos disponíveis.",
+      "noneTitle": "Não há um modelo para calibrar",
+      "none": "Atribua um modelo avaliador em Modelos LLM do curso.",
+      "needChoice": "Escolha um modelo para poder iniciar a calibração.",
+      "errors": {
+        "unavailable": "Não há um modelo pronto para calibrar, ou o escolhido não está disponível. Escolha outro ou avise o administrador.",
+        "invalid": "O modelo escolhido não serve para calibrar. Escolha outro da lista."
+      },
+      "nonePlatform": "Ainda não há nenhum modelo disponível. Cadastre e habilite um em Modelos LLM.",
+      "goToModels": "Ir para Modelos LLM",
+      "defaultMissingTitle": "O modelo do curso ainda não está disponível para calibrar.",
+      "defaultMissing": "Não escolhemos outro por você: escolha um da lista.",
+      "source": {
+        "courseAssigned": "atribuído ao curso",
+        "platformActive": "em uso na sua organização",
+        "candidate": "candidato"
+      }
+    },
+    "retire": {
+      "action": "Dar baixa",
+      "actionLabel": "Dar baixa em {{ name }}",
+      "title": "Dar baixa em {{ name }}?",
+      "message": "A rubrica e seus casos de teste deixam de aparecer nas listas. Esta ação não pode ser desfeita.",
+      "confirm": "Dar baixa",
+      "retiring": "Dando baixa…",
+      "done": "{{ name }} recebeu baixa.",
+      "listTitle": "Rubricas publicadas",
+      "listEmpty": "Ainda não há rubricas publicadas.",
+      "inUseTitle": "Não é possível dar baixa",
+      "inUse": "A rubrica está em uso: está sendo calibrada, está ativa no curso ou está atribuída a um desafio.",
+      "inUsePlatform": "O modelo está em uso: está sendo calibrado ou é o do perfil de calibração da sua organização."
+    },
+    "newCases": {
+      "intro": "Casos novos para «{{ name }}». A rubrica não muda.",
+      "count": "Quantos casos?",
+      "whoLabel": "Quem monta as conversas?",
+      "who": {
+        "manual": "Eu, à mão",
+        "manualHint": "Você escreve cada conversa e sua pontuação.",
+        "platform": "IA da organização",
+        "platformHint": "A IA da organização propõe as conversas. Você as revisa.",
+        "external": "Com outra IA",
+        "externalHint": "Você copia um texto na IA que usa e cola a resposta. Você a revisa."
+      },
+      "promptLabel": "Quais casos você quer",
+      "statementLabel": "Enunciado do desafio (opcional)",
+      "generate": "Gerar casos",
+      "generating": "Gerando casos…",
+      "notYet": "Ainda não disponível: o servidor ainda não salva casos de teste novos para uma rubrica que já existe.",
+      "defaultName": "Casos de {{ name }} · v{{ version }} · {{ date }}",
+      "nameLabel": "Nome dos casos",
+      "missing": "Faltam {{ n }} dados nos casos.",
+      "noRubric": "A rubrica publicada não foi encontrada. Volte a Lançar calibração e escolha-a de novo.",
+      "nameTaken": "Já existem casos de teste com esse nome no curso. Mude o nome."
+    },
+    "history": {
+      "title": "Histórico",
+      "caption": "Calibrações do curso, da mais nova para a mais antiga",
+      "noun": "calibrações",
+      "pages": "Páginas do histórico",
+      "date": "Data",
+      "rubric": "Rubrica",
+      "state": "Estado",
+      "difference": "Diferença das suas notas",
+      "detail": "Detalhe",
+      "open": "Ver detalhe",
+      "openLabel": "Ver o detalhe da calibração de {{ date }}",
+      "points": {
+        "one": "{{ count }} ponto",
+        "many": "{{ count }} pontos"
+      },
+      "unknownRubric": "Rubrica que já não aparece no curso",
+      "loadError": "Não foi possível carregar o histórico",
+      "emptyTitle": "Ainda não há calibrações",
+      "emptyBody": "Quando você lançar uma, vai vê-la aqui.",
+      "closeDetail": "Fechar o detalhe",
+      "maxToPass": "Máximo para aprovar",
+      "cases": "Casos de teste",
+      "criteria": "Critérios",
+      "noResult": "Sem resultado",
+      "noResultYet": "Ainda não há resultado",
+      "running": "Rodando a calibração",
+      "progress": "Rodando… {{ n }} % feito.",
+      "byCriterion": "Diferença por critério",
+      "worst": {
+        "one": "O que mais se afastou das suas notas: «{{ name }}» ({{ count }} ponto).",
+        "many": "O que mais se afastou das suas notas: «{{ name }}» ({{ count }} pontos)."
+      },
+      "byCase": "Sua nota e a do avaliador, caso a caso",
+      "case": "Caso",
+      "yourScore": "Sua nota",
+      "evaluator": "Avaliador",
+      "gap": "Diferença",
+      "legendTitle": "O que significa cada estado?",
+      "openRun": "Ver a execução completa",
+      "relaunch": "Lançar de novo",
+      "relaunchModelGone": "O modelo usado nessa calibração já não é oferecido, então ela não é lançada de novo com outro sem que você o escolha. Escolha um modelo e lance de novo daqui.",
+      "relaunchModelsPending": "Os modelos disponíveis ainda não foram lidos. Tente de novo em instantes.",
+      "relaunchModelUnknown": "Essa calibração não registrou qual modelo usou, então ela não é lançada de novo com outro por conta própria. Escolha um modelo e lance pelo formulário.",
+      "status": {
+        "active": "Ativa",
+        "running": "Em andamento",
+        "passed": "Aprovada",
+        "notPassed": "Não aprovada",
+        "serverFailed": "Falha do servidor",
+        "cancelled": "Cancelada",
+        "expired": "Vencida"
+      },
+      "explain": {
+        "active": "É a calibração vigente: o avaliador corrige com esta rubrica.",
+        "running": "Está rodando. Quando terminar, você vai ver aqui o quanto se parece com as suas notas.",
+        "passed": "O avaliador coincidiu o suficiente com suas notas. Ative-a no curso para que comece a corrigir.",
+        "notPassed": "O avaliador se afastou demais das suas notas (mais de 5 pontos em média), então não pode ser ativada. Veja abaixo qual critério se afastou mais: costuma ajudar ajustar seus níveis ou seus casos.",
+        "serverFailed": "Não foi a sua rubrica: o servidor falhou enquanto rodava. Você pode lançá-la de novo tal como está.",
+        "cancelled": "Foi cancelada antes de terminar. Não tem a ver com a sua rubrica; você pode lançá-la de novo.",
+        "expired": "Venceu antes de ser usada. Você pode lançá-la de novo."
+      },
+      "legend": {
+        "active": "é a calibração vigente; o avaliador corrige com essa rubrica.",
+        "running": "está rodando; leva alguns minutos.",
+        "passed": "coincidiu com as suas notas e pode ser ativada.",
+        "notPassed": "o avaliador não coincidiu o suficiente com as suas notas; não pode ser ativada.",
+        "serverFailed": "não tem a ver com a sua rubrica; você pode lançá-la de novo.",
+        "cancelled": "parou antes de terminar; você pode lançá-la de novo."
+      },
+      "notFound": "Não encontramos essa calibração no curso. Pode ser de outro curso ou não existir mais.",
+      "activate": "Ativar no curso",
+      "activateNotStable": "Pode ser ativada quando as 3 execuções desta calibração terminarem e coincidirem.",
+      "runsTitle": "As {{ n }} execuções",
+      "runLabel": "Execução {{ n }} de {{ total }}",
+      "runTitle": "A execução",
+      "runSingle": "Execução única",
+      "maxError": "Maior erro individual",
+      "maxErrorAllowed": "Erro individual máximo permitido",
+      "averageDifference": "Diferença média das execuções",
+      "attemptDetail": "Ver rubrica: sua nota, a da IA e a diferença",
+      "metricsError": "Não conseguimos carregar as notas caso a caso desta calibração.",
+      "criterion": "Critério",
+      "onlyByCriterion": "Para esta execução o servidor só informa a diferença por critério."
+    },
+    "help": {
+      "calibration": {
+        "title": "Calibração",
+        "step1": "Calibrar é rodar o avaliador de IA sobre conversas que você já pontuou e medir o quanto coincide com as suas notas.",
+        "step2": "Se coincidir o suficiente, você pode ativá-la no curso."
+      },
+      "criteria": {
+        "title": "Critérios",
+        "step1": "Cada critério é algo que o avaliador observa separadamente na conversa.",
+        "step2": "O peso diz quanto conta na nota final."
+      },
+      "caseCount": {
+        "title": "Casos de teste",
+        "step1": "Quantas conversas de exemplo são montadas para medir o avaliador.",
+        "step2": "Com mais casos a medição é mais fina, mas você tem mais para revisar."
+      },
+      "weight": {
+        "title": "Peso",
+        "step1": "Quanto este critério pesa na nota.",
+        "step2": "Somando todos os critérios, têm que dar 100."
+      },
+      "description": {
+        "title": "Descrição",
+        "step1": "O que a IA tem que observar na conversa.",
+        "step2": "Quanto mais concreta for a conduta que você espera, melhores níveis ela monta."
+      },
+      "template": {
+        "title": "Modelo",
+        "step1": "Um modelo é um ponto de partida: seus critérios são copiados para a sua rubrica nova e o modelo não muda.",
+        "step2": "Você tem que alterar algo para que não seja a mesma rubrica."
+      },
+      "start": {
+        "title": "Ponto de partida",
+        "step1": "Você pode começar uma rubrica nova ou alterar uma que já existe.",
+        "step2": "Uma rubrica que já existe não é sobrescrita: as mudanças ficam na versão seguinte."
+      },
+      "prompt": {
+        "title": "Pedido à IA",
+        "step1": "É o texto que a IA da organização recebe.",
+        "step2": "Antes de montar qualquer coisa, confere se cada critério tem informação suficiente; se não, diz o que falta."
+      },
+      "external": {
+        "title": "IA externa",
+        "step1": "Serve se você prefere usar uma IA externa.",
+        "step2": "Nada é salvo até você iniciar a calibração e não se gasta IA da organização."
+      },
+      "levels": {
+        "title": "Níveis",
+        "step1": "Cada nível descreve o que faz um aluno baixo, médio ou alto nesse critério.",
+        "step2": "Leva um exemplo e a pontuação que o avaliador deveria dar."
+      },
+      "score": {
+        "title": "Pontuação",
+        "step1": "Pontuação de 0 a 100 que o avaliador deveria dar a uma conversa deste nível.",
+        "step2": "Vermelho é baixo, âmbar médio e verde alto."
+      },
+      "cases": {
+        "title": "Casos de teste",
+        "step1": "Conversas inventadas entre um aluno e o tutor, com a nota que você daria.",
+        "step2": "Com elas se mede se o avaliador corrige como você."
+      },
+      "launch": {
+        "title": "Lançar calibração",
+        "step1": "Use se você já tem uma rubrica e casos de teste publicados e só quer medir o avaliador de novo."
+      },
+      "history": {
+        "title": "Histórico",
+        "step1": "Cada linha é uma calibração.",
+        "step2": "«Diferença das suas notas» é quantos pontos, em média, o avaliador se afastou."
+      },
+      "newCases": {
+        "title": "Casos de teste novos",
+        "step1": "Serve para medir de novo uma rubrica que você já tem com outras conversas de exemplo.",
+        "step2": "A rubrica não muda: só são criados casos de teste novos para ela."
+      },
+      "maxToPass": {
+        "title": "Máximo para aprovar",
+        "step1": "É a maior diferença média aceita entre suas notas e as da IA, somando todos os casos e critérios.",
+        "step2": "Se a diferença da execução ficar em 5 pontos ou menos, essa parte é aprovada."
+      },
+      "maxError": {
+        "title": "Erro individual máximo",
+        "step1": "É a maior diferença aceita em uma única nota: um caso em um critério.",
+        "step2": "Mesmo com uma boa média, se alguma nota se afastar mais de 10 pontos, a execução não é aprovada."
+      }
+    },
+    "notice": {
+      "title": "O modelo avaliador mudou",
+      "changedTo": "O administrador mudou o modelo avaliador para",
+      "keptWith": "Seu curso continua com",
+      "switchHint": "Se você mudar para {{ offered }}, o curso continua corrigindo com {{ kept }} até você ativar a nova calibração.",
+      "readOnly": "Só um professor que pode editar o curso escolhe se muda de modelo.",
+      "keep": "Manter {{ model }}",
+      "switch": "Mudar para {{ model }} e calibrar",
+      "saving": "Salvando…",
+      "errors": {
+        "notActivatable": "O modelo oferecido pelo administrador não pode mais ser usado para calibrar. Seu curso continua com o modelo atual.",
+        "forbidden": "Você não tem permissão para mudar o modelo avaliador deste curso.",
+        "failed": "Não conseguimos salvar sua resposta. Tente de novo em alguns segundos."
+      }
+    },
+    "scoreEditor": {
+      "title": "Modificar pontuação",
+      "subtitle": "Pontuações da última execução ({{ n }} de {{ total }}). Escala de {{ min }} a {{ max }}.",
+      "caption": "Pontuações por caso e critério",
+      "ai": "IA",
+      "mine": "Sua pontuação",
+      "actions": "Ação",
+      "inputLabel": "Sua pontuação, {{ case }}, {{ criterion }}",
+      "useAi": "Usar IA",
+      "useAiLabel": "Usar a pontuação da IA ({{ value }}) em {{ case }}, {{ criterion }}",
+      "useAllAi": "Usar todas as da IA",
+      "was": "Antes: {{ value }}",
+      "noChanges": "Sem mudanças em relação às suas pontuações.",
+      "changed": {
+        "one": "{{ count }} pontuação alterada",
+        "many": "{{ count }} pontuações alteradas"
+      },
+      "accept": "Aceitar",
+      "fixErrors": "Corrija as pontuações marcadas para poder aceitar.",
+      "changeOne": "Altere pelo menos uma pontuação para poder aceitar.",
+      "negative": "Não pode ser negativa.",
+      "invalid": "Digite um número inteiro de 0 a 100.",
+      "discardTitle": "Descartar as mudanças?",
+      "discardBody": "O que você modificou nas pontuações será apagado. O que você já aceitou é mantido.",
+      "leaveBody": "Você modificou pontuações e ainda não lançou a calibração. Se continuar, elas se perdem.",
+      "keepEditing": "Continuar editando",
+      "discard": "Descartar",
+      "modify": "Modificar pontuação",
+      "review": "Revisar mudanças",
+      "launch": "Lançar calibração",
+      "launching": "Lançando…",
+      "launched": "As pontuações foram salvas e a calibração foi lançada.",
+      "publishFailed": "Não foi possível salvar as pontuações: nada foi lançado e suas mudanças continuam aqui.",
+      "launchFailedAfterPublish": "As pontuações foram salvas (casos v{{ version }}), mas não foi possível lançar a calibração.",
+      "retryLaunch": "Tentar lançar de novo",
+      "newerCases": "Há casos mais novos; lance de cima com essa versão.",
+      "needsCaseMetrics": "O servidor ainda não entrega as notas caso a caso desta calibração, então as pontuações não podem ser modificadas daqui.",
+      "reason": "Ajustado após a calibração de {{ date }}: de {{ from }} para {{ to }}",
+      "draftLeft": "Ficou um rascunho de casos sem publicar. Remova-o da lista de casos de teste antes de tentar de novo.",
+      "unconfirmed": "Não foi possível confirmar se os casos foram publicados. Veja a lista de casos de teste antes de tentar de novo.",
+      "publishGeneric": "Tente de novo em instantes."
+    }
+  }
+}

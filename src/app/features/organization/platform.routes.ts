@@ -20,10 +20,11 @@ export const PLATFORM_ROUTES: Routes = [
       {
         path: 'access-denied',
         canActivate: [platformGuard, platformAccessDeniedGuard],
-        loadComponent: () =>
+        loadComponent: withI18n(['organization'], () =>
           import('./pages/platform-access-denied-page/platform-access-denied-page.component').then(
             m => m.PlatformAccessDeniedPageComponent,
           ),
+        ),
       },
       {
         path: '',
@@ -34,7 +35,7 @@ export const PLATFORM_ROUTES: Routes = [
           {
             // The account menu links here for a platform account too: same profile feature as `/profile`.
             path: 'profile',
-            loadChildren: withI18n(['admin', 'courses'], () =>
+            loadChildren: withI18n(['profile'], () =>
               import('../profile/profile.routes').then(m => m.PROFILE_ROUTES),
             ),
           },
@@ -42,76 +43,84 @@ export const PLATFORM_ROUTES: Routes = [
             // The sidebar footer links here for a platform account: same page as `/terms`.
             path: 'terms',
             title: () => inject(I18nPort).t('navbar.sidebar.terms'),
-            loadComponent: () =>
+            loadComponent: withI18n([], () =>
               import('../../core/ui/terms-page/terms-page.component').then(
                 m => m.TermsPageComponent,
               ),
+            ),
           },
           {
             path: 'organizations/new',
             title: () => inject(I18nPort).t('organization.platform.createTitle'),
             canMatch: [permissionGuard('createPlatformOrganization', '/platform/access-denied')],
-            loadComponent: () =>
+            loadComponent: withI18n(['admin', 'organization', 'profile'], () =>
               import('./pages/platform-organization-create-page/platform-organization-create-page.component').then(
                 m => m.PlatformOrganizationCreatePageComponent,
               ),
+            ),
           },
           {
             path: 'organizations/:organizationId',
             title: () => inject(I18nPort).t('organization.platform.detailTitle'),
             canMatch: [permissionGuard('readPlatformOrganizations', '/platform/access-denied')],
-            loadComponent: () =>
+            loadComponent: withI18n(['admin', 'organization', 'profile'], () =>
               import('./pages/platform-organization-detail-page/platform-organization-detail-page.component').then(
                 m => m.PlatformOrganizationDetailPageComponent,
               ),
+            ),
           },
           {
             path: 'accounts/:accountId/access',
             title: () => inject(I18nPort).t('organization.platformAccounts.accessTitle'),
             canMatch: [permissionGuard('readPlatformAccess', '/platform/access-denied')],
-            loadComponent: () =>
+            loadComponent: withI18n(['organization'], () =>
               import('./pages/account-access-page/account-access-page.component').then(
                 m => m.AccountAccessPageComponent,
               ),
+            ),
             data: { scope: 'platform' },
           },
           {
             path: 'accounts',
             title: () => inject(I18nPort).t('organization.platformAccounts.title'),
             canMatch: [permissionGuard('readPlatformAccounts', '/platform/access-denied')],
-            loadComponent: () =>
+            loadComponent: withI18n(['organization'], () =>
               import('./pages/platform-accounts-page/platform-accounts-page.component').then(
                 m => m.PlatformAccountsPageComponent,
               ),
+            ),
           },
           {
             path: 'permissions',
             title: () => inject(I18nPort).t('organization.permissions.title'),
             canMatch: [permissionGuard('readPlatformAccess', '/platform/access-denied')],
-            loadComponent: () =>
+            loadComponent: withI18n(['organization'], () =>
               import('./pages/permissions-admin-page/permissions-admin-page.component').then(
                 m => m.PermissionsAdminPageComponent,
               ),
+            ),
             data: { scope: 'platform' },
           },
           {
             path: 'base-packs',
             title: () => inject(I18nPort).t('organization.basePacks.title'),
             canMatch: [permissionGuard('readPlatformAccess', '/platform/access-denied')],
-            loadComponent: () =>
+            loadComponent: withI18n(['organization'], () =>
               import('./pages/platform-base-packs-page/platform-base-packs-page.component').then(
                 m => m.PlatformBasePacksPageComponent,
               ),
+            ),
           },
           {
             // The terms are platform-wide: the screen lives only here, not in the organization Backoffice.
             path: 'legal/terms',
             title: () => inject(I18nPort).t('organization.platform.navigation.legalTerms'),
             canMatch: [permissionGuard('manageTerms', '/platform/access-denied')],
-            loadComponent: () =>
+            loadComponent: withI18n(['admin'], () =>
               import('../admin/slices/18-legal-terms/pages/legal-terms-page/legal-terms-page.component').then(
                 m => m.LegalTermsPageComponent,
               ),
+            ),
           },
           {
             path: 'help-manuals',
@@ -119,26 +128,28 @@ export const PLATFORM_ROUTES: Routes = [
             canMatch: [permissionGuard('manageHelpManuals', '/platform/access-denied')],
             // El título de la pantalla ya es el encabezado: la miga de pan lo repetiría.
             data: { breadcrumbHidden: true },
-            loadComponent: () =>
+            loadComponent: withI18n(['organization'], () =>
               import('./pages/help-manuals-page/help-manuals-page.component').then(
                 m => m.HelpManualsPageComponent,
               ),
+            ),
           },
           {
             path: '',
             pathMatch: 'full',
             title: () => inject(I18nPort).t('organization.platform.title'),
             canMatch: [permissionGuard('readPlatformOrganizations', '/platform/access-denied')],
-            loadComponent: () =>
+            loadComponent: withI18n(['organization'], () =>
               import('./pages/platform-home-page/platform-home-page.component').then(
                 m => m.PlatformHomePageComponent,
               ),
+            ),
           },
         ],
       },
       {
         path: '',
-        loadChildren: withI18n([], () =>
+        loadChildren: withI18n(['auth'], () =>
           import('../auth/auth.routes').then(m => m.PLATFORM_AUTH_ROUTES),
         ),
       },
@@ -153,10 +164,11 @@ export const PLATFORM_ROUTES: Routes = [
         children: [
           {
             path: '**',
-            loadComponent: () =>
+            loadComponent: withI18n([], () =>
               import('../../core/ui/not-found-page/not-found-page.component').then(
                 m => m.NotFoundPageComponent,
               ),
+            ),
           },
         ],
       },

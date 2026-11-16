@@ -99,7 +99,7 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
       // Same component, not a redirect: `code` and `state` are single-use.
       // Delete once both are switched, planned with the next OAuth key rotation.
       path: 'vinculacion/callback',
-      loadComponent: withI18n([], () =>
+      loadComponent: withI18n(['onboarding'], () =>
         import('../../features/onboarding/pages/git-link-callback-page/git-link-callback-page.component').then(
           m => m.GitLinkCallbackPageComponent,
         ),
@@ -113,14 +113,14 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
       children: [
         {
           path: 'help',
-          loadChildren: withI18n(['admin', 'challenge-create', 'courses'], () =>
+          loadChildren: withI18n([], () =>
             import('../../features/help/help.routes').then(m => m.HELP_ROUTES),
           ),
         },
         {
           path: 'profile',
           data: { preload: true },
-          loadChildren: withI18n(['admin', 'courses'], () =>
+          loadChildren: withI18n(['profile'], () =>
             import('../../features/profile/profile.routes').then(m => m.PROFILE_ROUTES),
           ),
         },
@@ -139,28 +139,26 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
           data: { preload: true },
           loadChildren: withI18n(
             [
+              'accounting',
               'admin',
               'attempt-launch',
-              'badges',
+              'calibration',
               'challenge-create',
-              'challenge-form',
               'challenge-node-create',
               'challenges-misc',
+              'community',
               'courses',
               'courses-misc',
-              'dashboards',
               'entity-editor',
               'graph-editor',
-              'manual-correction',
               'marketplace',
-              'my-quiz',
+              'notifications',
+              'ranking',
               'requirements-picker',
               'roadmap-misc',
               'rubric-authoring',
-              'theoretical',
               'theory-bank',
               'theory-bank-ui',
-              'theory-form',
             ],
             () => import('../../features/courses/courses.routes').then(m => m.COURSES_ROUTES),
           ),
@@ -171,37 +169,16 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
           // the sidebar entry (`breadcrumbHidden`). The same for attempts, chat, notifications, admin.
           title: sectionTitle('challenges'),
           data: { breadcrumbHidden: true },
-          loadChildren: withI18n(
-            [
-              'challenge-create',
-              'challenge-form',
-              'challenges-misc',
-              'courses',
-              'practical-authoring-v2',
-              'roadmap-misc',
-              'rubric-authoring',
-              'theory-bank',
-              'theory-bank-ui',
-            ],
-            () =>
-              import('../../features/challenges/challenges.routes').then(m => m.CHALLENGES_ROUTES),
+          loadChildren: withI18n(['challenge-create', 'challenge-form', 'challenges-misc'], () =>
+            import('../../features/challenges/challenges.routes').then(m => m.CHALLENGES_ROUTES),
           ),
         },
         {
           path: 'attempts',
           title: sectionTitle('challenges'),
           data: { breadcrumbHidden: true },
-          loadChildren: withI18n(
-            [
-              'challenges-misc',
-              'courses',
-              'evidence-panel',
-              'practical-review',
-              'roadmap-misc',
-              'rubric-authoring',
-              'sql-attempt',
-            ],
-            () => import('../../features/challenges/attempts.routes').then(m => m.ATTEMPTS_ROUTES),
+          loadChildren: withI18n(['challenges-misc', 'practical-review'], () =>
+            import('../../features/challenges/attempts.routes').then(m => m.ATTEMPTS_ROUTES),
           ),
         },
         {
@@ -217,32 +194,23 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         {
           path: 'marketplace',
           title: sectionTitle('marketplace'),
-          loadChildren: withI18n(['courses', 'marketplace'], () =>
+          loadChildren: withI18n(['marketplace'], () =>
             import('../../features/marketplace/marketplace.routes').then(m => m.MARKETPLACE_ROUTES),
           ),
         },
         {
           path: 'roadmap',
-          loadChildren: withI18n(
-            [
-              'badges',
-              'challenges-misc',
-              'courses',
-              'courses-misc',
-              'graph-editor',
-              'marketplace',
-              'requirements-picker',
-              'roadmap-misc',
-            ],
-            () => import('../../features/roadmap/roadmap.routes').then(m => m.ROADMAP_ROUTES),
+          loadChildren: withI18n(['graph-editor', 'requirements-picker', 'roadmap-misc'], () =>
+            import('../../features/roadmap/roadmap.routes').then(m => m.ROADMAP_ROUTES),
           ),
         },
         {
           path: 'ranking',
           title: sectionTitle('ranking'),
           data: { preload: true },
-          loadChildren: withI18n(['badges', 'courses', 'graph-editor', 'roadmap-misc'], () =>
-            import('../../features/ranking/ranking.routes').then(m => m.RANKING_ROUTES),
+          loadChildren: withI18n(
+            ['badges', 'courses', 'graph-editor', 'ranking', 'roadmap-misc'],
+            () => import('../../features/ranking/ranking.routes').then(m => m.RANKING_ROUTES),
           ),
         },
         {
@@ -257,7 +225,7 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
           path: 'notifications',
           title: sectionTitle('notifications'),
           data: { breadcrumbHidden: true },
-          loadChildren: withI18n([], () =>
+          loadChildren: withI18n(['notifications'], () =>
             import('../../features/notifications/notifications.routes').then(
               m => m.NOTIFICATIONS_ROUTES,
             ),
@@ -273,7 +241,7 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         {
           path: 'admin/ia-governance',
           canMatch: [hiddenPermissionGuard('viewIaGovernanceAlerts')],
-          loadChildren: withI18n(['admin'], () =>
+          loadChildren: withI18n([], () =>
             import('../../features/ia-governance/ia-governance.routes').then(
               m => m.IA_GOVERNANCE_ROUTES,
             ),
@@ -296,24 +264,17 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
           title: sectionTitle('admin'),
           data: { breadcrumbHidden: true },
           canMatch: [backofficeEntryGuard],
-          loadChildren: withI18n(
-            [
-              'admin',
-              'challenges-misc',
-              'courses',
-              'courses-misc',
-              'dashboards',
-              'rubric-authoring',
-            ],
-            () => import('../../features/admin/admin.routes').then(m => m.ADMIN_ROUTES),
+          loadChildren: withI18n(['admin', 'calibration', 'courses', 'organization'], () =>
+            import('../../features/admin/admin.routes').then(m => m.ADMIN_ROUTES),
           ),
         },
         {
           path: 'dashboard',
           title: sectionTitle('dashboard'),
           data: { preload: true },
-          loadChildren: withI18n(['challenges-misc', 'courses', 'courses-misc'], () =>
-            import('../../features/dashboard/dashboard.routes').then(m => m.DASHBOARD_ROUTES),
+          loadChildren: withI18n(
+            ['challenges-misc', 'courses', 'courses-misc', 'dashboard-home'],
+            () => import('../../features/dashboard/dashboard.routes').then(m => m.DASHBOARD_ROUTES),
           ),
         },
 

@@ -1,0 +1,1245 @@
+{
+  "helpCenter": {
+    "question": "How can we help you?",
+    "searchLabel": "Search the help center",
+    "searchPlaceholder": "Search for a task, such as inviting students",
+    "clearSearch": "Clear search",
+    "personalized": "These guides cover the features enabled for your account.",
+    "filters": {
+      "label": "Help center filters",
+      "button": "Categories",
+      "category": "Category"
+    },
+    "tasks": "Tasks to get started",
+    "results": "Search results",
+    "clearFilters": "Show all guides",
+    "back": "Back to the help center",
+    "goal": "What you will achieve:",
+    "tip": "Keep in mind",
+    "noResultsTitle": "No guides match these filters",
+    "noResultsBody": "Try different words or show all guides.",
+    "noGuidesTitle": "There are no guides for your features yet",
+    "noGuidesBody": "The help center will add content for the features enabled for your account.",
+    "unavailableTitle": "This guide is unavailable",
+    "unavailableBody": "The link may have changed or the feature may not be enabled for your account. Return to the help center to see available guides.",
+    "preview": {
+      "caption": "Example view with fictional data. Controls in this view cannot be used.",
+      "courseName": "Programming IV · Example course",
+      "courseDescription": "Course content and activities.",
+      "studentName": "Example student",
+      "sendInvitation": "Send invitation",
+      "reportTitle": "Export report",
+      "format": "File format",
+      "download": "Download"
+    },
+    "screen": {
+      "purpose": "What it is for:",
+      "location": "Where it is:",
+      "open": "Open {{ screen }}",
+      "areas": "What you will find",
+      "actions": "What you can do"
+    },
+    "categories": {
+      "courses": {
+        "title": "Courses and content"
+      },
+      "students": {
+        "title": "Students"
+      },
+      "users": {
+        "title": "Users"
+      },
+      "roles": {
+        "title": "Roles and access"
+      },
+      "reports": {
+        "title": "Reports and audit"
+      },
+      "challenges": {
+        "title": "Challenges"
+      },
+      "monitoring": {
+        "title": "Overview and monitoring"
+      },
+      "settings": {
+        "title": "Configuration"
+      },
+      "ai": {
+        "title": "Artificial intelligence"
+      },
+      "ai-usage": {
+        "title": "AI usage"
+      },
+      "community": {
+        "title": "Community"
+      }
+    },
+    "guides": {
+      "explore-course": {
+        "title": "How to explore a course",
+        "goal": "find a course and locate its content.",
+        "tip": "Some editing actions will be unavailable if you have read-only access.",
+        "steps": {
+          "0": {
+            "title": "Open Courses",
+            "body": "Open Courses from the main menu to find the courses you can access."
+          },
+          "1": {
+            "title": "Choose a course",
+            "body": "Find the course by name and open it. Check its status to distinguish an active course from an archived one."
+          },
+          "2": {
+            "title": "Explore the content",
+            "body": "Open the available sections and activities inside the course. Each course’s options depend on your membership and permissions."
+          }
+        }
+      },
+      "invite-students": {
+        "title": "How to invite students to a course",
+        "goal": "find the code students can use to join.",
+        "tip": "The code in this guide is fictional. Always use your course’s code and share it only with people who should enroll.",
+        "steps": {
+          "0": {
+            "title": "Open your course",
+            "body": "From Courses, choose the course you want students to join."
+          },
+          "1": {
+            "title": "Find the invitation code",
+            "body": "Open Participants. If your access allows it, you will see the course code and the option to copy it."
+          },
+          "2": {
+            "title": "Share the code",
+            "body": "Send the code to your students so they can enroll from their accounts. You can then review the participant list."
+          }
+        }
+      },
+      "review-grades": {
+        "title": "How to review grades",
+        "goal": "review a student’s result and understand its breakdown.",
+        "tip": "A grade awaiting correction can still change. Check its status before interpreting the result.",
+        "steps": {
+          "0": {
+            "title": "Choose the course",
+            "body": "Open Courses and select the course you want to review."
+          },
+          "1": {
+            "title": "Open Grades",
+            "body": "Open Grades and find the student. Narrow down the information with the available filters."
+          },
+          "2": {
+            "title": "Review the breakdown",
+            "body": "Use View breakdown to inspect the result in detail. Review pending corrections before treating a grade as final."
+          }
+        }
+      },
+      "invite-user": {
+        "title": "How to invite a user",
+        "goal": "send an invitation so a person can complete their access setup.",
+        "tip": "Check the email address and role before sending. Available options depend on your privileges.",
+        "steps": {
+          "0": {
+            "title": "Open Users",
+            "body": "Enter the Backoffice and open Users."
+          },
+          "1": {
+            "title": "Complete the invitation",
+            "body": "Open the option to create a user. Choose a role and enter their institutional email address."
+          },
+          "2": {
+            "title": "Send the invitation",
+            "body": "Review the details and confirm. The person must follow the email instructions to complete their access setup."
+          }
+        }
+      },
+      "change-role": {
+        "title": "How to change a user’s role",
+        "goal": "update a person’s role using the options you can assign.",
+        "tip": "Changing a role affects access. Accounts cannot all edit the same users or assign the same roles.",
+        "steps": {
+          "0": {
+            "title": "Find the user",
+            "body": "In the Backoffice, open Users and find the person you want to edit."
+          },
+          "1": {
+            "title": "Review their role",
+            "body": "Open the action to change the role and choose one of the options enabled for your account."
+          },
+          "2": {
+            "title": "Save the change",
+            "body": "Review your selection and save. This flow changes the role; account permission assignments are managed separately."
+          }
+        }
+      },
+      "export-report": {
+        "title": "Report builder",
+        "goal": "build a report with the metrics you need and export it to a file.",
+        "location": "Backoffice › Reports and audit › Report builder",
+        "tip": "By default the period goes from 7 to 180 days, with no future dates, and starts with the last 30. Survey metrics and promotion and dropout metrics are calculated per course and do not use the period. Share the file only with the people who should see that information.",
+        "areas": {
+          "0": {
+            "title": "Dynamic builder",
+            "body": "You choose the period, the metrics (the columns), the course and how to group the rows, and generate the report on screen."
+          },
+          "1": {
+            "title": "Results",
+            "body": "The report table, with search, filters on the metric values and pagination."
+          },
+          "2": {
+            "title": "Templates",
+            "body": "They keep the definition of a report so you can generate it again. Only their author sees them, and saving one needs the permission to write reports: without it, «Save as template» does not appear."
+          },
+          "3": {
+            "title": "Export files",
+            "body": "Generates the file on the server and keeps it available for download for 24 hours."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Define the report",
+            "body": "Choose the period, the metrics and the course; an administrator can keep all courses. «Group by» splits the rows by week, challenge, risk level or course."
+          },
+          "1": {
+            "title": "Generate it and review it",
+            "body": "Generate the report and review the table. You can search and filter by the metric values."
+          },
+          "2": {
+            "title": "Save it as a template",
+            "body": "If you will repeat it, save the definition as a template to generate it again without building it from scratch."
+          },
+          "3": {
+            "title": "Export it",
+            "body": "In «Export files», choose the format. The report you generated is exported, and when the file is ready it appears for download."
+          }
+        }
+      },
+      "create-challenge": {
+        "title": "How to create a challenge for a section",
+        "goal": "create a theoretical or practical challenge, prepare its content and add it to the course roadmap.",
+        "tip": "Publish from the roadmap. Before publishing, check that the challenge is added to the section and its content is saved. To create or save a practical challenge, you need an available course, a linked GitHub account and an author username and email in your profile. If content preparation fails after creating the challenge, use Continue to content to retry instead of creating another one.",
+        "steps": {
+          "0": {
+            "title": "Open the course and choose the section",
+            "body": "From Courses, open the course and select General. Find the section for the activity and choose Add to section → Challenge → Create new."
+          },
+          "1": {
+            "title": "Complete the general details",
+            "body": "Enter a title that identifies the challenge objective. The optional description provides context. Choose the difficulty, which defines the level and relates to the XP the student receives. Mark it Required if it counts toward the unit, or Optional for an additional activity. If the title came from the section, make sure it is clear to students."
+          },
+          "2": {
+            "title": "Configure the common rules",
+            "body": "These options apply to both challenge types. Review them before continuing; some may vary by course."
+          },
+          "3": {
+            "title": "Choose the challenge type",
+            "body": "Choose Theoretical or Practical to see the corresponding instructions."
+          },
+          "4": {
+            "title": "Save, add and publish",
+            "body": "Save the content and resolve any remaining validation issues. Return to the section activity, check its details and prerequisites, and save it. Then publish the challenge from the course roadmap. If you set a future opening date, check it before confirming."
+          }
+        },
+        "theoretical": {
+          "title": "Theoretical",
+          "summary": "Prepare a questionnaire with questions and scores.",
+          "body": "Save the definition and continue to the questionnaire. Create questions or add them from the bank; choose the type, write the prompt, define answers or options, mark the expected answer, assign points and save. Depending on the editor, you can use multiple choice, true or false, short or numeric answers, open answers, matching, ordering or fill-in-the-blank questions. For open answers, explain what a good answer contains and how to assess it. If the course allows it, AI can suggest a grade based on your criteria; the teacher remains responsible for correction. Check the order and total score before returning to the section.",
+          "steps": {
+            "0": {
+              "title": "Open the questionnaire editor",
+              "body": "Save the general definition and choose to continue to the content. The question editor opens."
+            },
+            "1": {
+              "title": "Add a question",
+              "body": "Choose New question to create one from scratch. You can also open the bank, find an existing question and add it. Check that the prompt and answer suit the activity. You can choose from the following options:"
+            },
+            "2": {
+              "title": "Assign points",
+              "body": "Set the question score and save it. Use values appropriate to the question’s difficulty and importance in the questionnaire. For open answers, define what a good answer should include and the assessment criteria."
+            },
+            "3": {
+              "title": "Review the complete questionnaire",
+              "body": "Add the necessary questions and arrange them in a clear progression. Check the expected answers and the total score against the passing grade. Save before returning to the section."
+            }
+          },
+          "options": {
+            "0": {
+              "label": "Multiple choice",
+              "description": "The student chooses among alternatives; mark the correct answer."
+            },
+            "1": {
+              "label": "True or false",
+              "description": "The student evaluates a statement; indicate whether it is true or false."
+            },
+            "2": {
+              "label": "Short answer",
+              "description": "The student writes a brief answer that is compared with the expected answer."
+            },
+            "3": {
+              "label": "Numeric answer",
+              "description": "The student answers with a number; configure a tolerance if appropriate."
+            },
+            "4": {
+              "label": "Open answer",
+              "description": "The student writes an explanation that requires assessment criteria."
+            },
+            "5": {
+              "label": "Matching",
+              "description": "The student matches items to form correct pairs."
+            },
+            "6": {
+              "label": "Ordering",
+              "description": "The student arranges items in the expected sequence."
+            },
+            "7": {
+              "label": "Fill in the blanks",
+              "description": "The student completes missing parts of a text."
+            }
+          }
+        },
+        "practical": {
+          "title": "Practical",
+          "summary": "Choose a modality and prepare the instructions, files and assessment.",
+          "body": "Choose the language, technologies and an available modality. Algorithms with automated tests assess the solution with tests; Bug fixing starts from code containing a bug the tests must detect; Refactoring starts from working code to improve without changing behavior; SQL requires prepared data for the server to execute and assess the query. In the editor, describe the problem, expected result and constraints; prepare files or starter code where appropriate. Visible tests guide students and private tests check hidden cases. Review the rubric and score distribution if available. For bug fixing, at least one test must detect the initial bug; for refactoring, the starter code must work. For SQL, load the required data. AI tutor and evaluator options depend on the modality and course permissions. Test draft runs a preview without saving or enabling attempts. Save files and rubric changes before leaving.",
+          "steps": {
+            "0": {
+              "title": "Choose the language and technology",
+              "body": "Select the options available for the course. They define the environment used to prepare and solve the exercise. If the combination you need is unavailable, try another available option."
+            },
+            "1": {
+              "title": "Choose the challenge type",
+              "body": "Choose the modality that fits the exercise objective. Available options depend on the selected language and technology:"
+            },
+            "2": {
+              "title": "Write the instructions",
+              "body": "Explain the context, what the student must implement, fix or improve, and the expected result. State constraints and add input and output examples when useful. Do not reveal cases reserved for private tests."
+            },
+            "3": {
+              "title": "Prepare starter code and files",
+              "body": "For modalities with a workspace, create the template in the explorer. You can create files and folders or load an example. Save your changes: a browser-local draft is not saved to the challenge."
+            },
+            "4": {
+              "title": "Configure tests",
+              "body": "Visible tests help students check their progress. Private tests assess hidden cases. Check that tests cover important behavior and that the grading configuration assigns the expected score."
+            },
+            "5": {
+              "title": "Review the rubric, grading and AI",
+              "body": "If a rubric is available, define its criteria and point distribution. Depending on the course and modality, tests may assign the final grade, suggest one for review or support teacher grading. The AI tutor can help during an attempt and the evaluator can suggest a grade when enabled."
+            },
+            "6": {
+              "title": "Test and save the content",
+              "body": "Use Test draft to preview the code, tests and configuration. The preview does not save changes or enable attempts. Fix validation issues and save the files and rubric before leaving."
+            }
+          },
+          "options": {
+            "0": {
+              "label": "Algorithms with automated tests",
+              "description": "The student implements a solution assessed with tests."
+            },
+            "1": {
+              "label": "Bug fixing",
+              "description": "The student fixes a bug in the starter code. At least one test must detect it."
+            },
+            "2": {
+              "label": "Refactoring",
+              "description": "The student improves working code without changing its behavior."
+            },
+            "3": {
+              "label": "SQL",
+              "description": "The student writes queries against the data prepared for the exercise."
+            }
+          }
+        },
+        "sharedRules": {
+          "steps": {
+            "0": {
+              "title": "Passing grade",
+              "body": "Minimum score required to pass the challenge."
+            },
+            "1": {
+              "title": "Attempts and retries",
+              "body": "Number of permitted submissions. Zero retries means one opportunity."
+            },
+            "2": {
+              "title": "Time per attempt",
+              "body": "Maximum duration after the student starts. It can be left unlimited."
+            },
+            "3": {
+              "title": "When time expires",
+              "body": "Choose whether to submit the work, close without submitting or allow a late continuation."
+            },
+            "4": {
+              "title": "Opening and deadline",
+              "body": "Define when the activity can be started and the deadline to complete it."
+            },
+            "5": {
+              "title": "Rewards",
+              "body": "Coins and experience (XP) awarded when the student completes the challenge."
+            },
+            "6": {
+              "title": "Items",
+              "body": "Choose whether available items may be used during the attempt."
+            },
+            "7": {
+              "title": "Artificial intelligence",
+              "body": "Check which AI features the course allows for this modality."
+            }
+          }
+        },
+        "typeSelector": {
+          "label": "Choose the challenge type",
+          "previous": "Previous challenge",
+          "next": "Next challenge"
+        }
+      },
+      "backoffice-home": {
+        "title": "Backoffice overview",
+        "goal": "see at a glance how the platform is doing and what needs your attention.",
+        "location": "Backoffice › Overview",
+        "tip": "The screen refreshes on its own every 5 minutes. If a refresh fails, it keeps showing the latest data and says «Not updated».",
+        "areas": {
+          "0": {
+            "title": "Platform status",
+            "body": "Four indicators: open alerts, students at high risk, satisfaction and data up to date."
+          },
+          "1": {
+            "title": "Needs attention",
+            "body": "The alerts outside their threshold, the students at high risk and the sources that send no events."
+          },
+          "2": {
+            "title": "Academic risk",
+            "body": "How the students of the chosen course are split between high, medium and low risk."
+          },
+          "3": {
+            "title": "Satisfaction and freshness",
+            "body": "The share of positive survey answers per course, and how long ago the last event of each service arrived."
+          },
+          "4": {
+            "title": "Latest changes and dashboards",
+            "body": "The most recent changes to the parameters of your organization, and shortcuts to the dashboards."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the course",
+            "body": "The «Course» selector changes the academic risk block. If your account sees the whole platform, you can also choose «All courses»."
+          },
+          "1": {
+            "title": "Handle what is urgent",
+            "body": "In «Needs attention», each item leads to its screen: an alert opens Alerts, a student opens the teacher panel and a source opens the data monitor."
+          },
+          "2": {
+            "title": "Open the detail of each block",
+            "body": "Use «View teacher panel», «View surveys», «View data monitor», «View audit» or «View all» to go to the full screen."
+          }
+        }
+      },
+      "alerts": {
+        "title": "Alerts and thresholds",
+        "goal": "set the acceptable range of each indicator and find out when a course goes outside it.",
+        "location": "Backoffice › Monitoring › Alerts and thresholds",
+        "tip": "By default, enabled thresholds are measured every 15 minutes. Without a duration, the alert fires on the first measurement outside the range; with a duration (at least 15 minutes, in multiples of 15), only when the value stays outside after that time.",
+        "areas": {
+          "0": {
+            "title": "Alerts",
+            "body": "The ones the thresholds fired. An alert stays Active while the value is outside the range and turns Inactive on its own when it comes back."
+          },
+          "1": {
+            "title": "Configured thresholds",
+            "body": "The rules that create the alerts: indicator, course or the whole platform, minimum, maximum and duration."
+          },
+          "2": {
+            "title": "Manual alerts",
+            "body": "The notices a professor or an administrator sent by hand to students of a course."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Create a threshold",
+            "body": "In «Configured thresholds», tap «New threshold». Choose the indicator and the course, and set the minimum, the maximum and, if you want, the duration."
+          },
+          "1": {
+            "title": "Review the active alerts",
+            "body": "In «Alerts», an alert of a course offers «Notify students» to let the affected students know."
+          },
+          "2": {
+            "title": "Send a manual alert",
+            "body": "In «Manual alerts», «New alert» sends a notice to the students of a course you choose."
+          },
+          "3": {
+            "title": "Remove an alert from the list",
+            "body": "«Delete alert» removes it from the lists but keeps its record. If the indicator is still outside the range, monitoring can create another one."
+          }
+        }
+      },
+      "data-monitor": {
+        "title": "Data monitor",
+        "goal": "check that the events the other systems send arrive and are stored correctly, and see what failed.",
+        "location": "Backoffice › Monitoring › Data monitor",
+        "tip": "The screen refreshes on its own every 10 seconds. A source with «No events» is connected and has no errors: it sent nothing in the period, and that is not a problem by itself.",
+        "areas": {
+          "0": {
+            "title": "Event sources",
+            "body": "Each system that sends data to the Backoffice, with its status: Working, Failing, No events, Disconnected or Turned off."
+          },
+          "1": {
+            "title": "Received events",
+            "body": "The events that arrived in the period, with the detail of each one."
+          },
+          "2": {
+            "title": "Errors",
+            "body": "The events that could not be stored. An error stays unresolved until the same event arrives correctly."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the period",
+            "body": "The figures belong to the chosen period, except the ones marked as total."
+          },
+          "1": {
+            "title": "Review the sources",
+            "body": "Look for the ones marked «Disconnected» or «Failing»: those are the ones that need attention."
+          },
+          "2": {
+            "title": "Look into an event",
+            "body": "In «Received events» or «Errors», open an event to see its detail and, if it failed, the reason."
+          }
+        }
+      },
+      "academic-summary": {
+        "title": "Academic summary",
+        "goal": "compare the academic indicators of the courses without seeing data of each student.",
+        "location": "Backoffice › Monitoring › Academic summary",
+        "tip": "These are figures aggregated by course: the screen never shows individual information about the students.",
+        "areas": {
+          "0": {
+            "title": "Filters",
+            "body": "Course, period («From» and «To») and a search by course or by indicator."
+          },
+          "1": {
+            "title": "Indicators by course",
+            "body": "Pass, fail, promotion, dropout and late submissions of each course, as a table or as cards."
+          },
+          "2": {
+            "title": "Calculation date",
+            "body": "When the data you are looking at was calculated."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Narrow the period and the courses",
+            "body": "Choose the dates and, if you want, a course. Without a course, all of them are shown."
+          },
+          "1": {
+            "title": "Search for what you need",
+            "body": "Type the name of a course or of an indicator to filter the list."
+          },
+          "2": {
+            "title": "Choose how to see it",
+            "body": "«Table» is for comparing courses with each other; «Cards», for reading them one at a time."
+          }
+        }
+      },
+      "teacher-panel": {
+        "title": "Teacher panel",
+        "goal": "know which students of a course to support first, by their academic risk.",
+        "location": "Backoffice › Monitoring › Teacher panel",
+        "tip": "Risk goes up with the days without activity (from 5, medium; more than 10, high) and with the failed challenges (from 40 %, medium; more than 60 %, high). Professors see this same panel in the «Teacher panel» tab of their course.",
+        "areas": {
+          "0": {
+            "title": "Course",
+            "body": "The course whose students you see or, if your account allows it, the whole platform."
+          },
+          "1": {
+            "title": "Risk summary",
+            "body": "How many students are at high, medium and low risk."
+          },
+          "2": {
+            "title": "Students of the course",
+            "body": "Sorted by urgency: highest risk first and, within each level, whoever has gone longest without activity. «Trend» compares with the previous measurement."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the course",
+            "body": "The panel lists the students of that course with their risk level."
+          },
+          "1": {
+            "title": "Filter and search",
+            "body": "Use the «Risk» and «Trend» filters, or search by first or last name with at least 2 letters."
+          },
+          "2": {
+            "title": "Look at a student in detail",
+            "body": "Open their detail to see their attempts and their activity, and from there their progress in the course."
+          },
+          "3": {
+            "title": "Notify the students",
+            "body": "Send a reminder to one student, or use «Notify the list (N)», where N is the number of students left by the filters. «Compare students» shows them side by side."
+          }
+        }
+      },
+      "survey-kpis": {
+        "title": "Survey KPIs",
+        "goal": "know how satisfied the students are with each course from their surveys.",
+        "location": "Backoffice › Monitoring › Survey KPIs",
+        "tip": "Answers are anonymous. A course hides its percentages if it received fewer answers than the minimum (5 by default) or if its survey has not closed yet.",
+        "areas": {
+          "0": {
+            "title": "Indicators",
+            "body": "Satisfaction (4 and 5 stars), Detractors (1 and 2), NPS, Responses, Participation and Abstentions."
+          },
+          "1": {
+            "title": "Distributions",
+            "body": "How many answers each score received, from 1 to 5 stars, and how promoters, passives and detractors are split."
+          },
+          "2": {
+            "title": "Courses",
+            "body": "The KPIs of each course, to compare them with each other."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the course and the period",
+            "body": "You can see one course or the whole platform, between the «From» and «To» dates."
+          },
+          "1": {
+            "title": "Read the indicators",
+            "body": "Satisfaction and Detractors are calculated on the answers given; abstentions are reported separately."
+          },
+          "2": {
+            "title": "Download the KPIs",
+            "body": "«Download» creates a file with the KPIs of the chosen course."
+          }
+        }
+      },
+      "audit": {
+        "title": "Audit",
+        "goal": "know who changed what and when in your organization.",
+        "location": "Backoffice › Reports and audit › Audit",
+        "tip": "The audit is read inside an organization. What the system itself writes, rather than a person, shows as «System».",
+        "areas": {
+          "0": {
+            "title": "Parameters",
+            "body": "Each value saved in a parameter of your organization, with who did it, the date and the change."
+          },
+          "1": {
+            "title": "Users and access",
+            "body": "The actions on the accounts and the access of the organization."
+          },
+          "2": {
+            "title": "Before and after",
+            "body": "The detail of each change: the previous value and the one that stayed. If the value is an object, each field that changed is marked."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the tab",
+            "body": "«Parameters» or «Users and access», depending on what you want to review."
+          },
+          "1": {
+            "title": "Filter the records",
+            "body": "Narrow them by period, author, affected account or module, depending on the tab."
+          },
+          "2": {
+            "title": "Review the change",
+            "body": "Each record shows the before and the after. In a creation, or in the first value loaded, only the «Initial value» appears."
+          },
+          "3": {
+            "title": "Export the audit",
+            "body": "In «Parameters» you can export as JSON, CSV or PDF (the PDF is offered when you are not searching by text); in «Users and access», as JSON or CSV. The records of the applied filters are exported; in JSON and CSV, if there are too many, the first ones are exported and the screen asks you to narrow the filters."
+          }
+        }
+      },
+      "dashboards": {
+        "title": "Dashboards",
+        "goal": "see the general indicators of the platform about users, courses, economy and shop.",
+        "location": "Backoffice › Reports and audit › Dashboards",
+        "tip": "The period cannot include future dates. The data comes from the Users, Courses, Accounting and Shop services.",
+        "areas": {
+          "0": {
+            "title": "Users",
+            "body": "Registered and active accounts, the split by role and by status, and the activity of the last 24 hours, 7 days and 30 days."
+          },
+          "1": {
+            "title": "Courses",
+            "body": "Active, planned and finished courses, enrollments and students per professor."
+          },
+          "2": {
+            "title": "Economy",
+            "body": "The coins in circulation, issued and spent, and the lives of the students, compared by course."
+          },
+          "3": {
+            "title": "Shop",
+            "body": "The coins spent on purchases, the confirmed and failed orders, and the courses with sales."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the tab",
+            "body": "Each tab gathers the indicators of one area of the platform."
+          },
+          "1": {
+            "title": "Adjust the period",
+            "body": "Change «From» and «To» to analyze other dates. «Reset to one week» goes back to the initial period."
+          },
+          "2": {
+            "title": "Narrow by course",
+            "body": "Where the «Course» filter appears, choose one to see only its indicators."
+          }
+        }
+      },
+      "parameters": {
+        "title": "Parameters",
+        "goal": "look up and change the configurable rules of the platform, such as XP, lives or attempts.",
+        "location": "Backoffice › Configuration › Parameters",
+        "tip": "Each change creates a new version and applies from the moment it is saved: it does not recalculate what was already recorded. Only an administrator can edit parameters.",
+        "areas": {
+          "0": {
+            "title": "Global course parameters",
+            "body": "The rules the courses use, each with its key (for example, PAR-01) and its current value."
+          },
+          "1": {
+            "title": "System parameters",
+            "body": "Internal settings of the platform and of the other services, which no course can change."
+          },
+          "2": {
+            "title": "History",
+            "body": "Every version of a parameter: when and who loaded it, the reason and what changed from the previous one."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Find the parameter",
+            "body": "Search by key, name or description, and filter by «Active», «Inactive» or «All»."
+          },
+          "1": {
+            "title": "Edit its value",
+            "body": "In the actions menu of the row, choose «Edit». The value has to meet its validation rules to be saved."
+          },
+          "2": {
+            "title": "Review its history",
+            "body": "«History» shows all its versions. The one on top, «Current», is the one in use today."
+          },
+          "3": {
+            "title": "Create, export or retire",
+            "body": "«Create parameter» adds a new definition and «Export» downloads the catalog as JSON or CSV. Depending on the parameter, the row menu offers «Delete» or «Restore shared value»; both tell you first which services depend on it."
+          }
+        }
+      },
+      "system-settings": {
+        "title": "System settings",
+        "goal": "set the options that apply to the whole platform: language, time zone, formats and more.",
+        "location": "Backoffice › Configuration › System settings",
+        "tip": "Only an administrator can change the settings, and the changes apply as soon as they are saved. If the settings do not load, the platform uses the default values.",
+        "areas": {
+          "0": {
+            "title": "Language and region",
+            "body": "The language the platform opens in and the official time zone it shows dates and times in."
+          },
+          "1": {
+            "title": "Formats",
+            "body": "How dates, times and numbers are written, with an example of each option."
+          },
+          "2": {
+            "title": "Organization",
+            "body": "The logo and the favicon of the organization, and the email domains accepted at sign-up."
+          },
+          "3": {
+            "title": "Report period",
+            "body": "The minimum, default and maximum number of days of a report, from 1 to 366."
+          },
+          "4": {
+            "title": "Repositories and devices",
+            "body": "Whether each student has to link their GitHub or Bitbucket account during onboarding, the GitHub integration of the organization and the trusted devices."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Open the group",
+            "body": "Each group expands on its own, so you work only with what you need."
+          },
+          "1": {
+            "title": "Change the value",
+            "body": "Choose the new option. In the formats, the example shows how it will look."
+          },
+          "2": {
+            "title": "Save or discard",
+            "body": "When you save, the screen shows you the before and the after, and asks you to confirm the change for the whole platform. «Discard changes» goes back to the saved values."
+          }
+        }
+      },
+      "llm-providers": {
+        "title": "LLM providers",
+        "goal": "connect the companies that offer the AI models your organization uses, such as OpenAI, Anthropic or Groq.",
+        "location": "Backoffice › AI › LLM providers",
+        "tip": "Keys are kept in a secure vault and loaded only once: after that, only part of them is shown. If the vault does not respond, you can see the providers but not add or change keys.",
+        "areas": {
+          "0": {
+            "title": "Providers",
+            "body": "Each connection with its API key, as a list or as cards."
+          },
+          "1": {
+            "title": "Key status",
+            "body": "Whether the secure key vault responds («Keys active») and how many providers and keys are loaded."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Add a provider",
+            "body": "Tap «Add provider» and load its key. When you save it, the screen tells you how many models it found."
+          },
+          "1": {
+            "title": "Rotate or remove a key",
+            "body": "When you rotate a key, the features keep the same models. When you remove a provider, its key is deleted from the vault."
+          },
+          "2": {
+            "title": "Assign the models",
+            "body": "Which model each feature uses is chosen in LLM models."
+          }
+        }
+      },
+      "llm-models": {
+        "title": "LLM models",
+        "goal": "choose which model each AI feature of the platform uses.",
+        "location": "Backoffice › AI › LLM models",
+        "tip": "Changes are used from the next answer, without restarting anything. A provider can have up to 3 registered models.",
+        "areas": {
+          "0": {
+            "title": "Models by feature",
+            "body": "Each feature with its model: the Tutor, the evaluators, the classifier, the Agent, the RAG and the challenge generators."
+          },
+          "1": {
+            "title": "Chat moderator",
+            "body": "The classifier that reviews the messages of the chat between people, and the one that answers if it fails."
+          },
+          "2": {
+            "title": "Evaluator candidates",
+            "body": "Up to three models proposed to evaluate. A new model has to pass calibration before it is activated."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the feature",
+            "body": "Each card, or each row in the list view, explains what that feature does."
+          },
+          "1": {
+            "title": "Assign the model",
+            "body": "Choose one of the models of the providers you loaded. If the Agent has no model of its own, it uses the Tutor's."
+          },
+          "2": {
+            "title": "Propose an evaluator",
+            "body": "For the evaluator, save a candidate and calibrate it in Calibration: it starts evaluating only once it passes."
+          }
+        }
+      },
+      "ai-calibration": {
+        "title": "Calibration",
+        "goal": "test the AI evaluator with sample conversations and see whether it gives the grades a professor would give.",
+        "location": "Backoffice › AI › Calibration",
+        "tip": "If your role can only read, you see the calibrations but cannot launch them. What you load in a new rubric is not saved until you start the calibration: if you leave before, it is lost.",
+        "areas": {
+          "0": {
+            "title": "Evaluator in use",
+            "body": "The model that evaluates on the platform today."
+          },
+          "1": {
+            "title": "How to build the rubric",
+            "body": "By hand, with the platform AI or with an external AI you copy a text into."
+          },
+          "2": {
+            "title": "Launch calibration",
+            "body": "To calibrate with a rubric that is already ready."
+          },
+          "3": {
+            "title": "Current calibration",
+            "body": "The rubric used in the last calibration and whether it is still active."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Build the rubric",
+            "body": "Choose how: by hand, with the platform AI or with an external AI. You load the criteria (the weights add up to 100) and review the three levels of each one and the test cases, with the score you would give them."
+          },
+          "1": {
+            "title": "Launch the calibration",
+            "body": "Choose a template, its test cases and the model to calibrate. Calibration takes a few minutes."
+          },
+          "2": {
+            "title": "Review the result",
+            "body": "If it passes, that model starts evaluating every course that has no calibration of its own."
+          }
+        }
+      },
+      "ai-usage-summary": {
+        "title": "AI usage summary",
+        "goal": "know how much the AI spent in a month and how much of the monthly limit is left.",
+        "location": "Backoffice › AI usage › Summary",
+        "tip": "Amounts are estimated from the tokens and a price table, so they may differ from the provider's invoice. Reaching the monthly limit does not stop usage.",
+        "areas": {
+          "0": {
+            "title": "Month data",
+            "body": "The cost, the calls, the input and output tokens and, in the current month, the projected close."
+          },
+          "1": {
+            "title": "Monthly limit usage",
+            "body": "How much of the limit was used: normal, warning from 70 %, critical from 90 % and reached from 100 %."
+          },
+          "2": {
+            "title": "Total provider balance",
+            "body": "What was funded, what was spent and what is left, adding up the providers with usage."
+          },
+          "3": {
+            "title": "Usage by feature",
+            "body": "Which parts of the platform used the AI the most in the month."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the month",
+            "body": "You can see the current month or any of the previous eleven. The current month is partial: it counts from day 1 to today."
+          },
+          "1": {
+            "title": "Check the limit",
+            "body": "The bar fills up to 100 %, even if usage is higher: look at the percentage to know how far over you went."
+          },
+          "2": {
+            "title": "Dig deeper",
+            "body": "The other AI usage views detail the balance per provider, the features, the cost trend, the courses, the credits and the systems."
+          }
+        }
+      },
+      "ai-provider-balance": {
+        "title": "Balance per provider",
+        "goal": "track how much was loaded and how much was spent on each provider and on each key.",
+        "location": "Backoffice › AI usage › Balance per provider",
+        "tip": "Amounts are estimated from the tokens and a price table, so they may differ from what the provider charges. They do not include the courses with AI turned off.",
+        "areas": {
+          "0": {
+            "title": "Balance per provider",
+            "body": "Each provider adds up its global and course keys. «% Consumed» is what was spent over what was funded."
+          },
+          "1": {
+            "title": "Balance per key",
+            "body": "What was loaded on each key minus the cost of the tokens it used."
+          },
+          "2": {
+            "title": "Spending in the period",
+            "body": "What each key spent between the chosen dates. Usage without a key has no balance and is shown separately."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the period",
+            "body": "The spending of the period is calculated between the dates you choose."
+          },
+          "1": {
+            "title": "Add funds",
+            "body": "«Add funds» adds an amount to a key, for example when you loaded credit with the provider."
+          },
+          "2": {
+            "title": "Correct a balance",
+            "body": "«Correct balance» sets what the key has now, and usage starts counting from there."
+          }
+        }
+      },
+      "ai-features": {
+        "title": "Features",
+        "goal": "see which parts of the platform use the AI the most and how much they cost.",
+        "location": "Backoffice › AI usage › Features",
+        "tip": "«From» and «To» are full days in UTC; by default, the last 7 days. Costs are estimated and the courses with AI turned off are not counted.",
+        "areas": {
+          "0": {
+            "title": "Usage by feature",
+            "body": "The ranking of the parts of the platform that used the AI, such as the tutor or the evaluator. «Platform» is the usage without a course, such as calibration."
+          },
+          "1": {
+            "title": "Detail of a feature",
+            "body": "Its usage metrics, the errors and the models it used."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the period",
+            "body": "Change «From» and «To» to compare other dates."
+          },
+          "1": {
+            "title": "Compare the features",
+            "body": "Look at the cost, the calls and the error rate of each one: errors are the calls that did not finish well."
+          },
+          "2": {
+            "title": "Open a feature",
+            "body": "Its detail shows which models it used and how the usage was split."
+          }
+        }
+      },
+      "ai-cost-trend": {
+        "title": "Cost trend",
+        "goal": "see how the cost of the AI changes over time.",
+        "location": "Backoffice › AI usage › Cost trend",
+        "tip": "Costs are estimated: they are calculated from the tokens and a price table, so they may differ from the provider's invoice.",
+        "areas": {
+          "0": {
+            "title": "Cost over time",
+            "body": "The cost of the AI per day, per week or per month, in total or for one feature."
+          },
+          "1": {
+            "title": "Range totals",
+            "body": "The summary of the chosen period."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the period",
+            "body": "Set the dates you want to analyze."
+          },
+          "1": {
+            "title": "Group and filter",
+            "body": "In «Group by», choose «Day», «Week» or «Month». In «Feature», choose one to see only its cost."
+          },
+          "2": {
+            "title": "Choose how to see it",
+            "body": "With «View as» you change how the results are shown."
+          }
+        }
+      },
+      "ai-course-usage": {
+        "title": "Usage by course",
+        "goal": "know how much AI each course and each professor uses.",
+        "location": "Backoffice › AI usage › Usage by course",
+        "tip": "Costs are calculated from the tokens and a price table, so they may differ from the provider's invoice.",
+        "areas": {
+          "0": {
+            "title": "Courses",
+            "body": "The AI usage of each course in the period."
+          },
+          "1": {
+            "title": "Professors",
+            "body": "The usage of each professor, with its detail by course."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose what to see",
+            "body": "Switch between «Courses» and «Professors»."
+          },
+          "1": {
+            "title": "Narrow the search",
+            "body": "Choose the period and, if you want, a course."
+          },
+          "2": {
+            "title": "Open the detail",
+            "body": "Open a course or a professor to see how their usage is split."
+          }
+        }
+      },
+      "ai-credits": {
+        "title": "Credits",
+        "goal": "authorize the AI budget for the students of each course and follow how it is used.",
+        "location": "Backoffice › AI usage › Credits",
+        "tip": "The administrator authorizes the budget of each course and the professors share it out as Credits among their students.",
+        "areas": {
+          "0": {
+            "title": "Student budget of the course",
+            "body": "The budget authorized for the AI assistance of the students of the course."
+          },
+          "1": {
+            "title": "Student credits",
+            "body": "Available is what they have left; Assigned, what they received; Consumed, what was already charged; Reserved, what is set aside while a request is resolved; Debt, what was overspent."
+          },
+          "2": {
+            "title": "AI usage in the period",
+            "body": "The tokens, the cost the provider recorded and the usage by feature."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the course",
+            "body": "The screen shows the budget and the credits of that course."
+          },
+          "1": {
+            "title": "Configure the budget",
+            "body": "Tap «Configure budget», enter the new total in dollars, review the change and confirm it."
+          },
+          "2": {
+            "title": "Follow the usage",
+            "body": "Review the amounts and the AI usage of the period to know whether the budget is enough."
+          }
+        }
+      },
+      "ai-systems": {
+        "title": "Systems",
+        "goal": "see the technical metrics of the AI: tokens per provider and per model, and latency per domain.",
+        "location": "Backoffice › AI usage › Systems",
+        "tip": "This view shows no students, professors or courses. «From» and «To» are full days in UTC; by default, the last 7 days.",
+        "areas": {
+          "0": {
+            "title": "Tokens per provider",
+            "body": "The input and output tokens each provider processed."
+          },
+          "1": {
+            "title": "Tokens per model",
+            "body": "The tokens of each model, adding up all the domains."
+          },
+          "2": {
+            "title": "Latency per domain",
+            "body": "p50 is the median time of the calls; p95, the time that 95 % of them did not exceed, in milliseconds."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the period",
+            "body": "The metrics are calculated between the dates you choose."
+          },
+          "1": {
+            "title": "Compare providers and models",
+            "body": "See which ones process the most tokens to understand where the usage comes from."
+          },
+          "2": {
+            "title": "Check the latency",
+            "body": "A high p95 means that some calls take a long time. Domains without calls do not appear."
+          }
+        }
+      },
+      "community-search-feed": {
+        "title": "How to search and browse posts",
+        "goal": "find questions from your course and locate those that already have answers.",
+        "tip": "«Resolved» means the author accepted an answer. The «Validated by teacher» badge indicates the course staff endorsed it.",
+        "steps": {
+          "0": {
+            "title": "Go to your course community",
+            "body": "Open your course and go to the «Community» section."
+          },
+          "1": {
+            "title": "Search questions",
+            "body": "Type in «Search questions». It searches for complete words in titles and content."
+          },
+          "2": {
+            "title": "Filter",
+            "body": "Under «Filters» choose «Forum», «Tag», and «Status» (All, Featured, Answered, Unanswered, Resolutions). Applied filters appear as chips; «Clear filters» removes them all."
+          },
+          "3": {
+            "title": "Change view",
+            "body": "Under «Explore» choose, for example, Popular, Recent, or Unanswered."
+          },
+          "4": {
+            "title": "Open a post",
+            "body": "Click its title to view the full thread."
+          }
+        }
+      },
+      "community-ask-question": {
+        "title": "How to ask a question and attach files",
+        "goal": "share a question with your course, with supporting code or screenshots.",
+        "tip": "Before asking, search to see if someone already asked the same question. If a question duplicates another, moderation can mark it as duplicate.",
+        "steps": {
+          "0": {
+            "title": "Start your question",
+            "body": "Click «Ask»."
+          },
+          "1": {
+            "title": "Choose the forum",
+            "body": "Select the «Destination forum»."
+          },
+          "2": {
+            "title": "Write title and content",
+            "body": "The title must be between 10 and 255 characters. The content supports Markdown and has a «Preview» tab."
+          },
+          "3": {
+            "title": "Add tags and attachments",
+            "body": "Up to 5 optional tags, separated by commas or Enter. You can attach up to 10 files of up to 5 MB each (.java, .sql, .txt, .pdf, .json, .zip, .png, or .jpg)."
+          },
+          "4": {
+            "title": "Publish your question",
+            "body": "Click «Publish question». You can also choose «Challenge resolution» if you want to share a solution to a completed challenge."
+          }
+        }
+      },
+      "community-interact-thread": {
+        "title": "How to reply, comment, vote, and accept an answer",
+        "goal": "help your peers and highlight useful answers.",
+        "tip": "You cannot vote on your own content. In a closed post, new answers are not accepted, and in a locked post, votes are not accepted either.",
+        "steps": {
+          "0": {
+            "title": "Reply",
+            "body": "Under «Join the conversation», write your answer and click «Publish answer»."
+          },
+          "1": {
+            "title": "Comment",
+            "body": "Use «Comment» to ask for a brief clarification about the question or an answer."
+          },
+          "2": {
+            "title": "Vote",
+            "body": "Use «Upvote» or «Downvote». Clicking again removes your vote."
+          },
+          "3": {
+            "title": "Accept solution",
+            "body": "If the question is yours, click «Accept answer» on the one that resolved your query."
+          }
+        }
+      },
+      "community-report-content": {
+        "title": "How to report inappropriate content",
+        "goal": "notify moderation when content violates community guidelines.",
+        "tip": "The author and the rest of the course do not see who reported, but moderation does. You cannot report the same content twice.",
+        "steps": {
+          "0": {
+            "title": "Click «Report»",
+            "body": "Click «Report» on the question, answer, or comment."
+          },
+          "1": {
+            "title": "Choose the reason",
+            "body": "Choose between Spam, Offensive, Duplicate, Inappropriate, or Other."
+          },
+          "2": {
+            "title": "Describe what happened",
+            "body": "The description is required if you select «Other»."
+          },
+          "3": {
+            "title": "Send report",
+            "body": "Click «Send». You will see the message «Thank you, we will review it»."
+          }
+        }
+      }
+    },
+    "expandAll": "Expand all",
+    "collapseAll": "Collapse all",
+    "view": {
+      "group": "How to show the guides",
+      "cards": "Cards",
+      "cardsTitle": "Show the guides as cards",
+      "list": "List",
+      "listTitle": "Show the guides as a list"
+    },
+    "manual": {
+      "purpose": "What it is for.",
+      "openScreen": "Open the screen",
+      "related": "Related guides",
+      "source": "Source: {{ audience }} manual, section {{ number }}.",
+      "index": "In this guide",
+      "limits": "Limits and reversibility",
+      "spanishOnly": "This guide is available in Spanish only.",
+      "blocks": {
+        "LOGICA": "How it works",
+        "UBICACION": "Where to find it",
+        "PROCEDIMIENTO": "Step by step",
+        "RESULTADO": "What to expect",
+        "ERRORES": "Common errors, limits and reversibility"
+      },
+      "audience": {
+        "STUDENT": "students",
+        "PROFESSOR": "professors",
+        "GESTOR": "managers",
+        "ADMIN": "administrators"
+      },
+      "states": {
+        "forbiddenTitle": "You have no access to this manual",
+        "forbiddenBody": "Your account has no help manual assigned.",
+        "failedTitle": "We could not load the guides",
+        "failedBody": "Check your connection and try again.",
+        "retry": "Try again",
+        "noManualTitle": "There is no manual for your role yet",
+        "noManualBody": "Its guides will show up here once it is published.",
+        "notFoundTitle": "We could not find that guide",
+        "notFoundBody": "The manual may have been updated and the link may have changed."
+      }
+    }
+  }
+}

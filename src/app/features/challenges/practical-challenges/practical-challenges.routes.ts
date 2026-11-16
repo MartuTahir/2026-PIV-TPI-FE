@@ -7,6 +7,7 @@ import { I18nPort } from '../../../core/i18n';
 
 import { PracticalAttemptPageComponent } from './pages/practical-attempt-page/practical-attempt-page.component';
 import { AttemptPreparingPageComponent } from './pages/attempt-preparing-page/attempt-preparing-page.component';
+import { withI18n } from '../../../core/i18n/with-i18n';
 
 /**
  * Routes for the practical challenges (G05) slice, mounted by the challenges
@@ -43,10 +44,13 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
     path: 'attempts/:intentoId/evidence',
     title: () => inject(I18nPort).t('evidencePanel.summary.title'),
     canMatch: [permissionGuard('viewAttemptEvidence')],
-    loadComponent: () =>
-      import('./evidence/pages/evidence-panel-page/evidence-panel-page.component').then(
-        m => m.EvidencePanelPageComponent,
-      ),
+    loadComponent: withI18n(
+      ['challenges-misc', 'community', 'courses', 'evidence-panel', 'practical-review'],
+      () =>
+        import('./evidence/pages/evidence-panel-page/evidence-panel-page.component').then(
+          m => m.EvidencePanelPageComponent,
+        ),
+    ),
   },
   {
     // The teacher opens the same review as the student, with telemetry as a tab. The mode comes
@@ -55,18 +59,31 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
     title: () => inject(I18nPort).t('practicalReview.title'),
     canMatch: [permissionGuard('viewAttemptEvidence')],
     data: { reviewMode: 'teacher' },
-    loadComponent: () =>
-      import('../practical-review/pages/practical-review-page/practical-review-page.component').then(
-        m => m.PracticalReviewPageComponent,
-      ),
+    loadComponent: withI18n(
+      [
+        'accounting',
+        'challenges-misc',
+        'community',
+        'courses',
+        'evidence-panel',
+        'practical-review',
+        'rubric-authoring',
+        'sql-attempt',
+      ],
+      () =>
+        import('../practical-review/pages/practical-review-page/practical-review-page.component').then(
+          m => m.PracticalReviewPageComponent,
+        ),
+    ),
   },
   {
     path: 'sokoban/:challengeId',
     title: () => inject(I18nPort).t('sokoban.routeTitle'),
-    loadComponent: () =>
+    loadComponent: withI18n(['challenges-misc'], () =>
       import('./pages/sokoban-play-page/sokoban-play-page.component').then(
         m => m.SokobanPlayPageComponent,
       ),
+    ),
   },
   {
     path: 'authoring/:challengeId',
@@ -78,39 +95,53 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
     title: () => inject(I18nPort).t('challengeForm.editTitle'),
     canMatch: [permissionGuard('authorChallenges')],
     canDeactivate: [unsavedChangesGuard],
-    loadComponent: () =>
-      import('./pages/template-authoring-v2-page/template-authoring-v2-page.component').then(
-        m => m.TemplateAuthoringV2PageComponent,
-      ),
+    loadComponent: withI18n(
+      [
+        'auto-grading',
+        'challenge-form',
+        'challenges-misc',
+        'courses',
+        'practical-authoring-v2',
+        'profile',
+        'rubric-authoring',
+      ],
+      () =>
+        import('./pages/template-authoring-v2-page/template-authoring-v2-page.component').then(
+          m => m.TemplateAuthoringV2PageComponent,
+        ),
+    ),
   },
   {
     path: 'retest/:challengeId',
     title: () => inject(I18nPort).t('challengeRetest.routeTitle'),
     canMatch: [permissionGuard('authorChallenges')],
-    loadComponent: () =>
+    loadComponent: withI18n(['challenges-misc'], () =>
       import('./retest/pages/challenge-retest-page/challenge-retest-page.component').then(
         m => m.ChallengeRetestPageComponent,
       ),
+    ),
   },
   {
     path: 'rubric/:challengeId',
     title: () => inject(I18nPort).t('challengeRubricPage.title'),
     canMatch: [permissionGuard('authorChallenges')],
     canDeactivate: [unsavedChangesGuard],
-    loadComponent: () =>
+    loadComponent: withI18n(['challenges-misc', 'rubric-authoring'], () =>
       import('./pages/challenge-rubric-page/challenge-rubric-page.component').then(
         m => m.ChallengeRubricPageComponent,
       ),
+    ),
   },
   {
     // Recalculates the grades of a row (the base or a variant) after its grading plan changed. Lazy, like the editor.
     path: 'recalculation/:challengeId',
     title: () => inject(I18nPort).t('challengeVariants.recalculation.routeTitle'),
     canMatch: [permissionGuard('recalculateGrades')],
-    loadComponent: () =>
+    loadComponent: withI18n(['challenges-misc', 'rubric-authoring'], () =>
       import('./pages/grading-recalculation-page/grading-recalculation-page.component').then(
         m => m.GradingRecalculationPageComponent,
       ),
+    ),
   },
   {
     path: 'setup/:challengeId',
@@ -118,9 +149,12 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
     canMatch: [permissionGuard('authorChallenges')],
     // The files survive in the local draft, but an edited statement only lives in the page.
     canDeactivate: [unsavedChangesGuard],
-    loadComponent: () =>
-      import('./pages/challenge-content-page/challenge-content-page.component').then(
-        m => m.ChallengeContentPageComponent,
-      ),
+    loadComponent: withI18n(
+      ['auto-grading', 'challenge-form', 'challenges-misc', 'practical-authoring-v2'],
+      () =>
+        import('./pages/challenge-content-page/challenge-content-page.component').then(
+          m => m.ChallengeContentPageComponent,
+        ),
+    ),
   },
 ];

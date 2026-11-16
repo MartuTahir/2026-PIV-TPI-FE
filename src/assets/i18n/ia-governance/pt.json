@@ -1,0 +1,46 @@
+{
+  "iaGovernance": {
+    "calibration": {
+      "title": "Calibração do Curso",
+      "seeAll": "Ver todos os alertas",
+      "seeAllAria": "Ver a lista completa de alertas de governança",
+      "loading": "Carregando status de calibração...",
+      "restrictedTitle": "Console restrito",
+      "restrictedText": "O console de calibração é reservado aos administradores da plataforma. Se você é o docente titular do curso, peça a um administrador para revisar a calibração.",
+      "notFoundRegion": "Curso sem projeção de calibração",
+      "noDataTitle": "Sem dados de calibração",
+      "noDataText": "Ainda não foi projetada nenhuma calibração para este curso.",
+      "errorTitle": "Erro ao carregar calibração",
+      "retry": "Tentar novamente",
+      "retryAria": "Tente carregar novamente o status de calibração",
+      "cardAria": "Status de calibração do curso",
+      "statusAria": "Status de calibração: {{ status }}",
+      "lastDeviation": "Último desvio medido",
+      "noMeasurements": "Sem medições",
+      "courseStart": "Início do curso",
+      "noProjectedDate": "Sem data prevista",
+      "approvedOn": "Aprovado em",
+      "notApproved": "Não aprovado",
+      "approvedBy": "Aprovado por",
+      "titular": "Professor titular",
+      "unassigned": "Não atribuído",
+      "lastUpdate": "Última atualização",
+      "unnamedTeacher": "Professor sem nome",
+      "status": {
+        "NO_CALIBRADA": "Não calibrado",
+        "EN_PROCESO": "Em processo",
+        "APROBADA": "Aprovado"
+      },
+      "courseStatus": {
+        "DRAFT": "Em preparação",
+        "ACTIVE": "Em andamento",
+        "CLOSED": "Concluído"
+      },
+      "errors": {
+        "offline": "Não foi possível conectar-se ao servidor de calibração. Verifique sua conexão com a Internet e pressione Tentar novamente.",
+        "server": "O servidor de calibração não está respondendo ou teve um problema interno. Tente novamente em alguns instantes.",
+        "generic": "Não foi possível obter o status de calibração do curso. Verifique sua conexão e tente novamente."
+      }
+    }
+  }
+}

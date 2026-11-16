@@ -1,0 +1,1428 @@
+{
+  "community": {
+    "agentNote": {
+      "label": "Nota del agente",
+      "status": {
+        "PENDING": "El agente está preparando su nota…",
+        "READY": "El agente no encontró esto en el material del curso.",
+        "BLOCKED": "El agente no pudo responder esto.",
+        "DISCARDED": "El agente no está disponible en este curso.",
+        "LIMITED": "Se alcanzó el límite del agente. Probá más tarde.",
+        "FAILED": "El agente no está disponible ahora. Probá más tarde."
+      },
+      "timeout": {
+        "message": "El agente está tardando más de lo habitual. Su nota puede llegar en unos minutos.",
+        "keepWaiting": "Seguir esperando"
+      }
+    },
+    "attachments": {
+      "title": "Archivos adjuntos",
+      "description": "Agregá archivos de código, texto, JSON, ZIP o imágenes. Te quedan {{ remaining }} lugares.",
+      "chooseFiles": "Elegir archivos",
+      "queueLabel": "Archivos seleccionados",
+      "pickerTitle": "Adjuntar archivos",
+      "pickerDescription": "Hasta 10 archivos de 5 MB cada uno: .java, .sql, .txt, .pdf, .json, .zip, .png o .jpg.",
+      "dropzoneLabel": "Soltá los archivos acá",
+      "dropzoneHint": "o elegilos desde tu dispositivo",
+      "maxSizeHint": "Hasta {{ maxSizeMb }} MB por archivo",
+      "cancel": "Cancelar",
+      "addSelected": "Agregar seleccionados",
+      "upload": "Subir archivos",
+      "retry": "Reintentar",
+      "remove": "Quitar archivo",
+      "removeAria": "Quitar {{ filename }}",
+      "status": {
+        "invalid": "Revisá este archivo",
+        "queued": "En espera",
+        "uploading": "Subiendo",
+        "confirming": "Confirmando archivo",
+        "failed": "No se pudo subir",
+        "percent": "{{ percent }} por ciento transferido"
+      },
+      "errors": {
+        "unsupportedType": "{{ filename }}: el tipo de archivo no está permitido.",
+        "unsupportedSelection": "Se omitieron archivos con formatos no admitidos. Elegí solo los tipos indicados arriba.",
+        "tooLarge": "{{ filename }} supera el límite de 5 MB.",
+        "tooMany": "No podés adjuntar más de 10 archivos a una publicación.",
+        "uploadFailed": "No pudimos subir {{ filename }}. Revisá tu conexión e intentá de nuevo.",
+        "forbidden": "{{ filename }}: no tenés permisos para agregar adjuntos a esta publicación.",
+        "conflict": "{{ filename }}: la publicación o comunidad no permite adjuntar archivos.",
+        "serverRejected": "{{ filename }}: el servidor rechazó el archivo."
+      },
+      "success": "Archivos adjuntos cargados.",
+      "rejectionMessage": "El archivo {{ name }} supera el límite de {{ maxSizeMb }} MB. Seleccioná un archivo más liviano o comprimilo antes de continuar."
+    },
+    "moderators": {
+      "status": {
+        "active": "Activo",
+        "revoked": "Revocado",
+        "expired": "Vencido"
+      },
+      "table": {
+        "caption": "Historial de moderadores del curso",
+        "student": "Estudiante",
+        "assignedBy": "Asignado por",
+        "assignedAt": "Asignado el",
+        "expiresAt": "Vence el",
+        "status": "Estado",
+        "reason": "Motivo",
+        "actions": "Acciones",
+        "actionsFor": "Acciones para {{ name }}",
+        "revoke": "Revocar",
+        "reassign": "Reasignar",
+        "unknownStudent": "Estudiante sin nombre disponible",
+        "noExpiry": "Sin vencimiento",
+        "revocationReasonLabel": "Motivo de la revocación:",
+        "revokedByLabel": "Revocado por",
+        "loading": "Cargando historial de moderadores",
+        "emptyTitle": "Todavía no hay moderadores",
+        "emptyDescription": "Cuando asignes a un estudiante como moderador, va a aparecer acá con su historial.",
+        "noun": "asignaciones"
+      },
+      "assign": {
+        "title": "Asignar moderador",
+        "reassignTitle": "Reasignar moderador",
+        "subtitle": "El estudiante va a poder moderar la comunidad de este curso.",
+        "closeLabel": "Cerrar el panel de asignar moderador",
+        "requiredText": "Completá los campos marcados como obligatorios.",
+        "studentLabel": "Estudiante",
+        "studentPlaceholder": "Buscá un estudiante por nombre",
+        "studentNumber": "Legajo {{ number }}",
+        "reasonLabel": "Motivo (opcional)",
+        "reasonHint": "Por qué asignás a este estudiante. Hasta 1000 caracteres.",
+        "reasonPlaceholder": "Por ejemplo: participa mucho y ayuda en los foros",
+        "expiresAtLabel": "Vence el (opcional)",
+        "expiresAtHint": "Dejalo vacío si no tiene fecha de fin. Tiene que ser a futuro.",
+        "submit": "Asignar moderador",
+        "submitting": "Asignando...",
+        "cancel": "Cancelar",
+        "errors": {
+          "studentRequired": "Elegí un estudiante.",
+          "reasonTooLong": "El motivo puede tener como máximo 1000 caracteres.",
+          "expiresAtPast": "El vencimiento tiene que ser una fecha y hora futuras."
+        }
+      },
+      "revoke": {
+        "title": "Revocar a {{ name }}",
+        "message": "Va a dejar de ser moderador de este curso. Esta acción queda registrada en el historial.",
+        "unknownStudent": "este estudiante",
+        "requiredText": "El motivo es obligatorio.",
+        "reasonLabel": "Motivo de la revocación (obligatorio)",
+        "reasonHint": "Queda guardado en el historial de moderadores.",
+        "reasonPlaceholder": "Por ejemplo: no cumplió con las normas de convivencia",
+        "confirm": "Revocar",
+        "confirming": "Revocando...",
+        "cancel": "Cancelar",
+        "errors": {
+          "reasonRequired": "Escribí el motivo de la revocación."
+        }
+      },
+      "page": {
+        "subtitle": "Asigná estudiantes como moderadores del curso y revisá el historial de designaciones.",
+        "assignButton": "Asignar moderador",
+        "loadError": {
+          "title": "No pudimos cargar los moderadores",
+          "description": "No pudimos cargar los moderadores. Probá de nuevo en unos instantes."
+        },
+        "retry": "Reintentar",
+        "toast": {
+          "assigned": "Moderador asignado.",
+          "revoked": "Designación revocada."
+        }
+      },
+      "filters": {
+        "searchLabel": "Buscar moderadores",
+        "searchPlaceholder": "Alumno, quién asignó, motivo o fecha…",
+        "statusLabel": "Estado",
+        "all": "Todos",
+        "results": "Moderadores encontrados: {{ count }}.",
+        "noResultsTitle": "Ningún moderador coincide con los filtros",
+        "noResultsDescription": "Probá con otra búsqueda o cambiá el estado.",
+        "reset": "Limpiar filtros"
+      }
+    },
+    "markdown": {
+      "opensInNewTab": "(se abre en una pestaña nueva)",
+      "table": "Tabla",
+      "footnotes": "Notas al pie"
+    },
+    "title": "Comunidad",
+    "composer": {
+      "prompt": "¿Qué querés compartir?"
+    },
+    "about": {
+      "title": "Acerca de la comunidad",
+      "stats": {
+        "posts": "Publicaciones",
+        "unanswered": "Preguntas sin responder",
+        "active": "Participantes activos (7 días)",
+        "median": "Primera respuesta",
+        "noMedian": "Todavía no hay respuestas",
+        "loading": "Cargando la actividad de la comunidad…",
+        "error": "No pudimos cargar la actividad de la comunidad."
+      },
+      "duration": {
+        "seconds": "{{ count }} s",
+        "minutes": "{{ count }} min",
+        "hours": "{{ count }} h",
+        "days": "{{ count }} d"
+      },
+      "rules": {
+        "title": "Propósito y reglas del foro",
+        "soon": "Próximamente",
+        "placeholder": "Acá vas a ver para qué sirve este foro y las reglas que ayudan a mantener un buen clima."
+      }
+    },
+    "askQuestion": "Preguntar",
+    "readOnlyTitle": "Comunidad archivada",
+    "readOnlyBody": "Podés consultar preguntas y debates anteriores, pero no se permiten nuevas publicaciones ni respuestas.",
+    "feedPlaceholder": "Las publicaciones de este foro estarán disponibles próximamente.",
+    "feedLifecycleExplanation": {
+      "DUPLICATE": "Esta publicación fue marcada como duplicada de otra pregunta.",
+      "LOCKED": "Esta publicación está bloqueada: no admite respuestas ni votos.",
+      "CLOSED": "Esta publicación está cerrada: no admite nuevas respuestas."
+    },
+    "feed": {
+      "tabs": {
+        "all": "Todas",
+        "popular": "Populares",
+        "recent": "Recientes",
+        "answered": "Respondidas",
+        "unanswered": "Sin respuesta",
+        "featured": "Destacadas",
+        "resolutions": "Resoluciones",
+        "sort": "Ordenar"
+      },
+      "status": {
+        "resolved": "Resuelta",
+        "answered": "Respondida",
+        "unanswered": "Sin respuesta"
+      },
+      "card": {
+        "featured": "Destacada",
+        "resolution": "Resolución",
+        "teacherValidated": "Validada por el docente",
+        "hidden": "Oculta",
+        "tags": "Etiquetas",
+        "filterByTag": "Filtrar por la etiqueta {{ tag }}",
+        "moreTags": "{{ count }} etiquetas más",
+        "votes": "votos",
+        "answers": "respuestas",
+        "noAnswers": "sin respuestas",
+        "oneAnswer": "1 respuesta",
+        "multipleAnswers": "{{ count }} respuestas",
+        "oneVote": "1 voto",
+        "multipleVotes": "{{ count }} votos",
+        "answersCount": "{{ count }} respuestas",
+        "answersCountOne": "1 respuesta",
+        "feature": "Destacar",
+        "unfeature": "Quitar destacado",
+        "share": "Copiar enlace",
+        "shareCopied": "Copiamos el enlace de la publicación.",
+        "shareFailed": "No se pudo copiar el enlace. Copialo desde la barra de direcciones.",
+        "images": "Imágenes de la publicación",
+        "files": "Archivos de la publicación"
+      },
+      "search": {
+        "label": "Buscar en el foro",
+        "placeholder": "Buscar preguntas",
+        "clear": "Borrar la búsqueda",
+        "hint": "Busca palabras completas en títulos y contenido."
+      },
+      "activeTag": "Etiqueta:",
+      "clearTag": "Quitar",
+      "backToNews": "Volver a novedades",
+      "clearTagLabel": "Quitar el filtro por la etiqueta {{ tag }}",
+      "summary": "Mostrando {{ from }}–{{ to }} de {{ total }} preguntas",
+      "loading": "Cargando las preguntas…",
+      "noun": "preguntas",
+      "error": {
+        "title": "No pudimos cargar las preguntas.",
+        "description": "Revisá tu conexión y probá de nuevo.",
+        "retry": "Reintentar"
+      },
+      "filteredOut": {
+        "title": "No encontramos preguntas con esos filtros.",
+        "description": "Probá con otras palabras u otra etiqueta.",
+        "clear": "Limpiar filtros",
+        "searchInForumTitle": "No encontramos preguntas en {{ forum }} que coincidan con «{{ query }}».",
+        "searchInForumWithTagTitle": "No encontramos preguntas en {{ forum }} con la etiqueta «{{ tag }}» que coincidan con «{{ query }}».",
+        "searchAllTitle": "No encontramos preguntas que coincidan con «{{ query }}».",
+        "tagTitle": "No encontramos preguntas en {{ forum }} con la etiqueta «{{ tag }}».",
+        "descriptionSearch": "Probá buscando con otras palabras, quitando los filtros o buscando en todos los foros.",
+        "clearSearch": "Quitar la búsqueda",
+        "clearTag": "Quitar la etiqueta",
+        "searchAllForums": "Buscar en todos los foros",
+        "clearAll": "Limpiar todos los filtros"
+      },
+      "empty": {
+        "title": "Todavía no hay preguntas acá.",
+        "description": "Cuando alguien pregunte en este foro, la pregunta va a aparecer en esta lista."
+      },
+      "lockedResolutions": {
+        "title": "Resoluciones bloqueadas",
+        "single": "Hay 1 resolución oculta para proteger la experiencia de resolución de los desafíos.",
+        "multiple": "Hay {{ count }} resoluciones ocultas para proteger la experiencia de resolución de los desafíos.",
+        "unlocksAt": "Fecha estimada de liberación: {{ date }}."
+      },
+      "emptyResolutions": {
+        "title": "Todavía no hay resoluciones acá.",
+        "description": "Las soluciones compartidas por estudiantes y docentes aparecerán acá una vez liberadas."
+      },
+      "publishResolution": "Publicar resolución",
+      "pageUnavailable": {
+        "title": "Esta página no tiene preguntas disponibles.",
+        "description": "Volvé a cargar esta página o usá el paginador para buscar las preguntas disponibles."
+      },
+      "activeFilters": "Filtros activos",
+      "chips": {
+        "forum": "Foro: {{ forum }}",
+        "search": "Búsqueda: {{ query }}",
+        "tag": "Etiqueta: {{ tag }}",
+        "clearForum": "Buscar en todos los foros",
+        "clearSearch": "Quitar búsqueda",
+        "clearTag": "Quitar etiqueta {{ tag }}",
+        "clearAll": "Limpiar todos los filtros"
+      },
+      "emptyRecent": {
+        "title": "Todavía no hay preguntas acá.",
+        "description": "Cuando alguien pregunte en este foro, la pregunta va a aparecer en esta lista."
+      },
+      "emptyPopular": {
+        "title": "Todavía no hay preguntas populares.",
+        "description": "Las preguntas con votos y respuestas de la comunidad van a aparecer acá."
+      },
+      "emptyUnanswered": {
+        "title": "No hay preguntas sin respuesta.",
+        "description": "Todas las preguntas de este foro ya recibieron al menos una respuesta."
+      },
+      "emptyFeatured": {
+        "title": "Todavía no hay preguntas destacadas.",
+        "description": "Las preguntas destacadas por el equipo docente van a aparecer acá.",
+        "descriptionTeacher": "Podés destacar una pregunta desde su menú de moderación."
+      }
+    },
+    "emptyForums": {
+      "title": "No hay foros disponibles",
+      "description": "Todavía no se crearon foros oficiales en esta comunidad."
+    },
+    "accessDenied": {
+      "title": "No tenés acceso a esta comunidad",
+      "description": "Solo los alumnos inscriptos y docentes asignados a este curso pueden participar de la comunidad.",
+      "backToCourses": "Volver a Cursos",
+      "moderationTitle": "Esta sección es solo para el equipo de moderación",
+      "moderationDescription": "Podés seguir participando de la comunidad, pero la bandeja de moderación solo la ven quienes moderan este curso.",
+      "backToCommunity": "Volver a la comunidad"
+    },
+    "errorState": {
+      "title": "No pudimos cargar la comunidad",
+      "description": "Ocurrió un error al consultar el servidor. Verificá tu conexión y volvé a intentar.",
+      "retry": "Reintentar",
+      "notFound": {
+        "title": "No encontramos este hilo",
+        "description": "Puede haber sido eliminado o movido. Volvé a la comunidad o intentá cargarlo de nuevo."
+      },
+      "forbidden": {
+        "title": "No tenés acceso a este hilo",
+        "description": "Este hilo es de una comunidad a la que no pertenecés. Volvé a la comunidad o consultalo con un docente."
+      }
+    },
+    "forumsError": {
+      "title": "Error al cargar los foros",
+      "description": "No se pudieron obtener los foros oficiales.",
+      "retry": "Reintentar"
+    },
+    "help": {
+      "community": {
+        "title": "Comunidad",
+        "step1": "La comunidad del curso es el espacio de intercambio y consulta entre alumnos y docentes del curso.",
+        "step2": "Podés participar en los foros oficiales, hacer preguntas y compartir soluciones respetando las normas de convivencia.",
+        "staff": "El espacio de intercambio y consulta entre alumnos y docentes del curso: foros oficiales, preguntas y soluciones compartidas."
+      },
+      "moderators": {
+        "title": "Moderadores",
+        "step1": "Un moderador es un alumno del curso al que el equipo docente le da permisos para ayudar a cuidar la comunidad.",
+        "step2": "Puede ocultar y restaurar contenido, resolver reportes, cerrar preguntas, marcarlas como duplicadas y corregir títulos y etiquetas.",
+        "step3": "No puede asignar otros moderadores ni dar el sello oficial; su designación puede vencer o revocarse y queda en el historial.",
+        "staff": "Alumno del curso al que el equipo docente da permisos para cuidar la comunidad: oculta contenido, resuelve reportes y cierra preguntas."
+      },
+      "answers": {
+        "title": "Respuestas de la comunidad",
+        "step1": "Acá se listan todas las respuestas ordenadas por votos y relevancia.",
+        "step2": "Solo el autor de la pregunta puede marcar la respuesta que resuelve la duda; la cátedra avala respuestas mediante la validación docente."
+      },
+      "yourAnswer": {
+        "title": "Cómo responder",
+        "step1": "Escribí tu respuesta de forma clara y respetuosa.",
+        "step2": "Podés incluir explicaciones detalladas y fragmentos de código para ayudar a tus compañeros."
+      },
+      "firstResponse": {
+        "title": "Primera respuesta",
+        "step1": "La mitad de las preguntas recibió su primera respuesta en este tiempo o menos."
+      },
+      "reports": {
+        "title": "Reportes",
+        "step1": "Cada reporte señala una pregunta, respuesta o comentario que alguien del curso considera inapropiado, con su motivo.",
+        "step2": "La flecha a la izquierda de cada fila despliega el detalle: el contenido completo, la descripción del reporte, el estado, el autor y, si ya se decidió, quién lo revisó, cuándo y por qué.",
+        "step3": "Desde el menú ⋮ podés ver el hilo, ocultar el contenido, restaurarlo o rechazar el reporte; ocultar y restaurar quedan registrados en Auditoría.",
+        "staff": "Cada reporte señala contenido inapropiado, con su motivo. Desde el menú ⋮ podés ver el hilo, ocultar o restaurar el contenido, o rechazar el reporte."
+      },
+      "audit": {
+        "title": "Auditoría",
+        "step1": "Cada acción de moderación sobre el contenido (ocultar, restaurar, cerrar, bloquear, destacar o editar) queda registrada y no se puede borrar.",
+        "step2": "Muestra quién la hizo, con qué rol, si actuó como alumno moderador y el motivo que escribió.",
+        "step3": "La ven docentes, gestores y administradores; los alumnos moderadores no.",
+        "staff": "Cada acción de moderación queda registrada y no se borra: quién la hizo, con qué rol y el motivo. La ven docentes, gestores y administradores."
+      },
+      "forums": {
+        "title": "Gestión de foros",
+        "step1": "Los foros organizan las publicaciones de la cursada en espacios temáticos.",
+        "step2": "Desde «+ Nuevo foro» creás un espacio y con «Ordenar foros» organizás la lista.",
+        "step3": "Un foro archivado queda en solo lectura; solo se puede eliminar un foro sin publicaciones."
+      },
+      "validation": {
+        "title": "Validación docente",
+        "step1": "«Validar» certifica con el aval de la cátedra que una respuesta o resolución es técnicamente correcta.",
+        "step2": "La respuesta recibe el sello «Validada por el docente» y se destaca en el feed del curso."
+      }
+    },
+    "moderation": {
+      "title": "Moderación",
+      "subtitle": "Reportes de la comunidad",
+      "subtitleNamed": "Reportes de la comunidad · {{ cohort }}",
+      "loading": "Cargando los reportes del curso",
+      "readOnlyDescription": "La comunidad está archivada: vas a poder leer los reportes, pero no resolverlos.",
+      "tabs": {
+        "reports": "Reportes",
+        "audit": "Auditoría",
+        "moderators": "Moderadores"
+      },
+      "statusFilter": {
+        "label": "Estado",
+        "pending": "Pendientes",
+        "resolved": "Resueltos",
+        "dismissed": "Rechazados"
+      },
+      "audit": {
+        "title": "Auditoría de moderación",
+        "subtitle": "Historial inmutable de acciones de moderación del curso",
+        "emptyTitle": "Sin registros de auditoría",
+        "emptyDescription": "No se han registrado acciones de moderación en este curso todavía.",
+        "filterActionLabel": "Acción",
+        "filterActionAll": "Todas las acciones",
+        "filterModeratorLabel": "Moderador",
+        "filterModeratorAll": "Todos los moderadores",
+        "filterReset": "Limpiar filtros",
+        "filteredEmptyTitle": "Sin resultados para los filtros seleccionados",
+        "filteredEmptyDescription": "Probá con otra búsqueda o cambiá los filtros de acción o moderador.",
+        "search": {
+          "label": "Buscar en la auditoría",
+          "placeholder": "Moderador, acción, contenido o motivo…",
+          "results": "Registros encontrados: {{ count }}."
+        },
+        "table": {
+          "caption": "Historial de auditoría de moderación",
+          "date": "Fecha",
+          "moderator": "Moderador",
+          "role": "Rol",
+          "delegated": "Por delegación",
+          "action": "Acción",
+          "target": "Objetivo",
+          "reason": "Motivo"
+        },
+        "delegated": {
+          "yes": "Sí",
+          "no": "No"
+        },
+        "actions": {
+          "EDIT_TAGS": "Editar etiquetas",
+          "EDIT_TITLE": "Editar título",
+          "EDIT_BODY": "Editar contenido",
+          "HIDE_CONTENT": "Ocultar contenido",
+          "RESTORE_CONTENT": "Restaurar contenido",
+          "MARK_DUPLICATE": "Marcar duplicado",
+          "FEATURE_POST": "Destacar publicación",
+          "CLOSE_POST": "Cerrar publicación",
+          "REOPEN_POST": "Reabrir publicación",
+          "LOCK_POST": "Bloquear publicación",
+          "UNLOCK_POST": "Desbloquear publicación",
+          "DISMISS_REPORT": "Rechazar reporte",
+          "unknown": "Acción desconocida"
+        },
+        "roles": {
+          "STUDENT": "Alumno",
+          "PROFESSOR": "Docente",
+          "PROFESSOR_READ_ONLY": "Docente (solo lectura)",
+          "GESTOR": "Gestor",
+          "ADMIN": "Administrador",
+          "unknown": "Desconocido"
+        },
+        "target": {
+          "viewPost": "Ver pregunta",
+          "viewAnswer": "Ver respuesta",
+          "viewComment": "Ver comentario",
+          "unknown": "Ver objetivo"
+        },
+        "pagination": {
+          "noun": "registros",
+          "showing": "Mostrando",
+          "of": "de",
+          "pageSize": "Por página",
+          "nav": "Paginación de auditoría",
+          "previous": "Página anterior",
+          "next": "Página siguiente",
+          "page": "Página"
+        }
+      },
+      "column": {
+        "content": "Contenido",
+        "reason": "Motivo",
+        "reporter": "Quién reportó",
+        "date": "Fecha",
+        "actions": "Acciones"
+      },
+      "kind": {
+        "post": "Pregunta",
+        "answer": "Respuesta",
+        "comment": "Comentario"
+      },
+      "reason": {
+        "spam": "Spam",
+        "offensive": "Ofensivo",
+        "duplicate": "Duplicado",
+        "inappropriate": "Inapropiado",
+        "other": "Otro"
+      },
+      "status": {
+        "pending": "Pendiente",
+        "resolved": "Resuelto",
+        "dismissed": "Rechazado"
+      },
+      "actions": {
+        "menu": "Acciones del reporte",
+        "viewThread": "Ver hilo",
+        "hide": "Ocultar",
+        "dismiss": "Rechazar",
+        "restore": "Restaurar"
+      },
+      "table": {
+        "noContent": "El contenido ya no está disponible",
+        "notAvailable": "—",
+        "caption": "Reportes en estado {{ status }}"
+      },
+      "detail": {
+        "reportDescription": "Descripción del reporte",
+        "noDescription": "Sin descripción",
+        "state": "Estado",
+        "targetAuthor": "Autor del contenido",
+        "decision": "Motivo de la decisión",
+        "noDecision": "Todavía no hay una decisión registrada.",
+        "reviewedBy": "Revisado por",
+        "reviewedAt": "Revisado el",
+        "lastModified": "Última modificación"
+      },
+      "empty": {
+        "pending": {
+          "title": "No hay reportes pendientes",
+          "description": "Cuando alguien reporte contenido, lo vas a ver acá."
+        },
+        "resolved": {
+          "title": "No hay reportes resueltos",
+          "description": "Los reportes que resuelvas van a quedar listados acá."
+        },
+        "dismissed": {
+          "title": "No hay reportes rechazados",
+          "description": "Los reportes que rechaces van a quedar listados acá."
+        }
+      },
+      "pagination": {
+        "noun": "reportes",
+        "showing": "Mostrando",
+        "of": "de",
+        "pageSize": "Por página",
+        "nav": "Paginación de reportes",
+        "previous": "Página anterior",
+        "next": "Página siguiente",
+        "page": "Página"
+      },
+      "denied": {
+        "title": "No tenés permisos para moderar este curso",
+        "description": "La bandeja de reportes está disponible para docentes y moderadores del curso."
+      },
+      "load": {
+        "title": "No pudimos cargar los reportes",
+        "retry": "Reintentar"
+      },
+      "search": {
+        "label": "Buscar reportes",
+        "placeholder": "Contenido, motivo, usuario o fecha…",
+        "searching": "Buscando…",
+        "results": "Reportes encontrados: {{ count }}.",
+        "clear": "Limpiar búsqueda",
+        "noResultsTitle": "La búsqueda no encontró reportes",
+        "noResultsDescription": "Ningún reporte con este estado coincide con «{{ term }}». Probá con otra palabra o limpiá la búsqueda."
+      },
+      "permissionsError": {
+        "title": "No pudimos cargar tus permisos en este curso",
+        "description": "Sin ellos no sabemos si podés moderar. Revisá tu conexión y reintentá.",
+        "retry": "Reintentar"
+      },
+      "entry": {
+        "label": "Moderación"
+      },
+      "contentState": {
+        "label": "Estado del contenido",
+        "hidden": "Oculto",
+        "visible": "Visible",
+        "restored": "Restaurado",
+        "gone": "Ya no existe"
+      },
+      "intro": {
+        "reports": "Revisá lo que la comunidad reportó y decidí qué hacer con cada contenido.",
+        "audit": "Historial de las acciones de moderación del curso: quién hizo qué y por qué."
+      }
+    },
+    "postModeration": {
+      "title": {
+        "CLOSE": "Cerrar pregunta",
+        "REOPEN": "Reabrir pregunta",
+        "LOCK": "Bloquear pregunta",
+        "UNLOCK": "Desbloquear pregunta",
+        "FEATURE": "Destacar pregunta",
+        "UNFEATURE": "Quitar destacado"
+      },
+      "body": {
+        "CLOSE": "La pregunta deja de admitir nuevas respuestas. Podés reabrirla cuando quieras.",
+        "REOPEN": "La pregunta vuelve a estar abierta y admite nuevas respuestas.",
+        "LOCK": "La pregunta queda congelada: no admite respuestas ni votos de quienes no moderan.",
+        "UNLOCK": "La pregunta vuelve al estado que tenía antes de bloquearla.",
+        "FEATURE": "La pregunta aparece primera en su foro y lleva la marca «Destacada».",
+        "UNFEATURE": "La pregunta vuelve a ordenarse como las demás y pierde la marca «Destacada»."
+      },
+      "confirm": {
+        "CLOSE": "Cerrar pregunta",
+        "REOPEN": "Reabrir pregunta",
+        "LOCK": "Bloquear pregunta",
+        "UNLOCK": "Desbloquear pregunta",
+        "FEATURE": "Destacar pregunta",
+        "UNFEATURE": "Quitar destacado"
+      },
+      "reasonLabel": "Motivo",
+      "reasonHint": "Queda registrado en el historial de moderación.",
+      "reasonRequired": "El motivo es obligatorio",
+      "cancel": "Cancelar",
+      "toast": {
+        "CLOSE": "Pregunta cerrada.",
+        "REOPEN": "Pregunta reabierta.",
+        "LOCK": "Pregunta bloqueada.",
+        "UNLOCK": "Pregunta desbloqueada.",
+        "FEATURE": "Pregunta destacada.",
+        "UNFEATURE": "Se quitó el destacado."
+      },
+      "errors": {
+        "conflict": "El estado de la pregunta cambió mientras la mirabas. Se actualizó para que veas cómo quedó.",
+        "forbidden": "No tenés permiso para moderar esta pregunta.",
+        "readOnly": "La comunidad está archivada: no se puede moderar.",
+        "notFound": "Esa pregunta no está disponible.",
+        "invalid": "No pudimos aplicar la acción con esos datos. Revisá el motivo y probá de nuevo.",
+        "generic": "No pudimos aplicar la acción. Probá de nuevo en un rato."
+      },
+      "reasonOptionalHint": "Opcional. Si no escribís uno, en la auditoría queda «Sin motivo»."
+    },
+    "duplicate": {
+      "title": "Marcar como duplicada",
+      "subtitle": "Buscá la pregunta original del curso",
+      "searchLabel": "Buscar pregunta original",
+      "searchPlaceholder": "Escribí parte del título o del texto",
+      "searchClear": "Borrar búsqueda",
+      "searchHint": "Escribí al menos 2 letras para buscar.",
+      "searching": "Buscando preguntas",
+      "searchError": "No pudimos buscar preguntas. Probá de nuevo en un rato.",
+      "noResults": "Ninguna pregunta del curso coincide con esa búsqueda.",
+      "originalLabel": "Pregunta original",
+      "originalRequired": "Elegí la pregunta original",
+      "originalPlaceholder": "Elegí la pregunta original",
+      "reasonLabel": "Motivo",
+      "reasonHint": "Queda registrado en el historial y lo ve el autor.",
+      "reasonRequired": "El motivo es obligatorio",
+      "cancel": "Cancelar",
+      "submit": "Marcar como duplicada",
+      "submitting": "Marcando...",
+      "toast": "Pregunta marcada como duplicada.",
+      "errors": {
+        "conflict": "Esa pregunta ya está oculta o marcada como duplicada. Se actualizó para que veas cómo quedó.",
+        "invalid": "La pregunta original no sirve: tiene que ser otra pregunta del mismo curso, visible y que no sea una duplicada. Elegí otra.",
+        "forbidden": "No tenés permiso para marcar duplicadas en este curso.",
+        "readOnly": "La comunidad está archivada: no se puede moderar.",
+        "notFound": "Esa pregunta o su original no están disponibles.",
+        "generic": "No pudimos marcar la pregunta. Probá de nuevo en un rato."
+      },
+      "notice": "Esta pregunta ya tiene respuesta en:",
+      "noticeFallback": "la pregunta original",
+      "noticeLabel": "Aviso de pregunta duplicada"
+    },
+    "report": {
+      "action": "Reportar",
+      "title": "Reportar contenido",
+      "subtitle": "{{ kind }} de {{ author }}",
+      "reasonLabel": "Motivo",
+      "reasonRequired": "Elegí un motivo",
+      "descriptionLabel": "Descripción",
+      "descriptionHint": "Obligatoria si elegís «Otro».",
+      "descriptionPlaceholder": "Contanos qué pasó…",
+      "descriptionRequired": "Contanos qué pasó: es obligatorio si elegís «Otro».",
+      "submit": "Enviar",
+      "cancel": "Cancelar",
+      "success": "Gracias, lo revisaremos",
+      "duplicate": {
+        "title": "Ya reportaste este contenido",
+        "description": "Está en revisión. No hace falta reportarlo de nuevo."
+      }
+    },
+    "decision": {
+      "title": {
+        "hide": "Ocultar contenido",
+        "restore": "Restaurar contenido",
+        "dismiss": "Rechazar reporte"
+      },
+      "subtitle": "De {{ author }} · reportado por {{ reporter }}",
+      "subtitleAuthorOnly": "De {{ author }}",
+      "subtitleReporterOnly": "Reportado por {{ reporter }}",
+      "body": {
+        "hide": "El contenido se oculta para el curso y todos los reportes pendientes sobre él se resuelven con esta razón.",
+        "restore": "El contenido vuelve a ser visible para todo el curso. Los reportes pendientes sobre él se rechazan con este motivo.",
+        "dismiss": "El contenido queda visible y se rechazan todos los reportes pendientes sobre él."
+      },
+      "reasonLabel": "Razón de la decisión",
+      "reasonHint": "Queda registrada en el historial y la ve el autor.",
+      "reasonPlaceholder": {
+        "hide": "Explicá por qué ocultás este contenido…",
+        "restore": "Explicá por qué restaurás este contenido…",
+        "dismiss": "Explicá por qué rechazás este reporte…"
+      },
+      "reasonRequired": "La razón es obligatoria",
+      "confirm": {
+        "hide": "Ocultar contenido",
+        "restore": "Restaurar contenido",
+        "dismiss": "Rechazar reporte"
+      },
+      "cancel": "Cancelar",
+      "reasonOptionalHint": "Opcional. Si no escribís uno, en la auditoría queda «Sin motivo»."
+    },
+    "hidden": {
+      "badge": "Oculto",
+      "reason": "Contenido oculto por moderación",
+      "reasonWithText": "Contenido oculto por moderación · razón: «{{ reason }}»",
+      "by": "Oculto por {{ name }} · {{ date }}",
+      "byName": "Oculto por {{ name }}",
+      "byDate": "Oculto el {{ date }}",
+      "restore": "Restaurar"
+    },
+    "toast": {
+      "hidden": "Contenido oculto. El autor puede ver la razón.",
+      "dismissed": "Reporte rechazado.",
+      "restored": "Contenido restaurado."
+    },
+    "errors": {
+      "readOnly": "La comunidad está archivada",
+      "report": {
+        "offline": "No pudimos enviar el reporte: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
+        "session": "Tu sesión terminó antes de enviar el reporte. Iniciá sesión otra vez y volvé a reportar.",
+        "forbidden": "No podés reportar en este curso porque no sos miembro activo.",
+        "notFound": "Este contenido no está disponible, así que no se puede reportar.",
+        "conflict": "Ya reportaste este contenido",
+        "readOnly": "La comunidad está archivada y ya no recibe reportes.",
+        "invalid": "Revisá el motivo y la descripción: si elegiste «Otro», contá qué pasa en la descripción.",
+        "tooMany": "Enviaste muchos reportes seguidos. Esperá unos segundos y volvé a intentar.",
+        "unavailable": "El servicio de comunidad no está disponible en este momento y tu reporte no se envió. Probá en unos minutos.",
+        "server": "El servidor tuvo un problema al guardar tu reporte y no se envió. Probá de nuevo en un rato.",
+        "contract": "Esta versión de la app no puede enviar reportes al servidor. Recargá la página; si sigue pasando, avisá al equipo.",
+        "unexpected": "Algo inesperado impidió enviar el reporte. Recargá la página y probá de nuevo; si sigue pasando, avisá al equipo."
+      },
+      "hide": {
+        "offline": "No pudimos ocultar el contenido: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
+        "session": "Tu sesión terminó antes de ocultar el contenido. Iniciá sesión otra vez para seguir moderando.",
+        "forbidden": "Ya no tenés permiso para moderar este curso; puede que tu designación como moderador haya vencido.",
+        "notFound": "Ese contenido no está disponible, así que no se puede ocultar. Actualizá la bandeja.",
+        "conflict": "Otro moderador ya resolvió este reporte. Actualizá la bandeja para ver cómo quedó.",
+        "readOnly": "La comunidad está archivada: no se puede ocultar contenido.",
+        "invalid": "No pudimos ocultar el contenido con esos datos. Revisá el motivo y probá de nuevo.",
+        "tooMany": "Hiciste muchas acciones seguidas. Esperá unos segundos y volvé a ocultar.",
+        "unavailable": "El servicio de comunidad no está disponible en este momento y el contenido sigue visible. Probá en unos minutos.",
+        "server": "El servidor tuvo un problema y el contenido sigue visible. Probá de nuevo en un rato.",
+        "contract": "Esta versión de la app no puede ocultar contenido en el servidor. Recargá la página; si sigue pasando, avisá al equipo.",
+        "unexpected": "Algo inesperado impidió ocultar el contenido. Recargá la página y probá de nuevo; si sigue pasando, avisá al equipo."
+      },
+      "dismiss": {
+        "offline": "No pudimos rechazar el reporte: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
+        "session": "Tu sesión terminó antes de rechazar el reporte. Iniciá sesión otra vez para seguir moderando.",
+        "forbidden": "Ya no tenés permiso para resolver reportes de este curso; puede que tu designación como moderador haya vencido.",
+        "notFound": "Ese reporte ya no existe. Actualizá la bandeja.",
+        "conflict": "Otro moderador ya resolvió este reporte. Actualizá la bandeja para ver cómo quedó.",
+        "readOnly": "La comunidad está archivada: no se pueden resolver reportes.",
+        "invalid": "No pudimos rechazar el reporte con esos datos. Revisá el motivo y probá de nuevo.",
+        "tooMany": "Hiciste muchas acciones seguidas. Esperá unos segundos y volvé a rechazarlo.",
+        "unavailable": "El servicio de comunidad no está disponible en este momento y el reporte sigue pendiente. Probá en unos minutos.",
+        "server": "El servidor tuvo un problema y el reporte sigue pendiente. Probá de nuevo en un rato.",
+        "contract": "Esta versión de la app no puede resolver reportes en el servidor. Recargá la página; si sigue pasando, avisá al equipo.",
+        "unexpected": "Algo inesperado impidió rechazar el reporte. Recargá la página y probá de nuevo; si sigue pasando, avisá al equipo."
+      },
+      "restore": {
+        "offline": "No pudimos restaurar el contenido: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
+        "session": "Tu sesión terminó antes de restaurar el contenido. Iniciá sesión otra vez para seguir moderando.",
+        "forbidden": "Ya no tenés permiso para restaurar contenido en este curso; puede que tu designación como moderador haya vencido.",
+        "notFound": "Ese contenido no está disponible, así que no se puede restaurar.",
+        "conflict": "Otro moderador ya cambió este contenido. Actualizá para ver cómo quedó.",
+        "readOnly": "La comunidad está archivada: no se puede restaurar contenido.",
+        "invalid": "No pudimos restaurar el contenido con esos datos. Revisá el motivo y probá de nuevo.",
+        "tooMany": "Hiciste muchas acciones seguidas. Esperá unos segundos y volvé a restaurar.",
+        "unavailable": "El servicio de comunidad no está disponible en este momento y el contenido sigue oculto. Probá en unos minutos.",
+        "server": "El servidor tuvo un problema y el contenido sigue oculto. Probá de nuevo en un rato.",
+        "contract": "Esta versión de la app no puede restaurar contenido en el servidor. Recargá la página; si sigue pasando, avisá al equipo.",
+        "unexpected": "Algo inesperado impidió restaurar el contenido. Recargá la página y probá de nuevo; si sigue pasando, avisá al equipo."
+      },
+      "load": {
+        "offline": "No pudimos cargar los reportes: no hay conexión con el servidor. Revisá tu internet y reintentá.",
+        "session": "Tu sesión terminó. Iniciá sesión otra vez para ver la bandeja.",
+        "forbidden": "No tenés permiso para ver los reportes de este curso.",
+        "notFound": "Este curso todavía no tiene comunidad, así que no hay reportes para mostrar.",
+        "conflict": "La bandeja cambió mientras la cargábamos. Reintentá para ver la versión actual.",
+        "readOnly": "La comunidad está archivada. Reintentá para ver sus reportes; no se pueden resolver.",
+        "invalid": "La búsqueda o la página pedida no es válida. Borrá la búsqueda y reintentá.",
+        "tooMany": "Pediste la bandeja muchas veces seguidas. Esperá unos segundos y reintentá.",
+        "unavailable": "El servicio de comunidad no está disponible en este momento. Reintentá en unos minutos.",
+        "server": "El servidor tuvo un problema al leer los reportes. Reintentá en un rato.",
+        "contract": "Esta versión de la app no puede leer la bandeja del servidor. Recargá la página; si sigue pasando, avisá al equipo.",
+        "unexpected": "Algo inesperado impidió cargar los reportes. Recargá la página; si sigue pasando, avisá al equipo."
+      },
+      "field": {
+        "reportReason": "Elegí uno de los motivos de la lista.",
+        "description": "Contá qué pasa en la descripción: es obligatoria cuando el motivo es «Otro».",
+        "moderationReason": "Escribí el motivo de la decisión (hasta 500 caracteres).",
+        "moderatorReason": "Escribí el motivo de la asignación (hasta 1000 caracteres).",
+        "resolutionNotes": "Escribí el motivo de la decisión (hasta 500 caracteres).",
+        "reportId": "Ese reporte no corresponde a este contenido. Actualizá la bandeja y probá de nuevo.",
+        "action": "La acción elegida no es válida. Actualizá la bandeja y probá de nuevo.",
+        "status": "El estado elegido no es válido. Actualizá la bandeja y probá de nuevo.",
+        "target": "No pudimos identificar el contenido. Recargá la página y probá de nuevo.",
+        "page": "La página pedida no existe. Volvé a la primera página.",
+        "search": "La búsqueda no es válida. Probá con otras palabras.",
+        "challengeId": "Ingresá un ID de desafío válido.",
+        "postTitle": "El título debe tener entre 10 y 255 caracteres.",
+        "content": "El contenido no puede estar vacío (hasta 30.000 caracteres).",
+        "tags": "Ingresá entre 1 y 5 etiquetas válidas separadas por coma.",
+        "postType": "El tipo de publicación elegido no es válido.",
+        "forumId": "Seleccioná un foro destino.",
+        "student": "Solo se puede asignar a estudiantes de este curso. Elegí a otra persona de la lista.",
+        "expiresAt": "El vencimiento tiene que ser una fecha futura. Elegí otra fecha u hora.",
+        "revocationReason": "Escribí el motivo de la revocación para poder continuar."
+      },
+      "publish": {
+        "offline": "No pudimos publicar: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
+        "session": "Tu sesión terminó antes de publicar. Iniciá sesión otra vez para continuar.",
+        "forbidden": "No tenés permiso para publicar en este curso.",
+        "notFound": "El foro destino no existe o ya no está disponible.",
+        "conflict": "El foro seleccionado está archivado o la comunidad está en modo solo lectura.",
+        "readOnly": "La comunidad está archivada: no se pueden crear nuevas publicaciones.",
+        "invalid": "No pudimos publicar con esos datos. Revisá los campos y probá de nuevo.",
+        "tooMany": "Hiciste muchas publicaciones seguidas. Esperá unos segundos y probá de nuevo.",
+        "unavailable": "El servicio de comunidad no está disponible en este momento. Probá en unos minutos.",
+        "server": "El servidor tuvo un problema al publicar el contenido. Probá de nuevo en un rato.",
+        "contract": "Esta versión de la app no puede publicar en el servidor. Recargá la página; si sigue pasando, avisá al equipo.",
+        "resolutionNotAllowed": "No podés publicar una resolución hasta que hayas cerrado tu intento o haya vencido el plazo del desafío.",
+        "challengeNotFound": "El desafío especificado no existe en el catálogo.",
+        "challengeNotPublished": "El desafío aún no se encuentra publicado.",
+        "unexpected": "Algo inesperado impidió publicar. Recargá la página y probá de nuevo; si sigue pasando, avisá al equipo."
+      },
+      "assign": {
+        "offline": "No pudimos asignar al moderador: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
+        "session": "Tu sesión terminó antes de asignar al moderador. Iniciá sesión otra vez para seguir.",
+        "forbidden": "Ya no tenés permiso para asignar moderadores en este curso. Volvé a la bandeja o consultá con el equipo docente.",
+        "notFound": "No encontramos a ese estudiante en este curso. Actualizá la página y elegí a otra persona.",
+        "conflict": "Ese estudiante ya es moderador activo. Si querés cambiarlo, revocá primero su designación actual.",
+        "readOnly": "La comunidad está archivada: no se pueden asignar moderadores.",
+        "invalid": "No pudimos asignar al moderador con esos datos. Revisá el estudiante, el motivo y el vencimiento, y probá de nuevo.",
+        "tooMany": "Hiciste muchas acciones seguidas. Esperá unos segundos y volvé a asignar.",
+        "unavailable": "El servicio de comunidad no está disponible en este momento y no se asignó a nadie. Probá en unos minutos.",
+        "server": "El servidor tuvo un problema y no se asignó a nadie. Probá de nuevo en un rato.",
+        "contract": "Esta versión de la app no puede asignar moderadores en el servidor. Recargá la página; si sigue pasando, avisá al equipo.",
+        "unexpected": "Algo inesperado impidió asignar al moderador. Recargá la página y probá de nuevo; si sigue pasando, avisá al equipo."
+      },
+      "revoke": {
+        "offline": "No pudimos revocar la designación: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
+        "session": "Tu sesión terminó antes de revocar la designación. Iniciá sesión otra vez para seguir.",
+        "forbidden": "Ya no tenés permiso para revocar moderadores en este curso. Volvé a la bandeja o consultá con el equipo docente.",
+        "notFound": "Esa designación ya no está activa, así que no hay nada para revocar. Cerrá este aviso y actualizá la página.",
+        "conflict": "Otra persona ya cambió esta designación. Actualizá la página para ver cómo quedó.",
+        "readOnly": "La comunidad está archivada: no se pueden revocar moderadores.",
+        "invalid": "No pudimos revocar la designación con esos datos. Revisá el motivo y probá de nuevo.",
+        "tooMany": "Hiciste muchas acciones seguidas. Esperá unos segundos y volvé a revocar.",
+        "unavailable": "El servicio de comunidad no está disponible en este momento y la designación sigue activa. Probá en unos minutos.",
+        "server": "El servidor tuvo un problema y la designación sigue activa. Probá de nuevo en un rato.",
+        "contract": "Esta versión de la app no puede revocar moderadores en el servidor. Recargá la página; si sigue pasando, avisá al equipo.",
+        "unexpected": "Algo inesperado impidió revocar la designación. Recargá la página y probá de nuevo; si sigue pasando, avisá al equipo."
+      }
+    },
+    "forums": {
+      "errors": {
+        "validation": "Revisá los datos del foro e intentá de nuevo.",
+        "field": {
+          "title": "Revisá el título: tiene que tener entre 1 y 150 caracteres y algún contenido.",
+          "description": "Revisá la descripción: tiene caracteres que no se pueden guardar."
+        },
+        "readOnly": "Esta comunidad está archivada y en modo solo lectura: no se pueden crear, editar ni eliminar foros.",
+        "forbidden": "No tenés permisos para crear, editar o eliminar foros en este curso.",
+        "hasPosts": "Este foro tiene publicaciones, así que no se puede eliminar. Archivalo para que quede solo de lectura.",
+        "deleteUnknown": "No pudimos eliminar el foro. Intentá de nuevo.",
+        "notFound": "No encontramos el foro o la comunidad. Recargá la página e intentá de nuevo.",
+        "unavailable": "El servicio de comunidad no está disponible en este momento. Probá de nuevo en unos minutos.",
+        "unknown": "No pudimos guardar el foro. Intentá de nuevo.",
+        "limitReached": "Este curso ya tiene el máximo de {{ max }} foros. Archivá o eliminá uno para crear otro.",
+        "reorderFailed": "No se pudo guardar el nuevo orden de los foros y se restauró el anterior. Si el problema continúa, recargá la página: la lista pudo haber cambiado."
+      },
+      "form": {
+        "fields": {
+          "title": {
+            "label": "Título",
+            "hint": "Obligatorio. Hasta {{ max }} caracteres."
+          },
+          "description": {
+            "label": "Descripción (opcional)"
+          }
+        },
+        "summary": {
+          "title": "Revisá estos campos para poder guardar"
+        },
+        "actions": {
+          "cancel": "Cancelar",
+          "create": "Crear foro",
+          "creating": "Creando…",
+          "save": "Guardar cambios",
+          "saving": "Guardando…"
+        },
+        "errors": {
+          "title": {
+            "required": "Ingresá un título para el foro.",
+            "tooLong": "El título puede tener hasta {{ max }} caracteres. Acortalo para continuar.",
+            "invalidCharacter": "El título tiene un carácter que no se puede guardar. Borralo y probá de nuevo."
+          },
+          "description": {
+            "tooLong": "La descripción puede tener hasta {{ max }} caracteres. Acortala para continuar.",
+            "invalidCharacter": "La descripción tiene un carácter que no se puede guardar. Borralo y probá de nuevo."
+          }
+        }
+      },
+      "actions": {
+        "create": "Nuevo foro",
+        "menuLabel": "Acciones del foro {{ title }}",
+        "edit": "Editar",
+        "archive": "Archivar",
+        "restore": "Restaurar",
+        "delete": "Eliminar",
+        "readOnlyHint": "La comunidad está archivada: por eso no podés crear ni modificar foros.",
+        "limitHint": "Llegaste al máximo de {{ max }} foros.",
+        "createShort": "+ Nuevo foro",
+        "editShort": "Editar foro",
+        "archiveShort": "Archivar"
+      },
+      "allForums": "Todos los foros",
+      "sectionLabel": "Foros de la comunidad",
+      "listTitle": "Foros",
+      "archivedBadge": "Archivado",
+      "archivedNotice": "Este foro está archivado: podés leer lo que hay, pero no se pueden hacer preguntas nuevas.",
+      "emptyManageDescription": "Todavía no hay foros en esta comunidad. Creá el primero con «Nuevo foro».",
+      "toast": {
+        "created": "Foro «{{ title }}» creado.",
+        "updated": "Foro «{{ title }}» actualizado.",
+        "archived": "Foro «{{ title }}» archivado.",
+        "restored": "Foro «{{ title }}» restaurado.",
+        "deleted": "Foro «{{ title }}» eliminado."
+      },
+      "reorder": {
+        "start": "Ordenar foros",
+        "upAria": "Subir «{{ title }}»",
+        "downAria": "Bajar «{{ title }}»",
+        "moved": "«{{ title }}» movido a la posición {{ position }} de {{ total }}",
+        "listAria": "Orden de los foros",
+        "handleAria": "Reordenar «{{ title }}», posición {{ position }} de {{ total }}",
+        "grabbed": "Tomado «{{ title }}», posición {{ position }} de {{ total }}. Usá flecha arriba o abajo para moverlo, Espacio o Enter para soltarlo, o Escape para cancelar.",
+        "dropped": "«{{ title }}» soltado en la posición {{ position }} de {{ total }}.",
+        "cancelled": "Reordenamiento cancelado. «{{ title }}» volvió a su posición inicial.",
+        "drawerTitle": "Ordenar foros",
+        "drawerSubtitle": "Arrastrá los foros o usá las flechas. Cada cambio se guarda al momento.",
+        "drawerClose": "Cerrar el panel para ordenar foros"
+      },
+      "list": {
+        "showMore": "Ver {{ count }} foros más",
+        "showOneMore": "Ver 1 foro más",
+        "showLess": "Ver menos"
+      },
+      "drawer": {
+        "createTitle": "Nuevo foro",
+        "createSubtitle": "Los foros agrupan las preguntas del curso.",
+        "editTitle": "Editar foro",
+        "editSubtitle": "Cambiá el título, la descripción o el lugar que ocupa en la lista de foros.",
+        "close": "Cerrar sin guardar"
+      },
+      "deleteConfirm": {
+        "title": "¿Eliminar este foro?",
+        "message": "Se va a eliminar «{{ title }}». Solo se puede eliminar un foro sin publicaciones; si tiene alguna, archivalo. Esta acción no se puede deshacer.",
+        "confirm": "Eliminar foro",
+        "cancel": "Cancelar"
+      },
+      "archiveConfirm": {
+        "title": "¿Archivar este foro?",
+        "message": "«{{ title }}» seguirá visible y se podrá leer, pero nadie va a poder hacer preguntas nuevas. Podés restaurarlo cuando quieras.",
+        "confirm": "Archivar",
+        "cancel": "Cancelar"
+      },
+      "discardConfirm": {
+        "title": "¿Descartar los cambios?",
+        "message": "Vas a perder lo que escribiste en este foro.",
+        "confirm": "Descartar",
+        "cancel": "Seguir editando"
+      },
+      "selectLabel": "Foro"
+    },
+    "thread": {
+      "resolutionOfLabel": "Resolución de:",
+      "resolutionUntitled": "Desafío sin título",
+      "answersCount": "Respuestas ({{ count }})",
+      "viewsCount": "{{ count }} vistas",
+      "answersTitle": "Respuestas",
+      "yourAnswerTitle": "Tu respuesta",
+      "joinConversation": "Sumate a la conversación",
+      "answerPlaceholder": "Escribe tu respuesta aquí...",
+      "submitAnswer": "Publicar respuesta",
+      "submitting": "Publicando...",
+      "answerRequired": "La respuesta no puede estar vacía",
+      "emptyAnswers": {
+        "title": "Todavía no hay respuestas",
+        "description": "Cuando alguien del curso responda, la respuesta va a aparecer acá."
+      },
+      "acceptedBadge": "Respuesta aceptada",
+      "teacherValidatedBadge": "Validada por el docente",
+      "acceptAsSolution": "Aceptar respuesta",
+      "unacceptSolution": "Quitar aceptación",
+      "lockedNotice": "Esta publicación está bloqueada. No se admiten respuestas ni votos.",
+      "closedNotice": "Esta publicación está cerrada. No se admiten nuevas respuestas.",
+      "readOnlyNotice": "La comunidad se encuentra en modo solo lectura.",
+      "deletedPost": "Esta publicación fue eliminada.",
+      "deletedAnswer": "Esta respuesta fue eliminada.",
+      "status": {
+        "OPEN": "Abierta",
+        "ANSWERED": "Respondida",
+        "SOLVED": "Resuelta",
+        "CLOSED": "Cerrada",
+        "LOCKED": "Bloqueada",
+        "DUPLICATE": "Duplicada",
+        "HIDDEN": "OCULTO"
+      },
+      "badgeFeatured": "Destacada",
+      "attachments": {
+        "title": "Archivos adjuntos",
+        "download": "Descargar",
+        "downloadAria": "Descargar {{ filename }}",
+        "delete": "Eliminar",
+        "deleteAria": "Eliminar archivo adjunto {{ filename }}",
+        "deleteConfirmTitle": "Eliminar archivo adjunto",
+        "deleteConfirmMessage": "¿Estás seguro de que deseas eliminar «{{ filename }}»? Esta acción no se puede deshacer.",
+        "deleteConfirm": "Eliminar",
+        "deleteCancel": "Cancelar",
+        "deleteSuccess": "Archivo adjunto eliminado correctamente.",
+        "deleteError": "No se pudo eliminar el archivo adjunto. Intenta de nuevo más tarde.",
+        "downloadError": "No se pudo obtener el enlace de descarga. Intenta de nuevo más tarde.",
+        "preview": {
+          "open": "Ver {{ filename }} en grande",
+          "close": "Cerrar vista previa",
+          "previous": "Imagen anterior",
+          "next": "Imagen siguiente",
+          "position": "Imagen {{ current }} de {{ total }}",
+          "loading": "Cargando vista previa",
+          "error": "No se pudo mostrar {{ filename }}. Probá descargarla.",
+          "thumbnailError": "Sin vista previa",
+          "viewPdf": "Previsualizar",
+          "viewPdfAria": "Abrir vista previa de {{ filename }}",
+          "openInNewTab": "Abrir en pestaña nueva",
+          "pdfError": "No se pudo mostrar el PDF «{{ filename }}». Probá descargarlo."
+        },
+        "text": {
+          "copy": "Copiar",
+          "copyAria": "Copiar el contenido de {{ filename }}",
+          "copied": "Copiado",
+          "copyError": "No se pudo copiar. Descargá el archivo para usar su contenido.",
+          "loading": "Cargando el contenido del archivo",
+          "error": "No se pudo mostrar el contenido del archivo. Probá descargarlo.",
+          "truncated": "El archivo pesa más de 1 MB: solo se muestra el comienzo. Descargalo para verlo completo."
+        }
+      },
+      "errors": {
+        "submitFailed": "No se pudo publicar la respuesta. Intenta de nuevo más tarde.",
+        "answerAttachmentsFailed": "Publicamos tu respuesta, pero no pudimos subir: {{ filenames }}.",
+        "acceptFailed": "No se pudo actualizar el estado de solución. Intenta de nuevo más tarde.",
+        "locked": "Esta publicación está bloqueada.",
+        "readOnly": "La comunidad se encuentra en modo solo lectura.",
+        "accessDenied": "No tenés permisos para realizar esta acción.",
+        "notAuthor": "Solo el autor de la pregunta o un docente pueden aceptar una solución.",
+        "validateFailed": "No se pudo actualizar la validación docente. Intenta de nuevo más tarde.",
+        "hidden": "Este contenido fue ocultado por moderación y no se puede editar.",
+        "unavailable": "Este contenido ya no está disponible."
+      },
+      "report": "Reportar",
+      "reportSent": "Reporte enviado para moderación.",
+      "loadMore": "Cargar más respuestas",
+      "loadingMore": "Cargando más respuestas...",
+      "tagsAria": "Etiquetas de la publicación",
+      "validateOfficially": "Validar",
+      "unvalidateOfficially": "Quitar validación",
+      "actions": {
+        "postLabel": "Acciones de la publicación",
+        "answerLabel": "Acciones de la respuesta",
+        "edit": "Editar",
+        "delete": "Eliminar",
+        "duplicate": "Marcar como duplicada",
+        "feature": "Destacar",
+        "unfeature": "Quitar destacado",
+        "close": "Cerrar",
+        "reopen": "Reabrir",
+        "lock": "Bloquear",
+        "unlock": "Desbloquear"
+      },
+      "edit": {
+        "title": "Editar publicación",
+        "answerTitle": "Editar respuesta",
+        "contentLabel": "Contenido",
+        "reasonLabel": "Motivo de la edición",
+        "reasonHint": "Obligatorio al editar contenido ajeno.",
+        "save": "Guardar cambios",
+        "saving": "Guardando...",
+        "cancel": "Cancelar",
+        "errors": {
+          "contentRequired": "El contenido no puede estar vacío.",
+          "contentLength": "El contenido no puede superar los 30.000 caracteres.",
+          "reasonRequired": "El motivo es obligatorio al editar contenido ajeno.",
+          "reasonLength": "El motivo no puede superar los 500 caracteres.",
+          "validationFailed": "Revisá los datos ingresados en la edición."
+        },
+        "summary": {
+          "title": "Revisa los siguientes campos:"
+        },
+        "unsavedWarning": "Tenés cambios sin guardar en la edición actual. Guardá o cancelá antes de editar otro contenido.",
+        "successPost": "Publicación actualizada correctamente.",
+        "successAnswer": "Respuesta actualizada correctamente.",
+        "error": "No se pudieron guardar los cambios. Intenta de nuevo más tarde."
+      },
+      "deleteConfirm": {
+        "postTitle": "¿Eliminar publicación?",
+        "postMessage": "¿Estás seguro de que deseas eliminar esta publicación? Se conservarán las respuestas existentes, pero el contenido dejará de ser visible.",
+        "answerTitle": "¿Eliminar respuesta?",
+        "answerMessage": "¿Estás seguro de que deseas eliminar esta respuesta? Esta acción no se puede deshacer.",
+        "confirm": "Eliminar",
+        "cancel": "Cancelar",
+        "successPost": "Publicación eliminada correctamente.",
+        "successAnswer": "Respuesta eliminada correctamente.",
+        "error": "No se pudo eliminar el contenido. Intenta de nuevo más tarde."
+      },
+      "leaveConfirm": {
+        "title": "¿Salir sin guardar?",
+        "message": "Vas a perder lo que escribiste en este hilo y todavía no guardaste.",
+        "confirm": "Salir sin guardar",
+        "cancel": "Seguir editando"
+      },
+      "deletedContent": "Contenido eliminado",
+      "comments": {
+        "add": "Comentar",
+        "toggleAria": "Comentar. Comentarios: {{ count }}",
+        "countAria": "Comentarios: {{ count }}",
+        "toggleConversationAria": "Comentar. Respuestas y comentarios: {{ count }}",
+        "countConversationAria": "Respuestas y comentarios: {{ count }}",
+        "listLabel": "Comentarios",
+        "deleted": "Comentario eliminado",
+        "hidden": "Comentario oculto por moderación",
+        "delete": "Eliminar comentario",
+        "actionsLabel": "Acciones del comentario",
+        "composerLabel": "Tu comentario",
+        "placeholder": "Escribí un comentario...",
+        "submit": "Comentar",
+        "submitting": "Publicando...",
+        "cancel": "Cancelar",
+        "success": "Comentario publicado.",
+        "errors": {
+          "required": "Escribí un comentario antes de enviarlo.",
+          "tooLong": "El comentario no puede superar los 1000 caracteres.",
+          "submitFailed": "No se pudo publicar el comentario. Probá de nuevo en unos minutos.",
+          "locked": "La publicación está cerrada y no admite comentarios.",
+          "readOnly": "La comunidad está en modo solo lectura.",
+          "accessDenied": "No tenés permiso para comentar en este curso.",
+          "notFound": "El contenido que querés comentar ya no está disponible.",
+          "validationFailed": "Revisá el comentario: debe tener entre 1 y 1000 caracteres."
+        },
+        "deleteConfirm": {
+          "question": "¿Eliminar este comentario?",
+          "confirm": "Eliminar",
+          "cancel": "Cancelar",
+          "deleting": "Eliminando...",
+          "success": "Comentario eliminado."
+        }
+      },
+      "filterByTag": "Ver preguntas con la etiqueta {{ tag }}",
+      "forumArchivedNotice": "Este foro está archivado: es de solo lectura. No se puede responder, comentar, votar ni editar.",
+      "pageTitle": "Pregunta"
+    },
+    "votes": {
+      "upvote": "Votar a favor",
+      "downvote": "Votar en contra",
+      "ownContent": "No podés votar tu propio contenido",
+      "cancelUpvote": "Quitar voto a favor",
+      "cancelDownvote": "Quitar voto en contra",
+      "score": "Puntuación de la publicación: {{ score }}",
+      "errors": {
+        "selfVote": "No podés votar tu propio contenido.",
+        "locked": "Esta publicación está cerrada y no acepta votos.",
+        "generic": "No se pudo registrar tu voto. Intenta de nuevo más tarde.",
+        "conflict": "Esta publicación se encuentra cerrada.",
+        "readOnly": "La comunidad se encuentra en modo solo lectura.",
+        "forbidden": "No tenés permiso para votar en este curso."
+      }
+    },
+    "postEditor": {
+      "titleQuestion": "Hacer una pregunta",
+      "titleResolution": "Publicar resolución de desafío",
+      "subtitle": "Preguntas y respuestas de tu curso · {{ course }}",
+      "typeLabel": "Tipo de publicación",
+      "typeQuestion": "Pregunta",
+      "typeResolution": "Resolución de desafío",
+      "forumLabel": "Foro destino",
+      "forumPlaceholder": "Seleccioná un foro",
+      "titleInputLabel": "Título",
+      "titleInputPlaceholder": "¿Cuál es tu pregunta o el objetivo de la resolución?",
+      "titleHint": "Entre 10 y 255 caracteres.",
+      "contentLabel": "Contenido",
+      "contentPlaceholder": "Describí detalladamente el problema o explicá tu resolución...",
+      "backToThread": "Volver a la publicación",
+      "editNotAllowed": "No podés editar esta publicación. Puede estar cerrada o eliminada, o ser de otra persona.",
+      "lockedHint": "El tipo y el foro de una publicación no se pueden cambiar al editarla.",
+      "bodyLockedHint": "Solo el autor o el equipo docente pueden cambiar el texto. Podés editar el título y las etiquetas.",
+      "challengeSelectLabel": "Seleccionar desafío",
+      "challengeSelectPlaceholder": "Elegí el desafío correspondiente",
+      "tagsLabel": "Etiquetas",
+      "tagsPlaceholder": "java, spring, algoritmos",
+      "tagsHint": "Opcionales. Hasta 5, separadas por coma.",
+      "submitQuestion": "Publicar pregunta",
+      "submitResolution": "Publicar resolución",
+      "retryAttachments": "Reintentar archivos adjuntos",
+      "attachmentsPendingNotice": "La publicación ya está creada y no se puede modificar. Si reintentás, solo se subirán los archivos pendientes y no se duplicará la publicación.",
+      "submitting": "Publicando...",
+      "cancel": "Cancelar",
+      "validationSummary": "Revisá los errores antes de continuar:",
+      "successToastTitle": "Publicación creada",
+      "successQuestionBody": "Tu pregunta ha sido publicada con éxito.",
+      "successResolutionBody": "Tu resolución ha sido publicada con éxito.",
+      "challengesLoading": "Cargando desafíos…",
+      "challengesFailure": "No pudimos cargar los desafíos. Probá de nuevo en un momento.",
+      "challengeUntitled": "Desafío sin título",
+      "challengesEmptyTitle": "Todavía no hay desafíos para elegir",
+      "challengesEmptyDescription": "Para publicar una resolución, un estudiante tiene que haber completado antes el desafío de este curso.",
+      "titleCount": "{{ count }}/{{ max }} caracteres",
+      "removeTag": "Quitar etiqueta {{ tag }}",
+      "maxTagsReached": "Límite de 5 etiquetas alcanzado",
+      "tagTooLong": "Cada etiqueta debe tener entre 1 y 50 caracteres. Acortá el texto o borralo.",
+      "tagPending": "Terminá la etiqueta con una coma o Enter, o borrá el texto, antes de publicar.",
+      "tagUsage": "{{ count }} preguntas",
+      "tagsCount": "{{ current }}/{{ max }} etiquetas"
+    },
+    "questionEditor": {
+      "heading": "Hacer una pregunta",
+      "back": "Volver a la comunidad",
+      "forumContext": "Publicar en",
+      "titleLabel": "Título (obligatorio)",
+      "titleHint": "Entre 10 y 255 caracteres. Contá qué necesitás resolver.",
+      "bodyLabel": "Pregunta (obligatoria)",
+      "bodyHint": "Usá Markdown para explicar el problema, lo que intentaste y el resultado esperado. Hasta 30.000 caracteres.",
+      "tagsLabel": "Etiquetas (opcionales)",
+      "tagsHint": "Opcionales. Hasta 5, separadas por coma.",
+      "selectedTags": "Etiquetas de la pregunta",
+      "write": "Escribir",
+      "preview": "Vista previa",
+      "previewEmpty": "Escribí tu pregunta para ver la vista previa.",
+      "suggestions": "Elegí una sugerencia o escribí una etiqueta nueva.",
+      "tagsLoading": "Buscando etiquetas…",
+      "tagsFailure": "No pudimos cargar las sugerencias. Podés escribir tus etiquetas o reintentar.",
+      "retry": "Reintentar",
+      "publish": "Publicar pregunta",
+      "publishing": "Publicando…",
+      "loading": "Cargando la comunidad…",
+      "readOnly": "Esta comunidad es de solo lectura. Podés consultar las preguntas, pero no publicar nuevas.",
+      "forumUnavailable": "Este foro no está disponible para publicar. Volvé a la comunidad y elegí un foro activo.",
+      "forbidden": "No tenés permiso para publicar en esta comunidad. Consultá con el equipo docente.",
+      "leaveTitle": "¿Salir sin publicar?",
+      "leaveMessage": "Vas a perder el contenido de esta pregunta.",
+      "leaveConfirm": "Salir sin publicar",
+      "leaveEditTitle": "¿Salir sin guardar?",
+      "leaveEditMessage": "Vas a perder los cambios de esta publicación.",
+      "leaveEditConfirm": "Salir sin guardar",
+      "leaveCancel": "Seguir escribiendo",
+      "validation": {
+        "summary": "Revisá los campos marcados antes de publicar.",
+        "title": "Ingresá un título de entre 10 y 255 caracteres, sin caracteres nulos.",
+        "body": "Ingresá una pregunta de hasta 30.000 caracteres, sin caracteres nulos.",
+        "tags": "Podés ingresar hasta 5 etiquetas. Cada una debe tener entre 1 y 50 caracteres válidos.",
+        "serverField": "El servidor no aceptó este campo. Revisalo y volvé a publicar."
+      },
+      "errors": {
+        "offline": "No hay conexión. Tu pregunta sigue acá; revisá tu conexión y volvé a publicar.",
+        "session": "Tu sesión venció. Iniciá sesión para publicar.",
+        "forbidden": "Ya no tenés permiso para publicar. Tu pregunta sigue acá; consultá con el equipo docente.",
+        "notFound": "Este foro ya no está disponible. Copiá tu pregunta y volvé a la comunidad para elegir otro.",
+        "conflict": "El foro cambió o fue archivado. Copiá tu pregunta y volvé a la comunidad.",
+        "readOnly": "La comunidad pasó a solo lectura. Tu pregunta sigue acá para que puedas copiarla.",
+        "invalid": "No pudimos validar la pregunta. Revisá el título, el contenido y las etiquetas y volvé a publicar.",
+        "tooMany": "Hiciste varios intentos seguidos. Esperá un momento y volvé a publicar.",
+        "unavailable": "La comunidad no está disponible en este momento. Tu pregunta sigue acá; volvé a intentar en unos minutos.",
+        "server": "No pudimos publicar la pregunta. Tu contenido sigue acá; volvé a intentar.",
+        "contract": "No pudimos comunicarnos con la comunidad. Tu pregunta sigue acá; volvé a intentar más tarde.",
+        "unexpected": "No pudimos publicar la pregunta. Tu contenido sigue acá; volvé a intentar.",
+        "serverField": "Revisá este campo y volvé a intentar."
+      },
+      "newTags": "Podés crear una etiqueta nueva escribiéndola en el campo."
+    },
+    "questionDrawer": {
+      "title": "Hacer una pregunta",
+      "subtitle": "Compartí tu consulta o la solución a un desafío con tu curso.",
+      "close": "Cerrar el editor"
+    },
+    "author": {
+      "unknown": "Autor desconocido"
+    },
+    "explore": {
+      "title": "Explorar"
+    },
+    "hero": {
+      "search": {
+        "landmark": "Buscar en la comunidad",
+        "filters": {
+          "title": "Filtros",
+          "forum": "Foro",
+          "tag": "Etiqueta",
+          "tagAria": "Filtrar por etiqueta",
+          "allTags": "Todas las etiquetas",
+          "noTags": "No hay etiquetas que coincidan",
+          "tagPlaceholder": "Buscar etiqueta",
+          "status": "Estado"
+        },
+        "status": {
+          "all": "Todas",
+          "featured": "Destacadas",
+          "answered": "Respondidas",
+          "unanswered": "Sin respuesta",
+          "resolutions": "Resoluciones"
+        },
+        "suggestions": {
+          "tags": "Etiquetas populares",
+          "tagAria": "Filtrar por la etiqueta {{ tag }}",
+          "recent": "Búsquedas recientes",
+          "recentAria": "Buscar de nuevo {{ term }}",
+          "clearRecent": "Borrar recientes"
+        },
+        "active": {
+          "title": "Filtros activos",
+          "remove": "Quitar el filtro {{ filter }}",
+          "clear": "Limpiar filtros",
+          "q": "Búsqueda: {{ value }}",
+          "tag": "Etiqueta: {{ value }}",
+          "status": "Estado: {{ value }}",
+          "none": "Sin filtros activos",
+          "count": "Filtros activos: {{ count }}"
+        }
+      }
+    },
+    "discovery": {
+      "loading": "Cargando…",
+      "seeAll": "Ver todo",
+      "seeAllLabel": "Ver todo en {{ section }}",
+      "error": {
+        "title": "No pudimos cargar esta sección.",
+        "retry": "Reintentar"
+      },
+      "trending": {
+        "title": "Etiquetas populares",
+        "description": "Etiquetas ordenadas por la cantidad total de veces que se usaron.",
+        "usage": "{{ count }} usos",
+        "tagAria": "Filtrar por la etiqueta {{ tag }}, usada {{ count }} veces",
+        "empty": "Todavía no hay etiquetas en uso.",
+        "error": "No pudimos cargar los temas en tendencia."
+      },
+      "news": {
+        "title": "Novedades",
+        "emptyTitle": "Todavía no hay novedades",
+        "emptyDescription": "Cuando alguien publique una pregunta, la vas a ver acá."
+      },
+      "mostRated": {
+        "title": "Más valoradas",
+        "emptyTitle": "Todavía no hay preguntas valoradas",
+        "emptyDescription": "Las preguntas con más votos aparecen acá."
+      }
+    },
+    "side": {
+      "tags": {
+        "title": "Etiquetas populares",
+        "error": "No pudimos cargar las etiquetas."
+      },
+      "unanswered": {
+        "title": "Ayudá a un compañero",
+        "error": "No pudimos cargar las preguntas sin responder."
+      },
+      "featured": {
+        "title": "Destacadas",
+        "error": "No pudimos cargar las publicaciones destacadas."
+      }
+    },
+    "management": {
+      "title": "Gestión",
+      "moderation": "Moderación",
+      "pendingAria": "{{ count }} reportes pendientes"
+    },
+    "tagExplorer": {
+      "viewAll": "Ver todos ({{ count }})",
+      "subtitle": "{{ count }} etiquetas, ordenadas por uso.",
+      "close": "Cerrar la lista de etiquetas",
+      "search": {
+        "label": "Buscar etiqueta",
+        "placeholder": "Buscar etiqueta…",
+        "clear": "Borrar la búsqueda"
+      },
+      "empty": {
+        "title": "Ninguna etiqueta coincide",
+        "description": "Probá con otro texto."
+      }
+    },
+    "richEditor": {
+      "tabs": {
+        "write": "Escribir",
+        "preview": "Vista previa",
+        "emptyPreview": "No hay nada para previsualizar"
+      },
+      "counter": {
+        "count": "{used} de {max} caracteres",
+        "limit": "Límite de caracteres alcanzado",
+        "nearLimit": "Te acercás al límite de caracteres"
+      },
+      "toolbar": {
+        "label": "Formato del texto",
+        "bold": "Negrita (Ctrl+B)",
+        "italic": "Cursiva (Ctrl+I)",
+        "code": "Código",
+        "link": "Enlace (Ctrl+K)",
+        "list": "Lista",
+        "heading": "Título",
+        "quote": "Cita"
+      },
+      "format": {
+        "label": "Formato del contenido",
+        "markdown": "Markdown",
+        "html": "HTML",
+        "htmlHint": "Solo se muestra un subconjunto seguro de HTML: sin estilos, las imágenes se convierten en enlaces y no se ejecutan scripts."
+      }
+    }
+  }
+}

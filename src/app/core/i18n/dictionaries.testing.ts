@@ -2,25 +2,37 @@
 
 import { mergeDictionaries } from './merge-dictionaries';
 import coreEs from '../../../assets/i18n/es.json';
+import accountingEs from '../../../assets/i18n/accounting/es.json';
 import adminEs from '../../../assets/i18n/admin/es.json';
 import attemptLaunchEs from '../../../assets/i18n/attempt-launch/es.json';
+import authEs from '../../../assets/i18n/auth/es.json';
 import autoGradingEs from '../../../assets/i18n/auto-grading/es.json';
 import badgesEs from '../../../assets/i18n/badges/es.json';
+import calibrationEs from '../../../assets/i18n/calibration/es.json';
 import challengeCreateEs from '../../../assets/i18n/challenge-create/es.json';
 import challengeFormEs from '../../../assets/i18n/challenge-form/es.json';
 import challengeNodeCreateEs from '../../../assets/i18n/challenge-node-create/es.json';
 import challengesMiscEs from '../../../assets/i18n/challenges-misc/es.json';
+import communityEs from '../../../assets/i18n/community/es.json';
 import coursesEs from '../../../assets/i18n/courses/es.json';
 import coursesMiscEs from '../../../assets/i18n/courses-misc/es.json';
+import dashboardHomeEs from '../../../assets/i18n/dashboard-home/es.json';
 import dashboardsEs from '../../../assets/i18n/dashboards/es.json';
 import entityEditorEs from '../../../assets/i18n/entity-editor/es.json';
 import evidencePanelEs from '../../../assets/i18n/evidence-panel/es.json';
 import graphEditorEs from '../../../assets/i18n/graph-editor/es.json';
+import helpEs from '../../../assets/i18n/help/es.json';
+import iaGovernanceEs from '../../../assets/i18n/ia-governance/es.json';
 import manualCorrectionEs from '../../../assets/i18n/manual-correction/es.json';
 import marketplaceEs from '../../../assets/i18n/marketplace/es.json';
 import myQuizEs from '../../../assets/i18n/my-quiz/es.json';
+import notificationsEs from '../../../assets/i18n/notifications/es.json';
+import onboardingEs from '../../../assets/i18n/onboarding/es.json';
+import organizationEs from '../../../assets/i18n/organization/es.json';
 import practicalAuthoringV2Es from '../../../assets/i18n/practical-authoring-v2/es.json';
 import practicalReviewEs from '../../../assets/i18n/practical-review/es.json';
+import profileEs from '../../../assets/i18n/profile/es.json';
+import rankingEs from '../../../assets/i18n/ranking/es.json';
 import requirementsPickerEs from '../../../assets/i18n/requirements-picker/es.json';
 import roadmapMiscEs from '../../../assets/i18n/roadmap-misc/es.json';
 import rubricAuthoringEs from '../../../assets/i18n/rubric-authoring/es.json';
@@ -30,25 +42,37 @@ import theoryBankEs from '../../../assets/i18n/theory-bank/es.json';
 import theoryBankUiEs from '../../../assets/i18n/theory-bank-ui/es.json';
 import theoryFormEs from '../../../assets/i18n/theory-form/es.json';
 import coreEn from '../../../assets/i18n/en.json';
+import accountingEn from '../../../assets/i18n/accounting/en.json';
 import adminEn from '../../../assets/i18n/admin/en.json';
 import attemptLaunchEn from '../../../assets/i18n/attempt-launch/en.json';
+import authEn from '../../../assets/i18n/auth/en.json';
 import autoGradingEn from '../../../assets/i18n/auto-grading/en.json';
 import badgesEn from '../../../assets/i18n/badges/en.json';
+import calibrationEn from '../../../assets/i18n/calibration/en.json';
 import challengeCreateEn from '../../../assets/i18n/challenge-create/en.json';
 import challengeFormEn from '../../../assets/i18n/challenge-form/en.json';
 import challengeNodeCreateEn from '../../../assets/i18n/challenge-node-create/en.json';
 import challengesMiscEn from '../../../assets/i18n/challenges-misc/en.json';
+import communityEn from '../../../assets/i18n/community/en.json';
 import coursesEn from '../../../assets/i18n/courses/en.json';
 import coursesMiscEn from '../../../assets/i18n/courses-misc/en.json';
+import dashboardHomeEn from '../../../assets/i18n/dashboard-home/en.json';
 import dashboardsEn from '../../../assets/i18n/dashboards/en.json';
 import entityEditorEn from '../../../assets/i18n/entity-editor/en.json';
 import evidencePanelEn from '../../../assets/i18n/evidence-panel/en.json';
 import graphEditorEn from '../../../assets/i18n/graph-editor/en.json';
+import helpEn from '../../../assets/i18n/help/en.json';
+import iaGovernanceEn from '../../../assets/i18n/ia-governance/en.json';
 import manualCorrectionEn from '../../../assets/i18n/manual-correction/en.json';
 import marketplaceEn from '../../../assets/i18n/marketplace/en.json';
 import myQuizEn from '../../../assets/i18n/my-quiz/en.json';
+import notificationsEn from '../../../assets/i18n/notifications/en.json';
+import onboardingEn from '../../../assets/i18n/onboarding/en.json';
+import organizationEn from '../../../assets/i18n/organization/en.json';
 import practicalAuthoringV2En from '../../../assets/i18n/practical-authoring-v2/en.json';
 import practicalReviewEn from '../../../assets/i18n/practical-review/en.json';
+import profileEn from '../../../assets/i18n/profile/en.json';
+import rankingEn from '../../../assets/i18n/ranking/en.json';
 import requirementsPickerEn from '../../../assets/i18n/requirements-picker/en.json';
 import roadmapMiscEn from '../../../assets/i18n/roadmap-misc/en.json';
 import rubricAuthoringEn from '../../../assets/i18n/rubric-authoring/en.json';
@@ -58,25 +82,37 @@ import theoryBankEn from '../../../assets/i18n/theory-bank/en.json';
 import theoryBankUiEn from '../../../assets/i18n/theory-bank-ui/en.json';
 import theoryFormEn from '../../../assets/i18n/theory-form/en.json';
 import corePt from '../../../assets/i18n/pt.json';
+import accountingPt from '../../../assets/i18n/accounting/pt.json';
 import adminPt from '../../../assets/i18n/admin/pt.json';
 import attemptLaunchPt from '../../../assets/i18n/attempt-launch/pt.json';
+import authPt from '../../../assets/i18n/auth/pt.json';
 import autoGradingPt from '../../../assets/i18n/auto-grading/pt.json';
 import badgesPt from '../../../assets/i18n/badges/pt.json';
+import calibrationPt from '../../../assets/i18n/calibration/pt.json';
 import challengeCreatePt from '../../../assets/i18n/challenge-create/pt.json';
 import challengeFormPt from '../../../assets/i18n/challenge-form/pt.json';
 import challengeNodeCreatePt from '../../../assets/i18n/challenge-node-create/pt.json';
 import challengesMiscPt from '../../../assets/i18n/challenges-misc/pt.json';
+import communityPt from '../../../assets/i18n/community/pt.json';
 import coursesPt from '../../../assets/i18n/courses/pt.json';
 import coursesMiscPt from '../../../assets/i18n/courses-misc/pt.json';
+import dashboardHomePt from '../../../assets/i18n/dashboard-home/pt.json';
 import dashboardsPt from '../../../assets/i18n/dashboards/pt.json';
 import entityEditorPt from '../../../assets/i18n/entity-editor/pt.json';
 import evidencePanelPt from '../../../assets/i18n/evidence-panel/pt.json';
 import graphEditorPt from '../../../assets/i18n/graph-editor/pt.json';
+import helpPt from '../../../assets/i18n/help/pt.json';
+import iaGovernancePt from '../../../assets/i18n/ia-governance/pt.json';
 import manualCorrectionPt from '../../../assets/i18n/manual-correction/pt.json';
 import marketplacePt from '../../../assets/i18n/marketplace/pt.json';
 import myQuizPt from '../../../assets/i18n/my-quiz/pt.json';
+import notificationsPt from '../../../assets/i18n/notifications/pt.json';
+import onboardingPt from '../../../assets/i18n/onboarding/pt.json';
+import organizationPt from '../../../assets/i18n/organization/pt.json';
 import practicalAuthoringV2Pt from '../../../assets/i18n/practical-authoring-v2/pt.json';
 import practicalReviewPt from '../../../assets/i18n/practical-review/pt.json';
+import profilePt from '../../../assets/i18n/profile/pt.json';
+import rankingPt from '../../../assets/i18n/ranking/pt.json';
 import requirementsPickerPt from '../../../assets/i18n/requirements-picker/pt.json';
 import roadmapMiscPt from '../../../assets/i18n/roadmap-misc/pt.json';
 import rubricAuthoringPt from '../../../assets/i18n/rubric-authoring/pt.json';
@@ -92,25 +128,37 @@ import theoryFormPt from '../../../assets/i18n/theory-form/pt.json';
  */
 export const es = mergeDictionaries(
   coreEs,
+  accountingEs,
   adminEs,
   attemptLaunchEs,
+  authEs,
   autoGradingEs,
   badgesEs,
+  calibrationEs,
   challengeCreateEs,
   challengeFormEs,
   challengeNodeCreateEs,
   challengesMiscEs,
+  communityEs,
   coursesEs,
   coursesMiscEs,
+  dashboardHomeEs,
   dashboardsEs,
   entityEditorEs,
   evidencePanelEs,
   graphEditorEs,
+  helpEs,
+  iaGovernanceEs,
   manualCorrectionEs,
   marketplaceEs,
   myQuizEs,
+  notificationsEs,
+  onboardingEs,
+  organizationEs,
   practicalAuthoringV2Es,
   practicalReviewEs,
+  profileEs,
+  rankingEs,
   requirementsPickerEs,
   roadmapMiscEs,
   rubricAuthoringEs,
@@ -122,25 +170,37 @@ export const es = mergeDictionaries(
 );
 export const en = mergeDictionaries(
   coreEn,
+  accountingEn,
   adminEn,
   attemptLaunchEn,
+  authEn,
   autoGradingEn,
   badgesEn,
+  calibrationEn,
   challengeCreateEn,
   challengeFormEn,
   challengeNodeCreateEn,
   challengesMiscEn,
+  communityEn,
   coursesEn,
   coursesMiscEn,
+  dashboardHomeEn,
   dashboardsEn,
   entityEditorEn,
   evidencePanelEn,
   graphEditorEn,
+  helpEn,
+  iaGovernanceEn,
   manualCorrectionEn,
   marketplaceEn,
   myQuizEn,
+  notificationsEn,
+  onboardingEn,
+  organizationEn,
   practicalAuthoringV2En,
   practicalReviewEn,
+  profileEn,
+  rankingEn,
   requirementsPickerEn,
   roadmapMiscEn,
   rubricAuthoringEn,
@@ -152,25 +212,37 @@ export const en = mergeDictionaries(
 );
 export const pt = mergeDictionaries(
   corePt,
+  accountingPt,
   adminPt,
   attemptLaunchPt,
+  authPt,
   autoGradingPt,
   badgesPt,
+  calibrationPt,
   challengeCreatePt,
   challengeFormPt,
   challengeNodeCreatePt,
   challengesMiscPt,
+  communityPt,
   coursesPt,
   coursesMiscPt,
+  dashboardHomePt,
   dashboardsPt,
   entityEditorPt,
   evidencePanelPt,
   graphEditorPt,
+  helpPt,
+  iaGovernancePt,
   manualCorrectionPt,
   marketplacePt,
   myQuizPt,
+  notificationsPt,
+  onboardingPt,
+  organizationPt,
   practicalAuthoringV2Pt,
   practicalReviewPt,
+  profilePt,
+  rankingPt,
   requirementsPickerPt,
   roadmapMiscPt,
   rubricAuthoringPt,

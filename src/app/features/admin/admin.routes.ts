@@ -9,6 +9,7 @@ import {
   platformAuthoringScope,
   platformCalibrationScope,
 } from './slices/22-institutional-calibration/data-access/platform-authoring-scope';
+import { withI18n } from '../../core/i18n/with-i18n';
 
 // Final stub list agreed by the team: each owner only swaps the `loadComponent` of their own line.
 export const ADMIN_ROUTES: Routes = [
@@ -20,44 +21,49 @@ export const ADMIN_ROUTES: Routes = [
     // notifications-service asks notifications.triggers.write, which only the platform pack holds:
     // an organization account would open the screen and get 403 on every call.
     canMatch: [permissionGuard('manageNotificationTriggers')],
-    loadComponent: () =>
+    loadComponent: withI18n(['admin'], () =>
       import('./pages/trigger-catalog-page/trigger-catalog-page.component').then(
         m => m.TriggerCatalogPageComponent,
       ),
+    ),
   },
   // Backoffice (Tema 12) screens share this layout, which shows the ErrorApi notifications.
   {
     path: '',
-    loadComponent: () =>
+    loadComponent: withI18n(['admin'], () =>
       import('./slices/08-resilience-error-api/backoffice-shell.component').then(
         m => m.BackofficeShellComponent,
       ),
+    ),
     children: [
       // 07-admin-dashboard-shell
       {
         path: '',
-        loadComponent: () =>
+        loadComponent: withI18n(['admin', 'courses', 'courses-misc', 'dashboard-home'], () =>
           import('./slices/07-admin-dashboard-shell/admin-dashboard-home.component').then(
             m => m.AdminDashboardHomeComponent,
           ),
+        ),
       },
       // 04-parameter-history (ADMIN-only, as GET /parameters/{key}/history)
       {
         path: 'parameters/:key/history',
         canMatch: [permissionGuard('readParameters')],
-        loadComponent: () =>
+        loadComponent: withI18n(['admin'], () =>
           import('./slices/04-parameter-history/pages/parameter-history-page/parameter-history-page.component').then(
             m => m.ParameterHistoryPageComponent,
           ),
+        ),
       },
       // 01-parameters-catalog (editing global configuration is ADMIN-only)
       {
         path: 'parameters',
         canMatch: [permissionGuard('readParameters')],
-        loadComponent: () =>
+        loadComponent: withI18n(['admin'], () =>
           import('./slices/01-parameters-catalog/pages/parameter-catalog-page/parameter-catalog-page.component').then(
             m => m.ParameterCatalogPageComponent,
           ),
+        ),
       },
       // 18-system-settings (HU19, ADMIN-only, as PUT /backoffice/system-settings/{key}).
       // The organization Git grant (`backoffice.git.write`) opens the same screen with only its
@@ -66,46 +72,51 @@ export const ADMIN_ROUTES: Routes = [
         path: 'settings',
         canMatch: [permissionGuard('openSystemSettings')],
         canDeactivate: [unsavedChangesGuard],
-        loadComponent: () =>
+        loadComponent: withI18n(['admin'], () =>
           import('./slices/18-system-settings/pages/system-settings-page/system-settings-page.component').then(
             m => m.SystemSettingsPageComponent,
           ),
+        ),
       },
       {
         path: 'dashboards',
         canMatch: [permissionGuard('editGlobalConfig')],
-        loadComponent: () =>
+        loadComponent: withI18n(['admin', 'dashboards'], () =>
           import('./slices/15-admin-dashboards/pages/admin-dashboards-page/admin-dashboards-page.component').then(
             m => m.AdminDashboardsPageComponent,
           ),
+        ),
       },
       // The audit is the organization's (GET /backoffice/audit needs the organization context and the
       // `backoffice.audit.read` permission); a platform session sees an explanation instead.
       {
         path: 'audit',
         canMatch: [permissionGuard('readAdministrativeAudit')],
-        loadComponent: () =>
+        loadComponent: withI18n(['accounting', 'admin'], () =>
           import('./slices/11-admin-audit/pages/admin-audit-page/admin-audit-page.component').then(
             m => m.AdminAuditPageComponent,
           ),
+        ),
       },
       // 09-llm-providers (editing global configuration is ADMIN-only)
       {
         path: 'llm/providers',
         canMatch: [permissionGuard('viewAiProviders')],
-        loadComponent: () =>
+        loadComponent: withI18n(['admin', 'courses'], () =>
           import('./slices/09-llm-providers/pages/llm-providers-page/llm-providers-page.component').then(
             m => m.LlmProvidersPageComponent,
           ),
+        ),
       },
       // 10-llm-models (ADMIN-only; models by function, llm-service /api/llm/model-assignments/**)
       {
         path: 'llm/models',
         canMatch: [permissionGuard('viewAiModels')],
-        loadComponent: () =>
+        loadComponent: withI18n(['admin', 'courses'], () =>
           import('./slices/10-llm-models/pages/llm-models-page/llm-models-page.component').then(
             m => m.LlmModelsPageComponent,
           ),
+        ),
       },
       // 22-institutional-calibration (ADMIN-only): the single "Calibración" tab, the teacher's hub
       // and launch over the platform scope. "Lanzar calibración" saves the profile (template and
@@ -116,20 +127,24 @@ export const ADMIN_ROUTES: Routes = [
         pathMatch: 'full',
         canMatch: [permissionGuard('viewAiCalibration')],
         providers: [platformCalibrationScope()],
-        loadComponent: () =>
-          import('../course-calibration/pages/calibration-hub-page/calibration-hub-page.component').then(
-            m => m.CalibrationHubPageComponent,
-          ),
+        loadComponent: withI18n(
+          ['admin', 'calibration', 'challenges-misc', 'courses', 'rubric-authoring'],
+          () =>
+            import('../course-calibration/pages/calibration-hub-page/calibration-hub-page.component').then(
+              m => m.CalibrationHubPageComponent,
+            ),
+        ),
       },
       {
         path: 'llm/golden-set/launch',
         canMatch: [permissionGuard('viewAiCalibration')],
         canDeactivate: [unsavedChangesGuard],
         providers: [platformCalibrationScope()],
-        loadComponent: () =>
+        loadComponent: withI18n(['admin', 'calibration', 'courses'], () =>
           import('../course-calibration/pages/launch-calibration-page/launch-calibration-page.component').then(
             m => m.LaunchCalibrationPageComponent,
           ),
+        ),
       },
       // The teacher's creation flow and new test cases, over the platform authoring (llm-service
       // P8): the rubric is the institutional template that every course is offered.
@@ -142,10 +157,13 @@ export const ADMIN_ROUTES: Routes = [
         ],
         canDeactivate: [unsavedChangesGuard],
         providers: [platformAuthoringScope()],
-        loadComponent: () =>
-          import('../course-calibration/pages/authoring-flow-page/authoring-flow-page.component').then(
-            m => m.AuthoringFlowPageComponent,
-          ),
+        loadComponent: withI18n(
+          ['calibration', 'challenges-misc', 'courses', 'rubric-authoring'],
+          () =>
+            import('../course-calibration/pages/authoring-flow-page/authoring-flow-page.component').then(
+              m => m.AuthoringFlowPageComponent,
+            ),
+        ),
       },
       {
         path: 'llm/golden-set/new-cases',
@@ -154,10 +172,13 @@ export const ADMIN_ROUTES: Routes = [
           permissionGuard('startInstitutionalCalibration'),
         ],
         providers: [platformAuthoringScope()],
-        loadComponent: () =>
-          import('../course-calibration/pages/new-cases-page/new-cases-page.component').then(
-            m => m.NewCasesPageComponent,
-          ),
+        loadComponent: withI18n(
+          ['calibration', 'challenges-misc', 'courses', 'rubric-authoring'],
+          () =>
+            import('../course-calibration/pages/new-cases-page/new-cases-page.component').then(
+              m => m.NewCasesPageComponent,
+            ),
+        ),
       },
       { path: 'llm/golden-set/profile', redirectTo: 'llm/golden-set', pathMatch: 'full' },
       { path: 'llm/golden-set/runs', redirectTo: 'llm/golden-set/launch', pathMatch: 'full' },
@@ -180,77 +201,86 @@ export const ADMIN_ROUTES: Routes = [
       {
         path: 'ai-consumption',
         canMatch: [permissionGuard('viewAiConsumption')],
-        loadComponent: () =>
+        loadComponent: withI18n(['admin'], () =>
           import('./slices/17-ai-consumption/pages/ai-consumption-summary/ai-consumption-summary.component').then(
             m => m.AiConsumptionSummaryComponent,
           ),
+        ),
       },
       {
         path: 'ai-consumption/providers',
         canMatch: [permissionGuard('viewAiConsumption')],
-        loadComponent: () =>
+        loadComponent: withI18n(['admin'], () =>
           import('./slices/17-ai-consumption/pages/consumption-providers-page/consumption-providers-page.component').then(
             m => m.ConsumptionProvidersPageComponent,
           ),
+        ),
       },
       {
         path: 'ai-consumption/domains/:domain',
         canMatch: [permissionGuard('viewAiConsumption')],
-        loadComponent: () =>
+        loadComponent: withI18n(['admin'], () =>
           import('./slices/17-ai-consumption/pages/domain-detail-page/domain-detail-page.component').then(
             m => m.DomainDetailPageComponent,
           ),
+        ),
       },
       {
         path: 'ai-consumption/domains',
         canMatch: [permissionGuard('viewAiConsumption')],
-        loadComponent: () =>
+        loadComponent: withI18n(['admin'], () =>
           import('./slices/17-ai-consumption/pages/domains-ranking-page/domains-ranking-page.component').then(
             m => m.DomainsRankingPageComponent,
           ),
+        ),
       },
       {
         path: 'ai-consumption/timeseries',
         canMatch: [permissionGuard('viewAiConsumption')],
-        loadComponent: () =>
+        loadComponent: withI18n(['admin'], () =>
           import('./slices/17-ai-consumption/pages/ai-consumption-timeseries-page/ai-consumption-timeseries-page.component').then(
             m => m.AiConsumptionTimeseriesPageComponent,
           ),
+        ),
       },
       {
         path: 'ai-consumption/users/course/:courseId',
         canMatch: [permissionGuard('viewAiConsumption')],
-        loadComponent: () =>
+        loadComponent: withI18n(['admin', 'courses-misc'], () =>
           import('./slices/17-ai-consumption/pages/ai-credits-course-page/ai-credits-course-page.component').then(
             m => m.AiCreditsCoursePageComponent,
           ),
+        ),
         data: { usageDetail: true },
       },
       {
         path: 'ai-consumption/users',
         canMatch: [permissionGuard('viewAiConsumption')],
-        loadComponent: () =>
+        loadComponent: withI18n(['admin'], () =>
           import('./slices/17-ai-consumption/pages/ai-consumption-users-page/ai-consumption-users-page.component').then(
             m => m.AiConsumptionUsersPageComponent,
           ),
+        ),
       },
       {
         path: 'ai-consumption/systems',
         canMatch: [permissionGuard('viewAiConsumption')],
-        loadComponent: () =>
+        loadComponent: withI18n(['admin'], () =>
           import('./slices/17-ai-consumption/pages/ai-consumption-systems-page/ai-consumption-systems-page.component').then(
             m => m.AiConsumptionSystemsPageComponent,
           ),
+        ),
       },
       {
         path: 'ai-consumption/credits',
         canMatch: [permissionGuard('viewAiConsumption')],
         canDeactivate: [unsavedChangesGuard],
         runGuardsAndResolvers: 'paramsOrQueryParamsChange',
-        loadComponent: () =>
+        loadComponent: withI18n(['admin', 'courses-misc'], () =>
           import('./slices/17-ai-consumption/pages/ai-credits-course-page/ai-credits-course-page.component').then(
             m => m.AiCreditsCoursePageComponent,
           ),
+        ),
       },
       // 06-ingestion-monitor (backoffice.ingestion.read): the Backoffice serves it to organization
       // admins and scopes failures and events to their organization. The events of one source have
@@ -258,18 +288,20 @@ export const ADMIN_ROUTES: Routes = [
       {
         path: 'ingestion/:team',
         canMatch: [permissionGuard('followSourcesFreshness')],
-        loadComponent: () =>
+        loadComponent: withI18n(['admin'], () =>
           import('./slices/06-ingestion-monitor/pages/ingestion-monitor-page/ingestion-monitor-page.component').then(
             m => m.IngestionMonitorPageComponent,
           ),
+        ),
       },
       {
         path: 'ingestion',
         canMatch: [permissionGuard('followSourcesFreshness')],
-        loadComponent: () =>
+        loadComponent: withI18n(['admin'], () =>
           import('./slices/06-ingestion-monitor/pages/ingestion-monitor-page/ingestion-monitor-page.component').then(
             m => m.IngestionMonitorPageComponent,
           ),
+        ),
       },
       // 16-teacher-panel (HU12). `backoffice.reports.read` grants the screen of a course; T02
       // verifies cohort membership for each request, so a professor can only load their own courses.
@@ -280,117 +312,130 @@ export const ADMIN_ROUTES: Routes = [
       {
         path: 'reports/teacher',
         canMatch: [permissionGuard('openTeacherPanel')],
-        loadComponent: () =>
+        loadComponent: withI18n(['admin'], () =>
           import('./slices/16-teacher-panel/pages/teacher-panel-page/teacher-panel-page.component').then(
             m => m.TeacherPanelPageComponent,
           ),
+        ),
       },
       {
         path: 'reports/teacher/:courseId',
         canMatch: [permissionGuard('viewTeacherPanel')],
-        loadComponent: () =>
+        loadComponent: withI18n(['admin'], () =>
           import('./slices/16-teacher-panel/pages/teacher-panel-page/teacher-panel-page.component').then(
             m => m.TeacherPanelPageComponent,
           ),
+        ),
       },
       // 22-academic-summary: consolidated course indicators for administration (ADMIN-only)
       {
         path: 'reports/academic-summary',
         canMatch: [permissionGuard('viewAcademicSummary')],
-        loadComponent: () =>
+        loadComponent: withI18n(['admin'], () =>
           import('./slices/22-academic-summary/pages/academic-summary-page/academic-summary-page.component').then(
             m => m.AcademicSummaryPageComponent,
           ),
+        ),
       },
       // 15-kpi-dashboard (HU13, ADMIN-only platform view)
       {
         path: 'reports/kpis',
         canMatch: [permissionGuard('viewPlatformKpis')],
-        loadComponent: () =>
+        loadComponent: withI18n(['admin', 'dashboards'], () =>
           import('./slices/15-kpi-dashboard/pages/kpi-dashboard-page/kpi-dashboard-page.component').then(
             m => m.KpiDashboardPageComponent,
           ),
+        ),
       },
       // 15-report-builder (US-15 phase 2). The backend serves ADMIN and PROFESSOR, but /admin only
       // lets ADMIN and GESTOR in, so until reports get their own module this keeps the GESTOR out.
       {
         path: 'reports/builder',
         canMatch: [permissionGuard('useReportBuilder')],
-        loadComponent: () =>
+        loadComponent: withI18n(['admin'], () =>
           import('./slices/15-report-builder/pages/report-builder-page/report-builder-page.component').then(
             m => m.ReportBuilderPageComponent,
           ),
+        ),
       },
       // 14-alerts (HU14 / 14-T3): alert thresholds and active alerts monitoring (ADMIN-only)
       {
         path: 'alerts',
         canMatch: [permissionGuard('manageAlertThresholds')],
-        loadComponent: () =>
+        loadComponent: withI18n(['admin'], () =>
           import('./slices/14-alerts/pages/alerts-page/alerts-page.component').then(
             m => m.AlertsPageComponent,
           ),
+        ),
       },
       // Account screens live inside the shell so the Backoffice navigation stays visible
       {
         path: 'users',
         canMatch: [permissionGuard('readUsers')],
-        loadComponent: () =>
+        loadComponent: withI18n(['admin'], () =>
           import('./pages/users-list-page/users-list-page.component').then(
             m => m.UsersListPageComponent,
           ),
+        ),
       },
       {
         path: 'users/new',
         canMatch: [permissionGuard('createUsers')],
-        loadComponent: () =>
+        loadComponent: withI18n(['admin'], () =>
           import('./pages/user-create-page/user-create-page.component').then(
             m => m.UserCreatePageComponent,
           ),
+        ),
       },
       {
         path: 'users/:id/role',
         canMatch: [permissionGuard('manageUserRoles')],
-        loadComponent: () =>
+        loadComponent: withI18n(['admin'], () =>
           import('./pages/user-role-page/user-role-page.component').then(
             m => m.UserRolePageComponent,
           ),
+        ),
       },
       {
         path: 'users/:id/access',
         title: () => inject(I18nPort).t('organization.permissions.accountTitle'),
         canMatch: [permissionGuard('readOrganizationAccess')],
-        loadComponent: () =>
+        loadComponent: withI18n(['organization'], () =>
           import('../organization/pages/account-access-page/account-access-page.component').then(
             m => m.AccountAccessPageComponent,
           ),
+        ),
         data: { scope: 'organization' },
       },
       {
         path: 'organization',
         title: () => inject(I18nPort).t('organization.domains.title'),
         canMatch: [permissionGuard('readOrganizationEmailDomains')],
-        loadComponent: () =>
+        loadComponent: withI18n(['organization'], () =>
           import('../organization/pages/organization-domains-page/organization-domains-page.component').then(
             m => m.OrganizationDomainsPageComponent,
           ),
+        ),
       },
       {
         path: 'permissions',
         title: () => inject(I18nPort).t('organization.permissions.title'),
         canMatch: [permissionGuard('readOrganizationPacks')],
-        loadComponent: () =>
+        loadComponent: withI18n(['organization'], () =>
           import('../organization/pages/permissions-admin-page/permissions-admin-page.component').then(
             m => m.PermissionsAdminPageComponent,
           ),
+        ),
         data: { scope: 'organization' },
       },
       {
         path: 'whitelist',
         canMatch: [permissionGuard('manageWhitelist')],
-        loadComponent: () =>
+        loadComponent: withI18n(['admin'], () =>
           import('./pages/whitelist-admin-page/whitelist-admin-page.component').then(
             m => m.WhitelistAdminPageComponent,
           ),
+        ),
       },
       // Legacy paths kept as redirects to their new locations
       { path: 'llm-providers', redirectTo: 'llm/providers', pathMatch: 'full' },

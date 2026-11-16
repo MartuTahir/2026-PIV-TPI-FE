@@ -1,0 +1,747 @@
+{
+  "accounting": {
+    "nav": {
+      "label": "Economy sections",
+      "home": "Home",
+      "breadcrumb": "Economy breadcrumb",
+      "wallet": "Wallet",
+      "inventory": "Backpack"
+    },
+    "page": {
+      "title": "Economy",
+      "wallet": "Wallet",
+      "inventory": "Backpack",
+      "loadingCourses": "Loading your courses...",
+      "loadingEconomy": "Loading your economy...",
+      "noCoursesTitle": "No courses",
+      "noCoursesDescription": "Once you enroll in a course, its economy shows up here.",
+      "movements": "Movements",
+      "auctions": "Auctions",
+      "backToWallet": "Back to wallet",
+      "backToChallenge": "Back to the challenge"
+    },
+    "recent": {
+      "movementsTitle": "Latest movements",
+      "auctionsTitle": "Latest auctions",
+      "movementsEmptyTitle": "No movements",
+      "movementsEmpty": "No movements in the last 3 months yet.",
+      "auctionsEmptyTitle": "No auctions won",
+      "auctionsEmpty": "You have not won any auction in the last 3 months yet.",
+      "seeMore": "See more",
+      "seeMoreMovements": "See all movements",
+      "moreBelow": "Further down: your latest movements",
+      "seeMoreAuctions": "See all auctions",
+      "seeActiveAuctions": "View active auctions"
+    },
+    "errors": {
+      "session-expired": {
+        "title": "Your session expired",
+        "description": "Sign in again to see your economy."
+      },
+      "forbidden": {
+        "title": "You cannot see this economy",
+        "description": "This section is only for the students of the course."
+      },
+      "no-account": {
+        "title": "You have no account in this course yet",
+        "description": "Check that you are enrolled in the course: the account is created with the enrollment."
+      },
+      "provisioning": {
+        "title": "Your account is being created",
+        "description": "You are enrolled and your account is on its way. Try again in a few seconds."
+      },
+      "inactive": {
+        "title": "Your account in this course is closed",
+        "description": "You keep what you had, but you cannot operate until you enroll again."
+      },
+      "busy": {
+        "title": "Another operation is in progress",
+        "description": "Your account is busy with another operation. Try again in a few seconds.",
+        "wait": "Your account is busy with another operation. Try again in {{ seconds }} seconds."
+      },
+      "unavailable": {
+        "title": "The service is not available",
+        "description": "We could not reach the server. Try again in a few seconds."
+      },
+      "client-error": {
+        "title": "We could not load your economy",
+        "description": "Something went wrong with the request. If it happens again, let your teacher know."
+      },
+      "unknown": {
+        "title": "We could not load your economy",
+        "description": "Something unexpected happened. Try again and, if it happens again, let your teacher know."
+      },
+      "retry": "Retry",
+      "general": {
+        "title": "We could not load your economy"
+      }
+    },
+    "itemStatus": {
+      "AVAILABLE": "Available",
+      "EQUIPPED": "Equipped",
+      "RESERVED": "In use by a challenge",
+      "CONSUMED": "Consumed"
+    },
+    "wallet": {
+      "heroLabel": "Your coins in this course",
+      "onlyHere": "Available to use only in {{ course }}.",
+      "seeMovements": "See coin movements"
+    },
+    "stats": {
+      "ariaLabel": "Course summary",
+      "lives": "Lives",
+      "coins": "Available coins",
+      "reservedCoins": "Reserved coins",
+      "myAuctions": "See my auctions",
+      "xp": "XP",
+      "filterMovements": "See movements",
+      "clearFilter": "Clear filter",
+      "xpBar": "Level XP",
+      "xpUnavailable": "XP not available right now.",
+      "levelProgress": "Level {{ level }} · {{ missing }} XP to level {{ next }}",
+      "levelMax": "Level {{ level }} · top level"
+    },
+    "inventory": {
+      "uses": "{{ left }} of {{ max }} uses left",
+      "backpackOf": "{{ course }} backpack",
+      "backpackPicture": "{{ backpack }}: {{ used }}",
+      "search": "Search an item",
+      "noAvailable": "You have no available items in this course.",
+      "emptySlot": "No items equipped in {{ scope }}",
+      "inUseBadge": "In use",
+      "inUseNotice": "This item is in use in a challenge: it goes back to its row when it ends.",
+      "overflow": "You have more equipped items than fit: remove some.",
+      "slotsUsed": "{{ count }} slots used",
+      "slotsUsedOne": "1 slot used",
+      "scopeHints": {
+        "ALL": "They work in both practical and theoretical challenges.",
+        "PRACTICAL_ONLY": "Practical challenges.",
+        "THEORETICAL_ONLY": "Theoretical challenges."
+      },
+      "slotWith": "{{ item }} in {{ scope }}",
+      "remove": "Remove",
+      "equip": "Equip",
+      "freeUnits": "{{ count }} free",
+      "inBackpack": "In the backpack",
+      "noFreeSlot": "There is no free slot this item fits in.",
+      "saving": "Saving your backpack...",
+      "saveFailed": "We could not save your backpack. We reloaded the one you have.",
+      "saveRejected": "Some items could not be equipped.",
+      "saveBusy": "Your account is busy with another operation. Try saving again in a few seconds.",
+      "saveInactive": "Your account in this course is closed: you cannot change your backpack.",
+      "rejected": {
+        "ACCOUNTING_ITEM_NOT_AVAILABLE": "Some items could not be equipped because they are reserved for a challenge or already used.",
+        "ACCOUNTING_ITEM_NOT_OWNED": "Some items are not from your account and were not equipped.",
+        "ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED": "Some items cannot be equipped yet because their purchase is not confirmed.",
+        "ACCOUNTING_ITEM_ROW_NOT_ALLOWED": "Some items were not equipped because that row does not take them. Try another row.",
+        "ACCOUNTING_ITEM_DUPLICATE_EFFECT_IN_ROW": "That row already has an item with that effect. Use another row."
+      },
+      "filters": {
+        "title": "Available items",
+        "search": "Search items by name",
+        "scopes": "Where it works",
+        "kinds": "Type",
+        "sort": {
+          "name": "Name",
+          "units": "Most units",
+          "usesLeft": "Fewest uses left",
+          "scope": "Challenge type"
+        },
+        "clear": "Clear filters",
+        "noMatchTitle": "No item matches your filters",
+        "noMatchDescription": "Try another search or clear the filters to see all your items.",
+        "noun": "items",
+        "sortLabel": "Sort by",
+        "bar": "Inventory filters",
+        "option": "{{ label }} ({{ count }})"
+      },
+      "detailTitle": "Selected item",
+      "detailClose": "Close the selected item",
+      "kindDescriptions": {
+        "SHIELD": "Absorbs failures in challenges.",
+        "BOOST_XP": "Multiplies the XP you earn for a while.",
+        "BOOST_COINS": "Multiplies the coins you earn."
+      },
+      "kinds": {
+        "SHIELD": "Shields",
+        "BOOST_XP": "XP boost",
+        "BOOST_COINS": "Coins boost",
+        "STREAK_FREEZE": "Streaks",
+        "LOOT_CHEST": "Chests",
+        "OTHER": "Other"
+      },
+      "chosenSlot": "Chosen {{ scope }} slot",
+      "targetHint": "{{ scope }} slot chosen: double-click an item to equip it there. Tap it again to release it.",
+      "doesNotFitTarget": "{{ item }} does not fit the {{ scope }} row you chose.",
+      "equippedTitle": "Equipped items",
+      "exams": {
+        "badge": "Exams",
+        "usable": "The E means it also works in exams.",
+        "notUsable": "Not used in exams: in an exam it stays in the backpack."
+      }
+    },
+    "slot": {
+      "examMark": "E",
+      "usableInExams": "Also works in exams",
+      "units": "units",
+      "inUse": "in use in a challenge",
+      "uses": "{{ charges }} uses left"
+    },
+    "backpack": {
+      "label": "Course backpack"
+    },
+    "panel": {
+      "title": "Backpack",
+      "items": "{{ count }} items",
+      "equipped": "Equipped",
+      "nothingEquipped": "You have not equipped any item yet.",
+      "reserved": "{{ count }} in use by a challenge",
+      "available": "Available",
+      "availableKinds": "{{ count }} kinds",
+      "noAvailable": "You have no available items in this course.",
+      "legend": "Legend",
+      "detailHint": "Tap an item to see what it does and which challenges it applies to.",
+      "owned": "You own {{ count }}",
+      "market": "Shop",
+      "viewInventory": "View backpack"
+    },
+    "movements": {
+      "title": "Movements",
+      "countOne": "1 movement",
+      "countOther": "{{ count }} movements",
+      "clearSearch": "Clear search",
+      "clearFilters": "Clear filters",
+      "more": "More info",
+      "detail": {
+        "date": "Date and time",
+        "amount": "Amount",
+        "status": "Status",
+        "reversed": "Reverted",
+        "item": "Item bought",
+        "itemFallback": "Shop item",
+        "itemLoading": "Loading the item bought",
+        "itemFailed": "We could not read the item",
+        "movedItem": "Item",
+        "usesLeft": "Uses left",
+        "note": "Reason",
+        "balance": "Total balance"
+      },
+      "resource": "Resource",
+      "resources": {
+        "all": "All",
+        "coins": "Coins",
+        "lives": "Lives",
+        "xp": "XP",
+        "items": "Items"
+      },
+      "searchLabel": "Movement type",
+      "searchPlaceholder": "Purchase, challenge, life…",
+      "period": "Period",
+      "periods": {
+        "1": "Last month",
+        "3": "Last 3 months",
+        "12": "Last year",
+        "custom": "Custom"
+      },
+      "rangeFrom": "From",
+      "rangeTo": "To",
+      "range": {
+        "incomplete": "Pick both dates to see the movements of the range.",
+        "invalid": "The \"from\" date must be on or before the \"to\" date.",
+        "future": "The \"to\" date cannot be after today."
+      },
+      "inPeriod": "In this period:",
+      "directionLabel": "Operation type",
+      "direction": {
+        "all": "All",
+        "credit": "Credits",
+        "debit": "Uses"
+      },
+      "stats": {
+        "credited": "Credited",
+        "spent": "Spent",
+        "reserved": "Reserved",
+        "periodHint": "in the selected period",
+        "nowHint": "today"
+      },
+      "balanceAfter": "Total balance {{ balance }}",
+      "truncated": "We only show the {{ count }} most recent movements of each kind, so the totals and the list may be incomplete. Pick a shorter period to see the detail.",
+      "loading": "Loading movements...",
+      "loadErrorTitle": "We could not load your movements",
+      "loadErrorDescription": "Try again in a few seconds.",
+      "emptyTitle": "No movements",
+      "emptyDescription": "There are no movements with these filters in the chosen period.",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "pagination": {
+        "noun": "movements",
+        "showing": "Showing",
+        "of": "of",
+        "pageSize": "Per page",
+        "nav": "Pagination of",
+        "previous": "Previous page",
+        "next": "Next page",
+        "page": "Page"
+      },
+      "units": {
+        "coinOne": "coin",
+        "coinOther": "coins",
+        "lifeOne": "life",
+        "lifeOther": "lives",
+        "xp": "XP"
+      },
+      "withChallenge": {
+        "gradeCorrection": "Grade correction - {{ challenge }}",
+        "CHALLENGE_CREDIT": "Challenge completed - {{ challenge }}",
+        "CHALLENGE_DEDUCT": "Life lost - {{ challenge }}",
+        "CHALLENGE_RECOVERY_CREDIT": "Life recovered - {{ challenge }}",
+        "xp": {
+          "APPROVED": "Challenge passed - {{ challenge }}",
+          "DISAPPROVED": "Challenge failed - {{ challenge }}",
+          "POST_PASS_REPEAT": "Repeat, no XP - {{ challenge }}"
+        }
+      },
+      "kinds": {
+        "chest": "Shop chest",
+        "gradeCorrection": "Grade correction",
+        "otherCoins": "Other coins movement",
+        "otherLives": "Other lives movement",
+        "coins": {
+          "CHALLENGE_CREDIT": "Challenge completed",
+          "DIRECT_PURCHASE_DEBIT": "Purchase in the shop",
+          "AUCTION_WIN_DEBIT": "Auction won in the shop",
+          "AUCTION_LOSING_BID_DEBIT": "Losing bid charged in an auction",
+          "COLLECTIVE_PURCHASE_DEBIT": "Collective goal contribution",
+          "COLLECTIVE_FORFEIT_DEBIT": "Coins lost in a collective goal",
+          "COINS_REVERSAL": "Reversal of a movement",
+          "CHEST_REWARD_CREDIT": "Map chest reward",
+          "CHEST_COIN_PRIZE_CREDIT": "Coins prize of a chest",
+          "MANUAL_GRANT_CREDIT": "Manual credit",
+          "MANUAL_GRANT_DEBIT": "Manual debit"
+        },
+        "lives": {
+          "INITIAL_CREDIT": "Starting lives",
+          "CHALLENGE_DEDUCT": "Life lost in a challenge",
+          "CHALLENGE_RECOVERY_CREDIT": "Life recovered in a challenge",
+          "LIFE_PURCHASE_CREDIT": "Life bought in the shop",
+          "LIFE_REVERSAL": "Reversal of a movement"
+        },
+        "xp": {
+          "APPROVED": "Challenge passed",
+          "DISAPPROVED": "Challenge failed",
+          "POST_PASS_REPEAT": "Repeat, no XP"
+        },
+        "otherXp": "Other XP movement"
+      },
+      "withItem": "{{ kind }} - {{ item }}",
+      "itemUnits": "{{ item }} ×{{ units }}",
+      "itemsErrorTitle": "We could not load your item movements",
+      "itemsErrorDescription": "Your coin and life movements are still available. Try again in a few minutes."
+    },
+    "help": {
+      "coins": {
+        "title": "Coins",
+        "step1": "Coins are what you earn on the platform and use to buy. The number you see is what you can spend right now.",
+        "step2": "You earn coins by passing challenges and spend them on Shop purchases.",
+        "step3": "If you have a purchase in progress, those coins are reserved: you cannot spend them and they are not counted in the number you see."
+      },
+      "auctionCoins": {
+        "title": "Reserved coins",
+        "step1": "These are the coins of your open auction bids, plus those of purchases in progress. They are reserved: you cannot spend them and they are not counted in your available coins.",
+        "step2": "If you win the auction, they are charged. If another bid beats yours, if you withdraw yours or if the auction is cancelled, they go back to your available coins."
+      },
+      "lives": {
+        "title": "Lives",
+        "step1": "Lives are the chances you have left to play challenges in this course. The maximum depends on the platform settings.",
+        "step2": "When you start a challenge with a life at stake, that life is reserved until the attempt is resolved, also while it waits for a professor's correction.",
+        "step3": "If you pass, you get the life back. If you fail, you lose it, unless a shield protects it."
+      },
+      "movements": {
+        "title": "Movements",
+        "step1": "Movements are the history of your coins, lives, XP and items. Each row is a change, and it stays recorded: it cannot be edited or deleted.",
+        "step2": "“Challenge” is what a challenge moved: the coins and the XP you earned by passing, or the life you lost. When a teacher corrects a grade, the XP difference shows up as a correction and it can subtract. “Shop” is what a purchase moved: the coins you spent or the lives you bought.",
+        "step3": "If a movement has an error, it is fixed with a reversal. Only an administrator can request it."
+      },
+      "items": {
+        "title": "Items",
+        "step1": "Items give you advantages in challenges, such as absorbing a failure or earning more coins.",
+        "step2": "Each item can be available, equipped or in use by a challenge.",
+        "step3": "Only equipped items go into your challenges. Equipping or removing them is free as long as they are not in use."
+      },
+      "available": {
+        "title": "Available items",
+        "step1": "These are the items you have in this course and have not equipped yet.",
+        "step2": "The border colour shows the type of challenge they work in: red for practical and green for theoretical.",
+        "step3": "Uses are how many times an item can be spent. When they run out, it leaves your inventory."
+      },
+      "equip": {
+        "title": "How to equip",
+        "step1": "Drag an item to a free slot of its row, or tap it and use Equip.",
+        "step2": "You can also pick a free slot and double-click an item to equip it there.",
+        "step3": "To take it out, double-click it, drag it back to the item list or use Remove."
+      },
+      "itemUse": {
+        "title": "Which items does a challenge use?",
+        "step1": "Only equipped items go into your challenges. Equipping or removing is free while they are not in use.",
+        "step2": "The row decides which challenges use the item: Practical, Theoretical or both in All challenges. Only items with an E go into an exam.",
+        "step3": "One item of each effect is used, starting with the one you have had the longest, up to the maximum the professor sets for the challenge."
+      }
+    },
+    "itemLedger": {
+      "title": "Item movements",
+      "empty": "You have not bought or used items in this course yet.",
+      "loading": "Loading the item movements",
+      "kinds": {
+        "AUCTION": "Auction won",
+        "GOAL": "Collective goal reward",
+        "CHEST": "Chest prize",
+        "ACQUIRED": "Purchase",
+        "REVOKED": "Revocation",
+        "RESOLVED": "Used in a challenge",
+        "CHARGE_RESTORED": "Use returned",
+        "RECTIFICATION_SPENT": "Use from a rectification",
+        "RECTIFICATION_RESTORED": "Use returned by a rectification",
+        "other": "Other movement"
+      },
+      "units": {
+        "unitOne": "unit",
+        "unitOther": "units",
+        "useOne": "use",
+        "useOther": "uses"
+      },
+      "seeMore": "See all item movements"
+    },
+    "staffEconomy": {
+      "title": "Coins and movements",
+      "subtitle": "Review every recorded coins, lives and items movement of the course.",
+      "period": {
+        "month": "This month",
+        "week": "This week",
+        "course": "Whole course",
+        "custom": "Custom",
+        "today": "Today",
+        "days7": "Last 7 days",
+        "days30": "Last 30 days"
+      },
+      "filtersLabel": "Movement filters",
+      "searchPlaceholder": "Search student by name…",
+      "filter": {
+        "chest": "Chests",
+        "all": "All types",
+        "coins": "Coins (all)",
+        "challenge": "Challenges",
+        "purchase": "Purchases",
+        "auction": "Auction",
+        "goal": "Group goal",
+        "lives": "Lives",
+        "items": "Items",
+        "reversal": "Reversals",
+        "manual": "Manual adjustments"
+      },
+      "rosterFailed": "We could not load the roster: student names and the search are not available.",
+      "searchCut": "More than {{ max }} students match: narrow the search to see them all.",
+      "loadErrorTitle": "We could not load the movements",
+      "unknownStudent": "Student",
+      "purchaseTitle": "{{ item }} ×{{ units }}",
+      "truncated": "Only the {{ count }} most recent transactions of the period are shown. Pick a shorter period to see the rest.",
+      "history": {
+        "open": "See history",
+        "openLabel": "See the history of {{ student }}",
+        "subtitle": "Every movement in the course",
+        "subtitleWithNumber": "File {{ number }} · every movement in the course",
+        "count": "Movements: {{ count }}",
+        "truncated": "Only their {{ count }} most recent movements are shown: the totals come from those, and the balance is the current one.",
+        "emptyTitle": "No movements yet",
+        "emptyDescription": "When they earn or spend coins, lives or items in the course, they will show up here."
+      },
+      "salesFailed": "We could not read the shop sales: some chests may show up as purchases.",
+      "salesCut": "The period has more sales than can be read: some chests may show up as purchases. Pick a shorter period.",
+      "revertedMark": "reversed",
+      "tableCaption": "Course movements",
+      "legajo": "ID {{ number }}",
+      "balanceNone": "No coins balance",
+      "amountNone": {
+        "in": "Nothing came in",
+        "out": "Nothing went out"
+      },
+      "totals": {
+        "balance": "Balance",
+        "movements": "Movements",
+        "earned": "Credited (period)",
+        "spent": "Used (period)",
+        "net": "Net (period)",
+        "failed": "We could not load the totals."
+      },
+      "col": {
+        "date": "Date",
+        "student": "Student",
+        "type": "Type",
+        "detail": "Detail",
+        "amount": "Amount",
+        "in": "In",
+        "out": "Out",
+        "movement": "Movement",
+        "balance": "Balance"
+      },
+      "chip": {
+        "challenge": "Challenge",
+        "adjustment": "Adjustment",
+        "purchase": "Purchase",
+        "auction": "Auction",
+        "goal": "Goal",
+        "chest": "Chest",
+        "reversal": "Reversal",
+        "life": "Life",
+        "item": "Item",
+        "coins": "Coins",
+        "manual": "Manual adjustment"
+      },
+      "itemTitle": {
+        "ACQUIRED": "{{ item }} received",
+        "RESOLVED": "{{ item }} used in a challenge",
+        "CHARGE_RESTORED": "Charge returned: {{ item }}",
+        "RECTIFICATION_SPENT": "{{ item }} charge spent by a grade change",
+        "RECTIFICATION_RESTORED": "{{ item }} charge returned by a grade change",
+        "REVOKED": "{{ item }} revoked"
+      },
+      "detail": {
+        "challenge": "Challenge",
+        "outcome": "Result",
+        "approved": "Passed",
+        "disapproved": "Failed",
+        "charges": "Charges left",
+        "chargesOf": "{{ left }} of {{ max }}",
+        "reason": "Reason",
+        "requestedBy": "Requested by",
+        "role": {
+          "PROFESSOR": "Professor",
+          "ADMIN": "Administrator",
+          "GESTOR": "Manager"
+        },
+        "livesAfter": "Lives after",
+        "chest": "Chest",
+        "obtained": "Item obtained",
+        "unchanged": "No change",
+        "active": "In effect",
+        "madeBy": "Made by"
+      },
+      "linked": {
+        "reversed": "This movement was reversed.",
+        "reversedAt": "This movement was reversed on {{ date }}.",
+        "reverts": "It offsets an earlier movement.",
+        "revertsAt": "It offsets a movement from {{ date }}.",
+        "seeReversal": "See the reversal",
+        "seeOriginal": "See the original movement"
+      },
+      "summary": {
+        "title": "Period summary",
+        "failed": "We could not load these figures.",
+        "inCirculation": "In circulation",
+        "earned": "Earned",
+        "spent": "Spent",
+        "reserved": "Reserved",
+        "average": "Average per student",
+        "lost": "Lost",
+        "withoutLives": "Students without lives",
+        "available": "Available",
+        "equipped": "Equipped",
+        "inUse": "In use in a challenge",
+        "consumed": "Consumed",
+        "revoked": "Revoked",
+        "seeCoins": "See coin movements",
+        "seeLives": "See life movements",
+        "seeItems": "See item movements",
+        "seeMarket": "See shop purchases"
+      },
+      "help": {
+        "spent": {
+          "title": "Spent",
+          "step1": "These are the coins students spent in the selected period.",
+          "step2": "They add up store purchases, won auctions and what was put into group goals.",
+          "step3": "If a purchase is reversed, it is taken off this total.",
+          "staff": "Coins students spent in the period: store purchases, won auctions and contributions to group goals. Reversed purchases are taken off."
+        },
+        "reserved": {
+          "title": "Reserved",
+          "step1": "These are coins set aside for a purchase or a bid that is not confirmed yet.",
+          "step2": "They do not count as spent: if the purchase does not go through, they go back to the student."
+        },
+        "lost": {
+          "title": "Lives lost",
+          "step1": "These are the lives students lost in the selected period.",
+          "step2": "If an attempt is annulled or the grade is corrected to passed, that loss is taken off."
+        },
+        "items": {
+          "title": "Items",
+          "step1": "These are the items active students have today, by their state.",
+          "step2": "They do not depend on the selected period: they show how things are now."
+        }
+      },
+      "filters": {
+        "button": "Filters",
+        "activeCountOne": "1 active",
+        "activeCountOther": "{{ count }} active",
+        "group": {
+          "period": "Period",
+          "type": "Movement type",
+          "direction": "Credits and debits",
+          "amount": "Amount"
+        },
+        "direction": {
+          "all": "Credits and debits",
+          "credit": "Credits only",
+          "debit": "Debits only"
+        },
+        "amountFrom": "From",
+        "amountTo": "To",
+        "amountInvalid": "Enter a whole number of 0 or more.",
+        "amountOrder": "The minimum amount cannot exceed the maximum."
+      },
+      "export": {
+        "button": "Export",
+        "filenamePrefix": "economy-movements",
+        "busy": "Exporting…",
+        "cut": "Only the {{ count }} most recent transactions were exported: the period has more. Pick a shorter period to export the rest.",
+        "failed": "The movements could not be exported. Try again in a few seconds.",
+        "col": {
+          "date": "Date and time",
+          "student": "Student",
+          "legajo": "Student number",
+          "type": "Type",
+          "movement": "Movement",
+          "amount": "Coins amount",
+          "balance": "Coins balance"
+        }
+      }
+    },
+    "coinAdjustment": {
+      "open": "Credit adjustment",
+      "title": "Credit adjustment",
+      "subtitle": "Credit or debit coins by hand to students of the course",
+      "tabs": {
+        "credit": "Credit",
+        "debit": "Debit"
+      },
+      "students": {
+        "legend": "Students",
+        "search": "Search by name or student number",
+        "selectAll": "Select all",
+        "visibleCount": "{{ selected }}/{{ total }}",
+        "number": "Student number {{ number }}",
+        "loading": "Loading the students of the course…",
+        "loadFailed": "We could not load the students of the course.",
+        "empty": "The course has no students with an active account.",
+        "lockedEmpty": "This student has no active account in the course, so an adjustment cannot be made for them.",
+        "noMatch": "No student matches the search.",
+        "required": "Check the chosen students: they must be students of the course.",
+        "singleNotAllowed": "Picking a single student is not enabled: pick at least two.",
+        "selectedNotAllowed": "Picking several students is not enabled: pick only one.",
+        "tooMany": "You can pick up to {{ max }} students per movement."
+      },
+      "reason": {
+        "label": "Reason",
+        "placeholder": "Select a reason",
+        "empty": "There are no reasons available for this operation.",
+        "conceptInvalid": "That reason is no longer available for this operation: pick another one.",
+        "description": "Description",
+        "descriptionHint": "The student sees it in their history: do not include personal data.",
+        "descriptionRequired": "Write a description of up to 100 characters."
+      },
+      "amount": {
+        "label": "Amount per student",
+        "hint": "Maximum per student: {{ max }}. Whole numbers only, more than 0.",
+        "errors": {
+          "required": "Write the amount.",
+          "format": "Write a whole number, without commas or points.",
+          "positive": "The amount must be more than 0.",
+          "tooLarge": "The amount cannot exceed {{ max }} per student.",
+          "server": "Check the amount: a whole number more than 0 and within the maximum."
+        }
+      },
+      "missing": {
+        "title": "To turn on “{{ action }}” you still need to:",
+        "concept": "Pick a reason.",
+        "description": "Write the description of the reason.",
+        "amount": "Write a valid amount.",
+        "students": "Pick at least one student."
+      },
+      "summary": {
+        "selected": "{{ count }} students selected",
+        "total": "Total {{ total }}"
+      },
+      "submit": {
+        "credit": "Credit",
+        "debit": "Debit",
+        "busy": "Sending…"
+      },
+      "confirm": {
+        "title": {
+          "credit": "Credit the coins?",
+          "debit": "Debit the coins?"
+        },
+        "message": {
+          "credit": "You are about to credit {{ amount }} coins to {{ count }} students (total {{ total }}). Reason: \"{{ reason }}\". This cannot be undone from here.",
+          "debit": "You are about to debit {{ amount }} coins from {{ count }} students (total {{ total }}). Reason: \"{{ reason }}\". This cannot be undone from here."
+        },
+        "back": "Go back"
+      },
+      "success": {
+        "credit": "{{ amount }} coins were credited to {{ count }} students.",
+        "debit": "{{ amount }} coins were debited from {{ count }} students."
+      },
+      "skipped": {
+        "title": "{{ count }} students did not get the movement",
+        "show": "See which students did not get it and why",
+        "hide": "Hide the details of the students",
+        "reason": {
+          "ACCOUNT_INACTIVE": "No longer active in the course",
+          "ACCOUNT_NOT_FOUND": "Has no account in this course",
+          "INSUFFICIENT_AVAILABLE_BALANCE": "Does not have enough available coins",
+          "unknown": "It could not be applied"
+        }
+      },
+      "errors": {
+        "validation": "Check the highlighted data and try again.",
+        "archived": "The course is archived: coins cannot be moved.",
+        "noEligible": "None of the chosen students can get this movement.",
+        "amountLimit": "The amount exceeds the maximum allowed per student.",
+        "overflow": "The amount is too large: the balance of some student would exceed the maximum. Nothing was applied; fix the amount.",
+        "debitDisabled": "Debiting coins is not enabled.",
+        "targetNotAllowed": "That way of picking students is not enabled.",
+        "tooManyStudents": "You picked more students than allowed.",
+        "idConflict": "The data changed since the confirmation. Check it and confirm again.",
+        "forbidden": "You are not allowed to move coins in this course.",
+        "session": "Your session expired. Sign in again and retry.",
+        "disabled": "Adjusting coins by hand is not enabled in this course yet.",
+        "retry": "We could not complete the operation. Try again."
+      }
+    }
+  },
+  "attemptItems": {
+    "help": "What happens to the items of the attempt",
+    "enteredTitle": "You entered with these items",
+    "reservedItem": "Reserved item",
+    "spentNote": "They are reserved for this attempt and spent by its result.",
+    "notTakenNote": "Items marked «Not used yet» stay equipped and are not spent.",
+    "hide": "Hide the attempt items",
+    "hideConfirm": {
+      "title": "Hide the attempt items?",
+      "message": "You stop seeing which items you entered this attempt with. The items do not change: you still see them in your inventory.",
+      "confirm": "Hide",
+      "cancel": "Cancel"
+    },
+    "outcome": {
+      "notTaken": "Not used yet",
+      "spent": "Already spent"
+    }
+  },
+  "attemptRewards": {
+    "lives": "Lives",
+    "lifeLost": "You lost 1 life",
+    "lifeLostUnknownAmount": "You lost lives",
+    "lifeKept": "You lost no lives",
+    "lifeLoading": "Checking whether the attempt cost you a life",
+    "lifeUnknown": "We could not check whether the attempt cost you a life",
+    "accountError": "We could not load your current lives."
+  }
+}

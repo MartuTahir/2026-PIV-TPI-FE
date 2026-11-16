@@ -1,0 +1,415 @@
+{
+  "ranking": {
+    "settings": {
+      "saveChanges": "Save changes",
+      "emptyPreview": "There are no students to preview.",
+      "saveFailed": "Could not save the ranking settings.",
+      "loadFailed": "Could not load the ranking settings. Check your connection and try again.",
+      "studentsLoadFailed": "Could not load the course students for the preview. Check your connection and try again.",
+      "previewFailed": "Could not generate this student's preview. Choose another student or try again.",
+      "saved": "Ranking changes saved.",
+      "presentation": "Presentation",
+      "showCutoff": "Show the top 10% cutoff",
+      "secondaryMetric": "Show XP and grade in the table",
+      "showPodium": "Show the 3D podium",
+      "podiumHint": "Available in Full ranking mode.",
+      "example": "Sample data",
+      "position": "Position",
+      "student": "Student",
+      "you": "You",
+      "open": "Configure ranking",
+      "back": "Back to ranking",
+      "title": "Ranking settings",
+      "previewHelp": "The preview uses a student in the middle of the course to show how the ranking looks with the selected settings.",
+      "exampleStudent": "Example student:",
+      "previousPosition": "Previous position",
+      "nextPosition": "Next position",
+      "options": "Preview options",
+      "visibility": "What students see",
+      "reserved": "My position and neighbors",
+      "published": "Full ranking",
+      "promotion": "The ranking places students who never lost a life and passed every mandatory challenge first. Top places among them can occupy P90.",
+      "preview": "Student preview",
+      "ownPosition": "Your position: 47 ·",
+      "cutoff": "Top 10% cutoff:",
+      "lowerCutoff": "Bottom 10% cutoff:",
+      "scenePreview": "Participants in the 3D view",
+      "reservedPreview": "Students see their position and up to two nearby classmates, with their scores.",
+      "podiumHidden": "3D podium hidden.",
+      "publishedPreview": "The full ranking appears with students' names.",
+      "podiumVisible": "3D podium available.",
+      "order": "Ranking criterion"
+    },
+    "groups": {
+      "viewLabel": "View",
+      "students": "Students",
+      "groups": "Groups",
+      "listLabel": "Ranking of groups",
+      "searchPlaceholder": "Search group...",
+      "emptyTitle": "No groups to compare",
+      "emptyBody": "No group matches the search, or the groups have no students yet.",
+      "open": "Open the group {{ name }}",
+      "member": "1 member",
+      "members": "{{ count }} members",
+      "size": "Members",
+      "avgXp": "Average XP",
+      "avgScore": "Average grade",
+      "noScore": "No grade",
+      "detailTitle": "Group detail",
+      "place": "Place {{ position }} of {{ total }} groups",
+      "membersTitle": "Members",
+      "membersHint": "Each member with their place in the course. The average XP counts everyone; the grade, only those who have one.",
+      "export": {
+        "name": "Group"
+      }
+    },
+    "order": {
+      "label": "Order",
+      "xp": "XP",
+      "score": "Grades",
+      "saving": "Saving...",
+      "errorTitle": "Could not change the order",
+      "errorDescription": "An error occurred while updating the ranking order criterion. You can retry or cancel.",
+      "retry": "Retry",
+      "cancel": "Cancel"
+    },
+    "panel": {
+      "noCourseTitle": "No course specified",
+      "noCourseDescription": "A course is required to view the ranking."
+    },
+    "tiebreak": {
+      "badges": "Tie broken by badges",
+      "lostLives": "Tie broken by lost lives",
+      "completedExercises": "Tie broken by exercises",
+      "reachedFirst": "Tie broken by reaching it first",
+      "shared": "Shared position"
+    },
+    "podium3d": {
+      "stageLabel": "3D ranking podium",
+      "loading": "Getting the podium ready…",
+      "unavailable": "We could not show the 3D scene in this browser. The places are in the cards below.",
+      "openList": "See the full ranking",
+      "closeList": "Close ranking",
+      "panelLabel": "Full ranking",
+      "controlsLabel": "Camera controls",
+      "zoomIn": "Zoom the camera in",
+      "zoomOut": "Zoom the camera out",
+      "boardTitle": "Leaderboard",
+      "emptyStep": "Open place",
+      "viewTable": "View standings",
+      "backToPodium": "Back to podium",
+      "dance": "Dance",
+      "emotes": "Emotes",
+      "previousEmotes": "Previous emotes",
+      "nextEmotes": "More emotes",
+      "useDance": "Use this dance",
+      "useDanceHint": "Everyone will see it on the podium",
+      "needsCharacter": "Build your character at the harbor to equip a dance.",
+      "sceneView": "View in 3D",
+      "back": "Back"
+    },
+    "picker": {
+      "loading": "Loading your courses...",
+      "errorTitle": "We couldn't load your courses",
+      "errorBody": "Try again in a few minutes.",
+      "retry": "Retry",
+      "emptyTitle": "You are not in any course yet",
+      "emptyBody": "The ranking is per course: once you join one, you will see your position here.",
+      "choose": "Pick a course to see its ranking.",
+      "viewRanking": "View ranking",
+      "viewRankingOf": "View ranking of {{ name }}",
+      "courseCount": "1 course",
+      "coursesCount": "{{ count }} courses",
+      "noun": "courses",
+      "searchLabel": "Search",
+      "searchPlaceholder": "Name, commission or year",
+      "searchClear": "Clear search",
+      "yearLabel": "Year",
+      "yearAll": "All",
+      "sortLabel": "Sort",
+      "sortRecent": "Most recent first",
+      "sortNameAsc": "Name (A–Z)",
+      "sortNameDesc": "Name (Z–A)",
+      "showArchived": "Show archived",
+      "emptySearchTitle": "No results",
+      "emptySearchBody": "No course matches the chosen filters.",
+      "clearFilters": "Clear filters",
+      "commission": "Com. {{ commission }}",
+      "noYear": "Other",
+      "standings": {
+        "promo": "promoted",
+        "regular": "regular",
+        "risk": "at risk"
+      }
+    },
+    "page": {
+      "title": "Ranking",
+      "subtitle": {
+        "student": "Your place in the course against your classmates, who show under an anonymous name.",
+        "staff": "The places of the course, with the promotion and risk zones of each student."
+      },
+      "export": {
+        "csv": "Export CSV",
+        "position": "Place",
+        "lastName": "Last name",
+        "firstName": "First name"
+      },
+      "loading": "Loading the ranking...",
+      "error": {
+        "forbidden": {
+          "title": "You don't have access to this ranking",
+          "body": "Only the course's teachers and enrolled students can see it."
+        },
+        "notFound": {
+          "title": "We couldn't find this course",
+          "body": "Check the link or pick the course from the menu."
+        },
+        "unavailable": {
+          "title": "The ranking isn't available right now",
+          "body": "One of the services isn't responding. Try again in a few minutes."
+        },
+        "network": {
+          "title": "We couldn't load the ranking",
+          "body": "Check your connection and try again."
+        },
+        "unknown": {
+          "title": "We couldn't load the ranking",
+          "body": "Something went wrong. Try again in a few minutes."
+        }
+      },
+      "retry": "Retry",
+      "pickCourse": "Pick another course",
+      "identityIncomplete": "We could not read the students’ names, file numbers or groups. The ranking is complete, but some rows may show no name.",
+      "dataStatus": {
+        "degraded": "Some data is missing (lives, level or names). The XP order is up to date.",
+        "staleToday": "We couldn't update the ranking. Saved data: {{ time }}.",
+        "stale": "We couldn't update the ranking. Saved data: {{ date }} {{ time }}.",
+        "staleNoTime": "We couldn't update the ranking. Showing saved data."
+      },
+      "goToMyPosition": "Go to my position",
+      "meTitle": {
+        "promo": "You are among the promotion candidates",
+        "regular": "Your position in the course",
+        "risk": "You are in the risk zone"
+      },
+      "meXp": "{{ xp }} XP",
+      "meScore": "Average grade: {{ score }}",
+      "meLevel": "Level {{ level }}",
+      "meBar": "XP compared with the position above",
+      "meBarValue": "{{ xp }} of {{ target }} XP",
+      "meBarScore": "Grade compared with the position above",
+      "meBarScoreValue": "Grade {{ score }} of {{ target }}",
+      "zoneGap": {
+        "behind": "{{ xp }} XP to go to enter the promotion zone",
+        "level": "You are level with the promotion zone cutoff: the tiebreak decides"
+      },
+      "noScore": "No grade",
+      "order": {
+        "activeXp": "Order: XP",
+        "activeScore": "Order: Grades"
+      },
+      "col": {
+        "staffStudent": "Student",
+        "student": "Student",
+        "level": "Level",
+        "xp": "XP",
+        "score": "Grade",
+        "state": "Status",
+        "badges": "Badges",
+        "fileNumber": "File number",
+        "mandatory": "Mandatory",
+        "lostLives": "Lost lives",
+        "percentile": "Percentile"
+      },
+      "cut": {
+        "p90": "P90 cutoff",
+        "p90Xp": "P90 · last eligible candidate",
+        "p90Score": "P90 · grade cutoff",
+        "p10": "P10 cutoff · risk zone",
+        "p90Position": "P90 · promotion candidates through position {{ position }} of {{ total }}",
+        "p10Position": "P10 · start of bottom 10% · position {{ position }} of {{ total }}"
+      },
+      "requirements": {
+        "open": "View details and promotion requirements"
+      },
+      "state": {
+        "promo": "Candidate",
+        "regular": "Not a candidate",
+        "risk": "At risk"
+      },
+      "you": "You",
+      "noun": "positions",
+      "zonesOff": "This course has fewer than 10 students enrolled: there are no promotion or risk zones yet.",
+      "howPromo": {
+        "summary": "How is candidacy calculated?",
+        "intro": "Requirements come first; XP orders students within each group. A candidate must:",
+        "zone": "Occupy an available P90 place among students who meet the requirements.",
+        "lives": "Not have lost any life.",
+        "mandatory": "Have passed every available mandatory challenge in the course.",
+        "risk": "Students in the last ranking places (P10 zone) with mandatory challenges pending have their regularity at risk.",
+        "min": "Zones turn on when the course has 10 or more students enrolled."
+      },
+      "gap": {
+        "behind": "Position {{ position }} has {{ xp }} more XP",
+        "behindScore": "Position {{ position }} has {{ score }} more grade points",
+        "tied": "Tied on XP with position {{ position }}: the tiebreak decides",
+        "tiedScore": "Tied on grade with position {{ position }}: the tiebreak decides",
+        "top": "You are in first place"
+      },
+      "group": {
+        "label": "Group",
+        "all": "Whole course"
+      },
+      "view": {
+        "label": "View mode",
+        "cards": "Cards",
+        "list": "Rows"
+      },
+      "filter": {
+        "searchPlaceholder": "Search student or file number...",
+        "searchLabel": "Search",
+        "standingLabel": "Status",
+        "standingAll": "All statuses",
+        "standingPromo": "Promoted",
+        "standingRegular": "Regular",
+        "standingRisk": "At risk",
+        "clear": "Clear filters"
+      },
+      "emptyFiltered": {
+        "title": "No students found",
+        "description": "Try changing your search query or status filter.",
+        "clear": "Clear filters"
+      },
+      "topThree": {
+        "title": "Honor podium",
+        "place": "Place {{ position }} · {{ medal }}",
+        "gold": "Gold",
+        "silver": "Silver",
+        "bronze": "Bronze",
+        "empty": "Free place: nobody reached it yet.",
+        "shared": "+{{ count }} sharing this place"
+      },
+      "card": {
+        "xp": "{{ xp }} XP",
+        "level": "Level {{ level }}",
+        "badges": "{{ count }} badges",
+        "mandatory": "{{ pct }}% mandatory",
+        "livesLost": "{{ count }} lost lives",
+        "fileNumber": "File {{ fileNumber }}",
+        "openDetail": "View detail",
+        "medalGold": "Gold medal",
+        "medalSilver": "Silver medal",
+        "medalBronze": "Bronze medal"
+      },
+      "promoRequirement": "Promotion requirement: Top 10% (P90), 100% mandatory items passed, and 0 lost lives.",
+      "mandatoryShort": "Mandatory passed: {{ pct }} %",
+      "howPromoSummaryBlock": "Promotion rewards academic consistency: it requires placing in the top decile of XP (P90), passing all mandatory activities, and having 0 lost lives.",
+      "metricTooltip": {
+        "xp": "Experience points earned by completing activities and challenges.",
+        "mandatory": "Percentage of mandatory course activities completed.",
+        "lostLives": "Number of lives lost in challenges with limited attempts.",
+        "badges": "Special badges and achievements earned in the course.",
+        "level": "Level reached based on total experience points.",
+        "percentile": "The ranking places students who passed every mandatory challenge and never lost a life first. XP orders students within each group. Only top places meeting both requirements can be in P90."
+      },
+      "roadmap": {
+        "label": "Ranking scope",
+        "course": "Entire course"
+      },
+      "summary": {
+        "label": "Ranking candidacy and risk",
+        "promo": "Candidates",
+        "regular": "Not candidates",
+        "free": "At risk"
+      }
+    },
+    "detail": {
+      "title": "Ranking detail",
+      "fileNumber": "File number {{ n }}",
+      "position": "Position",
+      "level": "Current level",
+      "xp": "Total XP",
+      "xpHint": "{{ pct }}% of the current level",
+      "levelXp": "Level {{ level }} · XP",
+      "avgScore": "Average grade",
+      "noScore": "No grade",
+      "scoreHint": "Best grade of each challenge",
+      "noScoreHint": "No challenges attempted",
+      "lives": "Lives",
+      "livesOf": "{{ lives }} of {{ max }} lives",
+      "closing": "Promotion at course close",
+      "provisional": "The teacher confirms the final academic status when the course closes.",
+      "promotionReason": {
+        "inactive": "P90 places activate when the course has at least 10 enrolled students.",
+        "requirements": "A general ranking position does not grant a P90 place: both conditions below must be met first.",
+        "unknown": "P90 candidacy cannot be confirmed until the lost-life history is available.",
+        "inside": "Meets the conditions and occupies a P90 place.",
+        "outside": "Meets the conditions but is outside the available P90 places."
+      },
+      "progressResources": "Progress and resources",
+      "badges": "Badges",
+      "lostLives": "Lost lives",
+      "exercises": "Exercises",
+      "mandatory": "Mandatory",
+      "candidate": "Promotion candidate",
+      "risk": "Regularity at risk",
+      "regular": "Not a candidate",
+      "noZones": "No zones yet",
+      "earned": "Earned",
+      "locked": "Locked",
+      "badge": "Badge",
+      "open": "See the detail of {{ name }}",
+      "coins": "Coins",
+      "close": "Close detail",
+      "nextPosition": "Next position",
+      "streak": "Streak",
+      "streakLoading": "Loading streak…",
+      "streakUnavailable": "Streak unavailable",
+      "gap": {
+        "behind": "{{ xp }} XP behind position {{ position }}",
+        "behindScore": "{{ score }} grade points behind position {{ position }}",
+        "tied": "Tied on XP with position {{ position }}",
+        "tiedScore": "Tied on grade with position {{ position }}",
+        "top": "First place"
+      },
+      "checklist": {
+        "title": "Conditions for a P90 place",
+        "lostLives": "Lose no lives",
+        "lostLivesValue": "{{ n }} lost",
+        "mandatory": "Mandatory challenges passed",
+        "mandatoryEmpty": "There are no mandatory challenges in the course yet.",
+        "mandatoryEmptyBadge": "No challenges",
+        "mandatoryValue": "{{ pct }} % of mandatory challenges passed",
+        "mandatoryCount": "{{ passed }} of {{ total }} mandatory challenges passed ({{ pct }} %)",
+        "mandatoryNote": "The remaining challenges are not recorded as passed; some may not have been attempted.",
+        "toComplete": "To complete",
+        "ok": "Met",
+        "pending": "Pending",
+        "failed": "Not met",
+        "unknown": "No data"
+      },
+      "characterTitle": "Character profile",
+      "loadingBadges": "Loading badges…",
+      "publicBadgeCount": "Details visible only to their owner and teaching staff."
+    },
+    "help": {
+      "promo": {
+        "title": "Promotion requirements",
+        "step1": "The ranking places students who meet the promotion requirements first, then applies the configured criterion and its tiebreakers within each group. Only the top eligible places enter P90.",
+        "step2": "Complete and pass every mandatory challenge in the course.",
+        "step3": "Never lose a life during the course.",
+        "staff": "The ranking places students who passed every mandatory challenge and never lost a life first. Within each group it applies the configured criterion and its tiebreakers; only the top eligible students enter P90."
+      }
+    },
+    "cinematic": {
+      "title": "Podium presentation",
+      "sound": "Enable music",
+      "mute": "Mute music",
+      "skip": "Skip presentation",
+      "replay": "Watch podium presentation",
+      "level": "Level {{ level }}",
+      "badge": "1 badge",
+      "badges": "{{ count }} badges"
+    }
+  }
+}

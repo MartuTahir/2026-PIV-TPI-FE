@@ -12,6 +12,7 @@ import {
 import { RoadmapRoleService } from './data-access/session/roadmap-role.service';
 import { RoadmapShellComponent } from './pages/roadmap-shell/roadmap-shell.component';
 import { ROADMAP_PROVIDERS } from './roadmap.providers';
+import { withI18n } from '../../core/i18n/with-i18n';
 
 /**
  * Where `/roadmap` goes: the teacher home, relative to /roadmap, or Courses for a student, whose
@@ -65,10 +66,11 @@ export const ROADMAP_ROUTES: Routes = [
         path: 'teacher',
         canMatch: TEACHER_ONLY,
         title: () => inject(I18nPort).t('teacherHome.heading'),
-        loadComponent: () =>
+        loadComponent: withI18n(['courses', 'roadmap-misc'], () =>
           import('./pages/teacher-home-page/teacher-home-page.component').then(
             m => m.TeacherHomePageComponent,
           ),
+        ),
       },
       // Simplified requirements picker: the prerequisites of a node or a unit, with AND / OR groups
       // and a minimum XP per group. It sits before the course editor so its own path wins.
@@ -78,20 +80,22 @@ export const ROADMAP_ROUTES: Routes = [
         title: () => inject(I18nPort).t('requirementsPicker.sideTitle'),
         // Back, the sidebar or a link with unsaved prerequisites ask before discarding them.
         canDeactivate: [unsavedChangesGuard],
-        loadComponent: () =>
+        loadComponent: withI18n(['graph-editor', 'requirements-picker', 'roadmap-misc'], () =>
           import('./pages/requirements-picker-page/requirements-picker-page.component').then(
             m => m.RequirementsPickerPageComponent,
           ),
+        ),
       },
       // Map of the course roadmap. Its nodes are edited in the course content of Courses.
       {
         path: 'teacher/course/:id',
         canMatch: TEACHER_ONLY,
         title: () => inject(I18nPort).t('breadcrumb.courseBuilder'),
-        loadComponent: () =>
+        loadComponent: withI18n(['graph-editor', 'roadmap-misc'], () =>
           import('./pages/course-editor-page/course-editor-page.component').then(
             m => m.CourseEditorPageComponent,
           ),
+        ),
         children: [
           { path: '', pathMatch: 'full', redirectTo: 'map' },
           { path: 'list', redirectTo: 'map' },
@@ -101,36 +105,42 @@ export const ROADMAP_ROUTES: Routes = [
             title: () => inject(I18nPort).t('graphEditor.title'),
             canDeactivate: [unsavedChangesGuard],
             runGuardsAndResolvers: 'paramsOrQueryParamsChange',
-            loadComponent: () =>
-              import('./pages/graph-editor-page/graph-editor-page.component').then(
-                m => m.GraphEditorPageComponent,
-              ),
+            loadComponent: withI18n(
+              ['courses', 'graph-editor', 'marketplace', 'requirements-picker', 'roadmap-misc'],
+              () =>
+                import('./pages/graph-editor-page/graph-editor-page.component').then(
+                  m => m.GraphEditorPageComponent,
+                ),
+            ),
           },
           { path: 'graph', pathMatch: 'full', redirectTo: 'map' },
           // Roadmaps of the course: allow several, create, rename, primary, XP mode, archive (T-57.3).
           {
             path: 'roadmaps',
-            loadComponent: () =>
+            loadComponent: withI18n(['courses', 'requirements-picker', 'roadmap-misc'], () =>
               import('./pages/course-roadmaps-page/course-roadmaps-page.component').then(
                 m => m.CourseRoadmapsPageComponent,
               ),
+            ),
           },
           {
             path: 'roadmaps/setup',
             title: () => inject(I18nPort).t('roadmapSetup.title'),
-            loadComponent: () =>
+            loadComponent: withI18n(['roadmap-misc'], () =>
               import('./pages/roadmap-setup-page/roadmap-setup-page.component').then(
                 m => m.RoadmapSetupPageComponent,
               ),
+            ),
           },
           {
             // Reuses the existing badge catalog; the parent `:id` is the course cohort.
             path: 'badges',
             title: () => inject(I18nPort).t('breadcrumb.badge'),
-            loadComponent: () =>
+            loadComponent: withI18n(['badges', 'graph-editor', 'roadmap-misc'], () =>
               import('./pages/badges-catalog-page/badges-catalog-page.component').then(
                 m => m.BadgesCatalogPageComponent,
               ),
+            ),
           },
         ],
       },
@@ -139,10 +149,11 @@ export const ROADMAP_ROUTES: Routes = [
         path: 'teacher/progress/:id',
         canMatch: TEACHER_ONLY,
         title: () => inject(I18nPort).t('groupProgress.title'),
-        loadComponent: () =>
+        loadComponent: withI18n(['roadmap-misc'], () =>
           import('./pages/group-progress-page/group-progress-page.component').then(
             m => m.GroupProgressPageComponent,
           ),
+        ),
       },
       // Former paths of the separate editors, kept so saved links still open the course map.
       { path: 'teacher/build/:id', redirectTo: 'teacher/course/:id/map' },
@@ -160,35 +171,69 @@ export const ROADMAP_ROUTES: Routes = [
           {
             path: 'play/:id',
             title: () => inject(I18nPort).t('hexWorld.worlds'),
-            loadComponent: () =>
-              import('./pages/worlds-page/worlds-page.component').then(m => m.WorldsPageComponent),
+            loadComponent: withI18n(
+              ['accounting', 'courses', 'graph-editor', 'notifications', 'ranking', 'roadmap-misc'],
+              () =>
+                import('./pages/worlds-page/worlds-page.component').then(
+                  m => m.WorldsPageComponent,
+                ),
+            ),
           },
           // 3D hexagon map per section
           {
             path: 'play/:id/:sectionId',
             title: () => inject(I18nPort).t('hexWorld.contents'),
-            loadComponent: () =>
-              import('./pages/hex-world-page/hex-world-page.component').then(
-                m => m.HexWorldPageComponent,
-              ),
+            loadComponent: withI18n(
+              [
+                'accounting',
+                'challenges-misc',
+                'community',
+                'courses',
+                'courses-misc',
+                'graph-editor',
+                'marketplace',
+                'notifications',
+                'ranking',
+                'roadmap-misc',
+              ],
+              () =>
+                import('./pages/hex-world-page/hex-world-page.component').then(
+                  m => m.HexWorldPageComponent,
+                ),
+            ),
           },
           {
             path: 'student/play/:sectionId',
             title: () => inject(I18nPort).t('hexWorld.contents'),
-            loadComponent: () =>
-              import('./pages/hex-world-page/hex-world-page.component').then(
-                m => m.HexWorldPageComponent,
-              ),
+            loadComponent: withI18n(
+              [
+                'accounting',
+                'challenges-misc',
+                'community',
+                'courses',
+                'courses-misc',
+                'graph-editor',
+                'marketplace',
+                'notifications',
+                'ranking',
+                'roadmap-misc',
+              ],
+              () =>
+                import('./pages/hex-world-page/hex-world-page.component').then(
+                  m => m.HexWorldPageComponent,
+                ),
+            ),
           },
         ],
       },
       {
         path: 'badges/:id',
         title: () => inject(I18nPort).t('breadcrumb.badge'),
-        loadComponent: () =>
+        loadComponent: withI18n(['badges', 'graph-editor', 'roadmap-misc'], () =>
           import('./pages/badges-catalog-page/badges-catalog-page.component').then(
             m => m.BadgesCatalogPageComponent,
           ),
+        ),
       },
       // The student's backpack lives in Economy, with its rows (practical, theory, exercises
       // only). A saved link to the old Roadmap inventory lands there; `?course=` is kept.

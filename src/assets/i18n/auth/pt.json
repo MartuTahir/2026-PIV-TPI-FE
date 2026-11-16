@@ -1,0 +1,570 @@
+{
+  "termsAcceptance": {
+    "loading": "Carregando os termos atuais…",
+    "loadError": "Não foi possível carregar os termos atuais. Tente novamente em alguns segundos.",
+    "acceptPrefix": "Aceito os",
+    "linkLabel": "Termos e Condições",
+    "drawerTitle": "Termos e Condições",
+    "drawerVersion": "Versão vigente {{ version }}",
+    "currentLabel": "Versão atual",
+    "changeSummaryLabel": "Resumo das mudanças:",
+    "close": "Fechar",
+    "accept": "Aceitar"
+  },
+  "termsSectionChange": {
+    "same": "Não mudou",
+    "changed": "Mudou",
+    "label": "Sua seção ({{ role }}) em relação à versão {{ version }}"
+  },
+  "termsHistory": {
+    "title": "Versões",
+    "loading": "Carregando histórico…",
+    "loadError": "Não foi possível carregar o histórico. Tente novamente em alguns segundos.",
+    "empty": "Ainda não existem versões.",
+    "entryTitle": "Versão {{ version }}",
+    "currentEntryTitle": "Versão {{ version }} (vigente)",
+    "showingRange": "Mostrando {{ from }}–{{ to }} de {{ total }} versões anteriores",
+    "showingAll": "Mostrando {{ count }} versões",
+    "showingOne": "Mostrando 1 versão",
+    "accept": "Aceite agora",
+    "accepting": "Aceitando…",
+    "revoke": "Retirar minha aceitação",
+    "close": "Fechar",
+    "noun": "versões",
+    "help": {
+      "title": "Versões",
+      "step1": "Histórico público de todas as versões dos Termos e Condições."
+    }
+  },
+  "myTermsHistory": {
+    "title": "Histórico de aceitação",
+    "help": {
+      "title": "Histórico de aceitação",
+      "step1": "Registro de quando você aceitou ou retirou cada versão."
+    },
+    "loading": "Carregando seu histórico…",
+    "loadError": "Não conseguimos carregar seu histórico. Tente de novo em alguns segundos.",
+    "empty": "Você ainda não aceitou nem retirou nenhum termo.",
+    "entryVersion": "Versão {{ version }}",
+    "noun": "eventos",
+    "showingRange": "Mostrando {{ from }}–{{ to }} de {{ total }} eventos",
+    "showingAll": "Mostrando {{ count }} eventos",
+    "showingOne": "Mostrando 1 evento",
+    "events": {
+      "ACCEPTED": "Você aceitou",
+      "REVOKED": "Você se retirou",
+      "CANCELLED": "Foi cancelado"
+    }
+  },
+  "auth": {
+    "activate": {
+      "title": "Ativar conta",
+      "success": "Sua conta foi ativada. Agora você pode fazer login.",
+      "redirecting": "Levando você para o login…",
+      "login": "Fazer login",
+      "requestLink": "Pedir um novo link",
+      "prompt": "Pressione o botão para ativar sua conta. Por segurança, não a ativamos automaticamente ao abrir o link.",
+      "activating": "Ativando...",
+      "activate": "Ativar minha conta",
+      "errors": {
+        "noToken": "O link não possui um token válido.",
+        "invalidLink": "O link de ativação é inválido ou expirou.",
+        "failed": "Não foi possível ativar a conta. Tente novamente."
+      }
+    },
+    "session": {
+      "expired": "Sua sessão não é mais válida. Faça login novamente para continuar.",
+      "restoreFailed": "Não foi possível restaurar sua sessão. Verifique sua conexão com a internet e recarregue a página."
+    },
+    "passwordStrength": {
+      "label": "Força da senha",
+      "veryWeak": "Muito fraco",
+      "weak": "Fraco",
+      "fair": "Médio",
+      "strong": "Forte",
+      "veryStrong": "Muito forte",
+      "predictable": {
+        "sequence": "Essa senha é fácil de adivinhar: ela contém uma sequência (como 123456 ou abcdef).",
+        "repeat": "Essa senha é fácil de adivinhar: repete o mesmo caractere.",
+        "keyboard": "Essa senha é fácil de adivinhar: ela segue a ordem do teclado (como qwerty).",
+        "common": "Essa senha é fácil de adivinhar: ela é composta por palavras muito comuns.",
+        "personal": "Essa senha é fácil de adivinhar: ela usa suas informações, como nome ou e-mail.",
+        "block": "Essa senha é fácil de adivinhar: repete um mesmo trecho.",
+        "keepAnyway": "Você pode usá-la mesmo assim, mas recomendamos escolher outra."
+      }
+    },
+    "help": {
+      "rememberDevice": {
+        "title": "Lembrar deste dispositivo",
+        "step1": "Não vamos pedir o código neste navegador por 10 dias. Não o use em computadores compartilhados."
+      }
+    },
+    "acceptTerms": {
+      "cardLabel": "Termos e Condições. Pressione Enter para lê-los.",
+      "title": "Termos e Condições",
+      "lead": "Aceite a versão atual para entrar na plataforma.",
+      "accept": "Aceitar",
+      "reject": "Não aceito",
+      "errors": {
+        "acceptFailed": "Não foi possível registrar sua aceitação dos termos. Verifique sua conexão e tente novamente em alguns segundos."
+      },
+      "rejectConfirm": {
+        "title": "Rejeitar os termos?",
+        "text": "Vamos encerrar sua sessão. Na próxima vez que você entrar, terá que aceitá-los para continuar.",
+        "confirm": "Rejeitar e sair"
+      }
+    },
+    "register": {
+      "termsRequired": "Você tem que aceitar os termos e condições.",
+      "currentTermsLoadFailed": "Não foi possível carregar os termos e condições atuais. Recarregue a página."
+    },
+    "stage": {
+      "preferences": "Preferências",
+      "theme": "Tema",
+      "dark": "Escuro",
+      "light": "Claro",
+      "style": "Estilo",
+      "arcade": "Arcade",
+      "fabio": "Sóbrio"
+    },
+    "login": {
+      "title": "Aulaquest",
+      "email": "E-mail institucional",
+      "emailPlaceholder": "nome.sobrenome@frc.utn.edu.ar",
+      "password": "Senha",
+      "showPassword": "Mostrar senha",
+      "hidePassword": "Ocultar senha",
+      "forgot": "Esqueci minha senha",
+      "submit": "Entrar",
+      "submitting": "Entrando…",
+      "errors": {
+        "emailInvalid": "Insira um e-mail válido.",
+        "passwordRequired": "Falta a senha.",
+        "invalidCredentials": "O e-mail ou senha não coincidem.",
+        "accountSuspended": "Sua conta está suspensa. Entre em contato com a administração da plataforma para reativá-la.",
+        "tooManyAttempts": "Muitas tentativas. Tente novamente daqui a pouco.",
+        "retryIn": "Tente novamente em {{ seconds }} segundos.",
+        "validation": "Revise o e-mail e a senha que você digitou.",
+        "network": "Não foi possível conectar ao servidor. Tente novamente.",
+        "generic": "Não foi possível fazer login. Tente novamente."
+      },
+      "reasons": {
+        "sessionSuperseded": "Você entrou em outro dispositivo, então encerramos esta sessão aqui.",
+        "sessionClosed": "Sua sessão não existe mais. Faça login novamente.",
+        "accountSuspended": "Sua conta foi suspensa, então encerramos sua sessão. Entre em contato com a administração da plataforma para reativá-la.",
+        "notAuthenticated": "Você precisa fazer login para continuar.",
+        "passwordChanged": "Sua senha foi atualizada. Faça login com a nova.",
+        "onboarded": "Você concluiu o onboarding. Faça login de novo para continuar."
+      }
+    },
+    "verify": {
+      "title": "Verifique sua identidade",
+      "subtitle": "Enviamos um código de 6 dígitos para {{ email }}.",
+      "code": "Código de verificação",
+      "codeHint": "São 6 números. Você pode colar direto.",
+      "expiresIn": "O código expira em",
+      "submit": "Confirmar código",
+      "submitting": "Verificando…",
+      "back": "Voltar ao login",
+      "noPrimaryAccess": "Não tenho acesso ao meu e-mail principal, envie para o secundário",
+      "sentToSecondary": "Enviamos o código para o email secundário.",
+      "rememberDeviceLabel": "Lembrar deste dispositivo",
+      "rememberDeviceNotSaved": "Não conseguimos lembrar deste dispositivo. Você entrou mesmo assim; da próxima vez vamos pedir o código.",
+      "sendSecondary": "Enviar para secundário",
+      "sendInstitutional": "Enviar para institucional",
+      "errors": {
+        "expired": "O código expirou. Entre novamente para pedir um novo.",
+        "invalid": "Esse código não é o que enviamos a você, ou já venceu.",
+        "tooManyAttempts": "Muitas tentativas. Aguarde {{ seconds }} segundos e faça login novamente.",
+        "network": "Não foi possível verificar o código. Tente novamente.",
+        "resendFailed": "Não foi possível reenviar o código. Tente novamente.",
+        "secondaryNotVerified": "Não há e-mail secundário verificado"
+      },
+      "done": {
+        "title": "Olá de novo!",
+        "text": "Entrando no seu início."
+      },
+      "totp": {
+        "subtitle": "Abra seu aplicativo de autenticação e digite o código de 6 dígitos exibido.",
+        "code": "Código do seu aplicativo",
+        "codeHint": "São 6 números e mudam a cada 30 segundos.",
+        "changesIn": "O código do seu aplicativo muda em",
+        "stepExpiresIn": "Esta verificação expira em",
+        "recoveryCode": "Código de recuperação",
+        "recoveryHint": "Tem o formato XXXXX-XXXXX e serve uma só vez.",
+        "useRecovery": "Não estou com meu celular, use um código de recuperação",
+        "useApp": "Usar o código do meu app",
+        "modeApp": "Insira o código de 6 dígitos do seu aplicativo de autenticação.",
+        "modeRecovery": "Digite um dos seus códigos de recuperação.",
+        "errors": {
+          "invalid": "Esse código não corresponde ou já foi usado. Verifique se a hora no seu celular está automática, aguarde o próximo código ou tente um código de recuperação."
+        }
+      }
+    },
+    "invitationFlow": {
+      "progress": "Progresso",
+      "steps": {
+        "invitation": "Convite",
+        "data": "Seus dados",
+        "photo": "Foto",
+        "verification": "Verificação",
+        "course": "Curso",
+        "done": "Pronto"
+      },
+      "back": "Voltar",
+      "skip": "Pular por agora",
+      "next": "Próximo",
+      "photoTitle": "Adicione sua foto de perfil",
+      "photoPick": "Escolha uma foto do seu dispositivo",
+      "changePhoto": "Trocar foto",
+      "resendCode": "Reenviar código",
+      "passwordTooLong": "A senha é longa demais: use até 72 caracteres (letras acentuadas contam em dobro)."
+    },
+    "staffInvitation": {
+      "title": "Ative seu acesso",
+      "subtitle": "Preencha seus dados para continuar.",
+      "loading": "Validando convite…",
+      "confirm": "Pressione o botão para continuar. Por segurança, não validamos o link ao abri-lo.",
+      "registerTitle": "Convite para {{ role }}",
+      "platformRole": "a plataforma",
+      "expires": "O link expira em {{ date }}.",
+      "emailLabel": "E-mail institucional",
+      "emailHint": "É o e-mail que recebeu o convite: não pode ser alterado.",
+      "passwordHint": "Mínimo de {{ min }} caracteres, com maiúscula, minúscula e número.",
+      "photoLegend": "Foto do perfil (opcional)",
+      "choosePhoto": "Escolher foto",
+      "uploadingPhoto": "Subindo…",
+      "removePhoto": "Remover",
+      "photoHint": "JPG, PNG ou WebP, até 5 MB.",
+      "noPhotoNotice": "Se continuar sem foto, criaremos sua conta mesmo assim. Você pode adicioná-la depois no seu perfil.",
+      "namesLimitReached": "O máximo é {{ max }} caracteres.",
+      "newCodeNotice": "Se você trocar ou remover a foto, enviaremos um novo código ao continuar.",
+      "invalidPhotoType": "Escolha uma imagem JPG, PNG ou WebP.",
+      "photoTooLarge": "A imagem não pode ser maior que 5 MB.",
+      "photoUploadFailed": "Não foi possível enviar a foto. Tente novamente.",
+      "invalidPhoto": "Não conseguimos usar essa imagem. Tente com outra em formato JPG, PNG ou WebP.",
+      "email": "E-mail do convidado:",
+      "firstNames": "Nome",
+      "lastNames": "Sobrenome",
+      "password": "Senha",
+      "confirmPassword": "Repetir senha",
+      "acceptTerms": "Aceito os termos e condições atuais.",
+      "termsTitle": "Termos e condições (versão {{ version }})",
+      "continue": "Continuar",
+      "existingAccount": "Você já tem uma conta?",
+      "signIn": "Faça login normalmente",
+      "creating": {
+        "title": "Criando sua conta",
+        "label": "Estamos criando sua conta. Em instantes levaremos você para o login."
+      },
+      "errors": {
+        "title": "O convite não pôde ser validado",
+        "invalid": "O link do convite é inválido ou expirou. Peça à pessoa que o enviou para você um novo convite.",
+        "firstNames": "Digite seu nome.",
+        "lastNames": "Digite seu sobrenome.",
+        "namesTooLong": "Use até {{ max }} caracteres.",
+        "password": "Use pelo menos {{ min }} caracteres com letras maiúsculas, minúsculas e números.",
+        "confirmPassword": "Repita a senha.",
+        "passwordMismatch": "As senhas não coincidem.",
+        "acceptTerms": "Você tem que aceitar os termos.",
+        "termsUnavailable": "Não foi possível carregar os termos atuais. Recarregue a página.",
+        "photoUpdateFailed": "Não conseguimos atualizar a foto. Tente novamente ou volte para digitar o código que você já recebeu.",
+        "validation": "Revise os dados inseridos.",
+        "unavailable": "Não foi possível concluir esta etapa devido a um problema de conexão ou de servidor. Tente novamente em alguns minutos.",
+        "verificationUncertain": "Não foi possível confirmar se a verificação foi concluída. Tente fazer login com o e-mail de convite e sua senha."
+      },
+      "otp": {
+        "title": "Verifique seu e-mail",
+        "description": "Digite o código que enviamos para seu e-mail institucional.",
+        "code": "Código de verificação",
+        "codeError": "Digite o código recebido.",
+        "verify": "Verificar",
+        "resend": "Reenviar código",
+        "resendGeneric": "Se o convite ainda estiver vigente, você receberá um novo código."
+      },
+      "existing": {
+        "title": "Você já tem uma conta",
+        "description": "Faça login com seu e-mail para continuar.",
+        "action": "Fazer login"
+      },
+      "login": {
+        "title": "Seu e-mail foi verificado",
+        "description": "Faça login com sua conta e conclua a verificação usual para acessar.",
+        "action": "Ir para o portal"
+      },
+      "accountCreated": "Sua conta foi criada. Entre na sua conta"
+    },
+    "passwordReset": {
+      "email": "E-mail institucional",
+      "noPrimaryAccess": "Sem acesso ao seu e-mail? Enviar para secundário",
+      "sendSecondary": "Enviar para secundário",
+      "sentTo": "Enviamos o link para {{ email }}.",
+      "noAlternate": "Não há e-mail alternativo verificado. Entre em contato com o suporte.",
+      "httpError": "Não foi possível enviar o link para o e-mail secundário. Tente novamente em alguns minutos.",
+      "errors": {
+        "tooManyAttempts": "Você pediu o link várias vezes seguidas. Aguarde {{ minutes }} min e tente novamente.",
+        "generic": "Verifique se o e-mail está escrito corretamente e tente novamente em alguns minutos."
+      },
+      "title": "Recuperar senha",
+      "subtitle": "Enviamos um link para você redefini-la",
+      "emailValid": "Insira um e-mail válido.",
+      "emailRequired": "Digite seu e-mail.",
+      "successTitle": "Verifique seu e-mail",
+      "successText": "Se o e-mail estiver cadastrado, você receberá um link para redefinir sua senha. É válido por 15 minutos e de uso único.",
+      "backToLogin": "Fazer login de novo",
+      "errorTitle": "Não conseguimos enviar o link",
+      "sending": "Enviando link",
+      "send": "Enviar link"
+    },
+    "google": {
+      "or": "ou",
+      "continue": "Continuar com o Google",
+      "errors": {
+        "notLinked": "Entre com seu e-mail institucional e vincule o Google pelo perfil",
+        "invalidCredential": "Não foi possível validar o Google",
+        "unavailable": "Entrar com o Google não está disponível",
+        "emailUnusable": "O Google informou um e-mail que não pode ser usado",
+        "tooManyAttempts": "Aguarde alguns segundos e tente novamente",
+        "unknown": "Não foi possível concluir a ação"
+      }
+    },
+    "secondaryEmailLink": {
+      "title": "Confirmar e-mail secundário",
+      "intro": "Pressione o botão para confirmar o e-mail. Por segurança, não confirmamos ao abrir o link.",
+      "confirm": "Confirmar e-mail",
+      "confirming": "Confirmando…",
+      "success": "O e-mail secundário foi verificado.",
+      "invalid": "O link é inválido, expirou ou já foi usado.",
+      "missing": "O link não possui um token válido.",
+      "backToPlatform": "Voltar para a plataforma",
+      "login": "Fazer login"
+    },
+    "accountPending": {
+      "emailTitle": "Verifique seu e-mail",
+      "validatingTitle": "Conta em validação",
+      "emailSubtitle": "Sua conta já foi registrada",
+      "validatingSubtitle": "Você já ativou sua conta, mas falta mais uma etapa",
+      "emailCopy": "Abra o link que enviamos para o seu e-mail e pressione o botão de ativação. Se você é docente e seu e-mail está na lista de habilitados, depois de verificá-lo sua conta ficará ativa sem passar pela lista.",
+      "validatingCopy": "O sistema de Cursos ainda precisa validar sua inclusão na lista. Isso acontece de forma automática e não há nada que você possa fazer para acelerar — mas você pode conferir de novo a qualquer momento.",
+      "stillPendingEmail": "Seu e-mail ainda não foi verificado.",
+      "stillPending": "Ainda está pendente. Tente novamente mais tarde.",
+      "nowActive": "Sua conta agora está ativa! Faça login novamente para atualizar.",
+      "reLogin": "Fazer login de novo",
+      "checking": "Verificando…",
+      "check": "Verificar status",
+      "checkErrorTitle": "Não conseguimos consultar o estado",
+      "checkErrorDescription": "Tente novamente em alguns segundos.",
+      "retry": "Tentar novamente",
+      "logout": "Sair",
+      "logoutConfirm": {
+        "title": "Sair?",
+        "text": "Você vai sair da sua conta. Você pode fazer login novamente quando quiser.",
+        "confirm": "Sair"
+      }
+    },
+    "resendActivation": {
+      "errors": {
+        "generic": "Não foi possível processar o pedido. Tente novamente em alguns instantes."
+      },
+      "title": "Reenviar ativação",
+      "subtitle": "Enviamos um novo link para o seu e-mail",
+      "email": "E-mail",
+      "emailValid": "Insira um e-mail válido.",
+      "emailRequired": "Digite seu e-mail.",
+      "successText": "Se o e-mail estiver cadastrado, você receberá em breve um novo link de ativação.",
+      "backToLogin": "Fazer login de novo",
+      "sending": "Enviando…",
+      "send": "Reenviar link",
+      "error": "Não foi possível processar o pedido. Tente novamente em alguns instantes."
+    },
+    "resetPassword": {
+      "title": "Nova senha",
+      "newPassword": "Nova senha",
+      "passwordRequirements": "A senha não atende aos requisitos indicados.",
+      "passwordHint": "Mínimo de {{ min }} caracteres, com maiúscula, minúscula e número.",
+      "confirmPassword": "Confirmar senha",
+      "passwordMismatch": "As senhas não coincidem.",
+      "successTitle": "Senha atualizada",
+      "successText": "Sua senha foi atualizada. Agora você pode fazer login.",
+      "login": "Fazer login",
+      "updating": "Atualizando senha…",
+      "submit": "Redefinir senha",
+      "errorTitle": "Não foi possível redefinir a senha",
+      "requestNewLink": "Pedir um novo link",
+      "errors": {
+        "invalidToken": "O link de recuperação está incompleto. Abra o link completo no e-mail ou solicite um novo.",
+        "expiredLink": "O link já foi utilizado ou expirou (dura 15 minutos). Solicite um novo para redefinir sua senha.",
+        "policy": "A senha não atende à política exigida.",
+        "generic": "Não foi possível redefinir a senha. Tente novamente."
+      }
+    },
+    "changePassword": {
+      "title": "Alterar senha",
+      "subtitle": "Atualize sua senha de acesso",
+      "subtitleForced": "Você precisa alterar sua senha antes de continuar",
+      "forcedTitle": "Mudança obrigatória",
+      "forcedNoticeText": "Alterar sua senha fecha sua sessão atual.",
+      "sessionNoticeTitle": "Sua sessão será encerrada",
+      "sessionNoticeText": "Alterar sua senha fecha sua sessão atual.",
+      "currentPassword": "Senha atual",
+      "currentPasswordRequired": "Digite sua senha atual.",
+      "newPassword": "Nova senha",
+      "passwordRequirements": "A senha não atende aos requisitos indicados.",
+      "passwordHint": "Mínimo de {{ min }} caracteres, com maiúscula, minúscula e número.",
+      "confirmPassword": "Confirmar nova senha",
+      "passwordMismatch": "As senhas não coincidem.",
+      "passwordSameAsCurrent": "A nova senha deve ser diferente da atual.",
+      "updating": "Alterando senha…",
+      "submit": "Alterar senha e sair",
+      "errorTitle": "Não foi possível alterar a senha",
+      "errors": {
+        "currentIncorrect": "A senha atual está incorreta.",
+        "policy": "A nova senha não atende à política exigida.",
+        "generic": "Não foi possível alterar a senha. Tente novamente."
+      },
+      "signOut": "Sair",
+      "signOutConfirm": {
+        "title": "Sair sem trocar a senha?",
+        "text": "Você vai sair da sua conta. Na próxima vez que fizer login, vamos pedir que você a troque.",
+        "confirm": "Sair"
+      }
+    },
+    "navigation": {
+      "backToLogin": "Fazer login de novo",
+      "signIn": "Entre na sua conta",
+      "resendActivation": "Reenviar link"
+    },
+    "registrationErrors": {
+      "domainNotAllowedStudent": "Seu email não pertence a um domínio permitido por esta organização. Consulte os domínios permitidos com uma pessoa administradora.",
+      "domainNotAllowedStaff": "Seu email não está habilitado para esta organização. Verifique os domínios permitidos ou entre em contato com uma pessoa administradora."
+    }
+  },
+  "invitation": {
+    "page": {
+      "errorTitle": "Não conseguimos abrir seu convite",
+      "title": "Você foi convidado para um curso",
+      "invitationFor": "Convite para {{ email }}",
+      "otherSession": {
+        "prefix": "Você está logado como",
+        "middle": "; esse convite é para",
+        "suffix": ".",
+        "unknown": "Há outra sessão aberta neste navegador."
+      },
+      "loggingOut": "Saindo…",
+      "logoutAndContinue": "Sair e continuar",
+      "goToLogin": "Ir para o login",
+      "intro": "Você recebeu um convite para se matricular em um curso. Pressione o botão para vê-lo; nada é consumido ao consultá-lo.",
+      "loading": "Revendo…",
+      "continue": "Continuar com meu convite",
+      "invalidLink": "O link do convite está incompleto. Abra o link completo no e-mail ou peça um novo convite à pessoa que o enviou.",
+      "peekFailed": "Não conseguimos ler o convite. Tente novamente em alguns minutos.",
+      "kind": {
+        "new": "Você ainda não tem conta na plataforma. Preencha seus dados e envie uma foto para criá-la e se matricular.",
+        "existing": "Você já tem uma conta na plataforma. Entre com o código do curso e você fica matriculado.",
+        "resume": "Seu cadastro ficou pela metade. Retome de onde parou para se matricular.",
+        "newAction": "Criar minha conta",
+        "existingAction": "Já tenho uma conta, continuar",
+        "resumeAction": "Continuar meu cadastro"
+      },
+      "logoutConfirm": {
+        "title": "Sair e continuar?",
+        "text": "Vamos encerrar a sessão atual para que você possa abrir este convite com a outra conta."
+      }
+    },
+    "register": {
+      "title": "Crie sua conta",
+      "courseSubtitle": "Convite para {{ courseName }}",
+      "subtitle": "Preencha seus dados para participar",
+      "email": "E-mail institucional",
+      "emailHint": "É o e-mail que recebeu o convite: não pode ser alterado.",
+      "firstNames": "Nomes",
+      "firstNamesRequired": "Digite seu nome.",
+      "lastNames": "Sobrenomes",
+      "lastNamesRequired": "Digite seu sobrenome.",
+      "namesTooLong": "Use até {{ max }} caracteres.",
+      "studentNumber": "Registro acadêmico",
+      "studentNumberRequired": "Informe seu registro acadêmico.",
+      "password": "Senha",
+      "passwordRequirements": "A senha não atende aos requisitos abaixo.",
+      "passwordHint": "Mínimo de {{ min }} caracteres, com maiúscula, minúscula e número.",
+      "confirmPassword": "Confirmar senha",
+      "passwordMismatch": "As senhas não coincidem.",
+      "photoLegend": "Foto do perfil (opcional)",
+      "choosePhoto": "Escolher foto",
+      "uploadingPhoto": "Subindo…",
+      "removePhoto": "Remover",
+      "photoHint": "JPG, PNG ou WebP, até 5 MB.",
+      "noPhotoNotice": "Se continuar sem foto, criaremos sua conta mesmo assim. Você pode adicioná-la depois no seu perfil.",
+      "namesLimitReached": "O máximo é {{ max }} caracteres.",
+      "invalidPhotoType": "Escolha uma imagem JPG, PNG ou WebP.",
+      "photoTooLarge": "A imagem não pode ser maior que 5 MB.",
+      "photoUploadFailed": "Não foi possível enviar a foto. Tente novamente.",
+      "acceptTerms": "Aceito os Termos e Condições",
+      "termsRequired": "Você tem que aceitar os termos e condições.",
+      "viewTerms": "Ver termos",
+      "termsVersion": "(versão {{ version }})",
+      "termsLoadFailed": "Não foi possível carregar os termos. Recarregue a página.",
+      "currentTermsLoadFailed": "Não foi possível carregar os termos e condições atuais. Recarregue a página.",
+      "creatingAccount": "Criando conta",
+      "createAccount": "Criar minha conta",
+      "emailNotWhitelisted": "Seu e-mail não pertence a um domínio habilitado. Você pode se cadastrar com um e-mail de: {{ domains }}.",
+      "submitFailed": "Não foi possível concluir o cadastro. Tente novamente."
+    },
+    "verify": {
+      "title": "Verifique seu e-mail",
+      "subtitleWithEmail": "Enviamos um código de seis dígitos para {{ email }}",
+      "subtitle": "Enviamos um código de seis dígitos",
+      "code": "Código de verificação",
+      "verifying": "Verificando...",
+      "verify": "Verificar código",
+      "resending": "Reenviando...",
+      "resendIn": "Reenviar em {{ seconds }} s",
+      "resend": "Reenviar código",
+      "goToLogin": "Ir para o login",
+      "tooManyAttempts": "Muitas tentativas. Aguarde {{ seconds }} segundos e tente novamente.",
+      "verifyFailed": "Não foi possível verificar o código. Tente novamente.",
+      "resent": "Enviamos um novo código. Confira seu e-mail.",
+      "resendFailed": "Não foi possível reenviar o código. Tente novamente."
+    },
+    "redeem": {
+      "title": "Entre no curso",
+      "courseSubtitle": "Curso {{ courseName }}",
+      "subtitle": "Digite o código do curso",
+      "code": "Código do curso",
+      "codePlaceholder": "Ex. PIV-2026",
+      "codeHint": "Quem compartilha é o seu professor/a. Se você não o tem, peça.",
+      "goToLogin": "Ir para o login",
+      "joining": "Entrando...",
+      "join": "Entre no curso",
+      "submitFailed": "Não conseguimos entrar no curso. Tente novamente.",
+      "sessionFailed": "Seu código foi resgatado, mas não conseguimos iniciar sua sessão. Tente de novo.",
+      "retrySession": "Tentar login novamente",
+      "enrolling": {
+        "title": "Código aceito",
+        "message": "Estamos matriculando você em {{ courseName }}.",
+        "messageNoCourse": "Estamos matriculando você no seu curso.",
+        "hint": "Isso geralmente leva alguns segundos.",
+        "spinnerLabel": "Inscrevendo-se…",
+        "progressLabel": "Tempo de espera da matrícula",
+        "doneTitle": "Pronto! Você já está em {{ courseName }}",
+        "doneTitleNoCourse": "Pronto! Você já está inscrito.",
+        "doneHint": "Levamos você ao início…",
+        "timeoutTitle": "Seu código é válido",
+        "timeoutMessage": "Mas a matrícula ainda não aparece. Você não precisa digitar o código de novo.",
+        "retry": "Tentar novamente",
+        "goHome": "Ir para o início",
+        "timeoutHint": "Se o problema persistir, avise seu professor.",
+        "unreachableTitle": "Não conseguimos consultar sua matrícula",
+        "unreachableMessage": "Seu código é válido, mas o serviço de cursos não respondeu. Tente de novo em alguns minutos: você não precisa digitar o código de novo."
+      }
+    }
+  },
+  "termsNotice": {
+    "title": "Há uma nova versão dos Termos e Condições",
+    "acceptNow": "Aceitar agora",
+    "simple": "Publicamos uma nova versão. Ainda não é obrigatório aceitá-la.",
+    "dismiss": "Entendido",
+    "withDeadline": "A partir de {{ date }}, você terá que aceitar os novos termos.",
+    "actionFailed": "Não foi possível processar a ação. Tente novamente."
+  }
+}

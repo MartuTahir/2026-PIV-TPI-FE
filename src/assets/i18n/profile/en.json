@@ -1,0 +1,1173 @@
+{
+  "profile": {
+    "loading": "Loading your profile…",
+    "busy": {
+      "verifying": "Verifying…",
+      "confirming": "Confirming…",
+      "disabling": "Turning off…",
+      "sending": "Sending…",
+      "saving": "Saving…",
+      "accepting": "Accepting…",
+      "withdrawing": "Withdrawing…",
+      "loadingProviders": "Loading linked providers…"
+    },
+    "googleAccount": {
+      "title": "Sign in with Google",
+      "link": "Link Google",
+      "linked": "Linked",
+      "unlink": "Unlink",
+      "unlinkTitle": "Unlink Google",
+      "unlinkText": "You will no longer be able to sign in with Google. The backup email stays as it is.",
+      "codeLabel": "Code",
+      "confirm": "Confirm",
+      "cancel": "Cancel",
+      "replaceTitle": "Replace backup email",
+      "replaceText": "You already have another backup email. If you continue, it is replaced by your Google address.",
+      "replaceAccept": "Replace and continue",
+      "linkedToast": "Google is linked.",
+      "unlinkedToast": "We unlinked Google.",
+      "errors": {
+        "alreadyLinked": "Google is already linked",
+        "subjectTaken": "That Google account is already in use",
+        "emailTaken": "That email is already in use",
+        "institutional": "It has to be a personal email",
+        "invalidCredential": "We could not validate Google",
+        "unavailable": "Linking a Google account is not available.",
+        "invalidCode": "The code is not valid",
+        "tooManyAttempts": "Wait a few seconds and try again",
+        "notLinked": "Google is not linked",
+        "unknown": "We could not complete the action with your Google account. Try again in a moment."
+      },
+      "emptyDescription": "Link your Google account to sign in without a password.",
+      "emptyTitle": "No Google account linked"
+    },
+    "secondaryEmail": {
+      "title": "Backup email",
+      "refreshFailed": "We could not refresh the links of your account. Reload the page if you see outdated data.",
+      "add": "Add email",
+      "replace": "Replace",
+      "remove": "Remove",
+      "resend": "Resend",
+      "pending": "Pending",
+      "verified": "Verified",
+      "modalTitle": "Backup email",
+      "emailLabel": "Backup email",
+      "codeLabel": "Code",
+      "confirm": "Confirm",
+      "cancel": "Cancel",
+      "unchanged": "That email is already verified and nothing was sent.",
+      "removeTitle": "Remove backup email",
+      "removeText": "Do you want to remove the backup email?",
+      "saved": "We saved the email. It still has to be verified from the link.",
+      "savedFromGoogle": "We saved the email. It is already verified with your Google account.",
+      "sentNoticeTitle": "Check your email",
+      "sentNoticeText": "We sent a verification link to {{ email }}.",
+      "resent": "We resent the verification.",
+      "removed": "We removed the backup email.",
+      "unlinkNoticeTitle": "This unlinks Google",
+      "unlinkNoticeText": "If you save this email, your Google account is unlinked and you will not be able to sign in with it. You can link it again later.",
+      "unlinkNoticeAccept": "Unlink and continue",
+      "errors": {
+        "taken": "That email is already used",
+        "institutional": "It has to be a personal email",
+        "sameAsMain": "It must be different from your main email",
+        "notVerified": "There is no verified backup email",
+        "alreadyVerified": "That email is already verified",
+        "notFound": "There is no backup email",
+        "mismatch": "The email does not match the one you requested",
+        "invalidCode": "The code is not valid",
+        "codeLength": "The code has 6 digits.",
+        "emailRequired": "Enter an email.",
+        "tooManyAttempts": "Wait a few seconds and try again",
+        "unknown": "We couldn't process the request for your backup email. Check your connection or try again later."
+      },
+      "emptyDescription": "Add a backup email.",
+      "emptyTitle": "No backup email"
+    },
+    "identity": {
+      "verified": "Verified",
+      "unverified": "Email not verified",
+      "legajo": "Student ID",
+      "memberSince": "Member since"
+    },
+    "status": {
+      "PENDING_EMAIL": "Email pending verification",
+      "PENDING_COURSE": "Roster pending validation",
+      "ACTIVE": "Active account",
+      "DEACTIVATED": "Deactivated account"
+    },
+    "tabs": {
+      "account": "My account",
+      "appearance": "Appearance and color",
+      "security": "Security and session"
+    },
+    "professor": {
+      "title": "Access for your team",
+      "lead": "Ask to enable the email of colleagues or teaching assistants before they sign up.",
+      "action": "Request access"
+    },
+    "whitelistRequest": {
+      "title": "Request whitelist access",
+      "lead": "Ask for an email to be enabled so a teacher can sign up.",
+      "emailLabel": "Email to enable",
+      "reasonCount": "{used} of {max} characters",
+      "reasonLabel": "Reason",
+      "reasonPlaceholder": "e.g. course assignment",
+      "sending": "Sending…",
+      "submit": "Send request",
+      "sent": "We sent the request. An administrator or manager will review it.",
+      "sentTitle": "Request sent",
+      "errorTitle": "The request could not be sent",
+      "errors": {
+        "validation": "Check the data you entered: the email and the reason (500 characters max).",
+        "accessDenied": "You don't have permission to send this request.",
+        "duplicate": "There is already a pending request for that email.",
+        "alreadyRegistered": "That email is already registered.",
+        "alreadyRegisteredOtherRole": "That email is already registered as {{ role }}. To give them another role, manage it from the user administration panel.",
+        "institutional": "The email has to be an institutional address.",
+        "generic": "We could not send the access request. Try again; if the problem continues, contact an administrator.",
+        "emailInvalid": "Enter a valid email.",
+        "reasonRequired": "Tell us why this email is being enabled.",
+        "reasonTooLong": "The reason cannot exceed 500 characters."
+      }
+    },
+    "admin": {
+      "title": "Platform access",
+      "lead": "Approve pending requests and enable teacher emails without waiting for them to ask.",
+      "access": "Manage access",
+      "pendingOne": "pending request",
+      "pendingMany": "pending requests",
+      "noPending": "There are no pending requests.",
+      "pendingError": "We could not count the pending requests. Try again or review them from Manage access.",
+      "pendingRetry": "Try again"
+    },
+    "github": {
+      "title": "GitHub and submissions",
+      "lead": "Link your account to submit assignments and access the course repositories.",
+      "linkedOn": "· linked on {{ date }}",
+      "notLinked": "No linked account",
+      "link": "Link GitHub",
+      "linking": "Linking…",
+      "unlink": "Unlink",
+      "confirm": "Unlink @{{ handle }}? You can link another account later. Submissions that depend on this account may stop being associated.",
+      "cancel": "Cancel",
+      "confirmUnlink": "Confirm unlink",
+      "unlinking": "Unlinking…",
+      "errors": {
+        "notLinked": "There is no GitHub account to unlink.",
+        "notSupported": "GitHub is not available right now.",
+        "unavailable": "GitHub did not respond. Try again in a few minutes.",
+        "linkFailed": "We couldn't start the linking. Try again.",
+        "unlinkFailed": "We couldn't unlink the account. Try again."
+      }
+    },
+    "linkedProviders": {
+      "title": "Linked providers",
+      "retry": "Retry",
+      "loadError": "We could not load your linked providers. Tap Retry.",
+      "empty": "Nothing linked yet.",
+      "link": "Link",
+      "fallbackProvider": "the provider",
+      "unavailable": "{{ provider }} is not available right now.",
+      "alreadyLinked": "You already have a {{ provider }} account linked to this account.",
+      "accountTaken": "This {{ provider }} is already used by another account.",
+      "genericError": "We couldn't complete the action with {{ provider }}. Try again later.",
+      "unlinkTitle": "Unlink provider",
+      "unlinkText": "Are you sure you want to unlink {{ provider }}?",
+      "unlink": "Unlink"
+    },
+    "appearance": {
+      "title": "Personalization and appearance",
+      "lead": "Choose the visual modes of the platform. They are saved in this browser.",
+      "style": "Experience style",
+      "theme": "Visual theme",
+      "vision": "Visual accessibility",
+      "colorblind": "Color blind mode",
+      "dyslexia": "Dyslexia mode",
+      "dyslexiaHint": "Switches every text to the OpenDyslexic font, designed for reading with dyslexia. It downloads only when you turn it on.",
+      "accentColorblindNote": "While color blind mode is on, the default accent is used. Your color stays saved and comes back when you turn it off.",
+      "accentSoberNote": "The Sober style uses its own palette. Your color stays saved and shows in the Arcade style.",
+      "palettes": "Recommended palettes",
+      "preview": "Preview of key zones:",
+      "zoneButton": "Button",
+      "zoneSidebar": "Sidebar",
+      "zoneFocus": "Focus",
+      "freePicker": "Free picker · 2D spectrum",
+      "spectrum": "Colour spectrum",
+      "hue": "Spectrum hue",
+      "hex": "Colour hex code",
+      "hexInvalid": "The code must have 6 hexadecimal characters (0-9, A-F).",
+      "eyedropper": "System colour picker",
+      "reset": "Reset",
+      "save": "Save",
+      "saved": "Colour saved",
+      "resetDone": "Colour reset to the theme default",
+      "colorblindHint": "Swaps the green and red of states for colors that stay distinct with any type of color blindness."
+    },
+    "security": {
+      "title": "Account security",
+      "password": "Password",
+      "changePassword": "Change password",
+      "sessionsTitle": "Active sessions",
+      "sessionsLead": "Review the devices with access to your account and close any you do not recognize.",
+      "sessions": "Connected devices",
+      "manageSessions": "Manage sessions",
+      "mustChangeTitle": "Update your password",
+      "mustChange": "Please update your password to secure your account before your next sign-in.",
+      "lead": "Manage the password of your institutional account."
+    },
+    "notificationPreferences": {
+      "title": "Access request notifications",
+      "lead": "Choose which request updates you want to receive.",
+      "requested": "Pending access requests",
+      "requestedHint": "Notify me when a new request needs review.",
+      "approved": "Approved requests",
+      "approvedHint": "Notify me when a request I submitted is approved.",
+      "rejected": "Rejected requests",
+      "rejectedHint": "Notify me when a request I submitted is rejected.",
+      "errors": {
+        "invalid": "The preference couldn't be saved. Check the option and try again.",
+        "load": "We couldn't load notification preferences.",
+        "save": "We could not save your notification preferences. Check your connection and try again in a few moments."
+      }
+    },
+    "sessions": {
+      "back": "Back to profile",
+      "closeErrorGone": "That session was already closed. We refreshed the list.",
+      "title": "Active sessions",
+      "lead": "Review where your account is signed in and close any session you do not recognize.",
+      "loading": "Loading active sessions",
+      "closeOthers": "Close all other sessions",
+      "loadErrorTitle": "We couldn't load your sessions",
+      "loadErrorDescription": "It may be a connection or service problem. Check your network and try again to see the devices with access to your account.",
+      "retry": "Try again",
+      "emptyTitle": "No active sessions",
+      "emptyDescription": "Your account has no sessions available to display.",
+      "listLabel": "Active sessions",
+      "searchPlaceholder": "Search sessions",
+      "current": "Current session",
+      "close": "Close",
+      "location": "Location",
+      "locationUnavailable": "Location unavailable",
+      "startedAt": "Started",
+      "lastUsedAt": "Last used",
+      "noData": "No data",
+      "currentHint": "This session stays active while you manage the others.",
+      "confirmAllTitle": "Close all other sessions?",
+      "confirmOneTitle": "Close this session?",
+      "confirmOne": "The session for {{ device }} will be closed and that device will need to sign in again.",
+      "confirmAllDescription": "All sessions except the one you are using now will be closed.",
+      "cancel": "Cancel",
+      "confirm": "Confirm",
+      "closedOneTitle": "Session closed",
+      "closedAllTitle": "Sessions closed",
+      "closedOneDescription": "The selected device no longer has access.",
+      "closedAllDescription": "All sessions except the current one were closed.",
+      "closeErrorTitle": "We couldn't close the session",
+      "closeErrorDescription": "Check your connection and try again in a few moments.",
+      "device": "Device",
+      "actions": "Actions",
+      "othersTitle": "Other sessions",
+      "othersEmpty": "You have no other open sessions."
+    },
+    "terms": {
+      "title": "Terms and conditions",
+      "refreshFailed": "We could not sync your account status. Reload the page to see the changes.",
+      "noticeNotSaved": "We could not record that you read the terms. The notice will show again the next time you sign in.",
+      "lead": "Academic code of conduct and use of the virtual campus.",
+      "pending": "You haven't accepted them yet.",
+      "read": "Read terms",
+      "close": "Close",
+      "version": "Version {{ version }}",
+      "loading": "Loading the terms…",
+      "loadError": "We couldn't load the terms. Try again in a few seconds.",
+      "graceTitle": "New terms in effect",
+      "graceBody": "From {{ date }} on, you'll need to accept the new terms to keep using the platform: {{ summary }}",
+      "graceAccept": "Accept now",
+      "graceAcceptFailed": "We couldn't record your acceptance. Try again in a few seconds.",
+      "currentNoticeFailed": "We couldn't process that action. Try again in a few seconds.",
+      "cancelledNoticeTitle": "Launch cancelled",
+      "cancelledNoticeBody": "The launch of version {{ cancelled }} was cancelled. You're staying on the current version ({{ continuing }}).",
+      "cancelledNoticeBodyNoContinuing": "The launch of version {{ cancelled }} was cancelled. Nothing changes in your terms.",
+      "cancelledNoticeDismiss": "Got it",
+      "cancelledNoticeDismissFailed": "We couldn't record that you saw it. Try again in a few seconds.",
+      "upcomingTitle": "Next version ({{ version }}): takes effect on {{ date }}",
+      "upcomingTitleDeadline": "Next version ({{ version }}): effective {{ date }} · accept it before {{ deadline }}",
+      "upcomingRead": "Read",
+      "upcomingOptionalNote": "Accepting it is optional: you can keep using the platform with the version you already accepted.",
+      "upcomingRequiredNote": "To keep using the platform, accept it before {{ deadline }}.",
+      "upcomingDrawerTitle": "Version {{ version }}",
+      "upcomingAccept": "Accept now",
+      "upcomingDismiss": "Dismiss for now",
+      "upcomingAlreadyAccepted": "You already accepted this version. It will take effect on the date shown.",
+      "upcomingDismissed": "Marked as seen.",
+      "upcomingAcceptFailed": "We couldn't record your acceptance. Try again in a few seconds.",
+      "upcomingDismissFailed": "We couldn't mark it as seen. Try again in a few seconds.",
+      "upcomingWithdraw": "Withdraw my acceptance",
+      "upcomingWithdrawFailed": "We couldn't withdraw your acceptance. Try again in a few seconds.",
+      "upcomingWithdrawConfirmTitle": "Withdraw your early acceptance?",
+      "upcomingWithdrawConfirmText": "You will have to accept the new version again before it takes effect.",
+      "revoke": "Withdraw my acceptance",
+      "revokeConfirmTitle": "Withdraw your acceptance?",
+      "revokeConfirmText": "We'll sign you out right away. Next time you sign in you'll have to accept the current terms again.",
+      "revokeCancel": "Cancel",
+      "revokeFailed": "We couldn't confirm whether the withdrawal of your acceptance was recorded. Reload the page or sign in again to check its state before trying again.",
+      "upcoming": "Version {{ version }} is already scheduled: {{ summary }}",
+      "accepted": "Accepted (version {{ version }})"
+    },
+    "signOut": {
+      "title": "Sign out",
+      "lead": "Sign out on this device when you use public or shared computers.",
+      "note": "Your progress and coins stay saved in your account.",
+      "confirmTitle": "Sign out?",
+      "confirmText": "Are you sure you want to sign out?",
+      "cancel": "Cancel"
+    },
+    "error": {
+      "title": "We couldn't load your profile information",
+      "description": "It may be a temporary problem. Try again in a few seconds.",
+      "retry": "Try again",
+      "unavailableTitle": "We couldn't reach the server to look up this profile",
+      "unavailableDescription": "It doesn't mean the account doesn't exist. Check your connection and try again.",
+      "partialTitle": "We couldn't load all of this profile's information. Try again to complete it.",
+      "notFoundTitle": "We couldn't find this profile.",
+      "notFoundDescription": "The account may no longer exist, or you may not have permission to see it."
+    },
+    "breadcrumb": "Breadcrumb",
+    "banner": {
+      "change": "Change banner",
+      "uploading": "Uploading…",
+      "remove": "Remove banner",
+      "adjust": {
+        "title": "Adjust banner",
+        "subtitle": "Choose which part of the image to show.",
+        "hint": "Drag the image to move it, or use the arrow keys.",
+        "zoom": "Zoom",
+        "zoomOut": "Zoom out",
+        "zoomIn": "Zoom in",
+        "zoomValue": "Current zoom",
+        "frameLabel": "Banner preview",
+        "cancel": "Cancel",
+        "apply": "Save banner",
+        "applying": "Saving…"
+      },
+      "updated": "Your banner was updated.",
+      "removed": "Your banner was removed.",
+      "errors": {
+        "type": "Choose a JPG, PNG or WebP image.",
+        "size": "The image is larger than 5 MB. Choose a smaller one.",
+        "invalid": "We could not use that image. Try another one in JPG, PNG or WebP format.",
+        "conflict": "Your banner changed in another session. Reload the profile and try again.",
+        "unavailable": "We could not save the banner right now. Try again later.",
+        "failed": "We could not upload the cover image. Check your connection or try another image.",
+        "exportFailed": "We couldn't process the crop in your browser. Try another image or adjust the zoom.",
+        "removeFailed": "We couldn't remove the banner right now. Try again in a few minutes."
+      },
+      "removeConfirmTitle": "Remove your banner?",
+      "removeConfirmText": "Your profile cover image will be deleted. You can upload another one whenever you want."
+    },
+    "photo": {
+      "change": "Change photo",
+      "uploading": "Uploading…",
+      "remove": "Remove photo",
+      "updated": "Your photo was updated.",
+      "removed": "Your photo was removed.",
+      "adjust": {
+        "title": "Adjust photo",
+        "subtitle": "Choose which part of the image to show.",
+        "hint": "Drag the image to move it, or use the arrow keys.",
+        "zoom": "Zoom",
+        "zoomOut": "Zoom out",
+        "zoomIn": "Zoom in",
+        "zoomValue": "Current zoom",
+        "frameLabel": "Profile photo preview",
+        "cancel": "Cancel",
+        "apply": "Save photo",
+        "applying": "Saving…"
+      },
+      "errors": {
+        "type": "Choose a JPG, PNG or WebP image.",
+        "size": "The image is larger than 5 MB. Choose a smaller one.",
+        "invalid": "The file is not a valid image. Try another one.",
+        "exportFailed": "We couldn't process the photo crop in your browser. Try another image or adjust the zoom.",
+        "unavailable": "We could not save the photo right now. Try again later.",
+        "failed": "We couldn't upload the photo. Try again; if it keeps failing, check your connection.",
+        "removeFailed": "We couldn't remove the photo. Try again; if it keeps failing, check your connection."
+      },
+      "add": "Add photo",
+      "removeConfirmTitle": "Remove your profile photo?",
+      "removeConfirmText": "You'll see your initials instead of the photo. You can upload another one whenever you want."
+    },
+    "bio": {
+      "label": "Your description",
+      "placeholder": "Tell people who you are in a few words",
+      "hint": "Plain text, no HTML tags.",
+      "empty": "You have not written a description yet.",
+      "add": "Add description",
+      "edit": "Edit description",
+      "cancel": "Cancel",
+      "save": "Save",
+      "saving": "Saving…",
+      "more": "Show more",
+      "less": "Show less",
+      "errors": {
+        "invalid": "Check the text: it cannot contain HTML tags or exceed 250 characters.",
+        "failed": "We could not save your description. Check your connection and try again in a few moments."
+      }
+    },
+    "activity": {
+      "title": "Account activity",
+      "last": "Last access",
+      "memberSince": "Member since",
+      "viewHistory": "View access history →",
+      "first": "First access"
+    },
+    "accessHistory": {
+      "title": "Access history",
+      "pageGone": "The page you asked for no longer exists. We are showing the most recent records.",
+      "summary": "Who signed in to your account, when and from where.",
+      "lead": "The sign-ins to your account, newest first. If you see one you don't recognise, change your password.",
+      "retention": "We keep your history for {{ days }} days; older sign-ins are deleted.",
+      "retentionOne": "We keep your history for {{ days }} day; older sign-ins are deleted.",
+      "loading": "Loading history…",
+      "retry": "Try again",
+      "errorTitle": "We couldn't load the history",
+      "errorDescription": "It may be a connection problem. Check your network and try again.",
+      "empty": "No sign-ins recorded yet.",
+      "unknownPlace": "Unknown location",
+      "unknownDate": "Unknown date",
+      "unknownDevice": "Unknown",
+      "pageSizeOption": "{{ size }} per page",
+      "pageSizeButton": "Show {{ size }}",
+      "noun": "sign-ins",
+      "showing": "Showing",
+      "of": "of",
+      "nav": "Pagination of",
+      "previous": "Previous page",
+      "next": "Next page",
+      "page": "Page",
+      "columns": {
+        "when": "Date and time",
+        "place": "Location",
+        "device": "Device"
+      }
+    },
+    "details": {
+      "title": "Profile details",
+      "subtitle": "Optional information about you that you can fill in and change.",
+      "edit": "Edit details",
+      "country": "Country",
+      "countryPlaceholder": "Choose a country",
+      "countryNoMatch": "No country matches what you typed.",
+      "province": "Province",
+      "provincePlaceholder": "Choose a province",
+      "city": "City",
+      "timeZone": "Time zone",
+      "timeZonePlaceholder": "Choose a time zone",
+      "timeZoneNoMatch": "No time zone matches what you typed.",
+      "timeZones": {
+        "argentina": "Argentina",
+        "uruguay": "Uruguay",
+        "brazil": "Brazil",
+        "chile": "Chile",
+        "paraguay": "Paraguay",
+        "bolivia": "Bolivia",
+        "venezuela": "Venezuela",
+        "peru": "Peru",
+        "colombia": "Colombia",
+        "ecuador": "Ecuador",
+        "panama": "Panama",
+        "costaRica": "Costa Rica",
+        "guatemala": "Guatemala",
+        "cuba": "Cuba",
+        "dominicanRepublic": "Dominican Republic",
+        "mexico": "Mexico",
+        "usEast": "United States (East)",
+        "usCentral": "United States (Central)",
+        "usWest": "United States (West)",
+        "canadaEast": "Canada (East)",
+        "canadaWest": "Canada (West)",
+        "portugal": "Portugal",
+        "canaryIslands": "Spain (Canary Islands)",
+        "spain": "Spain",
+        "unitedKingdom": "United Kingdom",
+        "france": "France",
+        "germany": "Germany",
+        "italy": "Italy",
+        "southAfrica": "South Africa",
+        "india": "India",
+        "china": "China",
+        "japan": "Japan",
+        "australiaEast": "Australia (East)",
+        "newZealand": "New Zealand"
+      },
+      "workplace": "Workplace",
+      "socials": "Social networks",
+      "networks": {
+        "linkedin": "LinkedIn",
+        "github": "GitHub",
+        "instagram": "Instagram",
+        "website": "Website"
+      },
+      "placeholders": {
+        "linkedin": "linkedin.com/in/username",
+        "github": "github.com/username",
+        "instagram": "instagram.com/username",
+        "website": "yoursite.com"
+      },
+      "notSet": "Not specified",
+      "opensInNewTab": "(opens in a new tab)",
+      "emailVisible": "Show my email",
+      "emailVisibleToCourse": "Email visible to the course",
+      "yes": "Yes",
+      "no": "No",
+      "cancel": "Cancel",
+      "save": "Save changes",
+      "saving": "Saving…",
+      "saveErrorTitle": "We could not save your changes",
+      "errors": {
+        "maxLength": "Maximum {{ max }} characters.",
+        "html": "HTML code is not allowed.",
+        "http": "Enter an http or https address.",
+        "linkedin": "Enter a LinkedIn profile (linkedin.com/in/username).",
+        "github": "Enter a GitHub profile (github.com/username).",
+        "instagram": "Enter an Instagram profile (instagram.com/username).",
+        "invalid": "Check the data: a field is not valid.",
+        "failed": "It may be a connection or service problem. Check the fields and try again in a few minutes."
+      }
+    },
+    "trustedDevices": {
+      "title": "Trusted devices",
+      "refreshFailed": "We could not refresh the list of trusted devices. What you see may be out of date.",
+      "lead": "On these browsers we don't ask for the verification code when you sign in. We always ask for your password.",
+      "maxHint": "Up to {{ max }} devices.",
+      "disabledByAdmin": "This feature is turned off by the administrator: devices can't be remembered.",
+      "trimmed": "{{ count }} older devices were removed because the maximum is now {{ max }}.",
+      "loading": "Loading trusted devices",
+      "loadErrorTitle": "We couldn't load your devices",
+      "loadErrorText": "Try again in a few seconds.",
+      "retry": "Retry",
+      "emptyTitle": "You have no trusted devices",
+      "emptyText": "You can remember a device when you verify your code at sign-in.",
+      "listLabel": "Trusted devices",
+      "current": "This device",
+      "lastUsed": "Last sign-in",
+      "revoke": "Revoke",
+      "revokeAll": "Revoke all",
+      "cancel": "Cancel",
+      "confirmOneTitle": "Revoke this device?",
+      "confirmOnePrefix": "You are about to remove",
+      "confirmOneSuffix": "from your trusted devices. Next time you sign in from there we'll ask for the verification code.",
+      "confirmOne": "Revoke",
+      "confirmAllTitle": "Revoke all devices?",
+      "trimmedOne": "1 older device was removed because the maximum is now {{ max }}.",
+      "confirmAllTextOne": "You are about to remove your only trusted device, which is this one. Next time you sign in we'll ask for the verification code.",
+      "details": "Details of {{ name }}",
+      "ipLabel": "IP: {{ ip }}",
+      "addedOn": "Added on {{ date }}",
+      "rename": "Rename",
+      "renameLabel": "Device name",
+      "renameHint": "For example, \"Home laptop\". Leave it empty to remove the name.",
+      "save": "Save",
+      "saving": "Saving…",
+      "renamed": "Name saved",
+      "nameTooLong": "The name can have up to 40 characters.",
+      "nameInvalid": "That name is not valid. Use up to 40 characters, with no control characters.",
+      "confirmAllText": "You are about to remove {{ count }} trusted devices, including this one. Next time you sign in from any of them we'll ask for the verification code.",
+      "confirmAll": "Revoke all",
+      "revokedOne": "Device revoked",
+      "revokedAll": "Devices revoked",
+      "errors": {
+        "notFound": "That device was no longer in the list. We refreshed the data.",
+        "renameFailed": "We couldn't save the device name. Check your connection and try again.",
+        "unknown": "We couldn't revoke the device. It may still have access to your account; try again."
+      }
+    },
+    "totp": {
+      "title": "Authenticator",
+      "loading": "Loading…",
+      "on": "On",
+      "off": "Off",
+      "codesLeft": "Recovery codes available: {{ count }}.",
+      "enable": "Turn on",
+      "disable": "Turn off",
+      "regenerate": "Regenerate",
+      "lowBadge": "Few codes left",
+      "drawerTitle": "Authenticator app",
+      "close": "Close",
+      "cancel": "Cancel",
+      "next": "Next",
+      "confirm": "Confirm",
+      "done": "Done",
+      "reveal": "Show password",
+      "hide": "Hide password",
+      "passwordLead": "To start, confirm your password. Turning it on signs you out of your other sessions.",
+      "passwordLabel": "Password",
+      "keyLead": "In your authenticator app choose to add an account with a key and enter this one:",
+      "keyLeadScan": "Scan this code with your authenticator app:",
+      "keyHelp": "Pick the time-based option (TOTP). Do not share this key with anyone.",
+      "keyManual": "Cannot scan it? Add an account with a key and enter this one:",
+      "qrLabel": "Add your account to your authenticator app",
+      "qrUnavailable": "We could not draw the code. Use the key below.",
+      "keyAdded": "I added it",
+      "backToKey": "Show the key again",
+      "loadErrorTitle": "We could not load this section",
+      "loadErrorText": "We could not read the status. Try again in a few seconds.",
+      "retry": "Try again",
+      "useRecovery": "I don't have my phone: use a recovery code",
+      "useApp": "Use the code from my app",
+      "recoveryLabel": "Recovery code",
+      "recoveryHint": "It looks like XXXXX-XXXXX and works only once.",
+      "codeLead": "Enter the 6-digit code the app shows.",
+      "regenerateLead": "Enter the 6-digit code from your app. The previous recovery codes stop working.",
+      "codeLabel": "6-digit code",
+      "codesTitle": "Save your recovery codes",
+      "codesText": "They let you sign in if you lose your phone. Each one works once and you will not be able to see them again.",
+      "codesSaved": "I saved my codes somewhere safe",
+      "disableTitle": "Turn off the app",
+      "disableText": "We will go back to e-mailing you the code. Confirm your password and a code from your app.",
+      "disabled": "The authenticator app is turned off.",
+      "errorTitle": "We could not continue",
+      "errors": {
+        "invalidCode": "That code doesn't match or was already used. Check that your phone's clock is set to automatic and wait for the next code.",
+        "invalidPassword": "The password is not correct.",
+        "tooManyAttempts": "Too many attempts. Wait a few minutes and try again.",
+        "alreadyActive": "The app is already turned on.",
+        "notActive": "The app is not turned on.",
+        "setupRequired": "You have to start the setup first.",
+        "setupConflict": "Something changed at the same time. Try again.",
+        "unknown": "We could not update two-step verification. Check the code and your connection and try again."
+      },
+      "offHint": "Use an app such as Google Authenticator to get your sign-in code without relying on e-mail.",
+      "refreshFailed": "We could not sync the status of your authenticator app."
+    },
+    "help": {
+      "password": {
+        "title": "Password",
+        "step1": "Manage the password of your institutional account.",
+        "step2": "It is the key you use to sign in to the platform with your institutional email.",
+        "step3": "Change it if you suspect someone else knows it.",
+        "staff": "The password of your institutional account, which you use to sign in. Change it if you suspect someone else knows it."
+      },
+      "google": {
+        "title": "Google account",
+        "step1": "Link your Google account to sign in without a password.",
+        "step2": "When you link it we send a code to your institutional email: enter it on the card and confirm to finish.",
+        "step3": "Once linked you can sign in with Continue with Google. That email also becomes your secondary email.",
+        "staff": "Link your Google account to sign in without a password; confirm with a code sent to your institutional email. The Google email becomes your secondary."
+      },
+      "secondaryEmail": {
+        "title": "Secondary email",
+        "step1": "Add a backup email.",
+        "step2": "It is an alternative email where you can also receive platform notices. If you link Google, its email becomes your secondary email.",
+        "step3": "We send you a link or a code to verify it; it stays Pending until you use it. Once verified, at sign-in you can ask for the code and the password reset there if you cannot reach the institutional mailbox.",
+        "staff": "An alternative email to receive platform notices. It is verified with a link or code (Pending until then) and helps you recover access."
+      },
+      "totp": {
+        "title": "Two-step verification",
+        "step1": "Use an app such as Google Authenticator to get your sign-in code without relying on e-mail.",
+        "step2": "It asks for a code from your authenticator app besides the password when you sign in, instead of mailing it.",
+        "step3": "Keep the recovery codes: they work if you lose access to the app. If you are running low, generate new ones before you run out.",
+        "staff": "Use an app such as Google Authenticator to get your sign-in code without relying on e-mail. Keep the recovery codes in case you lose the app."
+      },
+      "sessions": {
+        "title": "Active sessions",
+        "step1": "They are the devices where your account is signed in right now.",
+        "step2": "Close the ones you do not recognise."
+      },
+      "colorblind": {
+        "title": "Color blind mode",
+        "step1": "Swaps the green and red of states for colors that stay distinct with any type of color blindness."
+      },
+      "dyslexia": {
+        "title": "Dyslexia mode",
+        "step1": "Switches every text to the OpenDyslexic font, designed for reading with dyslexia. It downloads only when you turn it on."
+      },
+      "whitelistRequest": {
+        "title": "Request access",
+        "step1": "You ask for a colleague's or assistant's email to be enabled before they sign up.",
+        "step2": "An administrator or manager reviews the request. The email must be institutional."
+      },
+      "signOut": {
+        "title": "Sign out",
+        "step1": "Sign out on this device when you use public or shared computers.",
+        "step2": "Your progress and coins stay saved in your account.",
+        "staff": "Sign out on this device when you use public or shared computers."
+      },
+      "trustedDevices": {
+        "title": "Trusted devices",
+        "step1": "On these browsers we do not ask for the verification code when you sign in."
+      }
+    },
+    "aiKeys": {
+      "title": "My AI keys",
+      "intro": "Your personal API keys. Only you see them. They are used only in the courses where you turn them on, for what you generate and for your students’ tutor."
+    },
+    "publicProfile": {
+      "title": "User profile",
+      "detailsSubtitle": "Profile information of the user.",
+      "activitySubtitle": "Activity and sign-in log of the user.",
+      "noActivity": "No activity recorded",
+      "hint": "This is the public profile: it only shows name, last name, GitHub username and photo.",
+      "adminDataFailed": "We could not load all the data of this user. Some may be missing; reload the page to try again."
+    },
+    "gitCredentials": {
+      "title": "My Git credentials",
+      "intro": "These credentials let you clone your challenge repositories on your own computer. Create them from the Clone button of a practical challenge.",
+      "summary": {
+        "label": "Credential summary",
+        "total": "Total",
+        "active": "Active",
+        "expired": "Expired",
+        "revoked": "Revoked",
+        "groups": "Groups",
+        "pendingBootstrap": "Pending bootstraps"
+      },
+      "tabs": {
+        "label": "Credential sections",
+        "credentials": "Credentials",
+        "groups": "Groups",
+        "history": "History"
+      },
+      "view": {
+        "label": "Credential view",
+        "cards": "Cards",
+        "list": "List"
+      },
+      "search": {
+        "label": "Search credentials",
+        "placeholder": "Search by name, challenge, group or prefix",
+        "clear": "Clear search"
+      },
+      "filters": {
+        "label": "Filters",
+        "status": {
+          "label": "Status",
+          "all": "All statuses",
+          "active": "Active",
+          "expired": "Expired",
+          "revoked": "Revoked"
+        },
+        "mode": {
+          "label": "Permissions",
+          "all": "All permissions",
+          "readOnly": "Read only",
+          "readWrite": "Read and write"
+        },
+        "group": {
+          "label": "Group",
+          "all": "All groups",
+          "ungrouped": "No group"
+        },
+        "challenge": {
+          "label": "Challenge",
+          "all": "All challenges"
+        },
+        "sort": {
+          "label": "Sort by",
+          "createdDesc": "Newest first",
+          "createdAsc": "Oldest first",
+          "lastUsedDesc": "Most recently used",
+          "expiresAsc": "Expiring soonest",
+          "nameAsc": "Name A–Z"
+        },
+        "clear": "Clear filters"
+      },
+      "pagination": {
+        "credentials": "credentials",
+        "groups": "groups",
+        "history": "events"
+      },
+      "status": {
+        "active": "Active",
+        "expired": "Expired",
+        "revoked": "Revoked",
+        "unknown": "Unknown"
+      },
+      "mode": {
+        "readOnly": "Read only",
+        "readWrite": "Read and write"
+      },
+      "group": {
+        "none": "No group",
+        "deleted": "{{ name }} (deleted group)"
+      },
+      "credential": {
+        "prefix": "Prefix {{ prefix }}",
+        "legacyPrefix": "Identifier unavailable",
+        "challenge": "Challenge: {{ title }}",
+        "group": "Group: {{ name }}",
+        "createdAt": "Created: {{ date }}",
+        "lastUsedAt": "Last used: {{ date }}",
+        "neverUsed": "No recorded uses",
+        "expiresAt": "Expires: {{ date }}",
+        "neverExpires": "No expiration",
+        "revokedAt": "Revoked: {{ date }}",
+        "openChallenge": "Open challenge",
+        "details": "View details",
+        "select": "Select {{ name }}",
+        "selectPage": "Select the whole page",
+        "clearPage": "Clear page selection",
+        "selected": "{{ count }} selected",
+        "selectionLimit": "You can select up to {{ max }} credentials.",
+        "emptyFilteredTitle": "No credentials match",
+        "emptyFilteredBody": "Try another search or clear the filters.",
+        "emptyTitle": "You do not have Git credentials yet",
+        "emptyBody": "Create one from the Clone button of a practical challenge. Then you can manage it here.",
+        "loadErrorTitle": "Your credentials could not be loaded",
+        "loadErrorBody": "Check your connection and try again.",
+        "retry": "Retry",
+        "challengeUnavailable": "Challenge unavailable"
+      },
+      "actions": {
+        "edit": "Edit",
+        "reduce": "Reduce to read only",
+        "revoke": "Revoke",
+        "revokeSelected": "Revoke selected",
+        "revokeAll": "Revoke all my credentials",
+        "clearSelection": "Clear selection"
+      },
+      "edit": {
+        "title": "Edit credential",
+        "name": "Name",
+        "nameHint": "Up to 255 characters. It is the name you use to recognize this access.",
+        "group": "Group",
+        "groupHint": "The group is optional and private to your account in this organization.",
+        "noGroup": "No group",
+        "save": "Save changes",
+        "saving": "Saving…",
+        "cancel": "Cancel",
+        "saved": "Changes saved.",
+        "error": "The changes could not be saved",
+        "errorBody": "Check the fields and try again."
+      },
+      "reduce": {
+        "title": "Reduce access to read only?",
+        "message": "Credential {{ name }} will no longer allow pushes. Read and write cannot be restored on this same credential; if you need it, create a new one from the challenge.",
+        "privateTests": "Read access still includes cloning the repository and its private tests.",
+        "confirm": "Reduce to read only",
+        "cancel": "Cancel",
+        "done": "Access reduced to read only.",
+        "error": "Access could not be reduced",
+        "unavailable": "Unavailable for expired or revoked credentials."
+      },
+      "revoke": {
+        "title": "Revoke the credential?",
+        "message": "Credential {{ name }} will stop working on every computer. This action cannot be undone.",
+        "confirm": "Revoke",
+        "cancel": "Cancel",
+        "done": "Credential revoked.",
+        "error": "The credential could not be revoked",
+        "selectedAction": "Revoke selected",
+        "allAction": "Revoke all my credentials",
+        "none": "There were no credentials left to revoke.",
+        "bootstrapCancelled": "{{ count }} pending bootstraps were cancelled."
+      },
+      "revokeSelected": {
+        "title": "Revoke the selected credentials?",
+        "message": "The {{ count }} currently selected credentials will be revoked. This action cannot be undone.",
+        "confirm": "Revoke selected",
+        "done": "{{ count }} credentials were revoked.",
+        "error": "The selected credentials could not be revoked"
+      },
+      "revokeAll": {
+        "title": "Revoke all your Git credentials?",
+        "message": "All your credentials in this organization will be revoked, regardless of filters or pages: there are currently {{ count }} active or expired. Groups are kept. This action cannot be undone.",
+        "confirm": "Revoke all",
+        "done": "{{ count }} credentials were revoked.",
+        "error": "Your credentials could not be revoked"
+      },
+      "detail": {
+        "title": "Credential details",
+        "fields": {
+          "name": "Name",
+          "id": "Identifier",
+          "prefix": "Prefix",
+          "challenge": "Challenge",
+          "group": "Group",
+          "mode": "Permissions",
+          "status": "Status",
+          "createdAt": "Created",
+          "lastUsedAt": "Last used",
+          "expiresAt": "Expiration",
+          "revokedAt": "Revoked"
+        },
+        "neverUsed": "No recorded uses",
+        "readOnlyNotice": "Read-only credentials can clone and update the repository, including the teacher's private tests. They cannot push.",
+        "historyTitle": "History of this credential",
+        "historyEmpty": "There are no events for this credential yet.",
+        "historyIncomplete": "Records from before history was introduced are unavailable.",
+        "close": "Close",
+        "noSecret": "For security, the secret is not shown and cannot be copied from the profile."
+      },
+      "groups": {
+        "search": {
+          "label": "Search groups",
+          "placeholder": "Search by name",
+          "clear": "Clear search"
+        },
+        "create": "Create group",
+        "emptyTitle": "You do not have groups yet",
+        "emptyBody": "Create a group to organize your credentials. You can also create one while generating a credential from a challenge.",
+        "emptyFilteredTitle": "No groups match",
+        "emptyFilteredBody": "Try another search or clear the filters.",
+        "loadErrorTitle": "Your groups could not be loaded",
+        "loadErrorBody": "Check your connection and try again.",
+        "counts": "{{ total }} credentials · {{ active }} active · {{ expired }} expired · {{ revoked }} revoked",
+        "pendingBootstrap": "Pending bootstraps: {{ count }}",
+        "rename": "Rename",
+        "revoke": "Revoke credentials",
+        "delete": "Delete group",
+        "form": {
+          "name": "Group name",
+          "nameHint": "Up to 80 characters. It is used to group your credentials.",
+          "create": "Create group",
+          "save": "Save",
+          "saving": "Saving…",
+          "cancel": "Cancel"
+        },
+        "createTitle": "Create group",
+        "renameTitle": "Rename group",
+        "created": "Group created.",
+        "renamed": "Group renamed.",
+        "nameConflict": "You already have a group with that name.",
+        "createError": "The group could not be created",
+        "renameError": "The group could not be renamed",
+        "revokeTitle": "Revoke the credentials of group {{ name }}?",
+        "revokeMessage": "The {{ count }} credentials of this group will be revoked and its pending bootstraps cancelled. The group is kept. This action cannot be undone.",
+        "revokeConfirm": "Revoke credentials",
+        "revoked": "{{ revoked }} credentials were revoked and {{ cancelled }} bootstraps cancelled.",
+        "revokeError": "The group credentials could not be revoked",
+        "deleteTitle": "Delete group {{ name }}?",
+        "deleteMessage": "Its {{ count }} credentials will be revoked and its {{ cancelled }} pending bootstraps cancelled. The group will be deleted and its history kept. This action cannot be undone.",
+        "deleteConfirm": "Delete group",
+        "deleted": "Group deleted: {{ revoked }} credentials revoked and {{ cancelled }} bootstraps cancelled.",
+        "deleteError": "The group could not be deleted",
+        "revokeAction": "Revoke credentials",
+        "deleteCancelled": "{{ count }} pending bootstraps were cancelled."
+      },
+      "history": {
+        "emptyTitle": "There are no events yet",
+        "emptyBody": "Activity from your credentials and groups will appear here.",
+        "loadErrorTitle": "History could not be loaded",
+        "loadErrorBody": "Check your connection and try again.",
+        "filters": {
+          "label": "History filters",
+          "action": "Action",
+          "allActions": "All actions",
+          "outcome": "Outcome",
+          "allOutcomes": "All outcomes",
+          "from": "From",
+          "to": "To",
+          "clear": "Clear filters"
+        },
+        "unknownAction": "Unknown action",
+        "unknownReason": "Reason unavailable",
+        "device": "Device: {{ device }}",
+        "group": "Group: {{ group }}",
+        "reason": "Reason"
+      },
+      "error": {
+        "mutationTitle": "The action could not be completed",
+        "mutationBody": "No change was saved. Check your connection and try again."
+      },
+      "activity": {
+        "actions": {
+          "created": "Credential created",
+          "renamed": "Credential renamed",
+          "groupChanged": "Credential group changed",
+          "accessReduced": "Access reduced",
+          "revoked": "Credential revoked",
+          "groupCreated": "Group created",
+          "groupRenamed": "Group renamed",
+          "groupDeleted": "Group deleted",
+          "gitDiscovery": "Git discovery",
+          "gitRead": "Repository read",
+          "gitWrite": "Repository push",
+          "gitAuthentication": "Git authentication",
+          "unknown": "Unknown action"
+        },
+        "outcomes": {
+          "succeeded": "Succeeded",
+          "rejected": "Rejected",
+          "failed": "Technical failure",
+          "unknown": "Unconfirmed result"
+        },
+        "reasons": {
+          "readOnly": "The credential is read only",
+          "expired": "The credential expired",
+          "revoked": "The credential was revoked",
+          "challengeAccessDenied": "No current challenge access",
+          "repositoryMismatch": "The repository does not match the challenge",
+          "wrongChallenge": "The challenge does not match",
+          "refPolicy": "A branch rule rejected the push",
+          "preReceive": "A repository hook rejected the push",
+          "casConflict": "Conflict while updating the branch",
+          "invalidProtocol": "Invalid Git request",
+          "upstream": "Git server failure",
+          "interrupted": "Operation interrupted",
+          "unverifiedResult": "The result could not be confirmed",
+          "unknown": "Reason unavailable"
+        },
+        "changes": {
+          "device_label": "Name",
+          "group": "Group",
+          "access_mode": "Permissions",
+          "name": "Group name",
+          "value": "{{ old }} → {{ new }}",
+          "none": "—"
+        }
+      },
+      "list": {
+        "viewDetails": "View details",
+        "edit": "Edit",
+        "revoke": "Revoke",
+        "selectRow": "Select {{ name }}"
+      },
+      "expiration": {
+        "previousMonth": "Previous month",
+        "nextMonth": "Next month",
+        "openCalendar": "Open calendar",
+        "permissionsHint": "Read only allows cloning, updating and accessing private tests. Read and write also allows pushes.",
+        "groupHint": "Optional. Group this credential with others to manage them together.",
+        "expirationHint": "It cannot be changed after the credential is issued.",
+        "label": "Expiration",
+        "presets": {
+          "d7": "7 days",
+          "d15": "15 days",
+          "d30": "30 days",
+          "d90": "90 days",
+          "d180": "180 days"
+        },
+        "custom": "Custom",
+        "never": "No expiration",
+        "dateLabel": "Date",
+        "timeZone": "Time zone: {{ zone }}",
+        "dateHint": "It is valid through the end of that day in your time zone.",
+        "daysHint": "The duration starts when the credential is issued.",
+        "neverHint": "It does not expire by time; you can revoke it whenever you want.",
+        "invalidDate": "Choose a valid date after today."
+      },
+      "feedback": {
+        "retry": "Retry",
+        "loading": "Loading…",
+        "unavailable": "Your Git credentials could not be loaded.",
+        "retryHint": "Try again in a moment.",
+        "error": "The action could not be completed. Check the message and try again.",
+        "saved": "Changes saved."
+      }
+    },
+    "assistantKey": {
+      "title": "My AI key",
+      "intro": "You can use your own OpenAI or Gemini key in the IDE assistant when the course enables it for practice. The key is write-only: it is never shown again.",
+      "loading": "Loading your AI key",
+      "retry": "Retry",
+      "loadError": "We could not load your AI key.",
+      "refreshError": "We could not refresh your keys.",
+      "unavailable": {
+        "title": "This feature is not available yet",
+        "text": "Your organization has not enabled personal keys for the assistant."
+      },
+      "card": {
+        "title": "My AI key",
+        "lead": "Use your own OpenAI or Gemini key in the IDE assistant when the course allows it.",
+        "action": "Manage my key"
+      },
+      "stored": {
+        "title": "Stored keys",
+        "empty": "You have not stored any key yet.",
+        "mask": "Key",
+        "lastUsed": "Last used",
+        "neverUsed": "Not used yet"
+      },
+      "status": {
+        "ACTIVE": "Active",
+        "FAILING": "Failing",
+        "SUSPENDED": "Suspended"
+      },
+      "failure": {
+        "STUDENT_KEY_INVALID": "Your provider rejected the key the last time it was used. Enter a new one.",
+        "STUDENT_KEY_QUOTA": "Your provider reported that the key has no quota or balance. Check your account with the provider.",
+        "STUDENT_KEY_FAILED": "The last time it was used, the provider could not answer. Test the connection."
+      },
+      "form": {
+        "addTitle": "Add a key",
+        "rotateTitle": "Replace the key",
+        "provider": "Provider",
+        "apiKey": "API key",
+        "apiKeyHint": "It is sent encrypted when you save it and is never shown in full again.",
+        "noneOffered": "None of your courses admits own keys from a provider, so a key cannot be added for now."
+      },
+      "consent": {
+        "label": "I understand and accept the use of my own key",
+        "text": "When you use your own key, the assistant sends to your AI provider account: your code, the files the assistant reads, build and test output, the system instructions and the conversation history. You are responsible for the use and cost of your key. The platform asks your provider not to store the responses, but your provider may keep data for a while under its own policies (for example, to detect abuse). The key is stored encrypted on the server and is never shown in full. Exams always use the platform key."
+      },
+      "actions": {
+        "test": "Test connection",
+        "save": "Save key",
+        "rotate": "Replace key",
+        "delete": "Delete",
+        "makePrimary": "Make primary"
+      },
+      "deleteConfirm": {
+        "title": "Delete the key",
+        "text": "You are about to delete your {{ provider }} key. The assistant will use the platform key when the course allows it.",
+        "cancel": "Cancel",
+        "body": "If it was your primary key, the backup becomes the primary. This cannot be undone."
+      },
+      "suspended": "Your key is suspended after repeated failures. Test the connection or add a new one to reactivate it.",
+      "priority": {
+        "1": "Primary",
+        "2": "Backup"
+      },
+      "item": {
+        "kind": "Own key",
+        "usage": {
+          "none": "No course uses it right now",
+          "one": "{{ count }} course uses it",
+          "many": "{{ count }} courses use it"
+        },
+        "notOffered": "No course admits this provider: the key is kept and you can delete it."
+      },
+      "order": {
+        "hint": "The primary is used first and, if it fails, the backup is used. Drag a key or use the arrow keys to change the order.",
+        "singleProvider": "Your courses only admit {{ provider }}. A backup key needs a second provider that one of your courses admits."
+      },
+      "courses": {
+        "title": "In your courses",
+        "lead": "Which key the assistant will use in each course, based on the order of your keys and what each course admits.",
+        "empty": "You are not enrolled in any active course.",
+        "loadError": "We could not load which key is used in your courses.",
+        "unnamed": "Unnamed course",
+        "levels": {
+          "SOCRATIC_TUTOR": "Socratic tutor",
+          "ASSISTED": "Assisted",
+          "AGENT": "Agent"
+        },
+        "used": {
+          "primary": "Your primary {{ provider }} key is used.",
+          "backup": "Your backup {{ provider }} key is used."
+        },
+        "system": {
+          "systemOnly": "None of your keys is used: this course only uses the platform key.",
+          "skipped": "None of your keys is used; the platform key is used.",
+          "noKey": "None of your keys is used because you have not added one from a provider this course admits ({{ providers }})."
+        },
+        "none": {
+          "FUNCTION_DISABLED": "The assistant is not available at this level: the function is turned off.",
+          "FUNCTION_TEACHER_KEY_ONLY": "None of your keys is used: this level only works with the teacher's key.",
+          "MODERATOR_UNAVAILABLE": "The assistant is not available at this level: the moderator is missing.",
+          "NO_MODEL_ASSIGNED": "The assistant is not available at this level: the function has no model assigned.",
+          "UNKNOWN": "There is no information about this level yet."
+        },
+        "skipped": {
+          "provider_not_admitted": "{{ provider }}: the course does not admit this provider.",
+          "no_model_for_function": "{{ provider }}: the course has no model from this provider for this function.",
+          "suspended": "{{ provider }}: your key is suspended. Test the connection to reactivate it.",
+          "failing": "{{ provider }}: your key failed the last time it was used.",
+          "quota_cooldown": "{{ provider }}: your key is out of quota right now; it will be tried again later."
+        }
+      }
+    }
+  }
+}

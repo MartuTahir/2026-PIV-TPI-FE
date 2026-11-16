@@ -4,6 +4,7 @@ import { Routes } from '@angular/router';
 import { permissionGuard } from '../../core/guards/permission.guard';
 import { I18nPort } from '../../core/i18n';
 import { toLastCourse } from '../courses/data-access/course-access.guard';
+import { withI18n } from '../../core/i18n/with-i18n';
 
 /**
  * Student attempt history, mounted by the root router at `/attempts`.
@@ -28,10 +29,11 @@ export const ATTEMPTS_ROUTES: Routes = [
         // A student's attempts live in each course, under Mi progreso.
         canActivate: [toLastCourse('progress', 'attempts')],
         title: () => inject(I18nPort).t('myAttempts.title'),
-        loadComponent: () =>
+        loadComponent: withI18n(['challenges-misc', 'roadmap-misc'], () =>
           import('./pages/my-attempts-page/my-attempts-page.component').then(
             m => m.MyAttemptsPageComponent,
           ),
+        ),
       },
       {
         // Review of a corrected practical attempt. The challenge id travels as a query param
@@ -39,10 +41,22 @@ export const ATTEMPTS_ROUTES: Routes = [
         path: ':attemptId/review',
         canMatch: [permissionGuard('viewOwnAttempts')],
         title: () => inject(I18nPort).t('practicalReview.title'),
-        loadComponent: () =>
-          import('./practical-review/pages/practical-review-page/practical-review-page.component').then(
-            m => m.PracticalReviewPageComponent,
-          ),
+        loadComponent: withI18n(
+          [
+            'accounting',
+            'challenges-misc',
+            'community',
+            'courses',
+            'evidence-panel',
+            'practical-review',
+            'rubric-authoring',
+            'sql-attempt',
+          ],
+          () =>
+            import('./practical-review/pages/practical-review-page/practical-review-page.component').then(
+              m => m.PracticalReviewPageComponent,
+            ),
+        ),
       },
     ],
   },

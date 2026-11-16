@@ -25,10 +25,19 @@ export function withI18n<Loaded>(
   load: () => Promise<Loaded>,
 ): () => Promise<Loaded> {
   return async () => {
-    const dictionaries = inject(I18nPort)
-      .loadScopes(scopes)
-      .catch(() => undefined);
+    // The router calls a loader in an injection context. Anywhere else (a spec reading what a route
+    // loads) there is no port to ask, and the route code is all there is to load.
+    const port = injectPort();
+    const dictionaries = port ? port.loadScopes(scopes).catch(() => undefined) : undefined;
     const [loaded] = await Promise.all([load(), dictionaries]);
     return loaded;
   };
+}
+
+function injectPort(): I18nPort | null {
+  try {
+    return inject(I18nPort, { optional: true });
+  } catch {
+    return null;
+  }
 }

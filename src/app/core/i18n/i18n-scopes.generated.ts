@@ -14,6 +14,11 @@ export const I18N_CORE_LOADERS: Readonly<Record<LangCode, DictionaryLoader>> = {
 
 /** The dictionaries a lazy route loads with `withI18n`, one per folder of the assets. */
 export const I18N_SCOPE_LOADERS = {
+  accounting: {
+    es: () => import('../../../assets/i18n/accounting/es.json'),
+    en: () => import('../../../assets/i18n/accounting/en.json'),
+    pt: () => import('../../../assets/i18n/accounting/pt.json'),
+  },
   admin: {
     es: () => import('../../../assets/i18n/admin/es.json'),
     en: () => import('../../../assets/i18n/admin/en.json'),
@@ -24,6 +29,11 @@ export const I18N_SCOPE_LOADERS = {
     en: () => import('../../../assets/i18n/attempt-launch/en.json'),
     pt: () => import('../../../assets/i18n/attempt-launch/pt.json'),
   },
+  auth: {
+    es: () => import('../../../assets/i18n/auth/es.json'),
+    en: () => import('../../../assets/i18n/auth/en.json'),
+    pt: () => import('../../../assets/i18n/auth/pt.json'),
+  },
   'auto-grading': {
     es: () => import('../../../assets/i18n/auto-grading/es.json'),
     en: () => import('../../../assets/i18n/auto-grading/en.json'),
@@ -33,6 +43,11 @@ export const I18N_SCOPE_LOADERS = {
     es: () => import('../../../assets/i18n/badges/es.json'),
     en: () => import('../../../assets/i18n/badges/en.json'),
     pt: () => import('../../../assets/i18n/badges/pt.json'),
+  },
+  calibration: {
+    es: () => import('../../../assets/i18n/calibration/es.json'),
+    en: () => import('../../../assets/i18n/calibration/en.json'),
+    pt: () => import('../../../assets/i18n/calibration/pt.json'),
   },
   'challenge-create': {
     es: () => import('../../../assets/i18n/challenge-create/es.json'),
@@ -54,6 +69,11 @@ export const I18N_SCOPE_LOADERS = {
     en: () => import('../../../assets/i18n/challenges-misc/en.json'),
     pt: () => import('../../../assets/i18n/challenges-misc/pt.json'),
   },
+  community: {
+    es: () => import('../../../assets/i18n/community/es.json'),
+    en: () => import('../../../assets/i18n/community/en.json'),
+    pt: () => import('../../../assets/i18n/community/pt.json'),
+  },
   courses: {
     es: () => import('../../../assets/i18n/courses/es.json'),
     en: () => import('../../../assets/i18n/courses/en.json'),
@@ -63,6 +83,11 @@ export const I18N_SCOPE_LOADERS = {
     es: () => import('../../../assets/i18n/courses-misc/es.json'),
     en: () => import('../../../assets/i18n/courses-misc/en.json'),
     pt: () => import('../../../assets/i18n/courses-misc/pt.json'),
+  },
+  'dashboard-home': {
+    es: () => import('../../../assets/i18n/dashboard-home/es.json'),
+    en: () => import('../../../assets/i18n/dashboard-home/en.json'),
+    pt: () => import('../../../assets/i18n/dashboard-home/pt.json'),
   },
   dashboards: {
     es: () => import('../../../assets/i18n/dashboards/es.json'),
@@ -84,6 +109,16 @@ export const I18N_SCOPE_LOADERS = {
     en: () => import('../../../assets/i18n/graph-editor/en.json'),
     pt: () => import('../../../assets/i18n/graph-editor/pt.json'),
   },
+  help: {
+    es: () => import('../../../assets/i18n/help/es.json'),
+    en: () => import('../../../assets/i18n/help/en.json'),
+    pt: () => import('../../../assets/i18n/help/pt.json'),
+  },
+  'ia-governance': {
+    es: () => import('../../../assets/i18n/ia-governance/es.json'),
+    en: () => import('../../../assets/i18n/ia-governance/en.json'),
+    pt: () => import('../../../assets/i18n/ia-governance/pt.json'),
+  },
   'manual-correction': {
     es: () => import('../../../assets/i18n/manual-correction/es.json'),
     en: () => import('../../../assets/i18n/manual-correction/en.json'),
@@ -99,6 +134,21 @@ export const I18N_SCOPE_LOADERS = {
     en: () => import('../../../assets/i18n/my-quiz/en.json'),
     pt: () => import('../../../assets/i18n/my-quiz/pt.json'),
   },
+  notifications: {
+    es: () => import('../../../assets/i18n/notifications/es.json'),
+    en: () => import('../../../assets/i18n/notifications/en.json'),
+    pt: () => import('../../../assets/i18n/notifications/pt.json'),
+  },
+  onboarding: {
+    es: () => import('../../../assets/i18n/onboarding/es.json'),
+    en: () => import('../../../assets/i18n/onboarding/en.json'),
+    pt: () => import('../../../assets/i18n/onboarding/pt.json'),
+  },
+  organization: {
+    es: () => import('../../../assets/i18n/organization/es.json'),
+    en: () => import('../../../assets/i18n/organization/en.json'),
+    pt: () => import('../../../assets/i18n/organization/pt.json'),
+  },
   'practical-authoring-v2': {
     es: () => import('../../../assets/i18n/practical-authoring-v2/es.json'),
     en: () => import('../../../assets/i18n/practical-authoring-v2/en.json'),
@@ -108,6 +158,16 @@ export const I18N_SCOPE_LOADERS = {
     es: () => import('../../../assets/i18n/practical-review/es.json'),
     en: () => import('../../../assets/i18n/practical-review/en.json'),
     pt: () => import('../../../assets/i18n/practical-review/pt.json'),
+  },
+  profile: {
+    es: () => import('../../../assets/i18n/profile/es.json'),
+    en: () => import('../../../assets/i18n/profile/en.json'),
+    pt: () => import('../../../assets/i18n/profile/pt.json'),
+  },
+  ranking: {
+    es: () => import('../../../assets/i18n/ranking/es.json'),
+    en: () => import('../../../assets/i18n/ranking/en.json'),
+    pt: () => import('../../../assets/i18n/ranking/pt.json'),
   },
   'requirements-picker': {
     es: () => import('../../../assets/i18n/requirements-picker/es.json'),
@@ -156,6 +216,7 @@ export type I18nScope = keyof typeof I18N_SCOPE_LOADERS;
 
 /** Top-level group of keys -> the scope that holds the keys of the group the core does not. */
 export const I18N_NAMESPACE_SCOPE: Readonly<Record<string, I18nScope>> = {
+  accounting: 'accounting',
   admin: 'admin',
   aiCredits: 'courses-misc',
   arcadeAssets: 'challenges-misc',
@@ -164,13 +225,17 @@ export const I18N_NAMESPACE_SCOPE: Readonly<Record<string, I18nScope>> = {
   assistantTokenCaps: 'challenges-misc',
   attemptEntry: 'roadmap-misc',
   attemptGate: 'roadmap-misc',
+  attemptItems: 'accounting',
   attemptLaunch: 'attempt-launch',
   attemptPreparing: 'challenges-misc',
   attemptResult: 'challenges-misc',
+  attemptRewards: 'accounting',
   attemptWorkspace: 'challenges-misc',
+  auth: 'auth',
   autoGrading: 'auto-grading',
   avatarPanel: 'roadmap-misc',
   badges: 'badges',
+  calibrationFlow: 'calibration',
   challengeAudience: 'challenges-misc',
   challengeCreate: 'challenge-create',
   challengeForm: 'challenge-form',
@@ -192,6 +257,7 @@ export const I18N_NAMESPACE_SCOPE: Readonly<Record<string, I18nScope>> = {
   chestSettings: 'roadmap-misc',
   codeLines: 'challenges-misc',
   cohort: 'courses-misc',
+  community: 'community',
   contentNodeCreate: 'roadmap-misc',
   contentPage: 'challenges-misc',
   courseAiCredits: 'courses-misc',
@@ -210,7 +276,10 @@ export const I18N_NAMESPACE_SCOPE: Readonly<Record<string, I18nScope>> = {
   grading: 'challenges-misc',
   graphEditor: 'graph-editor',
   groupProgress: 'roadmap-misc',
+  helpCenter: 'help',
   hexWorld: 'roadmap-misc',
+  homeSummary: 'dashboard-home',
+  iaGovernance: 'ia-governance',
   inlineAttempt: 'challenges-misc',
   inlineAuthoring: 'challenges-misc',
   inlineWorkbench: 'challenges-misc',
@@ -218,6 +287,7 @@ export const I18N_NAMESPACE_SCOPE: Readonly<Record<string, I18nScope>> = {
   integrityContactUi: 'challenges-misc',
   integrityResolution: 'challenges-misc',
   inventoryLink: 'roadmap-misc',
+  invitation: 'auth',
   islandCard: 'roadmap-misc',
   languageCatalog: 'challenges-misc',
   levelHud: 'roadmap-misc',
@@ -234,10 +304,14 @@ export const I18N_NAMESPACE_SCOPE: Readonly<Record<string, I18nScope>> = {
   myAttempts: 'challenges-misc',
   myQuiz: 'my-quiz',
   myQuizzes: 'challenges-misc',
+  myTermsHistory: 'auth',
   nodeDetail: 'roadmap-misc',
   nodeMenu: 'roadmap-misc',
   nodeWizard: 'roadmap-misc',
+  notifications: 'notifications',
   npc: 'roadmap-misc',
+  onboarding: 'onboarding',
+  organization: 'organization',
   outOfLives: 'roadmap-misc',
   pads: 'challenges-misc',
   practicalAttempt: 'challenges-misc',
@@ -251,8 +325,10 @@ export const I18N_NAMESPACE_SCOPE: Readonly<Record<string, I18nScope>> = {
   practicalUi: 'challenges-misc',
   prerequisitePolicy: 'roadmap-misc',
   presentationMode: 'challenges-misc',
+  profile: 'profile',
   quizHistory: 'challenges-misc',
   quizList: 'challenges-misc',
+  ranking: 'ranking',
   recalculationConflicts: 'challenges-misc',
   recoveryRequired: 'roadmap-misc',
   rectifyAnswers: 'challenges-misc',
@@ -282,6 +358,10 @@ export const I18N_NAMESPACE_SCOPE: Readonly<Record<string, I18nScope>> = {
   teachingDestination: 'challenges-misc',
   technologySelector: 'challenges-misc',
   templateEditor: 'challenges-misc',
+  termsAcceptance: 'auth',
+  termsHistory: 'auth',
+  termsNotice: 'auth',
+  termsSectionChange: 'auth',
   theoretical: 'theoretical',
   theoryBank: 'theory-bank',
   theoryBankUi: 'theory-bank-ui',
@@ -292,6 +372,7 @@ export const I18N_NAMESPACE_SCOPE: Readonly<Record<string, I18nScope>> = {
   unitNodeList: 'roadmap-misc',
   unlockCelebration: 'roadmap-misc',
   webStackSelector: 'challenges-misc',
+  wellbeing: 'notifications',
   workspaceStatus: 'challenges-misc',
   worldMenu: 'roadmap-misc',
   worldSettings: 'roadmap-misc',

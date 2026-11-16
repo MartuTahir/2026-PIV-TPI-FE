@@ -30,10 +30,19 @@ export const CHALLENGES_ROUTES: Routes = [
         canMatch: [permissionGuard('authorChallenges')],
         canDeactivate: [unsavedChangesGuard],
         title: () => inject(I18nPort).t('challengeForm.createTitle'),
-        loadComponent: () =>
-          import('./pages/challenge-create-page/challenge-create-page.component').then(
-            m => m.ChallengeCreatePageComponent,
-          ),
+        loadComponent: withI18n(
+          [
+            'challenge-create',
+            'challenge-form',
+            'challenges-misc',
+            'practical-authoring-v2',
+            'rubric-authoring',
+          ],
+          () =>
+            import('./pages/challenge-create-page/challenge-create-page.component').then(
+              m => m.ChallengeCreatePageComponent,
+            ),
+        ),
       },
       // No longer reachable: the library and the marketplace send to the courses.
       { path: 'library', pathMatch: 'full', redirectTo: '/courses' },
@@ -43,10 +52,13 @@ export const CHALLENGES_ROUTES: Routes = [
         path: ':challengeId/preview',
         canMatch: [permissionGuard('previewChallenges')],
         title: () => inject(I18nPort).t('challengePreview.title'),
-        loadComponent: () =>
-          import('./pages/challenge-preview-page/challenge-preview-page.component').then(
-            m => m.ChallengePreviewPageComponent,
-          ),
+        loadComponent: withI18n(
+          ['challenges-misc', 'roadmap-misc', 'theory-bank', 'theory-bank-ui'],
+          () =>
+            import('./pages/challenge-preview-page/challenge-preview-page.component').then(
+              m => m.ChallengePreviewPageComponent,
+            ),
+        ),
       },
       {
         path: ':challengeId/edit',
@@ -54,35 +66,51 @@ export const CHALLENGES_ROUTES: Routes = [
         canDeactivate: [unsavedChangesGuard],
         title: () => inject(I18nPort).t('challengeForm.editTitle'),
         data: { readOnly: false },
-        loadComponent: () =>
-          import('./pages/challenge-create-page/challenge-create-page.component').then(
-            m => m.ChallengeCreatePageComponent,
-          ),
+        loadComponent: withI18n(
+          [
+            'challenge-create',
+            'challenge-form',
+            'challenges-misc',
+            'practical-authoring-v2',
+            'rubric-authoring',
+          ],
+          () =>
+            import('./pages/challenge-create-page/challenge-create-page.component').then(
+              m => m.ChallengeCreatePageComponent,
+            ),
+        ),
       },
       {
         path: ':challengeId/view',
         canMatch: [permissionGuard('authorChallenges')],
         title: () => inject(I18nPort).t('challengeForm.viewTitle'),
         data: { readOnly: true },
-        loadComponent: () =>
-          import('./pages/challenge-create-page/challenge-create-page.component').then(
-            m => m.ChallengeCreatePageComponent,
-          ),
+        loadComponent: withI18n(
+          [
+            'challenge-create',
+            'challenge-form',
+            'challenges-misc',
+            'practical-authoring-v2',
+            'rubric-authoring',
+          ],
+          () =>
+            import('./pages/challenge-create-page/challenge-create-page.component').then(
+              m => m.ChallengeCreatePageComponent,
+            ),
+        ),
       },
       {
         path: 'practical',
         loadChildren: withI18n(
           [
+            'accounting',
             'attempt-launch',
-            'auto-grading',
             'challenge-form',
             'challenges-misc',
             'courses',
             'evidence-panel',
-            'practical-authoring-v2',
             'practical-review',
             'roadmap-misc',
-            'rubric-authoring',
             'sql-attempt',
           ],
           () =>
@@ -95,19 +123,7 @@ export const CHALLENGES_ROUTES: Routes = [
         path: 'theoretical',
         title: () => inject(I18nPort).t('teacherCatalog.theoreticalBank'),
         loadChildren: withI18n(
-          [
-            'challenge-form',
-            'challenges-misc',
-            'courses',
-            'manual-correction',
-            'my-quiz',
-            'practical-review',
-            'roadmap-misc',
-            'theoretical',
-            'theory-bank',
-            'theory-bank-ui',
-            'theory-form',
-          ],
+          ['challenges-misc', 'my-quiz', 'theoretical', 'theory-bank-ui'],
           () =>
             import('./theoretical-challenges/theoretical-challenges.routes').then(
               m => m.THEORETICAL_CHALLENGES_ROUTES,
@@ -118,46 +134,53 @@ export const CHALLENGES_ROUTES: Routes = [
         path: ':challengeId/tracking',
         canMatch: [permissionGuard('authorChallenges'), theoreticalTrackingGuard],
         title: () => inject(I18nPort).t('submissionTracking.title'),
-        loadComponent: () =>
-          import('./theoretical-challenges/pages/submission-tracking-page/submission-tracking-page.component').then(
-            m => m.TheoreticalSubmissionTrackingPageComponent,
-          ),
+        loadComponent: withI18n(
+          ['challenges-misc', 'courses', 'theory-bank', 'theory-bank-ui'],
+          () =>
+            import('./theoretical-challenges/pages/submission-tracking-page/submission-tracking-page.component').then(
+              m => m.TheoreticalSubmissionTrackingPageComponent,
+            ),
+        ),
       },
       {
         path: ':challengeId/tracking',
         canMatch: [permissionGuard('authorChallenges')],
         title: () => inject(I18nPort).t('submissionTracking.title'),
-        loadComponent: () =>
+        loadComponent: withI18n(['challenges-misc', 'courses'], () =>
           import('./pages/submission-tracking-page/submission-tracking-page.component').then(
             m => m.SubmissionTrackingPageComponent,
           ),
+        ),
       },
       {
         path: ':challengeId/attempts',
         canMatch: [permissionGuard('viewCourseAttempts')],
         title: () => inject(I18nPort).t('studentAttempts.title'),
-        loadComponent: () =>
+        loadComponent: withI18n(['challenges-misc', 'profile'], () =>
           import('./pages/challenge-student-attempts-page/challenge-student-attempts-page.component').then(
             m => m.ChallengeStudentAttemptsPageComponent,
           ),
+        ),
       },
       {
         path: ':challengeId/courses/:courseId/attempts',
         canMatch: [permissionGuard('viewCourseAttempts')],
         title: () => inject(I18nPort).t('studentAttempts.title'),
-        loadComponent: () =>
+        loadComponent: withI18n(['challenges-misc', 'profile'], () =>
           import('./pages/challenge-student-attempts-page/challenge-student-attempts-page.component').then(
             m => m.ChallengeStudentAttemptsPageComponent,
           ),
+        ),
       },
       {
         path: 'courses/:courseId/challenges/:challengeId/attempts',
         canMatch: [permissionGuard('viewCourseAttempts')],
         title: () => inject(I18nPort).t('studentAttempts.title'),
-        loadComponent: () =>
+        loadComponent: withI18n(['challenges-misc', 'profile'], () =>
           import('./pages/challenge-student-attempts-page/challenge-student-attempts-page.component').then(
             m => m.ChallengeStudentAttemptsPageComponent,
           ),
+        ),
       },
       {
         path: ':challengeId',

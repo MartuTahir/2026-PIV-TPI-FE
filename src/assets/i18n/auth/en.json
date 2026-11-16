@@ -1,0 +1,570 @@
+{
+  "termsAcceptance": {
+    "loading": "Loading the current terms…",
+    "loadError": "We couldn't load the current terms. Try again in a few seconds.",
+    "acceptPrefix": "I accept the",
+    "linkLabel": "Terms and Conditions",
+    "drawerTitle": "Terms and Conditions",
+    "drawerVersion": "Current version {{ version }}",
+    "currentLabel": "Current version",
+    "changeSummaryLabel": "Summary of changes:",
+    "close": "Close",
+    "accept": "Accept"
+  },
+  "termsSectionChange": {
+    "same": "Unchanged",
+    "changed": "Changed",
+    "label": "Your section ({{ role }}) compared with version {{ version }}"
+  },
+  "termsHistory": {
+    "title": "Versions",
+    "loading": "Loading the history…",
+    "loadError": "We couldn't load the history. Try again in a few seconds.",
+    "empty": "There are no versions yet.",
+    "entryTitle": "Version {{ version }}",
+    "currentEntryTitle": "Version {{ version }} (current)",
+    "showingRange": "Showing {{ from }}–{{ to }} of {{ total }} previous versions",
+    "showingAll": "Showing {{ count }} versions",
+    "showingOne": "Showing 1 version",
+    "accept": "Accept now",
+    "accepting": "Accepting…",
+    "revoke": "Withdraw my acceptance",
+    "close": "Close",
+    "noun": "versions",
+    "help": {
+      "title": "Versions",
+      "step1": "Public history of every version of the Terms and Conditions."
+    }
+  },
+  "myTermsHistory": {
+    "title": "Acceptance history",
+    "help": {
+      "title": "Acceptance history",
+      "step1": "A log of when you accepted or revoked each version."
+    },
+    "loading": "Loading your history…",
+    "loadError": "We couldn't load your history. Try again in a few seconds.",
+    "empty": "You haven't accepted or revoked any terms yet.",
+    "entryVersion": "Version {{ version }}",
+    "noun": "events",
+    "showingRange": "Showing {{ from }}–{{ to }} of {{ total }} events",
+    "showingAll": "Showing {{ count }} events",
+    "showingOne": "Showing 1 event",
+    "events": {
+      "ACCEPTED": "You accepted",
+      "REVOKED": "You revoked",
+      "CANCELLED": "Cancelled"
+    }
+  },
+  "auth": {
+    "activate": {
+      "title": "Activate account",
+      "success": "Your account was activated. You can sign in now.",
+      "redirecting": "Taking you to the sign-in…",
+      "login": "Sign in",
+      "requestLink": "Ask for a new link",
+      "prompt": "Press the button to activate your account. For security, we do not activate it automatically when the link is opened.",
+      "activating": "Activating...",
+      "activate": "Activate my account",
+      "errors": {
+        "noToken": "The link has no valid token.",
+        "invalidLink": "The activation link is invalid or has expired.",
+        "failed": "We couldn't activate the account. Try again."
+      }
+    },
+    "passwordStrength": {
+      "label": "Password strength",
+      "veryWeak": "Very weak",
+      "weak": "Weak",
+      "fair": "Fair",
+      "strong": "Strong",
+      "veryStrong": "Very strong",
+      "predictable": {
+        "sequence": "This password is easy to guess: it contains a sequence (like 123456 or abcdef).",
+        "repeat": "This password is easy to guess: it repeats the same character.",
+        "keyboard": "This password is easy to guess: it follows keyboard order (like qwerty).",
+        "common": "This password is easy to guess: it is built from very common words.",
+        "personal": "This password is easy to guess: it uses your own details, like your name or email.",
+        "block": "This password is easy to guess: it repeats the same chunk.",
+        "keepAnyway": "You can still use it, but we recommend picking another one."
+      }
+    },
+    "help": {
+      "rememberDevice": {
+        "title": "Remember this device",
+        "step1": "We won't ask for the code on this browser for 10 days. Don't use it on shared computers."
+      }
+    },
+    "acceptTerms": {
+      "cardLabel": "Terms and Conditions. Press Enter to read them.",
+      "title": "Terms and Conditions",
+      "lead": "Accept the current version to enter the platform.",
+      "accept": "Accept",
+      "reject": "I don't accept",
+      "errors": {
+        "acceptFailed": "We couldn't record your acceptance of the terms. Check your connection and try again in a few seconds."
+      },
+      "rejectConfirm": {
+        "title": "Reject the terms?",
+        "text": "We'll sign you out. Next time you sign in you'll have to accept them to continue.",
+        "confirm": "Reject and sign out"
+      }
+    },
+    "register": {
+      "termsRequired": "You have to accept the terms and conditions.",
+      "currentTermsLoadFailed": "We couldn't load the current terms and conditions. Reload the page."
+    },
+    "stage": {
+      "preferences": "Preferences",
+      "theme": "Theme",
+      "dark": "Dark",
+      "light": "Light",
+      "style": "Style",
+      "arcade": "Arcade",
+      "fabio": "Sober"
+    },
+    "login": {
+      "title": "Aulaquest",
+      "email": "Institutional email",
+      "emailPlaceholder": "name.surname@frc.utn.edu.ar",
+      "password": "Password",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password",
+      "forgot": "I forgot my password",
+      "submit": "Sign in",
+      "submitting": "Signing in…",
+      "errors": {
+        "emailInvalid": "Enter a valid email.",
+        "passwordRequired": "The password is missing.",
+        "invalidCredentials": "The email or the password doesn't match.",
+        "accountSuspended": "Your account is suspended. Contact the platform administration to reactivate it.",
+        "tooManyAttempts": "Too many attempts. Try again in a while.",
+        "retryIn": "Try again in {{ seconds }} seconds.",
+        "validation": "Check the email and password you entered.",
+        "network": "We couldn't reach the server. Try again.",
+        "generic": "We couldn't sign you in. Try again."
+      },
+      "reasons": {
+        "sessionSuperseded": "You signed in on another device, so we closed this session.",
+        "sessionClosed": "Your session no longer exists. Sign in again.",
+        "accountSuspended": "Your account was suspended, so we closed your session. Contact the platform administration to reactivate it.",
+        "notAuthenticated": "You need to sign in to continue.",
+        "passwordChanged": "Your password was updated. Sign in with the new one.",
+        "onboarded": "You finished onboarding. Sign in again to continue."
+      }
+    },
+    "verify": {
+      "title": "Verify your identity",
+      "subtitle": "We sent a 6-digit code to {{ email }}.",
+      "code": "Verification code",
+      "codeHint": "6 digits. You can paste it.",
+      "expiresIn": "The code expires in",
+      "submit": "Confirm code",
+      "submitting": "Verifying…",
+      "back": "Back to sign in",
+      "noPrimaryAccess": "I don't have access to my primary email, send it to the backup",
+      "sentToSecondary": "We sent the code to your backup email.",
+      "rememberDeviceLabel": "Remember this device",
+      "rememberDeviceNotSaved": "We couldn't remember this device. You're signed in anyway; next time we'll ask for the code.",
+      "sendSecondary": "Send to the backup address",
+      "sendInstitutional": "Send to the institutional address",
+      "errors": {
+        "expired": "The code expired. Sign in again to get a new one.",
+        "invalid": "That code isn't the one we sent, or it expired.",
+        "tooManyAttempts": "Too many attempts. Wait {{ seconds }} seconds and sign in again.",
+        "network": "We couldn't verify the code. Try again.",
+        "resendFailed": "We couldn't resend the code. Try again.",
+        "secondaryNotVerified": "There is no verified backup address"
+      },
+      "done": {
+        "title": "Welcome back!",
+        "text": "Taking you to your dashboard."
+      },
+      "totp": {
+        "subtitle": "Open your authenticator app and enter the 6-digit code it shows.",
+        "code": "Code from your app",
+        "codeHint": "6 digits that change every 30 seconds.",
+        "changesIn": "The code in your app changes in",
+        "stepExpiresIn": "This step expires in",
+        "recoveryCode": "Recovery code",
+        "recoveryHint": "It looks like XXXXX-XXXXX and works only once.",
+        "useRecovery": "I don't have my phone, use a recovery code",
+        "useApp": "Use the code from my app",
+        "modeApp": "Enter the 6-digit code from your authenticator app.",
+        "modeRecovery": "Enter one of your recovery codes.",
+        "errors": {
+          "invalid": "That code doesn't match or was already used. Check that your phone's clock is set to automatic, wait for the next code, or try a recovery code."
+        }
+      }
+    },
+    "invitationFlow": {
+      "progress": "Progress",
+      "steps": {
+        "invitation": "Invitation",
+        "data": "Your details",
+        "photo": "Photo",
+        "verification": "Verification",
+        "course": "Course",
+        "done": "Done"
+      },
+      "back": "Back",
+      "skip": "Skip for now",
+      "next": "Next",
+      "photoTitle": "Add your profile photo",
+      "photoPick": "Choose a photo from your device",
+      "changePhoto": "Change photo",
+      "resendCode": "Resend code",
+      "passwordTooLong": "The password is too long: use up to 72 characters (accented letters count double)."
+    },
+    "staffInvitation": {
+      "title": "Activate your access",
+      "subtitle": "Complete your details to continue.",
+      "loading": "Validating invitation…",
+      "confirm": "Press the button to continue. For security, we do not validate the link when it opens.",
+      "registerTitle": "Invitation for {{ role }}",
+      "platformRole": "the platform",
+      "expires": "The link expires on {{ date }}.",
+      "emailLabel": "Institutional email",
+      "emailHint": "This is the email address that received the invitation and cannot be changed.",
+      "passwordHint": "At least {{ min }} characters, with an uppercase letter, a lowercase letter, and a number.",
+      "photoLegend": "Profile photo (optional)",
+      "choosePhoto": "Choose photo",
+      "uploadingPhoto": "Uploading…",
+      "removePhoto": "Remove",
+      "photoHint": "JPG, PNG, or WebP, up to 5 MB.",
+      "noPhotoNotice": "If you continue without a photo, we still create your account. You can add one later from your profile.",
+      "namesLimitReached": "The maximum is {{ max }} characters.",
+      "newCodeNotice": "If you change or remove the photo, we send you a new code when you continue.",
+      "invalidPhotoType": "Choose a JPG, PNG, or WebP image.",
+      "photoTooLarge": "The image cannot be larger than 5 MB.",
+      "photoUploadFailed": "We couldn't upload the photo. Please try again.",
+      "invalidPhoto": "We could not use that image. Try another one in JPG, PNG or WebP format.",
+      "email": "Invited email:",
+      "firstNames": "First name",
+      "lastNames": "Last name",
+      "password": "Password",
+      "confirmPassword": "Repeat password",
+      "acceptTerms": "I accept the current terms and conditions.",
+      "termsTitle": "Terms and conditions (version {{ version }})",
+      "continue": "Continue",
+      "existingAccount": "Already have an account?",
+      "signIn": "Sign in normally",
+      "creating": {
+        "title": "Creating your account",
+        "label": "We are creating your account. In a moment we will take you to the sign-in."
+      },
+      "accountCreated": "Your account was created. Sign in.",
+      "errors": {
+        "title": "We couldn't validate the invitation",
+        "invalid": "The invitation link is invalid or has expired. Ask whoever sent it to you for a new invitation.",
+        "firstNames": "Enter your first name.",
+        "lastNames": "Enter your last name.",
+        "namesTooLong": "Use up to {{ max }} characters.",
+        "password": "Use at least {{ min }} characters with uppercase, lowercase, and a number.",
+        "confirmPassword": "Repeat the password.",
+        "passwordMismatch": "The passwords do not match.",
+        "acceptTerms": "You must accept the terms.",
+        "termsUnavailable": "We couldn't load the current terms. Reload the page.",
+        "photoUpdateFailed": "We could not update the photo. Try again or go back to enter the code you already received.",
+        "validation": "Check the details you entered.",
+        "unavailable": "We couldn't complete this step because of a connection or server problem. Try again in a few minutes.",
+        "verificationUncertain": "We couldn't confirm whether verification completed. Try signing in with the invitation email and your password."
+      },
+      "otp": {
+        "title": "Verify your email",
+        "description": "Enter the code we sent to your institutional email.",
+        "code": "Verification code",
+        "codeError": "Enter the code you received.",
+        "verify": "Verify",
+        "resend": "Resend code",
+        "resendGeneric": "If the invitation is still valid, you'll receive a new code."
+      },
+      "existing": {
+        "title": "You already have an account",
+        "description": "Sign in with your email to continue.",
+        "action": "Sign in"
+      },
+      "login": {
+        "title": "Your email is verified",
+        "description": "Sign in with your account and complete the usual verification to continue.",
+        "action": "Go to the portal"
+      }
+    },
+    "passwordReset": {
+      "email": "Institutional email",
+      "noPrimaryAccess": "No access to your email? Send it to the backup",
+      "sendSecondary": "Send to the backup address",
+      "sentTo": "We sent the link to {{ email }}.",
+      "noAlternate": "There is no verified backup address. Contact support.",
+      "httpError": "We couldn't send the link to your backup email. Try again in a few minutes.",
+      "errors": {
+        "tooManyAttempts": "You requested the link several times in a row. Wait {{ minutes }} min and try again.",
+        "generic": "Check that the email is spelled correctly and try again in a few minutes."
+      },
+      "title": "Reset password",
+      "subtitle": "We will send you a link to reset it",
+      "emailValid": "Enter a valid email address.",
+      "emailRequired": "Enter your email address.",
+      "successTitle": "Check your email",
+      "successText": "If the email is registered, you will receive a password reset link shortly. It is valid for 15 minutes and can only be used once.",
+      "backToLogin": "Back to login",
+      "errorTitle": "Could not send the link",
+      "sending": "Sending link",
+      "send": "Send link"
+    },
+    "google": {
+      "or": "or",
+      "continue": "Continue with Google",
+      "errors": {
+        "notLinked": "Sign in with your institutional email and link Google from your profile",
+        "invalidCredential": "We could not validate Google",
+        "unavailable": "Signing in with Google is not available",
+        "emailUnusable": "Google reported an address that cannot be used",
+        "tooManyAttempts": "Wait a few seconds and try again",
+        "unknown": "We could not complete the action"
+      }
+    },
+    "secondaryEmailLink": {
+      "title": "Confirm backup email",
+      "intro": "Press the button to confirm the address. For safety, opening the link does not confirm it.",
+      "confirm": "Confirm email",
+      "confirming": "Confirming…",
+      "success": "The backup email is verified.",
+      "invalid": "The link is invalid, expired or already used.",
+      "missing": "The link has no valid token.",
+      "backToPlatform": "Back to the platform",
+      "login": "Sign in"
+    },
+    "accountPending": {
+      "emailTitle": "Verify your email",
+      "validatingTitle": "Account under validation",
+      "emailSubtitle": "Your account is registered",
+      "validatingSubtitle": "You activated your account, but one more step is left",
+      "emailCopy": "Open the link we sent to your email and press the activation button. If you are a teacher and your email is on the enabled list, your account will be active once you verify it, without going through the roster.",
+      "validatingCopy": "The Courses system still has to validate your roster entry. This happens automatically and there is nothing you can do to speed it up — but you can check again at any time.",
+      "stillPendingEmail": "Your email has not been verified yet.",
+      "stillPending": "It is still pending. Try again later.",
+      "nowActive": "Your account is now active! Sign in again so it refreshes.",
+      "reLogin": "Sign in again",
+      "checking": "Checking…",
+      "check": "Check status",
+      "checkErrorTitle": "We couldn't check the status",
+      "checkErrorDescription": "Please try again in a few seconds.",
+      "retry": "Try again",
+      "logout": "Sign out",
+      "logoutConfirm": {
+        "title": "Sign out?",
+        "text": "You're about to leave your account. You can sign in again whenever you want.",
+        "confirm": "Sign out"
+      }
+    },
+    "navigation": {
+      "backToLogin": "Back to sign in",
+      "signIn": "Sign in",
+      "resendActivation": "Resend link"
+    },
+    "registrationErrors": {
+      "domainNotAllowedStudent": "Your email does not belong to a domain allowed by this organization. Check the allowed domains with an administrator.",
+      "domainNotAllowedStaff": "Your email isn't allowed for this organization. Review the allowed domains or contact an administrator."
+    },
+    "resendActivation": {
+      "errors": {
+        "generic": "We couldn't process the request. Try again in a moment."
+      },
+      "title": "Resend activation",
+      "subtitle": "We will send a new link to your email",
+      "email": "Email",
+      "emailValid": "Enter a valid email address.",
+      "emailRequired": "Enter your email address.",
+      "successText": "If the email is registered, you will receive a new activation link shortly.",
+      "backToLogin": "Back to login",
+      "sending": "Sending…",
+      "send": "Resend link",
+      "error": "We could not process the request. Try again in a moment."
+    },
+    "resetPassword": {
+      "title": "New password",
+      "newPassword": "New password",
+      "passwordRequirements": "The password does not meet the specified requirements.",
+      "passwordHint": "Minimum {{ min }} characters, with uppercase, lowercase, and number.",
+      "confirmPassword": "Confirm password",
+      "passwordMismatch": "Passwords do not match.",
+      "successTitle": "Password updated",
+      "successText": "Your password has been updated. You can now log in.",
+      "login": "Log in",
+      "updating": "Updating password…",
+      "submit": "Reset password",
+      "errorTitle": "We couldn't reset the password",
+      "requestNewLink": "Request a new link",
+      "errors": {
+        "invalidToken": "The recovery link is incomplete. Open the full link from the email or request a new one.",
+        "expiredLink": "The link was already used or has expired (it lasts 15 minutes). Request a new one to reset your password.",
+        "policy": "The password does not meet the required policy.",
+        "generic": "We couldn't reset the password. Please try again."
+      }
+    },
+    "changePassword": {
+      "title": "Change password",
+      "subtitle": "Update your sign-in password",
+      "subtitleForced": "You must change your password before continuing",
+      "forcedTitle": "Change required",
+      "forcedNoticeText": "Changing your password closes your current session.",
+      "sessionNoticeTitle": "Your session will be closed",
+      "sessionNoticeText": "Changing your password closes your current session.",
+      "currentPassword": "Current password",
+      "currentPasswordRequired": "Enter your current password.",
+      "newPassword": "New password",
+      "passwordRequirements": "The password does not meet the specified requirements.",
+      "passwordHint": "Minimum {{ min }} characters, with uppercase, lowercase, and number.",
+      "confirmPassword": "Confirm new password",
+      "passwordMismatch": "Passwords do not match.",
+      "passwordSameAsCurrent": "The new password must be different from the current one.",
+      "updating": "Changing password…",
+      "submit": "Change password and sign out",
+      "errorTitle": "We couldn't change the password",
+      "errors": {
+        "currentIncorrect": "The current password is incorrect.",
+        "policy": "The new password does not meet the required policy.",
+        "generic": "We couldn't change the password. Please try again."
+      },
+      "signOut": "Sign out",
+      "signOutConfirm": {
+        "title": "Sign out without changing your password?",
+        "text": "You'll leave your account. We'll ask you to change it the next time you sign in.",
+        "confirm": "Sign out"
+      }
+    },
+    "session": {
+      "expired": "Your session is no longer valid. Please sign in again to continue.",
+      "restoreFailed": "We could not restore your session. Check your internet connection and reload the page."
+    }
+  },
+  "invitation": {
+    "page": {
+      "title": "You've been invited to a course",
+      "errorTitle": "We couldn't open your invitation",
+      "invitationFor": "Invitation for {{ email }}",
+      "otherSession": {
+        "prefix": "You are signed in as",
+        "middle": "; this invitation is for",
+        "suffix": ".",
+        "unknown": "Another session is open in this browser."
+      },
+      "loggingOut": "Signing out…",
+      "logoutAndContinue": "Sign out and continue",
+      "goToLogin": "Go to sign in",
+      "intro": "You received an invitation to enroll in a course. Select the button to view it; viewing it does not use it.",
+      "loading": "Checking…",
+      "continue": "Continue with my invitation",
+      "invalidLink": "The invitation link is incomplete. Open the full link from the email or ask whoever sent it to you for a new invitation.",
+      "peekFailed": "We couldn't read the invitation. Please try again in a few minutes.",
+      "kind": {
+        "new": "You don't have an account on the platform yet. Fill in your details and upload a photo to create one and enroll.",
+        "existing": "You already have an account on the platform. Enter the course code to enroll.",
+        "resume": "You didn't finish registering. Pick up where you left off to enroll.",
+        "newAction": "Create my account",
+        "existingAction": "I already have an account, continue",
+        "resumeAction": "Continue my registration"
+      },
+      "logoutConfirm": {
+        "title": "Sign out and continue?",
+        "text": "We'll sign out of the current session so you can open this invitation with the other account."
+      }
+    },
+    "register": {
+      "title": "Create your account",
+      "courseSubtitle": "Invitation to {{ courseName }}",
+      "subtitle": "Fill in your details to join",
+      "email": "Institutional email",
+      "emailHint": "This is the email address that received the invitation and cannot be changed.",
+      "firstNames": "First names",
+      "firstNamesRequired": "Enter your first name.",
+      "lastNames": "Last names",
+      "lastNamesRequired": "Enter your last name.",
+      "namesTooLong": "Use up to {{ max }} characters.",
+      "studentNumber": "Student number",
+      "studentNumberRequired": "Enter your student number.",
+      "password": "Password",
+      "passwordRequirements": "The password does not meet the requirements below.",
+      "passwordHint": "At least {{ min }} characters, with an uppercase letter, a lowercase letter, and a number.",
+      "confirmPassword": "Confirm password",
+      "passwordMismatch": "The passwords do not match.",
+      "photoLegend": "Profile photo (optional)",
+      "choosePhoto": "Choose photo",
+      "uploadingPhoto": "Uploading…",
+      "removePhoto": "Remove",
+      "photoHint": "JPG, PNG, or WebP, up to 5 MB.",
+      "noPhotoNotice": "If you continue without a photo, we still create your account. You can add one later from your profile.",
+      "namesLimitReached": "The maximum is {{ max }} characters.",
+      "invalidPhotoType": "Choose a JPG, PNG, or WebP image.",
+      "photoTooLarge": "The image cannot be larger than 5 MB.",
+      "photoUploadFailed": "We couldn't upload the photo. Please try again.",
+      "acceptTerms": "I accept the Terms and Conditions",
+      "termsRequired": "You must accept the terms and conditions.",
+      "viewTerms": "View terms",
+      "termsVersion": "(version {{ version }})",
+      "termsLoadFailed": "We couldn't load the terms. Reload the page.",
+      "currentTermsLoadFailed": "We couldn't load the current terms and conditions. Reload the page.",
+      "creatingAccount": "Creating account",
+      "createAccount": "Create my account",
+      "emailNotWhitelisted": "Your email is not from an allowed domain. You can register with an email from: {{ domains }}.",
+      "submitFailed": "We couldn't complete the registration. Please try again."
+    },
+    "verify": {
+      "title": "Check your email",
+      "subtitleWithEmail": "We sent a six-digit code to {{ email }}",
+      "subtitle": "We sent a six-digit code",
+      "code": "Verification code",
+      "verifying": "Verifying...",
+      "verify": "Verify code",
+      "resending": "Resending...",
+      "resendIn": "Resend in {{ seconds }} s",
+      "resend": "Resend code",
+      "goToLogin": "Go to sign in",
+      "tooManyAttempts": "Too many attempts. Wait {{ seconds }} seconds and try again.",
+      "verifyFailed": "We couldn't verify the code. Please try again.",
+      "resent": "We sent you a new code. Check your email.",
+      "resendFailed": "We couldn't resend the code. Please try again."
+    },
+    "redeem": {
+      "title": "Join the course",
+      "courseSubtitle": "Course {{ courseName }}",
+      "subtitle": "Enter the course code",
+      "code": "Course code",
+      "codePlaceholder": "E.g. PIV-2026",
+      "codeHint": "Your professor can share it with you. If you don't have it, ask them for it.",
+      "goToLogin": "Go to sign in",
+      "joining": "Joining...",
+      "join": "Join the course",
+      "submitFailed": "We couldn't join the course. Please try again.",
+      "sessionFailed": "Your code was redeemed, but we could not sign you in. Try again.",
+      "retrySession": "Retry sign-in",
+      "enrolling": {
+        "title": "Code accepted",
+        "message": "We are enrolling you in {{ courseName }}.",
+        "messageNoCourse": "We are enrolling you in your course.",
+        "hint": "This usually takes a few seconds.",
+        "spinnerLabel": "Enrolling you…",
+        "progressLabel": "Enrollment wait time",
+        "doneTitle": "Done! You are now in {{ courseName }}",
+        "doneTitleNoCourse": "Done! You are now enrolled.",
+        "doneHint": "Taking you to the home page…",
+        "timeoutTitle": "Your code is valid",
+        "timeoutMessage": "But the enrollment is not showing yet. You do not need to enter the code again.",
+        "retry": "Retry",
+        "goHome": "Go to home",
+        "timeoutHint": "If the problem persists, tell your professor.",
+        "unreachableTitle": "We could not check your enrollment",
+        "unreachableMessage": "Your code is valid, but the courses service did not answer. Try again in a few minutes: you do not need to enter the code again."
+      }
+    }
+  },
+  "termsNotice": {
+    "title": "There's a new version of the Terms and Conditions",
+    "acceptNow": "Accept now",
+    "simple": "We published a new version. Accepting it isn't mandatory yet.",
+    "dismiss": "Got it",
+    "withDeadline": "Starting {{ date }} you'll have to accept the new terms.",
+    "actionFailed": "We couldn't process that action. Please try again."
+  }
+}

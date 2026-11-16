@@ -1,0 +1,188 @@
+{
+  "homeSummary": {
+    "unavailable": "No disponible por ahora",
+    "loadError": "No pudimos cargar estos datos.",
+    "retry": "Reintentar",
+    "openCourse": "Abrir curso",
+    "attendance": {
+      "mine": "Mi asistencia",
+      "alerts": "Asistencias del curso",
+      "noClasses": "Sin clases registradas",
+      "alert": "En alerta",
+      "flaggedCount": "{{ count }} en alerta"
+    },
+    "student": {
+      "coursesTitle": "Mis cursos",
+      "summaryTitle": "Mi resumen",
+      "view": {
+        "group": "Vista de los cursos",
+        "cards": "Tarjeta",
+        "threeD": "3D"
+      },
+      "courses": {
+        "region": "Mis cursos",
+        "previous": "Ver cursos anteriores",
+        "next": "Ver cursos siguientes",
+        "level": "Nivel",
+        "lives": "Vidas",
+        "progress": "{{ percent }}% · Faltan {{ xp }} XP",
+        "progressAria": "Progreso de nivel en {{ course }}",
+        "emptyTitle": "Todavía no tenés cursos",
+        "emptyDescription": "Cuando te inscribas en un curso, va a aparecer acá."
+      },
+      "widgets": {
+        "grid": "Widgets de mi resumen",
+        "empty": "Hacé clic acá para agregar widgets",
+        "add": "Agregar widgets",
+        "menu": "Opciones de {{ title }}",
+        "resize": "Cambiar tamaño",
+        "remove": "Quitar widget",
+        "loading": "Cargando {{ title }}",
+        "sizeGroup": "Tamaño de {{ title }}",
+        "sizes": {
+          "mini": "Chico",
+          "medium": "Mediano",
+          "large": "Grande"
+        },
+        "addOne": "Agregar",
+        "addFor": "Agregar {{ title }} en tamaño {{ size }}",
+        "allAdded": "Ya agregaste todos los widgets.",
+        "move": "Mover {{ title }}, posición {{ position }} de {{ total }}. Arrastralo o usá las flechas.",
+        "moved": "{{ title }} quedó en la posición {{ position }} de {{ total }}.",
+        "removed": "Quitaste {{ title }}.",
+        "preview": {
+          "course": "Programación IV",
+          "grade1": "Parcial de normalización",
+          "grade2": "Trabajo práctico 2",
+          "survey": "Encuesta de cursada",
+          "item1": "Poción de vida",
+          "item2": "Pergamino de pista"
+        },
+        "grades": {
+          "title": "Calificaciones",
+          "description": "Las notas de tus últimos desafíos",
+          "action": "Ver intentos",
+          "delivered": "Entregado",
+          "empty": "Todavía no tenés desafíos calificados.",
+          "untitled": "Desafío sin título"
+        },
+        "attendance": {
+          "title": "Asistencia",
+          "description": "Tu asistencia en cada curso",
+          "detail": "{{ absences }} faltas de {{ classes }} clases",
+          "barFor": "Asistencia en {{ course }}",
+          "empty": "Todavía no se tomó asistencia en tus cursos."
+        },
+        "surveys": {
+          "title": "Encuestas pendientes",
+          "description": "Las encuestas que te faltan responder",
+          "action": "Ver encuestas",
+          "pending": "Pendiente",
+          "subtitle": "Encuestas por responder",
+          "empty": "No tenés encuestas por responder."
+        },
+        "backpack": {
+          "title": "Mochila",
+          "description": "Los ítems que tenés en cada curso",
+          "action": "Ver inventario",
+          "total": "{{ count }} ítems",
+          "more": "+ {{ count }} cursos más",
+          "itemsOf": "Ítems de {{ course }}",
+          "empty": "Tu mochila está vacía."
+        }
+      }
+    },
+    "professor": {
+      "retry": "Reintentar",
+      "welcome": {
+        "title": "Todavía no tenés cursos",
+        "body": "Creá el primero o esperá a que te asignen uno; acá vas a ver cómo viene y qué necesita tu atención.",
+        "create": "Crear curso"
+      },
+      "firstSteps": {
+        "title": "Primeros pasos",
+        "content": "Prepará el contenido",
+        "contentHint": "Sumá secciones y desafíos a tu curso",
+        "contentAction": "Ir al curso",
+        "invite": "Invitá a tus alumnos",
+        "inviteHint": "Compartí el enlace de invitación",
+        "attendance": "Tomá la primera asistencia",
+        "attendanceHint": "Cuando empiecen las clases",
+        "attendanceAction": "Ver asistencia"
+      },
+      "tasks": {
+        "title": "Para atender",
+        "doneBody": "No hay nada para corregir ni responder.",
+        "answers": "Desafíos sin corregir: {{ count }}",
+        "appeals": "Apelaciones: {{ count }}",
+        "requests": "Solicitudes de inscripción: {{ count }}",
+        "answersAction": "Corregir",
+        "appealsAction": "Revisar",
+        "requestsAction": "Ver",
+        "due": "Vence {{ when }}",
+        "overdue": "Venció el {{ date }}",
+        "more": "Y {{ count }} más."
+      },
+      "dashboard": {
+        "title": "Tus cursos",
+        "panel": "Panel docente",
+        "active": "{{ active }} de {{ enrolled }} activos",
+        "noStudents": "Sin alumnos inscriptos",
+        "noActivity": "Sin actividad esta semana",
+        "more": "Y {{ count }} más en Mis cursos"
+      },
+      "activeCourses": "Cursos activos",
+      "flagged": "Alumnos con alerta",
+      "pending": "Solicitudes pendientes",
+      "visibleHint": "En los cursos mostrados",
+      "coursesTitle": "Mis cursos activos",
+      "noCourses": "Todavía no tenés cursos activos asignados.",
+      "attendance": "Alumnos con alerta de asistencia",
+      "pendingRequests": "Inscripciones pendientes",
+      "grades": "Ver calificaciones y correcciones",
+      "nextSteps": "Accesos docentes",
+      "nextStepsHint": "Abrí un curso para revisar la asistencia completa y su planilla de calificaciones.",
+      "reviewAttendance": "Ver asistencias",
+      "reviewGrades": "Ver calificaciones",
+      "summary": {
+        "title": "Resumen del día",
+        "youHave": "Tenés",
+        "challengesOne": "1 desafío sin corregir",
+        "challengesOther": "{{ count }} desafíos sin corregir",
+        "firstDue": "el primero vence",
+        "otherPending": "Tenés pendientes en tus cursos.",
+        "clear": "Estás al día en tus {{ count }} cursos.",
+        "active": "Esta semana participaron {{ active }} de {{ enrolled }} alumnos."
+      },
+      "stats": {
+        "challenges": "Desafíos sin corregir",
+        "appeals": "Apelaciones",
+        "requests": "Solicitudes de inscripción",
+        "active": "Alumnos activos esta semana",
+        "firstDue": "el primero vence {{ when }}",
+        "none": "nada pendiente"
+      },
+      "when": {
+        "today": "hoy",
+        "tomorrow": "mañana",
+        "date": "el {{ date }}"
+      }
+    },
+    "manager": {
+      "pendingAccess": "Solicitudes de acceso",
+      "pendingAccounts": "Cuentas pendientes",
+      "activeCourses": "Cursos activos gestionados",
+      "accessTitle": "Solicitudes de whitelist",
+      "viewWhitelist": "Abrir whitelist",
+      "noRequests": "No hay solicitudes pendientes.",
+      "accessRequest": "Solicitud de acceso",
+      "pending": "Pendiente",
+      "accountsTitle": "Cuentas por completar",
+      "viewUsers": "Ver usuarios",
+      "pendingEmail": "Pendiente de email",
+      "pendingCourse": "Pendiente de curso",
+      "coursesTitle": "Cursos que gestionás",
+      "noCourses": "No tenés cursos activos para gestionar."
+    }
+  }
+}

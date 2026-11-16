@@ -1,0 +1,608 @@
+{
+  "notifications": {
+    "externalGroupLinks": {
+      "label": "Grupos externos do curso",
+      "title": "Grupos do curso",
+      "telegram": "Entrar no Telegram",
+      "discord": "Entrar no Discord"
+    },
+    "filters": {
+      "allCategories": "Todos",
+      "unreadOnly": "Somente não lidas",
+      "clear": "Limpar filtros"
+    },
+    "eyebrow": "Centro de atividades",
+    "empty": {
+      "title": "Sem notificações",
+      "description": "Quando houver novos avisos, eles aparecerão aqui.",
+      "filteredTitle": "Nenhuma notificação corresponde",
+      "filteredDescription": "Experimente outros filtros ou exclua-os para ver tudo.",
+      "unreadOnly": "Você não tem notificações não lidas",
+      "clearFilters": "Limpar filtros"
+    },
+    "executeAction": "Executar ação",
+    "actionExecuted": "Ação executada",
+    "actionSuccess": "Ação executada com sucesso.",
+    "actionError": "A ação não pôde ser executada.",
+    "page": {
+      "back": "Voltar",
+      "lead": "Fique por dentro de tudo o que acontece no seu aprendizado.",
+      "results": "{{ count }} notificações",
+      "listHeading": "Lista de notificações",
+      "errorDescription": "Verifique sua conexão e tente novamente.",
+      "retry": "Tentar novamente",
+      "noun": "notificações",
+      "tabs": {
+        "history": "Histórico",
+        "channels": "Configurações do canal",
+        "invitations": "Convites"
+      },
+      "unreadInDay": "{{ count }} não lidos"
+    },
+    "card": {
+      "new": "Novo",
+      "read": "Lida",
+      "ariaLabel": "{{ title }}. {{ body }}. Estado: {{ status }}",
+      "urgentPrefix": "Alerta urgente de retenção de dados:",
+      "retentionAlert": "ALERTA DE CONSERVAÇÃO",
+      "finalExpiration": "URGENTE - VENCIMENTO",
+      "manageRetention": "Gerenciar a conservação",
+      "desktopTitle": "Aviso de Administração",
+      "desktopBody": "Esta ação requer resolução de tela de desktop para executar processos de limpeza ou conservação.",
+      "menu": "Ações de notificação",
+      "markRead": "Marcar como lido",
+      "open": "Abrir"
+    },
+    "channels": {
+      "telegramName": "Bot institucional",
+      "discordName": "Discord pessoal",
+      "configure": "Configurar",
+      "matrixTitle": "Preferências por categoria",
+      "matrixDescription": "Escolha onde deseja receber cada tipo de notificação. Na web elas sempre chegam: as mensagens no botão do chat e o resto no sininho.",
+      "dataProtected": "Seus dados estão protegidos",
+      "telegramShort": "Telegram",
+      "discordShort": "Discord",
+      "webShort": "Sino",
+      "linkToChoose": "Vincule um canal para escolher quais categorias ele recebe.",
+      "unsaved": "Você tem alterações não salvas",
+      "discard": "Descartar",
+      "discardConfirm": {
+        "title": "Descartar alterações",
+        "body": "As alterações que você não salvou são perdidas.",
+        "confirm": "Descartar"
+      },
+      "loadError": "Não foi possível carregar seus canais.",
+      "leaveConfirm": {
+        "title": "Sair sem salvar?",
+        "message": "Você vai perder as alterações dos seus canais que ainda não salvou.",
+        "confirm": "Sair sem salvar",
+        "cancel": "Continuar editando"
+      }
+    },
+    "preferences": {
+      "savedSuccess": "Preferências salvas com sucesso.",
+      "savedError": "Não foi possível salvar as preferências.",
+      "soundSavedSuccess": "Preferência de som salva.",
+      "soundSavedError": "Não foi possível atualizar a preferência de som.",
+      "sound": {
+        "eyebrow": "Áudio no aplicativo",
+        "title": "Alertas sonoros",
+        "enabled": "Sons ativados",
+        "loadFailed": "Não foi possível ler suas preferências de som, então não sabemos como você as salvou.",
+        "disabled": "Sons silenciados",
+        "switchLabel": "Alternar alertas sonoros de notificação"
+      },
+      "chatSound": {
+        "eyebrow": "Áudio do chat",
+        "title": "Som do chat",
+        "enabled": "Toca ao receber uma mensagem",
+        "disabled": "Mensagens sem som",
+        "switchLabel": "Alternar o som das mensagens do chat"
+      }
+    },
+    "invitations": {
+      "lead": "Convites para os grupos Telegram dos seus cursos. Cada grupo é aceito ou rejeitado separadamente.",
+      "what": "O que é um convite",
+      "telegramTitle": "Grupo do Telegram de {{ course }}",
+      "discordTitle": "Servidor do Discord de {{ course }}",
+      "telegramHelp": "Ao aceitar, o Telegram abre e seu pedido de inscrição é enviado; O professor aprova no grupo.",
+      "discordHelp": "Ao aceitar, o Discord abre e você entra no servidor do curso.",
+      "accept": "Aceitar",
+      "decline": "Rejeitar",
+      "unnamedCourse": "Seu curso",
+      "empty": {
+        "title": "Você não tem convites pendentes",
+        "description": "Quando um docente compartilhar o grupo de um curso, o convite aparecerá aqui."
+      },
+      "loadError": "Não foi possível carregar seus convites.",
+      "answerError": "Não foi possível gravar sua resposta. Tente novamente.",
+      "manager": {
+        "lead": "Escolha um curso e configure o grupo do Telegram e o servidor do Discord. Quando você salva um link novo, avisamos os alunos do curso.",
+        "coursesLabel": "Cursos sob sua responsabilidade",
+        "paused": "Pausado",
+        "refresh": "Atualizar status",
+        "loadError": "Não foi possível carregar seus cursos.",
+        "empty": {
+          "title": "Você não tem cursos ativos sob sua responsabilidade",
+          "description": "Quando você tiver um curso atribuído, você poderá convidar seus alunos a partir daqui."
+        }
+      }
+    },
+    "personalPreferences": {
+      "title": "Avisos só para mim",
+      "subtitle": "Vincule o Telegram ou o Discord para receber avisos em um chat privado. O grupo do curso é à parte: nele entram todos os alunos.",
+      "channelsTitle": "Canais externos",
+      "channelsAriaLabel": "Canais de notificação externos",
+      "confirmUnlink": "Desvincular",
+      "matrixTitle": "Matriz de preferências por categoria",
+      "matrixDescription": "Escolha quais tipos de eventos deseja receber por cada canal. As notificações in-app na web são sempre recebidas.",
+      "telegram": {
+        "title": "Telegram pessoal",
+        "description": "Receba alertas e novidades diretamente no seu chat privado com o bot institucional.",
+        "linked": "Vinculado",
+        "unlinked": "Não vinculado",
+        "bind": "Vincular Telegram",
+        "unlink": "Desvincular",
+        "unlinkConfirmTitle": "Desvincular conta do Telegram?",
+        "unlinkConfirmMessage": "Você não receberá mais alertas institucionais no seu chat privado do Telegram. Pode vinculá-lo de novo a qualquer momento.",
+        "generating": "Gerando link…",
+        "openBot": "Abrir no Telegram",
+        "codeHelp": "Clique no botão para abrir o bot institucional no Telegram e concluir a vinculação nominal. Este link expira em alguns minutos.",
+        "how": "Toque em Vincular Telegram e depois em Abrir no Telegram. Abre-se o app do bot: pressione Iniciar antes que o link expire.",
+        "howLabel": "Como vincular o Telegram",
+        "manualTitle": "Como usar",
+        "step1": "Toque em Vincular Telegram. Cria-se um link que vence em alguns minutos.",
+        "step2": "Toque em Abrir no Telegram. Abre-se o chat do bot da faculdade, não um grupo.",
+        "step3": "Nesse bate-papo, pressione Iniciar. Ao retornar ao site, o status muda para Vinculado.",
+        "step4": "Mais abaixo, marque quais avisos você quer no Telegram. O sininho da web os recebe de qualquer forma.",
+        "botMissing": "O bot institucional não está configurado, portanto o link não abre chat.",
+        "expires": "Expira em: {{ time }}"
+      },
+      "discord": {
+        "title": "Discord pessoal",
+        "description": "Receba avisos em um chat privado do Discord depois de autorizar sua conta.",
+        "linked": "Vinculado",
+        "unlinked": "Não vinculado",
+        "bind": "Vincular Discord",
+        "how": "Toque em Vincular Discord, autorize sua conta e cole a URL para a qual o Discord redireciona você. Precisa incluir state e code.",
+        "howLabel": "Como vincular o Discord",
+        "manualTitle": "Como usar",
+        "step1": "Toque em Vincular Discord. Abre-se a tela para autorizar sua conta.",
+        "step2": "Aceite com a conta Discord onde deseja receber os avisos.",
+        "step3": "O Discord manda você para uma página da faculdade. Copie o endereço completo do navegador, com state e code, e cole na caixa de confirmação.",
+        "step4": "Mais abaixo, marque quais avisos você quer no Discord. Este é um chat privado, não o servidor do curso.",
+        "generating": "Abrindo o Discord…",
+        "unlink": "Desvincular",
+        "unlinkConfirmTitle": "Desvincular o Discord?",
+        "unlinkConfirmMessage": "Você não receberá mais avisos pessoais no Discord. Pode vinculá-lo de novo quando quiser.",
+        "dmUnreachableTitle": "Atenção: mensagens diretas não entregues",
+        "dmUnreachable": "Ative as mensagens diretas do bot ou entre no servidor do curso para receber alertas.",
+        "goToInvitations": "Ver convites para servidores",
+        "callbackConfirming": "Confirmando a vinculação com o Discord…",
+        "callbackCancelled": "Você cancelou a autorização do Discord.",
+        "callbackInvalid": "A vinculação do Discord expirou ou não contém os parâmetros esperados."
+      },
+      "matrix": {
+        "categoryHeader": "Categoria",
+        "webHeader": "Sino da Web",
+        "telegramHeader": "Telegram pessoal",
+        "discordHeader": "Discord pessoal",
+        "webAlwaysActive": "Sempre ativo",
+        "webInChat": "No botão do chat",
+        "categoryLabels": {
+          "GRADES": "Avaliações",
+          "CHALLENGES": "Desafios",
+          "ALERTS": "Alertas",
+          "CHAT": "Mensagens",
+          "MARKET": "Loja",
+          "COMMUNITY": "Comunidade",
+          "SYSTEM": "Sistema",
+          "BIENESTAR": "Bem-estar"
+        },
+        "categoryHints": {
+          "GRADES": "Resultados e devolutivas",
+          "CHALLENGES": "Novos desafios e prazos",
+          "ALERTS": "Avisos importantes sobre seus cursos",
+          "CHAT": "Mensagens diretas e grupos",
+          "MARKET": "Ofertas e troca de itens",
+          "COMMUNITY": "Respostas, comentários e moderação das suas publicações",
+          "SYSTEM": "Sequências, lembretes e avisos da plataforma"
+        }
+      },
+      "save": "Salvar preferências",
+      "saving": "Salvando preferências…",
+      "savedSuccess": "Preferências salvas com sucesso.",
+      "errorSaving": "Não foi possível salvar as preferências.",
+      "telegramCodeGenerated": "Link de vinculação com Telegram gerado.",
+      "errorGeneratingCode": "Não foi possível gerar o link de vinculação.",
+      "telegramUnlinked": "Conta do Telegram desvinculada.",
+      "errorUnlinkingTelegram": "Não foi possível desvincular a conta do Telegram.",
+      "discordLinked": "Discord vinculado.",
+      "discordUnlinked": "Discord desvinculado.",
+      "errorUnlinkingDiscord": "Não foi possível desvincular o Discord.",
+      "errorGeneratingDiscord": "A autorização do Discord não pôde ser aberta."
+    },
+    "mute": {
+      "mute": "Silenciar o som desta categoria",
+      "unmute": "Ouvir de novo o som desta categoria"
+    },
+    "discordReturn": {
+      "botTitle": "Confirmar o bot do Discord",
+      "botHelp": "O Discord redireciona você para uma URL com state e guild_id. Cole aqui. Não é o link discord.gg dos alunos.",
+      "userTitle": "Confirmar Discord pessoal",
+      "userHelp": "O Discord redireciona você para uma URL com state e code. Cole aqui para concluir a vinculação.",
+      "pasteLabel": "URL para a qual o Discord enviou você",
+      "pastePlaceholder": "https://…?state=…&guild_id=…",
+      "pasteHint": "Se o pop-up foi bloqueado, abra o Discord de novo e depois cole a URL.",
+      "expiresAt": "O link expira: {{ date }}",
+      "reopen": "Abrir o Discord novamente",
+      "confirm": "Confirmar",
+      "confirming": "Confirmando…",
+      "pasteRequired": "Cole a URL que o Discord lhe deu antes de confirmar.",
+      "invalidBot": "Cole a URL completa do Discord ou o ID do servidor.",
+      "invalidUser": "Cole a URL completa do Discord, com state e code."
+    },
+    "externalGroups": {
+      "title": "Grupos externos",
+      "setupTitle": "Configurar os bots do curso",
+      "setupLead": "Os avisos do grupo são publicados pelo bot da faculdade. Os alunos entram pelo link; o bot é adicionado a partir desta tela. O guia interativo, no alto à direita, detalha cada passo.",
+      "setupStep1": "Crie o grupo do Telegram e o servidor do Discord do curso.",
+      "setupStep2": "Cole, em cada um, o link para os alunos entrarem.",
+      "setupStep3": "No Telegram, toque em Gerar código de vinculação, abra esse link dentro do grupo e toque em Iniciar.",
+      "setupStep4": "No Discord, toque em Convidar bot ao Discord, confirme a entrada e escolha o canal de avisos.",
+      "setupStep5": "Toque em Salvar grupos. Depois, em Atualizar estado para ver se ficaram prontos.",
+      "telegramSection": "Bot do Telegram",
+      "telegramInvite": "Link para os alunos entrarem",
+      "telegramInvitePlaceholder": "https://t.me/...",
+      "telegramThreadId": "Tópico de avisos",
+      "telegramThreadIdPlaceholder": "Opcional. Vazio = tema Geral",
+      "discordSection": "Bot do Discord",
+      "discordInvite": "Link para os alunos entrarem",
+      "discordInvitePlaceholder": "https://discord.gg/...",
+      "discordInviteHint": "Link do servidor para alunos. O bot é adicionado com o botão abaixo.",
+      "inviteBot": "Convidar bot ao Discord",
+      "inviteBotSuccess": "O bot ficou no servidor. Escolha o canal e salve.",
+      "inviteBotError": "Não foi possível convidar o bot do Discord.",
+      "botReady": "Bot pronto",
+      "botNeedsChannel": "Bot convidado · falta o canal",
+      "botMissing": "Bot não convidado",
+      "discordChannel": "Canal de aviso",
+      "discordChannelPlaceholder": "Escolha um canal de texto",
+      "discordThreadId": "Tópico de aviso",
+      "discordThreadIdPlaceholder": "Opcional",
+      "discordThreadName": "Nome do tópico",
+      "discordThreadNamePlaceholder": "Opcional",
+      "statusActive": "Campanha ativa",
+      "statusClosed": "Campanha encerrada",
+      "campaignClosedNotice": "A campanha está pausada. Os alunos não veem os convites e o bot não publica. Você pode reabri-lo ou excluí-lo.",
+      "closeCampaign": "Fechar campanha",
+      "closeTitle": "Pausar campanha de notificação?",
+      "closeWarning": "Os avisos ao Telegram e ao Discord são pausados. Os grupos e o bot ficam salvos. Você pode reabri-la depois.",
+      "confirmClose": "Pausar",
+      "closeSuccess": "Campanha de notificação encerrada com sucesso.",
+      "closeError": "A campanha de notificação não pôde ser encerrada.",
+      "reopen": "Reabrir campanha",
+      "reopenSuccess": "Campanha reaberta.",
+      "reopenError": "A campanha não pôde ser reaberta.",
+      "purge": "Limpar configurações",
+      "purgeTitle": "Excluir grupos do curso?",
+      "purgeWarning": "Ele se despede nos grupos, os convites são revogados e a configuração é apagada. Esta ação não pode ser desfeita.",
+      "purgeConfirm": "Excluir",
+      "purgeSuccess": "Configuração excluída.",
+      "purgeError": "Não foi possível apagar a configuração.",
+      "save": "Salvar grupos",
+      "saving": "Salvando...",
+      "savedSuccess": "Grupos salvos corretamente.",
+      "saveError": "Não foi possível salvar os grupos.",
+      "generateBindCode": "Gerar código de vinculação",
+      "generatingBindCode": "Gerando código de vinculação...",
+      "bindCodeGenerated": "Código de vinculação gerado com sucesso.",
+      "bindCodeError": "Não foi possível gerar o código de vinculação.",
+      "linkTelegramBot": "Vincular bot do Telegram",
+      "expiresAt": "Vence: {{ date }}",
+      "loadError": "Não foi possível carregar os grupos do curso.",
+      "cancel": "Cancelar",
+      "inviteBotConfirming": "Confirmando a instalação do bot no Discord…",
+      "inviteBotCancelled": "Você cancelou a instalação do bot no Discord.",
+      "inviteBotInvalid": "O convite do bot expirou ou faltam parâmetros obrigatórios.",
+      "telegramThreadIdInvalid": "Digite apenas o número do tópico ou deixe vazio para usar o tema Geral."
+    },
+    "guide": {
+      "openButton": "Guia interativo",
+      "title": "Guia de notificação",
+      "subtitle": "O grupo do curso é visto por todos. Os avisos privados chegam só a você.",
+      "closeLabel": "Fechar guia",
+      "audienceProfessor": "Você está vendo o que cabe a você como docente: montar o grupo do curso e, se quiser, seu chat privado.",
+      "audienceStudent": "Você está vendo o que cabe a você como aluno: entrar no grupo do curso e, se quiser, receber avisos em um chat privado.",
+      "audienceStudentChannels": "Você está vendo o que cabe a você como aluno: vincular um chat privado para receber seus avisos.",
+      "invitations": {
+        "title": "Guia de convite",
+        "subtitle": "Cada grupo é aceito ou rejeitado separadamente.",
+        "audienceProfessor": "Você está vendo o que cabe a você como docente: avisar os alunos quando o grupo do curso estiver pronto.",
+        "audienceStudent": "Você está vendo o que cabe a você como aluno: aceitar ou rejeitar o convite de cada grupo.",
+        "tabs": {
+          "send": "Convites do curso"
+        },
+        "send": {
+          "step1Title": "1. Escolha o curso",
+          "step1Desc": "Em Convites você escolhe o curso. Lá você vê se o grupo Telegram está pronto.",
+          "step2Title": "2. Salve o link",
+          "step2Desc": "Quando você colar um novo link e tocar em Salvar grupos, avisamos os alunos desse curso.",
+          "step3Title": "3. Cada um responde",
+          "step3Desc": "O convite chega a cada aluno separadamente. Aceitar abre o Telegram. Rejeitar não o inclui no grupo.",
+          "step4Title": "4. As notas não vão para o grupo",
+          "step4Desc": "Entrar no grupo não envia notas nem mensagens privadas. Isso chega ao chat pessoal, se você o vinculou em Configuração de canais."
+        }
+      },
+      "tabs": {
+        "join": "Grupos de seus cursos",
+        "telegram": "Grupo do Telegram",
+        "discord": "Servidor do Discord",
+        "personal": "Avisos só para mim",
+        "alerts": "Alertas de curso"
+      },
+      "join": {
+        "step1Title": "1. Veja seus convites",
+        "step1Desc": "Na aba Convites você verá o grupo do Telegram de cada curso em que você está.",
+        "step2Title": "2. Entre no Telegram",
+        "step2Desc": "Aceite, abra o Telegram e envie seu pedido de entrada. Seu professor aprova no grupo.",
+        "step3Title": "3. Suas notas não vão para o grupo",
+        "step3Desc": "Entrar no grupo não envia para lá as notas nem as mensagens privadas. Para recebê-las, vincule seu chat em Configuração de canais."
+      },
+      "telegram": {
+        "step1Title": "1. Crie o grupo do curso",
+        "step1Desc": "No Telegram, crie um grupo para os alunos. Se quiser separar os avisos do restante da conversa, ative os tópicos.",
+        "step2Title": "2. Adicione o bot da faculdade",
+        "step2Desc": "Adicione o bot ao grupo e torne-o administrador, para que ele possa escrever os avisos.",
+        "step3Title": "3. Vincule daqui",
+        "step3Desc": "Toque em Gerar código de vinculação, abra o link dentro do grupo e pressione Iniciar. O bot fica associado a este curso.",
+        "step4Title": "4. Passe o link para os alunos",
+        "step4Desc": "Cole o link de convite do grupo em «Link para os alunos entrarem» e toque em Salvar grupos. Se o grupo tem tópicos, preencha Tópico dos avisos com o último número do link de uma mensagem desse tópico. Se deixar vazio, o bot publica em Geral."
+      },
+      "discord": {
+        "step1Title": "1. Crie o servidor do curso",
+        "step1Desc": "Crie o servidor do Discord e copie o link de convite. Começa com discord.gg. Esse é o link que os alunos vão usar.",
+        "step2Title": "2. Convide o bot",
+        "step2Desc": "Toque em Convidar bot ao Discord e aceite a entrada. O Discord leva você a uma página: copie esse endereço e cole-o para confirmar. Não é o link discord.gg dos alunos.",
+        "step3Title": "3. Escolha o canal de notificação",
+        "step3Desc": "Quando o bot já estiver no servidor, escolha o canal de texto onde ele deve publicar e toque em Salvar grupos. Sem canal, o bot fica dentro, mas não escreve.",
+        "step4Title": "4. Tópico, só se precisar",
+        "step4Desc": "Se quiser que o bot escreva dentro de um tópico, preencha Tópico dos avisos. Se não, escreva no canal que você escolheu e deixe o tópico vazio."
+      },
+      "personal": {
+        "step1Title": "1. Este é um bate-papo privado",
+        "step1Desc": "O grupo do curso é lido por todos os alunos. Aqui você vincula um chat só seu: as notas, as mensagens e o resto chegam a você, não ao grupo.",
+        "step2Title": "2. Telegram",
+        "step2Desc": "Em Configuração de canais, toque em Vincular Telegram e depois em Abrir no Telegram. No app, pressione Iniciar antes que o link expire.",
+        "step3Title": "3. Escolha o que deseja receber",
+        "step3Desc": "Marque Notas, Desafios, Alertas, Mensagens, Loja, Comunidade ou Sistema em cada canal. Na web eles sempre chegam: as mensagens no botão do chat e o resto no sininho."
+      },
+      "alerts": {
+        "step1Title": "1. Avisos se o curso esfriar",
+        "step1Desc": "Como docente, você pode pedir um aviso quando vários alunos deixarem de entrar ou de entregar durante os dias que você indicar.",
+        "step2Title": "2. Experimente",
+        "step2Desc": "Toque em Testar alerta agora para ver o aviso no seu sininho, sem esperar a verificação da noite.",
+        "step3Title": "3. Pause os avisos do grupo",
+        "step3Desc": "No final do semestre você pode pausar a campanha. O bot e os links são salvos e você pode reabri-los."
+      }
+    },
+    "help": {
+      "telegramTopicTitle": "Tópico de avisos",
+      "telegramTopicStep1": "Se o grupo do Telegram tem tópicos, o bot publica no tópico que você indicar.",
+      "telegramTopicStep2": "Abra uma mensagem desse tópico, copie o link e use o último número. Se você deixar em branco, o bot postará em Geral.",
+      "discordThreadTitle": "Tópico de aviso",
+      "discordThreadStep1": "Se quiser que o bot escreva dentro de um tópico, indique qual. Se não, escreve no canal que você escolheu.",
+      "discordThreadStep2": "No Discord, clique com o botão direito no tópico e copie o ID do tópico. Se você não vir essa opção, ative o Modo de desenvolvedor nas configurações do Discord."
+    },
+    "courseAlerts": {
+      "title": "Alertas antecipados de inatividade",
+      "subtitle": "Configure limites para detectar alunos em risco de abandono ou inatividade prolongada.",
+      "statusActive": "Ativo",
+      "statusDisabled": "Desativado",
+      "switchLabel": "Avaliação automática ativada",
+      "switchHint": "O sistema avaliará diariamente as entregas e o acesso ao curso.",
+      "thresholdDays": "Dias de inatividade",
+      "thresholdDaysPlaceholder": "Exemplo: 7",
+      "thresholdPercent": "Porcentagem mínima de alunos",
+      "thresholdPercentPlaceholder": "Exemplo: 10",
+      "helpDaysTitle": "Dias de inatividade",
+      "helpDaysStep1": "Define quantos dias seguidos sem entregas nem acessos ao curso são considerados inatividade.",
+      "helpDaysStep2": "A varredura noturna avalia os alunos matriculados e aciona alertas caso eles ultrapassem esse limite.",
+      "helpPercentTitle": "Porcentagem de alunos",
+      "helpPercentStep1": "Percentual do curso que deve estar inativo para envio do alerta coletivo à equipe docente.",
+      "saveRule": "Salvar regra",
+      "saving": "Salvando...",
+      "saveSuccess": "Regra de alerta salva com sucesso.",
+      "saveError": "A regra de alerta não pôde ser salva.",
+      "triggerAlert": "Testar alerta agora",
+      "triggering": "Avaliando...",
+      "triggerSuccess": "Alerta gerado no seu sino de notificação.",
+      "triggerError": "O alerta de teste não pôde ser gerado.",
+      "validationError": "Confira os valores: os dias devem estar entre 1 e 90, e a porcentagem entre 1 e 100."
+    }
+  },
+  "wellbeing": {
+    "title": "Estado de saúde do aluno",
+    "eyebrow": "Análises pessoais",
+    "course": {
+      "label": "Curso atual",
+      "fallback": "Curso",
+      "aria": "Curso atual: {{ course }}"
+    },
+    "refresh": "Atualizar",
+    "refreshing": "Atualizando…",
+    "updated": "Atualizado {{ time }}",
+    "state": {
+      "triste": "Triste",
+      "neutro": "Neutro",
+      "feliz": "Feliz"
+    },
+    "stateDescriptor": {
+      "triste": "Em risco",
+      "neutro": "Estável",
+      "feliz": "Em forma"
+    },
+    "summary": {
+      "label": "Pontuação geral",
+      "heading": "Sua saúde acadêmica",
+      "outOf": "de 100",
+      "weeklyDelta": "{{ points }} esta semana",
+      "next": {
+        "sad": "Faltam {{ points }} pontos para chegar a Neutro.",
+        "sadOne": "Falta 1 ponto para chegar a Neutro.",
+        "neutral": "Faltam {{ points }} pontos para chegar a Feliz.",
+        "neutralOne": "Falta 1 ponto para chegar a Feliz.",
+        "happy": "Continue assim."
+      }
+    },
+    "band": {
+      "risk": "Em risco",
+      "stable": "Estável",
+      "healthy": "Saudável",
+      "aria": "Escala de estados: Em risco, Estável e Saudável"
+    },
+    "weekly": {
+      "title": "Resumo semanal",
+      "xp": "XP ganho",
+      "activities": "Atividades",
+      "attendance": "Assistência",
+      "empty": "O resumo semanal aparecerá quando estiver disponível.",
+      "noAttendance": "Sem dados de presença."
+    },
+    "trend": {
+      "title": "Evolução",
+      "heading": "Tendência dos últimos 7 dias",
+      "caption": "Pontuação de bem-estar nos últimos 7 dias.",
+      "empty": "Ainda não há histórico suficiente.",
+      "variation": "{{ value }}%"
+    },
+    "balance": {
+      "title": "Leitura rápida",
+      "heading": "Equilíbrio do pilar",
+      "average": "Média",
+      "above": "{{ count }} de {{ total }} pilares estão acima da meta.",
+      "aboveOne": "{{ count }} de {{ total }} pilares está acima da meta.",
+      "available": "Média dos seus pilares disponíveis.",
+      "aria": "Equilíbrio dos pilares: {{ values }}.",
+      "excluded": "Um pilar não conta por enquanto.",
+      "empty": "Ainda não há pilares para graficar."
+    },
+    "pillars": {
+      "title": "Detalhamento",
+      "heading": "Os 4 pilares da sua saúde",
+      "caption": "Cada pilar contribui de forma independente para a pontuação global.",
+      "weak": "Foco na melhoria",
+      "weight": "Peso {{ percent }} %",
+      "excluded": "Não conta por enquanto",
+      "excludedHint": "O peso dele é dividido entre os demais pilares.",
+      "contribution": "Contribui com {{ points }} de {{ max }} pontos"
+    },
+    "components": {
+      "names": {
+        "avance": "Progresso",
+        "xp": "Experiência/XP",
+        "vidasConstancia": "Vidas e Constância",
+        "ia": "Uso de IA"
+      },
+      "details": {
+        "progress": "{{ passed }} de {{ available }} obrigatórios",
+        "unlocked": "{{ count }} desafios desbloqueados",
+        "xpPercentile": "Percentil {{ percentile }} do curso",
+        "xpTotal": "{{ xp }} XP acumulado",
+        "xpSmallCourse": "XP recente: {{ recent }}. Mediana do curso: {{ median }}.",
+        "lives": "{{ lives }} de {{ max }} corações",
+        "constancy": "Sequência ativa: {{ weeks }} semanas",
+        "constancyWindow": "{{ active }} de {{ window }} semanas com atividade",
+        "aiEvaluations": "{{ count }} sessões de tutoria",
+        "aiQuality": "Qualidade da interação: {{ quality }}"
+      }
+    },
+    "quality": {
+      "baja": "baixo",
+      "media": "média",
+      "alta": "alto"
+    },
+    "feedback": {
+      "good": "O que você está fazendo certo",
+      "improve": "Oportunidade de melhoria",
+      "emptyGood": "Sem observações por enquanto.",
+      "emptyImprove": "Sem sugestões por enquanto.",
+      "comparison": "{{ value }} % acima da média"
+    },
+    "info": {
+      "open": "Como seu estado é calculado",
+      "title": "Como é calculado o seu estado de saúde?",
+      "subtitle": "Uma explicação simples, sem tecnicismos.",
+      "close": "Fechar explicação",
+      "intro": "Você não precisa saber nada técnico. Aqui contamos o que a plataforma olha e como sua pontuação é montada.",
+      "score": {
+        "title": "Sua pontuação geral",
+        "body": "Seu estado se resume em uma pontuação de 0 a 100. Quanto mais alta, melhor sua situação acadêmica. Não depende de uma só atividade: combina quatro pilares do seu percurso no curso."
+      },
+      "pillars": {
+        "title": "Os quatro pilares",
+        "intro": "Cada pilar recebe uma pontuação de 0 a 100. Essa pontuação é multiplicada pelo peso do pilar, que você vê em seu cartão, e o resultado é o que ele contribui para a pontuação geral.",
+        "avance": "Veja quantos desafios obrigatórios você completou do total disponível.",
+        "xp": "Leva em consideração o XP que você acumulou e como você se compara ao resto do curso.",
+        "vidas": "Considera quantos corações você mantém e se mantém atividade semana após semana.",
+        "ia": "Avalia quanto você usa o Tutor IA e a qualidade dessas interações.",
+        "weight": "Cada cartão mostra o peso desse pilar no seu curso. Um pilar com mais peso influencia mais o resultado."
+      },
+      "combine": {
+        "title": "Como se combina",
+        "body": "A soma das contribuições dos quatro pilares forma a sua pontuação geral.",
+        "example": "Por exemplo: se um pilar pesa 30% e sua nota é 80, ele contribui com 24 pontos. Se pesa 20% e sua nota é 60, contribui com 12.",
+        "excluded": "Se um pilar ainda não tem dados suficientes, não é contado e o peso dele é dividido entre os outros. Por isso a pontuação pode mudar mesmo que você não tenha feito nada diferente."
+      },
+      "states": {
+        "title": "O que significam os estados?",
+        "body": "De acordo com a sua pontuação, seu estado pode ser Em risco, Estável ou Saudável. A tela mostra em qual você está e quantos pontos faltam para o seguinte. O estado é um guia para acompanhar você, não uma nota nem uma sanção."
+      },
+      "updates": {
+        "title": "Quando é atualizado",
+        "body": "O cálculo utiliza sua atividade no curso. A tela mostra quando foi a última atualização. Se você mudou alguma coisa, use Atualizar para ver a versão mais recente."
+      },
+      "improve": {
+        "title": "Como melhorar",
+        "body": "Concluir os desafios obrigatórios, somar experiência, manter a constância e usar o Tutor IA com consultas claras são as formas mais diretas de melhorar. O cartão marcado como foco de melhoria indica por onde começar."
+      },
+      "note": "Este status é um guia para acompanhá-lo e não substitui o retorno de seus professores."
+    },
+    "avatar": {
+      "alt": "Seu avatar"
+    },
+    "metric": {
+      "avance": "Progresso",
+      "xp": "Experiência",
+      "vidasConstancia": "Vidas e constância",
+      "ia": "Uso de IA"
+    },
+    "radar": {
+      "avance": "Progresso",
+      "xp": "XP",
+      "lives": "Vidas",
+      "ia": "IA"
+    },
+    "screen": {
+      "loading": "Carregando seu estado de saúde…",
+      "error": {
+        "title": "Não conseguimos carregar seu estado de saúde",
+        "description": "Tente novamente em alguns segundos.",
+        "retry": "Tentar novamente"
+      },
+      "forbidden": {
+        "title": "Você não tem acesso a este curso",
+        "description": "Se você acha que é um erro, fale com quem administra o curso.",
+        "back": "Voltar para meus cursos"
+      },
+      "noData": {
+        "title": "Ainda não há dados suficientes",
+        "description": "Quando tiver atividade no curso, você verá aqui sua pontuação e suas recomendações."
+      },
+      "archived": {
+        "title": "Curso arquivado",
+        "description": "Você está visualizando o último status salvo. O curso está em modo de leitura."
+      }
+    }
+  }
+}

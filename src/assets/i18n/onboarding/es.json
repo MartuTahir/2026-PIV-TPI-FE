@@ -1,0 +1,98 @@
+{
+  "onboarding": {
+    "loading": "Cargando…",
+    "entering": "Entrando al portal…",
+    "welcomeTitle": "¡Bienvenido!",
+    "welcomeSubtitle": "Un par de pasos antes de arrancar",
+    "stepCount": "Paso {{ current }} de {{ total }}",
+    "highlightsTitle": "A tener en cuenta",
+    "next": "Siguiente",
+    "continue": "Continuar",
+    "back": "Volver",
+    "providersUnavailable": "Los proveedores no están disponibles ahora. Podés entrar igual.",
+    "finishAndEnter": "Terminar e ingresar",
+    "stepper": {
+      "account": "Tu cuenta",
+      "security": "Seguridad",
+      "repositories": "Repositorios"
+    },
+    "steps": {
+      "account": {
+        "title": "Tu identidad, un solo lugar",
+        "body": "Iniciás sesión una vez y esa cuenta te sigue por toda la plataforma.",
+        "highlights": {
+          "challenges": "Resolvé desafíos para poner en práctica lo que aprendés.",
+          "roadmap": "Seguí tu recorrido y tu avance en el roadmap.",
+          "explore": "Consultá el ranking, la tienda y tus notificaciones."
+        },
+        "staffHighlights": {
+          "professor": {
+            "authoring": "Creá desafíos y cuestionarios para tus cursos.",
+            "roadmap": "Armá el roadmap de cada curso y seguí el avance de tus alumnos.",
+            "correction": "Corregí las entregas y respondé las apelaciones."
+          },
+          "gestor": {
+            "users": "Administrá usuarios, invitaciones y solicitudes de acceso.",
+            "courses": "Creá materias y configurá los cursos que gestionás.",
+            "followUp": "Seguí las estadísticas, las alertas y el ranking de los cursos."
+          },
+          "admin": {
+            "organization": "Gestioná los usuarios, roles y permisos de tu organización.",
+            "reports": "Consultá los reportes, las alertas y la auditoría de tu organización.",
+            "config": "Configurá los parámetros y ajustes del sistema, y supervisá el uso de IA."
+          }
+        }
+      },
+      "security": {
+        "title": "Doble verificación",
+        "body": "Cada login pide un código que te llega por email, además de tu contraseña.",
+        "highlights": {
+          "password": "Tu contraseña protege el acceso a la cuenta.",
+          "emailCode": "Cada inicio de sesión también pide un código enviado por email.",
+          "notifications": "Revisá tus notificaciones para seguir las novedades."
+        }
+      },
+      "repositories": {
+        "title": "Vinculá un proveedor",
+        "body": "Vinculá al menos un proveedor para continuar.",
+        "highlights": {
+          "providers": "Podés vincular GitHub, Bitbucket o GitLab.",
+          "oneIsEnough": "Con uno alcanza para ingresar; los otros podés vincularlos más tarde desde tu perfil.",
+          "invitationEmail": "El email del proveedor debe coincidir con el email de la invitación."
+        }
+      }
+    },
+    "tour": {
+      "title": "¡Bienvenido/a a la plataforma!",
+      "lead": "Hagamos un recorrido rápido para que sepas dónde está todo.",
+      "homeTitle": "Inicio",
+      "homeBody": "Acá vas a ver tus próximas entregas y tus calificaciones.",
+      "finish": "Finalizar recorrido"
+    },
+    "errors": {
+      "confirm": "No pudimos confirmar el onboarding. Probá de nuevo.",
+      "tour": "No pudimos registrar el tour. Probá de nuevo.",
+      "complete": "No pudimos completar el onboarding. Probá de nuevo."
+    },
+    "gitLink": {
+      "working": "Estamos vinculando tu cuenta…",
+      "retrying": "Reintentando…",
+      "cancelled": "Cancelaste la autorización. Podés volver a intentar.",
+      "success": "Listo, vinculamos tu cuenta de {{ provider }}.",
+      "errors": {
+        "invalidState": "La vinculación venció o ya se usó. Volvé a intentar.",
+        "userMismatch": "Esta vinculación la empezó otra sesión. Volvé a iniciar el proceso.",
+        "alreadyLinked": "Ya tenés una cuenta de {{ provider }} vinculada a esta cuenta.",
+        "accountTaken": "Este {{ provider }} ya está usado por otra cuenta.",
+        "notLinked": "No hay una cuenta de {{ provider }} para desvincular.",
+        "notSupported": "{{ provider }} no está disponible ahora.",
+        "unavailable": "{{ provider }} no respondió. Probá de nuevo en unos minutos.",
+        "generic": "No pudimos completar la vinculación. Probá de nuevo.",
+        "restart": "No pudimos reiniciar la vinculación. Probá de nuevo.",
+        "emailMismatch": "El mail de tu {{ provider }} no coincide con el de tu cuenta.",
+        "emailMismatchDetail": "El {{ provider }} @{{ username }} tiene el mail {{ providerEmail }}, pero tu cuenta usa {{ accountEmail }}.",
+        "emailMismatchAdvice": "Cambiá el mail principal verificado de tu {{ provider }} (o usá otra cuenta de {{ provider }}) y reintentá."
+      }
+    }
+  }
+}

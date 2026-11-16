@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { RedirectFunction, Router, Routes } from '@angular/router';
 import { I18nPort } from '../../core/i18n';
 import { organizationSlugFromUrl } from '../../core/organization/organization-slug.util';
+import { withI18n } from '../../core/i18n/with-i18n';
 
 /**
  * The old alerts screen is gone; its address and the console's root land on the alerts screen, inside
@@ -36,10 +37,11 @@ export const IA_GOVERNANCE_ROUTES: Routes = [
       {
         path: 'calibration/:courseId',
         title: () => inject(I18nPort).t('breadcrumb.iaCalibration'),
-        loadComponent: () =>
+        loadComponent: withI18n(['admin', 'ia-governance'], () =>
           import('./pages/course-calibration-page/course-calibration-page.component').then(
             m => m.CourseCalibrationPageComponent,
           ),
+        ),
       },
       { path: 'alerts', redirectTo: redirectToAlerts, pathMatch: 'full' },
       { path: '', redirectTo: redirectToAlerts, pathMatch: 'full' },

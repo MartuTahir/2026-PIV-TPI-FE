@@ -21,14 +21,14 @@ export const routes: Routes = [
   {
     path: 'o/:slug',
     canMatch: [organizationSessionRestoreGuard],
-    loadChildren: withI18n([], () =>
+    loadChildren: withI18n(['organization'], () =>
       import('./features/organization/organization.routes').then(m => m.ORGANIZATION_ROUTES),
     ),
   },
   {
     path: 'platform',
     canMatch: [platformSessionNamespaceGuard],
-    loadChildren: withI18n(['admin'], () =>
+    loadChildren: withI18n(['organization'], () =>
       import('./features/organization/platform.routes').then(m => m.PLATFORM_ROUTES),
     ),
   },
@@ -42,7 +42,7 @@ export const routes: Routes = [
     // Empty path on purpose: when no auth screen matches, the router backtracks
     // to the shell below. Keep it before the shell and without pathMatch: 'full'.
     path: '',
-    loadChildren: withI18n([], () =>
+    loadChildren: withI18n(['auth'], () =>
       import('./features/auth/auth.routes').then(m => m.AUTH_ROUTES),
     ),
   },
@@ -50,7 +50,7 @@ export const routes: Routes = [
   // ── Attendance scan: public on purpose, the student logs in from the page itself ──
   {
     path: 'attendance',
-    loadChildren: withI18n(['courses'], () =>
+    loadChildren: withI18n([], () =>
       import('./features/courses/attendance-scan.routes').then(m => m.ATTENDANCE_SCAN_ROUTES),
     ),
   },

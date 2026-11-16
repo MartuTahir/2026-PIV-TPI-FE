@@ -8,6 +8,7 @@ import { communityAccessGuard } from './data-access/community-access.guard';
 import { communityModerationAccessGuard } from './data-access/community-moderation-access.guard';
 import { CommunityAccessDeniedPageComponent } from './pages/community-access-denied-page/community-access-denied-page.component';
 import { CommunityPageComponent } from './pages/community-page/community-page.component';
+import { withI18n } from '../../core/i18n/with-i18n';
 
 /**
  * Routes for the cohort community feature.
@@ -39,8 +40,9 @@ export const COMMUNITY_ROUTES: Routes = [
     path: 'posts/:postId',
     canActivate: [communityAccessGuard],
     canDeactivate: [unsavedChangesGuard],
-    loadComponent: () =>
+    loadComponent: withI18n(['community'], () =>
       import('./pages/thread-page/thread-page.component').then(m => m.ThreadPageComponent),
+    ),
   },
   {
     // Moderation tray of the cohort. The guard fills the community store with the caller's
@@ -49,10 +51,11 @@ export const COMMUNITY_ROUTES: Routes = [
     // add a second, misplaced crumb after the `Cursos` one of the parent route.
     path: 'moderation',
     canActivate: [communityModerationAccessGuard],
-    loadComponent: () =>
+    loadComponent: withI18n(['community'], () =>
       import('./pages/moderation-page/moderation-page.component').then(
         m => m.ModerationPageComponent,
       ),
+    ),
   },
   {
     // Moderators now live in a tab of the moderation screen; old links land on that tab.

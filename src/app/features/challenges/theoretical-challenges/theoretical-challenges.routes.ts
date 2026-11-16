@@ -8,6 +8,7 @@ import { permissionGuard } from '../../../core/guards/permission.guard';
 
 import { cohortProfessorGuard } from '../../courses/data-access/cohort-professor.guard';
 import { COHORT_PARAM, GENERATOR_COURSE_PARAM, generatorUrl } from './data-access/course-bank';
+import { withI18n } from '../../../core/i18n/with-i18n';
 
 /**
  * The AI generator (HU85) and the review of its drafts (HU86/HU87) are mounted only
@@ -36,10 +37,11 @@ export const GENERATOR_ROUTES: Routes = [
         path: 'generator',
         canMatch: [permissionGuard('generateQuestions')],
         title: () => inject(I18nPort).t('theoretical.generator.title'),
-        loadComponent: () =>
+        loadComponent: withI18n(['theoretical', 'theory-bank-ui'], () =>
           import('./pages/question-generator-page/question-generator-page.component').then(
             m => m.QuestionGeneratorPageComponent,
           ),
+        ),
       },
       // HU86/HU87: revisar el borrador de un pedido y pasar las aprobadas al banco.
       {
@@ -48,10 +50,20 @@ export const GENERATOR_ROUTES: Routes = [
         // HU123: only a professor of that course, and the guard puts the course in context.
         canActivate: [cohortProfessorGuard],
         title: () => inject(I18nPort).t('theoretical.draftReview.title'),
-        loadComponent: () =>
-          import('./pages/draft-review-page/draft-review-page.component').then(
-            m => m.DraftReviewPageComponent,
-          ),
+        loadComponent: withI18n(
+          [
+            'challenges-misc',
+            'manual-correction',
+            'my-quiz',
+            'theoretical',
+            'theory-bank',
+            'theory-bank-ui',
+          ],
+          () =>
+            import('./pages/draft-review-page/draft-review-page.component').then(
+              m => m.DraftReviewPageComponent,
+            ),
+        ),
       },
     ],
   },
@@ -78,19 +90,23 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
         canMatch: [permissionGuard('readTheoreticalChallenges')],
         pathMatch: 'full',
         title: () => inject(I18nPort).t('myQuizzes.title'),
-        loadComponent: () =>
+        loadComponent: withI18n(['challenge-form', 'challenges-misc'], () =>
           import('./pages/my-quizzes-page/my-quizzes-page.component').then(
             m => m.MyQuizzesPageComponent,
           ),
+        ),
       },
       {
         path: 'quizzes/:contentId/preview',
         canMatch: [permissionGuard('readTheoreticalChallenges')],
         title: () => inject(I18nPort).t('myQuiz.preview.title'),
-        loadComponent: () =>
-          import('./pages/quiz-preview-page/quiz-preview-page.component').then(
-            m => m.QuizPreviewPageComponent,
-          ),
+        loadComponent: withI18n(
+          ['challenges-misc', 'my-quiz', 'theoretical', 'theory-bank', 'theory-bank-ui'],
+          () =>
+            import('./pages/quiz-preview-page/quiz-preview-page.component').then(
+              m => m.QuizPreviewPageComponent,
+            ),
+        ),
       },
     ],
   },
@@ -98,10 +114,11 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
     path: 'history/:challengeId',
     canMatch: [permissionGuard('readTheoreticalChallenges')],
     title: () => inject(I18nPort).t('quizHistory.title'),
-    loadComponent: () =>
+    loadComponent: withI18n(['challenges-misc', 'my-quiz', 'theory-bank', 'theory-bank-ui'], () =>
       import('./pages/quiz-history-page/quiz-history-page.component').then(
         m => m.QuizHistoryPageComponent,
       ),
+    ),
   },
   {
     // Angular rejects a guard next to redirectTo; the authoring route guards it.
@@ -115,28 +132,59 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
     canMatch: [permissionGuard('readTheoreticalChallenges')],
     canDeactivate: [unsavedChangesGuard],
     title: () => inject(I18nPort).t('myQuiz.title'),
-    loadComponent: () =>
-      import('./pages/compose-quiz-page/compose-quiz-page.component').then(
-        m => m.ComposeQuizPageComponent,
-      ),
+    loadComponent: withI18n(
+      [
+        'challenges-misc',
+        'manual-correction',
+        'my-quiz',
+        'theoretical',
+        'theory-bank',
+        'theory-bank-ui',
+        'theory-form',
+      ],
+      () =>
+        import('./pages/compose-quiz-page/compose-quiz-page.component').then(
+          m => m.ComposeQuizPageComponent,
+        ),
+    ),
   },
   {
     // HU61/HU62: el motor abre el intento y redirige al alumno con su attemptId.
     path: 'attempts/:attemptId',
     canMatch: [permissionGuard('answerTheoreticalAttempts')],
     title: () => inject(I18nPort).t('theoretical.attempt.header.title'),
-    loadComponent: () =>
-      import('./pages/attempt-page/attempt-page.component').then(m => m.AttemptPageComponent),
+    loadComponent: withI18n(
+      [
+        'accounting',
+        'challenges-misc',
+        'practical-review',
+        'roadmap-misc',
+        'theoretical',
+        'theory-bank',
+        'theory-bank-ui',
+      ],
+      () => import('./pages/attempt-page/attempt-page.component').then(m => m.AttemptPageComponent),
+    ),
   },
   {
     // HU74: el alumno repasa lo que respondio y como salio cada pregunta, ya entregado el intento.
     path: 'attempts/:attemptId/review',
     canMatch: [permissionGuard('reviewOwnTheoreticalAttempts')],
     title: () => inject(I18nPort).t('theoretical.attempt.review.title'),
-    loadComponent: () =>
-      import('./pages/attempt-review-page/attempt-review-page.component').then(
-        m => m.AttemptReviewPageComponent,
-      ),
+    loadComponent: withI18n(
+      [
+        'challenges-misc',
+        'practical-review',
+        'roadmap-misc',
+        'theoretical',
+        'theory-bank',
+        'theory-bank-ui',
+      ],
+      () =>
+        import('./pages/attempt-review-page/attempt-review-page.component').then(
+          m => m.AttemptReviewPageComponent,
+        ),
+    ),
   },
   {
     // Grading (10.2/10.3b/10.6): the professor reviews the attempt and corrects its grades. With
@@ -147,10 +195,20 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
     canMatch: [permissionGuard('correctTheoreticalAnswers')],
     canDeactivate: [unsavedChangesGuard],
     title: () => inject(I18nPort).t('teacherAttempt.title'),
-    loadComponent: () =>
-      import('./pages/teacher-attempt-detail-page/teacher-attempt-detail-page.component').then(
-        m => m.TeacherAttemptDetailPageComponent,
-      ),
+    loadComponent: withI18n(
+      [
+        'challenges-misc',
+        'courses',
+        'manual-correction',
+        'theoretical',
+        'theory-bank',
+        'theory-bank-ui',
+      ],
+      () =>
+        import('./pages/teacher-attempt-detail-page/teacher-attempt-detail-page.component').then(
+          m => m.TeacherAttemptDetailPageComponent,
+        ),
+    ),
   },
   {
     // HU36/HU56: la cola de correccion manual del profesor es del curso (courses.routes.ts); el enlace global
@@ -163,10 +221,13 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
     path: ':challengeId/rectify',
     canMatch: [permissionGuard('readTheoreticalChallenges')],
     title: () => inject(I18nPort).t('rectifyAnswers.title'),
-    loadComponent: () =>
-      import('./pages/rectify-answers-page/rectify-answers-page.component').then(
-        m => m.RectifyAnswersPageComponent,
-      ),
+    loadComponent: withI18n(
+      ['challenges-misc', 'manual-correction', 'theory-bank', 'theory-bank-ui'],
+      () =>
+        import('./pages/rectify-answers-page/rectify-answers-page.component').then(
+          m => m.RectifyAnswersPageComponent,
+        ),
+    ),
   },
   {
     // O-6 and HU53: the professor resolves grade recalculation conflicts without student data.
@@ -174,27 +235,39 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
     path: 'recalculation-conflicts',
     canMatch: [permissionGuard('correctTheoreticalAnswers')],
     title: () => inject(I18nPort).t('recalculationConflicts.title'),
-    loadComponent: () =>
+    loadComponent: withI18n(['challenges-misc'], () =>
       import('./pages/recalculation-conflicts-page/recalculation-conflicts-page.component').then(
         m => m.RecalculationConflictsPageComponent,
       ),
+    ),
   },
   {
     path: 'integrity',
     canMatch: [permissionGuard('readTheoreticalChallenges')],
     title: () => inject(I18nPort).t('integrity.title'),
-    loadComponent: () =>
-      import('./pages/integrity-review-page/integrity-review-page.component').then(
-        m => m.IntegrityReviewPageComponent,
-      ),
+    loadComponent: withI18n(
+      [
+        'challenges-misc',
+        'courses',
+        'manual-correction',
+        'my-quiz',
+        'theory-bank',
+        'theory-bank-ui',
+      ],
+      () =>
+        import('./pages/integrity-review-page/integrity-review-page.component').then(
+          m => m.IntegrityReviewPageComponent,
+        ),
+    ),
   },
   {
     path: 'integrity/:evaluationId',
     canMatch: [permissionGuard('readTheoreticalChallenges')],
     title: () => inject(I18nPort).t('integrity.detailTitleShort'),
-    loadComponent: () =>
+    loadComponent: withI18n(['challenges-misc'], () =>
       import('./pages/integrity-review-detail-page/integrity-review-detail-page.component').then(
         m => m.IntegrityReviewDetailPageComponent,
       ),
+    ),
   },
 ];

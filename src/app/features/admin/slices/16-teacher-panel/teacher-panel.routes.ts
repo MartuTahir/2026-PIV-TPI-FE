@@ -7,6 +7,7 @@ import {
   scopeOrganizationPath,
 } from '../../../../core/organization/organization-route.util';
 import { BackofficeStatusService } from '../07-admin-dashboard-shell/data-access/backoffice-status.service';
+import { withI18n } from '../../../../core/i18n/with-i18n';
 
 /**
  * The teacher panel for an account outside the Backoffice (a PROFESSOR). Their panel lives in the
@@ -42,10 +43,11 @@ export const TEACHER_PANEL_ROUTES: Routes = [
         path: '',
         canMatch: [permissionGuard('openTeacherPanel')],
         data: { pickerOpensCourseTab: true },
-        loadComponent: () =>
+        loadComponent: withI18n(['admin'], () =>
           import('./pages/teacher-panel-page/teacher-panel-page.component').then(
             m => m.TeacherPanelPageComponent,
           ),
+        ),
       },
       {
         // No guard here: Angular runs a redirect before any guard and rejects both together

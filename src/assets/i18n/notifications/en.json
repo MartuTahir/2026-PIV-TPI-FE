@@ -1,0 +1,608 @@
+{
+  "notifications": {
+    "externalGroupLinks": {
+      "label": "External course groups",
+      "title": "Course groups",
+      "telegram": "Join Telegram",
+      "discord": "Join Discord"
+    },
+    "filters": {
+      "allCategories": "All",
+      "unreadOnly": "Unread only",
+      "clear": "Clear filters"
+    },
+    "eyebrow": "Activity center",
+    "empty": {
+      "title": "No notifications",
+      "description": "New notices will show up here.",
+      "filteredTitle": "No notifications match",
+      "filteredDescription": "Try other filters or clear them to see everything.",
+      "unreadOnly": "You have no unread notifications",
+      "clearFilters": "Clear filters"
+    },
+    "executeAction": "Execute action",
+    "actionExecuted": "Action executed",
+    "actionSuccess": "Action executed successfully.",
+    "actionError": "Could not execute action.",
+    "page": {
+      "back": "Back",
+      "lead": "Stay on top of everything happening in your learning.",
+      "results": "{{ count }} notifications",
+      "listHeading": "Notification list",
+      "errorDescription": "Check your connection and try again.",
+      "retry": "Retry",
+      "noun": "notifications",
+      "tabs": {
+        "history": "History",
+        "channels": "Channel settings",
+        "invitations": "Invitations"
+      },
+      "unreadInDay": "{{ count }} unread"
+    },
+    "card": {
+      "new": "New",
+      "read": "Read",
+      "ariaLabel": "{{ title }}. {{ body }}. Status: {{ status }}",
+      "urgentPrefix": "Urgent data retention alert:",
+      "retentionAlert": "RETENTION ALERT",
+      "finalExpiration": "URGENT - EXPIRATION",
+      "manageRetention": "Manage retention",
+      "desktopTitle": "Administration notice",
+      "desktopBody": "This action needs a desktop screen to run purge or retention processes.",
+      "menu": "Notification actions",
+      "markRead": "Mark as read",
+      "open": "Open"
+    },
+    "channels": {
+      "telegramName": "Institutional bot",
+      "discordName": "Personal Discord",
+      "configure": "Configure",
+      "matrixTitle": "Preferences by category",
+      "matrixDescription": "Choose where you want to get each kind of notification. The web always gets them: messages on the chat button and the rest in the bell.",
+      "dataProtected": "Your data is protected",
+      "telegramShort": "Telegram",
+      "discordShort": "Discord",
+      "webShort": "Bell",
+      "linkToChoose": "Link a channel to choose which categories it gets.",
+      "unsaved": "You have unsaved changes",
+      "discard": "Discard",
+      "discardConfirm": {
+        "title": "Discard changes",
+        "body": "The changes you did not save are lost.",
+        "confirm": "Discard"
+      },
+      "loadError": "Your channels could not be loaded.",
+      "leaveConfirm": {
+        "title": "Leave without saving?",
+        "message": "The changes to your channels that you did not save yet will be lost.",
+        "confirm": "Leave without saving",
+        "cancel": "Keep editing"
+      }
+    },
+    "preferences": {
+      "savedSuccess": "Preferences saved successfully.",
+      "savedError": "Could not save preferences.",
+      "soundSavedSuccess": "Sound preference saved.",
+      "soundSavedError": "Could not update sound preference.",
+      "sound": {
+        "eyebrow": "In-app audio",
+        "title": "Sound Alerts",
+        "enabled": "Sounds enabled",
+        "loadFailed": "We could not read your sound preferences, so we cannot tell how you saved them.",
+        "disabled": "Sounds muted",
+        "switchLabel": "Toggle notification sound alerts"
+      },
+      "chatSound": {
+        "eyebrow": "Chat audio",
+        "title": "Chat sound",
+        "enabled": "Plays when a message arrives",
+        "disabled": "Messages without sound",
+        "switchLabel": "Toggle the sound of chat messages"
+      }
+    },
+    "invitations": {
+      "lead": "Invitations to the Telegram groups of your courses. Each group is accepted or declined on its own.",
+      "what": "What an invitation is",
+      "telegramTitle": "Telegram group of {{ course }}",
+      "discordTitle": "Discord server of {{ course }}",
+      "telegramHelp": "Accepting opens Telegram and sends your join request; the teacher approves it in the group.",
+      "discordHelp": "Accepting opens Discord and takes you into the course server.",
+      "accept": "Accept",
+      "decline": "Decline",
+      "unnamedCourse": "Your course",
+      "empty": {
+        "title": "You have no pending invitations",
+        "description": "When a teacher shares a course group, the invitation will show up here."
+      },
+      "loadError": "Your invitations could not be loaded.",
+      "answerError": "Your answer could not be saved. Try again.",
+      "manager": {
+        "lead": "Pick a course and set up its Telegram group and Discord server. When you save a new link, we let the students of the course know.",
+        "coursesLabel": "Courses you teach",
+        "paused": "Paused",
+        "refresh": "Refresh status",
+        "loadError": "Your courses could not be loaded.",
+        "empty": {
+          "title": "You teach no active courses",
+          "description": "Once a course is assigned to you, you can invite its students from here."
+        }
+      }
+    },
+    "personalPreferences": {
+      "title": "Notices just for me",
+      "subtitle": "Link Telegram or Discord to get notices in a private chat. The course group is separate: every student is in it.",
+      "channelsTitle": "External channels",
+      "channelsAriaLabel": "External notification channels",
+      "confirmUnlink": "Unlink",
+      "matrixTitle": "Category preference matrix",
+      "matrixDescription": "Choose which types of events you want to receive on each channel. Web in-app notifications are always enabled.",
+      "telegram": {
+        "title": "Personal Telegram",
+        "description": "Receive alerts and updates directly in your private chat with the institutional bot.",
+        "linked": "Linked",
+        "unlinked": "Not linked",
+        "bind": "Link Telegram",
+        "unlink": "Unlink",
+        "unlinkConfirmTitle": "Unlink Telegram account?",
+        "unlinkConfirmMessage": "You will no longer receive institutional alerts in your private Telegram chat. You can link it again at any time.",
+        "generating": "Generating link…",
+        "openBot": "Open in Telegram",
+        "codeHelp": "Click the button to open the institutional bot in Telegram and complete the nominal linking. This link expires in a few minutes.",
+        "how": "Tap Link Telegram, then Open in Telegram. The bot opens in the app: press Start before the link expires.",
+        "howLabel": "How to link Telegram",
+        "manualTitle": "How to use it",
+        "step1": "Tap Link Telegram. That builds a link that expires in a few minutes.",
+        "step2": "Tap Open in Telegram. It opens the faculty bot chat, not a group.",
+        "step3": "Press Start in that chat. When you come back to the web, the status turns to Linked.",
+        "step4": "Further down, choose which notices you want on Telegram. The web bell still receives them.",
+        "botMissing": "The institutional bot is not configured, so the link does not open a chat.",
+        "expires": "Expires: {{ time }}"
+      },
+      "discord": {
+        "title": "Personal Discord",
+        "description": "Receive notices in a private Discord chat after authorizing your account.",
+        "linked": "Linked",
+        "unlinked": "Not linked",
+        "bind": "Link Discord",
+        "how": "Tap Link Discord, authorize your account and paste the URL Discord redirected you to. It has to include state and code.",
+        "howLabel": "How to link Discord",
+        "manualTitle": "How to use it",
+        "step1": "Tap Link Discord. The screen to authorize your account opens.",
+        "step2": "Accept with the Discord account where you want the notices.",
+        "step3": "Discord sends you to a faculty page. Copy the full address from the browser, including state and code, and paste it in the confirmation box.",
+        "step4": "Further down, choose which notices you want on Discord. This is a private chat, not the course server.",
+        "generating": "Opening Discord…",
+        "unlink": "Unlink",
+        "unlinkConfirmTitle": "Unlink Discord?",
+        "unlinkConfirmMessage": "You will no longer receive personal notices on Discord. You can link it again at any time.",
+        "dmUnreachableTitle": "Attention: direct messages not delivered",
+        "dmUnreachable": "Enable direct messages from the bot or join the course server to receive alerts.",
+        "goToInvitations": "View server invitations",
+        "callbackConfirming": "Confirming your Discord link…",
+        "callbackCancelled": "You cancelled the Discord authorization.",
+        "callbackInvalid": "The Discord link expired or is missing the expected parameters."
+      },
+      "matrix": {
+        "categoryHeader": "Category",
+        "webHeader": "Web Bell",
+        "telegramHeader": "Personal Telegram",
+        "discordHeader": "Personal Discord",
+        "webAlwaysActive": "Always active",
+        "webInChat": "On the chat button",
+        "categoryLabels": {
+          "GRADES": "Grades",
+          "CHALLENGES": "Challenges",
+          "ALERTS": "Alerts",
+          "BIENESTAR": "Wellbeing",
+          "CHAT": "Messages",
+          "MARKET": "Shop",
+          "COMMUNITY": "Community",
+          "SYSTEM": "System"
+        },
+        "categoryHints": {
+          "GRADES": "Results and feedback",
+          "CHALLENGES": "New challenges and deadlines",
+          "ALERTS": "Important notices from your courses",
+          "CHAT": "Direct messages and groups",
+          "MARKET": "Offers and item trades",
+          "COMMUNITY": "Answers, comments and moderation of your posts",
+          "SYSTEM": "Streaks, reminders and platform notices"
+        }
+      },
+      "save": "Save preferences",
+      "saving": "Saving preferences…",
+      "savedSuccess": "Preferences saved successfully.",
+      "errorSaving": "Could not save preferences.",
+      "telegramCodeGenerated": "Telegram linking link generated.",
+      "errorGeneratingCode": "Could not generate linking link.",
+      "telegramUnlinked": "Telegram account unlinked.",
+      "errorUnlinkingTelegram": "Could not unlink Telegram account.",
+      "discordLinked": "Discord linked.",
+      "discordUnlinked": "Discord unlinked.",
+      "errorUnlinkingDiscord": "Could not unlink Discord.",
+      "errorGeneratingDiscord": "Could not start Discord authorization."
+    },
+    "mute": {
+      "mute": "Silence this category's sound",
+      "unmute": "Turn this category's sound back on"
+    },
+    "discordReturn": {
+      "botTitle": "Confirm the Discord bot",
+      "botHelp": "Discord redirects you to a URL with state and guild_id. Paste it here. It is not the students' discord.gg link.",
+      "userTitle": "Confirm personal Discord",
+      "userHelp": "Discord redirects you to a URL with state and code. Paste it here to finish linking.",
+      "pasteLabel": "URL Discord sent you to",
+      "pastePlaceholder": "https://…?state=…&guild_id=…",
+      "pasteHint": "If the popup was blocked, open Discord again and then paste the URL.",
+      "expiresAt": "The link expires: {{ date }}",
+      "reopen": "Open Discord again",
+      "confirm": "Confirm",
+      "confirming": "Confirming…",
+      "pasteRequired": "Paste the URL Discord gave you before confirming.",
+      "invalidBot": "Paste the full Discord URL or the server ID.",
+      "invalidUser": "Paste the full Discord URL, with state and code."
+    },
+    "externalGroups": {
+      "title": "External groups",
+      "setupTitle": "Set up the course bots",
+      "setupLead": "Course-group notices are posted by the faculty bot. Students join with the link; you add the bot from this screen. The interactive guide, at the top right, walks through each step.",
+      "setupStep1": "Create the course Telegram group and Discord server.",
+      "setupStep2": "Paste, in each one, the link students use to join.",
+      "setupStep3": "On Telegram, tap Generate link code, open that link inside the group and press Start.",
+      "setupStep4": "On Discord, tap Invite Discord bot, confirm it joined and pick the announcement channel.",
+      "setupStep5": "Tap Save groups. Then Refresh status to see whether they are ready.",
+      "telegramSection": "Telegram bot",
+      "telegramInvite": "Link for students to join",
+      "telegramInvitePlaceholder": "https://t.me/...",
+      "telegramThreadId": "Announcement topic",
+      "telegramThreadIdPlaceholder": "Optional. Empty = General topic",
+      "discordSection": "Discord bot",
+      "discordInvite": "Link for students to join",
+      "discordInvitePlaceholder": "https://discord.gg/...",
+      "discordInviteHint": "Server link for students. Add the bot with the button below.",
+      "inviteBot": "Invite Discord bot",
+      "inviteBotSuccess": "The bot is in the server. Pick a channel and save.",
+      "inviteBotError": "Could not invite the Discord bot.",
+      "botReady": "Bot ready",
+      "botNeedsChannel": "Bot invited · pick a channel",
+      "botMissing": "Bot not invited",
+      "discordChannel": "Announcement channel",
+      "discordChannelPlaceholder": "Pick a text channel",
+      "discordThreadId": "Announcement thread",
+      "discordThreadIdPlaceholder": "Optional",
+      "discordThreadName": "Thread name",
+      "discordThreadNamePlaceholder": "Optional",
+      "statusActive": "Active campaign",
+      "statusClosed": "Closed campaign",
+      "campaignClosedNotice": "The campaign is paused. Students do not see the invites and the bot does not post. You can reopen or delete it.",
+      "closeCampaign": "Close campaign",
+      "closeTitle": "Pause the notification campaign?",
+      "closeWarning": "Telegram and Discord posts pause. The groups and the bot stay saved. You can reopen later.",
+      "confirmClose": "Pause",
+      "closeSuccess": "Notification campaign closed successfully.",
+      "closeError": "Could not close the notification campaign.",
+      "reopen": "Reopen campaign",
+      "reopenSuccess": "Campaign reopened.",
+      "reopenError": "Could not reopen the campaign.",
+      "purge": "Delete configuration",
+      "purgeTitle": "Delete the course groups?",
+      "purgeWarning": "A farewell is posted, invites are revoked and the configuration is deleted. This cannot be undone.",
+      "purgeConfirm": "Delete",
+      "purgeSuccess": "Configuration deleted.",
+      "purgeError": "Could not delete the configuration.",
+      "save": "Save groups",
+      "saving": "Saving...",
+      "savedSuccess": "Groups saved successfully.",
+      "saveError": "Could not save groups.",
+      "generateBindCode": "Generate link code",
+      "generatingBindCode": "Generating link code...",
+      "bindCodeGenerated": "Link code generated successfully.",
+      "bindCodeError": "Could not generate link code.",
+      "linkTelegramBot": "Link Telegram bot",
+      "expiresAt": "Expires: {{ date }}",
+      "loadError": "Could not load course groups.",
+      "cancel": "Cancel",
+      "inviteBotConfirming": "Confirming the Discord bot installation…",
+      "inviteBotCancelled": "You cancelled the Discord bot installation.",
+      "inviteBotInvalid": "The bot invitation expired or is missing required parameters.",
+      "telegramThreadIdInvalid": "Type only the topic number, or leave it empty to use the General topic."
+    },
+    "guide": {
+      "openButton": "Interactive guide",
+      "title": "Notification guide",
+      "subtitle": "Everyone in the course sees the group. Private notices reach only you.",
+      "closeLabel": "Close guide",
+      "audienceProfessor": "You are seeing what you do as a teacher: set up the course group and, if you want, your private chat.",
+      "audienceStudent": "You are seeing what you do as a student: join the course group and, if you want, get notices in a private chat.",
+      "audienceStudentChannels": "You are seeing what you do as a student: link a private chat so your notices reach you.",
+      "invitations": {
+        "title": "Invitation guide",
+        "subtitle": "Each group is accepted or declined on its own.",
+        "audienceProfessor": "You are seeing what you do as a teacher: tell students when the course group is ready.",
+        "audienceStudent": "You are seeing what you do as a student: accept or decline each group invitation.",
+        "tabs": {
+          "send": "Course invitations"
+        },
+        "send": {
+          "step1Title": "1. Pick the course",
+          "step1Desc": "On Invitations you pick the course. There you see whether the Telegram group is ready.",
+          "step2Title": "2. Save the link",
+          "step2Desc": "When you paste a new link and tap Save groups, we tell the students of that course.",
+          "step3Title": "3. Each person answers",
+          "step3Desc": "Each student gets their own invitation. Accept opens Telegram. Decline keeps them out of the group.",
+          "step4Title": "4. Grades do not go to the group",
+          "step4Desc": "Joining the group does not send grades or private messages. Those reach the personal chat, if they linked it in Channel settings."
+        }
+      },
+      "tabs": {
+        "join": "Your course groups",
+        "telegram": "Telegram group",
+        "discord": "Discord server",
+        "personal": "Notices just for me",
+        "alerts": "Course alerts"
+      },
+      "join": {
+        "step1Title": "1. Check your invitations",
+        "step1Desc": "On the Invitations tab you will see the Telegram group of each course you are in.",
+        "step2Title": "2. Join Telegram",
+        "step2Desc": "Accept opens Telegram and sends your request to join. Your teacher approves it in the group.",
+        "step3Title": "3. Your grades do not go to the group",
+        "step3Desc": "Joining the group does not send your grades or private messages there. To receive them yourself, link your chat in Channel settings."
+      },
+      "telegram": {
+        "step1Title": "1. Create the course group",
+        "step1Desc": "In Telegram, create a group for the students. Turn on topics if you want announcements kept apart from the chat.",
+        "step2Title": "2. Add the faculty bot",
+        "step2Desc": "Add the bot to the group and make it an administrator, so it can post the notices.",
+        "step3Title": "3. Link it from here",
+        "step3Desc": "Tap Generate link code, open the link inside the group and press Start. The bot is then tied to this course.",
+        "step4Title": "4. Give students the link",
+        "step4Desc": "Paste the group invite into Link for students to join and tap Save groups. If the group has topics, fill Announcement topic with the last number in the link of a message from that topic. Leave it empty and the bot posts in General."
+      },
+      "discord": {
+        "step1Title": "1. Create the course server",
+        "step1Desc": "Create the Discord server and copy the invite link. It starts with discord.gg. That is the link students will use.",
+        "step2Title": "2. Invite the bot",
+        "step2Desc": "Tap Invite Discord bot and accept it. Discord sends you to a page: copy that address and paste it to confirm. It is not the students' discord.gg link.",
+        "step3Title": "3. Pick the announcement channel",
+        "step3Desc": "Once the bot is in the server, pick the text channel it should post to and tap Save groups. Without a channel the bot is inside but silent.",
+        "step4Title": "4. A thread, only if you need one",
+        "step4Desc": "If you want the bot to write inside a thread, fill Announcement thread. Otherwise it writes in the channel you picked and you leave the thread empty."
+      },
+      "personal": {
+        "step1Title": "1. This is a private chat",
+        "step1Desc": "Every student can read the course group. Here you link a chat that is only yours: grades, messages and the rest reach you, not the group.",
+        "step2Title": "2. Telegram",
+        "step2Desc": "In Channel settings, tap Link Telegram and then Open in Telegram. In the app, press Start before the link expires.",
+        "step3Title": "3. Choose what you want to receive",
+        "step3Desc": "Check Grades, Challenges, Alerts, Messages, Shop, Community or System on each channel. The web always gets them: messages on the chat button and the rest in the bell."
+      },
+      "alerts": {
+        "step1Title": "1. Notices when the course goes quiet",
+        "step1Desc": "As a teacher you can ask for a notice when several students stop signing in or submitting for the number of days you set.",
+        "step2Title": "2. Try it",
+        "step2Desc": "Tap Test alert now to see the notice in your bell, without waiting for the nightly check.",
+        "step3Title": "3. Pause the group notices",
+        "step3Desc": "At the end of the term you can pause the campaign. The bot and the links stay saved, and you can reopen them."
+      }
+    },
+    "help": {
+      "telegramTopicTitle": "Announcement topic",
+      "telegramTopicStep1": "If the Telegram group has topics, the bot posts in the topic you name.",
+      "telegramTopicStep2": "Open a message in that topic, copy the link and use the last number. Leave it empty and the bot posts in General.",
+      "discordThreadTitle": "Announcement thread",
+      "discordThreadStep1": "If you want the bot to write inside a thread, say which one. Otherwise it writes in the channel you picked.",
+      "discordThreadStep2": "In Discord, right-click the thread and Copy Thread ID. If you do not see that option, turn on Developer Mode in Discord settings."
+    },
+    "courseAlerts": {
+      "title": "Early inactivity alerts",
+      "subtitle": "Set thresholds to detect students at risk of dropping out or prolonged inactivity.",
+      "statusActive": "Active",
+      "statusDisabled": "Disabled",
+      "switchLabel": "Automatic assessment enabled",
+      "switchHint": "The system will assess submissions and course access daily.",
+      "thresholdDays": "Days of inactivity",
+      "thresholdDaysPlaceholder": "Example: 7",
+      "thresholdPercent": "Minimum percentage of students",
+      "thresholdPercentPlaceholder": "Example: 10",
+      "helpDaysTitle": "Days of inactivity",
+      "helpDaysStep1": "Sets how many consecutive days without submissions or course access count as inactivity.",
+      "helpDaysStep2": "The nightly scan checks enrolled students and raises alerts when they exceed that threshold.",
+      "helpPercentTitle": "Percentage of students",
+      "helpPercentStep1": "Percentage of the course that must be inactive to send the collective alert to the teaching team.",
+      "saveRule": "Save rule",
+      "saving": "Saving…",
+      "saveSuccess": "The alert rule was saved.",
+      "saveError": "The alert rule could not be saved.",
+      "triggerAlert": "Test alert now",
+      "triggering": "Evaluating…",
+      "triggerSuccess": "The alert was generated in your notification bell.",
+      "triggerError": "The test alert could not be generated.",
+      "validationError": "Check the values: days must be between 1 and 90, and the percentage between 1 and 100."
+    }
+  },
+  "wellbeing": {
+    "title": "Student Health Status",
+    "eyebrow": "Personal analytics",
+    "course": {
+      "label": "Current course",
+      "fallback": "Course",
+      "aria": "Current course: {{ course }}"
+    },
+    "refresh": "Refresh",
+    "refreshing": "Refreshing…",
+    "updated": "Updated {{ time }}",
+    "state": {
+      "triste": "Sad",
+      "neutro": "Neutral",
+      "feliz": "Happy"
+    },
+    "stateDescriptor": {
+      "triste": "At risk",
+      "neutro": "Stable",
+      "feliz": "On track"
+    },
+    "summary": {
+      "label": "Overall score",
+      "heading": "Your academic health",
+      "outOf": "out of 100",
+      "weeklyDelta": "{{ points }} this week",
+      "next": {
+        "sad": "You need {{ points }} more points to reach Neutral.",
+        "sadOne": "You need 1 more point to reach Neutral.",
+        "neutral": "You need {{ points }} more points to reach Happy.",
+        "neutralOne": "You need 1 more point to reach Happy.",
+        "happy": "Keep it up."
+      }
+    },
+    "band": {
+      "risk": "At risk",
+      "stable": "Stable",
+      "healthy": "Healthy",
+      "aria": "State scale: At risk, Stable and Healthy"
+    },
+    "weekly": {
+      "title": "Weekly summary",
+      "xp": "XP earned",
+      "activities": "Activities",
+      "attendance": "Attendance",
+      "empty": "The weekly summary will appear when it is available.",
+      "noAttendance": "No attendance data."
+    },
+    "trend": {
+      "title": "Evolution",
+      "heading": "Trend of the last 7 days",
+      "caption": "Wellbeing score of the last 7 days.",
+      "empty": "There is not enough history yet.",
+      "variation": "{{ value }}%"
+    },
+    "balance": {
+      "title": "Quick read",
+      "heading": "Pillar balance",
+      "average": "Average",
+      "above": "{{ count }} of {{ total }} pillars are above the goal.",
+      "aboveOne": "{{ count }} of {{ total }} pillars is above the goal.",
+      "available": "Average of your available pillars.",
+      "aria": "Pillar balance: {{ values }}.",
+      "excluded": "One pillar does not count for now.",
+      "empty": "There are no pillars to chart yet."
+    },
+    "pillars": {
+      "title": "Breakdown",
+      "heading": "The 4 pillars of your health",
+      "caption": "Each pillar contributes independently to the overall score.",
+      "weak": "Focus area",
+      "weight": "Weight {{ percent }}%",
+      "excluded": "Does not count for now",
+      "excludedHint": "Its weight is shared among the other pillars.",
+      "contribution": "Contributes {{ points }} of {{ max }} points"
+    },
+    "components": {
+      "names": {
+        "avance": "Progress",
+        "xp": "Experience / XP",
+        "vidasConstancia": "Lives and consistency",
+        "ia": "AI usage"
+      },
+      "details": {
+        "progress": "{{ passed }} of {{ available }} required challenges",
+        "unlocked": "{{ count }} unlocked challenges",
+        "xpPercentile": "Course percentile {{ percentile }}",
+        "xpTotal": "{{ xp }} XP accumulated",
+        "xpSmallCourse": "Recent XP: {{ recent }}. Course median: {{ median }}.",
+        "lives": "{{ lives }} of {{ max }} hearts",
+        "constancy": "Active streak: {{ weeks }} weeks",
+        "constancyWindow": "{{ active }} of {{ window }} weeks with activity",
+        "aiEvaluations": "{{ count }} tutoring sessions",
+        "aiQuality": "Interaction quality: {{ quality }}"
+      }
+    },
+    "quality": {
+      "baja": "low",
+      "media": "medium",
+      "alta": "high"
+    },
+    "feedback": {
+      "good": "What you are doing well",
+      "improve": "Opportunity to improve",
+      "emptyGood": "No observations for now.",
+      "emptyImprove": "No suggestions for now.",
+      "comparison": "{{ value }}% above average"
+    },
+    "info": {
+      "open": "How your status is calculated",
+      "title": "How is your health status calculated?",
+      "subtitle": "A simple explanation, without technical terms.",
+      "close": "Close explanation",
+      "intro": "You do not need to know anything technical. Here we explain what the platform looks at and how your score is built.",
+      "score": {
+        "title": "Your overall score",
+        "body": "Your status is summarized in a score from 0 to 100. The higher it is, the better your academic situation. It does not depend on a single activity: it combines four pillars of your progress in the course."
+      },
+      "pillars": {
+        "title": "The four pillars",
+        "intro": "Each pillar gets a score from 0 to 100. That score is multiplied by the pillar's weight, which you can see on its card, and the result is what it contributes to the overall score.",
+        "avance": "It looks at how many required challenges you completed out of the total available.",
+        "xp": "It considers the XP you earned and how you compare with the rest of the course.",
+        "vidas": "It considers how many hearts you kept and whether you stayed active week after week.",
+        "ia": "It looks at how much you use the AI Tutor and the quality of those interactions.",
+        "weight": "Each card shows that pillar's weight in your course. A pillar with more weight has more influence on the result."
+      },
+      "combine": {
+        "title": "How they are combined",
+        "body": "The contributions of the four pillars add up to your overall score.",
+        "example": "For example: if a pillar weighs 30% and its score is 80, it contributes 24 points. If it weighs 20% and its score is 60, it contributes 12.",
+        "excluded": "If a pillar does not have enough data yet, it does not count and its weight is shared among the others. That is why the score can change even if you did nothing different."
+      },
+      "states": {
+        "title": "What the states mean",
+        "body": "Depending on your score, your state can be At risk, Stable or Healthy. The screen shows which one you are in and how many points you need for the next one. The state is a guide to support you, not a grade or a penalty."
+      },
+      "updates": {
+        "title": "When it updates",
+        "body": "The calculation uses your activity in the course. The screen shows when it was last updated. If you changed something, use Refresh to see the latest version."
+      },
+      "improve": {
+        "title": "How to improve it",
+        "body": "Completing required challenges, earning experience, staying consistent and using the AI Tutor with clear questions are the most direct ways to improve. The card marked as a focus area shows where to start."
+      },
+      "note": "This status is a guide to support you and does not replace your teachers' feedback."
+    },
+    "avatar": {
+      "alt": "Your avatar"
+    },
+    "metric": {
+      "avance": "Progress",
+      "xp": "Experience",
+      "vidasConstancia": "Lives and consistency",
+      "ia": "AI usage"
+    },
+    "radar": {
+      "avance": "Progress",
+      "xp": "XP",
+      "lives": "Lives",
+      "ia": "AI"
+    },
+    "screen": {
+      "loading": "Loading your health status…",
+      "error": {
+        "title": "We could not load your health status",
+        "description": "Try again in a few seconds.",
+        "retry": "Retry"
+      },
+      "forbidden": {
+        "title": "You do not have access to this course",
+        "description": "If you think this is a mistake, contact the course administrator.",
+        "back": "Back to my courses"
+      },
+      "noData": {
+        "title": "There is not enough data yet",
+        "description": "When you have activity in the course, you will see your score and recommendations here."
+      },
+      "archived": {
+        "title": "Archived course",
+        "description": "You are viewing the last saved state. The course is read-only."
+      }
+    }
+  }
+}

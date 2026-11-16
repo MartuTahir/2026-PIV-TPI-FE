@@ -1,0 +1,415 @@
+{
+  "ranking": {
+    "settings": {
+      "saveChanges": "Salvar alterações",
+      "emptyPreview": "Não há alunos para visualizar.",
+      "saveFailed": "Não foi possível salvar as configurações.",
+      "loadFailed": "Não foi possível carregar as configurações do ranking. Verifique a conexão e tente novamente.",
+      "studentsLoadFailed": "Não foi possível carregar os alunos da turma para a pré-visualização. Verifique a conexão e tente novamente.",
+      "previewFailed": "Não foi possível gerar a pré-visualização deste aluno. Escolha outro aluno ou tente novamente.",
+      "saved": "Configurações salvas.",
+      "presentation": "Apresentação",
+      "showCutoff": "Mostrar o corte dos 10% superiores",
+      "secondaryMetric": "Mostrar XP e nota na tabela",
+      "showPodium": "Mostrar o pódio 3D",
+      "podiumHint": "Disponível no modo Classificação completa.",
+      "example": "Dados de exemplo",
+      "position": "Posição",
+      "student": "Estudante",
+      "you": "Você",
+      "open": "Configurar ranking",
+      "back": "Voltar ao ranking",
+      "title": "Configuração do ranking",
+      "previewHelp": "A pré-visualização usa um aluno no meio da turma para mostrar como o ranking fica com as configurações selecionadas.",
+      "exampleStudent": "Aluno de exemplo:",
+      "previousPosition": "Posição anterior",
+      "nextPosition": "Posição seguinte",
+      "options": "Opções da prévia",
+      "visibility": "O que os alunos veem",
+      "reserved": "Minha posição e vizinhos",
+      "published": "Classificação completa",
+      "promotion": "O ranking coloca primeiro quem nunca perdeu vidas e aprovou todos os desafios obrigatórios. As primeiras posições desse grupo podem ocupar P90.",
+      "preview": "Prévia do aluno",
+      "ownPosition": "Sua posição: 47 ·",
+      "cutoff": "Corte dos 10% superiores:",
+      "lowerCutoff": "Corte dos 10% inferiores:",
+      "scenePreview": "Participantes na vista 3D",
+      "reservedPreview": "O aluno vê sua posição e até dois colegas próximos, com suas pontuações.",
+      "podiumHidden": "Pódio 3D oculto.",
+      "publishedPreview": "A classificação completa aparece com os nomes dos alunos.",
+      "podiumVisible": "Pódio 3D disponível.",
+      "order": "Critério de classificação"
+    },
+    "groups": {
+      "viewLabel": "Ver",
+      "students": "Alunos",
+      "groups": "Grupos",
+      "listLabel": "Classificação do grupo",
+      "searchPlaceholder": "Pesquisar grupo...",
+      "emptyTitle": "Não há grupos para comparar",
+      "emptyBody": "Nenhum grupo corresponde à pesquisa ou os grupos ainda não têm alunos.",
+      "open": "Ver grupo {{ name }}",
+      "member": "1 membro",
+      "members": "{{ count }} membros",
+      "size": "Membros",
+      "avgXp": "XP médio",
+      "avgScore": "Nota média",
+      "noScore": "Nenhuma nota",
+      "detailTitle": "Detalhe do grupo",
+      "place": "Posição {{ position }} de {{ total }} grupos",
+      "membersTitle": "Membros",
+      "membersHint": "Cada integrante com sua posição no curso. O XP médio conta todos; a nota, só quem já tem uma.",
+      "export": {
+        "name": "Grupo"
+      }
+    },
+    "order": {
+      "label": "Ordem",
+      "xp": "XP",
+      "score": "Notas",
+      "saving": "Salvando...",
+      "errorTitle": "Não foi possível alterar a ordem",
+      "errorDescription": "Ocorreu um erro ao atualizar o critério de ordem do ranking. Você pode tentar de novo ou cancelar.",
+      "retry": "Tentar novamente",
+      "cancel": "Cancelar"
+    },
+    "panel": {
+      "noCourseTitle": "Nenhum curso especificado",
+      "noCourseDescription": "É necessário indicar o curso para consultar o ranking."
+    },
+    "tiebreak": {
+      "badges": "Desempate por insígnias",
+      "lostLives": "Desempate por vidas perdidas",
+      "completedExercises": "Desempate por exercícios",
+      "reachedFirst": "Desempate por chegar primeiro",
+      "shared": "Posição compartilhada"
+    },
+    "podium3d": {
+      "stageLabel": "Pódio 3D da classificação",
+      "loading": "Preparando o pódio…",
+      "unavailable": "Não conseguimos mostrar a cena 3D neste navegador. Os lugares estão nos cartões abaixo.",
+      "openList": "Ver ranking completo",
+      "closeList": "Fechar ranking",
+      "panelLabel": "Ranking completo",
+      "controlsLabel": "Controles da câmera",
+      "zoomIn": "Aproximar a câmera",
+      "zoomOut": "Afastar a câmera",
+      "boardTitle": "Classificação",
+      "emptyStep": "Lugar livre",
+      "viewTable": "Ver classificação",
+      "backToPodium": "Voltar ao pódio",
+      "dance": "Dançar",
+      "emotes": "Emotes",
+      "previousEmotes": "Emotes anteriores",
+      "nextEmotes": "Mais emotes",
+      "useDance": "Usar esta dança",
+      "useDanceHint": "Todos verão no pódio",
+      "needsCharacter": "Monte seu personagem no porto para equipar uma dança.",
+      "sceneView": "Ver em 3D",
+      "back": "Voltar"
+    },
+    "picker": {
+      "loading": "Carregando seus cursos...",
+      "errorTitle": "Não conseguimos trazer seus cursos",
+      "errorBody": "Tente novamente em alguns minutos.",
+      "retry": "Tentar novamente",
+      "emptyTitle": "Você ainda não está em nenhum curso",
+      "emptyBody": "O ranking é montado por curso: quando você entrar em um, verá sua posição aqui.",
+      "choose": "Escolha um curso para ver seu ranking.",
+      "viewRanking": "Ver classificação",
+      "viewRankingOf": "Ver o ranking de {{ name }}",
+      "courseCount": "1 curso",
+      "coursesCount": "{{ count }} cursos",
+      "noun": "cursos",
+      "searchLabel": "Pesquisar",
+      "searchPlaceholder": "Nome, comissão ou ano",
+      "searchClear": "Limpar pesquisa",
+      "yearLabel": "Ano",
+      "yearAll": "Todos",
+      "sortLabel": "Classificar",
+      "sortRecent": "Mais recentes primeiro",
+      "sortNameAsc": "Nome (A – Z)",
+      "sortNameDesc": "Nome (Z–A)",
+      "showArchived": "Mostrar arquivados",
+      "emptySearchTitle": "Nenhum resultado",
+      "emptySearchBody": "Nenhum curso corresponde aos filtros escolhidos.",
+      "clearFilters": "Limpar filtros",
+      "commission": "Com. {{ commission }}",
+      "noYear": "Outros",
+      "standings": {
+        "promo": "promovidos",
+        "regular": "regulares",
+        "risk": "em risco"
+      }
+    },
+    "page": {
+      "title": "Classificação",
+      "subtitle": {
+        "student": "Sua posição no curso em comparação com seus colegas, que aparecem com nome anônimo.",
+        "staff": "As posições do curso, com as zonas de promoção e de risco de cada aluno."
+      },
+      "export": {
+        "csv": "Exportar CSV",
+        "position": "Posição",
+        "lastName": "Sobrenome",
+        "firstName": "Nome"
+      },
+      "loading": "Carregando a classificação...",
+      "error": {
+        "forbidden": {
+          "title": "Você não tem acesso a este ranking",
+          "body": "Só os docentes do curso e os alunos matriculados podem vê-lo."
+        },
+        "notFound": {
+          "title": "Não encontramos este curso",
+          "body": "Confira o link ou escolha o curso no menu."
+        },
+        "unavailable": {
+          "title": "O ranking não está disponível agora",
+          "body": "Um dos serviços não responde. Tente de novo em alguns minutos."
+        },
+        "network": {
+          "title": "Não conseguimos trazer o ranking",
+          "body": "Verifique sua conexão e tente novamente."
+        },
+        "unknown": {
+          "title": "Não conseguimos trazer o ranking",
+          "body": "Algo deu errado. Tente novamente em alguns minutos."
+        }
+      },
+      "retry": "Tentar novamente",
+      "pickCourse": "Escolher outro curso",
+      "identityIncomplete": "Não foi possível ler os nomes, matrículas ou grupos dos alunos. O ranking está completo, mas algumas linhas podem aparecer sem nome.",
+      "dataStatus": {
+        "degraded": "Faltam alguns dados (vidas, nível ou nomes). A ordem por XP está atualizada.",
+        "staleToday": "Não conseguimos atualizar o ranking. Dados salvos: {{ time }}.",
+        "stale": "Não conseguimos atualizar o ranking. Dados salvos: {{ date }} {{ time }}.",
+        "staleNoTime": "Não conseguimos atualizar o ranking. São mostrados os dados salvos."
+      },
+      "goToMyPosition": "Ir para minha posição",
+      "meTitle": {
+        "promo": "Você está entre os candidatos à promoção",
+        "regular": "Sua posição no curso",
+        "risk": "Você está em zona de risco"
+      },
+      "meXp": "{{ xp }} XP",
+      "meScore": "Nota média: {{ score }}",
+      "meLevel": "Nível {{ level }}",
+      "meBar": "XP em comparação com a posição anterior",
+      "meBarValue": "{{ xp }} de {{ target }} XP",
+      "meBarScore": "Nota em comparação com a posição anterior",
+      "meBarScoreValue": "Nota {{ score }} de {{ target }}",
+      "zoneGap": {
+        "behind": "Faltam {{ xp }} XP para entrar na zona de promoção",
+        "level": "Você está no mesmo ponto do corte da zona de promoção: é o desempate que define"
+      },
+      "noScore": "Nenhuma nota",
+      "order": {
+        "activeXp": "Ordem: XP",
+        "activeScore": "Ordem: Notas"
+      },
+      "col": {
+        "staffStudent": "Aluno",
+        "student": "Aluno",
+        "level": "Nível",
+        "xp": "XP",
+        "score": "Nota",
+        "state": "Estado",
+        "badges": "Insígnias",
+        "fileNumber": "Registro acadêmico",
+        "mandatory": "Obrigatório",
+        "lostLives": "Vidas perdidas",
+        "percentile": "Percentil"
+      },
+      "cut": {
+        "p90": "Corte P90",
+        "p90Xp": "P90 · último candidato apto",
+        "p90Score": "P90 · corte por nota",
+        "p10": "Corte P10 · zona de risco",
+        "p90Position": "P90 · candidatos à promoção até a posição {{ position }} de {{ total }}",
+        "p10Position": "P10 · início dos 10 % inferiores · posição {{ position }} de {{ total }}"
+      },
+      "requirements": {
+        "open": "Ver detalhes e condições de promoção"
+      },
+      "state": {
+        "promo": "Candidato",
+        "regular": "Não candidato",
+        "risk": "Em risco"
+      },
+      "you": "Você",
+      "noun": "posições",
+      "zonesOff": "Este curso tem menos de 10 inscritos: ainda não há zonas de promoção nem de risco.",
+      "howPromo": {
+        "summary": "Como a candidatura é calculada?",
+        "intro": "Os requisitos vêm primeiro; o XP ordena os alunos em cada grupo. Para ser candidato é preciso:",
+        "zone": "Ocupar uma vaga P90 disponível entre os alunos que cumprem os requisitos.",
+        "lives": "Não ter perdido nenhuma vida.",
+        "mandatory": "Ter concluído todos os desafios obrigatórios disponíveis do curso.",
+        "risk": "Quem fica nas últimas posições do ranking (zona P10) e tem desafios obrigatórios pendentes está em risco de regularidade.",
+        "min": "As zonas são ativadas quando o curso tem 10 ou mais inscritos."
+      },
+      "gap": {
+        "behind": "A posição {{ position }} tem {{ xp }} XP a mais",
+        "behindScore": "A posição {{ position }} tem {{ score }} pontos de nota a mais",
+        "tied": "Você empata em XP com a posição {{ position }}: é o desempate que define",
+        "tiedScore": "Você empata em nota com a posição {{ position }}: é o desempate que define",
+        "top": "Você está em primeiro lugar"
+      },
+      "group": {
+        "label": "Comissão",
+        "all": "Todo o curso"
+      },
+      "view": {
+        "label": "Modo de visualização",
+        "cards": "Cartões",
+        "list": "Linhas"
+      },
+      "filter": {
+        "searchPlaceholder": "Pesquisar aluno ou matrícula...",
+        "searchLabel": "Pesquisar",
+        "standingLabel": "Estado",
+        "standingAll": "Todos os estados",
+        "standingPromo": "Promovidos",
+        "standingRegular": "Normal",
+        "standingRisk": "Em risco",
+        "clear": "Limpar filtros"
+      },
+      "emptyFiltered": {
+        "title": "Nenhum aluno encontrado",
+        "description": "Tente alterar o termo de pesquisa ou o filtro de status.",
+        "clear": "Limpar filtros"
+      },
+      "topThree": {
+        "title": "Pódio de honra",
+        "place": "{{ position }}º lugar · {{ medal }}",
+        "gold": "Ouro",
+        "silver": "Prata",
+        "bronze": "Bronze",
+        "empty": "Posição livre: ninguém chegou ainda.",
+        "shared": "+{{ count }} com a mesma posição"
+      },
+      "card": {
+        "xp": "{{ xp }} XP",
+        "level": "Nível {{ level }}",
+        "badges": "{{ count }} emblemas",
+        "mandatory": "{{ pct }} % obrigatórios",
+        "livesLost": "{{ count }} vidas perdidas",
+        "fileNumber": "Matrícula {{ fileNumber }}",
+        "openDetail": "Ver detalhes",
+        "medalGold": "Medalha de ouro",
+        "medalSilver": "Medalha de prata",
+        "medalBronze": "Medalha de bronze"
+      },
+      "promoRequirement": "Requisito de promoção: estar em P90, 100% dos obrigatórios aprovados e 0 vidas perdidas.",
+      "mandatoryShort": "Obrigatório aprovado: {{ pct }} %",
+      "howPromoSummaryBlock": "A promoção premia a consistência acadêmica: exige estar no decil superior de XP (P90), ser aprovado em todas as atividades obrigatórias e não ter perdido vidas.",
+      "metricTooltip": {
+        "xp": "Pontos de experiência acumulados ao completar atividades e desafios.",
+        "mandatory": "Porcentagem de atividades obrigatórias do curso concluídas.",
+        "lostLives": "Quantidade de vidas perdidas em desafios com limite de tentativas.",
+        "badges": "Insígnias especiais obtidas no curso.",
+        "level": "Nível alcançado de acordo com a experiência acumulada.",
+        "percentile": "O ranking coloca primeiro quem aprovou todos os desafios obrigatórios e nunca perdeu vidas. Dentro de cada grupo, a ordem é por XP. Só as primeiras posições que cumprem ambos os requisitos entram em P90."
+      },
+      "roadmap": {
+        "label": "Escopo de classificação",
+        "course": "Todo o curso"
+      },
+      "summary": {
+        "label": "Candidatura e risco no ranking",
+        "promo": "Candidatos",
+        "regular": "Não candidatos",
+        "free": "Em risco"
+      }
+    },
+    "detail": {
+      "title": "Detalhes de classificação",
+      "fileNumber": "Matrícula {{ n }}",
+      "position": "Posição",
+      "level": "Nível atual",
+      "xp": "XP total",
+      "xpHint": "{{ pct }} % do nível atual",
+      "levelXp": "Nível {{ level }} · XP",
+      "avgScore": "Média de notas",
+      "noScore": "Nenhuma nota",
+      "scoreHint": "Melhor nota para cada desafio",
+      "noScoreHint": "Nenhum desafio realizado",
+      "lives": "Vidas",
+      "livesOf": "{{ lives }} de {{ max }} vidas",
+      "closing": "Promoção ao encerrar o curso",
+      "provisional": "O professor confirma a situação acadêmica final ao encerrar o curso.",
+      "promotionReason": {
+        "inactive": "As vagas P90 são ativadas quando o curso tem 10 ou mais alunos inscritos.",
+        "requirements": "A posição geral não garante uma vaga P90: primeiro é preciso cumprir as duas condições abaixo.",
+        "unknown": "A candidatura ao P90 não pode ser confirmada até que o histórico de vidas perdidas esteja disponível.",
+        "inside": "Cumpre as condições e ocupa uma vaga P90.",
+        "outside": "Cumpre as condições, mas está fora das vagas P90 disponíveis."
+      },
+      "progressResources": "Progresso e recursos",
+      "badges": "Insígnias",
+      "lostLives": "Vidas perdidas",
+      "exercises": "Exercícios",
+      "mandatory": "Obrigatório",
+      "candidate": "Candidato à promoção",
+      "risk": "Risco de regularidade",
+      "regular": "Não é candidato",
+      "noZones": "Ainda não há zonas",
+      "earned": "Obtido",
+      "locked": "Bloqueada",
+      "badge": "Insígnia",
+      "open": "Ver detalhes de {{ name }}",
+      "coins": "Moedas",
+      "close": "Fechar detalhe",
+      "nextPosition": "Próxima posição",
+      "streak": "Sequência",
+      "streakLoading": "Carregando sequência…",
+      "streakUnavailable": "Sequência não disponível",
+      "gap": {
+        "behind": "A {{ xp }} XP da posição {{ position }}",
+        "behindScore": "A {{ score }} pontos de nota da posição {{ position }}",
+        "tied": "Empatado em XP com a posição {{ position }}",
+        "tiedScore": "Empatado em nota com a posição {{ position }}",
+        "top": "Primeiro lugar"
+      },
+      "checklist": {
+        "title": "Condições para ocupar uma vaga P90",
+        "lostLives": "Não perder vidas",
+        "lostLivesValue": "{{ n }} perdidas",
+        "mandatory": "Desafios obrigatórios concluídos",
+        "mandatoryEmpty": "Ainda não há desafios obrigatórios no curso.",
+        "mandatoryEmptyBadge": "Sem desafios",
+        "mandatoryValue": "{{ pct }} % dos desafios obrigatórios concluídos",
+        "mandatoryCount": "{{ passed }} de {{ total }} desafios obrigatórios concluídos ({{ pct }} %)",
+        "mandatoryNote": "Os restantes ainda não constam como concluídos; alguns podem não ter sido tentados.",
+        "toComplete": "Por concluir",
+        "ok": "Cumprido",
+        "pending": "Pendente",
+        "failed": "Não cumprido",
+        "unknown": "Sem dados"
+      },
+      "characterTitle": "Ficha do personagem",
+      "loadingBadges": "Carregando insígnias…",
+      "publicBadgeCount": "Detalhes visíveis apenas para o titular e a equipe docente."
+    },
+    "help": {
+      "promo": {
+        "title": "Requisitos de promoção",
+        "step1": "O ranking coloca primeiro quem cumpre os requisitos de promoção; dentro de cada grupo, aplica o critério configurado e seus desempates. Só as primeiras posições aptas entram em P90.",
+        "step2": "Concluir e aprovar todos os desafios obrigatórios do curso.",
+        "step3": "Não ter perdido nenhuma vida durante o curso.",
+        "staff": "O ranking coloca primeiro quem concluiu e aprovou todos os desafios obrigatórios e nunca perdeu uma vida. Dentro de cada grupo, aplica o critério configurado e seus desempates; só os primeiros alunos aptos entram em P90."
+      }
+    },
+    "cinematic": {
+      "title": "Apresentação do pódio",
+      "sound": "Ativar música",
+      "mute": "Silenciar música",
+      "skip": "Pular apresentação",
+      "replay": "Ver apresentação do pódio",
+      "level": "Nível {{ level }}",
+      "badge": "1 insígnia",
+      "badges": "{{ count }} insígnias"
+    }
+  }
+}

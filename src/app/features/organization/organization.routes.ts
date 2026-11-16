@@ -32,13 +32,15 @@ export const ORGANIZATION_ROUTES: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'login' },
       {
         path: 'attendance',
-        loadChildren: withI18n(['courses'], () =>
+        loadChildren: withI18n([], () =>
           import('../courses/attendance-scan.routes').then(m => m.ATTENDANCE_SCAN_ROUTES),
         ),
       },
       {
         path: '',
-        loadChildren: withI18n([], () => import('../auth/auth.routes').then(m => m.AUTH_ROUTES)),
+        loadChildren: withI18n(['auth'], () =>
+          import('../auth/auth.routes').then(m => m.AUTH_ROUTES),
+        ),
       },
       {
         path: 'organization-not-found',

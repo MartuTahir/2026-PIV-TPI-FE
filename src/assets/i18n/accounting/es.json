@@ -1,0 +1,747 @@
+{
+  "accounting": {
+    "nav": {
+      "label": "Secciones de Economía",
+      "home": "Inicio",
+      "breadcrumb": "Ruta de Economía",
+      "wallet": "Billetera",
+      "inventory": "Mochila"
+    },
+    "page": {
+      "title": "Economía",
+      "wallet": "Billetera",
+      "inventory": "Mochila",
+      "loadingCourses": "Cargando tus cursos...",
+      "loadingEconomy": "Cargando tu economía...",
+      "noCoursesTitle": "Sin cursos",
+      "noCoursesDescription": "Cuando te matricules en un curso vas a ver acá su economía.",
+      "movements": "Movimientos",
+      "auctions": "Subastas",
+      "backToWallet": "Volver a la billetera",
+      "backToChallenge": "Volver al desafío"
+    },
+    "recent": {
+      "movementsTitle": "Últimos movimientos",
+      "auctionsTitle": "Últimas subastas",
+      "movementsEmptyTitle": "Sin movimientos",
+      "movementsEmpty": "Todavía no hay movimientos en los últimos 3 meses.",
+      "auctionsEmptyTitle": "Sin subastas ganadas",
+      "auctionsEmpty": "Todavía no ganaste ninguna subasta en los últimos 3 meses.",
+      "seeMore": "Ver más",
+      "seeMoreMovements": "Ver todos los movimientos",
+      "moreBelow": "Más abajo: tus últimos movimientos",
+      "seeMoreAuctions": "Ver todas las subastas",
+      "seeActiveAuctions": "Ver subastas activas"
+    },
+    "errors": {
+      "session-expired": {
+        "title": "Tu sesión venció",
+        "description": "Volvé a iniciar sesión para ver tu economía."
+      },
+      "forbidden": {
+        "title": "No podés ver esta economía",
+        "description": "Esta sección es solo para los alumnos del curso."
+      },
+      "no-account": {
+        "title": "Todavía no tenés cuenta en este curso",
+        "description": "Verificá que estés inscripto en el curso: la cuenta se crea con la matrícula."
+      },
+      "provisioning": {
+        "title": "Tu cuenta se está creando",
+        "description": "Ya estás inscripto y tu cuenta está en camino. Probá de nuevo en unos segundos."
+      },
+      "inactive": {
+        "title": "Tu cuenta de este curso está dada de baja",
+        "description": "Conservás lo que tenías, pero no podés operar mientras no te vuelvas a inscribir."
+      },
+      "busy": {
+        "title": "Hay otra operación en curso",
+        "description": "Tu cuenta está ocupada con otra operación. Probá de nuevo en unos segundos.",
+        "wait": "Tu cuenta está ocupada con otra operación. Probá de nuevo en {{ seconds }} segundos."
+      },
+      "unavailable": {
+        "title": "El servicio no está disponible",
+        "description": "No pudimos comunicarnos con el servidor. Volvé a intentarlo en unos segundos."
+      },
+      "client-error": {
+        "title": "No pudimos cargar tu economía",
+        "description": "Hubo un problema con el pedido. Si se repite, avisale a tu docente."
+      },
+      "unknown": {
+        "title": "No pudimos cargar tu economía",
+        "description": "Ocurrió un error inesperado. Volvé a intentarlo y, si se repite, avisale a tu docente."
+      },
+      "retry": "Reintentar",
+      "general": {
+        "title": "No pudimos cargar tu economía"
+      }
+    },
+    "itemStatus": {
+      "AVAILABLE": "Disponible",
+      "EQUIPPED": "Equipado",
+      "RESERVED": "En uso en un desafío",
+      "CONSUMED": "Consumido"
+    },
+    "wallet": {
+      "heroLabel": "Tus monedas en el curso",
+      "onlyHere": "Disponibles para usar únicamente en {{ course }}.",
+      "seeMovements": "Ver movimientos de monedas"
+    },
+    "stats": {
+      "ariaLabel": "Resumen del curso",
+      "lives": "Vidas",
+      "coins": "Monedas disponibles",
+      "reservedCoins": "Monedas reservadas",
+      "myAuctions": "Ver mis subastas",
+      "xp": "XP",
+      "filterMovements": "Ver movimientos",
+      "clearFilter": "Quitar filtro",
+      "xpBar": "XP del nivel",
+      "xpUnavailable": "XP no disponible por ahora.",
+      "levelProgress": "Nivel {{ level }} · faltan {{ missing }} XP para el {{ next }}",
+      "levelMax": "Nivel {{ level }} · nivel máximo"
+    },
+    "inventory": {
+      "uses": "{{ left }} de {{ max }} usos disponibles",
+      "backpackOf": "Mochila de {{ course }}",
+      "backpackPicture": "{{ backpack }}: {{ used }}",
+      "search": "Buscá un ítem",
+      "noAvailable": "No tenés ítems disponibles en este curso.",
+      "emptySlot": "Sin ítems equipados en {{ scope }}",
+      "inUseBadge": "En uso",
+      "inUseNotice": "Este ítem está en uso en un desafío: vuelve a su fila cuando termine.",
+      "overflow": "Tenés más ítems equipados de los que entran: sacá alguno.",
+      "slotsUsed": "{{ count }} ranuras ocupadas",
+      "slotsUsedOne": "1 ranura ocupada",
+      "scopeHints": {
+        "ALL": "Sirven tanto en desafíos prácticos como teóricos.",
+        "PRACTICAL_ONLY": "Desafíos prácticos.",
+        "THEORETICAL_ONLY": "Desafíos teóricos."
+      },
+      "slotWith": "{{ item }} en {{ scope }}",
+      "remove": "Quitar",
+      "equip": "Equipar",
+      "freeUnits": "{{ count }} libres",
+      "inBackpack": "En la mochila",
+      "noFreeSlot": "No queda una ranura libre donde entre este ítem.",
+      "saving": "Guardando tu mochila...",
+      "saveFailed": "No pudimos guardar tu mochila. Volvimos a cargar la que tenés.",
+      "saveRejected": "Algunos ítems no se pudieron equipar.",
+      "saveBusy": "Tu cuenta está ocupada con otra operación. Probá guardar de nuevo en unos segundos.",
+      "saveInactive": "Tu cuenta de este curso está dada de baja: no podés cambiar tu mochila.",
+      "rejected": {
+        "ACCOUNTING_ITEM_NOT_AVAILABLE": "Algunos ítems no se pudieron equipar porque están reservados para un desafío o ya se usaron.",
+        "ACCOUNTING_ITEM_NOT_OWNED": "Algunos ítems no son de tu cuenta y no se equiparon.",
+        "ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED": "Algunos ítems todavía no se pueden equipar porque su compra no terminó de confirmarse.",
+        "ACCOUNTING_ITEM_ROW_NOT_ALLOWED": "Algunos ítems no se equiparon porque esa fila no los acepta. Probá ponerlos en otra fila.",
+        "ACCOUNTING_ITEM_DUPLICATE_EFFECT_IN_ROW": "Esa fila ya tiene un ítem de ese efecto. Usá otra fila."
+      },
+      "filters": {
+        "title": "Ítems disponibles",
+        "search": "Buscar ítems por nombre",
+        "scopes": "Dónde sirve",
+        "kinds": "Tipo",
+        "sort": {
+          "name": "Nombre",
+          "units": "Más unidades",
+          "usesLeft": "Menos usos restantes",
+          "scope": "Tipo de desafío"
+        },
+        "clear": "Limpiar filtros",
+        "noMatchTitle": "Ningún ítem coincide con tus filtros",
+        "noMatchDescription": "Probá con otra búsqueda o limpiá los filtros para ver todos tus ítems.",
+        "noun": "ítems",
+        "sortLabel": "Ordenar por",
+        "bar": "Filtros del inventario",
+        "option": "{{ label }} ({{ count }})"
+      },
+      "detailTitle": "Ítem seleccionado",
+      "detailClose": "Cerrar el ítem seleccionado",
+      "kindDescriptions": {
+        "SHIELD": "Absorbe fallos en desafíos.",
+        "BOOST_XP": "Multiplica la XP que ganás por un tiempo.",
+        "BOOST_COINS": "Multiplica las monedas que ganás."
+      },
+      "kinds": {
+        "SHIELD": "Escudos",
+        "BOOST_XP": "Boost de XP",
+        "BOOST_COINS": "Boost de monedas",
+        "STREAK_FREEZE": "Rachas",
+        "LOOT_CHEST": "Cofres",
+        "OTHER": "Otros"
+      },
+      "chosenSlot": "Ranura elegida de {{ scope }}",
+      "targetHint": "Ranura de {{ scope }} elegida: hacé doble clic en un ítem para equiparlo ahí. Tocala de nuevo para soltarla.",
+      "doesNotFitTarget": "{{ item }} no entra en la fila de {{ scope }} que elegiste.",
+      "equippedTitle": "Ítems equipados",
+      "exams": {
+        "badge": "Exámenes",
+        "usable": "La E indica que también sirve en exámenes.",
+        "notUsable": "No se usa en exámenes: en un examen se queda en la mochila."
+      }
+    },
+    "slot": {
+      "examMark": "E",
+      "usableInExams": "También sirve en exámenes",
+      "units": "unidades",
+      "inUse": "en uso en un desafío",
+      "uses": "{{ charges }} usos disponibles"
+    },
+    "backpack": {
+      "label": "Mochila del curso"
+    },
+    "panel": {
+      "title": "Mochila",
+      "items": "{{ count }} ítems",
+      "equipped": "Equipados",
+      "nothingEquipped": "Todavía no equipaste ítems.",
+      "reserved": "{{ count }} en uso en un desafío",
+      "available": "Disponibles",
+      "availableKinds": "{{ count }} tipos",
+      "noAvailable": "No tenés ítems disponibles en este curso.",
+      "legend": "Referencias",
+      "detailHint": "Tocá un ítem para ver qué hace y en qué desafíos aplica.",
+      "owned": "Tenés {{ count }}",
+      "market": "Tienda",
+      "viewInventory": "Ver mochila"
+    },
+    "movements": {
+      "title": "Movimientos",
+      "countOne": "1 movimiento",
+      "countOther": "{{ count }} movimientos",
+      "clearSearch": "Borrar búsqueda",
+      "clearFilters": "Limpiar filtros",
+      "more": "Más info",
+      "detail": {
+        "date": "Fecha y hora",
+        "amount": "Monto",
+        "status": "Estado",
+        "reversed": "Revertido",
+        "item": "Ítem adquirido",
+        "itemFallback": "Ítem de la tienda",
+        "itemLoading": "Cargando el ítem adquirido",
+        "itemFailed": "No pudimos leer el ítem",
+        "movedItem": "Ítem",
+        "usesLeft": "Usos restantes",
+        "note": "Motivo",
+        "balance": "Saldo total"
+      },
+      "resource": "Recurso",
+      "resources": {
+        "all": "Todos",
+        "coins": "Monedas",
+        "lives": "Vidas",
+        "xp": "XP",
+        "items": "Ítems"
+      },
+      "searchLabel": "Tipo de movimiento",
+      "searchPlaceholder": "Compra, desafío, vida…",
+      "period": "Período",
+      "periods": {
+        "1": "Último mes",
+        "3": "Últimos 3 meses",
+        "12": "Último año",
+        "custom": "Personalizado"
+      },
+      "rangeFrom": "Desde",
+      "rangeTo": "Hasta",
+      "range": {
+        "incomplete": "Elegí las dos fechas para ver los movimientos del rango.",
+        "invalid": "La fecha \"desde\" tiene que ser anterior o igual a la fecha \"hasta\".",
+        "future": "La fecha \"hasta\" no puede ser posterior a hoy."
+      },
+      "inPeriod": "En este período:",
+      "directionLabel": "Tipo de operación",
+      "direction": {
+        "all": "Todos",
+        "credit": "Acreditaciones",
+        "debit": "Usos"
+      },
+      "stats": {
+        "credited": "Acreditados",
+        "spent": "Gastados",
+        "reserved": "Reservados",
+        "periodHint": "en el período elegido",
+        "nowHint": "hoy"
+      },
+      "balanceAfter": "Saldo total {{ balance }}",
+      "truncated": "Mostramos solo los {{ count }} movimientos más recientes de cada tipo, así que los totales y la lista pueden estar incompletos. Elegí un período más corto para ver el detalle.",
+      "loading": "Cargando movimientos...",
+      "loadErrorTitle": "No pudimos cargar tus movimientos",
+      "loadErrorDescription": "Volvé a intentarlo en unos segundos.",
+      "emptyTitle": "Sin movimientos",
+      "emptyDescription": "No hay movimientos con estos filtros en el período elegido.",
+      "today": "Hoy",
+      "yesterday": "Ayer",
+      "pagination": {
+        "noun": "movimientos",
+        "showing": "Mostrando",
+        "of": "de",
+        "pageSize": "Por página",
+        "nav": "Paginación de",
+        "previous": "Página anterior",
+        "next": "Página siguiente",
+        "page": "Página"
+      },
+      "units": {
+        "coinOne": "moneda",
+        "coinOther": "monedas",
+        "lifeOne": "vida",
+        "lifeOther": "vidas",
+        "xp": "XP"
+      },
+      "withChallenge": {
+        "gradeCorrection": "Corrección de nota - {{ challenge }}",
+        "CHALLENGE_CREDIT": "Desafío resuelto - {{ challenge }}",
+        "CHALLENGE_DEDUCT": "Vida perdida - {{ challenge }}",
+        "CHALLENGE_RECOVERY_CREDIT": "Vida recuperada - {{ challenge }}",
+        "xp": {
+          "APPROVED": "Desafío aprobado - {{ challenge }}",
+          "DISAPPROVED": "Desafío desaprobado - {{ challenge }}",
+          "POST_PASS_REPEAT": "Repetición, sin XP - {{ challenge }}"
+        }
+      },
+      "kinds": {
+        "chest": "Cofre de la tienda",
+        "gradeCorrection": "Corrección de nota",
+        "otherCoins": "Otro movimiento de monedas",
+        "otherLives": "Otro movimiento de vidas",
+        "coins": {
+          "CHALLENGE_CREDIT": "Desafío resuelto",
+          "DIRECT_PURCHASE_DEBIT": "Compra en la tienda",
+          "AUCTION_WIN_DEBIT": "Subasta ganada en la tienda",
+          "AUCTION_LOSING_BID_DEBIT": "Oferta perdedora cobrada en una subasta",
+          "COLLECTIVE_PURCHASE_DEBIT": "Aporte a una meta colectiva",
+          "COLLECTIVE_FORFEIT_DEBIT": "Monedas perdidas en una meta colectiva",
+          "COINS_REVERSAL": "Reversión de un movimiento",
+          "CHEST_REWARD_CREDIT": "Recompensa del cofre en el mapa",
+          "CHEST_COIN_PRIZE_CREDIT": "Premio en monedas de un cofre",
+          "MANUAL_GRANT_CREDIT": "Acreditación manual",
+          "MANUAL_GRANT_DEBIT": "Descuento manual"
+        },
+        "lives": {
+          "INITIAL_CREDIT": "Vidas iniciales",
+          "CHALLENGE_DEDUCT": "Vida perdida en un desafío",
+          "CHALLENGE_RECOVERY_CREDIT": "Vida recuperada en un desafío",
+          "LIFE_PURCHASE_CREDIT": "Vida comprada en la tienda",
+          "LIFE_REVERSAL": "Reversión de un movimiento"
+        },
+        "xp": {
+          "APPROVED": "Desafío aprobado",
+          "DISAPPROVED": "Desafío desaprobado",
+          "POST_PASS_REPEAT": "Repetición, sin XP"
+        },
+        "otherXp": "Otro movimiento de XP"
+      },
+      "withItem": "{{ kind }} - {{ item }}",
+      "itemUnits": "{{ item }} ×{{ units }}",
+      "itemsErrorTitle": "No pudimos cargar los movimientos de ítems",
+      "itemsErrorDescription": "Tus movimientos de monedas y vidas siguen disponibles. Probá de nuevo en unos minutos."
+    },
+    "help": {
+      "coins": {
+        "title": "Monedas",
+        "step1": "Las monedas son lo que ganás en la plataforma y usás para comprar. El número que ves son las que podés gastar ahora.",
+        "step2": "Ganás monedas al aprobar desafíos y las gastás en compras de la tienda.",
+        "step3": "Si tenés una compra en curso, esas monedas quedan reservadas: no las podés gastar y no se cuentan en el número que ves."
+      },
+      "auctionCoins": {
+        "title": "Monedas reservadas",
+        "step1": "Son las monedas de tus ofertas abiertas en subastas, junto con las de compras en proceso. Quedan reservadas: no las podés gastar y no se cuentan en tus monedas disponibles.",
+        "step2": "Si ganás la subasta, se cobran. Si otra oferta te supera, si retirás la tuya o si la subasta se cancela, vuelven a tus monedas disponibles."
+      },
+      "lives": {
+        "title": "Vidas",
+        "step1": "Las vidas son las oportunidades que te quedan para jugar desafíos en este curso. El máximo depende de la configuración de la plataforma.",
+        "step2": "Al empezar un desafío con una vida en juego, esa vida queda reservada hasta que el intento se resuelva, también mientras espera la corrección de un profesor.",
+        "step3": "Si aprobás, la vida vuelve. Si desaprobás, la perdés, salvo que un escudo la proteja."
+      },
+      "movements": {
+        "title": "Movimientos",
+        "step1": "Los movimientos son el historial de tus monedas, vidas, XP e ítems. Cada fila es un cambio, y queda registrada: no se edita ni se borra.",
+        "step2": "“Desafío” es lo que movió un desafío: las monedas y la XP que ganaste al aprobar, o la vida que perdiste. Si un profesor corrige una nota, la diferencia de XP aparece como una corrección y puede restar. “Tienda” es lo que movió una compra: las monedas que gastaste o las vidas que compraste.",
+        "step3": "Si un movimiento tiene un error, se corrige con una reversión. Solo la puede pedir un administrador."
+      },
+      "items": {
+        "title": "Ítems",
+        "step1": "Los ítems te dan ventajas en los desafíos, como absorber un fallo o ganar más monedas.",
+        "step2": "Cada ítem puede estar disponible, equipado o en uso en un desafío.",
+        "step3": "Solo los equipados entran a tus desafíos. Equipar o quitar es libre mientras no estén en uso."
+      },
+      "available": {
+        "title": "Ítems disponibles",
+        "step1": "Son los ítems que tenés en este curso y todavía no equipaste.",
+        "step2": "El color del borde indica en qué tipo de desafíos sirven: rojo para prácticos y verde para teóricos.",
+        "step3": "Los usos son las veces que se puede gastar un ítem. Cuando se acaban, desaparece de tu inventario."
+      },
+      "equip": {
+        "title": "Cómo equipar",
+        "step1": "Arrastrá un ítem a una ranura libre de su fila o tocalo y usá Equipar.",
+        "step2": "También podés elegir una ranura libre y hacer doble clic en un ítem para equiparlo ahí.",
+        "step3": "Para sacarlo, hacé doble clic en él, arrastralo de vuelta a la lista de ítems o usá Quitar."
+      },
+      "itemUse": {
+        "title": "¿Qué ítems se usan en un desafío?",
+        "step1": "Solo los equipados entran a tus desafíos. Equipar o quitar es libre mientras no estén en uso.",
+        "step2": "La fila decide en qué desafíos se usa el ítem: Prácticos, Teóricos o los dos en Todos los desafíos. En un examen solo entran los ítems con E.",
+        "step3": "Se usa uno de cada efecto, empezando por el que tenés hace más tiempo, hasta el máximo que fije el profesor para el desafío."
+      }
+    },
+    "itemLedger": {
+      "title": "Movimientos de ítems",
+      "empty": "Todavía no compraste ni usaste ítems en este curso.",
+      "loading": "Cargando los movimientos de ítems",
+      "kinds": {
+        "AUCTION": "Subasta ganada",
+        "GOAL": "Premio de meta colectiva",
+        "CHEST": "Premio de cofre",
+        "ACQUIRED": "Compra",
+        "REVOKED": "Revocación",
+        "RESOLVED": "Uso en desafío",
+        "CHARGE_RESTORED": "Uso devuelto",
+        "RECTIFICATION_SPENT": "Uso por rectificación",
+        "RECTIFICATION_RESTORED": "Uso devuelto por rectificación",
+        "other": "Otro movimiento"
+      },
+      "units": {
+        "unitOne": "unidad",
+        "unitOther": "unidades",
+        "useOne": "uso",
+        "useOther": "usos"
+      },
+      "seeMore": "Ver todos los movimientos de ítems"
+    },
+    "staffEconomy": {
+      "title": "Coins y movimientos",
+      "subtitle": "Consultá cada movimiento registrado de coins, vidas e ítems del curso.",
+      "period": {
+        "month": "Este mes",
+        "week": "Esta semana",
+        "course": "Toda la cursada",
+        "custom": "Personalizado",
+        "today": "Hoy",
+        "days7": "Últimos 7 días",
+        "days30": "Últimos 30 días"
+      },
+      "filtersLabel": "Filtros de los movimientos",
+      "searchPlaceholder": "Buscar alumno por nombre…",
+      "filter": {
+        "chest": "Cofres",
+        "all": "Todos los tipos",
+        "coins": "Monedas (todas)",
+        "challenge": "Desafíos",
+        "purchase": "Compras",
+        "auction": "Subasta",
+        "goal": "Meta colectiva",
+        "lives": "Vidas",
+        "items": "Ítems",
+        "reversal": "Reversiones",
+        "manual": "Ajustes manuales"
+      },
+      "rosterFailed": "No pudimos cargar el padrón: los nombres de los alumnos y la búsqueda no están disponibles.",
+      "searchCut": "Hay más de {{ max }} alumnos que coinciden: afiná la búsqueda para verlos a todos.",
+      "loadErrorTitle": "No pudimos cargar los movimientos",
+      "unknownStudent": "Alumno",
+      "purchaseTitle": "{{ item }} ×{{ units }}",
+      "truncated": "Se muestran solo las {{ count }} transacciones más recientes del período. Elegí un período más corto para ver el resto.",
+      "history": {
+        "open": "Ver historial",
+        "openLabel": "Ver historial de {{ student }}",
+        "subtitle": "Todos sus movimientos en la cursada",
+        "subtitleWithNumber": "Legajo {{ number }} · todos sus movimientos en la cursada",
+        "count": "Movimientos: {{ count }}",
+        "truncated": "Se muestran solo sus {{ count }} movimientos más recientes: los totales salen de esos y el saldo es el actual.",
+        "emptyTitle": "Todavía no tiene movimientos",
+        "emptyDescription": "Cuando gane o gaste monedas, vidas o ítems en el curso, van a aparecer acá."
+      },
+      "salesFailed": "No pudimos leer las ventas de la tienda: algunos cofres pueden figurar como compras.",
+      "salesCut": "Hay más ventas en el período de las que se pueden leer: algunos cofres pueden figurar como compras. Elegí un período más corto.",
+      "revertedMark": "revertido",
+      "tableCaption": "Movimientos del curso",
+      "legajo": "Legajo {{ number }}",
+      "balanceNone": "Sin saldo de coins",
+      "amountNone": {
+        "in": "No entró nada",
+        "out": "No salió nada"
+      },
+      "totals": {
+        "balance": "Saldo",
+        "movements": "Movimientos",
+        "earned": "Acreditados (período)",
+        "spent": "Utilizados (período)",
+        "net": "Neto (período)",
+        "failed": "No pudimos cargar los totales."
+      },
+      "col": {
+        "date": "Fecha",
+        "student": "Alumno",
+        "type": "Tipo",
+        "detail": "Detalle",
+        "amount": "Monto",
+        "in": "Entrada",
+        "out": "Salida",
+        "movement": "Movimiento",
+        "balance": "Saldo"
+      },
+      "chip": {
+        "challenge": "Desafío",
+        "adjustment": "Ajuste",
+        "purchase": "Compra",
+        "auction": "Subasta",
+        "goal": "Meta",
+        "chest": "Cofre",
+        "reversal": "Reversión",
+        "life": "Vida",
+        "item": "Ítem",
+        "coins": "Monedas",
+        "manual": "Ajuste manual"
+      },
+      "itemTitle": {
+        "ACQUIRED": "{{ item }} recibido",
+        "RESOLVED": "{{ item }} usado en un desafío",
+        "CHARGE_RESTORED": "Carga devuelta: {{ item }}",
+        "RECTIFICATION_SPENT": "Carga de {{ item }} gastada por cambio de nota",
+        "RECTIFICATION_RESTORED": "Carga de {{ item }} devuelta por cambio de nota",
+        "REVOKED": "{{ item }} revocado"
+      },
+      "detail": {
+        "challenge": "Desafío",
+        "outcome": "Resultado",
+        "approved": "Aprobado",
+        "disapproved": "Desaprobado",
+        "charges": "Cargas restantes",
+        "chargesOf": "{{ left }} de {{ max }}",
+        "reason": "Motivo",
+        "requestedBy": "Pedida por",
+        "role": {
+          "PROFESSOR": "Profesor",
+          "ADMIN": "Administrador",
+          "GESTOR": "Gestor"
+        },
+        "livesAfter": "Vidas después",
+        "chest": "Cofre",
+        "obtained": "Ítem obtenido",
+        "unchanged": "Sin cambio",
+        "active": "Vigente",
+        "madeBy": "Hecho por"
+      },
+      "linked": {
+        "reversed": "Este movimiento se revirtió.",
+        "reversedAt": "Este movimiento se revirtió el {{ date }}.",
+        "reverts": "Compensa un movimiento anterior.",
+        "revertsAt": "Compensa un movimiento del {{ date }}.",
+        "seeReversal": "Ver la reversión",
+        "seeOriginal": "Ver el movimiento original"
+      },
+      "summary": {
+        "title": "Resumen del período",
+        "failed": "No pudimos cargar estas cifras.",
+        "inCirculation": "En circulación",
+        "earned": "Ganadas",
+        "spent": "Gastadas",
+        "reserved": "Reservadas",
+        "average": "Promedio por alumno",
+        "lost": "Perdidas",
+        "withoutLives": "Alumnos sin vidas",
+        "available": "Disponibles",
+        "equipped": "Equipados",
+        "inUse": "En uso en un desafío",
+        "consumed": "Consumidos",
+        "revoked": "Revocados",
+        "seeCoins": "Ver movimientos de monedas",
+        "seeLives": "Ver movimientos de vidas",
+        "seeItems": "Ver movimientos de ítems",
+        "seeMarket": "Ver compras de la tienda"
+      },
+      "help": {
+        "spent": {
+          "title": "Gastadas",
+          "step1": "Son las monedas que los alumnos gastaron en el período elegido.",
+          "step2": "Suman las compras en la tienda, las subastas ganadas y lo aportado a metas colectivas.",
+          "step3": "Si una compra se revierte, se descuenta de este total.",
+          "staff": "Monedas que los alumnos gastaron en el período: compras en la tienda, subastas ganadas y aportes a metas colectivas. Lo revertido se descuenta."
+        },
+        "reserved": {
+          "title": "Reservadas",
+          "step1": "Son monedas apartadas para una compra o una puja que todavía no se confirmó.",
+          "step2": "No cuentan como gastadas: si la compra no se concreta, vuelven al alumno."
+        },
+        "lost": {
+          "title": "Vidas perdidas",
+          "step1": "Son las vidas que los alumnos perdieron en el período elegido.",
+          "step2": "Si se anula un intento o la nota se corrige a aprobado, esa pérdida se descuenta."
+        },
+        "items": {
+          "title": "Ítems",
+          "step1": "Son los ítems que tienen hoy los alumnos activos, según su estado.",
+          "step2": "No dependen del período elegido: muestran cómo están ahora."
+        }
+      },
+      "filters": {
+        "button": "Filtros",
+        "activeCountOne": "1 activo",
+        "activeCountOther": "{{ count }} activos",
+        "group": {
+          "period": "Período",
+          "type": "Tipo de movimiento",
+          "direction": "Créditos y débitos",
+          "amount": "Importe"
+        },
+        "direction": {
+          "all": "Créditos y débitos",
+          "credit": "Solo créditos",
+          "debit": "Solo débitos"
+        },
+        "amountFrom": "Desde",
+        "amountTo": "Hasta",
+        "amountInvalid": "Ingresá un número entero mayor o igual a 0.",
+        "amountOrder": "El importe mínimo no puede superar al máximo."
+      },
+      "export": {
+        "button": "Exportar",
+        "filenamePrefix": "movimientos-economia",
+        "busy": "Exportando…",
+        "cut": "Se exportaron solo las {{ count }} transacciones más recientes: el período tiene más. Elegí un período más corto para exportar el resto.",
+        "failed": "No se pudieron exportar los movimientos. Volvé a intentarlo en unos segundos.",
+        "col": {
+          "date": "Fecha y hora",
+          "student": "Alumno",
+          "legajo": "Legajo",
+          "type": "Tipo",
+          "movement": "Movimiento",
+          "amount": "Monto de monedas",
+          "balance": "Saldo de monedas"
+        }
+      }
+    },
+    "coinAdjustment": {
+      "open": "Ajuste de crédito",
+      "title": "Ajuste de crédito",
+      "subtitle": "Acreditá o descontá monedas a mano a alumnos del curso",
+      "tabs": {
+        "credit": "Acreditar",
+        "debit": "Desacreditar"
+      },
+      "students": {
+        "legend": "Alumnos",
+        "search": "Buscar por nombre o legajo",
+        "selectAll": "Seleccionar todos",
+        "visibleCount": "{{ selected }}/{{ total }}",
+        "number": "Legajo {{ number }}",
+        "loading": "Cargando los alumnos del curso…",
+        "loadFailed": "No pudimos cargar los alumnos del curso.",
+        "empty": "El curso no tiene alumnos con la cuenta activa.",
+        "lockedEmpty": "Este alumno no tiene la cuenta activa en el curso, así que no se le puede hacer un ajuste.",
+        "noMatch": "Ningún alumno coincide con la búsqueda.",
+        "required": "Revisá los alumnos elegidos: tienen que ser alumnos del curso.",
+        "singleNotAllowed": "Elegir un solo alumno no está habilitado: elegí al menos dos.",
+        "selectedNotAllowed": "Elegir varios alumnos no está habilitado: elegí uno solo.",
+        "tooMany": "Podés elegir hasta {{ max }} alumnos por movimiento."
+      },
+      "reason": {
+        "label": "Motivo",
+        "placeholder": "Seleccionar motivo",
+        "empty": "No hay motivos disponibles para esta operación.",
+        "conceptInvalid": "Ese motivo ya no está disponible para esta operación: elegí otro.",
+        "description": "Descripción",
+        "descriptionHint": "El alumno la ve en su historial: no incluyas datos personales.",
+        "descriptionRequired": "Escribí una descripción de hasta 100 caracteres."
+      },
+      "amount": {
+        "label": "Monto por alumno",
+        "hint": "Máximo por alumno: {{ max }}. Solo números enteros, mayores que 0.",
+        "errors": {
+          "required": "Escribí el monto.",
+          "format": "Escribí un número entero, sin comas ni puntos.",
+          "positive": "El monto tiene que ser mayor que 0.",
+          "tooLarge": "El monto no puede superar {{ max }} por alumno.",
+          "server": "Revisá el monto: tiene que ser un número entero mayor que 0 y dentro del máximo."
+        }
+      },
+      "missing": {
+        "title": "Para habilitar «{{ action }}» te falta:",
+        "concept": "Elegir un motivo.",
+        "description": "Escribir la descripción del motivo.",
+        "amount": "Escribir un monto válido.",
+        "students": "Elegir al menos un alumno."
+      },
+      "summary": {
+        "selected": "{{ count }} alumnos seleccionados",
+        "total": "Total {{ total }}"
+      },
+      "submit": {
+        "credit": "Acreditar",
+        "debit": "Desacreditar",
+        "busy": "Enviando…"
+      },
+      "confirm": {
+        "title": {
+          "credit": "¿Acreditar las monedas?",
+          "debit": "¿Descontar las monedas?"
+        },
+        "message": {
+          "credit": "Vas a acreditar {{ amount }} monedas a {{ count }} alumnos (total {{ total }}). Motivo: \"{{ reason }}\". Esta acción no se puede deshacer desde acá.",
+          "debit": "Vas a descontar {{ amount }} monedas a {{ count }} alumnos (total {{ total }}). Motivo: \"{{ reason }}\". Esta acción no se puede deshacer desde acá."
+        },
+        "back": "Volver"
+      },
+      "success": {
+        "credit": "Se acreditaron {{ amount }} monedas a {{ count }} alumnos.",
+        "debit": "Se descontaron {{ amount }} monedas a {{ count }} alumnos."
+      },
+      "skipped": {
+        "title": "{{ count }} alumnos no recibieron el movimiento",
+        "show": "Ver qué alumnos no lo recibieron y por qué",
+        "hide": "Ocultar el detalle de los alumnos",
+        "reason": {
+          "ACCOUNT_INACTIVE": "Ya no está activo en el curso",
+          "ACCOUNT_NOT_FOUND": "No tiene cuenta en este curso",
+          "INSUFFICIENT_AVAILABLE_BALANCE": "No tiene monedas disponibles suficientes",
+          "unknown": "No se le pudo aplicar"
+        }
+      },
+      "errors": {
+        "validation": "Revisá los datos marcados y volvé a intentar.",
+        "archived": "El curso está archivado: no se pueden mover monedas.",
+        "noEligible": "Ninguno de los alumnos elegidos puede recibir este movimiento.",
+        "amountLimit": "El monto supera el máximo permitido por alumno.",
+        "overflow": "El monto es demasiado grande: el saldo de algún alumno superaría el máximo permitido. No se aplicó a nadie; corregí el monto.",
+        "debitDisabled": "Descontar monedas no está habilitado.",
+        "targetNotAllowed": "Esa forma de elegir alumnos no está habilitada.",
+        "tooManyStudents": "Elegiste más alumnos de los permitidos.",
+        "idConflict": "Los datos cambiaron desde la confirmación. Revisalos y confirmá de nuevo.",
+        "forbidden": "No tenés permiso para mover monedas en este curso.",
+        "session": "Tu sesión venció. Volvé a iniciar sesión e intentá de nuevo.",
+        "disabled": "El ajuste manual de monedas todavía no está habilitado en este curso.",
+        "retry": "No pudimos completar la operación. Probá de nuevo."
+      }
+    }
+  },
+  "attemptItems": {
+    "help": "Qué pasa con los ítems del intento",
+    "enteredTitle": "Entraste con estos ítems",
+    "reservedItem": "Ítem reservado",
+    "spentNote": "Quedan reservados para este intento y se gastan según el resultado.",
+    "notTakenNote": "Los ítems marcados «No se usó todavía» siguen equipados y no se gastan.",
+    "hide": "Ocultar los ítems del intento",
+    "hideConfirm": {
+      "title": "¿Ocultar los ítems del intento?",
+      "message": "Dejás de ver con qué ítems entraste en este intento. Los ítems no cambian: los seguís viendo en tu inventario.",
+      "confirm": "Ocultar",
+      "cancel": "Cancelar"
+    },
+    "outcome": {
+      "notTaken": "No se usó todavía",
+      "spent": "Ya se gastó"
+    }
+  },
+  "attemptRewards": {
+    "lives": "Vidas",
+    "lifeLost": "Perdiste 1 vida",
+    "lifeLostUnknownAmount": "Perdiste vidas",
+    "lifeKept": "No perdiste vidas",
+    "lifeLoading": "Revisando si el intento te costó una vida",
+    "lifeUnknown": "No pudimos revisar si el intento te costó una vida",
+    "accountError": "No pudimos cargar tus vidas actuales."
+  }
+}
