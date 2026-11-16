@@ -35869,6 +35869,7 @@
       "UNSUPPORTED_PROFILE": "El perfil no está disponible en el Sandbox.",
       "NON_POSITIVE": "Tiene que ser al menos {{ min }}.",
       "LIMIT_EXCEEDED": "Supera el máximo de {{ max }}.",
+      "LIMIT_BELOW_MINIMUM": "Está por debajo del mínimo de {{ min }}.",
       "UNKNOWN_SCORING": "Modo de puntaje no válido. Opciones: {{ allowed }}.",
       "UNKNOWN_VISIBILITY": "Visibilidad no válida. Opciones: {{ allowed }}.",
       "DUPLICATE_ID": "El id ya lo usa la prueba {{ otherSuiteIndex }}.",

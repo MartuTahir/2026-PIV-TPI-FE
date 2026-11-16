@@ -35869,6 +35869,7 @@
       "UNSUPPORTED_PROFILE": "The profile is not available in the Sandbox.",
       "NON_POSITIVE": "It must be at least {{ min }}.",
       "LIMIT_EXCEEDED": "It exceeds the maximum of {{ max }}.",
+      "LIMIT_BELOW_MINIMUM": "It is below the minimum of {{ min }}.",
       "UNKNOWN_SCORING": "Invalid scoring mode. Options: {{ allowed }}.",
       "UNKNOWN_VISIBILITY": "Invalid visibility. Options: {{ allowed }}.",
       "DUPLICATE_ID": "The id is already used by test {{ otherSuiteIndex }}.",
