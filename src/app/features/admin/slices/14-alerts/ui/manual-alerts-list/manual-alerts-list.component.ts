@@ -115,6 +115,9 @@ export class ManualAlertsListComponent {
   setMode(mode: ViewMode): void {
     this.mode.set(mode);
     persistViewMode('tpi.view.admin.manualAlerts', mode);
+    if (mode === 'cards') {
+      this.sortChange.emit('');
+    }
   }
 
   /** Passes the sort of a header on, once it is one the backend can order by. */

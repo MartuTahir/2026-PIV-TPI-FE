@@ -158,11 +158,23 @@ export class KpiDashboardPageComponent {
   readonly courseTableColumns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     return [
-      { key: 'course', header: this.i18n.t('admin.kpiDashboard.courseFilter') },
-      { key: 'satisfaction', header: this.i18n.t('admin.kpiDashboard.kpi.satisfaction.label') },
-      { key: 'detractors', header: this.i18n.t('admin.kpiDashboard.kpi.detractors.label') },
-      { key: 'responses', header: this.i18n.t('admin.kpiDashboard.kpi.responses.label') },
-      { key: 'nps', header: this.i18n.t('admin.kpiDashboard.kpi.nps.label') },
+      { key: 'course', header: this.i18n.t('admin.kpiDashboard.courseFilter'), sortable: true },
+      {
+        key: 'satisfaction',
+        header: this.i18n.t('admin.kpiDashboard.kpi.satisfaction.label'),
+        sortable: true,
+      },
+      {
+        key: 'detractors',
+        header: this.i18n.t('admin.kpiDashboard.kpi.detractors.label'),
+        sortable: true,
+      },
+      {
+        key: 'responses',
+        header: this.i18n.t('admin.kpiDashboard.kpi.responses.label'),
+        sortable: true,
+      },
+      { key: 'nps', header: this.i18n.t('admin.kpiDashboard.kpi.nps.label'), sortable: true },
       { key: 'actions', header: this.i18n.t('common.actions'), align: 'right' },
     ];
   });

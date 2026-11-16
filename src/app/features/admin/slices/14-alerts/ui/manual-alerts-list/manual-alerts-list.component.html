@@ -31,11 +31,11 @@
         <li class="manual-alert-card-item">
           <generic-card padding="md">
             <div class="manual-card-header">
-              <span class="alert-title">{{ row['title'] }}</span>
+              <h3 class="alert-title">{{ row['title'] }}</h3>
               <generic-dropdown
                 iconOnly
                 align="right"
-                [label]="'' + row['title']"
+                [label]="('admin.alerts.manual.list.columns.actions' | t) + ': ' + row['title']"
                 [items]="cardActions()"
                 (itemSelect)="onRowAction(row)"
               />
