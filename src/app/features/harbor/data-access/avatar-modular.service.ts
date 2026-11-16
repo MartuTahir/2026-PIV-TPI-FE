@@ -123,10 +123,11 @@ export class AvatarModularService {
   private bullGltfPromise: Promise<GLTF | null> | null = null;
   private preloadingStarted = false;
   private readonly preloadedCategories = new Set<string>();
+  private readonly preloadedSubtabs = new Set<string>();
   private readonly queuedPreloadTasks: (() => Promise<unknown>)[] = [];
   private activePreloadWorkers = 0;
-  private readonly MAX_CONCURRENT_PRELOADS = 2;
-  protected preloadTaskDelayMs = 40;
+  private readonly MAX_CONCURRENT_PRELOADS = 4;
+  protected preloadTaskDelayMs = 0;
   private readonly hatsCache = new Map<
     string,
     { hMesh?: THREE.SkinnedMesh; vMesh?: THREE.SkinnedMesh; bMesh?: THREE.SkinnedMesh }
@@ -237,30 +238,22 @@ export class AvatarModularService {
   }
 
   /**
-   * Pre-warms the core avatar editor assets (popular character archetypes,
-   * all football jerseys / remeras, and default accessories) with bounded
+   * Pre-warms the core avatar editor assets (all football jerseys / remeras,
+   * popular accessories, and base character archetypes) with bounded
    * concurrency so as not to saturate network bandwidth or server capacity.
    */
   preloadEditorAssets(): void {
     if (this.preloadingStarted) return;
     this.preloadingStarted = true;
 
-    // 1. Core humanoid classes and football jerseys / remeras (frequently customized)
-    const coreClasses = [
-      'Knight',
-      'Barbarian',
-      'Mage',
-      'Ranger',
-      'Rogue',
-      'Mannequin',
+    // 1. High-priority editor targets: all football jerseys (remeras) and most common accessories
+    const immediateJerseys = [
       'Jersey_Belgrano',
       'Jersey_River',
       'Jersey_Independiente',
       'Jersey_MercadoLibre',
-      'Rogue_Hooded',
     ];
 
-    // 2. Popular starter accessories and shields across head, back, and hand slots
     const popularAccessories: (() => Promise<unknown>)[] = [
       (): Promise<unknown> => this.loadMixedGltf('guitar_A.gltf'),
       (): Promise<unknown> => this.loadMixedGltf('guitar_B.gltf'),
@@ -272,13 +265,29 @@ export class AvatarModularService {
       (): Promise<unknown> => this.loadStar('yellow'),
     ];
 
+    // 2. Base character archetypes
+    const coreClasses = [
+      'Knight',
+      'Barbarian',
+      'Mage',
+      'Ranger',
+      'Rogue',
+      'Mannequin',
+      'Rogue_Hooded',
+    ];
+
     const tasks: (() => Promise<unknown>)[] = [
-      ...coreClasses.map(
+      ...immediateJerseys.map(
         (cls: string): (() => Promise<unknown>) =>
           (): Promise<unknown> =>
             this.getClass(cls),
       ),
       ...popularAccessories,
+      ...coreClasses.map(
+        (cls: string): (() => Promise<unknown>) =>
+          (): Promise<unknown> =>
+            this.getClass(cls),
+      ),
     ];
 
     this.enqueuePreloadTasks(tasks, false);
@@ -389,6 +398,9 @@ export class AvatarModularService {
           (): Promise<unknown> => this.loadMixedGltf('flax_flower_B.gltf'),
           (): Promise<unknown> => this.getClass('Knight'),
           (): Promise<unknown> => this.getClass('Barbarian'),
+          (): Promise<unknown> => this.getClass('Skeleton_Warrior'),
+          (): Promise<unknown> => this.getClass('Skeleton_Mage'),
+          (): Promise<unknown> => this.getClass('Skeleton_Rogue'),
         );
         break;
       }
@@ -402,6 +414,172 @@ export class AvatarModularService {
 
     if (tasks.length > 0) {
       this.enqueuePreloadTasks(tasks, true);
+    }
+  }
+
+  /**
+   * Prioritizes warming up items belonging to a specific subtab (e.g. topStyle / remeras,
+   * backItem, rightHandItem) at the front of the queue when that subtab is opened.
+   */
+  preloadSubtab(subtab: string): void {
+    if (this.preloadedSubtabs.has(subtab)) return;
+    this.preloadedSubtabs.add(subtab);
+
+    const tasks: (() => Promise<unknown>)[] = [];
+    switch (subtab) {
+      case 'topStyle': {
+        const jerseys = [
+          'Jersey_Belgrano',
+          'Jersey_River',
+          'Jersey_Independiente',
+          'Jersey_MercadoLibre',
+        ];
+        tasks.push(
+          ...jerseys.map(
+            (j: string): (() => Promise<unknown>) =>
+              (): Promise<unknown> =>
+                this.getClass(j),
+          ),
+        );
+        break;
+      }
+      case 'backItem': {
+        const gear = [
+          'guitar_A.gltf',
+          'guitar_B.gltf',
+          'shield_badge.gltf',
+          'shield_badge_color.gltf',
+          'shield_round.gltf',
+          'shield_round_barbarian.gltf',
+          'shield_round_color.gltf',
+          'shield_spikes.gltf',
+          'shield_square.gltf',
+          'Skeleton_Shield_Small_A.gltf',
+          'Skeleton_Shield_Large_A.gltf',
+        ];
+        for (const f of gear) {
+          if (f.startsWith('guitar_')) {
+            tasks.push((): Promise<unknown> => this.loadMixedGltf(f));
+          } else {
+            tasks.push((): Promise<unknown> => this.loadGearGltf(f));
+          }
+        }
+        break;
+      }
+      case 'rightHandItem':
+      case 'leftHandItem': {
+        const weapons = [
+          'sword_1handed.gltf',
+          'sword_2handed.gltf',
+          'axe_1handed.gltf',
+          'axe_2handed.gltf',
+          'dagger.gltf',
+          'staff.gltf',
+          'wand.gltf',
+          'bow_withString.gltf',
+          'crossbow_1handed.gltf',
+          'Skeleton_Blade.gltf',
+          'Skeleton_Axe.gltf',
+          'Skeleton_Staff.gltf',
+          'Skeleton_Crossbow.gltf',
+          'mug_full.gltf',
+          'puzzlecube_complete.gltf',
+        ];
+        for (const w of weapons) {
+          if (w === 'puzzlecube_complete.gltf') {
+            tasks.push((): Promise<unknown> => this.loadMixedGltf(w));
+          } else {
+            tasks.push((): Promise<unknown> => this.loadGearGltf(w));
+          }
+        }
+        break;
+      }
+      case 'headItem': {
+        tasks.push(
+          (): Promise<unknown> => this.loadStar('yellow'),
+          (): Promise<unknown> => this.loadStar('blue'),
+          (): Promise<unknown> => this.loadStar('green'),
+          (): Promise<unknown> => this.loadStar('red'),
+          (): Promise<unknown> => this.loadMixedGltf('flax_flower_A.gltf'),
+          (): Promise<unknown> => this.loadMixedGltf('flax_flower_B.gltf'),
+          (): Promise<unknown> => this.getClass('Knight'),
+          (): Promise<unknown> => this.getClass('Barbarian'),
+          (): Promise<unknown> => this.getClass('Skeleton_Warrior'),
+          (): Promise<unknown> => this.getClass('Skeleton_Mage'),
+          (): Promise<unknown> => this.getClass('Skeleton_Rogue'),
+        );
+        break;
+      }
+    }
+
+    if (tasks.length > 0) {
+      this.enqueuePreloadTasks(tasks, true);
+    }
+  }
+
+  /**
+   * Preloads a single item on hover or focus so by the time the user clicks,
+   * the 3D model is already downloaded or in flight.
+   */
+  preloadSingleItem(subtab: string, value: string): void {
+    if (!value || value === 'none') return;
+    const task = this.resolveItemTask(subtab, value);
+    if (task) {
+      this.enqueuePreloadTasks([task], true);
+    }
+  }
+
+  private resolveItemTask(subtab: string, value: string): (() => Promise<unknown>) | null {
+    if (!value || value === 'none') return null;
+    switch (subtab) {
+      case 'topStyle':
+      case 'characterClass':
+      case 'headStyle':
+      case 'pantsStyle':
+      case 'shoesStyle': {
+        const cls = value === 'sneakers' ? 'Rogue' : value;
+        return (): Promise<unknown> => this.getClass(cls);
+      }
+      case 'backItem': {
+        if (value === 'guitar') {
+          return (): Promise<unknown> => this.loadMixedGltf('guitar_A.gltf');
+        }
+        if (value.endsWith('.gltf')) {
+          if (value.startsWith('guitar_')) {
+            return (): Promise<unknown> => this.loadMixedGltf(value);
+          }
+          return (): Promise<unknown> => this.loadGearGltf(value);
+        }
+        return null;
+      }
+      case 'rightHandItem':
+      case 'leftHandItem': {
+        if (value === 'puzzlecube_complete.gltf') {
+          return (): Promise<unknown> => this.loadMixedGltf(value);
+        }
+        if (value.endsWith('.gltf')) {
+          return (): Promise<unknown> => this.loadGearGltf(value);
+        }
+        return null;
+      }
+      case 'headItem': {
+        if (value === 'helmet') return (): Promise<unknown> => this.getClass('Knight');
+        if (value === 'bear_hat') return (): Promise<unknown> => this.getClass('Barbarian');
+        if (value === 'skel_helmet')
+          return (): Promise<unknown> => this.getClass('Skeleton_Warrior');
+        if (value === 'skel_mage_hat')
+          return (): Promise<unknown> => this.getClass('Skeleton_Mage');
+        if (value === 'skel_hood') return (): Promise<unknown> => this.getClass('Skeleton_Rogue');
+        if (value === 'flower_antennae')
+          return (): Promise<unknown> => this.loadMixedGltf('flax_flower_A.gltf');
+        if (value.startsWith('star_')) return (): Promise<unknown> => this.loadStar('yellow');
+        return null;
+      }
+      case 'pet': {
+        return (): Promise<unknown> => this.loadPet(value, 'A');
+      }
+      default:
+        return null;
     }
   }
 

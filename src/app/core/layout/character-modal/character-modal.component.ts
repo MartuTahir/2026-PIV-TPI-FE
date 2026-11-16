@@ -68,6 +68,8 @@ import {
           (dialoguesChange)="updateDialogues($event)"
           (configChange)="updateDraft($event)"
           (categoryFocus)="onCategoryFocus($event)"
+          (subtabFocus)="onSubtabFocus($event)"
+          (itemHover)="onItemHover($event)"
         >
           @if (open()) {
             <app-mentor-preview
@@ -151,6 +153,9 @@ export class CharacterModalComponent {
       if (this.open()) {
         this.applied.set(false);
         this.avatars.preloadEditorAssets?.();
+        this.avatars.preloadCategory?.('head');
+        this.avatars.preloadCategory?.('body');
+        this.avatars.preloadSubtab?.('topStyle');
         void this.loadCharacter();
       }
     });
@@ -210,6 +215,14 @@ export class CharacterModalComponent {
 
   protected onCategoryFocus(category: string): void {
     this.avatars.preloadCategory?.(category);
+  }
+
+  protected onSubtabFocus(subtab: string): void {
+    this.avatars.preloadSubtab?.(subtab);
+  }
+
+  protected onItemHover(event: { subtab: string; value: string }): void {
+    this.avatars.preloadSingleItem?.(event.subtab, event.value);
   }
 
   protected updateDialogues(dialogues: string[]): void {

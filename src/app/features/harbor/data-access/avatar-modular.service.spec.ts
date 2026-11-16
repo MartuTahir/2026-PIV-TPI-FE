@@ -487,7 +487,20 @@ describe('AvatarModularService - editor preload bounded concurrency', () => {
     expect(getGearSpy).toHaveBeenCalledWith('mug_full.gltf');
   });
 
-  it('bounds concurrent worker requests to max 2', async () => {
+  it('preloads subtab and single item on demand', async () => {
+    const getClassSpy = vi.spyOn(srvAccess, 'getClass').mockResolvedValue(null);
+    const getGearSpy = vi.spyOn(srvAccess, 'loadGearGltf').mockResolvedValue(null);
+
+    srv.preloadSubtab('topStyle');
+    await srv.flushPreloadQueue();
+    expect(getClassSpy).toHaveBeenCalledWith('Jersey_River');
+
+    srv.preloadSingleItem('backItem', 'shield_spikes.gltf');
+    await srv.flushPreloadQueue();
+    expect(getGearSpy).toHaveBeenCalledWith('shield_spikes.gltf');
+  });
+
+  it('bounds concurrent worker requests to max 4', async () => {
     let active = 0;
     let maxObserved = 0;
 
@@ -510,6 +523,6 @@ describe('AvatarModularService - editor preload bounded concurrency', () => {
     await new Promise<void>((resolve): void => {
       setTimeout(resolve, 80);
     });
-    expect(maxObserved).toBeLessThanOrEqual(2);
+    expect(maxObserved).toBeLessThanOrEqual(4);
   });
 });

@@ -85,6 +85,8 @@ function avatarMock(): {
   load: ReturnType<typeof vi.fn>;
   flush: ReturnType<typeof vi.fn>;
   preloadCategory: ReturnType<typeof vi.fn>;
+  preloadSubtab: ReturnType<typeof vi.fn>;
+  preloadSingleItem: ReturnType<typeof vi.fn>;
 } {
   return {
     read: vi.fn().mockReturnValue(null),
@@ -92,6 +94,8 @@ function avatarMock(): {
     load: vi.fn().mockResolvedValue(undefined),
     flush: vi.fn(),
     preloadCategory: vi.fn(),
+    preloadSubtab: vi.fn(),
+    preloadSingleItem: vi.fn(),
   };
 }
 

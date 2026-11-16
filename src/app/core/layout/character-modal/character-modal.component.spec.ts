@@ -68,6 +68,8 @@ describe('CharacterModalComponent', () => {
     flush: vi.fn(),
     preloadEditorAssets: vi.fn(),
     preloadCategory: vi.fn(),
+    preloadSubtab: vi.fn(),
+    preloadSingleItem: vi.fn(),
   };
 
   const mockProfessorService = {
