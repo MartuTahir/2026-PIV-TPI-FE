@@ -44,7 +44,12 @@ describe('CourseBudgetManagerComponent', () => {
     http!.expectOne(`${BASE}/credits`).flush(poolFixture(COURSE, version));
   }
   async function create(
-    inputs: { managed?: boolean; courseLabel?: string; canManage?: boolean } = {},
+    inputs: {
+      managed?: boolean;
+      teacherFunded?: boolean;
+      courseLabel?: string;
+      canManage?: boolean;
+    } = {},
   ): Promise<CourseBudgetManagerComponent> {
     allowed.set(inputs.canManage ?? true);
     TestBed.configureTestingModule({
@@ -69,6 +74,7 @@ describe('CourseBudgetManagerComponent', () => {
     fixture.componentRef.setInput('cohortId', COURSE);
     fixture.componentRef.setInput('courseLabel', inputs.courseLabel ?? 'Curso Demo · Activo');
     fixture.componentRef.setInput('managed', inputs.managed ?? false);
+    fixture.componentRef.setInput('teacherFunded', inputs.teacherFunded ?? false);
     step();
     reads();
     await settle();
@@ -98,11 +104,41 @@ describe('CourseBudgetManagerComponent', () => {
     http!.expectNone(BASE);
   });
 
-  it('does not offer the editor while teachers fund the course, and says why', async () => {
+  it('keeps the editor in MANAGED, where the service still takes the total, with a note', async () => {
     const manager = await create({ managed: true });
+    expect(manager.budgetWritable()).toBe(true);
+    expect(text()).toContain('admin.aiConsumption.credits.budget.managedHint');
+    expect(text()).toContain('admin.aiConsumption.credits.budget.modify');
+  });
+
+  it('does not offer the editor once an approved teacher contribution is known, and says why', async () => {
+    const manager = await create({ managed: true, teacherFunded: true });
     expect(manager.budgetWritable()).toBe(false);
     expect(text()).toContain('admin.aiConsumption.credits.budget.managedByContributions');
     expect(text()).not.toContain('admin.aiConsumption.credits.budget.modify');
+  });
+
+  it('stops offering the editor after the service refuses a change because teachers fund it', async () => {
+    const manager = await create({ managed: true });
+    manager.openBudgetEditor();
+    step();
+    reads();
+    await settle();
+    manager.reviewBudget({ totalUsd: '15,00', reason: 'Ampliación autorizada' });
+    step();
+    reads();
+    await settle();
+    manager.confirmBudgetChange();
+    http!
+      .expectOne(PUT)
+      .flush(
+        { code: 'economic_contract_upgrade_required' },
+        { status: 409, statusText: 'Conflict' },
+      );
+    step();
+    expect(manager.lockedByContributions()).toBe(true);
+    expect(manager.budgetWritable()).toBe(false);
+    expect(manager.budgetNotice()).toBe('contributionsManaged');
   });
 
   it('waits for the course name before writing, since the confirmation names it', async () => {

@@ -21,6 +21,8 @@ import {
   GenericSkeleton,
   GenericTable,
   GenericTableCell,
+  GenericTabs,
+  type GenericTabItem,
   type GenericTableColumn,
   type GenericTableRow,
 } from '@2026-p4-fe/ui';
@@ -75,6 +77,26 @@ import { CourseCreditAdministrationComponent } from '../course-credit-administra
 import { CourseCreditFundingComponent } from '../course-credit-funding/course-credit-funding.component';
 
 type CreditField = 'allocated' | 'consumed' | 'available';
+
+/** Sections of the course credits page. */
+export type CreditTab = 'balances' | 'distribution' | 'institutional' | 'contributions';
+const CREDIT_TABS: readonly CreditTab[] = [
+  'balances',
+  'distribution',
+  'institutional',
+  'contributions',
+];
+
+/**
+ * The tab a link opens (`?tab=`), or the balances. A student chosen on their detail
+ * (`?student=`) opens the distribution, where they receive credits.
+ *
+ * @param requested the `tab` query parameter, if any.
+ * @returns the tab to start on.
+ */
+export function initialTab(requested: string | null): CreditTab {
+  return CREDIT_TABS.includes(requested as CreditTab) ? (requested as CreditTab) : 'balances';
+}
 /** Sortable credit columns and the exact backend amount each one orders by. */
 const CREDIT_SORT_FIELDS: Readonly<Record<string, CreditField>> = {
   allocatedRank: 'allocated',
@@ -108,6 +130,7 @@ interface CreditStudent {
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
+    GenericTabs,
     ErrorStateComponent,
     CourseTabHeaderComponent,
     CourseAiSectionNavComponent,
@@ -147,12 +170,28 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
    * Backoffice: the cohort's write membership (which an ADMIN does not have) plays no part.
    */
   readonly canManageBudget = computed(() => this.permissions.can('manageCourseAiBudget'));
-  /** Who decides the credit economy V2 sees its panel here instead of the teacher's block. */
-  readonly canManageFunding = computed(
-    () =>
-      this.permissions.can('readCourseCreditFunding') &&
-      this.permissions.can('manageCourseCreditFunding'),
+  /**
+   * Who administers the credit economy V2 (ADMIN, `llm.budget-admin.write`) sees its panel here,
+   * as in the Backoffice, instead of the teacher's own contribution block.
+   */
+  readonly canManageEconomy = computed(() => this.permissions.can('manageCourseCreditEconomy'));
+  /**
+   * Sections of the page. They switch panels without leaving the page, and every panel stays
+   * mounted (only hidden), so a draft, a held command or its idempotency key survives a switch.
+   */
+  readonly tabs = computed<GenericTabItem[]>(() => {
+    this.i18n.lang();
+    const ids: CreditTab[] = ['balances', 'distribution', 'institutional'];
+    if (!this.canManageEconomy()) ids.push('contributions');
+    return ids.map(id => ({ id, label: this.i18n.t('courseAiCredits.tabs.' + id) }));
+  });
+  readonly activeTab = signal<CreditTab>(
+    initialTab(inject(ActivatedRoute).snapshot?.queryParamMap?.get('tab') ?? null),
   );
+  /** The tab id the kit reports, kept only when it is one of this page's tabs. */
+  selectTab(id: string): void {
+    if (this.tabs().some(tab => tab.id === id)) this.activeTab.set(id as CreditTab);
+  }
   /** The course as the budget confirmation names it, from the cohort this layout loaded. */
   readonly courseLabel = computed(() => {
     this.i18n.lang();
@@ -161,8 +200,15 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
     const context = cohortStatusAndDates(cohort, this.i18n.locale(), this.i18n, this.format);
     return `${cohort.courseBaseName} · ${context}`;
   });
-  /** The economy says teachers fund the course: its total is managed by contributions. */
-  readonly economyManaged = computed(() => this.economyAdmin()?.managed() ?? false);
+  /**
+   * The cohort reads MANAGED, from whichever V2 block this person sees. Then the V1 "available"
+   * of the students is the accounting balance, which may hold frozen or restricted credits.
+   */
+  readonly economyManaged = computed(
+    () => this.economyAdmin()?.managed() ?? this.funding()?.managed() ?? false,
+  );
+  /** MANAGED with an approved teacher contribution: the total is managed by contributions. */
+  readonly economyTeacherFunded = computed(() => this.economyAdmin()?.teacherFunded() ?? false);
   /** Typed values of the credit forms are about to be dropped by leaving: asks first. */
   readonly discardOpen = signal(false);
   private leaveDecision: ((allow: boolean) => void) | null = null;
@@ -341,7 +387,12 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
     { key: 'name', header: this.i18n.t('courseAiCredits.students.name'), sortable: true },
     ...(['allocated', 'consumed', 'available'] as const).map(key => ({
       key: key + 'Rank',
-      header: this.i18n.t('courseAiCredits.students.' + key),
+      // In MANAGED the V1 "available" is the accounting balance: it may hold frozen credits, so it
+      // is never called spendable; what each student can use now is on their detail.
+      header: this.i18n.t(
+        'courseAiCredits.students.' +
+          (key === 'available' && this.economyManaged() ? 'accounting' : key),
+      ),
       align: 'right' as const,
       sortable: true,
     })),
@@ -373,6 +424,7 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
   }
   /** Chooses the student of a row in the administration, so no search is needed. */
   charge(studentId: string): void {
+    this.activeTab.set('distribution');
     this.administration()?.choose(studentId);
   }
   /** Names start A to Z; credit columns start with the highest amount. */
@@ -456,7 +508,10 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
             if (this.destroyed) return;
             // The administration may have been recreated while navigating: use the live one.
             const live = this.administration();
-            if (live?.editable()) live.choose(requested);
+            if (live?.editable()) {
+              this.activeTab.set('distribution');
+              live.choose(requested);
+            }
             // Not editable right now: ask again so the effect chooses the student once it is.
             else this.requestedStudent.set(requested);
           })

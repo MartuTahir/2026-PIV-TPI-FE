@@ -121,8 +121,10 @@ interface BudgetRead {
  * - A change is reviewed against a fresh read, confirmed, and checked again when its answer is
  *   lost (timeout, network, 5xx): it is never sent twice blindly.
  * - Only `manageCourseAiBudget` writes; the cohort's own write membership plays no part.
- * - While teachers fund the course (`managed`), the total is managed by contributions and the
- *   editor is not offered.
+ * - In MANAGED the legacy total still writes (llm-service turns a raise into an institutional
+ *   source and a cut into a withdrawal of free capacity). It is refused (409
+ *   `economic_contract_upgrade_required`) only once a teacher contribution is approved: the editor
+ *   is not offered when that is known (`teacherFunded`) or after the service said so.
  */
 @Component({
   selector: 'app-course-budget-manager',
@@ -151,11 +153,19 @@ export class CourseBudgetManagerComponent {
   readonly cohortId = input('');
   /** Name of the course as the confirmation says it; writing waits until it is known. */
   readonly courseLabel = input('');
-  /**
-   * The course economy says teachers fund it (MANAGED): its total is managed by contributions,
-   * so the editor is not offered. Unknown or TRACKING keeps the editor.
-   */
+  /** The course economy reads MANAGED: the editor stays, with a note on what a change does. */
   readonly managed = input(false);
+  /**
+   * MANAGED with an approved teacher contribution, as the funding sources say: the total is then
+   * managed by contributions, so the editor is not offered. Unknown counts as false.
+   */
+  readonly teacherFunded = input(false);
+  /** Cohort whose total change the service refused because teachers fund it. */
+  private readonly refusedCohort = signal<string | null>(null);
+  /** The total is managed by contributions here: known from the sources or from the service. */
+  readonly lockedByContributions = computed(
+    () => this.teacherFunded() || this.refusedCohort() === this.cohortId(),
+  );
   /** A change was applied (saved or found applied after a lost answer). */
   readonly saved = output<void>();
 
@@ -216,7 +226,7 @@ export class CourseBudgetManagerComponent {
       !this.canManage(),
   );
   readonly budgetWritable = computed(
-    () => this.canManage() && !!this.courseLabel() && !this.managed(),
+    () => this.canManage() && !!this.courseLabel() && !this.lockedByContributions(),
   );
   readonly budgetTotalText = computed(() => {
     this.i18n.lang();
@@ -505,6 +515,7 @@ export class CourseBudgetManagerComponent {
             // Teachers fund this course: its total is managed by contributions, so a retry
             // with another amount cannot succeed and the editor closes.
             this.resetBudgetEditor(true);
+            this.refusedCohort.set(change.courseCohortId);
             this.budgetNotice.set('contributionsManaged');
           } else if (problem.status === 0 || problem.status === 408 || problem.status >= 500) {
             this.beginBudgetRead('reconciling');

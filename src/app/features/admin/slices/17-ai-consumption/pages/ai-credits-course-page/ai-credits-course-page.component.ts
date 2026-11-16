@@ -163,8 +163,10 @@ export class AiCreditsCoursePageComponent {
     const context = cohortStatusAndDates(course, this.i18n.locale(), this.i18n, this.format);
     return `${course.name} · ${context}`;
   });
-  /** The economy says teachers fund the course: its total is managed by contributions. */
+  /** The economy reads MANAGED: the budget editor stays, with a note on what a change does. */
   readonly economyManaged = computed(() => this.economyAdmin()?.managed() ?? false);
+  /** MANAGED with an approved teacher contribution: the total is managed by contributions. */
+  readonly economyTeacherFunded = computed(() => this.economyAdmin()?.teacherFunded() ?? false);
 
   /** Days typed in the period form, applied only when valid. */
   readonly fromDraft = signal('');

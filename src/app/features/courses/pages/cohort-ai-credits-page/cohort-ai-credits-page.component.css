@@ -17,6 +17,18 @@ section {
   min-width: 0;
 }
 
+/* Each tab panel stacks its sections like the page did; a hidden panel stays mounted. */
+.tab-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--page-gap);
+  min-width: 0;
+}
+
+.tab-panel[hidden] {
+  display: none;
+}
+
 section {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

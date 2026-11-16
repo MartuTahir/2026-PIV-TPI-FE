@@ -28,7 +28,7 @@ import students from '../../testing/credits/professor-students.json';
 import student from '../../testing/credits/professor-student.json';
 import { CourseCreditAdministrationComponent } from '../course-credit-administration/course-credit-administration.component';
 import { CourseCreditFundingComponent } from '../course-credit-funding/course-credit-funding.component';
-import { CohortAiCreditsPageComponent } from './cohort-ai-credits-page.component';
+import { CohortAiCreditsPageComponent, initialTab } from './cohort-ai-credits-page.component';
 import { LoggerService } from '../../../../core/logger/logger.service';
 const BASE = '/api/llm/courses/' + summary.course_cohort_id + '/ai-consumption/credits';
 @Component({ selector: 'app-course-ai-header', template: '' })
@@ -46,6 +46,7 @@ class BudgetManagerStub {
   readonly cohortId = input('');
   readonly courseLabel = input('');
   readonly managed = input(false);
+  readonly teacherFunded = input(false);
 }
 /** The ADMIN credit economy panel reads the V2 funding on its own and has its own spec. */
 @Component({ selector: 'app-course-credit-economy-admin', template: '' })
@@ -464,7 +465,7 @@ describe('CohortAiCreditsPageComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('#pool-title')).not.toBeNull();
   });
   it('shows the credit economy panel instead of the teacher block to who decides the funding', async () => {
-    granted.set(new Set(['readCourseCreditFunding', 'manageCourseCreditFunding']));
+    granted.set(new Set(['readCourseCreditFunding', 'manageCourseCreditEconomy']));
     await load();
     const panel = fixture.debugElement.query(By.directive(EconomyAdminStub));
     expect((panel.componentInstance as EconomyAdminStub).cohortId()).toBe(summary.course_cohort_id);
@@ -490,6 +491,55 @@ describe('CohortAiCreditsPageComponent', () => {
     await new Promise(resolve => setTimeout(resolve));
     page.decideDiscard(true);
     await expect(again).resolves.toBe(true);
+  });
+  it('splits the page into tabs whose panels stay mounted, so a switch keeps every draft', async () => {
+    canWrite.set(true);
+    await load();
+    const page = fixture.componentInstance;
+    expect(page.tabs().map(tab => tab.id)).toEqual([
+      'balances',
+      'distribution',
+      'institutional',
+      'contributions',
+    ]);
+    const host = fixture.nativeElement as HTMLElement;
+    const panels = [...host.querySelectorAll<HTMLElement>('[role="tabpanel"]')];
+    expect(panels).toHaveLength(4);
+    expect(panels.filter(panel => !panel.hidden)).toHaveLength(1);
+    const administration = fixture.debugElement.query(
+      By.directive(CourseCreditAdministrationComponent),
+    ).componentInstance as CourseCreditAdministrationComponent;
+    administration.credits.set('500');
+    page.selectTab('institutional');
+    fixture.detectChanges();
+    page.selectTab('distribution');
+    fixture.detectChanges();
+    // The same instance, with its draft: nothing was destroyed by switching.
+    expect(
+      fixture.debugElement.query(By.directive(CourseCreditAdministrationComponent))
+        .componentInstance,
+    ).toBe(administration);
+    expect(administration.credits()).toBe('500');
+    page.selectTab('not-a-tab');
+    expect(page.activeTab()).toBe('distribution');
+  });
+  it('leaves the teacher contributions tab out for who administers the economy', async () => {
+    granted.set(new Set(['manageCourseCreditEconomy']));
+    await load();
+    expect(fixture.componentInstance.tabs().map(tab => tab.id)).not.toContain('contributions');
+  });
+  it('opens the distribution when credits are added from a row', async () => {
+    canWrite.set(true);
+    await load();
+    const page = fixture.componentInstance;
+    expect(page.activeTab()).toBe('balances');
+    page.charge(student.student_id);
+    expect(page.activeTab()).toBe('distribution');
+  });
+  it('opens the tab a link asks for, and the balances otherwise', () => {
+    expect(initialTab('institutional')).toBe('institutional');
+    expect(initialTab('elsewhere')).toBe('balances');
+    expect(initialTab(null)).toBe('balances');
   });
   it('leaves the row actions out in a course without budget, which the administration explains', async () => {
     canWrite.set(true);

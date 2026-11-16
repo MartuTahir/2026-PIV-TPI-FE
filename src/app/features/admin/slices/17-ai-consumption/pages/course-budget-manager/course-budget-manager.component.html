@@ -67,12 +67,18 @@
           }
         }
         @if (!budgetEditorOpen() && canManage()) {
-          @if (managed()) {
-            <generic-callout
-              tone="info"
-              [title]="'admin.aiConsumption.credits.budget.managedByContributions' | t"
-            />
+          @if (lockedByContributions()) {
+            <!-- After the 409 the notice below already says it; the callout is for a known lock. -->
+            @if (budgetNotice() !== 'contributionsManaged') {
+              <generic-callout
+                tone="info"
+                [title]="'admin.aiConsumption.credits.budget.managedByContributions' | t"
+              />
+            }
           } @else {
+            @if (managed()) {
+              <p class="meta">{{ 'admin.aiConsumption.credits.budget.managedHint' | t }}</p>
+            }
             @if (budgetPool()?.configured) {
               <div class="toolbar">
                 <generic-button
