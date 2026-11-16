@@ -408,12 +408,20 @@
             }
             @case ('text') {
               <div class="text-head">
-                <generic-segmented
-                  [label]="'resourceWizard.text.formatLabel' | t"
-                  [options]="formatOptions()"
-                  [value]="state.draft().textFormat"
-                  (valueChange)="setFormat($event)"
-                />
+                <div class="text-switches">
+                  <generic-segmented
+                    [label]="'resourceWizard.text.formatLabel' | t"
+                    [options]="formatOptions()"
+                    [value]="state.draft().textFormat"
+                    (valueChange)="setFormat($event)"
+                  />
+                  <generic-segmented
+                    [label]="'resourceWizard.text.viewLabel' | t"
+                    [options]="textViewOptions()"
+                    [value]="textView()"
+                    (valueChange)="setTextView($event)"
+                  />
+                </div>
                 <div class="text-actions">
                   @if (state.draft().textFormat === 'markdown') {
                     <generic-button
@@ -452,28 +460,38 @@
                 </generic-callout>
               }
 
-              <div class="text-editor">
-                <generic-textarea
-                  [label]="'resourceWizard.text.sourceLabel.' + state.draft().textFormat | t"
-                  [placeholder]="'resourceWizard.text.placeholder.' + state.draft().textFormat | t"
-                  [rows]="12"
-                  [value]="textValue(state.draft().textFormat)"
-                  [error]="issueFor('text') ? ('resourceWizard.errors.textMissing' | t) : ''"
-                  (valueChange)="onTextInput($event)"
-                />
-                <div class="preview-box">
-                  <span class="label">{{ 'resourceWizard.text.previewLabel' | t }}</span>
-                  @if (state.draft().textFormat === 'html') {
-                    <app-html-page-frame
-                      [document]="htmlPreviewDocument()"
-                      [label]="
-                        state.draft().title.trim() || ('resourceWizard.text.previewLabel' | t)
+              <div class="text-editor" [attr.data-view]="textView()">
+                @if (textView() !== 'preview') {
+                  <div class="text-pane">
+                    <generic-textarea
+                      [label]="'resourceWizard.text.sourceLabel.' + state.draft().textFormat | t"
+                      [placeholder]="
+                        'resourceWizard.text.placeholder.' + state.draft().textFormat | t
                       "
+                      [rows]="12"
+                      [value]="textValue(state.draft().textFormat)"
+                      [error]="issueFor('text') ? ('resourceWizard.errors.textMissing' | t) : ''"
+                      (valueChange)="onTextInput($event)"
                     />
-                  } @else {
-                    <div class="preview" [innerHTML]="textPreview()"></div>
-                  }
-                </div>
+                  </div>
+                }
+                @if (textView() !== 'code') {
+                  <div class="preview-box">
+                    <span class="label">{{ 'resourceWizard.text.previewLabel' | t }}</span>
+                    @if (state.draft().textFormat === 'html') {
+                      <div class="preview-scroll">
+                        <app-html-page-frame
+                          [document]="htmlPreviewDocument()"
+                          [label]="
+                            state.draft().title.trim() || ('resourceWizard.text.previewLabel' | t)
+                          "
+                        />
+                      </div>
+                    } @else {
+                      <div class="preview" [innerHTML]="textPreview()"></div>
+                    }
+                  </div>
+                }
               </div>
               @if (hasOtherFormatText()) {
                 <p class="hint">{{ 'resourceWizard.text.otherFormatKept' | t }}</p>

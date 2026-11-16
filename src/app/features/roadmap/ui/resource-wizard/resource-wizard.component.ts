@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   computed,
@@ -51,6 +52,7 @@ import {
   type UploadStatus,
 } from './resource-wizard.batch';
 import { type ResourceEditSeed } from './resource-wizard.edit';
+import { type TextView, effectiveTextView, watchWideWindow } from './resource-wizard.text-view';
 import {
   RESOURCE_KINDS,
   ResourceWizardState,
@@ -149,6 +151,7 @@ interface ItemStatus {
     './resource-wizard.batch.css',
     './resource-wizard.list.css',
     './resource-wizard.form.css',
+    './resource-wizard.editor.css',
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -297,6 +300,27 @@ export class ResourceWizardComponent {
     return [
       { value: 'markdown', label: this.i18n.t('resourceWizard.text.formatMarkdown') },
       { value: 'html', label: this.i18n.t('resourceWizard.text.formatHtml') },
+    ];
+  });
+
+  /** Whether the window is wide enough for the source and the preview side by side. */
+  private readonly wideWindow = watchWideWindow(inject(DestroyRef));
+  /** The view the teacher picked; null until they pick one, so the width decides the default. */
+  private readonly textViewChoice = signal<TextView | null>(null);
+  /** The view in effect: side by side on wide windows by default, the source alone otherwise. */
+  protected readonly textView = computed<TextView>(() =>
+    effectiveTextView(this.textViewChoice(), this.wideWindow()),
+  );
+  protected readonly textViewOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'code', label: this.i18n.t('resourceWizard.text.viewCode') },
+      { value: 'preview', label: this.i18n.t('resourceWizard.text.viewPreview') },
+      {
+        value: 'split',
+        label: this.i18n.t('resourceWizard.text.viewSplit'),
+        disabled: !this.wideWindow(),
+      },
     ];
   });
 
@@ -770,6 +794,12 @@ export class ResourceWizardComponent {
 
   protected setFormat(value: string): void {
     if (value === 'markdown' || value === 'html') this.state.patch({ textFormat: value });
+  }
+
+  /** Picks the view of the text editor; side by side only where the window allows it. */
+  protected setTextView(value: string): void {
+    if (value === 'code' || value === 'preview') this.textViewChoice.set(value);
+    else if (value === 'split' && this.wideWindow()) this.textViewChoice.set('split');
   }
 
   protected convertToHtml(): void {

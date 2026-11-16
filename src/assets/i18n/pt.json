@@ -134,7 +134,11 @@
       "importTitle": "Importar texto",
       "importSubtitle": "Escolha um arquivo .md ou .html.",
       "importDropzone": "Arraste o arquivo ou clique para escolhê-lo",
-      "importHint": "Markdown (.md) ou HTML (.html)."
+      "importHint": "Markdown (.md) ou HTML (.html).",
+      "viewLabel": "Visualização",
+      "viewCode": "Código",
+      "viewPreview": "Prévia",
+      "viewSplit": "Dividido"
     },
     "scope": {
       "one": "Esta configuração será aplicada ao recurso que você está adicionando.",

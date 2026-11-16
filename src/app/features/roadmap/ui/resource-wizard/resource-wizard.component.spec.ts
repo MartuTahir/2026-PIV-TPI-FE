@@ -10,6 +10,14 @@ function el(debug: DebugElement): HTMLElement {
   return debug.nativeElement as HTMLElement;
 }
 
+/** Picks a view of the text editor by its label, the way the teacher does. */
+function pickTextView(fixture: ComponentFixture<ResourceWizardComponent>, label: string): void {
+  const button = fixture.debugElement
+    .queryAll(By.css('.text-switches generic-segmented button'))
+    .find(item => el(item).textContent.trim() === label);
+  el(button!).click();
+}
+
 describe('ResourceWizardComponent', () => {
   afterEach(() => vi.restoreAllMocks());
 
@@ -158,6 +166,9 @@ describe('ResourceWizardComponent', () => {
     state.pickKind('text');
     state.patch({ textFormat: 'html', html: '<p>hola</p><script>alert(1)</script>' });
     fixture.detectChanges();
+    pickTextView(fixture, 'resourceWizard.text.viewPreview');
+    fixture.detectChanges();
+    fixture.detectChanges();
 
     const frame = el(fixture.debugElement.query(By.css('app-html-page-frame iframe')));
     const sandbox = frame.getAttribute('sandbox')?.split(/\s+/) ?? [];
@@ -177,6 +188,9 @@ describe('ResourceWizardComponent', () => {
       html: '<style>h1 { color: rebeccapurple; }</style><h1>Unidad</h1>',
     });
     fixture.detectChanges();
+    pickTextView(fixture, 'resourceWizard.text.viewPreview');
+    fixture.detectChanges();
+    fixture.detectChanges();
 
     const srcdoc = el(
       fixture.debugElement.query(By.css('app-html-page-frame iframe')),
@@ -189,6 +203,9 @@ describe('ResourceWizardComponent', () => {
     const state = fixture.componentInstance.state;
     state.pickKind('text');
     state.patch({ textFormat: 'markdown', markdown: '# Título\n\n<script>alert(1)</script>' });
+    fixture.detectChanges();
+    pickTextView(fixture, 'resourceWizard.text.viewPreview');
+    fixture.detectChanges();
     fixture.detectChanges();
 
     expect(fixture.debugElement.query(By.css('app-html-page-frame'))).toBeNull();
