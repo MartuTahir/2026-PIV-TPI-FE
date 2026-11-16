@@ -13208,6 +13208,37 @@
         "title": "Sem cursos com KPIs",
         "description": "Ainda não há cursos com métricas de satisfação para mostrar."
       },
+      "courses": {
+        "resultCount": "Cursos que correspondem aos filtros: {{ count }}.",
+        "dateHint": "As datas filtram turmas pelo início e fim, não as respostas nem os arquivos exportados. Cursos sem datas conhecidas continuam visíveis.",
+        "searchLabel": "Buscar curso",
+        "searchPlaceholder": "Buscar por nome do curso…",
+        "clearSearch": "Limpar busca de cursos",
+        "listLabel": "Lista de cursos com KPIs",
+        "noun": "cursos",
+        "view": {
+          "label": "Visualização de cursos",
+          "cards": "Cartões",
+          "cardsTitle": "Ver cursos como cartões",
+          "list": "Lista",
+          "listTitle": "Ver cursos como lista"
+        },
+        "filteredEmpty": {
+          "title": "Nenhuma correspondência",
+          "description": "Nenhum curso corresponde aos filtros de busca e período selecionados."
+        },
+        "table": {
+          "caption": "KPIs de satisfação por curso",
+          "course": "Curso",
+          "satisfaction": "Satisfação",
+          "detractors": "Detratores",
+          "responses": "Respostas",
+          "abstentions": "Abstenções",
+          "nps": "NPS",
+          "participation": "Participação",
+          "status": "Estado"
+        }
+      },
       "export": {
         "button": "Baixar",
         "buttonDownloading": "Baixando…",
@@ -18044,6 +18075,19 @@
       "nextPosition": "Posição seguinte",
       "options": "Opções da prévia",
       "visibility": "O que os alunos veem",
+      "fieldsTitle": "Dados dos colegas",
+      "fieldsDescription": "Escolha quais informações aparecem nas linhas dos outros alunos. Cada vista tem suas opções, e a prévia mostra o resultado.",
+      "fieldVisible": "Visível",
+      "fieldHidden": "Desfocado",
+      "ownDataVisible": "Cada aluno sempre vê seus próprios dados.",
+      "field": {
+        "name": "Nome e avatar",
+        "level": "Nível",
+        "xp": "Pontuação (XP ou nota)",
+        "badges": "Insígnias",
+        "percentile": "Percentil",
+        "state": "Estado"
+      },
       "reserved": "Minha posição e vizinhos",
       "published": "Classificação completa",
       "promotion": "O ranking coloca primeiro quem nunca perdeu vidas e aprovou todos os desafios obrigatórios. As primeiras posições desse grupo podem ocupar P90.",
@@ -18052,9 +18096,9 @@
       "cutoff": "Corte dos 10% superiores:",
       "lowerCutoff": "Corte dos 10% inferiores:",
       "scenePreview": "Participantes na vista 3D",
-      "reservedPreview": "O aluno vê sua posição e até dois colegas próximos, com suas pontuações.",
+      "reservedPreview": "O aluno vê sua posição e até dois colegas próximos. Os dados seguem esta configuração.",
       "podiumHidden": "Pódio 3D oculto.",
-      "publishedPreview": "A classificação completa aparece com os nomes dos alunos.",
+      "publishedPreview": "A classificação completa mostra os dados dos colegas escolhidos abaixo.",
       "podiumVisible": "Pódio 3D disponível.",
       "order": "Critério de classificação"
     },
@@ -18104,6 +18148,7 @@
     },
     "podium3d": {
       "stageLabel": "Pódio 3D da classificação",
+      "nearbyStageLabel": "Posições próximas em 3D",
       "loading": "Preparando o pódio…",
       "unavailable": "Não conseguimos mostrar a cena 3D neste navegador. Os lugares estão nos cartões abaixo.",
       "openList": "Ver ranking completo",
@@ -18116,6 +18161,7 @@
       "emptyStep": "Lugar livre",
       "viewTable": "Ver classificação",
       "backToPodium": "Voltar ao pódio",
+      "backToNearby": "Voltar às posições próximas",
       "dance": "Dançar",
       "emotes": "Emotes",
       "previousEmotes": "Emotes anteriores",
@@ -18162,6 +18208,10 @@
     },
     "page": {
       "title": "Classificação",
+      "hidden": {
+        "student": "Aluno oculto",
+        "data": "Dados desta posição ocultos"
+      },
       "subtitle": {
         "student": "Sua posição no curso em comparação com seus colegas, que aparecem com nome anônimo.",
         "staff": "As posições do curso, com as zonas de promoção e de risco de cada aluno."

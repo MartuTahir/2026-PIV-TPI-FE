@@ -13208,6 +13208,37 @@
         "title": "No courses with KPIs",
         "description": "There are no courses with satisfaction metrics to show yet."
       },
+      "courses": {
+        "resultCount": "Courses matching the filters: {{ count }}.",
+        "dateHint": "Dates filter cohorts by their start and end, not responses or exported files. Courses with unknown dates remain visible.",
+        "searchLabel": "Search course",
+        "searchPlaceholder": "Search by course name…",
+        "clearSearch": "Clear course search",
+        "listLabel": "Course KPI list",
+        "noun": "courses",
+        "view": {
+          "label": "Courses view",
+          "cards": "Cards",
+          "cardsTitle": "View courses as cards",
+          "list": "List",
+          "listTitle": "View courses as list"
+        },
+        "filteredEmpty": {
+          "title": "No matching courses",
+          "description": "No course matches the selected search and date filters."
+        },
+        "table": {
+          "caption": "Satisfaction KPIs per course",
+          "course": "Course",
+          "satisfaction": "Satisfaction",
+          "detractors": "Detractors",
+          "responses": "Responses",
+          "abstentions": "Abstentions",
+          "nps": "NPS",
+          "participation": "Participation",
+          "status": "Status"
+        }
+      },
       "export": {
         "button": "Download",
         "buttonDownloading": "Downloading…",
@@ -18044,6 +18075,19 @@
       "nextPosition": "Next position",
       "options": "Preview options",
       "visibility": "What students see",
+      "fieldsTitle": "Classmates' data",
+      "fieldsDescription": "Choose which information appears in other students' rows. Each view has its own settings, and the preview shows the result.",
+      "fieldVisible": "Visible",
+      "fieldHidden": "Blurred",
+      "ownDataVisible": "Students can always see their own data.",
+      "field": {
+        "name": "Name and avatar",
+        "level": "Level",
+        "xp": "Score (XP or grade)",
+        "badges": "Badges",
+        "percentile": "Percentile",
+        "state": "Status"
+      },
       "reserved": "My position and neighbors",
       "published": "Full ranking",
       "promotion": "The ranking places students who never lost a life and passed every mandatory challenge first. Top places among them can occupy P90.",
@@ -18052,9 +18096,9 @@
       "cutoff": "Top 10% cutoff:",
       "lowerCutoff": "Bottom 10% cutoff:",
       "scenePreview": "Participants in the 3D view",
-      "reservedPreview": "Students see their position and up to two nearby classmates, with their scores.",
+      "reservedPreview": "Students see their position and up to two nearby classmates. Data follows these settings.",
       "podiumHidden": "3D podium hidden.",
-      "publishedPreview": "The full ranking appears with students' names.",
+      "publishedPreview": "The full ranking shows the classmates' data you choose below.",
       "podiumVisible": "3D podium available.",
       "order": "Ranking criterion"
     },
@@ -18104,6 +18148,7 @@
     },
     "podium3d": {
       "stageLabel": "3D ranking podium",
+      "nearbyStageLabel": "Nearby places in 3D",
       "loading": "Getting the podium ready…",
       "unavailable": "We could not show the 3D scene in this browser. The places are in the cards below.",
       "openList": "See the full ranking",
@@ -18116,6 +18161,7 @@
       "emptyStep": "Open place",
       "viewTable": "View standings",
       "backToPodium": "Back to podium",
+      "backToNearby": "Back to nearby places",
       "dance": "Dance",
       "emotes": "Emotes",
       "previousEmotes": "Previous emotes",
@@ -18162,6 +18208,10 @@
     },
     "page": {
       "title": "Ranking",
+      "hidden": {
+        "student": "Hidden student",
+        "data": "Data for this position is hidden"
+      },
       "subtitle": {
         "student": "Your place in the course against your classmates, who show under an anonymous name.",
         "staff": "The places of the course, with the promotion and risk zones of each student."

@@ -10,19 +10,19 @@
       </div>
     </header>
     <div class="champion-score">
-      <strong>{{ order() === 'SCORE' ? scoreValue() : row().xpTotal }}</strong>
+      <strong>{{ hidden('XP') ? '—' : order() === 'SCORE' ? scoreValue() : row().xpTotal }}</strong>
       <span>
         {{ (order() === 'SCORE' ? 'ranking.page.col.score' : 'ranking.page.col.xp') | t }}
       </span>
       <span class="champion-level">
         <small>{{ 'ranking.page.col.level' | t }}</small>
-        <strong>{{ level() }}</strong>
+        <strong>{{ hidden('LEVEL') ? '—' : level() }}</strong>
       </span>
     </div>
     <section class="champion-achievements" aria-labelledby="champion-badges-title">
       <div class="champion-section-head">
         <h3 id="champion-badges-title">{{ 'ranking.detail.badges' | t }}</h3>
-        <strong class="champion-count">{{ row().badges }}</strong>
+        <strong class="champion-count">{{ hidden('BADGES') ? '—' : row().badges }}</strong>
       </div>
       @if (canSeeBadges() && !noCourse()) {
         @if (badgesLoading()) {
@@ -112,90 +112,93 @@
 
     @if (identified(); as f) {
       <!-- Course closing — only with an identified row (the student's own row or staff role) -->
-      <section class="rk-detail-closing" aria-labelledby="rk-detail-closing-title">
-        <generic-card padding="md">
-          <!-- The state goes next to the title: a single badge does not need a row of its own. -->
-          <div class="rk-detail-closing-head">
-            <generic-title id="rk-detail-closing-title" [level]="3">
-              {{ 'ranking.detail.closing' | t }}
-            </generic-title>
-            @if (!zonesActive()) {
-              <generic-badge tone="neutral">{{ 'ranking.detail.noZones' | t }}</generic-badge>
-            } @else if (candidate()) {
-              <generic-badge tone="success">{{ 'ranking.detail.candidate' | t }}</generic-badge>
-            } @else if (isAtRisk()) {
-              <generic-badge tone="danger">{{ 'ranking.detail.risk' | t }}</generic-badge>
-            } @else {
-              <generic-badge tone="neutral">{{ 'ranking.detail.regular' | t }}</generic-badge>
-            }
-          </div>
+      @if (!hidden('STATE')) {
+        <section class="rk-detail-closing" aria-labelledby="rk-detail-closing-title">
+          <generic-card padding="md">
+            <!-- The state goes next to the title: a single badge does not need a row of its own. -->
+            <div class="rk-detail-closing-head">
+              <generic-title id="rk-detail-closing-title" [level]="3">
+                {{ 'ranking.detail.closing' | t }}
+              </generic-title>
+              @if (!zonesActive()) {
+                <generic-badge tone="neutral">{{ 'ranking.detail.noZones' | t }}</generic-badge>
+              } @else if (candidate()) {
+                <generic-badge tone="success">{{ 'ranking.detail.candidate' | t }}</generic-badge>
+              } @else if (isAtRisk()) {
+                <generic-badge tone="danger">{{ 'ranking.detail.risk' | t }}</generic-badge>
+              } @else {
+                <generic-badge tone="neutral">{{ 'ranking.detail.regular' | t }}</generic-badge>
+              }
+            </div>
 
-          <p class="rk-detail-reason">{{ promotionReasonKey() | t }}</p>
-          <p class="rk-detail-provisional">{{ 'ranking.detail.provisional' | t }}</p>
+            <p class="rk-detail-reason">{{ promotionReasonKey() | t }}</p>
+            <p class="rk-detail-provisional">{{ 'ranking.detail.provisional' | t }}</p>
 
-          <!-- What is missing for the promotion, condition by condition (RF-RNK-05). -->
-          @if (checklist(); as c) {
-            <h4 id="rk-detail-checklist-title" class="rk-detail-label">
-              {{ 'ranking.detail.checklist.title' | t }}
-            </h4>
-            <ul class="rk-detail-checklist" aria-labelledby="rk-detail-checklist-title">
-              <li>
-                <span class="rk-detail-check-text">
-                  {{ 'ranking.detail.checklist.lostLives' | t }}
-                  @if (f.lostLives !== null) {
-                    <small>
-                      {{ 'ranking.detail.checklist.lostLivesValue' | t: { n: f.lostLives } }}
-                    </small>
-                  }
-                </span>
-                <generic-badge size="sm" [tone]="toneOf(c.lostLives)">
-                  {{ stateLabel(c.lostLives) }}
-                </generic-badge>
-              </li>
-              <li>
-                <span class="rk-detail-check-text">
-                  {{ 'ranking.detail.checklist.mandatory' | t }}
-                  <small>
-                    @if (f.mandatoryTotal === 0) {
-                      {{ 'ranking.detail.checklist.mandatoryEmpty' | t }}
-                    } @else if (
-                      f.mandatoryTotal &&
-                      f.mandatoryPassed !== null &&
-                      f.mandatoryPassed !== undefined
-                    ) {
-                      {{
-                        'ranking.detail.checklist.mandatoryCount'
-                          | t
-                            : {
-                                passed: f.mandatoryPassed,
-                                total: f.mandatoryTotal,
-                                pct: f.mandatoryPassedPct,
-                              }
-                      }}
-                    } @else {
-                      {{
-                        'ranking.detail.checklist.mandatoryValue' | t: { pct: f.mandatoryPassedPct }
-                      }}
+            <!-- What is missing for the promotion, condition by condition (RF-RNK-05). -->
+            @if (checklist(); as c) {
+              <h4 id="rk-detail-checklist-title" class="rk-detail-label">
+                {{ 'ranking.detail.checklist.title' | t }}
+              </h4>
+              <ul class="rk-detail-checklist" aria-labelledby="rk-detail-checklist-title">
+                <li>
+                  <span class="rk-detail-check-text">
+                    {{ 'ranking.detail.checklist.lostLives' | t }}
+                    @if (f.lostLives !== null) {
+                      <small>
+                        {{ 'ranking.detail.checklist.lostLivesValue' | t: { n: f.lostLives } }}
+                      </small>
                     }
-                  </small>
-                  @if (c.mandatory === 'pending') {
-                    <small>{{ 'ranking.detail.checklist.mandatoryNote' | t }}</small>
-                  }
-                </span>
-                <generic-badge size="sm" [tone]="toneOf(c.mandatory)">
-                  {{
-                    c.mandatory === 'unknown' && f.mandatoryTotal === 0
-                      ? ('ranking.detail.checklist.mandatoryEmptyBadge' | t)
-                      : c.mandatory === 'pending'
-                        ? ('ranking.detail.checklist.toComplete' | t)
-                        : stateLabel(c.mandatory)
-                  }}
-                </generic-badge>
-              </li>
-            </ul>
-          }
-        </generic-card>
-      </section>
+                  </span>
+                  <generic-badge size="sm" [tone]="toneOf(c.lostLives)">
+                    {{ stateLabel(c.lostLives) }}
+                  </generic-badge>
+                </li>
+                <li>
+                  <span class="rk-detail-check-text">
+                    {{ 'ranking.detail.checklist.mandatory' | t }}
+                    <small>
+                      @if (f.mandatoryTotal === 0) {
+                        {{ 'ranking.detail.checklist.mandatoryEmpty' | t }}
+                      } @else if (
+                        f.mandatoryTotal &&
+                        f.mandatoryPassed !== null &&
+                        f.mandatoryPassed !== undefined
+                      ) {
+                        {{
+                          'ranking.detail.checklist.mandatoryCount'
+                            | t
+                              : {
+                                  passed: f.mandatoryPassed,
+                                  total: f.mandatoryTotal,
+                                  pct: f.mandatoryPassedPct,
+                                }
+                        }}
+                      } @else {
+                        {{
+                          'ranking.detail.checklist.mandatoryValue'
+                            | t: { pct: f.mandatoryPassedPct }
+                        }}
+                      }
+                    </small>
+                    @if (c.mandatory === 'pending') {
+                      <small>{{ 'ranking.detail.checklist.mandatoryNote' | t }}</small>
+                    }
+                  </span>
+                  <generic-badge size="sm" [tone]="toneOf(c.mandatory)">
+                    {{
+                      c.mandatory === 'unknown' && f.mandatoryTotal === 0
+                        ? ('ranking.detail.checklist.mandatoryEmptyBadge' | t)
+                        : c.mandatory === 'pending'
+                          ? ('ranking.detail.checklist.toComplete' | t)
+                          : stateLabel(c.mandatory)
+                    }}
+                  </generic-badge>
+                </li>
+              </ul>
+            }
+          </generic-card>
+        </section>
+      }
     }
 
     <section class="rk-detail-metrics" aria-labelledby="rk-detail-metrics-title">
@@ -207,14 +210,16 @@
           <span class="rk-detail-label">
             {{
               (order() === 'SCORE' ? 'ranking.detail.avgScore' : 'ranking.detail.levelXp')
-                | t: { level: level() }
+                | t: { level: hidden('LEVEL') ? '—' : level() }
             }}
           </span>
           <strong class="rk-detail-xp-value tabular">
-            {{ order() === 'SCORE' ? scoreValue() : row().xpTotal }}
+            {{ hidden('XP') ? '—' : order() === 'SCORE' ? scoreValue() : row().xpTotal }}
           </strong>
         </div>
-        @if (order() === 'SCORE') {
+        @if (hidden('XP')) {
+          <small>{{ 'ranking.page.hidden.data' | t }}</small>
+        } @else if (order() === 'SCORE') {
           @if (scoreBar() !== undefined) {
             <generic-progress
               [value]="scoreBar() ?? 0"
