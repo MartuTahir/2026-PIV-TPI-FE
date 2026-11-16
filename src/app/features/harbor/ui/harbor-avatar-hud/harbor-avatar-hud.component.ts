@@ -33,6 +33,7 @@ import {
   SHOES_COLORS,
   SHOES_OPTIONS,
   TORSO_OPTIONS,
+  canonicalShoesStyle,
   type AvatarOption,
   type ColorSwatch,
 } from '../../data-access/avatar-options';
@@ -735,9 +736,16 @@ export class HarborAvatarHudComponent {
     this.currentSubtab.set(sub as keyof AvatarModularConfig);
   }
 
-  protected readonly selectedOption = computed(() =>
-    String(this.config()[this.currentSubtab()] ?? ''),
-  );
+  /**
+   * Resolves the currently active option for the selected subtab.
+   * For `shoesStyle`, shared class meshes (`Ranger`, `Rogue`, `Skeleton_Rogue`, `Skeleton_Minion`)
+   * and legacy `sneakers` are normalized to their canonical unique 3D model in `SHOES_OPTIONS`.
+   */
+  protected readonly selectedOption = computed(() => {
+    const sub = this.currentSubtab();
+    const raw = String(this.config()[sub] ?? '');
+    return sub === 'shoesStyle' ? canonicalShoesStyle(raw) : raw;
+  });
 
   protected selectOption(val: string): void {
     const sub = this.currentSubtab();

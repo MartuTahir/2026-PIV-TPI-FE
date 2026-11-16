@@ -305,3 +305,101 @@ describe('AvatarModularService attachItems concurrency', () => {
     expect(rHand.children[0].name).toBe('sword');
   });
 });
+
+describe('AvatarModularService handslot synthesis and weapon orientation', () => {
+  interface HandOrientationAccess {
+    findHandSlot(model: THREE.Group, side: 'r' | 'l'): THREE.Object3D | null;
+    orientHandItem(item: THREE.Object3D, fileName: string, side: 'r' | 'l'): void;
+  }
+
+  function createService(): HandOrientationAccess {
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        {
+          provide: TokenStoreService,
+          useValue: { userId: (): string => 'user-1', hasAnyRole: (): boolean => true },
+        },
+        {
+          provide: HttpGenericService,
+          useValue: {
+            get: (): Observable<unknown> => of({}),
+            put: (): Observable<unknown> => of({}),
+          },
+        },
+        { provide: ToastService, useValue: { error: vi.fn() } },
+      ],
+    });
+    return TestBed.inject(AvatarModularService) as unknown as HandOrientationAccess;
+  }
+
+  it('synthesizes handslotr and handslotl with +/-90 deg Z rotation when a rig only exposes hand.r/hand.l (Mannequin)', () => {
+    const srv = createService();
+    const model = new THREE.Group();
+    const handR = new THREE.Group();
+    handR.name = 'hand.r';
+    const handL = new THREE.Group();
+    handL.name = 'hand.l';
+    model.add(handR, handL);
+
+    const slotR = srv.findHandSlot(model, 'r');
+    const slotL = srv.findHandSlot(model, 'l');
+
+    expect(slotR?.name).toBe('handslotr');
+    expect(slotR?.parent).toBe(handR);
+    expect(slotR?.rotation.z).toBeCloseTo(Math.PI / 2, 5);
+    expect(slotL?.name).toBe('handslotl');
+    expect(slotL?.parent).toBe(handL);
+    expect(slotL?.rotation.z).toBeCloseTo(-Math.PI / 2, 5);
+  });
+
+  it('orients blades, axes, bows, crossbows, and upright items forward (+Z) with edge/bottom downward (-Y) in both hands', () => {
+    const srv = createService();
+    // Standard Idle_A world basis for handslotr (+X = Down, +Y = Forward, +Z = Outward Right)
+    // and handslotl (+X = Up, +Y = Forward, +Z = Outward Left)
+    const mRight = new THREE.Matrix4().makeBasis(
+      new THREE.Vector3(0, -1, 0),
+      new THREE.Vector3(0, 0, 1),
+      new THREE.Vector3(-1, 0, 0),
+    );
+    const mLeft = new THREE.Matrix4().makeBasis(
+      new THREE.Vector3(0, 1, 0),
+      new THREE.Vector3(0, 0, 1),
+      new THREE.Vector3(1, 0, 0),
+    );
+
+    const cases: {
+      file: string;
+      localFwd: [number, number, number];
+      localDown: [number, number, number];
+    }[] = [
+      { file: 'sword_1handed.gltf', localFwd: [0, 1, 0], localDown: [1, 0, 0] },
+      { file: 'dagger.gltf', localFwd: [0, 1, 0], localDown: [1, 0, 0] },
+      { file: 'Skeleton_Blade.gltf', localFwd: [0, 1, 0], localDown: [1, 0, 0] },
+      { file: 'axe_1handed.gltf', localFwd: [0, 1, 0], localDown: [-1, 0, 0] },
+      { file: 'crossbow_1handed.gltf', localFwd: [0, 0, 1], localDown: [0, -1, 0] },
+      { file: 'Skeleton_Crossbow.gltf', localFwd: [0, 0, 1], localDown: [0, -1, 0] },
+      { file: 'bow_withString.gltf', localFwd: [1, 0, 0], localDown: [0, 0, -1] },
+      { file: 'mug_full.gltf', localFwd: [-1, 0, 0], localDown: [0, -1, 0] },
+      { file: 'mate_argentino', localFwd: [0, 0, 1], localDown: [0, -1, 0] },
+      { file: 'rubber_duck', localFwd: [0, 0, 1], localDown: [0, -1, 0] },
+    ];
+
+    for (const c of cases) {
+      for (const [side, mSlot] of [
+        ['r', mRight],
+        ['l', mLeft],
+      ] as const) {
+        const obj = new THREE.Object3D();
+        srv.orientHandItem(obj, c.file, side);
+        obj.updateMatrix();
+        const mWorld = mSlot.clone().multiply(obj.matrix);
+        const worldFwd = new THREE.Vector3(...c.localFwd).transformDirection(mWorld);
+        const worldDown = new THREE.Vector3(...c.localDown).transformDirection(mWorld);
+
+        expect(worldFwd.z).toBeCloseTo(1, 4);
+        expect(worldDown.y).toBeCloseTo(-1, 4);
+      }
+    }
+  });
+});

@@ -37,7 +37,7 @@ kit `@2026-p4-fe/ui` 0.10.0. Every visible text goes through `t`. Shared texts l
 - Header: handled by `<app-page>`: automatic back link to parent crumb (or explicit `[backLink]`),
   `GenericTitle` level 1 (level 2 only under a layout that already has the `h1`); optional
   `GenericSubtitle`; actions on the right in `<div actions>` with `flex-wrap`.
-  Tabs that change the URL use `<app-route-tabs>`.
+  Tabs that change the URL use `<generic-nav-tabs>` with `link` on each item.
 - Sections: `GenericSectionCard` when titled, `GenericCard padding="md"` otherwise. Never a card made
   of border + radius + surface + padding in feature CSS.
 - Spacing only with `var(--space-*)`, plus `var(--page-gap)` between top-level blocks.
