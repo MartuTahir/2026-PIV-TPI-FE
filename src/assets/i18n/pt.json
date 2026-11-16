@@ -28230,7 +28230,6 @@
     "removeNodeWithResourceConfirmAria": "Confirmar a exclusão do nó e do seu recurso {{ name }}",
     "removeNodeWithResourceConfirm": "Excluir nó e recurso",
     "editHtml": "Editar código",
-    "editHtmlAria": "Editar o código HTML de «{{ name }}»",
     "linkedChallengeReady": "«{{ name }}» está pronto na seção.",
     "linkedChallengeDraft": "«{{ name }}» ficou como rascunho: seu nó fica indisponível até você publicá-lo.",
     "editDetails": "Editar dados"

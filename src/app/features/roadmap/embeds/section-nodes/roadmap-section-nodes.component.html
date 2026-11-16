@@ -140,17 +140,6 @@
           </div>
           @if (canWrite()) {
             <span class="node-actions">
-              @if (resource?.richContentFormat) {
-                <generic-button
-                  variant="ghost"
-                  size="sm"
-                  [iconOnly]="true"
-                  [ariaLabel]="'roadmapNodes.editHtmlAria' | t: { name: titleOf(row) }"
-                  (click)="editRichContent(row, resource!.richContentFormat)"
-                >
-                  <generic-icon name="edit" [size]="16" />
-                </generic-button>
-              }
               <!-- One visible «Editar» per row: a material without node creates its node from here. -->
               <generic-button
                 variant="secondary"

@@ -1570,20 +1570,6 @@ export class RoadmapSectionNodesComponent {
     });
   }
 
-  editRichContent(row: NodeRow, format: 'html' | 'markdown'): void {
-    const unit = this.unit();
-    if (!unit) return;
-    if (this.inWizard(row)) {
-      this.openResourceEdit(row);
-      return;
-    }
-    if (row.kind === 'node') {
-      this.editNode(unit.id, row.node, row.resource, format);
-      return;
-    }
-    this.openResourcePage(unit.id, row.resource, format);
-  }
-
   /** Rules of the node of the row; a resource without node becomes its reading node first. */
   rules(row: NodeRow): void {
     const unit = this.unit();

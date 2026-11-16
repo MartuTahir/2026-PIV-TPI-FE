@@ -1863,6 +1863,29 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(labels.filter(label => label === 'Eliminar')).toHaveLength(1);
     });
 
+    it('a text row has one «Editar» and no second pencil for its HTML code', () => {
+      const TEXT: SectionResource = {
+        ...FILE,
+        id: 'content-text-1',
+        title: 'Página de bienvenida',
+        kind: 'FILE',
+        richContentFormat: 'html',
+      };
+      const { fixture } = mountWith([TEXT]);
+      const component = fixture.componentInstance;
+      const row = component.rows().find(item => item.resource?.id === TEXT.id);
+      if (!row) throw new Error('no text row');
+      const host = fixture.nativeElement as HTMLElement;
+      const rowEl = host.querySelector<HTMLElement>(`li[data-row-key="${component.rowKey(row)}"]`);
+      if (!rowEl) throw new Error('no text row element');
+      const buttons = Array.from(rowEl.querySelectorAll<HTMLElement>('generic-button'));
+
+      expect(buttons.filter(button => button.textContent?.trim() === 'Editar')).toHaveLength(1);
+      expect(
+        buttons.filter(button => button.getAttribute('aria-label')?.includes('código HTML')),
+      ).toHaveLength(0);
+    });
+
     it('has no button under the list: the assistant opens from «Actividad o recurso»', () => {
       const { fixture } = mountWith([FILE]);
       const component = fixture.componentInstance;

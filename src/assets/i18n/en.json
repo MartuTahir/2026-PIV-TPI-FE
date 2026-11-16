@@ -28230,7 +28230,6 @@
     "removeNodeWithResourceConfirmAria": "Confirm deleting the node and its resource {{ name }}",
     "removeNodeWithResourceConfirm": "Delete node and resource",
     "editHtml": "Edit code",
-    "editHtmlAria": "Edit the HTML code of «{{ name }}»",
     "linkedChallengeReady": "«{{ name }}» is ready in the section.",
     "linkedChallengeDraft": "«{{ name }}» is a draft: its node stays unavailable until you publish it.",
     "editDetails": "Edit details"

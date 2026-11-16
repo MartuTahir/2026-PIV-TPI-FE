@@ -28230,7 +28230,6 @@
     "removeNodeWithResourceConfirmAria": "Confirmar la eliminación del nodo y su recurso {{ name }}",
     "removeNodeWithResourceConfirm": "Eliminar nodo y recurso",
     "editHtml": "Editar código",
-    "editHtmlAria": "Editar el código HTML de «{{ name }}»",
     "linkedChallengeReady": "«{{ name }}» está listo en la sección.",
     "linkedChallengeDraft": "«{{ name }}» quedó en borrador: su nodo queda no disponible hasta que lo publiques.",
     "editDetails": "Editar datos"
