@@ -44,13 +44,11 @@ describe('SurveyCommentsComponent', () => {
   /** Mounts the block in the state given; the rest stays as an idle block that already loaded. */
   function setup(state: {
     comments?: SurveyComment[];
-    loading?: boolean;
     hasError?: boolean;
     loaded?: boolean;
   }): void {
     fixture = TestBed.createComponent(SurveyCommentsComponent);
     fixture.componentRef.setInput('comments', state.comments ?? []);
-    fixture.componentRef.setInput('loading', state.loading ?? false);
     fixture.componentRef.setInput('hasError', state.hasError ?? false);
     fixture.componentRef.setInput('loaded', state.loaded ?? true);
     fixture.detectChanges();
@@ -71,14 +69,36 @@ describe('SurveyCommentsComponent', () => {
   it('shows each comment as a card item in cards view by default', () => {
     setup({ comments: COMMENTS });
 
-    const items = Array.from(host().querySelectorAll('.comment-card-item')).map(item =>
-      item.textContent?.trim(),
+    const items = Array.from(host().querySelectorAll('.comment-card-item .comment-text')).map(
+      item => item.textContent?.trim(),
     );
     expect(items).toEqual([
       'Más ejemplos en clase.',
       'Los trabajos prácticos estuvieron muy bien.',
     ]);
     expect(host().querySelectorAll('generic-list-item')).toHaveLength(0);
+  });
+
+  it('keeps each answer associated with its own question in cards and list views', () => {
+    const comments = [
+      { questionText: 'Question A', text: 'Answer A' },
+      { questionText: 'Question B', text: 'Answer B' },
+    ];
+    setup({ comments });
+    for (const [index, item] of Array.from(
+      host().querySelectorAll('.comment-card-item'),
+    ).entries()) {
+      expect(item.textContent).toContain(comments[index].questionText);
+      expect(item.textContent).toContain(comments[index].text);
+    }
+    toggleButtons()[1].click();
+    fixture.detectChanges();
+    for (const [index, item] of Array.from(
+      host().querySelectorAll('generic-list-item'),
+    ).entries()) {
+      expect(item.textContent).toContain(comments[index].questionText);
+      expect(item.textContent).toContain(comments[index].text);
+    }
   });
 
   it('switches between cards and list views and remembers the choice', () => {
@@ -92,7 +112,9 @@ describe('SurveyCommentsComponent', () => {
     expect(localStorage.getItem(SURVEY_COMMENTS_VIEW_KEY)).toBe('list');
     expect(host().querySelectorAll('.comment-card-item')).toHaveLength(0);
     expect(
-      Array.from(host().querySelectorAll('generic-list-item')).map(row => row.textContent?.trim()),
+      Array.from(host().querySelectorAll('generic-list-item')).map(row =>
+        row.textContent?.replace(QUESTION, '').trim(),
+      ),
     ).toEqual(['Más ejemplos en clase.', 'Los trabajos prácticos estuvieron muy bien.']);
 
     const [cardsButton] = toggleButtons();
@@ -165,23 +187,47 @@ describe('SurveyCommentsComponent', () => {
     expect(pagination()).toBeNull();
   });
 
-  it('names the question once, above the comments, and not on every one of them', () => {
-    setup({ comments: COMMENTS });
+  for (const size of [30, 100]) {
+    it(`includes a configured ${size}-row page size in the real selector options`, () => {
+      localStorage.setItem(DEFAULT_VIEW_MODE_STORAGE_KEY, 'list');
+      localStorage.setItem(DEFAULT_PAGE_SIZE_STORAGE_KEY, String(size));
+      setup({ comments: manyComments(size + 1) });
+      expect(pagination()?.pageSizeOptions()).toContain(size);
+      expect(host().querySelectorAll('generic-list-item')).toHaveLength(size);
+    });
+  }
 
-    expect(text().split(QUESTION)).toHaveLength(2);
+  it('changes pages using the rendered next button', () => {
+    localStorage.setItem(DEFAULT_VIEW_MODE_STORAGE_KEY, 'list');
+    localStorage.setItem(DEFAULT_PAGE_SIZE_STORAGE_KEY, '10');
+    setup({ comments: manyComments(15) });
+    const next = host().querySelector<HTMLButtonElement>(
+      'generic-pagination button[aria-label="Página siguiente"]',
+    );
+    expect(next).not.toBeNull();
+    next?.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.page()).toBe(1);
+    expect(host().querySelectorAll('generic-list-item')).toHaveLength(5);
   });
 
-  it('heads the block and states anonymity without claiming texts can identify the author', () => {
+  it('names the question on each comment so shuffled answers remain attributable', () => {
+    setup({ comments: COMMENTS });
+
+    expect(text().split(QUESTION)).toHaveLength(COMMENTS.length + 1);
+  });
+
+  it('restores the approved warning that free text can identify its author', () => {
     setup({ comments: COMMENTS });
 
     expect(host().querySelector('[aria-level="2"]')?.textContent).toContain('Opiniones');
-    expect(text()).toContain('anónimas: no se muestra quién las escribió');
+    expect(text()).toContain('Las opiniones son anónimas');
     expect(text()).toContain('orden aleatorio');
-    expect(text()).not.toContain('pueden identificar');
+    expect(text()).toContain('los textos pueden identificar a quien los escribió');
   });
 
   it('shows a placeholder while the comments are on their way, and no list', () => {
-    setup({ loading: true, loaded: false });
+    setup({ loaded: false });
 
     expect(host().querySelector('.comment-card-item')).toBeNull();
     expect(host().querySelector('generic-list-item')).toBeNull();
@@ -214,7 +260,6 @@ describe('SurveyCommentsComponent', () => {
       setup({ hasError: true, loaded: false });
       button('Reintentar')?.click();
       fixture.componentRef.setInput('hasError', false);
-      fixture.componentRef.setInput('loading', true);
       fixture.detectChanges();
       await fixture.whenStable();
     }
@@ -223,7 +268,6 @@ describe('SurveyCommentsComponent', () => {
       await retryFromError();
 
       fixture.componentRef.setInput('comments', COMMENTS);
-      fixture.componentRef.setInput('loading', false);
       fixture.componentRef.setInput('loaded', true);
       fixture.detectChanges();
       await fixture.whenStable();
@@ -238,7 +282,6 @@ describe('SurveyCommentsComponent', () => {
     it('moves the focus to the block when the retry succeeds with no comments', async () => {
       await retryFromError();
 
-      fixture.componentRef.setInput('loading', false);
       fixture.componentRef.setInput('loaded', true);
       fixture.detectChanges();
       await fixture.whenStable();
@@ -249,7 +292,6 @@ describe('SurveyCommentsComponent', () => {
 
     it('keeps no pending focus when the retry fails again, so a later load does not steal it', async () => {
       await retryFromError();
-      fixture.componentRef.setInput('loading', false);
       fixture.componentRef.setInput('hasError', true);
       fixture.detectChanges();
       await fixture.whenStable();
@@ -277,14 +319,25 @@ describe('SurveyCommentsComponent', () => {
     host().remove();
   });
 
-  it('warns that older comments are left out when the list was cut, and says nothing otherwise', () => {
+  it('reports the loaded count and limit without claiming recency when loading was cut', () => {
     setup({ comments: COMMENTS });
     expect(text()).not.toContain('1000 más recientes');
 
     fixture.componentRef.setInput('truncated', true);
     fixture.detectChanges();
 
-    expect(text()).toContain('1000 más recientes');
+    expect(text()).toContain('Se cargaron 2');
+    expect(text()).toContain('1000');
+    expect(text()).not.toContain('más recientes');
+  });
+
+  it('shows the upstream total separately from the loaded count when truncated', () => {
+    setup({ comments: COMMENTS });
+    fixture.componentRef.setInput('truncated', true);
+    fixture.componentRef.setInput('reportedTotal', 1500);
+    fixture.detectChanges();
+    expect(text()).toContain('Se cargaron 2');
+    expect(text()).toContain('Total informado por Cursos: 1500');
   });
 
   it('leaves the focus alone when the comments change without the person asking for a page', async () => {

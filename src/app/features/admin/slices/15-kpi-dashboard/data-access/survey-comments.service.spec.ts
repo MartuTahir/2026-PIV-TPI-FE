@@ -140,8 +140,86 @@ describe('SurveyCommentsService', () => {
     expect(service.comments()).toHaveLength(4);
   });
 
-  it('stops reading at the page limit, so a cohort cannot ask for pages without end', () => {
+  it('reads nested Spring PagedModel pages even when the server caps the requested size', () => {
+    get.mockReturnValueOnce(
+      of({ content: page(2), page: { number: 0, size: 2, totalElements: 3, totalPages: 2 } }),
+    );
+    get.mockReturnValueOnce(
+      of({ content: page(1, 2), page: { number: 1, size: 2, totalElements: 3, totalPages: 2 } }),
+    );
+
+    service.load(COHORT);
+
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(service.comments()).toHaveLength(3);
+    expect(service.isTruncated()).toBe(false);
+  });
+
+  it('deduplicates overlapping answers without exposing their identifiers', () => {
+    get.mockReturnValueOnce(of({ content: page(2), page: 0, totalPages: 2 }));
+    get.mockReturnValueOnce(of({ content: page(2, 1), page: 1, totalPages: 2 }));
+
+    service.load(COHORT);
+
+    expect(service.comments()).toHaveLength(3);
+    expect(new Set(shown()).size).toBe(3);
+    expect(JSON.stringify(service.comments())).not.toContain('answer-');
+  });
+
+  it('stops a repeated legacy page rather than duplicating the complete collection', () => {
     get.mockReturnValue(of(page(COMMENTS_PAGE_SIZE)));
+
+    service.load(COHORT);
+
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(service.comments()).toHaveLength(COMMENTS_PAGE_SIZE);
+    expect(service.isTruncated()).toBe(true);
+  });
+
+  it('uses a server-reported page size when counters are omitted', () => {
+    get.mockReturnValueOnce(of({ content: page(2), size: 2 }));
+    get.mockReturnValueOnce(of({ content: page(1, 2), size: 2 }));
+    service.load(COHORT);
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(service.comments()).toHaveLength(3);
+  });
+
+  it('exposes the upstream total and resets it when another load begins', () => {
+    get.mockReturnValueOnce(of({ content: page(2), page: 0, totalPages: 1, totalElements: 2 }));
+    service.load(COHORT);
+    expect(service.reportedTotal()).toBe(2);
+    get.mockReturnValueOnce(of([]));
+    service.load(COHORT);
+    expect(service.reportedTotal()).toBeNull();
+  });
+
+  it('bounds loaded texts when a server ignores the requested page size', () => {
+    get.mockReturnValueOnce(
+      of({ content: page(COMMENTS_PAGE_SIZE * MAX_COMMENT_PAGES + 1), page: 0, totalPages: 1 }),
+    );
+    service.load(COHORT);
+    expect(service.comments()).toHaveLength(COMMENTS_PAGE_SIZE * MAX_COMMENT_PAGES);
+    expect(service.isTruncated()).toBe(true);
+  });
+
+  it('retains distinct answers with identical texts rather than deduplicating their content', () => {
+    get.mockReturnValueOnce(
+      of([
+        { answerId: 'one', questionText: 'Question', textValue: 'Same answer' },
+        { answerId: 'two', questionText: 'Question', textValue: 'Same answer' },
+      ]),
+    );
+    service.load(COHORT);
+    expect(service.comments()).toHaveLength(2);
+  });
+
+  it('stops reading at the page limit, so a cohort cannot ask for pages without end', () => {
+    let nextAnswer = 0;
+    get.mockImplementation(() => {
+      const items = page(COMMENTS_PAGE_SIZE, nextAnswer);
+      nextAnswer += COMMENTS_PAGE_SIZE;
+      return of(items);
+    });
 
     service.load(COHORT);
 

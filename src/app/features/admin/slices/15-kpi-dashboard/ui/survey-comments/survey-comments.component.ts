@@ -38,6 +38,7 @@ import {
   readPersistedViewMode,
 } from '../../../../../../core/utils/persisted-view-mode.util';
 import { SurveyComment } from '../../data-access/survey-comments.models';
+import { COMMENTS_PAGE_SIZE, MAX_COMMENT_PAGES } from '../../data-access/survey-comments.service';
 
 /** Storage key for the per-screen layout preference; falls back to the System Settings default. */
 export const SURVEY_COMMENTS_VIEW_KEY = 'tpi.view.admin.kpiComments';
@@ -48,8 +49,8 @@ export const SURVEY_COMMENTS_PAGE_SIZE_KEY = 'admin.kpiComments';
 /**
  * The open comments of a survey, anonymous: only the text of each one under the question it
  * answers, in the order given (the service mixes all cohort comments once up front so order never
- * leaks recency), with no author, date or number. T02 answers nothing until the survey is closed
- * and enough students answered it, so an empty list is explained instead of shown bare.
+ * leaks upstream order), with no author, date or identifier. The parent gates on AVAILABLE CSAT
+ * KPIs; upstream privacy and deployment must be verified separately (tpi-course#287/#292).
  * Supports cards/list view toggle and pagination synchronized with System Settings preferences.
  */
 @Component({
@@ -75,17 +76,19 @@ export class SurveyCommentsComponent {
   /** Shuffled comments loaded for the cohort. */
   readonly comments = input.required<SurveyComment[]>();
 
-  /** Whether a page is on its way. */
-  readonly loading = input(false);
-
   /** Whether the last request failed. */
   readonly hasError = input(false);
 
   /** Whether the cohort comments already finished loading, empty or not. */
   readonly loaded = input(false);
 
-  /** Whether older comments were left out because there were more than could be read. */
+  /** Whether loading stopped before all pages could be confirmed. */
   readonly truncated = input(false);
+
+  /** Total supplied by T02, when available. */
+  readonly reportedTotal = input<number | null>(null);
+
+  protected readonly maxComments = COMMENTS_PAGE_SIZE * MAX_COMMENT_PAGES;
 
   /** The user requests a retry after an error. */
   readonly retry = output<void>();
@@ -98,7 +101,12 @@ export class SurveyCommentsComponent {
 
   /** Shared options for the active layout, offered alongside custom page sizes. */
   protected readonly pageSizeOptions = computed<number[]>(() =>
-    this.viewMode() === 'list' ? PAGE_SIZE_OPTIONS.list : PAGE_SIZE_OPTIONS.cards,
+    [
+      ...new Set([
+        ...(this.viewMode() === 'list' ? PAGE_SIZE_OPTIONS.list : PAGE_SIZE_OPTIONS.cards),
+        this.pageSize(),
+      ]),
+    ].sort((a, b) => a - b),
   );
 
   protected readonly maxPageSize = MAX_PAGE_SIZE;
@@ -120,9 +128,6 @@ export class SurveyCommentsComponent {
   protected readonly showPagination = computed(
     () => this.total() > this.pageSizeOptions()[0] || this.total() > this.pageSize(),
   );
-
-  /** The question of the comments, named once above them: every comment answers the same one. */
-  protected readonly question = computed(() => this.comments()[0]?.questionText ?? '');
 
   /** Count announced to assistive technology after recovering from an initial load error. */
   protected readonly announcedCount = signal<number | null>(null);

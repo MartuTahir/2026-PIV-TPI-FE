@@ -12,8 +12,8 @@
 }
 
 .survey-comments:focus-visible {
-  outline: 2px solid var(--tpi-primary);
-  outline-offset: 3px;
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .comments-toolbar {
@@ -37,7 +37,6 @@
 .comment-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
-  grid-auto-rows: 1fr;
   gap: var(--space-3);
   align-items: stretch;
   margin: 0;

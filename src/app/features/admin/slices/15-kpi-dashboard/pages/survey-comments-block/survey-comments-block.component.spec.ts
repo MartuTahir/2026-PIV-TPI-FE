@@ -16,10 +16,10 @@ describe('SurveyCommentsBlockComponent', () => {
   let fixture: ComponentFixture<SurveyCommentsBlockComponent>;
   let service: {
     comments: ReturnType<typeof signal<SurveyComment[]>>;
-    isLoading: ReturnType<typeof signal<boolean>>;
     hasError: ReturnType<typeof signal<boolean>>;
     hasLoaded: ReturnType<typeof signal<boolean>>;
     isTruncated: ReturnType<typeof signal<boolean>>;
+    reportedTotal: ReturnType<typeof signal<number | null>>;
     load: ReturnType<typeof vi.fn>;
     retry: ReturnType<typeof vi.fn>;
   };
@@ -31,10 +31,10 @@ describe('SurveyCommentsBlockComponent', () => {
   beforeEach(async () => {
     service = {
       comments: signal<SurveyComment[]>([]),
-      isLoading: signal(false),
       hasError: signal(false),
       hasLoaded: signal(false),
       isTruncated: signal(false),
+      reportedTotal: signal<number | null>(null),
       load: vi.fn(),
       retry: vi.fn(),
     };
@@ -67,16 +67,16 @@ describe('SurveyCommentsBlockComponent', () => {
   it('gives the comments block what the service has read', () => {
     service.comments.set([{ questionText: '¿Qué mejorarías?', text: 'Más ejemplos.' }]);
     service.hasLoaded.set(true);
-    service.isLoading.set(true);
     service.isTruncated.set(true);
+    service.reportedTotal.set(27);
     fixture.detectChanges();
 
     expect(block().comments()).toEqual([
       { questionText: '¿Qué mejorarías?', text: 'Más ejemplos.' },
     ]);
     expect(block().loaded()).toBe(true);
-    expect(block().loading()).toBe(true);
     expect(block().truncated()).toBe(true);
+    expect(block().reportedTotal()).toBe(27);
   });
 
   it('asks the service for a retry when the block does', () => {

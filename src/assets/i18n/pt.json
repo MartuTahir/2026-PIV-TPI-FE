@@ -12938,7 +12938,7 @@
       },
       "comments": {
         "title": "Opiniões",
-        "notice": "As opiniões são anônimas: não é exibido quem as escreveu. São exibidas em ordem aleatória e sem data.",
+        "notice": "As opiniões são anônimas, mas os textos podem identificar quem os escreveu. São exibidas em ordem aleatória e sem data.",
         "loading": "Carregando opiniões…",
         "empty": {
           "title": "Ainda não há opiniões",
@@ -12955,7 +12955,8 @@
           "list": "Lista",
           "listTitle": "Ver como lista"
         },
-        "truncated": "Há mais opiniões do que podem ser lidas: só as 1000 mais recentes são exibidas."
+        "truncated": "Nem todas as opiniões são exibidas. Foram carregadas {{ count }}; o limite de leitura é {{ max }}.",
+        "reportedTotal": "Total informado por Cursos: {{ total }}."
       },
       "empty": {
         "title": "Sem KPIs",

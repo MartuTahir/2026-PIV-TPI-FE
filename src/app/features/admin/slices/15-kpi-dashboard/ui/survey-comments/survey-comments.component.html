@@ -35,14 +35,14 @@
   } @else {
     @if (truncated()) {
       <generic-callout tone="warning">
-        {{ 'admin.kpiDashboard.comments.truncated' | t }}
+        {{ 'admin.kpiDashboard.comments.truncated' | t: { max: maxComments, count: total() } }}
+        @if (reportedTotal() !== null) {
+          {{ 'admin.kpiDashboard.comments.reportedTotal' | t: { total: reportedTotal() ?? 0 } }}
+        }
       </generic-callout>
     }
 
     <div class="comments-toolbar">
-      @if (question()) {
-        <p class="question">{{ question() }}</p>
-      }
       <generic-view-toggle
         class="view-toggle"
         size="control"
@@ -65,6 +65,9 @@
         @for (comment of visibleComments(); track $index) {
           <li class="comment-card-item" tabindex="-1">
             <generic-card padding="md" fill>
+              @if (comment.questionText) {
+                <p class="question">{{ comment.questionText }}</p>
+              }
               <p class="comment-text">{{ comment.text }}</p>
             </generic-card>
           </li>
@@ -78,7 +81,12 @@
           [attr.aria-label]="'admin.kpiDashboard.comments.listLabel' | t"
         >
           @for (comment of visibleComments(); track $index) {
-            <generic-list-item class="comment-row" tabindex="-1" [title]="comment.text" />
+            <generic-list-item
+              class="comment-row"
+              tabindex="-1"
+              [title]="comment.questionText"
+              [meta]="comment.text"
+            />
           }
         </div>
       </generic-card>

@@ -1,8 +1,8 @@
 <app-survey-comments
   [comments]="comments.comments()"
-  [loading]="comments.isLoading()"
   [hasError]="comments.hasError()"
   [loaded]="comments.hasLoaded()"
   [truncated]="comments.isTruncated()"
+  [reportedTotal]="comments.reportedTotal()"
   (retry)="comments.retry()"
 />

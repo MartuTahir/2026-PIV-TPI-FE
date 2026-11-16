@@ -12938,7 +12938,7 @@
       },
       "comments": {
         "title": "Comments",
-        "notice": "Comments are anonymous: who wrote them is not shown. They are shown in random order and without a date.",
+        "notice": "Comments are anonymous, but the texts can identify who wrote them. They are shown in random order and without a date.",
         "loading": "Loading comments…",
         "empty": {
           "title": "No comments yet",
@@ -12955,7 +12955,8 @@
           "list": "List",
           "listTitle": "View as list"
         },
-        "truncated": "There are more comments than can be read: only the 1000 most recent are shown."
+        "truncated": "Not all comments are shown. {{ count }} were loaded; the reading limit is {{ max }}.",
+        "reportedTotal": "Total reported by Courses: {{ total }}."
       },
       "empty": {
         "title": "No KPIs",
