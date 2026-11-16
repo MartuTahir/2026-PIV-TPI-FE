@@ -190,11 +190,7 @@
           </aside>
         }
 
-        <section
-          class="editor"
-          [class.is-text]="state.draft().kind === 'text'"
-          [attr.aria-label]="'resourceWizard.content.heading' | t"
-        >
+        <section class="editor" [attr.aria-label]="'resourceWizard.content.heading' | t">
           <div class="editor-head">
             <span class="head-icon" [attr.data-kind]="state.draft().kind" aria-hidden="true">
               <generic-icon [name]="entryIcon(batch.active())" [size]="24" />
