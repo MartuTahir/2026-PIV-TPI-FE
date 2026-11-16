@@ -3263,9 +3263,17 @@
       },
       "chronological": "Chronological order",
       "turn": {
-        "showSteps": "Show {{ count }} steps",
-        "hideSteps": "Hide steps",
-        "stepsLabel": "Steps of the agent turn"
+        "subject": "Agent turn",
+        "expand": "Show the {{ count }} events of the turn",
+        "collapse": "Hide the events of the turn",
+        "stepsOne": "{{ count }} step",
+        "stepsMany": "{{ count }} steps",
+        "toolsOne": "{{ count }} tool",
+        "toolsMany": "{{ count }} tools",
+        "editsOne": "{{ count }} edit",
+        "editsMany": "{{ count }} edits",
+        "commandsOne": "{{ count }} command",
+        "commandsMany": "{{ count }} commands"
       },
       "gap": {
         "kind": "Evidence continuity",
@@ -3291,6 +3299,36 @@
         "label": "Show technical events",
         "hidden": "{{ count }} system events are hidden (heartbeats, file copies, automatic pushes, loading of the starter code). They remain in the evidence.",
         "shown": "The {{ count }} system events are shown; they are not student actions."
+      },
+      "subfilters": {
+        "label": "Filter within the category",
+        "fileChanges": "Changes",
+        "fileSnapshots": "File copies",
+        "aiRequests": "Requests",
+        "aiResponses": "Responses",
+        "aiTools": "Tools",
+        "agentEdits": "Agent edits",
+        "aiTurns": "End of turn",
+        "aiBlocked": "Rejections and blocks",
+        "aiSettings": "AI settings",
+        "terminalCommands": "Commands",
+        "terminalOutput": "Output",
+        "terminalRuns": "Runs",
+        "terminalGit": "Git",
+        "devtoolsConsole": "DevTools console"
+      },
+      "grouping": {
+        "label": "Group the agent actions",
+        "hint": "Each turn shows under its request, and each agent edit or command in a single row. The events stay in the evidence.",
+        "foldedTitle": "Events of this action"
+      },
+      "actions": {
+        "agentEdit": "Agent edit",
+        "agentCommand": "Agent command",
+        "agentReads": "The agent read ({{ count }})",
+        "inSubmission": "reached the submission",
+        "reachedTerminal": "ran in the terminal",
+        "more": "and {{ count }} more"
       }
     },
     "detail": {
@@ -15400,16 +15438,15 @@
         },
         "actor": {
           "system": "System",
-          "service": "Service",
-          "noAuthor": "No author reported"
+          "service": "Service"
         },
         "help": {
           "overview": {
             "title": "Audit",
-            "step1": "Records changes to the parameters (creations, updates, and deletions) and to the system settings of your organization.",
+            "step1": "Records administrative changes in your organization: parameters, system settings, AI, alerts, reports, integrations, and courses.",
             "step2": "Filter by topic, resource type, event type, or text to trace what changed, who made it, and why.",
             "step3": "What the system writes itself, rather than a person, shows as “System”.",
-            "staff": "Records parameters (creations, updates, and deletions) and system settings of your organization. Actions written by the system appear as “System”."
+            "staff": "Records administrative changes in your organization (parameters, system settings, AI, alerts, reports, integrations, and courses). Actions written by the system appear as “System”."
           },
           "beforeAfter": {
             "title": "Before and after",
@@ -15421,7 +15458,7 @@
         },
         "page": {
           "title": "Audit",
-          "subtitle": "Changes to the parameters and system settings of your organization: what changed, who and when.",
+          "subtitle": "Administrative changes in your organization (parameters, settings, AI, alerts, reports, integrations, and courses): what changed, who and when.",
           "loadErrorTitle": "The audit could not be loaded",
           "exportPartialTitle": "Partial export",
           "sortUnavailable": "Sorting by name is not available for a large history. Narrow the date range or apply filters and try again.",
@@ -15489,7 +15526,7 @@
         },
         "tabs": {
           "label": "Audit sources",
-          "parameters": "Parameters",
+          "parameters": "Administration",
           "users": "Users and access",
           "coinGrants": "Coin adjustments"
         },
@@ -15652,7 +15689,17 @@
             "parameterDeleted": "{{ actor }} deleted the parameter “{{ name }}”.",
             "parameterDeletedNoActor": "The parameter “{{ name }}” was deleted.",
             "settingChanged": "{{ actor }} updated the setting “{{ name }}”.",
-            "settingChangedNoActor": "The setting “{{ name }}” was updated."
+            "settingChangedNoActor": "The setting “{{ name }}” was updated.",
+            "courseCohortActivated": "{{ actor }} activated the course cohort “{{ name }}”.",
+            "courseCohortActivatedNoActor": "The course cohort “{{ name }}” was activated.",
+            "courseCohortArchived": "{{ actor }} archived the course cohort “{{ name }}”.",
+            "courseCohortArchivedNoActor": "The course cohort “{{ name }}” was archived.",
+            "professorAssigned": "{{ actor }} assigned a teacher to “{{ name }}”.",
+            "professorAssignedNoActor": "A teacher was assigned to “{{ name }}”.",
+            "professorUnassigned": "{{ actor }} unassigned a teacher from “{{ name }}”.",
+            "professorUnassignedNoActor": "A teacher was unassigned from “{{ name }}”.",
+            "courseCohortAiToggled": "{{ actor }} updated the AI setting for “{{ name }}”.",
+            "courseCohortAiToggledNoActor": "The AI setting for “{{ name }}” was updated."
           },
           "heading": "Before and after",
           "caption": "Before and after comparison",
@@ -15660,8 +15707,10 @@
           "field": "Field",
           "before": "Before",
           "after": "After",
+          "value": "Value",
           "initialValue": "Initial value",
           "initialNote": "New record: these are the values it was created with.",
+          "snapshotNote": "Event detail: values recorded at the time of the change.",
           "noPreviousValue": "No previous value",
           "removed": "— (removed)",
           "noDetail": "This entry does not carry the detail of the change.",
@@ -18903,7 +18952,7 @@
         "days30": "Last 30 days"
       },
       "filtersLabel": "Movement filters",
-      "searchPlaceholder": "Search student by name…",
+      "searchPlaceholder": "Search student by name or student number…",
       "filter": {
         "chest": "Chests",
         "all": "All types",
@@ -20659,6 +20708,7 @@
       "settings": "Settings",
       "aiConsumption": "AI",
       "market": "Shop",
+      "economy": "Economy",
       "inventory": "Inventory",
       "parameters": "Parameters",
       "community": "Community"
@@ -31663,7 +31713,6 @@
       "typescriptRefactoringReadme": "# Tickets: price table\n\nSample TypeScript project (Node 22 and Vitest) for a **refactoring** challenge.\n\n## What it does\n\n`priceCents`, in `src/ticket-pricer.ts`, computes the price of a ticket in cents (integers) from the age, whether the person is a student, whether it is the weekend and whether they are a member.\n\n## Rules (the current behavior is correct)\n\n| Category | Who | Base price | Weekend surcharge |\n| --- | --- | --- | --- |\n| Child | under 12 | 600 | 100 |\n| Senior | 65 or older | 800 | 100 |\n| Student | 12 to 64, student | 900 | 200 |\n| General | everyone else | 1200 | 200 |\n\n- Age decides before the student flag.\n- Being a member takes 100 cents off any ticket.\n- A negative age is rejected with `RangeError`.\n\n## What is asked\n\nRefactor `priceCents` so the code is simpler and less repetitive **without changing any price**. The tests you cannot see check that the behavior is kept, and the challenge policy measures how much the code improved.\n\n## How to check\n\n```\nnpm ci\nnpm run build\nnpm test\n```\n\nA TypeScript compile error, or an `npm` that does not start, is not part of the exercise: check your code before going on.",
       "unavailableNotJava": "The sample challenge exists for Java and, for bug fixing and refactoring, also for TypeScript and C#; for bug fixing, also for JavaScript: this challenge uses another language or type.",
       "unavailableBackendExcluded": "The sample challenge is the Java project and the evaluation does not select the backend. Add it to selected_components in tests/composition-evaluation.json to load it.",
-
       "unavailableComposed": "The sample challenge is not offered over a composed project (components/ folder), because it would leave it with two incompatible trees.",
       "unavailablePending": "Wait until the repository template finishes preparing: then you can load the sample.",
       "tooltipBugFixing": "Replace the files with a bug-fixing sample: its starter code has a defect that a private test detects on purpose",
@@ -32224,10 +32273,6 @@
         "code": "Code",
         "answer": "Answer"
       },
-      "stepHint": {
-        "code": "Prepare the code the student will read.",
-        "answer": "Define the answer right on the code."
-      },
       "instruction": {
         "codeBugs": "Write the code with its bugs. The lines you already marked follow their code while you edit.",
         "codeBlanks": "Write the complete, correct code. To create a blank, select a fragment and press Alt+M or choose «Mark fragment».",
@@ -32238,7 +32283,6 @@
       "codeEditorLabel": "Challenge code editor",
       "markFragment": "Mark fragment",
       "markInvalid": "That fragment cannot be a blank: pick text on a single line that does not touch another blank.",
-      "blankCreated": "You created blank {{ n }}.",
       "blankToken": "Configure blank {{ n }}: {{ answer }}",
       "bugsTitle": "Reference lines",
       "bugsEmpty": "No lines are marked yet. Mark them in the editor.",
@@ -32266,7 +32310,6 @@
       "note": "Grading ignores extra spaces; upper and lower case count."
     },
     "actions": {
-      "toAnswer": "Define the answer",
       "save": "Save challenge"
     },
     "warnings": {
@@ -32299,16 +32342,29 @@
       "correctHint": "It is the fragment you marked in the code.",
       "correctRequired": "Write the correct answer.",
       "wrong": "Wrong options",
-      "wrongHint": "One per line. The student sees them mixed with the correct one.",
+      "wrongHint": "Type one and press Enter or “Add”. The student sees them mixed with the correct one.",
       "wrongRequired": "Add at least one wrong option different from the correct one.",
       "accepted": "Other accepted answers",
-      "acceptedHint": "Optional, one per line. Extra spaces are ignored; upper case counts.",
+      "acceptedHint": "Optional. Type one and press Enter or “Add”. Extra spaces are ignored; upper case counts.",
       "remove": "Delete blank",
       "removeTitle": "Delete blank {{ n }}?",
       "removeMessage": "The fragment goes back to the code and the setup of the blank is lost.",
       "removeConfirm": "Yes, delete",
       "saved": "You saved blank {{ n }}.",
-      "removed": "You deleted blank {{ n }}."
+      "removed": "You deleted blank {{ n }}.",
+      "modeTitle": "How this challenge is answered",
+      "modeOptions": "The student picks from options",
+      "modeWritten": "The student writes the code",
+      "modeOptionsHelp": "On each blank they see a list with the correct answer and the wrong options you add here, shuffled, and pick one.",
+      "modeWrittenHelp": "On each blank they write the missing fragment. It counts as right when it matches the correct answer or one of the other accepted answers.",
+      "modeScope": "It is the same for every blank. To change it, close this window and use the “Answer” tab.",
+      "add": "Add",
+      "removeEntry": "Remove: {{ text }}",
+      "entryAdded": "You added: {{ text }}",
+      "entryRemoved": "You removed: {{ text }}",
+      "entryRepeated": "It is already on the list.",
+      "entrySameAsCorrect": "It is the same as the correct answer.",
+      "listEmpty": "You have not added any yet."
     },
     "attempt": {
       "eyebrow": "{{ kind }} · Solving",
@@ -35295,8 +35351,7 @@
     },
     "tagExplorer": {
       "viewAll": "View all ({{ count }})",
-      "subtitle": "{{ count }} tags, sorted by usage.",
-      "close": "Close the tag list",
+      "viewLess": "Show less",
       "search": {
         "label": "Search tags",
         "placeholder": "Search tags…",
@@ -35364,6 +35419,7 @@
         "lives": "Lives",
         "progress": "{{ percent }}% · {{ xp }} XP to go",
         "progressAria": "Level progress in {{ course }}",
+        "pendingEnrollment": "{{ period }} · Enrollment pending approval",
         "emptyTitle": "You have no courses yet",
         "emptyDescription": "When you enroll in a course, it will show up here."
       },

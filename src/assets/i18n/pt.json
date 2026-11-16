@@ -3263,9 +3263,17 @@
       },
       "chronological": "Ordem cronológica",
       "turn": {
-        "showSteps": "Ver {{ count }} passos",
-        "hideSteps": "Ocultar passos",
-        "stepsLabel": "Passos do turno do agente"
+        "subject": "Turno do agente",
+        "expand": "Mostrar os {{ count }} eventos do turno",
+        "collapse": "Ocultar os eventos do turno",
+        "stepsOne": "{{ count }} passo",
+        "stepsMany": "{{ count }} passos",
+        "toolsOne": "{{ count }} ferramenta",
+        "toolsMany": "{{ count }} ferramentas",
+        "editsOne": "{{ count }} edição",
+        "editsMany": "{{ count }} edições",
+        "commandsOne": "{{ count }} comando",
+        "commandsMany": "{{ count }} comandos"
       },
       "gap": {
         "kind": "Continuidade da evidência",
@@ -3291,6 +3299,36 @@
         "label": "Mostrar eventos técnicos",
         "hidden": "Há {{ count }} eventos do sistema ocultos (batimentos, cópias de arquivos, envios automáticos, carga do código inicial). Continuam na evidência.",
         "shown": "Os {{ count }} eventos do sistema são mostrados; não são ações do aluno."
+      },
+      "subfilters": {
+        "label": "Filtrar dentro da categoria",
+        "fileChanges": "Alterações",
+        "fileSnapshots": "Cópias de arquivos",
+        "aiRequests": "Pedidos",
+        "aiResponses": "Respostas",
+        "aiTools": "Ferramentas",
+        "agentEdits": "Edições do agente",
+        "aiTurns": "Fim de turno",
+        "aiBlocked": "Rejeições e bloqueios",
+        "aiSettings": "Ajustes de IA",
+        "terminalCommands": "Comandos",
+        "terminalOutput": "Saída",
+        "terminalRuns": "Execuções",
+        "terminalGit": "Git",
+        "devtoolsConsole": "Console do DevTools"
+      },
+      "grouping": {
+        "label": "Agrupar as ações do agente",
+        "hint": "Cada turno aparece sob o seu pedido e cada edição ou comando do agente numa só linha. Os eventos continuam na evidência.",
+        "foldedTitle": "Eventos desta ação"
+      },
+      "actions": {
+        "agentEdit": "Edição do agente",
+        "agentCommand": "Comando do agente",
+        "agentReads": "O agente leu ({{ count }})",
+        "inSubmission": "chegou à entrega",
+        "reachedTerminal": "foi executado no terminal",
+        "more": "e mais {{ count }}"
       }
     },
     "detail": {
@@ -15400,16 +15438,15 @@
         },
         "actor": {
           "system": "Sistema",
-          "service": "Serviço",
-          "noAuthor": "Autor não informado"
+          "service": "Serviço"
         },
         "help": {
           "overview": {
             "title": "Auditoria",
-            "step1": "Registra as alterações nos parâmetros (criações, atualizações e exclusões) e nas configurações do sistema da sua organização.",
+            "step1": "Registra as alterações administrativas da sua organização: parâmetros, configurações do sistema, IA, alertas, relatórios, integrações e cursos.",
             "step2": "Use os filtros por tema, tipo de recurso, tipo de evento ou texto para saber o que mudou, quem fez e por quê.",
             "step3": "O que o próprio sistema escreve, e não uma pessoa, é listado como “Sistema”.",
-            "staff": "Registra parâmetros (criações, atualizações e exclusões) e configurações do sistema da sua organização. O que o sistema grava aparece como “Sistema”."
+            "staff": "Registra alterações administrativas da sua organização (parâmetros, configurações, IA, alertas, relatórios, integrações e cursos). O que o sistema grava aparece como “Sistema”."
           },
           "beforeAfter": {
             "title": "Antes e depois",
@@ -15421,7 +15458,7 @@
         },
         "page": {
           "title": "Auditoria",
-          "subtitle": "As alterações nos parâmetros e nas configurações do sistema da sua organização: o que mudou, quem e quando.",
+          "subtitle": "As alterações administrativas da sua organização (parâmetros, configurações, IA, alertas, relatórios, integrações e cursos): o que mudou, quem e quando.",
           "loadErrorTitle": "Não foi possível carregar a auditoria",
           "exportPartialTitle": "Exportação parcial",
           "sortUnavailable": "A ordenação por nome não está disponível para um histórico grande. Reduza o período ou aplique filtros e tente novamente.",
@@ -15489,7 +15526,7 @@
         },
         "tabs": {
           "label": "Fontes de auditoria",
-          "parameters": "Parâmetros",
+          "parameters": "Administração",
           "users": "Usuários e acessos",
           "coinGrants": "Ajustes de moedas"
         },
@@ -15652,7 +15689,17 @@
             "parameterDeleted": "{{ actor }} excluiu o parâmetro «{{ name }}».",
             "parameterDeletedNoActor": "O parâmetro «{{ name }}» foi excluído.",
             "settingChanged": "{{ actor }} atualizou a configuração «{{ name }}».",
-            "settingChangedNoActor": "A configuração «{{ name }}» foi atualizada."
+            "settingChangedNoActor": "A configuração «{{ name }}» foi atualizada.",
+            "courseCohortActivated": "{{ actor }} ativou a turma «{{ name }}».",
+            "courseCohortActivatedNoActor": "A turma «{{ name }}» foi ativada.",
+            "courseCohortArchived": "{{ actor }} arquivou a turma «{{ name }}».",
+            "courseCohortArchivedNoActor": "A turma «{{ name }}» foi arquivada.",
+            "professorAssigned": "{{ actor }} atribuiu um docente a «{{ name }}».",
+            "professorAssignedNoActor": "Foi atribuído um docente a «{{ name }}».",
+            "professorUnassigned": "{{ actor }} desvinculou um docente de «{{ name }}».",
+            "professorUnassignedNoActor": "Foi desvinculado um docente de «{{ name }}».",
+            "courseCohortAiToggled": "{{ actor }} atualizou a configuração de IA de «{{ name }}».",
+            "courseCohortAiToggledNoActor": "A configuração de IA de «{{ name }}» foi atualizada."
           },
           "heading": "Antes e depois",
           "caption": "Comparação antes e depois",
@@ -15660,8 +15707,10 @@
           "field": "Campo",
           "before": "Antes",
           "after": "Depois",
+          "value": "Valor",
           "initialValue": "Valor inicial",
           "initialNote": "Novo registro: estes são os valores com os quais foi criado.",
+          "snapshotNote": "Detalhe do evento: valores registrados no momento da alteração.",
           "noPreviousValue": "Sem valor anterior",
           "removed": "- (removido)",
           "noDetail": "Esta entrada não inclui detalhes da alteração.",
@@ -18903,7 +18952,7 @@
         "days30": "Últimos 30 dias"
       },
       "filtersLabel": "Filtros dos movimentos",
-      "searchPlaceholder": "Buscar aluno por nome…",
+      "searchPlaceholder": "Buscar aluno por nome ou matrícula…",
       "filter": {
         "chest": "Baús",
         "all": "Todos os tipos",
@@ -20659,6 +20708,7 @@
       "settings": "Configurações",
       "aiConsumption": "IA",
       "market": "Loja",
+      "economy": "Economia",
       "inventory": "Inventário",
       "parameters": "Parâmetros",
       "community": "Comunidade"
@@ -32360,10 +32410,6 @@
         "code": "Código",
         "answer": "Resposta"
       },
-      "stepHint": {
-        "code": "Prepare o código que o aluno vai ler.",
-        "answer": "Defina a resposta diretamente no código."
-      },
       "instruction": {
         "codeBugs": "Escreva o código com os bugs. As linhas já marcadas acompanham o código enquanto você edita.",
         "codeBlanks": "Escreva o código completo e correto. Para criar uma lacuna, selecione um trecho e pressione Alt+M ou escolha «Marcar trecho».",
@@ -32374,7 +32420,6 @@
       "codeEditorLabel": "Editor do código do desafio",
       "markFragment": "Marcar trecho",
       "markInvalid": "Esse trecho não pode ser uma lacuna: escolha texto de uma só linha que não toque outra lacuna.",
-      "blankCreated": "Você criou a lacuna {{ n }}.",
       "blankToken": "Configurar a lacuna {{ n }}: {{ answer }}",
       "bugsTitle": "Linhas de referência",
       "bugsEmpty": "Ainda não há linhas marcadas. Marque-as no editor.",
@@ -32402,7 +32447,6 @@
       "note": "Na correção, espaços extras são ignorados; maiúsculas e minúsculas contam."
     },
     "actions": {
-      "toAnswer": "Definir resposta",
       "save": "Salvar desafio"
     },
     "warnings": {
@@ -32435,16 +32479,29 @@
       "correctHint": "É o trecho que você marcou no código.",
       "correctRequired": "Escreva a resposta correta.",
       "wrong": "Opções incorretas",
-      "wrongHint": "Uma por linha. O aluno as vê misturadas com a correta.",
+      "wrongHint": "Escreva uma e pressione Enter ou «Adicionar». O aluno as vê misturadas com a correta.",
       "wrongRequired": "Adicione pelo menos uma opção incorreta diferente da correta.",
       "accepted": "Outras respostas aceitas",
-      "acceptedHint": "Opcional, uma por linha. Espaços extras são ignorados; maiúsculas contam.",
+      "acceptedHint": "Opcional. Escreva uma e pressione Enter ou «Adicionar». Espaços extras são ignorados; maiúsculas contam.",
       "remove": "Excluir lacuna",
       "removeTitle": "Excluir a lacuna {{ n }}?",
       "removeMessage": "O trecho volta a fazer parte do código e a configuração da lacuna se perde.",
       "removeConfirm": "Sim, excluir",
       "saved": "Você salvou a lacuna {{ n }}.",
-      "removed": "Você excluiu a lacuna {{ n }}."
+      "removed": "Você excluiu a lacuna {{ n }}.",
+      "modeTitle": "Como este desafio é respondido",
+      "modeOptions": "O aluno escolhe entre opções",
+      "modeWritten": "O aluno escreve o código",
+      "modeOptionsHelp": "Em cada lacuna ele vê uma lista com a resposta correta e as opções incorretas que você cadastrar aqui, misturadas, e escolhe uma.",
+      "modeWrittenHelp": "Em cada lacuna ele escreve o trecho que falta. Conta como certo se coincidir com a resposta correta ou com alguma das outras respostas aceitas.",
+      "modeScope": "Vale igual para todas as lacunas. Para alterar, feche esta janela e use a aba «Resposta».",
+      "add": "Adicionar",
+      "removeEntry": "Remover: {{ text }}",
+      "entryAdded": "Você adicionou: {{ text }}",
+      "entryRemoved": "Você removeu: {{ text }}",
+      "entryRepeated": "Já está na lista.",
+      "entrySameAsCorrect": "É igual à resposta correta.",
+      "listEmpty": "Você ainda não adicionou nenhuma."
     },
     "attempt": {
       "eyebrow": "{{ kind }} · Resolução",
@@ -35431,8 +35488,7 @@
     },
     "tagExplorer": {
       "viewAll": "Ver tudo ({{ count }})",
-      "subtitle": "{{ count }} tags, ordenadas por uso.",
-      "close": "Fechar a lista de etiquetas",
+      "viewLess": "Ver menos",
       "search": {
         "label": "Pesquisar etiqueta",
         "placeholder": "Pesquisar etiqueta…",
@@ -35500,6 +35556,7 @@
         "lives": "Vidas",
         "progress": "{{ percent }}% · Faltam {{ xp }} XP",
         "progressAria": "Progresso de nível em {{ course }}",
+        "pendingEnrollment": "{{ period }} · Inscrição pendente de aprovação",
         "emptyTitle": "Você ainda não tem cursos",
         "emptyDescription": "Quando você se inscrever em um curso, ele vai aparecer aqui."
       },

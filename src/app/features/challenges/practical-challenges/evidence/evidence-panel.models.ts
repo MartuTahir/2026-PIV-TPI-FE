@@ -157,10 +157,6 @@ export interface TimelinePreview {
   readonly characters: number | null;
   readonly bytes: number | null;
   readonly applied: boolean | null;
-  /** The agent turn an AI event belongs to; absent on an older backend or on other events. */
-  readonly turnId?: string | null;
-  /** Whether an AI request is a further step of an already open agent turn. */
-  readonly continuation?: boolean | null;
   /** AI answers only: the provider, the model and whose key (STUDENT, COURSE or SYSTEM) answered. */
   readonly provider?: string | null;
   readonly model?: string | null;
@@ -173,6 +169,14 @@ export interface TimelinePreview {
   readonly tokenCap?: EvidenceTokenCap | null;
   /** Terminal commands and runs: who launched it, STUDENT or AGENT, when the read says it. */
   readonly launchedBy?: string | null;
+  /** AI events, agent edits and agent commands: the agent turn they belong to. */
+  readonly turnId?: string | null;
+  /** AI events: a further step of an already open agent turn. */
+  readonly continuation?: boolean | null;
+  /** Tool calls, agent edits and agent commands: the tool call they belong to. */
+  readonly toolCallId?: string | null;
+  /** Tool calls: READ, LIST, SEARCH, EDIT or COMMAND. */
+  readonly toolKind?: string | null;
 }
 
 /**

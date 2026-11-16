@@ -403,3 +403,185 @@ describe('AvatarModularService handslot synthesis and weapon orientation', () =>
     }
   });
 });
+
+interface PreloadServiceAccess {
+  loader: {
+    loadAsync(url: string): Promise<unknown>;
+  };
+  classCache: Map<string, unknown>;
+  gearCache: Map<string, unknown>;
+  mixed: Map<string, unknown>;
+  starsCache: Map<string, unknown>;
+  petsCache: Map<string, unknown>;
+  preloadTaskDelayMs: number;
+  flushPreloadQueue(): Promise<void>;
+  getClass(name: string): Promise<unknown>;
+  loadGearGltf(name: string): Promise<unknown>;
+  loadMixedGltf(name: string): Promise<unknown>;
+  loadStar(color: string): Promise<unknown>;
+  loadPet(id: string, variant: string): Promise<unknown>;
+}
+
+describe('AvatarModularService - editor preload bounded concurrency', () => {
+  let srv: AvatarModularService;
+  let srvAccess: PreloadServiceAccess;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        {
+          provide: TokenStoreService,
+          useValue: {
+            userId: (): string => 'avatar-student',
+            hasAnyRole: (): boolean => true,
+          },
+        },
+      ],
+    });
+    srv = TestBed.inject(AvatarModularService);
+    srvAccess = srv as unknown as PreloadServiceAccess;
+    srvAccess.preloadTaskDelayMs = 0;
+  });
+
+  it('preloads football jerseys, classes, and popular accessories in preloadEditorAssets()', async () => {
+    const getClassSpy = vi.spyOn(srvAccess, 'getClass').mockResolvedValue(null);
+    const getGearSpy = vi.spyOn(srvAccess, 'loadGearGltf').mockResolvedValue(null);
+    const getMixedSpy = vi.spyOn(srvAccess, 'loadMixedGltf').mockResolvedValue(null);
+    const getStarSpy = vi.spyOn(srvAccess, 'loadStar').mockResolvedValue(null);
+    const getPetSpy = vi.spyOn(srvAccess, 'loadPet').mockResolvedValue(null);
+
+    srv.preloadEditorAssets();
+
+    // Verify calling again does not re-trigger
+    srv.preloadEditorAssets();
+
+    // Drain preload queue
+    await srv.flushPreloadQueue();
+
+    expect(getClassSpy).toHaveBeenCalledWith('Jersey_Belgrano');
+    expect(getClassSpy).toHaveBeenCalledWith('Jersey_River');
+    expect(getClassSpy).toHaveBeenCalledWith('Jersey_Independiente');
+    expect(getClassSpy).toHaveBeenCalledWith('Jersey_MercadoLibre');
+    expect(getClassSpy).toHaveBeenCalledWith('Knight');
+    expect(getMixedSpy).toHaveBeenCalledWith('guitar_A.gltf');
+    expect(getGearSpy).toHaveBeenCalledWith('shield_badge.gltf');
+    expect(getStarSpy).toHaveBeenCalledWith('yellow');
+    expect(getPetSpy).toHaveBeenCalledWith('fox', 'A');
+  });
+
+  it('preloads on-demand gear when preloadCategory is invoked for back and hands', async () => {
+    const getGearSpy = vi.spyOn(srvAccess, 'loadGearGltf').mockResolvedValue(null);
+    const getMixedSpy = vi.spyOn(srvAccess, 'loadMixedGltf').mockResolvedValue(null);
+
+    srv.preloadCategory('back');
+    await srv.flushPreloadQueue();
+
+    expect(getMixedSpy).toHaveBeenCalledWith('guitar_A.gltf');
+    expect(getGearSpy).toHaveBeenCalledWith('shield_round.gltf');
+    expect(getGearSpy).toHaveBeenCalledWith('Skeleton_Shield_Large_A.gltf');
+
+    // Calling again does not re-add
+    const callCount = getGearSpy.mock.calls.length;
+    srv.preloadCategory('back');
+    expect(getGearSpy.mock.calls.length).toBe(callCount);
+
+    srv.preloadCategory('hands');
+    await srv.flushPreloadQueue();
+
+    expect(getGearSpy).toHaveBeenCalledWith('sword_1handed.gltf');
+    expect(getGearSpy).toHaveBeenCalledWith('axe_1handed.gltf');
+    expect(getGearSpy).toHaveBeenCalledWith('bow_withString.gltf');
+    expect(getGearSpy).toHaveBeenCalledWith('mug_full.gltf');
+  });
+
+  it('preloads subtab and single item on demand', async () => {
+    const getClassSpy = vi.spyOn(srvAccess, 'getClass').mockResolvedValue(null);
+    const getGearSpy = vi.spyOn(srvAccess, 'loadGearGltf').mockResolvedValue(null);
+
+    srv.preloadSubtab('topStyle');
+    await srv.flushPreloadQueue();
+    expect(getClassSpy).toHaveBeenCalledWith('Jersey_River');
+
+    srv.preloadSingleItem('backItem', 'shield_spikes.gltf');
+    await srv.flushPreloadQueue();
+    expect(getGearSpy).toHaveBeenCalledWith('shield_spikes.gltf');
+  });
+
+  it('bounds concurrent worker requests to max 2', async () => {
+    let active = 0;
+    let maxObserved = 0;
+
+    vi.spyOn(srvAccess, 'getClass').mockImplementation(async (): Promise<unknown> => {
+      active++;
+      maxObserved = Math.max(maxObserved, active);
+      await new Promise<void>((resolve): void => {
+        setTimeout(resolve, 15);
+      });
+      active--;
+      return null;
+    });
+    vi.spyOn(srvAccess, 'loadGearGltf').mockResolvedValue(null);
+    vi.spyOn(srvAccess, 'loadMixedGltf').mockResolvedValue(null);
+    vi.spyOn(srvAccess, 'loadStar').mockResolvedValue(null);
+    vi.spyOn(srvAccess, 'loadPet').mockResolvedValue(null);
+
+    srv.preloadCategory('body');
+
+    await new Promise<void>((resolve): void => {
+      setTimeout(resolve, 80);
+    });
+    expect(maxObserved).toBeLessThanOrEqual(2);
+  });
+
+  it('does not permanently cache null on preload failure, allowing user selection to retry and succeed', async () => {
+    let attempts = 0;
+    const mockScene = new THREE.Group();
+    mockScene.name = 'shield_round';
+
+    vi.spyOn(srvAccess.loader, 'loadAsync').mockImplementation((url: string): Promise<unknown> => {
+      if (url.includes('shield_round.gltf')) {
+        attempts++;
+        if (attempts === 1) {
+          return Promise.reject(new Error('Transient network error during preload'));
+        }
+        return Promise.resolve({ scene: mockScene });
+      }
+      return Promise.resolve({ scene: new THREE.Group() });
+    });
+
+    // 1. Speculative warmup fails transitorily
+    srv.preloadCategory('back');
+    await srv.flushPreloadQueue();
+
+    expect(attempts).toBe(1);
+    // Cache must NOT have poisoned the entry with null
+    expect(srvAccess.gearCache.has('shield_round.gltf')).toBe(false);
+
+    // 2. Network recovered: user explicitly selects the accessory
+    const result = await srvAccess.loadGearGltf('shield_round.gltf');
+
+    expect(attempts).toBe(2);
+    expect(result).toBe(mockScene);
+    expect(srvAccess.gearCache.get('shield_round.gltf')).toBe(mockScene);
+  });
+
+  it('does not cache null on transient failures for classes, mixed assets, stars or pets', async () => {
+    vi.spyOn(srvAccess.loader, 'loadAsync').mockRejectedValue(new Error('Network drop'));
+
+    const classRes = await srvAccess.getClass('Jersey_River');
+    const mixedRes = await srvAccess.loadMixedGltf('guitar_A.gltf');
+    const starRes = await srvAccess.loadStar('yellow');
+    const petRes = await srvAccess.loadPet('fox', 'A');
+
+    expect(classRes).toBeNull();
+    expect(mixedRes).toBeNull();
+    expect(starRes).toBeNull();
+    expect(petRes).toBeNull();
+
+    expect(srvAccess.classCache.has('Jersey_River')).toBe(false);
+    expect(srvAccess.mixed.has('guitar_A.gltf')).toBe(false);
+    expect(srvAccess.starsCache.has('yellow')).toBe(false);
+    expect(srvAccess.petsCache.has('fox')).toBe(false);
+  });
+});

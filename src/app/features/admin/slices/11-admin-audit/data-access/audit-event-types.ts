@@ -5,6 +5,9 @@ type BadgeTone = 'primary' | 'secondary' | 'gold' | 'success' | 'danger' | 'neut
 /** i18n prefix of every label of the audit screen. */
 const AUDIT_KEYS = 'admin.backoffice.audit';
 
+/** Canonical i18n key when an entry has no recorded author (`diff.noActor`), shared everywhere. */
+export const NO_AUTHOR_LABEL_KEY = `${AUDIT_KEYS}.diff.noActor`;
+
 /** i18n key and badge tone of the event types the backoffice audits. */
 const EVENT_TYPES: Record<string, { labelKey: string; tone: BadgeTone; group: string }> = {
   PARAMETER_CHANGED: {
@@ -188,6 +191,16 @@ export function eventTone(type: string): BadgeTone {
   return Object.hasOwn(EVENT_TYPES, type) ? EVENT_TYPES[type].tone : 'neutral';
 }
 
+/** Category group key of a known event type, or null for unknown event types. */
+export function eventGroup(type: string): string | null {
+  return Object.hasOwn(EVENT_TYPES, type) ? EVENT_TYPES[type].group : null;
+}
+
+/** Whether the event emits a single state snapshot (`newValue`) rather than a record creation. */
+export function isSnapshotAuditEvent(type: string): boolean {
+  return eventGroup(type) === 'courses';
+}
+
 /** Grouped event categories for structured multi-selection. */
 export interface EventCategoryGroup {
   /** Identifier of the group / entity. */
@@ -231,18 +244,20 @@ export function auditSourceLabelKey(source: string | null | undefined): string |
   return Object.hasOwn(SOURCE_KEYS, value) ? SOURCE_KEYS[value] : null;
 }
 
-/** i18n key for platform/service actors (`SYSTEM*` or `actorKind === 'SERVICE'`); null for an account. */
+/** i18n key for platform/service/unattributed actors (`SYSTEM*` or `actorKind`); null for an account. */
 export function auditActorLabelKey(
   actorId: string | null | undefined,
   actorKind?: string | null,
 ): string | null {
-  const kind = actorKind?.trim();
-  if (!actorId?.trim() && kind === 'SYSTEM') return AUDIT_KEYS + '.actor.noAuthor';
   if (isSystemActor(actorId)) {
     return `${AUDIT_KEYS}.actor.system`;
   }
+  const kind = actorKind?.trim() ?? '';
   if (kind === 'SERVICE') {
     return `${AUDIT_KEYS}.actor.service`;
+  }
+  if (!actorId?.trim() && kind === 'SYSTEM') {
+    return NO_AUTHOR_LABEL_KEY;
   }
   return null;
 }

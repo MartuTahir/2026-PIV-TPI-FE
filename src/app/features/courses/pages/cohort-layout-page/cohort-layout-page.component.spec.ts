@@ -880,14 +880,7 @@ describe('CohortLayoutPageComponent', () => {
       const marketRoute = {
         path: 'courses/:cohortId/market',
         data: { staffCourseSwitcher: true },
-        children: [
-          {
-            path: 'movements',
-            data: { staffCourseSwitcher: false },
-            component: BlankMarketComponent,
-          },
-          { path: '**', component: BlankMarketComponent },
-        ],
+        children: [{ path: '**', component: BlankMarketComponent }],
       };
       router.resetConfig([marketRoute, { path: 'o/:orgSlug', children: [marketRoute] }]);
       await router.navigateByUrl(url);
@@ -925,6 +918,7 @@ describe('CohortLayoutPageComponent', () => {
       ['market', 'market'],
       ['market/auctions', 'market/auctions'],
       ['market/goals/g-1/edit', 'market/goals'],
+      ['market/movements', 'market/movements'],
       ['market/publish', 'market/publish'],
       ['market/edit/o-1', 'market'],
     ])('opens the same section of the picked course from %s', async (from, to) => {
@@ -935,12 +929,6 @@ describe('CohortLayoutPageComponent', () => {
       expect(await switchFrom(`/o/market/courses/${mockCohort.id}/market/auctions`)).toBe(
         '/o/market/courses/taught/market/auctions',
       );
-    });
-
-    it('leaves the movements to their own switcher', async () => {
-      const layout = await renderMarket(`/courses/${mockCohort.id}/market/movements`);
-
-      expect((layout.nativeElement as HTMLElement).querySelector('app-course-switcher')).toBeNull();
     });
   });
 });

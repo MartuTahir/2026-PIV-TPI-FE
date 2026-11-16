@@ -56,7 +56,8 @@ export const PROFESSOR_COURSE_TABS: readonly NavTab[] = [
   },
   { id: 'ranking', label: 'courses.nav.ranking', path: 'ranking', icon: 'star' },
   { id: 'community', label: 'courses.nav.community', path: 'community', icon: 'chat' },
-  { id: 'market', label: 'courses.nav.market', path: 'market', icon: 'bag' },
+  // The staff's tab holds the shop and the movements of the course, so it is named Economía.
+  { id: 'market', label: 'courses.nav.economy', path: 'market', icon: 'bag' },
   {
     id: 'ai-consumption',
     label: 'courses.nav.aiConsumption',

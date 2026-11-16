@@ -487,20 +487,30 @@ describe('EvidenceEventDetailComponent', () => {
     expect(text()).toContain('no es actividad del alumno');
   });
 
-  it('offers the conversation of the turn only when the event has a turn and the attempt is known', () => {
-    const payload = { toolName: 'read_file', path: 'a.cs', turnId: 't-1' };
-    render('ready', payload, null, { type: 'AI_TOOL_CALL' });
+  it('offers the conversation of the turn only on the request that opened it, once the attempt is known', () => {
+    render('ready', { message: 'levantalo', turnId: 't-1' }, null, { type: 'AI_REQUEST' });
     expect(text()).not.toContain('Ver conversación del turno');
 
     fixture.componentRef.setInput('attemptId', 'a1');
     fixture.detectChanges();
     expect(text()).toContain('Ver conversación del turno');
 
-    render('ready', { toolName: 'read_file' }, null, { type: 'AI_TOOL_CALL' });
+    render('ready', { message: 'hola' }, null, { type: 'AI_REQUEST' });
+    expect(text()).not.toContain('Ver conversación del turno');
+
+    render('ready', { turnId: 't-1', continuation: true }, null, { type: 'AI_REQUEST' });
     expect(text()).not.toContain('Ver conversación del turno');
   });
 
-  it('badges a terminal command with who ran it and offers the turn of the agent', () => {
+  it('does not repeat the conversation on every other event of the turn', () => {
+    fixture.componentRef.setInput('attemptId', 'a1');
+    render('ready', { toolName: 'read_file', path: 'a.cs', turnId: 't-1' }, null, {
+      type: 'AI_TOOL_CALL',
+    });
+    expect(text()).not.toContain('Ver conversación del turno');
+  });
+
+  it('badges a terminal command with who ran it', () => {
     fixture.componentRef.setInput('attemptId', 'a1');
     render('ready', { command: 'tpi-run dotnet run', launchedBy: 'AGENT', turnId: 't-1' }, null, {
       type: 'PTY_COMMAND',
@@ -509,7 +519,8 @@ describe('EvidenceEventDetailComponent', () => {
       '[data-testid="command-launcher"]',
     );
     expect(badge?.textContent).toContain('Agente');
-    expect(text()).toContain('Ver conversación del turno');
+    // The conversation is offered on the request of the turn, not on each of its commands.
+    expect(text()).not.toContain('Ver conversación del turno');
 
     render('ready', { command: 'ls', launchedBy: 'STUDENT' }, null, { type: 'PTY_COMMAND' });
     expect(
