@@ -54,6 +54,7 @@ const unitOf = (
   name,
   icon: '🧪',
   accent: 'primary',
+  countableNodeCount: count,
   nodes: Array.from({ length: count }, (_, index) => {
     const nodeId = `${prefix}${index + 1}`;
     return node(nodeId, nodeId, { landmark: landmarks.includes(nodeId) });
@@ -66,6 +67,7 @@ const UNITS: LearningMapUnit[] = [
     name: 'Fundamentos',
     icon: '🌲',
     accent: 'success',
+    countableNodeCount: 2,
     nodes: [node('A', 'Introducción'), node('D', 'Lectura extra', { optional: true })],
   },
   {
@@ -73,9 +75,10 @@ const UNITS: LearningMapUnit[] = [
     name: 'Proyecto',
     icon: '🌋',
     accent: 'warning',
+    countableNodeCount: 1,
     nodes: [node('E', 'Entrega final', { summary: 'Introducción · ≥ 200 XP', draft: true })],
   },
-  { id: 'u4', name: 'Vacía', icon: '🗺️', accent: 'neutral', nodes: [] },
+  { id: 'u4', name: 'Vacía', icon: '🗺️', accent: 'neutral', nodes: [], countableNodeCount: 0 },
 ];
 
 const REQUIRES_A_E = relation('REQUIRES:A->E', 'A', 'E', {

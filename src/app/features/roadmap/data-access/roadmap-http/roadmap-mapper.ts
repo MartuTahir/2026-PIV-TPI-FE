@@ -736,6 +736,9 @@ export function backendProgressToProgress(dto: BackendStudentProgress): Progress
       const res: NodeProgress = {
         nodeId: node.nodeId,
         status: node.status,
+        ...(node.completionCountable === undefined
+          ? {}
+          : { completionCountable: node.completionCountable }),
       };
       if (blockReason !== undefined) {
         res.blockReason = blockReason;

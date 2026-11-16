@@ -766,6 +766,16 @@ describe('roadmap-mapper', () => {
       });
     });
 
+    it('preserves the backend completion-countability decision', () => {
+      expect(
+        progressWith({
+          nodeId: 'recovery',
+          status: 'locked',
+          completionCountable: false,
+        }).nodes[0]?.completionCountable,
+      ).toBe(false);
+    });
+
     it('maps what is missing of the node rule and of its unit rule (T-59.5)', () => {
       const mapped = progressWith({
         nodeId: 'n-1',

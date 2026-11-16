@@ -274,6 +274,22 @@ export function isEditableActivity(node: Activity): node is EditableActivity {
   return !isBoundaryNode(node) && node.type !== undefined;
 }
 
+/** Nodes teachers and students count as learning objectives; life-recovery nodes are a utility. */
+export function isCountableActivity(node: Activity): boolean {
+  return isEditableActivity(node) && node.livesPolicy !== 'RECOVERY';
+}
+
+/** Student completion metric: count a recovery utility only while it is currently reachable. */
+export function isCountableStudentActivity(
+  node: Pick<Activity, 'boundary' | 'livesPolicy'>,
+  status: NodeStatus,
+  currentLives: number | null | undefined,
+): boolean {
+  if (isBoundaryNode(node)) return false;
+  if (node.livesPolicy !== 'RECOVERY') return true;
+  return currentLives === 0 && status !== 'locked';
+}
+
 /** A Courses file a content node can be linked to (HU-04). */
 export interface LinkableMaterial {
   contentId: string;
@@ -503,6 +519,11 @@ export function activitiesOf(sections: readonly Section[]): Activity[] {
   return withSubsections(sections).flatMap(section => section.activities);
 }
 
+/** Learning objectives in a roadmap, excluding system boundaries and recovery utilities. */
+export function countableActivityCountOf(sections: readonly Section[]): number {
+  return activitiesOf(sections).filter(isCountableActivity).length;
+}
+
 /** Zones (direct subsections) of a section in their order among siblings (HU-58). */
 export function zonesOf(section: Section): Section[] {
   return [...(section.subsections ?? [])].sort((a, b) => a.order - b.order);
@@ -688,6 +709,8 @@ export interface MissingRule {
 export interface NodeProgress {
   nodeId: string;
   status: NodeStatus;
+  /** Whether this node belongs in the student's completion counters (backend HU-14). */
+  completionCountable?: boolean;
   /** Only meaningful when `status` is 'locked'; absent otherwise or when the backend omits it. */
   blockReason?: NodeBlockReason;
   /** When status is locked due to date_restricted: formatted unlock timestamp / ISO date (T-49.12). */

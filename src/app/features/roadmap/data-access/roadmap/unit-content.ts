@@ -118,6 +118,8 @@ export interface UnitNodeEntry {
   id: string;
   type: NodeType;
   status: NodeStatus;
+  /** Backend's student-specific completion metric; older responses fall back to local metadata. */
+  completionCountable?: boolean;
   /** Absent while the node is locked: a locked node never reveals its title. */
   title?: string;
   isMandatory: boolean;
@@ -334,6 +336,9 @@ export function unitNodeEntriesOf(
         type: activity.type,
         isMandatory: activity.isMandatory,
         livesPolicy: activity.livesPolicy,
+        ...(nodeProgress?.completionCountable === undefined
+          ? {}
+          : { completionCountable: nodeProgress.completionCountable }),
         ...effectiveAvailabilityWindowOf(section, activity),
       };
       // What the student already completed is never locked again: the detail may still say so while

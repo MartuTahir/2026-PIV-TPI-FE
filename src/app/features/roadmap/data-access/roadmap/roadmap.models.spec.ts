@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   isBoundaryNode,
+  isCountableActivity,
+  isCountableStudentActivity,
   isEditableActivity,
   prerequisiteModeOf,
   type Activity,
@@ -50,5 +52,28 @@ describe('boundary nodes (HU-64)', () => {
     expect(isEditableActivity(activity({ boundary: 'end', type: 'theory' }))).toBe(false);
     // An untyped node is not an activity the front can edit or index either.
     expect(isEditableActivity(activity())).toBe(false);
+  });
+
+  it('counts editable objectives but excludes recovery utilities', () => {
+    expect(isCountableActivity(activity({ type: 'theory' }))).toBe(true);
+    expect(
+      isCountableActivity(activity({ type: 'practical-challenge', livesPolicy: 'RECOVERY' })),
+    ).toBe(false);
+    expect(isCountableActivity(activity({ boundary: 'end', type: 'theory' }))).toBe(false);
+  });
+});
+
+describe('isCountableStudentActivity', () => {
+  it('excludes a waiting recovery node and includes it only when reachable without lives', () => {
+    const recovery = { livesPolicy: 'RECOVERY' as const };
+
+    expect(isCountableStudentActivity(recovery, 'locked', 2)).toBe(false);
+    expect(isCountableStudentActivity(recovery, 'enabled', 0)).toBe(true);
+    expect(isCountableStudentActivity(recovery, 'enabled', 2)).toBe(false);
+  });
+
+  it('excludes boundaries and keeps ordinary activities countable', () => {
+    expect(isCountableStudentActivity({ boundary: 'start' }, 'enabled', 3)).toBe(false);
+    expect(isCountableStudentActivity({}, 'locked', 3)).toBe(true);
   });
 });

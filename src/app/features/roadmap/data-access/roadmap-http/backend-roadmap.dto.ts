@@ -363,6 +363,8 @@ export interface BackendMissingRule {
 export interface BackendNodeProgressView {
   nodeId: string;
   status: BackendNodeStatus;
+  /** Whether the node belongs in completion counters for this student's current lives/status. */
+  completionCountable?: boolean;
   /**
    * Why a `locked` node is not enabled (T-14.1): `not_enrolled`, `course_archived`,
    * `content_not_read`, `prerequisite_pending`, `no_lives`, `challenge_unavailable` (the Motor

@@ -37,6 +37,7 @@ import {
   PrerequisiteMode,
   RuleGroup,
   isEditableActivity,
+  countableActivityCountOf,
   prerequisiteModeOf,
   Progress,
   RetiredUnit,
@@ -2370,10 +2371,7 @@ export class RoadmapStore {
       map(roadmap => ({
         ...course,
         sections: roadmap.sections.length,
-        nodes: roadmap.sections.reduce(
-          (n, s) => n + s.activities.filter(isEditableActivity).length,
-          0,
-        ),
+        nodes: countableActivityCountOf(roadmap.sections),
         firstBiome: roadmap.sections[0]?.biome,
       })),
       // A course without a roadmap yet is really empty; any other failure is not "0 units".

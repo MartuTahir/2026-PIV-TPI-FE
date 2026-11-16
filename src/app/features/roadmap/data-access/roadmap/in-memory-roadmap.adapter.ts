@@ -35,6 +35,7 @@ import {
   StudentLevel,
   type ItemEffect,
   sortOrderOf,
+  isCountableStudentActivity,
   withSubsections,
 } from './roadmap.models';
 import { CATALOG_TO_WIRE_RELATION } from './generic-graph.models';
@@ -983,18 +984,23 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       progress.nodes.filter(node => node.status === 'completed').map(node => node.nodeId),
     );
     const nodes = progress.nodes.map(node => {
-      if (node.status !== 'locked') return node;
       const section = withSubsections(roadmap.sections).find(s =>
         s.activities.some(a => a.id === node.nodeId),
       );
       const activity = section?.activities.find(a => a.id === node.nodeId);
       if (!section || !activity) return node;
+      const completionCountable = isCountableStudentActivity(
+        activity,
+        node.status,
+        progress.currentLives,
+      );
+      if (node.status !== 'locked') return { ...node, completionCountable };
       const blockReason = blockReasonOf(roadmap, activity, progress);
       const missing =
         blockReason === 'prerequisite_pending' && activity.rule
           ? missingRuleOf(activity.rule, id => completed.has(id), progress.xpTotal)
           : null;
-      return { ...node, blockReason, ...(missing ? { missing } : {}) };
+      return { ...node, completionCountable, blockReason, ...(missing ? { missing } : {}) };
     });
     return { ...progress, nodes };
   }

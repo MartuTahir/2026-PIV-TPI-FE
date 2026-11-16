@@ -257,6 +257,11 @@ export class UnitNodeListComponent {
         lockedPerType.set(node.type, position);
         return this.openRow(node, byId, position);
       }
+      // Waiting for lives is the normal state of a recovery node, not a blocked learning task.
+      // Keep it visible in the open group with its recovery-specific waiting label.
+      if (node.livesPolicy === 'RECOVERY' && node.blockReason === 'lives_available') {
+        return this.openRow(node, byId);
+      }
       if (node.status === 'locked') {
         const position = (lockedPerType.get(node.type) ?? 0) + 1;
         lockedPerType.set(node.type, position);
@@ -412,7 +417,7 @@ export class UnitNodeListComponent {
             type: this.i18n.t(NODE_TYPE_LABEL[node.type]),
             position: lockedPosition,
           })
-        : (node.title ?? '');
+        : (node.title ?? (isRecovery ? this.i18n.t('roadmapLabels.livesPolicy.RECOVERY') : ''));
     return {
       id: node.id,
       group: isRecovery ? 'open' : done ? 'done' : fogged ? 'locked' : 'open',
