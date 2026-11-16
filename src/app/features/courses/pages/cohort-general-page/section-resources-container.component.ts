@@ -11,6 +11,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import type { HttpResourceRef } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, of } from 'rxjs';
@@ -169,6 +170,8 @@ export class SectionResourcesContainerComponent {
   readonly completionChecked = input(false);
   readonly completionDisabled = input(false);
   readonly completionRequested = output<void>();
+  /** Content snapshot supplied by the overview's shared query, when this card belongs to it. */
+  readonly contentsBySection = input<ReadonlyMap<string, readonly CourseContent[]> | null>(null);
 
   /** Attempts service: the same entry the 3D world uses, so the student opens the challenge here. */
   private readonly attempts = inject(ChallengeAttemptService);
@@ -253,6 +256,7 @@ export class SectionResourcesContainerComponent {
    * answer, not a transient failure: re-running this effect would repeat the same refused request.
    */
   private readonly refusedCountedAttempts = new Set<string>();
+  private readonly requestedCountedAttempts = new Set<string>();
 
   /**
    * Own-roadmap cards map by id; primary/Courses sections pair by `courseSectionId`, and by name
@@ -367,10 +371,11 @@ export class SectionResourcesContainerComponent {
     if (!service || !courseId || nodes.length === 0) return;
     untracked(() => {
       // Each badge fills in as its own answer arrives, instead of waiting for the slowest one.
-      this.countedAttempts.set(new Map());
       for (const node of nodes) {
         const key = `${courseId}:${node.id}:${node.challengeId}`;
-        if (this.refusedCountedAttempts.has(key)) continue;
+        if (this.refusedCountedAttempts.has(key) || this.requestedCountedAttempts.has(key))
+          continue;
+        this.requestedCountedAttempts.add(key);
         service
           .countedAttempt(courseId, node.id, node.challengeId!, { quiet: true })
           .pipe(
@@ -378,6 +383,7 @@ export class SectionResourcesContainerComponent {
               // Only a denial is remembered: a transient failure may succeed on the next run.
               const status = httpStatusOf(error);
               if (status === 403 || status === 404) this.refusedCountedAttempts.add(key);
+              else this.requestedCountedAttempts.delete(key);
               return of(null);
             }),
           )
@@ -511,7 +517,7 @@ export class SectionResourcesContainerComponent {
    * arrives, it showed the bare files first and only then the challenges and their states.
    */
   readonly studentLoading = computed(() => {
-    if (this.contentsResource.isLoading()) return true;
+    if (this.contentsBySection() === null && this.contentsResource.isLoading()) return true;
     const store = this.store;
     if (!store) return false;
     const status = store.roadmapStatus();
@@ -836,16 +842,25 @@ export class SectionResourcesContainerComponent {
     return map;
   });
   // Quiet: a failed read is the callout of this section, with its retry, not also a toast.
-  readonly contentsResource = this.contentService.listContents(
+  private readonly ownContentsResource = this.contentService.listContents(
     () => this.courseCohortId(),
     () => (this.roadmapOnly() ? undefined : this.courseSectionId()),
     () => this.roadmapOnly(),
     { quiet: true },
   );
   readonly contents = computed<readonly CourseContent[]>(() => {
-    const contents = this.contentsResource.error() ? [] : (this.contentsResource.value() ?? []);
+    const supplied = this.contentsBySection();
+    const sectionId = this.courseSectionId();
+    const contents = supplied
+      ? (supplied.get(sectionId) ?? [])
+      : this.ownContentsResource.error()
+        ? []
+        : (this.ownContentsResource.value() ?? []);
     return contents.filter(content => content.status === 'READY');
   });
+  private get contentsResource(): HttpResourceRef<CourseContent[] | undefined> {
+    return this.ownContentsResource;
+  }
 
   /** Whether the section is edited: its resources are then listed as roadmap nodes. */
   readonly editNodes = input(false);
@@ -1026,7 +1041,10 @@ export class SectionResourcesContainerComponent {
     if (loads) {
       // Only the first read: a later reload keeps the course on screen.
       effect(() => {
-        const first = this.contentsResource.isLoading() && !this.contentsResource.hasValue();
+        const first =
+          this.contentsBySection() === null &&
+          this.contentsResource.isLoading() &&
+          !this.contentsResource.hasValue();
         untracked(() => loads.set(this, first));
       });
       inject(DestroyRef).onDestroy(() => loads.set(this, false));
@@ -1041,6 +1059,7 @@ export class SectionResourcesContainerComponent {
     });
 
     effect(() => {
+      if (this.contentsBySection() !== null) return;
       // The interceptor rethrows the answer as an `ApiError`: read the status with `errorStatus`.
       const status = errorStatus(this.contentsResource.error());
       if (status === 403 || status === 404) {

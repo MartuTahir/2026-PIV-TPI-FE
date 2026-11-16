@@ -43,6 +43,7 @@ import { RichContentComponent } from '../../ui/rich-content/rich-content.compone
 import { SectionMarkdownComponent } from '../../ui/section-markdown/section-markdown.component';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { resourceCountOf } from '../../data-access/section-resource-counts';
+import type { CourseContent } from '../../data-access/course-content.models';
 import { RoadmapUnitSettingsComponent } from '../../../roadmap/embeds';
 import { GeneralSubsectionCardComponent } from './general-subsection-card.component';
 import { sectionBodyContent } from './section-body-content';
@@ -110,6 +111,7 @@ export class GeneralSectionCardComponent {
   readonly isDragging = input(false);
   /** Published resources per section id, read once by the page; null while they load. */
   readonly resourceCounts = input<ReadonlyMap<string, number> | null>(null);
+  readonly contentsBySection = input<ReadonlyMap<string, readonly CourseContent[]> | null>(null);
   /** Opens or closes all root sections when the overview page requests a bulk action. */
   readonly bulkExpanded = input<boolean | null>(null);
 

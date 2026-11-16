@@ -45,6 +45,7 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import { CourseContentService } from '../../data-access/course-content.service';
+import type { CourseContent } from '../../data-access/course-content.models';
 import { countReadyResourcesBySection } from '../../data-access/section-resource-counts';
 import {
   actionErrorMessage,
@@ -353,6 +354,7 @@ const STUDENT_REVALIDATION_MS = 45_000;
                   [mutatingId]="mutatingSectionId()"
                   [isDragging]="isDraggingSection()"
                   [resourceCounts]="resourceCounts()"
+                  [contentsBySection]="contentsBySection()"
                   [bulkExpanded]="bulkExpanded()"
                   [collapsedForStudent]="isStudent() && section.id !== currentSectionId()"
                   (action)="handleSectionAction($event.section, $event.item)"
@@ -874,6 +876,15 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   private readonly sectionContents = this.contentService.listContentsBySection(
     () => this.cohortId(),
     () => this.allSections().map(section => section.id),
+  );
+
+  /** Shares the overview's section reads with the expanded resource cards. */
+  readonly contentsBySection = computed<ReadonlyMap<string, readonly CourseContent[]> | null>(
+    () => {
+      if (this.sectionContents.error()) return null;
+      const contents = this.sectionContents.value();
+      return contents ? new Map(Object.entries(contents)) : null;
+    },
   );
 
   /** Published resources per section id; null while they load or after a failure. */

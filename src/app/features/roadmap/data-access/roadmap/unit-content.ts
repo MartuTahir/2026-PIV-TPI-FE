@@ -18,6 +18,7 @@ import type {
   MissingRule,
   NodeType,
   Progress,
+  Roadmap,
   RuleGroup,
   Section,
   UnlockedNodeDetail,
@@ -81,6 +82,34 @@ export function loadUnitContent(
       );
     }),
   );
+}
+
+/** Reads only node details when the page already resolved the roadmap elsewhere. */
+export function loadUnitContentFromRoadmapRead(
+  roadmap$: Observable<Roadmap>,
+  port: RoadmapDataPort,
+  courseCohortId: string,
+  sectionId: string,
+): Observable<UnitContent> {
+  return roadmap$.pipe(
+    switchMap(roadmap => loadUnitContentFromRoadmap(port, roadmap, courseCohortId, sectionId)),
+  );
+}
+
+/** Builds the same unit list from the roadmap already held by the page's store. */
+export function loadUnitContentFromRoadmap(
+  port: RoadmapDataPort,
+  roadmap: Roadmap,
+  courseCohortId: string,
+  sectionId: string,
+): Observable<UnitContent> {
+  const section = withSubsections(roadmap.sections).find(({ id }) => id === sectionId);
+  if (!section) return throwError(() => new UnitNotFoundError(sectionId));
+  const nodeIds = contentNodeIdsOf(section);
+  const details$: Observable<NodeDetail[]> = nodeIds.length
+    ? forkJoin(nodeIds.map(nodeId => port.getNodeDetail(courseCohortId, nodeId)))
+    : of([]);
+  return details$.pipe(map(nodes => ({ unitId: section.id, unitName: section.name, nodes })));
 }
 
 /**

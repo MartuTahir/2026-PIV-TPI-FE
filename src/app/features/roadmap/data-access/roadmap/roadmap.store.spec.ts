@@ -227,6 +227,16 @@ describe('RoadmapStore', () => {
     expect(store.sections().length).toBeGreaterThan(0);
   });
 
+  it('opens an already loaded roadmap without issuing another read', () => {
+    const roadmap = store.roadmap();
+    const getRoadmap = vi.spyOn(port, 'getRoadmap');
+    store.openWithRoadmap(COURSE_SEED_ID, roadmap!);
+
+    expect(store.roadmap()).toBe(roadmap);
+    expect(store.roadmapStatus()).toBe('ready');
+    expect(getRoadmap).not.toHaveBeenCalled();
+  });
+
   it('reads the roadmap quietly for a teacher too: each screen shows a missing or failed read', () => {
     const getRoadmap = vi.spyOn(port, 'getRoadmap');
 
