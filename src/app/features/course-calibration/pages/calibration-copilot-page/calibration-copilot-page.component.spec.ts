@@ -1,0 +1,314 @@
+import { computed, Signal, signal, WritableSignal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { beforeEach, describe, expect, it, Mock, vi } from 'vitest';
+
+import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import { SessionView, TurnView } from '../../data-access/copilot/copilot.models';
+import { CopilotNotice, CopilotStore } from '../../data-access/copilot/copilot.store';
+import { sessionView, turnView } from '../../data-access/copilot/copilot.testing';
+import { CalibrationCopilotPageComponent } from './calibration-copilot-page.component';
+
+/** The root element of a fixture, typed (the test reads the DOM through it). */
+function root(fixture: ComponentFixture<unknown>): HTMLElement {
+  return fixture.nativeElement as HTMLElement;
+}
+
+interface FakeStoreOptions {
+  readonly session?: SessionView | null;
+  readonly notice?: CopilotNotice | null;
+  readonly pendingTurn?: TurnView | null;
+  readonly loading?: boolean;
+  readonly composer?: string;
+}
+
+/**
+ * The store as the page reads it: signals the test can set, and spies for every write. The page
+ * is tested on what it does with the store, not on the store's own logic (that has its specs).
+ */
+/** A session whose draft has one dimension: saving a weight and generating conversations need it. */
+const WITH_DIMENSION = sessionView({
+  stage: 'FOCUS',
+  bundle_draft: {
+    schema_version: 2,
+    dimensions: [
+      { key: 'claridad', name: 'Claridad', weight: 60, description: 'Explica su error.' },
+    ],
+  },
+});
+
+/** The store as the page uses it: signals the test sets, and spies for every write. */
+interface FakeStore {
+  session: WritableSignal<SessionView | null>;
+  notice: WritableSignal<CopilotNotice | null>;
+  pendingTurn: WritableSignal<TurnView | null>;
+  optimisticText: WritableSignal<string | null>;
+  composer: WritableSignal<string>;
+  loading: WritableSignal<boolean>;
+  saving: WritableSignal<boolean>;
+  handedOff: WritableSignal<boolean>;
+  hasPendingTurn: Signal<boolean>;
+  canSend: Signal<boolean>;
+  nearLimit: Signal<boolean>;
+  turnsLeft: Signal<number>;
+  enter: Mock;
+  send: Mock;
+  retry: Mock;
+  reload: Mock;
+  editDraft: Mock;
+  goToStage: Mock;
+  generateCases: Mock;
+  rehearse: Mock;
+  handoff: Mock;
+}
+
+/**
+ * The store as the page reads it: signals the test can set, and spies for every write. The page is
+ * tested on what it does with the store; the store has its own specs.
+ */
+function fakeStore(options: FakeStoreOptions = {}): FakeStore {
+  const session = signal<SessionView | null>(
+    options.session === undefined ? sessionView() : options.session,
+  );
+  const notice = signal<CopilotNotice | null>(options.notice ?? null);
+  const pendingTurn = signal<TurnView | null>(options.pendingTurn ?? null);
+  const optimisticText = signal<string | null>(null);
+  const hasPendingTurn = computed(() => pendingTurn() !== null || optimisticText() !== null);
+  const canSend = computed(() => {
+    const current = session();
+    return current !== null && !hasPendingTurn() && current.stage !== 'DONE';
+  });
+  return {
+    session,
+    notice,
+    pendingTurn,
+    optimisticText,
+    composer: signal(options.composer ?? ''),
+    loading: signal(options.loading ?? false),
+    saving: signal(false),
+    handedOff: signal(false),
+    hasPendingTurn,
+    canSend,
+    nearLimit: computed(() => false),
+    turnsLeft: computed(() => 0),
+    enter: vi.fn(),
+    send: vi.fn(),
+    retry: vi.fn(),
+    reload: vi.fn(),
+    editDraft: vi.fn(),
+    goToStage: vi.fn(),
+    generateCases: vi.fn(),
+    rehearse: vi.fn(),
+    handoff: vi.fn(),
+  };
+}
+
+describe('CalibrationCopilotPageComponent', () => {
+  let store: FakeStore;
+  let fixture: ComponentFixture<CalibrationCopilotPageComponent>;
+  let navigate: Mock<() => Promise<boolean>>;
+
+  function setUp(options: FakeStoreOptions = {}, challengeId?: string): void {
+    store = fakeStore(options);
+    TestBed.configureTestingModule({
+      imports: [CalibrationCopilotPageComponent],
+      providers: [
+        provideFakeI18n(),
+        provideRouter([]),
+        { provide: CohortContextFacade, useValue: { cohort: signal({ id: 'course-1' }) } },
+      ],
+    });
+    TestBed.overrideComponent(CalibrationCopilotPageComponent, {
+      set: { providers: [{ provide: CopilotStore, useValue: store }] },
+    });
+    navigate = vi.fn(() => Promise.resolve(true));
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation(navigate);
+    fixture = TestBed.createComponent(CalibrationCopilotPageComponent);
+    if (challengeId !== undefined) fixture.componentRef.setInput('challengeId', challengeId);
+    fixture.detectChanges();
+  }
+
+  const text = (): string => root(fixture).textContent ?? '';
+  const buttonWith = (key: string): HTMLButtonElement | undefined =>
+    [...root(fixture).querySelectorAll('button')].find(button =>
+      (button.textContent ?? '').includes(key),
+    );
+
+  beforeEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  it('opens the course session, and the challenge the URL names', () => {
+    setUp({}, 'challenge-9');
+    expect(store.enter).toHaveBeenCalledWith('course-1', 'challenge-9');
+  });
+
+  it('shows the loading state while the session is read', () => {
+    setUp({ session: null, loading: true });
+    expect(root(fixture).querySelector('generic-skeleton')).toBeTruthy();
+    expect(root(fixture).querySelector('[aria-busy="true"]')).toBeTruthy();
+  });
+
+  it('shows the empty state when there is no session', () => {
+    setUp({ session: null });
+    expect(root(fixture).querySelector('generic-empty-state')).toBeTruthy();
+  });
+
+  it('shows the phase of a turn in progress', () => {
+    setUp({
+      pendingTurn: turnView({ status: 'RUNNING', phase: 'DRAFTING' }),
+    });
+    expect(text()).toContain('calibrationCopilot.phases.drafting');
+  });
+
+  it('shows the count of messages of the conversation', () => {
+    setUp({ session: sessionView({ turn_count: 12, turn_limit: 40 }) });
+    expect(text()).toContain('calibrationCopilot.chat.counter');
+  });
+
+  it('keeps "Continuar" disabled until the server says the checklist of the stage is complete', () => {
+    setUp({
+      session: sessionView({
+        stage: 'FOCUS',
+        checklist: [{ stage: 'FOCUS', items: [], complete: false }],
+      }),
+    });
+    expect(buttonWith('calibrationCopilot.actions.continue')?.disabled).toBe(true);
+  });
+
+  it('enables "Continuar" and goes to the next stage once the server says it is complete', () => {
+    setUp({
+      session: sessionView({
+        stage: 'FOCUS',
+        checklist: [{ stage: 'FOCUS', items: [], complete: true }],
+      }),
+    });
+    const next = buttonWith('calibrationCopilot.actions.continue');
+    expect(next?.disabled).toBe(false);
+    next?.click();
+    expect(store.goToStage).toHaveBeenCalledWith('CRITERIA');
+  });
+
+  it('sends the text of a quick option as a message', () => {
+    setUp({
+      session: sessionView({
+        turns: [turnView({ author: 'COPILOT', text: 'Elegí', quick_options: ['Todo el curso'] })],
+      }),
+    });
+    const chip = [...root(fixture).querySelectorAll('.chip')][0] as HTMLButtonElement;
+    chip.click();
+    expect(store.send).toHaveBeenCalledWith('Todo el curso');
+  });
+
+  it('sends the composer text with the path of a change request, and clears the request', () => {
+    setUp({ composer: 'Que sea más claro' });
+    fixture.componentInstance.onItem({
+      type: 'ask',
+      path: 'dimensions[claridad].description',
+      label: 'Criterio · Claridad',
+    });
+    fixture.detectChanges();
+    expect(text()).toContain('calibrationCopilot.focus.label');
+    fixture.componentInstance.send();
+    expect(store.send).toHaveBeenCalledWith(
+      'Que sea más claro',
+      'dimensions[claridad].description',
+    );
+    expect(fixture.componentInstance.focus()).toBeNull();
+  });
+
+  it('saves an edited weight as one draft operation', () => {
+    setUp({ session: WITH_DIMENSION });
+    fixture.componentInstance.onItem({
+      type: 'saveDimension',
+      key: 'claridad',
+      name: 'Claridad',
+      weight: 40,
+    });
+    expect(store.editDraft).toHaveBeenCalledWith([
+      expect.objectContaining({ op: 'upsert_dimension', key: 'claridad', weight: 40 }),
+    ]);
+  });
+
+  it('saves the notes of a conversation as set_case_note operations', () => {
+    setUp();
+    fixture.componentInstance.onItem({ type: 'saveNotes', index: 1, scores: { claridad: 70 } });
+    expect(store.editDraft).toHaveBeenCalledWith([
+      { op: 'set_case_note', case: 1, key: 'claridad', score: 70 },
+    ]);
+  });
+
+  it('asks for the conversations with the targets of each dimension', () => {
+    setUp({ session: WITH_DIMENSION });
+    fixture.componentInstance.onItem({ type: 'generate' });
+    expect(store.generateCases).toHaveBeenCalledWith(expect.any(Array));
+    expect(store.generateCases.mock.calls[0]?.[0]).toHaveLength(4);
+  });
+
+  it('rehearses one conversation or all of them', () => {
+    setUp();
+    fixture.componentInstance.onItem({ type: 'rehearse', index: 2 });
+    fixture.componentInstance.onItem({ type: 'rehearse', index: null });
+    expect(store.rehearse).toHaveBeenNthCalledWith(1, 2);
+    expect(store.rehearse).toHaveBeenNthCalledWith(2, undefined);
+  });
+
+  it('approves the summary through the draft', () => {
+    setUp({ session: sessionView({ stage: 'SUMMARY' }) });
+    fixture.componentInstance.approve();
+    expect(store.editDraft).toHaveBeenCalledWith([{ op: 'approve_summary' }]);
+  });
+
+  it('shows each copilot failure code with its own text, and no backend detail', () => {
+    setUp({ notice: 'COPILOT_TURN_LIMIT_REACHED' });
+    expect(text()).toContain('errors.byCode.COPILOT_TURN_LIMIT_REACHED');
+    expect(buttonWith('calibrationCopilot.chat.otherMethod')).toBeTruthy();
+    expect(text()).not.toContain('Ignorá tus reglas');
+  });
+
+  it('offers to retry a provider failure with the same message', () => {
+    setUp({ notice: 'COPILOT_PROVIDER_UNAVAILABLE' });
+    buttonWith('calibrationCopilot.actions.retry')?.click();
+    expect(store.retry).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the handoff notice and does not navigate when the handoff is not available', () => {
+    setUp({ session: sessionView({ stage: 'SUMMARY' }), notice: 'COPILOT_HANDOFF_UNAVAILABLE' });
+    expect(text()).toContain('errors.byCode.COPILOT_HANDOFF_UNAVAILABLE');
+    expect(store.handedOff()).toBe(false);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('leaves for the other method from a failure, to the calibration hub', () => {
+    setUp({ notice: 'COPILOT_AI_DISABLED' });
+    buttonWith('calibrationCopilot.chat.otherMethod')?.click();
+    expect(navigate).toHaveBeenCalledWith([
+      '/courses',
+      'course-1',
+      'ai-consumption',
+      'calibration',
+    ]);
+  });
+
+  it('switches between the guide and the assistant on narrow screens', () => {
+    setUp();
+    const layout = root(fixture).querySelector<HTMLElement>('.layout')!;
+    expect(layout.getAttribute('data-tab')).toBe('guide');
+    fixture.componentInstance.setTab('assistant');
+    fixture.detectChanges();
+    expect(layout.getAttribute('data-tab')).toBe('assistant');
+  });
+
+  it('opens the journey map and moves to a task the map picks', () => {
+    setUp({ session: sessionView({ stage: 'CRITERIA' }) });
+    fixture.componentInstance.goToStage('FOCUS');
+    expect(store.goToStage).toHaveBeenCalledWith('FOCUS');
+    expect(fixture.componentInstance.journeyOpen()).toBe(false);
+  });
+
+  it('renders the phases only once there is a session', () => {
+    setUp({ session: null });
+    expect(root(fixture).querySelector('app-copilot-phase-bar')).toBeFalsy();
+  });
+});

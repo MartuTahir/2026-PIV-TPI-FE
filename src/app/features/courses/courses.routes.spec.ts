@@ -766,6 +766,7 @@ describe('COURSES_ROUTES', () => {
     expect(calibration?.canActivate).toEqual([cohortProfessorGuard]);
     expect((group?.children ?? []).map(child => child.path).filter(path => path !== '')).toEqual([
       'create',
+      'assistant',
       'launch',
       'cases',
       'history',
@@ -778,6 +779,16 @@ describe('COURSES_ROUTES', () => {
       'rubrics/:versionId',
       'golden-sets/:versionId',
     ]);
+  });
+
+  it('guards the copilot with the rubric capability, and leaves without asking (the progress is on the server)', () => {
+    const calibration = (routeAt(':cohortId').children ?? []).find(
+      child => child.path === 'ai-consumption/calibration',
+    )!;
+    const assistant = calibration.children![0].children!.find(route => route.path === 'assistant');
+    expect(assistant?.canActivate?.length).toBe(1);
+    expect(assistant?.canDeactivate).toBeUndefined();
+    expect(assistant?.loadComponent).toBeDefined();
   });
 
   it('gives the hub and the launch the course calibration scope, shared with the admin', () => {
@@ -801,6 +812,7 @@ describe('COURSES_ROUTES', () => {
     const cases: [string[], string][] = [
       [[''], 'CalibrationHubPageComponent'],
       [['create'], 'AuthoringFlowPageComponent'],
+      [['assistant'], 'CalibrationCopilotPageComponent'],
       [['launch'], 'LaunchCalibrationPageComponent'],
       [['history'], 'CalibrationHistoryPageComponent'],
       [['assignments'], 'CalibrationAssignmentsPageComponent'],
