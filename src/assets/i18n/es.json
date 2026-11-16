@@ -835,7 +835,7 @@
     "open": "IDE",
     "tooltip": "Instalá el IDE para resolver los desafíos prácticos de este curso.",
     "title": "Entorno de prácticos",
-    "subtitle": "El IDE de los desafíos prácticos se descarga como imagen de Docker. Es la misma imagen para todos los desafíos del curso.",
+    "subtitle": "El IDE de los desafíos prácticos se instala con un comando o se descarga como imagen de Docker. Es el mismo para todos los desafíos del curso.",
     "tabs": {
       "windows": "Windows",
       "macos": "macOS",
@@ -851,6 +851,111 @@
       "linuxGroup": "Tu usuario tiene que estar en el grupo docker, o ejecutá el comando con sudo."
     },
     "steps": "Pegalo en la terminal y esperá a que termine: la primera vez puede tardar unos minutos.",
+    "install": {
+      "intro": "El comando verifica tu equipo y descarga el IDE. No instala Docker ni WSL: si te faltan, instalalos antes desde los enlaces de requisitos."
+    },
+    "requirements": {
+      "title": "Requisitos",
+      "ram": "Memoria RAM",
+      "disk": "Disco libre",
+      "cpu": "Núcleos del procesador",
+      "range": "Mínimo {{ min }} · recomendado {{ rec }}",
+      "softwareTitle": "Software necesario",
+      "docker": "Docker {{ version }} o superior.",
+      "windows": "Windows 10 build {{ build }} o superior, u Windows 11.",
+      "wsl": "WSL 2 instalado.",
+      "display": "Sesión gráfica con X11 (no por SSH)."
+    },
+    "errors": {
+      "title": "Errores frecuentes",
+      "cause": "Causa",
+      "solution": "Solución",
+      "e01": {
+        "title": "Esta computadora no es compatible",
+        "cause": "El comando corre en otro sistema operativo o el procesador no es Intel/AMD de 64 bits.",
+        "solution": "1. Usá una computadora Intel/AMD de 64 bits con Windows 10/11 o Linux.\n2. En macOS, usá la pestaña macOS de AulaQuest."
+      },
+      "e02": {
+        "title": "Windows necesita una actualización",
+        "cause": "Esta versión de Windows es más vieja que la mínima que pide el IDE.",
+        "solution": "1. Abrí Configuración > Windows Update e instalá todas las actualizaciones.\n2. Reiniciá la computadora y volvé a ejecutar el comando."
+      },
+      "e03": {
+        "title": "Docker no está instalado",
+        "cause": "No encontramos el comando docker en esta computadora.",
+        "solutionWindows": "1. Instalá Docker Desktop con backend WSL 2: https://docs.docker.com/desktop/setup/install/windows-install/\n2. Abrilo una vez y esperá a que diga \"Engine running\".\n3. Abrí una terminal NUEVA y volvé a ejecutar el comando.",
+        "solutionLinux": "1. Instalá Docker Engine: https://docs.docker.com/engine/install/\n2. Volvé a ejecutar el comando."
+      },
+      "e04": {
+        "title": "Docker no está corriendo",
+        "cause": "Docker está instalado, pero el motor no responde.",
+        "solutionWindows": "1. Abrí Docker Desktop y esperá a que diga \"Engine running\"; si no arranca, activá la virtualización en el BIOS/UEFI.\n2. Volvé a ejecutar el comando.",
+        "solutionLinux": "1. Ejecutá sudo systemctl start docker.\n2. Volvé a ejecutar el comando."
+      },
+      "e05": {
+        "title": "Tu usuario no puede usar Docker",
+        "cause": "Docker responde \"permission denied\" porque tu usuario no está en el grupo docker.",
+        "solution": "1. Ejecutá sudo usermod -aG docker $USER.\n2. Cerrá sesión y volvé a entrar.\n3. Volvé a ejecutar el comando.\nMás: https://docs.docker.com/engine/install/linux-postinstall/"
+      },
+      "e06": {
+        "title": "Docker necesita una actualización",
+        "cause": "La versión de Docker es más vieja que la mínima que pide el IDE.",
+        "solutionWindows": "1. Actualizá Docker Desktop desde Settings > Software updates.\n2. Volvé a ejecutar el comando.",
+        "solutionLinux": "1. Actualizá Docker Engine con el gestor de paquetes.\n2. Volvé a ejecutar el comando."
+      },
+      "e07": {
+        "title": "Falta WSL 2 o está desactualizado",
+        "cause": "WSL 2 no responde, o Docker está configurado para contenedores de Windows.",
+        "solution": "1. En PowerShell, ejecutá wsl --update y después wsl --shutdown.\n2. En Docker Desktop, activá Settings > General > \"Use the WSL 2 based engine\" y \"Switch to Linux containers\".\n3. Reiniciá Docker Desktop y volvé a ejecutar el comando.\nMás: https://learn.microsoft.com/windows/wsl/install"
+      },
+      "e08": {
+        "title": "No hay suficiente memoria (RAM)",
+        "cause": "La computadora tiene menos RAM que la mínima que pide el IDE.",
+        "solution": "1. Usá una computadora con al menos la RAM mínima de Requisitos.\n2. Si no tenés otra, avisá al docente."
+      },
+      "e09": {
+        "title": "No hay suficientes núcleos de procesador",
+        "cause": "La computadora tiene menos núcleos lógicos que el mínimo que pide el IDE.",
+        "solution": "1. Usá una computadora con al menos los núcleos mínimos de Requisitos.\n2. Si no tenés otra, avisá al docente."
+      },
+      "e10": {
+        "title": "No hay suficiente espacio libre en disco",
+        "cause": "Queda menos espacio libre que el mínimo que pide el IDE.",
+        "solution": "1. Liberá espacio; docker system prune borra imágenes y contenedores sin uso.\n2. Volvé a ejecutar el comando."
+      },
+      "e11": {
+        "title": "No se encontró una sesión gráfica",
+        "cause": "El comando corre por SSH o en una terminal sin entorno gráfico.",
+        "solution": "1. Ejecutá el comando desde una terminal dentro de la sesión gráfica.\n2. En Wayland, instalá XWayland.\n3. Volvé a ejecutar el comando."
+      },
+      "e12": {
+        "title": "No se pudo descargar el IDE",
+        "cause": "La descarga de la imagen falló, por ejemplo por un problema de conexión.",
+        "solution": "1. Revisá tu conexión a internet.\n2. Volvé a ejecutar el comando.\n3. Si se repite, avisá al docente."
+      },
+      "e13": {
+        "title": "El IDE todavía no está publicado",
+        "cause": "El servidor no tiene una imagen del IDE configurada.",
+        "solution": "1. Avisá al docente.\n2. Volvé a intentar más tarde."
+      },
+      "w01": {
+        "title": "RAM por debajo de lo recomendado",
+        "text": "La RAM está por debajo de lo recomendado ({{ recRam }} GB): el IDE funciona, pero puede ir lento."
+      },
+      "w02": {
+        "title": "Núcleos por debajo de lo recomendado",
+        "text": "Hay menos núcleos de los recomendados ({{ recCpu }}): el IDE funciona, pero puede ir lento."
+      },
+      "w03": {
+        "title": "Disco libre por debajo de lo recomendado",
+        "text": "El espacio libre en disco está por debajo de lo recomendado ({{ recDisk }} GB): el IDE funciona, pero puede ir lento."
+      },
+      "w04": {
+        "title": "Ya hay un contenedor del IDE",
+        "cause": "Ya existe un contenedor llamado tpi-desktop (el IDE está abierto o quedó de antes).",
+        "solution": "Para cerrarlo, ejecutá: docker stop tpi-desktop"
+      }
+    },
     "terminal": {
       "powershell": "PowerShell",
       "terminal": "Terminal"
@@ -40980,7 +41085,7 @@
     "course": {
       "availabilityTitle": "Disponibilidad",
       "visible": "Visible para los alumnos",
-      "visibleHint": "Al agregarlo, el desafío se publica y el nodo queda disponible para los alumnos. Para publicarlo necesitás el contenido listo.",
+      "visibleHint": "Al guardar con esta opción activa, el desafío se publica. Para iniciarlo, el alumno también debe cumplir las fechas y los prerrequisitos del nodo. Publicar requiere el contenido listo.",
       "visibleHintExisting": "Si lo desmarcás, el nodo queda no disponible hasta que lo habilites.",
       "prerequisitesTitle": "Prerrequisito para desbloquear el nodo",
       "modeLabel": "El alumno tiene que completar",
@@ -40991,7 +41096,6 @@
       "examTimeMissing": "Un examen necesita tiempo por intento.",
       "examGoToRules": "Definilo en Reglas",
       "examNoLives": "Un examen se rinde sin vidas.",
-      "examUnitsMissing": "Un examen necesita al menos una unidad completa: elegila arriba.",
       "pickChallenges": "Seleccioná el desafío que desbloquea este",
       "pickUnits": "Seleccioná la unidad a completar para habilitarlo",
       "noNode": "Sin nodo",

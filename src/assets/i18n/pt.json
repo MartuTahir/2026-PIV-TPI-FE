@@ -835,7 +835,7 @@
     "open": "IDE",
     "tooltip": "Instale o IDE para resolver os desafios práticos deste curso.",
     "title": "Ambiente de práticos",
-    "subtitle": "O IDE dos desafios práticos é baixado como imagem do Docker. É a mesma imagem para todos os desafios do curso.",
+    "subtitle": "O IDE dos desafios práticos é instalado com um comando ou baixado como imagem do Docker. É o mesmo para todos os desafios do curso.",
     "tabs": {
       "windows": "Windows",
       "macos": "macOS",
@@ -851,6 +851,111 @@
       "linuxGroup": "Seu usuário precisa estar no grupo docker, ou execute o comando com sudo."
     },
     "steps": "Cole no terminal e espere terminar: na primeira vez pode levar alguns minutos.",
+    "install": {
+      "intro": "O comando verifica o seu computador e baixa o IDE. Ele não instala Docker nem WSL: instale-os antes pelos links de requisitos, se faltarem."
+    },
+    "requirements": {
+      "title": "Requisitos",
+      "ram": "Memória RAM",
+      "disk": "Espaço livre em disco",
+      "cpu": "Núcleos do processador",
+      "range": "Mínimo {{ min }} · recomendado {{ rec }}",
+      "softwareTitle": "Software necessário",
+      "docker": "Docker {{ version }} ou superior.",
+      "windows": "Windows 10 build {{ build }} ou superior, ou Windows 11.",
+      "wsl": "WSL 2 instalado.",
+      "display": "Sessão gráfica com X11 (não por SSH)."
+    },
+    "errors": {
+      "title": "Erros frequentes",
+      "cause": "Causa",
+      "solution": "Solução",
+      "e01": {
+        "title": "Este computador não é compatível",
+        "cause": "O comando roda em outro sistema operacional ou o processador não é Intel/AMD de 64 bits.",
+        "solution": "1. Use um computador Intel/AMD de 64 bits com Windows 10/11 ou Linux.\n2. No macOS, use a aba macOS do AulaQuest."
+      },
+      "e02": {
+        "title": "O Windows precisa de uma atualização",
+        "cause": "Esta versão do Windows é mais antiga que o mínimo exigido pelo IDE.",
+        "solution": "1. Abra Configurações > Windows Update e instale todas as atualizações.\n2. Reinicie o computador e execute o comando novamente."
+      },
+      "e03": {
+        "title": "O Docker não está instalado",
+        "cause": "O comando docker não foi encontrado neste computador.",
+        "solutionWindows": "1. Instale o Docker Desktop com o backend WSL 2: https://docs.docker.com/desktop/setup/install/windows-install/\n2. Abra-o uma vez e aguarde a mensagem \"Engine running\".\n3. Abra um terminal NOVO e execute o comando novamente.",
+        "solutionLinux": "1. Instale o Docker Engine: https://docs.docker.com/engine/install/\n2. Execute o comando novamente."
+      },
+      "e04": {
+        "title": "O Docker não está em execução",
+        "cause": "O Docker está instalado, mas o motor não responde.",
+        "solutionWindows": "1. Abra o Docker Desktop e espere por \"Engine running\"; se não iniciar, ative a virtualização na BIOS/UEFI.\n2. Execute o comando novamente.",
+        "solutionLinux": "1. Execute sudo systemctl start docker.\n2. Execute o comando novamente."
+      },
+      "e05": {
+        "title": "Seu usuário não pode usar o Docker",
+        "cause": "O Docker responde \"permission denied\" porque seu usuário não está no grupo docker.",
+        "solution": "1. Execute sudo usermod -aG docker $USER.\n2. Saia da sessão e entre novamente.\n3. Execute o comando novamente.\nMais: https://docs.docker.com/engine/install/linux-postinstall/"
+      },
+      "e06": {
+        "title": "O Docker precisa de uma atualização",
+        "cause": "A versão do Docker é mais antiga que o mínimo exigido pelo IDE.",
+        "solutionWindows": "1. Atualize o Docker Desktop em Settings > Software updates.\n2. Execute o comando novamente.",
+        "solutionLinux": "1. Atualize o Docker Engine com o gerenciador de pacotes.\n2. Execute o comando novamente."
+      },
+      "e07": {
+        "title": "O WSL 2 está ausente ou desatualizado",
+        "cause": "O WSL 2 não responde ou o Docker está configurado para contêineres do Windows.",
+        "solution": "1. No PowerShell, execute wsl --update e depois wsl --shutdown.\n2. No Docker Desktop, ative Settings > General > \"Use the WSL 2 based engine\" e \"Switch to Linux containers\".\n3. Reinicie o Docker Desktop e execute o comando novamente.\nMais: https://learn.microsoft.com/windows/wsl/install"
+      },
+      "e08": {
+        "title": "Memória (RAM) insuficiente",
+        "cause": "O computador tem menos RAM que o mínimo exigido pelo IDE.",
+        "solution": "1. Use um computador com pelo menos a RAM mínima de Requisitos.\n2. Se não tiver outro, avise o professor."
+      },
+      "e09": {
+        "title": "Núcleos de processador insuficientes",
+        "cause": "O computador tem menos núcleos lógicos que o mínimo exigido pelo IDE.",
+        "solution": "1. Use um computador com pelo menos os núcleos mínimos de Requisitos.\n2. Se não tiver outro, avise o professor."
+      },
+      "e10": {
+        "title": "Espaço livre em disco insuficiente",
+        "cause": "Resta menos espaço livre que o mínimo exigido pelo IDE.",
+        "solution": "1. Libere espaço; docker system prune remove imagens e contêineres sem uso.\n2. Execute o comando novamente."
+      },
+      "e11": {
+        "title": "Nenhuma sessão gráfica foi encontrada",
+        "cause": "O comando roda por SSH ou em um terminal sem ambiente gráfico.",
+        "solution": "1. Execute o comando em um terminal dentro da sessão gráfica.\n2. No Wayland, instale o XWayland.\n3. Execute o comando novamente."
+      },
+      "e12": {
+        "title": "Não foi possível baixar a IDE",
+        "cause": "O download da imagem falhou, por exemplo por um problema de conexão.",
+        "solution": "1. Verifique sua conexão com a internet.\n2. Execute o comando novamente.\n3. Se continuar, avise o professor."
+      },
+      "e13": {
+        "title": "A IDE ainda não foi publicada",
+        "cause": "O servidor não tem uma imagem do IDE configurada.",
+        "solution": "1. Avise o professor.\n2. Tente novamente mais tarde."
+      },
+      "w01": {
+        "title": "RAM abaixo do recomendado",
+        "text": "A RAM está abaixo do recomendado ({{ recRam }} GB): a IDE funciona, mas pode ficar lenta."
+      },
+      "w02": {
+        "title": "Núcleos abaixo do recomendado",
+        "text": "Há menos núcleos do que o recomendado ({{ recCpu }}): a IDE funciona, mas pode ficar lenta."
+      },
+      "w03": {
+        "title": "Disco livre abaixo do recomendado",
+        "text": "O espaço livre em disco está abaixo do recomendado ({{ recDisk }} GB): a IDE funciona, mas pode ficar lenta."
+      },
+      "w04": {
+        "title": "Já existe um contêiner do IDE",
+        "cause": "Já existe um contêiner chamado tpi-desktop (a IDE está aberta ou ficou de antes).",
+        "solution": "Para fechá-lo, execute: docker stop tpi-desktop"
+      }
+    },
     "terminal": {
       "powershell": "PowerShell",
       "terminal": "Terminal"
@@ -40979,7 +41084,6 @@
       "examTimeMissing": "Uma prova precisa de tempo por tentativa.",
       "examGoToRules": "Defina em Regras",
       "examNoLives": "Uma prova é feita sem vidas.",
-      "examUnitsMissing": "Uma prova precisa de pelo menos uma unidade completa: escolha-a acima.",
       "pickChallenges": "Selecione o desafio que desbloqueia este",
       "pickUnits": "Selecione a unidade a concluir para habilitá-lo",
       "noNode": "Sem nó",
