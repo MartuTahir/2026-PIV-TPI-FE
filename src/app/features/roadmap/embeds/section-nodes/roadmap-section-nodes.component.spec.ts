@@ -470,7 +470,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     );
   });
 
-  it('opens the assistant of one resource on «Actividad o recurso», without leaving the page', () => {
+  it('opens the assistant of one resource on «Recurso», without leaving the page', () => {
     const { fixture } = unitWhere(() => true);
     fixture.componentRef.setInput('courseSectionId', 'course-section-1');
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -2007,7 +2007,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       ).toHaveLength(0);
     });
 
-    it('has no button under the list: the assistant opens from «Actividad o recurso»', () => {
+    it('has no button under the list: the assistant opens from «Recurso»', () => {
       const { fixture } = mountWith([FILE]);
       const component = fixture.componentInstance;
       fixture.componentRef.setInput('canLeaveToCreate', true);

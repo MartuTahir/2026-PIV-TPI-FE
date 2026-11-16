@@ -21072,7 +21072,7 @@
     },
     "contentActions": {
       "add": "+ Añadir a la sección",
-      "resource": "Actividad o recurso",
+      "resource": "Recurso",
       "repository": "Repositorio de GitHub",
       "challenge": "Desafío",
       "subsection": "Subsección"
