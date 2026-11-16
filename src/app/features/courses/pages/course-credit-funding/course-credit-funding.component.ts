@@ -125,10 +125,15 @@ export class CourseCreditFundingComponent {
   readonly canRetry = canRetryCourseCredits;
   readonly errorMessage = (error: unknown): string => userErrorMessage(error, this.i18n);
 
+  private readonly mode = computed(() =>
+    this.economy.hasValue() ? creditEconomyMode(this.economy.value()?.mode) : null,
+  );
   readonly modeKey = computed(() => {
-    const mode = this.economy.hasValue() ? creditEconomyMode(this.economy.value()?.mode) : null;
+    const mode = this.mode();
     return mode ? 'aiCredits.economy.mode.' + mode : 'aiCredits.economy.mode.unknown';
   });
+  /** The service only takes requests in MANAGED: the form waits for a read that says so. */
+  readonly managed = computed(() => this.mode() === 'MANAGED');
 
   readonly rows = computed<FundingRequestRow[]>(() => {
     const locale = this.i18n.locale();
@@ -235,7 +240,7 @@ export class CourseCreditFundingComponent {
   submit(): void {
     this.submitted.set(true);
     const cohortId = this.cohortId();
-    if (!cohortId || !this.canWrite() || this.saving() || !this.valid()) return;
+    if (!cohortId || !this.canWrite() || !this.managed() || this.saving() || !this.valid()) return;
     const values = this.values();
     this.saving.set(true);
     this.outcome.set(null);

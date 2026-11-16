@@ -2,13 +2,16 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { NEVER, type Observable } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
 import { formatCreditDecimal } from '../../../../../../shared/ai-credits/data-access/ai-credit-format';
+import { MiniProfileService } from '../../../../../../core/services/mini-profile.service';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
+import { ChatPeopleNamesService } from '../../../../../chat/data-access/chat-people-names.service';
 import type { CreditFundingSource } from '../../../../../../shared/ai-credits/data-access/credit-economy-v2.models';
 import {
   FIXTURE_COHORT,
@@ -17,18 +20,25 @@ import {
 } from '../../../../../../shared/ai-credits/testing/credit-economy-v2.fixtures';
 import {
   CourseCreditEconomyAdminComponent,
+  institutionalUsd,
+  reducesInstitutional,
   sourceActions,
+  sourceActionsIn,
+  sourceReference,
 } from './course-credit-economy-admin.component';
 
 const BASE = '/api/llm/v2/credits/courses/' + FIXTURE_COHORT;
 const TRACKING_ECONOMY = { ...MANAGED_ECONOMY, mode: 'TRACKING', version: 3 };
+/** The same cohort once MANAGED: 20000 institutional credits, that is USD 0.2. */
+const MANAGED_ADMIN = { ...MANAGED_ECONOMY, version: 3 };
+const RESPONSIBLE = '99999999-9999-4999-8999-999999999999';
 const PENDING = '33333333-3333-4333-8333-333333333333';
 const ACTIVE = '44444444-4444-4444-8444-444444444444';
 const FROZEN = '55555555-5555-4555-8555-555555555555';
 const wireSource = (id: string, approval: string, backing: string, version = 1): object => ({
   id,
   kind: 'TEACHER',
-  responsible: '99999999-9999-4999-8999-999999999999',
+  responsible: RESPONSIBLE,
   requested: '20000.000',
   funded: approval === 'APPROVED' ? '20000.000' : '0.000',
   approval,
@@ -54,6 +64,8 @@ const COHORT_LIMIT = {
 describe('CourseCreditEconomyAdminComponent', () => {
   let fixture: ComponentFixture<CourseCreditEconomyAdminComponent>;
   let http: HttpTestingController | undefined;
+  /** Economy the reads answer with, kept for the rereads after each command. */
+  let economy: object = TRACKING_ECONOMY;
   const toast = { success: vi.fn() };
 
   async function create(allowed = true): Promise<CourseCreditEconomyAdminComponent> {
@@ -65,6 +77,15 @@ describe('CourseCreditEconomyAdminComponent', () => {
         provideHttpClientTesting(),
         { provide: ToastService, useValue: toast },
         { provide: PermissionsService, useValue: { can: (): boolean => allowed } },
+        // The responsible is named from the directory; no profile request leaves the test.
+        {
+          provide: ChatPeopleNamesService,
+          useValue: {
+            request: (): void => undefined,
+            nameOf: (id: string): string | null => (id === RESPONSIBLE ? 'Ana Pérez' : null),
+          },
+        },
+        { provide: MiniProfileService, useValue: { get: (): Observable<never> => NEVER } },
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
@@ -77,9 +98,10 @@ describe('CourseCreditEconomyAdminComponent', () => {
   async function answer(
     options: { activation?: object; limits?: object[]; economy?: object } = {},
   ): Promise<void> {
+    economy = options.economy ?? TRACKING_ECONOMY;
     backend()
       .expectOne(BASE + '/funding/economy')
-      .flush(options.economy ?? TRACKING_ECONOMY);
+      .flush(economy);
     backend()
       .expectOne(BASE + '/economy/activation')
       .flush(options.activation ?? READY_ACTIVATION);
@@ -93,11 +115,11 @@ describe('CourseCreditEconomyAdminComponent', () => {
     fixture.detectChanges();
   }
 
-  async function rereads(): Promise<void> {
+  async function rereads(limits: object[] = [COHORT_LIMIT]): Promise<void> {
     fixture.detectChanges();
     backend()
       .expectOne(BASE + '/funding/economy')
-      .flush(TRACKING_ECONOMY);
+      .flush(economy);
     backend()
       .expectOne(BASE + '/economy/activation')
       .flush(READY_ACTIVATION);
@@ -106,7 +128,7 @@ describe('CourseCreditEconomyAdminComponent', () => {
       .flush(SOURCES);
     backend()
       .expectOne(BASE + '/funding/limits')
-      .flush([COHORT_LIMIT]);
+      .flush(limits);
     await fixture.whenStable();
     fixture.detectChanges();
   }
@@ -144,6 +166,27 @@ describe('CourseCreditEconomyAdminComponent', () => {
     expect(sourceActions(source('APPROVED', 'RETIRED'))).toEqual([]);
     expect(sourceActions(source('REJECTED', 'RETIRED'))).toEqual([]);
     expect(sourceActions(source('CANCELLED', 'RETIRED'))).toEqual([]);
+    // The service refuses everything but a rejection before MANAGED.
+    expect(sourceActionsIn(source('PENDING', 'REVIEW_REQUIRED'), false)).toEqual(['reject']);
+    expect(sourceActionsIn(source('APPROVED', 'ACTIVE'), false)).toEqual([]);
+    expect(sourceActionsIn(source('APPROVED', 'FROZEN'), false)).toEqual([]);
+    expect(sourceActionsIn(source('APPROVED', 'FROZEN'), true)).toEqual([
+      'reactivate',
+      'substitute',
+    ]);
+  });
+
+  it('reads the institutional total as USD and tells when a new total lowers it', () => {
+    expect(institutionalUsd('20000.000')).toBe('0.2');
+    expect(institutionalUsd('0.000')).toBe('0');
+    expect(institutionalUsd('1234567890')).toBe('12345.6789');
+    expect(institutionalUsd('-150.5')).toBe('-0.001505');
+    expect(institutionalUsd('n/a')).toBeNull();
+    expect(reducesInstitutional('0.1', '20000.000')).toBe(true);
+    expect(reducesInstitutional('0.2', '20000.000')).toBe(false);
+    expect(reducesInstitutional('10', '20000.000')).toBe(false);
+    expect(reducesInstitutional('0.1', 'n/a')).toBe(false);
+    expect(sourceReference(PENDING)).toBe('33333333');
   });
 
   it('reads nothing and shows nothing without the course budget administration', async () => {
@@ -160,20 +203,42 @@ describe('CourseCreditEconomyAdminComponent', () => {
     expect(text()).toContain('Comprometido en Mercado');
     expect(page.checks().every(check => check.ok)).toBe(true);
     expect(page.ready()).toBe(true);
-    expect(page.rows().map(row => page.actionsOf(row.id))).toEqual([
-      ['approve', 'reject'],
-      ['freeze', 'review'],
-      ['reactivate', 'substitute'],
-    ]);
+    // TRACKING: only a rejection, and the screen says what activation unlocks.
+    expect(page.rows().map(row => page.actionsOf(row.id))).toEqual([['reject'], [], []]);
+    expect(text()).toContain('El curso sigue en TRACKING');
     const credits = (value: string): string => formatCreditDecimal(value, page.i18n.locale());
     expect(text()).toContain(
       `Límite: ${credits('50000.000')} créditos · usado: ${credits('20000.000')} · restante: ${credits('30000.000')}`,
     );
   });
 
+  it('offers every action of the contract once the course is MANAGED', async () => {
+    const page = await create();
+    await answer({ economy: MANAGED_ADMIN });
+    expect(page.rows().map(row => page.actionsOf(row.id))).toEqual([
+      ['approve', 'reject'],
+      ['freeze', 'review'],
+      ['reactivate', 'substitute'],
+    ]);
+    expect(text()).not.toContain('El curso sigue en TRACKING');
+  });
+
+  it('names each source by reference and responsible, in its row and its confirmation', async () => {
+    const page = await create();
+    await answer({ economy: MANAGED_ADMIN });
+    expect(page.rows()[0]).toMatchObject({ reference: '33333333', responsible: RESPONSIBLE });
+    expect(text()).toContain('33333333');
+    expect(text()).toContain('Ana Pérez');
+    page.prepare(ACTIVE, 'freeze');
+    fixture.detectChanges();
+    const group = (fixture.nativeElement as HTMLElement).querySelector('[role="group"]');
+    expect(group?.textContent).toContain('Pedido 44444444');
+    expect(group?.textContent).toContain('Ana Pérez');
+  });
+
   it('approves a pending source with the versions just read and reads everything again', async () => {
     const page = await create();
-    await answer();
+    await answer({ economy: MANAGED_ADMIN });
     page.prepare(PENDING, 'approve');
     fixture.detectChanges();
     page.confirmSource();
@@ -199,7 +264,7 @@ describe('CourseCreditEconomyAdminComponent', () => {
 
   it('freezes an active backing and substitutes a frozen one with its own version', async () => {
     const page = await create();
-    await answer();
+    await answer({ economy: MANAGED_ADMIN });
     page.prepare(ACTIVE, 'freeze');
     page.sourceEvidence.set('Clave revocada');
     page.confirmSource();
@@ -235,7 +300,7 @@ describe('CourseCreditEconomyAdminComponent', () => {
 
   it('says a version conflict, keeps the action open and reads the new versions', async () => {
     const page = await create();
-    await answer();
+    await answer({ economy: MANAGED_ADMIN });
     page.prepare(ACTIVE, 'review');
     page.sourceEvidence.set('Revisión');
     page.confirmSource();
@@ -244,9 +309,57 @@ describe('CourseCreditEconomyAdminComponent', () => {
       .flush({ code: 'credit_state_conflict' }, { status: 409, statusText: 'Conflict' });
     expect(page.failures().source).toBe('conflict');
     expect(page.pending()).toEqual({ id: ACTIVE, action: 'review' });
+    // An answer, even a refusal, says what happened: nothing is held for a replay.
+    expect(page.isHeld('source')).toBe(false);
     await rereads();
     fixture.detectChanges();
     expect(text()).toContain('El estado cambió mientras enviabas');
+  });
+
+  it('replays a command whose answer was lost with its body and key, not the new versions', async () => {
+    const page = await create();
+    await answer({ economy: MANAGED_ADMIN });
+    page.limitAmount.set('100');
+    page.limitEvidence.set('Resolución 9');
+    page.saveLimit();
+    const lost = backend().expectOne(BASE + '/funding/limits');
+    const key = lost.request.headers.get('Idempotency-Key');
+    lost.error(new ProgressEvent('error'), { status: 0, statusText: 'Unknown Error' });
+    expect(page.isHeld('limit')).toBe(true);
+    // The service did record it: the next read already carries the limit's next version.
+    await rereads([{ ...COHORT_LIMIT, version: 3 }]);
+    expect(text()).toContain('Reintentar el mismo envío');
+    expect(text()).toContain('Al reintentar se reenvía exactamente lo mismo');
+    page.saveLimit();
+    const replay = backend().expectOne(BASE + '/funding/limits');
+    expect(replay.request.headers.get('Idempotency-Key')).toBe(key);
+    expect(replay.request.body).toMatchObject({ amount_usd: '100', version: 2 });
+    replay.flush({ id: COHORT_LIMIT.id });
+    expect(page.isHeld('limit')).toBe(false);
+    expect(toast.success).toHaveBeenCalledWith('Límite registrado');
+    await rereads();
+  });
+
+  it('starts a new operation only after the ADMIN discards the held one', async () => {
+    const page = await create();
+    await answer({ economy: MANAGED_ADMIN });
+    page.limitAmount.set('100');
+    page.limitEvidence.set('Resolución 9');
+    page.saveLimit();
+    const lost = backend().expectOne(BASE + '/funding/limits');
+    const key = lost.request.headers.get('Idempotency-Key');
+    lost.flush({ code: 'internal' }, { status: 503, statusText: 'Unavailable' });
+    await rereads([{ ...COHORT_LIMIT, version: 3 }]);
+    page.discardHeld('limit');
+    expect(page.isHeld('limit')).toBe(false);
+    expect(page.failures().limit).toBeUndefined();
+    // The values stay: sending them now is a new operation on the version just read.
+    page.saveLimit();
+    const fresh = backend().expectOne(BASE + '/funding/limits');
+    expect(fresh.request.headers.get('Idempotency-Key')).not.toBe(key);
+    expect(fresh.request.body).toMatchObject({ amount_usd: '100', version: 3 });
+    fresh.flush({ id: COHORT_LIMIT.id });
+    await rereads();
   });
 
   it('updates the cohort limit on its own version and creates it on version zero', async () => {
@@ -290,9 +403,65 @@ describe('CourseCreditEconomyAdminComponent', () => {
     await rereads();
   });
 
-  it('records an institutional contribution on the cohort version', async () => {
+  it('does not send an institutional contribution while the course is in TRACKING', async () => {
     const page = await create();
     await answer();
+    page.contributionAmount.set('10');
+    page.contributionEvidence.set('Partida 2026');
+    page.contribute();
+    backend().expectNone(BASE + '/funding/admin-contribution');
+    expect(page.contributionLocked()).toBe(true);
+  });
+
+  it('shows the current institutional total and asks before lowering it', async () => {
+    const page = await create();
+    await answer({ economy: MANAGED_ADMIN });
+    expect(text()).toContain('Total institucional actual:');
+    expect(page.institutionalText()).toContain(
+      formatCreditDecimal('20000.000', page.i18n.locale()) + ' créditos',
+    );
+    expect(text()).toContain('Nuevo total institucional en USD');
+    page.contributionAmount.set('0.1');
+    page.contributionEvidence.set('Ajuste de partida');
+    page.contribute();
+    backend().expectNone(BASE + '/funding/admin-contribution');
+    fixture.detectChanges();
+    expect(text()).toContain('se va a retirar respaldo del curso');
+    page.cancelReduction();
+    expect(page.reductionPending()).toBe(false);
+    page.contribute();
+    backend().expectNone(BASE + '/funding/admin-contribution');
+    page.confirmReduction();
+    const req = backend().expectOne(BASE + '/funding/admin-contribution');
+    expect(req.request.body).toEqual({
+      amount_usd: '0.1',
+      version: 3,
+      evidence: 'Ajuste de partida',
+    });
+    req.flush({ id: 'c' });
+    await rereads();
+  });
+
+  it('asks again when the amount changes after confirming a reduction', async () => {
+    const page = await create();
+    await answer({ economy: MANAGED_ADMIN });
+    page.contributionAmount.set('0.1');
+    page.contributionEvidence.set('Ajuste');
+    page.contribute();
+    page.confirmReduction();
+    backend()
+      .expectOne(BASE + '/funding/admin-contribution')
+      .flush({ code: 'credit_state_conflict' }, { status: 409, statusText: 'Conflict' });
+    await rereads();
+    page.contributionAmount.set('0.05');
+    page.contribute();
+    backend().expectNone(BASE + '/funding/admin-contribution');
+    expect(page.reductionPending()).toBe(true);
+  });
+
+  it('records an institutional contribution on the cohort version', async () => {
+    const page = await create();
+    await answer({ economy: MANAGED_ADMIN });
     page.contribute();
     expect(page.amountError('contribution', page.contributionAmount())).toContain('mayor a cero');
     backend().expectNone(BASE + '/funding/admin-contribution');

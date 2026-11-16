@@ -243,6 +243,35 @@ describe('MyAiCreditsPageComponent', () => {
     expect(host.querySelector('#my-credits-history')).not.toBeNull();
   });
 
+  it('leads the MANAGED balance with what can be spent now, and shows the accounting one apart', async () => {
+    // 100.000 accounting credits, of which only 20.000 are spendable: the rest is frozen.
+    position.value.set(
+      transformKeys(MANAGED_FROZEN_POSITION, snakeToCamel) as StudentCreditPosition,
+    );
+    await load(summary());
+    const balance = (fixture.nativeElement as HTMLElement).querySelector('section.balance');
+    const main = balance?.querySelector('.main')?.textContent ?? '';
+    expect(main).toContain('Disponible para usar');
+    expect(main).toContain('20.000');
+    expect(main).not.toContain('Créditos que todavía podés usar');
+    expect(main).not.toContain('37.400');
+    const secondary = balance?.querySelector('.secondary')?.textContent ?? '';
+    expect(secondary).toContain('Saldo contable');
+    expect(secondary).toContain('100.000');
+    expect(secondary).toContain('Incluye créditos congelados o restringidos');
+  });
+
+  it('says the spendable balance is unknown instead of zero when MANAGED cannot read it', async () => {
+    const managed = transformKeys(MANAGED_FROZEN_POSITION, snakeToCamel) as StudentCreditPosition;
+    position.value.set({ ...managed, balance: { ...managed.balance, usable: 'n/a' } });
+    await load(summary());
+    const main =
+      (fixture.nativeElement as HTMLElement).querySelector('section.balance .main')?.textContent ??
+      '';
+    expect(main).toContain('Disponible para usar');
+    expect(main).toContain('Sin datos');
+  });
+
   it('keeps the V1 balance when the V2 economy is not enabled, and stops asking for it', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     try {

@@ -13512,7 +13512,11 @@
               "reactivate": "Reativar o respaldo com a mesma chave aprovada.",
               "substitute": "Substituir o respaldo com fundos institucionais pelo valor indicado."
             },
-            "done": "Alteração registrada"
+            "done": "Alteração registrada",
+            "reference": "Pedido",
+            "responsible": "Responsável",
+            "noResponsible": "Institucional",
+            "target": "Pedido {{ reference }}"
           },
           "limit": {
             "title": "Limite de contribuições do curso",
@@ -13526,9 +13530,20 @@
           },
           "contribution": {
             "title": "Contribuição institucional",
-            "hint": "Soma respaldo institucional ao curso; aplica-se sobre a versão lida.",
-            "save": "Registrar contribuição",
-            "done": "Contribuição institucional registrada"
+            "hint": "Define o total institucional do curso: não se soma ao atual, substitui-o. Um valor menor retira respaldo. Aplica-se sobre a versão lida.",
+            "save": "Registrar total",
+            "done": "Contribuição institucional registrada",
+            "current": "Total institucional atual: {{ usd }} ({{ credits }} créditos)",
+            "amount": "Novo total institucional em USD",
+            "amountHint": "O total que vai ficar, com ponto e até quatro casas decimais.",
+            "reduceConfirm": "Esse valor é menor que o total institucional atual: será retirado respaldo do curso. Quer baixar o total?",
+            "reduce": "Sim, baixar o total"
+          },
+          "trackingNotice": "O curso continua em TRACKING: você só pode rejeitar pedidos. Para aprová-los, mudar respaldos ou registrar a contribuição institucional, ative MANAGED primeiro.",
+          "held": {
+            "notice": "Não sabemos se chegou. Ao tentar de novo, reenvia-se exatamente o mesmo e não se duplica. Se a tela já mostra a mudança, ou você confirmou que não foi registrada, descarte-a para fazer uma nova.",
+            "retry": "Tentar o mesmo envio de novo",
+            "discard": "Descartar o envio"
           }
         }
       },
@@ -36440,7 +36455,8 @@
         "evidenceRequired": "Escreva uma referência.",
         "evidenceTooLong": "A referência pode ter até {{ max }} caracteres.",
         "submit": "Enviar solicitação",
-        "saving": "Enviando…"
+        "saving": "Enviando…",
+        "trackingNotice": "O curso ainda não usa a economia de créditos administrada (MANAGED). Você poderá pedir uma contribuição quando um administrador ativá-la."
       },
       "failure": {
         "validation": "O llm-service rejeitou os dados. Revise-os e tente novamente.",
@@ -36697,7 +36713,9 @@
         "extraCharge": "O uso custou mais do que o estimado",
         "confirmed": "Sem mudanças nos seus créditos"
       }
-    }
+    },
+    "spendableHint": "Créditos que você pode usar agora com a assistência de IA.",
+    "accountingHint": "Inclui créditos congelados ou restritos que você ainda não pode usar."
   },
   "roadmapSetup": {
     "title": "Configurar roteiros",

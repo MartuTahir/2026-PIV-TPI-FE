@@ -38,6 +38,7 @@ import type {
   StudentCreditSummary,
 } from '../../../../shared/ai-credits/data-access/ai-credit.models';
 import { CreditAvailabilityComponent } from '../../../../shared/ai-credits/ui/credit-availability/credit-availability.component';
+import { studentCreditView } from '../../../../shared/ai-credits/data-access/credit-economy-presentation';
 import { CreditEconomyV2Service } from '../../../../shared/ai-credits/data-access/credit-economy-v2.service';
 import {
   StudentCreditEconomyComponent,
@@ -116,6 +117,23 @@ export class MyAiCreditsPageComponent {
   readonly position = inject(CreditEconomyV2Service).myPositionResource(() => {
     const cohortId = this.context.cohortId();
     return cohortId ? { cohortId } : undefined;
+  });
+  /**
+   * In MANAGED the balance leads with what can be spent now (`usable`) and shows the accounting
+   * balance (`available`) apart: frozen or restricted rights count in the second, never in the
+   * first. An unreadable spendable says "unknown", never zero. Undefined keeps the V1 balance.
+   */
+  readonly managedBalance = computed(() => {
+    const view = studentCreditView(this.position.hasValue() ? this.position.value() : undefined);
+    if (view.view !== 'MANAGED') return undefined;
+    const locale = this.i18n.locale();
+    return {
+      spendable:
+        view.spendable === null
+          ? this.i18n.t('aiCredits.unknown')
+          : formatCreditDecimal(view.spendable, locale),
+      accounting: formatCreditDecimal(view.accounting, locale),
+    };
   });
   /** Purchases are Market's: the link leads to the course market, never to a refund action. */
   readonly marketLink = computed(() => {

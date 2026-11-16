@@ -105,9 +105,23 @@
       [headingLevel]="3"
       [description]="'aiCredits.economy.form.description' | t"
     >
+      @if (economy.hasValue() && !managed()) {
+        <generic-callout tone="info">
+          {{ 'aiCredits.economy.form.trackingNotice' | t }}
+        </generic-callout>
+      }
       @if (keys.error()) {
+        <!-- A failed read of the keys keeps what was typed: retrying only reads them again. -->
         <generic-callout tone="danger">
-          {{ 'aiCredits.economy.form.keysUnavailable' | t }}
+          <p>{{ 'aiCredits.economy.form.keysUnavailable' | t }}</p>
+          <generic-button
+            action
+            variant="ghost"
+            [disabled]="keys.isLoading()"
+            (click)="keys.reload()"
+          >
+            {{ 'aiCredits.retry' | t }}
+          </generic-button>
         </generic-callout>
       } @else if (!keys.isLoading() && !keyOptions().length) {
         <generic-callout tone="neutral">{{ 'aiCredits.economy.form.noKeys' | t }}</generic-callout>
@@ -119,7 +133,7 @@
           [hint]="'aiCredits.economy.form.credentialHint' | t"
           [error]="credentialError()"
           [options]="keyOptions()"
-          [disabled]="saving() || !keyOptions().length"
+          [disabled]="saving() || !managed() || !keyOptions().length"
           [required]="true"
           [(value)]="credential"
         />
@@ -130,7 +144,7 @@
           prefix="USD"
           inputmode="decimal"
           [required]="true"
-          [disabled]="saving()"
+          [disabled]="saving() || !managed()"
           [(value)]="amount"
         />
         <generic-input
@@ -139,14 +153,14 @@
           [error]="evidenceError()"
           [maxlength]="referenceMax"
           [required]="true"
-          [disabled]="saving()"
+          [disabled]="saving() || !managed()"
           [(value)]="evidence"
         />
         @if (failure(); as failure) {
           <generic-callout tone="danger" role="alert">{{ failureText(failure) }}</generic-callout>
         }
         <div class="actions">
-          <generic-button type="submit" [disabled]="saving()">
+          <generic-button type="submit" [disabled]="saving() || !managed()">
             {{ (saving() ? 'aiCredits.economy.form.saving' : 'aiCredits.economy.form.submit') | t }}
           </generic-button>
         </div>

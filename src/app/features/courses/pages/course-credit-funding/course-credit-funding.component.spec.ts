@@ -224,6 +224,50 @@ describe('CourseCreditFundingComponent', () => {
     await answerRefresh();
   });
 
+  it('does not take a request while the course is in TRACKING and says what is missing', async () => {
+    const page = await create();
+    http.expectOne(BASE + '/economy').flush({ ...MANAGED_ECONOMY, mode: 'TRACKING' });
+    http.expectOne(BASE + '/funding/requests/me').flush([]);
+    for (const req of http.match(KEYS)) req.flush({ items: [card(KEY, 'ACTIVE')] });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(page.managed()).toBe(false);
+    expect(text()).toContain('Vas a poder pedir un aporte cuando un administrador la active');
+    const submit = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'form button[type="submit"]',
+    );
+    expect(submit?.disabled).toBe(true);
+    page.credential.set(KEY);
+    page.amount.set('5');
+    page.evidence.set('ref');
+    page.submit();
+    http.expectNone(BASE + '/funding/requests');
+  });
+
+  it('retries a failed read of the keys and keeps what the teacher typed', async () => {
+    const page = await create();
+    http.expectOne(BASE + '/economy').flush(MANAGED_ECONOMY);
+    http.expectOne(BASE + '/funding/requests/me').flush([]);
+    http.expectOne(KEYS).flush({ code: 'internal' }, { status: 503, statusText: 'Unavailable' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    page.amount.set('5');
+    page.evidence.set('Práctico 3');
+    expect(text()).toContain('No pudimos leer tus claves personales');
+    const retry = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
+    ].find(button => button.textContent?.includes('Reintentar'));
+    retry?.click();
+    fixture.detectChanges();
+    http.expectOne(KEYS).flush({ items: [card(KEY, 'ACTIVE')] });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(page.keyOptions()).toEqual([{ value: KEY, label: 'Mi Groq · gsk_…1234' }]);
+    expect(page.amount()).toBe('5');
+    expect(page.evidence()).toBe('Práctico 3');
+    expect(text()).not.toContain('No pudimos leer tus claves personales');
+  });
+
   it('shows a failed position read with a retry instead of zeros', async () => {
     await create();
     http

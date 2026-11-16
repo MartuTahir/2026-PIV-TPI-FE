@@ -61,3 +61,8 @@ h3 {
   align-content: start;
   max-inline-size: 40rem;
 }
+
+.reference {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

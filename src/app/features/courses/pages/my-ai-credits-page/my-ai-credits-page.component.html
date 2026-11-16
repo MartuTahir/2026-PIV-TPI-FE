@@ -30,13 +30,29 @@
           <app-help-hint [topic]="help.myAiCredits" />
         </div>
         <div class="main">
-          <generic-stat
-            [label]="'myAiCredits.available' | t"
-            [value]="credits(mine.balance.available)"
-            [hint]="'myAiCredits.availableHint' | t"
-          />
+          @if (managedBalance(); as managed) {
+            <!-- MANAGED: what can be spent now leads; the accounting balance may hold frozen rights. -->
+            <generic-stat
+              [label]="'aiCredits.economy.student.spendable' | t"
+              [value]="managed.spendable"
+              [hint]="'myAiCredits.spendableHint' | t"
+            />
+          } @else {
+            <generic-stat
+              [label]="'myAiCredits.available' | t"
+              [value]="credits(mine.balance.available)"
+              [hint]="'myAiCredits.availableHint' | t"
+            />
+          }
         </div>
         <div class="secondary">
+          @if (managedBalance(); as managed) {
+            <generic-stat
+              [label]="'aiCredits.economy.student.accounting' | t"
+              [value]="managed.accounting"
+              [hint]="'myAiCredits.accountingHint' | t"
+            />
+          }
           <generic-stat
             [label]="'myAiCredits.allocated' | t"
             [value]="credits(mine.balance.allocated)"

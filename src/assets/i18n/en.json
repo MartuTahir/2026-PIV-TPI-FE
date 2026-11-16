@@ -14133,7 +14133,11 @@
               "reactivate": "Reactivate the backing with the same approved key.",
               "substitute": "Substitute the backing with institutional funds for the given amount."
             },
-            "done": "Change recorded"
+            "done": "Change recorded",
+            "reference": "Request",
+            "responsible": "Responsible",
+            "noResponsible": "Institutional",
+            "target": "Request {{ reference }}"
           },
           "limit": {
             "title": "Course contribution limit",
@@ -14147,9 +14151,20 @@
           },
           "contribution": {
             "title": "Institutional contribution",
-            "hint": "Adds institutional backing to the course; it applies on the version read.",
-            "save": "Record contribution",
-            "done": "Institutional contribution recorded"
+            "hint": "Sets the institutional total of the course: it does not add to the current one, it replaces it. A lower amount withdraws backing. It applies on the version read.",
+            "save": "Record total",
+            "done": "Institutional contribution recorded",
+            "current": "Current institutional total: {{ usd }} ({{ credits }} credits)",
+            "amount": "New institutional total in USD",
+            "amountHint": "The total that will remain, with a dot and up to four decimals.",
+            "reduceConfirm": "That amount is below the current institutional total: backing will be withdrawn from the course. Do you want to lower the total?",
+            "reduce": "Yes, lower the total"
+          },
+          "trackingNotice": "The course is still in TRACKING: you can only reject requests. To approve them, change backing or record the institutional contribution, activate MANAGED first.",
+          "held": {
+            "notice": "We do not know whether it arrived. Retrying sends exactly the same thing again and it is not duplicated. If the screen already shows the change, or you confirmed it was not recorded, discard it to make a new one.",
+            "retry": "Retry the same submission",
+            "discard": "Discard the submission"
           }
         }
       }
@@ -36303,7 +36318,8 @@
         "evidenceRequired": "Write a reference.",
         "evidenceTooLong": "The reference can have up to {{ max }} characters.",
         "submit": "Submit request",
-        "saving": "Submitting…"
+        "saving": "Submitting…",
+        "trackingNotice": "The course does not use the managed credit economy (MANAGED) yet. You can request a contribution once an administrator activates it."
       },
       "failure": {
         "validation": "llm-service rejected the data. Check it and try again.",
@@ -36560,7 +36576,9 @@
         "extraCharge": "The use cost more than estimated",
         "confirmed": "No change to your credits"
       }
-    }
+    },
+    "spendableHint": "Credits you can use now with the AI assistance.",
+    "accountingHint": "Includes frozen or restricted credits you cannot use yet."
   },
   "roadmapSetup": {
     "title": "Configure roadmaps",
