@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 
+import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { hiddenPermissionGuard, permissionGuard } from '../../core/guards/permission.guard';
 import { I18nPort } from '../../core/i18n';
 
@@ -19,6 +20,7 @@ export const PROFILE_ROUTES: Routes = [
         path: '',
         pathMatch: 'full',
         title: () => inject(I18nPort).t('navbar.account.profile'),
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./pages/profile-page/profile-page.component').then(m => m.ProfilePageComponent),
       },

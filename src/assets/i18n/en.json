@@ -5788,6 +5788,12 @@
   },
   "profile": {
     "loading": "Loading your profile…",
+    "unsavedLeave": {
+      "title": "Leave without saving?",
+      "message": "You have unsaved changes in your profile. If you leave now, they will be lost.",
+      "confirm": "Leave without saving",
+      "cancel": "Keep editing"
+    },
     "busy": {
       "verifying": "Verifying…",
       "confirming": "Confirming…",

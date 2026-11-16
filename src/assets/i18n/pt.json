@@ -5788,6 +5788,12 @@
   },
   "profile": {
     "loading": "Carregando seu perfil…",
+    "unsavedLeave": {
+      "title": "Sair sem salvar?",
+      "message": "Você tem alterações não salvas no seu perfil. Se sair agora, elas serão perdidas.",
+      "confirm": "Sair sem salvar",
+      "cancel": "Continuar editando"
+    },
     "busy": {
       "verifying": "Verificando…",
       "confirming": "Confirmando…",

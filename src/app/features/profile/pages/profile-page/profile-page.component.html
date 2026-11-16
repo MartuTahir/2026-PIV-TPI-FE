@@ -523,7 +523,12 @@
                       </p>
                       <p class="upcoming-summary">{{ upcoming.changeSummary }}</p>
                       @if (upcomingDocResource.isLoading()) {
-                        <generic-spinner size="sm" [label]="'profile.terms.loading' | t" />
+                        <div aria-busy="true">
+                          <span class="tpi-sr-only" role="status">
+                            {{ 'profile.terms.loading' | t }}
+                          </span>
+                          <generic-skeleton variant="text" [lines]="3" />
+                        </div>
                       } @else if (upcomingDocResource.error()) {
                         <generic-callout tone="danger">
                           {{ 'profile.terms.loadError' | t }}
@@ -649,6 +654,17 @@
     [cancelLabel]="'common.actions.cancel' | t"
     destructive
     (confirmed)="removeBanner()"
+  />
+
+  <generic-confirm-modal
+    [(open)]="leaveConfirmOpen"
+    [title]="'profile.unsavedLeave.title' | t"
+    [message]="'profile.unsavedLeave.message' | t"
+    [confirmLabel]="'profile.unsavedLeave.confirm' | t"
+    [cancelLabel]="'profile.unsavedLeave.cancel' | t"
+    destructive
+    (confirmed)="resolveLeave(true)"
+    (cancelled)="resolveLeave(false)"
   />
 
   <!-- Same form as /change-password (the forced change); rendered only while open so it starts empty. -->

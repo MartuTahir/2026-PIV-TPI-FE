@@ -4,6 +4,7 @@ import { Route, Router, Routes, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { describe, expect, it } from 'vitest';
 
+import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { provideSpanishI18n } from '../../core/i18n/i18n-testing';
 import { Role } from '../../core/models/auth.model';
 import { TokenStoreService } from '../../core/services/token-store.service';
@@ -102,6 +103,14 @@ describe('PROFILE_ROUTES · personal Git credentials', () => {
     await harness.navigateByUrl('/o/tup/profile/git-credentials');
 
     expect(router.url).not.toBe('/o/tup/profile/git-credentials');
+  });
+
+  it('guards the profile page against losing unsaved edits, and only that page', () => {
+    const root = PROFILE_ROUTES.find(route => route.path === '');
+    const guarded = root?.children?.filter(route => route.canDeactivate?.length) ?? [];
+
+    expect(guarded.map(route => route.path)).toEqual(['']);
+    expect(guarded[0]?.canDeactivate).toEqual([unsavedChangesGuard]);
   });
 
   it('leaves the existing profile and AI keys routes untouched', () => {

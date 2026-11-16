@@ -34,7 +34,7 @@ import {
   GenericPageLoading,
   GenericSegmented,
   GenericSegmentedOption,
-  GenericSpinner,
+  GenericSkeleton,
   GenericSwitch,
   GenericTabItem,
   GenericTabs,
@@ -44,6 +44,7 @@ import {
 
 import { signOutLoginPath } from '../../../../core/auth/auth-navigation.util';
 import { LocalDayPipe } from '../../../../core/format';
+import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LanguageSwitcherComponent } from '../../../../core/layout/language-switcher/language-switcher.component';
@@ -138,7 +139,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     GenericEmptyState,
     GenericPageLoading,
     GenericSegmented,
-    GenericSpinner,
+    GenericSkeleton,
     GenericSwitch,
     GenericTabs,
     TPipe,
@@ -168,7 +169,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
   templateUrl: './profile-page.component.html',
   styleUrls: ['./profile-page.component.css', '../../ui/profile-panel.css'],
 })
-export class ProfilePageComponent {
+export class ProfilePageComponent implements LeaveConfirmable {
   protected readonly help = PROFILE_HELP_TOPICS;
 
   /** Id of the notice about the accent colour that is on screen, if any. */
@@ -223,6 +224,13 @@ export class ProfilePageComponent {
   protected readonly bioEditing = signal(false);
   protected readonly bioSaving = signal(false);
   protected readonly bioError = signal<string | null>(null);
+  private readonly bioEditor = viewChild(ProfileBioComponent);
+  private readonly detailsCard = viewChild(ProfileDetailsCardComponent);
+
+  /** True while the "leave without saving?" confirmation is up. */
+  protected readonly leaveConfirmOpen = signal(false);
+  private leaveDecision?: Promise<boolean>;
+  private leaveResolver?: (leave: boolean) => void;
 
   protected readonly photoAccept = AVATAR_CONTENT_TYPES.join(',');
   protected readonly photoBusy = signal(false);
@@ -655,6 +663,34 @@ export class ProfilePageComponent {
         );
       },
     });
+  }
+
+  /**
+   * Whether an open editor (bio or extended details) holds something the user typed. Opening an
+   * editor prefills it from the stored values, which is not a change; a saved editor is closed.
+   */
+  hasUnsavedChanges(): boolean {
+    return (this.bioEditor()?.isDirty() ?? false) || (this.detailsCard()?.isDirty() ?? false);
+  }
+
+  /**
+   * Asked by the route guard before leaving the profile. With unsaved edits it asks with a
+   * destructive confirmation and lets the navigation go on only if the person agrees.
+   */
+  canLeave(): boolean | Promise<boolean> {
+    if (!this.hasUnsavedChanges()) return true;
+    this.leaveConfirmOpen.set(true);
+    this.leaveDecision ??= new Promise<boolean>(resolve => {
+      this.leaveResolver = resolve;
+    });
+    return this.leaveDecision;
+  }
+
+  protected resolveLeave(leave: boolean): void {
+    this.leaveConfirmOpen.set(false);
+    this.leaveResolver?.(leave);
+    this.leaveResolver = undefined;
+    this.leaveDecision = undefined;
   }
 
   protected startEditingDetails(): void {
