@@ -237,9 +237,14 @@ export interface CourseBalance {
  * Balances of the signed-in student across their courses. A course whose account could
  * not be read is left out of `courses`, so a reader never sees an invented balance, and its id
  * is listed in `failedCourseIds` so a screen can say the balance is not available.
+ *
+ * A course whose enrollment is still waiting for approval is left out of `courses` too, and its
+ * account is never asked for: Accounting, Roadmap and Market answer 403 until the enrollment is
+ * validated. Its id is listed in `pendingCourseIds`, so a screen can skip its own reads.
  */
 export interface UserAccounting {
   userId: string;
   courses: CourseBalance[];
   failedCourseIds: string[];
+  pendingCourseIds: string[];
 }

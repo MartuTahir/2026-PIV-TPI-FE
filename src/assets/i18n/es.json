@@ -15368,16 +15368,15 @@
         },
         "actor": {
           "system": "Sistema",
-          "service": "Servicio",
-          "noAuthor": "Sin autor informado"
+          "service": "Servicio"
         },
         "help": {
           "overview": {
             "title": "Auditoría",
-            "step1": "Registra los cambios en los parámetros (altas, actualizaciones y bajas) y en la configuración del sistema de tu organización.",
+            "step1": "Registra los cambios administrativos de tu organización: parámetros, configuración del sistema, IA, alertas, reportes, integraciones y cursos.",
             "step2": "Usá los filtros por tema, tipo de recurso, tipo de evento o texto para encontrar qué cambió, quién lo hizo y por qué.",
             "step3": "Lo que escribe el propio sistema, y no una persona, figura como «Sistema».",
-            "staff": "Registra parámetros (altas, actualizaciones y bajas) y configuración del sistema de tu organización. Lo que escribe el sistema figura como «Sistema»."
+            "staff": "Registra cambios administrativos de tu organización (parámetros, configuración, IA, alertas, reportes, integraciones y cursos). Lo que escribe el sistema figura como «Sistema»."
           },
           "beforeAfter": {
             "title": "Antes y después",
@@ -15389,7 +15388,7 @@
         },
         "page": {
           "title": "Auditoría",
-          "subtitle": "Los cambios en los parámetros y en la configuración del sistema de tu organización: qué cambió, quién y cuándo.",
+          "subtitle": "Los cambios administrativos de tu organización (parámetros, configuración, IA, alertas, reportes, integraciones y cursos): qué cambió, quién y cuándo.",
           "loadErrorTitle": "No se pudo cargar la auditoría",
           "exportPartialTitle": "Exportación parcial",
           "sortUnavailable": "El orden por nombre no está disponible para un historial grande. Reducí el período o aplicá filtros y volvé a intentarlo.",
@@ -15457,7 +15456,7 @@
         },
         "tabs": {
           "label": "Fuentes de auditoría",
-          "parameters": "Parámetros",
+          "parameters": "Administración",
           "users": "Usuarios y accesos",
           "coinGrants": "Ajustes de monedas"
         },
@@ -15620,7 +15619,17 @@
             "parameterDeleted": "{{ actor }} eliminó el parámetro «{{ name }}».",
             "parameterDeletedNoActor": "Se eliminó el parámetro «{{ name }}».",
             "settingChanged": "{{ actor }} actualizó la configuración «{{ name }}».",
-            "settingChangedNoActor": "Se actualizó la configuración «{{ name }}»."
+            "settingChangedNoActor": "Se actualizó la configuración «{{ name }}».",
+            "courseCohortActivated": "{{ actor }} activó la comisión «{{ name }}».",
+            "courseCohortActivatedNoActor": "Se activó la comisión «{{ name }}».",
+            "courseCohortArchived": "{{ actor }} archivó la comisión «{{ name }}».",
+            "courseCohortArchivedNoActor": "Se archivó la comisión «{{ name }}».",
+            "professorAssigned": "{{ actor }} asignó un docente a «{{ name }}».",
+            "professorAssignedNoActor": "Se asignó un docente a «{{ name }}».",
+            "professorUnassigned": "{{ actor }} desasignó un docente de «{{ name }}».",
+            "professorUnassignedNoActor": "Se desasignó un docente de «{{ name }}».",
+            "courseCohortAiToggled": "{{ actor }} actualizó la IA de «{{ name }}».",
+            "courseCohortAiToggledNoActor": "Se actualizó la IA de «{{ name }}»."
           },
           "heading": "Antes y después",
           "caption": "Comparación antes y después",
@@ -15628,8 +15637,10 @@
           "field": "Campo",
           "before": "Antes",
           "after": "Después",
+          "value": "Valor",
           "initialValue": "Valor inicial",
           "initialNote": "Registro nuevo: estos son los valores con los que se creó.",
+          "snapshotNote": "Detalle del evento: valores registrados en el momento del cambio.",
           "noPreviousValue": "Sin valor previo",
           "removed": "— (quitado)",
           "noDetail": "Esta entrada no trae el detalle del cambio.",
@@ -35306,6 +35317,7 @@
         "lives": "Vidas",
         "progress": "{{ percent }}% · Faltan {{ xp }} XP",
         "progressAria": "Progreso de nivel en {{ course }}",
+        "pendingEnrollment": "{{ period }} · Inscripción pendiente de aprobación",
         "emptyTitle": "Todavía no tenés cursos",
         "emptyDescription": "Cuando te inscribas en un curso, va a aparecer acá."
       },

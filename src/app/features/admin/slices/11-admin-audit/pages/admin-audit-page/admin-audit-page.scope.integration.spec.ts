@@ -84,6 +84,7 @@ describe('AdminAuditPageComponent scope and real failures', () => {
             names: signal<ReadonlyMap<string, string>>(new Map()),
             state: signal('ready'),
             ensureLoaded: vi.fn(),
+            explainFailuresWhileOnDisplay: vi.fn(),
           },
         },
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
