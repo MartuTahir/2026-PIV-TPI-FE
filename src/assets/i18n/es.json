@@ -13208,6 +13208,37 @@
         "title": "Sin cursos con KPIs",
         "description": "Todavía no hay cursos con métricas de satisfacción para mostrar."
       },
+      "courses": {
+        "resultCount": "Cursos que coinciden con los filtros: {{ count }}.",
+        "dateHint": "Las fechas filtran cohortes por su inicio y fin, no las respuestas ni los archivos exportados. Los cursos sin fechas conocidas siguen visibles.",
+        "searchLabel": "Buscar curso",
+        "searchPlaceholder": "Buscar por nombre del curso…",
+        "clearSearch": "Limpiar búsqueda de cursos",
+        "listLabel": "Lista de cursos con KPIs",
+        "noun": "cursos",
+        "view": {
+          "label": "Vista de cursos",
+          "cards": "Tarjetas",
+          "cardsTitle": "Ver cursos como tarjetas",
+          "list": "Lista",
+          "listTitle": "Ver cursos como lista"
+        },
+        "filteredEmpty": {
+          "title": "Sin coincidencias",
+          "description": "Ningún curso coincide con los filtros de búsqueda y período seleccionados."
+        },
+        "table": {
+          "caption": "KPIs de satisfacción por curso",
+          "course": "Curso",
+          "satisfaction": "Satisfacción",
+          "detractors": "Detractores",
+          "responses": "Respuestas",
+          "abstentions": "Abstenciones",
+          "nps": "NPS",
+          "participation": "Participación",
+          "status": "Estado"
+        }
+      },
       "export": {
         "button": "Descargar",
         "buttonDownloading": "Descargando…",

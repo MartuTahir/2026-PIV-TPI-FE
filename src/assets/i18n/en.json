@@ -13208,6 +13208,37 @@
         "title": "No courses with KPIs",
         "description": "There are no courses with satisfaction metrics to show yet."
       },
+      "courses": {
+        "resultCount": "Courses matching the filters: {{ count }}.",
+        "dateHint": "Dates filter cohorts by their start and end, not responses or exported files. Courses with unknown dates remain visible.",
+        "searchLabel": "Search course",
+        "searchPlaceholder": "Search by course name…",
+        "clearSearch": "Clear course search",
+        "listLabel": "Course KPI list",
+        "noun": "courses",
+        "view": {
+          "label": "Courses view",
+          "cards": "Cards",
+          "cardsTitle": "View courses as cards",
+          "list": "List",
+          "listTitle": "View courses as list"
+        },
+        "filteredEmpty": {
+          "title": "No matching courses",
+          "description": "No course matches the selected search and date filters."
+        },
+        "table": {
+          "caption": "Satisfaction KPIs per course",
+          "course": "Course",
+          "satisfaction": "Satisfaction",
+          "detractors": "Detractors",
+          "responses": "Responses",
+          "abstentions": "Abstentions",
+          "nps": "NPS",
+          "participation": "Participation",
+          "status": "Status"
+        }
+      },
       "export": {
         "button": "Download",
         "buttonDownloading": "Downloading…",
