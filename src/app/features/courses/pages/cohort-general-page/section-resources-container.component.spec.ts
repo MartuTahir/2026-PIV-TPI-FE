@@ -263,8 +263,13 @@ describe('SectionResourcesContainerComponent', () => {
 
       ask();
       button('Ahora no').click();
+      fixture.detectChanges();
       expect(cancelEntry).toHaveBeenCalledWith(asked);
       expect(enterWithoutItems).not.toHaveBeenCalled();
+
+      ask();
+      button('Entrar sin ítems').click();
+      expect(enterWithoutItems).toHaveBeenCalledTimes(1);
     });
 
     it('drops the question when the student leaves for the inventory', () => {
