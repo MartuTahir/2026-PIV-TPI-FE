@@ -1,6 +1,6 @@
 ﻿import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-// TODO(ui-kit#445): replace with a kit component
+// TODO(ui-kit#507): replace with GenericStepsCarousel once its steps take inline bold, details and an app-rendered image
 @Component({
   selector: 'app-help-rich-text',
   standalone: true,
