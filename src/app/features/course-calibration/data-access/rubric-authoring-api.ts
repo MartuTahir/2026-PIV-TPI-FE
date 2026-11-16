@@ -27,6 +27,7 @@ import {
   RubricExternalTemplate,
   RubricExternalValidation,
   RubricPromptPreview,
+  RubricTemplateDetailedPrompt,
 } from './rubric-authoring.models';
 
 /**
@@ -144,22 +145,28 @@ export class RubricAuthoringService {
 
   /**
    * The last prompt saved with a course rubric version, to start its next version from it. A 404
-   * means there is none (`null`); other failures reach the caller. The platform has no such read
-   * yet (pending in llm-service), so it is never asked for `PLATFORM_SCOPE`.
+   * means there is none (`null`); other failures reach the caller. For `PLATFORM_SCOPE` it
+   * reads the institutional template's own route (llm-service 4.59.0), which answers the text
+   * either as `APPROVED` or, for older templates, as `USER_PROMPT`.
    */
   detailedPrompt(courseId: string, rubricVersionId: string): Observable<string | null> {
-    if (courseId === PLATFORM_SCOPE) return of(null);
-    return this.http
-      .get<DetailedPrompt>(
-        `${coursePath(courseId)}/rubrics/${encodeURIComponent(rubricVersionId)}/detailed-prompt`,
-        QUIET_WIRE,
-      )
-      .pipe(
-        map(prompt => (prompt.detailed_prompt ? prompt.detailed_prompt : null)),
-        catchError((failure: unknown) =>
-          failureAnswer(failure)?.status === 404 ? of(null) : throwError(() => failure),
-        ),
-      );
+    const id = encodeURIComponent(rubricVersionId);
+    const read: Observable<{ detailed_prompt: string }> =
+      courseId === PLATFORM_SCOPE
+        ? this.http.get<RubricTemplateDetailedPrompt>(
+            `/llm/admin/rubric-templates/${id}/detailed-prompt`,
+            QUIET_WIRE,
+          )
+        : this.http.get<DetailedPrompt>(
+            `${coursePath(courseId)}/rubrics/${id}/detailed-prompt`,
+            QUIET_WIRE,
+          );
+    return read.pipe(
+      map(prompt => (prompt.detailed_prompt ? prompt.detailed_prompt : null)),
+      catchError((failure: unknown) =>
+        failureAnswer(failure)?.status === 404 ? of(null) : throwError(() => failure),
+      ),
+    );
   }
 
   /**

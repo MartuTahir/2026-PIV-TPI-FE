@@ -13,6 +13,7 @@ import {
   modelOptionLabel,
   isModelChosen,
   modelOptionsOf,
+  onlyCandidates,
   relaunchModelOf,
   startingModelId,
 } from './calibration-models';
@@ -47,6 +48,21 @@ describe('calibration models', () => {
     // An older back sends no source: the label stays as it was.
     expect(modelOptionLabel(model, labels)).toBe('openai · gpt-b');
     expect(modelOptionLabel({ ...model, source: 'CANDIDATE' })).toBe('openai · gpt-b');
+  });
+
+  it('offers only the models that hold a candidate place', () => {
+    const items = [
+      { id: 'course', candidate_slot: null },
+      { id: 'first', candidate_slot: 1 },
+      { id: 'second', candidate_slot: 2 },
+    ];
+    expect(onlyCandidates(items).map(item => item.id)).toEqual(['first', 'second']);
+    expect(onlyCandidates([{ id: 'inUse', candidate_slot: null }])).toEqual([]);
+  });
+
+  it('keeps every model when an older back sends no candidate place at all', () => {
+    const items: { id: string; candidate_slot?: number | null }[] = [{ id: 'a' }, { id: 'b' }];
+    expect(onlyCandidates(items).map(item => item.id)).toEqual(['a', 'b']);
   });
 
   it('knows when the default model the server names is not in the list', () => {

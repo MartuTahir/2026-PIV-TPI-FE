@@ -47,6 +47,8 @@ export interface AuctionLotConfiguration {
   readonly durationMinutes?: number | null;
   readonly consumptionRule?: ConsumptionRule | null;
   readonly livesGranted?: number | null;
+  /** AI credits in the package of an `AI_CREDITS` lot. */
+  readonly creditsQuantity?: number | null;
 }
 
 /** Swagger `Lot`: the unit lot auctioned, frozen from a base template. */
@@ -78,6 +80,8 @@ export interface AuctionResponse {
   readonly snapshotFrozen?: boolean;
   readonly durationMinutes?: number | null;
   readonly scheduledStartAt?: string | null;
+  /** Blind auctions only: a student who withdrew can bid again once the coins are released. */
+  readonly allowRebidAfterWithdrawal?: boolean;
 }
 
 /** Swagger `AuctionListItemDto`: the open list adds the best confirmed bid and the phase. */
@@ -159,6 +163,14 @@ export interface AuctionBoostPerExamConfiguration {
   readonly usableInExams?: boolean;
 }
 
+/**
+ * Package of an AI credits lot. Only the mock builds it: tpi-market takes no AI credits lot
+ * until `market.ai-credits.auctions.enabled` is on.
+ */
+export interface AuctionAiCreditsConfiguration {
+  readonly creditsQuantity?: number;
+}
+
 /** Swagger `AuctionLaunchLot`: base template plus a strict override for this auction only. */
 export interface AuctionLaunchLot {
   readonly templateId: string;
@@ -170,7 +182,10 @@ export interface AuctionLaunchLot {
   readonly iconShape?: number;
   readonly iconVariant?: string;
   readonly configuration?:
-    AuctionShieldConfiguration | AuctionBoostTtlConfiguration | AuctionBoostPerExamConfiguration;
+    | AuctionShieldConfiguration
+    | AuctionBoostTtlConfiguration
+    | AuctionBoostPerExamConfiguration
+    | AuctionAiCreditsConfiguration;
 }
 
 /**
@@ -185,6 +200,8 @@ export interface AuctionLaunchRequest {
   readonly finalPhaseMinutes?: number;
   readonly minIncrement?: number;
   readonly baseAmount?: number;
+  /** Only valid for a blind auction; absent means `false`. */
+  readonly allowRebidAfterWithdrawal?: boolean;
 }
 
 /** The lot of a merge patch: `null` clears an emptied name or description, absent keeps it. */
@@ -207,6 +224,8 @@ export interface AuctionPatchRequest {
   readonly minIncrement?: number | null;
   readonly baseAmount?: number | null;
   readonly scheduledStartAt?: string | null;
+  /** `null` resets it to `false`. */
+  readonly allowRebidAfterWithdrawal?: boolean | null;
 }
 
 /** Swagger `AuctionScheduleRequestDto`: opening strictly in the future, local date-time. */

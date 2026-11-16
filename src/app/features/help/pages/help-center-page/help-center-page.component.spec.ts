@@ -6,7 +6,10 @@ import { BehaviorSubject } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { Role } from '../../../../core/models/auth.model';
 import { Capability, PermissionsService } from '../../../../core/services/permissions.service';
+import { HELP_FROM_MANUAL } from '../../data-access/help-source.config';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { HelpCenterPageComponent } from './help-center-page.component';
 
 /** Lets the router settle on any URL, so a test can put the page inside an organization. */
@@ -15,6 +18,7 @@ class AnyPageComponent {}
 
 describe('HelpCenterPageComponent', () => {
   let fixture: ComponentFixture<HelpCenterPageComponent>;
+  const userRoles = signal<Role[]>(['PROFESSOR']);
   const grants = signal<ReadonlySet<Capability>>(new Set());
   const params = new BehaviorSubject(convertToParamMap({}));
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
@@ -28,6 +32,7 @@ describe('HelpCenterPageComponent', () => {
   };
 
   beforeEach(() => {
+    userRoles.set(['PROFESSOR']);
     grants.set(new Set());
     params.next(convertToParamMap({}));
     TestBed.configureTestingModule({
@@ -35,6 +40,7 @@ describe('HelpCenterPageComponent', () => {
       providers: [
         provideRouter([{ path: '**', component: AnyPageComponent }]),
         provideSpanishI18n(),
+        { provide: HELP_FROM_MANUAL, useValue: false },
         {
           provide: ActivatedRoute,
           useValue: { queryParamMap: params, snapshot: { queryParamMap: params.value } },
@@ -42,6 +48,10 @@ describe('HelpCenterPageComponent', () => {
         {
           provide: PermissionsService,
           useValue: { can: (capability: Capability): boolean => grants().has(capability) },
+        },
+        {
+          provide: TokenStoreService,
+          useValue: { roles: userRoles },
         },
       ],
     });
@@ -88,6 +98,16 @@ describe('HelpCenterPageComponent', () => {
     expect(host().querySelectorAll('.tasks li')).toHaveLength(7);
   });
 
+  it('hides teacher guides from students even if holding configureCohortParameters capability', () => {
+    userRoles.set(['STUDENT']);
+    grants.set(new Set(['listOwnCohorts', 'readCourseContent', 'configureCohortParameters']));
+    render();
+    expect(host().textContent).not.toContain('Cómo conocer tu curso');
+    expect(host().textContent).not.toContain('Cómo invitar estudiantes');
+    // Student community guides are still displayed
+    expect(host().querySelectorAll('.tasks li')).toHaveLength(4);
+  });
+
   it('lists the tasks under the title of their category, in catalog order', () => {
     // GIVEN: an account with guides of four categories
     grants.set(
@@ -104,7 +124,7 @@ describe('HelpCenterPageComponent', () => {
 
     // THEN: each title is followed by its own list
     const groups = Array.from(host().querySelectorAll('.task-group'));
-    expect(groups.map(group => group.querySelector('h3')?.textContent?.trim())).toEqual([
+    expect(groups.map(group => group.querySelector('.title-text')?.textContent?.trim())).toEqual([
       'Cursos y contenido',
       'Alumnos',
       'Desafíos',
@@ -183,7 +203,7 @@ describe('HelpCenterPageComponent', () => {
     const search = host().querySelector<HTMLInputElement>('input[type="search"]')!;
 
     // WHEN: a word that is only in an area of the parameters screen
-    search.value = 'cohorte';
+    search.value = 'PAR-01';
     search.dispatchEvent(new Event('input', { bubbles: true }));
     render();
 
@@ -204,5 +224,50 @@ describe('HelpCenterPageComponent', () => {
     render();
     expect(host().textContent).toContain('Prepará el código inicial y los archivos');
     expect(host().textContent).not.toContain('Abrí el editor del cuestionario');
+  });
+
+  it('keeps a chapter closed during a search until the search changes', () => {
+    // GIVEN: an account with challenge guides, searching for one of them
+    grants.set(new Set(['authorChallenges']));
+    render();
+    const page = fixture.componentInstance;
+    page.query.set('desafío');
+    const key = page.chapters()[0].key;
+
+    // WHEN: the person closes the chapter while searching
+    page.toggleChapter({ key, open: false });
+
+    // THEN: it stays closed for that search and opens again for a new one
+    expect(page.openChapterKeys().has(key)).toBe(false);
+    page.query.set('crear');
+    expect(page.openChapterKeys().has(key)).toBe(true);
+    // AND: clearing the search goes back to the list as the person left it, which starts closed
+    page.query.set('');
+    expect(page.openChapterKeys().has(key)).toBe(false);
+  });
+
+  it('starts with every chapter closed, and the single button opens and closes them all', () => {
+    // GIVEN: an account with challenge guides, without a search
+    grants.set(new Set(['authorChallenges']));
+    render();
+    const page = fixture.componentInstance;
+    const keys = page.chapters().map(chapter => chapter.key);
+
+    // THEN: the list reads as an index, with no chapter open
+    expect(keys.length).toBeGreaterThan(0);
+    expect(page.openChapterKeys().size).toBe(0);
+    expect(page.allOpen()).toBe(false);
+
+    // WHEN: the person opens one, it stays open, and closing it leaves the list as it started
+    page.toggleChapter({ key: keys[0], open: true });
+    expect(page.openChapterKeys().has(keys[0])).toBe(true);
+    page.toggleChapter({ key: keys[0], open: false });
+    expect(page.openChapterKeys().size).toBe(0);
+
+    // AND: the single button opens them all, then closes them all
+    page.toggleAll();
+    expect(page.openChapterKeys().size).toBe(keys.length);
+    page.toggleAll();
+    expect(page.openChapterKeys().size).toBe(0);
   });
 });

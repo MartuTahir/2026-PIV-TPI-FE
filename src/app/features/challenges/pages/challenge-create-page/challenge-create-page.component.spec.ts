@@ -559,7 +559,12 @@ describe('ChallengeCreatePageComponent', () => {
         // The dates have no controls any more: the edit resends the loaded ones untouched.
         dueDate: '2099-12-31T23:59:45',
         opensAt: null,
-        settings: { ...CHALLENGE_SETTINGS_DEFAULTS, coins: 50 },
+        // The AI is on: the tutor type travels explicitly, the one the engine applies by default.
+        settings: {
+          ...CHALLENGE_SETTINGS_DEFAULTS,
+          coins: 50,
+          tutorMode: 'SOCRATIC_TUTOR',
+        },
         baseVersion: 1,
       });
     });
@@ -1621,12 +1626,11 @@ describe('ChallengeCreatePageComponent', () => {
       retries: 2,
       approvalThreshold: 70,
       // Rewards are not authorable: the engine resolves XP (PAR-01) and coins (PAR-03).
-      // The exam AI ceiling only exists with the AI on, so without it the request clears it.
       settings: {
         ...CHALLENGE_SETTINGS_DEFAULTS,
         coins: null,
         llmAllowed: false,
-        assessmentAiCeiling: null,
+        tutorMode: null,
       },
     });
     expect(navigate).toHaveBeenCalledWith(
@@ -1886,7 +1890,7 @@ describe('ChallengeCreatePageComponent', () => {
 
       expect(serviceStub.callCount).toBe(0);
       expect(component.errorMessage()).toBe('');
-      expect(blockedNote()).toContain('No pudimos verificar la comisión');
+      expect(blockedNote()).toContain('No pudimos verificar el contexto del curso');
       const root = fixture.nativeElement as HTMLElement;
       // No second, differently worded message on top of the notice.
       expect(root.textContent).not.toContain('No encontramos ninguna comisión disponible');
@@ -2842,12 +2846,8 @@ describe('ChallengeCreatePageComponent', () => {
       expect(component.aiPermission()).toBe('allowed');
       expect(component.settings().llmAllowed).toBe(false);
 
-      // Activating AI setting: with the AI block shown, the exam ceiling must be chosen too.
-      component.settings.update(s => ({
-        ...s,
-        llmAllowed: true,
-        assessmentAiCeiling: 'SOCRATIC_TUTOR',
-      }));
+      // Activating AI setting
+      component.settings.update(s => ({ ...s, llmAllowed: true }));
       fixture.detectChanges();
       expect(submittedLlmAllowed()).toBe(true);
 
@@ -3083,12 +3083,7 @@ describe('ChallengeCreatePageComponent', () => {
         id: string,
         queryParams: Record<string, string>,
       ): Promise<HttpTestingController> => {
-        // Saved with the AI on, so it carries the exam ceiling the docent chose then.
-        const editChallenge: Challenge = {
-          ...mockCreatedChallenge,
-          id,
-          settings: { ...CHALLENGE_SETTINGS_DEFAULTS, assessmentAiCeiling: 'SOCRATIC_TUTOR' },
-        };
+        const editChallenge: Challenge = { ...mockCreatedChallenge, id };
         const { httpMock } = await setupAiTest(queryParams, id);
         // The edit always reads the practical challenge (its kind, and its course when the URL has none).
         httpMock
@@ -3245,27 +3240,16 @@ describe('ChallengeCreatePageComponent', () => {
         fixture.detectChanges();
         expect(component.settings().llmAllowed).toBe(true);
         expect(component.aiEvaluator()).toBe(true);
-        // With the AI on, the exam ceiling has no default: the docent chooses it.
-        component.settings.update(s => ({ ...s, assessmentAiCeiling: 'ASSISTED' }));
-        fixture.detectChanges();
 
         component.onSubmit();
         expect(serviceStub.updateChallenge.mock.calls[0][1]?.settings?.llmAllowed).toBe(true);
-        expect(serviceStub.updateChallenge.mock.calls[0][1]?.settings?.assessmentAiCeiling).toBe(
-          'ASSISTED',
-        );
       });
 
       it.each(['pending', 'error'] as const)(
         'does not send an evaluator choice when the saved plan is %s',
         async state => {
           const id = `challenge-plan-${state}`;
-          // Saved with the AI on, so it carries the exam ceiling the docent chose then.
-          const edit: Challenge = {
-            ...mockCreatedChallenge,
-            id,
-            settings: { ...CHALLENGE_SETTINGS_DEFAULTS, assessmentAiCeiling: 'SOCRATIC_TUTOR' },
-          };
+          const edit: Challenge = { ...mockCreatedChallenge, id };
           const { httpMock } = await setupAiTest(
             { origin: 'course', courseCohortId: COHORT_A, nodeUnitId: 'unit-1', usesAi: 'true' },
             id,

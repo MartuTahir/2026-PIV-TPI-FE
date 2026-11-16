@@ -1,11 +1,21 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericChat,
   GenericCodeBlock,
   GenericDataList,
+  GenericDisclosure,
   GenericEmptyState,
   GenericSpinner,
   GenericTable,
@@ -20,15 +30,24 @@ import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import {
   EvidenceDetailState,
+  commandOutputCandidates,
   toEventDetail,
   type ConsoleLogEntryDetail,
+  type DevtoolsCommandEventDetail,
 } from '../../evidence-event-detail.state';
 import {
+  evidenceAssistanceText,
+  evidenceClassifierStatusText,
+  evidenceCredentialScopeText,
   evidenceEventText,
   evidenceEventSummary,
+  evidencePreviewDetailText,
+  evidenceSkippedKeyText,
   evidenceText,
   evidenceValueText,
 } from '../../evidence-catalog';
+import { EvidenceAiTurnComponent } from '../evidence-ai-turn/evidence-ai-turn.component';
+import { EvidenceCommandOutputComponent } from '../evidence-command-output/evidence-command-output.component';
 import { EvidenceEventHelpComponent } from '../evidence-event-help/evidence-event-help.component';
 import { AI_POLICIES } from '../../data-access/evidence-ai-usage';
 import { evidenceFlagReasonsOf } from '../../data-access/evidence-flag-reasons';
@@ -36,10 +55,16 @@ import {
   ConfidenceLabel,
   ErasureAuditPayload,
   EvidenceFlag,
+  EvidenceSkippedKey,
   TimelineItem,
 } from '../../evidence-panel.models';
 import { formatEvidenceTimestamp } from '../../evidence-timestamps';
-import { cleanTerminalText } from '../../data-access/terminal-text';
+import {
+  cleanTerminalText,
+  consoleText,
+  devtoolsCommandText,
+} from '../../data-access/terminal-text';
+import { eventFacts } from './evidence-event-facts';
 
 /** Translation key suffixes for confidence labels (same keys as the timeline). */
 const CONFIDENCE_LABEL_KEYS: Readonly<Record<ConfidenceLabel, string>> = {
@@ -100,9 +125,20 @@ const FIELD_LABEL_KEYS: Readonly<Record<string, string>> = {
   conversationId: 'families.ai.response.conversationId',
   latencyMs: 'families.ai.response.latencyMs',
   llmInteractionId: 'families.ai.response.llmInteractionId',
+  provider: 'families.ai.response.provider',
   model: 'families.ai.response.model',
+  credentialScope: 'families.ai.response.credential',
   tokens: 'families.ai.response.tokens',
   guardAction: 'families.ai.response.guardAction',
+  skippedKeys: 'families.ai.skippedKeys',
+  classifierStatus: 'families.ai.classifier',
+  deniedReason: 'families.ai.denied.reason',
+  deniedPolicy: 'families.ai.denied.policy',
+  deniedLevel: 'families.ai.denied.level',
+  usedTokens: 'families.ai.denied.used',
+  capTokens: 'families.ai.denied.cap',
+  deniedClient: 'families.ai.denied.client',
+  deniedTool: 'families.ai.denied.tool',
   payload: 'families.fields.payload',
   question: 'families.ai.question',
   response: 'families.ai.answer',
@@ -156,16 +192,20 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
 @Component({
   selector: 'app-evidence-event-detail',
   imports: [
+    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericChat,
     GenericCodeBlock,
     GenericDataList,
+    GenericDisclosure,
     GenericEmptyState,
     GenericSpinner,
     GenericTable,
     GenericText,
     TPipe,
+    EvidenceAiTurnComponent,
+    EvidenceCommandOutputComponent,
     EvidenceEventHelpComponent,
   ],
   template: `
@@ -258,6 +298,17 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                 }
               }
               @case ('terminal-command') {
+                @if (d.launchedBy; as launcher) {
+                  <p class="detail__launcher">
+                    <generic-badge
+                      [tone]="launcher === 'AGENT' ? 'gold' : 'neutral'"
+                      size="sm"
+                      data-testid="command-launcher"
+                    >
+                      {{ launcherBadge(launcher) }}
+                    </generic-badge>
+                  </p>
+                }
                 <dl class="detail__fields">
                   @if (d.cwd) {
                     <div class="detail__field">
@@ -273,10 +324,31 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                   }
                 </dl>
                 @if (d.command; as command) {
-                  <generic-code-block [code]="terminalText(command)" />
+                  @if (attemptId(); as attempt) {
+                    <app-evidence-command-output
+                      [attemptId]="attempt"
+                      [commandEventId]="item().eventId"
+                      [command]="command"
+                      [candidateIds]="outputCandidates()"
+                    />
+                  } @else {
+                    <generic-code-block [code]="terminalText(command)" />
+                  }
                 }
               }
               @case ('terminal-output') {
+                @if (d.commandEventId; as commandId) {
+                  @if (hasItem(commandId)) {
+                    <generic-button
+                      variant="link"
+                      size="sm"
+                      data-testid="view-command"
+                      (click)="eventSelected.emit(commandId)"
+                    >
+                      {{ 'evidencePanel.detail.families.terminalOutput.viewCommand' | t }}
+                    </generic-button>
+                  }
+                }
                 @if (d.chunk; as chunk) {
                   <generic-code-block [code]="terminalText(chunk)" />
                 }
@@ -435,10 +507,22 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                       <dd>{{ durationLabel(d.latencyMs) }}</dd>
                     </div>
                   }
+                  @if (d.provider) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('provider') }}</dt>
+                      <dd>{{ d.provider }}</dd>
+                    </div>
+                  }
                   @if (d.model) {
                     <div class="detail__field">
                       <dt>{{ fieldLabel('model') }}</dt>
                       <dd>{{ d.model }}</dd>
+                    </div>
+                  }
+                  @if (credentialLabel(d.credentialScope); as credential) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('credentialScope') }}</dt>
+                      <dd>{{ credential }}</dd>
                     </div>
                   }
                   @if (d.tokens !== undefined) {
@@ -451,6 +535,68 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                     <div class="detail__field">
                       <dt>{{ fieldLabel('guardAction') }}</dt>
                       <dd>{{ d.guardAction }}</dd>
+                    </div>
+                  }
+                  @if (classifierLabel(d.classifierStatus); as classifier) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('classifierStatus') }}</dt>
+                      <dd>{{ classifier }}</dd>
+                    </div>
+                  }
+                  @for (skipped of d.skippedKeys ?? []; track $index) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('skippedKeys') }}</dt>
+                      <dd>{{ skippedKeyLabel(skipped) }}</dd>
+                    </div>
+                  }
+                </dl>
+              }
+              @case ('ai-policy-denied') {
+                <dl class="detail__fields">
+                  @if (d.reason) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('deniedReason') }}</dt>
+                      <dd>{{ blockReasonLabel(d.reason) }}</dd>
+                    </div>
+                  }
+                  @if (d.aiPolicy) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('deniedPolicy') }}</dt>
+                      <dd>{{ policyLabel(d.aiPolicy) }}</dd>
+                    </div>
+                  }
+                  @if (d.assistance) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('deniedLevel') }}</dt>
+                      <dd>{{ assistanceLabel(d.assistance) }}</dd>
+                    </div>
+                  }
+                  @if (d.tokenCap; as cap) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('usedTokens') }}</dt>
+                      <dd>{{ cap.usedTokens }}</dd>
+                    </div>
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('capTokens') }}</dt>
+                      <dd>{{ cap.capTokens }}</dd>
+                    </div>
+                  }
+                  @if (classifierLabel(d.classifierStatus); as classifier) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('classifierStatus') }}</dt>
+                      <dd>{{ classifier }}</dd>
+                    </div>
+                  }
+                  @if (d.client) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('deniedClient') }}</dt>
+                      <dd>{{ d.client }}</dd>
+                    </div>
+                  }
+                  @if (d.toolName) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('deniedTool') }}</dt>
+                      <dd class="detail__mono">{{ d.toolName }}</dd>
                     </div>
                   }
                 </dl>
@@ -674,17 +820,48 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                   </ul>
                 }
               }
-              @case ('console-log') {
-                <generic-table
-                  [caption]="'evidencePanel.detail.families.preview.logTitle' | t"
-                  [columns]="logColumns()"
-                  [rows]="logRows(d.entries)"
-                  rowKey="id"
-                  [compact]="true"
-                  [searchable]="false"
-                  [pageSize]="10"
-                  [rowTone]="logRowTone"
+              @case ('devtools-command') {
+                <generic-code-block
+                  [code]="devtoolsText(d)"
+                  [filename]="'evidencePanel.detail.families.preview.devtoolsTitle' | t"
                 />
+                @if (d.truncated) {
+                  <p class="detail__note" role="note">
+                    {{ 'evidencePanel.detail.families.preview.devtoolsTruncated' | t }}
+                  </p>
+                }
+                @if (d.droppedBefore > 0) {
+                  <p class="detail__note" role="note">
+                    {{
+                      'evidencePanel.detail.families.preview.devtoolsDropped'
+                        | t: { count: d.droppedBefore }
+                    }}
+                  </p>
+                }
+              }
+              @case ('console-log') {
+                @if (d.entries.length > 0) {
+                  <generic-code-block
+                    [code]="consoleText(d.entries)"
+                    [filename]="'evidencePanel.detail.families.preview.logTitle' | t"
+                  />
+                  <generic-disclosure
+                    density="compact"
+                    [title]="'evidencePanel.detail.families.preview.viewAsTable' | t"
+                    [summary]="'evidencePanel.detail.families.preview.viewAsTableSummary' | t"
+                  >
+                    <generic-table
+                      [caption]="'evidencePanel.detail.families.preview.logTitle' | t"
+                      [columns]="logColumns()"
+                      [rows]="logRows(d.entries)"
+                      rowKey="id"
+                      [compact]="true"
+                      [searchable]="false"
+                      [pageSize]="10"
+                      [rowTone]="logRowTone"
+                    />
+                  </generic-disclosure>
+                }
                 @if (d.dropped > 0) {
                   <p class="detail__note" role="note">
                     {{
@@ -698,6 +875,32 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
               }
               @case ('fields') {
                 <p>{{ 'evidencePanel.detail.unclassifiedContent' | t }}</p>
+              }
+              @default {
+                @if (facts(); as view) {
+                  @if (view.rows.length > 0) {
+                    <dl class="detail__fields">
+                      @for (row of view.rows; track $index) {
+                        <div class="detail__field">
+                          <dt>{{ row.label }}</dt>
+                          <dd [class.detail__mono]="row.mono">{{ row.value }}</dd>
+                        </div>
+                      }
+                    </dl>
+                  }
+                  @if (view.note; as note) {
+                    <p class="detail__note" role="note">{{ note }}</p>
+                  }
+                  @if (view.technical.length > 0) {
+                    <generic-disclosure
+                      density="compact"
+                      [title]="'evidencePanel.detail.technical.title' | t"
+                      [summary]="'evidencePanel.detail.technical.summary' | t"
+                    >
+                      <generic-data-list [items]="view.technical" [dense]="true" />
+                    </generic-disclosure>
+                  }
+                }
               }
             }
           }
@@ -762,6 +965,25 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
               {{ 'evidencePanel.retry' | t }}
             </generic-button>
           </generic-callout>
+        }
+      }
+
+      @if (state() === 'ready' && attemptId() && turnId()) {
+        <generic-button
+          variant="secondary"
+          size="sm"
+          [attr.aria-expanded]="turnOpen()"
+          (click)="turnOpen.set(!turnOpen())"
+        >
+          {{
+            (turnOpen()
+              ? 'evidencePanel.detail.families.facts.hideTurn'
+              : 'evidencePanel.detail.families.facts.viewTurn'
+            ) | t
+          }}
+        </generic-button>
+        @if (turnOpen()) {
+          <app-evidence-ai-turn [attemptId]="attemptId() ?? ''" [turnId]="turnId() ?? ''" />
         }
       }
 
@@ -926,6 +1148,9 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
       flex-wrap: wrap;
       gap: 0.75rem;
     }
+    .detail__launcher {
+      margin: 0;
+    }
     .detail__label {
       margin: 0.75rem 0 0.25rem;
       color: var(--text-secondary);
@@ -971,8 +1196,41 @@ export class EvidenceEventDetailComponent {
   /** What a terminal command or its output says, without the control sequences of the shell. */
   protected readonly terminalText = cleanTerminalText;
 
+  /** The console of the preview as the text of a terminal, one line per message. */
+  protected readonly consoleText = consoleText;
+
+  /** The expression and its result as terminal lines. */
+  protected devtoolsText(detail: DevtoolsCommandEventDetail): string {
+    return devtoolsCommandText(
+      detail,
+      this.i18n.t('evidencePanel.detail.families.preview.devtoolsNoResult'),
+    );
+  }
+
   /** The timeline item whose detail is open. */
   readonly item = input.required<TimelineItem>();
+
+  /** The attempt of the item; without it the conversation of the turn cannot be read. */
+  readonly attemptId = input<string>();
+
+  /** The loaded timeline items: where the output chunks of a command are looked for. */
+  readonly timelineItems = input<readonly TimelineItem[]>([]);
+
+  /** Emitted with the event a link of the detail points at (the command of an output chunk). */
+  readonly eventSelected = output<string>();
+
+  /** The `PTY_OUTPUT` events of the loaded page that can belong to the open command. */
+  protected readonly outputCandidates = computed(() =>
+    commandOutputCandidates(this.timelineItems(), this.item().eventId),
+  );
+
+  /** Whether an event is in the loaded timeline, so a link to it can open it. */
+  protected hasItem(eventId: string): boolean {
+    return this.timelineItems().some(entry => entry.eventId === eventId);
+  }
+
+  /** Whether the conversation of the agent turn is open under the detail. */
+  protected readonly turnOpen = signal(false);
   readonly inDrawer = input(false);
   readonly embedded = input(false);
   readonly contextual = computed(() => this.inDrawer() || this.embedded());
@@ -1020,6 +1278,22 @@ export class EvidenceEventDetailComponent {
       ? this.i18n.t(`evidencePanel.detail.families.preview.logLevels.${level}`)
       : (level ?? '');
   }
+
+  /** The agent turn the event belongs to, when its payload says so. */
+  protected readonly turnId = computed(() => {
+    const d = this.detail();
+    return 'turnId' in d && d.turnId ? d.turnId : undefined;
+  });
+
+  /** The rows of the views that list facts; null for the kinds with their own template. */
+  protected readonly facts = computed(() => {
+    this.i18n.lang();
+    return eventFacts(this.detail(), {
+      t: (key, params) => this.i18n.t(key, params),
+      has: key => this.i18n.has(key),
+      time: value => this.timestamp(value),
+    });
+  });
 
   /** The signals of the attempt: the ones that point at this event explain why it was flagged. */
   readonly flags = input<readonly EvidenceFlag[]>([]);
@@ -1157,6 +1431,51 @@ export class EvidenceEventDetailComponent {
   }
 
   /**
+   * Whose key answered an AI request, in words; `null` when the payload has no scope or an unknown one.
+   * @param scope the recorded scope (STUDENT, COURSE or SYSTEM)
+   * @returns the text to show, or `null` to show nothing
+   */
+  credentialLabel(scope: string | undefined): string | null {
+    return scope ? evidenceCredentialScopeText(this.i18n, scope) : null;
+  }
+
+  /**
+   * One skipped student key in words (provider and reason); never the key nor its mask.
+   * @param skipped the skipped key as recorded
+   * @returns the sentence to show
+   */
+  skippedKeyLabel(skipped: EvidenceSkippedKey): string {
+    return evidenceSkippedKeyText(this.i18n, skipped);
+  }
+
+  /**
+   * The intent classifier mark, only when the classifier did not go well.
+   * @param status the recorded classifier status
+   * @returns the text to show, or `null` to show nothing
+   */
+  classifierLabel(status: string | undefined): string | null {
+    return status ? evidenceClassifierStatusText(this.i18n, status) : null;
+  }
+
+  /**
+   * Why a step was cut, in words; an unknown reason renders as the backend sent it.
+   * @param reason the recorded block reason
+   * @returns the text to show
+   */
+  blockReasonLabel(reason: string): string {
+    return evidencePreviewDetailText(this.i18n, reason);
+  }
+
+  /**
+   * The assistance level of a cut step in words.
+   * @param assistance the recorded level
+   * @returns the text to show
+   */
+  assistanceLabel(assistance: string): string {
+    return evidenceAssistanceText(this.i18n, assistance);
+  }
+
+  /**
    * The AI policy of a request in words, or as the backend sent it when it is not one of the four.
    * @param code the policy code
    * @returns the text to show
@@ -1173,6 +1492,18 @@ export class EvidenceEventDetailComponent {
     this.i18n.lang();
     return code === 'PRACTICE' || code === 'ASSESSMENT'
       ? this.i18n.t(`evidencePanel.aiUsage.mode.${code}`)
+      : code;
+  }
+
+  /**
+   * Who ran a terminal command, as the short badge: Student or Agent, or the code as the backend sent it.
+   * @param code the launcher code
+   * @returns the badge text
+   */
+  launcherBadge(code: string): string {
+    this.i18n.lang();
+    return code === 'STUDENT' || code === 'AGENT'
+      ? this.i18n.t(`evidencePanel.detail.families.terminalCommand.launchedByBadge.${code}`)
       : code;
   }
 

@@ -34,4 +34,10 @@
       (checkedChange)="setPlace('forStaff', $event)"
     />
   </fieldset>
+
+  @if (preview(); as drawn) {
+    <div class="preview" aria-hidden="true">
+      <generic-mascot [kind]="drawn" inline />
+    </div>
+  }
 </div>

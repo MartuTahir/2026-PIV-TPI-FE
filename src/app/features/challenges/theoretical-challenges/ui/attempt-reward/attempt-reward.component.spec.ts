@@ -479,18 +479,20 @@ describe('AttemptRewardComponent', () => {
       expect(text(el)).not.toContain(i18n.t('attemptResult.reward.items.unavailable'));
     });
 
-    it('says the items are still being confirmed instead of "none" while Accounting settles', () => {
-      const el = show(passed(), itemsOf([], true));
-
-      expect(text(el)).toContain(i18n.t('attemptResult.reward.items.pending'));
-      expect(text(el)).not.toContain(i18n.t('attemptResult.reward.items.none'));
-    });
-
-    it('lists the consumed items and still says others are being confirmed', () => {
+    it('lists the consumed items and says there is no news while others stay pending', () => {
       const el = show(passed(), itemsOf([consumed()], true));
 
       expect(text(el)).toContain('Elixir de XP');
-      expect(text(el)).toContain(i18n.t('attemptResult.reward.items.pending'));
+      expect(text(el)).toContain(i18n.t('attemptResult.reward.items.noNews'));
+      expect(text(el)).not.toContain(i18n.t('attemptResult.reward.items.pending'));
+    });
+
+    it('never keeps "still confirming" on a settled attempt: it says there is no news yet', () => {
+      const el = show(passed(), itemsOf([], true));
+
+      expect(text(el)).toContain(i18n.t('attemptResult.reward.items.noNews'));
+      expect(text(el)).not.toContain(i18n.t('attemptResult.reward.items.pending'));
+      expect(text(el)).not.toContain(i18n.t('attemptResult.reward.items.none'));
     });
 
     it('draws each item with the sprite of the inventory', () => {

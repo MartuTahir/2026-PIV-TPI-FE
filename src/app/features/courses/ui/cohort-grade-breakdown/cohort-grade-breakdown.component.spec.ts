@@ -26,6 +26,7 @@ import {
   GradeAttemptStatus,
   GradebookColumn,
 } from '../../data-access/cohort-grades.models';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { CohortGradeBreakdownComponent } from './cohort-grade-breakdown.component';
 import { isDisclosureOpen } from '../../../../testing/disclosure.testing';
 
@@ -135,6 +136,7 @@ const breakdown: CourseGradeBreakdown = {
 };
 
 describe('CohortGradeBreakdownComponent', () => {
+  let canReadEvidence = true;
   let fixture: ComponentFixture<CohortGradeBreakdownComponent>;
   const scrollIntoView = vi.fn();
   let originalScrollIntoView: PropertyDescriptor | undefined;
@@ -151,9 +153,16 @@ describe('CohortGradeBreakdownComponent', () => {
       writable: true,
       value: scrollIntoView,
     });
+    canReadEvidence = true;
     await TestBed.configureTestingModule({
       imports: [CohortGradeBreakdownComponent],
-      providers: [provideSpanishI18n(), provideSystemSettingsTesting(), provideRouter([])],
+      providers: [
+        provideSpanishI18n(),
+        provideSystemSettingsTesting(),
+        provideRouter([]),
+        // Only who may read evidence gets the link to the practical delivery.
+        { provide: PermissionsService, useValue: { can: () => canReadEvidence } },
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(CohortGradeBreakdownComponent);
   });
@@ -486,6 +495,15 @@ describe('CohortGradeBreakdownComponent', () => {
     expect(delivery.map(link => text(link))).toEqual(['Ver entrega', 'Ver entrega', 'Ver entrega']);
     expect(text(host())).not.toContain('Ver telemetría');
     expect(links.every(link => !link.hasAttribute('target'))).toBe(true);
+  });
+
+  it('offers no link to a practical delivery to who cannot read evidence', () => {
+    canReadEvidence = false;
+    fixture.componentRef.setInput('state', 'ready');
+    fixture.componentRef.setInput('breakdown', breakdown);
+    fixture.componentRef.setInput('cohortId', 'cohort-1');
+    fixture.detectChanges();
+    expect(host().querySelectorAll('.attempt a[href*="/review"]').length).toBe(0);
   });
 
   it('does not offer telemetry for theoretical or unknown challenge types', () => {

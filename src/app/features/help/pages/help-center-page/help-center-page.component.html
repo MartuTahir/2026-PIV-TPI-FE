@@ -1,5 +1,52 @@
 <section class="help-center">
-  @if (article(); as guide) {
+  @if (manualMode && articleId()) {
+    @switch (manualArticleState()) {
+      @case ('ready') {
+        @if (manualDetail.value(); as detail) {
+          @if (spanishOnly()) {
+            <generic-callout tone="info">
+              {{ 'helpCenter.manual.spanishOnly' | t }}
+            </generic-callout>
+          }
+          <app-help-article [guide]="detail" [screenPath]="manualScreenPath()" />
+        }
+      }
+      @case ('loading') {
+        <generic-skeleton variant="text" [lines]="6" />
+      }
+      @case ('notFound') {
+        <generic-empty-state
+          [title]="'helpCenter.manual.states.notFoundTitle' | t"
+          [description]="'helpCenter.manual.states.notFoundBody' | t"
+        >
+          <a
+            action
+            genericButton
+            variant="primary"
+            [routerLink]="[]"
+            [queryParams]="{ article: null }"
+            queryParamsHandling="merge"
+          >
+            {{ 'helpCenter.back' | t }}
+          </a>
+        </generic-empty-state>
+      }
+      @case ('forbidden') {
+        <generic-empty-state
+          [title]="'helpCenter.manual.states.forbiddenTitle' | t"
+          [description]="'helpCenter.manual.states.forbiddenBody' | t"
+        />
+      }
+      @default {
+        <app-error-state
+          [title]="'helpCenter.manual.states.failedTitle' | t"
+          [description]="'helpCenter.manual.states.failedBody' | t"
+          [retryLabel]="'helpCenter.manual.states.retry' | t"
+          (retry)="reloadManual()"
+        />
+      }
+    }
+  } @else if (article(); as guide) {
     <a
       genericButton
       variant="link"
@@ -12,7 +59,9 @@
     </a>
     <article class="guide">
       <header class="intro">
-        <p class="section-label">{{ 'helpCenter.categories.' + guide.category + '.title' | t }}</p>
+        <p class="section-label">
+          {{ 'helpCenter.categories.' + guide.category + '.title' | t }}
+        </p>
         <h1 #heading tabindex="-1">{{ 'helpCenter.guides.' + guide.id + '.title' | t }}</h1>
         <p class="lead">
           <strong>
@@ -55,7 +104,6 @@
             <li>
               <span class="step-number" aria-hidden="true">{{ step + 1 }}</span>
               <div class="step-content">
-                <!-- A screen guide nests its steps under "what you can do", one heading level lower. -->
                 @if (guide.screen) {
                   <h3>{{ 'helpCenter.guides.' + guide.id + '.steps.' + step + '.title' | t }}</h3>
                 } @else {
@@ -190,17 +238,47 @@
     </generic-empty-state>
   } @else {
     <header class="intro">
-      <p class="section-label">{{ 'helpCenter.title' | t }}</p>
       <h1 #heading tabindex="-1">{{ 'helpCenter.question' | t }}</h1>
-      <p class="lead">{{ 'helpCenter.subtitle' | t }}</p>
     </header>
-    @if (guides().length) {
-      <p class="muted">{{ 'helpCenter.personalized' | t }}</p>
-      <!-- One bar above the list, as the UI standard asks: search, then the filter, then the count. -->
+    @if (manualMode && manualState() !== 'ready') {
+      @switch (manualState()) {
+        @case ('loading') {
+          <generic-skeleton variant="text" [lines]="6" />
+        }
+        @case ('empty') {
+          <generic-empty-state
+            [title]="'helpCenter.manual.states.noManualTitle' | t"
+            [description]="'helpCenter.manual.states.noManualBody' | t"
+          />
+        }
+        @case ('forbidden') {
+          <generic-empty-state
+            [title]="'helpCenter.manual.states.forbiddenTitle' | t"
+            [description]="'helpCenter.manual.states.forbiddenBody' | t"
+          />
+        }
+        @default {
+          <app-error-state
+            [title]="'helpCenter.manual.states.failedTitle' | t"
+            [description]="'helpCenter.manual.states.failedBody' | t"
+            [retryLabel]="'helpCenter.manual.states.retry' | t"
+            (retry)="reloadManual()"
+          />
+        }
+      }
+    } @else if (hasContent()) {
+      @if (spanishOnly()) {
+        <generic-callout tone="info">
+          {{ 'helpCenter.manual.spanishOnly' | t }}
+        </generic-callout>
+      }
+      @if (!manualInfo()) {
+        <p class="muted">{{ 'helpCenter.personalized' | t }}</p>
+      }
       <app-list-filter-bar
         [label]="'helpCenter.filters.label' | t"
         [activeCount]="activeFilterCount()"
-        [total]="results().length"
+        [total]="visibleCount()"
         (cleared)="clearFilters()"
       >
         <generic-search-field
@@ -221,36 +299,37 @@
           [clearLabel]="'common.filters.clearSelection' | t"
           (valueChange)="filters.set($event)"
         />
+        <generic-view-toggle
+          end
+          size="control"
+          [(mode)]="layout"
+          [groupLabel]="'helpCenter.view.group' | t"
+          [cardsLabel]="'helpCenter.view.cards' | t"
+          [cardsTitle]="'helpCenter.view.cardsTitle' | t"
+          [listLabel]="'helpCenter.view.list' | t"
+          [listTitle]="'helpCenter.view.listTitle' | t"
+        />
+        <generic-button
+          end
+          variant="secondary"
+          size="sm"
+          [disabled]="isSearching() || !chapters().length"
+          (click)="toggleAll()"
+        >
+          {{ (allOpen() ? 'helpCenter.collapseAll' : 'helpCenter.expandAll') | t }}
+        </generic-button>
       </app-list-filter-bar>
       <section class="results" aria-labelledby="help-tasks">
         <h2 id="help-tasks">
           {{ (isFiltering() ? 'helpCenter.results' : 'helpCenter.tasks') | t }}
         </h2>
-        @if (resultGroups().length) {
-          <!-- Each group of tasks goes under the title of its category, in the order of the catalog. -->
-          @for (group of resultGroups(); track group.category) {
-            <section class="task-group" [attr.aria-labelledby]="'help-group-' + group.category">
-              <h3 [id]="'help-group-' + group.category">
-                {{ 'helpCenter.categories.' + group.category + '.title' | t }}
-              </h3>
-              <ul class="tasks">
-                @for (guide of group.guides; track guide.id) {
-                  <li>
-                    <a
-                      genericButton
-                      variant="ghost"
-                      [routerLink]="[]"
-                      [queryParams]="{ article: guide.id }"
-                      queryParamsHandling="merge"
-                    >
-                      <span>{{ 'helpCenter.guides.' + guide.id + '.title' | t }}</span>
-                      <generic-icon name="chevron" [size]="20" />
-                    </a>
-                  </li>
-                }
-              </ul>
-            </section>
-          }
+        @if (chapters().length) {
+          <app-help-guide-list
+            [chapters]="chapters()"
+            [layout]="layout()"
+            [openKeys]="openChapterKeys()"
+            (chapterToggled)="toggleChapter($event)"
+          />
         } @else {
           <generic-empty-state
             [title]="'helpCenter.noResultsTitle' | t"

@@ -52,6 +52,7 @@ import { IntegrityReviewService } from '../../data-access/integrity-review.servi
 import { IntegrityContactFormComponent } from '../../ui/integrity-contact-form/integrity-contact-form.component';
 import { IntegrityFlagActionsComponent } from '../../ui/integrity-flag-actions/integrity-flag-actions.component';
 import { IntegritySnapshotPlayerComponent } from '../../ui/integrity-snapshot-player.component';
+import { collapseTimeline, orderTimeline } from './integrity-timeline';
 
 /** HTTP status the back answers when the alert is already dismissed or confirmed (HU117). */
 const RESOLVED_CODE = 'THEORY_INTEGRITY_FLAG_RESOLVED';
@@ -94,10 +95,15 @@ interface FlagView {
 
 /** One line of the timeline, with the alerts it is evidence of. */
 interface EventView {
-  readonly event: IntegrityReviewEvent;
+  /** Time of the first event of the line (the datetime of the time element). */
+  readonly clientTs: string;
+  /** The time, or the range of a collapsed run ("03:39:25 – 03:41:02"). */
   readonly time: string;
+  /** The description; a collapsed run ends with its count ("· x230"). */
   readonly description: string;
-  /** Labels of the alerts that cite this event; empty when it backs none. */
+  /** The server sequence of the line, as a reference: "seq 54", or "seq 12–241" for a run. */
+  readonly seqLabel: string;
+  /** Labels of the alerts that cite any event of the line; empty when it backs none. */
   readonly evidenceOf: readonly string[];
 }
 
@@ -355,10 +361,11 @@ const isQuiet = (view: QuestionView): boolean =>
                       <section class="block" [attr.aria-labelledby]="'events-' + view.scope">
                         <h3 [id]="'events-' + view.scope">{{ 'integrity.timeline' | t }}</h3>
                         <ol class="events">
-                          @for (line of view.events; track line.event.seq) {
+                          @for (line of view.events; track $index) {
                             <li [class.is-evidence]="line.evidenceOf.length > 0">
-                              <time [attr.datetime]="line.event.clientTs">{{ line.time }}</time>
+                              <time [attr.datetime]="line.clientTs">{{ line.time }}</time>
                               <span>{{ line.description }}</span>
+                              <span class="seq">{{ line.seqLabel }}</span>
                               @if (line.evidenceOf.length) {
                                 <generic-badge tone="gold" appearance="outline" size="sm">
                                   {{
@@ -529,6 +536,11 @@ const isQuiet = (view: QuestionView): boolean =>
         color: var(--tpi-text-secondary);
         font-variant-numeric: tabular-nums;
       }
+      .events .seq {
+        color: var(--tpi-text-secondary);
+        font-size: var(--fs-small);
+        font-variant-numeric: tabular-nums;
+      }
       .contact-form {
         display: block;
         width: 100%;
@@ -644,17 +656,32 @@ export class IntegrityReviewDetailPageComponent {
         flags,
         target: question.flags.find(flag => isResolvable(flag.status)) ?? null,
         openCount: question.flags.filter(flag => isResolvable(flag.status)).length,
-        events: question.events
-          .filter(event => !HIDDEN_TIMELINE_EVENTS.has(event.type))
-          .filter(event => !isEmptyActivity(event, question))
-          .map<EventView>(event => ({
-            event,
-            time: this.formatTime(event.clientTs),
-            description: this.eventDescription(event, question),
+        // Time order (the server's seq can differ after a resent batch); bursts of focus changes
+        // are one line with their count, and every event still backs its alerts' evidence.
+        events: collapseTimeline(
+          orderTimeline(
+            question.events
+              .filter(event => !HIDDEN_TIMELINE_EVENTS.has(event.type))
+              .filter(event => !isEmptyActivity(event, question)),
+          ),
+        ).map<EventView>(row => {
+          const { first, last, count } = row;
+          const seqs = row.events.map(event => event.seq);
+          const description = this.eventDescription(first, question);
+          return {
+            clientTs: first.clientTs,
+            time:
+              count > 1
+                ? `${this.formatTime(first.clientTs)} – ${this.formatTime(last.clientTs)}`
+                : this.formatTime(first.clientTs),
+            description: count > 1 ? `${description} · x${count}` : description,
+            seqLabel:
+              count > 1 ? `seq ${Math.min(...seqs)}–${Math.max(...seqs)}` : `seq ${first.seq}`,
             evidenceOf: question.flags
-              .filter(flag => flag.evidenceSeqs.includes(event.seq))
+              .filter(flag => flag.evidenceSeqs.some(seq => seqs.includes(seq)))
               .map(flag => labels.get(flag.flagId) ?? ''),
-          })),
+          };
+        }),
       };
     });
   });

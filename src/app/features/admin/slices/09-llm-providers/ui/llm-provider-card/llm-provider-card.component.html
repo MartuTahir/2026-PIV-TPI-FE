@@ -77,7 +77,7 @@
         <b class="amount">{{ spent() }}</b>
       </p>
     } @else {
-      <p class="usage-line">{{ usageText() }}</p>
+      <p class="usage-line">{{ usageText() ?? defaultUsageText() }}</p>
     }
     @if (balance(); as line) {
       <p class="balance" [class.spent]="line.spent || !!meter()?.depleted">{{ line.text }}</p>

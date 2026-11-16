@@ -5,6 +5,7 @@ import { By, Title } from '@angular/platform-browser';
 import { provideRouter, Router, TitleStrategy } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { NEVER, Observable } from 'rxjs';
+import { GenericPagination } from '@2026-p4-fe/ui';
 
 import { expect, vi } from 'vitest';
 
@@ -337,7 +338,7 @@ describe('ModerationPageComponent', () => {
   it('tells a reader without the permission why, without firing the report list', () => {
     grant({ permissions: { ...PERMISSIONS, canManageReports: false } });
 
-    expect(callout('danger')?.textContent).toContain('No tenés permisos para moderar esta cohorte');
+    expect(callout('danger')?.textContent).toContain('No tenés permisos para moderar este curso');
     expect(host.querySelector('app-community-moderation-table')).toBeNull();
     expect(pageQuery()).toBeUndefined();
   });
@@ -348,8 +349,8 @@ describe('ModerationPageComponent', () => {
     fixture.detectChanges();
 
     const text = callout('danger')?.textContent ?? '';
-    expect(text).toContain('No pudimos cargar tus permisos en esta cohorte');
-    expect(text).not.toContain('No tenés permisos para moderar esta cohorte');
+    expect(text).toContain('No pudimos cargar tus permisos en este curso');
+    expect(text).not.toContain('No tenés permisos para moderar este curso');
     expect(
       Array.from(host.querySelectorAll<HTMLButtonElement>('generic-callout button')).some(
         button => button.textContent?.trim() === 'Reintentar',
@@ -656,19 +657,26 @@ describe('ModerationPageComponent', () => {
       .find(button => button.getAttribute('aria-label') === 'Página siguiente')
       ?.click();
     fixture.detectChanges();
-    const select = host.querySelector<HTMLSelectElement>('generic-pagination select');
+    const pager = fixture.debugElement.query(By.directive(GenericPagination))
+      .componentInstance as GenericPagination;
+    const store = fixture.debugElement.injector.get(ModerationQueueStore);
+    const selectPage = vi.spyOn(store, 'selectPage');
+    const setPageSize = vi.spyOn(store, 'setPageSize');
 
-    expect([...(select?.options ?? [])].map(option => option.value)).toEqual([
-      '20',
-      '50',
-      '100',
-      'custom',
-    ]);
-    expect(select?.value).toBe('20');
-    select!.value = '50';
-    select!.dispatchEvent(new Event('change'));
+    // The page-size picker is a generic-select since kit 0.19: the picked option goes through
+    // the pager's own pickPageSize, which resets the page and then applies the size.
+    expect(pager.sizeOptions().map(option => option.value)).toEqual(['20', '50', '100', 'custom']);
+    expect(pager.pageSize()).toBe(20);
+    pager.pickPageSize('50');
     fixture.detectChanges();
 
+    expect(selectPage).toHaveBeenCalledTimes(1);
+    expect(selectPage).toHaveBeenCalledWith(0);
+    expect(setPageSize).toHaveBeenCalledTimes(1);
+    expect(setPageSize).toHaveBeenCalledWith(50);
+    expect(selectPage.mock.invocationCallOrder[0]).toBeLessThan(
+      setPageSize.mock.invocationCallOrder[0],
+    );
     expect(pageQuery()?.page).toBe(0);
     expect(pageQuery()?.size).toBe(50);
   });

@@ -1,3 +1,4 @@
+import '@angular/compiler';
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
@@ -61,6 +62,7 @@ import {
 } from '../../data-access/trusted-devices-settings.service';
 import { SystemSettingsPageComponent, saveErrorKey } from './system-settings-page.component';
 import { persistDefaultViewMode } from '../../../../../../core/utils/persisted-view-mode.util';
+import { DEFAULT_PAGE_SIZE_STORAGE_KEY } from '../../../../../../core/pagination';
 
 /** A collapsible group by its key. */
 const groupKey = (group: HTMLElement): string | null => group.dataset['settingsGroup'] ?? null;
@@ -191,6 +193,8 @@ describe('SystemSettingsPageComponent', () => {
     sessionOrganizationId = signal<string | null>(ORG_A);
     queryParams = new Subject<ParamMap>();
     persistDefaultViewMode('cards');
+    // A size saved by an earlier test would leak into the next one through localStorage.
+    localStorage.removeItem(DEFAULT_PAGE_SIZE_STORAGE_KEY);
     // The platform has no default institution; these specs start from an organization with one.
     settings = createSystemSettingsStub({ institutionalDomains: ['institucion.edu'] });
     toast = { success: vi.fn(), warning: vi.fn(), error: vi.fn() };
@@ -355,7 +359,12 @@ describe('SystemSettingsPageComponent', () => {
       'trustedDevices',
       'region',
     ]);
-    expect(ids('.groups-wide > fieldset')).toEqual(['formats', 'reports', 'viewMode']);
+    expect(ids('.groups-wide > fieldset')).toEqual([
+      'formats',
+      'reports',
+      'viewMode',
+      'visualization',
+    ]);
     expect(element.querySelector('.summary .preview-brand-name')?.textContent).toContain(
       'Plataforma',
     );
@@ -500,6 +509,8 @@ describe('SystemSettingsPageComponent', () => {
       '24h',
       'es-AR',
       'cards',
+      '10',
+      'donut',
     ]);
     expect(domainBadges().map(b => b.textContent?.trim())).toContain('institucion.edu');
     expect(domainInput().placeholder).toBe('ej. frc.utn.edu.ar, gmail.com');
@@ -1402,7 +1413,9 @@ describe('SystemSettingsPageComponent', () => {
 
       expect(places().every(box => box.checked && !box.disabled)).toBe(true);
       expect(element.textContent).toContain('Sin guardar: Mascota.');
-      expect(closedSummary()).toBe('Robot · inicio de sesión, estudiantes, otros roles');
+      expect(closedSummary()).toBe(
+        'Robot · inicio de sesión, estudiantes, profesores, administradores y gestores',
+      );
       expect(mascotUpdate).not.toHaveBeenCalled();
 
       await submit();
@@ -1424,6 +1437,24 @@ describe('SystemSettingsPageComponent', () => {
       await submit();
 
       expect(patchClaims).toHaveBeenCalledWith({ mascot: 'ROBOT' });
+    });
+
+    it('saves a mascot that only the UI kit draws, named in the closed summary', async () => {
+      show();
+
+      choose(mascotSelect(), 'DATABASE');
+
+      expect(closedSummary()).toContain('Base de datos');
+
+      await submit();
+
+      expect(mascotUpdate).toHaveBeenCalledWith({
+        mascot: 'DATABASE',
+        onSignIn: true,
+        forStudents: true,
+        forStaff: true,
+      });
+      expect(patchClaims).toHaveBeenCalledWith({ mascot: 'DATABASE' });
     });
 
     it('reads the public context of the organization again so the sign-in screen is not stale', async () => {
@@ -1652,7 +1683,7 @@ describe('SystemSettingsPageComponent', () => {
 
       expect(element.querySelector('input[role="switch"]')).toBeNull();
       expect(group().textContent).toContain('No se pudo cargar esta opción.');
-      expect(selects().length).toBe(6);
+      expect(selects().length).toBe(8);
       expect(preview()).toContain('Vinculación de repositorios — ');
 
       button('Reintentar').click();
@@ -1948,8 +1979,8 @@ describe('SystemSettingsPageComponent', () => {
       expect(group().textContent).toContain(
         'No se pudo cargar el máximo de dispositivos de confianza.',
       );
-      // Language, time zone, date format, number locale, time cycle and view mode: all still there.
-      expect(selects().length).toBe(6);
+      // Language, time zone, date format, number locale, time cycle, view mode, page size and chart type: all still there.
+      expect(selects().length).toBe(8);
       expect(summary()).toMatch(/Dispositivos de confianza\s*—/);
 
       button('Reintentar').click();
@@ -1978,6 +2009,7 @@ describe('SystemSettingsPageComponent', () => {
         'Ayuda: Formatos',
         'Ayuda: Período de los reportes',
         'Ayuda: Modo de visualización',
+        'Ayuda: Visualización',
       ]);
     });
 
@@ -1999,6 +2031,7 @@ describe('SystemSettingsPageComponent', () => {
         'formats',
         'reports',
         'viewMode',
+        'visualization',
       ]);
 
       for (const group of groups) {
@@ -2032,6 +2065,7 @@ describe('SystemSettingsPageComponent', () => {
       'formats',
       'reports',
       'viewMode',
+      'visualization',
     ];
     const toggle = (key: string): HTMLButtonElement =>
       element.querySelector<HTMLButtonElement>(
@@ -2047,12 +2081,21 @@ describe('SystemSettingsPageComponent', () => {
       const expanded = keys.map(key => toggle(key).getAttribute('aria-expanded'));
 
       // THEN
-      expect(expanded).toEqual(['true', 'false', 'false', 'false', 'false', 'false', 'false']);
+      expect(expanded).toEqual([
+        'true',
+        'false',
+        'false',
+        'false',
+        'false',
+        'false',
+        'false',
+        'false',
+      ]);
     });
 
-    it('tells the default view mode under its closed title', () => {
+    it('tells the default view mode and page size under its closed title', () => {
       // THEN
-      expect(summaryOf('viewMode')).toBe('Tarjetas');
+      expect(summaryOf('viewMode')).toBe('Tarjetas · 10 por página');
       expect(toggle('viewMode').getAttribute('aria-expanded')).toBe('false');
     });
 
@@ -2302,6 +2345,138 @@ describe('SystemSettingsPageComponent', () => {
       discardChanges();
 
       expect(selects()[5].value).toBe('cards');
+      expect(element.textContent).toContain('No hay cambios sin guardar.');
+    });
+  });
+
+  describe('default page size setting', () => {
+    const pageSizeSelect = (): HTMLSelectElement => selects()[6];
+    const customInput = (): HTMLInputElement | null =>
+      element.querySelector<HTMLInputElement>(
+        'fieldset[data-settings-group="viewMode"] input[type="number"]',
+      );
+    const storedDefault = (): string | null => localStorage.getItem(DEFAULT_PAGE_SIZE_STORAGE_KEY);
+
+    it('marks the form dirty when another listed size is picked and saves it', async () => {
+      // GIVEN
+      expect(pageSizeSelect().value).toBe('10');
+
+      // WHEN
+      choose(pageSizeSelect(), '30');
+
+      // THEN
+      expect(element.textContent).toContain('Sin guardar: Límite de paginado predeterminado');
+      await submit();
+      expect(toast.success).toHaveBeenCalled();
+      expect(storedDefault()).toBe('30');
+      expect(pageSizeSelect().value).toBe('30');
+      expect(element.textContent).toContain('Guardado a las');
+    });
+
+    it('"Otro..." opens the custom field, saves a valid amount and closes the field', async () => {
+      // GIVEN
+      expect(customInput()).toBeNull();
+
+      // WHEN
+      choose(pageSizeSelect(), 'custom');
+      type(customInput()!, '37');
+      await submit();
+
+      // THEN: the saved amount becomes an option of the select
+      expect(toast.success).toHaveBeenCalled();
+      expect(storedDefault()).toBe('37');
+      expect(customInput()).toBeNull();
+      expect(pageSizeSelect().value).toBe('37');
+    });
+
+    it.each(['500', '0'])('an amount of %s shows its error and blocks the save', async amount => {
+      // GIVEN
+      choose(pageSizeSelect(), 'custom');
+
+      // WHEN
+      type(customInput()!, amount);
+
+      // THEN: the save is offered, but it stops on the field instead of saving another size
+      expect(customInput()!.getAttribute('aria-invalid')).toBe('true');
+      expect(element.textContent).toContain('Ingresá un número entero entre 1 y 100.');
+      expect(button('Guardar cambios').disabled).toBe(false);
+      await submit();
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(storedDefault()).toBeNull();
+    });
+
+    it('discard closes the custom field and goes back to the stored default', () => {
+      // GIVEN
+      choose(pageSizeSelect(), 'custom');
+      type(customInput()!, '37');
+      expect(element.textContent).toContain('Sin guardar: Límite de paginado predeterminado');
+
+      // WHEN
+      discardChanges();
+
+      // THEN
+      expect(customInput()).toBeNull();
+      expect(pageSizeSelect().value).toBe('10');
+      expect(element.textContent).toContain('No hay cambios sin guardar.');
+    });
+  });
+
+  describe('default chart type setting (SYS-09)', () => {
+    const chartTypeSelect = (): HTMLSelectElement =>
+      element.querySelector<HTMLSelectElement>(
+        'fieldset[data-settings-group="visualization"] select',
+      )!;
+    const preview = (): string =>
+      (element.querySelector('.summary .preview')?.textContent ?? '').replace(/\s+/g, ' ');
+
+    it('displays the visualization group with a distinct heading from viewMode, options, and preview row', () => {
+      const viewModeGroup = element.querySelector<HTMLElement>(
+        'fieldset[data-settings-group="viewMode"]',
+      )!;
+      const visualizationGroup = element.querySelector<HTMLElement>(
+        'fieldset[data-settings-group="visualization"]',
+      )!;
+      expect(groupName(viewModeGroup)).toBe('Modo de visualización');
+      expect(groupName(visualizationGroup)).toBe('Visualización');
+      expect(chartTypeSelect().value).toBe('donut');
+      expect(
+        Array.from(chartTypeSelect().options).map(option => ({
+          value: option.value,
+          label: option.textContent?.trim(),
+        })),
+      ).toEqual([
+        { value: 'donut', label: 'Torta' },
+        { value: 'bar', label: 'Barras' },
+        { value: 'bar-horizontal', label: 'Horizontal' },
+        { value: 'table', label: 'Tabla accesible' },
+      ]);
+      expect(preview()).toMatch(/Tipo de gráfico predeterminado\s*Torta/);
+    });
+
+    it('marks the form dirty when default chart type changes, updates preview, and saves SYS-09', async () => {
+      const update = vi.spyOn(settings, 'update');
+
+      choose(chartTypeSelect(), 'bar-horizontal');
+
+      expect(element.textContent).toContain('Sin guardar: Tipo de gráfico predeterminado.');
+      expect(preview()).toMatch(/Tipo de gráfico predeterminado\s*Horizontal/);
+      expect(button('Guardar cambios').disabled).toBe(false);
+
+      await submit();
+
+      expect(update.mock.calls).toEqual([['SYS-09', 'bar-horizontal']]);
+      expect(toast.success).toHaveBeenCalled();
+      expect(button('Guardar cambios').disabled).toBe(true);
+    });
+
+    it('discards default chart type changes back to the saved setting', () => {
+      choose(chartTypeSelect(), 'bar');
+      expect(chartTypeSelect().value).toBe('bar');
+
+      discardChanges();
+
+      expect(chartTypeSelect().value).toBe('donut');
+      expect(preview()).toMatch(/Tipo de gráfico predeterminado\s*Torta/);
       expect(element.textContent).toContain('No hay cambios sin guardar.');
     });
   });

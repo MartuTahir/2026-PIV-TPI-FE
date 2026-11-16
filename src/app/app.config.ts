@@ -12,6 +12,7 @@ import {
   withComponentInputBinding,
   withNavigationErrorHandler,
   withPreloading,
+  withViewTransitions,
 } from '@angular/router';
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
@@ -19,6 +20,7 @@ import { provideAnimationsAsync } from '@angular/platform-browser/animations/asy
 import { firstValueFrom } from 'rxjs';
 
 import { AccentService, AppearanceService, ThemeService } from '@2026-p4-fe/ui';
+import { limitViewTransition } from './core/layout/launch-view-transition';
 import { VisionService } from './core/a11y/vision.service';
 import { DyslexiaModeService } from './core/a11y/dyslexia-mode.service';
 import { FaviconService } from './core/services/favicon.service';
@@ -32,6 +34,7 @@ import { organizationScopeInterceptor } from './core/interceptors/organization-s
 import { capabilitiesRefreshInterceptor } from './core/interceptors/capabilities-refresh.interceptor';
 import { caseConverterInterceptor } from './core/interceptors/case-converter.interceptor';
 import { acceptLanguageInterceptor } from './core/interceptors/accept-language.interceptor';
+import { requestConcurrencyInterceptor } from './core/interceptors/request-concurrency.interceptor';
 import { GlobalErrorHandler } from './core/error-handling/global-error-handler';
 import { AuthService } from './core/auth/auth.service';
 import {
@@ -61,6 +64,11 @@ export const appConfig: ApplicationConfig = {
       withComponentInputBinding(),
       // The destinations of the sidebar load in the background right after the app does.
       withPreloading(ShellPreloadStrategy),
+      // Only the introduction -> launch wizard -> attempt navigations animate (see `launch-view-transition.ts`).
+      withViewTransitions({
+        skipInitialTransition: true,
+        onViewTransitionCreated: limitViewTransition,
+      }),
       // A tab left open across a deploy points to chunks that are gone: reload at the target.
       withNavigationErrorHandler(recoverFromChunkLoadError),
     ),
@@ -76,6 +84,7 @@ export const appConfig: ApplicationConfig = {
         capabilitiesRefreshInterceptor,
         caseConverterInterceptor,
         acceptLanguageInterceptor,
+        requestConcurrencyInterceptor,
       ]),
     ),
     provideAnimationsAsync(),

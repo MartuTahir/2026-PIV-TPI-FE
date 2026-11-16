@@ -1,5 +1,5 @@
-import { HttpResourceRef } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
+import { HttpResourceRef } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
   ChangeDetectionStrategy,
@@ -48,6 +48,7 @@ import {
   describeSessionStatus,
 } from '../../data-access/assessment-pairing-messages';
 import { AssessmentPairingService } from '../../data-access/assessment-pairing.service';
+import { createLaunchEnvironment } from '../../data-access/launch-environment';
 import { formatTimeLeft, timeLeftUntil } from '../../data-access/deadline-time-left';
 import { DOCKER_DIAGNOSTICS, dockerRunTroubles } from '../../data-access/docker-run-help';
 import { deriveLaunchState, isAppConnected, isInstantPassed } from '../../data-access/launch-state';
@@ -57,30 +58,22 @@ import {
 } from '../../data-access/practical-challenges.models';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
 import { mandatoryConditionKind } from '../../data-access/mandatory-conditions';
+import { launchIntroSummary } from '../../data-access/launch-intro-summary';
+import { LaunchWizardProgressService } from '../../data-access/launch-wizard-progress.service';
 import { rendersStatementAsMarkdown } from '../../data-access/statement-preview';
 import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
-import {
-  RunCommandResult,
-  RunCommandShell,
-  buildPullCommand,
-  buildRunCommand,
-} from '../../data-access/run-command';
+import { RunCommandResult, RunCommandShell, buildRunCommand } from '../../data-access/run-command';
 import { ViewportService } from '../../data-access/viewport.service';
 import {
   WORKSPACE_PROVISIONING_POLL_MS,
   knownWorkspaceStatus,
   sessionPollIntervalMs,
 } from '../../data-access/workspace-status';
-import { AttemptLaunchBriefComponent } from '../../ui/attempt-launch-brief/attempt-launch-brief.component';
+import { LaunchOs } from '../../ui/launch-short-command/launch-short-command.component';
 import { DesktopOnlyNoticeComponent } from '../../ui/desktop-only-notice/desktop-only-notice.component';
-import { LaunchFlowComponent, LaunchShellOption } from '../../ui/launch-flow/launch-flow.component';
-import { LaunchHelpComponent } from '../../ui/launch-help/launch-help.component';
-import {
-  LaunchBriefChip,
-  LaunchHeroComponent,
-  LaunchTrailStep,
-  challengeBriefChips,
-} from '../../ui/launch-hero/launch-hero.component';
+import { LaunchShellOption } from '../../data-access/launch-brief';
+import { LaunchBriefChip, challengeBriefChips } from '../../data-access/launch-brief';
+import { LaunchWizardComponent } from '../../ui/launch-wizard/launch-wizard.component';
 import { WorkspaceChipComponent } from '../../ui/workspace-chip/workspace-chip.component';
 
 /** Session status tones mapped to the tones of the kit status label. */
@@ -114,32 +107,29 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
  * Top to bottom: the challenge (hero and statement), the launch panel with the session status in
  * its header, and the help.
  */
+/** Runtime a pairing code is issued for: the macOS microVM or the Docker container. */
+type PairingRuntime = 'container' | 'vm';
+
+/** A pairing code together with the runtime it was issued for. */
+interface IssuedCode {
+  readonly code: PairingCode;
+  readonly runtime: PairingRuntime;
+}
+
 @Component({
   selector: 'app-attempt-launch-page',
   imports: [
-    AttemptLaunchBriefComponent,
     DesktopOnlyNoticeComponent,
     GenericButton,
     GenericCallout,
     GenericStatusLabel,
-    LaunchFlowComponent,
-    LaunchHelpComponent,
-    LaunchHeroComponent,
+    LaunchWizardComponent,
     NgTemplateOutlet,
     TPipe,
     WorkspaceChipComponent,
   ],
   template: `
     <section class="page launch">
-      <app-launch-hero
-        [heading]="title()"
-        [titleLoading]="titleLoading()"
-        [chips]="chips()"
-        [chipsLoading]="chipsLoading()"
-        [hasRoadmap]="returnLink !== null"
-        (trailClick)="goTo($event)"
-      />
-
       @if (!isDesktop()) {
         <app-desktop-only-notice />
       } @else if (!validAttempt() && !starting()) {
@@ -147,15 +137,6 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
           <p>{{ 'attemptLaunch.notOpenBody' | t }}</p>
         </generic-callout>
       } @else {
-        <app-attempt-launch-brief
-          [deadlineText]="deadlineText()"
-          [statement]="statement()"
-          [markdown]="statementIsMarkdown()"
-          [loading]="detailLoading()"
-          [failed]="detailFailed()"
-          [mandatoryKind]="mandatoryKind()"
-        />
-
         @if (firstLanguageDownload()) {
           <p class="launch-note" role="status">{{ 'attemptLaunch.firstLanguageDownload' | t }}</p>
         }
@@ -248,18 +229,42 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
             </generic-button>
           </generic-callout>
         } @else {
-          <app-launch-flow
+          <app-launch-wizard
+            [heading]="title()"
+            [titleLoading]="titleLoading()"
+            [facts]="summary.facts()"
+            [helpers]="summary.helpers()"
+            [introStatement]="summary.statement()"
+            [statement]="statement()"
+            [markdown]="statementIsMarkdown()"
+            [statementLoading]="detailLoading()"
+            [statementFailed]="detailFailed()"
+            [mandatoryKind]="mandatoryKind()"
+            [resumeStage]="resumeStage()"
+            [deadlineLeft]="deadlineLeft()"
+            [deadlineClose]="deadlineClose()"
+            [chips]="chips()"
+            [repoStatus]="workspaceStatus()"
             [state]="launchState()"
             [waitingForActivation]="waitingForActivation()"
+            [selectedOs]="selectedOs()"
             [shell]="shell()"
             [shells]="shells()"
             [pullCommand]="pullCommand()"
+            [macosInstallCommand]="macosInstallCommand()"
             [runCommand]="runCommand()"
             [code]="visibleCode()"
             [canRequest]="canRequest()"
+            [codeForOtherSystem]="codeForOtherRuntime()"
+            [troubles]="troubles()"
+            [diagnostics]="diagnostics"
+            [showPairing]="pairingApplies()"
+            [pairingCode]="pairingCode()"
             (requestCode)="requestCode()"
             (shellChange)="shell.set($event)"
+            (osChange)="pickOs($event)"
             (codeExpired)="timerExpired.set(true)"
+            (stageChange)="wizardProgress.save(challengeIdOfAttempt(), $event)"
           >
             <div launchStatus>
               @if (motorUnavailable()) {
@@ -267,15 +272,8 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
               }
               <ng-container [ngTemplateOutlet]="sessionStatus" />
             </div>
-          </app-launch-flow>
+          </app-launch-wizard>
         }
-
-        <app-launch-help
-          [troubles]="troubles()"
-          [diagnostics]="diagnostics"
-          [showPairing]="pairingApplies()"
-          [pairingCode]="pairingCode()"
-        />
       }
 
       <ng-template #sessionStatus>
@@ -354,6 +352,22 @@ export class AttemptLaunchPageComponent {
   private openingPhase: 'preparing' | 'failed' | null = null;
   /** True while the page was showing a non-terminal state, so only that transition moves focus. */
   private terminalWatched = false;
+  private workspaceWatched = false;
+  /**
+   * The selected system, the pull and the macOS installer. The pick of this page wins over the one
+   * made on the screen that created the attempt; the wizard only displays them.
+   */
+  private readonly launchEnvironment = createLaunchEnvironment({
+    challengeId: () => this.challengeIdOfAttempt(),
+    shell: () => this.shell(),
+    codeImageRef: () => this.visibleCode()?.desktopImageRef,
+  });
+  protected readonly selectedOs = this.launchEnvironment.selectedOs;
+  /** The runtime a code is issued for: the VM on macOS, the container anywhere else. */
+  private readonly selectedRuntime = computed((): PairingRuntime =>
+    this.selectedOs() === 'macos' ? 'vm' : 'container',
+  );
+  readonly macosInstallCommand = this.launchEnvironment.macosInstallCommand;
 
   /** Attempt id, bound from the `attempts/:attemptId` route parameter. */
   readonly attemptId = input<string>();
@@ -379,19 +393,6 @@ export class AttemptLaunchPageComponent {
    */
   get returnLink(): AttemptReturnLink | null {
     return attemptReturnLink(this.router, this.router.url, this.route.snapshot.queryParamMap);
-  }
-
-  /**
-   * Follows a place of the trail: the courses, or the unit the challenge was opened from.
-   * @param step the place the student picked
-   */
-  goTo(step: LaunchTrailStep): void {
-    if (step !== 'roadmap') {
-      void this.router.navigate(['/courses']);
-      return;
-    }
-    const target = this.returnLink?.target;
-    if (target) goToReturnLink(this.router, target);
   }
 
   /**
@@ -422,10 +423,12 @@ export class AttemptLaunchPageComponent {
    * this component instance when only the `:attemptId` parameter changes, and the pairing code,
    * the failure or the wait of attempt A must never show under attempt B.
    */
-  readonly code = linkedSignal<string | undefined, PairingCode | null>({
+  private readonly issued = linkedSignal<string | undefined, IssuedCode | null>({
     source: () => this.attemptId(),
     computation: () => null,
   });
+  /** The last code issued, whatever runtime it is for. */
+  readonly code = computed(() => this.issued()?.code ?? null);
   /** The kit countdown reported zero. A second, independent check lives in `codeExpired`. */
   protected readonly timerExpired = linkedSignal<string | undefined, boolean>({
     source: () => this.attemptId(),
@@ -555,6 +558,30 @@ export class AttemptLaunchPageComponent {
   );
   /** The requirement every new attempt of this challenge is pinned to, from its exact type. */
   readonly mandatoryKind = computed(() => mandatoryConditionKind(this.challengeDetail()?.type));
+  protected readonly wizardProgress = inject(LaunchWizardProgressService);
+  /** The rules of the attempt, as the introduction said them; empty without the course. */
+  protected readonly summary = launchIntroSummary(
+    () => this.route.snapshot.queryParamMap.get('courseId') ?? undefined,
+    // Known at once when the attempt comes from the preparing screen, so the statement and the
+    // rules of the introduction are there from the first frame.
+    () =>
+      this.handoff.launchedChallengeOf(this.attemptId()) ??
+      this.attemptDetail()?.practicalChallengeId,
+    () => this.handoff.introRulesOf(this.attemptId()),
+    () => this.handoff.introStatementOf(this.attemptId()),
+  );
+  /** Challenge of the attempt, once the attempt is read. */
+  readonly challengeIdOfAttempt = computed(
+    () => this.attemptDetail()?.practicalChallengeId ?? null,
+  );
+  /** The level the student was on while the attempt was being created, to go on from there. */
+  readonly resumeStage = computed(() => {
+    // Known at once when the attempt comes from the preparing screen, so the wizard never shows
+    // the statement first and then jumps: the student already read it on the introduction.
+    const launchedFrom = this.handoff.launchedChallengeOf(this.attemptId());
+    const challengeId = launchedFrom ?? this.challengeIdOfAttempt();
+    return this.wizardProgress.stage(challengeId) ?? (launchedFrom ? 1 : null);
+  });
   /** Language, difficulty and modality as chips; empty until the challenge is read. */
   readonly languageCatalog = inject(LanguageCatalogService);
   readonly firstLanguageDownload = computed(() => {
@@ -773,20 +800,25 @@ export class AttemptLaunchPageComponent {
   });
   /** Tone of the session status in the kit status label. */
   protected readonly statusTone = computed(() => STATUS_LABEL_TONES[this.statusView().tone]);
-  /** When the deadline falls and the time left ("30/10, 08:39 · faltan 17 días 4 h"), not a countdown. */
-  readonly deadlineText = computed(() => {
-    this.i18n.lang();
+  private readonly effectiveDeadline = computed(() => {
     const lifecycle = this.lifecycle();
     // An activation-required attempt has no academic deadline until Practical applies the
     // activation: a stale or pre-filled deadline must never be shown as if the timer had started.
-    if (lifecycle.activationRequired && !lifecycle.timerStarted) {
+    if (this.statusView().closed || (lifecycle.activationRequired && !lifecycle.timerStarted)) {
       return null;
     }
     const status = this.status();
-    const deadline = lifecycle.timerStarted
-      ? (status?.activationDeadline ?? status?.deadline)
-      : status?.deadline;
-    const left = this.statusView().closed ? null : timeLeftUntil(deadline, this.nowMs());
+    return (
+      (lifecycle.timerStarted
+        ? (status?.activationDeadline ?? status?.deadline)
+        : status?.deadline) ?? null
+    );
+  });
+  /** When the deadline falls and the time left ("30/10, 08:39 · faltan 17 días 4 h"), not a countdown. */
+  readonly deadlineText = computed(() => {
+    this.i18n.lang();
+    const deadline = this.effectiveDeadline();
+    const left = timeLeftUntil(deadline, this.nowMs());
     if (!deadline || left === null) {
       return null;
     }
@@ -794,6 +826,17 @@ export class AttemptLaunchPageComponent {
       date: this.regionalFormat.dateTime(deadline),
       left: formatTimeLeft(this.i18n, left),
     });
+  });
+  /** Time left until the deadline ("17 días 4 h"), for the summary of the wizard. */
+  readonly deadlineLeft = computed(() => {
+    this.i18n.lang();
+    const left = timeLeftUntil(this.effectiveDeadline(), this.nowMs());
+    return left === null ? null : formatTimeLeft(this.i18n, left);
+  });
+  /** When the deadline falls ("30/10, 08:39"), for the summary of the wizard. */
+  readonly deadlineClose = computed(() => {
+    const deadline = this.effectiveDeadline();
+    return deadline ? this.regionalFormat.dateTime(new Date(deadline)) : null;
   });
   /** Time of the last signal of the app (HH:mm:ss), or null when it never sent one. */
   readonly lastSignalText = computed(() => {
@@ -816,8 +859,27 @@ export class AttemptLaunchPageComponent {
   private readonly codeLive = computed(() => this.visibleCode() !== null && !this.codeExpired());
   /** The current code, hidden once the attempt ended or Practical cannot issue one yet. */
   readonly visibleCode = computed(() =>
-    this.terminal() || this.practicalMissing() || this.statusView().closed ? null : this.code(),
+    this.terminal() || this.practicalMissing() || this.statusView().closed
+      ? null
+      : this.issued()?.runtime === this.selectedRuntime()
+        ? this.code()
+        : null,
   );
+  /** A code that still works exists, but for the other runtime than the selected system's. */
+  readonly codeForOtherRuntime = computed(
+    () => this.issued() !== null && this.visibleCode() === null && this.hasLiveOtherCode(),
+  );
+  private hasLiveOtherCode(): boolean {
+    const issued = this.issued();
+    return (
+      issued !== null &&
+      issued.runtime !== this.selectedRuntime() &&
+      !this.timerExpired() &&
+      !isInstantPassed(issued.code.expiresAt, this.nowMs()) &&
+      !this.terminal() &&
+      !this.statusView().closed
+    );
+  }
   /** The moment of the student, which decides what the flow shows. */
   readonly launchState = computed(() => {
     const state = deriveLaunchState({
@@ -866,10 +928,7 @@ export class AttemptLaunchPageComponent {
     return command.ok ? { ok: true, value: command.value.singleLine } : command;
   });
   /** The `docker pull` of the image, or null for a local image or no image. */
-  readonly pullCommand = computed(() => {
-    const imageRef = this.visibleCode()?.desktopImageRef;
-    return imageRef ? (buildPullCommand(imageRef, this.shell()) ?? null) : null;
-  });
+  readonly pullCommand = this.launchEnvironment.pullCommand;
   readonly canRequest = computed(
     () =>
       !this.starting() &&
@@ -999,6 +1058,11 @@ export class AttemptLaunchPageComponent {
     void this.router.navigate(['/profile'], { queryParams: { tab: 'account' } });
   }
 
+  /** The student picked a system in the wizard. */
+  pickOs(os: LaunchOs): void {
+    this.launchEnvironment.pickOs(os);
+  }
+
   /** Requests a new code for the attempt; the previous one stops working. */
   requestCode(): void {
     const attemptId = this.attemptId();
@@ -1007,14 +1071,16 @@ export class AttemptLaunchPageComponent {
     }
     this.requesting.set(true);
     this.failure.set(null);
-    this.pairing.requestCode(attemptId).subscribe({
+    const runtime = this.selectedRuntime();
+    const request = this.pairing.requestCode(attemptId, runtime === 'vm' ? 'vm' : undefined);
+    request.subscribe({
       next: code => {
         if (this.attemptId() !== attemptId) {
           return;
         }
         this.requesting.set(false);
         this.nowMs.set(Date.now());
-        this.code.set(code);
+        this.issued.set({ code, runtime });
         this.timerExpired.set(false);
         this.connectionDismissed.set(isAppConnected(this.status()));
       },

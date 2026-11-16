@@ -407,7 +407,7 @@ describe('QuestionEditorPageComponent', () => {
       expect(form().orderingItems()).toEqual(['C', 'A', 'B']);
     });
 
-    it('goes back to the bank with created param once the question is created', () => {
+    it('stays in the editor once the question is created, and "Listo" goes back with created param', () => {
       render();
       chooseType('MULTIPLE_CHOICE');
       typeInto(query('generic-textarea textarea'), 'Any statement');
@@ -417,16 +417,21 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(createItem).toHaveBeenCalledWith(expect.anything(), 'course-1');
       expect(toastSuccess).toHaveBeenCalledWith('Pregunta creada');
+      expect(navigateSpy).not.toHaveBeenCalled();
+
+      clickButton('Listo');
+
       expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'course-1', 'question-bank'], {
         queryParams: { created: 99 },
       });
     });
 
-    it('has a single save button, with no "Crear y cargar otra", when creating and when editing', () => {
+    it('has a single save button, labelled "Guardar y crear otra", and no "Crear pregunta"', () => {
       render();
       chooseType('MULTIPLE_CHOICE');
       expect(buttonsWithText('Crear y cargar otra')).toHaveLength(0);
-      expect(buttonsWithText('Crear pregunta')).toHaveLength(1);
+      expect(buttonsWithText('Crear pregunta')).toHaveLength(0);
+      expect(buttonsWithText('Guardar y crear otra')).toHaveLength(1);
     });
 
     it('does not offer "Crear y cargar otra" when editing a question', () => {
@@ -496,16 +501,79 @@ describe('QuestionEditorPageComponent', () => {
       typeInto(query('generic-textarea textarea'), text);
     };
 
-    it('is offered before the save when creating', () => {
+    it('is the only save when creating, and it is the primary button', () => {
       render();
 
-      expect(footButtons()).toEqual(['Cancelar', 'Guardar y crear otra', 'Crear pregunta']);
+      expect(footButtons()).toEqual(['Cancelar', 'Guardar y crear otra']);
+      expect(saveButton().classList.contains('tpi-btn-primary')).toBe(true);
     });
 
-    it('is not offered when editing a question', () => {
+    it('exits with "Cancelar" before any save and with "Listo" after one', () => {
+      render();
+      expect(footButtons()[0]).toBe('Cancelar');
+      writeClaim();
+
+      clickButton('Guardar y crear otra');
+
+      expect(footButtons()).toEqual(['Listo', 'Guardar y crear otra']);
+    });
+
+    it('goes back to the bank with the id of the last question created', () => {
+      render();
+      writeClaim();
+      clickButton('Guardar y crear otra');
+      createItem.mockReturnValue(of({ ...EXISTING_ITEM, itemId: 100 }));
+      writeClaim('Another claim');
+      clickButton('Guardar y crear otra');
+
+      clickButton('Listo');
+
+      expect(navigateSpy).toHaveBeenLastCalledWith(['/courses', 'course-1', 'question-bank'], {
+        queryParams: { created: 100 },
+      });
+    });
+
+    it('marks the last question created when the panel is closed (X, Esc) after a save', () => {
+      const page = render();
+      writeClaim();
+      clickButton('Guardar y crear otra');
+
+      page.close();
+
+      expect(navigateSpy).toHaveBeenLastCalledWith(['/courses', 'course-1', 'question-bank'], {
+        queryParams: { created: 99 },
+      });
+    });
+
+    it('lets "Listo" leave without asking on a pristine form, and asks when it has edits', () => {
+      const page = render();
+      writeClaim();
+      clickButton('Guardar y crear otra');
+
+      expect(page.canLeave('/courses/course-1/question-bank')).toBe(true);
+
+      form().statement.set('Half written');
+      fixture.detectChanges();
+
+      expect(page.canLeave('/courses/course-1/question-bank')).toBe(false);
+      expect(page.pendingNavigation()).not.toBeNull();
+    });
+
+    it('keeps "Cancelar" going back to the bank without created param', () => {
+      render();
+
+      clickButton('Cancelar', query('.editor-foot'));
+
+      expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'course-1', 'question-bank']);
+    });
+
+    it('is not offered when editing a question, which keeps its own buttons', () => {
       render('7');
 
       expect(footButtons().some(label => label.includes('crear otra'))).toBe(false);
+      expect(footButtons().some(label => label.includes('Listo'))).toBe(false);
+      expect(buttonsWithText('Guardar cambios')).toHaveLength(1);
+      expect(buttonsWithText('Cancelar', query('.editor-foot'))).toHaveLength(1);
     });
 
     it('saves, says so, and stays on the page without going back to the bank', () => {
@@ -613,15 +681,34 @@ describe('QuestionEditorPageComponent', () => {
       expect(localStorage.getItem(LAST_TYPE_KEY)).toBe('TRUE_FALSE');
     });
 
-    it('leaves the plain save going back to the bank', () => {
+    it('ignores "Listo" and every close path while a save is running', () => {
+      const page = render();
+      writeClaim();
+      clickButton('Guardar y crear otra');
+      createItem.mockReturnValue(new Subject<TheoryItem>());
+      writeClaim('Another claim');
+      clickButton('Guardar y crear otra');
+      navigateSpy.mockClear();
+
+      const done = buttonsWithText('Listo', query('.editor-foot'))[0];
+      expect(page.isSaving()).toBe(true);
+      expect(done.disabled).toBe(true);
+
+      page.done();
+      page.close();
+
+      expect(navigateSpy).not.toHaveBeenCalled();
+    });
+
+    it('submits with the footer button through the same save-and-another path', () => {
       render();
       writeClaim();
 
       submitForm();
 
-      expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'course-1', 'question-bank'], {
-        queryParams: { created: 99 },
-      });
+      expect(createItem).toHaveBeenCalledTimes(1);
+      expect(navigateSpy).not.toHaveBeenCalled();
+      expect(form().statement()).toBe('');
     });
   });
 
@@ -643,7 +730,7 @@ describe('QuestionEditorPageComponent', () => {
       typeInto(query('generic-textarea textarea'), 'A claim');
     };
 
-    it('saves with Ctrl + Enter, as the plain save does', () => {
+    it('saves with Ctrl + Enter, as "Guardar y crear otra" does', () => {
       render();
       claim();
 
@@ -651,7 +738,7 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(createItem).toHaveBeenCalledTimes(1);
       expect(event.defaultPrevented).toBe(true);
-      expect(navigateSpy).toHaveBeenCalled();
+      expect(navigateSpy).not.toHaveBeenCalled();
     });
 
     it('saves with Cmd + Enter', () => {
@@ -765,9 +852,9 @@ describe('QuestionEditorPageComponent', () => {
 
         expect(query('.editor-body', card).querySelector('app-theory-item-form')).not.toBeNull();
         expect(foot.querySelector('app-theory-item-form')).toBeNull();
-        // Cancel and, when editing, the retirement on the left; on the right the save, which a new
-        // question has beside "save and create another".
-        expect(foot.querySelectorAll('button')).toHaveLength(3);
+        // On the left the cancel and, when editing, the retirement; on the right the save, which
+        // creating a question names "save and create another" (it is the only way to create).
+        expect(foot.querySelectorAll('button')).toHaveLength(mode === 'edit' ? 3 : 2);
       });
 
       it(`puts the statement full width above the answer, with no type select (${mode})`, () => {
@@ -992,7 +1079,7 @@ describe('QuestionEditorPageComponent', () => {
         'Se guarda en el banco de preguntas de este curso.',
       );
       expect(pageText()).not.toContain('autocorregibles');
-      expect(buttonsWithText('Crear pregunta')).toHaveLength(1);
+      expect(buttonsWithText('Guardar y crear otra')).toHaveLength(1);
     });
 
     it('names the version an edit will create instead of explaining it', () => {
@@ -1863,7 +1950,7 @@ describe('QuestionEditorPageComponent', () => {
 
       submitForm();
 
-      expect(navigateSpy).toHaveBeenCalled();
+      expect(navigateSpy).not.toHaveBeenCalled();
       expect(page.canLeave('/courses/course-1/question-bank')).toBe(true);
     });
 
@@ -2316,8 +2403,8 @@ describe('QuestionEditorPageComponent', () => {
       previewImpact.mockReturnValue(of(RECALCULATION));
       updateItem.mockReturnValue(of(SAVED));
       render('7');
-      // The criteria are the last step of a question the AI corrects: it is saved from there.
-      form().goToStep(2);
+      // A question the AI corrects is saved from its last step, the penalties: the criteria stay rendered.
+      form().goToStep(3);
       fixture.detectChanges();
 
       weightSelects()[0].triggerEventHandler('valueChange', '60.5');
@@ -2761,8 +2848,9 @@ describe('QuestionEditorPageComponent', () => {
       form().aiCorrection.set(true);
       fixture.detectChanges();
 
-      // In steps: "Siguiente" twice, then the button that creates it.
+      // In steps: "Siguiente" three times, then the button that creates it.
       expect(saveButton().textContent?.trim()).toBe('Siguiente');
+      submitForm();
       submitForm();
       submitForm();
       expect(createItem).not.toHaveBeenCalled();
@@ -2792,7 +2880,7 @@ describe('QuestionEditorPageComponent', () => {
       chooseType('OPEN_ANSWER');
       form().statement.set('Explain dependency inversion');
       form().aiCorrection.set(true);
-      form().goToStep(2);
+      form().goToStep(3);
       form().openCriteria.set([
         { key: 'a', name: 'A', description: 'a', weight: 70 },
         { key: 'b', name: 'B', description: 'b', weight: 40 },

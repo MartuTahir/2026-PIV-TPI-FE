@@ -9,6 +9,7 @@ import {
 import {
   AUCTION_ERROR_CODES,
   isStudentExcludedError,
+  isBidAttemptInProgressError,
   CHEST_ERROR_CODES,
   CHEST_ERROR_KEYS,
   CHEST_ERROR_SLUGS,
@@ -16,6 +17,7 @@ import {
   extractMarketCode,
   extractMarketSlug,
   isCourseClosedError,
+  isMarketCodeError,
   isMarketForbidden,
   marketErrorMessage,
   marketProblemOf,
@@ -364,5 +366,65 @@ describe('isStudentExcludedError', () => {
   it('returns false for non-error or null', () => {
     expect(isStudentExcludedError(null)).toBe(false);
     expect(isStudentExcludedError(undefined)).toBe(false);
+  });
+});
+
+describe('isBidAttemptInProgressError', () => {
+  it('returns true for an ApiError with the attempt-in-progress code and 409', () => {
+    const error = apiError(
+      'conflict',
+      409,
+      'Another attempt is running.',
+      [],
+      AUCTION_ERROR_CODES.ATTEMPT_IN_PROGRESS,
+    );
+    expect(isBidAttemptInProgressError(error)).toBe(true);
+  });
+
+  it('returns true for an HttpErrorResponse with 409 and the code in the body', () => {
+    const error = new HttpErrorResponse({
+      status: 409,
+      error: { code: 'MARKET_AUCTION_BID_ATTEMPT_IN_PROGRESS' },
+    });
+    expect(isBidAttemptInProgressError(error)).toBe(true);
+  });
+
+  it('returns true for a raw error object with the code and no status', () => {
+    expect(isBidAttemptInProgressError({ code: 'MARKET_AUCTION_BID_ATTEMPT_IN_PROGRESS' })).toBe(
+      true,
+    );
+  });
+
+  it('returns false for another code, another status or no error', () => {
+    expect(
+      isBidAttemptInProgressError(
+        new HttpErrorResponse({ status: 409, error: { code: 'MARKET_AUCTION_VERSION_CONFLICT' } }),
+      ),
+    ).toBe(false);
+    expect(
+      isBidAttemptInProgressError(
+        new HttpErrorResponse({
+          status: 403,
+          error: { code: 'MARKET_AUCTION_BID_ATTEMPT_IN_PROGRESS' },
+        }),
+      ),
+    ).toBe(false);
+    expect(isBidAttemptInProgressError({ code: 'OTHER' })).toBe(false);
+    expect(isBidAttemptInProgressError(null)).toBe(false);
+  });
+});
+
+describe('isMarketCodeError', () => {
+  it('matches the code under the expected status, or with no status at all', () => {
+    const conflict = new HttpErrorResponse({ status: 409, error: { code: 'MARKET_X' } });
+    expect(isMarketCodeError(conflict, 'MARKET_X', 409)).toBe(true);
+    expect(isMarketCodeError({ code: 'MARKET_X' }, 'MARKET_X', 409)).toBe(true);
+  });
+
+  it('rejects another code, another status or no error', () => {
+    const conflict = new HttpErrorResponse({ status: 409, error: { code: 'MARKET_X' } });
+    expect(isMarketCodeError(conflict, 'MARKET_Y', 409)).toBe(false);
+    expect(isMarketCodeError(conflict, 'MARKET_X', 403)).toBe(false);
+    expect(isMarketCodeError(null, 'MARKET_X', 409)).toBe(false);
   });
 });

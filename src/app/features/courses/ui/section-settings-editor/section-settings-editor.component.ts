@@ -146,7 +146,7 @@ export interface TinyMceEditorConfig {
               [hint]="titleHint()"
               [error]="titleError()"
               [disabled]="saving()"
-              (valueChange)="title.set($event)"
+              (valueChange)="updateTitle($event)"
             />
             <generic-switch
               [label]="'courses.sectionForm.visible' | t"
@@ -663,6 +663,22 @@ export class SectionSettingsEditorComponent {
 
   setDescription(value: string): void {
     this.description.set(value);
+    this.descriptionError.set(
+      value.length > SECTION_DESCRIPTION_MAX_LENGTH
+        ? this.i18n.t('courses.sectionForm.errors.descriptionLength', {
+            max: SECTION_DESCRIPTION_MAX_LENGTH,
+          })
+        : '',
+    );
+  }
+
+  updateTitle(value: string): void {
+    this.title.set(value);
+    this.titleError.set(
+      value.length > this.titleMaxLength
+        ? this.i18n.t('courses.sectionForm.errors.titleLength', { max: this.titleMaxLength })
+        : '',
+    );
   }
 
   setDisplayStyle(value: string): void {

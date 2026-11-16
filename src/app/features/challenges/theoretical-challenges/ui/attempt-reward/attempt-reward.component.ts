@@ -5,6 +5,8 @@ import { GenericIcon, GenericItemIcon, GenericProgress } from '@2026-p4-fe/ui';
 import {
   AttemptItemsView,
   LifeOutcome,
+  itemsPendingNoteKey,
+  itemsWaitExpired,
   lifeOutcomeWithItems,
 } from '../../data-access/attempt-summary';
 import { ResultSummaryComponent } from '../../../practical-review/ui/result-summary/result-summary.component';
@@ -227,12 +229,7 @@ interface RewardView {
                 <p class="status">{{ 'attemptResult.reward.items.unavailable' | t }}</p>
               } @else if (itemRows().length === 0) {
                 <p class="status items-none">
-                  {{
-                    (items()?.pending
-                      ? 'attemptResult.reward.items.pending'
-                      : 'attemptResult.reward.items.none'
-                    ) | t
-                  }}
+                  {{ pendingNote() ?? 'attemptResult.reward.items.none' | t }}
                 </p>
               } @else {
                 <ul class="lines items">
@@ -257,8 +254,8 @@ interface RewardView {
                     </li>
                   }
                 </ul>
-                @if (items()?.pending) {
-                  <p class="status">{{ 'attemptResult.reward.items.pending' | t }}</p>
+                @if (pendingNote(); as note) {
+                  <p class="status">{{ note | t }}</p>
                 }
               }
             </div>
@@ -616,6 +613,17 @@ export class AttemptRewardComponent {
     const kind = this.step()?.kind;
     return kind === 'correcting' || kind === 'settling';
   });
+
+  /** The wait for the items ran out: the note stops saying they are being confirmed. */
+  private readonly waitExpired = itemsWaitExpired(this.busy);
+
+  /**
+   * The note under the items while Accounting has not settled them: "still confirming" only while
+   * the attempt has no final result and for a short time; then a neutral line.
+   */
+  protected readonly pendingNote = computed(() =>
+    itemsPendingNoteKey(this.items()?.pending === true, this.busy(), this.waitExpired()),
+  );
 
   /**
    * The breakdown of a settled, unchanged or late attempt; null for the steps that only have a

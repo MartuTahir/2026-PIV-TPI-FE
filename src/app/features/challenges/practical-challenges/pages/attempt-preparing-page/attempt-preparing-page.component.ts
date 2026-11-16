@@ -14,30 +14,28 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericPageLoading } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericPageLoading, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { PageComponent } from '../../../../../core/layout/page/page.component';
+import { AttemptReturnLink, attemptReturnLink } from '../../../data-access/attempt-roadmap-link';
+import { createLaunchEnvironment } from '../../data-access/launch-environment';
+import { LaunchOs } from '../../ui/launch-short-command/launch-short-command.component';
 import { DOCKER_DIAGNOSTICS, dockerRunTroubles } from '../../data-access/docker-run-help';
 import { isInlineType } from '../../data-access/inline-attempt.models';
-import {
-  AttemptReturnLink,
-  attemptReturnLink,
-  goToReturnLink,
-} from '../../../data-access/attempt-roadmap-link';
+import { launchIntroSummary } from '../../data-access/launch-intro-summary';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
+import {
+  LaunchWizardProgressService,
+  opensLaunchWizard,
+} from '../../data-access/launch-wizard-progress.service';
 import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
 import { rendersStatementAsMarkdown } from '../../data-access/statement-preview';
 import { ViewportService } from '../../data-access/viewport.service';
-import { AttemptLaunchBriefComponent } from '../../ui/attempt-launch-brief/attempt-launch-brief.component';
 import { DesktopOnlyNoticeComponent } from '../../ui/desktop-only-notice/desktop-only-notice.component';
-import { LaunchFlowComponent } from '../../ui/launch-flow/launch-flow.component';
-import { LaunchHelpComponent } from '../../ui/launch-help/launch-help.component';
-import {
-  LaunchHeroComponent,
-  LaunchTrailStep,
-  challengeBriefChips,
-} from '../../ui/launch-hero/launch-hero.component';
+import { LaunchWizardComponent } from '../../ui/launch-wizard/launch-wizard.component';
+import { challengeBriefChips } from '../../data-access/launch-brief';
 
 /**
  * Launch screen shown while the attempt is still being created (`challenges/practical/launch/:desafioId`).
@@ -55,81 +53,119 @@ import {
 @Component({
   selector: 'app-attempt-preparing-page',
   imports: [
-    AttemptLaunchBriefComponent,
+    PageComponent,
     DesktopOnlyNoticeComponent,
     GenericButton,
     GenericCallout,
     GenericPageLoading,
-    LaunchFlowComponent,
-    LaunchHelpComponent,
-    LaunchHeroComponent,
+    GenericSpinner,
+    LaunchWizardComponent,
     TPipe,
   ],
   template: `
-    <section class="page preparing-page">
-      <app-launch-hero
-        [heading]="title()"
-        [titleLoading]="titleLoading()"
-        [showIntro]="!opening() && !inlineChallenge()"
-        [chips]="chips()"
-        [chipsLoading]="detailLoading()"
-        [hasRoadmap]="returnLink !== null"
-        (trailClick)="goTo($event)"
-      />
-
-      @if (opening()) {
+    <app-page
+      [title]="title()"
+      [viewport]="
+        !!progress() &&
+        !(opening() && inlineChallenge()) &&
+        (isDesktop() || inlineChallenge() || detailLoading())
+      "
+      [titleInContent]="
+        !!progress() &&
+        !(opening() && inlineChallenge()) &&
+        (isDesktop() || inlineChallenge() || detailLoading())
+      "
+      [backLink]="returnLink?.target ?? coursesTarget"
+      [backLabel]="
+        (returnLink?.kind === 'course'
+          ? 'navbar.quickSearch.course'
+          : returnLink
+            ? 'navbar.items.roadmap'
+            : 'navbar.items.courses'
+        ) | t
+      "
+    >
+      @if (opening() && inlineChallenge()) {
         <generic-page-loading
           [title]="'attemptPreparing.opening' | t"
           [loading]="true"
           data-testid="preparing-inline"
         />
-      } @else if (!isDesktop() && !inlineChallenge()) {
+      } @else if (!isDesktop() && !inlineChallenge() && !detailLoading()) {
         <app-desktop-only-notice />
       } @else if (progress(); as current) {
-        <app-attempt-launch-brief
+        <app-launch-wizard
+          phase="preparing"
+          state="preparing"
+          [opening]="opening()"
+          [heading]="title()"
+          [titleLoading]="titleLoading()"
+          [facts]="summary.facts()"
+          [helpers]="summary.helpers()"
+          [introStatement]="summary.statement()"
           [statement]="statement()"
           [markdown]="statementIsMarkdown()"
           [loading]="detailLoading()"
           [failed]="detailFailed()"
-        />
-
-        @if (current.phase === 'failed') {
-          <generic-callout tone="danger" [title]="'attemptPreparing.failedTitle' | t">
-            <p data-testid="preparing-failure">{{ current.failure }}</p>
-            @if (current.gitLinkRequired) {
-              <generic-button
-                action
-                variant="primary"
-                size="sm"
-                (click)="linkGitAccount()"
-                data-testid="preparing-link-git"
-              >
-                {{ 'attemptPreparing.linkGitAccount' | t }}
-              </generic-button>
-            }
-            <generic-button
-              #retryButton
-              action
-              [variant]="
-                current.gitLinkRequired || current.retryIsSecondary ? 'secondary' : 'primary'
-              "
-              size="sm"
-              (click)="retry()"
-              data-testid="preparing-retry"
-            >
-              {{ 'attemptPreparing.retry' | t }}
-            </generic-button>
-          </generic-callout>
-        } @else {
-          @if (current.aiAllowed === false) {
-            <generic-callout tone="info" [title]="'attemptPreparing.aiUnavailableTitle' | t">
-              <p>{{ 'attemptPreparing.aiUnavailableBody' | t }}</p>
-            </generic-callout>
+          [statementLoading]="detailLoading()"
+          [statementFailed]="detailFailed()"
+          [chips]="chips()"
+          [resumeStage]="resumeStage()"
+          [pendingFailed]="current.phase === 'failed'"
+          [troubles]="troubles()"
+          [diagnostics]="diagnostics"
+          [showPairing]="true"
+          [selectedOs]="selectedOs()"
+          [pullCommand]="pullCommand()"
+          [macosInstallCommand]="macosInstallCommand()"
+          (osChange)="pickOs($event)"
+          (stageChange)="wizardProgress.save(desafioId(), $event)"
+        >
+          @if (opening()) {
+            <span wizardOpening class="opening-note" data-testid="preparing-inline">
+              <generic-spinner size="sm" label="" />
+              {{ 'attemptPreparing.opening' | t }}
+            </span>
           }
-          <app-launch-flow state="preparing" />
-        }
-
-        <app-launch-help [troubles]="troubles()" [diagnostics]="diagnostics" [showPairing]="true" />
+          @if (current.phase === 'failed') {
+            <generic-callout
+              wizardPending
+              tone="danger"
+              [title]="'attemptPreparing.failedTitle' | t"
+            >
+              <p data-testid="preparing-failure">{{ current.failure }}</p>
+              @if (current.gitLinkRequired) {
+                <generic-button
+                  action
+                  variant="primary"
+                  size="sm"
+                  (click)="linkGitAccount()"
+                  data-testid="preparing-link-git"
+                >
+                  {{ 'attemptPreparing.linkGitAccount' | t }}
+                </generic-button>
+              }
+              <generic-button
+                #retryButton
+                action
+                [variant]="
+                  current.gitLinkRequired || current.retryIsSecondary ? 'secondary' : 'primary'
+                "
+                size="sm"
+                (click)="retry()"
+                data-testid="preparing-retry"
+              >
+                {{ 'attemptPreparing.retry' | t }}
+              </generic-button>
+            </generic-callout>
+          } @else {
+            @if (current.aiAllowed === false) {
+              <generic-callout tone="info" [title]="'attemptPreparing.aiUnavailableTitle' | t">
+                <p>{{ 'attemptPreparing.aiUnavailableBody' | t }}</p>
+              </generic-callout>
+            }
+          }
+        </app-launch-wizard>
       } @else {
         <generic-callout tone="danger" [title]="'attemptLaunch.notOpenTitle' | t">
           <p>{{ 'attemptLaunch.notOpenBody' | t }}</p>
@@ -144,7 +180,7 @@ import {
           </generic-button>
         </generic-callout>
       }
-    </section>
+    </app-page>
   `,
   styleUrl: './attempt-preparing-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -166,12 +202,43 @@ export class AttemptPreparingPageComponent {
   /** Challenge being opened, bound from the `launch/:desafioId` route parameter. */
   readonly desafioId = input<string>();
 
+  readonly coursesTarget = ['/courses'];
+  get returnLink(): AttemptReturnLink | null {
+    return attemptReturnLink(this.router, this.router.url, this.route.snapshot.queryParamMap);
+  }
+
   readonly isDesktop = this.viewport.isDesktop;
   readonly troubles = computed(() => {
     this.i18n.lang();
     return dockerRunTroubles(this.i18n);
   });
   readonly diagnostics = DOCKER_DIAGNOSTICS.join('\n');
+  protected readonly wizardProgress = inject(LaunchWizardProgressService);
+  /**
+   * Level the wizard opens on: where the student left it, or the computer, because the student
+   * already read the statement on the introduction before starting.
+   */
+  /** The selected system, the pull and the macOS installer; the attempt screen that follows reads the same pick. */
+  private readonly launchEnvironment = createLaunchEnvironment({
+    challengeId: () => this.desafioId(),
+    // No code exists yet on this screen, so the pull is quoted for the default shell.
+    shell: () => 'powershell',
+  });
+  protected readonly selectedOs = this.launchEnvironment.selectedOs;
+  protected readonly macosInstallCommand = this.launchEnvironment.macosInstallCommand;
+  /** The `docker pull` of the image, or null for a local image or no image. */
+  protected readonly pullCommand = this.launchEnvironment.pullCommand;
+  readonly resumeStage = computed(() => this.wizardProgress.stage(this.desafioId()) ?? 1);
+  /** The rules of the attempt, as the introduction said them; empty without the course. */
+  protected readonly summary = launchIntroSummary(
+    () => this.route.snapshot.queryParamMap.get('courseId') ?? undefined,
+    () => this.desafioId(),
+    () =>
+      this.handoff.progress()?.challengeId === this.desafioId()
+        ? this.handoff.introRulesOf()
+        : undefined,
+    () => this.handoff.introStatementOf(),
+  );
   /** The request behind this page, or null when the page was opened without one. */
   readonly progress = computed(() => {
     const current = this.handoff.progress();
@@ -197,13 +264,16 @@ export class AttemptPreparingPageComponent {
   /** Whether the challenge is solved in the browser, with no desktop app to launch. */
   readonly inlineChallenge = computed(() => isInlineType(this.challengeDetail()?.type));
   /**
-   * Whether the attempt is being created and the screen must not show the desktop launch yet:
-   * the challenge type is still unknown, or the challenge is an inline one.
+   * Whether the attempt is being created for a challenge solved in another screen (in the browser,
+   * SQL or the Sokoban game), so the launch wizard has nothing to offer meanwhile. While the type
+   * is still unknown the wizard shows: the introduction morphed into it, and almost every practical
+   * challenge is launched in the app; a waiting screen there would break that continuity.
    */
-  readonly opening = computed(
-    () =>
-      this.progress()?.phase === 'preparing' && (this.detailLoading() || this.inlineChallenge()),
-  );
+  readonly opening = computed(() => {
+    return (
+      this.progress()?.phase === 'preparing' && (this.detailLoading() || this.inlineChallenge())
+    );
+  });
   readonly title = computed(() => {
     this.i18n.lang();
     const title = this.challengeDetail()?.title?.trim();
@@ -226,16 +296,16 @@ export class AttemptPreparingPageComponent {
       : [];
   });
 
-  /** Unit the attempt was opened from, when the entry point provided it. */
-  /**
-   * Where the attempt came from: the course page that opened it, or the unit of the world. Null
-   * when the entry point named neither.
-   */
-  get returnLink(): AttemptReturnLink | null {
-    return attemptReturnLink(this.router, this.router.url, this.route.snapshot.queryParamMap);
-  }
-
   constructor() {
+    // The attempt screen that follows shows the wizard at once when it knows the challenge is
+    // launched in the app: this screen already read it, so it says so.
+    effect(() => {
+      const detail = this.challengeDetail();
+      const challengeId = this.progress()?.challengeId;
+      if (detail && challengeId && detail.id === challengeId) {
+        untracked(() => this.wizardProgress.markType(challengeId, opensLaunchWizard(detail.type)));
+      }
+    });
     // The failure replaces the preparing state under the student's hands: the callout announces
     // it (it is a live region) and focus moves to the retry, but only on that transition, so a
     // page opened already failed or a refresh of the state never steals the focus.
@@ -262,18 +332,14 @@ export class AttemptPreparingPageComponent {
     void this.router.navigate(['/profile'], { queryParams: { tab: 'account' } });
   }
 
+  /** The student picked a system in the wizard. */
+  protected pickOs(os: LaunchOs): void {
+    this.launchEnvironment.pickOs(os);
+  }
+
   /** Sends the request again after a refusal. */
   retry(): void {
     this.handoff.retry();
-  }
-
-  /**
-   * Follows a place of the trail: the courses, or the place the challenge was opened from.
-   * @param step the place the student picked
-   */
-  goTo(step: LaunchTrailStep): void {
-    const target = step === 'roadmap' ? this.returnLink?.target : ['/courses'];
-    if (target) goToReturnLink(this.router, target);
   }
 
   /** A reload or a copied link has no request behind it: the way out is the courses list. */

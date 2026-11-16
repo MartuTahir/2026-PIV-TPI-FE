@@ -1,4 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { GenericPagination } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { sourceOverview } from '../../testing/ingestion-monitor.testing';
@@ -94,9 +96,12 @@ describe('IngestionSourcesTableComponent', () => {
     await createFixture();
 
     // THEN
-    const pager = (fixture.nativeElement as HTMLElement).querySelector('.pager-row');
-    expect(pager?.querySelector('select')?.getAttribute('aria-label')).toBe('Filas por página');
-    expect(pager?.textContent).toContain('3');
+    const pager = fixture.debugElement.query(By.directive(GenericPagination))
+      .componentInstance as GenericPagination;
+    expect(pager.pageSizeLabel()).toBe('Filas por página');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.pager-row')?.textContent,
+    ).toContain('3');
   });
 
   it('actions_areBothInsideTheRowMenu', async () => {

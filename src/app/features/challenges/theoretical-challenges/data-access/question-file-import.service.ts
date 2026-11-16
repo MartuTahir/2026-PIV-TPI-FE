@@ -1,3 +1,4 @@
+import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 
@@ -6,6 +7,10 @@ import { inlineErrors } from '../../data-access/challenge-error-message';
 
 import {
   QuestionImportResult,
+  QuestionImportPreview,
+  RawQuestionImportPreview,
+  QuestionImportFormat,
+  normalizeImportPreview,
   QuestionImportTemplateFormat,
   RawQuestionImportResult,
   normalizeImportResult,
@@ -38,15 +43,40 @@ export class QuestionFileImportService {
    * @param file the file picked by the professor
    * @returns what happened with every row
    */
-  importFile(cohortId: string, file: File): Observable<QuestionImportResult> {
+  importFile(
+    cohortId: string,
+    file: File,
+    rows?: readonly number[],
+  ): Observable<QuestionImportResult> {
     const body = new FormData();
     body.append(QUESTION_IMPORT_FILE_FIELD, file, file.name);
     return this.http
       .post<RawQuestionImportResult | null>(QUESTION_IMPORT_PATH, body, {
-        params: { cohortId },
+        params: { cohortId, ...(rows === undefined ? {} : { rows: rows.join(',') }) },
         context: inlineErrors(),
       })
       .pipe(map(normalizeImportResult));
+  }
+
+  /** Validates a file without creating questions or categories. */
+  previewFile(cohortId: string, file: File): Observable<QuestionImportPreview> {
+    const body = new FormData();
+    body.append(QUESTION_IMPORT_FILE_FIELD, file, file.name);
+    return this.http
+      .post<RawQuestionImportPreview>(`${QUESTION_IMPORT_PATH}/preview`, body, {
+        params: { cohortId },
+        context: inlineErrors(),
+      })
+      .pipe(map(normalizeImportPreview));
+  }
+
+  /** Optional background help: its failure deliberately leaves the static help available. */
+  formatsResource(): HttpResourceRef<QuestionImportFormat[] | undefined> {
+    // error-toast-exempt: optional background help, the screen remains usable without it.
+    return this.http.resource<QuestionImportFormat[]>(() => ({
+      url: `${QUESTION_IMPORT_PATH}/formats`,
+      context: inlineErrors(),
+    }));
   }
 
   /**

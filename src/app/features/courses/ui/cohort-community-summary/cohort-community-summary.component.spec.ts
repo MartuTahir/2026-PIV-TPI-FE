@@ -305,7 +305,7 @@ describe('CohortCommunitySummaryComponent', () => {
     expect(el().querySelector('[role="alert"]')).toBeNull();
     expect(summaryLine()).toBe('Todavía no está activa');
     expect(el().querySelector('generic-callout')?.textContent).toContain(
-      'La comunidad de esta cohorte todavía no está activa',
+      'La comunidad de este curso todavía no está activa',
     );
     expect(el().querySelector('generic-stat')).toBeNull();
     expect(el().querySelector('a[href]')).toBeNull();

@@ -18,6 +18,7 @@ export const SYSTEM_SETTING_KEYS = {
   institutionalDomain: 'SYS-06',
   organizationLogo: 'SYS-07',
   organizationFavicon: 'SYS-08',
+  defaultChartType: 'SYS-09',
 } as const;
 
 export type SystemSettingKey = (typeof SYSTEM_SETTING_KEYS)[keyof typeof SYSTEM_SETTING_KEYS];
@@ -64,6 +65,11 @@ export type SystemLanguage = (typeof SUPPORTED_LANGUAGES)[number];
 export const SUPPORTED_NUMBER_LOCALES = ['es-AR', 'en-US'] as const;
 
 export type SystemNumberLocale = (typeof SUPPORTED_NUMBER_LOCALES)[number];
+
+/** Initial visualization types supported for accessible charts across the platform (SYS-09). */
+export const SUPPORTED_CHART_TYPES = ['donut', 'bar', 'bar-horizontal', 'table'] as const;
+
+export type DefaultChartType = (typeof SUPPORTED_CHART_TYPES)[number];
 
 /** Date range limits of the reports, in days (SYS-05). */
 export interface ReportLimits {
@@ -116,6 +122,8 @@ export interface SystemSettings {
    * configured, or a base64 data URL of an accepted image type.
    */
   organizationFavicon: string | null;
+  /** Default chart visualization type for accessible charts across the platform (SYS-09). */
+  defaultChartType: DefaultChartType;
 }
 
 /** The value type each key accepts in `PUT /system-settings/{key}`. */
@@ -128,6 +136,7 @@ export interface SystemSettingValueMap {
   'SYS-06': string[];
   'SYS-07': string | null;
   'SYS-08': string | null;
+  'SYS-09': DefaultChartType;
 }
 
 /**
@@ -145,6 +154,7 @@ export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
   institutionalDomain: '',
   organizationLogo: null,
   organizationFavicon: null,
+  defaultChartType: 'donut',
 };
 
 const isNonBlankString = (value: unknown): value is string =>
@@ -170,6 +180,10 @@ const isNumberLocale = (value: unknown): value is SystemNumberLocale =>
 
 const isLanguage = (value: unknown): value is SystemLanguage =>
   (SUPPORTED_LANGUAGES as readonly unknown[]).includes(value);
+
+/** Whether `value` is one of the supported default chart visualization types (SYS-09). */
+export const isDefaultChartType = (value: unknown): value is DefaultChartType =>
+  (SUPPORTED_CHART_TYPES as readonly unknown[]).includes(value);
 
 /**
  * The date and time patterns the backend accepts for SYS-03 (`SystemSettingRules`): day, month
@@ -361,6 +375,11 @@ export function toSystemSettings(entries: readonly SystemSetting[] | undefined):
       SYSTEM_SETTING_KEYS.organizationFavicon,
       isOrganizationFavicon,
       DEFAULT_SYSTEM_SETTINGS.organizationFavicon,
+    ),
+    defaultChartType: pick(
+      SYSTEM_SETTING_KEYS.defaultChartType,
+      isDefaultChartType,
+      DEFAULT_SYSTEM_SETTINGS.defaultChartType,
     ),
   };
 }

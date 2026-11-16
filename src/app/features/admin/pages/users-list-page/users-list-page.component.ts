@@ -47,6 +47,7 @@ import {
   scopeOrganizationPath,
 } from '../../../../core/organization/organization-route.util';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { PhotoLoadState } from '../../../../core/utils/photo-load-state';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
 import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
@@ -145,9 +146,9 @@ function toValueList(raw: string | undefined, allowed: readonly string[]): strin
   return (raw ?? '').split(',').filter(value => value !== '' && allowed.includes(value));
 }
 
-/** Splits and validates the role filter against the platform roles. */
-function roleValues(raw: string | undefined): string[] {
-  return toValueList(raw, ROLES);
+/** Splits and validates the role filter against the roles the select offers. */
+function roleValues(raw: string | undefined, allowed: readonly string[]): string[] {
+  return toValueList(raw, allowed);
 }
 
 /** Splits and validates the status filter against the known account statuses. */
@@ -202,6 +203,7 @@ export class UsersListPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly perms = inject(PermissionsService);
+  private readonly tokenStore = inject(TokenStoreService);
 
   // Filter state lives in the URL (bound by `withComponentInputBinding`), so a deep link or a
   // back/forward rebuilds it. A search still waiting on the debounce is not written before the
@@ -274,7 +276,9 @@ export class UsersListPageComponent {
 
   protected readonly roleOptions = computed(() => {
     this.i18n.lang();
-    return ROLES.map(value => ({ value, label: this.i18n.t(`navbar.roles.${value}`) }));
+    // Only an ADMIN gets administrators in the list: for anyone else that filter is always empty.
+    const roles = this.tokenStore.isAdmin() ? ROLES : ROLES.filter(role => role !== 'ADMIN');
+    return roles.map(value => ({ value, label: this.i18n.t(`navbar.roles.${value}`) }));
   });
 
   /**
@@ -287,7 +291,12 @@ export class UsersListPageComponent {
   private appliedQuery = '';
   /** Pending debounce for writing the query into the URL; `undefined` when nothing is pending. */
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
-  protected readonly roleFilter = computed(() => roleValues(this.role()));
+  protected readonly roleFilter = computed(() =>
+    roleValues(
+      this.role(),
+      this.roleOptions().map(option => option.value),
+    ),
+  );
   protected readonly statusFilter = computed(() => statusValues(this.status()));
   protected readonly hasFilters = computed(
     () => !!(this.searchText() || this.roleFilter().length || this.statusFilter().length),

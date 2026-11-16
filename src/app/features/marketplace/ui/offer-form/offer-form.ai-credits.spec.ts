@@ -62,6 +62,28 @@ describe('OfferFormComponent with AI credits', () => {
     expect(component.creditsQuantityRawError()).toBe('');
   });
 
+  describe('pool notice', () => {
+    function poolNotice(): string {
+      component.goToStep('mechanics');
+      fixture.detectChanges();
+      return (fixture.nativeElement as HTMLElement).textContent ?? '';
+    }
+
+    it('tells the offer is saved paused while the pool is not open', () => {
+      expect(poolNotice()).toContain('se guarda pausada');
+      expect(poolNotice()).not.toContain('guardar no crea la oferta');
+    });
+
+    it('tells that saving creates nothing when the template is a simulation', () => {
+      fixture.componentRef.setInput('aiCreditsSimulated', true);
+
+      const text = poolNotice();
+
+      expect(text).toContain('Esta plantilla es una simulación: guardar no crea la oferta.');
+      expect(text).not.toContain('se guarda pausada');
+    });
+  });
+
   it('sends the package as the configuration', () => {
     component.creditsQuantity.set('80');
 
@@ -69,6 +91,20 @@ describe('OfferFormComponent with AI credits', () => {
   });
 
   it('previews what the package delivers', () => {
-    expect(component.previewEffectSummary()).toBe('Entrega 50 créditos de IA');
+    expect(component.previewEffectSummary()).toBe(
+      'Cada compra da 50 créditos para consultar a los tutores de IA',
+    );
+  });
+
+  it('tells in the hint what one purchase gives, with the typed amount once it is valid', () => {
+    expect(component.aiCreditsHint()).toBe(
+      'Cada compra le da al alumno 50 créditos para consultar a los tutores de IA. Múltiplo de 10, hasta 10000.',
+    );
+
+    component.creditsQuantity.set('15');
+
+    expect(component.aiCreditsHint()).toBe(
+      'Es lo que recibe el alumno en cada compra, para consultar a los tutores de IA. Múltiplo de 10, hasta 10000.',
+    );
   });
 });

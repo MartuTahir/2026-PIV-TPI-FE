@@ -287,6 +287,26 @@ describe('AttemptFeedbackService', () => {
     });
   });
 
+  it('reads the AI usage feedback only through Practical, quietly, and only with an attempt', async () => {
+    const attempt = signal<string | undefined>(undefined);
+    const resource = TestBed.runInInjectionContext(() => service.aiUsageFeedback(attempt));
+    TestBed.tick();
+    http.expectNone(() => true);
+    attempt.set('a1');
+    TestBed.tick();
+    const request = http.expectOne('/api/practical-challenge/attempts/a1/ai-usage-feedback');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({
+      attempt_id: 'a1',
+      available: true,
+      summary: { prompts_total: 6, own_code_ratio: 0.4 },
+      feedback: [{ code: 'GAVE_CONTEXT', kind: 'STRENGTH', params: {} }],
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(resource.value()?.summary?.promptsTotal).toBe(6);
+    expect(resource.value()?.summary?.ownCodeRatio).toBe(0.4);
+  });
+
   it('reads AI evaluation only through Practical and cancels it when the attempt changes', async () => {
     const attempt = signal<string | undefined>(undefined);
     const resource = TestBed.runInInjectionContext(() => service.aiEvaluation(attempt));

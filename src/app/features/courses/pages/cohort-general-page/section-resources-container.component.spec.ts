@@ -24,6 +24,7 @@ import {
   type EntryConfirmation,
 } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
 import { ChallengeEntryItemsService } from '../../../roadmap/data-access/challenge-attempt/challenge-entry-items.service';
+import { ChallengeEntryConfirmComponent } from '../../../roadmap/ui/challenge-entry-confirm/challenge-entry-confirm.component';
 import { LivesNoticeService } from '../../../roadmap/data-access/lives/lives-notice.service';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { RoadmapSectionNodesComponent } from '../../../roadmap/embeds';
@@ -94,6 +95,7 @@ describe('SectionResourcesContainerComponent', () => {
   const entryConfirmation = signal<EntryConfirmation | null>(null);
   // Like the service, answering clears the question.
   const confirmEntry = vi.fn(() => entryConfirmation.set(null));
+  const enterWithoutItems = vi.fn(() => entryConfirmation.set(null));
   // Like the service, a screen drops only the question it asked.
   const cancelEntry = vi.fn((command?: OpenAttemptCommand) => {
     if (!command || entryConfirmation()?.command === command) entryConfirmation.set(null);
@@ -119,6 +121,7 @@ describe('SectionResourcesContainerComponent', () => {
             entryConfirmationItems: computed(() => entryConfirmation()?.items ?? []),
             entryConfirmationBlocked: computed(() => entryConfirmation()?.blocked ?? []),
             confirmEntry,
+            enterWithoutItems,
             cancelEntry,
           },
         },
@@ -137,6 +140,7 @@ describe('SectionResourcesContainerComponent', () => {
     attemptOpening.set(false);
     entryConfirmation.set(null);
     confirmEntry.mockClear();
+    enterWithoutItems.mockClear();
     cancelEntry.mockClear();
     vi.restoreAllMocks();
   });
@@ -259,7 +263,19 @@ describe('SectionResourcesContainerComponent', () => {
 
       ask();
       button('Ahora no').click();
-      expect(cancelEntry).toHaveBeenCalled();
+      expect(enterWithoutItems).toHaveBeenCalledTimes(1);
+      expect(cancelEntry).not.toHaveBeenCalled();
+    });
+
+    it('drops the question when the student leaves for the inventory', () => {
+      ask();
+      (
+        fixture.debugElement.query(By.directive(ChallengeEntryConfirmComponent))
+          .componentInstance as ChallengeEntryConfirmComponent
+      ).cancelled.emit();
+
+      expect(cancelEntry).toHaveBeenCalledWith(asked);
+      expect(enterWithoutItems).not.toHaveBeenCalled();
     });
 
     it('drops an unanswered question when the screen goes', () => {

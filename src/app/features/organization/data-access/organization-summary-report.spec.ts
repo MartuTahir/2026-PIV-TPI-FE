@@ -1,5 +1,6 @@
 import {
   ORGANIZATION_SUMMARY_MAX_DAYS,
+  coursesInPeriod,
   defaultSummaryPeriod,
   isoDay,
   summaryCourseOf,
@@ -48,6 +49,33 @@ describe('organization summary report', () => {
       expect(summaryPeriodProblem({ from: isoDay(tooLong), to: '2026-11-07' }, today)).toBe(
         'tooLong',
       );
+    });
+  });
+
+  describe('coursesInPeriod', () => {
+    const period = { from: '2026-10-09', to: '2026-11-07' };
+
+    it('keeps a course that starts or ends inside the period, both days included', () => {
+      const startsOnFirstDay = {
+        id: 'a',
+        name: 'A',
+        startDate: '2026-10-09',
+        endDate: '2027-03-01',
+      };
+      const endsOnLastDay = { id: 'b', name: 'B', startDate: '2026-03-01', endDate: '2026-11-07' };
+
+      expect(coursesInPeriod([startsOnFirstDay, endsOnLastDay], period)).toEqual([
+        startsOnFirstDay,
+        endsOnLastDay,
+      ]);
+    });
+
+    it('leaves out a course without dates or with both dates outside the period', () => {
+      const undated = { id: 'a', name: 'A' };
+      const before = { id: 'b', name: 'B', startDate: '2026-03-01', endDate: '2026-10-08' };
+      const spanning = { id: 'c', name: 'C', startDate: '2026-03-01', endDate: '2027-03-01' };
+
+      expect(coursesInPeriod([undated, before, spanning], period)).toEqual([]);
     });
   });
 

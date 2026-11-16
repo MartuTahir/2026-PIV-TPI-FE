@@ -90,3 +90,9 @@ describe('Market auction API paths', () => {
     );
   });
 });
+
+describe('Help step image API path', () => {
+  it('encodes the image id as a single segment', () => {
+    expect(API.helpStepImage('a/b')).toBe('/api/llm/v1/help/step-images/a%2Fb/content');
+  });
+});
