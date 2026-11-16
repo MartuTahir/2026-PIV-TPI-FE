@@ -1,4 +1,5 @@
 import { DEFAULT_POLL_MS } from '../../../core/utils/poll-every';
+import { AuctionStatus } from './auction-manage.models';
 
 /**
  * How often an auction detail (student or staff) reads the auction, its ranking and its bids
@@ -12,3 +13,20 @@ export const AUCTION_DETAIL_POLL_MS = DEFAULT_POLL_MS;
  * open, close or change their best bid.
  */
 export const AUCTION_LIST_POLL_MS = 15_000;
+
+/**
+ * States an auction never leaves on its own: cancelled, deserted, closed and settled, or parked in
+ * a failed settlement for an administrator. A detail in one of them stops reading it again. The
+ * settlement steps (`EVALUATING_WINNER` to `RELEASING_LOSERS`) still move, so they keep polling.
+ */
+const SETTLED_AUCTION_STATUSES: ReadonlySet<AuctionStatus> = new Set<AuctionStatus>([
+  'CANCELLED',
+  'MARKED_DESERTED',
+  'CLOSED',
+  'FAILED_SETTLEMENT',
+]);
+
+/** Whether the auction is in a state that no longer changes by itself. */
+export function auctionIsSettled(status: AuctionStatus | null | undefined): boolean {
+  return !!status && SETTLED_AUCTION_STATUSES.has(status);
+}

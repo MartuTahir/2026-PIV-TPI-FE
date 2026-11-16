@@ -41,7 +41,7 @@ import {
   StudentAuctionDetail,
 } from '../../data-access/course-auctions-student.models';
 import { CourseAuctionsStudentService } from '../../data-access/course-auctions-student.service';
-import { AUCTION_DETAIL_POLL_MS } from '../../data-access/auction-live-refresh';
+import { AUCTION_DETAIL_POLL_MS, auctionIsSettled } from '../../data-access/auction-live-refresh';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import { injectStudentMarketLink } from '../../data-access/student-market-link';
@@ -379,10 +379,12 @@ export class AuctionDetailStudentPageComponent {
     // Other students bid and the professor may close or cancel the auction while it is on screen:
     // the auction, its ranking and the own bid (outbid or not) are read again in the background.
     // A tick is skipped while a read runs or while the student's own bid or withdrawal is in flight,
-    // which reads everything again on its own when it settles.
+    // which reads everything again on its own when it settles, and once the auction is in a state
+    // that no longer changes.
     pollEvery(() => this.refreshInBackground(), {
       intervalMs: AUCTION_DETAIL_POLL_MS,
       isBusy: () =>
+        auctionIsSettled(this.auction()?.status) ||
         this.auctionResource.isLoading() ||
         this.rankingResource.isLoading() ||
         this.submitting() ||

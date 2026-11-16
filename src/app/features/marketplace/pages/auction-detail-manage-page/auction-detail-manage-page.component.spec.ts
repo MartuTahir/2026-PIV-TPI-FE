@@ -436,6 +436,47 @@ describe('AuctionDetailManagePageComponent', () => {
     }
   });
 
+  it('stops reading the detail and the bids once the auction no longer changes', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      await render();
+      http.expectOne(DETAIL_URL).flush({ ...OPEN_DETAIL, status: 'CLOSED', version: 5 });
+      await settle();
+
+      vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS * 3);
+      TestBed.tick();
+
+      http.expectNone(DETAIL_URL);
+      http.expectNone(request => request.url === BIDS_URL);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('locks the actions on a reload of the professor once a background read landed', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      await render();
+      http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
+      await settle();
+      vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+      TestBed.tick();
+      http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
+      http.expectOne(request => request.url === BIDS_URL).flush(NO_BIDS);
+      await settle();
+
+      // A reload that is not a background tick (the retry of the page) locks them again.
+      fixture.componentInstance.detail.reload();
+      TestBed.tick();
+      expect(fixture.componentInstance.locked()).toBe(true);
+      http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
+      await settle();
+      expect(fixture.componentInstance.locked()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('locks the actions again while the detail reloads after a command', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     try {

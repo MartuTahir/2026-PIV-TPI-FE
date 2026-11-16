@@ -1093,6 +1093,31 @@ describe('AuctionDetailStudentPageComponent', () => {
       expect(auctionResource.reload).not.toHaveBeenCalled();
     });
 
+    it('stops reading an auction that no longer changes, and keeps reading one being settled', () => {
+      openPolling('auc-1');
+      const getOwnBid = vi.spyOn(mockAuctionService, 'getOwnBid');
+
+      for (const status of [
+        'CANCELLED',
+        'MARKED_DESERTED',
+        'CLOSED',
+        'FAILED_SETTLEMENT',
+      ] as const) {
+        auctionResource.value.set({ ...auctions[0], status });
+        auctionResource.reload.mockClear();
+        rankingResource.reload.mockClear();
+        getOwnBid.mockClear();
+        vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+        expect(auctionResource.reload).not.toHaveBeenCalled();
+        expect(rankingResource.reload).not.toHaveBeenCalled();
+        expect(getOwnBid).not.toHaveBeenCalled();
+      }
+
+      auctionResource.value.set({ ...auctions[0], status: 'EVALUATING_WINNER' });
+      vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+      expect(auctionResource.reload).toHaveBeenCalledTimes(1);
+    });
+
     it('keeps quiet when the background read of the own bid fails', () => {
       openPolling('auc-1');
       vi.spyOn(mockAuctionService, 'getOwnBid').mockReturnValue(
