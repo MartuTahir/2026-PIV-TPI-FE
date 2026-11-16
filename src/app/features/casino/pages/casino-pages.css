@@ -1,0 +1,58 @@
+/* Shared by the three casino pages: one column of sections and the same card grid. */
+:host {
+  display: block;
+}
+
+.casino-page {
+  display: grid;
+  gap: var(--page-gap);
+
+  /* The centered block of every list page. */
+  max-width: 75rem;
+  margin-inline: auto;
+}
+
+.section {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.grid {
+  display: grid;
+
+  /* The same columns as the course cards on /courses. */
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.panel {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+  height: 100%;
+}
+
+.course {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  align-items: flex-start;
+  height: 100%;
+}
+
+.course a {
+  margin-top: auto;
+}
+
+.hint {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+/* generic-pagination is size-contained: it needs the full row to lay its pager out. */
+.pagination {
+  width: 100%;
+}

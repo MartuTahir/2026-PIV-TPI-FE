@@ -5325,6 +5325,7 @@
       "wallet": "Inventário",
       "resources": "Carteira",
       "backpack": "Mochila",
+      "gameRooms": "Sala de Jogos",
       "progress": "Meu progresso",
       "community": "Comunidade",
       "grades": "Notas",
@@ -42774,6 +42775,172 @@
       "unavailable": "Não consigo responder daqui agora. Tente novamente mais tarde.",
       "blocked": "Não consegui processar essa mensagem. Revise e tente novamente.",
       "failed": "Não foi possível enviar sua mensagem. Tente novamente."
+    }
+  },
+  "casino": {
+    "title": "Sala de Jogos",
+    "picker": {
+      "subtitle": "Escolha um curso para ver as suas salas de jogo.",
+      "loading": "Carregando os seus cursos",
+      "region": "Os seus cursos",
+      "emptyTitle": "Você não tem cursos ativos",
+      "emptyDescription": "Quando tiver um curso ativo, as salas de jogo dele vão aparecer aqui.",
+      "toCourses": "Ir para os meus cursos",
+      "enter": "Ver salas",
+      "enterAria": "Ver as salas de {{ name }}"
+    },
+    "rooms": {
+      "subtitleStaff": "As salas que você criou neste curso, a banca e o resumo do cassino.",
+      "subtitleStudent": "As salas publicadas deste curso e o que você precisa para entrar.",
+      "back": "Escolher outro curso",
+      "listTitle": "Salas",
+      "region": "Salas do curso",
+      "loading": "Carregando as salas",
+      "emptyStaffTitle": "Este curso ainda não tem salas",
+      "emptyStaffDescription": "Quando você criar uma sala de roleta, blackjack ou truco, ela vai aparecer aqui.",
+      "emptyStudentTitle": "Não há salas publicadas",
+      "emptyStudentDescription": "Quando o seu professor publicar uma sala, ela vai aparecer aqui.",
+      "detail": "Ver detalhes",
+      "detailAria": "Ver os detalhes de {{ name }}",
+      "openNow": "Aberta agora",
+      "closedNow": "Fechada agora",
+      "noun": "salas",
+      "pageInfo": "Página {{ page }} de {{ pages }} ({{ total }} salas)"
+    },
+    "detail": {
+      "back": "Salas do curso",
+      "loading": "Carregando a sala"
+    },
+    "status": {
+      "draft": "Rascunho",
+      "published": "Publicada",
+      "paused": "Pausada"
+    },
+    "game": {
+      "roulette": "Roleta",
+      "blackjack": "Blackjack",
+      "truco": "Truco"
+    },
+    "error": {
+      "forbiddenTitle": "Você não tem acesso às salas deste curso",
+      "forbiddenDescription": "As salas de jogo só são vistas pela equipe docente e pelos alunos inscritos no curso.",
+      "notFoundTitle": "Não encontramos esta sala",
+      "notFoundDescription": "Ela pode ter sido pausada ou removida. Volte para a lista de salas.",
+      "genericTitle": "Não foi possível carregar a Sala de Jogos",
+      "genericDescription": "Verifique a sua conexão e tente de novo.",
+      "retry": "Tentar de novo"
+    },
+    "bank": {
+      "title": "Banca do curso",
+      "loading": "Carregando a banca",
+      "budget": "Orçamento",
+      "balance": "Saldo",
+      "reserved": "Reservado para apostas em jogo",
+      "available": "Disponível para novas apostas",
+      "refill": "Recarga automática",
+      "refillWeek": "Toda segunda-feira, até o orçamento",
+      "refillCohort": "Sem recarga automática",
+      "maxNetWinDay": "Ganho máximo por aluno por dia",
+      "maxNetWinWeek": "Ganho máximo por aluno por semana",
+      "missingTitle": "Este curso ainda não tem banca",
+      "missingDescription": "Sem uma banca configurada não dá para publicar salas nem aceitar apostas.",
+      "loadFailed": "Não foi possível carregar a banca. Tente de novo."
+    },
+    "summary": {
+      "title": "Resumo do cassino",
+      "hint": "Totais desde que o curso abriu o seu cassino.",
+      "loading": "Carregando o resumo",
+      "buyIns": "Moedas que entraram",
+      "payouts": "Moedas que foram retiradas",
+      "netIssuance": "Emissão líquida (retiradas menos entradas)",
+      "sessions": "Sessões de jogo",
+      "rounds": "Rodadas jogadas",
+      "loadFailed": "Não foi possível carregar o resumo. Tente de novo."
+    },
+    "groups": {
+      "general": "Dados gerais",
+      "buyIn": "Entrada e retirada",
+      "bets": "Apostas",
+      "betTypes": "Tipos de aposta e pagamentos",
+      "table": "Mesa",
+      "payouts": "Pagamentos",
+      "rules": "Regras",
+      "times": "Tempos",
+      "match": "Partida",
+      "stake": "Aposta",
+      "waits": "Esperas"
+    },
+    "config": {
+      "game": "Jogo",
+      "schedule": "Horário",
+      "sessionsPerDay": "Sessões por dia por aluno",
+      "idleTimeout": "Fechamento por inatividade",
+      "buyIn": "Entrada",
+      "minBuyIn": "Entrada mínima",
+      "maxBuyIn": "Entrada máxima",
+      "maxCashOut": "Retirada máxima por sessão",
+      "bet": "Aposta por rodada",
+      "betPerSpin": "Aposta por giro",
+      "minBet": "Aposta mínima",
+      "maxBet": "Aposta máxima",
+      "maxBetPerSpin": "Aposta máxima por giro",
+      "seats": "Assentos por mesa",
+      "decks": "Baralhos",
+      "blackjackPayout": "Pagamento do blackjack",
+      "allowDouble": "Pode dobrar",
+      "allowSplit": "Pode dividir",
+      "allowInsurance": "Pode fazer seguro",
+      "dealerHitsSoft17": "A banca pede com 17 suave",
+      "bettingWindow": "Tempo para apostar",
+      "turnTimeout": "Tempo por turno",
+      "mode": "Modalidade",
+      "points": "Pontos da partida",
+      "withFlor": "Joga-se com flor",
+      "stake": "Aposta por jogador",
+      "commission": "Comissão da mesa",
+      "waitSeconds": "Espera para completar a mesa",
+      "disconnectTolerance": "Tolerância de desconexão"
+    },
+    "betType": {
+      "straight": "Pleno",
+      "red": "Vermelho",
+      "black": "Preto",
+      "even": "Par",
+      "odd": "Ímpar",
+      "low": "Menor (1 a 18)",
+      "high": "Maior (19 a 36)",
+      "dozen": "Dúzia",
+      "column": "Coluna"
+    },
+    "payout": {
+      "threeToTwo": "3 para 2",
+      "sixToFive": "6 para 5"
+    },
+    "mode": {
+      "oneVsOne": "1 contra 1",
+      "twoVsTwo": "2 contra 2",
+      "threeVsThree": "3 contra 3"
+    },
+    "value": {
+      "coinOne": "{{ n }} moeda",
+      "coinOther": "{{ n }} moedas",
+      "coinRange": "De {{ min }} a {{ max }} moedas",
+      "chipOne": "{{ n }} ficha",
+      "chipOther": "{{ n }} fichas",
+      "chipRange": "De {{ min }} a {{ max }} fichas",
+      "secondOne": "{{ n }} segundo",
+      "secondOther": "{{ n }} segundos",
+      "minuteOne": "{{ n }} minuto",
+      "minuteOther": "{{ n }} minutos",
+      "yes": "Sim",
+      "no": "Não",
+      "noLimit": "Sem limite",
+      "schedule": "Das {{ from }} às {{ to }}",
+      "allDay": "O dia todo",
+      "points": "A {{ n }} pontos",
+      "percent": "{{ n }}%",
+      "payout": "Paga {{ n }} para 1",
+      "payoutWithCap": "Paga {{ n }} para 1, até {{ max }} por giro"
     }
   }
 }

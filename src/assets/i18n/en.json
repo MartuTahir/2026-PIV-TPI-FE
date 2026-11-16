@@ -5325,6 +5325,7 @@
       "wallet": "Inventory",
       "resources": "Wallet",
       "backpack": "Backpack",
+      "gameRooms": "Game Room",
       "progress": "My progress",
       "community": "Community",
       "grades": "Grades",
@@ -42774,6 +42775,172 @@
       "unavailable": "I cannot answer from here right now. Try again later.",
       "blocked": "I could not process that message. Check it and try again.",
       "failed": "Your message could not be sent. Try again."
+    }
+  },
+  "casino": {
+    "title": "Game Room",
+    "picker": {
+      "subtitle": "Pick a course to see its game rooms.",
+      "loading": "Loading your courses",
+      "region": "Your courses",
+      "emptyTitle": "You have no active courses",
+      "emptyDescription": "Once you have an active course, its game rooms will show up here.",
+      "toCourses": "Go to my courses",
+      "enter": "View rooms",
+      "enterAria": "View the rooms of {{ name }}"
+    },
+    "rooms": {
+      "subtitleStaff": "The rooms you created in this course, its bank and the casino summary.",
+      "subtitleStudent": "The published rooms of this course and what you need to join.",
+      "back": "Pick another course",
+      "listTitle": "Rooms",
+      "region": "Rooms of the course",
+      "loading": "Loading the rooms",
+      "emptyStaffTitle": "This course has no rooms yet",
+      "emptyStaffDescription": "Once you create a roulette, blackjack or truco room it will show up here.",
+      "emptyStudentTitle": "There are no published rooms",
+      "emptyStudentDescription": "Once your teacher publishes a room it will show up here.",
+      "detail": "View details",
+      "detailAria": "View the details of {{ name }}",
+      "openNow": "Open now",
+      "closedNow": "Closed now",
+      "noun": "rooms",
+      "pageInfo": "Page {{ page }} of {{ pages }} ({{ total }} rooms)"
+    },
+    "detail": {
+      "back": "Rooms of the course",
+      "loading": "Loading the room"
+    },
+    "status": {
+      "draft": "Draft",
+      "published": "Published",
+      "paused": "Paused"
+    },
+    "game": {
+      "roulette": "Roulette",
+      "blackjack": "Blackjack",
+      "truco": "Truco"
+    },
+    "error": {
+      "forbiddenTitle": "You have no access to the rooms of this course",
+      "forbiddenDescription": "Game rooms are only visible to the teaching staff and the enrolled students of the course.",
+      "notFoundTitle": "We could not find this room",
+      "notFoundDescription": "It may have been paused or removed. Go back to the list of rooms.",
+      "genericTitle": "We could not load the Game Room",
+      "genericDescription": "Check your connection and try again.",
+      "retry": "Retry"
+    },
+    "bank": {
+      "title": "Course bank",
+      "loading": "Loading the bank",
+      "budget": "Budget",
+      "balance": "Balance",
+      "reserved": "Reserved for bets in play",
+      "available": "Available for new bets",
+      "refill": "Automatic refill",
+      "refillWeek": "Every Monday, up to the budget",
+      "refillCohort": "No automatic refill",
+      "maxNetWinDay": "Maximum win per student per day",
+      "maxNetWinWeek": "Maximum win per student per week",
+      "missingTitle": "This course has no bank yet",
+      "missingDescription": "Without a bank no room can be published and no bet can be taken.",
+      "loadFailed": "We could not load the bank. Try again."
+    },
+    "summary": {
+      "title": "Casino summary",
+      "hint": "Totals since the course opened its casino.",
+      "loading": "Loading the summary",
+      "buyIns": "Coins that came in",
+      "payouts": "Coins that were cashed out",
+      "netIssuance": "Net issuance (cash-outs minus buy-ins)",
+      "sessions": "Game sessions",
+      "rounds": "Rounds played",
+      "loadFailed": "We could not load the summary. Try again."
+    },
+    "groups": {
+      "general": "General",
+      "buyIn": "Buy-in and cash-out",
+      "bets": "Bets",
+      "betTypes": "Bet types and payouts",
+      "table": "Table",
+      "payouts": "Payouts",
+      "rules": "Rules",
+      "times": "Timing",
+      "match": "Match",
+      "stake": "Stake",
+      "waits": "Waiting times"
+    },
+    "config": {
+      "game": "Game",
+      "schedule": "Schedule",
+      "sessionsPerDay": "Sessions per day per student",
+      "idleTimeout": "Closed when idle for",
+      "buyIn": "Buy-in",
+      "minBuyIn": "Minimum buy-in",
+      "maxBuyIn": "Maximum buy-in",
+      "maxCashOut": "Maximum cash-out per session",
+      "bet": "Bet per round",
+      "betPerSpin": "Bet per spin",
+      "minBet": "Minimum bet",
+      "maxBet": "Maximum bet",
+      "maxBetPerSpin": "Maximum bet per spin",
+      "seats": "Seats per table",
+      "decks": "Decks",
+      "blackjackPayout": "Blackjack payout",
+      "allowDouble": "Doubling allowed",
+      "allowSplit": "Splitting allowed",
+      "allowInsurance": "Insurance allowed",
+      "dealerHitsSoft17": "Dealer hits on soft 17",
+      "bettingWindow": "Time to bet",
+      "turnTimeout": "Time per turn",
+      "mode": "Mode",
+      "points": "Points of the match",
+      "withFlor": "Played with flor",
+      "stake": "Stake per player",
+      "commission": "Table commission",
+      "waitSeconds": "Wait to fill the table",
+      "disconnectTolerance": "Disconnection tolerance"
+    },
+    "betType": {
+      "straight": "Straight up",
+      "red": "Red",
+      "black": "Black",
+      "even": "Even",
+      "odd": "Odd",
+      "low": "Low (1 to 18)",
+      "high": "High (19 to 36)",
+      "dozen": "Dozen",
+      "column": "Column"
+    },
+    "payout": {
+      "threeToTwo": "3 to 2",
+      "sixToFive": "6 to 5"
+    },
+    "mode": {
+      "oneVsOne": "1 vs 1",
+      "twoVsTwo": "2 vs 2",
+      "threeVsThree": "3 vs 3"
+    },
+    "value": {
+      "coinOne": "{{ n }} coin",
+      "coinOther": "{{ n }} coins",
+      "coinRange": "{{ min }} to {{ max }} coins",
+      "chipOne": "{{ n }} chip",
+      "chipOther": "{{ n }} chips",
+      "chipRange": "{{ min }} to {{ max }} chips",
+      "secondOne": "{{ n }} second",
+      "secondOther": "{{ n }} seconds",
+      "minuteOne": "{{ n }} minute",
+      "minuteOther": "{{ n }} minutes",
+      "yes": "Yes",
+      "no": "No",
+      "noLimit": "No limit",
+      "schedule": "From {{ from }} to {{ to }}",
+      "allDay": "All day",
+      "points": "To {{ n }} points",
+      "percent": "{{ n }}%",
+      "payout": "Pays {{ n }} to 1",
+      "payoutWithCap": "Pays {{ n }} to 1, up to {{ max }} per spin"
     }
   }
 }

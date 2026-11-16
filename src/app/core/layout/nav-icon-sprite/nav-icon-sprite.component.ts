@@ -154,6 +154,15 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
         <path d="M8 21v-5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v5" />
         <path d="M8 10h8" />
       </symbol>
+      <!-- dice: the game rooms; drawn for this project. -->
+      <symbol id="nav-dice" viewBox="0 0 24 24">
+        <rect width="18" height="18" x="3" y="3" rx="3" />
+        <path d="M8 8h.01" />
+        <path d="M16 8h.01" />
+        <path d="M12 12h.01" />
+        <path d="M8 16h.01" />
+        <path d="M16 16h.01" />
+      </symbol>
       <symbol id="nav-sparkle" viewBox="0 0 24 24">
         <path d="M12 3 14 10l7 2-7 2-2 7-2-7-7-2 7-2z" />
       </symbol>
