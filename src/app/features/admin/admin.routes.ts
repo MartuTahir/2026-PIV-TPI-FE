@@ -147,18 +147,6 @@ export const ADMIN_ROUTES: Routes = [
             m => m.AuthoringFlowPageComponent,
           ),
       },
-      {
-        path: 'llm/golden-set/new-cases',
-        canMatch: [
-          permissionGuard('authorInstitutionalRubric'),
-          permissionGuard('startInstitutionalCalibration'),
-        ],
-        providers: [platformAuthoringScope()],
-        loadComponent: () =>
-          import('../course-calibration/pages/new-cases-page/new-cases-page.component').then(
-            m => m.NewCasesPageComponent,
-          ),
-      },
       { path: 'llm/golden-set/profile', redirectTo: 'llm/golden-set', pathMatch: 'full' },
       { path: 'llm/golden-set/runs', redirectTo: 'llm/golden-set/launch', pathMatch: 'full' },
       // The test cases and rubric templates screens were removed: old links land on the hub.

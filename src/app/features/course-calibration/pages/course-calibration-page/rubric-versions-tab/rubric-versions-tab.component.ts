@@ -9,7 +9,6 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
 
 import {
   GenericBadge,
@@ -48,9 +47,8 @@ export function versionTone(state: VersionState): 'success' | 'neutral' {
 }
 
 /**
- * Rúbrica tab: the course rubric versions and how to start one. Opening a version goes to its
- * editor (a routed page), where it is edited and published; a published version is never edited,
- * the teacher creates the next one.
+ * Rúbrica tab: the course rubric versions and how to start one. A published version is never
+ * edited: the teacher creates the next one.
  */
 // ui-review: a tab with a few versions or groups, not a collection screen; the table is enough
 @Component({
@@ -95,8 +93,6 @@ export class RubricVersionsTabComponent {
 
   private readonly api = inject(CourseRubricsService);
   private readonly i18n = inject(I18nPort);
-  private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly courseId = input.required<string>();
@@ -155,11 +151,6 @@ export class RubricVersionsTabComponent {
     return versionTone(row['state'] as VersionState);
   }
 
-  /** @param id rubric version to open in the editor */
-  openVersion(id: string): void {
-    void this.router.navigate(['rubrics', id], { relativeTo: this.route });
-  }
-
   /** @param id published version the next draft starts from */
   nextVersion(id: string): void {
     this.nextFrom.set(id);
@@ -209,9 +200,9 @@ export class RubricVersionsTabComponent {
     this.busy.set(true);
     this.error.set(null);
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: created => {
+      next: () => {
         this.busy.set(false);
-        this.openVersion(created.id);
+        this.rubrics.reload();
       },
       error: (failure: unknown) => {
         this.busy.set(false);

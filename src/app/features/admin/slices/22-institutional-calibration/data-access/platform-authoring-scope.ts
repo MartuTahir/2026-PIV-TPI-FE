@@ -266,7 +266,6 @@ function platformCalibration(): CalibrationScope {
     },
     launchLink: signal([INSTITUTIONAL_CALIBRATION_PATH, 'launch']).asReadonly(),
     createLink: signal([INSTITUTIONAL_CALIBRATION_PATH, 'create']).asReadonly(),
-    newCasesLink: signal([INSTITUTIONAL_CALIBRATION_PATH, 'new-cases']).asReadonly(),
     reloadState: (): void => {
       profile.reload();
       evaluator.reload();

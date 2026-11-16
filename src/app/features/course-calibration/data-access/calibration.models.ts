@@ -100,15 +100,6 @@ export interface GoldenSetVersion {
   prepared_dimension_keys?: string[] | null;
 }
 
-/** `GET /golden-sets/base-versions` items: a published platform version a course can copy. */
-export interface BaseGoldenSetVersion {
-  id: string;
-  family_id: string;
-  name: string;
-  version: number;
-  case_count: number;
-}
-
 export type TranscriptRole = 'STUDENT' | 'TUTOR';
 
 export interface TranscriptMessage {
@@ -313,24 +304,6 @@ export function planCaseUpdates(
   });
 }
 
-/** `GET /challenge-calibration-assignments` items: the run that grades each challenge. */
-export interface ChallengeAssignment {
-  challenge_id: string;
-  calibration_run_id: string;
-  locked_at?: string | null;
-}
-
-/** `GET /pending-evaluations` items: an attempt waiting for a calibration to be graded. */
-export interface PendingEvaluation {
-  id: string;
-  attempt_id: string;
-  assignment_id?: string | null;
-  calibration_run_id?: string | null;
-  state: string;
-  reason?: string | null;
-  queued_at: string;
-}
-
 /** `POST /golden-set-imports` and `/validate`: READY can be committed, FAILED cannot. */
 export interface ImportBatch {
   id: string;
@@ -341,16 +314,6 @@ export interface ImportBatch {
 }
 
 export type StabilityState = 'RUNNING' | 'STABLE_PASSED' | 'FAILED';
-
-/** `GET /calibrations/stability-groups` items: one start creates a group of 3 runs. */
-export interface StabilityGroup {
-  id: string;
-  state: StabilityState;
-  mae_spread?: number;
-  created_at?: string;
-  finished_at?: string;
-  runs: CalibrationRun[];
-}
 
 /** `GET /calibrations/{runId}/metrics`: one row per case (and subcriterion). */
 export interface RunMetric {
@@ -369,38 +332,11 @@ export interface RunMetrics {
   metrics: RunMetric[];
 }
 
-/** `POST /calibrations/{runId}/activate-preview`. The token is never shown. */
-export interface ActivationPreview {
-  preview_token: string;
-  migrable_challenge_ids: string[];
-  locked_challenge_ids: string[];
-}
-
 /** `GET /active-calibration` (404 when the course has none). */
 export interface ActiveCalibration {
   course_id: string;
   calibration_run_id: string;
   activated_at: string;
-}
-
-export type GoverningSource = 'CHALLENGE' | 'COURSE' | 'NONE';
-
-/** `GET /challenge-calibrations/{challengeId}/governing`. */
-export interface GoverningCalibration {
-  source: GoverningSource;
-  calibration_run_id?: string;
-}
-
-/** A challenge's own calibration draft. This resource answers in camelCase. */
-export interface ChallengeOverlay {
-  id: string;
-  courseId: string;
-  challengeId: string;
-  baselineId: string;
-  state: string;
-  revision: number;
-  goldenSetMode?: 'INHERITED' | 'REPLACED' | 'DERIVED';
-  goldenSetVersionId?: string | null;
 }
 
 /** Stable `code` values the screens decide on (OpenAPI 3.21.0), never the `detail` text. */

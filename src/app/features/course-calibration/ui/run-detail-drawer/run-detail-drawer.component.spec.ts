@@ -91,7 +91,7 @@ describe('RunDetailDrawerComponent', () => {
     expect(text()).toContain('1,5 puntos');
   });
 
-  it('shows every run supplied by the stability group with its own difference', () => {
+  it('shows every run supplied with its own difference', () => {
     show(
       detail({
         runs: [
@@ -112,21 +112,6 @@ describe('RunDetailDrawerComponent', () => {
   it('names a single run as such', () => {
     expect(text()).toContain('La corrida');
     expect(text()).toContain('Corrida única');
-  });
-
-  it('offers to activate a passed calibration only when it can be activated', () => {
-    const activate = vi.fn();
-    fixture.componentInstance.activate.subscribe(activate);
-    show(detail({ status: 'passed' }));
-    expect(buttons().some(button => label(button) === 'Activar en el curso')).toBe(false);
-    show(detail({ status: 'passed' }), { canActivate: true });
-    const button = fixture.debugElement
-      .queryAll(By.directive(GenericButton))
-      .find(
-        item => (item.nativeElement as HTMLElement).textContent?.trim() === 'Activar en el curso',
-      );
-    (button!.nativeElement as HTMLElement).querySelector('button')!.click();
-    expect(activate).toHaveBeenCalledTimes(1);
   });
 
   it('says the case by case numbers are missing and asks again on retry', () => {
@@ -226,10 +211,11 @@ describe('RunDetailDrawerComponent', () => {
       expect(buttonNamed('Modificar puntaje')?.disabled).toBe(true);
     });
 
-    it('offers it on a passed run too, without a second primary beside "Activar"', () => {
-      show(detail({ status: 'passed' }), { ...editable, canActivate: true });
-      expect(hasButton('Activar en el curso')).toBe(true);
+    it('offers it on a passed run too: the platform activates a passed run by itself', () => {
+      show(detail({ status: 'passed' }), { ...editable });
       expect(hasButton('Modificar puntaje')).toBe(true);
+      // No manual "Activar en el curso": a passed run that is approved is activated by the server.
+      expect(hasButton('Activar en el curso')).toBe(false);
     });
 
     it('does not offer it on a run that is going or failed, nor without permission', () => {
@@ -316,20 +302,17 @@ describe('RunDetailDrawerComponent', () => {
       expect(launched).not.toHaveBeenCalled();
     });
 
-    it('keeps "Activar en el curso" off, and the launch secondary, while the scores are launched', () => {
+    it('keeps the launch disabled while the scores are launched', () => {
       show(detail({ status: 'passed' }), {
         ...editable,
-        canActivate: true,
         accepted: { 'c1|claridad': 62, 'c1|autonomia': 70 },
       });
-      expect(buttonNamed('Activar en el curso')?.disabled).toBe(false);
+      expect(buttonNamed('Lanzar calibración')?.disabled).toBe(false);
       show(detail({ status: 'passed' }), {
         ...editable,
-        canActivate: true,
         launchingEdits: true,
         accepted: { 'c1|claridad': 62, 'c1|autonomia': 70 },
       });
-      expect(buttonNamed('Activar en el curso')?.disabled).toBe(true);
       expect(buttonNamed('Lanzando…')?.disabled).toBe(true);
     });
 

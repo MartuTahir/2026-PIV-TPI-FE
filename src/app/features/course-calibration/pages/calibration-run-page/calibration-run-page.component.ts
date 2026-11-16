@@ -170,8 +170,8 @@ export class CalibrationRunPageComponent implements LeaveConfirmable {
     const run = this.current();
     return run && isFinalRun(run.state) && this.facade.canWrite()
       ? {
-          rubricVersionId: run.rubric_version_id ?? null,
-          goldenSetVersionId: run.golden_set_version_id ?? null,
+          // The launch screen opens with this rubric chosen (the wizard it used to open is retired).
+          rubric: run.rubric_version_id ?? null,
         }
       : null;
   });

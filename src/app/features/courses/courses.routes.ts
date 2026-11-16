@@ -1053,20 +1053,6 @@ export const COURSES_ROUTES: Routes = [
                 },
               },
               {
-                // P3: new test cases written by hand for a published rubric.
-                path: 'cases',
-                providers: [courseAuthoringScope()],
-                title: titleOf('calibrationFlow.newCases.title'),
-                canActivate: [
-                  cohortCapabilityGuard('startCourseCalibration', 'ai-consumption/calibration'),
-                ],
-                loadComponent: () =>
-                  import('../course-calibration/pages/new-cases-page/new-cases-page.component').then(
-                    m => m.NewCasesPageComponent,
-                  ),
-                data: { title: 'calibrationFlow.newCases.title' },
-              },
-              {
                 path: 'history',
                 title: titleOf('courses.routes.calibrationHistory.title'),
                 loadComponent: () =>
@@ -1076,86 +1062,6 @@ export const COURSES_ROUTES: Routes = [
                 data: {
                   title: 'courses.routes.calibrationHistory.title',
                   description: 'courses.routes.calibrationHistory.description',
-                },
-              },
-              {
-                path: 'assignments',
-                title: titleOf('courses.routes.calibrationAssignments.title'),
-                loadComponent: () =>
-                  import('../course-calibration/pages/calibration-assignments-page/calibration-assignments-page.component').then(
-                    m => m.CalibrationAssignmentsPageComponent,
-                  ),
-                data: {
-                  title: 'courses.routes.calibrationAssignments.title',
-                  description: 'courses.routes.calibrationAssignments.description',
-                },
-              },
-              {
-                path: 'skills',
-                title: titleOf('courses.routes.calibrationSkills.title'),
-                loadComponent: () =>
-                  import('../course-calibration/pages/skill-catalog-page/skill-catalog-page.component').then(
-                    m => m.SkillCatalogPageComponent,
-                  ),
-                data: {
-                  title: 'courses.routes.calibrationSkills.title',
-                  description: 'courses.routes.calibrationSkills.description',
-                },
-              },
-              {
-                path: 'challenges/:challengeId/rubric-overlay',
-                title: titleOf('courses.routes.calibrationOverlays.title'),
-                children: [
-                  {
-                    path: '',
-                    pathMatch: 'full',
-                    loadComponent: () =>
-                      import('../course-calibration/pages/challenge-rubric-overlays-page/challenge-rubric-overlays-page.component').then(
-                        m => m.ChallengeRubricOverlaysPageComponent,
-                      ),
-                    data: {
-                      title: 'courses.routes.calibrationOverlays.title',
-                      description: 'courses.routes.calibrationOverlays.description',
-                    },
-                  },
-                  {
-                    path: ':versionId',
-                    title: titleOf('courses.routes.calibrationOverlay.title'),
-                    // Leaving with edits not saved asks first, from any link or the Back button.
-                    canDeactivate: [unsavedChangesGuard],
-                    loadComponent: () =>
-                      import('../course-calibration/pages/challenge-rubric-overlay-editor-page/challenge-rubric-overlay-editor-page.component').then(
-                        m => m.ChallengeRubricOverlayEditorPageComponent,
-                      ),
-                    data: {
-                      title: 'courses.routes.calibrationOverlay.title',
-                      description: 'courses.routes.calibrationOverlay.description',
-                    },
-                  },
-                ],
-              },
-              {
-                path: 'shadow-runs',
-                title: titleOf('courses.routes.calibrationShadow.title'),
-                loadComponent: () =>
-                  import('../course-calibration/pages/shadow-runs-page/shadow-runs-page.component').then(
-                    m => m.ShadowRunsPageComponent,
-                  ),
-                data: {
-                  title: 'courses.routes.calibrationShadow.title',
-                  description: 'courses.routes.calibrationShadow.description',
-                },
-              },
-              {
-                path: 'new',
-                title: titleOf('courses.routes.calibrationWizard.title'),
-                loadComponent: () =>
-                  import('../course-calibration/pages/calibration-wizard-page/calibration-wizard-page.component').then(
-                    m => m.CalibrationWizardPageComponent,
-                  ),
-                data: {
-                  title: 'courses.routes.calibrationWizard.title',
-                  description: 'courses.routes.calibrationWizard.description',
                 },
               },
               {
@@ -1170,52 +1076,6 @@ export const COURSES_ROUTES: Routes = [
                   title: 'courses.routes.calibrationRun.title',
                   description: 'courses.routes.calibrationRun.description',
                 },
-              },
-              {
-                path: 'rubrics/:versionId',
-                title: titleOf('courses.routes.calibrationRubric.title'),
-                // Leaving with edits not saved asks first, from any link or the Back button.
-                canDeactivate: [unsavedChangesGuard],
-                loadComponent: () =>
-                  import('../course-calibration/pages/rubric-editor-page/rubric-editor-page.component').then(
-                    m => m.RubricEditorPageComponent,
-                  ),
-                data: {
-                  title: 'courses.routes.calibrationRubric.title',
-                  description: 'courses.routes.calibrationRubric.description',
-                },
-              },
-              {
-                path: 'golden-sets/:versionId',
-                title: titleOf('courses.routes.calibrationGoldenSet.title'),
-                children: [
-                  {
-                    path: '',
-                    pathMatch: 'full',
-                    loadComponent: () =>
-                      import('../course-calibration/pages/golden-set-editor-page/golden-set-editor-page.component').then(
-                        m => m.GoldenSetEditorPageComponent,
-                      ),
-                    data: {
-                      title: 'courses.routes.calibrationGoldenSet.title',
-                      description: 'courses.routes.calibrationGoldenSet.description',
-                    },
-                  },
-                  {
-                    path: 'cases/:caseId',
-                    title: titleOf('courses.routes.calibrationCase.title'),
-                    // Leaving with edits not saved asks first, from any link or the Back button.
-                    canDeactivate: [unsavedChangesGuard],
-                    loadComponent: () =>
-                      import('../course-calibration/pages/golden-set-case-page/golden-set-case-page.component').then(
-                        m => m.GoldenSetCasePageComponent,
-                      ),
-                    data: {
-                      title: 'courses.routes.calibrationCase.title',
-                      description: 'courses.routes.calibrationCase.description',
-                    },
-                  },
-                ],
               },
             ],
           },

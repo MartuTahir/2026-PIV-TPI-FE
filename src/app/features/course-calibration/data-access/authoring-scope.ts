@@ -78,6 +78,15 @@ export interface AuthoringScope {
   readonly models: CalibrationModelChoice;
 }
 
+/** The newest runs the launch screen lists: the course's history, one page. */
+const HISTORY_SIZE = 100;
+
+/** A start of the course is one run: running until it is final, then passed or failed. */
+function stateOfRun(run: HistoryRun): StabilityState {
+  if (run.state === 'QUEUED' || run.state === 'RUNNING') return 'RUNNING';
+  return run.state === 'PASSED' ? 'STABLE_PASSED' : 'FAILED';
+}
+
 export const AUTHORING_SCOPE = new InjectionToken<AuthoringScope>('AUTHORING_SCOPE');
 
 /** One start of a calibration in the history: 3 runs for a course, 1 for the platform. */
@@ -173,7 +182,6 @@ export interface CalibrationScope extends AuthoringScope {
   readonly capabilities: ScopeCapabilities;
   readonly launchLink: Signal<string[]>;
   readonly createLink: Signal<string[]>;
-  readonly newCasesLink: Signal<string[]>;
   /** Reads the calibration in use again, after a launch or an activation. */
   reloadState(): void;
 }
@@ -246,7 +254,11 @@ function courseCalibration(): CalibrationScope {
   const corrections = inject(GoldenSetCorrectionService);
   const id = base.id;
   const cases = inject(CourseGoldenSetsService).goldenSetsResource(id);
-  const groups = runsApi.groupsResource(id, QUIET_WIRE);
+  // Every run is a start of its own: the history lists them (the course has no groups anymore).
+  const history = runsApi.historyResource(() => {
+    const courseId = id();
+    return courseId ? { courseId, page: 0, size: HISTORY_SIZE } : undefined;
+  }, QUIET_WIRE);
   const active = runsApi.activeResource(id, QUIET_WIRE);
   const activeRunId = computed(() => active.value()?.calibration_run_id ?? null);
   const activeRun = inject(ChallengeCalibrationService).runResource(() => {
@@ -264,10 +276,17 @@ function courseCalibration(): CalibrationScope {
     cases,
     casesFor: rubricId => casesForRubric(cases.value()?.items ?? [], rubricId),
     runs: {
-      groups: computed(() => groups.value()?.items),
-      isLoading: groups.isLoading,
-      error: groups.error,
-      reload: () => void groups.reload(),
+      groups: computed<ScopeGroup[] | undefined>(() =>
+        history.value()?.items.map(run => ({
+          id: run.id,
+          state: stateOfRun(run),
+          created_at: run.created_at,
+          runs: [run],
+        })),
+      ),
+      isLoading: history.isLoading,
+      error: history.error,
+      reload: () => void history.reload(),
       numbers: runId =>
         runsApi
           .metrics(courseId(), runId)
@@ -307,7 +326,6 @@ function courseCalibration(): CalibrationScope {
     },
     launchLink: computed(() => [...base.hubLink(), 'launch']),
     createLink: computed(() => [...base.hubLink(), 'create']),
-    newCasesLink: computed(() => [...base.hubLink(), 'cases']),
     reloadState: () => void active.reload(),
   };
 }

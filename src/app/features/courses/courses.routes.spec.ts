@@ -757,16 +757,8 @@ describe('COURSES_ROUTES', () => {
     expect((group?.children ?? []).map(child => child.path).filter(path => path !== '')).toEqual([
       'create',
       'launch',
-      'cases',
       'history',
-      'assignments',
-      'skills',
-      'challenges/:challengeId/rubric-overlay',
-      'shadow-runs',
-      'new',
       'runs/:runId',
-      'rubrics/:versionId',
-      'golden-sets/:versionId',
     ]);
   });
 
@@ -793,19 +785,7 @@ describe('COURSES_ROUTES', () => {
       [['create'], 'AuthoringFlowPageComponent'],
       [['launch'], 'LaunchCalibrationPageComponent'],
       [['history'], 'CalibrationHistoryPageComponent'],
-      [['assignments'], 'CalibrationAssignmentsPageComponent'],
-      [['skills'], 'SkillCatalogPageComponent'],
-      [['challenges/:challengeId/rubric-overlay', ''], 'ChallengeRubricOverlaysPageComponent'],
-      [
-        ['challenges/:challengeId/rubric-overlay', ':versionId'],
-        'ChallengeRubricOverlayEditorPageComponent',
-      ],
-      [['shadow-runs'], 'ShadowRunsPageComponent'],
-      [['new'], 'CalibrationWizardPageComponent'],
       [['runs/:runId'], 'CalibrationRunPageComponent'],
-      [['rubrics/:versionId'], 'RubricEditorPageComponent'],
-      [['golden-sets/:versionId', ''], 'GoldenSetEditorPageComponent'],
-      [['golden-sets/:versionId', 'cases/:caseId'], 'GoldenSetCasePageComponent'],
     ];
     for (const [path, name] of cases) {
       let siblings = routes;
@@ -829,7 +809,6 @@ describe('COURSES_ROUTES', () => {
     const at = (path: string): Route | undefined =>
       group?.children?.find(child => child.path === path);
 
-    expect(at('rubrics/:versionId')?.canDeactivate).toEqual([unsavedChangesGuard]);
     // Creating a rubric asks before leaving it unfinished; launching asks before dropping the
     // scores modified in the run drawer and not launched yet.
     expect(at('create')?.canDeactivate).toEqual([unsavedChangesGuard]);
@@ -839,17 +818,6 @@ describe('COURSES_ROUTES', () => {
     // The lists have nothing to lose.
     expect(at('history')?.loadComponent).toBeDefined();
     expect(at('history')?.canDeactivate).toBeUndefined();
-    const overlays = at('challenges/:challengeId/rubric-overlay')?.children ?? [];
-    const overlayList = overlays.find(child => child.path === '');
-    expect(overlayList?.loadComponent).toBeDefined();
-    expect(overlayList?.canDeactivate).toBeUndefined();
-    expect(overlays.find(child => child.path === ':versionId')?.canDeactivate).toEqual([
-      unsavedChangesGuard,
-    ]);
-    const goldenSet = at('golden-sets/:versionId')?.children ?? [];
-    expect(goldenSet.find(child => child.path === 'cases/:caseId')?.canDeactivate).toEqual([
-      unsavedChangesGuard,
-    ]);
   });
 
   // Screens whose last crumb is a name only the page has loaded (a section of the course): the page

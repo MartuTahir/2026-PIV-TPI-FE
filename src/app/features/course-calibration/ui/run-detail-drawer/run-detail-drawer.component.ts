@@ -129,9 +129,7 @@ export class RunDetailDrawerComponent {
   readonly detail = input<RunDetail | null>(null);
   readonly canRelaunch = input(false);
   readonly relaunching = input(false);
-  /** Whether a passed run can be made the course's calibration now. */
-  readonly canActivate = input(false);
-  /** Why a passed run cannot be activated yet, in words; empty to say nothing. */
+  /** What a passed platform run did to the model (the platform promotes it); empty to say nothing. */
   readonly activateNote = input('');
   /** The case by case numbers could not be read. */
   readonly metricsError = input(false);
@@ -155,7 +153,6 @@ export class RunDetailDrawerComponent {
   /** Whether the editor holds a draft that differs from what it opened with. */
   readonly dirtyChange = output<boolean>();
   readonly relaunch = output<void>();
-  readonly activate = output<void>();
   readonly retryMetrics = output<void>();
 
   protected readonly editing = signal(false);

@@ -184,26 +184,13 @@
       <generic-button variant="ghost" [disabled]="launchingEdits()" (click)="requestOpen(false)">
         {{ 'calibrationFlow.common.close' | t }}
       </generic-button>
-      @if (run.status === 'passed' && canActivate()) {
-        <generic-button variant="primary" [disabled]="launchingEdits()" (click)="activate.emit()">
-          {{ 'calibrationFlow.history.activate' | t }}
-        </generic-button>
-      }
       @if (editable() && (editing() || acceptedCount() === 0)) {
-        <generic-button
-          [variant]="run.status === 'passed' && canActivate() ? 'secondary' : 'primary'"
-          [disabled]="!editReady()"
-          (click)="openEditor()"
-        >
+        <generic-button variant="primary" [disabled]="!editReady()" (click)="openEditor()">
           {{ 'calibrationFlow.scoreEditor.modify' | t }}
         </generic-button>
       }
       @if (editable() && !editing() && acceptedCount() > 0) {
-        <generic-button
-          [variant]="run.status === 'passed' && canActivate() ? 'secondary' : 'primary'"
-          [disabled]="launchingEdits()"
-          (click)="launchAccepted()"
-        >
+        <generic-button variant="primary" [disabled]="launchingEdits()" (click)="launchAccepted()">
           {{
             (launchingEdits()
               ? 'calibrationFlow.scoreEditor.launching'
@@ -221,7 +208,7 @@
     @if (editable() && editNote()) {
       <p class="hint not-yet">{{ editNote() }}</p>
     }
-    @if (run.status === 'passed' && !canActivate() && activateNote()) {
+    @if (run.status === 'passed' && activateNote()) {
       <p class="hint not-yet">{{ activateNote() }}</p>
     }
   }

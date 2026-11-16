@@ -503,11 +503,6 @@ describe('BackofficeShellComponent', () => {
       expect(matchScreen('/admin/alerts', segments)).toBeNull();
     });
 
-    it('keeps the calibration section as the parent of its new test cases', async () => {
-      const { shell } = await openAt('/admin/llm/golden-set/new-cases');
-      expect(trail(shell)).toBe('IA / Calibración / Casos de prueba nuevos');
-    });
-
     it('names an old test cases link by its calibration section, the screen was removed', async () => {
       const { shell } = await openAt('/admin/llm/golden-set/cases');
 

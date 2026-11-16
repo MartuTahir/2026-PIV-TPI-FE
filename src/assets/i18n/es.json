@@ -7345,8 +7345,7 @@
       "total": "Puntaje asignado",
       "questions": "Preguntas",
       "edit": "Editar",
-      "blockedTitle": "Todavía no se puede guardar",
-      "modes": {}
+      "blockedTitle": "Todavía no se puede guardar"
     },
     "aiPending": {
       "title": "Quedan {{ count }} preguntas de IA por revisar",
@@ -18531,7 +18530,6 @@
         "step3": "Se usa uno de cada efecto, empezando por el que tenés hace más tiempo, hasta el máximo que fije el profesor para el desafío."
       }
     },
-    "carousel": {},
     "itemLedger": {
       "title": "Movimientos de ítems",
       "empty": "Todavía no compraste ni usaste ítems en este curso.",
@@ -22871,24 +22869,11 @@
         "tooLong": "El motivo no puede pasar de {{ max }} caracteres."
       },
       "verification": {
-        "intro": "Podés verificar que la calibración activa siga dentro de la tolerancia: se corre de nuevo el Golden Set con el modelo calibrado.",
-        "verifyNow": "Verificar ahora",
-        "drawerTitle": "Verificar la calibración activa",
-        "drawerBody": "Se vuelve a correr el Golden Set con el modelo calibrado y se compara con PAR-14. La calibración no cambia mientras corre.",
-        "confirm": "Verificar",
         "state": {
-          "QUEUED": "En cola",
           "RUNNING": "Verificando",
           "PASSED": "Sigue en tolerancia",
-          "FAILED_TOLERANCE": "Fuera de tolerancia",
           "FAILED_OPERATIONAL": "No se pudo verificar",
           "CANCELLED": "Cancelada"
-        },
-        "outcome": {
-          "passed": "La calibración activa sigue valiendo.",
-          "tolerance": "El modelo se desvió: conviene calibrar de nuevo.",
-          "operational": "El proveedor no respondió. La calibración sigue activa; probá más tarde.",
-          "running": "Te mostramos el resultado cuando termine."
         },
         "errors": {
           "VERIFICATION_ALREADY_OPEN": "Ya hay una verificación en curso para este curso.",
@@ -22913,131 +22898,21 @@
       },
       "wizard": {
         "back": "Volver a la calibración",
-        "title": "Calibrar con borrador",
-        "intro": "Elegí la rúbrica y el Golden Set, sumá skills si querés y lanzá la corrida. El borrador guarda lo que elegís mientras avanzás.",
-        "readOnlyTitle": "Solo lectura",
-        "readOnly": "Tu rol en el curso no permite lanzar calibraciones.",
-        "steps": {
-          "resources": "Rúbrica y Golden Set",
-          "skills": "Skills",
-          "confirm": "Confirmar"
-        },
-        "missingTitle": "Faltan recursos publicados",
-        "missing": "Necesitás una rúbrica publicada y un Golden Set publicado con al menos 3 casos.",
-        "saving": "Guardando…",
-        "next": "Siguiente",
-        "previous": "Anterior",
-        "skillsIntro": "Opcional: sumá archivos Markdown con instrucciones para el evaluador. Se guardan en el borrador.",
-        "skillLimits": "Hasta {{ count }} skills y {{ size }} KB entre todas.",
-        "attached": "Skills sumadas",
-        "noSkills": "No sumaste skills.",
-        "addSkill": "Sumar skill (.md)",
-        "version": "versión {{ version }}",
-        "cases": "{{ count }} casos",
-        "skillsLabel": "Skills",
-        "requestLimits": "El curso puede lanzar hasta {{ requests }} corridas cada {{ minutes }} minutos.",
-        "noCancel": "Una corrida en curso no se puede cancelar. Si te equivocaste, esperá que termine y lanzá otra.",
-        "launching": "Lanzando…",
-        "launch": "Lanzar calibración",
-        "backToCourse": "Volver a la calibración del curso",
         "recalibrate": "Calibrar de nuevo con cambios",
         "recalibrateHint": "Una corrida no se edita: arrancás una nueva con estas versiones elegidas.",
-        "wantedMissing": "La versión con la que llegaste no se puede usar para calibrar (no está publicada o su Golden Set tiene pocos casos), así que se eligió otra. Revisá la selección antes de seguir.",
-        "entryHint": "¿Querés sumar skills o retomar más tarde?",
-        "entry": "Calibrar con borrador",
         "errors": {
-          "resources": "Elegí una rúbrica y un Golden Set publicados.",
-          "notMarkdown": "Las skills tienen que ser archivos .md.",
-          "tooManySkills": "Llegaste al máximo de {{ max }} skills.",
-          "skillTooLarge": "Con este archivo, las skills pasan de {{ max }} KB entre todas.",
           "CALIBRATION_VERSIONS_NOT_PUBLISHED": "La rúbrica o el Golden Set ya no están publicados. Elegí otros.",
-          "CALIBRATION_MODEL_NOT_SELECTED": "Falta elegir el modelo del Evaluador para el curso.",
-          "CALIBRATION_GOLDEN_SET_INCOMPLETE": "El Golden Set no tiene puntajes para todas las dimensiones de la rúbrica.",
-          "stale": "El borrador cambió en otro lado. Volvé a la calibración y empezá de nuevo.",
-          "payloadTooLarge": "La skill pasa los límites de calibración.",
-          "loadFailed": "No pudimos cargar las versiones publicadas. Probá de nuevo.",
-          "forbidden": "No tenés permiso para calibrar este curso.",
-          "rejected": "El servicio de IA rechazó el pedido. Revisá lo elegido y volvé a intentar.",
-          "generic": "No se pudo completar. Probá de nuevo en un rato.",
-          "network": "No pudimos conectar con el servidor. Revisá tu conexión a internet e intentá de nuevo.",
-          "serverError": "El servidor de calibración no pudo procesar la solicitud. Probá de nuevo en unos momentos.",
-          "notFound": "No se encontró el recurso solicitado. Recargá la página e intentá de nuevo."
+          "CALIBRATION_GOLDEN_SET_INCOMPLETE": "El Golden Set no tiene puntajes para todas las dimensiones de la rúbrica."
         }
       },
-      "goldenSetRuns": {
-        "title": "Corridas que lo usaron",
-        "calibrate": "Calibrar con este Golden Set",
-        "loadError": "No pudimos cargar las corridas del curso.",
-        "none": "Ninguna de las últimas {{ count }} corridas del curso usó esta versión.",
-        "open": "Ver corrida",
-        "scope": "Se miran las últimas {{ count }} corridas del curso."
-      },
       "challenge": {
-        "title": "Calibración del desafío",
-        "intro": "Un desafío usa la calibración del curso, salvo que le hagas una propia. Por ahora la propia solo cambia el Golden Set.",
-        "loading": "Cargando la calibración del desafío",
-        "loadError": "No se pudo cargar la calibración",
-        "loadErrorBody": "Revisá tu conexión e intentá de nuevo.",
-        "retry": "Reintentar",
         "noCourse": "Este desafío no está asociado a un curso. Abrilo desde el curso para ver su calibración.",
-        "none": {
-          "title": "Este curso todavía no tiene una calibración activa",
-          "body": "Para calibrar un desafío primero hay que calibrar y activar el evaluador del curso.",
-          "goToCourse": "Ir a la calibración del curso"
-        },
-        "governingLabel": "Rige:",
-        "source": {
-          "challenge": "Propia del desafío",
-          "course": "Hereda la del curso"
-        },
-        "olderVersion": "Hereda una versión anterior de la calibración del curso: sus intentos ya calificados la conservan o no se migró.",
         "errors": {
-          "title": "No se pudo completar",
-          "generic": "Ocurrió un problema. Intentá de nuevo en unos minutos.",
-          "rebaseRequired": "La calibración del curso cambió desde que creaste el borrador. Actualizalo antes de calibrar.",
-          "challengeLocked": "Este desafío ya tiene intentos calificados: conserva la calibración con la que empezaron.",
           "overlayChangeUnsupported": "Por ahora la calibración propia de un desafío solo puede reemplazar el Golden Set.",
           "modelNotSelected": "Todavía no hay un modelo elegido para el Evaluador. Pedile a quien administra tu organización que lo configure.",
           "runNotPassed": "Solo se puede hacer regir una calibración aprobada.",
           "draftRequired": "Primero creá la calibración propia del desafío.",
           "versionsNotPublished": "El Golden Set elegido no está publicado en el curso. Elegí uno publicado."
-        },
-        "rebase": "Actualizar borrador",
-        "inherit": "Volver a heredar la del curso",
-        "inheritConfirm": {
-          "title": "¿Volver a la calibración del curso?",
-          "body": "El desafío deja de usar su calibración propia. Podés volver a crearla cuando quieras.",
-          "cancel": "Cancelar",
-          "confirm": "Volver a heredar",
-          "inheriting": "Volviendo a heredar…"
-        },
-        "own": {
-          "title": "Calibración propia",
-          "onlyGoldenSet": "Elegí un Golden Set publicado del curso para este desafío; la rúbrica y el resto vienen de la calibración del curso.",
-          "start": "Usar una calibración propia",
-          "recalibrate": "Calibrar de nuevo con otro Golden Set",
-          "runCheckLost": "No se puede consultar el estado de esta corrida: puede que ya no exista o que no tengas acceso. Dejamos de consultarla.",
-          "checkAgain": "Consultar de nuevo",
-          "noGoldenSets": "El curso no tiene Golden Sets publicados todavía.",
-          "goToGoldenSets": "Ir a los Golden Sets del curso",
-          "goldenSet": "Golden Set del desafío",
-          "pickGoldenSet": "Elegí un Golden Set…",
-          "goldenSetHint": "Solo se ofrecen los publicados del curso.",
-          "useGoldenSet": "Usar este Golden Set",
-          "readyBody": "Listo para calibrar. El servidor usa el modelo del Evaluador del curso.",
-          "starting": "Iniciando…",
-          "run": "Calibrar el desafío",
-          "progress": "Progreso de la calibración",
-          "mae": "Error medio final",
-          "maxError": "Mayor error individual",
-          "versus": "{{ value }} (máximo {{ limit }})",
-          "withinTolerance": "Cumple la tolerancia: error medio hasta 5 y ningún error individual mayor a 10.",
-          "outOfTolerance": "No cumple la tolerancia: el error medio tiene que ser hasta 5 y ningún error individual mayor a 10.",
-          "technicalFailure": "La calibración no pudo ejecutarse. Podés intentarlo de nuevo.",
-          "activate": "Hacer que rija",
-          "runAgain": "Calibrar de nuevo",
-          "applyingGoldenSet": "Aplicando…",
-          "activating": "Activando…"
         },
         "runState": {
           "QUEUED": "En cola",
@@ -23046,129 +22921,12 @@
           "FAILED": "No aprobada",
           "CANCELLED": "Cancelada",
           "EXPIRED": "Vencida"
-        },
-        "goldenSetOption": "{{ name }} · versión {{ version }}",
-        "readOnly": "Podés ver qué calibración rige, pero no cambiarla.",
-        "announce": {
-          "goldenSetSaved": "Golden Set elegido para el desafío.",
-          "started": "Calibración del desafío iniciada.",
-          "activated": "La calibración propia ya rige para el desafío.",
-          "inherited": "El desafío vuelve a usar la calibración del curso.",
-          "rebased": "Borrador actualizado con la calibración actual del curso.",
-          "passed": "La calibración del desafío aprobó.",
-          "failed": "La calibración del desafío no aprobó."
-        },
-        "rubric": {
-          "title": "Rúbrica del desafío",
-          "body": "El desafío puede tener su propia rúbrica, con las dimensiones y los pesos que definas.",
-          "link": "Ver o editar la rúbrica del desafío"
-        },
-        "rebasing": "Actualizando borrador…"
-      },
-      "caseEditor": {
-        "addMessage": "Agregar mensaje",
-        "content": "Mensaje {{ position }}",
-        "context": "Contexto del desafío",
-        "contextEmpty": "Sin contexto",
-        "conversation": "Conversación",
-        "conversationHint": "En el orden en que ocurrieron. Hace falta al menos un mensaje.",
-        "conversationSummary": "Mensajes: {{ count }}",
-        "down": "Bajar",
-        "editTitle": "Caso {{ order }}",
-        "errors": {
-          "conflict": "Esta versión ya no acepta el cambio: se publicó o ya tiene el máximo de casos. Recargá para ver su estado.",
-          "emptyMessage": "Escribí el mensaje o quitalo.",
-          "generic": "Revisá los datos y volvé a intentar. Si sigue fallando, probá en unos minutos.",
-          "messages": "Escribí al menos un mensaje de la conversación.",
-          "score": "Poné una nota entera entre 0 y 100.",
-          "title": "No se pudo guardar",
-          "gone": "El caso o su Golden Set ya no existe. Volvé al Golden Set para ver sus casos."
-        },
-        "externalChallengeId": "Identificador del desafío",
-        "externalChallengeIdHint": "Opcional. El código con que lo reconocés.",
-        "intro": "Cargá la conversación entre el alumno y el tutor, y la nota que le pondrías en cada dimensión. Los datos personales se anonimizan al guardar.",
-        "justification": "Por qué esta nota (opcional)",
-        "loadError": "No se pudo cargar el caso",
-        "loadErrorBody": "Revisá tu conexión y volvé a intentar.",
-        "moveDown": "Bajar el mensaje {{ position }}",
-        "moveUp": "Subir el mensaje {{ position }}",
-        "newTitle": "Caso nuevo",
-        "notFound": "El caso no existe",
-        "notFoundBody": "Puede que lo hayan quitado del Golden Set. Volvé al Golden Set para ver sus casos.",
-        "readOnlyBody": "Este Golden Set ya está publicado o tu rol no permite editarlo.",
-        "readOnlyTitle": "Solo lectura",
-        "remove": "Quitar",
-        "removeMessage": "Quitar el mensaje {{ position }}",
-        "retry": "Reintentar",
-        "role": "Quién escribe el mensaje {{ position }}",
-        "roles": {
-          "STUDENT": "Alumno",
-          "TUTOR": "Tutor"
-        },
-        "save": "Guardar caso",
-        "saving": "Guardando…",
-        "score": "Nota (0 a 100)",
-        "scores": "Notas de referencia",
-        "scoresHint": "La nota que le pondría un docente. El evaluador se compara contra estas notas.",
-        "scoresSummary": "Una nota de 0 a 100 por dimensión",
-        "statement": "Consigna del desafío",
-        "toast": {
-          "created": "Caso agregado",
-          "saved": "Caso guardado"
-        },
-        "up": "Subir"
+        }
       },
       "goldenSetEditor": {
-        "addCase": "Agregar caso",
-        "back": "Volver a la calibración",
-        "cancel": "Cancelar",
-        "caseCount": "Casos: {{ count }} (se publica con {{ min }} a {{ max }})",
-        "caseTitle": "Caso {{ order }}",
-        "casesLabel": "Casos del Golden Set",
-        "createNext": "Crear versión siguiente",
-        "edit": "Editar",
-        "editCase": "Editar el caso {{ order }}",
-        "emptyBody": "Agregá al menos {{ min }} casos con la nota de cada dimensión para poder publicar.",
-        "emptyTitle": "Todavía no hay casos",
         "errors": {
-          "caseCount": "Para publicar el Golden Set necesitás entre {{ min }} y {{ max }} casos.",
-          "forbidden": "Tu rol en el curso no permite hacer este cambio.",
-          "generic": "No se pudo completar la acción. Volvé a intentar en unos minutos.",
-          "nextConflict": "No se pudo crear la versión siguiente: esta ya no es la versión publicada o alguien creó otra recién. Recargá para ver su estado.",
-          "incompleteScores": "Todos los casos necesitan la nota de cada dimensión antes de publicar.",
-          "notDraft": "Esta versión ya no es un borrador: recargá para ver su estado.",
-          "score": "Falta la nota de {{ dimension }} en algún caso, o no está entre 0 y 100.",
-          "title": "No se pudo completar"
-        },
-        "incomplete": "Casos sin todas las notas: {{ count }}",
-        "intro": "Casos reales o de ejemplo con la nota que les pondría un docente. El evaluador se calibra comparando su nota con estas.",
-        "limit": "Llegaste al máximo de {{ max }} casos.",
-        "loadError": "No se pudo cargar el Golden Set",
-        "loadErrorBody": "Revisá tu conexión y volvé a intentar.",
-        "noMessages": "Sin mensajes",
-        "publish": "Publicar",
-        "publishing": "Publicando…",
-        "readOnlyNoPermission": "Tu rol en el curso permite ver el Golden Set, no editarlo.",
-        "readOnlyPublished": "Esta versión ya está publicada. Para cambiarla, creá la versión siguiente.",
-        "readOnlyTitle": "Solo lectura",
-        "remove": "Quitar",
-        "removeBody": "Se borra la conversación y sus notas de este borrador. No se puede deshacer.",
-        "removeCase": "Quitar el caso {{ order }}",
-        "removeConfirm": "Quitar caso",
-        "removeTitle": "¿Quitar el caso {{ order }}?",
-        "retry": "Reintentar",
-        "scoresComplete": "Notas completas",
-        "scoresMissing": "Faltan notas",
-        "subject": "el Golden Set",
-        "title": "Golden Set del curso",
-        "toast": {
-          "published": "Golden Set publicado",
-          "removed": "Caso {{ order }} quitado"
-        },
-        "version": "Versión {{ version }}",
-        "view": "Ver",
-        "viewCase": "Ver el caso {{ order }}",
-        "removing": "Quitando…"
+          "nextConflict": "No se pudo crear la versión siguiente: esta ya no es la versión publicada o alguien creó otra recién. Recargá para ver su estado."
+        }
       },
       "publishConfirm": {
         "cancel": "Cancelar",
@@ -23180,15 +22938,12 @@
       "rubricEditor": {
         "anchors": "Anclas por nivel",
         "anchorsPending": "anclas incompletas",
-        "back": "Volver a la calibración",
         "balance": {
           "complete": "Suma: {{ total }} %",
           "extra": "Suma: {{ total }} % · sobran {{ extra }} %",
           "missing": "Suma: {{ total }} % · faltan {{ missing }} %"
         },
         "behavior": "Cómo se ve este nivel",
-        "createNext": "Crear versión siguiente",
-        "creatingNext": "Creando versión…",
         "criterion": "Qué evalúa",
         "dimensions": {
           "AUTONOMY": "Autonomía",
@@ -23211,35 +22966,13 @@
           "weight": "Poné un peso entero entre 1 y 100."
         },
         "example": "Ejemplo (opcional)",
-        "intro": "Definí qué mira el evaluador en cada dimensión, cuánto pesa y cómo se ve un desempeño bajo, medio y alto. Los pesos tienen que sumar exactamente 100 %.",
         "levels": {
           "high": "Nivel alto",
           "low": "Nivel bajo",
           "medium": "Nivel medio"
         },
-        "loadError": "No se pudo cargar la rúbrica",
-        "loadErrorBody": "Revisá tu conexión y volvé a intentar.",
-        "name": "Nombre de la rúbrica",
         "noWeight": "Sin peso",
-        "publish": "Publicar",
-        "publishing": "Publicando…",
-        "readOnlyNoPermission": "Tu rol en el curso permite ver la rúbrica, no editarla.",
-        "readOnlyPublished": "Esta versión ya está publicada. Para cambiarla, creá la versión siguiente.",
-        "readOnlyTitle": "Solo lectura",
         "referenceScore": "Nota de referencia (0 a 100)",
-        "reload": "Recargar el borrador",
-        "retry": "Reintentar",
-        "save": "Guardar borrador",
-        "saving": "Guardando…",
-        "staleBody": "El borrador fue actualizado en otro dispositivo; recargá antes de guardar.",
-        "staleTitle": "Hay cambios más nuevos",
-        "subject": "la rúbrica",
-        "title": "Rúbrica del curso",
-        "toast": {
-          "published": "Rúbrica publicada",
-          "saved": "Borrador guardado"
-        },
-        "version": "Versión {{ version }}",
         "weight": "Peso (%)",
         "weightHint": "Entre 1 y 100. No se ajusta solo: repartí vos lo que falte."
       },
@@ -23254,7 +22987,6 @@
       "loading": "Cargando la calibración del curso",
       "retry": "Reintentar",
       "cancel": "Cancelar",
-      "open": "Abrir",
       "nextVersion": "Nueva versión",
       "creating": "Creando…",
       "settingsLink": "Calibración del evaluador",
@@ -23279,7 +23011,6 @@
       },
       "start": {
         "title": "Iniciar una calibración",
-        "again": "Iniciar una nueva calibración",
         "rubric": "Rúbrica",
         "goldenSet": "Golden Set",
         "versionOption": "{{ name }} · versión {{ version }}",
@@ -23287,21 +23018,12 @@
         "model": "El modelo lo elige el servidor: el Evaluador que eligió el curso o, si no hay, el de tu organización.",
         "thresholds": "Se corren 3 veces seguidas. Aprueba si el error promedio (MAE) no pasa de {{ mae }} y ningún caso se desvía más de {{ error }} puntos.",
         "submit": "Iniciar calibración",
-        "submitAgain": "Iniciar nueva calibración",
         "starting": "Iniciando…",
-        "busy": "Hay una calibración en curso: esperá a que termine.",
         "notReady": "Primero publicá una rúbrica y un Golden Set del curso.",
         "started": "Calibración iniciada",
         "startedBody": "Las 3 corridas tardan unos minutos. Esta pantalla se actualiza sola."
       },
       "groups": {
-        "heading": "Calibraciones",
-        "intro": "Cada calibración son 3 corridas. Se puede activar cuando las 3 aprueban y dan resultados parecidos.",
-        "title": "Calibración del {{ date }}",
-        "empty": "Todavía no hay calibraciones",
-        "emptyBody": "Cuando inicies una, vas a ver acá sus 3 corridas y sus resultados.",
-        "spread": "Diferencia de MAE entre corridas: {{ spread }}",
-        "active": "Es la activa",
         "state": {
           "RUNNING": "En curso",
           "STABLE_PASSED": "Aprobada y estable",
@@ -23309,7 +23031,6 @@
         }
       },
       "run": {
-        "label": "Corrida {{ n }} de {{ total }}",
         "running": "Corriendo {{ progress }} %",
         "state": {
           "QUEUED": "Encolada",
@@ -23326,7 +23047,6 @@
         "outOfTolerance": "Los resultados quedaron fuera de lo permitido: revisá en qué casos y dimensiones.",
         "expired": "Esta calibración ya no vale: cambió la rúbrica, el Golden Set o pasó el tiempo límite. Hay que calibrar de nuevo.",
         "metricsTitle": "Resultados por caso",
-        "metricsSummary": "Nota del docente contra la del modelo, caso por caso",
         "metricsCaption": "Resultados por caso de la corrida",
         "metricsEmpty": "No hay resultados por caso.",
         "metricsError": "No se pudieron cargar los resultados por caso.",
@@ -23352,34 +23072,14 @@
           "generic": "La corrida no pudo completarse."
         }
       },
-      "activation": {
-        "activate": "Activar esta calibración",
-        "title": "Activar la calibración",
-        "intro": "Elegí qué desafíos pasan a usar esta calibración. Los que ya tienen intentos calificados siguen con la que empezaron.",
-        "migrable": "Desafíos que se actualizan: {{ selected }} de {{ total }}",
-        "locked": "Desafíos que no cambian",
-        "lockedReason": "Ya tiene intentos calificados; no se migra.",
-        "noChallenges": "El curso todavía no tiene desafíos: la calibración rige para los que se creen.",
-        "challenge": "Desafío {{ position }}",
-        "confirm": "Confirmar activación",
-        "confirming": "Activando…",
-        "retryPreview": "Volver a cargar la lista",
-        "success": "Calibración activada · {{ count }} desafíos migrados"
-      },
       "errors": {
         "loadTitle": "No se pudo cargar",
         "load": "Revisá la conexión e intentá de nuevo.",
         "generic": "No se pudo completar la operación. Intentá de nuevo.",
         "startFailed": "No pudimos iniciar la calibración. Revisá la rúbrica y el Golden Set elegidos e intentá de nuevo.",
-        "activationFailed": "No pudimos activar esta calibración. Revisá el estado de la corrida e intentá de nuevo.",
         "versionsNotPublished": "La rúbrica o el Golden Set elegidos no son versiones publicadas del curso. Elegí otras.",
         "modelNotSelected": "Todavía no hay un modelo para el Evaluador. Elegilo en IA del curso o pedíselo a un administrador.",
-        "goldenSetIncomplete": "El Golden Set necesita al menos 3 casos con nota del docente en todas las dimensiones de la rúbrica.",
-        "previewInvalid": "El estado de la calibración cambió. Revisá la nueva lista y confirmá de nuevo.",
-        "activationConflict": "Otra persona activó una calibración recién. Revisá la nueva lista y confirmá de nuevo.",
-        "runNotPassed": "Esta calibración no está aprobada, así que no se puede activar.",
-        "recalibrationRequired": "Cambió la configuración del curso desde que se calibró. Iniciá una calibración nueva.",
-        "previewFailed": "No se pudo cargar la lista de desafíos. Probá de nuevo."
+        "goldenSetIncomplete": "El Golden Set necesita al menos 3 casos con nota del docente en todas las dimensiones de la rúbrica."
       },
       "rubric": {
         "title": "Rúbricas del curso",
@@ -23393,7 +23093,6 @@
           "state": "Estado",
           "actions": "Acciones"
         },
-        "openAria": "Abrir {{ name }}, versión {{ version }}",
         "nextAria": "Nueva versión de {{ name }} a partir de la versión {{ version }}",
         "createTitle": "Crear una rúbrica",
         "createIntro": "Parte de una plantilla institucional; después la ajustás a tu curso.",
@@ -23426,7 +23125,6 @@
         },
         "casesMissing": "{{ count }} casos · faltan {{ missing }}",
         "casesReady": "{{ count }} casos",
-        "openAria": "Abrir {{ name }}, versión {{ version }}",
         "nextAria": "Nueva versión de {{ name }} a partir de la versión {{ version }}",
         "delete": "Eliminar",
         "deleteAria": "Eliminar el borrador {{ name }}, versión {{ version }}",
@@ -23436,16 +23134,6 @@
         "deleted": "Se eliminó el borrador «{{ name }}».",
         "deleteInUse": "No se puede eliminar: el Golden Set ya se publicó, se calibró o está vinculado a un desafío.",
         "createTitle": "Crear un Golden Set",
-        "copyTitle": "Copiar el institucional",
-        "copyIntro": "Empezás con los casos y las notas del Golden Set institucional, y los ajustás a tu curso.",
-        "base": "Golden Set institucional",
-        "baseOption": "{{ name }} · versión {{ version }} · {{ count }} casos",
-        "copy": "Copiar",
-        "noBase": "Tu organización todavía no publicó un Golden Set.",
-        "baseLoadError": {
-          "title": "No pudimos leer las versiones base",
-          "body": "Probá de nuevo en unos segundos."
-        },
         "emptyTitle": "Empezar uno vacío",
         "emptyIntro": "Cargás vos los casos y las notas.",
         "name": "Nombre del Golden Set",
@@ -23456,8 +23144,6 @@
         "deleting": "Eliminando…"
       },
       "history": {
-        "link": "Ver historial",
-        "back": "Volver a la calibración",
         "title": "Historial de calibración",
         "intro": "Todas las corridas del curso, de la más nueva a la más vieja.",
         "refresh": "Actualizar",
@@ -23500,7 +23186,6 @@
         "versionUnavailable": "Versión no disponible"
       },
       "runDetail": {
-        "open": "Ver detalle",
         "back": "Volver al historial",
         "title": "Detalle de la corrida",
         "intro": "El estado de la corrida y sus resultados caso por caso. Una corrida no se puede cancelar.",
@@ -23566,55 +23251,22 @@
         "add": "Agregar corrección"
       },
       "assignments": {
-        "link": "Asignaciones y pendientes",
-        "title": "Asignaciones y evaluaciones pendientes",
-        "intro": "Qué corrida de calibración corrige cada desafío del curso y qué intentos esperan una calibración para corregirse. Cambian cuando se activa una calibración.",
-        "heading": "Calibración de cada desafío",
-        "caption": "Corrida de calibración que corrige cada desafío",
-        "loadError": "No se pudieron cargar las asignaciones.",
-        "emptyTitle": "Sin asignaciones",
-        "emptyBody": "Cuando actives una calibración, los desafíos quedan asignados a ella.",
-        "lockedAt": "Fija desde {{ date }}",
-        "notLocked": "Todavía no fija",
-        "stats": {
-          "challenges": "Desafíos asignados",
-          "locked": "Con calibración fija"
-        },
         "columns": {
           "challenge": "Desafío",
           "run": "Corrida",
           "locked": "Estado"
-        },
-        "challengeNumber": "Desafío {{ n }}",
-        "openRun": "Ver corrida",
-        "openRunFor": "Ver la corrida: {{ challenge }}"
+        }
       },
       "pending": {
-        "heading": "Evaluaciones pendientes",
-        "intro": "Intentos entregados que esperan una calibración activa para que la IA los corrija.",
-        "caption": "Intentos que esperan una calibración",
-        "loadError": "No se pudieron cargar las evaluaciones pendientes.",
-        "emptyTitle": "No hay evaluaciones pendientes",
-        "emptyBody": "Ningún intento está esperando una calibración.",
-        "stats": {
-          "waiting": "Intentos en espera"
-        },
         "columns": {
           "attempt": "Intento",
           "state": "Estado",
           "reason": "Motivo",
           "queued": "En espera desde",
           "wait": "Espera"
-        },
-        "wait": {
-          "lessThanMinute": "menos de un minuto",
-          "minutes": "{{ n }} min",
-          "hours": "{{ n }} h",
-          "days": "{{ n }} días"
         }
       },
       "import": {
-        "open": "Importar casos",
         "title": "Importar casos al Golden Set",
         "subtitle": "Entran hasta {{ room }} casos más en este borrador.",
         "format": "Formato",
@@ -23648,8 +23300,7 @@
         "failed": "No se pudo importar el lote. No se agregó ningún caso: podés intentarlo de nuevo.",
         "import": "Importar",
         "importing": "Importando…",
-        "cancel": "Cancelar",
-        "done": "Se importaron {{ count }} caso(s) al Golden Set."
+        "cancel": "Cancelar"
       },
       "context": {
         "skills": {
@@ -23685,30 +23336,12 @@
         }
       },
       "skillCatalog": {
-        "link": "Catálogo de skills",
-        "title": "Catálogo de skills del Evaluador",
-        "intro": "Las skills públicas y las tuyas. Cuáles usa el curso se elige al iniciar la calibración.",
-        "tagLabel": "Filtrar por etiqueta",
-        "tagPlaceholder": "Por ejemplo, programación",
-        "clear": "Borrar búsqueda",
-        "loadError": "No se pudo cargar el catálogo de skills.",
-        "empty": "Todavía no hay skills",
-        "noMatch": "Ninguna skill tiene esa etiqueta",
-        "emptyBody": "Probá con otra etiqueta o borrá el filtro.",
-        "version": "versión {{ version }}",
-        "tags": "Etiquetas",
-        "instruction": "Ver la instrucción",
-        "instructionError": "No se pudo leer la instrucción de esta skill.",
         "visibility": {
           "PUBLIC": "Pública",
           "PRIVATE": "Privada"
         }
       },
       "packs": {
-        "version": "versión {{ version }}",
-        "edit": "Editar",
-        "view": "Ver",
-        "reload": "Recargar",
         "editor": {
           "dimensions": "Dimensiones",
           "totalWeight": "Pesos: {{ total }} de 100",
@@ -23718,45 +23351,13 @@
           "addDimension": "Agregar dimensión",
           "removeDimension": "Quitar dimensión",
           "example": "Ejemplo"
-        },
-        "errors": {
-          "required": "Completá este campo.",
-          "duplicateKey": "Otra dimensión ya usa esta clave.",
-          "weights": "Los pesos suman {{ total }}: tienen que sumar 100 para publicar."
         }
       },
       "shadow": {
-        "link": "Corridas shadow",
-        "title": "Corridas shadow",
-        "intro": "Una rúbrica candidata corrige los mismos casos que la calibración activa, sin cambiar nada. El resultado dice cuánto se separan y si conviene calibrar con ella.",
-        "startTitle": "Nueva corrida shadow",
-        "needsActive": "El curso necesita una calibración activa para comparar.",
-        "noCandidate": "El curso todavía no tiene otra rúbrica para probar.",
-        "rubricsLoadError": {
-          "title": "No pudimos leer las rúbricas",
-          "body": "Probá de nuevo en unos segundos."
-        },
-        "candidate": "Rúbrica candidata",
-        "candidateOption": "{{ name }} · versión {{ version }} · {{ state }}",
-        "sourceLabel": "Casos",
         "source": {
           "GOLDEN_SET": "Golden Set del curso",
           "TUTOR_CONVERSATIONS": "Conversaciones del tutor"
         },
-        "noGoldenSet": "No hay un Golden Set publicado con al menos 3 casos: usá las conversaciones del tutor.",
-        "sampleSize": "Cantidad de casos",
-        "sampleHint": "Vacío usa {{ value }}, el máximo.",
-        "threshold": "Umbral de diferencia",
-        "thresholdHint": "Puntos de diferencia para contar un caso como divergente. Vacío usa {{ value }}.",
-        "start": "Iniciar corrida",
-        "starting": "Iniciando…",
-        "started": "Corrida shadow en cola",
-        "listTitle": "Corridas del curso",
-        "empty": "Todavía no hay corridas shadow",
-        "emptyBody": "Iniciá una para comparar una rúbrica nueva antes de calibrar.",
-        "meta": "{{ date }} · {{ source }} · {{ size }} casos · umbral {{ threshold }}",
-        "progress": "Avance de la corrida",
-        "failed": "La corrida falló ({{ code }}).",
         "state": {
           "QUEUED": "En cola",
           "RUNNING": "Corriendo",
@@ -23772,85 +23373,13 @@
           "PROCEED_TO_CALIBRATION": "Las dos rúbricas corrigen parecido. El paso siguiente es una calibración con la candidata.",
           "REVIEW": "Hay casos con mucha diferencia: miralos antes de calibrar.",
           "INSUFFICIENT_DATA": "Se compararon pocos casos para sacar una conclusión. Probá con más casos."
-        },
-        "summary": {
-          "compared": "Casos comparados",
-          "comparedValue": "{{ compared }} de {{ total }} ({{ failed }} con error)",
-          "mae": "Diferencia promedio",
-          "bias": "Sesgo de la candidata",
-          "maxDivergence": "Mayor diferencia",
-          "overThreshold": "Casos sobre el umbral",
-          "vsHuman": "Error contra la nota docente",
-          "vsHumanValue": "activa {{ baseline }} · candidata {{ candidate }}"
-        },
-        "divergentTitle": "Casos con más diferencia",
-        "delta": "{{ position }}. Activa {{ baseline }} · candidata {{ candidate }} · diferencia {{ delta }}",
-        "errors": {
-          "sampleSize": "La cantidad de casos tiene que ser un entero de 1 a 100.",
-          "threshold": "El umbral tiene que ser mayor que 0.",
-          "noActive": "El curso no tiene una calibración activa con la que comparar.",
-          "invalid": "El servidor rechazó la corrida: revisá que la candidata no sea la rúbrica activa y que la cantidad de casos no pase el máximo.",
-          "notFound": "La rúbrica o el Golden Set elegidos ya no existen en el curso."
-        },
-        "unknownRubric": "Rúbrica no disponible"
-      },
-      "overlays": {
-        "title": "Rúbrica propia del desafío",
-        "intro": "Un desafío puede tener su propia rúbrica con las dimensiones que vos definas, en lugar de las del curso. Parte de una rúbrica publicada del curso y se publica por versiones.",
-        "back": "Volver a las versiones",
-        "createTitle": "Nueva rúbrica del desafío",
-        "name": "Nombre",
-        "baseline": "Rúbrica del curso de origen",
-        "baselineHint": "Solo se ofrecen las rúbricas publicadas del curso.",
-        "noBaseline": "El curso necesita al menos una rúbrica publicada para crear la rúbrica de un desafío.",
-        "create": "Crear borrador",
-        "listTitle": "Versiones",
-        "empty": "Este desafío todavía no tiene rúbrica propia",
-        "emptyBody": "Creá un borrador para definir sus dimensiones.",
-        "loadError": "No se pudieron cargar las versiones de este desafío.",
-        "loadOneError": "No se pudo cargar esta versión.",
-        "baselineLoadError": "No se pudieron cargar las rúbricas del curso.",
-        "leave": {
-          "title": "¿Salir sin guardar la rúbrica?",
-          "body": "Los cambios que no guardaste se pierden.",
-          "stay": "Seguir editando",
-          "confirm": "Salir sin guardar"
-        },
-        "editor": {
-          "title": "Rúbrica del desafío",
-          "intro": "Definí una o más dimensiones, cada una con criterio, peso y los tres anclajes (comportamiento, ejemplo y puntaje). Para publicar, los pesos tienen que sumar 100.",
-          "general": "Datos generales",
-          "userPrompt": "Mensaje para la corrección",
-          "userPromptHint": "Opcional. Orienta al evaluador sobre qué mirar en este desafío.",
-          "noDimensions": "La rúbrica todavía no tiene dimensiones.",
-          "keyHint": "Única en esta rúbrica. Sirve para identificar el puntaje de la dimensión.",
-          "save": "Guardar borrador",
-          "saving": "Guardando…",
-          "saved": "Borrador guardado",
-          "publish": "Publicar",
-          "publishing": "Publicando…",
-          "published": "Rúbrica publicada"
-        },
-        "effective": {
-          "title": "Perfil efectivo",
-          "summary": "Lo que se aplica a este desafío con esta versión",
-          "error": "No se pudo cargar el perfil efectivo."
-        },
-        "errors": {
-          "noDimensions": "Agregá al menos una dimensión para publicar.",
-          "invalid": "El servidor rechazó la rúbrica: {{ detail }}",
-          "stale": "La rúbrica cambió en otro dispositivo o ya no es un borrador. Recargala antes de seguir.",
-          "notPublishable": "La rúbrica ya no es un borrador que se pueda publicar. Recargala.",
-          "nextConflict": "No se pudo crear la versión siguiente: esta ya no es la versión publicada o alguien acaba de crear otra. Recargá para ver su estado.",
-          "createInvalid": "El servidor rechazó la rúbrica del desafío. Revisá los datos e intentá de nuevo.",
-          "createFailed": "No se pudo crear la rúbrica del desafío. Probá de nuevo en unos minutos."
         }
       },
-      "leave": {
-        "title": "¿Salir sin guardar los cambios?",
-        "body": "Los cambios que no guardaste en esta página se pierden.",
-        "stay": "Seguir editando",
-        "confirm": "Salir sin guardar"
+      "overlays": {
+        "editor": {
+          "noDimensions": "La rúbrica todavía no tiene dimensiones.",
+          "keyHint": "Única en esta rúbrica. Sirve para identificar el puntaje de la dimensión."
+        }
       }
     },
     "groupEdit": {
@@ -39660,14 +39189,6 @@
         "manual": "Escribir los niveles"
       }
     },
-    "proposal": {
-      "title": "¿Usás la calibración que propone la administración?",
-      "message": "Te proponemos «{{ name }}», con {{ n }} criterios. Si la aceptás, arrancás con esos criterios y podés usarlos tal cual o cambiarlos. Si no, empezás en blanco. Después podés cambiarla desde «Plantilla».",
-      "accept": "Usar la propuesta",
-      "decline": "Empezar en blanco",
-      "stale": "La administración publicó otra calibración mientras decidías. Revisá la nueva propuesta.",
-      "notSaved": "No pudimos guardar tu decisión. Seguís con tu elección, pero te volveremos a preguntar."
-    },
     "undo": {
       "name": "cambiar el nombre de «{{ name }}»",
       "weight": "cambiar el peso de «{{ name }}»",
@@ -39941,7 +39462,6 @@
       "profileChange": "Lanzar con esta rúbrica y estos casos cambia el perfil institucional de tu organización.",
       "profileUnknown": "No se pudo leer el perfil institucional actual, así que no se lanza para no reemplazarlo sin verlo. Probá de nuevo.",
       "casesHint": "Solo aparecen los casos de prueba preparados para la rúbrica elegida.",
-      "newCases": "Casos de prueba nuevos",
       "launch": "Lanzar",
       "launching": "Lanzando…",
       "errors": {
@@ -40000,10 +39520,6 @@
       "inUsePlatform": "La plantilla está en uso: se está calibrando o es la del perfil de calibración de tu organización."
     },
     "newCases": {
-      "title": "Casos de prueba nuevos",
-      "intro": "Casos nuevos para «{{ name }}». La rúbrica no cambia.",
-      "count": "¿Cuántos casos?",
-      "whoLabel": "¿Quién arma las conversaciones?",
       "who": {
         "manual": "Yo, a mano",
         "manualHint": "Escribís cada conversación y su puntaje.",
@@ -40011,17 +39527,7 @@
         "platformHint": "La IA de la organización propone las conversaciones. Vos las revisás.",
         "external": "Con IA externa",
         "externalHint": "Copiás un texto en la IA que uses y pegás su respuesta. Vos la revisás."
-      },
-      "promptLabel": "Qué casos querés",
-      "statementLabel": "Enunciado del desafío (opcional)",
-      "generate": "Generar casos",
-      "generating": "Generando casos…",
-      "notYet": "Todavía no disponible: el servidor aún no guarda casos de prueba nuevos para una rúbrica que ya existe.",
-      "defaultName": "Casos de {{ name }} · v{{ version }} · {{ date }}",
-      "nameLabel": "Nombre de los casos",
-      "missing": "Faltan {{ n }} datos en los casos.",
-      "noRubric": "No se encontró la rúbrica publicada. Volvé a Lanzar calibración y elegila de nuevo.",
-      "nameTaken": "Ya hay casos de prueba con ese nombre en el curso. Cambiale el nombre."
+      }
     },
     "history": {
       "title": "Historial",
@@ -40094,8 +39600,6 @@
         "cancelled": "se cortó antes de terminar; podés volver a lanzarla."
       },
       "notFound": "No encontramos esa calibración en el curso. Puede que sea de otro curso o que ya no exista.",
-      "activate": "Activar en el curso",
-      "activateNotStable": "Se puede activar cuando las 3 corridas de esta calibración terminen y coincidan.",
       "runsTitle": "Las {{ n }} corridas",
       "runLabel": "Corrida {{ n }} de {{ total }}",
       "runTitle": "La corrida",

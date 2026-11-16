@@ -257,11 +257,6 @@ export const SUB_SCREENS: readonly {
     labelKey: 'calibrationFlow.routes.create',
   },
   {
-    segments: ['admin', 'llm', 'golden-set', 'new-cases'],
-    sectionId: 'calibration',
-    labelKey: 'calibrationFlow.newCases.title',
-  },
-  {
     segments: ['admin', 'llm', 'golden-set', 'launch'],
     sectionId: 'calibration',
     labelKey: 'calibrationFlow.launch.title',

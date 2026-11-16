@@ -93,7 +93,6 @@ function fakeScope(options: ScopeOptions = {}): CalibrationScope {
     },
     launchLink: signal([...hub, 'launch']),
     createLink: signal([...hub, 'create']),
-    newCasesLink: signal([...hub, platform ? 'new-cases' : 'cases']),
     reloadState: vi.fn(),
   };
 }
