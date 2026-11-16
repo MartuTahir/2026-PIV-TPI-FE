@@ -32178,10 +32178,6 @@
         "code": "Code",
         "answer": "Answer"
       },
-      "stepHint": {
-        "code": "Prepare the code the student will read.",
-        "answer": "Define the answer right on the code."
-      },
       "instruction": {
         "codeBugs": "Write the code with its bugs. The lines you already marked follow their code while you edit.",
         "codeBlanks": "Write the complete, correct code. To create a blank, select a fragment and press Alt+M or choose «Mark fragment».",
@@ -32192,7 +32188,6 @@
       "codeEditorLabel": "Challenge code editor",
       "markFragment": "Mark fragment",
       "markInvalid": "That fragment cannot be a blank: pick text on a single line that does not touch another blank.",
-      "blankCreated": "You created blank {{ n }}.",
       "blankToken": "Configure blank {{ n }}: {{ answer }}",
       "bugsTitle": "Reference lines",
       "bugsEmpty": "No lines are marked yet. Mark them in the editor.",
@@ -32220,7 +32215,6 @@
       "note": "Grading ignores extra spaces; upper and lower case count."
     },
     "actions": {
-      "toAnswer": "Define the answer",
       "save": "Save challenge"
     },
     "warnings": {
@@ -32253,16 +32247,29 @@
       "correctHint": "It is the fragment you marked in the code.",
       "correctRequired": "Write the correct answer.",
       "wrong": "Wrong options",
-      "wrongHint": "One per line. The student sees them mixed with the correct one.",
+      "wrongHint": "Type one and press Enter or “Add”. The student sees them mixed with the correct one.",
       "wrongRequired": "Add at least one wrong option different from the correct one.",
       "accepted": "Other accepted answers",
-      "acceptedHint": "Optional, one per line. Extra spaces are ignored; upper case counts.",
+      "acceptedHint": "Optional. Type one and press Enter or “Add”. Extra spaces are ignored; upper case counts.",
       "remove": "Delete blank",
       "removeTitle": "Delete blank {{ n }}?",
       "removeMessage": "The fragment goes back to the code and the setup of the blank is lost.",
       "removeConfirm": "Yes, delete",
       "saved": "You saved blank {{ n }}.",
-      "removed": "You deleted blank {{ n }}."
+      "removed": "You deleted blank {{ n }}.",
+      "modeTitle": "How this challenge is answered",
+      "modeOptions": "The student picks from options",
+      "modeWritten": "The student writes the code",
+      "modeOptionsHelp": "On each blank they see a list with the correct answer and the wrong options you add here, shuffled, and pick one.",
+      "modeWrittenHelp": "On each blank they write the missing fragment. It counts as right when it matches the correct answer or one of the other accepted answers.",
+      "modeScope": "It is the same for every blank. To change it, close this window and use the “Answer” tab.",
+      "add": "Add",
+      "removeEntry": "Remove: {{ text }}",
+      "entryAdded": "You added: {{ text }}",
+      "entryRemoved": "You removed: {{ text }}",
+      "entryRepeated": "It is already on the list.",
+      "entrySameAsCorrect": "It is the same as the correct answer.",
+      "listEmpty": "You have not added any yet."
     },
     "attempt": {
       "eyebrow": "{{ kind }} · Solving",
