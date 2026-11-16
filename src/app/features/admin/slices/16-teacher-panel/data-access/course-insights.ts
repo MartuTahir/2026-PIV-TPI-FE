@@ -369,8 +369,9 @@ export function durationText(seconds: number, i18n: I18nPort): string {
 }
 
 /**
- * What a figure the engine did not send sorts as: below every real one (they are never negative),
- * so a column sorts by number and the missing ones group at one end. It is never shown.
+ * What a figure the engine did not send holds in its column: a number no real figure takes (they
+ * are never negative), so a column still holds numbers only. The block tells it apart and sorts
+ * it after every real figure, in both directions. It is never shown.
  */
 export const NO_VALUE_SORT = -1;
 

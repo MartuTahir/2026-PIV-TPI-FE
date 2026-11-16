@@ -4,7 +4,6 @@ import { spanishI18n } from '../../../../../core/i18n/i18n-testing';
 
 import { StudentActivitySummary } from '../../../data-access/reports.models';
 
-import { ATTENTION_LIST_SIZE } from './teacher-panel.attention';
 import { AttentionState, createAttentionState } from './teacher-panel.attention-state';
 import { StudentIdentity } from './teacher-panel.models';
 
@@ -60,9 +59,9 @@ describe('createAttentionState', () => {
     // WHEN
     const state = build();
 
-    // THEN
+    // THEN: the block lists eight
     expect(state.total()).toBe(12);
-    expect(state.rows().length).toBe(ATTENTION_LIST_SIZE);
+    expect(state.rows().length).toBe(8);
     expect(state.rows()[0].id).toBe('need-0');
   });
 
@@ -81,15 +80,22 @@ describe('createAttentionState', () => {
 
   it('attentionState_noPageOfTheTableOnScreen_asksForTheNamesOfEveryStudentListed', () => {
     // GIVEN: the table is not drawn (e.g. a risk filter that matches nobody), so nobody else asks
-    students.set(needing(ATTENTION_LIST_SIZE + 2));
+    students.set(needing(10));
 
     // WHEN
     const state = build();
 
-    // THEN: the most urgent ones, the ones the block lists
-    expect(state.idsOffThePage()).toEqual(
-      Array.from({ length: ATTENTION_LIST_SIZE }, (_, index) => `need-${index}`),
-    );
+    // THEN: the eight most urgent ones, the ones the block lists
+    expect(state.idsOffThePage()).toEqual([
+      'need-0',
+      'need-1',
+      'need-2',
+      'need-3',
+      'need-4',
+      'need-5',
+      'need-6',
+      'need-7',
+    ]);
   });
 
   it('attentionState_aNameOfTheBlockStillBeingLookedUp_isPending', () => {
@@ -112,6 +118,40 @@ describe('createAttentionState', () => {
 
     // THEN
     expect(state.namesPending()).toBe(false);
+  });
+
+  it('attentionState_courseOfEachStudent_isSaidByTheRowsWhenGiven', () => {
+    // GIVEN: the panel of the platform names the course of every row
+    students.set([
+      student({ courseId: 'CURS-1', studentId: 'need-0', currentLives: 0 }),
+      student({ courseId: 'CURS-2', studentId: 'need-0', currentLives: 0 }),
+    ]);
+    const courses = new Map([
+      ['CURS-1', 'Programación IV'],
+      ['CURS-2', 'Redes'],
+    ]);
+
+    // WHEN
+    const state = createAttentionState({
+      students,
+      identities,
+      visibleStudentIds: visible,
+      rowIdOf: candidate => `${candidate.courseId}|${candidate.studentId}`,
+      courseOf: candidate => courses.get(candidate.courseId) ?? '',
+      i18n: spanishI18n(),
+      now: () => NOW,
+    });
+
+    // THEN
+    expect(state.rows().map(row => row.course)).toEqual(['Programación IV', 'Redes']);
+  });
+
+  it('attentionState_withoutACourse_rowsSayNone', () => {
+    // GIVEN / WHEN: inside one course
+    students.set(needing(1));
+
+    // THEN
+    expect(build().rows()[0].course).toBe('');
   });
 
   it('attentionState_withoutALookup_isNeverPending', () => {

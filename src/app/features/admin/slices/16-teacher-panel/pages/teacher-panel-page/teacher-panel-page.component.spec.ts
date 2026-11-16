@@ -691,6 +691,42 @@ describe('TeacherPanelPageComponent', () => {
     expect(element().textContent).not.toContain('No se pudo leer el directorio de usuarios');
   });
 
+  it('directoryUnavailable_tableEmptiedByAFilter_warnsWhenTheNamesOfTheAttentionBlockFail', async () => {
+    // GIVEN: a filter that leaves no student in the table, while two students need attention
+    fixture.componentRef.setInput('risk', 'YELLOW');
+    openCourse();
+    const noYellow = panel({
+      students: panel().students.filter(candidate => candidate.riskLevel !== 'YELLOW'),
+      riskDistribution: { RED: 1, YELLOW: 0, GREEN: 1 },
+    });
+
+    // WHEN: users-service fails for the students the block looks up
+    await answer(noYellow, 500);
+
+    // THEN: the names on screen are the block's, and the page says why they are missing
+    expect(element().querySelectorAll('generic-table tbody tr').length).toBe(0);
+    expect(fixture.componentInstance.attentionRows().length).toBe(2);
+    expect(lookedUpUrls()).toEqual(profileUrls('green-01', 'red-0001'));
+    expect(fixture.componentInstance.directoryUnavailable()).toBe(true);
+    expect(element().textContent).toContain('No se pudo leer el directorio de usuarios');
+  });
+
+  it('directoryUnavailable_tableEmptiedByAFilter_doesNotWarnWhenTheBlockNamesWereRead', async () => {
+    // GIVEN
+    fixture.componentRef.setInput('risk', 'YELLOW');
+    openCourse();
+    const noYellow = panel({
+      students: panel().students.filter(candidate => candidate.riskLevel !== 'YELLOW'),
+      riskDistribution: { RED: 1, YELLOW: 0, GREEN: 1 },
+    });
+
+    // WHEN
+    await answer(noYellow);
+
+    // THEN
+    expect(fixture.componentInstance.directoryUnavailable()).toBe(false);
+  });
+
   it('should look up only the students of the panel, one GET each, never the whole directory', async () => {
     openCourse();
 
@@ -4614,6 +4650,32 @@ describe('TeacherPanelPageComponent', () => {
       expect(new Set(rows.map(row => row['id'])).size).toBe(3);
       expect(rows.map(row => row['course']).sort()).toEqual(['Programación IV', 'Redes', 'Redes']);
       expect(element().querySelector('generic-table thead')?.textContent).toContain('Curso');
+    });
+
+    it('attention_onThePlatform_saysTheCourseOfEachRowSoTheSameStudentIsToldApart', async () => {
+      // WHEN: the same student needs attention in two courses
+      await openPlatformAsAdmin();
+
+      // THEN: each row of the block names its course, as the table does
+      const rows = fixture.componentInstance.attentionRows();
+      expect(
+        rows
+          .filter(row => row.name === 'Rosa Rojo')
+          .map(row => row.course)
+          .sort(),
+      ).toEqual(['Programación IV', 'Redes']);
+      expect(new Set(rows.map(row => row.id)).size).toBe(rows.length);
+    });
+
+    it('attention_insideOneCourse_namesNoCourse', async () => {
+      // GIVEN / WHEN: a course on screen, where every row is of that course
+      openCourse();
+      await answer(panel());
+
+      // THEN
+      const rows = fixture.componentInstance.attentionRows();
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.map(row => row.course)).toEqual(rows.map(() => ''));
     });
 
     it('opens the detail of the row picked, not the other course of the same student', async () => {

@@ -290,6 +290,11 @@ export interface AttentionRowView {
   id: string;
   /** Name of the account, or a notice that the account is unknown. Never the student id. */
   name: string;
+  /**
+   * Course of the row, by its name, on the panel of the whole platform: a student has a row per
+   * course there, so the name alone would repeat. Empty inside one course, where it goes unsaid.
+   */
+  course: string;
   /** Why the student needs attention, in one sentence. */
   sentence: string;
   /** Risk in words, or empty when it has not been computed yet. */
@@ -304,12 +309,14 @@ export interface AttentionRowView {
  * @param identities users directory indexed by account id
  * @param i18n translation port
  * @param rowIdOf id of the table row of a student (the student, or the course and the student)
+ * @param courseOf course of a student in words, on the panel of the platform; empty by default
  */
 export function toAttentionRows<T extends StudentActivitySummary>(
   items: readonly AttentionItem<T>[],
   identities: ReadonlyMap<string, StudentIdentity>,
   i18n: I18nPort,
   rowIdOf: (student: T) => string,
+  courseOf: (student: T) => string = () => '',
 ): AttentionRowView[] {
   return items.map(item => {
     const name = identities.get(item.student.studentId)?.name ?? '';
@@ -319,6 +326,7 @@ export function toAttentionRows<T extends StudentActivitySummary>(
     return {
       id: rowIdOf(item.student),
       name: name === '' ? i18n.t('admin.teacherPanel.unknownStudent') : name,
+      course: courseOf(item.student),
       sentence: attentionSentence(item, i18n),
       riskWords: known ? riskLevelLabel(level, i18n) : '',
       riskTone: known ? RISK_TONES[level] : 'neutral',

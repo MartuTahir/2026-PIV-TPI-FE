@@ -29,6 +29,11 @@ export interface AttentionStateSources<T extends StudentActivitySummary> {
   namePending?: (studentId: string) => boolean;
   /** Id of the table row of a student: the student, or on the platform the course and the student. */
   rowIdOf: (student: T) => string;
+  /**
+   * Course of a student in words, for the panel of the whole platform, where a student has a row
+   * per course. Empty (the default) inside one course.
+   */
+  courseOf?: (student: T) => string;
   i18n: I18nPort;
   /**
    * Current instant in milliseconds, `Date.now()` by default. It is read each time the students
@@ -75,7 +80,13 @@ export function createAttentionState<T extends StudentActivitySummary>(
     total: computed(() => all().length),
     rows: computed(() => {
       sources.i18n.lang();
-      return toAttentionRows(top(), sources.identities(), sources.i18n, sources.rowIdOf);
+      return toAttentionRows(
+        top(),
+        sources.identities(),
+        sources.i18n,
+        sources.rowIdOf,
+        sources.courseOf,
+      );
     }),
     // Compared by content, like the ids of the page: a refresh that leaves the same students
     // does not run the lookup again.

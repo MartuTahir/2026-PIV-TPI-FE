@@ -8,7 +8,6 @@ import {
   ChallengeDifficulty,
   HARDEST_CHALLENGES_METRICS,
   HARDEST_CHALLENGES_MIN_STUDENTS,
-  NO_VALUE_SORT,
   REPORT_TOO_LARGE_CODE,
   WEEKLY_PARTICIPATION_METRICS,
   challengeIdsOf,
@@ -491,12 +490,13 @@ describe('toChallengeRows', () => {
     expect([full['failureRate'], full['approvalRate'], full['students'], full['avgTime']]).toEqual([
       62.5, 37.5, 16, 754,
     ]);
+    // -1: a number no real figure takes, which the block sorts after every real one
     expect([
       empty['failureRate'],
       empty['approvalRate'],
       empty['students'],
       empty['avgTime'],
-    ]).toEqual([NO_VALUE_SORT, NO_VALUE_SORT, NO_VALUE_SORT, NO_VALUE_SORT]);
+    ]).toEqual([-1, -1, -1, -1]);
   });
 });
 

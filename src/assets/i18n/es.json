@@ -16992,6 +16992,7 @@
         "listLabel": "Alumnos que necesitan atención, del más urgente al menos urgente",
         "empty": "Ningún alumno necesita atención en este momento.",
         "moreNote": "Se muestran los {{ shown }} más urgentes de {{ total }}.",
+        "nameInCourse": "{{ name }} · {{ course }}",
         "moreReasonsOne": "(y 1 motivo más)",
         "moreReasonsMany": "(y {{ count }} motivos más)",
         "reasons": {
@@ -17023,6 +17024,7 @@
           "clearSearch": "Limpiar búsqueda",
           "noMatchTitle": "Ningún desafío coincide",
           "noMatchBody": "Probá con otro nombre o limpiá la búsqueda.",
+          "figureHelpLabel": "Qué mide «{{ figure }}» en {{ challenge }}",
           "noneQualifyTitle": "Ningún desafío se destaca por su dificultad",
           "noneQualifyBody": "Ningún desafío que hayan intentado al menos {{ count }} alumnos tuvo reprobaciones en el período.",
           "noun": "desafíos",
@@ -31969,7 +31971,12 @@
       "nav": "Paginación de",
       "previous": "Página anterior",
       "next": "Página siguiente",
-      "page": "Página"
+      "page": "Página",
+      "customSizeOption": "Otro…",
+      "customSize": "Cantidad por página",
+      "customSizeInvalid": "Ingresá un número entero entre {{ min }} y {{ max }}.",
+      "decreaseSize": "Menos por página",
+      "increaseSize": "Más por página"
     },
     "clipboard": {
       "copyFailed": "No pudimos copiar al portapapeles. Revisá los permisos de tu navegador o copiá el texto manualmente."
