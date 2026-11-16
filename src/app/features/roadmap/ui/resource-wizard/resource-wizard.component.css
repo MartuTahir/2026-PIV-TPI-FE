@@ -13,7 +13,8 @@
   padding: var(--space-5) var(--space-5) 0;
 }
 
-.eyebrow {
+.eyebrow,
+.pgroup {
   color: var(--text-muted);
   font-size: var(--fs-micro);
   letter-spacing: 0.05em;
@@ -172,7 +173,8 @@ h3 {
   overflow: auto;
 }
 
-.fields {
+.fields,
+.text-editor {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--space-3);
@@ -269,12 +271,6 @@ h3 {
   gap: var(--space-2);
 }
 
-.text-editor {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--space-3);
-}
-
 .preview-box {
   display: flex;
   flex-direction: column;
@@ -321,15 +317,6 @@ h3 {
   font-weight: 550;
   text-align: start;
   cursor: pointer;
-}
-
-.kind-card:hover {
-  border-color: var(--text-muted);
-}
-
-.kind-card[aria-checked='true'] {
-  border-color: var(--accent-primary);
-  background: color-mix(in srgb, var(--accent-primary) 8%, transparent);
 }
 
 .kind-card:focus-visible {
@@ -451,11 +438,14 @@ h3 {
   gap: var(--space-2);
 }
 
+/* The kind cards and the radio cards share their hover and their checked look. */
+.kind-card:hover,
 .radio-card:hover,
 .radio-option:hover {
   border-color: var(--text-muted);
 }
 
+.kind-card[aria-checked='true'],
 .radio-card[aria-checked='true'],
 .radio-option[aria-checked='true'] {
   border-color: var(--accent-primary);
@@ -494,14 +484,18 @@ h3 {
   font-size: var(--fs-micro);
 }
 
-.datebox {
+.datebox,
+.picker {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-card);
   background: var(--color-surface);
+}
+
+.datebox {
+  padding: var(--space-3) var(--space-4);
 }
 
 /* Two columns always: Desde keeps its place when Hasta appears. */
@@ -521,13 +515,7 @@ h3 {
 }
 
 .picker {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
   padding: var(--space-3);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
 }
 
 .picker.bad {
@@ -554,10 +542,6 @@ h3 {
 
 .pgroup {
   padding: var(--space-2) var(--space-1) var(--space-1);
-  color: var(--text-muted);
-  font-size: var(--fs-micro);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
 }
 
 /* «Así queda»: the unit as it is, with the resource being added in green. */
