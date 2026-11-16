@@ -5,7 +5,13 @@ import { Observable } from 'rxjs';
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { AgentChat, AgentChatTurn } from './agent-chat.models';
-import { NotebookInfo, NotebookLabel, NotebookSource, NotebookSources } from './notebook.models';
+import {
+  NotebookConversation,
+  NotebookInfo,
+  NotebookLabel,
+  NotebookSource,
+  NotebookSources,
+} from './notebook.models';
 
 /** The page tells every failure itself, so no call raises the global toast. */
 const QUIET = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);
@@ -178,6 +184,46 @@ export class NotebookService {
       {
         context: QUIET(),
       },
+    );
+  }
+
+  /** The conversations besides the default one, most recent first; idle while there is no cohort. */
+  conversations(
+    cohortId: () => string | undefined,
+  ): HttpResourceRef<readonly NotebookConversation[] | undefined> {
+    return this.http.resource<readonly NotebookConversation[]>(() => {
+      const id = cohortId();
+      return id ? { url: `${notebookPath(id)}/conversations`, context: QUIET() } : undefined;
+    });
+  }
+
+  /** Starts a conversation. */
+  createConversation(cohortId: string, title: string): Observable<NotebookConversation> {
+    return this.http.post<NotebookConversation, { title: string }>(
+      `${notebookPath(cohortId)}/conversations`,
+      { title: title.trim() },
+      { context: QUIET() },
+    );
+  }
+
+  /** Renames a conversation. */
+  renameConversation(
+    cohortId: string,
+    conversationId: string,
+    title: string,
+  ): Observable<NotebookConversation> {
+    return this.http.patch<NotebookConversation, { title: string }>(
+      `${notebookPath(cohortId)}/conversations/${encodeURIComponent(conversationId)}`,
+      { title: title.trim() },
+      { context: QUIET() },
+    );
+  }
+
+  /** Deletes a conversation with its messages. */
+  removeConversation(cohortId: string, conversationId: string): Observable<void> {
+    return this.http.delete<void>(
+      `${notebookPath(cohortId)}/conversations/${encodeURIComponent(conversationId)}`,
+      { context: QUIET() },
     );
   }
 }

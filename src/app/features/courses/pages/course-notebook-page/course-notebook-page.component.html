@@ -1,0 +1,139 @@
+@if (unavailable()) {
+  <generic-empty-state
+    [title]="'courses.notebook.pageTitle' | t"
+    [description]="'courses.notebook.unavailable' | t"
+  />
+} @else {
+  @if (loadFailed()) {
+    <generic-callout tone="danger" [live]="true">
+      {{ 'courses.notebook.loadError' | t }}
+      <generic-button action variant="secondary" size="sm" (click)="reloadAll()">
+        {{ 'courses.notebook.reload' | t }}
+      </generic-button>
+    </generic-callout>
+  }
+  @if (sourceActionFailed()) {
+    <generic-callout tone="danger" density="compact" [live]="true">
+      {{ 'courses.notebook.sources.opError' | t }}
+    </generic-callout>
+  }
+
+  <ng-template #panel>
+    <app-notebook-sources-panel
+      [courseSources]="state.courseSources()"
+      [ownSources]="state.ownSources()"
+      [visibleOwnSources]="state.visibleOwnSources()"
+      [labels]="state.labels()"
+      [unselected]="state.unselected()"
+      [labelFilter]="state.labelFilter()"
+      [maxOwnSources]="state.limits().maxOwnSources"
+      [canAdd]="state.canAddSource()"
+      [loading]="firstLoad()"
+      (add)="openAdd()"
+      (sourceChange)="onSourceChange($event)"
+      (allChange)="state.setAllSources($event)"
+      (unitChange)="state.setUnit($event.unit, $event.selected)"
+      (filterChange)="state.labelFilter.set($event)"
+      (request)="onSourceRequest($event)"
+    />
+  </ng-template>
+
+  <div class="notebook" [class.is-narrow]="narrow()">
+    @if (narrow()) {
+      <div class="narrow-bar">
+        <generic-button variant="secondary" size="sm" icon="book" (click)="drawerOpen.set(true)">
+          {{
+            'courses.notebook.drawer.open'
+              | t: { selected: state.selectedCount(), total: state.totalCount() }
+          }}
+        </generic-button>
+      </div>
+      <generic-drawer
+        side="left"
+        size="md"
+        [open]="drawerOpen()"
+        (openChange)="drawerOpen.set($event)"
+        [title]="'courses.notebook.drawer.title' | t"
+        [closeLabel]="'courses.notebook.drawer.close' | t"
+      >
+        <ng-container [ngTemplateOutlet]="panel" />
+      </generic-drawer>
+    } @else {
+      <div class="sources">
+        <ng-container [ngTemplateOutlet]="panel" />
+      </div>
+    }
+
+    <div class="chat">
+      <app-notebook-chat
+        [courseName]="courseName()"
+        [messages]="state.messages()"
+        [pendingText]="state.pending()?.text ?? null"
+        [sending]="state.sending()"
+        [failure]="chatFailure()"
+        [canRetry]="state.canRetry()"
+        [canSend]="state.canSend()"
+        [remaining]="state.remaining()"
+        [dailyQuota]="info.value()?.dailyQuota ?? 0"
+        [selectedCount]="state.selectedCount()"
+        [outOfQuestions]="state.outOfQuestions()"
+        [noSourceSelected]="state.noSourceSelected()"
+        [tooManySources]="state.tooManySources()"
+        [maxOwnSources]="state.limits().maxOwnSources"
+        [creditsLink]="creditsLink"
+        [conversations]="conversations()"
+        [conversationId]="conversationId()"
+        [conversationBusy]="conversationBusy()"
+        [conversationFailed]="conversationFailed()"
+        [draft]="state.draft()"
+        (draftChange)="state.setDraft($event)"
+        (send)="send()"
+        (retry)="send()"
+        (conversationChange)="pickConversation($event)"
+        (newConversation)="newConversation()"
+        (deleteConversation)="askDeleteConversation()"
+      />
+    </div>
+  </div>
+
+  <app-notebook-add-source-modal
+    [(open)]="addOpen"
+    [limits]="state.limits()"
+    [ownCount]="state.ownSources().length"
+    [labels]="state.labels()"
+    [busy]="adding()"
+    [failure]="addFailure()"
+    (addFile)="addFile($event)"
+    (addLink)="addLink($event)"
+  />
+
+  <app-notebook-source-edit-modal
+    [(open)]="editOpen"
+    [source]="editing()"
+    [labels]="state.labels()"
+    [busy]="editBusy()"
+    [failed]="editFailed()"
+    (saved)="saveEdit($event)"
+    (labelCreated)="createLabel($event)"
+  />
+
+  <generic-confirm-modal
+    destructive
+    [(open)]="deleteOpen"
+    [title]="'courses.notebook.confirm.sourceTitle' | t: { name: deleting()?.name ?? '' }"
+    [message]="'courses.notebook.confirm.sourceMessage' | t"
+    [confirmLabel]="'courses.notebook.confirm.confirm' | t"
+    [cancelLabel]="'courses.notebook.confirm.cancel' | t"
+    (confirmed)="confirmDelete()"
+  />
+
+  <generic-confirm-modal
+    destructive
+    [(open)]="deletingConversation"
+    [title]="'courses.notebook.confirm.conversationTitle' | t: { name: conversationTitle() }"
+    [message]="'courses.notebook.confirm.conversationMessage' | t"
+    [confirmLabel]="'courses.notebook.confirm.confirm' | t"
+    [cancelLabel]="'courses.notebook.confirm.cancel' | t"
+    (confirmed)="confirmDeleteConversation()"
+  />
+}
