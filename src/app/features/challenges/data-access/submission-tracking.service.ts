@@ -13,7 +13,8 @@ import { ChallengeVariant } from '../practical-challenges/data-access/challenge-
 import { variantsEndpoint } from '../practical-challenges/data-access/challenge-variants.service';
 import { EvidenceStudentService } from '../practical-challenges/evidence/data-access/evidence-student.service';
 import { paginateAll } from './paginate-all';
-import { ChallengeCatalog, ChallengeVersion } from '../types/challenge-response';
+import { ChallengesService } from './challenges.service';
+import { fetchAllCourseAttempts } from './course-attempts-pages';
 import {
   TrackingAttempt,
   TrackingChallenge,
@@ -30,6 +31,7 @@ import {
 export class SubmissionTrackingService {
   private readonly http = inject(HttpGenericService);
   private readonly students = inject(EvidenceStudentService);
+  private readonly challengeLookup = inject(ChallengesService);
   private readonly challenges = '/engine-challenge/challenges';
 
   resource(context: () => TrackingContext | undefined): ResourceRef<TrackingSnapshot | undefined> {
@@ -45,10 +47,9 @@ export class SubmissionTrackingService {
    * reads stay out of the global toast.
    */
   load(context: TrackingContext): Observable<TrackingSnapshot> {
-    const challengePath = this.challenges + '/' + encodeURIComponent(context.challengeId);
     const cohortPath = '/course/course-cohorts/' + encodeURIComponent(context.cohortId);
     return forkJoin({
-      challenge: this.challengeHeader(challengePath),
+      challenge: this.challengeHeader(context.challengeId),
       cohort: this.http.get<CourseCohortDetail>(cohortPath, { context: skipErrorToast() }),
       // Names are a nicety: a failing roster degrades to "name unavailable" instead of no screen.
       roster: paginateAll<RosterStudent>(
@@ -85,33 +86,26 @@ export class SubmissionTrackingService {
   }
 
   /**
-   * Header data of the tracked challenge. The identity lookup never carries the
-   * title, so it is read from the owned version history; a professor who is not
-   * the author cannot read that history, the header degrades to no title and the
-   * refusal stays out of the global toast, since this screen already absorbs it.
+   * Header data of the tracked challenge, from Motor's summary: one request that names the
+   * challenge for any professor of the organization, author or not.
    */
-  private challengeHeader(challengePath: string): Observable<TrackingChallenge> {
-    return forkJoin({
-      catalog: this.http.get<ChallengeCatalog>(challengePath, { context: skipErrorToast() }),
-      versions: this.http
-        .get<ChallengeVersion[]>(challengePath + '/versiones', {
-          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
-        })
-        .pipe(catchError(() => of(null))),
-    }).pipe(
-      map(({ catalog, versions }) => ({
-        id: catalog.id,
-        title: versions?.[0]?.title ?? null,
-        currentVersion: catalog.currentVersion,
-        type: catalog.type,
-      })),
-    );
+  private challengeHeader(challengeId: string): Observable<TrackingChallenge> {
+    return this.challengeLookup
+      .getChallengeSummary(challengeId, { context: skipErrorToast() })
+      .pipe(
+        map(summary => ({
+          id: summary.challengeId,
+          title: summary.title?.trim() || null,
+          currentVersion: summary.currentVersion ?? null,
+          type: summary.type,
+        })),
+      );
   }
 
   /**
-   * Every attempt of the challenge in the cohort in one request, instead of one per student:
-   * Motor filters by cohort and challenge on the server and names the student of each attempt.
-   * Only students that may own attempts in the cohort are kept, as with the per-student reads.
+   * Every attempt of the challenge in the cohort, instead of one read per student: Motor filters
+   * by cohort and challenge on the server and names the student of each attempt. Every page is
+   * read. Only students that may own attempts in the cohort are kept.
    */
   private attempts(context: TrackingContext, studentIds: string[]): Observable<TrackingAttempt[]> {
     const endpoint = courseAttemptsEndpoint(context.cohortId, context.challengeId);
@@ -119,7 +113,12 @@ export class SubmissionTrackingService {
     if (!students.size) {
       return of([]);
     }
-    return this.http.get<CourseAttemptItem[]>(endpoint, { context: skipErrorToast() }).pipe(
+    return fetchAllCourseAttempts<CourseAttemptItem>(
+      this.http,
+      endpoint,
+      {},
+      skipErrorToast(),
+    ).pipe(
       map(items =>
         items
           .filter(item => students.has(item.studentId))
