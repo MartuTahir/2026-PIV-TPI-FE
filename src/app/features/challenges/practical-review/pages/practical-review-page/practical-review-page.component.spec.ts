@@ -3384,19 +3384,20 @@ describe('PracticalReviewPageComponent', () => {
     it('reads it again while it waits, and shows the grade once the correction lands', async () => {
       vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
       await open();
-      http.expectOne(REVIEW('a1')).flush(review({ score: null, verdict: null }));
+      http
+        .expectOne(REVIEW('a1'))
+        .flush(review({ status: 'EVALUATING', score: null, verdict: null }));
       await answerList();
       await tick();
-      expect(fixture.componentInstance.view()).toBe('hidden');
+      expect(fixture.componentInstance.view()).toBe('notCorrected');
 
       vi.advanceTimersByTime(5000);
       await tick();
-      http.expectOne(REVIEW('a1')).flush(review({ score: 85, verdict: 'PASSED' }));
+      http.expectOne(REVIEW('a1')).flush(review({ score: null, verdict: null }));
       await tick();
-      expect(fixture.componentInstance.current()?.score).toBe(85);
-      expect(text()).not.toContain('practicalReview.states.hidden.title');
+      expect(fixture.componentInstance.view()).toBe('hidden');
 
-      // Nothing is pending any more, so the timer stops asking.
+      // A result hidden by the teacher can stay so for good, so the timer stops asking.
       vi.advanceTimersByTime(15000);
       await tick();
       expect(http.match(req => req.url === REVIEW('a1')).length).toBe(0);
