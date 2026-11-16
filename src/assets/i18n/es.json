@@ -35279,8 +35279,7 @@
     },
     "tagExplorer": {
       "viewAll": "Ver todos ({{ count }})",
-      "subtitle": "{{ count }} etiquetas, ordenadas por uso.",
-      "close": "Cerrar la lista de etiquetas",
+      "viewLess": "Ver menos",
       "search": {
         "label": "Buscar etiqueta",
         "placeholder": "Buscar etiqueta…",
@@ -35348,6 +35347,7 @@
         "lives": "Vidas",
         "progress": "{{ percent }}% · Faltan {{ xp }} XP",
         "progressAria": "Progreso de nivel en {{ course }}",
+        "pendingEnrollment": "{{ period }} · Inscripción pendiente de aprobación",
         "emptyTitle": "Todavía no tenés cursos",
         "emptyDescription": "Cuando te inscribas en un curso, va a aparecer acá."
       },

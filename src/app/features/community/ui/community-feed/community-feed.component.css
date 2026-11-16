@@ -28,10 +28,6 @@
   margin-inline-start: auto;
 }
 
-.active-tag-name {
-  color: var(--text-primary);
-}
-
 .active-tag {
   display: flex;
   flex-wrap: wrap;
