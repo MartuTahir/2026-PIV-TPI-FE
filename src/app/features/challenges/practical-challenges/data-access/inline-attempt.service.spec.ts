@@ -107,7 +107,7 @@ describe('InlineAttemptService HTTP submit', () => {
     }
 
     const savePending = firstValueFrom(
-      service.saveAnswer('attempt-1', 1, { kind: 'text', text: 'answer' }, true),
+      service.saveAnswer('attempt-1', 1, { bugRanges: [], blanks: { b1: 'answer' } }, true),
     );
     const saveReq = http.expectOne('/api/practical-challenge/attempts/attempt-1/answer');
     expect(saveReq.request.headers.has('Accept-Language')).toBe(false);
