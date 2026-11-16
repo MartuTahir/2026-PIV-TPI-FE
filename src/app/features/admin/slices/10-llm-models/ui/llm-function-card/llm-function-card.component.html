@@ -146,8 +146,8 @@
         }
 
         @if (!isCourse()) {
-          @if (!inlineModelEditor()) {
-            <!-- The mode of the function, with its text and icon: the color only says the same. -->
+          @if (!inlineModelEditor() && !policyBadge().quiet) {
+            <!-- Only what differs from the usual (organization key): the list does not repeat it. -->
             <div class="policy-line">
               <generic-badge [tone]="policyBadge().tone" size="sm" class="policy-badge">
                 <generic-status-icon [tone]="policyBadge().icon" [size]="12" />
@@ -287,7 +287,8 @@
 
     <!-- The model comes first: the model in use and the one to switch to are one block. -->
     <div class="model-block">
-      @if (hasChain() && !isCourse() && !readOnly()) {
+      <!-- On the function page the card around it already says "Modelo". -->
+      @if (hasChain() && !isCourse() && !readOnly() && !inlineModelEditor()) {
         <h3 class="block-title">{{ 'admin.llm.functions.modelBlock' | t }}</h3>
       }
 
@@ -335,7 +336,10 @@
         </div>
       }
       @if (!hasChain() || readOnly()) {
-        @if (!places() && isEvaluator() && !isCourse() && evaluator()?.candidateId; as candidateId) {
+        @if (
+          !places() && isEvaluator() && !isCourse() && evaluator()?.candidateId;
+          as candidateId
+        ) {
           <generic-callout
             tone="warning"
             [title]="('admin.llm.functions.candidate' | t) + ' ' + evaluator()?.candidateLabel"

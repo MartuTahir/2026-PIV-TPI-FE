@@ -50,7 +50,7 @@ import {
   DEFAULT_MODE_DELAY_DAYS,
   FALLBACK_CAP_PERIODS,
   FallbackCapPeriod,
-  FUNCTION_MODES,
+  modesOf,
   FunctionMode,
   FunctionPolicy,
   FunctionPolicyChange,
@@ -314,19 +314,36 @@ export class LlmFunctionPolicyComponent {
     return policy?.pendingMode && policy.pendingEffectiveAt ? policy.pendingMode : null;
   });
 
+  /** The modes this function offers: the Code agent has no teacher key. */
+  readonly availableModes = computed(() => modesOf(this.fn()));
+
+  /**
+   * @param mode a mode of the function
+   * @returns the line that explains it; without a teacher key, the organization one does not mention it
+   */
+  describeMode(mode: FunctionMode): string {
+    const teacherKey = this.availableModes().includes('TEACHER_KEY_ONLY');
+    return this.i18n.t(
+      mode === 'ORGANIZATION' && !teacherKey
+        ? 'admin.llm.policy.who.ORGANIZATION.descriptionOrgOnly'
+        : `admin.llm.policy.who.${mode}.description`,
+    );
+  }
+
   /** Who pays, one card per mode: every explanation stays visible, not only the picked one. */
+
   readonly modeOptions = computed<GenericOptionCard[]>(() =>
-    FUNCTION_MODES.map(value => ({
+    this.availableModes().map(value => ({
       value,
       title: this.i18n.t(`admin.llm.policy.who.${value}.label`),
-      description: this.i18n.t(`admin.llm.policy.who.${value}.description`),
+      description: this.describeMode(value),
       icon: MODE_ICONS[value],
     })),
   );
 
   /** The credential as short labels: the line under the segmented control says the rest. */
   readonly modeSegmentOptions = computed<GenericSegmentedOption[]>(() =>
-    FUNCTION_MODES.map(value => ({
+    this.availableModes().map(value => ({
       value,
       label: this.i18n.t(`admin.llm.policy.segment.${value}`),
     })),
@@ -401,7 +418,7 @@ export class LlmFunctionPolicyComponent {
 
   /** @param value the mode the card picked */
   onMode(value: string | undefined): void {
-    if (FUNCTION_MODES.includes(value as FunctionMode)) {
+    if (this.availableModes().includes(value as FunctionMode)) {
       this.mode.set(value as FunctionMode);
     }
   }

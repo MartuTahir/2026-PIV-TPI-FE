@@ -13,7 +13,15 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import {
+  ActivatedRoute,
+  NavigationCancel,
+  NavigationCancellationCode,
+  NavigationEnd,
+  NavigationError,
+  Router,
+  RouterLink,
+} from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, EMPTY, finalize, map, of, tap, type Observable } from 'rxjs';
 
@@ -74,23 +82,11 @@ import { openFunctionPolicyImpactDialog } from '../../ui/function-policy-impact-
 import { LlmFunctionsPanelComponent } from '../llm-functions-panel/llm-functions-panel.component';
 
 const MAX_BULK_COURSES = 200;
+const COURSE_FILTERS = ['all', 'own', 'general'] as const;
+type CourseFilter = (typeof COURSE_FILTERS)[number];
 const PAGE_SIZE = 10;
-/** Anchor of the exceptions section: the summary link and the old courses URLs scroll to it. */
+/** Anchor of the exceptions section: the old courses URLs scroll to it. */
 export const COURSE_EXCEPTIONS_ID = 'course-exceptions';
-
-/** One tile of the summary of the Configuración tab. */
-interface SummaryTile {
-  readonly id: 'model' | 'credential' | 'limit' | 'courses';
-  readonly label: string;
-  readonly value: string;
-  readonly total?: string;
-  readonly detail?: string;
-  readonly muted?: boolean;
-  /** The editor holds a change of this row that is not saved yet. */
-  readonly unsaved?: boolean;
-  /** A saved change that takes effect later, in the warning colour. */
-  readonly pending?: string;
-}
 
 @Component({
   selector: 'app-llm-function-page',
@@ -147,14 +143,10 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
   readonly functionKey = signal<LlmFunction>('TUTOR');
   readonly activeTab = signal('settings');
   readonly query = signal('');
-  /** Courses ticked in the first step of the "Personalizar cursos" dialog. */
-  readonly pickSelected = signal<string[]>([]);
-  readonly pickQuery = signal('');
-  readonly pickPage = signal(0);
-  /** The first step (choosing courses) of the customize dialog is showing. */
-  readonly pickOpen = signal(false);
-  /** The policy form was reached from the picker, so it can go back to it. */
-  readonly fromPicker = signal(false);
+  /** Which courses the table shows: every one, those with their own rule, or the rest. */
+  readonly courseFilter = signal<CourseFilter>('all');
+  /** Courses ticked in the table: one form sets the same rule for all of them. */
+  readonly selected = signal<string[]>([]);
   readonly page = signal(0);
   readonly pageSize = signal(PAGE_SIZE);
   /** Courses whose own rule the open dialog edits (one) or sets (several); null when closed. */
@@ -178,6 +170,10 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
   readonly exceptions = this.models.coursePoliciesResource(
     () => this.functionKey(),
     () => this.hasCourseSection(),
+  );
+  /** The exceptions, or none while the list is unavailable: `value()` throws in the error state. */
+  private readonly exceptionItems = computed<readonly CourseFunctionPolicy[]>(() =>
+    this.exceptions.hasValue() ? this.exceptions.value() : [],
   );
   readonly history = this.models.policyHistoryResource(
     () => this.functionKey(),
@@ -230,71 +226,11 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     this.functionKey() === 'AGENT'
       ? {
           tone: 'neutral' as const,
-          text: this.i18n.t('admin.llm.functions.inheritsTutor'),
+          text: this.i18n.t('admin.llm.functions.followsTutorCredential'),
           pendingChip: null,
         }
       : this.modeBadgeOf(this.policyOfFunction()),
   );
-  /**
-   * The summary tiles: what is saved, read only. Each one has a main value and a muted detail; the
-   * spending limit only exists for the teacher key with the organization fallback, so elsewhere it
-   * says it does not apply instead of a misleading "no limit".
-   */
-  readonly summary = computed<SummaryTile[]>(() => {
-    const key = this.functionKey();
-    const t = (k: string, params?: Record<string, string | number>): string =>
-      this.i18n.t(k, params);
-    const follows = key === 'AGENT';
-    const policy = summarizePolicy(this.policyOfFunction());
-    const [model, ...provider] = (this.modelPanel()?.principalLabel() ?? '').split(' · ');
-    const limitApplies = !follows && policy.mode === 'TEACHER_KEY_ONLY' && policy.fallback;
-    const tiles: SummaryTile[] = [
-      {
-        id: 'model',
-        label: t('admin.llm.functionPage.summary.model'),
-        value: model || t('admin.llm.functions.none'),
-        detail: provider.join(' · '),
-      },
-      // Live: the mode the editor holds, marked while it is not saved.
-      {
-        id: 'credential',
-        label: t('admin.llm.functionPage.summary.credential'),
-        value: follows
-          ? t('admin.llm.functions.inheritsTutor')
-          : t(`admin.llm.policy.segment.${this.policyMode()}`),
-        unsaved: !follows && this.policyIsDirty() && this.policyEditor()?.mode() !== policy.mode,
-        pending: (follows ? null : this.headerBadge().pendingChip) ?? undefined,
-      },
-      {
-        id: 'limit',
-        label: t('admin.llm.functionPage.summary.limit'),
-        value: !limitApplies
-          ? t('admin.llm.functionPage.summary.notApplicable')
-          : policy.cap
-            ? t('admin.llm.functionPage.summary.limitValue', { amount: policy.cap.amount })
-            : t('admin.llm.functionPage.summary.noLimit'),
-        detail: !limitApplies
-          ? t('admin.llm.functionPage.summary.limitOnlyTeacher')
-          : policy.cap
-            ? t('admin.llm.functionPage.summary.limitPeriod', {
-                period: t(`admin.llm.policy.period.${policy.cap.period}`),
-              })
-            : t('admin.llm.functionPage.summary.limitOfFallback'),
-        muted: !limitApplies,
-        unsaved: !follows && (this.policyEditor()?.limitDirty() ?? false),
-      },
-    ];
-    if (this.hasCourseSection())
-      tiles.push({
-        id: 'courses',
-        label: t('admin.llm.functionPage.summary.customCourses'),
-        value: String(this.exceptions.value().length),
-        total: t('admin.llm.functionPage.summary.courseTotal', {
-          total: this.catalog.entries().length,
-        }),
-      });
-    return tiles;
-  });
   /** Every change of the Configuración tab, model first: the bar and the review list them. */
   readonly changes = computed(() => [
     ...(this.modelPanel()?.modelChanges() ?? []),
@@ -302,12 +238,12 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
   ]);
   readonly modelDirty = computed(() => this.modelPanel()?.modelDirty() ?? false);
   readonly policyIsDirty = computed(() => this.policyEditor()?.dirty() ?? false);
-  /** What the teacher key (or a function turned off) adds, shown beside the summary, not in it. */
+  /** What the teacher key (or a function turned off) adds, inside the credential card. */
   readonly credentialLimits = computed(() => {
     const editor = this.policyEditor();
     return editor?.sideLimitsVisible() ? editor.sideLimits() : null;
   });
-  /** The mode being edited (the stored one before the editor exists): the summary and the card name themselves after it. */
+  /** The mode being edited (the stored one before the editor exists): the card names itself after it. */
   readonly policyMode = computed(
     () => this.policyEditor()?.mode() ?? summarizePolicy(this.policyOfFunction()).mode,
   );
@@ -334,56 +270,56 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
   private saveStep: 'idle' | 'model' | 'policy' = 'idle';
   private modelWasSaved = false;
   private leaveDecision: ((leave: boolean) => void) | null = null;
+  /**
+   * "Salir sin guardar" holds for the whole navigation: a link without the organization prefix is
+   * redirected to `/o/<org>/…`, which is a second navigation, and asking again would trap the
+   * user in the dialog. It ends with the navigation (landed, failed or cancelled, not redirected).
+   */
+  private leaveApproved = false;
   readonly policyOfFunction = computed<FunctionPolicy | null>(
     () => this.policy.value().find(item => item.function === this.functionKey()) ?? null,
   );
   readonly organizationMode = computed(() => this.policyOfFunction()?.mode ?? 'ORGANIZATION');
-  /** The courses with an own rule that pass the search. */
-  readonly exceptionRows = computed<GenericTableRow[]>(() => {
-    const overrides = new Map(this.exceptions.value().map(item => [item.courseId, item]));
+  /** Every course that passes the filter and the search, the ones with their own rule first. */
+  readonly tableRows = computed<GenericTableRow[]>(() => {
+    const overrides = new Map(this.exceptionItems().map(item => [item.courseId, item]));
     const query = this.query().trim().toLocaleLowerCase();
+    const filter = this.courseFilter();
     return this.catalog
       .entries()
       .filter(course => {
+        const own = overrides.has(course.id);
+        if ((filter === 'own' && !own) || (filter === 'general' && own)) return false;
         const text = `${course.name} ${this.periodOf(course)}`.toLocaleLowerCase();
-        return overrides.has(course.id) && (!query || text.includes(query));
+        return !query || text.includes(query);
       })
-      .map(course => this.courseRow(course, overrides.get(course.id)));
+      .map(course => this.courseRow(course, overrides.get(course.id)))
+      .sort((a, b) => Number(b['hasException']) - Number(a['hasException']));
   });
   /** The rows of the current page: the pager lives above the table, so the table never moves it. */
   readonly courseRows = computed<GenericTableRow[]>(() => {
     const start = this.page() * this.pageSize();
-    return this.exceptionRows().slice(start, start + this.pageSize());
+    return this.tableRows().slice(start, start + this.pageSize());
   });
-  readonly exceptionCount = computed(() => this.exceptions.value().length);
+  readonly exceptionCount = computed(() => this.exceptionItems().length);
   /** The courses that follow the general configuration. */
   readonly otherCourses = computed(() =>
     Math.max(0, this.catalog.entries().length - this.exceptionCount()),
   );
-  readonly showExceptionSearch = computed(() => this.exceptionCount() > this.pageSize());
-  /** The courses the customize dialog can pick: those on the general configuration. */
-  readonly pickCandidates = computed<GenericTableRow[]>(() => {
-    const own = new Set(this.exceptions.value().map(item => item.courseId));
-    const query = this.pickQuery().trim().toLocaleLowerCase();
-    return this.catalog
-      .entries()
-      .filter(course => {
-        const text = `${course.name} ${this.periodOf(course)}`.toLocaleLowerCase();
-        return !own.has(course.id) && (!query || text.includes(query));
-      })
-      .map(course => ({
-        id: course.id,
-        course: course.name || this.i18n.t('admin.courseCatalog.unnamed'),
-        detail: this.periodOf(course),
-      }));
+  readonly showCourseSearch = computed(() => this.catalog.entries().length > this.pageSize());
+  /** Todos / Personalizados / Generales, each with how many courses it holds. */
+  readonly filterOptions = computed<GenericSegmentedOption[]>(() => {
+    const own = this.exceptionCount();
+    const counts: Record<CourseFilter, number> = {
+      all: own + this.otherCourses(),
+      own,
+      general: this.otherCourses(),
+    };
+    return COURSE_FILTERS.map(value => ({
+      value,
+      label: this.i18n.t(`admin.llm.functionPage.filter.${value}`, { count: counts[value] }),
+    }));
   });
-  readonly pickRows = computed<GenericTableRow[]>(() => {
-    const start = this.pickPage() * this.pageSize();
-    return this.pickCandidates().slice(start, start + this.pageSize());
-  });
-  readonly pickColumns = computed<GenericTableColumn[]>(() => [
-    { key: 'course', header: this.i18n.t('admin.llm.functionPage.course') },
-  ]);
   /** The bar and the review say how many courses a change of the general configuration reaches. */
   readonly affectsLine = computed(() => {
     const count = this.otherCourses();
@@ -393,9 +329,6 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
       { count },
     );
   });
-  readonly dialogTitle = computed(() =>
-    this.pickOpen() ? this.i18n.t('admin.llm.functionPage.customize.title') : this.applyTitle(),
-  );
   readonly columns = computed<GenericTableColumn[]>(() => [
     { key: 'course', header: this.i18n.t('admin.llm.functionPage.course') },
     { key: 'effectiveMode', header: this.i18n.t('admin.llm.functionPage.effectiveMode') },
@@ -406,9 +339,7 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     },
   ]);
   readonly removalTargets = computed(() =>
-    (this.removeIds() ?? []).filter(id =>
-      this.exceptions.value().some(item => item.courseId === id),
-    ),
+    (this.removeIds() ?? []).filter(id => this.exceptionItems().some(item => item.courseId === id)),
   );
   readonly removalNeedsDate = computed(
     () => this.removalTargets().length > 0 && SCHEDULED_MODES.includes(this.organizationMode()),
@@ -436,13 +367,12 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
   readonly applyPolicy = computed<FunctionPolicy | null>(() => {
     const ids = this.applyIds() ?? [];
     const exception =
-      ids.length === 1 ? this.exceptions.value().find(item => item.courseId === ids[0]) : undefined;
+      ids.length === 1 ? this.exceptionItems().find(item => item.courseId === ids[0]) : undefined;
     return exception ? this.asPolicy(exception) : null;
   });
   readonly applyVersions = computed<Record<string, number>>(() =>
     Object.fromEntries(
-      this.exceptions
-        .value()
+      this.exceptionItems()
         .filter(item => (this.applyIds() ?? []).includes(item.courseId))
         .map(item => [item.courseId, item.version]),
     ),
@@ -484,6 +414,18 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
   constructor() {
     this.catalog.explainFailuresWhileOnDisplay(this.destroyRef);
     this.breadcrumbs.bindPageCrumbs(() => [{ label: this.functionName() }]);
+    this.router.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(event => {
+      const redirected =
+        event instanceof NavigationCancel && event.code === NavigationCancellationCode.Redirect;
+      if (
+        !redirected &&
+        (event instanceof NavigationEnd ||
+          event instanceof NavigationCancel ||
+          event instanceof NavigationError)
+      ) {
+        this.leaveApproved = false;
+      }
+    });
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const raw = params.get('function')?.toUpperCase().replaceAll('-', '_');
       const match = FUNCTIONS.find(item => item.key === raw);
@@ -492,9 +434,8 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
         return;
       }
       if (match.key !== this.functionKey()) {
-        this.pickSelected.set([]);
-        this.pickOpen.set(false);
-        this.fromPicker.set(false);
+        this.selected.set([]);
+        this.courseFilter.set('all');
         this.query.set('');
         this.page.set(0);
         this.applyIds.set(null);
@@ -525,28 +466,26 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
   }
 
   /** The summary link: goes to the exceptions section without leaving the tab. */
-  goToExceptions(event: Event): void {
-    event.preventDefault();
-    const section = this.exceptionsSection();
-    if (section) this.scrollTo(section);
-  }
   private scrollTo(section: ElementRef): void {
     const element = section.nativeElement as HTMLElement;
     element.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
     element.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
   }
 
-  setPickSelected(ids: string[]): void {
-    this.pickSelected.set(ids);
+  setSelected(ids: string[]): void {
+    this.selected.set(ids);
   }
-  setPickQuery(value: string): void {
-    this.pickQuery.set(value);
-    this.pickPage.set(0);
+  setCourseFilter(value: string | number | boolean): void {
+    const filter = COURSE_FILTERS.find(item => item === value);
+    if (!filter) return;
+    this.courseFilter.set(filter);
+    this.page.set(0);
   }
   setPage(value: number): void {
     this.page.set(value);
   }
   clearCourseFilters(): void {
+    this.courseFilter.set('all');
     this.query.set('');
     this.page.set(0);
   }
@@ -557,6 +496,10 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
   setQuery(value: string): void {
     this.query.set(value);
     this.page.set(0);
+  }
+  /** "Personalizar" of the selection bar: one form for every ticked course. */
+  customizeSelected(): void {
+    this.openApply(this.selected());
   }
   onRowAction(id: string, action: 'edit' | 'remove'): void {
     if (action === 'remove') this.openRemoval(id);
@@ -648,7 +591,7 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
    * The tabs of this function share the edits, so another `?tab=` of the same path does not ask.
    */
   canLeave(targetUrl?: string): boolean | Promise<boolean> {
-    if (!this.settingsDirty()) return true;
+    if (!this.settingsDirty() || this.leaveApproved) return true;
     if (targetUrl && this.pathOf(targetUrl) === this.pathOf(this.router.url)) return true;
     return new Promise<boolean>(resolve => {
       this.leaveDecision = resolve;
@@ -659,6 +602,7 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     return url.split(/[?#]/)[0];
   }
   answerLeave(leave: boolean): void {
+    if (leave && this.leaveDecision) this.leaveApproved = true;
     this.leaveDecision?.(leave);
     this.leaveDecision = null;
     this.confirmingLeave.set(false);
@@ -672,48 +616,21 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     const pad = (value: number): string => String(value).padStart(2, '0');
     return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
   }
-  /** "Personalizar cursos": opens the dialog on its first step, choosing the courses. */
-  openCustomize(): void {
-    this.notice.set('');
-    this.error.set('');
-    this.pickSelected.set([]);
-    this.pickQuery.set('');
-    this.pickPage.set(0);
-    this.applyIds.set(null);
-    this.fromPicker.set(false);
-    this.pickOpen.set(true);
-  }
-  /** Second step: the policy form for the courses picked. */
-  pickNext(): void {
-    const ids = this.pickSelected();
-    if (!ids.length || !this.withinLimit(ids)) return;
-    this.error.set('');
-    this.fromPicker.set(true);
-    this.pickOpen.set(false);
-    this.applyIds.set(ids);
-  }
-  pickBack(): void {
-    this.applyIds.set(null);
-    this.pickOpen.set(true);
-  }
   /** Opens the policy form, once, for these courses: one reason, one date, one confirmation. */
   openApply(ids: string[]): void {
     if (!this.withinLimit(ids)) return;
     this.notice.set('');
     this.error.set('');
-    this.fromPicker.set(false);
     this.applyIds.set(ids);
   }
   closeApply(): void {
     this.applyIds.set(null);
-    this.pickOpen.set(false);
-    this.fromPicker.set(false);
     this.error.set('');
   }
   onApplySaved(saved: boolean): void {
     if (!saved) return;
     this.closeApply();
-    this.pickSelected.set([]);
+    this.selected.set([]);
     this.notice.set(this.i18n.t('admin.llm.functionPage.saved'));
     this.exceptions.reload();
   }
@@ -745,8 +662,7 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     }
     this.error.set('');
     const versions = Object.fromEntries(
-      this.exceptions
-        .value()
+      this.exceptionItems()
         .filter(item => selected.includes(item.courseId))
         .map(item => [item.courseId, item.version]),
     );
@@ -834,7 +750,7 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
       details?.course_ids ??
       details?.extensions?.courseIds ??
       details?.extensions?.course_ids;
-    const ids = Array.isArray(raw) ? raw.map(String) : (this.applyIds() ?? this.pickSelected());
+    const ids = Array.isArray(raw) ? raw.map(String) : (this.applyIds() ?? this.selected());
     return ids
       .map(id => this.catalog.entries().find(course => course.id === id)?.name ?? id)
       .join(', ');
@@ -876,10 +792,14 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     course: CourseCatalogEntry,
     exception: CourseFunctionPolicy | undefined,
   ): GenericTableRow {
-    const badge = this.modeBadgeOf(exception ? this.asPolicy(exception) : this.policyOfFunction());
-    const source = this.i18n.t(
-      exception ? 'admin.llm.functionPage.sourceOwn' : 'admin.llm.functionPage.sourceGeneral',
-    );
+    // A course on the general configuration says only that: its mode is the card above.
+    const badge = exception
+      ? this.modeBadgeOf(this.asPolicy(exception))
+      : {
+          tone: 'neutral' as const,
+          text: this.i18n.t('admin.llm.functionPage.sourceGeneral'),
+          pendingChip: null,
+        };
     const pending = exception?.pendingRemoval
       ? this.i18n.t('admin.llm.functionPage.scheduledRemoval', {
           date: exception.pendingEffectiveAt ? shortDate(exception.pendingEffectiveAt) : '',
@@ -891,7 +811,7 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
       detail: this.periodOf(course),
       effectiveMode: badge.text,
       tone: badge.tone,
-      source: [source, pending].filter(Boolean).join(' · '),
+      source: pending,
       hasException: !!exception,
     };
   }

@@ -43,7 +43,7 @@
             (valueChange)="onMode($event)"
           />
           <p class="policy-help mode-description">
-            {{ 'admin.llm.policy.who.' + mode() + '.description' | t }}
+            {{ describeMode(mode()) }}
           </p>
         } @else {
           <generic-option-cards
@@ -58,7 +58,7 @@
       </section>
 
       @if (layout() !== 'side') {
-        @if (holdApplies()) {
+        @if (holdApplies() && mode() !== 'ORGANIZATION') {
           <div class="setting-row">
             <generic-icon class="setting-icon" name="clock" [size]="20" />
             <div class="setting-text">

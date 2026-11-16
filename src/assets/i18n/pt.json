@@ -16518,6 +16518,7 @@
         "overrides": "Cursos que a personalizam: {{ count }}",
         "configure": "Configurar",
         "inheritsTutor": "Usa o modelo do Tutor",
+        "followsTutorCredential": "Credencial do Tutor",
         "inheritTutor": "Voltar a usar o do Tutor",
         "inheritedUnknown": "O modelo do Tutor não consta na lista",
         "noModelAssigned": "Nenhum modelo atribuído",
@@ -16584,7 +16585,7 @@
         "dropCandidate": "Descartar candidato",
         "places": {
           "title": "Candidatos ({{ n }} de 3)",
-          "intro": "Você tem um modelo principal: ele avalia o uso do assistente. Os outros 2 lugares são para candidatos: modelos de reserva caso o principal não passe na calibração. Um candidato não avalia nada até passar na calibração e ser ativado. Depois de aprovado, um modelo não muda sozinho.",
+          "intro": "1 modelo em uso e 2 lugares para candidatos de reserva.",
           "inUse": "Em uso",
           "course": "Atribuído ao seu curso",
           "chosen": "Escolhido para calibrar",
@@ -16600,7 +16601,7 @@
             "cancel": "Mantê-lo"
           },
           "readOnly": "O administrador da plataforma os altera. Para calibrar, você escolhe entre estes modelos.",
-          "activation": "Para ativar um candidato, ele precisa responder bem num chat de teste ou passar numa calibração. «Testar» só verifica a conexão e «Salvar» não ativa nada.",
+          "activation": "É ativado ao passar no chat de teste ou na calibração; «Salvar» não o ativa.",
           "howTitle": "Como funcionam os lugares?",
           "full": "Os 3 lugares estão ocupados: descarte um candidato para propor outro.",
           "raced": "Outro administrador ocupou o último lugar. Descarte um candidato e salve de novo.",
@@ -16729,7 +16730,7 @@
         "effectiveAt": {
           "label": "Data efetiva",
           "now": "Agora",
-          "default": "Em 7 dias ({{ date }})",
+          "default": "Em 7 dias",
           "scheduled": "Programar para…",
           "help": "Se você não escolher data, a mudança vale após 7 dias. Os docentes a veem em seu painel e recebem um aviso.",
           "immediateOrganization": "Voltar para «A organização» vale imediatamente.",
@@ -16775,14 +16776,12 @@
         },
         "hold": {
           "label": "Horas de retenção",
-          "help": "Quanto os trabalhos assíncronos (correções) esperam quando não há key nem reserva. Passado esse prazo, vão para correção manual. Padrão: 72.",
           "invalid": "Informe um número inteiro de horas, maior que zero.",
           "title": "Tempo de espera antes da correção manual",
-          "subtitle": "Se não houver IA disponível para corrigir, o trabalho espera esse tempo e depois passa para correção manual."
+          "subtitle": "Sem IA, após este tempo vai para correção manual."
         },
         "reason": {
           "label": "Motivo da mudança",
-          "help": "Fica no histórico.",
           "required": "Escreva o motivo da mudança.",
           "placeholder": "Escreva o motivo da mudança…"
         },
@@ -16876,7 +16875,7 @@
         "limits": {
           "TEACHER_KEY_ONLY": {
             "title": "Quando o docente não tem API key",
-            "description": "Cada docente usa a sua própria API key nos seus cursos. Escolha o que acontece se não a cadastrou ou se ela falhar."
+            "description": "Escolha se a organização cobre."
           },
           "OFF": {
             "title": "Enquanto está desativada",
@@ -16887,15 +16886,16 @@
           "title": "Credencial de API",
           "ORGANIZATION": {
             "label": "Chave de API da organização",
-            "description": "As chamadas usam a chave de API da organização. Se um docente ativar a própria chave no curso, ela terá prioridade."
+            "description": "Usa a key da organização, ou a do docente se tiver.",
+            "descriptionOrgOnly": "Usa a key da organização."
           },
           "TEACHER_KEY_ONLY": {
             "label": "Chave de API do docente",
-            "description": "Funciona apenas nos cursos em que um docente ativou a própria chave de API."
+            "description": "Só com a key do docente."
           },
           "OFF": {
             "label": "Desativada",
-            "description": "A função fica desativada em todos os cursos, mesmo com uma chave de API pessoal."
+            "description": "Sem IA, mesmo que o docente tenha key."
           }
         },
         "short": {
@@ -16991,8 +16991,7 @@
         "modes": {
           "ORGANIZATION": "API key da organização"
         },
-        "sourceGeneral": "Configuração geral",
-        "sourceOwn": "Personalizada",
+        "sourceGeneral": "Geral",
         "actions": "Ações",
         "applyTitleOne": "Personalizar {{ course }}",
         "applyTitleMany": "Personalizar {{ count }} cursos",
@@ -17004,23 +17003,11 @@
           "model": "Modelo",
           "credential": "Credencial de API"
         },
-        "agentFollowsTutor": "O Agente não tem credenciais próprias: em cada curso usa as do Tutor (as do curso, se personalizadas, ou a configuração geral).",
+        "agentFollowsTutor": "Usa a credencial do Tutor.",
+        "modelIdle": "Sem uso enquanto desativada",
         "goToTutorCourses": "Alterar em Tutor → Cursos",
         "summary": {
-          "label": "Resumo da função",
-          "model": "Modelo principal",
-          "credential": "Credencial de API",
-          "limit": "Limite de gasto",
-          "noLimit": "Sem limite",
-          "limitValue": "USD {{ amount }}",
-          "customCourses": "Cursos personalizados",
-          "limitPeriod": "{{ period }}, da reserva",
-          "limitOfFallback": "Da reserva com a API key da organização",
-          "notApplicable": "Não se aplica",
-          "limitOnlyTeacher": "Só com a API key do docente e reserva ativada",
-          "courseTotal": "de {{ total }}",
-          "viewCourses": "Ver cursos →",
-          "unsaved": "não salvo"
+          "model": "Modelo principal"
         },
         "saveBar": {
           "label": "Alterações não salvas",
@@ -17046,23 +17033,28 @@
         },
         "savedSettings": "As alterações foram salvas.",
         "exceptions": {
-          "title": "Cursos com configuração própria ({{ count }})",
-          "allUse": "Todos os cursos usam esta configuração.",
-          "otherUse": "Os outros {{ count }} cursos usam esta configuração.",
-          "otherUsesOne": "O outro curso usa esta configuração."
+          "loadError": "Não foi possível carregar os cursos."
         },
         "customize": {
-          "open": "Personalizar cursos",
-          "title": "Escolha os cursos a personalizar",
-          "help": "Estes cursos usam hoje a configuração geral. Escolha os que terão a sua própria.",
-          "next": "Próximo ({{ count }})",
-          "back": "Voltar",
-          "noneTitle": "Todos os cursos já têm configuração própria.",
-          "noneDescription": "Não há mais cursos para personalizar.",
-          "tableCaption": "Cursos que usam a configuração geral"
+          "open": "Personalizar"
         },
         "affects": "Afeta {{ count }} cursos",
-        "affectsOne": "Afeta 1 curso"
+        "affectsOne": "Afeta 1 curso",
+        "courses": {
+          "title": "Cursos"
+        },
+        "filter": {
+          "label": "Mostrar",
+          "all": "Todos ({{ count }})",
+          "own": "Personalizados ({{ count }})",
+          "general": "Gerais ({{ count }})"
+        },
+        "bulk": {
+          "label": "Cursos selecionados",
+          "count": "{{ count }} selecionados",
+          "clear": "Limpar seleção"
+        },
+        "customizeOne": "Personalizar"
       }
     },
     "calibration": {

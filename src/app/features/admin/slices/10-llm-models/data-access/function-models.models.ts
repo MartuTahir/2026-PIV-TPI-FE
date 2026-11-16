@@ -582,6 +582,19 @@ export type FunctionMode = 'ORGANIZATION' | 'TEACHER_KEY_ONLY' | 'OFF';
 /** The modes an admin picks from, in the order the selector shows them. */
 export const FUNCTION_MODES: readonly FunctionMode[] = ['ORGANIZATION', 'TEACHER_KEY_ONLY', 'OFF'];
 
+/**
+ * The Code agent has no teacher key (tpi-llm answers LLM_FUNCTION_POLICY_MODE_UNSUPPORTED), so it
+ * offers only the organization or off.
+ *
+ * @param fn the function of the policy
+ * @returns the modes the administrator may pick for it
+ */
+export function modesOf(fn: LlmFunction): readonly FunctionMode[] {
+  return fn === 'CODE_AGENT'
+    ? FUNCTION_MODES.filter(mode => mode !== 'TEACHER_KEY_ONLY')
+    : FUNCTION_MODES;
+}
+
 /** The modes that take effect on a date and warn the teachers; `ORGANIZATION` is immediate. */
 export const SCHEDULED_MODES: readonly FunctionMode[] = ['TEACHER_KEY_ONLY', 'OFF'];
 

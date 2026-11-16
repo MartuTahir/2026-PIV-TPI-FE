@@ -14,6 +14,7 @@ import {
   DEFAULT_MODE_DELAY_DAYS,
   FALLBACK_CAP_PERIODS,
   FUNCTION_MODES,
+  modesOf,
   SCHEDULED_MODES,
   holds,
   isCodeAgentUnassigned,
@@ -308,6 +309,12 @@ describe('function models', () => {
   describe('function policy modes', () => {
     it('offersTheThreeModesOrganizationFirst', () => {
       expect(FUNCTION_MODES).toEqual(['ORGANIZATION', 'TEACHER_KEY_ONLY', 'OFF']);
+    });
+
+    it('theCodeAgentHasNoTeacherKeyMode_theRestOfferAllThree', () => {
+      expect(modesOf('CODE_AGENT')).toEqual(['ORGANIZATION', 'OFF']);
+      expect(modesOf('TUTOR')).toEqual(FUNCTION_MODES);
+      expect(modesOf('MODERATOR')).toEqual(FUNCTION_MODES);
     });
 
     it('schedulesEveryModeButOrganization_whichIsImmediate', () => {

@@ -249,7 +249,11 @@ export class LlmFunctionCardComponent {
     () => this.drawerOpen() && this.showPolicy(),
   );
   readonly availableExceptionCourses = computed(() => {
-    const excluded = new Set(this.courseExceptions.value().map(item => item.courseId));
+    const excluded = new Set(
+      (this.courseExceptions.hasValue() ? this.courseExceptions.value() : []).map(
+        item => item.courseId,
+      ),
+    );
     if (this.selectedCourseException()) excluded.delete(this.selectedCourseException()!.courseId);
     return this.courseCatalog
       .entries()

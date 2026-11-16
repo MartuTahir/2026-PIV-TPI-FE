@@ -83,9 +83,14 @@
             }
           }
         </generic-card>
-        <generic-card class="editor-card">
+        <generic-card class="editor-card" [class.is-off]="policyMode() === 'OFF'">
           <h2 class="card-title" id="function-model-heading">
             {{ 'admin.llm.functionPage.sections.model' | t }}
+            @if (policyMode() === 'OFF') {
+              <generic-badge tone="neutral" size="sm">
+                {{ 'admin.llm.functionPage.modelIdle' | t }}
+              </generic-badge>
+            }
           </h2>
           <app-llm-functions-panel
             [scope]="scope"
@@ -101,46 +106,61 @@
             id="course-exceptions"
           >
             <h2 class="card-title" id="course-exceptions-heading" tabindex="-1">
-              {{ 'admin.llm.functionPage.exceptions.title' | t: { count: exceptionCount() } }}
+              {{ 'admin.llm.functionPage.courses.title' | t }}
             </h2>
-            <p class="muted" aria-live="polite">
-              {{
-                (exceptionCount() === 0
-                  ? 'admin.llm.functionPage.exceptions.allUse'
-                  : otherCourses() === 1
-                    ? 'admin.llm.functionPage.exceptions.otherUsesOne'
-                    : 'admin.llm.functionPage.exceptions.otherUse'
-                ) | t: { count: otherCourses() }
-              }}
-            </p>
             @if (notice()) {
               <p role="status" aria-live="polite">{{ notice() }}</p>
             }
-            @if (error() && !applyIds() && !removeIds() && !pickOpen()) {
+            @if (error() && !applyIds() && !removeIds()) {
               <generic-callout tone="danger" role="alert">{{ error() }}</generic-callout>
             }
             @if (catalog.state() === 'loading' || exceptions.isLoading()) {
               <generic-skeleton variant="text" [lines]="3" aria-hidden="true" />
             } @else if (exceptions.error()) {
               <generic-callout tone="danger" role="alert">
-                {{ 'admin.llm.functionPage.errors.generic' | t }}
+                {{ 'admin.llm.functionPage.exceptions.loadError' | t }}
                 <generic-button variant="secondary" (click)="exceptions.reload()">
                   {{ 'common.actions.retry' | t }}
                 </generic-button>
               </generic-callout>
-            } @else if (exceptionCount() > 0) {
-              @if (showExceptionSearch()) {
-                <generic-input
-                  class="toolbar-search"
-                  [label]="'admin.llm.functionPage.search' | t"
-                  [value]="query()"
-                  (valueChange)="setQuery($event)"
+            } @else {
+              <div class="course-toolbar">
+                <generic-segmented
+                  [label]="'admin.llm.functionPage.filter.label' | t"
+                  [options]="filterOptions()"
+                  [value]="courseFilter()"
+                  (valueChange)="setCourseFilter($event)"
                 />
+                @if (showCourseSearch()) {
+                  <generic-input
+                    class="toolbar-search"
+                    [label]="'admin.llm.functionPage.search' | t"
+                    [value]="query()"
+                    (valueChange)="setQuery($event)"
+                  />
+                }
+              </div>
+              @if (selected().length > 0) {
+                <div
+                  class="bulk-bar"
+                  role="region"
+                  [attr.aria-label]="'admin.llm.functionPage.bulk.label' | t"
+                >
+                  <span>
+                    {{ 'admin.llm.functionPage.bulk.count' | t: { count: selected().length } }}
+                  </span>
+                  <generic-button variant="ghost" size="sm" (click)="setSelected([])">
+                    {{ 'admin.llm.functionPage.bulk.clear' | t }}
+                  </generic-button>
+                  <generic-button variant="primary" size="sm" (click)="customizeSelected()">
+                    {{ 'admin.llm.functionPage.customize.open' | t }}
+                  </generic-button>
+                </div>
               }
-              @if (exceptionRows().length > pageSize()) {
+              @if (tableRows().length > pageSize()) {
                 <generic-pagination
                   class="pager"
-                  [total]="exceptionRows().length"
+                  [total]="tableRows().length"
                   [page]="page()"
                   (pageChange)="setPage($event)"
                   [pageSize]="pageSize()"
@@ -153,7 +173,7 @@
                   [pageLabel]="paginationLabels().pageLabel"
                 />
               }
-              @if (exceptionRows().length === 0) {
+              @if (tableRows().length === 0) {
                 <generic-empty-state
                   [title]="'admin.llm.functionPage.filteredEmptyTitle' | t"
                   [description]="'admin.llm.functionPage.filteredEmptyDescription' | t"
@@ -168,6 +188,10 @@
                   [rows]="courseRows()"
                   [caption]="'admin.llm.functionPage.tableCaption' | t"
                   rowKey="id"
+                  selectable
+                  [selectAllLabel]="'admin.llm.functionPage.selectVisible' | t"
+                  [selectedRowKeys]="selected()"
+                  (selectedRowKeysChange)="setSelected($event)"
                   [pageSize]="pageSize()"
                   [searchable]="false"
                   [emptyMessage]="'admin.llm.functionPage.empty' | t"
@@ -188,72 +212,47 @@
                   </ng-template>
                   <ng-template genericTableCell="actions" let-row>
                     <span class="row-actions">
-                      <generic-button
-                        variant="secondary"
-                        size="sm"
-                        [attr.aria-label]="('admin.llm.functionPage.edit' | t) + ': ' + row.course"
-                        (click)="onRowAction(row.id, 'edit')"
-                      >
-                        {{ 'admin.llm.functionPage.edit' | t }}
-                      </generic-button>
-                      <generic-button
-                        variant="ghost"
-                        size="sm"
-                        [attr.aria-label]="
-                          ('admin.llm.functionPage.remove' | t) + ': ' + row.course
-                        "
-                        (click)="onRowAction(row.id, 'remove')"
-                      >
-                        {{ 'admin.llm.functionPage.remove' | t }}
-                      </generic-button>
+                      @if (row.hasException) {
+                        <generic-button
+                          variant="secondary"
+                          size="sm"
+                          [attr.aria-label]="
+                            ('admin.llm.functionPage.edit' | t) + ': ' + row.course
+                          "
+                          (click)="onRowAction(row.id, 'edit')"
+                        >
+                          {{ 'admin.llm.functionPage.edit' | t }}
+                        </generic-button>
+                        <generic-button
+                          variant="ghost"
+                          size="sm"
+                          [attr.aria-label]="
+                            ('admin.llm.functionPage.remove' | t) + ': ' + row.course
+                          "
+                          (click)="onRowAction(row.id, 'remove')"
+                        >
+                          {{ 'admin.llm.functionPage.remove' | t }}
+                        </generic-button>
+                      } @else {
+                        <generic-button
+                          variant="ghost"
+                          size="sm"
+                          [attr.aria-label]="
+                            ('admin.llm.functionPage.customizeOne' | t) + ': ' + row.course
+                          "
+                          (click)="onRowAction(row.id, 'edit')"
+                        >
+                          {{ 'admin.llm.functionPage.customizeOne' | t }}
+                        </generic-button>
+                      }
                     </span>
                   </ng-template>
                 </generic-table>
               }
             }
-            <div>
-              <generic-button
-                variant="secondary"
-                [disabled]="otherCourses() === 0"
-                (click)="openCustomize()"
-              >
-                {{ 'admin.llm.functionPage.customize.open' | t }}
-              </generic-button>
-            </div>
           </generic-card>
         }
       </div>
-      <aside class="summary-col">
-        <dl class="summary" [attr.aria-label]="'admin.llm.functionPage.summary.label' | t">
-          @for (tile of summary(); track tile.id) {
-            <div class="summary-tile" [class.is-muted]="tile.muted" [title]="tile.detail ?? ''">
-              <dt>{{ tile.label }}</dt>
-              <dd class="summary-value">
-                @if (tile.id === 'courses') {
-                  <a
-                    href="#course-exceptions"
-                    [attr.aria-label]="'admin.llm.functionPage.summary.viewCourses' | t"
-                    (click)="goToExceptions($event)"
-                  >
-                    {{ tile.value }}
-                    <span class="summary-total">{{ tile.total }}</span>
-                  </a>
-                } @else {
-                  {{ tile.value }}
-                  @if (tile.unsaved) {
-                    <span class="summary-total">
-                      · {{ 'admin.llm.functionPage.summary.unsaved' | t }}
-                    </span>
-                  }
-                }
-              </dd>
-              @if (tile.pending) {
-                <dd class="summary-pending">{{ tile.pending }}</dd>
-              }
-            </div>
-          }
-        </dl>
-      </aside>
     </div>
   </section>
   @if (activeTab() === 'history') {
@@ -316,133 +315,42 @@
     </section>
   }
 
-  @if (pickOpen() || applyIds()) {
+  @if (applyIds(); as ids) {
     <generic-modal
       [open]="true"
       size="lg"
-      [title]="dialogTitle()"
+      [title]="applyTitle()"
       [closeLabel]="'common.actions.cancel' | t"
       (closed)="closeApply()"
     >
-      @if (pickOpen()) {
-        <div class="dialog-form">
-          <p class="muted">{{ 'admin.llm.functionPage.customize.help' | t }}</p>
-          <generic-input
-            class="toolbar-search"
-            [label]="'admin.llm.functionPage.search' | t"
-            [value]="pickQuery()"
-            (valueChange)="setPickQuery($event)"
-          />
-          @if (pickCandidates().length > pageSize()) {
-            <generic-pagination
-              class="pager"
-              [total]="pickCandidates().length"
-              [page]="pickPage()"
-              (pageChange)="pickPage.set($event)"
-              [pageSize]="pageSize()"
-              [noun]="paginationLabels().noun"
-              [showingLabel]="paginationLabels().showingLabel"
-              [ofLabel]="paginationLabels().ofLabel"
-              [navLabel]="paginationLabels().navLabel"
-              [previousLabel]="paginationLabels().previousLabel"
-              [nextLabel]="paginationLabels().nextLabel"
-              [pageLabel]="paginationLabels().pageLabel"
-            />
-          }
-          @if (pickCandidates().length === 0) {
-            <generic-empty-state
-              [title]="
-                (pickQuery()
-                  ? 'admin.llm.functionPage.filteredEmptyTitle'
-                  : 'admin.llm.functionPage.customize.noneTitle'
-                ) | t
-              "
-              [description]="
-                (pickQuery()
-                  ? 'admin.llm.functionPage.filteredEmptyDescription'
-                  : 'admin.llm.functionPage.customize.noneDescription'
-                ) | t
-              "
-            />
-          } @else {
-            <generic-table
-              [columns]="pickColumns()"
-              [rows]="pickRows()"
-              [caption]="'admin.llm.functionPage.customize.tableCaption' | t"
-              rowKey="id"
-              selectable
-              [selectAllLabel]="'admin.llm.functionPage.selectVisible' | t"
-              [selectedRowKeys]="pickSelected()"
-              (selectedRowKeysChange)="setPickSelected($event)"
-              [pageSize]="pageSize()"
-              [searchable]="false"
-              [emptyMessage]="'admin.llm.functionPage.empty' | t"
-            >
-              <ng-template genericTableCell="course" let-row>
-                <span class="course-name">{{ row.course }}</span>
-                @if (row.detail) {
-                  <span class="muted">{{ row.detail }}</span>
-                }
-              </ng-template>
-            </generic-table>
-          }
-          @if (error()) {
-            <generic-callout tone="danger" role="alert">{{ error() }}</generic-callout>
-          }
-        </div>
-      } @else if (applyIds(); as ids) {
-        <app-llm-function-policy
-          #applyEditor
-          [fn]="functionKey()"
-          [courseId]="ids.length === 1 ? ids[0] : null"
-          [courseIds]="ids.length > 1 ? ids : null"
-          [versions]="applyVersions()"
-          [policy]="applyPolicy()"
-          [organizationServes]="true"
-          [dialogMode]="true"
-          [confirmChange]="confirmPolicyChange"
-          [errorText]="applyErrorText"
-          (saveDone)="onApplySaved($event)"
-        />
-      }
-      @if (pickOpen()) {
-        <div footer class="dialog-actions">
-          <generic-button variant="ghost" (click)="closeApply()">
-            {{ 'common.actions.cancel' | t }}
-          </generic-button>
-          <generic-button
-            variant="primary"
-            [disabled]="pickSelected().length === 0"
-            (click)="pickNext()"
-          >
-            {{ 'admin.llm.functionPage.customize.next' | t: { count: pickSelected().length } }}
-          </generic-button>
-        </div>
-      } @else {
-        <div footer class="dialog-actions">
-          @if (fromPicker()) {
-            <generic-button variant="ghost" (click)="pickBack()">
-              {{ 'admin.llm.functionPage.customize.back' | t }}
-            </generic-button>
-          } @else {
-            <generic-button variant="ghost" (click)="closeApply()">
-              {{ 'common.actions.cancel' | t }}
-            </generic-button>
-          }
-          <generic-button
-            variant="primary"
-            [disabled]="applyEditor()?.saving()"
-            (click)="applyEditor()?.save()"
-          >
-            {{
-              (applyEditor()?.saving()
-                ? 'common.actions.saving'
-                : 'admin.llm.functionPage.applyConfirm'
-              ) | t
-            }}
-          </generic-button>
-        </div>
-      }
+      <app-llm-function-policy
+        #applyEditor
+        [fn]="functionKey()"
+        [courseId]="ids.length === 1 ? ids[0] : null"
+        [courseIds]="ids.length > 1 ? ids : null"
+        [versions]="applyVersions()"
+        [policy]="applyPolicy()"
+        [organizationServes]="true"
+        [dialogMode]="true"
+        [confirmChange]="confirmPolicyChange"
+        [errorText]="applyErrorText"
+        (saveDone)="onApplySaved($event)"
+      />
+      <div footer class="dialog-actions">
+        <generic-button variant="ghost" (click)="closeApply()">
+          {{ 'common.actions.cancel' | t }}
+        </generic-button>
+        <generic-button
+          variant="primary"
+          [disabled]="applyEditor.saving()"
+          (click)="applyEditor.save()"
+        >
+          {{
+            (applyEditor.saving() ? 'common.actions.saving' : 'admin.llm.functionPage.applyConfirm')
+              | t
+          }}
+        </generic-button>
+      </div>
     </generic-modal>
   }
 

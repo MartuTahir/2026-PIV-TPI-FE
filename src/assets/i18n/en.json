@@ -16518,6 +16518,7 @@
         "overrides": "Courses that customize it: {{ count }}",
         "configure": "Configure",
         "inheritsTutor": "Uses the Tutor's model",
+        "followsTutorCredential": "Tutor's credential",
         "inheritTutor": "Go back to the Tutor's",
         "inheritedUnknown": "The Tutor's model is not in the list",
         "noModelAssigned": "No model assigned",
@@ -16584,7 +16585,7 @@
         "dropCandidate": "Drop candidate",
         "places": {
           "title": "Candidates ({{ n }} of 3)",
-          "intro": "You have a main model: it assesses how the assistant is used. The other 2 places are for candidates: replacement models in case the main one does not pass calibration. A candidate assesses nothing until it passes calibration and is activated. Once a model is approved, it does not change on its own.",
+          "intro": "1 model in use and 2 places for replacement candidates.",
           "inUse": "In use",
           "course": "Assigned to your course",
           "chosen": "Chosen for calibration",
@@ -16600,7 +16601,7 @@
             "cancel": "Keep it"
           },
           "readOnly": "The platform administrator changes them. To calibrate, you choose among these models.",
-          "activation": "To activate a candidate it must answer a test chat correctly or pass a calibration. \"Test\" only checks the connection and \"Save\" activates nothing.",
+          "activation": "It is activated when it passes the test chat or the calibration; \"Save\" does not activate it.",
           "howTitle": "How do the places work?",
           "full": "All 3 places are taken: discard a candidate to propose another.",
           "raced": "Another administrator took the last place. Discard a candidate and save again.",
@@ -16776,7 +16777,7 @@
         "hold": {
           "label": "Hours to wait before moving to manual grading",
           "title": "Wait time for manual grading",
-          "subtitle": "If no AI is available to grade, the job waits this long and then moves to manual grading.",
+          "subtitle": "Without AI, after this time it goes to manual grading.",
           "invalid": "Enter a whole number of hours, greater than zero."
         },
         "reason": {
@@ -16860,15 +16861,16 @@
           "title": "API credential",
           "ORGANIZATION": {
             "label": "Organization API key",
-            "description": "Calls use the organization API key. If a teacher activates their own in their course, theirs is used."
+            "description": "Uses the organization's key, or the teacher's if they have one.",
+            "descriptionOrgOnly": "Uses the organization's key."
           },
           "TEACHER_KEY_ONLY": {
             "label": "Teacher API key",
-            "description": "It only works in courses where a teacher activated their own API key."
+            "description": "Only with the teacher's key."
           },
           "OFF": {
             "label": "Disabled",
-            "description": "The function is disabled in every course, even with a personal API key."
+            "description": "No AI, even if the teacher has a key."
           }
         },
         "short": {
@@ -16931,7 +16933,7 @@
         "limits": {
           "TEACHER_KEY_ONLY": {
             "title": "When the teacher has no API key",
-            "description": "Each teacher uses their own API key in their courses. Choose what happens if they did not add one or it fails."
+            "description": "Choose whether the organization covers it."
           },
           "OFF": {
             "title": "While it is turned off",
@@ -16989,8 +16991,7 @@
         "modes": {
           "ORGANIZATION": "Organization API key"
         },
-        "sourceGeneral": "General settings",
-        "sourceOwn": "Customized",
+        "sourceGeneral": "General",
         "actions": "Actions",
         "applyTitleOne": "Customize {{ course }}",
         "applyTitleMany": "Customize {{ count }} courses",
@@ -17002,23 +17003,11 @@
           "model": "Model",
           "credential": "API credential"
         },
-        "agentFollowsTutor": "The Agent has no credentials of its own: in each course it uses the Tutor’s (the course’s, if customized, or the general settings).",
+        "agentFollowsTutor": "Uses the Tutor's credential.",
+        "modelIdle": "Unused while turned off",
         "goToTutorCourses": "Change it in Tutor → Courses",
         "summary": {
-          "label": "Function summary",
-          "model": "Primary model",
-          "credential": "API credential",
-          "limit": "Spending limit",
-          "noLimit": "No limit",
-          "limitValue": "USD {{ amount }}",
-          "customCourses": "Customized courses",
-          "limitPeriod": "{{ period }}, for the fallback",
-          "limitOfFallback": "For the organization API key fallback",
-          "notApplicable": "Not applicable",
-          "limitOnlyTeacher": "Only with the teacher API key and fallback on",
-          "courseTotal": "of {{ total }}",
-          "viewCourses": "View courses →",
-          "unsaved": "unsaved"
+          "model": "Primary model"
         },
         "saveBar": {
           "label": "Unsaved changes",
@@ -17044,23 +17033,28 @@
         },
         "savedSettings": "The changes were saved.",
         "exceptions": {
-          "title": "Courses with their own configuration ({{ count }})",
-          "allUse": "All courses use this configuration.",
-          "otherUse": "The other {{ count }} courses use this configuration.",
-          "otherUsesOne": "The other course uses this configuration."
+          "loadError": "We could not load the courses."
         },
         "customize": {
-          "open": "Customize courses",
-          "title": "Choose the courses to customize",
-          "help": "These courses use the general configuration today. Choose the ones that will get their own.",
-          "next": "Next ({{ count }})",
-          "back": "Back",
-          "noneTitle": "Every course already has its own configuration.",
-          "noneDescription": "There are no courses left to customize.",
-          "tableCaption": "Courses that use the general configuration"
+          "open": "Customize"
         },
         "affects": "Affects {{ count }} courses",
-        "affectsOne": "Affects 1 course"
+        "affectsOne": "Affects 1 course",
+        "courses": {
+          "title": "Courses"
+        },
+        "filter": {
+          "label": "Show",
+          "all": "All ({{ count }})",
+          "own": "Customized ({{ count }})",
+          "general": "General ({{ count }})"
+        },
+        "bulk": {
+          "label": "Selected courses",
+          "count": "{{ count }} selected",
+          "clear": "Clear selection"
+        },
+        "customizeOne": "Customize"
       }
     },
     "calibration": {

@@ -29,6 +29,8 @@ export interface PolicyBadge {
   readonly dimmed: boolean;
   /** "Pasa a Apagada el 18/11", when a change is scheduled. */
   readonly pendingChip: string | null;
+  /** The usual case (organization key, nothing scheduled): the list does not repeat it on every card. */
+  readonly quiet: boolean;
 }
 
 /**
@@ -81,9 +83,10 @@ export function cardBadge(summary: PolicySummary, t: PolicyTranslate): PolicyBad
     return {
       tone: 'neutral',
       icon: 'neutral',
-      text: t('admin.llm.functions.inheritsTutor'),
+      text: t('admin.llm.functions.followsTutorCredential'),
       dimmed: false,
       pendingChip,
+      quiet: false,
     };
   }
   if (summary.mode === 'OFF') {
@@ -93,6 +96,7 @@ export function cardBadge(summary: PolicySummary, t: PolicyTranslate): PolicyBad
       text: t('admin.llm.policy.short.OFF'),
       dimmed: true,
       pendingChip,
+      quiet: false,
     };
   }
   if (summary.mode === 'TEACHER_KEY_ONLY') {
@@ -111,6 +115,7 @@ export function cardBadge(summary: PolicySummary, t: PolicyTranslate): PolicyBad
       text: `${t('admin.llm.policy.short.TEACHER_KEY_ONLY')} · ${fallback}${cap}`,
       dimmed: false,
       pendingChip,
+      quiet: false,
     };
   }
   return {
@@ -119,5 +124,6 @@ export function cardBadge(summary: PolicySummary, t: PolicyTranslate): PolicyBad
     text: t('admin.llm.policy.short.ORGANIZATION'),
     dimmed: false,
     pendingChip,
+    quiet: pendingChip === null,
   };
 }

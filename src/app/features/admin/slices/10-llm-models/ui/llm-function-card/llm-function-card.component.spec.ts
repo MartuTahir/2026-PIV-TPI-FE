@@ -89,6 +89,7 @@ describe('LlmFunctionCardComponent', () => {
             removeCoursePolicy,
             coursePoliciesResource: () => ({
               value: () => testData.courseExceptions,
+              hasValue: () => true,
               error: () => undefined,
               isLoading: () => false,
               reload: vi.fn(),
@@ -1115,6 +1116,7 @@ describe('LlmFunctionCardComponent', () => {
               policyImpact: vi.fn(() => of(IMPACT)),
               coursePoliciesResource: vi.fn(() => ({
                 value: (): CourseFunctionPolicy[] => [],
+                hasValue: (): boolean => true,
                 error: (): undefined => undefined,
                 isLoading: (): boolean => false,
                 reload: vi.fn(),
@@ -1348,12 +1350,10 @@ describe('LlmFunctionCardComponent', () => {
       expect(text(host)).toContain('Pasa a Desactivada el 18/11');
     });
 
-    it('aFunctionWithoutAPolicySaysOrganization', () => {
+    it('theUsualOrganizationKeyIsNotRepeatedOnTheCard', () => {
       const host = render('TUTOR');
 
-      expect(host.querySelector('.policy-line')?.textContent).toContain(
-        'API key de la organización',
-      );
+      expect(host.querySelector('.policy-line')).toBeNull();
     });
   });
 

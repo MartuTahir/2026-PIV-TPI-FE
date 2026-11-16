@@ -81,6 +81,17 @@ describe('LlmFunctionPolicyComponent', () => {
     };
   });
 
+  it('theCodeAgentDoesNotOfferTheTeacherKey_andIgnoresItIfPicked', () => {
+    render('CODE_AGENT');
+
+    expect(cmp.modeOptions().map(option => option.value)).toEqual(['ORGANIZATION', 'OFF']);
+    expect(cmp.modeSegmentOptions().map(option => option.value)).toEqual(['ORGANIZATION', 'OFF']);
+    cmp.onMode('TEACHER_KEY_ONLY');
+    expect(cmp.mode()).toBe('ORGANIZATION');
+    cmp.onMode('OFF');
+    expect(cmp.mode()).toBe('OFF');
+  });
+
   it('offersTheThreeModesAsOptionCardsWithEveryExplanationVisible', () => {
     const host = render('TUTOR');
 
@@ -88,13 +99,11 @@ describe('LlmFunctionPolicyComponent', () => {
     expect(host.querySelector('generic-segmented')).toBeNull();
     expect(text(host)).toContain('Credencial de API');
     expect(text(host)).toContain('API key de la organización');
-    expect(text(host)).toContain('Las llamadas usan la API key de la organización.');
+    expect(text(host)).toContain('Usa la key de la organización, o la del docente si tiene.');
     expect(text(host)).toContain('API key del docente');
-    expect(text(host)).toContain(
-      'Solo funciona en los cursos donde un docente activó su propia API key.',
-    );
+    expect(text(host)).toContain('Solo con la key del docente.');
     expect(text(host)).toContain('Desactivada');
-    expect(text(host)).toContain('La función queda desactivada en todos los cursos');
+    expect(text(host)).toContain('Sin IA, aunque el docente tenga key.');
   });
 
   it('theOptionCardsChangeTheMode', () => {
@@ -183,7 +192,7 @@ describe('LlmFunctionPolicyComponent', () => {
     expect(host.querySelector('generic-option-cards')).toBeNull();
     expect(host.querySelectorAll('generic-segmented button')).toHaveLength(3);
     expect(host.querySelector('generic-radio-group')).toBeNull();
-    expect(text(host)).toContain('Las llamadas usan la API key de la organización.');
+    expect(text(host)).toContain('Usa la key de la organización, o la del docente si tiene.');
     host.querySelectorAll<HTMLButtonElement>('generic-segmented button')[2].click();
     fixture.detectChanges();
     expect(cmp.mode()).toBe('OFF');
@@ -272,12 +281,15 @@ describe('LlmFunctionPolicyComponent', () => {
   });
 
   for (const fn of ['EVALUATOR', 'PRACTICAL_GRADER'] as const) {
-    it(`showsTheHoldRowInEveryModeFor${fn}`, () => {
+    it(`showsTheHoldRowOnlyWhenThePolicyCanLeaveItWithoutAiFor${fn}`, () => {
       const host = render(fn);
       expect(host.querySelector('generic-disclosure')).toBeNull();
+      expect(host.querySelector('.hold-input')).toBeNull();
+      cmp.onMode('OFF');
+      fixture.detectChanges();
       expect(host.querySelector('.hold-input')).not.toBeNull();
       expect(text(host)).toContain('Tiempo de espera para corrección manual');
-      cmp.onMode('OFF');
+      cmp.onMode('TEACHER_KEY_ONLY');
       fixture.detectChanges();
       expect(host.querySelector('.hold-input')).not.toBeNull();
     });
