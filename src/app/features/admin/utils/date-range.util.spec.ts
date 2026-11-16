@@ -10,6 +10,8 @@ import {
   createLinkedDateRange,
   defaultPeriodStartIsoDate,
   economyWindowBounds,
+  extractIsoDate,
+  isCourseInRange,
   nowLocalDateTime,
   periodBoundsErrorKey,
   periodDays,
@@ -273,6 +275,31 @@ describe('date-range.util', () => {
       expect(economyWindowBounds()).toEqual({});
       expect(economyWindowBounds('', '  ')).toEqual({});
       expect(economyWindowBounds('soon', '2026-13-45')).toEqual({});
+    });
+  });
+
+  describe('extractIsoDate and isCourseInRange', () => {
+    it('extractIsoDate_normalizesTimestampsAndRejectsMalformedStrings', () => {
+      expect(extractIsoDate(' 2026-03-02T12:30:00Z ')).toBe('2026-03-02');
+      expect(extractIsoDate('not-a-date')).toBe('');
+      expect(extractIsoDate(null)).toBe('');
+    });
+
+    it('isCourseInRange_evaluatesOverlapsOpenBoundsAndArchivedWithoutEnd', () => {
+      const course = { status: 'ACTIVE', startDate: '2026-03-02', endDate: '2026-07-10' };
+      expect(isCourseInRange(course, '2026-06-01', '2026-12-31')).toBe(true);
+      expect(isCourseInRange(course, '2026-08-01', '')).toBe(false);
+      expect(isCourseInRange(course, '', '2026-02-01')).toBe(false);
+      expect(isCourseInRange({ startDate: '', endDate: '' }, '2026-01-01', '2026-12-31')).toBe(
+        true,
+      );
+      expect(
+        isCourseInRange(
+          { status: 'ARCHIVED', startDate: '2025-03-01', endDate: '' },
+          '2026-01-01',
+          '',
+        ),
+      ).toBe(false);
     });
   });
 });

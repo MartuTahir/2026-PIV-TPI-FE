@@ -69,7 +69,9 @@ describe('AdminAuditPageComponent with the real filters and service (cross-testi
             entries: signal<readonly CourseCatalogEntry[]>([
               { id: 'cohort-1', name: 'Test course', status: 'ACTIVE', startDate: '', endDate: '' },
             ]),
+            names: signal<ReadonlyMap<string, string>>(new Map([['cohort-1', 'Test course']])),
             ensureLoaded: vi.fn(),
+            explainFailuresWhileOnDisplay: vi.fn(),
           },
         },
         provideHttpClient(withInterceptors([caseConverterInterceptor])),

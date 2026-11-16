@@ -6,7 +6,13 @@ import { CsvColumn } from '../../../../../core/services/export.service';
 
 import { AuditEntry } from './admin-audit.models';
 import { auditReasonLabel, rawReasonOf } from './audit-diff.labels';
-import { auditActorLabelKey, entityTypeLabelKey, serviceRoleLabelKey } from './audit-event-types';
+import { isPlainObject } from './audit-diff.view';
+import {
+  NO_AUTHOR_LABEL_KEY,
+  auditActorLabelKey,
+  entityTypeLabelKey,
+  serviceRoleLabelKey,
+} from './audit-event-types';
 
 /** Local-time format of the audit timestamps; largest unit first, so text sort is chronological. */
 export const AUDIT_TIMESTAMP_FORMAT = 'yyyy-MM-dd HH:mm:ss';
@@ -138,12 +144,78 @@ export function resourceOf(entry: AuditEntry): string {
   return MISSING_VALUE;
 }
 
+/** Pattern of the synthetic key the backend writes when a cohort has no historic label yet. */
+const GENERIC_COHORT_KEY_PATTERN = /^COH-[0-9a-f]{8}$/i;
+
+/**
+ * Returns `summaryLabel` only when it carries a human-readable name. For `COURSE_COHORT` entries
+ * without a directory name, the backend populates `summary_label` with `entity_key` (`COH-XXXXXXXX`),
+ * which must not block client-side course fallbacks.
+ */
+export function meaningfulSummaryLabel(
+  entry: Pick<AuditEntry, 'entityType' | 'entityKey' | 'summaryLabel'>,
+): string {
+  const label = entry.summaryLabel?.trim() ?? '';
+  if (label === '') {
+    return '';
+  }
+  if (entry.entityType === 'COURSE_COHORT') {
+    const key = entry.entityKey?.trim() ?? '';
+    if (
+      (key !== '' && label.toLowerCase() === key.toLowerCase()) ||
+      GENERIC_COHORT_KEY_PATTERN.test(label)
+    ) {
+      return '';
+    }
+  }
+  return label;
+}
+
+/** Reads `course_name` / `courseName` stored inside an audit snapshot when present. */
+function snapshotCourseName(entry: Pick<AuditEntry, 'oldValue' | 'newValue'>): string {
+  for (const raw of [entry.newValue, entry.oldValue]) {
+    if (!isPlainObject(raw)) {
+      continue;
+    }
+    for (const field of ['course_name', 'courseName']) {
+      const value = raw[field];
+      if (typeof value === 'string' && value.trim() !== '') {
+        return value.trim();
+      }
+    }
+  }
+  return '';
+}
+
+/**
+ * Resolves the display label of a `COURSE_COHORT` audit entry without ever returning an internal
+ * `COH-XXXXXXXX` code: real historic label -> live course catalog -> snapshot name -> empty.
+ */
+export function courseCohortDisplayName(
+  entry: Pick<
+    AuditEntry,
+    'entityType' | 'entityKey' | 'summaryLabel' | 'courseId' | 'oldValue' | 'newValue'
+  >,
+  courseNames: ReadonlyMap<string, string>,
+): string {
+  const summaryLabel = meaningfulSummaryLabel(entry);
+  if (summaryLabel !== '') {
+    return summaryLabel;
+  }
+  const courseId = entry.courseId?.trim() ?? '';
+  const catalogName = courseId !== '' ? (courseNames.get(courseId)?.trim() ?? '') : '';
+  if (catalogName !== '') {
+    return catalogName;
+  }
+  return snapshotCourseName(entry);
+}
+
 /**
  * Key of the entity (`PAR-13`) when the entry is titled by its name, so the ADMIN can match it
  * against the "Recurso" filter and the CSV, which use the key; empty when the title is the key.
  */
 export function resourceKeyOf(entry: AuditEntry): string {
-  const name = entry.summaryLabel?.trim() ?? '';
+  const name = meaningfulSummaryLabel(entry);
   const key = entry.entityKey?.trim() ?? '';
   return name !== '' && key !== '' && key !== name ? key : '';
 }
@@ -273,11 +345,10 @@ export function toAuditExportRow(
   i18n?: I18nPort,
 ): AuditExportRow {
   const person = { unnamed: naming.unnamed, resolving: false };
+  const isNoAuthor = auditActorLabelKey(entry.actorId, entry.actorKind) === NO_AUTHOR_LABEL_KEY;
   const translate = i18n ? (key: string): string => i18n.t(key) : undefined;
-  const isMissingAuthor =
-    auditActorLabelKey(entry.actorId, entry.actorKind) === 'admin.backoffice.audit.actor.noAuthor';
   const actor =
-    !i18n && isMissingAuthor && naming.noAuthor
+    !i18n && isNoAuthor && naming.noAuthor
       ? naming.noAuthor
       : auditActorDisplay(entry, { names: naming.names, naming: person, translate });
   const roleServiceKey = i18n ? serviceRoleLabelKey(entry.role) : null;

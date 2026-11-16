@@ -1011,7 +1011,7 @@ describe('NotificationsService', () => {
         }),
       );
 
-      expect(playSpy).toHaveBeenCalledWith('CHALLENGES', 'notif-challenge-1');
+      expect(playSpy).toHaveBeenCalledWith('Desafios', 'notif-challenge-1');
     });
   });
 });

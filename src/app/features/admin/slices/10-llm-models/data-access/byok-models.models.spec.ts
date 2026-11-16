@@ -54,4 +54,73 @@ describe('byok-models models', () => {
       });
     });
   });
+
+  describe('toByokRequest with the retention fields', () => {
+    const GROQ: ByokModel = {
+      deploymentId: 'dep-groq',
+      provider: 'api-groq-com',
+      modelId: 'llama-3.3-70b',
+      displayName: 'llama-3.3-70b',
+      tutorEnabled: true,
+      codeAgentEnabled: false,
+      providerLabel: 'Groq',
+      host: 'api.groq.com',
+      retentionClass: 'UNKNOWN',
+      acceptedForAssistedLevels: false,
+      acceptedBy: null,
+      acceptedAt: null,
+      probeMode: 'MODELS',
+    };
+
+    it('sends only what changed, so the rest keeps its value in the backend', () => {
+      const edited: ByokModel = { ...GROQ, retentionClass: 'NOT_VISIBLE_TO_OWNER' };
+
+      expect(toByokRequest([edited], [GROQ])).toEqual({
+        models: [
+          {
+            deploymentId: 'dep-groq',
+            tutorEnabled: true,
+            codeAgentEnabled: false,
+            retentionClass: 'NOT_VISIBLE_TO_OWNER',
+          },
+        ],
+      });
+    });
+
+    it('sends the acceptance and the probe mode when the admin changes them', () => {
+      const edited: ByokModel = {
+        ...GROQ,
+        acceptedForAssistedLevels: true,
+        probeMode: 'CHAT_1_TOKEN',
+      };
+
+      const [mark] = toByokRequest([edited], [GROQ]).models;
+
+      expect(mark.acceptedForAssistedLevels).toBe(true);
+      expect(mark.probeMode).toBe('CHAT_1_TOKEN');
+      expect(Object.keys(mark)).not.toContain('retentionClass');
+    });
+
+    it('sends every field the model carries when there is no saved list to compare', () => {
+      const [mark] = toByokRequest([GROQ]).models;
+
+      expect(mark).toEqual({
+        deploymentId: 'dep-groq',
+        tutorEnabled: true,
+        codeAgentEnabled: false,
+        retentionClass: 'UNKNOWN',
+        acceptedForAssistedLevels: false,
+        probeMode: 'MODELS',
+      });
+    });
+
+    it('never sends who accepted nor when: the backend records it', () => {
+      const [mark] = toByokRequest([
+        { ...GROQ, acceptedBy: 'ana', acceptedAt: '2026-11-16' },
+      ]).models;
+
+      expect(Object.keys(mark)).not.toContain('acceptedBy');
+      expect(Object.keys(mark)).not.toContain('acceptedAt');
+    });
+  });
 });

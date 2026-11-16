@@ -242,4 +242,45 @@ describe('AiEvaluationComponent', () => {
     expect(host.querySelector('img')).toBeNull();
     expect(host.textContent).toContain('<img src=x onerror=alert(1)>');
   });
+
+  it('notEvaluatedShowsWhy', () => {
+    const host = render({
+      status: 'NOT_EVALUATED',
+      notEvaluatedReason: 'NO_CHAT',
+      score: null,
+      evaluatedAt: null,
+      dimensions: [],
+    });
+    expect(host.textContent).toContain(
+      'No se evaluó el uso de IA: el intento no tuvo conversación con el tutor',
+    );
+    expect(host.textContent).not.toContain('/ 100');
+  });
+
+  it('says a not evaluated attempt without a known reason in general words', () => {
+    const host = render({
+      status: 'NOT_EVALUATED',
+      notEvaluatedReason: 'SOMETHING_NEW',
+      score: null,
+      evaluatedAt: null,
+      dimensions: [],
+    });
+    expect(host.textContent).toContain('No se evaluó el uso de IA en este intento.');
+  });
+
+  it('pendingShowsPending', () => {
+    const host = render({
+      status: 'PENDING',
+      score: null,
+      evaluatedAt: null,
+      dimensions: [],
+    });
+    expect(host.textContent).toContain('todavía está en curso');
+    expect(host.textContent).not.toContain('/ 100');
+  });
+
+  it('keeps showing the score of an evaluation whose status is DONE', () => {
+    const host = render({ status: 'DONE' });
+    expect(host.textContent).toContain('0 / 100');
+  });
 });
