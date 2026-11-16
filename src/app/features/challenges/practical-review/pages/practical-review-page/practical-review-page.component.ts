@@ -57,6 +57,7 @@ import { AttemptLifeComponent } from '../../../../accounting/pages/attempt-life/
 import {
   AttemptLifeOutcomeState,
   canRetryLifeOutcome,
+  lifeOutcomePendingBodyKey,
 } from '../../../data-access/attempt-life-outcome.models';
 import { AttemptLifeOutcomeService } from '../../../data-access/attempt-life-outcome.service';
 import { consumedItemsFromLedger } from '../../../data-access/consumed-item-ledger';
@@ -802,6 +803,11 @@ export class PracticalReviewPageComponent {
     return value;
   });
   readonly canRetryLife = computed(() => canRetryLifeOutcome(this.lifeOutcomeState()));
+  readonly lifePendingBodyKey = computed(() =>
+    lifeOutcomePendingBodyKey(
+      this.lifeOutcomeResource.isLoading() ? null : this.lifeOutcomeState(),
+    ),
+  );
 
   readonly view = computed<ReviewView>(() => {
     if (!this.attemptId()) return 'unavailable';

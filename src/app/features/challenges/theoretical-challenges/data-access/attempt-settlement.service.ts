@@ -39,11 +39,27 @@ import {
   MotorExperienceBreakdown,
 } from '../../practical-review/data-access/attempt-feedback.models';
 import {
+  AttemptEconomicBreakdown,
+  EconomicAccountNow,
+  EconomicBlockStatus,
+  EconomicBreakdownSource,
+  EconomicItemSummary,
+} from '../../data-access/attempt-economic-breakdown.models';
+import {
+  AttemptEconomicBreakdownService,
+  LIST_ECONOMIC_BREAKDOWN_OPTIONS,
+} from '../../data-access/attempt-economic-breakdown.service';
+import {
   SETTLEMENT_READ_TIMEOUT_MS,
   SETTLEMENT_WINDOW_MS,
   pollUntil,
 } from '../../data-access/settlement-polling';
-import { LifeOutcome, inferLifeOutcome, shieldAbsorbedFailure } from './attempt-summary';
+import {
+  ABSORB_FAILURE_EFFECT,
+  LifeOutcome,
+  inferLifeOutcome,
+  shieldAbsorbedFailure,
+} from './attempt-summary';
 
 /** How long the reward animation plays before the account is read again. */
 export const REWARD_ANIMATION_MS = 2000;
@@ -147,15 +163,22 @@ export interface AttemptSettlementDetails {
   livesNow: number | null;
   /** Most lives the student can have in the course, from the account; null when it could not be read. */
   maxLives: number | null;
+  coinsStatus?: EconomicBlockStatus;
+  livesStatus?: EconomicBlockStatus;
+  livesDelta?: number | null;
+  itemsStatus?: EconomicBlockStatus;
+  breakdownItems?: readonly EconomicItemSummary[];
+  accountNow?: EconomicAccountNow | null;
+  breakdownSource?: EconomicBreakdownSource;
 }
 
 /** What the attempt changed in the student's account, from the ledgers, and the XP from Motor. */
 export interface AttemptSettlementSettled extends AttemptSettlementDetails {
   kind: 'settled';
-  /** Signed coins delta of the attempt's entries: positive credits, negative debits. */
-  coins: number;
-  /** Signed lives delta of the attempt's entries: -1 when a life was lost. */
-  lives: number;
+  /** Signed coins delta of the attempt's entries: positive credits, negative debits; null when unknown. */
+  coins: number | null;
+  /** Signed lives delta of the attempt's entries: -1 when a life was lost; null when unknown. */
+  lives: number | null;
   /** Experience Motor awarded; absent while Motor does not report it. */
   xp?: number;
   /**
@@ -211,6 +234,13 @@ export interface AttemptSettlementTimeout {
   xp?: number;
   /** Coins the ledgers already confirmed for the attempt; absent when they are still unknown. */
   coins?: number;
+  coinsStatus?: EconomicBlockStatus;
+  livesStatus?: EconomicBlockStatus;
+  livesDelta?: number | null;
+  itemsStatus?: EconomicBlockStatus;
+  breakdownItems?: readonly EconomicItemSummary[];
+  accountNow?: EconomicAccountNow | null;
+  breakdownSource?: EconomicBreakdownSource;
 }
 
 /** The final answer of the settlement. */
@@ -546,6 +576,7 @@ function quietContext(): HttpContext {
 export class AttemptSettlementService {
   private readonly http = inject(HttpGenericService);
   private readonly accounting = inject(AccountingService);
+  private readonly economicBreakdown = inject(AttemptEconomicBreakdownService);
 
   /**
    * Emits the steps of the settlement: `correcting` while Motor corrects, `settling` once the
@@ -582,17 +613,9 @@ export class AttemptSettlementService {
           if (result?.status === MOTOR_STATUS_PENDING_MANUAL) return of({ kind: 'pending-manual' });
           if (result?.status !== MOTOR_STATUS_COMPLETED) return of(timeoutOf(result));
           const cohort = courseId ?? result.courseId;
-          if (!cohort) return of(unconfirmedOf(result));
           return concat(
             of<AttemptSettlementStep>({ kind: 'settling' }),
-            // Each ledger gives up on its own (`readLedger`), so a slow one never drops the other.
-            this.readLedgers(cohort, attemptId, ledgerWindowOf(result)).pipe(
-              catchError(() => of(undefined)),
-              // Motor was just read, so its answer already names the shield if there was one.
-              switchMap(movements =>
-                this.withAccount(cohort, movements, result, attemptId, result),
-              ),
-            ),
+            this.settleFromBreakdown(cohort, challengeId, attemptId, result, true),
           );
         }),
       ),
@@ -637,8 +660,194 @@ export class AttemptSettlementService {
     motor: MotorAttemptResult,
   ): Observable<AttemptSettlement> {
     const cohort = courseId ?? motor.courseId;
+    return this.settleFromBreakdown(cohort, challengeId, attemptId, motor, false).pipe(
+      switchMap(outcome => {
+        // Only a real change reloads the global HUD account, after the animation has played.
+        return outcome.kind === 'settled'
+          ? concat(
+              of<AttemptSettlement>(outcome),
+              timer(REWARD_ANIMATION_MS).pipe(
+                tap(() => this.accounting.userAccounting.reload()),
+                ignoreElements(),
+              ),
+            )
+          : of(outcome);
+      }),
+    );
+  }
+
+  /**
+   * Resolves settlement from Motor's `/economic-breakdown` endpoint.
+   * Falls back to {@link settleFromLegacyLedgers} ONLY when Motor returns `source = DISABLED` or 404.
+   * `UNAVAILABLE` / `MISMATCH` and transport errors return the unconfirmed state, never legacy inference.
+   */
+  private settleFromBreakdown(
+    cohort: string | null,
+    challengeId: string,
+    attemptId: string,
+    motor: MotorAttemptResult,
+    singleRead: boolean,
+  ): Observable<AttemptSettlement> {
+    const expectedRevision = motor.rectification?.resultRevision ?? motor.resultRevision ?? null;
+    const options = singleRead
+      ? { ...LIST_ECONOMIC_BREAKDOWN_OPTIONS, expectedRevision }
+      : { expectedRevision };
+
+    return this.economicBreakdown.resolve(attemptId, options).pipe(
+      switchMap((state): Observable<AttemptSettlement> => {
+        const isDisabled = state.kind === 'parsed' && state.breakdown.source === 'DISABLED';
+        const isNotFound = state.kind === 'unavailable' && state.reason === 'not-found';
+        if (isDisabled || isNotFound) {
+          return this.settleFromLegacyLedgers(cohort, challengeId, attemptId, motor, singleRead);
+        }
+        if (state.kind === 'parsed') {
+          return of(this.settlementFromBreakdown(state.breakdown, motor));
+        }
+        if (state.kind === 'timeout' && state.lastBreakdown) {
+          return of(this.settlementFromBreakdown(state.lastBreakdown, motor));
+        }
+        return of(unconfirmedOf(motor));
+      }),
+    );
+  }
+
+  /** Builds {@link AttemptSettlement} directly from Motor's economic breakdown without ledger calls. */
+  private settlementFromBreakdown(
+    breakdown: AttemptEconomicBreakdown,
+    motor: MotorAttemptResult,
+  ): AttemptSettlement {
+    const facts = factsOf(motor);
+    const verdict = verdictOf(motor.verdict);
+    const xp = typeof motor.experience === 'number' ? motor.experience : undefined;
+
+    if (breakdown.source === 'UNAVAILABLE' || breakdown.source === 'MISMATCH') {
+      return unconfirmedOf(motor);
+    }
+
+    const livesStatus = breakdown.lives?.status ?? 'PENDING';
+    const coinsStatus = breakdown.coins?.status ?? 'PENDING';
+    const itemsStatus = breakdown.items?.status ?? 'PENDING';
+
+    const netLifeDelta =
+      livesStatus === 'CONFIRMED' ? (breakdown.lives?.netLifeDelta ?? null) : null;
+    const breakdownItems =
+      itemsStatus === 'CONFIRMED' ? (breakdown.items?.summary ?? []) : undefined;
+
+    let lifeOutcome: LifeOutcome = 'unknown';
+    if (livesStatus === 'CONFIRMED' && netLifeDelta !== null) {
+      const shielded =
+        verdict === 'failed' &&
+        netLifeDelta >= 0 &&
+        (Boolean(
+          breakdownItems?.some(
+            item => item.itemEffect === ABSORB_FAILURE_EFFECT && item.netChargesSpent > 0,
+          ),
+        ) ||
+          shieldAbsorbedFailure(motor));
+      lifeOutcome = netLifeDelta < 0 ? 'lost' : shielded ? 'shielded' : 'unchanged';
+    }
+
+    const coins = coinsStatus === 'CONFIRMED' ? (breakdown.coins?.netAmount ?? null) : null;
+    const accountNow = breakdown.accountNow;
+    const livesNow = accountNow?.currentLives ?? null;
+    const maxLives = accountNow?.maxLives ?? null;
+
+    if (
+      breakdown.source === 'PENDING_CLOSURE' ||
+      livesStatus === 'PENDING' ||
+      coinsStatus === 'PENDING' ||
+      itemsStatus === 'PENDING'
+    ) {
+      return {
+        kind: 'timeout',
+        facts,
+        verdict,
+        lifeOutcome,
+        livesNow,
+        maxLives,
+        ...experienceOf(motor),
+        ...(coins !== null ? { coins } : {}),
+        coinsStatus,
+        livesStatus,
+        livesDelta: netLifeDelta,
+        itemsStatus,
+        ...(breakdownItems !== undefined ? { breakdownItems } : {}),
+        accountNow,
+        breakdownSource: breakdown.source,
+      };
+    }
+
+    const changed =
+      (coins !== null && coins !== 0) ||
+      (netLifeDelta !== null && netLifeDelta !== 0) ||
+      (xp ?? 0) > 0 ||
+      (breakdownItems?.length ?? 0) > 0;
+
+    if (!changed && coinsStatus === 'CONFIRMED' && livesStatus === 'CONFIRMED') {
+      return {
+        kind: 'nothing',
+        verdict,
+        ...experienceOf(motor),
+        facts,
+        lifeOutcome,
+        coinsUnavailable: false,
+        livesNow,
+        maxLives,
+        coinsStatus,
+        livesStatus,
+        livesDelta: netLifeDelta,
+        itemsStatus,
+        breakdownItems: breakdownItems ?? [],
+        accountNow,
+        breakdownSource: breakdown.source,
+      };
+    }
+
+    return {
+      kind: 'settled',
+      coins,
+      lives: netLifeDelta,
+      xp,
+      experienceBreakdown: motor.experienceBreakdown,
+      adjusted: breakdown.reversed === true || breakdown.settlementStatus === 'RECTIFIED',
+      passed: verdict === 'passed',
+      verdict,
+      facts,
+      lifeOutcome,
+      coinsUnavailable: coinsStatus === 'UNKNOWN',
+      livesNow,
+      maxLives,
+      coinsStatus,
+      livesStatus,
+      livesDelta: netLifeDelta,
+      itemsStatus,
+      ...(breakdownItems !== undefined ? { breakdownItems } : {}),
+      accountNow,
+      breakdownSource: breakdown.source,
+    };
+  }
+
+  /**
+   * Rollout fallback while Motor's `economic-breakdown` flag is off (`source = DISABLED` or 404);
+   * remove this function once the flag is enabled everywhere.
+   */
+  private settleFromLegacyLedgers(
+    cohort: string | null,
+    challengeId: string,
+    attemptId: string,
+    motor: MotorAttemptResult,
+    singleRead: boolean,
+  ): Observable<AttemptSettlement> {
     // Without a cohort there is no account to read: say it cannot be confirmed instead of guessing one.
     if (!cohort) return of(unconfirmedOf(motor));
+    if (singleRead) {
+      // Each ledger gives up on its own (`readLedger`), so a slow one never drops the other.
+      return this.readLedgers(cohort, attemptId, ledgerWindowOf(motor)).pipe(
+        catchError(() => of(undefined)),
+        // Motor was just read, so its answer already names the shield if there was one.
+        switchMap(movements => this.withAccount(cohort, movements, motor, attemptId, motor)),
+      );
+    }
     return defer(() => {
       // Motor's newest answer. Motor names the consumed shield and Accounting's answer on the
       // liquidation only once Accounting settles, so a wait of its own reads Motor again: on a
@@ -667,20 +876,7 @@ export class AttemptSettlementService {
         // The account is read once, when the wait is over: its lives are the ones to show.
         switchMap(movements => this.withAccount(cohort, movements, motor, attemptId, current)),
       );
-    }).pipe(
-      switchMap(outcome => {
-        // Only a real change reads the account again, after the animation has played.
-        return outcome.kind === 'settled'
-          ? concat(
-              of<AttemptSettlement>(outcome),
-              timer(REWARD_ANIMATION_MS).pipe(
-                tap(() => this.accounting.userAccounting.reload()),
-                ignoreElements(),
-              ),
-            )
-          : of(outcome);
-      }),
-    );
+    });
   }
 
   /** Reads the account once and turns the movements read last into the final answer. */

@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { catchError, concatMap, from, last, map, Observable, of, takeWhile, timer } from 'rxjs';
 
 import { HttpGenericService, skipErrorToast } from '../../../core/http';
+import { skipCaseConversion } from '../../../core/interceptors/case-converter.interceptor';
 import { httpStatusOf } from '../../../core/models/problem-details.model';
 
 import {
@@ -47,7 +48,11 @@ function mapTransportFailure(error: unknown): AttemptLifeOutcomeState {
 }
 
 function shouldKeepPolling(state: AttemptLifeOutcomeState): boolean {
-  return state.kind === 'pending' || state.kind === 'stale-revision';
+  if (state.kind === 'stale-revision') return true;
+  return (
+    state.kind === 'pending' &&
+    (state.pendingReason === null || state.pendingReason === 'NOT_SETTLED')
+  );
 }
 
 @Injectable({ providedIn: 'root' })
@@ -72,7 +77,9 @@ export class AttemptLifeOutcomeService {
 
     const endpoint = `/engine-challenge/attempts/${encodeURIComponent(trimmedId)}/life-outcome`;
     return this.http
-      .get<AttemptLifeOutcomeDto>(endpoint, { context: skipErrorToast() }) // error-toast-exempt: caller renders life-outcome status or recoverable retry state
+      .get<AttemptLifeOutcomeDto>(endpoint, {
+        context: skipErrorToast(skipCaseConversion()), // error-toast-exempt: caller renders life-outcome status or recoverable retry state
+      })
       .pipe(
         map(dto =>
           parseAttemptLifeOutcome(dto, {
@@ -102,7 +109,10 @@ export class AttemptLifeOutcomeService {
       takeWhile(state => shouldKeepPolling(state), true),
       last(),
       map(finalState => {
-        if (finalState.kind === 'pending') {
+        if (
+          finalState.kind === 'pending' &&
+          (finalState.pendingReason === null || finalState.pendingReason === 'NOT_SETTLED')
+        ) {
           return { kind: 'timeout', retryable: true } satisfies AttemptLifeOutcomeState;
         }
         return finalState;

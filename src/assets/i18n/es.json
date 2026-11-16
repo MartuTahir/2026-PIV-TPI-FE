@@ -984,7 +984,12 @@
       },
       "lifePending": {
         "title": "Confirmando el resultado de tus vidas",
-        "body": "La nota, las correcciones y el resumen se muestran juntos apenas se confirme si este intento descontó vidas."
+        "body": "La nota, las correcciones y el resumen se muestran juntos apenas se confirme si este intento descontó vidas.",
+        "reasons": {
+          "AWAITING_MANUAL_CORRECTION": "Tu intento está esperando corrección manual del docente. El resultado de tus vidas se confirmará cuando se corrija.",
+          "RESULTS_HIDDEN": "Los resultados de este desafío están ocultos hasta que cierre. Vas a ver el estado de tus vidas cuando se publiquen.",
+          "NOT_SETTLED": "El intento todavía no terminó de cerrarse. En unos instantes se confirmará el resultado de tus vidas."
+        }
       },
       "lifeUnconfirmed": {
         "title": "Todavía no pudimos confirmar el resultado de tus vidas",
@@ -29984,7 +29989,8 @@
         "loading": "Leyendo los ítems del intento…",
         "pending": "Todavía estamos confirmando si se consumieron ítems.",
         "noNews": "Todavía no hay novedades de tus ítems; la confirmación sigue en curso.",
-        "used": "Se usó en este intento."
+        "used": "Se usó en este intento.",
+        "netSpent": "Cargas netas gastadas: {{ count }}"
       },
       "pendingManual": "Pendiente de corrección. Vas a ver tus monedas y tus vidas cuando el profesor corrija tu entrega.",
       "timeout": "Tus monedas y tus vidas todavía no llegaron. Se suman a tu cuenta apenas se procesen.",
@@ -29992,7 +29998,11 @@
       "timeoutCoins": "Tus monedas todavía no llegaron. Se suman a tu cuenta apenas se procesen.",
       "unconfirmedCoins": "No pudimos confirmar tus monedas de este intento. Revisalas en tu economía.",
       "unverified": "Este resultado es final: el intento es anterior al registro de vidas y no informa sus efectos sobre tus vidas.",
-      "notConfirmed": "Todavía sin confirmar."
+      "notConfirmed": "Todavía sin confirmar.",
+      "confirming": "Confirmando…",
+      "notVerifiable": "No verificable.",
+      "accountNowLabel": "Estado actual:",
+      "accountNowBalance": "Saldo actual: {{ balance }} monedas"
     },
     "manuallyAdjusted": "Nota ajustada por el profesor"
   },

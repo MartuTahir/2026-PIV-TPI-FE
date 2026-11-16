@@ -984,7 +984,12 @@
       },
       "lifePending": {
         "title": "Confirming your lives outcome",
-        "body": "Your grade, corrections and summary are shown together as soon as we confirm whether this attempt deducted a life."
+        "body": "Your grade, corrections and summary are shown together as soon as we confirm whether this attempt deducted a life.",
+        "reasons": {
+          "AWAITING_MANUAL_CORRECTION": "Your attempt is awaiting manual correction by the teacher. Your lives outcome will be confirmed once it is graded.",
+          "RESULTS_HIDDEN": "Results for this challenge are hidden until it closes. You will see your lives status once they are published.",
+          "NOT_SETTLED": "This attempt has not finished closing yet. Your lives outcome will be confirmed in a few moments."
+        }
       },
       "lifeUnconfirmed": {
         "title": "We could not confirm your lives outcome yet",
@@ -29984,7 +29989,8 @@
         "loading": "Reading the items of the attempt…",
         "pending": "We are still confirming whether any item was consumed.",
         "noNews": "No news about your items yet; the confirmation is still in progress.",
-        "used": "Used in this attempt."
+        "used": "Used in this attempt.",
+        "netSpent": "Net charges spent: {{ count }}"
       },
       "pendingManual": "Pending correction. You will see your coins and lives once the professor corrects your submission.",
       "timeout": "Your coins and lives have not arrived yet. They are added to your account as soon as they are processed.",
@@ -29992,7 +29998,11 @@
       "timeoutCoins": "Your coins have not arrived yet. They are added to your account as soon as they are processed.",
       "unconfirmedCoins": "We could not confirm your coins for this attempt. Check them in your economy.",
       "unverified": "This result is final: the attempt predates lives tracking, so it reports no effect on your lives.",
-      "notConfirmed": "Not confirmed yet."
+      "notConfirmed": "Not confirmed yet.",
+      "confirming": "Confirming…",
+      "notVerifiable": "Not verifiable.",
+      "accountNowLabel": "Current state:",
+      "accountNowBalance": "Current balance: {{ balance }} coins"
     },
     "manuallyAdjusted": "Grade adjusted by the professor"
   },

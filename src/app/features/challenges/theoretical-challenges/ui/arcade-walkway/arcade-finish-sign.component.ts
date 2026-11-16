@@ -95,13 +95,13 @@ export class ArcadeFinishSignComponent {
   /** The coins won; 0 unless the attempt passed, so a failed or unknown verdict shows none. */
   protected readonly coinsWon = computed(() => {
     const step = this.reward();
-    return step?.kind === 'settled' && step.passed ? step.coins : 0;
+    return step?.kind === 'settled' && step.passed ? (step.coins ?? 0) : 0;
   });
 
   /** The lives lost or won, shown beside the coins. */
   protected readonly livesChange = computed(() => {
     const step = this.reward();
-    return step?.kind === 'settled' ? step.lives : 0;
+    return step?.kind === 'settled' ? (step.lives ?? 0) : 0;
   });
 
   /** The experience Motor awarded; 0 while it does not report it, so no chip says "+0". */

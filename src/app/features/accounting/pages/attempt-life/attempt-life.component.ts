@@ -5,7 +5,10 @@ import { of } from 'rxjs';
 import { GenericButton, GenericItemIcon, GenericSkeleton, GenericStat } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
-import { AttemptLifeOutcomeState } from '../../../challenges/data-access/attempt-life-outcome.models';
+import {
+  AttemptLifeOutcomeState,
+  lifeOutcomePendingBodyKey,
+} from '../../../challenges/data-access/attempt-life-outcome.models';
 import { AttemptLifeOutcomeService } from '../../../challenges/data-access/attempt-life-outcome.service';
 import { AccountingApiService } from '../../data-access/accounting-http/accounting-api.service';
 
@@ -99,8 +102,12 @@ interface OutcomeQuery {
         }
         @default {
           @if (ready()) {
-            <div role="status" [attr.aria-label]="'attemptRewards.lifeLoading' | t">
-              <generic-skeleton class="placeholder" variant="text" [lines]="2" />
+            <div role="status" [attr.aria-label]="pendingBodyKey() | t">
+              @if (hasPendingReason()) {
+                <p class="life-pending-reason">{{ pendingBodyKey() | t }}</p>
+              } @else {
+                <generic-skeleton class="placeholder" variant="text" [lines]="2" />
+              }
             </div>
           }
         }
@@ -174,6 +181,18 @@ export class AttemptLifeComponent {
     const external = this.lifeOutcome();
     if (external !== null) return external;
     return this.outcomeResource.hasValue() ? (this.outcomeResource.value() ?? null) : null;
+  });
+
+  protected readonly hasPendingReason = computed(() => {
+    const outcome = this.resolvedOutcome();
+    return outcome?.kind === 'pending' && outcome.pendingReason !== null;
+  });
+
+  protected readonly pendingBodyKey = computed(() => {
+    const outcome = this.resolvedOutcome();
+    return outcome?.kind === 'pending' && outcome.pendingReason
+      ? lifeOutcomePendingBodyKey(outcome)
+      : 'attemptRewards.lifeLoading';
   });
 
   protected readonly lostHintKey = computed(() => {

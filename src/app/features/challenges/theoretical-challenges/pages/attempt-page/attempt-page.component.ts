@@ -67,6 +67,7 @@ import { challengeErrorStatus } from '../../../data-access/challenge-error-messa
 import {
   awaitsManualCorrection,
   canRetryLifeOutcome,
+  lifeOutcomePendingBodyKey,
 } from '../../../data-access/attempt-life-outcome.models';
 import { AttemptLifeOutcomeService } from '../../../data-access/attempt-life-outcome.service';
 import { isQuestionAnswered, unansweredCount } from '../../data-access/answer-completeness';
@@ -484,7 +485,9 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
           {{
             (lifeOutcome.isLoading()
               ? 'practicalReview.states.lifePending.body'
-              : 'practicalReview.states.lifeUnconfirmed.body'
+              : lifeOutcome.value()?.kind === 'pending'
+                ? lifePendingBodyKey()
+                : 'practicalReview.states.lifeUnconfirmed.body'
             ) | t
           }}
           @if (!lifeOutcome.isLoading() && canRetryLife()) {
@@ -1418,6 +1421,12 @@ export class AttemptPageComponent {
     if (!reward || !this.feedbackConfirmed() || this.dev()) return this.dev() ? reward : null;
     const outcome = this.lifeOutcome.value();
     if (outcome?.kind !== 'confirmed') return null;
+    if (
+      reward.kind === 'settled' &&
+      (reward.breakdownSource === 'ACCOUNTING' || reward.breakdownSource === 'PENDING_CLOSURE')
+    ) {
+      return reward;
+    }
     if (reward.kind === 'settled' && outcome.lifeDelta === null) {
       return {
         kind: 'timeout',
@@ -1428,7 +1437,7 @@ export class AttemptPageComponent {
         lifeOutcome: rewardLifeOutcome(outcome.outcome),
         livesNow: reward.livesNow,
         maxLives: reward.maxLives,
-        coins: reward.coins,
+        coins: reward.coins ?? undefined,
         xp: reward.xp,
       };
     }
@@ -1447,6 +1456,9 @@ export class AttemptPageComponent {
   /** A failed read can be retried; a settled-but-unusable state (e.g. forbidden) cannot change. */
   readonly canRetryLife = computed(() =>
     this.lifeOutcome.hasValue() ? canRetryLifeOutcome(this.lifeOutcome.value()) : true,
+  );
+  readonly lifePendingBodyKey = computed(() =>
+    lifeOutcomePendingBodyKey(this.lifeOutcome.hasValue() ? this.lifeOutcome.value() : null),
   );
   retryLifeOutcome(): void {
     this.lifeOutcomeNonce.update(value => value + 1);

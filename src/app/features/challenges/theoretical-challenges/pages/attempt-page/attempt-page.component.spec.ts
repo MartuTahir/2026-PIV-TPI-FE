@@ -1980,6 +1980,7 @@ describe('AttemptPageComponent', () => {
       kind: 'pending' as const,
       attemptId: ATTEMPT,
       status: 'PENDING' as const,
+      pendingReason: null,
       lifeDelta: null,
       reason: null,
       resultRevision: null,
