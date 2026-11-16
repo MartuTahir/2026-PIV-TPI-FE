@@ -92,7 +92,7 @@ describe('GitCredentialsPageComponent', () => {
   let pickerGroups: FakeHttpResource<PaginatedResponse<GitCredentialGroup> | undefined>;
   let history: FakeHttpResource<PaginatedResponse<GitCredentialActivity> | undefined>;
   let detail: FakeHttpResource<ApiResponse<GitCredential> | undefined>;
-  let detailHistory: FakeHttpResource<PaginatedResponse<GitCredentialActivity> | undefined>;
+  let historyCredentials: FakeHttpResource<PaginatedResponse<GitCredential> | undefined>;
   let filtersFn: () => unknown;
   let org: ReturnType<typeof signal<string | null>>;
   let service: Record<string, ReturnType<typeof vi.fn>>;
@@ -118,18 +118,22 @@ describe('GitCredentialsPageComponent', () => {
     );
     history = fakeHttpResource<PaginatedResponse<GitCredentialActivity> | undefined>(page([]));
     detail = fakeHttpResource<ApiResponse<GitCredential> | undefined>(undefined);
-    detailHistory = fakeHttpResource<PaginatedResponse<GitCredentialActivity> | undefined>(
-      page([]),
+    historyCredentials = fakeHttpResource<PaginatedResponse<GitCredential> | undefined>(
+      page(credentialList),
     );
-    const activityResources = [history, detailHistory];
+    // Each rebuild asks for the list first and then for the options of the history filter.
+    let credentialCalls = 0;
     service = {
       credentialsResource: vi.fn((filters: () => unknown) => {
+        if (credentialCalls++ % 2 === 1) {
+          return historyCredentials;
+        }
         filtersFn = filters;
         return credentials;
       }),
       summaryResource: vi.fn(() => summaryResource),
       groupsResource: vi.fn(() => pickerGroups),
-      activityResource: vi.fn(() => activityResources.shift() ?? detailHistory),
+      activityResource: vi.fn(() => history),
       credentialResource: vi.fn(() => detail),
       updateCredential: vi.fn(() => of(single(credential()))),
       reduceAccess: vi.fn(() => of(single(credential({ accessMode: 'READ_ONLY' })))),
@@ -167,6 +171,13 @@ describe('GitCredentialsPageComponent', () => {
 
   function componentGroupFilter(): string {
     return fixture.componentInstance.groupFilter();
+  }
+
+  /** Text and field values of the detail drawer: its fields are disabled inputs. */
+  function drawerContent(): string {
+    const drawer = host.querySelector('app-git-credential-detail-drawer');
+    const values = [...(drawer?.querySelectorAll('input') ?? [])].map(input => input.value);
+    return [drawer?.textContent ?? '', ...values].join(' ');
   }
 
   afterEach(() => {
@@ -254,7 +265,7 @@ describe('GitCredentialsPageComponent', () => {
     );
     expect(link).toBeDefined();
     expect(link?.getAttribute('href')).toContain('/o/tup/challenges/practical/edit/challenge-1');
-    expect(drawer?.textContent).not.toContain(
+    expect(drawerContent()).not.toContain(
       i18n.t('profile.gitCredentials.credential.challengeUnavailable'),
     );
   });
@@ -269,14 +280,14 @@ describe('GitCredentialsPageComponent', () => {
     fixture.detectChanges();
 
     const drawer = host.querySelector('app-git-credential-detail-drawer');
-    expect(drawer?.textContent).not.toContain('Inconsistent title');
+    expect(drawerContent()).not.toContain('Inconsistent title');
     expect(drawer?.querySelector('a[href*="/challenges/practical/edit/"]')).toBeNull();
-    expect(drawer?.textContent).toContain(
+    expect(drawerContent()).toContain(
       i18n.t('profile.gitCredentials.credential.challengeUnavailable'),
     );
   });
 
-  it('shows the legacy prefix, no expiration and the incomplete-history marker', () => {
+  it('shows the legacy prefix and no expiration in the detail fields', () => {
     render([
       credential({
         tokenPrefix: null,
@@ -298,8 +309,39 @@ describe('GitCredentialsPageComponent', () => {
     );
     fixture.componentInstance.openDetail(credential());
     fixture.detectChanges();
-    expect(host.textContent).toContain(i18n.t('profile.gitCredentials.credential.legacyPrefix'));
-    expect(host.textContent).toContain(i18n.t('profile.gitCredentials.detail.historyIncomplete'));
+    expect(drawerContent()).toContain(i18n.t('profile.gitCredentials.credential.legacyPrefix'));
+    expect(drawerContent()).toContain(i18n.t('profile.gitCredentials.credential.neverExpires'));
+  });
+
+  it('opens the history narrowed to the credential from the detail and offers it as a filter', () => {
+    const item = credential();
+    render([item]);
+    const component = fixture.componentInstance;
+    const historyRequest = service['activityResource'].mock.calls[0]?.[0] as () =>
+      { authorizationId?: string; action?: string; page?: number } | undefined;
+    component.tab.set('history');
+    component.setHistoryAction('REVOKED');
+    component.setHistoryPage(2);
+    component.tab.set('credentials');
+    component.openDetail(item);
+    fixture.detectChanges();
+
+    component.viewCredentialHistory();
+    fixture.detectChanges();
+
+    expect(component.detailId()).toBeNull();
+    expect(component.tab()).toBe('history');
+    expect(component.historyCredential()).toBe(item.authorizationId);
+    expect(historyRequest()?.authorizationId).toBe(item.authorizationId);
+    expect(historyRequest()?.action).toBeUndefined();
+    expect(historyRequest()?.page).toBe(0);
+    expect(component.hasHistoryFilters()).toBe(true);
+    expect(component.historyCredentialOptions()).toContainEqual(
+      expect.objectContaining({ value: item.authorizationId, label: item.deviceLabel }),
+    );
+
+    component.clearHistoryFilters();
+    expect(historyRequest()?.authorizationId).toBeUndefined();
   });
 
   it('shows a table and requests ten credentials per page', () => {
@@ -602,7 +644,8 @@ describe('GitCredentialsPageComponent', () => {
     org.set('org-2');
     fixture.detectChanges();
 
-    expect(service['credentialsResource'].mock.calls.length).toBe(callsBefore + 1);
+    // One rebuild: the list and the options of the history credential filter.
+    expect(service['credentialsResource'].mock.calls.length).toBe(callsBefore + 2);
     expect(component.selectedCount()).toBe(0);
     expect(component.detailId()).toBeNull();
   });

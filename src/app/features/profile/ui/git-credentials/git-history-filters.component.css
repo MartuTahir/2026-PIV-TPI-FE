@@ -24,6 +24,17 @@
   overflow: visible;
 }
 
+.field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.label {
+  color: var(--tpi-text);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
 .custom-dates {
   display: grid;
   grid-template-columns: 1fr 1fr;

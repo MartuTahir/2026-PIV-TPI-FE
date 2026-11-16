@@ -6459,10 +6459,8 @@
         "createSuccess": "Group {{ name }} created and {{ count }} credentials moved."
       },
       "edit": {
-        "title": "Edit credential",
         "name": "Name",
         "nameHint": "Up to 255 characters. It is the name you use to recognize this access.",
-        "group": "Group",
         "groupHint": "The group is optional and private to your account in this organization.",
         "noGroup": "No group",
         "save": "Save changes",
@@ -6479,8 +6477,7 @@
         "confirm": "Reduce to read only",
         "cancel": "Cancel",
         "done": "Access reduced to read only.",
-        "error": "Access could not be reduced",
-        "unavailable": "Unavailable for expired or revoked credentials."
+        "error": "Access could not be reduced"
       },
       "revoke": {
         "title": "Revoke the credential?",
@@ -6524,12 +6521,10 @@
           "revokedAt": "Revoked"
         },
         "neverUsed": "No recorded uses",
-        "readOnlyNotice": "Read-only credentials can clone and update the repository, including the teacher's private tests. They cannot push.",
-        "historyTitle": "History of this credential",
-        "historyEmpty": "There are no events for this credential yet.",
         "historyIncomplete": "Records from before history was introduced are unavailable.",
         "close": "Close",
-        "noSecret": "For security, the secret is not shown and cannot be copied from the profile."
+        "noSecret": "For security, the secret is not shown and cannot be copied from the profile.",
+        "viewHistory": "View history"
       },
       "groups": {
         "search": {
@@ -6584,6 +6579,10 @@
         "loadErrorBody": "Check your connection and try again.",
         "filters": {
           "label": "History filters",
+          "credential": "Credential",
+          "allCredentials": "All credentials",
+          "credentialPlaceholder": "Search by name or prefix",
+          "credentialNoMatch": "No credential matches",
           "action": "Action",
           "allActions": "All actions",
           "outcome": "Outcome",

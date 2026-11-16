@@ -6459,10 +6459,8 @@
         "createSuccess": "Se creó el grupo {{ name }} y se movieron {{ count }} credenciales."
       },
       "edit": {
-        "title": "Editar credencial",
         "name": "Nombre",
         "nameHint": "Hasta 255 caracteres. Es el nombre con el que reconocés este acceso.",
-        "group": "Grupo",
         "groupHint": "El grupo es opcional y privado de tu cuenta en esta organización.",
         "noGroup": "Sin grupo",
         "save": "Guardar cambios",
@@ -6479,8 +6477,7 @@
         "confirm": "Reducir a solo lectura",
         "cancel": "Cancelar",
         "done": "Acceso reducido a solo lectura.",
-        "error": "No se pudo reducir el acceso",
-        "unavailable": "No disponible para credenciales vencidas o revocadas."
+        "error": "No se pudo reducir el acceso"
       },
       "revoke": {
         "title": "¿Revocar la credencial?",
@@ -6524,12 +6521,10 @@
           "revokedAt": "Revocada"
         },
         "neverUsed": "Sin usos registrados",
-        "readOnlyNotice": "Las credenciales de solo lectura permiten clonar y actualizar el repositorio, incluidos los tests privados del docente. No permiten push.",
-        "historyTitle": "Historial de esta credencial",
-        "historyEmpty": "Todavía no hay eventos para esta credencial.",
         "historyIncomplete": "No se dispone de registros anteriores a la incorporación del historial.",
         "close": "Cerrar",
-        "noSecret": "Por seguridad, el secreto no se muestra ni se puede copiar desde el perfil."
+        "noSecret": "Por seguridad, el secreto no se muestra ni se puede copiar desde el perfil.",
+        "viewHistory": "Ver historial"
       },
       "groups": {
         "search": {
@@ -6584,6 +6579,10 @@
         "loadErrorBody": "Revisá tu conexión e intentá de nuevo.",
         "filters": {
           "label": "Filtros del historial",
+          "credential": "Credencial",
+          "allCredentials": "Todas las credenciales",
+          "credentialPlaceholder": "Buscar por nombre o prefijo",
+          "credentialNoMatch": "Ninguna credencial coincide",
           "action": "Acción",
           "allActions": "Todas las acciones",
           "outcome": "Resultado",

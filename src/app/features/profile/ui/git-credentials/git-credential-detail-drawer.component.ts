@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  inject,
   input,
   linkedSignal,
   output,
@@ -10,53 +9,30 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import {
-  GenericBadge,
-  GenericButton,
-  GenericCallout,
-  GenericDataList,
-  GenericDataValue,
-  GenericDisclosure,
-  GenericDrawer,
-  GenericInput,
-  GenericDataItem,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericDrawer, GenericInput } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { LocalDateTimePipe } from '../../../../core/format';
-import { I18nPort, TPipe } from '../../../../core/i18n';
+import { TPipe } from '../../../../core/i18n';
 import {
   GitCredential,
-  GitCredentialActivity,
   GitCredentialGroup,
   GitCredentialMetadataPatch,
-  GitCredentialStatus,
 } from '../../data-access/git-credentials.models';
-import { GitActivityListComponent } from './git-activity-list.component';
 import { GitGroupPickerComponent, GROUP_PICKER_NONE } from './git-group-picker.component';
 
-const STATUS_TONE: Readonly<Record<GitCredentialStatus, 'success' | 'gold' | 'neutral'>> = {
-  ACTIVE: 'success',
-  EXPIRED: 'gold',
-  REVOKED: 'neutral',
-};
-
-/** Read-only detail of one credential with its paged history and the editable metadata. */
+/**
+ * Detail of one credential as a form: name and group are editable, every other field is shown
+ * disabled. Its history lives in the History tab (`viewHistory`).
+ */
 @Component({
   selector: 'app-git-credential-detail-drawer',
   imports: [
-    GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericDataList,
-    GenericDataValue,
-    GenericDisclosure,
     GenericDrawer,
     GenericInput,
-    GitActivityListComponent,
     GitGroupPickerComponent,
     LocalDateTimePipe,
-    OverlayFocusDirective,
     RouterLink,
     TPipe,
   ],
@@ -65,8 +41,6 @@ const STATUS_TONE: Readonly<Record<GitCredentialStatus, 'success' | 'gold' | 'ne
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GitCredentialDetailDrawerComponent {
-  private readonly i18n = inject(I18nPort);
-
   readonly open = input(false);
   readonly credential = input<GitCredential | null>(null);
   readonly canWrite = input(false);
@@ -74,13 +48,6 @@ export class GitCredentialDetailDrawerComponent {
   readonly saveError = input<string | null>(null);
   readonly saveNotice = input<string | null>(null);
   readonly challengeHref = input<string | null>(null);
-
-  readonly activities = input<readonly GitCredentialActivity[]>([]);
-  readonly activityTotal = input(0);
-  readonly activityPage = input(0);
-  readonly activityPageSize = input(5);
-  readonly activityLoading = input(false);
-  readonly activityError = input<string | null>(null);
 
   readonly groups = input<readonly GitCredentialGroup[]>([]);
   readonly groupsTotal = input(0);
@@ -93,13 +60,11 @@ export class GitCredentialDetailDrawerComponent {
   readonly saveChange = output<GitCredentialMetadataPatch>();
   readonly reduce = output<void>();
   readonly revoke = output<void>();
-  readonly activityPageChange = output<number>();
-  readonly retryActivity = output<void>();
+  readonly viewHistory = output<void>();
   readonly groupQueryChange = output<string>();
   readonly groupPageChange = output<number>();
   readonly retryGroups = output<void>();
 
-  readonly editOpen = signal(false);
   readonly editName = linkedSignal(() => this.credential()?.deviceLabel ?? '');
   readonly editGroup = linkedSignal(() => this.credential()?.group?.groupId ?? GROUP_PICKER_NONE);
   private readonly selectedGroup = signal<{
@@ -116,10 +81,6 @@ export class GitCredentialDetailDrawerComponent {
         : status === 'REVOKED'
           ? 'revoked'
           : 'unknown';
-  });
-  readonly statusTone = computed(() => {
-    const status = this.credential()?.status;
-    return status ? (STATUS_TONE[status] ?? 'neutral') : 'neutral';
   });
   readonly modeKey = computed(() => {
     const mode = this.credential()?.accessMode;
@@ -163,74 +124,6 @@ export class GitCredentialDetailDrawerComponent {
     }
     const originalGroup = this.credential()?.group;
     return originalGroup?.groupId === selectedGroupId ? originalGroup.name : null;
-  });
-
-  readonly items = computed<GenericDataItem[]>(() => {
-    this.i18n.lang();
-    const credential = this.credential();
-    if (!credential) {
-      return [];
-    }
-    const t = this.i18n;
-    const challengeTitle = credential.challengeTitle?.trim();
-    let challengeValue = t.t('profile.gitCredentials.credential.openChallenge');
-    if (!credential.challengeAccessible) {
-      challengeValue = t.t('profile.gitCredentials.credential.challengeUnavailable');
-    } else if (challengeTitle) {
-      challengeValue = challengeTitle;
-    }
-    return [
-      {
-        key: 'name',
-        label: t.t('profile.gitCredentials.detail.fields.name'),
-        value: credential.deviceLabel,
-      },
-      {
-        key: 'prefix',
-        label: t.t('profile.gitCredentials.detail.fields.prefix'),
-        value: credential.tokenPrefix,
-      },
-      {
-        key: 'challenge',
-        label: t.t('profile.gitCredentials.detail.fields.challenge'),
-        value: challengeValue,
-      },
-      {
-        key: 'group',
-        label: t.t('profile.gitCredentials.detail.fields.group'),
-        value: credential.group?.name ?? null,
-      },
-      {
-        key: 'mode',
-        label: t.t('profile.gitCredentials.detail.fields.mode'),
-        value: credential.accessMode,
-      },
-      {
-        key: 'status',
-        label: t.t('profile.gitCredentials.detail.fields.status'),
-        value: credential.status,
-      },
-      {
-        key: 'createdAt',
-        label: t.t('profile.gitCredentials.detail.fields.createdAt'),
-        value: credential.createdAt,
-      },
-      {
-        key: 'lastUsedAt',
-        label: t.t('profile.gitCredentials.detail.fields.lastUsedAt'),
-        value: credential.lastUsedAt,
-      },
-      {
-        key: 'expiresAt',
-        label: t.t('profile.gitCredentials.detail.fields.expiresAt'),
-        value: credential.expiresAt,
-      },
-      {
-        key: 'revokedAt',
-        label: t.t('profile.gitCredentials.detail.fields.revokedAt'),
-        value: credential.revokedAt,
-      },
-    ];
   });
 
   setEditName(value: string): void {

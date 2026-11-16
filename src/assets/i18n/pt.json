@@ -6459,10 +6459,8 @@
         "createSuccess": "Grupo {{ name }} criado e {{ count }} credenciais movidas."
       },
       "edit": {
-        "title": "Editar credencial",
         "name": "Nome",
         "nameHint": "Até 255 caracteres. É o nome pelo qual você reconhece este acesso.",
-        "group": "Grupo",
         "groupHint": "O grupo é opcional e privado da sua conta nesta organização.",
         "noGroup": "Sem grupo",
         "save": "Salvar alterações",
@@ -6479,8 +6477,7 @@
         "confirm": "Reduzir para somente leitura",
         "cancel": "Cancelar",
         "done": "Acesso reduzido para somente leitura.",
-        "error": "Não foi possível reduzir o acesso",
-        "unavailable": "Indisponível para credenciais vencidas ou revogadas."
+        "error": "Não foi possível reduzir o acesso"
       },
       "revoke": {
         "title": "Revogar a credencial?",
@@ -6524,12 +6521,10 @@
           "revokedAt": "Revogada"
         },
         "neverUsed": "Nenhum uso registrado",
-        "readOnlyNotice": "As credenciais somente leitura permitem clonar e atualizar o repositório, incluindo os testes privados do docente. Não permitem push.",
-        "historyTitle": "Histórico desta credencial",
-        "historyEmpty": "Ainda não há eventos para esta credencial.",
         "historyIncomplete": "Não há registros anteriores ao início do histórico.",
         "close": "Fechar",
-        "noSecret": "Por segurança, o segredo não é exibido nem pode ser copiado do perfil."
+        "noSecret": "Por segurança, o segredo não é exibido nem pode ser copiado do perfil.",
+        "viewHistory": "Ver histórico"
       },
       "groups": {
         "search": {
@@ -6584,6 +6579,10 @@
         "loadErrorBody": "Verifique sua conexão e tente novamente.",
         "filters": {
           "label": "Filtros do histórico",
+          "credential": "Credencial",
+          "allCredentials": "Todas as credenciais",
+          "credentialPlaceholder": "Buscar por nome ou prefixo",
+          "credentialNoMatch": "Nenhuma credencial corresponde",
           "action": "Ação",
           "allActions": "Todas as ações",
           "outcome": "Resultado",

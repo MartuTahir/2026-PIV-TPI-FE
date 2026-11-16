@@ -11,6 +11,8 @@ import {
 import {
   GenericBadge,
   GenericButton,
+  GenericCombobox,
+  type GenericComboboxOption,
   GenericDateField,
   GenericIcon,
   GenericPopover,
@@ -29,6 +31,7 @@ import type { HistoryPeriod } from './git-history-period';
   imports: [
     GenericBadge,
     GenericButton,
+    GenericCombobox,
     GenericDateField,
     GenericIcon,
     GenericPopover,
@@ -42,6 +45,9 @@ import type { HistoryPeriod } from './git-history-period';
 export class GitHistoryFiltersComponent {
   readonly i18n = inject(I18nPort);
 
+  /** Selected credential (`authorizationId`), or '' for every credential. */
+  readonly credential = input<string>('');
+  readonly credentialOptions = input<GenericComboboxOption[]>([]);
   readonly action = input<string>('');
   readonly outcome = input<string>('');
   readonly period = input<HistoryPeriod>('all');
@@ -50,6 +56,7 @@ export class GitHistoryFiltersComponent {
   readonly actionOptions = input<GenericSelectOption[]>([]);
   readonly outcomeOptions = input<GenericSelectOption[]>([]);
 
+  readonly credentialChange = output<string>();
   readonly actionChange = output<string>();
   readonly outcomeChange = output<string>();
   readonly periodChange = output<HistoryPeriod>();
@@ -75,6 +82,7 @@ export class GitHistoryFiltersComponent {
 
   readonly activeCount = computed(() => {
     let count = 0;
+    if (this.credential()) count++;
     if (this.action()) count++;
     if (this.outcome()) count++;
     if (this.period() !== 'all') {

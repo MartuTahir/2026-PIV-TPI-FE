@@ -68,4 +68,53 @@ describe('GitCredentialDetailDrawerComponent', () => {
     drawer.save();
     expect(saved).toEqual([{ groupId: 'group-b' }]);
   });
+
+  function renderDrawer(canWrite: boolean): HTMLElement {
+    TestBed.configureTestingModule({
+      imports: [GitCredentialDetailDrawerComponent],
+      providers: [provideSpanishI18n()],
+    });
+    fixture = TestBed.createComponent(GitCredentialDetailDrawerComponent);
+    fixture.componentRef.setInput('open', true);
+    fixture.componentRef.setInput('credential', credential());
+    fixture.componentRef.setInput('canWrite', canWrite);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function fieldInputs(root: HTMLElement): HTMLInputElement[] {
+    return [...root.querySelectorAll<HTMLInputElement>('generic-input input')];
+  }
+
+  it('shows every field as an input and lets only the name be typed', () => {
+    const root = renderDrawer(true);
+    const inputs = fieldInputs(root);
+
+    expect(inputs.map(input => input.value)).toContain('Equipo personal');
+    expect(inputs.map(input => input.value)).toContain('Práctica');
+    const editable = inputs.filter(input => !input.disabled);
+    expect(editable.map(input => input.value)).toEqual(['Equipo personal']);
+  });
+
+  it('disables the name too without write permission and hides the save action', () => {
+    const root = renderDrawer(false);
+
+    const inputs = fieldInputs(root);
+    expect(inputs.length).toBeGreaterThan(0);
+    expect(inputs.every(input => input.disabled)).toBe(true);
+    expect(root.querySelector('generic-button.save')).toBeNull();
+  });
+
+  it('emits viewHistory from its footer action', () => {
+    const root = renderDrawer(true);
+    const emitted: unknown[] = [];
+    fixture.componentInstance.viewHistory.subscribe(() => emitted.push(true));
+
+    const button = [...root.querySelectorAll<HTMLButtonElement>('button')].find(
+      element => element.textContent?.trim() === 'Ver historial',
+    );
+    button?.click();
+
+    expect(emitted).toEqual([true]);
+  });
 });

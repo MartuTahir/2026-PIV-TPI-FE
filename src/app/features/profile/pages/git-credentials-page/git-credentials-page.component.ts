@@ -25,6 +25,7 @@ import {
   GenericPagination,
   GenericSearchField,
   GenericSelect,
+  type GenericComboboxOption,
   type GenericSelectOption,
   GenericSkeleton,
   type GenericTabItem,
@@ -39,7 +40,12 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { LocalDateTimePipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
+import {
+  MAX_PAGE_SIZE,
+  PAGE_SIZE,
+  PAGE_SIZE_OPTIONS,
+  persistedPageSize,
+} from '../../../../core/pagination';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { PageComponent } from '../../../../core/layout/page/page.component';
@@ -81,7 +87,6 @@ import {
 export const PROFILE_RETURN_URL = '/profile';
 
 const PICKER_PAGE_SIZE = 8;
-const DETAIL_HISTORY_PAGE_SIZE = 5;
 const MAX_SELECTION = 100;
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -184,6 +189,10 @@ export class GitCredentialsPageComponent {
   readonly pickerQuery = signal('');
   readonly pickerPage = signal(0);
 
+  /** `authorizationId` the history is narrowed to, or '' for every credential. */
+  readonly historyCredential = signal('');
+  /** Label of `historyCredential` when it came from the detail, in case it is not among the options. */
+  private readonly historyCredentialLabel = signal('');
   readonly historyAction = signal<GitCredentialActivityAction | ''>('');
   readonly historyOutcome = signal<GitCredentialActivityOutcome | ''>('');
   readonly historyPeriod = signal<HistoryPeriod>('all');
@@ -194,7 +203,6 @@ export class GitCredentialsPageComponent {
   readonly historyPageSizeOptions = PAGE_SIZE_OPTIONS.list;
 
   readonly detailId = signal<string | null>(null);
-  readonly detailPage = signal(0);
 
   readonly mutationBusy = signal(false);
   readonly mutationError = signal<string | null>(null);
@@ -249,8 +257,8 @@ export class GitCredentialsPageComponent {
   private readonly detailRef = signal<
     HttpResourceRef<ApiResponse<GitCredential> | undefined> | undefined
   >(undefined);
-  private readonly detailHistoryRef = signal<
-    HttpResourceRef<PaginatedResponse<GitCredentialActivity> | undefined> | undefined
+  private readonly historyCredentialsRef = signal<
+    HttpResourceRef<PaginatedResponse<GitCredential> | undefined> | undefined
   >(undefined);
 
   private resourceView<T>(ref: () => HttpResourceRef<T | undefined> | undefined): {
@@ -276,7 +284,6 @@ export class GitCredentialsPageComponent {
   readonly pickerGroups = this.resourceView(() => this.pickerGroupsRef());
   readonly history = this.resourceView(() => this.historyRef());
   readonly detailResource = this.resourceView(() => this.detailRef());
-  readonly detailHistory = this.resourceView(() => this.detailHistoryRef());
 
   readonly credentialsData = computed(() => this.safeValue(this.credentialsRef())?.data ?? []);
   readonly credentialRows = computed<GenericTableRow[]>(() =>
@@ -364,10 +371,25 @@ export class GitCredentialsPageComponent {
   readonly activityTotal = computed(
     () => this.safeValue(this.historyRef())?.pagination.totalItems ?? 0,
   );
-  readonly detailActivities = computed(() => this.safeValue(this.detailHistoryRef())?.data ?? []);
-  readonly detailActivityTotal = computed(
-    () => this.safeValue(this.detailHistoryRef())?.pagination.totalItems ?? 0,
-  );
+  /** Credentials offered by the history "Credencial" filter (the most recent `MAX_PAGE_SIZE`). */
+  readonly historyCredentialOptions = computed<GenericComboboxOption[]>(() => {
+    this.i18n.lang();
+    const options: GenericComboboxOption[] = (
+      this.safeValue(this.historyCredentialsRef())?.data ?? []
+    ).map(item => ({
+      value: item.authorizationId,
+      label: item.deviceLabel,
+      ...(item.tokenPrefix ? { description: `${item.tokenPrefix}…` } : {}),
+    }));
+    const selected = this.historyCredential();
+    if (selected && !options.some(option => option.value === selected)) {
+      options.unshift({ value: selected, label: this.historyCredentialLabel() || selected });
+    }
+    return [
+      { value: '', label: this.i18n.t('profile.gitCredentials.history.filters.allCredentials') },
+      ...options,
+    ];
+  });
   readonly detailCredential = computed<GitCredential | null>(() => {
     const fresh = this.safeValue(this.detailRef())?.data;
     if (fresh) {
@@ -390,7 +412,7 @@ export class GitCredentialsPageComponent {
     destroyResource(this.pickerGroupsRef());
     destroyResource(this.historyRef());
     destroyResource(this.detailRef());
-    destroyResource(this.detailHistoryRef());
+    destroyResource(this.historyCredentialsRef());
 
     runInInjectionContext(this.injector, () => {
       this.credentialsRef.set(this.service.credentialsResource(() => this.filters()));
@@ -417,6 +439,7 @@ export class GitCredentialsPageComponent {
             this.historyTo(),
           );
           return {
+            authorizationId: this.historyCredential() || undefined,
             action: this.historyAction() || undefined,
             outcome: this.historyOutcome() || undefined,
             from: range.from,
@@ -431,14 +454,10 @@ export class GitCredentialsPageComponent {
           this.canLoad() && this.detailId() ? this.detailId()! : undefined,
         ),
       );
-      this.detailHistoryRef.set(
-        this.service.activityResource(() =>
-          this.canLoad() && this.detailId()
-            ? {
-                credentialId: this.detailId()!,
-                page: this.detailPage(),
-                pageSize: DETAIL_HISTORY_PAGE_SIZE,
-              }
+      this.historyCredentialsRef.set(
+        this.service.credentialsResource(() =>
+          this.canLoad() && this.tab() === 'history'
+            ? { sort: 'created_at_desc', page: 0, pageSize: MAX_PAGE_SIZE }
             : undefined,
         ),
       );
@@ -447,6 +466,7 @@ export class GitCredentialsPageComponent {
 
   readonly hasHistoryFilters = computed(
     () =>
+      this.historyCredential() !== '' ||
       this.historyAction() !== '' ||
       this.historyOutcome() !== '' ||
       this.historyPeriod() !== 'all' ||
@@ -696,6 +716,8 @@ export class GitCredentialsPageComponent {
     this.page.set(0);
     this.pickerQuery.set('');
     this.pickerPage.set(0);
+    this.historyCredential.set('');
+    this.historyCredentialLabel.set('');
     this.historyAction.set('');
     this.historyOutcome.set('');
     this.historyPeriod.set('all');
@@ -703,7 +725,6 @@ export class GitCredentialsPageComponent {
     this.historyTo.set('');
     this.historyPage.set(0);
     this.detailId.set(null);
-    this.detailPage.set(0);
     this.selectedIds.set(new Set());
     this.mutationBusy.set(false);
     this.mutationError.set(null);
@@ -729,7 +750,6 @@ export class GitCredentialsPageComponent {
     }
     if (this.detailId()) {
       this.detailResource.reload();
-      this.detailHistory.reload();
     }
   }
 
@@ -786,6 +806,12 @@ export class GitCredentialsPageComponent {
     this.pickerPage.set(Math.max(0, page));
   }
 
+  setHistoryCredential(value: string): void {
+    this.historyCredential.set(value);
+    this.historyCredentialLabel.set('');
+    this.historyPage.set(0);
+  }
+
   setHistoryAction(value: string): void {
     this.historyAction.set(value as GitCredentialActivityAction | '');
     this.historyPage.set(0);
@@ -821,6 +847,8 @@ export class GitCredentialsPageComponent {
   }
 
   clearHistoryFilters(): void {
+    this.historyCredential.set('');
+    this.historyCredentialLabel.set('');
     this.historyAction.set('');
     this.historyOutcome.set('');
     this.historyPeriod.set('all');
@@ -899,24 +927,27 @@ export class GitCredentialsPageComponent {
 
   openDetail(credential: GitCredential): void {
     this.detailId.set(credential.authorizationId);
-    this.detailPage.set(0);
     this.saveError.set(null);
     this.saveNotice.set(null);
   }
 
   closeDetail(): void {
     this.detailId.set(null);
-    this.detailPage.set(0);
     this.saveError.set(null);
     this.saveNotice.set(null);
   }
 
-  setDetailPage(page: number): void {
-    this.detailPage.set(Math.max(0, page));
-  }
-
-  retryDetailHistory(): void {
-    this.detailHistory.reload();
+  /** Opens the History tab narrowed to the credential of the detail, with no other filter. */
+  viewCredentialHistory(): void {
+    const credential = this.detailCredential();
+    if (!credential) {
+      return;
+    }
+    this.clearHistoryFilters();
+    this.historyCredential.set(credential.authorizationId);
+    this.historyCredentialLabel.set(credential.deviceLabel);
+    this.closeDetail();
+    this.tab.set('history');
   }
 
   retryPickerGroups(): void {
