@@ -21,7 +21,7 @@
 .content-grid {
   display: grid;
   flex: 1;
-  grid-template-columns: minmax(200px, 260px) minmax(0, 1fr);
+  grid-template-columns: minmax(240px, 340px) minmax(0, 1fr);
   gap: var(--space-4);
   min-height: 0;
 }
@@ -261,5 +261,4 @@
   .content {
     padding: var(--space-4);
   }
-
 }
