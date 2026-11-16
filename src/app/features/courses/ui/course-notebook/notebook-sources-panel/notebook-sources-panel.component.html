@@ -1,0 +1,97 @@
+<aside class="panel" [attr.aria-label]="'courses.notebook.sources.region' | t">
+  <header class="panel-head">
+    <h2 class="panel-title">{{ 'courses.notebook.sources.title' | t }}</h2>
+    <generic-button
+      variant="primary"
+      size="sm"
+      icon="plus"
+      [disabled]="!canAdd()"
+      [ariaLabel]="'courses.notebook.sources.addAria' | t"
+      (click)="add.emit()"
+    >
+      {{ 'courses.notebook.sources.add' | t }}
+    </generic-button>
+  </header>
+
+  <div class="panel-body" role="group" [attr.aria-label]="'courses.notebook.sources.region' | t">
+    @if (loading()) {
+      <generic-skeleton variant="text" [lines]="5" />
+    } @else {
+      <generic-checkbox
+        [label]="'courses.notebook.sources.selectAll' | t"
+        [checked]="allChecked()"
+        (checkedChange)="allChange.emit($event)"
+      />
+
+      @for (group of groups(); track $index) {
+        <fieldset class="group">
+          <legend class="group-title">
+            <generic-checkbox
+              [label]="group.unit ?? ('courses.notebook.sources.noUnit' | t)"
+              [checked]="unitChecked(group.sources)"
+              (checkedChange)="unitChange.emit({ unit: group.unit, selected: $event })"
+            />
+            <generic-badge tone="neutral" size="sm">{{ group.sources.length }}</generic-badge>
+          </legend>
+          @for (source of group.sources; track source.id) {
+            <app-notebook-source-item
+              [source]="source"
+              [checked]="isChecked(source)"
+              (checkedChange)="sourceChange.emit({ id: source.id, selected: $event })"
+            />
+          }
+        </fieldset>
+      } @empty {
+        <p class="note">{{ 'courses.notebook.sources.none' | t }}</p>
+      }
+
+      <fieldset class="group">
+        <legend class="group-title">
+          <span class="own-title">{{ 'courses.notebook.sources.own' | t }}</span>
+          <generic-badge tone="neutral" size="sm">
+            {{ ownSources().length }}/{{ maxOwnSources() }}
+          </generic-badge>
+        </legend>
+        <generic-progress
+          size="sm"
+          tone="primary"
+          [value]="ownSources().length"
+          [max]="maxOwnSources()"
+          [ariaLabel]="'courses.notebook.sources.ownProgress' | t"
+        />
+
+        @if (labels().length > 0) {
+          <generic-segmented
+            size="sm"
+            [label]="'courses.notebook.sources.filter' | t"
+            [options]="filterOptions()"
+            [value]="labelFilter() ?? ''"
+            (valueChange)="onFilter($event)"
+          />
+        }
+
+        @if (!canAdd()) {
+          <generic-callout tone="warning" density="compact">
+            {{ 'courses.notebook.sources.limit' | t: { max: maxOwnSources() } }}
+          </generic-callout>
+        }
+
+        @for (source of shownOwn(); track source.id) {
+          <app-notebook-source-item
+            [source]="source"
+            [checked]="isChecked(source)"
+            (checkedChange)="sourceChange.emit({ id: source.id, selected: $event })"
+            (action)="request.emit({ source, action: $event })"
+          />
+        } @empty {
+          @if (ownSources().length === 0) {
+            <generic-empty-state
+              appearance="plain"
+              [description]="'courses.notebook.sources.ownEmpty' | t"
+            />
+          }
+        }
+      </fieldset>
+    }
+  </div>
+</aside>

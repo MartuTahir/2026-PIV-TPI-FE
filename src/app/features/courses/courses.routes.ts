@@ -714,6 +714,16 @@ export const COURSES_ROUTES: Routes = [
           ),
       },
       {
+        // The student's notebook: the course agent answering only from the sources they choose.
+        path: 'notebook',
+        title: titleOf('courses.notebook.pageTitle'),
+        canActivate: [cohortStudentGuard, cohortAiEnabledGuard],
+        loadComponent: () =>
+          import('./pages/course-notebook-page/course-notebook-page.component').then(
+            m => m.CourseNotebookPageComponent,
+          ),
+      },
+      {
         path: 'my-ai-credits',
         title: titleOf('myAiCredits.title'),
         canActivate: [cohortStudentGuard, cohortAiEnabledGuard],

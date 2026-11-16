@@ -82,3 +82,14 @@ export function isAskable(source: NotebookSource): boolean {
 export function isProcessing(source: NotebookSource): boolean {
   return source.state === 'queued' || source.state === 'running';
 }
+
+/** A conversation of the notebook besides the default one, which is implicit and not listed. */
+export interface NotebookConversation {
+  readonly id: string;
+  readonly title: string;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+/** Longest title of a conversation, in characters. */
+export const NOTEBOOK_CONVERSATION_TITLE_MAX = 120;
