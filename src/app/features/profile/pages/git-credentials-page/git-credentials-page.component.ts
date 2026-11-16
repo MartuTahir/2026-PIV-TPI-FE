@@ -18,11 +18,11 @@ import { forkJoin, map, Observable, switchMap } from 'rxjs';
 import {
   GenericButton,
   GenericCallout,
+  GenericCombobox,
   GenericConfirmModal,
   GenericEmptyState,
   GenericPagination,
   GenericSearchField,
-  GenericSelect,
   type GenericComboboxOption,
   type GenericSelectOption,
   GenericSkeleton,
@@ -126,11 +126,11 @@ function destroyResource(ref: unknown): void {
     ErrorStateComponent,
     GenericButton,
     GenericCallout,
+    GenericCombobox,
     GenericConfirmModal,
     GenericEmptyState,
     GenericPagination,
     GenericSearchField,
-    GenericSelect,
     GenericSkeleton,
     GenericTabs,
     GenericTable,
@@ -526,7 +526,7 @@ export class GitCredentialsPageComponent {
     ];
   });
 
-  readonly sortOptions = computed<GenericSelectOption[]>(() => {
+  readonly sortOptions = computed<GenericComboboxOption[]>(() => {
     this.i18n.lang();
     return [
       {

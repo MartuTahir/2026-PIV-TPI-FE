@@ -6371,6 +6371,7 @@
         },
         "sort": {
           "label": "Sort by",
+          "prefix": "Sort by:",
           "createdDesc": "Newest first",
           "createdAsc": "Oldest first",
           "lastUsedDesc": "Most recently used",
