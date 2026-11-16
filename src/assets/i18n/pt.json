@@ -28,10 +28,11 @@
       "label": "Recursos desta carga",
       "heading": "Recursos",
       "order": "Serão adicionados nesta ordem",
-      "count": "{{ count }} de {{ max }}",
+      "count": "({{ count }})",
       "add": "Adicionar recurso",
       "full": "Você chegou ao máximo de {{ max }} por carga.",
       "remove": "Remover {{ name }}",
+      "actions": "Ações de {{ name }}",
       "previous": "Recurso anterior",
       "next": "Próximo recurso",
       "untitled": "Sem título"

@@ -21,12 +21,14 @@ import {
   GenericCheckbox,
   GenericConfirmModal,
   GenericDateField,
+  GenericDropdown,
   GenericFileModal,
   GenericIcon,
   GenericInput,
   GenericSegmented,
   GenericTextarea,
   type GenericIconName,
+  type GenericMenuItem,
   type GenericSegmentedOption,
 } from '@2026-p4-fe/ui';
 
@@ -127,6 +129,7 @@ interface ItemStatus {
     GenericCheckbox,
     GenericConfirmModal,
     GenericDateField,
+    GenericDropdown,
     GenericFileModal,
     GenericIcon,
     GenericInput,
@@ -140,7 +143,12 @@ interface ItemStatus {
     class: 'resource-wizard',
   },
   templateUrl: './resource-wizard.component.html',
-  styleUrls: ['./resource-wizard.component.css', './resource-wizard.batch.css'],
+  styleUrls: [
+    './resource-wizard.component.css',
+    './resource-wizard.chrome.css',
+    './resource-wizard.batch.css',
+    './resource-wizard.list.css',
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ResourceWizardComponent {
@@ -250,6 +258,8 @@ export class ResourceWizardComponent {
   protected readonly leftoverTarget = signal<WizardStep | null>(null);
   /** Resource that waits for its removal confirmation, when it has something written. */
   protected readonly removalTarget = signal<number | null>(null);
+  /** On phones the list is a dropdown under the active resource; closed by default and after a pick. */
+  protected readonly listOpen = signal(false);
   protected readonly maxResources = MAX_BATCH_RESOURCES;
 
   /** The resource in the editor. Its steps and common settings are the batch's. */
@@ -519,6 +529,22 @@ export class ResourceWizardComponent {
 
   protected selectResource(id: number): void {
     this.batch.select(id);
+    this.listOpen.set(false);
+  }
+
+  protected toggleList(): void {
+    this.listOpen.update(open => !open);
+  }
+
+  /** The actions of a row, behind its ⋮ menu: the same ones the row had as buttons. */
+  protected rowMenu(entry: BatchEntry): GenericMenuItem[] {
+    return [
+      {
+        id: 'remove',
+        label: this.i18n.t('resourceWizard.list.remove', { name: this.entryName(entry) }),
+        danger: true,
+      },
+    ];
   }
 
   protected moveResource(delta: -1 | 1): void {

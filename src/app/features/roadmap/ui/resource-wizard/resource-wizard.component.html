@@ -45,74 +45,127 @@
     @case (1) {
       <div class="content-grid" [class.single]="editing()">
         @if (!editing()) {
-          <aside class="resource-list" [attr.aria-label]="'resourceWizard.list.label' | t">
-            <div class="list-head">
-              <div>
-                <h2>{{ 'resourceWizard.list.heading' | t }}</h2>
-                <p class="small">{{ 'resourceWizard.list.order' | t }}</p>
-              </div>
-              <span class="count">
-                {{ 'resourceWizard.list.count' | t: { count: batch.count(), max: maxResources } }}
+          <aside
+            class="resource-list"
+            [class.open]="listOpen()"
+            [attr.aria-label]="'resourceWizard.list.label' | t"
+          >
+            <ng-template #statusLine let-status="status">
+              <span [class]="'item-status ' + status.tone">
+                <span class="st-mark" aria-hidden="true">
+                  @if (status.tone === 'ok') {
+                    <generic-icon name="check" [size]="10" />
+                  } @else if (status.tone === 'bad' || status.tone === 'err') {
+                    <generic-icon name="alert" [size]="10" />
+                  }
+                </span>
+                {{ status.text }}
               </span>
-            </div>
+            </ng-template>
 
-            <ol class="items">
-              @for (entry of batch.items(); track entry.id; let position = $index) {
-                @let status = entryStatus(entry);
-                <li class="item" [class.selected]="entry.id === batch.active().id">
-                  <button
-                    genericButton
-                    variant="ghost"
-                    size="sm"
-                    type="button"
-                    class="item-pick"
-                    [attr.aria-current]="entry.id === batch.active().id ? 'true' : null"
-                    (click)="selectResource(entry.id)"
-                  >
-                    <span class="item-num">{{ position + 1 }}</span>
-                    <span class="item-kind">
-                      <generic-icon [name]="entryIcon(entry)" [size]="14" />
+            <button
+              type="button"
+              class="list-toggle"
+              [attr.aria-expanded]="listOpen()"
+              (click)="toggleList()"
+            >
+              <span class="item-kind">
+                <generic-icon [name]="entryIcon(batch.active())" [size]="20" />
+              </span>
+              <span class="item-text">
+                <span class="item-name">{{ entryName(batch.active()) }}</span>
+                <span class="toggle-meta">
+                  {{ 'resourceWizard.editor.position' | t: { index: activePosition() } }}
+                  {{ 'resourceWizard.editor.of' | t: { total: batch.count() } }}
+                </span>
+                <ng-container
+                  *ngTemplateOutlet="statusLine; context: { status: entryStatus(batch.active()) }"
+                />
+              </span>
+              <span class="chev" aria-hidden="true"></span>
+            </button>
+
+            <div class="list-body">
+              <div class="list-head">
+                <div>
+                  <h2>
+                    {{ 'resourceWizard.list.heading' | t }}
+                    <span class="total">
+                      {{
+                        'resourceWizard.list.count' | t: { count: batch.count(), max: maxResources }
+                      }}
                     </span>
-                    <span class="item-text">
-                      <span class="item-name" [class.untitled]="!entry.state.draft().title.trim()">
-                        {{ entryName(entry) }}
-                      </span>
-                      <span [class]="'item-status ' + status.tone">{{ status.text }}</span>
-                    </span>
-                  </button>
-                  @if (canRemove()) {
+                  </h2>
+                  <p class="small">{{ 'resourceWizard.list.order' | t }}</p>
+                </div>
+              </div>
+
+              <ol class="items">
+                @for (entry of batch.items(); track entry.id) {
+                  @let status = entryStatus(entry);
+                  <li class="item" [class.selected]="entry.id === batch.active().id">
                     <button
                       genericButton
                       variant="ghost"
                       size="sm"
                       type="button"
-                      class="item-remove"
-                      [attr.aria-label]="
-                        'resourceWizard.list.remove' | t: { name: entryName(entry) }
-                      "
-                      (click)="requestRemove(entry)"
+                      class="item-pick"
+                      [attr.aria-current]="entry.id === batch.active().id ? 'true' : null"
+                      (click)="selectResource(entry.id)"
                     >
-                      ×
+                      <span class="item-kind">
+                        <generic-icon [name]="entryIcon(entry)" [size]="20" />
+                      </span>
+                      <span class="item-text">
+                        <span
+                          class="item-name"
+                          [class.untitled]="!entry.state.draft().title.trim()"
+                        >
+                          {{ entryName(entry) }}
+                        </span>
+                        <ng-container *ngTemplateOutlet="statusLine; context: { status: status }" />
+                      </span>
+                      <span class="chev" aria-hidden="true"></span>
                     </button>
-                  }
-                </li>
-              }
-            </ol>
+                    @if (canRemove()) {
+                      <span class="item-actions">
+                        <generic-dropdown
+                          iconOnly
+                          [label]="'resourceWizard.list.actions' | t: { name: entryName(entry) }"
+                          [items]="rowMenu(entry)"
+                          (itemSelect)="requestRemove(entry)"
+                        />
+                      </span>
+                    }
+                  </li>
+                }
+              </ol>
 
-            @if (batch.canAdd()) {
-              <button
-                genericButton
-                variant="ghost"
-                size="sm"
-                type="button"
-                class="addtab"
-                (click)="addResource()"
-              >
-                + {{ 'resourceWizard.list.add' | t }}
-              </button>
-            } @else {
-              <p class="small">{{ 'resourceWizard.list.full' | t: { max: maxResources } }}</p>
-            }
+              @if (batch.canAdd()) {
+                <button
+                  genericButton
+                  variant="primary"
+                  size="sm"
+                  type="button"
+                  class="addtab"
+                  (click)="addResource()"
+                >
+                  + {{ 'resourceWizard.list.add' | t }}
+                </button>
+              } @else {
+                <button
+                  genericButton
+                  variant="primary"
+                  size="sm"
+                  type="button"
+                  class="addtab"
+                  disabled
+                >
+                  + {{ 'resourceWizard.list.add' | t }}
+                </button>
+                <p class="small">{{ 'resourceWizard.list.full' | t: { max: maxResources } }}</p>
+              }
+            </div>
           </aside>
         }
 

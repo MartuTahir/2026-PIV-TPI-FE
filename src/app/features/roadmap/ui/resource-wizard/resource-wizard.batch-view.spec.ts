@@ -74,17 +74,36 @@ describe('ResourceWizardComponent: the batch', () => {
     fixture.detectChanges();
 
     expect(listItems(fixture)).toHaveLength(MAX_BATCH_RESOURCES);
-    expect(fixture.debugElement.query(By.css('.addtab'))).toBeNull();
+    const addButton = el(fixture.debugElement.query(By.css('.addtab'))) as HTMLButtonElement;
+    expect(addButton.disabled).toBe(true);
     expect(el(fixture.debugElement).textContent).toContain('resourceWizard.list.full');
   });
 
-  it('removes a resource from the list, but the last one has no remove button', async () => {
+  it('removes a resource from the row menu, but the last one has no menu', async () => {
     const fixture = await create();
-    expect(fixture.debugElement.query(By.css('.item-remove'))).toBeNull();
+    expect(fixture.debugElement.query(By.css('.item-actions'))).toBeNull();
 
     fixture.componentInstance.batch.add();
     fixture.detectChanges();
-    expect(fixture.debugElement.queryAll(By.css('.item-remove'))).toHaveLength(2);
+    expect(fixture.debugElement.queryAll(By.css('.item-actions'))).toHaveLength(2);
+  });
+
+  it('opens the phone list from its toggle, and closes it after a pick', async () => {
+    const fixture = await create();
+    fixture.componentInstance.batch.add();
+    fixture.detectChanges();
+    const list = el(fixture.debugElement.query(By.css('.resource-list')));
+    const toggle = el(fixture.debugElement.query(By.css('.list-toggle')));
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    toggle.click();
+    fixture.detectChanges();
+    expect(list.classList).toContain('open');
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+
+    el(listItems(fixture)[0].query(By.css('.item-pick'))).click();
+    fixture.detectChanges();
+    expect(list.classList).not.toContain('open');
   });
 
   it('waits for the upload of a file before the final button, and enables it when it ends', async () => {

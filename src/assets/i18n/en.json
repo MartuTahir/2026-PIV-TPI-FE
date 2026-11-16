@@ -28,10 +28,11 @@
       "label": "Resources in this batch",
       "heading": "Resources",
       "order": "Added in this order",
-      "count": "{{ count }} of {{ max }}",
+      "count": "({{ count }})",
       "add": "Add resource",
       "full": "You reached the maximum of {{ max }} per batch.",
       "remove": "Remove {{ name }}",
+      "actions": "Actions for {{ name }}",
       "previous": "Previous resource",
       "next": "Next resource",
       "untitled": "Untitled"
