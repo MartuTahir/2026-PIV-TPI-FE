@@ -28514,6 +28514,7 @@
     },
     "audience": {
       "all": "Todos los alumnos",
+      "hidden": "Ningún alumno (oculto)",
       "someGroups": "Comisiones: {{ count }}",
       "field": "Quién lo ve",
       "allLabel": "Todos los alumnos del curso",
