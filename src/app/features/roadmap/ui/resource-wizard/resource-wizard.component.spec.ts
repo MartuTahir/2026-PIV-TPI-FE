@@ -142,15 +142,48 @@ describe('ResourceWizardComponent', () => {
     expect((el(input) as HTMLInputElement).value).toBe('https://example.com/guia');
   });
 
-  it('shows the sanitized text preview for a text resource', async () => {
+  it('shows the HTML text in the same sandboxed frame the course uses, without scripts', async () => {
     const fixture = await create();
     const state = fixture.componentInstance.state;
     state.pickKind('text');
     state.patch({ textFormat: 'html', html: '<p>hola</p><script>alert(1)</script>' });
     fixture.detectChanges();
 
+    const frame = el(fixture.debugElement.query(By.css('app-html-page-frame iframe')));
+    const sandbox = frame.getAttribute('sandbox')?.split(/\s+/) ?? [];
+    expect(sandbox).not.toContain('allow-scripts');
+    const srcdoc = frame.getAttribute('srcdoc') ?? '';
+    expect(srcdoc).toContain('hola');
+    expect(srcdoc).not.toContain('alert(1)');
+    expect(fixture.debugElement.query(By.css('.preview'))).toBeNull();
+  });
+
+  it('keeps the styles of a full HTML page in the preview', async () => {
+    const fixture = await create();
+    const state = fixture.componentInstance.state;
+    state.pickKind('text');
+    state.patch({
+      textFormat: 'html',
+      html: '<style>h1 { color: rebeccapurple; }</style><h1>Unidad</h1>',
+    });
+    fixture.detectChanges();
+
+    const srcdoc = el(fixture.debugElement.query(By.css('app-html-page-frame iframe'))).getAttribute(
+      'srcdoc',
+    );
+    expect(srcdoc).toContain('h1 { color: rebeccapurple; }');
+  });
+
+  it('keeps the Markdown preview as the sanitized HTML inside the page', async () => {
+    const fixture = await create();
+    const state = fixture.componentInstance.state;
+    state.pickKind('text');
+    state.patch({ textFormat: 'markdown', markdown: '# Título\n\n<script>alert(1)</script>' });
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.query(By.css('app-html-page-frame'))).toBeNull();
     const preview = el(fixture.debugElement.query(By.css('.preview')));
-    expect(preview.innerHTML).toContain('hola');
+    expect(preview.querySelector('h1')?.textContent).toBe('Título');
     expect(preview.querySelector('script')).toBeNull();
   });
   it('shows the unit as it is in step 2, with the new resource marked as the last row', async () => {

@@ -37,6 +37,8 @@ import {
   CONTENT_FILE_ACCEPT,
   MAX_CONTENT_FILE_MB,
 } from '../../../courses/data-access/course-content.models';
+import { renderHtmlPage } from '../../../courses/data-access/html-page';
+import { HtmlPageFrameComponent } from '../../../courses/ui/html-page-frame/html-page-frame.component';
 import {
   MAX_BATCH_RESOURCES,
   ResourceBatchState,
@@ -125,6 +127,7 @@ interface ItemStatus {
     GenericInput,
     GenericSegmented,
     GenericTextarea,
+    HtmlPageFrameComponent,
     NgTemplateOutlet,
     TPipe,
   ],
@@ -344,11 +347,22 @@ export class ResourceWizardComponent {
     return this.sanitizer.bypassSecurityTrustResourceUrl(url);
   });
 
-  /** The text the student would see, sanitized before it reaches the page. */
+  /** The Markdown as the student sees it: sanitized before it reaches the page. */
   protected readonly textPreview = computed(() => {
     const draft = this.state.draft();
-    return this.richHtml.trust(
-      textPreviewHtml(textSourceOf(draft, draft.textFormat), draft.textFormat),
+    return this.richHtml.trust(textPreviewHtml(textSourceOf(draft, 'markdown'), 'markdown'));
+  });
+
+  /**
+   * The HTML as the student sees it: the same document and sandboxed frame the course uses
+   * (`renderHtmlPage` and `HtmlPageFrameComponent`), styles included.
+   */
+  protected readonly htmlPreviewDocument = computed(() => {
+    const draft = this.state.draft();
+    return renderHtmlPage(
+      textSourceOf(draft, 'html'),
+      draft.title.trim() || this.i18n.t('resourceWizard.text.previewLabel'),
+      this.i18n.lang(),
     );
   });
 

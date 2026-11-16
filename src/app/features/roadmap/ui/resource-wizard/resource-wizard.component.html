@@ -388,7 +388,14 @@
                 />
                 <div class="preview-box">
                   <span class="label">{{ 'resourceWizard.text.previewLabel' | t }}</span>
-                  <div class="preview" [innerHTML]="textPreview()"></div>
+                  @if (state.draft().textFormat === 'html') {
+                    <app-html-page-frame
+                      [document]="htmlPreviewDocument()"
+                      [label]="state.draft().title.trim() || ('resourceWizard.text.previewLabel' | t)"
+                    />
+                  } @else {
+                    <div class="preview" [innerHTML]="textPreview()"></div>
+                  }
                 </div>
               </div>
               @if (hasOtherFormatText()) {
