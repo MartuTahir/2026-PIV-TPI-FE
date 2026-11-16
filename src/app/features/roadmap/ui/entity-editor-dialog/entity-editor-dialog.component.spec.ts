@@ -5094,6 +5094,113 @@ describe('EntityEditorDialogComponent — cambio de formato del contenido', () =
     expect(component.richContentSources().html).toBe('<p>Mi texto</p>');
   });
 
+  function markdownFile(content: string, name = 'notas.md'): File {
+    return new File([content], name, { type: 'text/markdown' });
+  }
+
+  function htmlFile(content: string, name = 'pagina.html'): File {
+    return new File([content], name, { type: 'text/html' });
+  }
+
+  it('applies a Markdown file directly when the Markdown draft is empty, without asking', async () => {
+    await openRichNode();
+    component.title.set('');
+
+    await component.selectHtmlFile([markdownFile('# Archivo', 'notas.md')]);
+
+    expect(component.richContentFormat()).toBe('markdown');
+    expect(component.richContentSources().markdown).toBe('# Archivo');
+    expect(component.pendingFileImport()).toBeNull();
+    expect(component.title()).toBe('notas.md');
+  });
+
+  it('asks before a Markdown file replaces the Markdown the teacher wrote, and keeps it when cancelled', async () => {
+    await openRichNode();
+    component.setRichContentFormat('markdown');
+    component.setRichContentSource('# Mio');
+
+    await component.selectHtmlFile([markdownFile('# Archivo')]);
+
+    expect(component.pendingFileImport()?.format).toBe('markdown');
+    expect(component.pendingFileImport()?.file.name).toBe('notas.md');
+    expect(component.richContentSources().markdown).toBe('# Mio');
+
+    component.cancelFileImport();
+
+    expect(component.pendingFileImport()).toBeNull();
+    expect(component.richContentFormat()).toBe('markdown');
+    expect(component.richContentSources().markdown).toBe('# Mio');
+    expect(component.formatSelection()).toBe(component.richContentFormat());
+  });
+
+  it('replaces the Markdown the teacher wrote when the file is confirmed', async () => {
+    await openRichNode();
+    component.setRichContentFormat('markdown');
+    component.setRichContentSource('# Mio');
+    await component.selectHtmlFile([markdownFile('# Archivo')]);
+
+    component.confirmFileImport();
+
+    expect(component.pendingFileImport()).toBeNull();
+    expect(component.richContentFormat()).toBe('markdown');
+    expect(component.richContentSources().markdown).toBe('# Archivo');
+  });
+
+  it('asks before an HTML file replaces the HTML the teacher wrote, and keeps it when cancelled', async () => {
+    await openRichNode();
+    component.setRichContentSource('<h2>Mio</h2>');
+
+    await component.selectHtmlFile([htmlFile('<p>Archivo</p>')]);
+
+    expect(component.pendingFileImport()?.format).toBe('html');
+    expect(component.pendingFileImport()?.source).toContain('Archivo');
+    expect(component.richContentSources().html).toBe('<h2>Mio</h2>');
+
+    component.cancelFileImport();
+
+    expect(component.pendingFileImport()).toBeNull();
+    expect(component.richContentFormat()).toBe('html');
+    expect(component.richContentSources().html).toBe('<h2>Mio</h2>');
+
+    await component.selectHtmlFile([htmlFile('<p>Archivo</p>')]);
+    component.confirmFileImport();
+
+    expect(component.pendingFileImport()).toBeNull();
+    expect(component.richContentSources().html).toContain('Archivo');
+    expect(component.richContentSources().html).not.toContain('Mio');
+  });
+
+  it('applies a Markdown file directly when only the HTML draft has text, and keeps that HTML', async () => {
+    await openRichNode();
+    component.setRichContentSource('<h2>Hola</h2>');
+
+    await component.selectHtmlFile([markdownFile('# Archivo')]);
+
+    expect(component.richContentFormat()).toBe('markdown');
+    expect(component.richContentSources()).toEqual({
+      html: '<h2>Hola</h2>',
+      markdown: '# Archivo',
+    });
+    expect(component.pendingFileImport()).toBeNull();
+  });
+
+  it('treats an untouched HTML conversion as empty, so a file lands on it directly', async () => {
+    await openRichNode();
+    component.setRichContentFormat('markdown');
+    component.setRichContentSource('# Hola');
+    component.setRichContentFormat('html');
+    component.confirmFormatSwitch();
+    component.setRichContentFormat('markdown');
+    expect(component.richContentFormat()).toBe('markdown');
+
+    await component.selectHtmlFile([htmlFile('<p>Archivo</p>')]);
+
+    expect(component.pendingFileImport()).toBeNull();
+    expect(component.richContentFormat()).toBe('html');
+    expect(component.richContentSources().html).toContain('Archivo');
+    expect(component.richContentSources().markdown).toBe('# Hola');
+  });
+
   it('closes the format switch with Escape and leaves nothing pending, in both directions', async () => {
     await openRichNode();
     component.setRichContentFormat('markdown');

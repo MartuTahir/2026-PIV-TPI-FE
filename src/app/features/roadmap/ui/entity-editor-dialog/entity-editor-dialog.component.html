@@ -1631,3 +1631,13 @@
   (confirmed)="confirmFormatSwitch()"
   (cancelled)="cancelFormatSwitch()"
 />
+
+<generic-confirm-modal
+  [open]="pendingFileImport() !== null"
+  [title]="'entityEditor.fileImportReplaceTitle' | t"
+  [message]="'entityEditor.fileImportReplaceBody' | t: fileImportParams()"
+  [confirmLabel]="'entityEditor.fileImportReplaceConfirm' | t"
+  [cancelLabel]="'entityEditor.cancel' | t"
+  (confirmed)="confirmFileImport()"
+  (cancelled)="cancelFileImport()"
+/>

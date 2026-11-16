@@ -931,6 +931,20 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly richContentSource = computed(() => this.richContentSources()[this.richContentFormat()]);
   /** Format the teacher asked for while the current one has text and the target is empty. */
   readonly pendingFormatSwitch = signal<RichContentFormat | null>(null);
+  /** A file the teacher picked that would replace text the format already has: waits for the OK. */
+  readonly pendingFileImport = signal<{
+    format: RichContentFormat;
+    source: string;
+    file: File;
+  } | null>(null);
+  /** Values for the replace-file question: the format as the teacher reads it and the file name. */
+  readonly fileImportParams = computed(() => {
+    const pending = this.pendingFileImport();
+    return {
+      format: pending?.format === 'markdown' ? 'Markdown' : 'HTML',
+      name: pending?.file.name ?? '',
+    };
+  });
   /** What the format selector shows: the real format, or the target while the switch is asked. */
   readonly formatSelection = linkedSignal<string>(() => this.richContentFormat());
   /** HTML the last Markdown conversion wrote: while the teacher leaves it untouched it counts as empty. */
@@ -1976,6 +1990,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.richContentEditorTab.set('edit');
     this.htmlEditorOpen.set(true);
     this.pendingFormatSwitch.set(null);
+    this.pendingFileImport.set(null);
     this.formatSelection.set(format);
     this.lastGeneratedHtml = null;
 
@@ -2149,6 +2164,7 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** Loads a local HTML file into the inline editor without leaving the node drawer. */
   async selectHtmlFile(files: File[]): Promise<void> {
+    if (this.htmlSaving()) return;
     const file = files[0];
     this.htmlFileError.set('');
     if (!file) return;
@@ -2168,9 +2184,35 @@ export class EntityEditorDialogComponent implements OnInit {
     }
     const source = await file.text();
     const format: RichContentFormat = markdown ? 'markdown' : 'html';
-    this.richContentFormat.set(format);
-    this.setRichContentSource(markdown ? source : htmlPageFragment(source), format);
-    this.adoptTitleFromFile(file);
+    const pending = { format, source: markdown ? source : htmlPageFragment(source), file };
+    if (!this.formatBufferIsEmpty(format)) {
+      this.pendingFileImport.set(pending);
+      return;
+    }
+    this.applyFileImport(pending);
+  }
+
+  /** The teacher confirmed replacing the text of the format with the picked file. */
+  confirmFileImport(): void {
+    if (this.htmlSaving()) return;
+    const pending = this.pendingFileImport();
+    this.pendingFileImport.set(null);
+    if (pending) this.applyFileImport(pending);
+  }
+
+  /** Closing the question in any way leaves the text, the format and the selector as they were. */
+  cancelFileImport(): void {
+    this.pendingFileImport.set(null);
+  }
+
+  private applyFileImport(pending: {
+    format: RichContentFormat;
+    source: string;
+    file: File;
+  }): void {
+    this.richContentFormat.set(pending.format);
+    this.setRichContentSource(pending.source, pending.format);
+    this.adoptTitleFromFile(pending.file);
   }
 
   saveHtmlEditor(): void {
