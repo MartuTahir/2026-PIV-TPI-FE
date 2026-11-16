@@ -37,6 +37,8 @@ interface RawManageOfferConfiguration {
   attempts?: number;
   consumptionRule?: ConsumptionRule;
   livesGranted?: number;
+  creditsQuantity?: number;
+  packagesAvailable?: number;
   effectSummary?: string;
 }
 
@@ -59,6 +61,10 @@ interface RawManageOffer {
   publicationRemainingMinutes?: number | null;
   publicationExpiredAt?: string | null;
   configuration: RawManageOfferConfiguration;
+  /** AI_CREDITS: credits per package; tpi-market sends it at the root and in `configuration`. */
+  creditsQuantity?: number | null;
+  /** AI_CREDITS: packages left in the linked LLM pool; null when LLM could not be asked. */
+  packagesAvailable?: number | null;
   /** Absent on a tpi-market older than DEC-046. */
   iconShape?: number | null;
   iconVariant?: string | null;
@@ -111,7 +117,11 @@ export function mapConfiguration(
         durationMinutes: raw.durationMinutes,
         attempts: raw.attempts,
         consumptionRule: raw.consumptionRule,
+        applicableChallenges: raw.applicableChallenges ?? 'ALL',
+        usableInExams: raw.usableInExams ?? true,
       };
+    case 'AI_CREDITS':
+      return { itemType, creditsQuantity: raw.creditsQuantity ?? 0 };
   }
 }
 
@@ -134,9 +144,16 @@ export function mapOffer(raw: RawManageOffer): CourseCatalogManageOffer {
     publicationDurationMinutes: raw.publicationDurationMinutes ?? undefined,
     publicationRemainingMinutes: raw.publicationRemainingMinutes ?? undefined,
     publicationExpiredAt: raw.publicationExpiredAt ?? undefined,
-    configuration: mapConfiguration(raw.configuration, raw.itemType),
+    configuration: mapConfiguration(
+      {
+        ...raw.configuration,
+        creditsQuantity: raw.configuration.creditsQuantity ?? raw.creditsQuantity ?? undefined,
+      },
+      raw.itemType,
+    ),
     icon: itemIconOf(raw.itemType, raw, raw.configuration),
     effectSummary: raw.configuration.effectSummary,
+    packagesAvailable: raw.packagesAvailable ?? raw.configuration.packagesAvailable ?? undefined,
     updatedAt: raw.updatedAt,
   };
 }

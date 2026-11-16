@@ -1,4 +1,5 @@
 import '@angular/compiler';
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
@@ -11,6 +12,8 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { DefaultChartType, SystemSettingsService } from '../../../../core/config/system-settings';
+import { createSystemSettingsStub } from '../../../../core/config/system-settings/system-settings.testing';
 import {
   FakeI18nPort,
   englishI18n,
@@ -52,6 +55,24 @@ const POINTS: GenericChartPoint[] = [
 
 const pointsOf = (count: number): GenericChartPoint[] =>
   Array.from({ length: count }, (_, index) => ({ label: `Week ${index + 1}`, value: index + 1 }));
+
+/** Host that projects a button after the heading, as a page does with its help. */
+@Component({
+  imports: [DashboardAccessibleChartComponent],
+  template: `
+    <app-dashboard-accessible-chart
+      chartType="donut"
+      caption="Risk"
+      heading="Risk of the students"
+      [chartData]="points"
+    >
+      <button headingEnd type="button" class="projected-help">i</button>
+    </app-dashboard-accessible-chart>
+  `,
+})
+class HeadingEndHostComponent {
+  readonly points: GenericChartPoint[] = [{ label: 'High', value: 2 }];
+}
 
 describe('DashboardAccessibleChartComponent', () => {
   let fixture: ComponentFixture<DashboardAccessibleChartComponent>;
@@ -251,6 +272,18 @@ describe('DashboardAccessibleChartComponent', () => {
       expect(kitChart().type()).toBe('line');
       expect(kitChart().valueAxis()).toBe(true);
     });
+
+    it('keeps the kit default for the labels, so charts that do not ask for more do not change', () => {
+      render();
+
+      expect(kitChart().labelMode()).toBe('auto');
+    });
+
+    it('passes labelMode to the kit chart', () => {
+      render({ chartType: 'line', labelMode: 'rotate' });
+
+      expect(kitChart().labelMode()).toBe('rotate');
+    });
   });
 
   describe('accessible table view', () => {
@@ -276,6 +309,92 @@ describe('DashboardAccessibleChartComponent', () => {
       // THEN chart is visible again
       expect(root().querySelector('generic-chart')).not.toBeNull();
       expect(root().querySelector('generic-table')).toBeNull();
+    });
+
+    it('shows the table as tall as its rows when the chart has no fixed height', () => {
+      // GIVEN twelve points and no height
+      render({ chartData: pointsOf(12) });
+
+      // WHEN switching to table view
+      showTable();
+
+      // THEN every row is there and the table does not scroll
+      expect(root().querySelectorAll('tbody tr')).toHaveLength(12);
+      expect(root().querySelector('.tpi-table-wrap')?.getAttribute('tabindex')).toBeNull();
+    });
+
+    it('keeps the table to the height of the chart and scrolls inside it', () => {
+      // GIVEN twelve points and a fixed height of the view
+      render({ chartData: pointsOf(12), viewHeight: 240 });
+
+      // WHEN switching to table view
+      showTable();
+
+      // THEN the table box is capped at that height and reachable from the keyboard
+      const box = root().querySelector<HTMLElement>('.tpi-table-wrap');
+      expect(box?.style.maxHeight).toBe('240px');
+      expect(box?.getAttribute('tabindex')).toBe('0');
+      expect(root().querySelectorAll('tbody tr')).toHaveLength(12);
+    });
+
+    it('keeps the horizontal bars to the height of the chart and scrolls inside it', () => {
+      // GIVEN twelve points and a fixed height of the view
+      render({ chartData: pointsOf(12), viewHeight: 240 });
+
+      // WHEN switching to the horizontal bars
+      findButton(l => l.includes('Horizontal')).click();
+      fixture.detectChanges();
+
+      // THEN the bars sit in a box of that height that the keyboard can scroll
+      const box = root().querySelector<HTMLElement>('.dashboard-horizontal-chart');
+      expect(box?.style.blockSize).toBe('240px');
+      expect(box?.getAttribute('tabindex')).toBe('0');
+    });
+
+    it('lets a height given for the drawing win over the one of the view', () => {
+      // GIVEN both a height for the drawing and one for the view
+      render({ height: 200, viewHeight: 300 });
+
+      // THEN the drawing keeps the height it was given
+      const svg = root().querySelector<SVGElement>('generic-chart svg');
+      expect(svg?.style.height).toBe('200px');
+    });
+
+    it('draws the chart smaller than the height of the view, to leave room for its caption', () => {
+      // GIVEN a fixed height of the view
+      render({ viewHeight: 300 });
+
+      // THEN the drawing is the height less the room of the caption
+      const svg = root().querySelector<SVGElement>('generic-chart svg');
+      expect(svg?.style.height).toBe('247px');
+    });
+
+    it('names each horizontal bar for a screen reader without repeating its label on screen', () => {
+      // GIVEN the horizontal bars
+      render();
+      findButton(l => l.includes('Horizontal')).click();
+      fixture.detectChanges();
+
+      // THEN the row already shows the label and the value, so the bar has no visible text of its own
+      const bar = root().querySelector('generic-progress');
+      expect(bar?.querySelector('.label')).toBeNull();
+      expect(bar?.querySelector('[role="progressbar"]')?.getAttribute('aria-label')).toBe(
+        'Week 1: 100',
+      );
+    });
+
+    it('leaves the horizontal bars as tall as their content without a fixed height', () => {
+      // GIVEN twelve points and no height
+      render({ chartData: pointsOf(12) });
+
+      // WHEN switching to the horizontal bars
+      findButton(l => l.includes('Horizontal')).click();
+      fixture.detectChanges();
+
+      // THEN nothing caps them
+      const box = root().querySelector<HTMLElement>('.dashboard-horizontal-chart');
+      expect(box?.style.blockSize).toBe('');
+      expect(box?.getAttribute('tabindex')).toBeNull();
     });
 
     it('names the table with the same caption as the chart', () => {
@@ -410,6 +529,20 @@ describe('DashboardAccessibleChartComponent', () => {
       // THEN generic-title is omitted
       expect(root().querySelector('generic-title')).toBeNull();
     });
+    it('projects what is marked headingEnd right after the heading', () => {
+      // GIVEN a page that puts a help button after the heading (the fixture above gets its inputs
+      // too: with no zone, every fixture is checked when this one is)
+      render();
+      const hostFixture = TestBed.createComponent(HeadingEndHostComponent);
+      hostFixture.detectChanges();
+
+      // THEN the button sits in the heading group, next to the title and not in the selector
+      const group = (hostFixture.nativeElement as HTMLElement).querySelector('.chart-heading');
+      expect(group?.querySelector('[role="heading"]')?.textContent?.trim()).toBe(
+        'Risk of the students',
+      );
+      expect(group?.querySelector('.projected-help')).not.toBeNull();
+    });
   });
 
   describe('language', () => {
@@ -504,6 +637,144 @@ describe('DashboardAccessibleChartComponent', () => {
       // THEN svg aria-label announcement updates to English
       expect(name()).toContain('values, maximum');
       expect(name()).not.toContain('valores');
+    });
+  });
+
+  describe('system settings defaultChartType (SYS-09)', () => {
+    it('initializes with the configured defaultChartType when SystemSettingsService is loaded', () => {
+      TestBed.resetTestingModule();
+      const settings = createSystemSettingsStub({ defaultChartType: 'bar-horizontal' });
+      TestBed.configureTestingModule({
+        imports: [DashboardAccessibleChartComponent],
+        providers: [
+          { provide: I18nPort, useValue: new PlainFieldPort() },
+          { provide: SystemSettingsService, useValue: settings },
+        ],
+      });
+      fixture = TestBed.createComponent(DashboardAccessibleChartComponent);
+
+      render({ chartType: 'donut' });
+
+      expect(root().querySelector('.dashboard-horizontal-chart')).not.toBeNull();
+      expect(root().querySelector('generic-chart')).toBeNull();
+    });
+
+    it('initializes directly in accessible table view when defaultChartType is table', () => {
+      TestBed.resetTestingModule();
+      const settings = createSystemSettingsStub({ defaultChartType: 'table' });
+      TestBed.configureTestingModule({
+        imports: [DashboardAccessibleChartComponent],
+        providers: [
+          { provide: I18nPort, useValue: new PlainFieldPort() },
+          { provide: SystemSettingsService, useValue: settings },
+        ],
+      });
+      fixture = TestBed.createComponent(DashboardAccessibleChartComponent);
+
+      render({ chartType: 'donut' });
+
+      expect(root().querySelector('generic-table')).not.toBeNull();
+      expect(root().querySelector('generic-chart')).toBeNull();
+      expect(root().querySelector('.dashboard-horizontal-chart')).toBeNull();
+    });
+
+    it('falls back to chartType when SystemSettingsService is loaded with an unsupported view', () => {
+      TestBed.resetTestingModule();
+      const settings = createSystemSettingsStub({
+        defaultChartType: 'line' as unknown as DefaultChartType,
+      });
+      TestBed.configureTestingModule({
+        imports: [DashboardAccessibleChartComponent],
+        providers: [
+          { provide: I18nPort, useValue: new PlainFieldPort() },
+          { provide: SystemSettingsService, useValue: settings },
+        ],
+      });
+      fixture = TestBed.createComponent(DashboardAccessibleChartComponent);
+
+      render({ chartType: 'donut' });
+
+      const chart = fixture.debugElement.query(By.directive(GenericChart))
+        .componentInstance as GenericChart;
+      expect(chart.type()).toBe('donut');
+    });
+
+    it('falls back to chartType input while SystemSettingsService is not loaded and adopts defaultChartType once loaded', () => {
+      TestBed.resetTestingModule();
+      const settings = createSystemSettingsStub({ defaultChartType: 'table' });
+      settings.isLoaded.set(false);
+      TestBed.configureTestingModule({
+        imports: [DashboardAccessibleChartComponent],
+        providers: [
+          { provide: I18nPort, useValue: new PlainFieldPort() },
+          { provide: SystemSettingsService, useValue: settings },
+        ],
+      });
+      fixture = TestBed.createComponent(DashboardAccessibleChartComponent);
+
+      render({ chartType: 'bar' });
+
+      const chart = fixture.debugElement.query(By.directive(GenericChart))
+        .componentInstance as GenericChart;
+      expect(chart.type()).toBe('bar');
+      expect(root().querySelector('generic-table')).toBeNull();
+
+      settings.isLoaded.set(true);
+      fixture.detectChanges();
+
+      expect(root().querySelector('generic-table')).not.toBeNull();
+      expect(root().querySelector('generic-chart')).toBeNull();
+    });
+
+    it('allows manual view switching locally without modifying global system settings and preserves it across language or settings updates', async () => {
+      TestBed.resetTestingModule();
+      const settings = createSystemSettingsStub({ defaultChartType: 'donut' });
+      const port = new PlainFieldPort();
+      TestBed.configureTestingModule({
+        imports: [DashboardAccessibleChartComponent],
+        providers: [
+          { provide: I18nPort, useValue: port },
+          { provide: SystemSettingsService, useValue: settings },
+        ],
+      });
+      fixture = TestBed.createComponent(DashboardAccessibleChartComponent);
+
+      render({ chartType: 'donut' });
+      showTable();
+
+      expect(root().querySelector('generic-table')).not.toBeNull();
+      expect(settings.settings().defaultChartType).toBe('donut');
+
+      await port.setLang('en');
+      settings.settings.update(current => ({ ...current, timeZone: 'UTC' }));
+      fixture.detectChanges();
+
+      expect(root().querySelector('generic-table')).not.toBeNull();
+      expect(root().querySelector('generic-chart')).toBeNull();
+    });
+
+    it('preserves manual view selection even if SystemSettingsService finishes loading afterwards', () => {
+      TestBed.resetTestingModule();
+      const settings = createSystemSettingsStub({ defaultChartType: 'donut' });
+      settings.isLoaded.set(false);
+      TestBed.configureTestingModule({
+        imports: [DashboardAccessibleChartComponent],
+        providers: [
+          { provide: I18nPort, useValue: new PlainFieldPort() },
+          { provide: SystemSettingsService, useValue: settings },
+        ],
+      });
+      fixture = TestBed.createComponent(DashboardAccessibleChartComponent);
+
+      render({ chartType: 'bar' });
+      showTable();
+      expect(root().querySelector('generic-table')).not.toBeNull();
+
+      settings.isLoaded.set(true);
+      fixture.detectChanges();
+
+      expect(root().querySelector('generic-table')).not.toBeNull();
+      expect(root().querySelector('generic-chart')).toBeNull();
     });
   });
 });

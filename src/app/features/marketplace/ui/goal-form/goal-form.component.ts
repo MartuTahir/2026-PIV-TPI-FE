@@ -9,6 +9,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
   untracked,
@@ -28,6 +29,7 @@ import {
   GenericSelect,
   GenericSelectOption,
   GenericStatusIcon,
+  GenericSwitch,
   GenericStepper,
   GenericStep,
   GenericDataList,
@@ -49,11 +51,18 @@ import {
 } from '../../data-access/catalog-manage.models';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { goalClosingDate } from '../../data-access/goal-manage-display';
-import type { ItemIconColor } from '../../data-access/item-icon';
+import {
+  itemIconOf,
+  LOT_ICON_CHOICE_AVAILABLE,
+  MAX_ICON_SHAPE,
+  pickableIconVariants,
+  type ItemIconColor,
+} from '../../data-access/item-icon';
 import { describeItemType, describeOfferEffect } from '../../data-access/offer-effect.text';
 import type { StorefrontOfferConfiguration } from '../../data-access/offer-detail.models';
 import { FieldTipComponent } from '../field-tip/field-tip.component';
 import { TYPE_KINDS, TYPE_TONES } from '../catalog-offer/catalog-offer-view';
+import { ItemIconPickerComponent } from '../item-icon-picker/item-icon-picker.component';
 import { MarketItemCardComponent } from '../market-item-card/market-item-card.component';
 import {
   GoalBenefitType,
@@ -118,6 +127,7 @@ function parseAmount(raw: string): number | undefined {
     GenericRadioGroup,
     GenericSegmented,
     GenericSelect,
+    GenericSwitch,
     GenericTextarea,
     GenericStepper,
     GenericDataList,
@@ -125,6 +135,7 @@ function parseAmount(raw: string): number | undefined {
     GenericStatusIcon,
     GenericTooltip,
     FieldTipComponent,
+    ItemIconPickerComponent,
     MarketItemCardComponent,
     TPipe,
   ],
@@ -232,7 +243,20 @@ function parseAmount(raw: string): number | undefined {
           @if (benefitType() === 'ITEM') {
             <!-- The reward card builds up beside its fields, inside the step. -->
             <div class="reward-layout">
-              <div class="nested-fields">
+              <div class="nested-fields" [class.has-aside]="showIconPicker()">
+                <!-- A template item gets its icon picked in the box's corner, as in the offer form. -->
+                @if (showIconPicker()) {
+                  <app-item-icon-picker
+                    class="fields-aside"
+                    [kind]="iconKind()"
+                    [maxShape]="maxIconShape()"
+                    [variants]="iconVariants()"
+                    [shape]="iconShape()"
+                    [variant]="iconVariant()"
+                    (shapeSelect)="iconShape.set($event)"
+                    (variantSelect)="iconVariant.set($event)"
+                  />
+                }
                 <!-- One reward-level error for the whole source choice, linked to the group. -->
                 <div
                   role="group"
@@ -308,6 +332,45 @@ function parseAmount(raw: string): number | undefined {
                     />
                   </div>
 
+                  @if (selectedTemplateItemType()) {
+                    <!-- The item is named and described first, then its mechanics. -->
+                    <div class="tip-field wide">
+                      <app-field-tip
+                        [label]="'marketplace.goals.manage.form.customName' | t"
+                        [tip]="'marketplace.goals.manage.form.tips.customName' | t"
+                      />
+                      <generic-input
+                        [maxlength]="maxTitleLength"
+                        [label]="'marketplace.goals.manage.form.customName' | t"
+                        [labelHidden]="true"
+                        [placeholder]="rewardPreview()?.name ?? ''"
+                        [error]="fieldError('rewardCustomName')"
+                        [hint]="
+                          hasContributions()
+                            ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
+                            : ''
+                        "
+                        [disabled]="submitting() || hasContributions()"
+                        [(value)]="rewardCustomName"
+                      />
+                    </div>
+                    <generic-textarea
+                      [rows]="2"
+                      [maxLength]="maxDescriptionLength"
+                      [showCount]="true"
+                      [label]="'marketplace.goals.manage.form.customDescription' | t"
+                      [placeholder]="templateDescription()"
+                      [error]="fieldError('rewardCustomDescription')"
+                      [hint]="
+                        hasContributions()
+                          ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
+                          : ('marketplace.goals.manage.form.tips.customDescription' | t)
+                      "
+                      [disabled]="submitting() || hasContributions()"
+                      [(value)]="rewardCustomDescription"
+                    />
+                  }
+
                   @if (selectedTemplateItemType() === 'SHIELD') {
                     <div class="tip-field">
                       <app-field-tip
@@ -331,19 +394,6 @@ function parseAmount(raw: string): number | undefined {
                         "
                         [disabled]="submitting() || hasContributions()"
                         [(value)]="rewardChargesStr"
-                      />
-                    </div>
-                    <div class="tip-field">
-                      <app-field-tip
-                        [label]="'marketplace.offerForm.whereTerm' | t"
-                        [tip]="'marketplace.offerForm.tips.where' | t"
-                      />
-                      <generic-select
-                        [label]="'marketplace.offerForm.whereTerm' | t"
-                        [labelHidden]="true"
-                        [options]="appliesOptions()"
-                        [disabled]="submitting() || hasContributions()"
-                        [(value)]="rewardApplies"
                       />
                     </div>
                   } @else if (
@@ -412,51 +462,43 @@ function parseAmount(raw: string): number | undefined {
                       />
                     </div>
                   }
-                  @if (selectedTemplateItemType()) {
-                    <!-- The whole item is set up here: its name and description too. -->
+                  @if (rewardHasChallengeScope()) {
+                    <!-- Shields and boosts both choose where they apply and whether in exams. -->
                     <div class="tip-field">
                       <app-field-tip
-                        [label]="'marketplace.goals.manage.form.customName' | t"
-                        [tip]="'marketplace.goals.manage.form.tips.customName' | t"
+                        [label]="'marketplace.offerForm.whereTerm' | t"
+                        [tip]="'marketplace.offerForm.tips.where' | t"
                       />
-                      <generic-input
-                        [maxlength]="maxTitleLength"
-                        [label]="'marketplace.goals.manage.form.customName' | t"
+                      <generic-select
+                        [label]="'marketplace.offerForm.whereTerm' | t"
                         [labelHidden]="true"
-                        [placeholder]="rewardPreview()?.name ?? ''"
-                        [error]="fieldError('rewardCustomName')"
-                        [hint]="
-                          hasContributions()
-                            ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
-                            : ''
-                        "
+                        [options]="appliesOptions()"
                         [disabled]="submitting() || hasContributions()"
-                        [(value)]="rewardCustomName"
+                        [(value)]="rewardApplies"
                       />
                     </div>
-                    <generic-textarea
-                      [rows]="2"
-                      [maxLength]="maxDescriptionLength"
-                      [showCount]="true"
-                      [label]="'marketplace.goals.manage.form.customDescription' | t"
-                      [placeholder]="templateDescription()"
-                      [error]="fieldError('rewardCustomDescription')"
+                    <generic-switch
+                      [label]="'marketplace.offerForm.usableInExamsTerm' | t"
                       [hint]="
                         hasContributions()
                           ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
-                          : ('marketplace.goals.manage.form.tips.customDescription' | t)
+                          : ('marketplace.offerForm.usableInExamsHint' | t)
                       "
                       [disabled]="submitting() || hasContributions()"
-                      [(value)]="rewardCustomDescription"
+                      [(checked)]="rewardUsableInExams"
                     />
                   }
                 }
               </div>
               <div class="reward-card-col">
                 @if (rewardPreview(); as item) {
+                  <!-- The full card, with the item turning in 3D: it fills its column beside the fields. -->
                   <app-market-item-card
                     class="reward-preview"
-                    density="compact"
+                    density="full"
+                    [art3d]="true"
+                    [artSize]="140"
+                    [clampName]="false"
                     [interactive]="false"
                     [name]="item.name"
                     [typeLabel]="item.typeLabel"
@@ -1035,11 +1077,14 @@ export class GoalFormComponent {
           {
             charges: Number(this.rewardChargesStr()) || null,
             applicableChallenges: this.rewardApplies() as ApplicableChallenges,
+            usableInExams: this.rewardUsableInExams(),
             multiplier: Number(this.rewardMultiplierStr().replace(',', '.')) || null,
             boostMode: 'PER_EXAM',
             attempts: Number(this.rewardAttemptsStr()) || null,
             consumptionRule: this.rewardConsumption() as ConsumptionRule,
           },
+          this.iconShape(),
+          this.iconVariant(),
         )
       : null;
   });
@@ -1064,8 +1109,64 @@ export class GoalFormComponent {
   readonly rewardChargesStr = signal('1');
   readonly rewardMultiplierStr = signal('2');
   readonly rewardAttemptsStr = signal('1');
-  readonly rewardApplies = signal<string>('ALL');
   readonly rewardConsumption = signal<string>('ALWAYS_CONSUME');
+
+  /**
+   * Challenges a template shield or boost applies to. Starts from the template's default (all
+   * challenges when it has none) whenever the template changes; a loaded goal sets its own value.
+   */
+  readonly rewardApplies = linkedSignal<string, string>({
+    source: this.selectedTemplateId,
+    computation: templateId =>
+      untracked(
+        () =>
+          this.eligibleTemplates().find(t => t.templateId === templateId)?.defaultConfiguration
+            .applicableChallenges ?? 'ALL',
+      ),
+  });
+
+  /**
+   * Whether a template shield or boost also works in exams. Starts from the template's default
+   * (allowed when it has none) whenever the template changes; a loaded goal sets its own value.
+   */
+  readonly rewardUsableInExams = linkedSignal<string, boolean>({
+    source: this.selectedTemplateId,
+    computation: templateId =>
+      untracked(
+        () =>
+          this.eligibleTemplates().find(t => t.templateId === templateId)?.defaultConfiguration
+            .usableInExams ?? true,
+      ),
+  });
+
+  /** Picked icon shape of a template item (the kit `tier`); back to 1 whenever the template changes. */
+  readonly iconShape = linkedSignal<string, number>({
+    source: this.selectedTemplateId,
+    computation: () => 1,
+  });
+  /** Picked icon colour of a template item; back to `default` whenever the template changes. */
+  readonly iconVariant = linkedSignal<string, ItemIconColor>({
+    source: this.selectedTemplateId,
+    computation: () => 'default',
+  });
+  /** The icon is picked only for a new template item: offers bring theirs, a locked reward keeps it. */
+  protected readonly showIconPicker = computed(
+    () =>
+      LOT_ICON_CHOICE_AVAILABLE &&
+      this.rewardItemSource() === 'template' &&
+      !!this.selectedTemplateItemType() &&
+      !this.hasContributions(),
+  );
+  /** Kit sprite of the template's item type, whose shapes and colours the icon picker offers. */
+  protected readonly iconKind = computed(
+    () => TYPE_KINDS[this.selectedTemplateItemType() ?? 'SHIELD'],
+  );
+  protected readonly maxIconShape = computed(
+    () => MAX_ICON_SHAPE[this.selectedTemplateItemType() ?? 'SHIELD'],
+  );
+  protected readonly iconVariants = computed(() =>
+    pickableIconVariants(this.selectedTemplateItemType() ?? 'SHIELD'),
+  );
 
   /** Options of the template's "where it works" and "usage rule", with the offer form's names. */
   protected readonly appliesOptions = computed<GenericSelectOption[]>(() =>
@@ -1217,7 +1318,10 @@ export class GoalFormComponent {
       this.rewardMultiplierStr(),
       this.rewardAttemptsStr(),
       this.rewardApplies(),
+      this.rewardUsableInExams(),
       this.rewardConsumption(),
+      this.iconShape(),
+      this.iconVariant(),
       this.externalBenefitTitle(),
       this.externalBenefitDescription(),
       this.contributionMode(),
@@ -1293,6 +1397,9 @@ export class GoalFormComponent {
             this.rewardCustomName.set(goal.rewardItem.customName ?? '');
             this.rewardCustomDescription.set(goal.rewardItem.customDescription ?? '');
             const cfg = goal.rewardItem.configuration;
+            const icon = itemIconOf(goal.rewardItem.itemType, goal.rewardItem, cfg);
+            this.iconShape.set(icon.shape);
+            this.iconVariant.set(icon.variant);
             if (cfg) {
               if (cfg.charges !== undefined && cfg.charges !== null) {
                 this.rewardChargesStr.set(String(cfg.charges));
@@ -1304,6 +1411,7 @@ export class GoalFormComponent {
                 this.rewardAttemptsStr.set(String(cfg.attempts));
               }
               if (cfg.applicableChallenges) this.rewardApplies.set(cfg.applicableChallenges);
+              if (cfg.usableInExams != null) this.rewardUsableInExams.set(cfg.usableInExams);
               if (cfg.consumptionRule) this.rewardConsumption.set(cfg.consumptionRule);
             }
           }
@@ -1319,6 +1427,12 @@ export class GoalFormComponent {
   readonly selectedTemplateItemType = computed((): ItemType | undefined => {
     const tpl = this.eligibleTemplates().find(t => t.templateId === this.selectedTemplateId());
     return tpl?.itemType;
+  });
+
+  /** Shields and XP/coin boosts choose the challenges they apply to; lives do not. */
+  readonly rewardHasChallengeScope = computed(() => {
+    const type = this.selectedTemplateItemType();
+    return type === 'SHIELD' || type === 'BOOST_XP' || type === 'BOOST_COINS';
   });
 
   /** An empty custom description is saved as the template's, so the field shows it as a hint. */
@@ -1549,13 +1663,16 @@ export class GoalFormComponent {
             ? Number(this.rewardAttemptsStr()) || undefined
             : undefined,
         boostMode: existingCfg?.boostMode ?? 'PER_EXAM',
-        usableInExams:
-          existingCfg?.usableInExams ?? tpl?.defaultConfiguration.usableInExams ?? true,
+        usableInExams: this.rewardUsableInExams(),
         consumptionRule: this.rewardConsumption() as ConsumptionRule,
         applicableChallenges: this.rewardApplies() as ApplicableChallenges,
         durationMinutes: existingCfg?.durationMinutes,
         livesGranted: existingCfg?.livesGranted,
       },
+      // tpi-market ignores the reward icon until it stores it (LOT_ICON_CHOICE_AVAILABLE).
+      ...(LOT_ICON_CHOICE_AVAILABLE
+        ? { iconShape: this.iconShape(), iconVariant: this.iconVariant() }
+        : {}),
     };
   }
 
@@ -1577,7 +1694,10 @@ export class GoalFormComponent {
       if ((orig.customDescription ?? '') !== this.rewardCustomDescription()) return false;
       const cfg = orig.configuration;
       const itemType = this.selectedTemplateItemType();
+      const icon = itemIconOf(itemType, orig, cfg);
+      if (icon.shape !== this.iconShape() || icon.variant !== this.iconVariant()) return false;
       if ((cfg?.applicableChallenges ?? 'ALL') !== this.rewardApplies()) return false;
+      if ((cfg?.usableInExams ?? true) !== this.rewardUsableInExams()) return false;
       if ((cfg?.consumptionRule ?? 'ALWAYS_CONSUME') !== this.rewardConsumption()) return false;
       if (itemType === 'SHIELD') {
         const charges = cfg?.charges != null ? String(cfg.charges) : '';

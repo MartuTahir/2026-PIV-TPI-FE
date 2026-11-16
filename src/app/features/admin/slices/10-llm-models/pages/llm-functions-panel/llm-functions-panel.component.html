@@ -61,26 +61,12 @@
       </generic-button>
     </generic-empty-state>
   } @else {
-    @if (evaluatorSlotsFull() && !isCourse()) {
-      <generic-callout
-        tone="danger"
-        role="alert"
-        [title]="'admin.llm.functions.noFreeSlot.title' | t"
-      >
-        <p>{{ 'admin.llm.functions.noFreeSlot.body' | t }}</p>
-        @for (holder of slotHolders(); track holder.id) {
-          <div class="slot-holder">
-            <span>{{ holder.modelId }} · {{ holder.credentialName }}</span>
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [disabled]="!!busy().EVALUATOR"
-              (click)="dropCandidate(holder.id)"
-            >
-              {{ 'admin.llm.functions.dropCandidate' | t }}
-            </generic-button>
-          </div>
-        }
+    @if (organizationWithoutAi()) {
+      <generic-callout class="no-ai" tone="warning" [title]="'admin.llm.functions.noAi.title' | t">
+        <p>{{ 'admin.llm.functions.noAi.body' | t }}</p>
+        <a genericButton action variant="secondary" size="sm" routerLink="/admin/llm/providers">
+          {{ 'admin.llm.functions.noAi.action' | t }}
+        </a>
       </generic-callout>
     }
     <div
@@ -106,9 +92,19 @@
             [fullProviders]="fullProviders()"
             [saved]="savedDrafts()[fn.key]"
             [busy]="busy()[fn.key] ?? false"
+            [chainDisabled]="
+              fn.key === 'CODE_AGENT' &&
+              isGlobal() &&
+              !codeAgent.error() &&
+              codeAgent.value()?.enabled === false
+            "
+            [loading]="fn.key === 'CODE_AGENT' && !isCourse() && codeAgent.isLoading()"
             [tests]="tests()"
             [overrides]="overridesOf(fn.key)"
             [evaluator]="fn.key === 'EVALUATOR' && !isCourse() ? evaluatorState() : null"
+            [places]="fn.key === 'EVALUATOR' ? evaluatorSlots() : null"
+            [placesFull]="fn.key === 'EVALUATOR' && evaluatorPlacesFull()"
+            [slotRace]="fn.key === 'EVALUATOR' && slotRace()"
             [course]="courseState(fn.key)"
             [editable]="editable(fn.key)"
             [inheritsFrom]="fn.key === 'AGENT' && !isCourse() ? agentInheritedFrom() : null"
@@ -150,5 +146,49 @@
         }
       }
     </div>
+
+    @if (isGlobal() && (byokFailed() || byokDraft().length > 0)) {
+      <generic-card padding="md">
+        <section class="byok" aria-labelledby="byok-title">
+          <generic-title id="byok-title" [level]="2">
+            {{ 'admin.llm.functions.byok.title' | t }}
+          </generic-title>
+          <p class="hint-text">{{ 'admin.llm.functions.byok.lede' | t }}</p>
+          @if (byokFailed()) {
+            <generic-callout tone="danger">
+              {{ 'admin.llm.functions.byok.loadError' | t }}
+            </generic-callout>
+          } @else {
+            <ul class="byok-list" [attr.aria-label]="'admin.llm.functions.byok.title' | t">
+              @for (model of byokDraft(); track model.deploymentId) {
+                <li class="byok-row">
+                  <span class="mono">{{ model.displayName }} · {{ model.provider }}</span>
+                  <generic-checkbox
+                    [label]="'admin.llm.functions.byok.tutor' | t"
+                    [disabled]="byokBusy()"
+                    [checked]="model.tutorEnabled"
+                    (checkedChange)="toggleByok(model.deploymentId, 'tutorEnabled', $event)"
+                  />
+                  <generic-checkbox
+                    [label]="'admin.llm.functions.byok.codeAgent' | t"
+                    [disabled]="byokBusy()"
+                    [checked]="model.codeAgentEnabled"
+                    (checkedChange)="toggleByok(model.deploymentId, 'codeAgentEnabled', $event)"
+                  />
+                </li>
+              }
+            </ul>
+            <generic-button
+              variant="primary"
+              size="sm"
+              [disabled]="!byokDirty() || byokBusy()"
+              (click)="saveByok()"
+            >
+              {{ 'admin.llm.functions.byok.save' | t }}
+            </generic-button>
+          }
+        </section>
+      </generic-card>
+    }
   }
 </section>

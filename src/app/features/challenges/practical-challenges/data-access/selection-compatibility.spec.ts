@@ -57,17 +57,20 @@ function input(
   selection: readonly string[],
   chosenStack: WebStackOption | null = null,
   standaloneFrontends: readonly string[] = [],
+  challengeType: string | null = null,
 ): {
   options: readonly TechnologyOption[];
   selection: readonly string[];
   chosenStack: WebStackOption | null;
   standaloneFrontends: ReadonlySet<string>;
+  challengeType: string | null;
 } {
   return {
     options: OPTIONS,
     selection,
     chosenStack,
     standaloneFrontends: new Set(standaloneFrontends),
+    challengeType,
   };
 }
 
@@ -109,6 +112,16 @@ describe('selection compatibility', () => {
     it('keeps a stack without a database refused while the pick carries one', () => {
       expect(stackBlockCode(SPRING, input(['java', 'h2'], SPRING_H2))).toBe('PERSISTENCE_CONFLICT');
       expect(stackBlockCode(SPRING_H2, input(['java', 'h2'], SPRING_H2))).toBeNull();
+    });
+
+    it('blocks the in-memory Spring stack for refactoring, even when it is already chosen', () => {
+      expect(stackBlockCode(SPRING_H2, input(['java', 'h2'], null, [], 'REFACTORING'))).toBe(
+        'CHALLENGE_TYPE_UNSUPPORTED',
+      );
+      expect(stackBlockCode(SPRING_H2, input(['java', 'h2'], SPRING_H2, [], 'REFACTORING'))).toBe(
+        'CHALLENGE_TYPE_UNSUPPORTED',
+      );
+      expect(stackBlockCode(SPRING, input(['java'], null, [], 'REFACTORING'))).toBeNull();
     });
   });
 

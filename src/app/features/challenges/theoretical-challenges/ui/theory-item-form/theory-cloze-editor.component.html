@@ -65,10 +65,10 @@
             [value]="blank.type"
             (valueChange)="typeChanged(b, $event)"
           />
-          <generic-input
+          <generic-select
             class="cloze-blank-points"
             [label]="'theoryForm.points' | t"
-            placeholder="0"
+            [options]="pointsOptions(blank)"
             [value]="blank.points"
             (valueChange)="blankChanged.emit({ index: b, patch: { points: $event } })"
           />

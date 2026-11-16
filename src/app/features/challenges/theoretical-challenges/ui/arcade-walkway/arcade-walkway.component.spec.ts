@@ -9,8 +9,9 @@ import {
 } from '../../data-access/attempt-settlement.service';
 import { RoadmapWorld, ROADMAP_WORLDS } from '../../data-access/roadmap-world';
 import { StudentQuestion } from '../../data-access/student-attempt.models';
-import { PET_KINDS, StudentPet } from '../../data-access/student-pet';
-import { MechanicSound } from '../arcade-mechanics/mechanic-sound';
+import { StudentPet } from '../../data-access/student-pet';
+import { STUDENT_PET_IDS } from '../../../../../core/roadmap/student-pet.contract';
+import { MechanicSound } from '../../../../../core/services/mechanic-sound';
 import { PET_ART, petArt } from './pet-art';
 import { QuestionOutcome } from './question-outcome';
 import { ARCADE_SCENES, SceneArt, sceneArt } from './arcade-scenes';
@@ -950,7 +951,7 @@ describe('ArcadeWalkwayComponent', () => {
     });
 
     it('draws every pet roadmap offers', () => {
-      for (const kind of PET_KINDS) {
+      for (const kind of STUDENT_PET_IDS) {
         const image = renderWith({ kind }).querySelector<HTMLElement>('.player .sprite')?.style
           .backgroundImage;
         expect(image).toContain(PET_ART[kind]!.idle.image);
@@ -980,7 +981,7 @@ describe('ArcadeWalkwayComponent', () => {
       walkway = fixture.componentInstance;
       const host = fixture.nativeElement as HTMLElement;
       const variants: StudentPet[] = [
-        ...PET_KINDS.map(kind => ({ kind })),
+        ...STUDENT_PET_IDS.map(kind => ({ kind })),
         { kind: 'CHICKEN', color: 'B' },
         { kind: 'ROBOT', color: 'B' },
       ];
@@ -3140,6 +3141,15 @@ describe('ArcadeWalkwayComponent', () => {
         );
         expect(sign?.querySelector('.finish-grade:not(.finish-review)')).toBeNull();
         expect(bubbles(host)).toContain('…');
+      });
+
+      it('gives the status line the same count as the sign, not the total with the open answer (H-26)', () => {
+        const host = renderUnderReview();
+
+        expect(host.querySelector('.tour-status')?.textContent).toContain(
+          '¡Cuestionario entregado! 1 de 2 correctas. Falta corregir 1 respuesta abierta',
+        );
+        expect(host.querySelector('.tour-status')?.textContent).not.toContain('1 de 3');
       });
 
       it('always offers the way out: the course when the attempt knows it, else the home', () => {

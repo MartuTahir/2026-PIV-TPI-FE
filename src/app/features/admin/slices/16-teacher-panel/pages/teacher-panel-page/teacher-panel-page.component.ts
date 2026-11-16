@@ -35,6 +35,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../../core/pagination';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { studentProgressLink } from '../../../../../courses/data-access/student-progress-link';
 import { backofficeErrorText } from '../../../08-resilience-error-api';
@@ -71,7 +72,6 @@ import { TEACHER_PANEL_HELP_TOPICS } from '../../help-topics';
 import {
   DETAIL_ACTION,
   REMIND_ACTION,
-  STUDENT_PAGE_SIZE,
   buildStudentTableActions,
   StudentRowView,
   buildStudentTableColumns,
@@ -629,12 +629,13 @@ export class TeacherPanelPageComponent {
     this.i18n.lang();
     return buildStudentTableActions(this.i18n, this.canSendNotices());
   });
-  readonly pageSize = STUDENT_PAGE_SIZE;
+  readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   private readonly table = viewChild(GenericTable);
 
   /**
-   * Ids of the students on the page of the table on screen (ten at most). The rows of the table are
+   * Ids of the students on the page of the table on screen (one page at most). The rows of the table are
    * rebuilt every time a name arrives, but the ids on the page are the same: comparing them by
    * content keeps whatever reads this signal from running again for each answered lookup.
    */
@@ -781,7 +782,7 @@ export class TeacherPanelPageComponent {
   });
 
   /**
-   * Asks users-service only for the students on the page of the table on screen (ten at most), one
+   * Asks users-service only for the students on the page of the table on screen (one page at most), one
    * id each, instead of the whole users directory; the open detail is always one of them. The
    * lookup skips the ids it already asked for, so going back to a page, a filter or a refresh sends
    * nothing again. It depends on the ids of the page only, not on its rows, so a name that arrives

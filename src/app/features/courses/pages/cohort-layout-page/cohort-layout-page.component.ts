@@ -89,6 +89,18 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
 }
 
 /**
+ * The section of the professor's market on screen, as the course switcher reopens it in another
+ * course: the list of the section, since an offer, auction, goal or chest belongs to one course.
+ */
+function staffMarketSection(url: string): string {
+  // Without the `/o/:slug` prefix: an organization whose slug is "market" must not pass for the section.
+  const segments = withoutOrganizationPrefix(url.split(/[?#]/, 1)[0]).split('/');
+  const section = segments[segments.indexOf('market') + 1];
+  // `edit/:offerId` is a catalog screen with no list of its own.
+  return section && section !== 'edit' ? `market/${section}` : 'market';
+}
+
+/**
  * Container layout page acting as the shell wrapper for a course cohort (professor view).
  * Integrates persistent header metadata, internal navigation, and the router outlet.
  */
@@ -181,6 +193,7 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
             [isArchived]="isArchived()"
             [canViewDashboard]="canViewDashboard()"
             [canViewTeacherPanel]="canViewTeacherPanel()"
+            [canViewAttemptEvidence]="canViewAttemptEvidence()"
           />
         }
 
@@ -253,7 +266,6 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
 
       display: block;
       min-height: 100vh;
-      background: var(--tpi-bg);
       color: var(--tpi-text);
     }
 
@@ -328,6 +340,12 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
       padding-block-start: 0;
     }
 
+    /* A page that hides the tabs and asks for it (the challenge introduction) sits right below the
+       breadcrumb, with only the padding of the shell. Other focused pages keep their gap. */
+    :host:has([data-flush-top]) .cohort-main-body {
+      padding-block-start: 0;
+    }
+
     .cohort-inner-content {
       width: 100%;
       max-width: 100%;
@@ -395,6 +413,8 @@ export class CohortLayoutPageComponent {
   readonly canViewDashboard = this.facade.canViewDashboard;
   /** The teacher panel tab: course staff holding the panel code; the route asks the membership. */
   readonly canViewTeacherPanel = computed(() => this.permissions.can('viewCourseTeacherPanel'));
+  /** The review queue tab: the same capability the route asks for. */
+  readonly canViewAttemptEvidence = computed(() => this.permissions.can('viewAttemptEvidence'));
   /** #204: the bank entry uses the same capability as its route. */
   readonly canOpenQuestionBank = computed(() => this.permissions.can('readTheoreticalBank'));
   readonly isStudent = this.facade.isStudent;
@@ -433,22 +453,23 @@ export class CohortLayoutPageComponent {
       .find(value => value !== undefined);
   }
   /**
-   * A global section on screen (route data `outsideCourse`): no course header and no tabs. Its
-   * course is picked with a switcher instead: the market draws its own, the others (route data
-   * `courseSwitcherSection`) get this layout's, which opens the same section of the picked course.
-   * Only for the student: the professor reaches the same routes (Comunidad) as tabs of the course.
-   * The role of the session, as the sidebar reads it: known from the start, so the course header
-   * never shows for a moment while the membership loads.
+   * A global section on screen (route data `outsideCourse`, the student's Tienda): no course
+   * header and no tabs, and the market draws its own course switcher. Only for the student: the
+   * professor reaches the same route as a tab of the course. It reads the role of the session, as
+   * the shell rail does: known from the start, so the course header never shows for a moment while
+   * the membership loads.
    */
   readonly outsideCourse = computed(
     () =>
       primaryRole(this.tokenStore.roles()) === 'STUDENT' &&
       this.sectionData('outsideCourse') === true,
   );
+  /**
+   * The professor's market (route data `staffCourseSwitcher`) keeps the course header and tabs and
+   * adds the switcher, which lists only the courses the person teaches or manages.
+   */
   protected readonly switcherSection = computed(() =>
-    this.outsideCourse()
-      ? (this.sectionData('courseSwitcherSection') as string | undefined)
-      : undefined,
+    this.sectionData('staffCourseSwitcher') === true ? staffMarketSection(this.url()) : undefined,
   );
   /** The active courses of the person, read only while a switcher is on screen. */
   protected readonly switcherCohorts = inject(CoursesService).getMyActiveCohortsResource(
@@ -460,12 +481,15 @@ export class CohortLayoutPageComponent {
     courseSwitcherNames(
       this.i18n,
       this.regionalFormat,
-      (this.switcherCohorts.value()?.content ?? []).map(cohort => ({
-        courseId: cohort.id,
-        courseName: cohortDisplayName(cohort),
-        startDate: cohort.startDate,
-        endDate: cohort.endDate,
-      })),
+      (this.switcherCohorts.value()?.content ?? [])
+        // A cohort without `professorRole` is one the person only studies in.
+        .filter(cohort => !!cohort.professorRole)
+        .map(cohort => ({
+          courseId: cohort.id,
+          courseName: cohortDisplayName(cohort),
+          startDate: cohort.startDate,
+          endDate: cohort.endDate,
+        })),
     ),
   );
   protected readonly switcherName = computed(() => {
@@ -507,7 +531,13 @@ export class CohortLayoutPageComponent {
     const hidden: string[] = [];
     if (!this.permissions.can('readCourseContent')) hidden.push('general');
     if (!this.permissions.can('readCourseAttendance')) hidden.push('attendance');
-    if (!this.permissions.can('configureCohortParameters')) hidden.push('parameters');
+    if (
+      !this.permissions.can('configureCohortParameters') ||
+      this.isStudent() ||
+      !this.facade.hasWriteRole()
+    ) {
+      hidden.push('parameters');
+    }
     // The sections the shell sidebar already offers for the role (it links straight to this
     // course): the nav keeps only the tabs the sidebar has not.
     const can = (capability: Parameters<PermissionsService['can']>[0]): boolean =>

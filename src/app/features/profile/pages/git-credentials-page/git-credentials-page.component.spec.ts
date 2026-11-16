@@ -150,10 +150,13 @@ describe('GitCredentialsPageComponent', () => {
         provideRouter([]),
         provideSpanishI18n(),
         { provide: GitCredentialsService, useValue: service },
-        { provide: PermissionsService, useValue: { can: (code: string) => granted.has(code) } },
+        {
+          provide: PermissionsService,
+          useValue: { can: (code: string): boolean => granted.has(code) },
+        },
         {
           provide: TokenStoreService,
-          useValue: { organizationId: org, organizationSlug: () => 'tup' },
+          useValue: { organizationId: org, organizationSlug: (): string => 'tup' },
         },
         { provide: AuthService, useValue: { currentUser: signal({ id: 'user-1' }) } },
       ],
@@ -293,13 +296,13 @@ describe('GitCredentialsPageComponent', () => {
     expect(host.textContent).toContain(i18n.t('profile.gitCredentials.detail.historyIncomplete'));
   });
 
-  it('shows a table and requests eight credentials per page', () => {
+  it('shows a table and requests ten credentials per page', () => {
     render();
 
     expect(filtersFn()).toMatchObject({
       sort: 'created_at_desc',
       page: 0,
-      pageSize: 8,
+      pageSize: 10,
     });
     expect(host.querySelectorAll('generic-table tbody tr')).toHaveLength(1);
     expect(host.querySelector('generic-view-toggle')).toBeNull();
@@ -453,7 +456,7 @@ describe('GitCredentialsPageComponent', () => {
     component.groupsTabPage.set(1);
     groupsTab.value.set({
       ...page([group({ groupId: 'group-9', name: 'Último grupo' })]),
-      pagination: { page: 1, pageSize: 8, totalItems: 9, totalPages: 2 },
+      pagination: { page: 1, pageSize: 10, totalItems: 11, totalPages: 2 },
     });
 
     component.askDeleteGroup(group({ groupId: 'group-9', name: 'Último grupo' }));

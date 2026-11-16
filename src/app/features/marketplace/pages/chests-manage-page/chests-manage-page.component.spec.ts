@@ -138,15 +138,39 @@ describe('ChestsManagePageComponent', () => {
   it('keeps every server result and pagination available next to the server search', () => {
     mockChestsResource.value.set({
       ...MOCK_PAGE,
-      page: { size: 6, totalElements: 8, totalPages: 2, number: 0 },
+      page: { size: 12, totalElements: 13, totalPages: 2, number: 0 },
     });
     fixture.detectChanges();
 
     expect(host().textContent).toContain('Cofre Novato');
     expect(host().textContent).toContain('Cofre Maestro');
-    expect(host().textContent).toContain('8 cofres');
+    expect(host().textContent).toContain('13 cofres');
     expect(host().querySelector('generic-search-field')).toBeTruthy();
     expect(host().querySelector('generic-pagination')).toBeTruthy();
+  });
+
+  it('asks for the size picked in each view, from the first page', () => {
+    interface Paging {
+      pageSizeOptions(): number[];
+      pageSize(): number;
+      setPageSize(size: number): void;
+      onViewModeChange(mode: 'cards' | 'list'): void;
+    }
+    const page = fixture.componentInstance;
+    const paging = page as unknown as Paging;
+    expect(paging.pageSizeOptions()).toEqual([12, 24, 48]);
+    expect(paging.pageSize()).toBe(12);
+    page.page.set(2);
+
+    paging.setPageSize(24);
+    expect(paging.pageSize()).toBe(24);
+    expect(page.page()).toBe(0);
+
+    paging.onViewModeChange('list');
+    expect(paging.pageSizeOptions()).toEqual([10, 20, 50]);
+    expect(paging.pageSize()).toBe(10);
+    paging.setPageSize(20);
+    expect(paging.pageSize()).toBe(20);
   });
 
   it('shows empty state when no chests match filter', () => {

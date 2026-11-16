@@ -185,15 +185,40 @@ describe('TheoryChoiceEditorComponent', () => {
     expect(component.options()).toEqual(['Java', 'Python', 'TypeScript']);
   });
 
-  it('converts a typed weight into a numeric output for the parent', () => {
+  it('converts a chosen weight into a numeric output for the parent', () => {
     setInputs({ mode: 'WEIGHTED', kind: 'WEIGHTED', usesWeights: true });
     const changed = vi.fn();
     component.weightChanged.subscribe(changed);
     fixture.debugElement
-      .queryAll(By.css('.weight-input-wrapper generic-input'))[1]
+      .queryAll(By.css('.weight-input-wrapper generic-select'))[1]
       .triggerEventHandler('valueChange', '-12.5');
     expect(changed).toHaveBeenCalledExactlyOnceWith({ index: 1, value: -12.5 });
     expect(component.weights()).toEqual([100, 0, 0]);
+  });
+
+  it('offers the weights of the options as a select, with the even shares and penalties', () => {
+    setInputs({
+      mode: 'WEIGHTED',
+      kind: 'WEIGHTED',
+      usesWeights: true,
+      options: ['A', 'B', 'C'],
+      optionIds: ['o1', 'o2', 'o3'],
+      weights: [33.33, 33.33, 33.34],
+    });
+    const selects = fixture.debugElement.queryAll(By.css('.weight-input-wrapper generic-select'));
+    expect(selects).toHaveLength(3);
+    const options = component.weightOptions(0);
+    expect(options).toEqual(
+      expect.arrayContaining([expect.objectContaining({ value: '33.33', label: '33,33 %' })]),
+    );
+    expect(options).toEqual(
+      expect.arrayContaining([expect.objectContaining({ value: '-25', label: '-25 %' })]),
+    );
+    expect(options.find(option => option.value === '0')?.label).toBe('Ninguno');
+    expect(component.weight(2)).toBe('33.34');
+    expect(component.weightOptions(2)).toEqual(
+      expect.arrayContaining([expect.objectContaining({ value: '33.34', label: '33,34 %' })]),
+    );
   });
 
   it('HU122: keeps every row the same width, with or without its remove action', () => {

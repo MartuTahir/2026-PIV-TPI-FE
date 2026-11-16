@@ -13,6 +13,7 @@ import {
   modelOptionLabel,
   isModelChosen,
   modelOptionsOf,
+  onlyCandidates,
   relaunchModelOf,
   startingModelId,
 } from './calibration-models';
@@ -31,7 +32,7 @@ describe('calibration models', () => {
   it('says where a model comes from when the server does, and nothing when it does not', () => {
     const labels = {
       COURSE_ASSIGNED: 'asignado al curso',
-      PLATFORM_ACTIVE: 'en uso en la plataforma',
+      PLATFORM_ACTIVE: 'en uso en tu organización',
       CANDIDATE: 'candidato',
     } as const;
     const model = { id: 'd1', provider_key: 'openai', model_id: 'gpt-b' };
@@ -39,7 +40,7 @@ describe('calibration models', () => {
       'openai · gpt-b — asignado al curso',
     );
     expect(modelOptionLabel({ ...model, source: 'PLATFORM_ACTIVE' }, labels)).toBe(
-      'openai · gpt-b — en uso en la plataforma',
+      'openai · gpt-b — en uso en tu organización',
     );
     expect(modelOptionLabel({ ...model, source: 'CANDIDATE' }, labels)).toBe(
       'openai · gpt-b — candidato',
@@ -47,6 +48,21 @@ describe('calibration models', () => {
     // An older back sends no source: the label stays as it was.
     expect(modelOptionLabel(model, labels)).toBe('openai · gpt-b');
     expect(modelOptionLabel({ ...model, source: 'CANDIDATE' })).toBe('openai · gpt-b');
+  });
+
+  it('offers only the models that hold a candidate place', () => {
+    const items = [
+      { id: 'course', candidate_slot: null },
+      { id: 'first', candidate_slot: 1 },
+      { id: 'second', candidate_slot: 2 },
+    ];
+    expect(onlyCandidates(items).map(item => item.id)).toEqual(['first', 'second']);
+    expect(onlyCandidates([{ id: 'inUse', candidate_slot: null }])).toEqual([]);
+  });
+
+  it('keeps every model when an older back sends no candidate place at all', () => {
+    const items: { id: string; candidate_slot?: number | null }[] = [{ id: 'a' }, { id: 'b' }];
+    expect(onlyCandidates(items).map(item => item.id)).toEqual(['a', 'b']);
   });
 
   it('knows when the default model the server names is not in the list', () => {

@@ -50,6 +50,17 @@ describe('AuctionCardComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  it('renders lot description when present', async () => {
+    const root = await render({
+      lot: {
+        itemType: 'SHIELD',
+        name: 'Escudo del final',
+        description: 'Absorbe fallos en el examen final',
+      },
+    });
+    expect(root.querySelector('.lot-desc')?.textContent).toBe('Absorbe fallos en el examen final');
+  });
+
   it('draws compact chips, like the other market cards', async () => {
     await render();
 
@@ -102,5 +113,20 @@ describe('AuctionCardComponent', () => {
 
     expect(rulesFigure.querySelector('.muted')?.textContent?.trim()).toBe('Sin base');
     expect(rulesFigure.querySelector('.rules-increment')).toBeNull();
+  });
+
+  it('adds the re-bid after withdrawal rule to the rules figure of a blind auction', async () => {
+    const root = await render({ mode: 'BLIND', allowRebidAfterWithdrawal: true });
+    const rulesFigure = root.querySelectorAll('.figures .figure')[1];
+
+    expect(rulesFigure.querySelector('.rules-rebid')?.textContent?.trim()).toBe(
+      'Se puede volver a ofertar tras retirar',
+    );
+  });
+
+  it('leaves the re-bid rule out of a visible auction', async () => {
+    const root = await render({ mode: 'VISIBLE', allowRebidAfterWithdrawal: true });
+
+    expect(root.querySelector('.rules-rebid')).toBeNull();
   });
 });

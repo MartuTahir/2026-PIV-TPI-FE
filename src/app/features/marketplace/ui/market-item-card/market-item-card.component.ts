@@ -1,13 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import {
-  GenericBadge,
-  GenericCard,
-  GenericIcon,
-  GenericIconName,
-  ItemKind,
-  Tone,
-} from '@2026-p4-fe/ui';
+import { GenericBadge, GenericCard, ItemKind, Tone } from '@2026-p4-fe/ui';
 
 import type { ItemIconColor } from '../../data-access/item-icon';
 import { ItemArtComponent } from '../item-art/item-art.component';
@@ -27,10 +20,10 @@ import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
  */
 @Component({
   selector: 'app-market-item-card',
-  imports: [GenericBadge, GenericCard, GenericIcon, ItemArtComponent, ItemIcon3dComponent],
+  imports: [GenericBadge, GenericCard, ItemArtComponent, ItemIcon3dComponent],
   template: `
     <generic-card padding="none" [fill]="true" [stack]="true">
-      <div [class]="itemClass()">
+      <div [class]="itemClass()" [style.--slot]="slotSize()">
         <ng-content select="[overlay]" />
         <div class="item-top">
           <div class="item-icon">
@@ -61,9 +54,6 @@ import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
                 appearance="outline"
                 [tone]="statusTone()"
               >
-                @if (statusIcon(); as icon) {
-                  <generic-icon [name]="icon" [size]="14" />
-                }
                 {{ status }}
               </generic-badge>
             }
@@ -111,14 +101,25 @@ export class MarketItemCardComponent {
   /** Publication status as text; the professor's cards only. */
   readonly statusLabel = input<string | null>(null);
   readonly statusTone = input<Tone>('neutral');
-  /** Shape next to the status text, so it is not told by colour alone. */
-  readonly statusIcon = input<GenericIconName | null>(null);
   /** Cuts the name at two lines with an ellipsis (the full name stays in its title). */
   readonly clampName = input(true);
   /** Whether the card answers the pointer with a hover lift; off when nothing on it can be clicked. */
   readonly interactive = input(true);
 
-  protected readonly iconSize = computed(() => (this.density() === 'compact' ? 42 : 52));
+  /**
+   * Size of the item drawing in pixels, for a card shown alone (an editor preview); its frame grows
+   * with it. Empty keeps the size of the density.
+   */
+  readonly artSize = input<number | null>(null);
+
+  protected readonly iconSize = computed(
+    () => this.artSize() ?? (this.density() === 'compact' ? 42 : 52),
+  );
+  /** Frame of the drawing, 1.3 times the drawing as the density frames do; empty keeps the CSS one. */
+  protected readonly slotSize = computed(() => {
+    const size = this.artSize();
+    return size === null ? null : `${Math.round(size * 1.3)}px`;
+  });
   protected readonly itemClass = computed(() =>
     [
       'item',

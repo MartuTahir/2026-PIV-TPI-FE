@@ -84,3 +84,21 @@ export interface GoalContributionResponse {
   goalConfirmedAmount: number;
   goalTargetAmount: number;
 }
+
+/** One contributor of a goal as the students of the course see it (DEC-048). */
+export interface GoalContributorSummary {
+  /** Name from Cursos; null when Cursos did not answer. */
+  displayName: string | null;
+  /** Confirmed coins of the contribution, in FREE and FIXED goals. */
+  amount: number;
+  /** The row belongs to the student who asks. */
+  isMe: boolean;
+  /** When the contribution was made. */
+  contributedAt: string;
+}
+
+/** `GET /goals/{goalId}/contributors/summary`: who contributed and how much, oldest first. */
+export interface GoalContributorsSummary {
+  goalId: number;
+  contributors: GoalContributorSummary[];
+}

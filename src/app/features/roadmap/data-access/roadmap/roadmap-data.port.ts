@@ -14,6 +14,7 @@ import {
   ItemEffect,
   MaterialSection,
   NewActivity,
+  NodeAiMode,
   NewSection,
   NodeDetail,
   NodeEditLogEntry,
@@ -201,6 +202,7 @@ export abstract class RoadmapDataPort {
     courseCohortId: string,
     nodeId: string,
     usesAi: boolean | null,
+    mode?: NodeAiMode,
   ): Observable<Activity>;
 
   /** Effects of the items the challenge allows; empty means none. */

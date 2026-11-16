@@ -33,21 +33,25 @@ export function activeCutoffs(totalEnrolled: number): boolean {
 // Both rules are also evaluated over the student's ANONYMOUS rows (`RankingAnonRow`),
 // which keep `zone`, `lostLives` and `mandatoryPassedPct`. That is why the
 // parameter is the subset of fields the rule needs, not the whole `RankingRow`.
-type PromotionData = Pick<RankingRow, 'zone' | 'lostLives' | 'mandatoryPassedPct'>;
+type PromotionData = Pick<RankingRow, 'zone' | 'lostLives' | 'mandatoryPassedPct'> &
+  Partial<Pick<RankingRow, 'mandatoryTotal'>>;
 type RiskData = Pick<RankingRow, 'zone' | 'mandatoryPassedPct'>;
+
+/** Conditions that must be met before a student can occupy a P90 place. */
+export function meetsPromotionRequirements(
+  row: Pick<RankingRow, 'lostLives' | 'mandatoryPassedPct'> &
+    Partial<Pick<RankingRow, 'mandatoryTotal'>>,
+): boolean {
+  return row.lostLives === 0 && row.mandatoryPassedPct >= 100 && row.mandatoryTotal !== 0;
+}
 
 /**
  * Promotion candidate (RF-RNK-05): P90 **and** never lost a life **and** 100 % of
  * mandatory items passed.
- * Without lost-lives data (`null`) the lives are not held against the row: an absent count means
- * the source did not send it, not that a life was lost.
+ * An unavailable historical count does not prove that no life was lost.
  */
 export function isCandidatePromotion(row: PromotionData): boolean {
-  return (
-    row.zone === 'p90' &&
-    (row.lostLives === null || row.lostLives === 0) &&
-    row.mandatoryPassedPct >= 100
-  );
+  return row.zone === 'p90' && meetsPromotionRequirements(row);
 }
 
 /**
@@ -101,7 +105,8 @@ export function positionGap(
   }
 
   const xp = above.xpTotal - row.xpTotal;
-  return xp <= 0
+  if (xp < 0) return null; // The row above leads on requirements, not XP.
+  return xp === 0
     ? { kind: 'tied', position: above.position }
     : { kind: 'behind', position: above.position, xp };
 }
@@ -132,7 +137,8 @@ export function promotionChecklist(row: PromotionData, totalEnrolled: number): P
   return {
     zone: !activeCutoffs(totalEnrolled) ? 'unknown' : row.zone === 'p90' ? 'ok' : 'pending',
     lostLives: row.lostLives === null ? 'unknown' : row.lostLives === 0 ? 'ok' : 'failed',
-    mandatory: row.mandatoryPassedPct >= 100 ? 'ok' : 'pending',
+    mandatory:
+      row.mandatoryTotal === 0 ? 'unknown' : row.mandatoryPassedPct >= 100 ? 'ok' : 'pending',
   };
 }
 

@@ -2,7 +2,15 @@ import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
 
 /** Concepts of the auto-grading screen that have a help. */
 type AutoGradingHelpTopicId =
-  'profile' | 'limits' | 'target' | 'tests' | 'scoring' | 'visibility' | 'id' | 'classMethods';
+  | 'profile'
+  | 'limits'
+  | 'target'
+  | 'tests'
+  | 'scoring'
+  | 'visibility'
+  | 'id'
+  | 'classMethods'
+  | 'importFile';
 
 /**
  * Help of each concept of the auto-grading screen ("Ejecución y límites" and "2. Pruebas"). The
@@ -58,6 +66,16 @@ export const AUTO_GRADING_HELP_TOPICS: Readonly<Record<AutoGradingHelpTopicId, H
       'autoGrading.help.classMethods.step3',
     ],
     staffKey: 'autoGrading.help.classMethods.staff',
+  },
+  importFile: {
+    id: 'importFile',
+    titleKey: 'autoGrading.help.importFile.title',
+    stepKeys: [
+      'autoGrading.help.importFile.step1',
+      'autoGrading.help.importFile.step2',
+      'autoGrading.help.importFile.step3',
+    ],
+    staffKey: 'autoGrading.help.importFile.staff',
   },
   limits: {
     id: 'limits',

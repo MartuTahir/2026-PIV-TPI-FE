@@ -365,6 +365,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   confirmEntry(): void {
     this.challengeAttempts.confirmEntry();
   }
+  /** The student enters without the items: nothing is equipped or reserved. */
+  enterWithoutItems(): void {
+    this.challengeAttempts.enterWithoutItems();
+  }
   /** The student does not enter: no attempt is asked for. */
   cancelEntry(): void {
     this.challengeAttempts.cancelEntry();
@@ -2843,10 +2847,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     return this.countedAttempts().get(tower.moduleId)?.state ?? null;
   }
 
+  /**
+   * Reads the counted attempt of a tower the avatar is near, so its start button is ready. It does not
+   * mark the challenge as visited: only `openChallenge` does, when the student really opens it.
+   */
   private prefetchCountedAttempt(tower: ModulePlaced): void {
-    if (this.isStudentSession()) {
-      this.visits.openChallenge(this.aid(), tower.moduleId);
-    }
     const activity = this.activityOf(tower.moduleId);
     if (
       !this.isStudentSession() ||

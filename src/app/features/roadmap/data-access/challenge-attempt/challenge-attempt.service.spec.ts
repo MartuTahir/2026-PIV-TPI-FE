@@ -222,12 +222,24 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         command,
         items: [shield],
         blocked: [],
+        otherRow: [],
+        row: 'PRACTICAL',
         acceptsItems: true,
         exact: false,
       });
       expect(service.isLocked('n-1')).toBe(true);
       httpTesting.expectNone(gateUrl);
       expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('names the items in another row and the row of a theoretical challenge (issue #2436)', () => {
+      entryItems.mockReturnValue(of({ items: [], blocked: [], otherRow: [shield] }));
+
+      service.open(theoretical);
+      passPrecheck();
+
+      expect(service.entryConfirmation()?.otherRow).toEqual([shield]);
+      expect(service.entryConfirmation()?.row).toBe('THEORETICAL');
     });
 
     it('opens the attempt once the student confirms', async () => {
@@ -426,6 +438,8 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         command: theoretical,
         items: null,
         blocked: [],
+        otherRow: [],
+        row: 'THEORETICAL',
         acceptsItems: true,
         exact: false,
       });
@@ -489,6 +503,35 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       expect(service.entryConfirmation()).toBeNull();
     });
 
+    it('asks the attempt without the items when the student enters without them', () => {
+      entryItems.mockReturnValue(of({ items: [shield], blocked: [] }));
+      service.open(command);
+      passPrecheck();
+
+      service.enterWithoutItems(command);
+
+      expect(service.entryConfirmation()).toBeNull();
+      httpTesting.expectOne(gateUrl).flush({
+        data: { eligible: true, reason: null, challenge_id: 'chal-1', attempt_type: 'NORMAL' },
+        success: true,
+        timestamp: '2026-10-11T00:00:00Z',
+      });
+      httpTesting
+        .expectOne('/api/engine-challenge/challenges/chal-1/intentos')
+        .flush({ attempt_id: 'att-8', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+    });
+
+    it('answers only the question of the screen that enters without items', () => {
+      entryItems.mockReturnValue(of({ items: [shield], blocked: [] }));
+      const asked = { ...theoretical };
+      service.open(asked);
+      passPrecheck();
+
+      service.enterWithoutItems({ ...theoretical });
+      expect(service.entryConfirmation()?.command).toBe(asked);
+      httpTesting.expectNone(gateUrl);
+    });
+
     it('asks for nothing when the student cancels, and a new click asks again', () => {
       entryItems.mockReturnValue(of({ items: [shield], blocked: [] }));
       service.open(theoretical);
@@ -515,7 +558,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       expect(service.isLocked('n-1')).toBe(true);
       expect(service.checkingEntry()).toBe(true);
 
-      reading.next({ items: [], blocked: [], acceptsItems: true, exact: false });
+      reading.next({ items: [], blocked: [], otherRow: [], acceptsItems: true, exact: false });
       reading.complete();
       httpTesting.expectNone(gateUrl);
       expect(service.checkingEntry()).toBe(false);
@@ -523,6 +566,8 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         command,
         items: [],
         blocked: [],
+        otherRow: [],
+        row: 'PRACTICAL',
         acceptsItems: true,
         exact: false,
       });
@@ -604,7 +649,13 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       passPrecheck();
 
       service.cancelEntry();
-      reading.next({ items: [shield], blocked: [], acceptsItems: true, exact: false });
+      reading.next({
+        items: [shield],
+        blocked: [],
+        otherRow: [],
+        acceptsItems: true,
+        exact: false,
+      });
       reading.complete();
 
       expect(service.entryConfirmation()).toBeNull();
@@ -623,6 +674,8 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         command: theoretical,
         items: [],
         blocked: [],
+        otherRow: [],
+        row: 'THEORETICAL',
         acceptsItems: true,
         exact: false,
       });
@@ -1132,6 +1185,25 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         { status: 403, statusText: 'Forbidden' },
       );
   }
+
+  it('keeps a start refused as outside the audience for its screen, without a global toast', () => {
+    openConfirmed(theoretical);
+    skipTheGate();
+    const errorsBeforeMotor = toastError.mock.calls.length;
+
+    httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos').flush(
+      {
+        type: '/errors/challenge-not-available-for-student',
+        title: 'Challenge not available',
+        status: 403,
+        code: 'CHALLENGE_NOT_AVAILABLE_FOR_STUDENT',
+      },
+      { status: 403, statusText: 'Forbidden' },
+    );
+
+    expect(service.notAvailableFor()).toEqual({ challengeId: 'chal-1' });
+    expect(toastError.mock.calls.length).toBe(errorsBeforeMotor);
+  });
 
   it('shows the gate reason the Motor forwards on student-not-eligible, without a global toast', () => {
     openConfirmed(theoretical);

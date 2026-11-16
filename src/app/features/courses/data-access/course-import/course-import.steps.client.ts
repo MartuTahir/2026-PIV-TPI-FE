@@ -1,8 +1,11 @@
 import { Injectable, inject } from '@angular/core';
-import type { Observable } from 'rxjs';
+import { catchError, map, of, switchMap, throwError, type Observable } from 'rxjs';
 
-import { HttpGenericService, skipErrorToast } from '../../../../core/http';
-import type { Challenge } from '../../../challenges/types/challenge-response';
+import { HttpGenericService, errorStatus, skipErrorToast } from '../../../../core/http';
+import { pollUntil } from '../../../../core/http/polling';
+import { ChallengesService } from '../../../challenges/data-access/challenges.service';
+import { PublicationFreezeRejectedError } from '../../../challenges/data-access/publication-freeze-rejected.error';
+import type { Challenge, ChallengeType } from '../../../challenges/types/challenge-response';
 import { challengeListEndpoint } from '../../../challenges/practical-challenges/data-access/challenge-authoring.service';
 import { CONTENTS_PATH } from '../../../challenges/theoretical-challenges/data-access/content-catalog.service';
 import type {
@@ -16,8 +19,10 @@ import type {
 } from '../../../challenges/theoretical-challenges/data-access/theory-bank.models';
 import { ITEMS_PATH } from '../../../challenges/theoretical-challenges/data-access/theory-bank.service';
 import type {
+  BackendAvailabilityRequest,
   BackendNodeResponse,
   BackendRoadmapResponse,
+  BackendSyncJobResponse,
 } from '../../../roadmap/data-access/roadmap-http/backend-roadmap.dto';
 import type { CourseContentCreated, CreateCourseContentRequest } from '../course-content.models';
 
@@ -37,15 +42,40 @@ const COURSE_IMPORT_MATERIAL_REF_HEADER = 'X-Course-Import-Material-Ref';
 /** Roadmap endpoints are served under this prefix; the same one the Roadmap adapter uses. */
 const ROADMAP_PATH = '/roadmap';
 
+/** Polling of the asynchronous sync job: one second, up to five minutes. */
+const SYNC_POLL_MS = 1000;
+const SYNC_MAX_POLLS = 300;
+const SYNC_TIMEOUT_MS = 300_000;
+
 /** Envelope of the Roadmap responses: the payload sits under `data`. */
 export interface CourseImportRoadmapEnvelope {
   readonly data: BackendRoadmapResponse;
+}
+
+/** Envelope of the asynchronous sync job. */
+export interface CourseImportSyncJobEnvelope {
+  readonly data: BackendSyncJobResponse;
 }
 
 /** Envelope of a created roadmap node: the payload sits under `data`. */
 export interface CourseImportNodeEnvelope {
   readonly data: BackendNodeResponse;
 }
+
+/**
+ * A practical challenge the Motor refuses to publish yet: its publication freeze was rejected, or the
+ * status change was answered with a client error, because its template or hidden tests are missing or
+ * its provisioning did not finish. It is work for the professor, not a failure of the import.
+ */
+export class CoursePublishNotReadyError extends Error {
+  constructor(readonly reason: unknown) {
+    super('The challenge is not ready to be published');
+    this.name = 'CoursePublishNotReadyError';
+  }
+}
+
+/** Statuses that are an answer about the identity or the pace, not about the content. */
+const NOT_A_CONTENT_REFUSAL: ReadonlySet<number> = new Set([401, 403, 429]);
 
 /**
  * One method per remote step of a course import. Each call takes the Idempotency-Key of its step (see
@@ -57,6 +87,7 @@ export interface CourseImportNodeEnvelope {
 @Injectable({ providedIn: 'root' })
 export class CourseImportStepsClient {
   private readonly httpService = inject(HttpGenericService);
+  private readonly challenges = inject(ChallengesService);
 
   /**
    * Step `github:{ref}`: publishes a GITHUB_REPO material in its section. Courses resolves the step
@@ -93,11 +124,64 @@ export class CourseImportStepsClient {
    * @param key the Idempotency-Key of the call
    */
   syncRoadmap(cohortId: string, key: string): Observable<CourseImportRoadmapEnvelope> {
-    return this.httpService.post<CourseImportRoadmapEnvelope, Record<string, never>>(
-      `${ROADMAP_PATH}/courses/${encodeURIComponent(cohortId)}/sections/sync`,
-      {},
-      this.keyed(key),
+    // The sync is queued: poll the job and, when it finishes, read the reconciled roadmap.
+    return this.httpService
+      .post<CourseImportSyncJobEnvelope, Record<string, never>>(
+        `${ROADMAP_PATH}/courses/${encodeURIComponent(cohortId)}/sections/sync`,
+        {},
+        this.keyed(key),
+      )
+      .pipe(
+        map(envelope => envelope.data),
+        switchMap(job => this.awaitRoadmapSync(cohortId, job)),
+        switchMap(() =>
+          this.httpService.get<CourseImportRoadmapEnvelope>(
+            `${ROADMAP_PATH}/courses/${encodeURIComponent(cohortId)}`,
+            { context: skipErrorToast() },
+          ),
+        ),
+      );
+  }
+
+  /** Waits for the sync job; a failed job becomes an error with its status and code. */
+  private awaitRoadmapSync(
+    cohortId: string,
+    job: BackendSyncJobResponse,
+  ): Observable<BackendSyncJobResponse> {
+    if (job.status === 'FAILED') return this.failedSyncJob(job);
+    if (job.status === 'DONE') return of(job);
+    return pollUntil(
+      () =>
+        this.httpService
+          .get<CourseImportSyncJobEnvelope>(
+            `${ROADMAP_PATH}/courses/${encodeURIComponent(cohortId)}/sections/sync/${job.id}`,
+            { context: skipErrorToast() },
+          )
+          .pipe(map(envelope => envelope.data)),
+      current => current.status === 'QUEUED' || current.status === 'RUNNING',
+      {
+        intervalMs: SYNC_POLL_MS,
+        maxPolls: SYNC_MAX_POLLS,
+        timeoutMs: SYNC_TIMEOUT_MS,
+        timeoutValue: () => job,
+      },
+    ).pipe(
+      switchMap(current =>
+        current.status === 'DONE' ? of(current) : this.failedSyncJob(current, true),
+      ),
     );
+  }
+
+  /** Failed job as an error the orchestrator can report with its code. */
+  private failedSyncJob(
+    job: BackendSyncJobResponse,
+    timedOut = false,
+  ): Observable<BackendSyncJobResponse> {
+    const status = timedOut ? (job.lastErrorStatus ?? 504) : (job.lastErrorStatus ?? 500);
+    const code = timedOut
+      ? (job.lastErrorCode ?? 'SYNC_TIMEOUT')
+      : (job.lastErrorCode ?? 'INTERNAL_ERROR');
+    return throwError(() => Object.assign(new Error('Roadmap sync failed'), { status, code }));
   }
 
   /**
@@ -167,6 +251,56 @@ export class CourseImportStepsClient {
       `${ROADMAP_PATH}/sections/${encodeURIComponent(roadmapSectionId)}/nodes`,
       body,
       this.keyed(key),
+    );
+  }
+
+  /**
+   * Step `publish:{ref}`: publishes the challenge in the Motor and then enables its roadmap node, the
+   * same two things the manual editor does. Every call is repeatable: the status change of a
+   * practical freezes its publication first (see `ChallengesService.updateChallengeStatus`); when it
+   * is refused but the challenge is already PUBLISHED (an earlier attempt got that far) the step goes
+   * on to the node; and enabling an enabled node changes nothing.
+   * @param challengeId the Motor challenge
+   * @param type its type, which decides whether a publication freeze is asked
+   * @param nodeId the roadmap node of the challenge
+   * @throws CoursePublishNotReadyError when a practical cannot be published yet
+   */
+  publishChallenge(challengeId: string, type: ChallengeType, nodeId: string): Observable<void> {
+    return this.challenges
+      .updateChallengeStatus(challengeId, 'PUBLISHED', undefined, undefined, type)
+      .pipe(
+        map((): void => undefined),
+        catchError((error: unknown) => this.publishedOrRefused(challengeId, type, error)),
+        switchMap(() =>
+          this.httpService.patch<CourseImportNodeEnvelope, BackendAvailabilityRequest>(
+            `${ROADMAP_PATH}/nodes/${encodeURIComponent(nodeId)}/availability`,
+            { available: true },
+            { context: skipErrorToast() },
+          ),
+        ),
+        map((): void => undefined),
+      );
+  }
+
+  /** A refused publication is fine when the challenge is already published; else it is the refusal. */
+  private publishedOrRefused(
+    challengeId: string,
+    type: ChallengeType,
+    error: unknown,
+  ): Observable<void> {
+    const status = errorStatus(error);
+    const notReady =
+      type === 'PRACTICAL' &&
+      (error instanceof PublicationFreezeRejectedError ||
+        (status >= 400 && status < 500 && !NOT_A_CONTENT_REFUSAL.has(status)));
+    return this.challenges.getChallenge(challengeId, { context: skipErrorToast() }).pipe(
+      map(current => current.status === 'PUBLISHED'),
+      catchError(() => of(false)),
+      switchMap(published =>
+        published
+          ? of(undefined)
+          : throwError(() => (notReady ? new CoursePublishNotReadyError(error) : error)),
+      ),
     );
   }
 

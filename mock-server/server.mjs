@@ -56,6 +56,7 @@ import { registerCommunityMock } from './community-api.mjs';
 import { registerMarketAuctionsMock } from './market-auctions-api.mjs';
 import { registerTheoryAttemptResultMock } from './theory-attempt-result-api.mjs';
 import { registerProfessorDemoMock } from './professor-demo-api.mjs';
+import { registerHelpManualMock } from './help-manual-api.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DB_PATH = path.join(__dirname, 'db.json');
@@ -181,6 +182,29 @@ if (SQL_ATTEMPTS_MOCK) {
   registerSqlAttemptMock(app, { requireSession });
 }
 
+// Public environment of the practical IDE, with the same shape as the real backend: the image, the
+// requirements the install script checks and the one-line commands of Windows and Linux. It is
+// public, so it goes before the launch fixtures that require a session.
+app.get('/api/practical-challenge/public/assessment/environment', (req, res) => {
+  const requested = String(req.query.lang ?? '')
+    .trim()
+    .toUpperCase();
+  const lang = ['ES', 'PT'].includes(requested) ? requested : 'EN';
+  res.json({
+    image_ref: `ghcr.io/example/tpi-preview@sha256:${'a'.repeat(64)}`,
+    requirements: {
+      minimum: { ram_gb: 8, disk_gb: 4, cpu_cores: 2 },
+      recommended: { ram_gb: 16, disk_gb: 15, cpu_cores: 4 },
+      docker_version: '24.0',
+      windows_build: 19044,
+    },
+    install_commands: {
+      windows: `irm 'https://preview.invalid/assessment/launch/install.ps1?lang=${lang}' | iex`,
+      linux: `curl -fsSL 'https://preview.invalid/assessment/launch/install.sh?lang=${lang}' | bash`,
+    },
+  });
+});
+
 if (process.env.PRACTICAL_LAUNCH_MOCK === '1') {
   registerPracticalLaunchMock(app, requireSession);
 }
@@ -200,7 +224,7 @@ const deepKeys = (value, rename) =>
 // so this middleware must not rename them in either direction. The evaluator models answer in
 // snake_case too: the runs page reads them raw and the models page lets the front convert them.
 const CALIBRATION_WIRE =
-  /^\/api\/llm\/(admin\/(audit-events|calibration-verification-policy|calibration-limits|golden-sets|evaluator-models|institutional-calibration|rubric-authoring|rubric-templates\/[^/]+\/golden-set-confirmations)|rubric-templates|evaluator-skills|evaluator-skill-context|evaluation-presets|courses\/[^/]+\/(evaluator-skills|rubric-authoring|rubric-packs|shadow-runs|rubrics|golden-sets|calibrations|calibration-models|calibration-history|active-calibration|challenge-calibrations|challenge-calibration-assignments|pending-evaluations|golden-set-imports|calibration-drafts|calibration-verifications|calibration-limits))(\/|$)/;
+  /^\/api\/llm\/(admin\/(audit-events|calibration-verification-policy|calibration-limits|golden-sets|evaluator-models|institutional-calibration|rubric-authoring|rubric-templates\/[^/]+\/(golden-set-confirmations|detailed-prompt))|rubric-templates|evaluator-skills|evaluator-skill-context|evaluation-presets|courses\/[^/]+\/(evaluator-skills|rubric-authoring|rubric-packs|shadow-runs|rubrics|golden-sets|calibrations|calibration-models|calibration-history|active-calibration|challenge-calibrations|challenge-calibration-assignments|pending-evaluations|golden-set-imports|calibration-drafts|calibration-verifications|calibration-limits))(\/|$)/;
 // The prompts of the grading plan carry free JSON (input and schema) that the front reads raw.
 const PLAN_PROMPTS_WIRE = /\/grading-plan\/versions\/[^/]+\/prompts$/;
 // The Sandbox grading profiles are mapped from their snake_case wire by the front (skipCaseConversion).
@@ -1043,6 +1067,8 @@ await loadDb();
 
 // Before every other cohort route: Express keeps the first match (see professor-demo-api.mjs).
 if (PROFESSOR_MOCK) registerProfessorDemoMock(app, { requireSession, db });
+// Help Center: the structured manual of llm-service (see help-manual-api.mjs).
+registerHelpManualMock(app, { requireSession });
 
 // --- Cohort membership of an organization session (development fixtures) ---------
 // Registered before the community mock, whose `/membership` answers STUDENT for everyone. Only an

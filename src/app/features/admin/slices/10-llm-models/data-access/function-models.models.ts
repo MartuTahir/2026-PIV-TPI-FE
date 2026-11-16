@@ -13,6 +13,7 @@ export type LlmFunction =
   | 'AUTHORING'
   | 'OPEN_ANSWER_GRADER'
   | 'AGENT'
+  | 'CODE_AGENT'
   | 'EMBEDDING';
 
 /**
@@ -33,6 +34,7 @@ export interface FunctionSpec {
 export const FUNCTIONS: readonly FunctionSpec[] = [
   { key: 'TUTOR', kind: 'chat' },
   { key: 'AGENT', kind: 'chat' },
+  { key: 'CODE_AGENT', kind: 'chat' },
   { key: 'MODERATOR', kind: 'chat' },
   { key: 'EVALUATOR', kind: 'chat' },
   { key: 'OPEN_ANSWER_GRADER', kind: 'chat' },
@@ -81,6 +83,17 @@ export function isModerationUnassigned(error: unknown): boolean {
   return status === 404 || status === 409;
 }
 
+/**
+ * The Code agent without a model answers 404 `LLM_MODEL_NOT_ASSIGNED` on its candidates read: its
+ * card shows it empty, the agent is disabled. Any other failure is a load error.
+ *
+ * @param error what the Code agent read failed with
+ * @returns whether the Code agent simply has no model assigned
+ */
+export function isCodeAgentUnassigned(error: unknown): boolean {
+  return statusOf(error) === 404;
+}
+
 function statusOf(error: unknown): number | null {
   if (error instanceof ApiError) {
     return error.problem.status;
@@ -88,7 +101,7 @@ function statusOf(error: unknown): number | null {
   return error instanceof HttpErrorResponse ? error.status : null;
 }
 
-/** The Tutor takes a principal and up to this many backups. */
+/** The Tutor and the Code agent take a principal and up to this many backups. */
 export const MAX_BACKUPS = 2;
 
 /** A provider holds at most this many registered models (409 `model_limit` otherwise). */
@@ -293,6 +306,7 @@ export interface BackupEntry {
 
 /** `GET /llm/model-assignments/tutor/candidates`. */
 export interface TutorChain {
+  readonly enabled?: boolean;
   readonly principalModelDeploymentId: string;
   readonly backups: readonly BackupEntry[];
 }

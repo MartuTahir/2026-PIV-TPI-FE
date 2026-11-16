@@ -13,6 +13,9 @@ export const MAX_CRITERION_NAME = 100;
 /** The longest description of a criterion, in code points (D24). */
 export const MAX_CRITERION_DESCRIPTION = 1000;
 
+/** The most penalties an open question can have; their name and description share those limits. */
+export const MAX_PENALTIES = 10;
+
 /**
  * Which predefined rubric a criterion started from (D19). It is provenance: the back needs both
  * fields or rejects it, and it only makes sense while the text is still the one of that rubric.

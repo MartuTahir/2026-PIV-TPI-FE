@@ -1,3 +1,5 @@
+import { effect, signal } from '@angular/core';
+import type { Signal } from '@angular/core';
 import type {
   BackendInventoryItem,
   BackendLivesMovement,
@@ -181,6 +183,49 @@ export function attemptItemsOf(
       };
     });
   return { consumed, pending: recap.some(item => item.pending) };
+}
+
+/** How long the "still confirming" note may stay before it says nothing new. */
+export const ITEMS_CONFIRMING_MAX_MS = 15_000;
+
+/**
+ * Whether the wait for the items has run out: true once `waiting` has stayed true for
+ * {@link ITEMS_CONFIRMING_MAX_MS}, and false again as soon as it stops waiting. Call it in an
+ * injection context (a field initializer), the timer is cleared with the component.
+ * @param waiting whether the attempt still has no final result
+ * @returns a signal that turns true when the wait runs out
+ */
+export function itemsWaitExpired(waiting: Signal<boolean>): Signal<boolean> {
+  const expired = signal(false);
+  effect(onCleanup => {
+    if (!waiting()) {
+      expired.set(false);
+      return;
+    }
+    const timer = setTimeout(() => expired.set(true), ITEMS_CONFIRMING_MAX_MS);
+    onCleanup(() => clearTimeout(timer));
+  });
+  return expired.asReadonly();
+}
+
+/**
+ * The note under the items while Accounting has not settled them. It says the items are still
+ * being confirmed only while the attempt has no final result and the wait is short; afterwards, or
+ * once the attempt is final, it says there is no news yet, so a note never sticks around.
+ * @param pending  whether the items summary still has an item pending
+ * @param waiting  whether the attempt still has no final result
+ * @param expired  whether the wait ran out (see {@link itemsWaitExpired})
+ * @returns the i18n key of the note, or null when no item is pending
+ */
+export function itemsPendingNoteKey(
+  pending: boolean,
+  waiting: boolean,
+  expired: boolean,
+): string | null {
+  if (!pending) return null;
+  return waiting && !expired
+    ? 'attemptResult.reward.items.pending'
+    : 'attemptResult.reward.items.noNews';
 }
 
 /** A duration split for display. */

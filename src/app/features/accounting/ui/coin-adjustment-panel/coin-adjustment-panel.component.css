@@ -42,11 +42,13 @@
   font-size: var(--fs-small);
 }
 
-/* The roster can be long: it scrolls inside the panel and the fields stay in view. */
+/* The roster can be long: it scrolls inside the panel and the fields stay in view. Its height
+   follows the window (what the fields, the footer and the drawer header leave free), so the drawer
+   itself opens without a scroll of its own. */
 .list {
   display: grid;
   gap: var(--space-2);
-  max-height: 18rem;
+  max-height: clamp(9rem, calc(100dvh - 46rem), 18rem);
   margin: 0;
   padding: 0 var(--space-1) 0 0;
   overflow-y: auto;
@@ -114,10 +116,23 @@
   font-size: var(--fs-small);
 }
 
-.missing {
-  display: block;
-  margin-top: var(--space-1);
-  color: var(--text-muted);
+.missing-list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: var(--space-4);
+}
+
+/* The one student of the adjustment: shown, never picked. */
+.locked-student {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.locked-text {
+  display: grid;
+  min-width: 0;
 }
 
 /* Cancel on the left, the action on the right. */

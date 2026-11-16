@@ -1,11 +1,4 @@
 <section class="page">
-  <div class="head">
-    <app-course-switcher
-      [courses]="courses()"
-      [courseId]="courseId()"
-      [currentName]="currentName()"
-      (courseChange)="switchCourse($event)"
-    />
-  </div>
+  <app-manage-market-nav [courseId]="courseId()" section="movements" />
   <router-outlet />
 </section>

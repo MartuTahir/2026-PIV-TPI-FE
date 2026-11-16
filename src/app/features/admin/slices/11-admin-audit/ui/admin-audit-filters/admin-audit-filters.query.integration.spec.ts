@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { outputToObservable } from '@angular/core/rxjs-interop';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
@@ -5,6 +6,10 @@ import { vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import {
+  AdminCourseCatalogService,
+  CourseCatalogEntry,
+} from '../../../../data-access/admin-course-catalog.service';
 import { todayIsoDate } from '../../../../utils/date-range.util';
 import { AuditFilters } from '../../data-access/admin-audit.models';
 import {
@@ -28,7 +33,19 @@ describe('AdminAuditFiltersComponent query building', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AdminAuditFiltersComponent],
-      providers: [provideSpanishI18n(), provideSystemSettingsTesting()],
+      providers: [
+        {
+          provide: AdminCourseCatalogService,
+          useValue: {
+            entries: signal<readonly CourseCatalogEntry[]>([
+              { id: 'cohort-1', name: 'Test course', status: 'ACTIVE', startDate: '', endDate: '' },
+            ]),
+            ensureLoaded: vi.fn(),
+          },
+        },
+        provideSpanishI18n(),
+        provideSystemSettingsTesting(),
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(AdminAuditFiltersComponent);
     component = fixture.componentInstance;
@@ -73,6 +90,39 @@ describe('AdminAuditFiltersComponent query building', () => {
     fixture.detectChanges();
   }
 
+  function chooseCourse(label: string): void {
+    const picker = page.querySelector<HTMLElement>('app-course-picker');
+    expect(picker).not.toBeNull();
+    picker!.querySelector<HTMLInputElement>('input')!.click();
+    fixture.detectChanges();
+    const option = Array.from(picker!.querySelectorAll<HTMLElement>('[role="option"]')).find(
+      item => item.textContent?.trim() === label,
+    );
+    expect(option).toBeDefined();
+    option!.click();
+    fixture.detectChanges();
+  }
+
+  it('course_realPicker_emitsTheCourseAndAllClearsItOncePerChoice', () => {
+    expect(page.querySelector('app-course-picker label')?.textContent).toContain('Curso');
+    expect(page.querySelector<HTMLInputElement>('app-course-picker input')?.value).toBe(
+      'Todos los cursos',
+    );
+    chooseCourse('Test course');
+    expect(emitted.map(filters => filters.courseId)).toEqual(['', 'cohort-1']);
+    chooseCourse('Todos los cursos');
+    expect(emitted.map(filters => filters.courseId)).toEqual(['', 'cohort-1', '']);
+  });
+
+  it('course_resetAction_clearsTheCourseAndVisiblePicker', () => {
+    chooseCourse('Test course');
+    clickAction('Limpiar filtros');
+    expect(emitted.map(filters => filters.courseId)).toEqual(['', 'cohort-1', '']);
+    expect(page.querySelector<HTMLInputElement>('app-course-picker input')?.value).toBe(
+      'Todos los cursos',
+    );
+  });
+
   it('eventMenu_triggerClick_opensTheListboxUntilEscapeClosesIt', () => {
     // GIVEN
     const button = trigger();
@@ -94,6 +144,46 @@ describe('AdminAuditFiltersComponent query building', () => {
     // THEN
     expect(component.isEventMenuOpen()).toBe(false);
     expect(page.querySelector('[role="listbox"]')).toBeNull();
+  });
+
+  it('entityType_checkboxSelection_emitsTypesAndResetClearsTheControl', () => {
+    const control = page.querySelector<HTMLElement>('app-multi-select-dropdown.entity-type-filter');
+    expect(control?.textContent).toContain('Tipo de recurso');
+    const button = control?.querySelector<HTMLButtonElement>('button');
+    button?.click();
+    fixture.detectChanges();
+    const choices = control?.querySelectorAll<HTMLInputElement>('.popover-body input');
+    expect(choices?.length).toBe(11);
+    choices?.[0].click();
+    fixture.detectChanges();
+    choices?.[2].click();
+    fixture.detectChanges();
+    expect(emitted.at(-1)?.entityType).toBe('GLOBAL_PARAMETER,SYSTEM_SETTING');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    expect(button?.getAttribute('aria-expanded')).toBe('false');
+    clickAction('Limpiar filtros');
+    expect(emitted.at(-1)?.entityType).toBe('');
+    button?.click();
+    fixture.detectChanges();
+    expect(
+      Array.from(control?.querySelectorAll<HTMLInputElement>('input') ?? []).every(
+        input => !input.checked,
+      ),
+    ).toBe(true);
+  });
+
+  it('eventMenu_systemGroup_showsTheServedSystemEvent', () => {
+    trigger().click();
+    fixture.detectChanges();
+    expect(page.querySelector('.event-field .popover-body')?.textContent).toContain('Sistema');
+    const option = Array.from(
+      page.querySelectorAll<HTMLLabelElement>('.event-field .popover-body label'),
+    ).find(label => label.textContent?.includes('configuración'));
+    expect(option).toBeDefined();
+    option?.querySelector('input')?.click();
+    fixture.detectChanges();
+    expect(emitted.at(-1)?.eventType).toBe('SYSTEM_SETTING_CHANGED');
   });
 
   it('eventMenu_clickOutsideTheToolbar_closesIt', () => {
@@ -147,6 +237,8 @@ describe('AdminAuditFiltersComponent query building', () => {
       actorId: '',
       eventType: '',
       entity: '',
+      entityType: '',
+      courseId: '',
       from,
       to,
     });

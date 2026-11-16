@@ -76,8 +76,58 @@ export interface SavedRubricRequest {
   criteria: SavedRubricCriterionRequest[];
 }
 
-/** Which of the two searches of the library. */
-export type SavedLibraryKind = 'criterion' | 'rubric';
+/**
+ * A saved penalty of the course library, in its current version. Like a loose criterion it has no
+ * weight: the penalty set or the question sets it.
+ */
+export type SavedPenalty = SavedCriterion;
+
+/** One penalty of a saved set: the saved penalty and the version of it the set uses. */
+export interface SavedPenaltySetPenalty {
+  readonly savedPenaltyId: string;
+  readonly savedPenaltyVersion: number;
+  readonly key: string;
+  readonly name: string;
+  readonly description: string;
+  /** On 100, up to 2 decimals; the weights of a set add up to at most 100. */
+  readonly weight: number;
+}
+
+/** A saved penalty set, in its current version, with its penalties in order. */
+export interface SavedPenaltySet {
+  readonly id: string;
+  readonly version: number;
+  readonly name: string;
+  readonly description: string | null;
+  readonly penalties: readonly SavedPenaltySetPenalty[];
+  readonly updatedAt: string;
+}
+
+/** What saving or editing a loose penalty sends. */
+export type SavedPenaltyRequest = SavedCriterionRequest;
+
+/**
+ * One penalty of a set to save. With `savedPenaltyId` it reuses that saved penalty and needs the
+ * version it started from; without it, the back also saves it as a new loose penalty.
+ */
+export interface SavedPenaltySetPenaltyRequest {
+  savedPenaltyId?: string;
+  savedPenaltyVersion?: number;
+  key: string;
+  name: string;
+  description: string;
+  weight: number;
+}
+
+/** What saving or editing a penalty set sends. */
+export interface SavedPenaltySetRequest {
+  name: string;
+  description?: string;
+  penalties: SavedPenaltySetPenaltyRequest[];
+}
+
+/** Which of the searches of the library: loose criteria, rubrics, loose penalties or penalty sets. */
+export type SavedLibraryKind = 'criterion' | 'rubric' | 'penalty' | 'penaltySet';
 
 /** The most results a library search returns per page. */
 export const MAX_LIBRARY_PAGE_SIZE = 50;
@@ -92,4 +142,12 @@ export const LIBRARY_CRITERION_CODES = {
   notFound: 'library.criterion.not_found',
   versionNotFound: 'library.criterion.version_not_found',
   versionStale: 'library.criterion.version_stale',
+} as const;
+
+/** The library codes of a penalty set save that name one penalty (`penalties[i].saved_penalty_*`). */
+export const LIBRARY_PENALTY_CODES = {
+  versionRequired: 'library.penalty.version_required',
+  notFound: 'library.penalty.not_found',
+  versionNotFound: 'library.penalty.version_not_found',
+  versionStale: 'library.penalty.version_stale',
 } as const;

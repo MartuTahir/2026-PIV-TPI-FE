@@ -33,9 +33,11 @@ import {
 } from '../../data-access/goal-manage-display';
 import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
 import { itemIconOf } from '../../data-access/item-icon';
+import { resolveGoalBenefit } from '../../data-access/market-benefit';
 
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 import { ItemArtComponent } from '../item-art/item-art.component';
+import { MarketBenefitComponent } from '../market-benefit/market-benefit.component';
 
 /** Last stretch before a goal closes, shown in the warning colour. */
 const NEAR_DEADLINE_MS = 3 * 24 * 60 * 60 * 1000;
@@ -57,6 +59,7 @@ const NEAR_DEADLINE_MS = 3 * 24 * 60 * 60 * 1000;
     GenericProgress,
     TPipe,
     ItemArtComponent,
+    MarketBenefitComponent,
   ],
   template: `
     <generic-card [attr.data-status]="goal().status" [topAccent]="cardAccent()">
@@ -130,6 +133,12 @@ const NEAR_DEADLINE_MS = 3 * 24 * 60 * 60 * 1000;
             }}
           </p>
         </div>
+
+        @if (benefit(); as b) {
+          <div class="goal-benefit-box">
+            <app-market-benefit [benefit]="b" layout="card" />
+          </div>
+        }
 
         <div class="progress-block">
           <div class="progress-labels">
@@ -232,6 +241,7 @@ export class GoalCardComponent {
   /** Last action asked from this card: while the card is busy, its button shows the busy text. */
   private readonly requested = signal<'publish' | 'discard' | 'cancel' | null>(null);
   protected readonly running = computed(() => (this.busy() ? this.requested() : null));
+  protected readonly benefit = computed(() => resolveGoalBenefit(this.i18n, this.goal()));
 
   /** @param action the button pressed @param goalId the goal of this card */
   protected request(action: 'publish' | 'discard' | 'cancel', goalId: number): void {
@@ -262,6 +272,8 @@ export class GoalCardComponent {
         return 'xp-boost';
       case 'BOOST_COINS':
         return 'coins-boost';
+      case 'AI_CREDITS':
+        return 'ai-token';
       default:
         return null;
     }

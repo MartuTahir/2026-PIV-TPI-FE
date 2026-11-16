@@ -96,10 +96,28 @@ describe('TheoryClozeEditorComponent', () => {
     const changed = vi.fn();
     component.blankChanged.subscribe(changed);
     fixture.debugElement
-      .queryAll(By.css('generic-input.cloze-blank-points'))[2]
+      .queryAll(By.css('generic-select.cloze-blank-points'))[2]
       .triggerEventHandler('valueChange', '30');
     expect(changed).toHaveBeenCalledExactlyOnceWith({ index: 2, patch: { points: '30' } });
     expect(blanks[2].points).toBe('25');
+  });
+
+  it('offers the even shares of the blanks as points, and keeps a blank own points in the list', () => {
+    fixture.componentRef.setInput('blanks', [
+      { ...blanks[0], points: '33.33' },
+      { ...blanks[1], points: '33.33' },
+      { ...blanks[2], points: '33.34' },
+    ]);
+    fixture.detectChanges();
+    const options = component.pointsOptions({ ...blanks[0], points: '33.34' });
+    expect(options).toEqual(
+      expect.arrayContaining([expect.objectContaining({ value: '33.33333', label: '33,33333' })]),
+    );
+    expect(options).toEqual(
+      expect.arrayContaining([expect.objectContaining({ value: '33.34', label: '33,34' })]),
+    );
+    expect(options.find(option => option.value === '0')).toBeUndefined();
+    expect(options[0].value).toBe('100');
   });
 
   it('forwards the selected correct option with both blank and option indexes', () => {
@@ -199,6 +217,16 @@ describe('TheoryClozeEditorComponent', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('.cloze-points generic-button'),
     ).toBeNull();
+  });
+
+  it('paints the points bar green for three shares of 33,33 and gold for 33,3 (0,05 tolerance)', () => {
+    fixture.componentRef.setInput('pointsSum', 99.99);
+    fixture.detectChanges();
+    expect(component.pointsTone()).toBe('success');
+
+    fixture.componentRef.setInput('pointsSum', 99.9);
+    fixture.detectChanges();
+    expect(component.pointsTone()).toBe('gold');
   });
 
   it('shows a backend error beside the affected blank and a payload error beside the text', () => {

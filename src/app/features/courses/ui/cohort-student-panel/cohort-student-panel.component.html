@@ -5,30 +5,48 @@
   [attr.aria-label]="'courses.header.studentStatsAria' | t"
 >
   @if (stats(); as current) {
-    <generic-tooltip class="hud-item" [text]="'courses.studentCard.livesTitle' | t">
-      <span class="hud-label">
-        <generic-icon name="heart" [size]="14" />
-        <span>{{ 'courses.studentCard.lives' | t }}</span>
-      </span>
-      <div class="hud-hearts">
-        <generic-progress
-          [hearts]="true"
-          [value]="current.lives"
-          [max]="current.maxLives"
-          size="sm"
-        />
-        <span class="hud-val">{{ current.lives }}/{{ current.maxLives }}</span>
-      </div>
+    <div class="hud-item">
+      <generic-tooltip
+        class="hud-item"
+        [text]="
+          (current.reservedLives
+            ? 'courses.studentCard.livesTitleReserved'
+            : 'courses.studentCard.livesTitle'
+          ) | t
+        "
+      >
+        <span class="hud-label">
+          <generic-icon name="heart" [size]="14" />
+          <span>{{ 'courses.studentCard.lives' | t }}</span>
+        </span>
+        <div class="hud-hearts">
+          <generic-progress
+            [hearts]="true"
+            [value]="current.lives"
+            [max]="current.maxLives"
+            size="sm"
+          />
+          <span class="hud-val">{{ current.lives }}/{{ current.maxLives }}</span>
+        </div>
+      </generic-tooltip>
       @if (current.reservedLives) {
-        <!-- Una vida retenida por un intento abierto: no se puede jugar, y se dice con texto y
-             candado, no solo con color. Va en su propia línea; el panel alinea sus items arriba,
-             así que una reserva no mueve a los demás. -->
+        <!-- A life held by an unresolved attempt cannot be played: said with text and a lock,
+             never only by colour. It sits on its own line; the panel top-aligns its items, so a
+             reservation does not move the others. It names the free lives too (#2434): «3/3»
+             alone reads as full lives while the student cannot start any challenge. The help
+             button says why with keyboard and touch too, where the tooltip does not reach. It
+             sits outside the tooltip, which opens on any focus inside it: focusing the button
+             would show both bubbles and read the tooltip after the button's name. -->
         <span class="hud-reserved">
           <generic-icon name="lock" [size]="12" />
-          {{ 'courses.studentCard.reservedLives' | t: { count: current.reservedLives } }}
+          {{
+            'courses.studentCard.freeAndReservedLives'
+              | t: { free: freeLives(), count: current.reservedLives }
+          }}
+          <app-help-hint [topic]="livesHelp" />
         </span>
       }
-    </generic-tooltip>
+    </div>
 
     <generic-tooltip class="hud-item" [text]="'courses.studentCard.coinsTitle' | t">
       <span class="hud-label">
@@ -122,10 +140,8 @@
         </button>
       </generic-tooltip>
     }
+    @if (hasGitOrganization()) {
+      <app-practical-environment-button class="hud-item hud-inventory-item" [inHud]="true" />
+    }
   </div>
-
-  @if (hasGitOrganization()) {
-    <!-- Only a course with a Git organization runs practical challenges, so only it needs the IDE. -->
-    <app-practical-environment-button class="hud-item hud-inventory-item" [inHud]="true" />
-  }
 </div>

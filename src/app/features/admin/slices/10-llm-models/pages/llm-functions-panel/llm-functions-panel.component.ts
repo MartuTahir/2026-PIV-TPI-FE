@@ -18,6 +18,7 @@ import {
 } from '@angular/core';
 import { HttpResourceRef } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import {
   concatMap,
   from,
@@ -32,8 +33,11 @@ import {
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
+  GenericCard,
   GenericChatMessage,
+  GenericCheckbox,
   GenericEmptyState,
   GenericPopover,
   GenericSkeleton,
@@ -46,9 +50,14 @@ import {
 import { AuthService } from '../../../../../../core/auth/auth.service';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { valueOr } from '../../../../../../core/http';
+import { errorCode } from '../../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { LoggerService } from '../../../../../../core/logger/logger.service';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../../../core/utils/persisted-view-mode.util';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import {
   DiscoveredModel,
@@ -78,6 +87,7 @@ import {
   freeEvaluatorSlot,
   FunctionDraft,
   isGraderUnassigned,
+  isCodeAgentUnassigned,
   isModerationUnassigned,
   holds,
   isUnassigned,
@@ -90,7 +100,10 @@ import {
   NoFreeEvaluatorSlotError,
   SingleAssignment,
 } from '../../data-access/function-models.models';
+import { ByokModel, byokListOf, toByokRequest } from '../../data-access/byok-models.models';
+import { ByokModelsService } from '../../data-access/byok-models.service';
 import { FunctionModelsService } from '../../data-access/function-models.service';
+import { EvaluatorSlot, evaluatorSlotsOf, placesFull } from '../../data-access/evaluator-slots';
 import { ChatModerationCardComponent } from '../../ui/chat-moderation-card/chat-moderation-card.component';
 import { FunctionChatState } from '../../ui/llm-chat-probe/llm-chat-probe.component';
 import {
@@ -101,6 +114,8 @@ import {
 
 const VIEW_KEY = 'tpi.view.admin.llmModels';
 const CHAT_MODERATION_ID = 'CHAT_MODERATION';
+/** The code of the 409 for an evaluator another organization held (llm-service before 4.66.0). */
+const HELD_ELSEWHERE_CODE = 'CONFLICT';
 
 /** A card of the screen: a function, or the chat moderator (no spec). */
 interface PanelItem {
@@ -111,11 +126,7 @@ interface PanelItem {
 const orderKey = (scope: string): string => `tpi.order.admin.llmModels.${scope}`;
 
 function savedView(): ViewMode {
-  try {
-    return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'cards';
-  } catch {
-    return 'cards';
-  }
+  return readPersistedViewMode(VIEW_KEY);
 }
 
 function savedOrder(scope: string): readonly string[] {
@@ -167,7 +178,10 @@ interface OpenFunctionChat {
     CdkDropList,
     ChatModerationCardComponent,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
+    GenericCard,
+    GenericCheckbox,
     GenericEmptyState,
     GenericSkeleton,
     GenericPopover,
@@ -175,6 +189,7 @@ interface OpenFunctionChat {
     GenericTitle,
     GenericViewToggle,
     LlmFunctionCardComponent,
+    RouterLink,
     TPipe,
   ],
   templateUrl: './llm-functions-panel.component.html',
@@ -188,6 +203,7 @@ export class LlmFunctionsPanelComponent {
   private readonly providers = inject(LlmProvidersService);
   private readonly discovery = inject(ProviderModelDiscoveryService);
   private readonly models = inject(FunctionModelsService);
+  private readonly byokApi = inject(ByokModelsService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly logger = inject(LoggerService);
@@ -278,6 +294,8 @@ export class LlmFunctionsPanelComponent {
 
   // Platform
   readonly tutor = this.models.tutorResource(this.isGlobal);
+  /** Optional: without a model (404) the code agent is disabled, so it never fails the screen. */
+  readonly codeAgent = this.models.chainResource('CODE_AGENT', this.isGlobal);
   readonly moderator = this.models.singleResource('MODERATOR', this.isGlobal);
   /**
    * The practical grader and authoring are read only globally; an llm-service that cannot read
@@ -320,6 +338,8 @@ export class LlmFunctionsPanelComponent {
   readonly evaluatorCandidate = this.models.evaluatorCandidateResource(
     () => this.isGlobal() && this.permissions.can('viewAiCalibration'),
   );
+  /** The evaluator places (principal and candidates), read before saving so a full set is seen. */
+  readonly evaluatorPlaces = this.models.evaluatorPlacesResource(this.isGlobal);
   readonly overrides = this.models.overridesResource(this.isGlobal);
   /** Mode policy of every function: only the platform scope and an admin with `manageAiModels`. */
   readonly policies = this.models.policiesResource(
@@ -336,6 +356,60 @@ export class LlmFunctionsPanelComponent {
     const error = this.chatModerationChain.error();
     return !!error && !isModerationUnassigned(error);
   });
+
+  /** The Code agent read failed for a reason other than "no model" (404): it fails the screen. */
+  readonly codeAgentFailed = computed(() => {
+    const error = this.codeAgent.error();
+    return !!error && !isCodeAgentUnassigned(error);
+  });
+
+  // Models students may use with their own key (BYOK)
+  readonly byokResource = this.byokApi.resource(this.isGlobal);
+  /** The marks as the ADMIN leaves them; reset whenever the server answer changes. */
+  readonly byokDraft = linkedSignal<readonly ByokModel[]>(() =>
+    byokListOf(this.byokResource.value()),
+  );
+  readonly byokBusy = signal(false);
+  readonly byokFailed = computed(() => this.isGlobal() && !!this.byokResource.error());
+  readonly byokDirty = computed(() => {
+    const saved = byokListOf(this.byokResource.value());
+    return this.byokDraft().some((item, index) => {
+      const before = saved[index];
+      return (
+        before?.tutorEnabled !== item.tutorEnabled ||
+        before.codeAgentEnabled !== item.codeAgentEnabled
+      );
+    });
+  });
+
+  toggleByok(
+    deploymentId: string,
+    field: 'tutorEnabled' | 'codeAgentEnabled',
+    checked: boolean,
+  ): void {
+    this.byokDraft.update(list =>
+      list.map(item => (item.deploymentId === deploymentId ? { ...item, [field]: checked } : item)),
+    );
+  }
+
+  saveByok(): void {
+    if (this.byokBusy()) {
+      return;
+    }
+    this.byokBusy.set(true);
+    this.byokApi.save(toByokRequest(this.byokDraft())).subscribe({
+      next: saved => {
+        this.byokBusy.set(false);
+        this.byokDraft.set(saved);
+        this.byokResource.reload();
+        this.toast.success(this.i18n.t('admin.llm.functions.byok.saved'));
+      },
+      error: () => {
+        this.byokBusy.set(false);
+        this.toast.error(this.i18n.t('admin.llm.functions.byok.saveFailed'));
+      },
+    });
+  }
 
   // Course
   readonly courseAssignments = this.models.courseAssignmentsResource(() => this.courseId());
@@ -355,11 +429,27 @@ export class LlmFunctionsPanelComponent {
   readonly busy = signal<Partial<Record<LlmFunction, boolean>>>({});
   /**
    * The candidates the last evaluator proposal found holding the three slots, the one in use left
-   * out: the banner lets each be dropped, since only the calibration target has a card of its own.
+   * out. It only happens when another administrator takes the last place first: the drawer says so.
    */
   readonly slotHolders = signal<readonly EvaluatorDeployment[]>([]);
   /** The last evaluator proposal found the three candidate slots taken. */
-  readonly evaluatorSlotsFull = computed(() => this.slotHolders().length > 0);
+  readonly slotRace = computed(() => this.slotHolders().length > 0);
+  /** The rows of "Candidatos (N de 3)"; null until the places are read, or when they cannot be. */
+  readonly evaluatorSlots = computed<readonly EvaluatorSlot[] | null>(() => {
+    if (this.isCourse() || this.evaluatorPlaces.error() || this.activeEvaluator.error()) {
+      return null;
+    }
+    // First read still running: an empty list would flash "0 de 3" and leave "Guardar" enabled.
+    // A reload (after a discard) keeps the last rows, since an httpResource holds its last value.
+    const places = this.evaluatorPlaces.value();
+    if (places === undefined || this.activeEvaluator.value() === undefined) {
+      return null;
+    }
+    const chosen = this.evaluatorCandidate.error() ? null : this.evaluatorCandidate.value();
+    return evaluatorSlotsOf(places, this.activeEvaluator.value() ?? null, chosen?.id ?? null);
+  });
+  /** The three places are taken: no model can be proposed until a candidate is discarded. */
+  readonly evaluatorPlacesFull = computed(() => placesFull(this.evaluatorSlots() ?? []));
 
   /** The administrator chat: one function at a time, opened from "Probar en chat". */
   private readonly chatTarget = signal<OpenFunctionChat | null>(null);
@@ -414,7 +504,8 @@ export class LlmFunctionsPanelComponent {
   /**
    * A read the cards are built from that failed fails the screen: the keys, the course lists, and a
    * Tutor, evaluator (in use or candidate) or single-model read that failed for a reason other than
-   * "no model" (409). Shown empty instead, the cards would offer to replace what is saved.
+   * "no model" (409), or the Code agent read (no model = 404). Shown empty instead, the cards
+   * would offer to replace what is saved.
    */
   readonly failed = computed(() =>
     this.isCourse()
@@ -425,7 +516,22 @@ export class LlmFunctionsPanelComponent {
           this.activeEvaluator.error(),
           this.evaluatorCandidate.error(),
           ...this.singles().map(single => single.error()),
-        ].some(error => !!error && !isUnassigned(error)),
+        ].some(error => !!error && !isUnassigned(error)) ||
+        this.codeAgentFailed(),
+  );
+
+  /**
+   * The organization has no provider key: llm-service never lends it the key of another one, so
+   * none of its functions has AI until an admin adds one. Only once the keys were read, never
+   * while they load or when the read failed (that is the load error), and never for a course,
+   * which uses the keys of its organization when it has none of its own.
+   */
+  readonly organizationWithoutAi = computed(
+    () =>
+      this.isGlobal() &&
+      !this.cards.isLoading() &&
+      this.cards.hasValue() &&
+      this.cardList().length === 0,
   );
 
   readonly evaluatorState = computed<EvaluatorState>(() => {
@@ -520,7 +626,8 @@ export class LlmFunctionsPanelComponent {
       fn !== 'PRACTICAL_GRADER' &&
       fn !== 'AUTHORING' &&
       fn !== 'OPEN_ANSWER_GRADER' &&
-      fn !== 'AGENT'
+      fn !== 'AGENT' &&
+      fn !== 'CODE_AGENT'
     ) {
       return true;
     }
@@ -531,6 +638,8 @@ export class LlmFunctionsPanelComponent {
       return false;
     }
     switch (fn) {
+      case 'CODE_AGENT':
+        return true;
       case 'AUTHORING':
         return readable(this.authoring);
       case 'OPEN_ANSWER_GRADER':
@@ -558,6 +667,16 @@ export class LlmFunctionsPanelComponent {
         // Without a model the Tutor answers 409, and value() of a failed resource throws: that
         // would break change detection (a stale card and the global "unexpected error" toast).
         const chain = this.tutor.error() ? undefined : this.tutor.value();
+        return chain
+          ? {
+              principal: this.refOf(chain.principalModelDeploymentId),
+              backups: chain.backups.map(backup => this.refOf(backup.modelDeploymentId)),
+            }
+          : EMPTY_DRAFT;
+      }
+      case 'CODE_AGENT': {
+        // Same as the Tutor: an unassigned chain answers an error and value() would throw.
+        const chain = this.codeAgent.error() ? undefined : this.codeAgent.value();
         return chain
           ? {
               principal: this.refOf(chain.principalModelDeploymentId),
@@ -913,6 +1032,10 @@ export class LlmFunctionsPanelComponent {
         if (failure instanceof NoFreeEvaluatorSlotError) {
           // Nothing was registered: the banner asks to drop a candidate instead of a toast.
           this.slotHolders.set(failure.droppable);
+          this.evaluatorPlaces.reload();
+          return;
+        }
+        if (proposesEvaluator && this.evaluatorMoved(failure)) {
           return;
         }
         this.toastProblem(
@@ -988,22 +1111,53 @@ export class LlmFunctionsPanelComponent {
           this.slotHolders.set([]);
           this.toast.success(this.i18n.t('admin.llm.functions.toast.candidateDropped'));
           this.evaluatorCandidate.reload();
+          this.evaluatorPlaces.reload();
         },
         error: (failure: unknown) => {
           this.setBusy('EVALUATOR', false);
+          if (this.evaluatorMoved(failure)) {
+            this.slotHolders.set([]);
+            return;
+          }
           this.toastProblem(toProviderProblem(failure));
         },
       });
   }
 
+  /**
+   * The evaluator, its candidate or a slot changed under the screen: a 404 is a model that is gone
+   * or belongs to another organization (llm-service answers both alike), and a 409 `CONFLICT` is
+   * the evaluator held by another organization while the admin chose (only before llm-service
+   * 4.66.0, where each organization got its own). Both read the evaluator again instead of a
+   * generic failure; any other 409 (an inactive key, the model limit) is not about the evaluator.
+   *
+   * @param failure what an evaluator action failed with
+   * @returns whether it was told here
+   */
+  private evaluatorMoved(failure: unknown): boolean {
+    const status = toProviderProblem(failure).status;
+    const gone = status === 404;
+    if (!gone && (status !== 409 || errorCode(failure) !== HELD_ELSEWHERE_CODE)) {
+      return false;
+    }
+    this.toast.error(
+      this.i18n.t('admin.llm.common.failedTitle'),
+      this.i18n.t(
+        gone
+          ? 'admin.llm.functions.errors.evaluatorGone'
+          : 'admin.llm.functions.errors.evaluatorChanged',
+      ),
+    );
+    this.activeEvaluator.reload();
+    this.evaluatorCandidate.reload();
+    this.cards.reload();
+    return true;
+  }
+
   /** @param mode cards or list */
   setView(mode: ViewMode): void {
     this.view.set(mode);
-    try {
-      localStorage.setItem(VIEW_KEY, mode);
-    } catch {
-      // The view is only a convenience: without storage it lasts until the page is reloaded.
-    }
+    persistViewMode(VIEW_KEY, mode);
   }
 
   /** @param event a card dropped in its new place */
@@ -1052,6 +1206,9 @@ export class LlmFunctionsPanelComponent {
   /** Retry after the screen failed to load. */
   retry(): void {
     this.cards.reload();
+    if (this.functionModes.error()) {
+      this.functionModes.reload();
+    }
     if (this.isCourse()) {
       this.courseAssignments.reload();
       this.courseDeployments.reload();
@@ -1059,8 +1216,10 @@ export class LlmFunctionsPanelComponent {
     }
     for (const read of [
       this.tutor,
+      this.codeAgent,
       this.activeEvaluator,
       this.evaluatorCandidate,
+      this.evaluatorPlaces,
       ...this.singles(),
     ]) {
       if (read.error()) {
@@ -1235,6 +1394,8 @@ export class LlmFunctionsPanelComponent {
     switch (fn) {
       case 'TUTOR':
         return this.models.saveTutor(principal, backups, key);
+      case 'CODE_AGENT':
+        return this.models.saveChain('CODE_AGENT', principal, backups, key);
       case 'EVALUATOR':
         return this.models.proposeEvaluator(principal);
       default:
@@ -1252,6 +1413,9 @@ export class LlmFunctionsPanelComponent {
     switch (fn) {
       case 'TUTOR':
         this.tutor.reload();
+        return;
+      case 'CODE_AGENT':
+        this.codeAgent.reload();
         return;
       case 'MODERATOR':
         this.moderator.reload();

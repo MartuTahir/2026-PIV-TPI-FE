@@ -10,7 +10,7 @@ import { CATALOG_MAX_PAGE_SIZE, loadAllCatalogPages, withQuery } from './catalog
 import { MarketplaceItemType, MarketplaceOffer } from './marketplace.models';
 
 /** Orders the storefront listing accepts; `featured` (most purchased first) is also the server default. */
-export type StorefrontSort = 'featured' | 'price_asc' | 'price_desc' | 'name';
+export type StorefrontSort = 'featured' | 'recent' | 'price_asc' | 'price_desc' | 'name';
 
 /** One page of the storefront, as the server answers it. */
 export type StorefrontPage = SpringPagedModel<MarketplaceOffer>;

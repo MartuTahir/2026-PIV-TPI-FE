@@ -156,5 +156,80 @@ describe('ArcadeFinishSignComponent', () => {
 
       expect(host().querySelector('.finish-reward')).toBeNull();
     });
+
+    it('shows the XP the attempt gave, beside the coins', () => {
+      fixture.componentRef.setInput('reward', {
+        kind: 'settled',
+        coins: 0,
+        lives: 0,
+        xp: 100,
+        adjusted: false,
+        passed: true,
+      });
+      fixture.detectChanges();
+
+      const chips = host().querySelectorAll('.reward-chip');
+      expect(chips.length).toBe(1);
+      expect(chips[0]?.querySelector('strong')?.textContent?.trim()).toBe('+100');
+      expect(chips[0]?.textContent).toContain('XP');
+    });
+  });
+
+  describe('items', () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const shield = {
+      id: 'i1',
+      effect: 'ABSORB_FAILURE',
+      name: 'Escudo',
+      art: { kind: 'shield', tier: 1 },
+      remainingUses: 0,
+      maxCharges: 1,
+    };
+
+    it('says the items are unknown while the summary could not be read', () => {
+      fixture.componentRef.setInput('reward', { kind: 'nothing' });
+      fixture.detectChanges();
+
+      expect(host().querySelector('.finish-items')?.textContent).toContain(
+        'No pudimos leer los ítems usados',
+      );
+    });
+
+    it('says no item was consumed, in the words of the classic summary', () => {
+      fixture.componentRef.setInput('items', { consumed: [], pending: false });
+      fixture.detectChanges();
+
+      expect(host().querySelector('.finish-items')?.textContent).toContain(
+        'No se consumieron ítems en este intento.',
+      );
+    });
+
+    it('does not say it is still confirming once the prize is settled, it says there is no news', () => {
+      fixture.componentRef.setInput('items', { consumed: [], pending: true });
+      fixture.detectChanges();
+
+      const text = host().querySelector('.finish-items')?.textContent ?? '';
+      expect(text).toContain(
+        'Todavía no hay novedades de tus ítems; la confirmación sigue en curso.',
+      );
+      expect(text).not.toContain('Todavía estamos confirmando');
+    });
+
+    it('lists each consumed item with its name and what it did', () => {
+      fixture.componentRef.setInput('items', { consumed: [shield], pending: false });
+      fixture.detectChanges();
+
+      const text = host().querySelector('.finish-items')?.textContent ?? '';
+      expect(text).toContain('Escudo');
+      expect(text).toContain('Se consumió el ítem.');
+      expect(host().querySelector('.finish-items generic-item-icon')).not.toBeNull();
+    });
+
+    it('waits for the summary before saying anything about the items', () => {
+      fixture.componentRef.setInput('itemsLoading', true);
+      fixture.detectChanges();
+
+      expect(host().querySelector('.finish-items')?.textContent).toContain('Leyendo los ítems');
+    });
   });
 });

@@ -7,7 +7,7 @@ import { ApiError, ProblemDetails } from '../../../core/models/problem-details.m
 import { surveyErrorMessage } from './survey-error-message';
 
 const LOAD_FAILED =
-  'No pudimos cargar la evaluación de la cohorte. Verificá si la encuesta sigue vigente o reintentá.';
+  'No pudimos cargar la evaluación del curso. Verificá si la encuesta sigue vigente o reintentá.';
 const SERVICE_DOWN =
   'El servicio no está respondiendo bien en este momento. No es algo que hayas hecho vos; probá de nuevo en unos minutos.';
 const FORBIDDEN =

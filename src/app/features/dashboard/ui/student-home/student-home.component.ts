@@ -33,8 +33,6 @@ import {
   GenericIcon,
   GenericPendingSurvey,
   GenericPendingSurveysWidget,
-  GenericSegmented,
-  GenericSegmentedOption,
   GenericSkeleton,
   GenericTitle,
   GenericWidgetGrid,
@@ -51,7 +49,6 @@ import { RegionalFormatService } from '../../../../core/format';
 import { skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
-import { DesktopViewportService } from '../../../../core/services/desktop-viewport.service';
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
 import {
   AttemptLifeOutcomeService,
@@ -69,6 +66,8 @@ import {
   xpPercent,
 } from '../../../courses/data-access/student-courses.models';
 import { SurveysService } from '../../../courses/data-access/surveys.service';
+import { pickPendingSurvey } from '../../../courses/data-access/survey-deadline';
+import { PendingSurveyNoticeComponent } from '../../../courses/ui/pending-survey-notice/pending-survey-notice.component';
 import {
   HOME_WIDGET_KINDS,
   HomeWidget,
@@ -106,12 +105,12 @@ const WIDGET_LINKS: Partial<Record<HomeWidgetKind, string>> = {
     GenericGradedWorkWidget,
     GenericIcon,
     GenericPendingSurveysWidget,
-    GenericSegmented,
     GenericSkeleton,
     GenericTitle,
     GenericWidgetGrid,
     GenericWidgetPicker,
     OverlayFocusDirective,
+    PendingSurveyNoticeComponent,
     TPipe,
     VisionColorPipe,
   ],
@@ -131,7 +130,6 @@ export class StudentHomeComponent {
   private readonly announcer = inject(LiveAnnouncer);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  protected readonly isDesktop = inject(DesktopViewportService).isDesktop;
 
   readonly cohorts = input.required<readonly CourseCohortItem[]>();
 
@@ -151,12 +149,6 @@ export class StudentHomeComponent {
       ),
     ),
   );
-
-  /** The 3D view is the harbor, which only opens on a desktop (same rule as "Mis cursos"). */
-  protected readonly viewOptions = computed<GenericSegmentedOption[]>(() => [
-    { value: 'cards', label: this.i18n.t(`${KEY}.view.cards`) },
-    { value: '3d', label: this.i18n.t(`${KEY}.view.threeD`) },
-  ]);
 
   private readonly track = viewChild<ElementRef<HTMLElement>>('track');
   protected readonly atStart = signal(true);
@@ -192,17 +184,6 @@ export class StudentHomeComponent {
     el.scrollBy({ left: direction * el.clientWidth, behavior: reduce ? 'auto' : 'smooth' });
   }
 
-  /** Selected view; it goes back to the cards when the harbor cannot open. */
-  protected readonly view = signal('cards');
-
-  protected onViewChange(value: string): void {
-    this.view.set(value);
-    if (value !== '3d') return;
-    void this.router.navigate(['/harbor']).then(opened => {
-      if (!opened) this.view.set('cards');
-    });
-  }
-
   /** Kit category of a course, fixed by its id so it matches "Mis cursos". */
   protected categoryOf(courseId: string): number {
     return courseCategoryOf(courseId);
@@ -219,6 +200,16 @@ export class StudentHomeComponent {
     }
     event.preventDefault();
     void this.router.navigate(['/courses', course.id]);
+  }
+
+  /**
+   * The line under the title: the period, and for a course whose enrollment still waits for
+   * approval, that it does. Such a course has no level, lives or XP to show yet.
+   */
+  protected datesOf(course: StudentCourse): string {
+    return this.statsService.pendingCourseIds()?.has(course.id)
+      ? this.i18n.t(`${KEY}.courses.pendingEnrollment`, { period: course.period })
+      : course.period;
   }
 
   protected progressOf(course: StudentCourse): number {
@@ -382,6 +373,11 @@ export class StudentHomeComponent {
     menu: (title: string): string => this.i18n.t(`${KEY}.widgets.menu`, { title }),
     resize: this.i18n.t(`${KEY}.widgets.resize`),
     remove: this.i18n.t(`${KEY}.widgets.remove`),
+    sizes: {
+      mini: this.i18n.t(`${KEY}.widgets.sizes.mini`),
+      medium: this.i18n.t(`${KEY}.widgets.sizes.medium`),
+      large: this.i18n.t(`${KEY}.widgets.sizes.large`),
+    },
   }));
 
   protected readonly pickerLabels = computed(() => {
@@ -470,8 +466,23 @@ export class StudentHomeComponent {
       });
   });
 
-  private readonly cohortIdsFor = (kind: HomeWidgetKind) => (): string[] | undefined =>
-    this.has(kind) ? this.cohorts().map(cohort => cohort.id) : undefined;
+  /**
+   * Courses a per-course widget reads: the ones whose enrollment is validated. A pending one is
+   * skipped, since Course and Accounting answer 403 for it, and nothing is read until it is known
+   * which ones are pending.
+   */
+  private readonly cohortIdsFor = (kind: HomeWidgetKind) => (): string[] | undefined => {
+    const pending = this.statsService.pendingCourseIds();
+    if (!this.has(kind) || !pending) return undefined;
+    return this.cohorts()
+      .map(cohort => cohort.id)
+      .filter(id => !pending.has(id));
+  };
+
+  /** A per-course widget on the home that still waits to know which courses are pending. */
+  private waitsForCourses(kind: HomeWidgetKind): boolean {
+    return this.has(kind) && this.statsService.pendingCourseIds() === undefined;
+  }
 
   private readonly attendanceHistory = rxResource({
     params: this.cohortIdsFor('attendance'),
@@ -513,9 +524,13 @@ export class StudentHomeComponent {
     barFor: (course: string): string => this.i18n.t(`${KEY}.widgets.attendance.barFor`, { course }),
   }));
 
-  private readonly pendingSurveys = inject(SurveysService).pendingSurveysResource(() =>
-    this.has('surveys'),
-  );
+  // Always read: the reminder at the top shows even when the surveys widget is not on the home.
+  private readonly pendingSurveys = inject(SurveysService).pendingSurveysResource(() => true);
+  /** The survey the reminder talks about: the same one "Mis cursos" picks (see survey-deadline). */
+  protected readonly surveyNotice = computed(() => {
+    const pending = this.pendingSurveys.hasValue() ? (this.pendingSurveys.value() ?? []) : [];
+    return pickPendingSurvey(pending, new Date()) ?? null;
+  });
   protected readonly surveys = computed<GenericPendingSurvey[]>(() =>
     (this.pendingSurveys.hasValue() ? (this.pendingSurveys.value() ?? []) : []).map(survey => ({
       id: survey.surveyId,
@@ -572,7 +587,11 @@ export class StudentHomeComponent {
     delivered: this.i18n.t(`${KEY}.widgets.grades.delivered`),
   }));
 
-  protected readonly attendanceLoading = this.attendanceHistory.isLoading;
+  protected readonly attendanceLoading = computed(
+    () => this.waitsForCourses('attendance') || this.attendanceHistory.isLoading(),
+  );
   protected readonly surveysLoading = this.pendingSurveys.isLoading;
-  protected readonly backpackLoading = this.inventories.isLoading;
+  protected readonly backpackLoading = computed(
+    () => this.waitsForCourses('backpack') || this.inventories.isLoading(),
+  );
 }

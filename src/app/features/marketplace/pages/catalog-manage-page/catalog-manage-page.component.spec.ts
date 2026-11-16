@@ -25,8 +25,8 @@ import { CatalogManagePageComponent } from './catalog-manage-page.component';
 
 const CATALOG_URL = '/api/market/courses/C1/catalog/manage';
 
-/** The page size of the screen: the requests that carry it are the list, the rest are counts. */
-const LIST_SIZE = '10';
+/** The page sizes of the screen (cards, list): the requests that carry one are the list, the rest are counts. */
+const LIST_SIZES: readonly (string | null)[] = ['12', '10'];
 
 /** A manage offer as tpi-market answers it, after the case converter. */
 interface FakeOffer {
@@ -50,7 +50,7 @@ const queryOf = (request: HttpRequest<unknown>): URLSearchParams =>
   new URL(request.url, 'http://localhost').searchParams;
 
 const isListRead = (request: HttpRequest<unknown>): boolean =>
-  isCatalogRead(request) && queryOf(request).get('size') === LIST_SIZE;
+  isCatalogRead(request) && LIST_SIZES.includes(queryOf(request).get('size'));
 
 describe('CatalogManagePageComponent', () => {
   let fixture: ComponentFixture<CatalogManagePageComponent>;
@@ -250,7 +250,7 @@ describe('CatalogManagePageComponent', () => {
 
   /** The query of the last list read (a page of ten) the fake answered. */
   function lastListQuery(): URLSearchParams {
-    const list = answered.filter(query => query.get('size') === LIST_SIZE);
+    const list = answered.filter(query => LIST_SIZES.includes(query.get('size')));
     return list[list.length - 1];
   }
 
@@ -355,66 +355,24 @@ describe('CatalogManagePageComponent', () => {
     await settle();
   }
 
-  describe('responsive card pagination', () => {
-    const callbacks = new Map<Element, () => void>();
-    beforeEach(() => {
-      callbacks.clear();
-      vi.stubGlobal(
-        'ResizeObserver',
-        class {
-          constructor(private readonly callback: ResizeObserverCallback) {}
-          observe(target: Element): void {
-            callbacks.set(target, () => this.callback([], this));
-          }
-          disconnect(): void {
-            callbacks.clear();
-          }
-          unobserve(target: Element): void {
-            callbacks.delete(target);
-          }
-        },
-      );
-    });
-    afterEach(() => vi.unstubAllGlobals());
-
-    async function resize(width: number): Promise<void> {
-      const host = element();
-      Object.defineProperty(host, 'clientWidth', { configurable: true, value: width });
-      host.style.setProperty('--space-3', '0.75rem');
-      host.style.fontSize = '16px';
-      callbacks.get(host)?.();
-      await settle();
-    }
-
-    it('matches two 18rem CSS tracks only once their rem gap also fits', async () => {
-      await renderOffers();
-      await resize(580);
-      expect(fixture.componentInstance.pageSize()).toBe(2);
-      await resize(588);
-      expect(fixture.componentInstance.pageSize()).toBe(4);
-    });
-
-    it('keeps the first offer of the page in view when resized columns change', async () => {
+  describe('page size', () => {
+    it('offers the shared options of the active view and starts from the first page', async () => {
       await renderOffers([...managementOffers, ...extraShields(20)]);
-      await resize(900);
-      fixture.componentInstance.requestedPage.set(2);
+      const page = fixture.componentInstance;
+      expect(page.pageSizeOptions()).toEqual([12, 24, 48]);
+      expect(page.pageSize()).toBe(12);
+      page.requestedPage.set(1);
       await settle();
-      expect(fixture.componentInstance.page()).toBe(2);
-      const firstShown = 2 * fixture.componentInstance.pageSize();
-      await resize(588);
-      const { page, pageSize } = fixture.componentInstance;
-      expect(page() * pageSize()).toBeLessThanOrEqual(firstShown);
-      expect((page() + 1) * pageSize()).toBeGreaterThan(firstShown);
-    });
 
-    it('does not reset a list page when only card columns change', async () => {
-      await renderOffers([...managementOffers, ...extraShields(20)]);
-      fixture.componentInstance.view.set('list');
+      page.setPageSize(24);
       await settle();
-      fixture.componentInstance.requestedPage.set(1);
+      expect(page.pageSize()).toBe(24);
+      expect(page.page()).toBe(0);
+
+      page.view.set('list');
       await settle();
-      await resize(588);
-      expect(fixture.componentInstance.page()).toBe(1);
+      expect(page.pageSizeOptions()).toEqual([10, 20, 50]);
+      expect(page.pageSize()).toBe(10);
     });
   });
 
@@ -439,8 +397,8 @@ describe('CatalogManagePageComponent', () => {
       expect(linkNamed('Metas colaborativas')?.getAttribute('href')).toBe(
         '/courses/C1/market/goals',
       );
-      // Movimientos has its own entry in the shell sidebar, not a tab of the market header.
-      expect(linkNamed('Movimientos')).toBeUndefined();
+      // Movimientos is a tab of the market header: nothing else in the app leads to it.
+      expect(linkNamed('Movimientos')?.getAttribute('href')).toBe('/courses/C1/market/movements');
       // The catalog totals moved to Análisis.
       expect(element().querySelector('dl.stats')).toBeNull();
     });
@@ -458,13 +416,13 @@ describe('CatalogManagePageComponent', () => {
       expect(text()).toContain('Vencida');
     });
 
-    it('asks the server for the newest first page of ten, with no filter', async () => {
+    it('asks the server for the newest first page of twelve cards, with no filter', async () => {
       await renderOffers();
 
       expect(Object.fromEntries(lastListQuery())).toEqual({
         sort: 'recent',
         page: '0',
-        size: '10',
+        size: '12',
       });
     });
 
@@ -611,7 +569,9 @@ describe('CatalogManagePageComponent', () => {
       await new Promise(resolve => setTimeout(resolve, SEARCH_DEBOUNCE_MS + 40));
       await settle();
 
-      const listAfter = answered.slice(before).filter(query => query.get('size') === LIST_SIZE);
+      const listAfter = answered
+        .slice(before)
+        .filter(query => LIST_SIZES.includes(query.get('size')));
       expect(listAfter.map(query => query.get('q'))).toEqual(['esc']);
     });
 
@@ -634,7 +594,7 @@ describe('CatalogManagePageComponent', () => {
     it('reads the result count from the server total, not from the page', async () => {
       await renderOffers([...managementOffers, ...extraShields(22)]);
 
-      expect(offerCards().length).toBe(10);
+      expect(offerCards().length).toBe(12);
       expect(element().querySelector('p.count[role="status"]')?.textContent?.trim()).toBe(
         '25 ofertas',
       );
@@ -740,6 +700,7 @@ describe('CatalogManagePageComponent', () => {
 
       buttonNamed('Lista')?.click();
       fixture.detectChanges();
+      await settle();
 
       expect(element().querySelectorAll('.row').length).toBe(3);
       expect(localStorage.getItem(VIEW_KEY)).toBe('list');
@@ -771,27 +732,29 @@ describe('CatalogManagePageComponent', () => {
 
       fixture.componentInstance.view.set('list');
       fixture.detectChanges();
+      await settle();
       expect(element().querySelectorAll('.row').length).toBe(3);
       expect(element().querySelector('.offers')?.getAttribute('data-view')).toBe('list');
 
       fixture.componentInstance.view.set('cards');
       fixture.detectChanges();
+      await settle();
       expect(element().querySelector('.row')).toBeNull();
     });
   });
 
   describe('pagination', () => {
-    it('shows two rows of cards (ten offers) per page and no pager while everything fits on one page', async () => {
-      await renderOffers([...managementOffers, ...extraShields(7)]);
+    it('shows twelve cards per page and no pager while everything fits on one page', async () => {
+      await renderOffers([...managementOffers, ...extraShields(9)]);
 
-      expect(offerCards().length).toBe(10);
+      expect(offerCards().length).toBe(12);
       expect(element().querySelector('generic-pagination')).toBeNull();
     });
 
-    it('shows a pager from the 11th offer on, with ten offers on the first page', async () => {
-      await renderOffers([...managementOffers, ...extraShields(8)]);
+    it('shows a pager from the 13th offer on, with twelve offers on the first page', async () => {
+      await renderOffers([...managementOffers, ...extraShields(10)]);
 
-      expect(offerCards().length).toBe(10);
+      expect(offerCards().length).toBe(12);
       expect(element().querySelector('generic-pagination')).not.toBeNull();
       expect(text()).toContain('ofertas');
     });
@@ -803,7 +766,7 @@ describe('CatalogManagePageComponent', () => {
       await settle();
 
       expect(lastListQuery().get('page')).toBe('1');
-      expect(offerCards().length).toBe(6);
+      expect(offerCards().length).toBe(4);
     });
 
     it('returns to the first page when the view changes', async () => {
@@ -826,7 +789,7 @@ describe('CatalogManagePageComponent', () => {
 
       page.requestedPage.set(1);
       await settle();
-      expect(offerCards().length).toBe(6);
+      expect(offerCards().length).toBe(4);
 
       page.statusFilter.set('ACTIVE');
       fixture.detectChanges();
@@ -848,7 +811,7 @@ describe('CatalogManagePageComponent', () => {
     });
 
     it('keeps the pager on the last page that still exists when the list shrinks', async () => {
-      await renderOffers([...managementOffers, ...extraShields(10)]);
+      await renderOffers([...managementOffers, ...extraShields(12)]);
       const page = fixture.componentInstance;
       page.statusFilter.set('ACTIVE');
       page.requestedPage.set(1);
@@ -856,12 +819,12 @@ describe('CatalogManagePageComponent', () => {
       expect(page.page()).toBe(1);
       expect(offerCards().length).toBe(1);
 
-      served = [managementOffers[0], ...extraShields(9)];
+      served = [managementOffers[0], ...extraShields(11)];
       page.catalog.reload();
       await settle();
 
       expect(page.page()).toBe(0);
-      expect(offerCards().length).toBe(10);
+      expect(offerCards().length).toBe(12);
       expect(element().querySelector('generic-pagination')).toBeNull();
     });
   });
@@ -1134,7 +1097,7 @@ describe('CatalogManagePageComponent', () => {
     it('shows card skeletons while loading, never an empty vitrina', async () => {
       await renderAs('PROFESSOR');
 
-      expect(element().querySelectorAll('.tpi-skeleton-card').length).toBe(10);
+      expect(element().querySelectorAll('.tpi-skeleton-card').length).toBe(12);
       // A busy ancestor would defer the loading announcement until loading ends.
       expect(element().querySelector('[role="status"]')?.closest('[aria-busy="true"]')).toBeNull();
       expect(

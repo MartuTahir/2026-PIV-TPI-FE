@@ -153,7 +153,7 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
           path: 'accounting',
           title: sectionTitle('wallet'),
           // The sidebar item (Billetera) and the page's own section name the trail.
-          data: { preload: true, breadcrumbHidden: true },
+          data: { breadcrumbHidden: true },
           canMatch: [permissionGuard('viewOwnWallet')],
           loadChildren: () =>
             import('../../features/accounting/accounting.routes').then(m => m.ACCOUNTING_ROUTES),
@@ -161,7 +161,6 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         {
           path: 'marketplace',
           title: sectionTitle('marketplace'),
-          data: { preload: true },
           loadChildren: () =>
             import('../../features/marketplace/marketplace.routes').then(m => m.MARKETPLACE_ROUTES),
         },

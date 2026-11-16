@@ -3,12 +3,12 @@ import { I18nPort } from '../../../core/i18n';
 import type { StoredItemIcon } from './item-icon';
 
 /** Item types offered by the Market base templates. */
-export type OfferItemType = 'SHIELD' | 'BOOST_XP' | 'BOOST_COINS' | 'LIFE';
+export type OfferItemType = 'SHIELD' | 'BOOST_XP' | 'BOOST_COINS' | 'LIFE' | 'AI_CREDITS';
 
 /** Which challenges a SHIELD protects. */
 export type ChallengeApplicability = 'ALL' | 'THEORETICAL_ONLY' | 'PRACTICAL_ONLY';
 
-/** Whether a boost lasts for some minutes or for some exam attempts. */
+/** Whether a boost lasts for some minutes or for some attempts. */
 export type BoostMode = 'TTL' | 'PER_EXAM';
 
 /** When a boost charge is spent. */
@@ -25,6 +25,10 @@ export interface StorefrontOfferConfiguration {
   readonly attempts?: number | null;
   readonly consumptionRule?: ConsumptionRule | null;
   readonly livesGranted?: number | null;
+  /** AI credits in one package (AI_CREDITS). */
+  readonly creditsQuantity?: number | null;
+  /** AI_CREDITS: packages LLM can still sell; absent when LLM could not be asked. */
+  readonly packagesAvailable?: number | null;
   readonly effectSummary?: string | null;
 }
 

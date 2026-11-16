@@ -5,6 +5,7 @@ import {
 import { WorkspaceFileDto } from './practical-challenges.models';
 import {
   replaceOwnedFiles,
+  springBootHiddenTests,
   springBootSampleOwnership,
 } from './sample-spring-boot-bug-fixing.fixture';
 import { sampleLines } from './sample-java-scaffold';
@@ -12,7 +13,6 @@ import { sampleLines } from './sample-java-scaffold';
 const TICKETS_MAIN = 'src/main/java/ar/edu/utn/tickets/TicketPricer.java';
 const TICKETS_VISIBLE = 'src/test/java/ar/edu/utn/visible/TicketPricerVisibleTest.java';
 const GRADING_PATH = 'tests/grading.yml';
-const HIDDEN_PREFIX = 'tests/src/test/java/ar/edu/utn/hidden/';
 
 /**
  * File the editor opens after the sample is loaded: the one the student has to refactor.
@@ -45,14 +45,13 @@ export function buildSpringBootRefactoringSample(
     if (!file) throw new Error(`The plain refactoring sample lost ${path}`);
     return file.content;
   };
-  const hidden = plain.filter(file => file.path.startsWith(HIDDEN_PREFIX));
   return [
     { path: `${root}/README.md`, content: readme },
     { path: `${root}/${TICKETS_MAIN}`, content: contentOf(TICKETS_MAIN) },
     { path: `${root}/${TICKETS_VISIBLE}`, content: contentOf(TICKETS_VISIBLE) },
     { path: GRADING_PATH, content: springGrading() },
     { path: REFACTORING_SAMPLE_POLICY_PATH, content: contentOf(REFACTORING_SAMPLE_POLICY_PATH) },
-    ...hidden.map(file => ({ path: file.path, content: file.content })),
+    ...springBootHiddenTests(plain, root),
   ];
 }
 

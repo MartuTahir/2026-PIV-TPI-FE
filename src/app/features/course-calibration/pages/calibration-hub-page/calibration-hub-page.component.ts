@@ -20,6 +20,10 @@ import {
 import { TPipe } from '../../../../core/i18n';
 import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../core/utils/persisted-view-mode.util';
 import { CourseAiHeaderComponent } from '../../../courses/ui/course-ai-header/course-ai-header.component';
 import { CourseAiSectionNavComponent } from '../../../courses/ui/course-ai-section-nav/course-ai-section-nav.component';
 import { EvaluatorChangeNoticeHostComponent } from '../evaluator-change-notice-host/evaluator-change-notice-host.component';
@@ -111,12 +115,16 @@ export class CalibrationHubPageComponent {
   });
 
   readonly view = signal<ViewMode>(this.savedView());
-  readonly options = computed<HubOption[]>(() => {
-    const author = this.canAuthor()
+  /** Said once above the options, not on each card, when the person cannot author. */
+  readonly needsWriteKey = computed(() =>
+    this.canAuthor()
       ? ''
       : this.scope.platform
         ? 'admin.institutionalCalibration.needsWrite'
-        : 'calibrationFlow.hub.needsWrite';
+        : 'calibrationFlow.hub.needsWrite',
+  );
+  readonly options = computed<HubOption[]>(() => {
+    const author = this.needsWriteKey();
     return [
       {
         id: 'manual',
@@ -135,20 +143,12 @@ export class CalibrationHubPageComponent {
   protected readonly nextVersionAvailable = AUTHORING_SERVER_SUPPORT.nextVersion;
 
   private savedView(): ViewMode {
-    try {
-      return localStorage.getItem(this.viewKey) === 'list' ? 'list' : 'cards';
-    } catch {
-      return 'cards';
-    }
+    return readPersistedViewMode(this.viewKey);
   }
 
   setView(mode: ViewMode): void {
     this.view.set(mode);
-    try {
-      localStorage.setItem(this.viewKey, mode);
-    } catch {
-      // The view is a preference: without storage it simply is not remembered.
-    }
+    persistViewMode(this.viewKey, mode);
   }
 
   /** @param option the card the person picked */

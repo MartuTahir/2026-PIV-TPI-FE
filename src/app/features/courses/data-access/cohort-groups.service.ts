@@ -1,7 +1,7 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, Signal, effect, inject, signal } from '@angular/core';
 
-import { Observable } from 'rxjs';
+import { EMPTY, Observable, expand, map, reduce } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { skipErrorToast } from '../../../core/http/http-context-tokens';
@@ -21,6 +21,15 @@ export const PARTICIPANTS_PAGE_SIZE = 100;
 /** Skips the global toast. A new context per request, because the interceptor writes to it. */
 function quietContext(quiet = true): { context?: HttpContext } {
   return quiet ? { context: skipErrorToast() } : {};
+}
+
+/** Every student of a cohort, read page by page until the last one. */
+export interface CohortStudentsRead {
+  /** Students read so far; the whole roster once loading is false and error is null. */
+  students: Signal<CohortParticipant[]>;
+  loading: Signal<boolean>;
+  /** The failure of any page, or null: a partial roster is never shown as complete. */
+  error: Signal<unknown>;
 }
 
 /**
@@ -76,16 +85,17 @@ export class CohortGroupsService {
     cohortId: () => string | undefined,
     page: () => number,
     search: () => string,
-    options: { quiet?: boolean } = {},
+    options: { quiet?: boolean; size?: () => number } = {},
   ): HttpResourceRef<CohortParticipantPageResponse | undefined> {
     return this.httpService.resource<CohortParticipantPageResponse>(() => {
       const id = cohortId();
       if (!id) return undefined;
 
+      const size = options.size ? options.size() : PARTICIPANTS_PAGE_SIZE;
       const params = new URLSearchParams({
         role: 'STUDENT',
         page: page().toString(),
-        size: PARTICIPANTS_PAGE_SIZE.toString(),
+        size: size.toString(),
       });
       const query = search().trim();
       if (query) params.set('search', query);
@@ -95,6 +105,73 @@ export class CohortGroupsService {
         ...quietContext(options.quiet === true),
       };
     });
+  }
+
+  /**
+   * Reads every student of the cohort, following the pages until the last one, and re-reads when
+   * the cohort changes. It registers an effect: call it from an injection context (a field
+   * initializer). Use it when the whole roster matters (picking by group, naming a saved pick).
+   */
+  listAllStudents(
+    cohortId: () => string | undefined,
+    options: { quiet?: boolean } = {},
+  ): CohortStudentsRead {
+    const students = signal<CohortParticipant[]>([]);
+    const loading = signal(false);
+    const error = signal<unknown>(null);
+    const quiet = options.quiet === true;
+
+    effect(onCleanup => {
+      const id = cohortId();
+      students.set([]);
+      error.set(null);
+      if (!id) {
+        loading.set(false);
+        return;
+      }
+      loading.set(true);
+      const subscription = this.fetchStudentsPage(id, 0, quiet)
+        .pipe(
+          expand(response =>
+            response.page + 1 < (response.totalPages ?? 1)
+              ? this.fetchStudentsPage(id, response.page + 1, quiet)
+              : EMPTY,
+          ),
+          map(response => response.content ?? []),
+          reduce((all, content) => [...all, ...content], [] as CohortParticipant[]),
+        )
+        .subscribe({
+          next: all => {
+            students.set(all);
+            loading.set(false);
+          },
+          error: (failure: unknown) => {
+            error.set(failure);
+            loading.set(false);
+          },
+        });
+      onCleanup(() => subscription.unsubscribe());
+    });
+
+    return { students, loading, error };
+  }
+
+  private fetchStudentsPage(
+    cohortId: string,
+    page: number,
+    quiet: boolean,
+  ): Observable<CohortParticipantPageResponse & { page: number }> {
+    const params = new URLSearchParams({
+      role: 'STUDENT',
+      page: page.toString(),
+      size: PARTICIPANTS_PAGE_SIZE.toString(),
+    });
+    return this.httpService
+      .get<CohortParticipantPageResponse>(
+        `/course/course-cohorts/${encodeURIComponent(cohortId)}/participants?${params.toString()}`,
+        quietContext(quiet),
+      )
+      .pipe(map(response => ({ ...response, page })));
   }
 
   createGroup(cohortId: string, request: CreateCohortGroupRequest): Observable<CohortGroup> {

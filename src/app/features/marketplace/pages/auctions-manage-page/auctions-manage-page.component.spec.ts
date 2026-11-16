@@ -391,11 +391,11 @@ describe('AuctionsManagePageComponent', () => {
     await render();
     const list = http
       .match(r => r.url === `${BASE}/manage`)
-      .find(r => r.request.params.get('size') === '8');
+      .find(r => r.request.params.get('size') === '12');
     expect(list?.request.params.get('page')).toBe('0');
     expect(list?.request.params.get('sort')).toBe('schedule');
     expect(list?.request.params.has('status')).toBe(false);
-    list?.flush({ content: [], page: { size: 8, number: 0, total_elements: 0, total_pages: 0 } });
+    list?.flush({ content: [], page: { size: 12, number: 0, total_elements: 0, total_pages: 0 } });
     serve();
     await rendered();
   });
@@ -437,7 +437,7 @@ describe('AuctionsManagePageComponent', () => {
   });
 
   it('pages on the server: the second page asks for page 1', async () => {
-    const many = Array.from({ length: 10 }, (_, index) => ({
+    const many = Array.from({ length: 14 }, (_, index) => ({
       ...DRAFTS.content[0],
       id: `draft-${index}`,
       lot: { ...DRAFTS.content[0].lot, name: `Borrador ${index}` },
@@ -445,7 +445,7 @@ describe('AuctionsManagePageComponent', () => {
     await render();
     serve(many);
     await rendered();
-    expect(cards().length).toBe(8);
+    expect(cards().length).toBe(12);
 
     fixture.componentInstance.requestedPage.set(1);
     await rendered();
@@ -454,9 +454,32 @@ describe('AuctionsManagePageComponent', () => {
     expect(cards().length).toBe(2);
   });
 
+  it('pages by the size the professor picks, from the first page', async () => {
+    const many = Array.from({ length: 30 }, (_, index) => ({
+      ...DRAFTS.content[0],
+      id: `draft-${index}`,
+      lot: { ...DRAFTS.content[0].lot, name: `Borrador ${index}` },
+    }));
+    await render();
+    serve(many);
+    await rendered();
+    fixture.componentInstance.requestedPage.set(1);
+    await rendered();
+    serve(many);
+    await rendered();
+    expect(fixture.componentInstance.pageSizeOptions()).toEqual([12, 24, 48]);
+
+    fixture.componentInstance.setPageSize(24);
+    await rendered();
+    serve(many);
+    await rendered();
+    expect(fixture.componentInstance.requestedPage()).toBe(0);
+    expect(cards().length).toBe(24);
+  });
+
   it('shows the error state when the list fails, and retries', async () => {
     await render();
-    serve(ALL, request => request.request.params.get('size') === '8');
+    serve(ALL, request => request.request.params.get('size') === '12');
     await settle();
 
     expect(element().querySelector('app-error-state')).not.toBeNull();
@@ -820,7 +843,7 @@ describe('AuctionsManagePageComponent', () => {
     it('shows one card skeleton per auction of a page while loading', async () => {
       await render();
 
-      expect(element().querySelectorAll('[aria-busy="true"] .tpi-skeleton-card').length).toBe(8);
+      expect(element().querySelectorAll('[aria-busy="true"] .tpi-skeleton-card').length).toBe(12);
       await answer();
     });
 
@@ -828,7 +851,7 @@ describe('AuctionsManagePageComponent', () => {
       localStorage.setItem(VIEW_KEY, 'list');
       await render();
 
-      expect(element().querySelectorAll('[aria-busy="true"] generic-skeleton').length).toBe(8);
+      expect(element().querySelectorAll('[aria-busy="true"] generic-skeleton').length).toBe(10);
       expect(element().querySelector('.tpi-skeleton-card')).toBeNull();
       await answer();
     });

@@ -146,7 +146,7 @@ describe('CalibrationHubPageComponent', () => {
     );
     expect(titles).toEqual([
       'Armar a mano',
-      'Con IA de la plataforma',
+      'Con IA de la organización',
       'Con IA externa',
       'Lanzar calibración',
     ]);
@@ -178,9 +178,9 @@ describe('CalibrationHubPageComponent', () => {
     create({ canAuthor: false, readOnly: true });
     const actions = [...host().querySelectorAll<HTMLButtonElement>('.option-action')];
     expect(actions.map(action => action.disabled)).toEqual([true, true, true, false]);
-    expect(host().querySelectorAll('.option')[1].textContent).toContain(
-      'Necesitás permiso de escritura en el curso.',
-    );
+    // The reason is said once, above the cards, not on each one of them.
+    expect(host().textContent).toContain('Necesitás permiso de escritura en el curso.');
+    expect(host().querySelectorAll('.option .unavailable').length).toBe(0);
     expect(host().textContent).toContain('Solo lectura');
   });
 

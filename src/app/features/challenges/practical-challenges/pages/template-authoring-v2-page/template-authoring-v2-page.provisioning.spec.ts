@@ -88,6 +88,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
   ];
 
   const api = {
+    saveRetrying: signal(false),
     challenge: resource(),
     templateFiles: resource(),
     contentStatus: resource(),
@@ -500,46 +501,14 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     expect(fixture.componentInstance.conflictPaths()).toEqual([]);
     expect(fixture.componentInstance.pendingChanges()).toBe(1);
     expect(saveDisabled()).toBe(false);
-    // The re-applied case needs a visible notice, not only the screen-reader status.
-    const notice = host().querySelector<HTMLElement>('.provisioning-banners #baseline-notice');
-    expect(notice).not.toBeNull();
-    expect(notice?.textContent).toContain(
+    // The re-applied case no longer renders a callout; only the screen-reader status reports it.
+    expect(host().querySelector('#baseline-notice')).toBeNull();
+    expect(host().querySelector('.provisioning-banners')?.textContent ?? '').not.toContain(
       'El repositorio tenía cambios respecto de la plantilla inicial',
     );
-
-    // Discarding drops the notice with the edits it announced.
-    fixture.componentInstance.cancelChanges();
-    fixture.detectChanges();
-    expect(host().querySelector('#baseline-notice')).toBeNull();
-  });
-
-  it('clears the baseline notice after a successful save', () => {
-    api.provisioningStatus.mockReturnValue(of(reply('READY', { baselineMatches: false })));
-    api.readTemplateBaseline.mockReturnValue(
-      readOf([
-        { path: MAIN, content: 'class Main {}' },
-        { path: UTIL, content: 'class Util { /* from repo */ }' },
-      ]),
+    expect(host().querySelector('.sr-status')?.textContent).toContain(
+      'El repositorio tenía cambios respecto de la plantilla inicial',
     );
-    api.syncTemplate.mockReturnValue(of({ commitSha: 'sha-1', branch: 'main', timestamp: '' }));
-    render({ source: 'SNAPSHOT' });
-    fixture.componentInstance.editContent('class Main { int a; }', MAIN);
-
-    vi.advanceTimersByTime(1000);
-    fixture.detectChanges();
-    expect(host().querySelector('#baseline-notice')).not.toBeNull();
-
-    // After the save the repository serves exactly what was saved.
-    api.readTemplateBaseline.mockReturnValue(
-      readOf([
-        { path: MAIN, content: 'class Main { int a; }' },
-        { path: UTIL, content: 'class Util { /* from repo */ }' },
-      ]),
-    );
-    saveWithPrompt();
-    fixture.detectChanges();
-
-    expect(host().querySelector('#baseline-notice')).toBeNull();
   });
 
   it('keeps the draft and lists the files when the repository changed the same path', () => {
@@ -562,8 +531,6 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     );
     expect(host().textContent).toContain('Revisá estos archivos');
     expect(host().querySelector('.conflict-files')?.textContent).toContain(MAIN);
-    // With conflicts the review callout is the visible flow; no extra baseline notice.
-    expect(host().querySelector('#baseline-notice')).toBeNull();
 
     fixture.componentInstance.useRepositoryVersions();
     fixture.detectChanges();
@@ -1001,7 +968,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       const draft = fixture.componentInstance.draftFiles();
       expect(draft.find(f => f.path === MAIN)?.content).toBe('class Main { int a; }');
       expect(draft.find(f => f.path === UTIL)?.content).toBe('class Util { /* from repo */ }');
-      expect(host().querySelector('#baseline-notice')).not.toBeNull();
+      expect(host().querySelector('#baseline-notice')).toBeNull();
       expect(saveDisabled()).toBe(false);
     });
 
@@ -1403,7 +1370,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
         { path: MAIN, content: 'class Main { int a; }' },
         { path: UTIL, content: 'class Util { int b; }' },
       ]);
-      expect(fixture.componentInstance.baselineNotice()).toBe(true);
+      expect(fixture.componentInstance.conflictPaths()).toEqual([]);
     });
 
     it('adopts the current refs and resends once after a stale-refs 409 on an unchanged template', () => {
