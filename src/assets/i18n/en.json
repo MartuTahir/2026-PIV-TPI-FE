@@ -1,7 +1,7 @@
 {
   "resourceWizard": {
     "edit": {
-      "title": "Edit “{{ title }}”",
+      "title": "Edit resource",
       "lead": "Change what you need. You can go to any step and save whenever you want.",
       "locked": "the type does not change. For another type, add a new resource.",
       "renameHint": "The name also changes on the course map.",
@@ -15,8 +15,8 @@
       "loading": "Loading the resource…"
     },
     "eyebrow": "Unit · Resources",
-    "title": "Add resource",
-    "lead": "Prepare the content, then set when and how students can see it.",
+    "title": "Add resources",
+    "lead": "Create the content your students will see",
     "stepsLabel": "Steps",
     "stepOf": "Step {{ step }} of {{ total }}",
     "steps": {
@@ -229,7 +229,9 @@
         "content": "content"
       },
       "invalid": "Check the content",
-      "stillUploading": "Some files are still uploading. You can add them when they finish."
+      "stillUploading": "Some files are still uploading. You can add them when they finish.",
+      "readyCount": "{{ ready }} of {{ total }} resources ready",
+      "readyOne": "{{ ready }} of 1 resource ready"
     },
     "leftovers": {
       "title": "Unused content will be discarded",
@@ -31562,7 +31564,6 @@
       "typescriptRefactoringReadme": "# Tickets: price table\n\nSample TypeScript project (Node 22 and Vitest) for a **refactoring** challenge.\n\n## What it does\n\n`priceCents`, in `src/ticket-pricer.ts`, computes the price of a ticket in cents (integers) from the age, whether the person is a student, whether it is the weekend and whether they are a member.\n\n## Rules (the current behavior is correct)\n\n| Category | Who | Base price | Weekend surcharge |\n| --- | --- | --- | --- |\n| Child | under 12 | 600 | 100 |\n| Senior | 65 or older | 800 | 100 |\n| Student | 12 to 64, student | 900 | 200 |\n| General | everyone else | 1200 | 200 |\n\n- Age decides before the student flag.\n- Being a member takes 100 cents off any ticket.\n- A negative age is rejected with `RangeError`.\n\n## What is asked\n\nRefactor `priceCents` so the code is simpler and less repetitive **without changing any price**. The tests you cannot see check that the behavior is kept, and the challenge policy measures how much the code improved.\n\n## How to check\n\n```\nnpm ci\nnpm run build\nnpm test\n```\n\nA TypeScript compile error, or an `npm` that does not start, is not part of the exercise: check your code before going on.",
       "unavailableNotJava": "The sample challenge exists for Java and, for bug fixing and refactoring, also for TypeScript and C#; for bug fixing, also for JavaScript: this challenge uses another language or type.",
       "unavailableBackendExcluded": "The sample challenge is the Java project and the evaluation does not select the backend. Add it to selected_components in tests/composition-evaluation.json to load it.",
-
       "unavailableComposed": "The sample challenge is not offered over a composed project (components/ folder), because it would leave it with two incompatible trees.",
       "unavailablePending": "Wait until the repository template finishes preparing: then you can load the sample.",
       "tooltipBugFixing": "Replace the files with a bug-fixing sample: its starter code has a defect that a private test detects on purpose",

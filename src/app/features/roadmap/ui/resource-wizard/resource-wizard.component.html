@@ -1,29 +1,40 @@
 <header class="wizard-head">
-  <div>
-    <div class="eyebrow">{{ 'resourceWizard.eyebrow' | t }}</div>
-    @if (editing()) {
-      <h1>{{ 'resourceWizard.edit.title' | t: { title: editOriginalTitle() } }}</h1>
-      <p class="lead">{{ 'resourceWizard.edit.lead' | t }}</p>
-    } @else {
-      <h1>{{ 'resourceWizard.title' | t }}</h1>
-      <p class="lead">{{ 'resourceWizard.lead' | t }}</p>
-    }
+  <div class="head-row">
+    <button
+      type="button"
+      class="back"
+      [attr.aria-label]="'resourceWizard.actions.cancel' | t"
+      [attr.title]="'resourceWizard.actions.cancel' | t"
+      (click)="cancel()"
+    >
+      &larr;
+    </button>
+    <div class="titles">
+      @if (editing()) {
+        <h1>{{ 'resourceWizard.edit.title' | t }}</h1>
+        <p class="lead">{{ 'resourceWizard.edit.lead' | t }}</p>
+      } @else {
+        <h1>{{ 'resourceWizard.title' | t }}</h1>
+        <p class="lead">{{ 'resourceWizard.lead' | t }}</p>
+      }
+    </div>
   </div>
 
   <nav class="stepper" [attr.aria-label]="'resourceWizard.stepsLabel' | t">
     @for (step of steps; track step.number) {
+      @let isDone = state.reached() > step.number && state.step() !== step.number;
       <button
         type="button"
         class="step"
         [class.active]="state.step() === step.number"
-        [class.done]="state.reached() > step.number && state.step() !== step.number"
+        [class.done]="isDone"
         [class.err]="step.number === 1 && state.contentErrorsShown() && !state.contentValid()"
         [disabled]="step.number > state.reached()"
         [attr.aria-current]="state.step() === step.number ? 'step' : null"
         (click)="goTo(step.number)"
       >
-        <span class="num">{{ step.number }}</span>
-        {{ step.key | t }}
+        <span class="num" aria-hidden="true">{{ isDone ? '✓' : step.number }}</span>
+        <span class="label">{{ step.key | t }}</span>
       </button>
     }
   </nav>
@@ -616,11 +627,29 @@
       {{ finishLabel() }}
     </generic-button>
   } @else {
-    @if (state.step() > 1) {
-      <generic-button variant="secondary" [disabled]="busy()" (click)="back()">
-        {{ 'resourceWizard.actions.back' | t }}
-      </generic-button>
-    }
+    <p class="progress" aria-live="polite">
+      @if (batch.count() === 1) {
+        <span>{{ 'resourceWizard.batch.readyOne' | t: { ready: readyCount() } }}</span>
+      } @else {
+        <span>
+          {{
+            'resourceWizard.batch.readyCount' | t: { ready: readyCount(), total: batch.count() }
+          }}
+        </span>
+      }
+      <span class="dots" aria-hidden="true">
+        @for (entry of batch.items(); track entry.id) {
+          <span class="dot" [class.ready]="entryStatus(entry).tone === 'ok'"></span>
+        }
+      </span>
+    </p>
+    <generic-button
+      variant="secondary"
+      [disabled]="busy() || state.step() === 1"
+      (click)="back()"
+    >
+      {{ 'resourceWizard.actions.back' | t }}
+    </generic-button>
     @if (state.step() < 3) {
       <generic-button variant="primary" (click)="next()">
         {{ 'resourceWizard.actions.next' | t }}

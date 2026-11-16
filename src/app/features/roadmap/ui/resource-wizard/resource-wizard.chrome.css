@@ -1,0 +1,235 @@
+/* Chrome of the wizard, as in the reference: the header with the back arrow, the horizontal stepper and
+   the fixed bottom bar. The screen's own styles stay in resource-wizard.component.css. */
+
+h1 {
+  margin: var(--space-1) 0 var(--space-2);
+  font-size: var(--fs-h2);
+  font-weight: 650;
+}
+
+h2,
+h3 {
+  margin: 0;
+  font-weight: 650;
+}
+
+.lead,
+.small,
+.hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+}
+
+.pgroup {
+  padding: var(--space-2) var(--space-1) var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--fs-micro);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.wizard-head {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-5) 0;
+}
+
+.head-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.head-row h1 {
+  margin-top: 0;
+}
+
+.back {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-top: 2px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--fs-lead);
+  cursor: pointer;
+}
+
+.back:hover {
+  border-color: var(--color-line);
+  background: var(--color-surface);
+}
+
+.back:focus-visible,
+.step:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--accent-primary));
+  outline-offset: var(--focus-ring-offset, 2px);
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.step {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--fs-small);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.step:last-child {
+  flex: 0 0 auto;
+}
+
+/* The line that joins a circle to the next one: blue up to the step on screen, grey after it. */
+.step::after {
+  content: '';
+  flex: 1 1 auto;
+  min-width: 24px;
+  height: 2px;
+  margin: 0 var(--space-3);
+  border-radius: 2px;
+  background: var(--color-line);
+}
+
+.step:last-child::after {
+  display: none;
+}
+
+.step.active::after,
+.step.done::after {
+  background: var(--accent-primary);
+}
+
+.step:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.step:not(:disabled):hover {
+  color: var(--color-ink);
+}
+
+.step.active {
+  color: var(--color-ink);
+  font-weight: 650;
+}
+
+.step.done {
+  color: var(--color-ink-soft);
+}
+
+.num {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--color-line);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+  font-weight: 650;
+}
+
+.step.active .num {
+  border-color: var(--accent-primary);
+  background: var(--accent-primary);
+  color: var(--on-accent-primary);
+}
+
+.step.done .num {
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+}
+
+.step.err .num {
+  border-color: var(--accent-danger);
+  color: var(--accent-danger);
+}
+
+.footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--color-line);
+  background: var(--color-canvas);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.foot-msg {
+  margin: 0;
+  color: var(--accent-danger);
+  font-size: var(--fs-small);
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.dots {
+  display: flex;
+  gap: 6px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-line);
+}
+
+.dot.ready {
+  background: var(--accent-primary);
+}
+
+@media (width <= 900px) {
+  .wizard-head {
+    padding: var(--space-4) var(--space-4) 0;
+  }
+}
+
+@media (width <= 640px) {
+  .step::after {
+    margin: 0 var(--space-2);
+  }
+
+  .step:not(.active) .label {
+    display: none;
+  }
+}

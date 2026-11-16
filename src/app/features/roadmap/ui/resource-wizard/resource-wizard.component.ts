@@ -530,6 +530,11 @@ export class ResourceWizardComponent {
     return this.batch.count() > 1;
   }
 
+  /** Resources the list shows as ready: the status of each one, as the list computes it. */
+  protected readonly readyCount = computed(
+    () => this.batch.items().filter(entry => this.entryStatus(entry).tone === 'ok').length,
+  );
+
   /** The final button waits while a file of the batch still uploads. */
   protected uploadsPending(): boolean {
     return this.batch.pendingUploads() > 0;

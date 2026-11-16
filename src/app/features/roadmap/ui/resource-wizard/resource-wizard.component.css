@@ -9,127 +9,6 @@
   color: var(--color-ink);
 }
 
-.wizard-head {
-  padding: var(--space-5) var(--space-5) 0;
-}
-
-.eyebrow,
-.pgroup {
-  color: var(--text-muted);
-  font-size: var(--fs-micro);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-h1 {
-  margin: var(--space-1) 0 var(--space-2);
-  font-size: var(--fs-h2);
-  font-weight: 650;
-}
-
-h2,
-h3 {
-  margin: 0;
-  font-weight: 650;
-}
-
-.lead,
-.small,
-.hint {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: var(--fs-small);
-}
-
-.stepper {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  margin-top: var(--space-4);
-  border-bottom: 1px solid var(--color-line);
-}
-
-/* Steps are plain tabs, not buttons of the kit: no box, the number in a circle and an underline. */
-.step {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 48px;
-  margin: 0 var(--space-5) 0 0;
-  padding: 0 var(--space-4) var(--space-3) 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  color: var(--text-muted);
-  font: inherit;
-  font-size: var(--fs-small);
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.step:focus-visible {
-  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--accent-primary));
-  outline-offset: var(--focus-ring-offset, 2px);
-}
-
-.step:disabled {
-  cursor: default;
-  opacity: 0.55;
-}
-
-.step:not(:disabled):hover {
-  color: var(--color-ink);
-}
-
-.step::after {
-  content: '';
-  position: absolute;
-  right: var(--space-4);
-  bottom: -1px;
-  left: 0;
-  height: 2px;
-  background: transparent;
-}
-
-.step.active {
-  color: var(--color-ink);
-}
-
-.step.active::after {
-  background: var(--accent-primary);
-}
-
-.step.done {
-  color: var(--color-ink-soft);
-}
-
-.num {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border: 1px solid var(--color-line);
-  border-radius: 50%;
-  font-size: var(--fs-micro);
-  font-weight: 650;
-}
-
-.step.active .num {
-  border-color: var(--accent-primary);
-  background: var(--accent-primary-fill);
-  color: var(--on-accent-primary);
-}
-
-.step.done .num {
-  border-color: var(--accent-success);
-  color: var(--accent-success);
-}
-
-.step.err .num {
-  color: var(--accent-danger);
-}
-
 .content {
   display: flex;
   flex: 1;
@@ -540,10 +419,6 @@ h3 {
   overflow: auto;
 }
 
-.pgroup {
-  padding: var(--space-2) var(--space-1) var(--space-1);
-}
-
 /* «Así queda»: the unit as it is, with the resource being added in green. */
 .result {
   display: flex;
@@ -631,26 +506,6 @@ h3 {
   white-space: nowrap;
 }
 
-.footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-5);
-  border-top: 1px solid var(--color-line);
-  background: var(--color-canvas);
-}
-
-.spacer {
-  flex: 1;
-}
-
-.foot-msg {
-  margin: 0;
-  color: var(--accent-danger);
-  font-size: var(--fs-small);
-}
-
 @media (width <= 900px) {
   :host {
     height: auto;
@@ -671,7 +526,4 @@ h3 {
     padding: var(--space-4);
   }
 
-  .wizard-head {
-    padding: var(--space-4) var(--space-4) 0;
-  }
 }
