@@ -43,6 +43,7 @@ import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import {
   defaultIconKeyOf,
   freeLivesOf,
+  isCountableStudentActivity,
   isEditableActivity,
   prerequisiteModeOf,
   type Activity,
@@ -212,6 +213,7 @@ import {
   loadUnitContent,
   unitNodeEntriesOf,
   visibleNodeNamesOf,
+  type UnitNodeEntry,
 } from '../../data-access/roadmap/unit-content';
 
 import {
@@ -1020,7 +1022,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (!section) return [];
     // A teacher/gestor preview sees every node as available: nothing is locked for them.
     if (!this.isStudentSession()) {
-      return section.activities.filter(isEditableActivity).map(activity => ({
+      return section.activities.filter(isEditableActivity).map((activity): UnitNodeEntry => ({
         id: activity.id,
         type: activity.type,
         status: 'enabled' as const,
@@ -1147,6 +1149,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const progress = this.store.progress();
     return progress ? freeLivesOf(progress) : null;
   });
+  /** Unit entries that belong in learning-progress totals; waiting recovery nodes remain visible. */
+  protected readonly countableUnitEntries = computed(() =>
+    this.unitEntries().filter(
+      entry =>
+        entry.completionCountable ??
+        isCountableStudentActivity(entry, this.store.progress()?.recoveryPending),
+    ),
+  );
   /**
    * What the unit still waits for in words (HU-58, T-58.4): the units to complete and the XP missing,
    * for the node list. Null when the student can enter it, or for a teacher preview.
@@ -1268,7 +1278,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   /** Unit completion includes every read content and completed challenge. */
   protected readonly unitProgress = computed(() => {
-    const entries = this.unitEntries();
+    const entries = this.countableUnitEntries();
     return { done: entries.filter(isDone).length, total: entries.length };
   });
 

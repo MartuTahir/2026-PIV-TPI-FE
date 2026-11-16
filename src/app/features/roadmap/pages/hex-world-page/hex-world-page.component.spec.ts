@@ -30,6 +30,7 @@ import type {
   Roadmap,
   Section,
 } from '../../data-access/roadmap/roadmap.models';
+import { countableActivityCountOf } from '../../data-access/roadmap/roadmap.models';
 import { ChallengeAttemptService } from '../../data-access/challenge-attempt/challenge-attempt.service';
 import { VisitService } from '../../data-access/roadmap/visit.service';
 import { ChallengeIntroService } from '../../../courses/data-access/challenge-intro.service';
@@ -2482,7 +2483,7 @@ describe('PlayComponent', () => {
       expect(progress?.previousElementSibling?.classList).toContain('hud-contents-head');
       expect(progress?.firstElementChild?.tagName.toLowerCase()).toBe('generic-progress');
       expect(progress?.lastElementChild?.textContent?.trim()).toBe(
-        `0/${roadmapSeed().sections[0].activities.length} nodos`,
+        `0/${countableActivityCountOf([roadmapSeed().sections[0]])} nodos`,
       );
       expect(progress?.textContent).not.toContain('%');
       // The bar carries no visible label: the count under it already says what it measures.

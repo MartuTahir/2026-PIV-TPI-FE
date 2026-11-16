@@ -18,6 +18,7 @@ import { RoadmapDataPort } from './roadmap-data.port';
 import { InMemoryRoadmapAdapter } from './in-memory-roadmap.adapter';
 import {
   Activity,
+  countableActivityCountOf,
   CONTENT_LINK_FAILED,
   isEditableActivity,
   NewActivity,
@@ -309,7 +310,7 @@ describe('RoadmapStore', () => {
     const seed = store.courses().find(c => c.courseCohortId === COURSE_SEED_ID);
     const other = store.courses().find(c => c.courseCohortId === OTHER_COURSE);
     expect(seed?.sections).toBe(store.sections().length);
-    expect(seed?.nodes).toBe(store.sections().reduce((n, s) => n + s.activities.length, 0));
+    expect(seed?.nodes).toBe(countableActivityCountOf(store.sections()));
     expect(other).toMatchObject({ sections: 1, nodes: 0 });
   });
 
