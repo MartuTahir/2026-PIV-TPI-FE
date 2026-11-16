@@ -8,7 +8,7 @@ Delivery: one PR, `ask-on-risk`. Test runner: Vitest (`npx ng test --no-watch --
 - S1 (equal split). "cuando hay mas de una prueba y toco el boton de repartir en partes iguales, [...] por mas que en los porcentajes salga el 50% en los numeros sale solo 1. El numero del input deberia ser igual al que tiene a la derecha."
   - Resolved by L7: the split gives every card 100 divided by the count, rounded to 2 decimals (33.33 for 3), so the input shows the same number as its effective percentage. Supersedes the weight-1 decision of `722-points-as-weights-front.md`.
 - S2 (profile and limits layout). "todo lo de perfil, destino de ejecucion, limite de memoria etc deberia estar a la derecha del titulo de Perfil y limites para ahorrar espacio [...] en la version real queda bien que este todo en la misma row digamos."
-  - Open: `generic-edit-view` (ui-kit) has no slot beside the title. Waiting for the user's decision.
+  - On hold by L9: `generic-edit-view` (ui-kit) has no slot beside the title. Out of this PR.
 - S5 (undo notice). "este aviso deberia cerrarse solo como los demas de la plataforma, deberia tener solo el boton de deshacer y borrarse solo."
   - The notice keeps only "Deshacer" (no "Cerrar aviso").
   - It closes by itself after the platform toast duration (6000 ms, `ToastService.show` default), and then nothing is left to undo, the same as closing it before.
@@ -20,7 +20,7 @@ Delivery: one PR, `ask-on-risk`. Test runner: Vitest (`npx ng test --no-watch --
 | --- | ----- | ------ | ----------------------- | -------- |
 | T1  | S5    | inline | done                    | L4       |
 | T2  | S1    | inline | done                    | L5, L7   |
-| T3  | S2    | inline | blocked (user decision) | L6       |
+| T3  | S2    | inline | on hold (L9)            | L6       |
 
 ## Log
 
@@ -32,3 +32,4 @@ Delivery: one PR, `ask-on-risk`. Test runner: Vitest (`npx ng test --no-watch --
 - L6 (T3): `generic-edit-view` renders the title and summary above the default content and has no slot beside the title (only a badge slot and `[aside]`).
 - L7 (2026-11-16, user, verbatim): "Sobre el punto 1, me chupa un huevo lo que haya hecho Martin, quiero que en el input se vea el número redondeado a 2 decimales, tipo 33,33. Es eso posible?"
 - L8 (T2): `splitEvenly(n)` returns `n` times `round(100 / n, 2)`. Equal weights keep every card worth exactly the same; the weights add up to about 100 (99.99 for 3) and the Sandbox normalizes them. Min weight is 1 at 100 cards. RED: 4 failing (grading-totals, test-totals, test-cards-section incl. the input value equal to the percentage); GREEN: auto-grading suite 42 files / 801 tests passed. No help text mentioned weight 1.
+- L9 (2026-11-16, user, verbatim): "dejemos eso en stand by por el momento. Pushea y abri PR contra develop con los cambios nuevos del 33.33 y lo del aviso". T3 on hold; the PR holds T1 and T2.
