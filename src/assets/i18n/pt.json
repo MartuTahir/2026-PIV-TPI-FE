@@ -27968,6 +27968,9 @@
     "editNode": "Editar nó",
     "actionsAria": "Ações do nó {{ name }}",
     "actionsResourceAria": "Ações do material {{ name }}",
+    "createNodeFromResource": "Criar nó",
+    "createNodeFromResourceAria": "Criar nó para {{ name }}",
+    "deleteResourceAria": "Excluir {{ name }}",
     "movedTo": "«{{ name }}» ficou na posição {{ position }} de {{ total }}.",
     "studentStatus": {
       "resolved": "Resolvido",

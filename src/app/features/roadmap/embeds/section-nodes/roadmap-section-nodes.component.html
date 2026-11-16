@@ -166,6 +166,28 @@
                   </generic-button>
                 </span>
               }
+              <!-- A material without node: the two actions a teacher needs are visible, not hidden in the ⋮ menu. -->
+              @if (!node) {
+                <generic-button
+                  variant="secondary"
+                  size="sm"
+                  [disabled]="!un"
+                  [ariaLabel]="
+                    'roadmapNodes.createNodeFromResourceAria' | t: { name: titleOf(row) }
+                  "
+                  (click)="edit(row)"
+                >
+                  {{ 'roadmapNodes.createNodeFromResource' | t }}
+                </generic-button>
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [ariaLabel]="'roadmapNodes.deleteResourceAria' | t: { name: titleOf(row) }"
+                  (click)="removeRow(row)"
+                >
+                  {{ 'common.actions.delete' | t }}
+                </generic-button>
+              }
               <!-- Editing and removing live in the row's ⋮ menu, at the right end of the card. -->
               <generic-dropdown
                 class="row-menu"

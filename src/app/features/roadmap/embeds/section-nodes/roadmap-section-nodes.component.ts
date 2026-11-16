@@ -826,7 +826,15 @@ export class RoadmapSectionNodesComponent {
     for (const row of this.rows()) {
       const replace = replaceActionOf(row.resource);
       menus.set(this.rowKey(row), [
-        { id: 'edit', label: this.i18n.t('roadmapNodes.editNode'), disabled: !inRoadmap },
+        {
+          id: 'edit',
+          label: this.i18n.t(
+            row.kind === 'resource'
+              ? 'roadmapNodes.createNodeFromResource'
+              : 'roadmapNodes.editNode',
+          ),
+          disabled: !inRoadmap,
+        },
         ...(row.resource && !row.resource.repository
           ? [{ id: 'details', label: this.i18n.t('roadmapNodes.editDetails') }]
           : []),

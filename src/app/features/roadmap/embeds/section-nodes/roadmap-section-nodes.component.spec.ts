@@ -1776,9 +1776,77 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       const labels = (component.rowMenus().get(component.rowKey(row)) ?? []).map(i => i.label);
 
       // A material that is not a node yet has nothing to move.
-      expect(labels).toEqual(['Editar nodo', 'Editar datos', 'Reemplazar archivo', 'Eliminar']);
-      // Rules are edited inside the node dialog now: no separate button on the row.
-      expect(rowOf(fixture, FILE.title).querySelector('generic-button')).toBeNull();
+      expect(labels).toEqual(['Crear nodo', 'Editar datos', 'Reemplazar archivo', 'Eliminar']);
+      // Rules are edited inside the node dialog now: the row's only buttons are the two actions.
+      expect(buttonTexts(rowOf(fixture, FILE.title))).toEqual(['Crear nodo', 'Eliminar']);
+    });
+
+    /** The visible text of each button inside a row. */
+    function buttonTexts(row: HTMLElement): string[] {
+      return Array.from(row.querySelectorAll<HTMLElement>('generic-button')).map(button =>
+        (button.textContent ?? '').trim(),
+      );
+    }
+
+    it('shows «Crear nodo» and «Eliminar» on a material without node', () => {
+      const { fixture } = mountWith([FILE]);
+      expect(buttonTexts(rowOf(fixture, FILE.title))).toEqual(['Crear nodo', 'Eliminar']);
+    });
+
+    it('starts the node of a material from «Crear nodo»', () => {
+      const { fixture } = mountWith([FILE]);
+      const component = fixture.componentInstance;
+      const edit = vi.spyOn(component, 'edit').mockImplementation(() => undefined);
+      const row = component.rows().find(r => r.resource?.id === FILE.id);
+      if (!row) throw new Error('no row for the material');
+      const [create] = Array.from(
+        rowOf(fixture, FILE.title).querySelectorAll<HTMLElement>('generic-button'),
+      );
+      create.click();
+
+      expect(edit).toHaveBeenCalledWith(row);
+    });
+
+    it('asks before deleting a material from «Eliminar», and deletes it only once confirmed', () => {
+      const { fixture } = mountWith([FILE]);
+      const component = fixture.componentInstance;
+      const removed: string[] = [];
+      component.removeResource.subscribe(id => removed.push(id));
+      const row = component.rows().find(r => r.resource?.id === FILE.id);
+      if (!row) throw new Error('no row for the material');
+      const [, remove] = Array.from(
+        rowOf(fixture, FILE.title).querySelectorAll<HTMLElement>('generic-button'),
+      );
+      remove.click();
+      fixture.detectChanges();
+
+      expect(component.pendingRemoval()).toEqual(row);
+      expect(removed).toEqual([]);
+      const modal = document.querySelector('generic-confirm-modal');
+      const buttons = Array.from(
+        modal?.querySelectorAll<HTMLButtonElement>('.tpi-modal-foot button') ?? [],
+      );
+      expect(buttons.map(button => button.textContent?.trim())).toEqual([
+        'Cancelar',
+        'Eliminar material',
+      ]);
+      buttons[1].click();
+      fixture.detectChanges();
+
+      expect(removed).toEqual([FILE.id]);
+    });
+
+    it('shows no «Crear nodo» or «Eliminar» on the rows that already are nodes', () => {
+      const { fixture } = mountWith([FILE]);
+      const component = fixture.componentInstance;
+      expect(component.rows().some(r => r.kind === 'node')).toBe(true);
+      const labels = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('generic-button'),
+      ).map(button => (button.textContent ?? '').trim());
+
+      // Only the material's row carries the two actions.
+      expect(labels.filter(label => label === 'Crear nodo')).toHaveLength(1);
+      expect(labels.filter(label => label === 'Eliminar')).toHaveLength(1);
     });
 
     it('offers «Editar enlace o video» for a link and nothing to replace in a repository', () => {
@@ -1792,12 +1860,12 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       };
 
       expect(labelsOf(LINK.id)).toEqual([
-        'Editar nodo',
+        'Crear nodo',
         'Editar datos',
         'Editar enlace o video',
         'Eliminar',
       ]);
-      expect(labelsOf('repo-1')).toEqual(['Editar nodo', 'Eliminar']);
+      expect(labelsOf('repo-1')).toEqual(['Crear nodo', 'Eliminar']);
     });
 
     it('opens the replacement of a material and asks the page to read it again once done', () => {

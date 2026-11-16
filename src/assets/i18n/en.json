@@ -27968,6 +27968,9 @@
     "editNode": "Edit node",
     "actionsAria": "Actions of the node {{ name }}",
     "actionsResourceAria": "Actions of the material {{ name }}",
+    "createNodeFromResource": "Create node",
+    "createNodeFromResourceAria": "Create node for {{ name }}",
+    "deleteResourceAria": "Delete {{ name }}",
     "movedTo": "“{{ name }}” is now in position {{ position }} of {{ total }}.",
     "studentStatus": {
       "resolved": "Resolved",
