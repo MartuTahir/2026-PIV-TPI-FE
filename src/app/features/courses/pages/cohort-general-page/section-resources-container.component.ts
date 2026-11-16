@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, of } from 'rxjs';
+import { Subscription, catchError, of } from 'rxjs';
 
 import {
   GenericButton,
@@ -247,6 +247,8 @@ export class SectionResourcesContainerComponent {
   }
 
   readonly countedAttempts = signal<ReadonlyMap<string, NodeCountedAttempt>>(new Map());
+  /** Course the badges on screen belong to, so a change of course starts them from scratch. */
+  private countedCourse: string | null = null;
 
   /**
    * Counted attempts the engine refused with 403/404, keyed by course, node and challenge. A denial is an
@@ -353,7 +355,7 @@ export class SectionResourcesContainerComponent {
 
   private readonly sectionLoadTracker = inject(SectionLoadTracker, { optional: true });
 
-  private readonly loadCountedAttemptsEffect = effect(() => {
+  private readonly loadCountedAttemptsEffect = effect(onCleanup => {
     if (!(this.sectionLoadTracker?.settled() ?? true)) return;
     // A counted attempt is the signed-in student's own. Engine answers 403 to `students/me`
     // from a professor, a manager or any viewer who is not a student of this course, and a
@@ -365,25 +367,33 @@ export class SectionResourcesContainerComponent {
     // The counted attempt is the student's own: a professor would only get a 403 for each node.
     if (this.cohortFacade?.isStudent() === false) return;
     if (!service || !courseId || nodes.length === 0) return;
+    // A later run supersedes this one: its answers are dropped instead of landing on a newer map.
+    const run = new Subscription();
+    onCleanup(() => run.unsubscribe());
     untracked(() => {
-      // Each badge fills in as its own answer arrives, instead of waiting for the slowest one.
-      this.countedAttempts.set(new Map());
+      // Another course's badges mean nothing here; the same course keeps them while it re-reads.
+      if (this.countedCourse !== courseId) {
+        this.countedCourse = courseId;
+        this.countedAttempts.set(new Map());
+      }
       for (const node of nodes) {
         const key = `${courseId}:${node.id}:${node.challengeId}`;
         if (this.refusedCountedAttempts.has(key)) continue;
-        service
-          .countedAttempt(courseId, node.id, node.challengeId!, { quiet: true })
-          .pipe(
-            catchError((error: unknown) => {
-              // Only a denial is remembered: a transient failure may succeed on the next run.
-              const status = httpStatusOf(error);
-              if (status === 403 || status === 404) this.refusedCountedAttempts.add(key);
-              return of(null);
+        run.add(
+          service
+            .countedAttempt(courseId, node.id, node.challengeId!, { quiet: true })
+            .pipe(
+              catchError((error: unknown) => {
+                // Only a denial is remembered: a transient failure may succeed on the next run.
+                const status = httpStatusOf(error);
+                if (status === 403 || status === 404) this.refusedCountedAttempts.add(key);
+                return of(null);
+              }),
+            )
+            .subscribe(attempt => {
+              if (attempt) this.countedAttempts.update(prev => new Map(prev).set(node.id, attempt));
             }),
-          )
-          .subscribe(attempt => {
-            if (attempt) this.countedAttempts.update(prev => new Map(prev).set(node.id, attempt));
-          });
+        );
       }
     });
   });
