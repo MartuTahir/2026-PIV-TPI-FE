@@ -652,6 +652,29 @@ export class RoadmapStore {
     this.reload();
   }
 
+  /** Opens the course from a roadmap already read by the same navigation. */
+  openWithRoadmap(courseCohortId: string, roadmap: Roadmap, roadmapId: string | null = null): void {
+    this._hasOpened.set(true);
+    this.badgeAwards.setActiveCourse(courseCohortId);
+    const sameCourse = this._courseCohortId() === courseCohortId && this._roadmapId() === roadmapId;
+    if (!sameCourse) {
+      this.materialsRequest?.unsubscribe();
+      this.materialsSeq++;
+      this._chosenGroupId.set(null);
+      this._materials.set({});
+      this._materialsStatus.set('idle');
+      this._sectionSync.set({ status: 'idle' });
+      this._retiredUnits.set([]);
+    }
+    this._courseCohortId.set(courseCohortId);
+    this._roadmapId.set(roadmapId);
+    this._groupSelection.set(roadmap.groupSelection ?? null);
+    this._roadmap.set(roadmap);
+    this._roadmapMissing.set(false);
+    this._roadmapStatus.set('ready');
+    this.selection?.select(courseCohortId, roadmapId);
+  }
+
   /**
    * Opens the course only if it is not the one already open: lets several widgets of one page ask
    * for the same course without each one clearing and refetching the roadmap.

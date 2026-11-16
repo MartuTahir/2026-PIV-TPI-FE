@@ -938,9 +938,12 @@ describe('CohortGeneralPageComponent', () => {
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     expect(host.textContent).toContain('Apunte de Unidad 1.pdf');
-    const [cohortIdSignal, sectionIdSignal] = contentService.listContents.mock.calls[0];
-    expect(cohortIdSignal()).toBe('cohort-200');
-    expect(sectionIdSignal()).toBe(sectionsService.section.id);
+    // The card lists what the page read for every section: its own read stays idle.
+    const [cohortIdSignal] = contentService.listContents.mock.calls[0];
+    expect(cohortIdSignal()).toBeUndefined();
+    const [cohortId, sectionIds] = contentService.listContentsBySection.mock.calls[0];
+    expect(cohortId()).toBe('cohort-200');
+    expect(sectionIds()).toContain(sectionsService.section.id);
 
     // Whoever edits the course sees the PDF as a reading node, opened from its title.
     host

@@ -190,6 +190,7 @@ type TalkStep = number | { read: string } | 'going';
 
 import { MaterialAccessComponent } from '../../ui/material-access/material-access.component';
 import { NodeDetailComponent } from '../../ui/node-detail/node-detail.component';
+import type { UnitContent } from '../../data-access/roadmap/unit-content';
 import { Icon3dComponent } from '../../ui/icon-3d/icon-3d.component';
 import type { RoadmapIconKey } from '../../ui/icon-3d/icon-3d-geometries';
 import {
@@ -210,7 +211,8 @@ import {
   effectiveAvailabilityWindowOf,
   type AvailabilityNotice,
   isUnitLocked,
-  loadUnitContent,
+  loadUnitContentFromRoadmapRead,
+  loadUnitContentFromRoadmap,
   unitNodeEntriesOf,
   visibleNodeNamesOf,
   type UnitNodeEntry,
@@ -954,6 +956,47 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    * endpoint, so the list applies the same unlock rule as the chest detail. Idle until the world
    * knows its course and unit.
    */
+  private readonly loadUnitContentForPage = (params: {
+    courseCohortId: string;
+    sectionId: string;
+    groupId: string | undefined;
+  }): Observable<UnitContent> => {
+    const roadmap = this.heldPrimaryRoadmapOf(params.courseCohortId);
+    if (roadmap) {
+      return loadUnitContentFromRoadmap(
+        this.port,
+        roadmap,
+        params.courseCohortId,
+        params.sectionId,
+      );
+    }
+    return this.loadUnitContentFromRoadmapFallback(params);
+  };
+
+  /**
+   * The primary roadmap the store already holds for this course, read with the group the page
+   * would ask for; null otherwise. A roadmap opened by `?roadmap=` or still loading is never reused
+   * in place of the course's primary one.
+   */
+  private heldPrimaryRoadmapOf(courseCohortId: string): Roadmap | null {
+    const store = this.store;
+    if (store.courseCohortId() !== courseCohortId || store.roadmapId() !== null) return null;
+    return store.roadmapStatus() === 'ready' ? store.roadmap() : null;
+  }
+
+  private loadUnitContentFromRoadmapFallback(params: {
+    courseCohortId: string;
+    sectionId: string;
+    groupId: string | undefined;
+  }): Observable<UnitContent> {
+    return loadUnitContentFromRoadmapRead(
+      this.port.getRoadmap(params.courseCohortId, params.groupId, { quiet: true }),
+      this.port,
+      params.courseCohortId,
+      params.sectionId,
+    );
+  }
+
   protected readonly unitContent = rxResource({
     params: () =>
       this.aid() && this.activeUnitId()
@@ -965,8 +1008,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
             groupId: this.store.chosenGroupId() ?? undefined,
           }
         : undefined,
-    stream: ({ params }) =>
-      loadUnitContent(this.port, params.courseCohortId, params.sectionId, params.groupId),
+    stream: ({ params }) => this.loadUnitContentForPage(params),
   });
 
   /**
@@ -1690,9 +1732,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       sectionId = id;
       id = '';
     }
-    if (id) {
-      this.store.open(id, inputRoadmap);
-    }
     const found = await this.findSection(id, sectionId);
     if (!isCurrent()) return;
     // Leaving for the group picker is not a missing unit: no "unit not found" flash meanwhile.
@@ -1717,7 +1756,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const forcedBiome = inputBiome || null;
     const u = isWorldBiome(forcedBiome) ? { ...found.section, biome: forcedBiome } : found.section;
     this.aid.set(id);
-    this.store.open(id, inputRoadmap);
+    if (inputRoadmap) {
+      // `found.roadmap` is the course's primary roadmap: another one is read by its own id.
+      this.store.open(id, inputRoadmap);
+    } else {
+      this.store.openWithRoadmap(id, found.roadmap);
+    }
     // Coming back from a challenge attempt in this same tab reuses the store, which keeps its
     // progress unless asked again; refresh it so the completed node's fog and towers update.
     this.store.refreshProgress();
@@ -3178,7 +3222,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     courseCohortId: string,
     sectionId: string,
   ): Promise<
-    { courseCohortId: string; section: WorldSection } | 'group-picker' | 'lookup-failed' | null
+    | { courseCohortId: string; section: WorldSection; roadmap: Roadmap }
+    | 'group-picker'
+    | 'lookup-failed'
+    | null
   > {
     // Courses whose roadmap (or the course list itself) could not be read for a reason other than
     // "it is not there": with the unit missing, that is a failure to retry, not a missing unit.
@@ -3203,13 +3250,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
           ? (this.store.selectedGroupId() ?? undefined)
           : undefined;
       // The page explains a failure itself (the group picker, "unit not found"): no global toast.
-      const roadmap = await firstValueFrom(
-        this.port.getRoadmap(id, groupId, { quiet: true }),
-      ).catch((err: unknown) => {
-        if (groupChoicesOf(err)) groupNeededIn.push(id);
-        else if (isLookupFailure(err)) failedIds.push(id);
-        return null;
-      });
+      const existing = this.heldPrimaryRoadmapOf(id);
+      const roadmap =
+        existing ??
+        (await firstValueFrom(this.port.getRoadmap(id, groupId, { quiet: true })).catch(
+          (err: unknown) => {
+            if (groupChoicesOf(err)) groupNeededIn.push(id);
+            else if (isLookupFailure(err)) failedIds.push(id);
+            return null;
+          },
+        ));
       if (roadmap) roadmaps.push(roadmap);
     }
     // The course of the route needs a group: pick it in the archipelago first (a link straight to
@@ -3235,6 +3285,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       const section = path[path.length - 1];
       return {
         courseCohortId: exact.courseCohortId,
+        roadmap: exact,
         section:
           path.length === 1
             ? this.worldUnitOf(section, exact.connections)
