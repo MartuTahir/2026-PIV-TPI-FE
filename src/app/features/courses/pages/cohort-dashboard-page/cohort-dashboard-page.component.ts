@@ -14,6 +14,7 @@ import { TPipe } from '../../../../core/i18n';
 import { Capability, PermissionsService } from '../../../../core/services/permissions.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { BlockState, blockStateOf } from '../../../../core/utils/block-state';
+import { pollEvery } from '../../../../core/utils/poll-every';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortDashboardService } from '../../data-access/cohort-dashboard.service';
@@ -45,6 +46,9 @@ const FORBIDDEN = 403;
 
 /** Status Community answers while the community of the cohort is not provisioned yet. */
 const NOT_FOUND = 404;
+
+/** How often the summaries of a cohort are read again while a teacher keeps the tab open. */
+const DASHBOARD_REFRESH_MS = 60_000;
 
 /** What a block of the tab needs from its request to be drawn. */
 export interface DashboardBlock<T> {
@@ -264,6 +268,18 @@ export class CohortDashboardPageComponent {
     this.practicalSummary.summaryResource(this.practicalCohort),
     summary => summary.courseId,
     this.practicalCohort,
+  );
+
+  /**
+   * Corrections keep arriving while a teacher looks at the dashboard. Both summaries are read again
+   * in the background, keeping what is on screen, and at once when the tab comes back.
+   */
+  private readonly keepFresh = pollEvery(
+    () => {
+      if (this.canReadGrades()) this.grades.reload();
+      if (this.canReadPractical()) this.practical.reload();
+    },
+    { intervalMs: DASHBOARD_REFRESH_MS },
   );
 
   /** Prácticos does not store the title of a challenge: the gradebook, when read, knows them. */
