@@ -33666,6 +33666,9 @@
     "limitMaxTimeout": "The profile maximum is {{ n }} s.",
     "limitMaxMemory": "The profile maximum is {{ n }} MB.",
     "limitMaxHint": "max. {{ n }} {{ unit }}",
+    "limitMinTimeout": "The profile minimum is {{ n }} s: with less, the tests would not get to run.",
+    "limitMinMemory": "The profile minimum is {{ n }} MB: with less, the tests would not get to run.",
+    "limitMinHint": "min. {{ n }} {{ unit }}",
     "limitWholeNumber": "Enter a whole number of 1 or more.",
     "validation": {
       "profileRequired": "Choose an execution profile.",

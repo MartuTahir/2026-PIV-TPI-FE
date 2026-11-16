@@ -223,6 +223,8 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   );
   readonly timeoutMax = computed(() => this.selectedProfile()?.limits.maxTimeoutSec ?? null);
   readonly memoryMax = computed(() => this.selectedProfile()?.limits.maxMemoryMb ?? null);
+  readonly timeoutMin = computed(() => this.selectedProfile()?.limits.minTimeoutSec ?? null);
+  readonly memoryMin = computed(() => this.selectedProfile()?.limits.minMemoryMb ?? null);
   readonly selectedProfileName = computed(
     () =>
       this.store.profiles().find(p => p.id === this.store.selectedProfileId())?.displayName ?? null,

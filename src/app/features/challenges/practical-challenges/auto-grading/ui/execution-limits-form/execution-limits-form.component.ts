@@ -89,6 +89,9 @@ export class ExecutionLimitsFormComponent {
   readonly memoryOptions = input<readonly number[]>([]);
   readonly timeoutMax = input<number | null>(null);
   readonly memoryMax = input<number | null>(null);
+  /** Profile minimums; null when the Sandbox declares none. */
+  readonly timeoutMin = input<number | null>(null);
+  readonly memoryMin = input<number | null>(null);
   readonly disabled = input<boolean>(false);
   /** Sandbox error texts of `profile`, `limits.timeoutSec` and `limits.memoryMb` (HU-8.3-T9). */
   readonly profileServerError = input('');
@@ -264,6 +267,12 @@ export class ExecutionLimitsFormComponent {
       return;
     }
 
+    const min = this.timeoutMin();
+    if (min !== null && n < min) {
+      this.timeoutCustomError.set(this.i18n.t('autoGrading.limitMinTimeout', { n: min }));
+      return;
+    }
+
     this.timeoutCustomError.set('');
     this.timeoutChange.emit(n);
   }
@@ -290,6 +299,12 @@ export class ExecutionLimitsFormComponent {
     const max = this.memoryMax();
     if (max !== null && n > max) {
       this.memoryCustomError.set(this.i18n.t('autoGrading.limitMaxMemory', { n: max }));
+      return;
+    }
+
+    const min = this.memoryMin();
+    if (min !== null && n < min) {
+      this.memoryCustomError.set(this.i18n.t('autoGrading.limitMinMemory', { n: min }));
       return;
     }
 

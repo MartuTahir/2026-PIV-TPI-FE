@@ -33666,6 +33666,9 @@
     "limitMaxTimeout": "El máximo del perfil es {{ n }} s.",
     "limitMaxMemory": "El máximo del perfil es {{ n }} MB.",
     "limitMaxHint": "máx. {{ n }} {{ unit }}",
+    "limitMinTimeout": "El mínimo del perfil es {{ n }} s: con menos las pruebas no llegarían a ejecutarse.",
+    "limitMinMemory": "El mínimo del perfil es {{ n }} MB: con menos las pruebas no llegarían a ejecutarse.",
+    "limitMinHint": "mín. {{ n }} {{ unit }}",
     "limitWholeNumber": "Escribí un número entero de 1 o más.",
     "validation": {
       "profileRequired": "Elegí un perfil de ejecución.",

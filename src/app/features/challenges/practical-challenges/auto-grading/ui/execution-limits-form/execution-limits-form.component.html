@@ -41,6 +41,11 @@
         @if (timeoutMax(); as max) {
           <span class="limit-max">{{ 'autoGrading.limitMaxHint' | t: { n: max, unit: 's' } }}</span>
         }
+        @if (timeoutMin(); as min) {
+          <span class="limit-max" data-testid="timeout-min-hint">
+            {{ 'autoGrading.limitMinHint' | t: { n: min, unit: 's' } }}
+          </span>
+        }
       </span>
       <div class="limit-row">
         <generic-segmented
@@ -88,6 +93,11 @@
         @if (memoryMax(); as max) {
           <span class="limit-max">
             {{ 'autoGrading.limitMaxHint' | t: { n: max, unit: 'MB' } }}
+          </span>
+        }
+        @if (memoryMin(); as min) {
+          <span class="limit-max" data-testid="memory-min-hint">
+            {{ 'autoGrading.limitMinHint' | t: { n: min, unit: 'MB' } }}
           </span>
         }
       </span>

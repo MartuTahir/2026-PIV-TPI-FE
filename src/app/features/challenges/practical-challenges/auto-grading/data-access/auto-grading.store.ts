@@ -51,8 +51,8 @@ export type AutoGradingProfilesStatus = 'idle' | 'loading' | 'loaded' | 'error';
  * @param max maximum allowable value
  * @returns filtered options that do not exceed max
  */
-export function validOptions(options: readonly number[], max: number): number[] {
-  return options.filter(option => option <= max);
+export function validOptions(options: readonly number[], max: number, min = 1): number[] {
+  return options.filter(option => option >= min && option <= max);
 }
 
 /**
@@ -63,8 +63,8 @@ export function validOptions(options: readonly number[], max: number): number[] 
  * @param max maximum allowed by the selected profile
  * @returns true when the value can be used as a limit
  */
-export function isLimitWithinMax(value: number | null, max: number): value is number {
-  return value !== null && Number.isInteger(value) && value >= 1 && value <= max;
+export function isLimitWithinMax(value: number | null, max: number, min = 1): value is number {
+  return value !== null && Number.isInteger(value) && value >= Math.max(1, min) && value <= max;
 }
 
 /**
@@ -149,17 +149,19 @@ export function resolveProfileLimits(
   currentTimeout: number | null,
   currentMemory: number | null,
 ): { timeoutSec: number | null; memoryMb: number | null } {
+  const { maxTimeoutSec, minTimeoutSec, maxMemoryMb, minMemoryMb } = profile.limits;
   const validTimeouts = validOptions(
     profile.limits.timeoutOptionsSec,
-    profile.limits.maxTimeoutSec,
+    maxTimeoutSec,
+    minTimeoutSec,
   );
-  const validMemories = validOptions(profile.limits.memoryOptionsMb, profile.limits.maxMemoryMb);
+  const validMemories = validOptions(profile.limits.memoryOptionsMb, maxMemoryMb, minMemoryMb);
 
-  const timeoutSec = isLimitWithinMax(currentTimeout, profile.limits.maxTimeoutSec)
+  const timeoutSec = isLimitWithinMax(currentTimeout, maxTimeoutSec, minTimeoutSec)
     ? currentTimeout
     : defaultOrFirst(validTimeouts, profile.limits.defaultTimeoutSec);
 
-  const memoryMb = isLimitWithinMax(currentMemory, profile.limits.maxMemoryMb)
+  const memoryMb = isLimitWithinMax(currentMemory, maxMemoryMb, minMemoryMb)
     ? currentMemory
     : defaultOrFirst(validMemories, profile.limits.defaultMemoryMb);
 
@@ -333,7 +335,11 @@ export const AutoGradingStore = signalStore(
       if (!profile) {
         return [];
       }
-      return validOptions(profile.limits.timeoutOptionsSec, profile.limits.maxTimeoutSec);
+      return validOptions(
+        profile.limits.timeoutOptionsSec,
+        profile.limits.maxTimeoutSec,
+        profile.limits.minTimeoutSec,
+      );
     });
 
     const memoryOptions = computed((): number[] => {
@@ -341,7 +347,11 @@ export const AutoGradingStore = signalStore(
       if (!profile) {
         return [];
       }
-      return validOptions(profile.limits.memoryOptionsMb, profile.limits.maxMemoryMb);
+      return validOptions(
+        profile.limits.memoryOptionsMb,
+        profile.limits.maxMemoryMb,
+        profile.limits.minMemoryMb,
+      );
     });
 
     return {
@@ -514,7 +524,10 @@ export const AutoGradingStore = signalStore(
 
     setTimeoutSec(n: number): void {
       const profile = store.selectedProfile();
-      if (profile && isLimitWithinMax(n, profile.limits.maxTimeoutSec)) {
+      if (
+        profile &&
+        isLimitWithinMax(n, profile.limits.maxTimeoutSec, profile.limits.minTimeoutSec)
+      ) {
         const current = store._selection();
         patchState(store, {
           _selection: {
@@ -527,7 +540,7 @@ export const AutoGradingStore = signalStore(
 
     setMemoryMb(n: number): void {
       const profile = store.selectedProfile();
-      if (profile && isLimitWithinMax(n, profile.limits.maxMemoryMb)) {
+      if (profile && isLimitWithinMax(n, profile.limits.maxMemoryMb, profile.limits.minMemoryMb)) {
         const current = store._selection();
         patchState(store, {
           _selection: {

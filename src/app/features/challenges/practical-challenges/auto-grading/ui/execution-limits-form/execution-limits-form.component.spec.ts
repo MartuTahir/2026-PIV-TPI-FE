@@ -56,6 +56,11 @@ describe('ExecutionLimitsFormComponent', () => {
           'autoGrading.limitMaxTimeout': 'El máximo del perfil es {{ n }} s.',
           'autoGrading.limitMaxMemory': 'El máximo del perfil es {{ n }} MB.',
           'autoGrading.limitWholeNumber': 'Escribí un número entero de 1 o más.',
+          'autoGrading.limitMinTimeout':
+            'El mínimo del perfil es {{ n }} s: con menos las pruebas no llegarían a ejecutarse.',
+          'autoGrading.limitMinMemory':
+            'El mínimo del perfil es {{ n }} MB: con menos las pruebas no llegarían a ejecutarse.',
+          'autoGrading.limitMinHint': 'mín. {{ n }} {{ unit }}',
           'autoGrading.validation.profileRequired': 'Debe seleccionar un perfil',
           'autoGrading.target.label': 'Destino de ejecución',
           'autoGrading.target.loading': 'Cargando destinos de ejecución...',
@@ -687,6 +692,95 @@ describe('ExecutionLimitsFormComponent', () => {
       const input = host.querySelector<HTMLInputElement>('[data-testid="timeout-custom"] input');
 
       expect(input?.value).toBe('');
+    });
+  });
+
+  describe('profile minimums', () => {
+    function setupMin(): HTMLElement {
+      fixture.componentRef.setInput('timeoutOptions', [30, 60, 120]);
+      fixture.componentRef.setInput('memoryOptions', [320, 512, 1024]);
+      fixture.componentRef.setInput('timeoutMax', 120);
+      fixture.componentRef.setInput('memoryMax', 1024);
+      fixture.componentRef.setInput('timeoutMin', 30);
+      fixture.componentRef.setInput('memoryMin', 320);
+      fixture.componentRef.setInput('timeoutSec', 60);
+      fixture.componentRef.setInput('memoryMb', 512);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    function typeMin(host: HTMLElement, testId: string, text: string): void {
+      const input = host.querySelector<HTMLInputElement>(`[data-testid="${testId}"] input`);
+      input!.value = text;
+      input!.dispatchEvent(new Event('input', { bubbles: true }));
+      fixture.detectChanges();
+    }
+
+    it('states the profile minimum next to each limit', () => {
+      const host = setupMin();
+
+      const text = host.textContent ?? '';
+      expect(text).toContain('mín. 30 s');
+      expect(text).toContain('mín. 320 MB');
+    });
+
+    it('shows no minimum hint when the profile has none', () => {
+      fixture.componentRef.setInput('timeoutOptions', [30, 60, 120]);
+      fixture.componentRef.setInput('timeoutMax', 120);
+      fixture.componentRef.setInput('timeoutSec', 60);
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('mín.');
+    });
+
+    it('does not emit and explains the minimum when a custom timeout is below it', () => {
+      const host = setupMin();
+      const emitted: number[] = [];
+      component.timeoutChange.subscribe((sec: number) => emitted.push(sec));
+
+      typeMin(host, 'timeout-custom', '10');
+
+      expect(emitted).toEqual([]);
+      expect(host.querySelector('[data-testid="timeout-custom-error"]')?.textContent?.trim()).toBe(
+        'El mínimo del perfil es 30 s: con menos las pruebas no llegarían a ejecutarse.',
+      );
+    });
+
+    it('does not emit and explains the minimum when a custom memory is below it', () => {
+      const host = setupMin();
+      const emitted: number[] = [];
+      component.memoryChange.subscribe((mb: number) => emitted.push(mb));
+
+      typeMin(host, 'memory-custom', '256');
+
+      expect(emitted).toEqual([]);
+      expect(host.querySelector('[data-testid="memory-custom-error"]')?.textContent?.trim()).toBe(
+        'El mínimo del perfil es 320 MB: con menos las pruebas no llegarían a ejecutarse.',
+      );
+    });
+
+    it('emits a custom value equal to the minimum', () => {
+      const host = setupMin();
+      const emitted: number[] = [];
+      component.memoryChange.subscribe((mb: number) => emitted.push(mb));
+
+      typeMin(host, 'memory-custom', '320');
+
+      expect(emitted).toEqual([320]);
+      expect(host.querySelector('[data-testid="memory-custom-error"]')).toBeNull();
+    });
+
+    it('still explains the maximum when a custom value is above it', () => {
+      const host = setupMin();
+      const emitted: number[] = [];
+      component.timeoutChange.subscribe((sec: number) => emitted.push(sec));
+
+      typeMin(host, 'timeout-custom', '999');
+
+      expect(emitted).toEqual([]);
+      expect(host.querySelector('[data-testid="timeout-custom-error"]')?.textContent?.trim()).toBe(
+        'El máximo del perfil es 120 s.',
+      );
     });
   });
 });
