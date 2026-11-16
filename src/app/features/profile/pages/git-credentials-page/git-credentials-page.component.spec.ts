@@ -287,7 +287,7 @@ describe('GitCredentialsPageComponent', () => {
     );
   });
 
-  it('shows the legacy prefix and no expiration in the detail fields', () => {
+  it('shows no expiration and no prefix in the detail', () => {
     render([
       credential({
         tokenPrefix: null,
@@ -309,7 +309,7 @@ describe('GitCredentialsPageComponent', () => {
     );
     fixture.componentInstance.openDetail(credential());
     fixture.detectChanges();
-    expect(drawerContent()).toContain(i18n.t('profile.gitCredentials.credential.legacyPrefix'));
+    expect(drawerContent()).not.toContain(i18n.t('profile.gitCredentials.credential.legacyPrefix'));
     expect(drawerContent()).toContain(i18n.t('profile.gitCredentials.credential.neverExpires'));
   });
 

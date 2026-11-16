@@ -376,11 +376,7 @@ export class GitCredentialsPageComponent {
     this.i18n.lang();
     const options: GenericComboboxOption[] = (
       this.safeValue(this.historyCredentialsRef())?.data ?? []
-    ).map(item => ({
-      value: item.authorizationId,
-      label: item.deviceLabel,
-      ...(item.tokenPrefix ? { description: `${item.tokenPrefix}…` } : {}),
-    }));
+    ).map(item => ({ value: item.authorizationId, label: item.deviceLabel }));
     const selected = this.historyCredential();
     if (selected && !options.some(option => option.value === selected)) {
       options.unshift({ value: selected, label: this.historyCredentialLabel() || selected });

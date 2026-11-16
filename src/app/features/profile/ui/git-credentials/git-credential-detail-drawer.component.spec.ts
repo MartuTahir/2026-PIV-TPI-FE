@@ -86,22 +86,24 @@ describe('GitCredentialDetailDrawerComponent', () => {
     return [...root.querySelectorAll<HTMLInputElement>('generic-input input')];
   }
 
-  it('shows every field as an input and lets only the name be typed', () => {
+  it('edits only name and group, shows the rest as text and never the prefix', () => {
     const root = renderDrawer(true);
-    const inputs = fieldInputs(root);
 
-    expect(inputs.map(input => input.value)).toContain('Equipo personal');
-    expect(inputs.map(input => input.value)).toContain('Práctica');
-    const editable = inputs.filter(input => !input.disabled);
-    expect(editable.map(input => input.value)).toEqual(['Equipo personal']);
+    expect(fieldInputs(root).map(input => input.value)).toEqual(['Equipo personal']);
+    expect(root.querySelector('app-git-group-picker generic-search-field')).toBeNull();
+    expect(root.querySelector('generic-data-list')?.textContent).toContain('Práctica');
+    expect(root.textContent).not.toContain('prefix');
+    expect(root.textContent).not.toContain('Prefijo');
   });
 
-  it('disables the name too without write permission and hides the save action', () => {
+  it('shows name and group as text without write permission and hides the save action', () => {
     const root = renderDrawer(false);
 
-    const inputs = fieldInputs(root);
-    expect(inputs.length).toBeGreaterThan(0);
-    expect(inputs.every(input => input.disabled)).toBe(true);
+    expect(fieldInputs(root)).toEqual([]);
+    expect(root.querySelector('app-git-group-picker')).toBeNull();
+    const list = root.querySelector('generic-data-list')?.textContent ?? '';
+    expect(list).toContain('Equipo personal');
+    expect(list).toContain('Grupo A');
     expect(root.querySelector('generic-button.save')).toBeNull();
   });
 

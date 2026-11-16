@@ -6581,7 +6581,7 @@
           "label": "History filters",
           "credential": "Credential",
           "allCredentials": "All credentials",
-          "credentialPlaceholder": "Search by name or prefix",
+          "credentialPlaceholder": "Search by name",
           "credentialNoMatch": "No credential matches",
           "action": "Action",
           "allActions": "All actions",

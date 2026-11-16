@@ -6581,7 +6581,7 @@
           "label": "Filtros del historial",
           "credential": "Credencial",
           "allCredentials": "Todas las credenciales",
-          "credentialPlaceholder": "Buscar por nombre o prefijo",
+          "credentialPlaceholder": "Buscar por nombre",
           "credentialNoMatch": "Ninguna credencial coincide",
           "action": "Acción",
           "allActions": "Todas las acciones",
