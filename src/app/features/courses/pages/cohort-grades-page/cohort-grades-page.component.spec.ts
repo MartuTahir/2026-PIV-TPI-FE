@@ -101,6 +101,8 @@ describe('CohortGradesPageComponent', () => {
   let mayCorrectTheory = true;
   const hasWriteRole = signal(false);
   const isLoadingMembership = signal(false);
+  const membershipError = signal<string | null>(null);
+  const isArchived = signal(false);
 
   const breakdown: CourseGradeBreakdown = {
     studentId: 'u1',
@@ -132,6 +134,8 @@ describe('CohortGradesPageComponent', () => {
             // The engine only refuses these actions for a read-only assignment.
             isLoading: isLoadingMembership,
             hasWriteRole,
+            membershipError,
+            isArchived,
           },
         },
         {
@@ -240,6 +244,8 @@ describe('CohortGradesPageComponent', () => {
     mayCorrectTheory = true;
     hasWriteRole.set(true);
     isLoadingMembership.set(false);
+    membershipError.set(null);
+    isArchived.set(false);
     saveBlob.mockClear();
     showToast.mockClear();
     toastSuccess.mockClear();
@@ -791,6 +797,23 @@ describe('CohortGradesPageComponent', () => {
 
     expect(fixture.componentInstance.canAnnulAttempts()).toBe(true);
     expect(fixture.componentInstance.canCorrectTheory()).toBe(true);
+  });
+
+  it('keeps both actions when the membership read failed', async () => {
+    hasWriteRole.set(false);
+    membershipError.set('No se pudo leer tu rol en la cohorte.');
+    await render();
+
+    expect(fixture.componentInstance.canAnnulAttempts()).toBe(true);
+    expect(fixture.componentInstance.canCorrectTheory()).toBe(true);
+  });
+
+  it('hides both actions in an archived cohort', async () => {
+    isArchived.set(true);
+    await render();
+
+    expect(fixture.componentInstance.canAnnulAttempts()).toBe(false);
+    expect(fixture.componentInstance.canCorrectTheory()).toBe(false);
   });
 
   it('annuls attempt, reloads gradebook and breakdown, and clears prefetch cache', async () => {

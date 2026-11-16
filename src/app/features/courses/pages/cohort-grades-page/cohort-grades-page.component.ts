@@ -384,8 +384,9 @@ export class CohortGradesPageComponent implements LeaveConfirmable {
 
   /**
    * Whether this account may change attempts of this cohort: the capability, and then the assignment
-   * the engine will check. Only a read-only assignment hides the action; an unanswered membership
-   * keeps it, so a slow Courses never removes a button from someone who may use it.
+   * the engine will check. A read-only assignment or an archived cohort hides the action; an
+   * unanswered or failed membership read keeps it, so a slow or failing Courses never removes a
+   * button from someone who may use it.
    *
    * @param capability the global capability the endpoint also requires
    * @returns whether the action is offered
@@ -393,7 +394,12 @@ export class CohortGradesPageComponent implements LeaveConfirmable {
   private cohortAllowsEdits(capability: Capability): boolean {
     if (!this.permissions.can(capability)) return false;
     if (this.auth.currentUser()?.role?.toUpperCase() === 'ADMIN') return true;
-    return this.facade.isLoading() || this.facade.hasWriteRole();
+    if (this.facade.isArchived()) return false;
+    return (
+      this.facade.isLoading() ||
+      this.facade.membershipError() !== null ||
+      this.facade.hasWriteRole()
+    );
   }
   /**
    * The engine resolves these per cohort: a read-only assignment cannot annul or correct, and the
