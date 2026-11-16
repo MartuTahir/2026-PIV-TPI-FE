@@ -75,7 +75,7 @@ import { AuctionTimeComponent } from '../auction-time/auction-time.component';
         </div>
 
         <div class="body">
-          <div class="badges">
+          <div class="badges" [attr.data-flash]="flashOn('status')">
             <generic-badge
               class="mode"
               size="sm"
@@ -107,7 +107,7 @@ import { AuctionTimeComponent } from '../auction-time/auction-time.component';
           <app-auction-time class="time" [auction]="auction()" [now]="now()" />
 
           <dl class="facts">
-            <div>
+            <div [attr.data-flash]="flashOn('leader')">
               <dt>{{ 'marketplace.studentAuctions.leadOffer' | t }}</dt>
               <dd>
                 @if (view() === 'VISIBLE') {
@@ -231,6 +231,11 @@ export class StudentAuctionCardComponent {
   /** The student's own bid, when there is one. */
   readonly myBid = input<number | undefined>(undefined);
   readonly layout = input<'card' | 'row'>('card');
+  /**
+   * Values of the page that just changed in a background read, as `<auctionId>:leader` or
+   * `<auctionId>:status`: this card tints its own.
+   */
+  readonly flash = input<ReadonlySet<string>>(new Set());
 
   protected readonly rulesOpen = signal(false);
 
@@ -262,6 +267,11 @@ export class StudentAuctionCardComponent {
   protected readonly detailLink = computed(() =>
     this.marketLink(this.courseId(), 'auctions', this.auction().id),
   );
+
+  /** `data-flash` of the element that shows `field` of this auction: on while its flash lasts. */
+  protected flashOn(field: 'leader' | 'status'): 'true' | null {
+    return this.flash().has(`${this.auction().id}:${field}`) ? 'true' : null;
+  }
 
   /**
    * A click anywhere on the card opens its detail, except on its own buttons and links, which

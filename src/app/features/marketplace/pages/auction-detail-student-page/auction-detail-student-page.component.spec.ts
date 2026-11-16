@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -13,6 +14,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { fakeHttpResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { CourseAuctionsStudentService } from '../../data-access/course-auctions-student.service';
 import { AUCTION_DETAIL_POLL_MS } from '../../data-access/auction-live-refresh';
+import { CHANGE_FLASH_MS } from '../../data-access/market-change-flash';
 import {
   AuctionBidResponse,
   AuctionBidWithdrawalResponse,
@@ -1091,6 +1093,76 @@ describe('AuctionDetailStudentPageComponent', () => {
       vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
 
       expect(auctionResource.reload).not.toHaveBeenCalled();
+    });
+
+    describe('a change brought by a background read', () => {
+      const flashed = (): string[] =>
+        Array.from(host().querySelectorAll('[data-flash="true"]')).map(el => el.className);
+      let announce: MockInstance<LiveAnnouncer['announce']>;
+
+      beforeEach(() => {
+        // The student leads with 60 over the 50 of the auction.
+        vi.spyOn(mockAuctionService, 'getOwnBid').mockReturnValue(of(ownBid({ amount: 60 })));
+        announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce').mockResolvedValue();
+      });
+
+      it('tints nothing and says nothing on the first load', () => {
+        openPolling('auc-1');
+        fixture.detectChanges();
+
+        expect(flashed()).toEqual([]);
+        expect(announce).not.toHaveBeenCalled();
+      });
+
+      it('tints the leading bid and the banner, and tells the student they were outbid', () => {
+        openPolling('auc-1');
+        fixture.detectChanges();
+
+        vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+        auctionResource.value.set({ ...auctions[0], bestBid: 80 });
+        fixture.detectChanges();
+
+        expect(host().querySelector('.bid-card .tile')?.getAttribute('data-flash')).toBe('true');
+        expect(host().querySelector('.ranking-card .banner')?.getAttribute('data-flash')).toBe(
+          'true',
+        );
+        expect(announce).toHaveBeenCalledTimes(1);
+        expect(announce).toHaveBeenCalledWith(
+          'marketplace.studentAuctions.ranking.announce.outbid',
+          'polite',
+        );
+
+        // The next read brings nothing new: nothing is said again.
+        vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+        auctionResource.value.set({ ...auctions[0], bestBid: 80 });
+        fixture.detectChanges();
+        expect(announce).toHaveBeenCalledTimes(1);
+      });
+
+      it('ends the tint after the fade', () => {
+        openPolling('auc-1');
+        fixture.detectChanges();
+        vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+        auctionResource.value.set({ ...auctions[0], bestBid: 55 });
+        fixture.detectChanges();
+        expect(flashed()).toContain('tile');
+
+        vi.advanceTimersByTime(CHANGE_FLASH_MS);
+        fixture.detectChanges();
+        expect(flashed()).toEqual([]);
+      });
+
+      it('does not tint a change read by the student, outside the poll', () => {
+        openPolling('auc-1');
+        fixture.detectChanges();
+
+        // A read the page asked for itself (after the student's own bid), not a poll tick.
+        auctionResource.value.set({ ...auctions[0], bestBid: 80 });
+        fixture.detectChanges();
+
+        expect(flashed()).toEqual([]);
+        expect(announce).not.toHaveBeenCalled();
+      });
     });
 
     it('keeps quiet when the background read of the own bid fails', () => {

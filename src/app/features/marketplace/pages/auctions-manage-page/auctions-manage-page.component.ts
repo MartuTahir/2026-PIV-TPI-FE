@@ -50,6 +50,7 @@ import {
 } from '../../data-access/auction-manage.models';
 import { AuctionManageService } from '../../data-access/auction-manage.service';
 import { AUCTION_LIST_POLL_MS } from '../../data-access/auction-live-refresh';
+import { FlashValue, createMarketChangeFlash } from '../../data-access/market-change-flash';
 import {
   AUCTION_STATUS_GROUPS,
   AuctionAction,
@@ -265,6 +266,7 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
                       [detailLink]="detailLink(auction.id)"
                       [readOnly]="readOnly()"
                       [busy]="busyId() === auction.id"
+                      [flash]="changeFlash.active()"
                       (action)="onAction(auction, $event)"
                     />
                   </li>
@@ -282,6 +284,7 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
                       [detailLink]="detailLink(auction.id)"
                       [readOnly]="readOnly()"
                       [busy]="busyId() === auction.id"
+                      [flash]="changeFlash.active()"
                       (action)="onAction(auction, $event)"
                     />
                   </li>
@@ -568,6 +571,27 @@ export class AuctionsManagePageComponent {
     );
   });
 
+  /** The reads in flight come from the poll, not from a command or a retry of the professor. */
+  private backgroundRead = false;
+
+  /**
+   * What a background read may change in a card or row: its best bid and its status. Compared by
+   * auction, so another page, filter or sort never flashes; a command's own result does not either.
+   */
+  protected readonly changeFlash = createMarketChangeFlash<string>({
+    scope: () => this.courseId(),
+    fromBackground: () => this.backgroundRead,
+    snapshot: () => {
+      if (!this.loaded()) return null;
+      const values = new Map<string, FlashValue>();
+      for (const auction of this.pageItems()) {
+        values.set(`${auction.id}:bid`, auction.bidAmount ?? auction.bidText);
+        values.set(`${auction.id}:status`, auction.status);
+      }
+      return values;
+    },
+  });
+
   constructor() {
     clampToLastPage(
       this.requestedPage,
@@ -578,7 +602,7 @@ export class AuctionsManagePageComponent {
     // Auctions get bids, open on schedule and end while the professor looks at the list: it and
     // its totals are read again in the background. A tick is skipped while a read runs, while a
     // command runs or while a dialog about one auction is open, so the list never shifts under it.
-    pollEvery(() => this.reloadAll(), {
+    pollEvery(() => this.reloadInBackground(), {
       intervalMs: AUCTION_LIST_POLL_MS,
       isBusy: () =>
         this.target() !== null ||
@@ -667,7 +691,19 @@ export class AuctionsManagePageComponent {
     this.modeFilter.set('ALL');
   }
 
+  /** Reads the list and its totals again after something the professor did (a command, a retry). */
   reloadAll(): void {
+    this.backgroundRead = false;
+    this.reloadLists();
+  }
+
+  /** One tick of the poll: what it changes was done by someone else and flashes. */
+  private reloadInBackground(): void {
+    this.backgroundRead = true;
+    this.reloadLists();
+  }
+
+  private reloadLists(): void {
     this.list.reload();
     this.statusTotalRequests.forEach(total => total.reload());
     this.modeTotals.forEach(total => total.reload());

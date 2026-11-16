@@ -8518,7 +8518,12 @@
         "leader": "Puja líder",
         "yourBid": "Tu puja",
         "noBid": "Todavía no pujaste en esta subasta.",
-        "place": "Puesto {{ n }}"
+        "place": "Puesto {{ n }}",
+        "announce": {
+          "outbid": "Te superaron. La puja líder ahora es de {{ n }} monedas.",
+          "leading": "Volviste al primer puesto.",
+          "position": "Ahora estás en el puesto {{ position }} de {{ total }}."
+        }
       },
       "bidPanel": {
         "title": "Pujar",
@@ -9549,6 +9554,7 @@
           "amount": "Monto",
           "placedAt": "Fecha y hora",
           "statusHeader": "Estado",
+          "newBid": "Puja nueva",
           "status": {
             "WINNING": "Ganadora",
             "ACTIVE": "Vigente",

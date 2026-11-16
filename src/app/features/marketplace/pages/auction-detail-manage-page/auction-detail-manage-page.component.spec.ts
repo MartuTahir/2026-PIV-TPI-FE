@@ -436,6 +436,50 @@ describe('AuctionDetailManagePageComponent', () => {
     }
   });
 
+  it('tints the best bid and marks the new bid when a background read brings them', async () => {
+    const bid = (id: number, amount: number, status: string): object => ({
+      bid_id: id,
+      student_id: `s-${id}`,
+      display_name: `Alumno ${id}`,
+      amount,
+      placed_at: '2026-10-20T12:00:00',
+      status,
+    });
+    const page = (content: object[]): object => ({
+      content,
+      page: { size: 100, number: 0, total_elements: content.length, total_pages: 1 },
+    });
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      await render(false, page([bid(1, 260, 'WINNING')]));
+      http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
+      await settle();
+      const root = fixture.nativeElement as HTMLElement;
+      // The first load is not a change.
+      expect(root.querySelector('[data-flash="true"]')).toBeNull();
+      expect(root.querySelector('tr[data-row-tone]')).toBeNull();
+
+      vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+      TestBed.tick();
+      http.expectOne(DETAIL_URL).flush({ ...OPEN_DETAIL, best_bid: 300 });
+      http
+        .expectOne(request => request.url === BIDS_URL)
+        .flush(page([bid(2, 300, 'WINNING'), bid(1, 260, 'ACTIVE')]));
+      await settle();
+
+      expect(root.querySelector('.stats > div:first-child')?.getAttribute('data-flash')).toBe(
+        'true',
+      );
+      expect(root.querySelector('.badges')?.getAttribute('data-flash')).toBeNull();
+      const rows = root.querySelectorAll('app-auction-bids-table tbody tr');
+      expect(rows[0].getAttribute('data-row-tone')).toBe('primary');
+      expect(rows[0].textContent).toContain('Puja nueva');
+      expect(rows[1].getAttribute('data-row-tone')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('locks the actions again while the detail reloads after a command', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     try {

@@ -104,7 +104,11 @@ const TONE_BY_POSITION: Readonly<Record<number, string>> = { 1: 'gold', 2: 'silv
         }
       } @else if (m.kind === 'full') {
         @if (m.position !== null) {
-          <div class="banner" [attr.data-state]="m.position === 1 ? 'LEADING' : 'OUTBID'">
+          <div
+            class="banner"
+            [attr.data-state]="m.position === 1 ? 'LEADING' : 'OUTBID'"
+            [attr.data-flash]="flashOn('standing')"
+          >
             <generic-icon [name]="m.position === 1 ? 'trophy' : 'user'" [size]="20" />
             @if (m.position === 1) {
               <strong>{{ 'marketplace.studentAuctions.ranking.banner.LEADING' | t }}</strong>
@@ -130,9 +134,10 @@ const TONE_BY_POSITION: Readonly<Record<number, string>> = { 1: 'gold', 2: 'silv
         @if (m.window.top.length) {
           <ol class="list" [attr.aria-label]="'marketplace.studentAuctions.ranking.title' | t">
             @for (row of m.window.top; track $index) {
+              <!-- The rows have no id: only the top place can say it changed hands. -->
               <ng-container
                 [ngTemplateOutlet]="rowTpl"
-                [ngTemplateOutletContext]="{ $implicit: row }"
+                [ngTemplateOutletContext]="{ $implicit: row, flash: $first && !!flashOn('top') }"
               />
             }
             @if (m.window.gap) {
@@ -151,7 +156,7 @@ const TONE_BY_POSITION: Readonly<Record<number, string>> = { 1: 'gold', 2: 'silv
         }
       } @else {
         @if (state() !== 'NONE') {
-          <div class="banner" [attr.data-state]="state()">
+          <div class="banner" [attr.data-state]="state()" [attr.data-flash]="flashOn('standing')">
             <generic-icon [name]="state() === 'LEADING' ? 'trophy' : 'user'" [size]="20" />
             <strong>{{ 'marketplace.studentAuctions.ranking.banner.' + state() | t }}</strong>
             <span class="detail">{{ bannerDetail() }}</span>
@@ -159,7 +164,7 @@ const TONE_BY_POSITION: Readonly<Record<number, string>> = { 1: 'gold', 2: 'silv
         }
 
         @if (leaderAmount() !== null && state() !== 'LEADING') {
-          <div class="row is-leader">
+          <div class="row is-leader" [attr.data-flash]="flashOn('leader')">
             <generic-icon name="trophy" [size]="20" class="rank" />
             <span class="name">{{ 'marketplace.studentAuctions.ranking.leader' | t }}</span>
             <span class="amount tpi-num">
@@ -182,8 +187,13 @@ const TONE_BY_POSITION: Readonly<Record<number, string>> = { 1: 'gold', 2: 'silv
       }
     </section>
 
-    <ng-template #rowTpl let-row>
-      <li class="row" [class.is-me]="row.isMe" [attr.data-rank]="tone(row.position)">
+    <ng-template #rowTpl let-row let-flash="flash">
+      <li
+        class="row"
+        [class.is-me]="row.isMe"
+        [attr.data-rank]="tone(row.position)"
+        [attr.data-flash]="flash ? 'true' : null"
+      >
         <ng-container [ngTemplateOutlet]="rowBody" [ngTemplateOutletContext]="{ $implicit: row }" />
       </li>
     </ng-template>
@@ -238,6 +248,11 @@ export class AuctionRankingComponent {
   readonly myBid = input<OwnBidSummary | null>(null);
   /** The ranking of the server; `undefined` while it loads or when it could not be read. */
   readonly ranking = input<AuctionRanking | undefined>(undefined);
+  /**
+   * Values that just changed in a background read: `standing` tints the banner, `top` the first
+   * row and `leader` the leading bid shown without the ranking.
+   */
+  readonly flash = input<ReadonlySet<string>>(new Set());
 
   protected readonly view = computed(() => auctionView(this.auction(), this.now()));
   protected readonly state = computed(() =>
@@ -303,6 +318,11 @@ export class AuctionRankingComponent {
       n: this.format(missing),
     });
   });
+
+  /** `data-flash` of the element that shows `key`: on while its flash lasts. */
+  protected flashOn(key: string): 'true' | null {
+    return this.flash().has(key) ? 'true' : null;
+  }
 
   protected tone(position: number | null): string | null {
     return position === null ? null : (TONE_BY_POSITION[position] ?? null);

@@ -28,6 +28,7 @@ import { statusView } from '../../../../core/ui/status/status-tone';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { AuctionManageService } from '../../data-access/auction-manage.service';
 import { AUCTION_DETAIL_POLL_MS } from '../../data-access/auction-live-refresh';
+import { FlashValue, createMarketChangeFlash } from '../../data-access/market-change-flash';
 import {
   formatAuctionDateTime,
   formatAuctionDuration,
@@ -69,6 +70,9 @@ function minutesBefore(iso: string, minutes: number): string {
 }
 
 /** Slug and code of the 409 tpi-market sends while some bid confirmations are still in flight. */
+/** How long a bid that just arrived keeps its row tone: under the 5 s of the next read. */
+const NEW_BID_MARK_MS = 4_500;
+
 const PENDING_BIDS_SLUG = 'auction-close-pending-bids';
 const PENDING_BIDS_CODE = 'MARKET_AUCTION_CLOSE_PENDING_BIDS';
 
@@ -201,7 +205,10 @@ function isPendingBidsConflict(error: unknown): boolean {
 
           <generic-card class="summary-card">
             <div class="summary">
-              <div class="badges">
+              <div
+                class="badges"
+                [attr.data-flash]="changeFlash.active().has('status') ? 'true' : null"
+              >
                 <generic-badge size="md" [tone]="status().tone" [appearance]="status().appearance">
                   {{ auction.statusLabel }}
                 </generic-badge>
@@ -263,7 +270,7 @@ function isPendingBidsConflict(error: unknown): boolean {
               </div>
 
               <dl class="stats">
-                <div>
+                <div [attr.data-flash]="changeFlash.active().has('bid') ? 'true' : null">
                   <dt class="tpi-k">
                     <generic-item-icon kind="coin" [size]="14" aria-hidden="true" />
                     {{ auction.bidLabel }}
@@ -332,7 +339,10 @@ function isPendingBidsConflict(error: unknown): boolean {
               } @else if (bids.isLoading() && !bids.hasValue()) {
                 <generic-skeleton variant="text" [lines]="3" />
               } @else {
-                <app-auction-bids-table [bids]="bids.value()?.content ?? []" />
+                <app-auction-bids-table
+                  [bids]="bids.value()?.content ?? []"
+                  [newBidIds]="newBids.active()"
+                />
               }
             </section>
           </generic-card>
@@ -570,6 +580,36 @@ export class AuctionDetailManagePageComponent {
    * professor may do, so it does not lock the actions while it runs.
    */
   private readonly backgroundRead = signal(false);
+
+  /** What a background read may change in the summary: the best bid and the status. */
+  protected readonly changeFlash = createMarketChangeFlash<'bid' | 'status'>({
+    scope: () => `${this.courseId()}/${this.auctionId()}`,
+    fromBackground: () => this.backgroundRead(),
+    snapshot: () => {
+      const view = this.view();
+      if (!view) return null;
+      return new Map<'bid' | 'status', FlashValue>([
+        ['bid', view.bidAmount ?? view.bidText],
+        ['status', view.status],
+      ]);
+    },
+  });
+
+  /**
+   * Bids that arrived in a background read: the table marks them with the kit's row tone (fixed,
+   * the kit table cannot fade a row) for a few seconds.
+   */
+  protected readonly newBids = createMarketChangeFlash<string>({
+    scope: () => `${this.courseId()}/${this.auctionId()}`,
+    fromBackground: () => this.backgroundRead(),
+    includeAdded: true,
+    holdMs: NEW_BID_MARK_MS,
+    snapshot: () => {
+      const page = this.bids.value();
+      if (this.bids.error() || !page) return null;
+      return new Map<string, FlashValue>(page.content.map(bid => [String(bid.bidId), true]));
+    },
+  });
 
   constructor() {
     // Students keep bidding and the auction may end while the professor looks at it: the detail

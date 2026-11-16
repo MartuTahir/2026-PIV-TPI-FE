@@ -668,3 +668,24 @@ app-professor-home .stats a:hover .tpi-v {
     animation: none;
   }
 }
+
+/* A value that changed in a background read of a live screen (createMarketChangeFlash): its box is
+   tinted with the accent, as the kit tints a row that needs attention, and the tint fades. The
+   value itself is the information; the tint only points at it. */
+[data-flash='true'] {
+  animation: market-change-flash 1600ms ease-out;
+}
+
+@keyframes market-change-flash {
+  from {
+    background-color: color-mix(in srgb, var(--accent-primary-fill) 16%, transparent);
+  }
+}
+
+/* Reduced motion: no fade. The same tint stands still while the attribute is on (3 s), then goes. */
+@media (prefers-reduced-motion: reduce) {
+  [data-flash='true'] {
+    animation: none;
+    background-color: color-mix(in srgb, var(--accent-primary-fill) 16%, transparent);
+  }
+}

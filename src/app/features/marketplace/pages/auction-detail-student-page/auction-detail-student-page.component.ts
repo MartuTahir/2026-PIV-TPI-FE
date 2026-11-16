@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -42,6 +43,7 @@ import {
 } from '../../data-access/course-auctions-student.models';
 import { CourseAuctionsStudentService } from '../../data-access/course-auctions-student.service';
 import { AUCTION_DETAIL_POLL_MS } from '../../data-access/auction-live-refresh';
+import { FlashValue, createMarketChangeFlash } from '../../data-access/market-change-flash';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import { injectStudentMarketLink } from '../../data-access/student-market-link';
@@ -172,13 +174,19 @@ const WITHDRAW_SUCCESS_DETAIL_KEYS = {
                   [now]="now()"
                   [myBid]="ownBidSummary()"
                   [ranking]="ranking()"
+                  [flash]="changeFlash.active()"
                 />
               </generic-card>
             </div>
 
             <div class="side-col">
               <generic-card class="clock-card" padding="md" customTopAccentColor="var(--sem)">
-                <app-auction-time variant="clock" [auction]="a" [now]="now()">
+                <app-auction-time
+                  variant="clock"
+                  [auction]="a"
+                  [now]="now()"
+                  [attr.data-flash]="changeFlash.active().has('status') ? 'true' : null"
+                >
                   <p class="span">{{ spanText() }}</p>
                 </app-auction-time>
               </generic-card>
@@ -192,6 +200,7 @@ const WITHDRAW_SUCCESS_DETAIL_KEYS = {
                   [isSubmitting]="submitting()"
                   [isExcluded]="isExcluded()"
                   [isRefundPending]="rebidBlockedUntilRefund()"
+                  [flash]="changeFlash.active()"
                   (bid)="placeBid($event)"
                   (withdraw)="requestWithdraw()"
                 />
@@ -366,6 +375,55 @@ export class AuctionDetailStudentPageComponent {
   private pollSub: Subscription | null = null;
   private ownBidSub: Subscription | null = null;
   private isDestroyed = false;
+  private readonly announcer = inject(LiveAnnouncer);
+  /**
+   * The reads in flight were started by the poll, not by the student: what they change is someone
+   * else's doing and flashes. The student's own bid, withdrawal or retry clears it.
+   */
+  private backgroundRead = false;
+
+  /**
+   * The student's place among the bidders, as far as the screen knows it: from the ranking when the
+   * server tells positions, otherwise first (1) or not (`null`) by the own bid against the leader.
+   */
+  private readonly place = computed((): number | null => {
+    const ranking = this.ranking();
+    if (ranking && ranking.totalBidders !== null) return ranking.myPosition;
+    const auction = this.auction();
+    const mine = this.myBidAmount();
+    if (auction?.mode !== 'VISIBLE' || auction.bestBid == null || mine === undefined) return null;
+    return mine >= auction.bestBid ? 1 : null;
+  });
+
+  /**
+   * What a background read may change on this screen: the leading bid (bid panel), the student's
+   * standing (ranking banner), the top row of the ranking and the status (clock card).
+   */
+  protected readonly changeFlash = createMarketChangeFlash<string>({
+    scope: () => `${this.courseId()}/${this.auctionId()}`,
+    fromBackground: () => this.backgroundRead,
+    snapshot: () => {
+      const auction = this.auction();
+      if (!auction) return null;
+      const ranking = this.ranking();
+      const top = ranking?.entries[0];
+      return new Map<string, FlashValue>([
+        ['leader', auction.bestBid ?? null],
+        ['status', auction.status],
+        ['standing', `${this.place() ?? '-'}/${ranking?.totalBidders ?? '-'}`],
+        ['top', top ? `${top.displayName ?? ''}:${top.amount}` : null],
+        ['place', this.place()],
+      ]);
+    },
+    changed: (keys, previous, next) => {
+      if (keys.includes('place')) {
+        this.announcePlace(
+          previous.get('place') as number | null,
+          next.get('place') as number | null,
+        );
+      }
+    },
+  });
 
   constructor() {
     const timer = setInterval(() => this.now.set(Date.now()), 1000);
@@ -420,7 +478,33 @@ export class AuctionDetailStudentPageComponent {
     });
   }
 
+  /**
+   * A rank change is told to screen readers too, politely and once per change (accessibility skill
+   * §2.3): losing or taking back the first place, or moving to another place.
+   */
+  private announcePlace(previous: number | null, next: number | null): void {
+    let message = '';
+    if (previous === 1 && next !== 1) {
+      const leader = this.auction()?.bestBid;
+      message =
+        leader == null
+          ? this.i18n.t(KEY + 'ranking.banner.OUTBID')
+          : this.i18n.t(KEY + 'ranking.announce.outbid', {
+              n: formatCoinAmount(this.i18n, leader),
+            });
+    } else if (next === 1) {
+      message = this.i18n.t(KEY + 'ranking.announce.leading');
+    } else if (next !== null) {
+      const total = this.ranking()?.totalBidders;
+      if (total != null) {
+        message = this.i18n.t(KEY + 'ranking.announce.position', { position: next, total });
+      }
+    }
+    if (message) void this.announcer.announce(message, 'polite');
+  }
+
   protected retry(): void {
+    this.backgroundRead = false;
     this.auctionResource.reload();
     this.rankingResource.reload();
     this.headerData.reloadAccount();
@@ -450,6 +534,7 @@ export class AuctionDetailStudentPageComponent {
 
   /** One background tick: the auction, its ranking and, without any toast, the own bid. */
   private refreshInBackground(): void {
+    this.backgroundRead = true;
     this.auctionResource.reload();
     this.rankingResource.reload();
     const cid = this.courseId();
@@ -472,6 +557,7 @@ export class AuctionDetailStudentPageComponent {
 
   /** The hold changed: the wallet, the auction (best bid) and the ranking are read again. */
   private refresh(): void {
+    this.backgroundRead = false;
     this.headerData.reloadAccount();
     this.auctionResource.reload();
     this.rankingResource.reload();
@@ -542,6 +628,7 @@ export class AuctionDetailStudentPageComponent {
     const auctionId = this.auctionId();
     if (!cid || this.submitting() || this.isExcluded() || this.rebidBlockedUntilRefund()) return;
 
+    this.backgroundRead = false;
     this.submitting.set(true);
     const idempotencyKey = this.idempotencyKey ?? crypto.randomUUID();
     this.idempotencyKey = idempotencyKey;
@@ -657,6 +744,7 @@ export class AuctionDetailStudentPageComponent {
     const cid = this.courseId();
     if (!cid || this.submitting()) return;
 
+    this.backgroundRead = false;
     this.submitting.set(true);
     this.auctionService.withdrawBid(cid, this.auctionId()).subscribe({
       next: (res: AuctionBidWithdrawalResponse) => {
