@@ -213,6 +213,7 @@ export class ChatGptCodexLoginFacade {
     this.pollSub?.unsubscribe();
     this.pollSub = timer(ms)
       .pipe(takeUntil(this.stop$))
+      // error-toast-exempt: poll() counts its own failures in onPollFailed (error/expired state).
       .subscribe(() => this.poll());
   }
 
