@@ -8,7 +8,7 @@ import { ChallengesService } from '../../../challenges/data-access/challenges.se
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { describe, expect, it, vi } from 'vitest';
 
-import { GenericDateTimeField } from '@2026-p4-fe/ui';
+import { GenericDateTimeField, GenericSegmented } from '@2026-p4-fe/ui';
 import es from '../../../../../assets/i18n/es.json';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -4895,5 +4895,124 @@ describe('EntityEditorDialogComponent — cambio de formato del contenido', () =
 
     expect(component.richContentFormat()).toBe('markdown');
     expect(component.pendingFormatSwitch()).toBeNull();
+  });
+
+  /** The segmented control, as the teacher clicks it: its own model changes and emits valueChange. */
+  function formatControl(): GenericSegmented {
+    return fixture.debugElement.query(By.directive(GenericSegmented))
+      .componentInstance as GenericSegmented;
+  }
+
+  it('keeps the selector on the real format after the teacher cancels the HTML switch', async () => {
+    await openRichNode();
+    component.setRichContentFormat('markdown');
+    component.setRichContentSource('# Hola');
+    fixture.detectChanges();
+
+    formatControl().value.set('html');
+    fixture.detectChanges();
+    expect(component.pendingFormatSwitch()).toBe('html');
+    expect(component.formatSelection()).toBe('html');
+
+    component.cancelFormatSwitch();
+    fixture.detectChanges();
+
+    expect(component.formatSelection()).toBe('markdown');
+    expect(component.richContentFormat()).toBe('markdown');
+    expect(formatControl().value()).toBe('markdown');
+  });
+
+  it('lets the teacher write Markdown again after a confirmed switch to HTML and back', async () => {
+    await openRichNode();
+    component.setRichContentFormat('markdown');
+    component.setRichContentSource('# Hola');
+    component.setRichContentFormat('html');
+    component.confirmFormatSwitch();
+
+    component.setRichContentFormat('markdown');
+    expect(component.richContentFormat()).toBe('markdown');
+    expect(component.pendingFormatSwitch()).toBeNull();
+
+    component.setRichContentSource('# Hola de nuevo');
+
+    expect(component.richContentSource()).toBe('# Hola de nuevo');
+    expect(component.richContentSources().markdown).toBe('# Hola de nuevo');
+  });
+
+  it('asks again before replacing an untouched HTML conversion once the Markdown changed', async () => {
+    await openRichNode();
+    component.setRichContentFormat('markdown');
+    component.setRichContentSource('# Hola');
+    component.setRichContentFormat('html');
+    component.confirmFormatSwitch();
+    component.setRichContentFormat('markdown');
+    component.setRichContentSource('# Hola cambiado');
+
+    component.setRichContentFormat('html');
+
+    expect(component.richContentFormat()).toBe('markdown');
+    expect(component.pendingFormatSwitch()).toBe('html');
+    component.confirmFormatSwitch();
+    expect(component.richContentFormat()).toBe('html');
+    expect(component.richContentSources().html).toContain('cambiado');
+    expect(component.richContentSources().markdown).toBe('# Hola cambiado');
+  });
+
+  it('keeps HTML the teacher edited by hand, without asking to convert again', async () => {
+    await openRichNode();
+    component.setRichContentFormat('markdown');
+    component.setRichContentSource('# Hola');
+    component.setRichContentFormat('html');
+    component.confirmFormatSwitch();
+    component.setRichContentSource('<p>Mi texto</p>');
+    component.setRichContentFormat('markdown');
+    component.setRichContentSource('# Hola cambiado');
+
+    component.setRichContentFormat('html');
+
+    expect(component.pendingFormatSwitch()).toBeNull();
+    expect(component.richContentFormat()).toBe('html');
+    expect(component.richContentSources().html).toBe('<p>Mi texto</p>');
+  });
+
+  it('closes the format switch with Escape and leaves nothing pending, in both directions', async () => {
+    await openRichNode();
+    component.setRichContentFormat('markdown');
+    component.setRichContentSource('# Hola');
+    fixture.detectChanges();
+
+    formatControl().value.set('html');
+    fixture.detectChanges();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+
+    expect(component.pendingFormatSwitch()).toBeNull();
+    expect(component.richContentFormat()).toBe('markdown');
+    expect(formatControl().value()).toBe('markdown');
+
+    component.richContentFormat.set('html');
+    component.richContentSources.set({ html: '<h2>Hola</h2>', markdown: '' });
+    fixture.detectChanges();
+    formatControl().value.set('markdown');
+    fixture.detectChanges();
+    expect(component.pendingFormatSwitch()).toBe('markdown');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+
+    expect(component.pendingFormatSwitch()).toBeNull();
+    expect(component.richContentFormat()).toBe('html');
+    expect(formatControl().value()).toBe('html');
+  });
+
+  it('asks before leaving when only the inactive format holds code', async () => {
+    await openRichNode();
+    component.richContentFormat.set('html');
+    component.richContentSources.set({ html: '', markdown: '# Solo Markdown' });
+
+    component.requestCloseHtmlEditor();
+
+    expect(component.htmlEditorOpen()).toBe(true);
+    expect(component.richContentLeaveConfirmationOpen()).toBe(true);
   });
 });

@@ -7,6 +7,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
   untracked,
@@ -921,6 +922,10 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly richContentSource = computed(() => this.richContentSources()[this.richContentFormat()]);
   /** Format the teacher asked for while the current one has text and the target is empty. */
   readonly pendingFormatSwitch = signal<RichContentFormat | null>(null);
+  /** What the format selector shows: the real format, or the target while the switch is asked. */
+  readonly formatSelection = linkedSignal<string>(() => this.richContentFormat());
+  /** HTML the last Markdown conversion wrote: while the teacher leaves it untouched it counts as empty. */
+  private lastGeneratedHtml: string | null = null;
   /** Names the other format when it still holds a draft, so the teacher knows it is kept. */
   readonly otherFormatKeptName = computed(() => {
     const other: RichContentFormat = this.richContentFormat() === 'html' ? 'markdown' : 'html';
@@ -1951,6 +1956,8 @@ export class EntityEditorDialogComponent implements OnInit {
     this.richContentEditorTab.set('edit');
     this.htmlEditorOpen.set(true);
     this.pendingFormatSwitch.set(null);
+    this.formatSelection.set(format);
+    this.lastGeneratedHtml = null;
 
     if (mode === 'create') {
       this.editingResource.set(null);
@@ -1990,16 +1997,38 @@ export class EntityEditorDialogComponent implements OnInit {
    * format while the current one has text asks first, so the switch never looks like lost work.
    */
   setRichContentFormat(format: string): void {
-    if (this.htmlSaving()) return;
-    if (format !== 'html' && format !== 'markdown') return;
-    if (format === this.richContentFormat()) return;
-    const sources = this.richContentSources();
-    const hasCurrentText = !!sources[this.richContentFormat()].trim();
-    if (hasCurrentText && !sources[format].trim()) {
+    if (this.htmlSaving()) {
+      this.formatSelection.set(this.richContentFormat());
+      return;
+    }
+    if (format !== 'html' && format !== 'markdown') {
+      this.formatSelection.set(this.richContentFormat());
+      return;
+    }
+    if (format === this.richContentFormat()) {
+      this.formatSelection.set(this.richContentFormat());
+      return;
+    }
+    const hasCurrentText = !!this.richContentSources()[this.richContentFormat()].trim();
+    if (hasCurrentText && this.formatBufferIsEmpty(format)) {
+      this.formatSelection.set(format);
       this.pendingFormatSwitch.set(format);
       return;
     }
     this.richContentFormat.set(format);
+  }
+
+  /** The selector already shows what the teacher clicked: the format is then set or asked for. */
+  onFormatSelected(format: string): void {
+    this.formatSelection.set(format);
+    this.setRichContentFormat(format);
+  }
+
+  /** An empty format, or the untouched HTML the last conversion wrote, takes a switch without losing work. */
+  private formatBufferIsEmpty(format: RichContentFormat): boolean {
+    const text = this.richContentSources()[format];
+    if (!text.trim()) return true;
+    return format === 'html' && text === this.lastGeneratedHtml;
   }
 
   /** Applies the format the teacher confirmed: Markdown becomes HTML, HTML only changes syntax. */
@@ -2009,13 +2038,17 @@ export class EntityEditorDialogComponent implements OnInit {
     if (!target) return;
     if (target === 'html') {
       const html = new Marked().parse(this.richContentSources().markdown, { async: false });
+      this.lastGeneratedHtml = html;
       this.setRichContentSource(html, 'html');
     }
     this.richContentFormat.set(target);
+    this.formatSelection.set(target);
   }
 
+  /** Closing the modal in any way (button or Esc) leaves the real format and the selector on it. */
   cancelFormatSwitch(): void {
     this.pendingFormatSwitch.set(null);
+    this.formatSelection.set(this.richContentFormat());
   }
 
   /** Writes only the draft of the selected format, preserving the other syntax untouched. */
@@ -2061,6 +2094,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.pendingRichContentExit = null;
     this.richContentLeaveConfirmationOpen.set(false);
     this.richContentSources.set({ ...this.richContentBaseline() });
+    this.lastGeneratedHtml = null;
     if (exit === 'dialog') {
       this.cancelled.emit();
       return;

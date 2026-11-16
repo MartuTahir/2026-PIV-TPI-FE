@@ -70,8 +70,8 @@
             <generic-segmented
               [label]="'entityEditor.richContentFormat' | t"
               [options]="richContentFormatOptions()"
-              [value]="richContentFormat()"
-              (valueChange)="setRichContentFormat($event)"
+              [value]="formatSelection()"
+              (valueChange)="onFormatSelected($event)"
             />
             @if (otherFormatKeptName(); as otherName) {
               <p class="field-hint">
