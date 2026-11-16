@@ -28193,7 +28193,8 @@
     },
     "requirement": {
       "none": "Sin requisito",
-      "after": "Después de «{{ name }}»"
+      "after": "Después de «{{ name }}»",
+      "afterMany": "Después de {{ count }} recursos"
     },
     "movedTo": "«{{ name }}» quedó en la posición {{ position }} de {{ total }}.",
     "studentStatus": {

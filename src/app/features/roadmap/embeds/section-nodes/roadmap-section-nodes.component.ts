@@ -648,18 +648,23 @@ export class RoadmapSectionNodesComponent {
   }
 
   /**
-   * What the row requires, in the words of the unit list: «Sin requisito» or «Después de «X»».
-   * Null when the requirement is a rule or several prerequisites: the badges below tell those.
+   * What the row requires, in the words of the unit list: «Sin requisito», «Después de «X»» or
+   * «Después de N recursos». Null when the requirement is a rule: the badges below tell those.
    */
   requirementText(row: NodeRow): string | null {
     if (row.kind !== 'node') return this.i18n.t('roadmapNodes.requirement.none');
     if (row.node.rule) return null;
     const chips = this.prerequisiteChips().get(row.node.id)?.chips ?? [];
     if (chips.length === 0) return this.i18n.t('roadmapNodes.requirement.none');
-    if (chips.length === 1) {
-      return this.i18n.t('roadmapNodes.requirement.after', { name: chips[0].name });
+    return this.requirementWords(chips.map(chip => chip.name));
+  }
+
+  /** «Después de «X»» for one resource, «Después de N recursos» for several, as in the boceto. */
+  requirementWords(names: readonly string[]): string {
+    if (names.length === 1) {
+      return this.i18n.t('roadmapNodes.requirement.after', { name: names[0] });
     }
-    return null;
+    return this.i18n.t('roadmapNodes.requirement.afterMany', { count: names.length });
   }
 
   private dateText(value: string): string {
@@ -1079,9 +1084,7 @@ export class RoadmapSectionNodesComponent {
       if (row.kind !== 'node') continue;
       const requirements = references(row.node).flatMap(ref => {
         const entity = ref.kind === 'node' ? nodes.get(ref.id) : units.get(ref.id);
-        return entity
-          ? [this.i18n.t(`roadmap.sectionNodes.requirements.${ref.kind}`, { name: entity.name })]
-          : [];
+        return entity ? [entity.name] : [];
       });
       const dependents: string[] = [];
       for (const node of nodes.values()) {
@@ -1347,6 +1350,7 @@ export class RoadmapSectionNodesComponent {
         }),
       );
     }
+    // A plain requirement reads in the lock line of the row («Después de «X»»), not here.
     const combined = combinedRuleOf(node);
     if (combined) {
       const names = ruleElementNames(this.store.sections());
@@ -1357,9 +1361,6 @@ export class RoadmapSectionNodesComponent {
           (key, params) => this.i18n.t(key, params),
         ),
       );
-    } else {
-      const rule = describeRule(this.prerequisiteNamesOf(node.id), prerequisiteModeOf(node));
-      parts.push(this.i18n.t(rule.key, rule.params));
     }
     parts.push(
       this.i18n.t(
@@ -1390,19 +1391,6 @@ export class RoadmapSectionNodesComponent {
     return connectionsWithoutBoundary(this.store.sections(), this.store.connections()).filter(
       connection => connection.nodeDestinationId === nodeId,
     ).length;
-  }
-
-  /** Names of what a node requires, in course order, for its «Requiere: …» line. */
-  private prerequisiteNamesOf(nodeId: string): string[] {
-    const required = new Set(
-      prerequisitesOf(
-        connectionsWithoutBoundary(this.store.sections(), this.store.connections()),
-        nodeId,
-      ),
-    );
-    return activitiesOf(this.store.sections())
-      .filter(activity => required.has(activity.id))
-      .map(activity => activity.name);
   }
 
   /**

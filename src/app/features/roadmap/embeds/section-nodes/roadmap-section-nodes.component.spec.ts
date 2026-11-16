@@ -1163,10 +1163,19 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       fixture.componentInstance.prerequisiteCountFor(connection.nodeDestinationId),
     ).toBeGreaterThan(0);
     expect(destNode).toBeDefined();
-    expect(fixture.componentInstance.detailsOf(nodeRow(destNode!))).toContain(
-      `Requiere: ${origin?.name}`,
+    expect(fixture.componentInstance.detailsOf(nodeRow(destNode!))).not.toContain('Requiere');
+    expect(fixture.componentInstance.requirementText(nodeRow(destNode!))).toBe(
+      `Después de «${origin?.name}»`,
     );
     expect((fixture.nativeElement as HTMLElement).querySelector('.node-details')).toBeNull();
+  });
+
+  it('says what a row requires as the boceto does: «Después de «X»», or the count of resources', () => {
+    const { fixture } = unitWhere(() => true);
+    const component = fixture.componentInstance;
+
+    expect(component.requirementWords(['Teoría 1'])).toBe('Después de «Teoría 1»');
+    expect(component.requirementWords(['Teoría 1', 'Práctica 2'])).toBe('Después de 2 recursos');
   });
 
   it('shows the rule of the unit and saves the units it requires', () => {
