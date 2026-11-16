@@ -15,7 +15,7 @@ import {
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { RoleLabelPipe } from '../../../../../../core/utils/role-label.pipe';
-import { auditReasonLabel } from '../../data-access/audit-diff.labels';
+import { auditReasonLabel, rawReasonOf } from '../../data-access/audit-diff.labels';
 import { AUDIT_SORT_FIELDS, AuditEntry } from '../../data-access/admin-audit.models';
 import {
   changeSummary,
@@ -27,13 +27,13 @@ import {
   removedFieldCount,
 } from '../../data-access/audit-diff.view';
 import {
+  auditActorDisplay,
   formatAuditTimestamp,
   personLabel,
   resourceKeyOf,
   resourceOf,
 } from '../../data-access/audit-entry.view';
 import {
-  auditActorLabelKey,
   eventLabelKey,
   entityTypeLabelKey,
   eventTone,
@@ -275,27 +275,27 @@ export class AdminAuditTableComponent {
     };
     const names = this.names();
     const { numberLocale, timeZone } = this.systemSettings.settings();
-    return this.entries().map(entry => ({
-      eventId: entry.eventId,
-      occurredAt: entry.occurredAt,
-      // The audit trail has one fixed format (24h, same as the exports), not the SYS-03 pattern.
-      occurredAtText:
-        formatAuditTimestamp(entry.occurredAt, numberLocale, timeZone) || MISSING_VALUE,
-      actor: auditActorLabelKey(entry.actorId)
-        ? this.named(auditActorLabelKey(entry.actorId), entry.actorId)
-        : entry.actorName?.trim()
-          ? entry.actorName.trim()
-          : personLabel(entry.actorId, names, naming),
-      role: this.roleName(entry.role),
-      action: this.named(eventLabelKey(entry.eventType), entry.eventType),
-      actionCode: entry.eventType,
-      resource: this.resourceName(entry, names, naming),
-      resourceKey: resourceKeyOf(entry),
-      kind: this.kindName(entry.entityType),
-      reason: entry.reason?.trim() ? auditReasonLabel(this.i18n, entry.reason.trim()) : '',
-      change: this.changeText(entry),
-      hasChange: hasChange(entry),
-    }));
+    const translate = (key: string): string => this.i18n.t(key);
+    return this.entries().map(entry => {
+      const rawReason = rawReasonOf(entry);
+      return {
+        eventId: entry.eventId,
+        occurredAt: entry.occurredAt,
+        // The audit trail has one fixed format (24h, same as the exports), not the SYS-03 pattern.
+        occurredAtText:
+          formatAuditTimestamp(entry.occurredAt, numberLocale, timeZone) || MISSING_VALUE,
+        actor: auditActorDisplay(entry, { names, naming, translate }),
+        role: this.roleName(entry.role),
+        action: this.named(eventLabelKey(entry.eventType), entry.eventType),
+        actionCode: entry.eventType,
+        resource: this.resourceName(entry, names, naming),
+        resourceKey: resourceKeyOf(entry),
+        kind: this.kindName(entry.entityType),
+        reason: rawReason !== null ? auditReasonLabel(this.i18n, rawReason) : '',
+        change: this.changeText(entry),
+        hasChange: hasChange(entry),
+      };
+    });
   });
 
   readonly rows = computed<GenericTableRow[]>(() =>

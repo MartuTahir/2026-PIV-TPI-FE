@@ -198,6 +198,8 @@ export class WorldSettingsComponent {
   protected readonly profile = viewChild(MenuProfileComponent);
   readonly open = model(false);
   readonly overview = input(false);
+  /** Restricts the menu navigation to the Options section when opened outside a course (e.g. Harbor). */
+  readonly optionsOnly = input(false);
   readonly courseId = input('');
   readonly xpTotal = input<number | null>(null);
   readonly level = input<StudentLevel | null | undefined>(null);
@@ -225,7 +227,7 @@ export class WorldSettingsComponent {
       ] as const
     ).filter(section =>
       // Professors, gestors and admins only get the options; the profile is the student's.
-      this.auth.roles() !== 'student'
+      this.optionsOnly() || this.auth.roles() !== 'student'
         ? section.id === 'options'
         : section.id === 'inventory'
           ? this.permissions.can('viewOwnInventory')

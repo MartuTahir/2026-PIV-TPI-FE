@@ -166,9 +166,10 @@ const STUDENT_REVALIDATION_MS = 45_000;
   host: { '(keydown)': 'onSectionKeydown($event)' },
   template: `
     <div class="course-columns" [class.student-view]="isStudent()">
-      @if (cardSections().length > 0 || canWrite()) {
+      <!-- The roadmap selector lives in this header: a roadmap with no units yet must not hide it,
+           or the student has no way back to the other roadmaps. -->
+      @if (cardSections().length > 0 || canWrite() || hasMultipleRoadmaps()) {
         <app-course-tab-header
-          [hideHeading]="isStudent()"
           [heading]="
             (isStudent() ? 'courses.studentOverview.sections' : 'courses.general.contentTitle') | t
           "

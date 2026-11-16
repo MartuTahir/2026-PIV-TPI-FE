@@ -66,6 +66,8 @@ import {
   xpPercent,
 } from '../../../courses/data-access/student-courses.models';
 import { SurveysService } from '../../../courses/data-access/surveys.service';
+import { pickPendingSurvey } from '../../../courses/data-access/survey-deadline';
+import { PendingSurveyNoticeComponent } from '../../../courses/ui/pending-survey-notice/pending-survey-notice.component';
 import {
   HOME_WIDGET_KINDS,
   HomeWidget,
@@ -108,6 +110,7 @@ const WIDGET_LINKS: Partial<Record<HomeWidgetKind, string>> = {
     GenericWidgetGrid,
     GenericWidgetPicker,
     OverlayFocusDirective,
+    PendingSurveyNoticeComponent,
     TPipe,
     VisionColorPipe,
   ],
@@ -197,6 +200,16 @@ export class StudentHomeComponent {
     }
     event.preventDefault();
     void this.router.navigate(['/courses', course.id]);
+  }
+
+  /**
+   * The line under the title: the period, and for a course whose enrollment still waits for
+   * approval, that it does. Such a course has no level, lives or XP to show yet.
+   */
+  protected datesOf(course: StudentCourse): string {
+    return this.statsService.pendingCourseIds()?.has(course.id)
+      ? this.i18n.t(`${KEY}.courses.pendingEnrollment`, { period: course.period })
+      : course.period;
   }
 
   protected progressOf(course: StudentCourse): number {
@@ -453,8 +466,23 @@ export class StudentHomeComponent {
       });
   });
 
-  private readonly cohortIdsFor = (kind: HomeWidgetKind) => (): string[] | undefined =>
-    this.has(kind) ? this.cohorts().map(cohort => cohort.id) : undefined;
+  /**
+   * Courses a per-course widget reads: the ones whose enrollment is validated. A pending one is
+   * skipped, since Course and Accounting answer 403 for it, and nothing is read until it is known
+   * which ones are pending.
+   */
+  private readonly cohortIdsFor = (kind: HomeWidgetKind) => (): string[] | undefined => {
+    const pending = this.statsService.pendingCourseIds();
+    if (!this.has(kind) || !pending) return undefined;
+    return this.cohorts()
+      .map(cohort => cohort.id)
+      .filter(id => !pending.has(id));
+  };
+
+  /** A per-course widget on the home that still waits to know which courses are pending. */
+  private waitsForCourses(kind: HomeWidgetKind): boolean {
+    return this.has(kind) && this.statsService.pendingCourseIds() === undefined;
+  }
 
   private readonly attendanceHistory = rxResource({
     params: this.cohortIdsFor('attendance'),
@@ -496,9 +524,13 @@ export class StudentHomeComponent {
     barFor: (course: string): string => this.i18n.t(`${KEY}.widgets.attendance.barFor`, { course }),
   }));
 
-  private readonly pendingSurveys = inject(SurveysService).pendingSurveysResource(() =>
-    this.has('surveys'),
-  );
+  // Always read: the reminder at the top shows even when the surveys widget is not on the home.
+  private readonly pendingSurveys = inject(SurveysService).pendingSurveysResource(() => true);
+  /** The survey the reminder talks about: the same one "Mis cursos" picks (see survey-deadline). */
+  protected readonly surveyNotice = computed(() => {
+    const pending = this.pendingSurveys.hasValue() ? (this.pendingSurveys.value() ?? []) : [];
+    return pickPendingSurvey(pending, new Date()) ?? null;
+  });
   protected readonly surveys = computed<GenericPendingSurvey[]>(() =>
     (this.pendingSurveys.hasValue() ? (this.pendingSurveys.value() ?? []) : []).map(survey => ({
       id: survey.surveyId,
@@ -555,7 +587,11 @@ export class StudentHomeComponent {
     delivered: this.i18n.t(`${KEY}.widgets.grades.delivered`),
   }));
 
-  protected readonly attendanceLoading = this.attendanceHistory.isLoading;
+  protected readonly attendanceLoading = computed(
+    () => this.waitsForCourses('attendance') || this.attendanceHistory.isLoading(),
+  );
   protected readonly surveysLoading = this.pendingSurveys.isLoading;
-  protected readonly backpackLoading = this.inventories.isLoading;
+  protected readonly backpackLoading = computed(
+    () => this.waitsForCourses('backpack') || this.inventories.isLoading(),
+  );
 }

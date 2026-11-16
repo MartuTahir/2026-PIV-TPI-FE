@@ -1,3 +1,5 @@
+<app-pending-survey-notice [survey]="surveyNotice()" />
+
 <section class="block" aria-labelledby="student-courses-title">
   <header class="head">
     <generic-title id="student-courses-title" [level]="1">
@@ -46,7 +48,7 @@
             } @else {
               <generic-course-card
                 [title]="course.name"
-                [dates]="course.period"
+                [dates]="datesOf(course)"
                 [level]="course.stats?.level ?? 0"
                 [progress]="progressOf(course)"
                 [progressLabel]="progressLabelOf(course)"

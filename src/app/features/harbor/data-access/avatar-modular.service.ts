@@ -1787,24 +1787,84 @@ export class AvatarModularService {
     return cachedGear ? cachedGear.clone(true) : null;
   }
 
+  /**
+   * Resolves the hand attachment slot (`handslotr` / `handslotl`).
+   * If the base rig only exposes the raw hand bone (`handr` / `handl`, as in `Mannequin.glb`),
+   * synthesizes the missing `handslot` child node with the standard KayKit grip offset and
+   * +/-90 deg Z rotation so held weapons point forward (+Y) with the blade edge downward (+X).
+   */
   private findHandSlot(model: THREE.Group, side: 'r' | 'l'): THREE.Object3D | null {
     // Three.js GLTFLoader sanitizes dotted node names: 'handslot.r' -> 'handslotr'.
-    const candidates =
+    const slotNames =
       side === 'r'
-        ? ['handslotr', 'handslot.r', 'handslot_r', 'handr', 'hand.r']
-        : ['handslotl', 'handslot.l', 'handslot_l', 'handl', 'hand.l'];
-    for (const name of candidates) {
+        ? ['handslotr', 'handslot.r', 'handslot_r']
+        : ['handslotl', 'handslot.l', 'handslot_l'];
+    for (const name of slotNames) {
       const obj = model.getObjectByName(name);
       if (obj) return obj;
     }
     let found: THREE.Object3D | null = null;
+    const slotPattern = new RegExp(`handslot[._-]?${side}$`, 'i');
     model.traverse(node => {
-      if (!found && node.name) {
-        const n = node.name.toLowerCase();
-        if (n.includes('handslot') && (n.includes(side) || n.endsWith(side))) found = node;
+      if (!found && node.name && slotPattern.test(node.name)) {
+        found = node;
       }
     });
-    return found;
+    if (found) return found;
+
+    const handBoneNames = side === 'r' ? ['handr', 'hand.r'] : ['handl', 'hand.l'];
+    for (const boneName of handBoneNames) {
+      const handBone = model.getObjectByName(boneName);
+      if (handBone) {
+        const slot = new THREE.Group();
+        slot.name = side === 'r' ? 'handslotr' : 'handslotl';
+        slot.position.set(0, 0.096125, -0.0575);
+        slot.rotation.set(0, 0, side === 'r' ? Math.PI / 2 : -Math.PI / 2);
+        handBone.add(slot);
+        return slot;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Aligns a loaded hand accessory within the target handslot frame so that:
+   * - In `handslotr` (+Y = Forward, +X = Downward, +Z = Outward Right) and
+   *   `handslotl` (+Y = Forward, +X = Upward, +Z = Outward Left),
+   *   every weapon points forward (`world +Z`) with its cutting edge or lower grip downward (`world -Y`),
+   *   and upright items stand vertically (`world +Y`).
+   */
+  private orientHandItem(item: THREE.Object3D, fileName: string, side: 'r' | 'l'): void {
+    if (fileName === 'axe_1handed.gltf') {
+      // Single-bit axe blade is modeled on -X; rotate 180 deg around Y in right hand so -X points downward.
+      item.rotation.set(0, side === 'r' ? Math.PI : 0, 0);
+    } else if (fileName === 'crossbow_1handed.gltf' || fileName === 'Skeleton_Crossbow.gltf') {
+      // Crossbow barrel is along +Z and top sight is +Y; align barrel forward (+Y) and sight upward.
+      item.rotation.set(-Math.PI / 2, 0, side === 'r' ? Math.PI / 2 : -Math.PI / 2);
+    } else if (fileName === 'bow_withString.gltf') {
+      // Bow riser faces +X and limbs span Z; align riser forward (+Y) and limbs vertically (+-X).
+      item.rotation.set(
+        side === 'r' ? -Math.PI / 2 : Math.PI / 2,
+        side === 'r' ? -Math.PI / 2 : Math.PI / 2,
+        0,
+      );
+    } else if (fileName === 'mug_full.gltf' || fileName === 'mug_empty.gltf') {
+      // Mug top is +Y and handle is +X; align top upward and mug body (-X) forward.
+      item.rotation.set(side === 'r' ? Math.PI : 0, 0, side === 'r' ? Math.PI / 2 : -Math.PI / 2);
+    } else if (
+      fileName === 'smokebomb.gltf' ||
+      fileName === 'mate_argentino' ||
+      fileName === 'rubber_duck' ||
+      fileName === 'energy_can' ||
+      fileName === 'pokeball'
+    ) {
+      // Upright handheld items (top at +Y, front at +Z); keep upright in the palm facing forward.
+      item.rotation.set(-Math.PI / 2, 0, side === 'r' ? Math.PI / 2 : -Math.PI / 2);
+    } else if (fileName.endsWith('.gltf')) {
+      // Blades, staffs, and wands have tip along +Y and sharp edge along +X (or crest along -X).
+      // In left handslot (+X = Upward), rotate 180 deg around Y so +X points downward.
+      item.rotation.set(0, side === 'l' ? Math.PI : 0, 0);
+    }
   }
 
   private async attachItems(
@@ -1829,11 +1889,17 @@ export class AvatarModularService {
 
     if (rHand) {
       while (rHand.children.length > 0) rHand.remove(rHand.children[0]);
-      if (rItem) rHand.add(rItem);
+      if (rItem) {
+        this.orientHandItem(rItem, config.rightHandItem, 'r');
+        rHand.add(rItem);
+      }
     }
     if (lHand) {
       while (lHand.children.length > 0) lHand.remove(lHand.children[0]);
-      if (lItem) lHand.add(lItem);
+      if (lItem) {
+        this.orientHandItem(lItem, config.leftHandItem, 'l');
+        lHand.add(lItem);
+      }
     }
   }
 

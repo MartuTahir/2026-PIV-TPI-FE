@@ -1467,11 +1467,14 @@
         "name": "Evaluación",
         "weight": "Peso",
         "score": "Logro",
-        "contribution": "Puntaje que aporta"
+        "contribution": "Puntaje que aporta",
+        "xp": "XP"
       },
       "percent": "{{ value }} %",
       "scoreOf": "{{ score }} / 100",
       "belowMinimum": "Bajo el mínimo",
+      "xpMissing": "XP no informado",
+      "xpTotal": "{{ value }} XP",
       "meetsMinimumMarker": "Cumple el mínimo:",
       "capped": "No suma",
       "state": {
@@ -1548,7 +1551,8 @@
       "rectified": {
         "title": "La nota se corrigió después de esta corrección",
         "body": "El desglose muestra la corrección original; la nota vigente es la del encabezado."
-      }
+      },
+      "xpBelowMinimum": "Sin XP por quedar bajo el mínimo"
     },
     "resultSummary": {
       "checksLabel": "Motivos del resultado",
@@ -1634,6 +1638,73 @@
           "label": "Uso de la IA a mejorar",
           "hint": "Tenés consejos concretos para aprovechar mejor el asistente."
         }
+      }
+    },
+    "outcome": {
+      "eyebrow": "Resultado de la corrección",
+      "resultLabel": "Resultado",
+      "rewardLabel": "Recompensa",
+      "coinsLabel": "Monedas",
+      "verdict": {
+        "passed": "Aprobaste el desafío.",
+        "passedOver": "Superaste los {{ value }} puntos.",
+        "passedDetail": "Cumpliste todas las condiciones.",
+        "failed": "No aprobaste el desafío.",
+        "failedUnder": "No llegaste a los {{ value }} puntos.",
+        "failedDetail": "No cumpliste las condiciones para aprobar.",
+        "failedMinimum": "Superaste los {{ value }} puntos, pero hay criterios bajo su mínimo: {{ names }}.",
+        "failedMinimumOnly": "Hay criterios bajo su mínimo: {{ names }}.",
+        "pending": "Corrección pendiente",
+        "pendingDetail": "Todavía no podemos mostrar el resultado de este intento."
+      },
+      "criteria": {
+        "title": "Criterios",
+        "count": "{{ count }} criterios",
+        "over": "{{ met }} de {{ total }} sobre el mínimo",
+        "below": "{{ below }} de {{ total }} bajo el mínimo",
+        "scoreTotal": "{{ score }} / {{ max }} pts",
+        "xpTotal": "{{ xp }} XP"
+      },
+      "boosts": {
+        "title": "Boosts",
+        "none": "Sin boosts activos",
+        "activeOne": "{{ count }} activo",
+        "activeMany": "{{ count }} activos",
+        "itemName": "Elixir de Sabiduría",
+        "itemDetail": "Boost de XP · x{{ multiplier }}",
+        "dailyName": "Racha diaria",
+        "dailyDetail": "{{ count }} {{ unit }} · +{{ percent }} %",
+        "challengeName": "Racha de desafíos",
+        "challengeDetail": "{{ count }} {{ unit }} · +{{ percent }} %",
+        "formula": "{{ criteria }} XP de criterios + {{ boosts }} XP de boosts = {{ total }} XP",
+        "formulaNoBoosts": "{{ criteria }} XP de criterios = {{ total }} XP",
+        "reward": "Recompensa",
+        "lockedFailed": "No aplican al desaprobar",
+        "notAppliedFailed": "Boosts no aplicados al desaprobar",
+        "notAppliedLabel": "Sin boosts aplicados",
+        "discrepancy": "El total otorgado ({{ total }} XP) incluye ajustes o diferencias que no se representan en segmentos individuales.",
+        "otherAdjustment": "Otro ajuste de XP: {{ delta }} XP",
+        "dailyGoalName": "Meta diaria",
+        "bonusDetail": "{{ count }} {{ unit }} · +{{ coins }} monedas",
+        "coinItemName": "Boost de monedas",
+        "coinItemDetail": "Boost de monedas · x{{ multiplier }}",
+        "coinsDelta": "+{{ coins }} monedas"
+      },
+      "streakDayOne": "día",
+      "streakDayOther": "días",
+      "streakChallengeOne": "desafío",
+      "streakChallengeOther": "desafíos",
+      "bar": {
+        "criteria": "Criterios",
+        "boosts": "Boosts",
+        "total": "Total: {{ value }} XP",
+        "totalOfMax": "Total: {{ value }} de {{ max }} XP",
+        "aria": "Recompensa: {{ parts }}",
+        "miniOne": "{{ name }}: {{ score }} puntos, mínimo {{ minimum }}",
+        "miniAria": "Criterios del intento. {{ parts }}",
+        "goToCriterion": "Ir al criterio {{ name }} ({{ xp }} XP)",
+        "goToBoost": "Ir al boost {{ name }} (+{{ xp }} XP)",
+        "detailUnavailable": "Sin detalle disponible"
       }
     },
     "inline": {
@@ -15257,31 +15328,56 @@
           "parameterChanged": "Actualización de parámetro",
           "parameterDefinitionCreated": "Creación de parámetro",
           "systemSettingChanged": "Cambio de configuración del sistema",
-          "parameterDeleted": "Eliminación de parámetro"
+          "parameterDeleted": "Eliminación de parámetro",
+          "llmModelCreated": "Creación de modelo de IA",
+          "llmModelActivated": "Activación de modelo de IA",
+          "llmModelDeleted": "Eliminación de modelo de IA",
+          "llmCredentialCreated": "Creación de credencial de IA",
+          "llmCredentialDeleted": "Eliminación de credencial de IA",
+          "alertThresholdCreated": "Creación de umbral de alerta",
+          "alertThresholdUpdated": "Actualización de umbral de alerta",
+          "alertThresholdDeleted": "Eliminación de umbral de alerta",
+          "alertResolved": "Resolución de alerta",
+          "alertDeleted": "Eliminación de alerta",
+          "manualAlertCreated": "Creación de alerta manual",
+          "manualAlertDeleted": "Eliminación de alerta manual",
+          "reportExported": "Exportación de reporte",
+          "gitIntegrationChanged": "Cambio de integración con Git",
+          "courseCohortActivated": "Comisión activada",
+          "courseCohortArchived": "Comisión archivada",
+          "professorAssigned": "Docente asignado",
+          "professorUnassigned": "Docente desasignado",
+          "courseCohortAiToggled": "Configuración de IA de la comisión"
         },
         "eventGroups": {
           "parameters": "Parámetros",
-          "security": "Seguridad y accesos",
-          "credentials": "Credenciales",
-          "system": "Sistema"
+          "system": "Sistema",
+          "ai": "Inteligencia artificial",
+          "alerts": "Alertas",
+          "reports": "Reportes",
+          "integrations": "Integraciones",
+          "courses": "Cursos"
         },
         "roles": {
           "service": "Servicio"
         },
         "sources": {
           "backoffice": "Backoffice",
-          "users": "Usuarios"
+          "users": "Usuarios",
+          "courses": "Cursos"
         },
         "actor": {
-          "system": "Sistema"
+          "system": "Sistema",
+          "service": "Servicio",
+          "noAuthor": "Sin autor informado"
         },
         "help": {
           "overview": {
             "title": "Auditoría",
-            "step1": "Por ahora solo registra los parámetros de tu organización: cada valor que se guardó en ella.",
-            "step2": "«Actualización de parámetro» es cada valor que se guardó en tu organización.",
+            "step1": "Registra los cambios en los parámetros (altas, actualizaciones y bajas) y en la configuración del sistema de tu organización.",
+            "step2": "Usá los filtros por tema, tipo de recurso, tipo de evento o texto para encontrar qué cambió, quién lo hizo y por qué.",
             "step3": "Lo que escribe el propio sistema, y no una persona, figura como «Sistema».",
-            "staff": "Por ahora registra solo los parámetros de tu organización: cada valor guardado. Lo que escribe el sistema y no una persona figura como «Sistema»."
+            "staff": "Registra parámetros (altas, actualizaciones y bajas) y configuración del sistema de tu organización. Lo que escribe el sistema figura como «Sistema»."
           },
           "beforeAfter": {
             "title": "Antes y después",
@@ -15293,7 +15389,7 @@
         },
         "page": {
           "title": "Auditoría",
-          "subtitle": "Los cambios en la configuración de tu organización: qué cambió, quién y cuándo.",
+          "subtitle": "Los cambios en los parámetros y en la configuración del sistema de tu organización: qué cambió, quién y cuándo.",
           "loadErrorTitle": "No se pudo cargar la auditoría",
           "exportPartialTitle": "Exportación parcial",
           "sortUnavailable": "El orden por nombre no está disponible para un historial grande. Reducí el período o aplicá filtros y volvé a intentarlo.",
@@ -15487,7 +15583,44 @@
             "changedValue": "{{ actor }} actualizó «{{ name }}» de {{ before }} a {{ after }}.",
             "changedValueNoActor": "«{{ name }}» se actualizó de {{ before }} a {{ after }}.",
             "changed": "{{ actor }} actualizó «{{ name }}».",
-            "changedNoActor": "«{{ name }}» se actualizó."
+            "changedNoActor": "«{{ name }}» se actualizó.",
+            "modelCreated": "{{ actor }} creó el modelo «{{ name }}».",
+            "modelCreatedNoActor": "Se creó el modelo «{{ name }}».",
+            "modelActivated": "{{ actor }} activó el modelo «{{ name }}».",
+            "modelActivatedNoActor": "Se activó el modelo «{{ name }}».",
+            "modelDeleted": "{{ actor }} eliminó el modelo «{{ name }}».",
+            "modelDeletedNoActor": "Se eliminó el modelo «{{ name }}».",
+            "credentialCreated": "{{ actor }} creó la credencial «{{ name }}».",
+            "credentialCreatedNoActor": "Se creó la credencial «{{ name }}».",
+            "credentialDeleted": "{{ actor }} deshabilitó la credencial «{{ name }}».",
+            "credentialDeletedNoActor": "Se deshabilitó la credencial «{{ name }}».",
+            "thresholdCreated": "{{ actor }} creó el umbral «{{ name }}».",
+            "thresholdCreatedNoActor": "Se creó el umbral «{{ name }}».",
+            "thresholdUpdated": "{{ actor }} actualizó el umbral «{{ name }}».",
+            "thresholdUpdatedNoActor": "Se actualizó el umbral «{{ name }}».",
+            "thresholdDeleted": "{{ actor }} eliminó el umbral «{{ name }}».",
+            "thresholdDeletedNoActor": "Se eliminó el umbral «{{ name }}».",
+            "alertResolved": "{{ actor }} resolvió la alerta «{{ name }}».",
+            "alertResolvedNoActor": "Se resolvió la alerta «{{ name }}».",
+            "alertDeleted": "{{ actor }} eliminó la alerta «{{ name }}».",
+            "alertDeletedNoActor": "Se eliminó la alerta «{{ name }}».",
+            "manualAlertCreated": "{{ actor }} creó la alerta manual «{{ name }}».",
+            "manualAlertCreatedNoActor": "Se creó la alerta manual «{{ name }}».",
+            "manualAlertDeleted": "{{ actor }} eliminó la alerta manual «{{ name }}».",
+            "manualAlertDeletedNoActor": "Se eliminó la alerta manual «{{ name }}».",
+            "reportExported": "{{ actor }} exportó «{{ name }}».",
+            "reportExportedNoActor": "Se exportó «{{ name }}».",
+            "gitIntegrationChanged": "{{ actor }} actualizó la integración de Git de «{{ name }}».",
+            "gitIntegrationChangedNoActor": "Se actualizó la integración de Git de «{{ name }}».",
+            "reportExportedFormat": "{{ actor }} exportó «{{ name }}» en {{ format }}.",
+            "reportExportedFormatNoActor": "Se exportó «{{ name }}» en {{ format }}.",
+            "generic": "{{ actor }} registró una acción sobre «{{ name }}».",
+            "genericNoActor": "Se registró una acción sobre «{{ name }}».",
+            "unnamed": "recurso sin nombre",
+            "parameterDeleted": "{{ actor }} eliminó el parámetro «{{ name }}».",
+            "parameterDeletedNoActor": "Se eliminó el parámetro «{{ name }}».",
+            "settingChanged": "{{ actor }} actualizó la configuración «{{ name }}».",
+            "settingChangedNoActor": "Se actualizó la configuración «{{ name }}»."
           },
           "heading": "Antes y después",
           "caption": "Comparación antes y después",
@@ -15545,12 +15678,60 @@
             "defaultValue": "Valor inicial",
             "status": "Estado",
             "initialLives": "Vidas iniciales",
-            "maxLives": "Vidas máximas"
+            "maxLives": "Vidas máximas",
+            "id": "Identificador",
+            "modelName": "Nombre del modelo",
+            "modelVersion": "Versión del modelo",
+            "function": "Función",
+            "temperature": "Temperatura",
+            "maxTokens": "Máximo de tokens",
+            "credentialId": "Identificador de credencial",
+            "providerKey": "Clave del proveedor",
+            "displayName": "Alias",
+            "credentialsProvided": "Credenciales proporcionadas",
+            "previousActiveModelId": "Identificador del modelo activo anterior",
+            "previousActiveLabel": "Modelo activo anterior",
+            "indicator": "Indicador",
+            "courseId": "Identificador del curso",
+            "minValue": "Valor mínimo",
+            "maxValue": "Valor máximo",
+            "enabled": "Habilitado",
+            "active": "Activo",
+            "durationMinutes": "Duración en minutos",
+            "exportType": "Tipo de exportación",
+            "format": "Formato",
+            "jobId": "Identificador de exportación",
+            "templateId": "Identificador de plantilla",
+            "filters": "Filtros",
+            "period": "Período",
+            "from": "Desde",
+            "to": "Hasta",
+            "coursesCount": "Cantidad de cursos",
+            "requestedFrom": "Solicitado desde",
+            "organization": "Organización",
+            "installationLinked": "Instalación vinculada",
+            "alertId": "Identificador de alerta",
+            "currentValue": "Valor actual",
+            "title": "Título",
+            "category": "Categoría",
+            "recipients": "Destinatarios",
+            "noticesCount": "Cantidad de avisos",
+            "deleted": "Eliminado",
+            "language": "Idioma",
+            "verification": "Verificación",
+            "verified": "Verificado",
+            "repository": "Repositorio",
+            "professorId": "Docente",
+            "professorName": "Docente",
+            "aiEnabled": "Inteligencia artificial",
+            "startDate": "Fecha de inicio",
+            "endDate": "Fecha de fin"
           },
           "statuses": {
             "active": "Activo",
             "inactive": "Inactivo",
-            "deprecated": "En desuso"
+            "deprecated": "En desuso",
+            "archived": "Archivado"
           },
           "rules": {
             "min": "Mínimo",
@@ -15563,12 +15744,68 @@
             "requiredKeys": "Claves obligatorias"
           },
           "reasons": {
-            "initialDefinition": "Alta inicial del parámetro dinámico"
+            "initialDefinition": "Alta inicial del parámetro dinámico",
+            "overrideRemoved": "Restaurado al valor predeterminado (se quitó el ajuste de la organización)",
+            "organizationParameterDeleted": "Baja del parámetro propio de la organización",
+            "initialOrganizationDomains": "Reglas iniciales de dominios de correo de la organización",
+            "changedFromSys06": "Cambio desde la configuración del sistema SYS-06"
           },
           "close": "Cerrar",
-          "historicActorNameNote": "Nombre del responsable al momento del evento."
+          "historicActorNameNote": "Nombre del responsable al momento del evento.",
+          "values": {
+            "yes": "Sí",
+            "no": "No",
+            "indicator": {
+              "FAILURE_RATE": "Tasa de fallos",
+              "INACTIVITY_DAYS": "Días de inactividad",
+              "HIGH_RISK_STUDENTS_RATE": "Tasa de estudiantes en alto riesgo",
+              "DROPOUT_RATE": "Tasa de abandono",
+              "CSAT_SATISFACTION": "Satisfacción CSAT"
+            },
+            "unnamedCourse": "Curso sin nombre",
+            "exportType": {
+              "COHORT_SUMMARY": "Resumen de cohorte",
+              "TEACHER_PANEL": "Panel docente",
+              "DYNAMIC_METRICS": "Métricas dinámicas",
+              "PARAMETERS_AUDIT": "Auditoría de parámetros",
+              "STUDENTS_AT_RISK": "Estudiantes en riesgo",
+              "ORGANIZATION_SUMMARY": "Resumen de organización",
+              "AI_CONSUMPTION_METRICS": "Métricas de consumo de IA",
+              "PARAMETERS": "Parámetros",
+              "CSAT": "Satisfacción CSAT"
+            },
+            "format": {
+              "PDF": "PDF",
+              "CSV": "CSV",
+              "XLSX": "Excel (XLSX)",
+              "JSON": "JSON"
+            },
+            "status": {
+              "APPROVED": "Aprobado",
+              "PENDING_REVIEW": "Pendiente de revisión",
+              "RESOLVED": "Resuelto",
+              "DISABLED": "Deshabilitado"
+            },
+            "language": {
+              "es": "Español",
+              "en": "Inglés",
+              "pt": "Portugués"
+            }
+          },
+          "roles": {
+            "manager": "Gestor",
+            "professor": "Profesor",
+            "professorReadOnly": "Profesor de solo lectura"
+          },
+          "ai": {
+            "enabled": "Activada",
+            "disabled": "Desactivada"
+          },
+          "professorNameMissing": "Docente desconocido"
         },
         "filters": {
+          "course": "Curso",
+          "allCourses": "Todos los cursos",
           "label": "Filtros de la auditoría",
           "searchLabel": "Buscar en la auditoría",
           "searchPlaceholder": "Clave, nombre o responsable, p. ej. PAR-13",
@@ -15707,7 +15944,15 @@
         "entityTypes": {
           "globalParameter": "Parámetro global",
           "parameterDefinition": "Definición de parámetro",
-          "systemSetting": "Configuración del sistema"
+          "systemSetting": "Configuración del sistema",
+          "llmModel": "Modelo de IA",
+          "llmCredential": "Credencial de IA",
+          "alertThreshold": "Umbral de alerta",
+          "alert": "Alerta",
+          "manualAlert": "Alerta manual",
+          "reportExport": "Exportación de reporte",
+          "gitIntegration": "Integración con Git",
+          "courseCohort": "Comisión de curso"
         }
       },
       "notifications": {
@@ -19642,6 +19887,11 @@
         "step2": "Los días para avisar al profesor son los que se esperan antes de mandarle un email con los invitados que todavía no terminaron de inscribirse.",
         "staff": "Vigencia: horas que sirve el link de invitación por email (72 por defecto). Días para avisar: espera antes de avisar al profesor de los invitados sin terminar."
       },
+      "finalAcademicStatus": {
+        "title": "Situación académica final",
+        "step1": "Es cómo terminó cada alumno la cursada: promocionado, regular, libre o abandono.",
+        "staff": "Es cómo terminó cada alumno la cursada: promocionado, regular, libre o abandono. Hay que cargarla para todos los alumnos con la inscripción aprobada antes de archivar el curso, y se puede corregir mientras el curso esté activo."
+      },
       "archiveCohort": {
         "title": "Archivar curso",
         "step1": "Archivar cierra la cursada: el curso queda en solo lectura y no se puede deshacer.",
@@ -19897,6 +20147,50 @@
         "assigned": "Profesor Asignado"
       },
       "rankingAria": "Ver el ranking de {{ name }}"
+    },
+    "finalStatus": {
+      "title": "Situación académica final",
+      "status": {
+        "PROMOTED": "Promocionado",
+        "REGULAR": "Regular",
+        "NOT_REGULAR": "Libre",
+        "DROPPED_OUT": "Abandono"
+      },
+      "loading": "Cargando alumnos...",
+      "loadErrorTitle": "No pudimos leer los alumnos del curso",
+      "loadError": "Revisá tu conexión y tocá Reintentar.",
+      "empty": "No hay alumnos con la inscripción aprobada en este curso.",
+      "allSet": "Todos los alumnos tienen la situación final cargada.",
+      "missing": "Faltan {{ missing }} de {{ total }} alumnos.",
+      "bulkLabel": "Completar los que faltan con",
+      "bulkApply": "Completar",
+      "listAria": "Situación final de cada alumno",
+      "rowAria": "Situación final de {{ name }}",
+      "notSet": "Sin cargar",
+      "unnamedStudent": "Alumno {{ n }}",
+      "pendingChanges": "Cambios sin guardar: {{ count }}.",
+      "save": "Guardar situación final",
+      "saving": "Guardando...",
+      "saved": "Se guardó la situación final.",
+      "saveErrorTitle": "No se guardó la situación final",
+      "saveError": "No se pudo guardar. Intentá de nuevo en unos minutos.",
+      "goTo": "Cargar situación final",
+      "summaryMissing": "Situación final: faltan {{ missing }} de {{ total }} alumnos. Hace falta para archivar el curso.",
+      "summaryDone": "Situación final cargada para los {{ total }} alumnos.",
+      "summaryUnknown": "No pudimos saber cuántos alumnos tienen la situación final cargada.",
+      "panelSubtitle": "Hace falta para archivar el curso.",
+      "missingOne": "Falta 1 de {{ total }} alumnos.",
+      "missingOnly": "Falta la situación final del único alumno.",
+      "allSetOnly": "El único alumno tiene la situación final cargada.",
+      "summaryMissingOne": "Situación final: falta 1 de {{ total }} alumnos. Hace falta para archivar el curso.",
+      "summaryMissingOnly": "Situación final: falta la del único alumno. Hace falta para archivar el curso.",
+      "summaryDoneOnly": "Situación final cargada para el único alumno.",
+      "bulkPlaceholder": "Elegí una situación",
+      "statusUnsaved": "{{ status }} · sin guardar",
+      "discardTitle": "¿Descartar los cambios?",
+      "discardMessage": "Elegiste situaciones finales que todavía no guardaste. Si salís ahora, se pierden.",
+      "discardConfirm": "Descartar cambios",
+      "discardKeep": "Seguir editando"
     },
     "archive": {
       "title": "Archivar curso",
@@ -28692,7 +28986,8 @@
     "lifeLostUnknownAmount": "Perdiste vidas",
     "lifeKept": "No perdiste vidas",
     "lifeLoading": "Revisando si el intento te costó una vida",
-    "lifeUnknown": "No pudimos revisar si el intento te costó una vida"
+    "lifeUnknown": "No pudimos revisar si el intento te costó una vida",
+    "accountError": "No pudimos cargar tus vidas actuales."
   },
   "avatarEditor": {
     "toCourses": "Mis cursos",
@@ -34942,8 +35237,7 @@
     },
     "tagExplorer": {
       "viewAll": "Ver todos ({{ count }})",
-      "subtitle": "{{ count }} etiquetas, ordenadas por uso.",
-      "close": "Cerrar la lista de etiquetas",
+      "viewLess": "Ver menos",
       "search": {
         "label": "Buscar etiqueta",
         "placeholder": "Buscar etiqueta…",
@@ -35011,6 +35305,7 @@
         "lives": "Vidas",
         "progress": "{{ percent }}% · Faltan {{ xp }} XP",
         "progressAria": "Progreso de nivel en {{ course }}",
+        "pendingEnrollment": "{{ period }} · Inscripción pendiente de aprobación",
         "emptyTitle": "Todavía no tenés cursos",
         "emptyDescription": "Cuando te inscribas en un curso, va a aparecer acá."
       },
@@ -35275,6 +35570,11 @@
     "banner": {
       "title": "Evaluación académica pendiente",
       "description": "Tienes una encuesta obligatoria pendiente de completar para {{ course }}.",
+      "descriptionSoon": "Tenés una encuesta pendiente de {{ course }}. Es anónima y te quedan {{ days }} días para responderla.",
+      "descriptionSoonOne": "Tenés una encuesta pendiente de {{ course }}. Es anónima y hoy es el último día para responderla.",
+      "descriptionNoDeadline": "Tenés una encuesta pendiente de {{ course }}. Es anónima.",
+      "reminderAction": "Responder encuesta",
+      "reminderDismiss": "Ocultar el aviso de la encuesta",
       "action": "Completar evaluación"
     },
     "list": {
