@@ -478,49 +478,48 @@
             }
           </div>
 
-          <section
-            class="datebox"
-            [class.off]="state.availability().kind === 'always'"
-            aria-labelledby="resource-dates-title"
-          >
-            <h3 id="resource-dates-title" class="dates-title">
-              {{ 'resourceWizard.availability.datesTitle' | t }}
-            </h3>
-            <div class="date-fields">
-              <generic-date-field
-                [label]="'resourceWizard.availability.fromLabel' | t"
-                [placeholder]="'common.dateField.placeholder' | t"
-                [pickerLabel]="'common.dateField.picker' | t"
-                [previousMonthLabel]="'common.dateField.previousMonth' | t"
-                [nextMonthLabel]="'common.dateField.nextMonth' | t"
-                [invalidLabel]="'common.dateField.invalid' | t"
-                [locale]="locale()"
-                [disabled]="state.availability().kind === 'always'"
-                [value]="state.availability().from"
-                (valueChange)="state.setAvailability({ from: $event })"
-              />
-              <generic-date-field
-                [label]="'resourceWizard.availability.toLabel' | t"
-                [placeholder]="'common.dateField.placeholder' | t"
-                [pickerLabel]="'common.dateField.picker' | t"
-                [previousMonthLabel]="'common.dateField.previousMonth' | t"
-                [nextMonthLabel]="'common.dateField.nextMonth' | t"
-                [invalidLabel]="'common.dateField.invalid' | t"
-                [locale]="locale()"
-                [min]="state.availability().from"
-                [disabled]="state.availability().kind !== 'range'"
-                [value]="state.availability().to"
-                (valueChange)="state.setAvailability({ to: $event })"
-              />
-            </div>
-            <div class="errslot">
-              @if (availabilityError(); as error) {
-                <p class="err" role="alert">{{ error }}</p>
-              } @else {
-                <p class="hint">{{ availabilitySummary() }}</p>
-              }
-            </div>
-          </section>
+          <!-- «Siempre» has no dates at all. «Desde una fecha» shows only Desde; «Durante un período» both. -->
+          @if (state.availability().kind !== 'always') {
+            <section class="datebox" aria-labelledby="resource-dates-title">
+              <h3 id="resource-dates-title" class="dates-title">
+                {{ 'resourceWizard.availability.datesTitle' | t }}
+              </h3>
+              <div class="date-fields">
+                <generic-date-field
+                  [label]="'resourceWizard.availability.fromLabel' | t"
+                  [placeholder]="'common.dateField.placeholder' | t"
+                  [pickerLabel]="'common.dateField.picker' | t"
+                  [previousMonthLabel]="'common.dateField.previousMonth' | t"
+                  [nextMonthLabel]="'common.dateField.nextMonth' | t"
+                  [invalidLabel]="'common.dateField.invalid' | t"
+                  [locale]="locale()"
+                  [value]="state.availability().from"
+                  (valueChange)="state.setAvailability({ from: $event })"
+                />
+                @if (state.availability().kind === 'range') {
+                  <generic-date-field
+                    [label]="'resourceWizard.availability.toLabel' | t"
+                    [placeholder]="'common.dateField.placeholder' | t"
+                    [pickerLabel]="'common.dateField.picker' | t"
+                    [previousMonthLabel]="'common.dateField.previousMonth' | t"
+                    [nextMonthLabel]="'common.dateField.nextMonth' | t"
+                    [invalidLabel]="'common.dateField.invalid' | t"
+                    [locale]="locale()"
+                    [min]="state.availability().from"
+                    [value]="state.availability().to"
+                    (valueChange)="state.setAvailability({ to: $event })"
+                  />
+                }
+              </div>
+              <div class="errslot">
+                @if (availabilityError(); as error) {
+                  <p class="err" role="alert">{{ error }}</p>
+                } @else {
+                  <p class="hint">{{ availabilitySummary() }}</p>
+                }
+              </div>
+            </section>
+          }
         </div>
 
         <ng-container *ngTemplateOutlet="resultPanel" />

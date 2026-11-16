@@ -217,6 +217,48 @@ describe('ResourceWizardComponent', () => {
     expect(el(rows[2]).textContent).toContain('Guía');
   });
 
+  it('shows no dates when the resource is always visible', async () => {
+    const fixture = await create();
+    const state = fixture.componentInstance.state;
+    state.pickKind('link');
+    state.patch({ title: 'Guía', linkUrl: 'https://example.com/guia' });
+    state.goTo(2);
+    state.setAvailability({ kind: 'always' });
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.query(By.css('.datebox'))).toBeNull();
+    expect(fixture.debugElement.query(By.css('generic-date-field'))).toBeNull();
+  });
+
+  it('shows only the Desde date when the resource is visible from a day', async () => {
+    const fixture = await create();
+    const state = fixture.componentInstance.state;
+    state.pickKind('link');
+    state.patch({ title: 'Guía', linkUrl: 'https://example.com/guia' });
+    state.goTo(2);
+    state.setAvailability({ kind: 'from' });
+    fixture.detectChanges();
+
+    const fields = fixture.debugElement.queryAll(By.css('.datebox generic-date-field'));
+    expect(fields).toHaveLength(1);
+    expect(el(fields[0]).textContent).toContain('resourceWizard.availability.fromLabel');
+  });
+
+  it('shows Desde and Hasta when the resource is visible for a period', async () => {
+    const fixture = await create();
+    const state = fixture.componentInstance.state;
+    state.pickKind('link');
+    state.patch({ title: 'Guía', linkUrl: 'https://example.com/guia' });
+    state.goTo(2);
+    state.setAvailability({ kind: 'range', from: '2026-11-18', to: '2026-11-30' });
+    fixture.detectChanges();
+
+    const fields = fixture.debugElement.queryAll(By.css('.datebox generic-date-field'));
+    expect(fields).toHaveLength(2);
+    expect(el(fields[0]).textContent).toContain('resourceWizard.availability.fromLabel');
+    expect(el(fields[1]).textContent).toContain('resourceWizard.availability.toLabel');
+  });
+
   it('closes the file pickers as soon as a file is chosen, or the modal stays open over the wizard', async () => {
     const fixture = await create();
     const wizard = fixture.componentInstance as unknown as {
