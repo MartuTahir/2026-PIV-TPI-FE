@@ -864,6 +864,7 @@
     "errorBody": "Ocorreu um problema temporário. Verifique sua conexão e tente novamente."
   },
   "practicalReview": {
+    "reviewQueueLink": "Ver na fila de revisão",
     "sql": {
       "loading": "Carregando a consulta enviada…",
       "failed": "Não foi possível carregar a consulta",
@@ -964,6 +965,13 @@
       "all": "Ver todas as tentativas"
     },
     "states": {
+      "correctionError": {
+        "title": "A correção desta tentativa falhou",
+        "body": "O ambiente de correção não conseguiu avaliar a entrega. Isto não é uma nota zero: a tentativa pode ser corrigida de novo.",
+        "reasons": {
+          "ENVIRONMENT_UNEXPECTED_EXIT": "O ambiente de correção terminou de forma inesperada antes de executar os testes. Isto não é uma nota zero: a tentativa pode ser corrigida de novo."
+        }
+      },
       "loading": "Carregando a revisão da tentativa",
       "ready": "Revisão da tentativa carregada",
       "unavailable": {
@@ -1181,6 +1189,14 @@
       "noEvidence": "Esta correção não inclui a comparação de refatoração."
     },
     "aiEvaluation": {
+      "pending": "A avaliação do uso de IA ainda está em andamento. Volte a olhar em alguns minutos.",
+      "notEvaluated": {
+        "generic": "O uso de IA desta tentativa não foi avaliado.",
+        "withReason": "O uso de IA não foi avaliado: {{ reason }}.",
+        "reasons": {
+          "NO_CHAT": "a tentativa não teve conversa com o tutor"
+        }
+      },
       "title": "Avaliação do uso de IA",
       "originalScore": "Pontuação original do avaliador",
       "currentScore": "Pontuação vigente após revisão docente",
@@ -3246,6 +3262,11 @@
         "legend": "Cores por tipo de evento"
       },
       "chronological": "Ordem cronológica",
+      "turn": {
+        "showSteps": "Ver {{ count }} passos",
+        "hideSteps": "Ocultar passos",
+        "stepsLabel": "Passos do turno do agente"
+      },
       "gap": {
         "kind": "Continuidade da evidência",
         "unexplainedTitle": "Intervalo sem evidências",
@@ -3369,6 +3390,11 @@
           "launchedBy": "Iniciada por"
         },
         "ai": {
+          "continuationNote": "Passo seguinte do turno do agente. O texto do aluno está no primeiro pedido do turno: este não traz um próprio.",
+          "toolCall": {
+            "toolName": "Ferramenta",
+            "truncatedNote": "O diff foi cortado no limite que a evidência guarda: não é a edição completa."
+          },
           "interactionKey": "Chave de interação",
           "message": "Mensagem",
           "question": "Pergunta registrada",
@@ -3792,6 +3818,11 @@
           "description": "Nenhuma entrega da turma atinge a similaridade mínima. Um resultado vazio não prova que o trabalho seja próprio."
         },
         "pair": {
+          "attempt": "Tentativa {{ number }}",
+          "attemptUnnumbered": "Tentativa",
+          "submitted": "Entregue em {{ date }}",
+          "fragmentsOne": "{{ count }} fragmento coincidente",
+          "sideLabel": "{{ name }} · tentativa {{ number }}",
           "student": "Aluno {{ student }}",
           "score": "{{ percent }} % de similaridade",
           "computed": "Calculado em {{ date }}",
@@ -3803,6 +3834,7 @@
           "otherStudent": "Outro aluno do curso",
           "matched": "O que coincide para o comparador (no código, nomes, textos e números contam igual; em HTML e CSS, só o texto exato):",
           "level": {
+            "LOW": "Nível: Baixo",
             "MEDIUM": "Vale a pena olhar",
             "HIGH": "Abrir primeiro"
           }
@@ -20607,6 +20639,7 @@
       "challenges": "Desafios"
     },
     "nav": {
+      "reviewQueue": "Entregas a revisar",
       "aria": "Navegação do curso",
       "ranking": "Ranking",
       "myProgress": "Meu progresso",
@@ -24726,6 +24759,25 @@
       }
     },
     "reviewQueue": {
+      "allChallenges": "Todos os desafios",
+      "challengeEmpty": "Nenhum desafio corresponde à busca",
+      "compare": "Comparar",
+      "attemptOf": "{{ name }} · tentativa {{ number }}",
+      "closestWith": "com {{ name }} · {{ percent }} %",
+      "notCompared": "Não comparado (entrega pequena)",
+      "stats": {
+        "critical": "Críticos",
+        "grave": "Graves",
+        "normal": "Normais",
+        "unmatched": "Sem comparar",
+        "unmatchedHint": "Entregas pequenas demais para comparar"
+      },
+      "correction": {
+        "COMPLETED": "Corrigido",
+        "NO_COMPILE": "Não compila",
+        "ERROR": "Erro de correção",
+        "PARTIAL_PENDING": "Correção parcial"
+      },
       "title": "Entregas a revisar",
       "description": "As entregas de um desafio ordenadas por qual convém olhar primeiro. O nível sai dos sinais de revisão que a tentativa deixou e da similaridade com outras entregas do curso. Serve para ordenar a revisão: não é um veredicto e não muda a nota.",
       "challenge": "Desafio",
@@ -24733,6 +24785,8 @@
       "level": {
         "label": "Mostrar",
         "options": {
+          "normal": "Normal",
+          "all": "Todos",
           "review": "Para revisar (grave e crítico)",
           "critical": "Crítico",
           "grave": "Grave"
@@ -24771,6 +24825,10 @@
       "actions": "Ações",
       "open": "Ver entrega",
       "columns": {
+        "challenge": "Desafio",
+        "submittedAt": "Entregue",
+        "quality": "Nota técnica",
+        "correction": "Correção",
         "student": "Aluno",
         "level": "Nível",
         "signals": "Sinais",
@@ -31754,7 +31812,6 @@
       "typescriptRefactoringReadme": "# Ingressos: tabela de preços\n\nProjeto de exemplo em TypeScript (Node 22 e Vitest) para um desafio de **refatoração**.\n\n## O que faz\n\n`priceCents`, em `src/ticket-pricer.ts`, calcula o preço de um ingresso em centavos (inteiros) conforme a idade, se a pessoa é estudante, se é fim de semana e se é sócia.\n\n## Regras (o comportamento atual está correto)\n\n| Categoria | Quem | Preço base | Acréscimo de fim de semana |\n| --- | --- | --- | --- |\n| Criança | menos de 12 anos | 600 | 100 |\n| Idoso | 65 anos ou mais | 800 | 100 |\n| Estudante | de 12 a 64 anos, estudante | 900 | 200 |\n| Geral | os demais | 1200 | 200 |\n\n- A idade decide antes do indicador de estudante.\n- Ser sócio desconta 100 centavos de qualquer ingresso.\n- Uma idade negativa é rejeitada com `RangeError`.\n\n## O que se pede\n\nRefatore `priceCents` para que o código fique mais simples e menos repetitivo **sem mudar nenhum preço**. Os testes que você não vê verificam que o comportamento é mantido e a política do desafio mede quanto o código melhorou.\n\n## Como validar\n\n```\nnpm ci\nnpm run build\nnpm test\n```\n\nUm erro de compilação do TypeScript, ou um `npm` que não inicia, não faz parte do exercício: revise seu código antes de continuar.",
       "unavailableNotJava": "O exemplo de desafio existe para Java e, em correção de erros e refatoração, também para TypeScript e C#; em correção de erros, também para JavaScript: este desafio usa outra linguagem ou tipo.",
       "unavailableBackendExcluded": "O exemplo de desafio é o projeto Java e a avaliação não seleciona o backend. Adicione-o a selected_components em tests/composition-evaluation.json para carregá-lo.",
-
       "unavailableComposed": "O exemplo de desafio não é oferecido sobre um projeto composto (pasta components/), porque o deixaria com duas árvores incompatíveis.",
       "unavailablePending": "Espere o modelo do repositório terminar de ser preparado: depois você poderá carregar o exemplo.",
       "tooltipBugFixing": "Substitui os arquivos por um exemplo de correção de erros: seu código inicial tem um erro que um teste privado detecta de propósito",
