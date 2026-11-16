@@ -34,7 +34,7 @@
       }}
     </p>
   }
-  @if (grade(); as gradeLabel) {
+  @if (correctionVisible() && grade(); as gradeLabel) {
     <p class="finish-grade">{{ 'arcadeWalkway.finishGrade' | t: { grade: gradeLabel } }}</p>
   }
   @if (calculating()) {

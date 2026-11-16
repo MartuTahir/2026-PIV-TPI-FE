@@ -2828,9 +2828,10 @@ describe('ArcadeWalkwayComponent', () => {
       expect(walkway.playerReaction()).toBeNull();
     });
 
-    it('shows no mark of right or wrong, no score and no review when the professor hides the correction', () => {
+    it('shows no mark of right or wrong, no score, no grade and no review when the professor hides the correction', () => {
       setReducedMotion(true);
       const host = renderGraded(graded);
+      fixture.componentRef.setInput('gradeLabel', '66,67 / 100');
       fixture.componentRef.setInput('correctionVisible', false);
       walkway.tourDone.set(true);
       fixture.detectChanges();
@@ -2842,6 +2843,7 @@ describe('ArcadeWalkwayComponent', () => {
         '¡Cuestionario completado!',
       );
       expect(host.querySelector('.finish-sign .finish-score')).toBeNull();
+      expect(host.querySelector('.finish-sign .finish-grade')).toBeNull();
       expect(host.querySelector('.finish-sign .finish-detail')).toBeNull();
       expect(host.querySelector('.finish-sign .finish-back')).not.toBeNull();
 
@@ -2852,6 +2854,9 @@ describe('ArcadeWalkwayComponent', () => {
       fixture.detectChanges();
       expect(walkway.outcomeOf(0)).not.toBeNull();
       expect(host.querySelector('.tour-status')?.textContent).toContain('1 de 3 correctas');
+      expect(host.querySelector('.finish-sign .finish-grade')?.textContent).toContain(
+        'Nota 66,67 / 100',
+      );
       expect(host.querySelector('.finish-sign .finish-detail')).not.toBeNull();
       walkway.seeDetail();
       expect(walkway.reviewIndex()).toBe(0);
@@ -3725,6 +3730,36 @@ describe('ArcadeWalkwayComponent: the coins rain, only for a pass', () => {
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   };
+
+  it('keeps the reward on the sign with the correction hidden, and no grade there', () => {
+    const fixture2 = TestBed.createComponent(ArcadeWalkwayComponent);
+    fixture2.componentRef.setInput('questions', questions);
+    fixture2.componentRef.setInput('answers', {});
+    fixture2.componentRef.setInput('navigation', 'FREE');
+    fixture2.componentRef.setInput('sceneOverride', FLAT_SCENE);
+    fixture2.componentRef.setInput('gradeLabel', '66,67 / 100');
+    fixture2.componentRef.setInput('correctionVisible', false);
+    fixture2.componentRef.setInput('reward', {
+      kind: 'settled',
+      coins: 50,
+      xp: 10,
+      lives: 0,
+      adjusted: false,
+      passed: true,
+      verdict: 'passed',
+      ...details,
+    });
+    fixture2.detectChanges();
+    fixture2.componentInstance.tourDone.set(true);
+    fixture2.detectChanges();
+    const host = fixture2.nativeElement as HTMLElement;
+
+    expect(host.querySelector('.finish-sign .finish-grade')).toBeNull();
+    expect(host.querySelector('.finish-sign .finish-score')).toBeNull();
+    expect(host.querySelector('.tour-status')?.textContent).not.toMatch(/66|Nota/);
+    expect(host.querySelector('.finish-sign .finish-reward')).not.toBeNull();
+    expect(host.querySelectorAll('.finish-sign .reward-chip').length).toBe(2);
+  });
 
   it('rains the coins of a passed attempt once the tour is done', () => {
     const host = renderWithReward({

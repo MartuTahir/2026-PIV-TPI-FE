@@ -3353,6 +3353,15 @@ describe('AttemptPageComponent', () => {
           fixture.detectChanges();
 
           expect(page.correctionVisible()).toBe(shown);
+          // The sign of the walkway: the grade and the score only with the correction shown; the
+          // items (the reward's part) always. The spec's i18n stub prints keys, so presence is checked.
+          vi.advanceTimersByTime(ANIMATION_MS * 10);
+          fixture.detectChanges();
+          const sign = host().querySelector('.finish-sign');
+          expect(sign).not.toBeNull();
+          expect(sign?.querySelector('.finish-grade') !== null).toBe(shown);
+          expect(sign?.querySelector('.finish-score') !== null).toBe(shown);
+          expect(sign?.querySelector('.finish-items')).not.toBeNull();
         });
       }
 
