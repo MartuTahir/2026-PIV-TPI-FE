@@ -14,7 +14,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { AgentChatSource } from '../../../data-access/agent-chat.models';
-import { NotebookLabel, NotebookSource } from '../../../data-access/notebook.models';
+import { NotebookLabel, NotebookSource, isAskable } from '../../../data-access/notebook.models';
 import { groupSourcesByUnit } from '../../course-agent-chat/agent-chat-sources';
 import {
   NotebookSourceAction,
@@ -72,8 +72,9 @@ export class NotebookSourcesPanelComponent {
   readonly filterChange = output<string | null>();
   readonly request = output<NotebookSourceRequest>();
 
-  protected readonly groups = computed(() =>
-    groupSourcesByUnit(
+  protected readonly groups = computed(() => {
+    const byId = new Map(this.courseSources().map(source => [source.id, source]));
+    return groupSourcesByUnit(
       this.courseSources().map((source): AgentChatSource => ({
         id: source.id,
         name: source.name,
@@ -82,19 +83,16 @@ export class NotebookSourcesPanelComponent {
     ).map(group => ({
       unit: group.unit,
       sources: group.sources
-        .map(item => this.courseSources().find(source => source.id === item.id))
+        .map(item => byId.get(item.id))
         .filter((source): source is NotebookSource => source !== undefined),
-    })),
-  );
+    }));
+  });
 
   protected readonly shownOwn = computed(() => this.visibleOwnSources() ?? this.ownSources());
 
   /** The "select all" box: ticked when every source that can be asked from is. */
   protected readonly allChecked = computed(() => {
-    const askable = [
-      ...this.courseSources(),
-      ...this.ownSources().filter(s => s.state === 'ready'),
-    ];
+    const askable = [...this.courseSources(), ...this.ownSources()].filter(isAskable);
     return askable.length > 0 && askable.every(source => !this.unselected().has(source.id));
   });
 
@@ -107,8 +105,9 @@ export class NotebookSourcesPanelComponent {
     return sources.every(source => !this.unselected().has(source.id));
   }
 
+  /** Ticked only when it will be asked from: a source still being read or failed never is. */
   protected isChecked(source: NotebookSource): boolean {
-    return !this.unselected().has(source.id);
+    return isAskable(source) && !this.unselected().has(source.id);
   }
 
   protected onFilter(value: string): void {

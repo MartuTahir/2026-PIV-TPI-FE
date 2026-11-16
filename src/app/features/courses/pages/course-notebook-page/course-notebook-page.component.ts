@@ -26,6 +26,7 @@ import { errorStatus } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { pollEvery } from '../../../../core/utils/poll-every';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { cohortIdSignal } from '../../data-access/cohort-route';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { NotebookService } from '../../data-access/notebook.service';
 import { NotebookAddFailure, NotebookState } from '../../ui/course-notebook/notebook.state';
@@ -62,6 +63,22 @@ export const NOTEBOOK_POLL_LIMIT_MS = 10 * 60_000;
 /** Screens up to this wide see the sources in a drawer instead of beside the chat. */
 const NARROW_QUERY = '(width <= 820px)';
 
+/** The idempotency key of an add, tied to what it was made for. */
+interface AddAttempt {
+  readonly key: string;
+  /** What was sent: another file or link is another add and needs another key. */
+  readonly payload: string;
+}
+
+/** Identifies what an add sends, so only the same file or link reuses a key. */
+export function addPayload(request: NotebookNewFile | NotebookNewLink): string {
+  if ('file' in request) {
+    const { name, size, lastModified } = request.file;
+    return `file:${name}:${size}:${lastModified}`;
+  }
+  return `link:${request.url.trim()}`;
+}
+
 /**
  * "Mi cuaderno": the chat of the course agent, answering only from the sources the student
  * chooses, among the course material and their own. Container: owns the HTTP resources, the
@@ -95,28 +112,31 @@ export class CourseNotebookPageComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
 
-  /** The course comes from the route: this page sits in a child of `:cohortId`. */
-  readonly cohortId =
-    this.route.pathFromRoot.map(route => route.snapshot.paramMap.get('cohortId')).find(Boolean) ??
-    '';
+  /**
+   * The course comes from the route: this page sits in a child of `:cohortId`. It is a signal
+   * because the router reuses the page when only the course changes.
+   */
+  private readonly routeCohortId = cohortIdSignal(this.route);
+  readonly cohortId = computed(() => this.routeCohortId() ?? '');
 
   protected readonly state = new NotebookState();
 
   protected readonly courseName = computed(() => {
     const cohort = this.facade.cohort();
-    return cohort?.id === this.cohortId ? cohortDisplayName(cohort) : '';
+    return cohort?.id === this.cohortId() ? cohortDisplayName(cohort) : '';
   });
-  protected readonly creditsLink = ['/courses', this.cohortId, 'my-ai-credits'];
+  protected readonly creditsLink = computed(() => ['/courses', this.cohortId(), 'my-ai-credits']);
 
   // Reads: the first answer of each one fills the state; later ones (polling) refresh it.
-  protected readonly info = this.service.info(() => this.cohortId);
-  protected readonly sourcesRef = this.service.sources(() => this.cohortId);
+  private readonly requestCohortId = (): string | undefined => this.cohortId() || undefined;
+  protected readonly info = this.service.info(this.requestCohortId);
+  protected readonly sourcesRef = this.service.sources(this.requestCohortId);
   protected readonly conversationId = signal(DEFAULT_CONVERSATION);
   protected readonly history = this.service.history(
-    () => this.cohortId,
+    this.requestCohortId,
     () => this.conversationId() || undefined,
   );
-  protected readonly conversationsRef = this.service.conversations(() => this.cohortId);
+  protected readonly conversationsRef = this.service.conversations(this.requestCohortId);
 
   protected readonly conversations = computed<readonly NotebookConversation[]>(() =>
     this.conversationsRef.hasValue() ? (this.conversationsRef.value() ?? []) : [],
@@ -129,10 +149,13 @@ export class CourseNotebookPageComponent {
       errorStatus(this.info.error()) === 409 ||
       errorStatus(this.history.error()) === 409,
   );
+  /** Any read failed for a reason other than "not available": the page offers to read again. */
   protected readonly loadFailed = computed(
     () =>
       !this.unavailable() &&
-      (this.info.error() !== undefined || this.sourcesRef.error() !== undefined),
+      (this.info.error() !== undefined ||
+        this.sourcesRef.error() !== undefined ||
+        this.history.error() !== undefined),
   );
   protected readonly firstLoad = computed(
     () => !this.sourcesRef.hasValue() && this.sourcesRef.isLoading(),
@@ -159,7 +182,10 @@ export class CourseNotebookPageComponent {
   protected readonly narrow = signal(false);
   protected readonly drawerOpen = signal(false);
 
-  private addKey: string | null = null;
+  /** Bumped when a source starts being read again, so a poll that gave up starts over. */
+  private readonly pollRound = signal(0);
+
+  private addAttempt: AddAttempt | null = null;
   private inFlight: Subscription | null = null;
 
   protected readonly conversationTitle = computed(
@@ -174,11 +200,12 @@ export class CourseNotebookPageComponent {
 
   constructor() {
     this.watchNarrowScreens();
+    this.resetOnCourseChange();
 
     effect(() => {
       if (this.info.hasValue()) {
         const info = this.info.value();
-        if (info) untracked(() => this.state.limits.set(info.limits));
+        if (info) untracked(() => this.state.loadInfo(info));
       }
     });
     effect(() => {
@@ -192,8 +219,10 @@ export class CourseNotebookPageComponent {
       if (chat) untracked(() => this.state.load(chat));
     });
 
-    // While a source is being read the list is asked for again; it stops by itself.
+    // While a source is being read the list is asked for again; it stops by itself, and starts
+    // over when a source is added or retried.
     effect(onCleanup => {
+      this.pollRound();
       if (!this.state.polling()) return;
       const started = Date.now();
       const stop = pollEvery(
@@ -208,6 +237,31 @@ export class CourseNotebookPageComponent {
         },
       );
       onCleanup(stop);
+    });
+  }
+
+  /** Another course in the same page: nothing of the previous one carries over. */
+  private resetOnCourseChange(): void {
+    let previous: string | null = null;
+    effect(() => {
+      const id = this.cohortId();
+      untracked(() => {
+        if (previous !== null && previous !== id) {
+          this.inFlight?.unsubscribe();
+          this.inFlight = null;
+          this.addAttempt = null;
+          this.state.reset();
+          this.conversationId.set(DEFAULT_CONVERSATION);
+          this.addOpen.set(false);
+          this.editOpen.set(false);
+          this.deleteOpen.set(false);
+          this.deletingConversation.set(false);
+          this.drawerOpen.set(false);
+          this.sourceActionFailed.set(false);
+          this.conversationFailed.set(false);
+        }
+        previous = id;
+      });
     });
   }
 
@@ -229,6 +283,12 @@ export class CourseNotebookPageComponent {
     this.history.reload();
   }
 
+  /** Reads the list again and lets the poll start over, as a source is being read again. */
+  private refreshProcessing(): void {
+    this.pollRound.update(round => round + 1);
+    this.sourcesRef.reload();
+  }
+
   // ---- Choosing sources -------------------------------------------------------------------
 
   protected onSourceChange(change: { id: string; selected: boolean }): void {
@@ -246,10 +306,10 @@ export class CourseNotebookPageComponent {
       this.deleteOpen.set(true);
     } else {
       this.service
-        .retry(this.cohortId, source.id)
+        .retry(this.cohortId(), source.id)
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
-          next: () => this.sourcesRef.reload(),
+          next: () => this.refreshProcessing(),
           error: () => this.sourceActionFailed.set(true),
         });
     }
@@ -259,19 +319,28 @@ export class CourseNotebookPageComponent {
 
   protected openAdd(): void {
     this.addFailure.set(null);
-    this.addKey = null;
+    this.addAttempt = null;
     this.addOpen.set(true);
     this.drawerOpen.set(false);
   }
 
   protected addFile(request: NotebookNewFile): void {
-    const key = (this.addKey ??= crypto.randomUUID());
-    this.startAdding(this.service.addFile(this.cohortId, request.file, key), request);
+    const key = this.addKeyFor(request);
+    this.startAdding(this.service.addFile(this.cohortId(), request.file, key), request);
   }
 
   protected addLink(request: NotebookNewLink): void {
-    const key = (this.addKey ??= crypto.randomUUID());
-    this.startAdding(this.service.addLink(this.cohortId, request.url, key), request);
+    const key = this.addKeyFor(request);
+    this.startAdding(this.service.addLink(this.cohortId(), request.url, key), request);
+  }
+
+  /** The key of the last try when it sends the same file or link again; a new one otherwise. */
+  private addKeyFor(request: NotebookNewFile | NotebookNewLink): string {
+    const payload = addPayload(request);
+    if (this.addAttempt?.payload !== payload) {
+      this.addAttempt = { key: crypto.randomUUID(), payload };
+    }
+    return this.addAttempt.key;
   }
 
   private startAdding(
@@ -282,7 +351,7 @@ export class CourseNotebookPageComponent {
     this.addFailure.set(null);
     added.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: source => {
-        this.addKey = null;
+        this.addAttempt = null;
         const changes = {
           ...(extras.name && extras.name !== source.name ? { name: extras.name } : {}),
           ...(extras.labelIds.length > 0 ? { labelIds: extras.labelIds } : {}),
@@ -290,14 +359,14 @@ export class CourseNotebookPageComponent {
         if (Object.keys(changes).length === 0) return this.finishAdding();
         // The source exists already: a failure naming or labelling it does not undo the upload.
         this.service
-          .change(this.cohortId, source.id, changes)
+          .change(this.cohortId(), source.id, changes)
           .pipe(takeUntilDestroyed(this.destroyRef))
           .subscribe({ next: () => this.finishAdding(), error: () => this.finishAdding() });
       },
       error: (error: unknown) => {
         const failure = notebookAddFailure(error);
         // Only a network or server failure keeps the key: the same try may then be repeated.
-        if (failure !== 'failed') this.addKey = null;
+        if (failure !== 'failed') this.addAttempt = null;
         this.addFailure.set(failure);
         this.adding.set(false);
       },
@@ -307,7 +376,7 @@ export class CourseNotebookPageComponent {
   private finishAdding(): void {
     this.adding.set(false);
     this.addOpen.set(false);
-    this.sourcesRef.reload();
+    this.refreshProcessing();
   }
 
   protected saveEdit(edit: NotebookSourceEdit): void {
@@ -316,7 +385,7 @@ export class CourseNotebookPageComponent {
     this.editBusy.set(true);
     this.editFailed.set(false);
     this.service
-      .change(this.cohortId, source.id, { name: edit.name, labelIds: edit.labelIds })
+      .change(this.cohortId(), source.id, { name: edit.name, labelIds: edit.labelIds })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -334,7 +403,7 @@ export class CourseNotebookPageComponent {
   protected createLabel(name: string): void {
     this.editFailed.set(false);
     this.service
-      .createLabel(this.cohortId, name, null)
+      .createLabel(this.cohortId(), name, null)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => this.sourcesRef.reload(),
@@ -346,7 +415,7 @@ export class CourseNotebookPageComponent {
     const source = this.deleting();
     if (!source) return;
     this.service
-      .remove(this.cohortId, source.id)
+      .remove(this.cohortId(), source.id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => this.sourcesRef.reload(),
@@ -359,9 +428,7 @@ export class CourseNotebookPageComponent {
   protected pickConversation(id: string): void {
     if (id === this.conversationId()) return;
     this.inFlight?.unsubscribe();
-    this.state.messages.set([]);
-    this.state.failure.set(null);
-    this.state.sending.set(false);
+    this.state.leaveConversation();
     this.conversationId.set(id);
   }
 
@@ -369,7 +436,7 @@ export class CourseNotebookPageComponent {
     this.conversationBusy.set(true);
     this.conversationFailed.set(false);
     this.service
-      .createConversation(this.cohortId, this.i18n.t('courses.notebook.chat.newTitle'))
+      .createConversation(this.cohortId(), this.i18n.t('courses.notebook.chat.newTitle'))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: created => {
@@ -393,7 +460,7 @@ export class CourseNotebookPageComponent {
     if (id === DEFAULT_CONVERSATION) return;
     this.conversationBusy.set(true);
     this.service
-      .removeConversation(this.cohortId, id)
+      .removeConversation(this.cohortId(), id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -415,7 +482,7 @@ export class CourseNotebookPageComponent {
     const pending = this.state.begin();
     if (!pending) return;
     this.inFlight = this.service
-      .ask(this.cohortId, pending.text, pending.key, {
+      .ask(this.cohortId(), pending.text, pending.key, {
         ...(pending.documentIds ? { documentIds: pending.documentIds } : {}),
         ...(pending.ownSourceIds.length > 0 ? { ownSourceIds: pending.ownSourceIds } : {}),
         ...(this.conversationId() ? { conversationId: this.conversationId() } : {}),
