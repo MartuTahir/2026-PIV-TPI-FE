@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  OnInit,
   computed,
   inject,
   input,
@@ -8,7 +9,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { GenericConfirmModal } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericConfirmModal, GenericSpinner } from '@2026-p4-fe/ui';
 import {
   Observable,
   catchError,
@@ -23,12 +24,24 @@ import {
   toArray,
 } from 'rxjs';
 
+import { errorStatus } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { cleanRichHtml } from '../../../../core/ui/html-sanitize/html-sanitize';
 import { ToastService } from '../../../../core/services/toast.service';
+import {
+  CourseContent,
+  UpdateCourseContentRequest,
+} from '../../../courses/data-access/course-content.models';
 import { CourseContentService } from '../../../courses/data-access/course-content.service';
 import { CourseHtmlPageService } from '../../../courses/data-access/course-html-page.service';
+import {
+  type NewActivity,
+  type Section,
+  isEditableActivity,
+} from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { canBePrerequisite } from '../../domain/prerequisite-policy';
+import { editedNodeWith } from '../entity-editor-dialog/editor-mappers';
 import {
   previousPrerequisiteOf,
   readingNodeFor,
@@ -42,7 +55,16 @@ import type {
 } from './resource-wizard.batch';
 import { ResourceWizardComponent } from './resource-wizard.component';
 import {
+  draftOfTarget,
+  previousNodeIn,
+  sameAvailability,
+  sameRequirement,
+  type ResourceEditSeed,
+  type ResourceEditTarget,
+} from './resource-wizard.edit';
+import {
   availabilityWindow,
+  textSourceOf,
   type ResourceDraft,
   type WizardPanelRow,
 } from './resource-wizard.state';
@@ -78,12 +100,19 @@ interface ItemResult {
  */
 @Component({
   selector: 'app-resource-wizard-host',
-  imports: [GenericConfirmModal, ResourceWizardComponent, TPipe],
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericConfirmModal,
+    GenericSpinner,
+    ResourceWizardComponent,
+    TPipe,
+  ],
   templateUrl: './resource-wizard-host.component.html',
   styleUrl: './resource-wizard-host.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ResourceWizardHostComponent {
+export class ResourceWizardHostComponent implements OnInit {
   private readonly store = inject(RoadmapStore);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
@@ -96,15 +125,27 @@ export class ResourceWizardHostComponent {
   readonly courseSectionId = input('');
   /** The rows of the unit as the list shows them, before the new resources. */
   readonly unitRows = input<readonly WizardPanelRow[]>([]);
+  /** Edit mode: the resource to change, with its node. Null builds new resources instead. */
+  readonly edit = input<ResourceEditTarget | null>(null);
 
-  /** Every resource was added: the parent reloads its list and closes the wizard. */
+  /** Every resource was added (or the edit saved): the parent reloads its list and closes the wizard. */
   readonly finished = output<void>();
   /** Some resources were added and others failed: the parent reloads its list and the wizard stays. */
   readonly progressed = output<void>();
   /** The wizard is closed without adding anything. */
   readonly closed = output<void>();
+  /** Edit mode: the teacher asks to delete the resource; the parent confirms and removes it. */
+  readonly deleteRequested = output<void>();
 
   private readonly wizard = viewChild(ResourceWizardComponent);
+
+  /** Edit mode: the draft the wizard opens with, once the text of a text resource is read. */
+  protected readonly editSeed = signal<ResourceEditSeed | null>(null);
+  protected readonly editLoadFailed = signal(false);
+  /** The text of a text resource as Courses holds it: the save only sends it when it changed. */
+  private editText = '';
+  /** The resource as Courses holds it when the wizard opened: what the save compares to. */
+  private loaded: ResourceEditTarget | null = null;
 
   protected readonly unit = computed(() => this.store.sectionById(this.unitId()));
   protected readonly unitTitle = computed(() => this.unit()?.name ?? '');
@@ -157,6 +198,11 @@ export class ResourceWizardHostComponent {
    */
   protected onSubmitted(items: readonly BatchItemSubmission[]): void {
     if (this.busy()) return;
+    if (this.edit()) {
+      const [item] = items;
+      if (item && this.loaded) this.saveEdit(this.loaded, item);
+      return;
+    }
     const cohortId = this.store.courseCohortId();
     const unit = this.unit();
     if (!cohortId || !unit) {
@@ -235,6 +281,202 @@ export class ResourceWizardHostComponent {
       nodeFailed ? 'resourceWizard.errors.nodeFailed' : 'resourceWizard.errors.contentFailed',
       { reason },
     );
+  }
+
+  /** Edit mode: reads the text of a text resource, then opens the wizard with what Courses holds. */
+  ngOnInit(): void {
+    const target = this.edit();
+    if (!target) return;
+    this.contents
+      .getContent(target.contentId)
+      .pipe(
+        switchMap(content =>
+          target.kind === 'text'
+            ? this.htmlPages.source(target.contentId).pipe(map(text => ({ content, text })))
+            : of({ content, text: '' }),
+        ),
+      )
+      .subscribe({
+        next: ({ content, text }) => {
+          // What Courses holds now: its title and description, and the text of a text resource.
+          this.loaded = { ...target, title: content.title, description: content.description ?? '' };
+          this.editText = text;
+          this.editSeed.set(this.seedOf(this.loaded, text));
+        },
+        error: () => this.editLoadFailed.set(true),
+      });
+  }
+
+  private seedOf(target: ResourceEditTarget, text: string): ResourceEditSeed {
+    return {
+      rowKey: target.rowKey,
+      originalTitle: target.title,
+      draft: draftOfTarget(target, text),
+      availability: target.availability,
+      requirement: target.requirement,
+    };
+  }
+
+  /**
+   * Edit mode: saves what changed, in order. The title and the description go first (with the
+   * revision read just now), then the content (a new file or address, a new text), then the node
+   * (name, window and requirement). A step that failed stops the rest; the ones before it stay saved.
+   */
+  private saveEdit(target: ResourceEditTarget, item: BatchItemSubmission): void {
+    const cohortId = this.store.courseCohortId();
+    const unit = this.unit();
+    if (!cohortId || !unit) {
+      this.errorMessage.set(this.i18n.t('resourceWizard.errors.courseNotLoaded'));
+      return;
+    }
+    this.busy.set(true);
+    this.errorMessage.set('');
+    const sectionId = this.courseSectionId() || undefined;
+    let persisted = false;
+    this.contents
+      .getContent(target.contentId)
+      .pipe(
+        switchMap(base => this.saveDetails(base, item)),
+        tap(() => (persisted = true)),
+        switchMap(() => this.saveContent(target, item, cohortId, sectionId)),
+        tap(() => (persisted = true)),
+        switchMap(contentId => this.saveNode(target, unit, item, contentId)),
+        finalize(() => this.busy.set(false)),
+      )
+      .subscribe({
+        complete: () => this.finished.emit(),
+        error: (error: unknown) => {
+          this.errorMessage.set(this.editMessageOf(error));
+          if (persisted) this.progressed.emit();
+        },
+      });
+  }
+
+  /** The title and the description, when one of them changed. */
+  private saveDetails(base: CourseContent, item: BatchItemSubmission): Observable<unknown> {
+    const title = item.draft.title.trim();
+    const description = item.draft.description.trim();
+    const request: UpdateCourseContentRequest = {
+      ...(title !== base.title.trim() ? { title } : {}),
+      ...(description !== (base.description ?? '').trim() ? { description } : {}),
+    };
+    if (Object.keys(request).length === 0) return of(base);
+    if (base.rowVersion === undefined) {
+      return throwError(() => new Error('The content has no revision.'));
+    }
+    return this.contents.updateContent(base.id, request, base.rowVersion);
+  }
+
+  /**
+   * The content itself, only when the teacher gave a new file, address or text. Emits the id the
+   * resource has afterwards: a page changed in HTML is a new content, whose nodes the service moves.
+   */
+  private saveContent(
+    target: ResourceEditTarget,
+    item: BatchItemSubmission,
+    cohortId: string,
+    sectionId: string | undefined,
+  ): Observable<string> {
+    const draft = item.draft;
+    const id = target.contentId;
+    const same = (): Observable<string> => of(id);
+    switch (target.kind) {
+      case 'file':
+        // A file replaces the previous version under the same id: its nodes keep it.
+        return draft.file ? this.contents.replaceFile(id, draft.file).pipe(map(() => id)) : same();
+      case 'link':
+        return draft.linkUrl.trim() === target.url.trim()
+          ? same()
+          : this.contents.replaceExternal(id, draft.linkUrl.trim()).pipe(map(() => id));
+      case 'video':
+        return draft.videoUrl.trim() === target.url.trim()
+          ? same()
+          : this.contents.replaceExternal(id, draft.videoUrl.trim()).pipe(map(() => id));
+      case 'text': {
+        const source = textSourceOf(draft, draft.textFormat);
+        if (draft.textFormat === target.textFormat && source === this.editText) return same();
+        const title = draft.title.trim();
+        if (draft.textFormat === 'html') {
+          return this.htmlPages
+            .replace(cohortId, sectionId, id, title, cleanRichHtml(source))
+            .pipe(map(replacement => replacement.content.id));
+        }
+        const file = new File([source], `${title}.md`, { type: 'text/markdown' });
+        return this.contents.replaceFile(id, file).pipe(map(() => id));
+      }
+      default:
+        return same();
+    }
+  }
+
+  /**
+   * The node of the resource, only when its name, its window or its requirement changed. The name
+   * follows the title when they were the same, as the node was made from the title. A resource
+   * without node gets one when the teacher sets its window or its requirement.
+   */
+  private saveNode(
+    target: ResourceEditTarget,
+    unit: Section,
+    item: BatchItemSubmission,
+    contentId: string,
+  ): Observable<unknown> {
+    const node = target.node;
+    const title = item.draft.title.trim();
+    const windowChanged = !sameAvailability(item.availability, target.availability);
+    const requirementChanged = !sameRequirement(item.requirement, target.requirement);
+    if (!node || !isEditableActivity(node)) {
+      if (!windowChanged && !requirementChanged) return of(undefined);
+      const resourceUrl =
+        target.kind === 'link'
+          ? item.draft.linkUrl.trim()
+          : target.kind === 'video'
+            ? item.draft.videoUrl.trim()
+            : undefined;
+      return this.addNode(unit.id, item, { key: '', contentId, resourceUrl });
+    }
+    const renamed = title !== target.title.trim() && node.name === target.title;
+    if (!renamed && !windowChanged && !requirementChanged) return of(undefined);
+
+    const window = availabilityWindow(item.availability);
+    const dto: NewActivity = {
+      ...editedNodeWith(node, { name: renamed ? title : node.name, isMandatory: node.isMandatory }),
+      ...(windowChanged
+        ? {
+            availableFrom: window.availableFrom,
+            availableUntil: window.availableUntil,
+            replaceBoundaries: true,
+          }
+        : {}),
+    };
+    const previous = previousNodeIn(unit.activities, node.id, canBePrerequisite);
+    const requirement = item.requirement;
+    const ids =
+      requirement.kind === 'pick'
+        ? [...requirement.picked]
+        : requirement.kind === 'order' && previous
+          ? [previous.id]
+          : [];
+    const changes = requirementChanged ? { ruleIds: ids, ruleMode: 'AND' as const } : {};
+    return new Observable<void>(subscriber => {
+      this.store.saveNodeEdit(
+        unit.id,
+        node,
+        dto,
+        changes,
+        () => {
+          subscriber.next();
+          subscriber.complete();
+        },
+        error => subscriber.error(error),
+        { inlineError: true },
+      );
+    });
+  }
+
+  /** What a failed edit says: a revision that moved (someone saved first) or the reason of the failure. */
+  private editMessageOf(error: unknown): string {
+    if (errorStatus(error) === 409) return this.i18n.t('resourceWizard.errors.conflict');
+    return this.store.failureMessage(error, this.i18n.t('resourceWizard.errors.unknownReason'));
   }
 
   /** Close: with something written, the teacher confirms first. */

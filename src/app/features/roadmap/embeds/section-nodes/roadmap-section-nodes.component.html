@@ -200,17 +200,19 @@
                 </generic-button>
               }
               <!-- Editing and removing live in the row's ⋮ menu, at the right end of the card. -->
-              <generic-dropdown
-                class="row-menu"
-                iconOnly
-                align="right"
-                [label]="
-                  (node ? 'roadmapNodes.actionsAria' : 'roadmapNodes.actionsResourceAria')
-                    | t: { name: titleOf(row) }
-                "
-                [items]="rowMenus().get(rowKey(row)) ?? []"
-                (itemSelect)="onRowMenuPick($event, row)"
-              />
+              @if (rowMenus().get(rowKey(row))?.length) {
+                <generic-dropdown
+                  class="row-menu"
+                  iconOnly
+                  align="right"
+                  [label]="
+                    (node ? 'roadmapNodes.actionsAria' : 'roadmapNodes.actionsResourceAria')
+                      | t: { name: titleOf(row) }
+                  "
+                  [items]="rowMenus().get(rowKey(row)) ?? []"
+                  (itemSelect)="onRowMenuPick($event, row)"
+                />
+              }
             </span>
           }
           @if (resource && expands(resource) && expandedResources().has(resource.id)) {
@@ -329,30 +331,16 @@
     }
   }
 
-  @if (editingDetails(); as resource) {
-    <app-content-details-dialog
-      [resource]="resource"
-      (saved)="onDetailsSaved()"
-      (closed)="editingDetails.set(null)"
-    />
-  }
-
   @if (resourceWizardOpen() && unit(); as un) {
     <app-resource-wizard-host
       [unitId]="un.id"
       [courseSectionId]="roadmapOnly() ? '' : courseSectionId()"
       [unitRows]="wizardPanelRows()"
+      [edit]="resourceEdit()"
       (finished)="onResourceWizardFinished()"
       (progressed)="onResourceUploaded()"
-      (closed)="resourceWizardOpen.set(false)"
-    />
-  }
-
-  @if (replacingResource(); as resource) {
-    <app-content-replace-dialog
-      [resource]="resource"
-      (replaced)="onResourceReplaced()"
-      (closed)="replacingResource.set(null)"
+      (closed)="closeResourceWizard()"
+      (deleteRequested)="onResourceEditDelete()"
     />
   }
 </ng-template>

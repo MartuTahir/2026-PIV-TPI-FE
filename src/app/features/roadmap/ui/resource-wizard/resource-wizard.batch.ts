@@ -6,6 +6,8 @@ import {
   contentIssues,
   emptyAvailability,
   emptyRequirement,
+  type AvailabilityDraft,
+  type RequirementDraft,
   type ResourceDraft,
   type ResourceKind,
   type SharedWizardSignals,
@@ -121,6 +123,17 @@ export class ResourceBatchState {
   /** The state of the resource in the editor. Its steps and common settings are the batch's. */
   get state(): ResourceWizardState {
     return this.active().state;
+  }
+
+  /**
+   * Edit mode: the one resource starts from what Courses holds, with its availability and its
+   * requirement. Every step is open at once, as the edit of a resource asks.
+   */
+  seed(draft: ResourceDraft, availability: AvailabilityDraft, requirement: RequirementDraft): void {
+    this.active().state.draft.set(draft);
+    this.shared.availability.set(availability);
+    this.shared.requirement.set(requirement);
+    this.shared.reached.set(3);
   }
 
   /** Adds an empty resource at the end and shows it. False when the batch is full. */

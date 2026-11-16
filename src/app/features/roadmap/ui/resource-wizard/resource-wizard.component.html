@@ -1,8 +1,13 @@
 <header class="wizard-head">
   <div>
     <div class="eyebrow">{{ 'resourceWizard.eyebrow' | t }}</div>
-    <h1>{{ 'resourceWizard.title' | t }}</h1>
-    <p class="lead">{{ 'resourceWizard.lead' | t }}</p>
+    @if (editing()) {
+      <h1>{{ 'resourceWizard.edit.title' | t: { title: editOriginalTitle() } }}</h1>
+      <p class="lead">{{ 'resourceWizard.edit.lead' | t }}</p>
+    } @else {
+      <h1>{{ 'resourceWizard.title' | t }}</h1>
+      <p class="lead">{{ 'resourceWizard.lead' | t }}</p>
+    }
   </div>
 
   <nav class="stepper" [attr.aria-label]="'resourceWizard.stepsLabel' | t">
@@ -30,123 +35,136 @@
   @switch (state.step()) {
     @case (1) {
       <div class="content-grid">
-        <aside class="resource-list" [attr.aria-label]="'resourceWizard.list.label' | t">
-          <div class="list-head">
-            <div>
-              <h2>{{ 'resourceWizard.list.heading' | t }}</h2>
-              <p class="small">{{ 'resourceWizard.list.order' | t }}</p>
+        @if (!editing()) {
+          <aside class="resource-list" [attr.aria-label]="'resourceWizard.list.label' | t">
+            <div class="list-head">
+              <div>
+                <h2>{{ 'resourceWizard.list.heading' | t }}</h2>
+                <p class="small">{{ 'resourceWizard.list.order' | t }}</p>
+              </div>
+              <span class="count">
+                {{ 'resourceWizard.list.count' | t: { count: batch.count(), max: maxResources } }}
+              </span>
             </div>
-            <span class="count">
-              {{ 'resourceWizard.list.count' | t: { count: batch.count(), max: maxResources } }}
-            </span>
-          </div>
 
-          <ol class="items">
-            @for (entry of batch.items(); track entry.id; let position = $index) {
-              @let status = entryStatus(entry);
-              <li class="item" [class.selected]="entry.id === batch.active().id">
-                <button
-                  genericButton
-                  variant="ghost"
-                  size="sm"
-                  type="button"
-                  class="item-pick"
-                  [attr.aria-current]="entry.id === batch.active().id ? 'true' : null"
-                  (click)="selectResource(entry.id)"
-                >
-                  <span class="item-num">{{ position + 1 }}</span>
-                  <span class="item-kind">
-                    <generic-icon [name]="entryIcon(entry)" [size]="14" />
-                  </span>
-                  <span class="item-text">
-                    <span class="item-name" [class.untitled]="!entry.state.draft().title.trim()">
-                      {{ entryName(entry) }}
-                    </span>
-                    <span [class]="'item-status ' + status.tone">{{ status.text }}</span>
-                  </span>
-                </button>
-                @if (canRemove()) {
+            <ol class="items">
+              @for (entry of batch.items(); track entry.id; let position = $index) {
+                @let status = entryStatus(entry);
+                <li class="item" [class.selected]="entry.id === batch.active().id">
                   <button
                     genericButton
                     variant="ghost"
                     size="sm"
                     type="button"
-                    class="item-remove"
-                    [attr.aria-label]="'resourceWizard.list.remove' | t: { name: entryName(entry) }"
-                    (click)="requestRemove(entry)"
+                    class="item-pick"
+                    [attr.aria-current]="entry.id === batch.active().id ? 'true' : null"
+                    (click)="selectResource(entry.id)"
                   >
-                    ×
+                    <span class="item-num">{{ position + 1 }}</span>
+                    <span class="item-kind">
+                      <generic-icon [name]="entryIcon(entry)" [size]="14" />
+                    </span>
+                    <span class="item-text">
+                      <span class="item-name" [class.untitled]="!entry.state.draft().title.trim()">
+                        {{ entryName(entry) }}
+                      </span>
+                      <span [class]="'item-status ' + status.tone">{{ status.text }}</span>
+                    </span>
                   </button>
-                }
-              </li>
-            }
-          </ol>
+                  @if (canRemove()) {
+                    <button
+                      genericButton
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      class="item-remove"
+                      [attr.aria-label]="
+                        'resourceWizard.list.remove' | t: { name: entryName(entry) }
+                      "
+                      (click)="requestRemove(entry)"
+                    >
+                      ×
+                    </button>
+                  }
+                </li>
+              }
+            </ol>
 
-          @if (batch.canAdd()) {
-            <button
-              genericButton
-              variant="ghost"
-              size="sm"
-              type="button"
-              class="addtab"
-              (click)="addResource()"
-            >
-              + {{ 'resourceWizard.list.add' | t }}
-            </button>
-          } @else {
-            <p class="small">{{ 'resourceWizard.list.full' | t: { max: maxResources } }}</p>
-          }
-        </aside>
+            @if (batch.canAdd()) {
+              <button
+                genericButton
+                variant="ghost"
+                size="sm"
+                type="button"
+                class="addtab"
+                (click)="addResource()"
+              >
+                + {{ 'resourceWizard.list.add' | t }}
+              </button>
+            } @else {
+              <p class="small">{{ 'resourceWizard.list.full' | t: { max: maxResources } }}</p>
+            }
+          </aside>
+        }
 
         <section class="editor" [attr.aria-label]="'resourceWizard.content.heading' | t">
-          <div class="editor-head">
-            <div>
-              <h3>{{ 'resourceWizard.editor.position' | t: { index: activePosition() } }}</h3>
-              <span class="small">
-                {{ 'resourceWizard.editor.of' | t: { total: batch.count() } }}
-              </span>
+          @if (!editing()) {
+            <div class="editor-head">
+              <div>
+                <h3>{{ 'resourceWizard.editor.position' | t: { index: activePosition() } }}</h3>
+                <span class="small">
+                  {{ 'resourceWizard.editor.of' | t: { total: batch.count() } }}
+                </span>
+              </div>
+              <div class="navs">
+                <button
+                  genericButton
+                  variant="ghost"
+                  size="sm"
+                  type="button"
+                  class="iconbtn"
+                  [disabled]="isFirstActive()"
+                  [attr.aria-label]="'resourceWizard.list.previous' | t"
+                  (click)="moveResource(-1)"
+                >
+                  ‹
+                </button>
+                <button
+                  genericButton
+                  variant="ghost"
+                  size="sm"
+                  type="button"
+                  class="iconbtn"
+                  [disabled]="isLastActive()"
+                  [attr.aria-label]="'resourceWizard.list.next' | t"
+                  (click)="moveResource(1)"
+                >
+                  ›
+                </button>
+              </div>
             </div>
-            <div class="navs">
-              <button
-                genericButton
-                variant="ghost"
-                size="sm"
-                type="button"
-                class="iconbtn"
-                [disabled]="isFirstActive()"
-                [attr.aria-label]="'resourceWizard.list.previous' | t"
-                (click)="moveResource(-1)"
-              >
-                ‹
-              </button>
-              <button
-                genericButton
-                variant="ghost"
-                size="sm"
-                type="button"
-                class="iconbtn"
-                [disabled]="isLastActive()"
-                [attr.aria-label]="'resourceWizard.list.next' | t"
-                (click)="moveResource(1)"
-              >
-                ›
-              </button>
-            </div>
-          </div>
-
-          <generic-option-cards
-            name="resource-kind"
-            density="compact"
-            [label]="'resourceWizard.content.typeLabel' | t"
-            [options]="kindOptions()"
-            [value]="state.draft().kind ?? undefined"
-            (valueChange)="setKind($event)"
-          />
-          @if (issueFor('kind')) {
-            <p class="err" role="alert">{{ 'resourceWizard.errors.kindMissing' | t }}</p>
           }
-          @if (state.leftoverKinds().length > 0 && state.draft().kind) {
-            <p class="kept">{{ 'resourceWizard.content.kept' | t: { kinds: keptText() } }}</p>
+
+          @if (!editing()) {
+            <generic-option-cards
+              name="resource-kind"
+              density="compact"
+              [label]="'resourceWizard.content.typeLabel' | t"
+              [options]="kindOptions()"
+              [value]="state.draft().kind ?? undefined"
+              (valueChange)="setKind($event)"
+            />
+            @if (issueFor('kind')) {
+              <p class="err" role="alert">{{ 'resourceWizard.errors.kindMissing' | t }}</p>
+            }
+            @if (state.leftoverKinds().length > 0 && state.draft().kind) {
+              <p class="kept">{{ 'resourceWizard.content.kept' | t: { kinds: keptText() } }}</p>
+            }
+          } @else {
+            <p class="locked">
+              <strong>{{ editKindLabel() }}</strong>
+              · {{ 'resourceWizard.edit.locked' | t }}
+            </p>
           }
 
           <div class="fields">
@@ -154,6 +172,7 @@
               [label]="'resourceWizard.content.titleLabel' | t"
               [placeholder]="'resourceWizard.content.titlePlaceholder' | t"
               [required]="true"
+              [hint]="renamed() ? ('resourceWizard.edit.renameHint' | t) : ''"
               [value]="state.draft().title"
               [error]="issueFor('title') ? ('resourceWizard.errors.titleMissing' | t) : ''"
               (valueChange)="state.patch({ title: $event })"
@@ -175,7 +194,18 @@
           @switch (state.draft().kind) {
             @case ('file') {
               <h3>{{ 'resourceWizard.file.heading' | t }}</h3>
-              @if (state.draft().file; as file) {
+              @if (editing() && !state.draft().file) {
+                <div class="file-card">
+                  <div class="file-main">
+                    <strong>{{ editOriginalTitle() }}</strong>
+                    <span class="small">{{ 'resourceWizard.edit.currentFile' | t }}</span>
+                  </div>
+                  <generic-button variant="secondary" size="sm" (click)="filePickerOpen.set(true)">
+                    {{ 'resourceWizard.file.replace' | t }}
+                  </generic-button>
+                </div>
+                <p class="hint">{{ 'resourceWizard.edit.replaceHint' | t }}</p>
+              } @else if (state.draft().file; as file) {
                 <div class="file-card">
                   <div class="file-main">
                     <strong>{{ file.name }}</strong>
@@ -195,10 +225,15 @@
                   <generic-button variant="secondary" size="sm" (click)="filePickerOpen.set(true)">
                     {{ 'resourceWizard.file.replace' | t }}
                   </generic-button>
-                  <generic-button variant="ghost" size="sm" (click)="removeFile()">
-                    {{ 'resourceWizard.file.remove' | t }}
-                  </generic-button>
+                  @if (!editing()) {
+                    <generic-button variant="ghost" size="sm" (click)="removeFile()">
+                      {{ 'resourceWizard.file.remove' | t }}
+                    </generic-button>
+                  }
                 </div>
+                @if (editing()) {
+                  <p class="hint">{{ 'resourceWizard.edit.replaceHint' | t }}</p>
+                }
                 @if (issueFor('file') === 'invalid') {
                   <p class="err" role="alert">
                     {{ 'resourceWizard.errors.fileInvalid' | t: { maxMb: resourceFileMaxMb } }}
@@ -541,31 +576,46 @@
 </section>
 
 <footer class="footer">
-  <generic-button variant="ghost" [disabled]="busy()" (click)="cancel()">
-    {{ 'resourceWizard.actions.cancel' | t }}
-  </generic-button>
+  @if (editing()) {
+    <generic-button variant="danger" [disabled]="busy()" (click)="deleteResource()">
+      {{ 'resourceWizard.edit.delete' | t }}
+    </generic-button>
+  } @else {
+    <generic-button variant="ghost" [disabled]="busy()" (click)="cancel()">
+      {{ 'resourceWizard.actions.cancel' | t }}
+    </generic-button>
+  }
   <span class="spacer"></span>
   @if (footMessage(); as message) {
     <p class="foot-msg" role="alert">{{ message }}</p>
   }
-  @if (state.step() > 1) {
-    <generic-button variant="secondary" [disabled]="busy()" (click)="back()">
-      {{ 'resourceWizard.actions.back' | t }}
+  @if (editing()) {
+    <generic-button variant="ghost" [disabled]="busy()" (click)="cancel()">
+      {{ 'resourceWizard.actions.cancel' | t }}
     </generic-button>
-  }
-  @if (state.step() < 3) {
-    <generic-button variant="primary" (click)="next()">
-      {{ 'resourceWizard.actions.next' | t }}
-    </generic-button>
-  } @else {
-    <generic-button
-      variant="primary"
-      [disabled]="busy() || uploadsPending()"
-      [attr.aria-disabled]="uploadsPending() ? 'true' : null"
-      (click)="finish()"
-    >
+    <generic-button variant="primary" [disabled]="busy()" (click)="finish()">
       {{ finishLabel() }}
     </generic-button>
+  } @else {
+    @if (state.step() > 1) {
+      <generic-button variant="secondary" [disabled]="busy()" (click)="back()">
+        {{ 'resourceWizard.actions.back' | t }}
+      </generic-button>
+    }
+    @if (state.step() < 3) {
+      <generic-button variant="primary" (click)="next()">
+        {{ 'resourceWizard.actions.next' | t }}
+      </generic-button>
+    } @else {
+      <generic-button
+        variant="primary"
+        [disabled]="busy() || uploadsPending()"
+        [attr.aria-disabled]="uploadsPending() ? 'true' : null"
+        (click)="finish()"
+      >
+        {{ finishLabel() }}
+      </generic-button>
+    }
   }
 </footer>
 
@@ -599,11 +649,13 @@
   <aside class="result" [attr.aria-label]="'resourceWizard.panel.aria' | t: { unit: unitTitle() }">
     <div class="result-head">
       <h3>{{ 'resourceWizard.panel.title' | t: { unit: unitTitle() } }}</h3>
-      <p class="small">{{ 'resourceWizard.panel.legend' | t }}</p>
+      <p class="small">
+        {{ (editing() ? 'resourceWizard.edit.panelLegend' : 'resourceWizard.panel.legend') | t }}
+      </p>
     </div>
     <ul class="rows">
-      @for (row of panelRows(); track row.id) {
-        <li class="row">
+      @for (row of editPanelRows(); track row.id) {
+        <li class="row" [class.mine]="row.mine">
           <span class="row-icon" aria-hidden="true">
             <generic-icon [name]="row.icon" [size]="16" />
           </span>
@@ -616,24 +668,29 @@
               }
             </span>
           </div>
+          @if (row.mine) {
+            <span class="tag-new">{{ 'resourceWizard.edit.editing' | t }}</span>
+          }
         </li>
       }
       @for (row of newPanelRows(); track row.id) {
-        <li class="row mine">
-          <span class="row-icon" aria-hidden="true">
-            <generic-icon [name]="row.icon" [size]="16" />
-          </span>
-          <div class="row-main">
-            <span class="row-title">{{ row.title }}</span>
-            <span class="row-meta">
-              <span>{{ row.availability }}</span>
-              @if (row.requirement; as requirement) {
-                <span>{{ requirement }}</span>
-              }
+        @if (!editing()) {
+          <li class="row mine">
+            <span class="row-icon" aria-hidden="true">
+              <generic-icon [name]="row.icon" [size]="16" />
             </span>
-          </div>
-          <span class="tag-new">{{ 'resourceWizard.panel.new' | t }}</span>
-        </li>
+            <div class="row-main">
+              <span class="row-title">{{ row.title }}</span>
+              <span class="row-meta">
+                <span>{{ row.availability }}</span>
+                @if (row.requirement; as requirement) {
+                  <span>{{ requirement }}</span>
+                }
+              </span>
+            </div>
+            <span class="tag-new">{{ 'resourceWizard.panel.new' | t }}</span>
+          </li>
+        }
       }
     </ul>
   </aside>

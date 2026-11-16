@@ -1,5 +1,19 @@
 {
   "resourceWizard": {
+    "edit": {
+      "title": "Edit “{{ title }}”",
+      "lead": "Change what you need. You can go to any step and save whenever you want.",
+      "locked": "the type does not change. For another type, add a new resource.",
+      "renameHint": "The name also changes on the course map.",
+      "scope": "These settings apply only to “{{ title }}”.",
+      "replaceHint": "When you replace it, students who already saw it keep their progress.",
+      "replaceOnSave": "It is replaced when you save.",
+      "currentFile": "Current file",
+      "panelLegend": "In green, the resource you are editing.",
+      "editing": "Editing",
+      "delete": "Delete resource",
+      "loading": "Loading the resource…"
+    },
     "eyebrow": "Unit · Resources",
     "title": "Add resource",
     "lead": "Prepare the content, then set when and how students can see it.",
@@ -41,6 +55,8 @@
       "text": "Text / HTML"
     },
     "errors": {
+      "conflict": "Someone saved changes before you did. Check the resource and save again.",
+      "loadFailed": "The resource could not be read. Try again.",
       "kindMissing": "Choose what kind of resource it is.",
       "titleMissing": "Write a title: students see it.",
       "fileMissing": "The file is missing.",
@@ -177,6 +193,8 @@
       "new": "New"
     },
     "actions": {
+      "save": "Save changes",
+      "saving": "Saving…",
       "cancel": "Cancel",
       "back": "← Back",
       "next": "Continue →",
@@ -42542,3 +42560,4 @@
     }
   }
 }
+

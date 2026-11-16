@@ -88,6 +88,7 @@ import {
   isRuleGroup,
   ruleLeavesTyped,
 } from '../../domain/rule-tree';
+import { canBePrerequisite } from '../../domain/prerequisite-policy';
 import { dependentsOf as nodeDependentsOf, type NodeDependent } from '../../domain/node-requirers';
 import {
   NO_PREREQUISITE_OPTIONS,
@@ -123,13 +124,19 @@ import {
   RulesWizardComponent,
 } from '../../ui/rules-wizard/rules-wizard.component';
 import { ResourceWizardHostComponent } from '../../ui/resource-wizard/resource-wizard-host.component';
-import type { WizardPanelRow } from '../../ui/resource-wizard/resource-wizard.state';
-import type { SectionResource } from './section-resource';
-import { ContentDetailsDialogComponent } from './content-details-dialog/content-details-dialog.component';
 import {
-  ContentReplaceDialogComponent,
-  replaceActionOf,
-} from './content-replace-dialog/content-replace-dialog.component';
+  emptyAvailability,
+  emptyRequirement,
+  type ResourceKind,
+  type WizardPanelRow,
+} from '../../ui/resource-wizard/resource-wizard.state';
+import {
+  availabilityOfWindow,
+  previousNodeIn,
+  requirementOfIds,
+  type ResourceEditTarget,
+} from '../../ui/resource-wizard/resource-wizard.edit';
+import type { SectionResource } from './section-resource';
 import { DragAutoScrollService } from './drag-auto-scroll.service';
 
 interface Editing extends Pick<
@@ -253,8 +260,6 @@ export type ResourceTarget = 'file' | 'html' | 'repository';
   selector: 'app-roadmap-section-nodes',
   standalone: true,
   imports: [
-    ContentReplaceDialogComponent,
-    ContentDetailsDialogComponent,
     OverlayFocusDirective,
     PrerequisiteChipsComponent,
     ResourceWizardHostComponent,
@@ -477,12 +482,10 @@ export class RoadmapSectionNodesComponent {
   /** Row (a node or a material without node) whose removal is waiting for the confirmation. */
   readonly pendingRemoval = signal<NodeRow | null>(null);
 
-  /** Material getting a new version (a file, a link or a video), or null while none is. */
-  readonly replacingResource = signal<SectionResource | null>(null);
-  /** The resource whose title and description are being edited. */
-  readonly editingDetails = signal<SectionResource | null>(null);
-  /** «Agregar recursos»: the wizard that adds one resource to the unit is open. */
+  /** «Agregar recursos» or «Editar»: the resource wizard of the unit is open. */
   readonly resourceWizardOpen = signal(false);
+  /** The resource the wizard edits, or null when it adds new ones. */
+  readonly resourceEdit = signal<ResourceEditTarget | null>(null);
 
   /** The rows of the unit as the wizard's panel «Así queda» shows them. */
   readonly wizardPanelRows = computed<WizardPanelRow[]>(() =>
@@ -516,11 +519,7 @@ export class RoadmapSectionNodesComponent {
   constructor() {
     effect(() => {
       // Replacing a material draws its dialog in the same layer, but offers no challenges.
-      const open =
-        this.dialogOpen() ||
-        !!this.replacingResource() ||
-        !!this.editingDetails() ||
-        this.resourceWizardOpen();
+      const open = this.dialogOpen() || this.resourceWizardOpen();
       untracked(() => this.attachDialogs(open));
     });
     // The pool is only read when a dialog that offers challenges opens: mounting the unit must not
@@ -876,56 +875,36 @@ export class RoadmapSectionNodesComponent {
   }
 
   /**
-   * «Reemplazar archivo» or «Editar enlace o video», and «Eliminar» of each row's ⋮ menu. Editing
-   * is the row's own «Editar» button, so the menu does not repeat it. Removing needs the unit in the
-   * roadmap; a material not linked yet can always be replaced or removed. Replacing keeps the
-   * material's id, so its node stays linked.
+   * «Eliminar» of each row's ⋮ menu, for the rows that the resource wizard does not edit: a
+   * challenge node, or a GitHub repository. A file, a link, a video or a text resource is edited and
+   * removed from its own wizard, so its row has no menu. Removing needs the unit in the roadmap.
    */
   readonly rowMenus = computed(() => {
     this.i18n.lang();
     const inRoadmap = !!this.unit();
     const menus = new Map<string, GenericMenuItem[]>();
     for (const row of this.rows()) {
-      const replace = replaceActionOf(row.resource);
-      menus.set(this.rowKey(row), [
-        ...(replace
-          ? [
+      const inWizard = !!row.resource && !row.resource.repository;
+      menus.set(
+        this.rowKey(row),
+        inWizard
+          ? []
+          : [
               {
-                id: 'replace',
-                label: this.i18n.t(
-                  replace === 'file' ? 'roadmapNodes.replaceFile' : 'roadmapNodes.editLink',
-                ),
+                id: 'delete',
+                label: this.i18n.t('common.actions.delete'),
+                danger: true,
+                disabled: row.kind === 'node' && !inRoadmap,
               },
-            ]
-          : []),
-        {
-          id: 'delete',
-          label: this.i18n.t('common.actions.delete'),
-          danger: true,
-          disabled: row.kind === 'node' && !inRoadmap,
-        },
-      ]);
+            ],
+      );
     }
     return menus;
   });
 
   onRowMenuPick(item: GenericMenuItem, row: NodeRow): void {
     if (item.id === 'edit') this.edit(row);
-    else if (item.id === 'details' && row.resource) this.editingDetails.set(row.resource);
-    else if (item.id === 'replace' && row.resource) this.replacingResource.set(row.resource);
     else if (item.id === 'delete') this.removeRow(row);
-  }
-
-  /** The title or description changed: the page reads its materials again to show it. */
-  onDetailsSaved(): void {
-    this.editingDetails.set(null);
-    this.resourceUploaded.emit();
-  }
-
-  /** A new version is available: the page reads its materials again to show it. */
-  onResourceReplaced(): void {
-    this.replacingResource.set(null);
-    this.resourceUploaded.emit();
   }
 
   /**
@@ -1534,9 +1513,45 @@ export class RoadmapSectionNodesComponent {
     );
   }
 
+  /** A file, a link, a video or a text is edited in the resource wizard, with its node. */
+  private inWizard(row: NodeRow): boolean {
+    return !!row.resource && !row.resource.repository;
+  }
+
+  /** «Editar» of a resource: the wizard opens with what Courses holds and with its node. */
+  private openResourceEdit(row: NodeRow): void {
+    const resource = row.resource;
+    const unit = this.unit();
+    if (!resource || !unit) return;
+    const node = row.kind === 'node' ? row.node : null;
+    const previous = node ? previousNodeIn(unit.activities, node.id, canBePrerequisite) : undefined;
+    this.resourceEdit.set({
+      rowKey: this.rowKey(row),
+      contentId: resource.id,
+      kind: wizardKindOf(resource),
+      title: resource.title,
+      // The description and the text are read from Courses when the wizard opens.
+      description: '',
+      url: resource.url ?? '',
+      textFormat: resource.richContentFormat ?? 'markdown',
+      node,
+      availability: node
+        ? availabilityOfWindow(node.availableFrom, node.availableUntil)
+        : emptyAvailability(),
+      requirement: node
+        ? requirementOfIds(this.savedPrerequisitesOf(node.id), previous?.id)
+        : emptyRequirement(),
+    });
+    this.resourceWizardOpen.set(true);
+  }
+
   edit(row: NodeRow): void {
     const unit = this.unit();
     if (!unit) return;
+    if (this.inWizard(row)) {
+      this.openResourceEdit(row);
+      return;
+    }
     if (row.kind === 'node') {
       this.editNode(unit.id, row.node, row.resource);
       return;
@@ -1570,6 +1585,10 @@ export class RoadmapSectionNodesComponent {
   editRichContent(row: NodeRow, format: 'html' | 'markdown'): void {
     const unit = this.unit();
     if (!unit) return;
+    if (this.inWizard(row)) {
+      this.openResourceEdit(row);
+      return;
+    }
     if (row.kind === 'node') {
       this.editNode(unit.id, row.node, row.resource, format);
       return;
@@ -1640,13 +1659,31 @@ export class RoadmapSectionNodesComponent {
   /** «Agregar recursos»: the wizard of one resource opens over the page, for the unit of this list. */
   openResourceWizard(): void {
     if (!this.unit()) return;
+    this.resourceEdit.set(null);
     this.resourceWizardOpen.set(true);
   }
 
-  /** The resource was added: the list reads its files and the course reloads its resources. */
+  /** The resource was added or changed: the list reads its files and the course reloads its resources. */
   onResourceWizardFinished(): void {
-    this.resourceWizardOpen.set(false);
+    this.closeResourceWizard();
     this.onResourceUploaded();
+  }
+
+  /** The wizard closes: the list is shown again. */
+  closeResourceWizard(): void {
+    this.resourceWizardOpen.set(false);
+    this.resourceEdit.set(null);
+  }
+
+  /**
+   * «Eliminar recurso» of the wizard: the row goes through the removal the list already confirms,
+   * which also asks about the nodes that require it.
+   */
+  onResourceEditDelete(): void {
+    const target = this.resourceEdit();
+    const row = target ? this.rows().find(item => this.rowKey(item) === target.rowKey) : undefined;
+    this.closeResourceWizard();
+    if (row) this.removeRow(row);
   }
 
   /**
@@ -2299,6 +2336,13 @@ export class RoadmapSectionNodesComponent {
 }
 
 /** Whether a node is the reading node of a resource: by its content id, or a link by its URL. */
+/** The kind the resource wizard edits a resource of the list as: a text, a link, a video or a file. */
+function wizardKindOf(resource: SectionResource): ResourceKind {
+  if (resource.richContentFormat) return 'text';
+  if (resource.kind === 'LINK') return 'link';
+  return resource.kind === 'VIDEO' ? 'video' : 'file';
+}
+
 function readsResource(node: Activity, resource: SectionResource): boolean {
   if (node.type !== 'theory') return false;
   // A node linked to a Courses content points at its id, whatever the kind of resource is.

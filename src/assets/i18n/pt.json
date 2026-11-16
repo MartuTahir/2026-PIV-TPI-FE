@@ -1,5 +1,19 @@
 {
   "resourceWizard": {
+    "edit": {
+      "title": "Editar “{{ title }}”",
+      "lead": "Mude o que precisar. Você pode ir a qualquer passo e salvar quando quiser.",
+      "locked": "o tipo não muda. Para outro tipo, adicione um recurso novo.",
+      "renameHint": "O nome também muda no mapa do curso.",
+      "scope": "Esta configuração se aplica só a “{{ title }}”.",
+      "replaceHint": "Ao substituí-lo, os alunos que já o viram não perdem o progresso.",
+      "replaceOnSave": "É substituído ao salvar.",
+      "currentFile": "Arquivo atual",
+      "panelLegend": "Em verde, o recurso que você está editando.",
+      "editing": "Editando",
+      "delete": "Excluir recurso",
+      "loading": "Carregando o recurso…"
+    },
     "eyebrow": "Unidade · Recursos",
     "title": "Adicionar recurso",
     "lead": "Prepare o conteúdo e depois defina quando e como os alunos o veem.",
@@ -41,6 +55,8 @@
       "text": "Texto / HTML"
     },
     "errors": {
+      "conflict": "Alguém salvou alterações antes de você. Revise o recurso e salve de novo.",
+      "loadFailed": "Não foi possível ler o recurso. Tente de novo.",
       "kindMissing": "Escolha que tipo de recurso é.",
       "titleMissing": "Escreva um título: é o que os alunos veem.",
       "fileMissing": "Falta o arquivo.",
@@ -177,6 +193,8 @@
       "new": "Novo"
     },
     "actions": {
+      "save": "Salvar alterações",
+      "saving": "Salvando…",
       "cancel": "Cancelar",
       "back": "← Anterior",
       "next": "Continuar →",
@@ -42542,3 +42560,4 @@
     }
   }
 }
+

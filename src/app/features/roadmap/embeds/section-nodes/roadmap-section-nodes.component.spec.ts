@@ -1681,17 +1681,41 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       return row;
     }
 
-    it('opens a resource as a new reading with its resource context', () => {
-      const { fixture, section } = mountWith([FILE]);
-      const row = fixture.componentInstance.rows().find(item => item.kind === 'resource');
+    it('opens the wizard of a file in edit mode, with the resource and no node yet', () => {
+      const { fixture } = mountWith([FILE]);
+      const component = fixture.componentInstance;
+      const row = component.rows().find(item => item.kind === 'resource');
       if (!row) throw new Error('no resource row');
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-      fixture.componentInstance.edit(row);
-      const [commands, options] = navigate.mock.calls[0];
-      expect(commands.slice(-2)).toEqual(['content', 'new']);
-      expect(options?.queryParams?.['resourceId']).toBe(FILE.id);
-      expect(options?.queryParams?.['resourceTitle']).toBe(FILE.title);
-      expect(options?.queryParams?.['nodeUnitId']).toBe(section.id);
+      component.edit(row);
+      fixture.detectChanges();
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(component.resourceWizardOpen()).toBe(true);
+      expect(component.resourceEdit()).toEqual(
+        expect.objectContaining({
+          rowKey: component.rowKey(row),
+          contentId: FILE.id,
+          kind: 'file',
+          title: FILE.title,
+          node: null,
+          availability: { kind: 'always', from: '', to: '' },
+          requirement: { kind: 'order', picked: [] },
+        }),
+      );
+      expect(document.querySelector('app-resource-wizard-host')).not.toBeNull();
+    });
+
+    it('opens the wizard of a link with its address, not the content page', () => {
+      const { fixture } = mountWith([LINK]);
+      const component = fixture.componentInstance;
+      const row = component.rows().find(item => item.resource?.id === LINK.id);
+      if (!row) throw new Error('no row for the link');
+      component.edit(row);
+
+      expect(component.resourceEdit()).toEqual(
+        expect.objectContaining({ kind: 'link', url: LINK.url }),
+      );
     });
 
     it('heads the list «Nodos» and lists a resource without node as one more node', () => {
@@ -1768,15 +1792,14 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(removed).toEqual([]);
     });
 
-    it('offers replace and delete in the ⋮ menu of a resource, editing being the row button', () => {
+    it('has no ⋮ menu for a material: its wizard edits and removes it', () => {
       const { fixture } = mountWith([FILE]);
       const component = fixture.componentInstance;
       const row = component.rows().find(r => r.resource?.id === FILE.id);
       if (!row) throw new Error('no row for the material');
-      const labels = (component.rowMenus().get(component.rowKey(row)) ?? []).map(i => i.label);
 
-      expect(labels).toEqual(['Reemplazar archivo', 'Eliminar']);
-      // Rules are edited inside the node dialog now: the row's only buttons are the two actions.
+      expect(component.rowMenus().get(component.rowKey(row))).toEqual([]);
+      // The row's only buttons are the two actions; the wizard has the replacement too.
       expect(buttonTexts(rowOf(fixture, FILE.title))).toEqual(['Editar', 'Eliminar']);
     });
 
@@ -1917,7 +1940,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(component.availabilityText(fromOnly)).toBe('Desde el 18/11/2026');
     });
 
-    it('offers «Editar enlace o video» for a link and nothing to replace in a repository', () => {
+    it('leaves the ⋮ menu of a repository to «Eliminar»; a link is edited from its wizard', () => {
       const repository: SectionResource = { ...FILE, id: 'repo-1', repository: true };
       const { fixture } = mountWith([LINK, repository]);
       const component = fixture.componentInstance;
@@ -1927,11 +1950,11 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
         return (component.rowMenus().get(component.rowKey(row)) ?? []).map(i => i.label);
       };
 
-      expect(labelsOf(LINK.id)).toEqual(['Editar enlace o video', 'Eliminar']);
+      expect(labelsOf(LINK.id)).toEqual([]);
       expect(labelsOf('repo-1')).toEqual(['Eliminar']);
     });
 
-    it('opens the replacement of a material and asks the page to read it again once done', () => {
+    it('edits a material in its wizard and reads the page again once the edit is saved', () => {
       const { fixture } = mountWith([FILE]);
       const component = fixture.componentInstance;
       const row = component.rows().find(r => r.resource?.id === FILE.id);
@@ -1939,18 +1962,34 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       let reloads = 0;
       component.resourceUploaded.subscribe(() => reloads++);
 
-      component.onRowMenuPick({ id: 'replace', label: 'Reemplazar archivo' }, row);
+      component.edit(row);
+      fixture.detectChanges();
+      expect(component.resourceEdit()?.rowKey).toBe(component.rowKey(row));
+
+      component.onResourceWizardFinished();
       fixture.detectChanges();
 
-      expect(component.replacingResource()).toEqual(FILE);
-      // The dialogs are drawn in their own container at the end of the body.
-      expect(document.body.querySelector('app-content-replace-dialog')).not.toBeNull();
-
-      component.onResourceReplaced();
-      fixture.detectChanges();
-
-      expect(component.replacingResource()).toBeNull();
+      expect(component.resourceEdit()).toBeNull();
+      expect(component.resourceWizardOpen()).toBe(false);
       expect(reloads).toBe(1);
+    });
+
+    it('removes a material from its wizard only through the confirmation of the list', () => {
+      const { fixture } = mountWith([FILE]);
+      const component = fixture.componentInstance;
+      const row = component.rows().find(r => r.resource?.id === FILE.id);
+      if (!row) throw new Error('no row for the material');
+      const removed: string[] = [];
+      component.removeResource.subscribe(id => removed.push(id));
+      component.edit(row);
+      fixture.detectChanges();
+
+      component.onResourceEditDelete();
+      fixture.detectChanges();
+
+      expect(component.resourceWizardOpen()).toBe(false);
+      expect(component.pendingRemoval()).toEqual(row);
+      expect(removed).toEqual([]);
     });
 
     it('asks with the node and material texts, not the prerequisites dialog, when nobody requires it', () => {

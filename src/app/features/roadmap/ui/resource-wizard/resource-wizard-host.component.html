@@ -1,23 +1,45 @@
-<div
-  class="layer"
-  role="dialog"
-  aria-modal="true"
-  [attr.aria-label]="'resourceWizard.title' | t"
-  (keydown.escape)="requestClose()"
->
-  <app-resource-wizard
-    [unitTitle]="unitTitle()"
-    [previousTitle]="previousTitle()"
-    [panelRows]="unitRows()"
-    [requirementGroups]="requirementGroups()"
-    [busy]="busy()"
-    [errorMessage]="errorMessage()"
-    [itemErrors]="itemErrors()"
-    [uploadPort]="uploadPort"
-    (submitted)="onSubmitted($event)"
-    (cancelled)="requestClose()"
-  />
-</div>
+@if (edit() && !editSeed()) {
+  <div
+    class="layer"
+    role="dialog"
+    aria-modal="true"
+    [attr.aria-label]="'resourceWizard.edit.loading' | t"
+    (keydown.escape)="closed.emit()"
+  >
+    @if (editLoadFailed()) {
+      <generic-callout tone="danger" [title]="'resourceWizard.errors.loadFailed' | t" />
+      <generic-button variant="ghost" (click)="closed.emit()">
+        {{ 'resourceWizard.actions.cancel' | t }}
+      </generic-button>
+    } @else {
+      <generic-spinner size="sm" [label]="'resourceWizard.edit.loading' | t" />
+    }
+  </div>
+} @else {
+  <div
+    class="layer"
+    role="dialog"
+    aria-modal="true"
+    [attr.aria-label]="'resourceWizard.title' | t"
+    (keydown.escape)="requestClose()"
+  >
+    <app-resource-wizard
+      [unitTitle]="unitTitle()"
+      [previousTitle]="previousTitle()"
+      [panelRows]="unitRows()"
+      [requirementGroups]="requirementGroups()"
+      [busy]="busy()"
+      [errorMessage]="errorMessage()"
+      [itemErrors]="itemErrors()"
+      [uploadPort]="edit() ? null : uploadPort"
+      [mode]="edit() ? 'edit' : 'add'"
+      [editSeed]="editSeed()"
+      (submitted)="onSubmitted($event)"
+      (cancelled)="requestClose()"
+      (deleteRequested)="deleteRequested.emit()"
+    />
+  </div>
+}
 
 @if (leaveConfirmation()) {
   <generic-confirm-modal

@@ -5,10 +5,12 @@ import {
   ElementRef,
   Injector,
   computed,
+  effect,
   inject,
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
 
@@ -46,6 +48,7 @@ import {
   type ResourceUploadPort,
   type UploadStatus,
 } from './resource-wizard.batch';
+import { type ResourceEditSeed } from './resource-wizard.edit';
 import {
   RESOURCE_KINDS,
   ResourceWizardState,
@@ -57,10 +60,13 @@ import {
   requirementLabel,
   textPreviewHtml,
   textSourceOf,
+  type AvailabilityDraft,
   type AvailabilityKind,
   type ContentIssue,
+  type RequirementDraft,
   type RequirementGroup,
   type RequirementKind,
+  type ResourceDraft,
   type ResourceKind,
   type TextFormat,
   type WizardPanelRow,
@@ -149,13 +155,82 @@ export class ResourceWizardComponent {
   readonly itemErrors = input<Readonly<Record<number, string>>>({});
   /** Uploads the files as soon as they are picked; null keeps them until the alta. */
   readonly uploadPort = input<ResourceUploadPort | null>(null);
+  /** «add» builds the resources of a unit; «edit» changes the one resource of `editSeed`. */
+  readonly mode = input<'add' | 'edit'>('add');
+  /** Edit mode: the resource as Courses holds it, with its node. Applied once, when it arrives. */
+  readonly editSeed = input<ResourceEditSeed | null>(null);
 
   /** The wizard's output: the resources of the batch, all valid, with their common settings. */
   readonly submitted = output<readonly BatchItemSubmission[]>();
   readonly cancelled = output<void>();
+  /** Edit mode: «Eliminar recurso» was pressed; the parent asks and removes it. */
+  readonly deleteRequested = output<void>();
 
   /** The resources of the alta. Public so the parent and the specs can read them. */
   readonly batch = new ResourceBatchState(() => this.uploadPort());
+  /** Key of the seed already applied, so a seed is not applied twice. */
+  private seededFor: string | null = null;
+  /** What the edit started from: leaving with nothing changed does not ask. */
+  private editSnapshot = '';
+
+  constructor() {
+    effect(() => {
+      const seed = this.editSeed();
+      if (!seed || this.seededFor === seed.rowKey) return;
+      untracked(() => {
+        this.batch.seed(seed.draft, seed.availability, seed.requirement);
+        this.seededFor = seed.rowKey;
+        this.editSnapshot = snapshotOf(seed.draft, seed.availability, seed.requirement);
+      });
+    });
+  }
+
+  protected readonly editing = computed(() => this.mode() === 'edit');
+  protected readonly editOriginalTitle = computed(() => this.editSeed()?.originalTitle ?? '');
+  /** The kind of the resource in words: edit mode does not let it change. */
+  protected readonly editKindLabel = computed(() => {
+    this.i18n.lang();
+    const kind = this.state.draft().kind;
+    return kind ? this.i18n.t(`resourceWizard.kinds.${kind}`) : '';
+  });
+  /** The title differs from the one in Courses: the map changes its name too, and it says so. */
+  protected readonly renamed = computed(() => {
+    const title = this.state.draft().title.trim();
+    return this.editing() && title !== '' && title !== this.editOriginalTitle().trim();
+  });
+
+  /**
+   * Edit mode: the unit as the panel shows it, with the resource being edited as it is written now
+   * (`mine`). Its requirement reads the row before it, as the panel of the add mode does.
+   */
+  protected readonly editPanelRows = computed<(WizardPanelRow & { readonly mine: boolean })[]>(
+    () => {
+      this.i18n.lang();
+      const rows = this.panelRows();
+      const seed = this.editSeed();
+      if (!seed) return rows.map(row => ({ ...row, mine: false }));
+      const t = (key: string, params?: Record<string, string | number>): string =>
+        this.i18n.t(key, params);
+      const index = rows.findIndex(row => row.id === seed.rowKey);
+      const previous = index > 0 ? rows[index - 1].title : null;
+      const draft = this.state.draft();
+      const live: WizardPanelRow = {
+        id: seed.rowKey,
+        title: draft.title.trim() || t('resourceWizard.panel.untitled'),
+        icon: draft.kind ? KIND_ICON[draft.kind] : 'book',
+        availability: availabilityLabel(this.state.availability(), t),
+        requirement: requirementLabel(
+          this.state.requirement(),
+          previous ? { title: previous } : null,
+          id => this.titleOfPicked(id),
+          t,
+        ),
+      };
+      return rows.map(row =>
+        row.id === seed.rowKey ? { ...live, mine: true } : { ...row, mine: false },
+      );
+    },
+  );
   protected readonly filePickerOpen = signal(false);
   protected readonly importPickerOpen = signal(false);
   /** Search of the «Recursos que elijo» list. */
@@ -342,6 +417,9 @@ export class ResourceWizardComponent {
   /** The scope note: how many resources the common settings apply to. */
   protected readonly scopeText = computed(() => {
     this.i18n.lang();
+    if (this.editing()) {
+      return this.i18n.t('resourceWizard.edit.scope', { title: this.editOriginalTitle() });
+    }
     const count = this.batch.count();
     return count === 1
       ? this.i18n.t('resourceWizard.scope.one')
@@ -532,6 +610,10 @@ export class ResourceWizardComponent {
   /** The file in the editor, in words: «subiendo 35 %», «subido», or nothing when it was never uploaded. */
   protected fileStatus(): string {
     this.i18n.lang();
+    // In edit mode a new file is sent when the changes are saved, not when it is picked.
+    if (this.editing() && this.state.draft().file) {
+      return this.i18n.t('resourceWizard.edit.replaceOnSave');
+    }
     const upload = this.activeUpload();
     if (upload.kind === 'uploading') {
       return this.i18n.t('resourceWizard.file.uploading', { percent: upload.percent });
@@ -612,9 +694,20 @@ export class ResourceWizardComponent {
     this.batch.discardUploads();
   }
 
-  /** Whether the wizard has something written, so leaving asks first. */
+  /** Whether the wizard has something written, so leaving asks first. In edit mode, what changed. */
   hasWritten(): boolean {
+    if (this.editing()) {
+      return (
+        snapshotOf(this.state.draft(), this.state.availability(), this.state.requirement()) !==
+        this.editSnapshot
+      );
+    }
     return this.batch.hasWritten();
+  }
+
+  /** Edit mode: the teacher asks to delete the resource. The parent confirms and removes it. */
+  protected deleteResource(): void {
+    if (!this.busy()) this.deleteRequested.emit();
   }
 
   /** The final button: the batch when every step is valid; nothing while it is in flight or uploading. */
@@ -707,6 +800,11 @@ export class ResourceWizardComponent {
    */
   protected finishLabel(): string {
     this.i18n.lang();
+    if (this.editing()) {
+      return this.i18n.t(
+        this.busy() ? 'resourceWizard.actions.saving' : 'resourceWizard.actions.save',
+      );
+    }
     if (this.busy()) return this.i18n.t('resourceWizard.actions.adding');
     const uploads = this.batch.pendingUploads();
     if (uploads === 1) return this.i18n.t('resourceWizard.actions.waitingOne');
@@ -730,6 +828,16 @@ export class ResourceWizardComponent {
     }
     return id;
   }
+}
+
+/** What the edit compares to tell a change: the draft (a file by its name and size), the window and the requirement. */
+function snapshotOf(
+  draft: ResourceDraft,
+  availability: AvailabilityDraft,
+  requirement: RequirementDraft,
+): string {
+  const file = draft.file ? [draft.file.name, draft.file.size] : null;
+  return JSON.stringify([{ ...draft, file }, availability, requirement]);
 }
 
 function hasWrittenIn(entry: BatchEntry): boolean {
