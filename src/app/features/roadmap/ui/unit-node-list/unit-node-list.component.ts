@@ -460,7 +460,7 @@ export class UnitNodeListComponent {
       action: blockerTarget ?? {
         targetId: node.id,
         label,
-        ariaLabel: this.i18n.t('unitNodeList.goAria', { label, title: node.title ?? '' }),
+        ariaLabel: this.i18n.t('unitNodeList.goAria', { label, title }),
         button: false,
       },
       locate: fogged ? this.locateAction(node.id, title) : undefined,

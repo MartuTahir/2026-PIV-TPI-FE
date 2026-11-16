@@ -317,6 +317,21 @@ describe('UnitNodeListComponent', () => {
     expect(rows[0]?.meta).toContain('Recuperación de vida');
   });
 
+  it('uses the fallback recovery title in the accessible action name', () => {
+    const recovery: UnitNodeEntry = {
+      ...locked('recovery-without-title', 'lives_available', 'practical-challenge'),
+      livesPolicy: 'RECOVERY',
+      title: undefined,
+    };
+    const el = render([recovery]);
+    const fixture = fixtures.get(el)!;
+    fixture.componentRef.setInput('freeLives', 0);
+    fixture.detectChanges();
+    const rows = (fixture.componentInstance as unknown as { rows(): NodeRow[] }).rows();
+
+    expect(rows[0]?.action?.ariaLabel).toBe('Ir al desafío: Recuperación de vida');
+  });
+
   it('never shows a completed recovery node as approved and offers it only without lives', () => {
     const recovery: UnitNodeEntry = {
       id: 'recovery-done',
