@@ -20,6 +20,7 @@ import { AiConsentPanelComponent } from '../ai-consent-panel/ai-consent-panel.co
 import { MyRequestsComponent } from '../my-requests/my-requests.component';
 import { ObjectionsPanelComponent } from '../objections-panel/objections-panel.component';
 import { RequestFormComponent } from '../request-form/request-form.component';
+import { safeValue } from '../../data-access/safe-value';
 
 /**
  * Tab "My data and privacy" of the profile: the AAIP legend, the form to exercise a right, my
@@ -53,7 +54,7 @@ export class MyPrivacyPanelComponent {
   protected readonly help = PRIVACY_HELP_TOPICS;
   protected readonly store = inject(MyPrivacyStore);
 
-  protected readonly overview = computed(() => this.store.overview.value());
+  protected readonly overview = computed(() => safeValue(this.store.overview));
   protected readonly overviewFailed = computed(() => this.store.overview.error() !== undefined);
   /** While a rectification or an update is open, the data it touches is marked "under review". */
   protected readonly underReview = computed(() =>

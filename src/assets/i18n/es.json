@@ -42934,7 +42934,8 @@
         "TIMED_OUT": "No respondió",
         "ACKNOWLEDGED": "Recibido"
       },
-      "justified": "Justificada"
+      "justified": "Justificada",
+      "noChanges": "Sin cambios: no había nada para borrar."
     },
     "services": {
       "users": "Usuarios",
@@ -43534,6 +43535,14 @@
       "decisionNorm": "Esta decisión necesita la norma que la fundamenta.",
       "justify": "Elegí un motivo y escribí al menos 5 letras.",
       "stepNote": "Escribí una nota de al menos 5 letras para registrar el paso."
+    },
+    "counters": {
+      "user_totp": "Códigos del autenticador",
+      "user_recovery_code": "Códigos de recuperación",
+      "admin_emergency_code": "Códigos de emergencia",
+      "users_profile": "Perfiles",
+      "user_sessions": "Sesiones cerradas",
+      "linked_accounts": "Cuentas vinculadas"
     }
   }
 }

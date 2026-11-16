@@ -26,6 +26,7 @@ import { PrivacyConsoleApi } from '../../../data-access/privacy-console.api';
 import type { PrivacyScope } from '../../../data-access/privacy.models';
 import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/confirm-flow-dialog.component';
 import { PrivacyPager } from '../../../data-access/privacy-pager';
+import { safeValue } from '../../../data-access/safe-value';
 
 type AuditKind = 'paged' | 'mine' | 'access-log';
 const PAGE_SIZE = 8;
@@ -160,7 +161,7 @@ export class AuditTabComponent {
 
   protected readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
-    return (this.audit.value()?.content ?? []).map(entry => ({
+    return (safeValue(this.audit)?.content ?? []).map(entry => ({
       id: String(entry.seq),
       when: new Date(entry.createdAt).toLocaleString(this.i18n.locale()),
       actionName:

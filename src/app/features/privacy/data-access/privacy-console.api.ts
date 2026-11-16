@@ -324,7 +324,11 @@ export class PrivacyConsoleApi {
   }
 
   floorsResource(scope: () => PrivacyScope): HttpResourceRef<readonly Floor[] | undefined> {
-    return this.read<readonly Floor[]>(scope, () => 'retention/floors');
+    // Only the platform publishes the floors; the back end of an organization has no such route and
+    // checks every term itself, so asking there would only return a 404.
+    return this.read<readonly Floor[]>(scope, () =>
+      scope() === 'platform' ? 'retention/floors' : null,
+    );
   }
 
   saveDraft(

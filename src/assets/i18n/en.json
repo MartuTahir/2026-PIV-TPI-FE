@@ -42934,7 +42934,8 @@
         "TIMED_OUT": "No answer",
         "ACKNOWLEDGED": "Acknowledged"
       },
-      "justified": "Justified"
+      "justified": "Justified",
+      "noChanges": "No changes: there was nothing to erase."
     },
     "services": {
       "users": "Users",
@@ -43534,6 +43535,14 @@
       "decisionNorm": "This decision needs the rule that supports it.",
       "justify": "Choose a reason and write at least 5 letters.",
       "stepNote": "Write a note of at least 5 letters to record the step."
+    },
+    "counters": {
+      "user_totp": "Authenticator codes",
+      "user_recovery_code": "Recovery codes",
+      "admin_emergency_code": "Emergency codes",
+      "users_profile": "Profiles",
+      "user_sessions": "Sessions closed",
+      "linked_accounts": "Linked accounts"
     }
   }
 }

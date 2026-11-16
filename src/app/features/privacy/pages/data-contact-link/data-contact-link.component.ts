@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { OrganizationContextService } from '../../../../core/organization/organization-context.service';
 import { TPipe } from '../../../../core/i18n';
 import { PrivacyApi } from '../../data-access/privacy.api';
+import { safeValue } from '../../data-access/safe-value';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -35,7 +36,7 @@ export class DataContactLinkComponent {
   private readonly terms = inject(PrivacyApi).publicTermsResource(() => this.organization.slug());
 
   protected readonly contact = computed(() => {
-    const value = this.terms.value()?.profile.dataContact?.trim();
+    const value = safeValue(this.terms)?.profile.dataContact?.trim();
     return value === undefined || value === '' ? null : value;
   });
   protected readonly isEmail = computed(() => EMAIL.test(this.contact() ?? ''));

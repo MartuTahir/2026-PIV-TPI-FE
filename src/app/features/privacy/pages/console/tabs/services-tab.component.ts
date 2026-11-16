@@ -20,6 +20,7 @@ import { createConfirmFlow } from '../../../data-access/confirm-flow';
 import { PrivacyConsoleApi } from '../../../data-access/privacy-console.api';
 import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/confirm-flow-dialog.component';
 import { PrivacyPager } from '../../../data-access/privacy-pager';
+import { safeValue } from '../../../data-access/safe-value';
 
 /** The orchestrator itself is always expected: it cannot be disabled. */
 const ALWAYS_ON = 'users';
@@ -169,7 +170,7 @@ export class ServicesTabComponent {
 
   protected readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
-    return (this.services.value() ?? []).map(service => {
+    return (safeValue(this.services) ?? []).map(service => {
       const key = `privacy.servicesTab.states.${service.status}`;
       const text = this.i18n.t(key);
       return {
@@ -197,7 +198,7 @@ export class ServicesTabComponent {
 
   protected readonly serviceOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return (this.services.value() ?? []).map(service => ({
+    return (safeValue(this.services) ?? []).map(service => ({
       value: service.service,
       label: this.i18n.t(`privacy.services.${service.service}`),
     }));
@@ -221,7 +222,7 @@ export class ServicesTabComponent {
 
   protected saveTimeout(): void {
     const service = this.selected();
-    const current = (this.services.value() ?? []).find(item => item.service === service);
+    const current = (safeValue(this.services) ?? []).find(item => item.service === service);
     if (!service || !current) return;
     this.flow.ask({
       title: this.i18n.t('privacy.servicesTab.saveTimeout'),

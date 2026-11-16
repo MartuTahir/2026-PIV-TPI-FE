@@ -10,6 +10,7 @@ import {
 } from '@ngrx/signals';
 
 import { PrivacyApi } from './privacy.api';
+import { safeValue } from './safe-value';
 
 interface MyPrivacyState {
   readonly page: number;
@@ -32,16 +33,16 @@ export const MyPrivacyStore = signalStore(
     aiConsent: api.aiConsentResource(),
   })),
   withComputed(store => ({
-    rows: computed(() => store.requests.value()?.content ?? []),
-    total: computed(() => store.requests.value()?.totalElements ?? 0),
+    rows: computed(() => safeValue(store.requests)?.content ?? []),
+    total: computed(() => safeValue(store.requests)?.totalElements ?? 0),
     selected: computed(() =>
-      store.requests.value()?.content.find(r => r.id === store.selectedId()),
+      safeValue(store.requests)?.content.find(r => r.id === store.selectedId()),
     ),
     /** An open request of a type blocks a new one of the same type (one open per type). */
     openTypes: computed(
       () =>
         new Set(
-          (store.requests.value()?.content ?? [])
+          (safeValue(store.requests)?.content ?? [])
             .filter(r => !['INFORMED', 'REJECTED', 'FAILED', 'CANCELLED'].includes(r.status))
             .map(r => r.type),
         ),
@@ -50,7 +51,7 @@ export const MyPrivacyStore = signalStore(
     openNumbers: computed(
       () =>
         new Map(
-          (store.requests.value()?.content ?? [])
+          (safeValue(store.requests)?.content ?? [])
             .filter(r => !['INFORMED', 'REJECTED', 'FAILED', 'CANCELLED'].includes(r.status))
             .map(r => [r.type, r.number] as const),
         ),

@@ -26,6 +26,7 @@ import { PrivacyConsoleApi } from '../../../data-access/privacy-console.api';
 import type { PrivacyProfile, PrivacyScope } from '../../../data-access/privacy.models';
 import { AaipLegendComponent } from '../../../ui/aaip-legend/aaip-legend.component';
 import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/confirm-flow-dialog.component';
+import { safeValue } from '../../../data-access/safe-value';
 
 type RequiredField = 'legalName' | 'address' | 'dataContact';
 const REQUIRED: readonly RequiredField[] = ['legalName', 'address', 'dataContact'];
@@ -180,7 +181,7 @@ export class ProfileTabComponent {
     () => this.profile.hasValue() && isEmptyProfile(this.profile.value()),
   );
   protected readonly dirty = computed(
-    () => normalize(this.draft()) !== normalize(this.profile.value()),
+    () => normalize(this.draft()) !== normalize(safeValue(this.profile)),
   );
   private readonly touched = signal<ReadonlySet<string>>(new Set());
   /** What still blocks the save, by name, so the button never goes grey without a reason. */
@@ -218,7 +219,7 @@ export class ProfileTabComponent {
 
   constructor() {
     effect(() => {
-      const value = this.profile.value();
+      const value = safeValue(this.profile);
       untracked(() => this.draft.set(value ?? {}));
     });
   }

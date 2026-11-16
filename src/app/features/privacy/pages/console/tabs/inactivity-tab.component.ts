@@ -9,6 +9,7 @@ import { createConfirmFlow } from '../../../data-access/confirm-flow';
 import { PrivacyConsoleApi } from '../../../data-access/privacy-console.api';
 import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/confirm-flow-dialog.component';
 import { MaskedPersonListComponent } from '../../../ui/masked-person-list/masked-person-list.component';
+import { safeValue } from '../../../data-access/safe-value';
 
 /** The least days of inactivity the back end accepts. */
 const MIN_DAYS = 30;
@@ -103,7 +104,7 @@ export class InactivityTabComponent {
   protected readonly daysValid = computed(
     () => Number.isInteger(this.days()) && this.days() >= MIN_DAYS,
   );
-  protected readonly accounts = computed(() => this.preview.value() ?? []);
+  protected readonly accounts = computed(() => safeValue(this.preview) ?? []);
   protected readonly ids = computed(() => this.accounts().map(account => account.userId));
   protected readonly canWrite = computed(() => this.permissions.can('executeDataBatches'));
 

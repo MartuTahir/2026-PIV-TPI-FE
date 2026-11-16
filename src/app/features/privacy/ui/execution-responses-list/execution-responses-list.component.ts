@@ -13,6 +13,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { ExecutionResponse } from '../../data-access/privacy.models';
+import { humanizeDataKey } from '../../data-access/data-keys';
 
 type Tone = 'success' | 'danger' | 'gold' | 'neutral' | 'primary';
 
@@ -110,12 +111,31 @@ export class ExecutionResponsesListComponent {
         statusText: text === key ? response.status : text,
         stateName: '',
         justified: response.justified,
-        results: response.results ?? '',
+        results: this.humanResults(response.results),
         actions: '',
         canJustify: canAct && !response.justified && NEEDS_JUSTIFICATION.includes(response.status),
       };
     });
   });
+
+  /**
+   * What a service did, in words: the back end sends its counters as text (`{user_totp=0, ...}`).
+   * Zeros are left out, and a service that changed nothing says so.
+   */
+  private humanResults(results: unknown): string {
+    const text = typeof results === 'string' ? results : '';
+    const pairs = [...text.matchAll(/([a-z0-9_]+)=(d+)/gi)]
+      .map(([, name, count]) => [name, Number(count)] as const)
+      .filter(([, count]) => count > 0);
+    if (pairs.length === 0) return this.i18n.t('privacy.execution.noChanges');
+    return pairs
+      .map(([name, count]) => {
+        const key = `privacy.counters.${name}`;
+        const label = this.i18n.t(key);
+        return `${label === key ? humanizeDataKey(name) : label}: ${count}`;
+      })
+      .join(' · ');
+  }
 
   protected tone(status: unknown): Tone {
     return TONES[String(status)] ?? 'neutral';

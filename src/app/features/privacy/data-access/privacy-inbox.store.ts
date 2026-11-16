@@ -11,6 +11,7 @@ import {
 
 import { PrivacyConsoleApi } from './privacy-console.api';
 import { CLOSED_STATUSES, type PrivacyScope } from './privacy.models';
+import { safeValue } from './safe-value';
 
 interface InboxState {
   readonly scope: PrivacyScope;
@@ -45,15 +46,15 @@ export const PrivacyInboxStore = signalStore(
     tasks: api.tasksResource(() => store.scope()),
   })),
   withComputed(store => ({
-    rows: computed(() => store.inbox.value()?.content ?? []),
-    total: computed(() => store.inbox.value()?.totalElements ?? 0),
-    overdueCount: computed(() => store.summary.value()?.overdue ?? 0),
+    rows: computed(() => safeValue(store.inbox)?.content ?? []),
+    total: computed(() => safeValue(store.inbox)?.totalElements ?? 0),
+    overdueCount: computed(() => safeValue(store.summary)?.overdue ?? 0),
     openCount: computed(() =>
-      Object.entries(store.summary.value()?.byStatus ?? {})
+      Object.entries(safeValue(store.summary)?.byStatus ?? {})
         .filter(([status]) => !CLOSED_STATUSES.includes(status as (typeof CLOSED_STATUSES)[number]))
         .reduce((sum, [, count]) => sum + count, 0),
     ),
-    pendingCount: computed(() => store.tasks.value()?.openCount ?? 0),
+    pendingCount: computed(() => safeValue(store.tasks)?.openCount ?? 0),
   })),
   withMethods(store => ({
     setScope(scope: PrivacyScope): void {

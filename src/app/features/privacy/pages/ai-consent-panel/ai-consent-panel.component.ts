@@ -7,6 +7,7 @@ import { createConfirmFlow } from '../../data-access/confirm-flow';
 import { MyPrivacyStore } from '../../data-access/my-privacy.store';
 import { PrivacyApi } from '../../data-access/privacy.api';
 import { ConfirmFlowDialogComponent } from '../../ui/confirm-flow-dialog/confirm-flow-dialog.component';
+import { safeValue } from '../../data-access/safe-value';
 
 /**
  * Consent to send content to an external AI provider. It starts withdrawn, until the person gives it
@@ -53,7 +54,7 @@ export class AiConsentPanelComponent {
   protected readonly flow = createConfirmFlow();
 
   protected readonly epoch = signal(0);
-  protected readonly granted = computed(() => this.store.aiConsent.value()?.granted ?? false);
+  protected readonly granted = computed(() => safeValue(this.store.aiConsent)?.granted ?? false);
   protected readonly failed = computed(() => this.store.aiConsent.error() !== undefined);
 
   protected toggle(granted: boolean): void {

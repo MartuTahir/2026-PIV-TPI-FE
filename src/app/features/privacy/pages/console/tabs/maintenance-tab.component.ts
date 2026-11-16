@@ -25,6 +25,7 @@ import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/conf
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { PRIVACY_HELP_TOPICS } from '../../../help-topics';
 import { PrivacyPager } from '../../../data-access/privacy-pager';
+import { safeValue } from '../../../data-access/safe-value';
 
 /** Chains a platform admin can truncate once their entries are old enough. */
 const CHAIN_TABLES = ['audit', 'access_log', 'request_log', 'erasure_ledger'] as const;
@@ -211,7 +212,7 @@ export class MaintenanceTabComponent {
     this.i18n.lang();
     const when = (value?: string | null): string =>
       value ? new Date(value).toLocaleString(this.i18n.locale()) : '';
-    return (this.restores.value() ?? []).map(run => {
+    return (safeValue(this.restores) ?? []).map(run => {
       const key = `privacy.maintenance.restore.states.${run.status}`;
       const text = this.i18n.t(key);
       return {

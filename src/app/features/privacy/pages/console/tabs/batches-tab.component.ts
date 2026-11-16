@@ -28,6 +28,7 @@ import { PRIVACY_HELP_TOPICS } from '../../../help-topics';
 import { PrivacyPager } from '../../../data-access/privacy-pager';
 import type { Person } from '../../../data-access/person-search';
 import { PersonPickerComponent } from '../../../ui/person-picker/person-picker.component';
+import { safeValue } from '../../../data-access/safe-value';
 
 const STEP_IDS = ['people', 'preview', 'reason', 'confirm', 'approval', 'quarantine'] as const;
 
@@ -275,7 +276,7 @@ export class BatchesTabComponent {
   protected readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
     const now = Date.now();
-    return (this.batches.value() ?? []).map((batch: DataBatch) => {
+    return (safeValue(this.batches) ?? []).map((batch: DataBatch) => {
       const closed = batch.status === 'EXECUTED' || batch.status === 'CANCELLED';
       const approved = batch.approvals >= batch.approvalsRequired;
       const waiting = batch.quarantineUntil

@@ -25,6 +25,7 @@ import { PrivacyConsoleApi } from '../../../data-access/privacy-console.api';
 import type { CalendarDay, PrivacyScope } from '../../../data-access/privacy.models';
 import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/confirm-flow-dialog.component';
 import { PrivacyPager } from '../../../data-access/privacy-pager';
+import { safeValue } from '../../../data-access/safe-value';
 
 /**
  * Business calendar of the institution: the holidays that do not count toward the 5 business days a
@@ -117,12 +118,12 @@ export class CalendarTabComponent {
     this.permissions.can(this.scope() === 'platform' ? 'writePlatformRetention' : 'writeRetention'),
   );
   protected readonly dirty = computed(
-    () => JSON.stringify(this.days()) !== JSON.stringify(this.calendar.value()?.days ?? []),
+    () => JSON.stringify(this.days()) !== JSON.stringify(safeValue(this.calendar)?.days ?? []),
   );
 
   constructor() {
     effect(() => {
-      const days = this.calendar.value()?.days;
+      const days = safeValue(this.calendar)?.days;
       untracked(() => this.days.set(days ?? []));
     });
   }

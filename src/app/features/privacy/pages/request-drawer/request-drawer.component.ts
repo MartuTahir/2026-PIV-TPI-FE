@@ -59,6 +59,7 @@ import { ExportService } from '../../../../core/services/export.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { PRIVACY_HELP_TOPICS } from '../../help-topics';
 import { PrivacyPager } from '../../data-access/privacy-pager';
+import { safeValue } from '../../data-access/safe-value';
 
 /** Stable codes of the norm that backs a rejection or a partial decision. */
 export const DECISION_NORMS = [
@@ -79,8 +80,9 @@ const PROGRESS_INDEX: Readonly<Record<string, number>> = {
   APPROVED: 4,
   IN_EXECUTION: 4,
   CONFIRMED_BY_ALL: 5,
-  INFORMED: 5,
-  REJECTED: 3,
+  // A closed request has gone through every step: all of them show as done.
+  INFORMED: 6,
+  REJECTED: 6,
   FAILED: 4,
   CANCELLED: 0,
 };
@@ -163,7 +165,7 @@ export class RequestDrawerComponent {
   protected readonly proofFailed = signal(false);
   /** The proofs of the request, named by what the person sees: kind and size, never the id. */
   protected readonly proofs = computed(() =>
-    (this.evidenceList.value() ?? []).map((proof, index) => ({
+    (safeValue(this.evidenceList) ?? []).map((proof, index) => ({
       id: proof.id,
       contentType: proof.contentType,
       label: this.i18n.t('privacy.evidence.item', {
@@ -223,20 +225,20 @@ export class RequestDrawerComponent {
       if (this.elevated()) return;
       untracked(() => {
         this.reveal.set(null);
-        if (this.detail.value()?.identity) this.detail.reload();
+        if (safeValue(this.detail)?.identity) this.detail.reload();
       });
     });
   }
 
   protected readonly open = computed(() => this.requestId() !== null);
-  protected readonly request = computed(() => this.detail.value()?.request);
+  protected readonly request = computed(() => safeValue(this.detail)?.request);
   /** Nobody resolves their own request: the back end says it and each row carries `is_own`. */
   protected readonly canAct = computed(
-    () => this.detail.value()?.canAct === true && this.request()?.isOwn !== true,
+    () => safeValue(this.detail)?.canAct === true && this.request()?.isOwn !== true,
   );
-  protected readonly templateTerms = computed(() => this.templateResource.value()?.terms);
+  protected readonly templateTerms = computed(() => safeValue(this.templateResource)?.terms);
   protected readonly elevated = computed(
-    () => (this.detail.value()?.elevated ?? false) && this.minutesLeft() > 0,
+    () => (safeValue(this.detail)?.elevated ?? false) && this.minutesLeft() > 0,
   );
   protected readonly minutesLeft = computed(() =>
     elevationMinutesLeft(this.elevationExpiresAt(), this.now()),
@@ -298,7 +300,7 @@ export class RequestDrawerComponent {
 
   protected readonly identityItems = computed<GenericDataItem[]>(() => {
     this.i18n.lang();
-    const identity = this.detail.value()?.identity;
+    const identity = safeValue(this.detail)?.identity;
     if (!identity) return [];
     return [
       {
@@ -335,7 +337,7 @@ export class RequestDrawerComponent {
 
   protected readonly inventoryRows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
-    return (this.inventory.value()?.entries ?? []).map(entry => ({
+    return (safeValue(this.inventory)?.entries ?? []).map(entry => ({
       id: `${entry.service}-${entry.dataKey}`,
       service: this.label('privacy.services', entry.service),
       data: this.label('privacy.dataKeys', entry.dataKey),
@@ -359,7 +361,7 @@ export class RequestDrawerComponent {
     }));
   });
 
-  protected readonly proposal = computed(() => this.inventory.value()?.proposal ?? null);
+  protected readonly proposal = computed(() => safeValue(this.inventory)?.proposal ?? null);
 
   protected readonly previewColumns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
@@ -397,7 +399,7 @@ export class RequestDrawerComponent {
 
   /** The execution being followed: the latest one that was not superseded by a newer one. */
   protected readonly execution = computed(() => {
-    const list = this.executions.value() ?? [];
+    const list = safeValue(this.executions) ?? [];
     return [...list].reverse().find(item => item.status !== 'SUPERSEDED') ?? list.at(-1) ?? null;
   });
   protected readonly responses = computed(() => this.execution()?.responses ?? []);
@@ -639,7 +641,7 @@ export class RequestDrawerComponent {
   }
 
   protected revealIdentity(): void {
-    const userId = this.detail.value()?.identity?.userId;
+    const userId = safeValue(this.detail)?.identity?.userId;
     if (!userId) return;
     this.flow.ask({
       title: this.i18n.t('privacy.drawer.reveal.title'),

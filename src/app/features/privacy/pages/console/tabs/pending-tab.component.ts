@@ -13,6 +13,7 @@ import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-st
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { PrivacyInboxStore } from '../../../data-access/privacy-inbox.store';
 import { PrivacyPager } from '../../../data-access/privacy-pager';
+import { safeValue } from '../../../data-access/safe-value';
 
 /**
  * "My pending": what this resolver has to do, with a counter. Nobody depends on the bell: the tasks
@@ -83,7 +84,7 @@ export class PendingTabComponent {
 
   protected readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
-    return (this.store.tasks.value()?.tasks ?? []).map(task => ({
+    return (safeValue(this.store.tasks)?.tasks ?? []).map(task => ({
       id: task.id,
       reference: task.referenceId ?? null,
       typeName: this.taskName(task.taskType, task.referenceId),

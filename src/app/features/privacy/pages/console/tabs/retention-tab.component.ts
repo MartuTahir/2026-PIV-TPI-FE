@@ -24,6 +24,7 @@ import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.co
 import { PRIVACY_HELP_TOPICS } from '../../../help-topics';
 import { PrivacyPager } from '../../../data-access/privacy-pager';
 import { PersonPickerComponent } from '../../../ui/person-picker/person-picker.component';
+import { safeValue } from '../../../data-access/safe-value';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REASONS = ['GRADE_REVIEW', 'DISCIPLINARY', 'CLAIM', 'COURT_ORDER'] as const;
@@ -225,7 +226,7 @@ export class RetentionTabComponent {
   });
   protected readonly holdRows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
-    return (this.holds.value() ?? []).map(hold => ({
+    return (safeValue(this.holds) ?? []).map(hold => ({
       id: hold.id,
       // A person is only ever a pseudonym here.
       ref: `#${hold.userId.slice(-6)}`,
@@ -250,7 +251,7 @@ export class RetentionTabComponent {
   });
   protected readonly requestRows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
-    return (this.requests.value() ?? []).map(request => ({
+    return (safeValue(this.requests) ?? []).map(request => ({
       id: request.id,
       serviceName: this.i18n.t(`privacy.services.${request.service}`),
       reasonName: this.reasonName(request.reasonCode),

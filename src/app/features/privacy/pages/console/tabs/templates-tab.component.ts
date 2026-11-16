@@ -33,6 +33,7 @@ import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/conf
 import { RetentionEntryEditorComponent } from '../../../ui/retention-entry-editor/retention-entry-editor.component';
 import { dataKeyCategory, dataKeyName, formatDays } from '../../../data-access/data-keys';
 import { TermCategoriesLegendComponent } from '../../../ui/term-categories-legend/term-categories-legend.component';
+import { safeValue } from '../../../data-access/safe-value';
 
 /**
  * Retention template of the institution (or of the platform): the published one, a draft with the
@@ -250,14 +251,14 @@ export class TemplatesTabComponent {
     return from > 0 && to > 0 && from !== to ? { from, to } : null;
   });
   protected readonly versionOptions = computed<GenericSelectOption[]>(() =>
-    (this.versions.value() ?? []).map(version => ({
+    (safeValue(this.versions) ?? []).map(version => ({
       value: String(version.version),
       label: `v${version.version}`,
     })),
   );
   protected readonly versionRows = computed(() => {
     this.i18n.lang();
-    return (this.versions.value() ?? []).map(version => ({
+    return (safeValue(this.versions) ?? []).map(version => ({
       number: version.version,
       status: version.status,
       current: version.status === 'PUBLISHED',
@@ -275,7 +276,7 @@ export class TemplatesTabComponent {
   private diffSide(side: 'from' | 'to'): Record<string, unknown> {
     this.i18n.lang();
     return Object.fromEntries(
-      Object.entries(this.diff.value()?.changes ?? {}).map(([key, change]) => [
+      Object.entries(safeValue(this.diff)?.changes ?? {}).map(([key, change]) => [
         dataKeyName(this.i18n, key),
         change[side],
       ]),
@@ -283,8 +284,13 @@ export class TemplatesTabComponent {
   }
   private readonly floorsResource = this.api.floorsResource(this.scope);
 
-  protected readonly current = computed(() => this.template.value());
-  protected readonly floors = computed<readonly Floor[]>(() => this.floorsResource.value() ?? []);
+  protected readonly current = computed(() =>
+    this.template.hasValue() ? this.template.value() : undefined,
+  );
+  /** A resource that failed has no value to read: no floors known is the same as none published. */
+  protected readonly floors = computed<readonly Floor[]>(() =>
+    this.floorsResource.hasValue() ? (this.floorsResource.value() ?? []) : [],
+  );
   protected readonly draft = signal<readonly Term[]>([]);
   protected readonly justification = signal('');
   protected readonly floorDraft = signal<readonly Floor[]>([]);
@@ -344,7 +350,7 @@ export class TemplatesTabComponent {
       untracked(() => this.draft.set(terms ?? []));
     });
     effect(() => {
-      const floors = this.floorsResource.value();
+      const floors = this.floorsResource.hasValue() ? this.floorsResource.value() : undefined;
       untracked(() => this.floorDraft.set(floors ?? []));
     });
   }
