@@ -628,6 +628,14 @@ describe('WorldsComponent (island map)', () => {
       expect(fixture.debugElement.query(By.css('generic-spinner'))).toBeNull();
     });
 
+    it('shows the not-found state for a malformed course id (400)', async () => {
+      const fixture = await create({ port: portAnswering(throwError(() => ({ status: 400 }))) });
+
+      expect(text(fixture)).toContain('Archipiélago no encontrado');
+      expect(text(fixture)).not.toContain('No pudimos cargar el archipiélago');
+      expect(fixture.debugElement.query(By.css('generic-spinner'))).toBeNull();
+    });
+
     it('offers to retry when the read fails for another reason, instead of loading forever', async () => {
       const fixture = await create({ port: portAnswering(throwError(() => ({ status: 503 }))) });
 

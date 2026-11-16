@@ -254,7 +254,7 @@ const CAMERA_KEYS: Record<string, View> = {
 /**
  * Whether a failed read says nothing about the unit, so it is worth a retry: network down, a
  * timeout (408, 425), throttling (429), a server error or any other unexpected answer. Only an
- * explicit 404 (it is not there) or 403 (it is not yours) means «missing». The port's deliberate
+ * explicit 400/404 (malformed or absent id) or 403 (it is not yours) means «missing». The port's deliberate
  * `courses.not-owned-by-roadmap` (courses are listed by Courses, not by Roadmap) is not a
  * failure either.
  */
@@ -262,7 +262,7 @@ function isLookupFailure(err: unknown): boolean {
   if (typeof err !== 'object' || err === null) return true;
   if ('code' in err && err.code === 'courses.not-owned-by-roadmap') return false;
   const status = 'status' in err && typeof err.status === 'number' ? err.status : 0;
-  return status !== 404 && status !== 403;
+  return status !== 400 && status !== 404 && status !== 403;
 }
 
 @Component({

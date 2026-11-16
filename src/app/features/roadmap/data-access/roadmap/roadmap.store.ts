@@ -104,6 +104,11 @@ export function groupChoicesOf(err: unknown): GroupOption[] | null {
   return groups.length > 0 ? groups : null;
 }
 
+/** A plain 400 from a roadmap read means the route id is malformed; group-selection 400s are handled separately. */
+function isMissingRoadmap(err: unknown): boolean {
+  return isNotFound(err) || (statusOf(err) === 400 && !groupChoicesOf(err));
+}
+
 function statusOf(err: unknown): number | undefined {
   return typeof err === 'object' &&
     err !== null &&
@@ -857,8 +862,8 @@ export class RoadmapStore {
             this._roadmapStatus.set('group-required');
             return;
           }
-          this._roadmapMissing.set(isNotFound(err));
-          this._roadmapStatus.set(isNotFound(err) ? 'missing' : 'error');
+          this._roadmapMissing.set(isMissingRoadmap(err));
+          this._roadmapStatus.set(isMissingRoadmap(err) ? 'missing' : 'error');
         },
       });
   }
