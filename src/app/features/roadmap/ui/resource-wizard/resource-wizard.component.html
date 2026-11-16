@@ -398,8 +398,13 @@
         [dropzoneHint]="'resourceWizard.file.hint' | t: { maxMb: resourceFileMaxMb }"
         [accept]="resourceFileAccept"
         [multiple]="false"
+        [maxSizeMb]="resourceFileMaxMb"
         (filesChange)="onResourceFilePicked($event)"
-      />
+      >
+        <generic-button footer variant="ghost" type="button" (click)="filePickerOpen.set(false)">
+          {{ 'resourceWizard.actions.cancel' | t }}
+        </generic-button>
+      </generic-file-modal>
       <generic-file-modal
         [(open)]="importPickerOpen"
         [title]="'resourceWizard.text.importTitle' | t"
@@ -409,7 +414,11 @@
         [accept]="textImportAccept"
         [multiple]="false"
         (filesChange)="onTextImportPicked($event)"
-      />
+      >
+        <generic-button footer variant="ghost" type="button" (click)="importPickerOpen.set(false)">
+          {{ 'resourceWizard.actions.cancel' | t }}
+        </generic-button>
+      </generic-file-modal>
     }
 
     @case (2) {

@@ -595,6 +595,7 @@ export class ResourceWizardComponent {
   /** The file goes to the resource in the editor, and its upload starts at once. */
   protected onResourceFilePicked(files: readonly File[]): void {
     const file = files[0];
+    this.filePickerOpen.set(false);
     if (file) this.batch.attachFile(this.batch.active().id, file);
   }
 
@@ -628,6 +629,7 @@ export class ResourceWizardComponent {
   }
 
   protected onTextImportPicked(files: readonly File[]): void {
+    this.importPickerOpen.set(false);
     const file = files[0];
     if (!file) return;
     const format = importFormatOf(file.name);

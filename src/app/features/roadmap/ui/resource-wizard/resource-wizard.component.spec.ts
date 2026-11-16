@@ -154,4 +154,22 @@ describe('ResourceWizardComponent', () => {
     expect(el(rows[0]).classList).not.toContain('mine');
     expect(el(rows[2]).textContent).toContain('Guía');
   });
+
+  it('closes the file pickers as soon as a file is chosen, or the modal stays open over the wizard', async () => {
+    const fixture = await create();
+    const wizard = fixture.componentInstance as unknown as {
+      filePickerOpen: { set(value: boolean): void; (): boolean };
+      importPickerOpen: { set(value: boolean): void; (): boolean };
+      onResourceFilePicked(files: File[]): void;
+      onTextImportPicked(files: File[]): void;
+    };
+
+    wizard.filePickerOpen.set(true);
+    wizard.onResourceFilePicked([]);
+    expect(wizard.filePickerOpen()).toBe(false);
+
+    wizard.importPickerOpen.set(true);
+    wizard.onTextImportPicked([]);
+    expect(wizard.importPickerOpen()).toBe(false);
+  });
 });
