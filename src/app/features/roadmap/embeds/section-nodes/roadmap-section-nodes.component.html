@@ -186,8 +186,8 @@
                 [iconOnly]="true"
                 [destructive]="true"
                 [disabled]="!!node && !un"
-                [attr.title]="'roadmapNodes.deleteResource' | t"
-                [ariaLabel]="'roadmapNodes.deleteResourceAria' | t: { name: titleOf(row) }"
+                [attr.title]="removeLabelKeysOf(row).title | t"
+                [ariaLabel]="removeLabelKeysOf(row).aria | t: { name: titleOf(row) }"
                 (click)="removeRow(row)"
               >
                 <generic-icon name="close" [size]="14" />

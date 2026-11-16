@@ -619,6 +619,20 @@ export class RoadmapSectionNodesComponent {
     return row.kind === 'node' ? row.node.name : row.resource.title;
   }
 
+  /**
+   * The ✕ names what it deletes: a resource (also a reading node), a challenge, an exam or any
+   * other node. Returns the i18n keys of its title and of its aria-label.
+   */
+  removeLabelKeysOf(row: NodeRow): { title: string; aria: string } {
+    if (row.kind === 'resource' || row.node.type === 'theory')
+      return { title: 'roadmapNodes.deleteResource', aria: 'roadmapNodes.deleteResourceAria' };
+    if (row.node.type === 'theoretical-challenge' || row.node.type === 'practical-challenge')
+      return { title: 'roadmapNodes.deleteChallenge', aria: 'roadmapNodes.deleteChallengeAria' };
+    if (row.node.type === 'boss')
+      return { title: 'roadmapNodes.deleteExam', aria: 'roadmapNodes.deleteExamAria' };
+    return { title: 'roadmapNodes.deleteNode', aria: 'roadmapNodes.deleteNodeAria' };
+  }
+
   iconOf(row: NodeRow): GenericIconName {
     if (row.resource) return row.resource.icon;
     if (row.kind !== 'node') return 'book';

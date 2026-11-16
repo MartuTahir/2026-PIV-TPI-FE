@@ -28187,6 +28187,12 @@
     "createNodeFromResourceAria": "Create node for {{ name }}",
     "deleteResource": "Delete resource",
     "deleteResourceAria": "Delete resource {{ name }}",
+    "deleteChallenge": "Delete challenge",
+    "deleteChallengeAria": "Delete challenge {{ name }}",
+    "deleteExam": "Delete exam",
+    "deleteExamAria": "Delete exam {{ name }}",
+    "deleteNode": "Delete node",
+    "deleteNodeAria": "Delete node {{ name }}",
     "edit": "Edit",
     "editAria": "Edit {{ name }}",
     "availability": {

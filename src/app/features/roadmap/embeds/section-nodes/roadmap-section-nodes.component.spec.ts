@@ -249,7 +249,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
         { label: `Editar ${name}`, disabled: false, title: null },
         { label: `Subir ${name}`, disabled: false, title: null },
         { label: `Bajar ${name}`, disabled: false, title: null },
-        { label: `Eliminar recurso ${name}`, disabled: false, title: 'Eliminar recurso' },
+        { label: `Eliminar desafío ${name}`, disabled: false, title: 'Eliminar desafío' },
       ]);
       // The icon buttons are small like «Editar», so the row keeps one height.
       for (const control of controlsOf(fixture, component.rowKey(middle))) {
@@ -271,7 +271,21 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
         { label: `Editar ${name}`, disabled: false, title: null },
         { label: `Subir ${name}`, disabled: false, title: null },
         { label: `Bajar ${name}`, disabled: true, title: null },
-        { label: `Eliminar recurso ${name}`, disabled: false, title: 'Eliminar recurso' },
+        { label: `Eliminar examen ${name}`, disabled: false, title: 'Eliminar examen' },
+      ]);
+    });
+
+    it('names the ✕ of a challenge «Eliminar desafío», not «Eliminar recurso»', () => {
+      const { fixture, node } = firstNodeWhere(a => a.type === 'practical-challenge');
+      const component = fixture.componentInstance;
+      const row = component.rows().find(r => r.kind === 'node' && r.node.id === node.id);
+      if (!row) throw new Error('no row for the challenge');
+
+      expect(shapeOf(fixture, component.rowKey(row))).toEqual([
+        { label: `Editar ${node.name}`, disabled: false, title: null },
+        { label: `Subir ${node.name}`, disabled: false, title: null },
+        { label: `Bajar ${node.name}`, disabled: false, title: null },
+        { label: `Eliminar desafío ${node.name}`, disabled: false, title: 'Eliminar desafío' },
       ]);
     });
 
