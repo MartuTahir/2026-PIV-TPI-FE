@@ -74,6 +74,14 @@ describe('VpcrDiffViewerComponent', () => {
     expect(call('isSelected', 'src/Main.java', file.hunks[0].lines[0])).toBe(false);
   });
 
+  it('disables deleted lines when only NEW-side selection is allowed', () => {
+    fixture.componentRef.setInput('allowedSides', ['NEW']);
+
+    expect(call('isLinePickable', file.hunks[0].lines[0])).toBe(false);
+    expect(call('isLinePickable', file.hunks[0].lines[1])).toBe(true);
+    expect(call('isLinePickable', file.hunks[0].lines[2])).toBe(true);
+  });
+
   it('describes every line kind and file status', () => {
     expect(call('signOf', 'ADD')).toBe('+');
     expect(call('signOf', 'DEL')).toBe('-');

@@ -5,6 +5,8 @@
  * snake_case and response/error bodies to camelCase, so these models are camelCase throughout.
  */
 
+export const VPCR_LANGUAGES = ['JAVA', 'JAVASCRIPT', 'TYPESCRIPT', 'CSHARP'] as const;
+
 export type VpcrContentStatus = 'DRAFT' | 'READY';
 export type VpcrDecision = 'APPROVE' | 'REQUEST_CHANGES' | 'COMMENT_ONLY';
 export type VpcrSeverity = 'BLOCKER' | 'MAJOR' | 'MINOR' | 'SUGGESTION';
@@ -12,10 +14,13 @@ export type VpcrSide = 'OLD' | 'NEW';
 export type VpcrTargetType = 'FILE' | 'PR_MESSAGE';
 export type VpcrPrPart = 'TITLE' | 'DESCRIPTION' | 'BRANCH' | 'GENERAL';
 export type VpcrBranchRole = 'SOURCE' | 'TARGET';
-export type VpcrFileStatus = 'ADDED' | 'REMOVED' | 'DELETED' | 'MODIFIED' | 'UNCHANGED';
+export type VpcrFileStatus = 'ADDED' | 'DELETED' | 'MODIFIED' | 'UNCHANGED';
 export type VpcrDiffLineKind = 'ADD' | 'DEL' | 'CTX';
 export type VpcrPrState = 'OPEN' | 'DRAFT' | 'MERGED' | 'CLOSED';
 export type VpcrContentLanguage = 'es' | 'en';
+export type VpcrLanguage = (typeof VPCR_LANGUAGES)[number];
+
+export const DEFAULT_VPCR_LANGUAGE: VpcrLanguage = 'JAVA';
 
 export const VPCR_DECISIONS: readonly VpcrDecision[] = [
   'APPROVE',
@@ -29,6 +34,12 @@ export const VPCR_PR_PARTS: readonly VpcrPrPart[] = ['TITLE', 'DESCRIPTION', 'BR
 export const VPCR_BRANCH_ROLES: readonly VpcrBranchRole[] = ['SOURCE', 'TARGET'];
 export const VPCR_PR_STATES: readonly VpcrPrState[] = ['OPEN', 'DRAFT', 'MERGED', 'CLOSED'];
 export const VPCR_CONTENT_LANGUAGES: readonly VpcrContentLanguage[] = ['es', 'en'];
+export const VPCR_LANGUAGE_EXTENSIONS: Readonly<Record<VpcrLanguage, readonly string[]>> = {
+  JAVA: ['.java'],
+  JAVASCRIPT: ['.js', '.mjs', '.cjs', '.jsx'],
+  TYPESCRIPT: ['.ts', '.mts', '.cts', '.tsx'],
+  CSHARP: ['.cs', '.csx'],
+};
 
 export const VPCR_MAX_FILES = 10;
 export const VPCR_MAX_FILE_BYTES = 128 * 1024;
@@ -38,7 +49,9 @@ export const VPCR_MAX_COMMENTS = 50;
 export const VPCR_MAX_BODY_CHARS = 2000;
 export const VPCR_MAX_SUGGESTED_FIX_CHARS = 2000;
 export const VPCR_MAX_SUMMARY_CHARS = 1000;
-export const VPCR_LANGUAGE = 'JAVA';
+
+export const isVpcrLanguage = (value: unknown): value is VpcrLanguage =>
+  typeof value === 'string' && (VPCR_LANGUAGES as readonly string[]).includes(value);
 
 export interface VpcrPullRequest {
   readonly number: number | null;
@@ -77,7 +90,7 @@ export interface VpcrReviewChallengeRequest {
   readonly statement: string | null;
   readonly pullRequest: VpcrPullRequest | null;
   readonly conventions: readonly string[];
-  readonly language: string;
+  readonly language: VpcrLanguage;
   readonly contentLanguage: VpcrContentLanguage | null;
   readonly evaluationConfigRef: string | null;
   readonly lockVersion: number | null;
@@ -254,7 +267,7 @@ export interface VpcrReviewSubmissionResponse {
 export interface VpcrAuthoringForm {
   readonly title: string;
   readonly statement: string;
-  readonly language: string;
+  readonly language: VpcrLanguage;
   readonly contentLanguage: VpcrContentLanguage;
   readonly pullRequest: VpcrPullRequest;
   readonly conventions: readonly string[];
@@ -333,12 +346,17 @@ export const vpcrFileLineCount = (value: string | null): number => {
 export const isVpcrFileChanged = (file: VpcrFileInput): boolean =>
   normalizeLineEndings(file.originalContent) !== normalizeLineEndings(file.modifiedContent);
 
-export const isSafeVpcrPath = (path: string): boolean => {
+export const isSafeVpcrPath = (
+  path: string,
+  language: VpcrLanguage = DEFAULT_VPCR_LANGUAGE,
+): boolean => {
   const trimmed = path.trim();
   if (!trimmed || trimmed.length > VPCR_MAX_PATH_LENGTH) return false;
   if (trimmed.startsWith('/') || /^[A-Za-z]:/.test(trimmed) || trimmed.includes('\\')) return false;
   if (trimmed.split('/').some(part => part === '' || part === '.' || part === '..')) return false;
-  return trimmed.toLowerCase().endsWith('.java');
+  return VPCR_LANGUAGE_EXTENSIONS[language].some(extension =>
+    trimmed.toLowerCase().endsWith(extension),
+  );
 };
 
 export interface VpcrFileProblem {
@@ -346,14 +364,17 @@ export interface VpcrFileProblem {
   readonly message: string;
 }
 
-export const vpcrFileProblems = (files: readonly VpcrFileInput[]): readonly VpcrFileProblem[] => {
+export const vpcrFileProblems = (
+  files: readonly VpcrFileInput[],
+  language: VpcrLanguage = DEFAULT_VPCR_LANGUAGE,
+): readonly VpcrFileProblem[] => {
   const problems: VpcrFileProblem[] = [];
   if (files.length === 0) problems.push({ path: '', message: 'vpcr.validation.filesRequired' });
   if (files.length > VPCR_MAX_FILES)
     problems.push({ path: '', message: 'vpcr.validation.filesLimit' });
   const paths = new Set<string>();
   for (const file of files) {
-    if (!isSafeVpcrPath(file.path)) {
+    if (!isSafeVpcrPath(file.path, language)) {
       problems.push({ path: file.path, message: 'vpcr.validation.invalidPath' });
     } else if (paths.has(file.path)) {
       problems.push({ path: file.path, message: 'vpcr.validation.duplicatePath' });
@@ -382,8 +403,9 @@ export const vpcrReadyProblems = (
   files: readonly VpcrFileInput[],
   findings: readonly VpcrExpectedFindingDraft[],
   hasCurrentPreview: boolean,
+  language: VpcrLanguage = DEFAULT_VPCR_LANGUAGE,
 ): readonly string[] => {
-  const problems = vpcrFileProblems(files).map(problem => problem.message);
+  const problems = vpcrFileProblems(files, language).map(problem => problem.message);
   if (!files.some(isVpcrFileChanged)) problems.push('vpcr.validation.fileChangeRequired');
   if (!hasCurrentPreview) problems.push('vpcr.validation.previewRequired');
   const validFinding = findings.some(

@@ -46,11 +46,38 @@ describe('VPCR models', () => {
     expect(isVpcrSeverity('UNKNOWN')).toBe(false);
     expect(isVpcrSide('BOTH')).toBe(false);
   });
-  it('accepts only safe Java paths', () => {
+  it('accepts safe paths with extensions for the selected language', () => {
     expect(isSafeVpcrPath('src/Main.java')).toBe(true);
+    expect(isSafeVpcrPath('src/discount-service.mjs', 'JAVASCRIPT')).toBe(true);
+    expect(isSafeVpcrPath('src/discount-widget.jsx', 'JAVASCRIPT')).toBe(true);
+    expect(isSafeVpcrPath('src/discount-policy.ts', 'TYPESCRIPT')).toBe(true);
+    expect(isSafeVpcrPath('src/discount-widget.tsx', 'TYPESCRIPT')).toBe(true);
+    expect(isSafeVpcrPath('src/DiscountService.cs', 'CSHARP')).toBe(true);
+    expect(isSafeVpcrPath('src/Main.java', 'TYPESCRIPT')).toBe(false);
     expect(isSafeVpcrPath('/tmp/Main.java')).toBe(false);
     expect(isSafeVpcrPath('../Main.java')).toBe(false);
     expect(isSafeVpcrPath('src/Main.txt')).toBe(false);
+  });
+
+  it('validates files against the selected language extension', () => {
+    expect(
+      vpcrFileProblems(
+        [{ path: 'src/discount-policy.ts', originalContent: null, modifiedContent: 'export {};' }],
+        'TYPESCRIPT',
+      ),
+    ).toEqual([]);
+    expect(
+      vpcrFileProblems(
+        [
+          {
+            path: 'src/discount-policy.java',
+            originalContent: null,
+            modifiedContent: 'class X {}',
+          },
+        ],
+        'TYPESCRIPT',
+      ).map(problem => problem.message),
+    ).toContain('vpcr.validation.invalidPath');
   });
 
   it('detects changed files with normalized line endings', () => {

@@ -64,7 +64,7 @@ export interface VpcrDiffSelection {
                   [class.line-context]="line.kind === 'CTX'"
                   [class.line-selected]="isSelected(file.path, line)"
                   [attr.aria-pressed]="isSelected(file.path, line)"
-                  [disabled]="!interactive()"
+                  [disabled]="!interactive() || !isLinePickable(line)"
                   (click)="pick(file.path, line)"
                 >
                   <span class="line-number">{{ line.oldLine ?? '' }}</span>
@@ -197,6 +197,7 @@ export interface VpcrDiffSelection {
 export class VpcrDiffViewerComponent {
   readonly files = input<readonly VpcrDiffFile[]>([]);
   readonly interactive = input(true);
+  readonly allowedSides = input<readonly VpcrSide[]>(['OLD', 'NEW']);
   readonly selection = input<VpcrDiffSelection | null>(null);
   readonly linePicked = output<VpcrDiffLinePick>();
 
@@ -209,7 +210,6 @@ export class VpcrDiffViewerComponent {
   protected statusKey(status: VpcrFileStatus): string {
     const keys: Record<string, string> = {
       ADDED: 'vpcr.fileStatusAdded',
-      REMOVED: 'vpcr.fileStatusRemoved',
       DELETED: 'vpcr.fileStatusRemoved',
       MODIFIED: 'vpcr.fileStatusModified',
       UNCHANGED: 'vpcr.fileStatusUnchanged',
@@ -219,7 +219,7 @@ export class VpcrDiffViewerComponent {
 
   protected statusTone(status: VpcrFileStatus): 'success' | 'danger' | 'primary' | 'neutral' {
     if (status === 'ADDED') return 'success';
-    if (status === 'DELETED' || status === 'REMOVED') return 'danger';
+    if (status === 'DELETED') return 'danger';
     if (status === 'MODIFIED') return 'primary';
     return 'neutral';
   }
@@ -229,6 +229,12 @@ export class VpcrDiffViewerComponent {
     if (selection?.filePath !== filePath) return false;
     const number = selection.side === 'OLD' ? line.oldLine : line.newLine;
     return number !== null && number >= selection.startLine && number <= selection.endLine;
+  }
+
+  protected isLinePickable(line: VpcrDiffLine): boolean {
+    if (line.kind === 'DEL') return this.allowedSides().includes('OLD');
+    if (line.kind === 'ADD') return this.allowedSides().includes('NEW');
+    return this.allowedSides().length > 0;
   }
 
   protected pick(filePath: string, line: VpcrDiffLine): void {
