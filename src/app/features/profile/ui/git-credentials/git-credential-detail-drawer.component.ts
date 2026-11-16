@@ -21,6 +21,7 @@ import {
   GenericInput,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { LocalDateTimePipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
@@ -53,6 +54,7 @@ const STATUS_TONE: Readonly<Record<GitCredentialStatus, 'success' | 'gold' | 'ne
     GenericInput,
     GitGroupPickerComponent,
     LocalDateTimePipe,
+    OverlayFocusDirective,
     RouterLink,
     TPipe,
   ],
