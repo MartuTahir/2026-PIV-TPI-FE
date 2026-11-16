@@ -100,6 +100,9 @@
             [columns]="courseTableColumns()"
             [rows]="courseTableRows()"
             [searchable]="false"
+            [pageSize]="coursePageSizeOptions[0]"
+            [pageSizeOptions]="coursePageSizeOptions"
+            [paginationLabels]="coursePaginationLabels()"
             [emptyMessage]="'admin.kpiDashboard.emptyCourses.title' | t"
           >
             <ng-template genericTableCell="actions" let-row>

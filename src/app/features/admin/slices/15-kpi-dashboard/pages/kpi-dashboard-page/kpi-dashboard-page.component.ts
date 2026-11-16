@@ -21,6 +21,7 @@ import {
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
+  GenericTablePaginationLabels,
   GenericTableRow,
   GenericTitle,
   GenericSubtitle,
@@ -136,6 +137,23 @@ export class KpiDashboardPageComponent {
   readonly coursesViewMode = signal<ViewMode>(
     readPersistedViewMode('tpi.view.admin.kpiCourses', 'cards'),
   );
+
+  readonly coursePageSizeOptions = [10, 20, 30, 50, 100];
+
+  readonly coursePaginationLabels = computed<GenericTablePaginationLabels>(() => {
+    this.i18n.lang();
+    const t = (key: string): string => this.i18n.t(`common.pagination.${key}`);
+    return {
+      noun: this.i18n.t('admin.kpiDashboard.tabs.courses').toLowerCase(),
+      showingLabel: t('showing'),
+      ofLabel: t('of'),
+      pageSizeLabel: t('pageSize'),
+      navLabel: t('nav'),
+      previousLabel: t('previous'),
+      nextLabel: t('next'),
+      pageLabel: t('page'),
+    };
+  });
 
   readonly courseTableColumns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
