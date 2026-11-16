@@ -15328,31 +15328,56 @@
           "parameterChanged": "Parameter update",
           "parameterDefinitionCreated": "Parameter creation",
           "systemSettingChanged": "System setting changed",
-          "parameterDeleted": "Parameter deletion"
+          "parameterDeleted": "Parameter deletion",
+          "llmModelCreated": "AI model creation",
+          "llmModelActivated": "AI model activation",
+          "llmModelDeleted": "AI model deletion",
+          "llmCredentialCreated": "AI credential creation",
+          "llmCredentialDeleted": "AI credential deletion",
+          "alertThresholdCreated": "Alert threshold creation",
+          "alertThresholdUpdated": "Alert threshold update",
+          "alertThresholdDeleted": "Alert threshold deletion",
+          "alertResolved": "Alert resolution",
+          "alertDeleted": "Alert deletion",
+          "manualAlertCreated": "Manual alert creation",
+          "manualAlertDeleted": "Manual alert deletion",
+          "reportExported": "Report export",
+          "gitIntegrationChanged": "Git integration change",
+          "courseCohortActivated": "Course cohort activated",
+          "courseCohortArchived": "Course cohort archived",
+          "professorAssigned": "Professor assigned",
+          "professorUnassigned": "Professor unassigned",
+          "courseCohortAiToggled": "Course cohort AI settings"
         },
         "eventGroups": {
           "parameters": "Parameters",
-          "security": "Security and access",
-          "credentials": "Credentials",
-          "system": "System"
+          "system": "System",
+          "ai": "Artificial intelligence",
+          "alerts": "Alerts",
+          "reports": "Reports",
+          "integrations": "Integrations",
+          "courses": "Courses"
         },
         "roles": {
           "service": "Service"
         },
         "sources": {
           "backoffice": "Backoffice",
-          "users": "Users"
+          "users": "Users",
+          "courses": "Courses"
         },
         "actor": {
-          "system": "System"
+          "system": "System",
+          "service": "Service",
+          "noAuthor": "No author reported"
         },
         "help": {
           "overview": {
             "title": "Audit",
-            "step1": "For now it only records the parameters of your organization: every value saved in it.",
-            "step2": "“Parameter update” is every value saved in your organization.",
+            "step1": "Records changes to the parameters (creations, updates, and deletions) and to the system settings of your organization.",
+            "step2": "Filter by topic, resource type, event type, or text to trace what changed, who made it, and why.",
             "step3": "What the system writes itself, rather than a person, shows as “System”.",
-            "staff": "For now it only records your organization's parameters: every value saved. What the system writes rather than a person shows as “System”."
+            "staff": "Records parameters (creations, updates, and deletions) and system settings of your organization. Actions written by the system appear as “System”."
           },
           "beforeAfter": {
             "title": "Before and after",
@@ -15364,7 +15389,7 @@
         },
         "page": {
           "title": "Audit",
-          "subtitle": "The changes to the settings of your organization: what changed, who and when.",
+          "subtitle": "Changes to the parameters and system settings of your organization: what changed, who and when.",
           "loadErrorTitle": "The audit could not be loaded",
           "exportPartialTitle": "Partial export",
           "sortUnavailable": "Sorting by name is not available for a large history. Narrow the date range or apply filters and try again.",
@@ -15558,7 +15583,44 @@
             "changedValue": "{{ actor }} updated “{{ name }}” from {{ before }} to {{ after }}.",
             "changedValueNoActor": "“{{ name }}” was updated from {{ before }} to {{ after }}.",
             "changed": "{{ actor }} updated “{{ name }}”.",
-            "changedNoActor": "“{{ name }}” was updated."
+            "changedNoActor": "“{{ name }}” was updated.",
+            "modelCreated": "{{ actor }} created the model “{{ name }}”.",
+            "modelCreatedNoActor": "The model “{{ name }}” was created.",
+            "modelActivated": "{{ actor }} activated the model “{{ name }}”.",
+            "modelActivatedNoActor": "The model “{{ name }}” was activated.",
+            "modelDeleted": "{{ actor }} deleted the model “{{ name }}”.",
+            "modelDeletedNoActor": "The model “{{ name }}” was deleted.",
+            "credentialCreated": "{{ actor }} created the credential “{{ name }}”.",
+            "credentialCreatedNoActor": "The credential “{{ name }}” was created.",
+            "credentialDeleted": "{{ actor }} disabled the credential “{{ name }}”.",
+            "credentialDeletedNoActor": "The credential “{{ name }}” was disabled.",
+            "thresholdCreated": "{{ actor }} created the threshold “{{ name }}”.",
+            "thresholdCreatedNoActor": "The threshold “{{ name }}” was created.",
+            "thresholdUpdated": "{{ actor }} updated the threshold “{{ name }}”.",
+            "thresholdUpdatedNoActor": "The threshold “{{ name }}” was updated.",
+            "thresholdDeleted": "{{ actor }} deleted the threshold “{{ name }}”.",
+            "thresholdDeletedNoActor": "The threshold “{{ name }}” was deleted.",
+            "alertResolved": "{{ actor }} resolved the alert “{{ name }}”.",
+            "alertResolvedNoActor": "The alert “{{ name }}” was resolved.",
+            "alertDeleted": "{{ actor }} deleted the alert “{{ name }}”.",
+            "alertDeletedNoActor": "The alert “{{ name }}” was deleted.",
+            "manualAlertCreated": "{{ actor }} created the manual alert “{{ name }}”.",
+            "manualAlertCreatedNoActor": "The manual alert “{{ name }}” was created.",
+            "manualAlertDeleted": "{{ actor }} deleted the manual alert “{{ name }}”.",
+            "manualAlertDeletedNoActor": "The manual alert “{{ name }}” was deleted.",
+            "reportExported": "{{ actor }} exported “{{ name }}”.",
+            "reportExportedNoActor": "“{{ name }}” was exported.",
+            "gitIntegrationChanged": "{{ actor }} updated the Git integration for “{{ name }}”.",
+            "gitIntegrationChangedNoActor": "The Git integration for “{{ name }}” was updated.",
+            "reportExportedFormat": "{{ actor }} exported “{{ name }}” in {{ format }}.",
+            "reportExportedFormatNoActor": "“{{ name }}” was exported in {{ format }}.",
+            "generic": "{{ actor }} recorded an action on “{{ name }}”.",
+            "genericNoActor": "An action was recorded on “{{ name }}”.",
+            "unnamed": "unnamed resource",
+            "parameterDeleted": "{{ actor }} deleted the parameter “{{ name }}”.",
+            "parameterDeletedNoActor": "The parameter “{{ name }}” was deleted.",
+            "settingChanged": "{{ actor }} updated the setting “{{ name }}”.",
+            "settingChangedNoActor": "The setting “{{ name }}” was updated."
           },
           "heading": "Before and after",
           "caption": "Before and after comparison",
@@ -15616,12 +15678,60 @@
             "defaultValue": "Initial value",
             "status": "Status",
             "initialLives": "Initial lives",
-            "maxLives": "Maximum lives"
+            "maxLives": "Maximum lives",
+            "id": "Identifier",
+            "modelName": "Model name",
+            "modelVersion": "Model version",
+            "function": "Function",
+            "temperature": "Temperature",
+            "maxTokens": "Maximum tokens",
+            "credentialId": "Credential identifier",
+            "providerKey": "Provider key",
+            "displayName": "Alias",
+            "credentialsProvided": "Credentials provided",
+            "previousActiveModelId": "Previous active model identifier",
+            "previousActiveLabel": "Previous active model",
+            "indicator": "Indicator",
+            "courseId": "Course identifier",
+            "minValue": "Minimum value",
+            "maxValue": "Maximum value",
+            "enabled": "Enabled",
+            "active": "Active",
+            "durationMinutes": "Duration in minutes",
+            "exportType": "Export type",
+            "format": "Format",
+            "jobId": "Export job identifier",
+            "templateId": "Template identifier",
+            "filters": "Filters",
+            "period": "Period",
+            "from": "From",
+            "to": "To",
+            "coursesCount": "Course count",
+            "requestedFrom": "Requested from",
+            "organization": "Organization",
+            "installationLinked": "Installation linked",
+            "alertId": "Alert identifier",
+            "currentValue": "Current value",
+            "title": "Title",
+            "category": "Category",
+            "recipients": "Recipients",
+            "noticesCount": "Notice count",
+            "deleted": "Deleted",
+            "language": "Language",
+            "verification": "Verification",
+            "verified": "Verified",
+            "repository": "Repository",
+            "professorId": "Professor",
+            "professorName": "Professor",
+            "aiEnabled": "Artificial intelligence",
+            "startDate": "Start date",
+            "endDate": "End date"
           },
           "statuses": {
             "active": "Active",
             "inactive": "Inactive",
-            "deprecated": "Deprecated"
+            "deprecated": "Deprecated",
+            "archived": "Archived"
           },
           "rules": {
             "min": "Minimum",
@@ -15634,12 +15744,68 @@
             "requiredKeys": "Required keys"
           },
           "reasons": {
-            "initialDefinition": "Initial creation of the dynamic parameter"
+            "initialDefinition": "Initial creation of the dynamic parameter",
+            "overrideRemoved": "Restored to default value (organization override removed)",
+            "organizationParameterDeleted": "Organization parameter deprecated",
+            "initialOrganizationDomains": "Initial organization email domain rules",
+            "changedFromSys06": "Changed from system setting SYS-06"
           },
           "close": "Close",
-          "historicActorNameNote": "The author's name at the time of the event."
+          "historicActorNameNote": "The author's name at the time of the event.",
+          "values": {
+            "yes": "Yes",
+            "no": "No",
+            "indicator": {
+              "FAILURE_RATE": "Failure rate",
+              "INACTIVITY_DAYS": "Days of inactivity",
+              "HIGH_RISK_STUDENTS_RATE": "High-risk student rate",
+              "DROPOUT_RATE": "Dropout rate",
+              "CSAT_SATISFACTION": "CSAT satisfaction"
+            },
+            "unnamedCourse": "Unnamed course",
+            "exportType": {
+              "COHORT_SUMMARY": "Cohort summary",
+              "TEACHER_PANEL": "Teacher panel",
+              "DYNAMIC_METRICS": "Dynamic metrics",
+              "PARAMETERS_AUDIT": "Parameter audit",
+              "STUDENTS_AT_RISK": "Students at risk",
+              "ORGANIZATION_SUMMARY": "Organization summary",
+              "AI_CONSUMPTION_METRICS": "AI consumption metrics",
+              "PARAMETERS": "Parameters",
+              "CSAT": "CSAT satisfaction"
+            },
+            "format": {
+              "PDF": "PDF",
+              "CSV": "CSV",
+              "XLSX": "Excel (XLSX)",
+              "JSON": "JSON"
+            },
+            "status": {
+              "APPROVED": "Approved",
+              "PENDING_REVIEW": "Pending review",
+              "RESOLVED": "Resolved",
+              "DISABLED": "Disabled"
+            },
+            "language": {
+              "es": "Spanish",
+              "en": "English",
+              "pt": "Portuguese"
+            }
+          },
+          "roles": {
+            "manager": "Manager",
+            "professor": "Professor",
+            "professorReadOnly": "Read-only professor"
+          },
+          "ai": {
+            "enabled": "Enabled",
+            "disabled": "Disabled"
+          },
+          "professorNameMissing": "Unknown teacher"
         },
         "filters": {
+          "course": "Course",
+          "allCourses": "All courses",
           "label": "Audit filters",
           "searchLabel": "Search the audit",
           "searchPlaceholder": "Key, name or author, e.g. PAR-13",
@@ -15778,7 +15944,15 @@
         "entityTypes": {
           "globalParameter": "Global parameter",
           "parameterDefinition": "Parameter definition",
-          "systemSetting": "System setting"
+          "systemSetting": "System setting",
+          "llmModel": "AI model",
+          "llmCredential": "AI credential",
+          "alertThreshold": "Alert threshold",
+          "alert": "Alert",
+          "manualAlert": "Manual alert",
+          "reportExport": "Report export",
+          "gitIntegration": "Git integration",
+          "courseCohort": "Course cohort"
         }
       },
       "notifications": {
@@ -19713,6 +19887,11 @@
         "step2": "The days to notify the professor are how long to wait before emailing them the invited students who have not finished enrolling yet.",
         "staff": "Lifetime: hours the emailed invitation link works (72 by default). Days to notify: wait before emailing the professor the invitees who have not finished."
       },
+      "finalAcademicStatus": {
+        "title": "Final academic status",
+        "step1": "How each student finished the course: promoted, regular, not regular or dropped out.",
+        "staff": "How each student finished the course: promoted, regular, not regular or dropped out. It has to be set for every student with an approved enrollment before the course can be archived, and it can be corrected while the course is active."
+      },
       "archiveCohort": {
         "title": "Archive course",
         "step1": "Archiving closes the course: it becomes read-only and it cannot be undone.",
@@ -19968,6 +20147,50 @@
         "assigned": "Assigned Professor"
       },
       "rankingAria": "View the {{ name }} ranking"
+    },
+    "finalStatus": {
+      "title": "Final academic status",
+      "status": {
+        "PROMOTED": "Promoted",
+        "REGULAR": "Regular",
+        "NOT_REGULAR": "Not regular",
+        "DROPPED_OUT": "Dropped out"
+      },
+      "loading": "Loading students...",
+      "loadErrorTitle": "We could not read the students of the course",
+      "loadError": "Check your connection and tap Retry.",
+      "empty": "There are no students with an approved enrollment in this course.",
+      "allSet": "Every student has a final status.",
+      "missing": "{{ missing }} of {{ total }} students still need one.",
+      "bulkLabel": "Fill the missing ones with",
+      "bulkApply": "Fill",
+      "listAria": "Final status of each student",
+      "rowAria": "Final status of {{ name }}",
+      "notSet": "Not set",
+      "unnamedStudent": "Student {{ n }}",
+      "pendingChanges": "Unsaved changes: {{ count }}.",
+      "save": "Save final status",
+      "saving": "Saving...",
+      "saved": "The final status was saved.",
+      "saveErrorTitle": "The final status was not saved",
+      "saveError": "It could not be saved. Try again in a few minutes.",
+      "goTo": "Set final status",
+      "summaryMissing": "Final status: {{ missing }} of {{ total }} students still need one. It is required to archive the course.",
+      "summaryDone": "Final status set for all {{ total }} students.",
+      "summaryUnknown": "We could not tell how many students have a final status.",
+      "panelSubtitle": "It is required to archive the course.",
+      "missingOne": "1 of {{ total }} students still needs one.",
+      "missingOnly": "The only student still needs one.",
+      "allSetOnly": "The only student has a final status.",
+      "summaryMissingOne": "Final status: 1 of {{ total }} students still needs one. It is required to archive the course.",
+      "summaryMissingOnly": "Final status: the only student still needs one. It is required to archive the course.",
+      "summaryDoneOnly": "Final status set for the only student.",
+      "bulkPlaceholder": "Pick a status",
+      "statusUnsaved": "{{ status }} · unsaved",
+      "discardTitle": "Discard the changes?",
+      "discardMessage": "You picked final statuses that are not saved yet. If you leave now, they are lost.",
+      "discardConfirm": "Discard changes",
+      "discardKeep": "Keep editing"
     },
     "archive": {
       "title": "Archive course",
@@ -35347,6 +35570,11 @@
     "banner": {
       "title": "Pending academic evaluation",
       "description": "You have a mandatory survey to complete for {{ course }}.",
+      "descriptionSoon": "You have a pending survey for {{ course }}. It is anonymous and you have {{ days }} days left to answer it.",
+      "descriptionSoonOne": "You have a pending survey for {{ course }}. It is anonymous and today is the last day to answer it.",
+      "descriptionNoDeadline": "You have a pending survey for {{ course }}. It is anonymous.",
+      "reminderAction": "Answer survey",
+      "reminderDismiss": "Hide the survey notice",
       "action": "Complete evaluation"
     },
     "list": {

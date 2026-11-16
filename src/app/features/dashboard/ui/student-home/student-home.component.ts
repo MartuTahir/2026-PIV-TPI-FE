@@ -66,6 +66,8 @@ import {
   xpPercent,
 } from '../../../courses/data-access/student-courses.models';
 import { SurveysService } from '../../../courses/data-access/surveys.service';
+import { pickPendingSurvey } from '../../../courses/data-access/survey-deadline';
+import { PendingSurveyNoticeComponent } from '../../../courses/ui/pending-survey-notice/pending-survey-notice.component';
 import {
   HOME_WIDGET_KINDS,
   HomeWidget,
@@ -108,6 +110,7 @@ const WIDGET_LINKS: Partial<Record<HomeWidgetKind, string>> = {
     GenericWidgetGrid,
     GenericWidgetPicker,
     OverlayFocusDirective,
+    PendingSurveyNoticeComponent,
     TPipe,
     VisionColorPipe,
   ],
@@ -496,9 +499,13 @@ export class StudentHomeComponent {
     barFor: (course: string): string => this.i18n.t(`${KEY}.widgets.attendance.barFor`, { course }),
   }));
 
-  private readonly pendingSurveys = inject(SurveysService).pendingSurveysResource(() =>
-    this.has('surveys'),
-  );
+  // Always read: the reminder at the top shows even when the surveys widget is not on the home.
+  private readonly pendingSurveys = inject(SurveysService).pendingSurveysResource(() => true);
+  /** The survey the reminder talks about: the same one "Mis cursos" picks (see survey-deadline). */
+  protected readonly surveyNotice = computed(() => {
+    const pending = this.pendingSurveys.hasValue() ? (this.pendingSurveys.value() ?? []) : [];
+    return pickPendingSurvey(pending, new Date()) ?? null;
+  });
   protected readonly surveys = computed<GenericPendingSurvey[]>(() =>
     (this.pendingSurveys.hasValue() ? (this.pendingSurveys.value() ?? []) : []).map(survey => ({
       id: survey.surveyId,

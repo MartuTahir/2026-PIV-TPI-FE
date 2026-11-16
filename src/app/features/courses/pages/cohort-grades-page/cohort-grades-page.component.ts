@@ -33,6 +33,7 @@ import {
 
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { userErrorMessage } from '../../../../core/http';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { pollEvery } from '../../../../core/utils/poll-every';
@@ -74,6 +75,7 @@ import {
 import { CohortGradesCardsComponent } from '../../ui/cohort-grades-cards/cohort-grades-cards.component';
 import { CohortGradesTableComponent } from '../../ui/cohort-grades-table/cohort-grades-table.component';
 import { CohortGradesToolbarComponent } from '../../ui/cohort-grades-toolbar/cohort-grades-toolbar.component';
+import { FinalStatusSectionComponent } from '../final-status-section/final-status-section.component';
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -145,6 +147,7 @@ function isArrowKeyField(target: EventTarget | null): boolean {
     CohortGradesCardsComponent,
     CohortGradesTableComponent,
     CohortGradesToolbarComponent,
+    FinalStatusSectionComponent,
     TPipe,
   ],
   templateUrl: './cohort-grades-page.component.html',
@@ -155,7 +158,7 @@ function isArrowKeyField(target: EventTarget | null): boolean {
     '(document:keydown)': 'onDrawerKeydown($event)',
   },
 })
-export class CohortGradesPageComponent {
+export class CohortGradesPageComponent implements LeaveConfirmable {
   private readonly facade = inject(CohortContextFacade);
   private readonly gradesService = inject(CohortGradesService);
   private readonly attempts = inject(SubmissionTrackingService);
@@ -170,6 +173,12 @@ export class CohortGradesPageComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly results = viewChild<ElementRef<HTMLElement>>('results');
+  private readonly finalStatusSection = viewChild(FinalStatusSectionComponent);
+
+  /** Asks before leaving with final statuses picked and not saved (the route holds the navigation). */
+  canLeave(): boolean | Promise<boolean> {
+    return this.finalStatusSection()?.confirmLeave() ?? true;
+  }
 
   readonly cohortId = computed<string | undefined>(() => {
     const id = this.facade.cohort()?.id?.trim();
@@ -178,6 +187,8 @@ export class CohortGradesPageComponent {
 
   readonly studentId = input<string>();
   readonly challengeId = input<string>();
+  /** `?finalStatus=open` opens the final academic status panel (link from the archive). */
+  readonly finalStatus = input<string>();
 
   /**
    * Challenge filter of the toolbar and of the student drawer, which expands that challenge. It

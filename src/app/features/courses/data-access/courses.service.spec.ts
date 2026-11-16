@@ -14,6 +14,7 @@ import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { CourseCohortDetail } from './cohort-detail.models';
 import { CohortTeachingStaff } from './cohort-tutors.util';
 import { CourseCohortPageResponse } from './course-cohort.models';
+import { EnrollmentResponse } from './enrollment.models';
 import { CourseCohortProfessorItem } from './professor-assignment.models';
 import { CoursesService } from './courses.service';
 
@@ -107,11 +108,14 @@ class HttpGenericServiceStub {
 
   putEndpoint = '';
   putBody: unknown;
+  putOptions: RequestOptions | undefined;
+  putResponse: unknown = { id: 'cohort-1', invitationCode: 'MI-CODIGO' };
 
-  put<T>(endpoint: string, body: unknown): Observable<T> {
+  put<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
     this.putEndpoint = endpoint;
     this.putBody = body;
-    return of({ id: 'cohort-1', invitationCode: 'MI-CODIGO' } as T);
+    this.putOptions = options;
+    return of(this.putResponse as T);
   }
 }
 
@@ -913,6 +917,90 @@ describe('CoursesService', () => {
     expect(httpService.postBody).toEqual({ reason: 'Abandono de la cursada' });
     // The modal shows the failure next to the reason, so the interceptor must not toast it too.
     expect(httpService.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  describe('final academic status', () => {
+    const enrollment = (
+      id: string,
+      extra: Partial<EnrollmentResponse> = {},
+    ): EnrollmentResponse => ({
+      id,
+      courseCohortId: 'cohort 1',
+      studentId: `student-${id}`,
+      status: 'VALIDATED',
+      enrollmentType: 'INVITATION',
+      active: true,
+      createdAt: '2026-03-01T00:00:00Z',
+      ...extra,
+    });
+
+    it('reads every page of the validated enrollments, quietly', async () => {
+      const calls: { endpoint: string; options?: RequestOptions }[] = [];
+      vi.spyOn(httpService, 'get').mockImplementation(
+        <T>(endpoint: string, options?: RequestOptions): Observable<T> => {
+          calls.push({ endpoint, options });
+          const page = Number((options?.params as Record<string, unknown> | undefined)?.['page']);
+          const content = page === 0 ? [enrollment('e1'), enrollment('e2')] : [enrollment('e3')];
+          return of({ content, page, size: 100, totalElements: 3, totalPages: 2 } as T);
+        },
+      );
+
+      const rows = await firstValueFrom(service.getValidatedEnrollments('cohort 1'));
+
+      expect(rows.map(row => row.id)).toEqual(['e1', 'e2', 'e3']);
+      expect(calls.map(call => call.endpoint)).toEqual([
+        '/course/course-cohorts/cohort%201/enrollments',
+        '/course/course-cohorts/cohort%201/enrollments',
+      ]);
+      expect(calls.map(call => call.options?.params)).toEqual([
+        { status: 'VALIDATED', page: 0, size: 100 },
+        { status: 'VALIDATED', page: 1, size: 100 },
+      ]);
+      // The card shows the load failure itself.
+      expect(calls[0].options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
+    it('keeps only the active validated enrollments the backend returns', async () => {
+      vi.spyOn(httpService, 'get').mockReturnValue(
+        of({
+          content: [
+            enrollment('e1'),
+            enrollment('e2', { active: false }),
+            enrollment('e3', { status: 'PENDING' }),
+          ],
+          page: 0,
+          size: 100,
+          totalElements: 3,
+          totalPages: 1,
+        }),
+      );
+
+      const rows = await firstValueFrom(service.getValidatedEnrollments('cohort-1'));
+
+      expect(rows.map(row => row.id)).toEqual(['e1']);
+    });
+
+    it('puts the batch of final statuses and returns the updated enrollments', async () => {
+      httpService.putResponse = {
+        items: [enrollment('e1', { finalAcademicStatus: 'REGULAR' })],
+      };
+
+      const rows = await firstValueFrom(
+        service.setFinalAcademicStatuses('cohort 1', [
+          { enrollmentId: 'e1', finalAcademicStatus: 'REGULAR' },
+        ]),
+      );
+
+      expect(httpService.putEndpoint).toBe(
+        '/course/course-cohorts/cohort%201/final-academic-statuses',
+      );
+      expect(httpService.putBody).toEqual({
+        items: [{ enrollmentId: 'e1', finalAcademicStatus: 'REGULAR' }],
+      });
+      expect(rows[0].finalAcademicStatus).toBe('REGULAR');
+      // The card shows the refusal next to the list.
+      expect(httpService.putOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
   });
 
   it('posts to reactivate an enrollment or roster entry', () => {

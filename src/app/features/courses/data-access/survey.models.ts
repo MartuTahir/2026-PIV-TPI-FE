@@ -19,7 +19,8 @@ export interface PendingSurvey {
   subjectName: string;
   title: string;
   description: string;
-  archivedAt: string;
+  /** Instant the cohort was archived; the backend can send it empty. */
+  archivedAt?: string | null;
 }
 
 /**
