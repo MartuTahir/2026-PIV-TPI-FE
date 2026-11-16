@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 
 import {
+  GenericButtonStyle,
   GenericCallout,
   GenericIcon,
   GenericIconButton,
@@ -41,7 +42,15 @@ export interface ChatPollDraft {
 @Component({
   selector: 'app-chat-poll-composer',
   standalone: true,
-  imports: [GenericCallout, GenericIcon, GenericIconButton, GenericInput, GenericSegmented, TPipe],
+  imports: [
+    GenericButtonStyle,
+    GenericCallout,
+    GenericIcon,
+    GenericIconButton,
+    GenericInput,
+    GenericSegmented,
+    TPipe,
+  ],
   template: `
     <form
       class="poll-form"
@@ -129,6 +138,18 @@ export interface ChatPollDraft {
           (valueChange)="setMode($event)"
         />
       </div>
+      <div class="poll-form__expand-row">
+        <button
+          genericButton
+          variant="ghost"
+          size="sm"
+          type="button"
+          [disabled]="busy()"
+          (click)="expandRequested.emit()"
+        >
+          {{ 'chat.poll.expand' | t }}
+        </button>
+      </div>
       @if (error(); as message) {
         <generic-callout tone="danger" [title]="'chat.poll.errorTitle' | t">
           <p>{{ message }}</p>
@@ -209,6 +230,11 @@ export interface ChatPollDraft {
 
     .poll-form__add {
       flex: 0 0 auto;
+    }
+
+    .poll-form__expand-row {
+      display: flex;
+      justify-content: flex-end;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

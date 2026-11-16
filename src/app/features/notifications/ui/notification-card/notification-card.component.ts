@@ -9,7 +9,14 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericBadge, GenericButton, GenericCallout, GenericIcon } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  GenericDropdown,
+  GenericIcon,
+  type GenericMenuItem,
+} from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -25,13 +32,17 @@ import {
 import { categoryAccent } from '../../data-access/notification-filter-tabs';
 import { presentedCategory } from '../../data-access/notification-presentation';
 import { absoluteTime, relativeTime } from '../../data-access/notification-time';
-
+import { NotificationsService } from '../../data-access/services/notifications.service';
 import { NotificationIconComponent } from '../notification-icon/notification-icon.component';
 import { NotificationMuteComponent } from '../notification-mute/notification-mute.component';
 
+/** Ids of the entries of the card menu. */
+const MENU_MARK_READ = 'mark-read';
+const MENU_OPEN = 'open';
+
 /**
  * Notification card of the history page, as the design draws it: category icon, title, text,
- * category tag and relative time, the unread dot and edge. Tapping the card opens it.
+ * category tag and relative time, the unread dot and edge, and a menu of actions.
  * Keeps the urgent styling of the data retention alerts (FE-01, FE-02), WCAG keyboard
  * activation and the mobile warning of those alerts.
  */
@@ -42,6 +53,7 @@ import { NotificationMuteComponent } from '../notification-mute/notification-mut
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericDropdown,
     GenericIcon,
     NotificationIconComponent,
     NotificationMuteComponent,
@@ -118,6 +130,18 @@ import { NotificationMuteComponent } from '../notification-mute/notification-mut
       @if (!item().isRead) {
         <span class="unread-dot" aria-hidden="true"></span>
       }
+
+      @if (menuItems().length > 0) {
+        <div class="card-menu">
+          <generic-dropdown
+            iconOnly
+            align="right"
+            [label]="'notifications.card.menu' | t"
+            [items]="menuItems()"
+            (itemSelect)="onMenuSelect($event)"
+          />
+        </div>
+      }
     </article>
   `,
   styles: [
@@ -129,7 +153,7 @@ import { NotificationMuteComponent } from '../notification-mute/notification-mut
       .notification-card {
         position: relative;
         display: grid;
-        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-columns: auto minmax(0, 1fr) auto auto;
         align-items: start;
         column-gap: var(--space-4);
         box-sizing: border-box;
@@ -252,6 +276,11 @@ import { NotificationMuteComponent } from '../notification-mute/notification-mut
         background: var(--notice-accent, var(--accent-primary));
       }
 
+      .card-menu {
+        grid-column: 4;
+        align-self: center;
+      }
+
       .mobile-warning-wrapper {
         margin: var(--space-2) 0;
       }
@@ -277,6 +306,7 @@ import { NotificationMuteComponent } from '../notification-mute/notification-mut
 export class NotificationCardComponent {
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
+  private readonly notificationsService = inject(NotificationsService);
 
   /** Notification data item to render. */
   readonly item = input.required<UserNotificationItem>();
@@ -325,6 +355,19 @@ export class NotificationCardComponent {
 
   /** Full date and time, read after the relative one by screen readers. */
   readonly absoluteTime = computed(() => absoluteTime(this.item().createdAt, this.format));
+
+  /** Entries of the card menu: mark as read while unread, and open when it has a target. */
+  readonly menuItems = computed<GenericMenuItem[]>(() => {
+    const item = this.item();
+    const entries: GenericMenuItem[] = [];
+    if (!item.isRead) {
+      entries.push({ id: MENU_MARK_READ, label: this.i18n.t('notifications.card.markRead') });
+    }
+    if (item.targetUrl) {
+      entries.push({ id: MENU_OPEN, label: this.i18n.t('notifications.card.open') });
+    }
+    return entries;
+  });
 
   /** Whether the notification is an urgent data retention alert. */
   readonly isUrgent = computed(() => isRetentionAlert(this.item()));
@@ -411,6 +454,17 @@ export class NotificationCardComponent {
     this.handleAction();
   }
 
+  /** Runs the entry picked in the card menu. */
+  onMenuSelect(entry: GenericMenuItem): void {
+    if (entry.id === MENU_MARK_READ) {
+      this.notificationsService.markAsRead(this.item().id);
+      return;
+    }
+    if (entry.id === MENU_OPEN) {
+      this.handleAction();
+    }
+  }
+
   /**
    * Action button click inside footer.
    */
@@ -424,10 +478,10 @@ export class NotificationCardComponent {
   }
 }
 
-/** Whether an event started on an inner action, which handles its own click. */
+/** Whether an event started on the card menu, which handles its own clicks and keys. */
 function isInsideMenu(event: Event | undefined): boolean {
   const target = event?.target;
-  return target instanceof Element && target.closest('app-notification-mute') !== null;
+  return target instanceof Element && target.closest('.card-menu, app-notification-mute') !== null;
 }
 
 /** The action button lives in the footer. A click there must not also open the notice. */

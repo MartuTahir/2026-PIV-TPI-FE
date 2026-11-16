@@ -88,7 +88,7 @@ export class ChatChannelStateService {
   private readonly sound = inject(ChatSoundService, { optional: true });
   private readonly chat = inject(ChatService, { optional: true });
   private readonly recency = inject(ChatRecencyService, { optional: true });
-  private readonly mute = inject(ChatMuteService);
+  private readonly mute = inject(ChatMuteService, { optional: true });
 
   /** Active channel/room identifier currently loaded in the session. */
   readonly currentChannelId = signal<string | null>(null);
@@ -909,7 +909,7 @@ export class ChatChannelStateService {
         this.handleTyping(event.userId, event.typing, event.expiresAt);
         return;
       case 'SOUND_EFFECT':
-        if (event.userId !== this.viewerId && !this.mute.isMuted(channelId)) {
+        if (event.userId !== this.viewerId && !(this.mute?.isMuted(channelId) ?? false)) {
           playChatSoundboardLocal(event.soundId);
         }
         return;
@@ -926,7 +926,7 @@ export class ChatChannelStateService {
       return false;
     }
     this.stomp.send(`/app/channels/${channelId}/sound-effect`, { soundId });
-    if (!this.mute.isMuted(channelId)) {
+    if (!(this.mute?.isMuted(channelId) ?? false)) {
       playChatSoundboardLocal(soundId);
     }
     return true;

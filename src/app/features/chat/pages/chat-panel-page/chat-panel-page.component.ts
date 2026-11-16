@@ -438,7 +438,12 @@ export class ChatPanelPageComponent {
   readonly panelSubheading = computed<string | null>(() => {
     const target = this.panelConversationTarget();
     this.i18n.lang();
+    const courseTyping = this.panelCoursePage()?.typingUserIds()?.length ?? 0;
+    const directTyping = this.panelDirectPage()?.typingUserIds()?.length ?? 0;
     if (target?.kind === 'course') {
+      if (courseTyping > 0) {
+        return this.i18n.t('chat.receipt.typing');
+      }
       const channelId = this.panelCoursePage()?.channelId() ?? null;
       const count = channelId ? this.presence.countOf(channelId) : null;
       if (!count?.available) return null;
@@ -451,6 +456,9 @@ export class ChatPanelPageComponent {
       return this.i18n.t(key, { count: count.online });
     }
     if (target?.kind === 'friend') {
+      if (directTyping > 0) {
+        return this.i18n.t('chat.receipt.typing');
+      }
       const count = this.presence.countOf(target.conversationId);
       if (!count.available) return null;
       const key =
@@ -462,6 +470,9 @@ export class ChatPanelPageComponent {
       return this.i18n.t(key, { count: count.online });
     }
     if (this.panelIsDirectIndividual()) {
+      if (directTyping > 0) {
+        return this.i18n.t('chat.receipt.typing');
+      }
       const status = this.panelDirectPage()?.peerPresence();
       if (status === 'ONLINE') return this.i18n.t('chat.presence.online');
       if (status === 'OFFLINE') return this.i18n.t('chat.presence.offline');

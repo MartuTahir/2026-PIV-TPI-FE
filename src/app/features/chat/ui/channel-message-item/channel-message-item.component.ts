@@ -553,7 +553,7 @@ export interface CourseChannelMessage {
     .message__name,
     .message__meta .trigger {
       color: #111 !important;
-      font-size: 0.9rem;
+      font-size: var(--fs-body-sm);
       font-weight: 800;
       letter-spacing: 0.01em;
     }
@@ -629,7 +629,7 @@ export interface CourseChannelMessage {
       overflow-wrap: break-word;
       word-break: normal;
       hyphens: none;
-      font-size: 1.22rem;
+      font-size: var(--fs-title-2);
       line-height: 1.45;
     }
 
@@ -639,7 +639,7 @@ export interface CourseChannelMessage {
     }
 
     .message--emoji-only .message__text {
-      font-size: 3.5rem;
+      font-size: var(--fs-display, 3.5rem);
       line-height: 1.15;
     }
 
@@ -666,14 +666,14 @@ export interface CourseChannelMessage {
     }
 
     .message__status {
-      font-size: 0.75rem;
+      font-size: var(--fs-caption);
       opacity: 0.8;
     }
 
     .message__seen {
       align-self: flex-end;
       color: #53bdeb;
-      font-size: 0.68rem;
+      font-size: var(--fs-micro);
       font-weight: 600;
       letter-spacing: 0.02em;
     }
@@ -740,7 +740,7 @@ export interface CourseChannelMessage {
     }
 
     :host(.message-compact) .message__text {
-      font-size: 1.15rem;
+      font-size: var(--fs-lead);
       line-height: 1.4;
     }
 

@@ -1,31 +1,18 @@
 :host {
-  position: static;
   display: inline-flex;
 }
 
-.emoji-trigger {
-  color: var(--text-muted);
+.emoji-trigger-content {
   font-size: var(--fs-lead);
   line-height: 1;
 }
 
 .picker {
-  position: absolute;
-  bottom: 100%;
-  left: 0;
-  right: 0;
-  z-index: 5;
   display: grid;
   gap: var(--space-1);
-  width: auto;
   max-height: min(12rem, 40dvh);
   overflow: auto;
   padding: var(--space-2);
-  border: var(--border-width, 1px) solid var(--border-subtle);
-  border-bottom: 0;
-  border-radius: var(--radius-control, 0.5rem) var(--radius-control, 0.5rem) 0 0;
-  background: var(--bg-surface);
-  box-shadow: 0 -4px 12px color-mix(in srgb, black 12%, transparent);
   box-sizing: border-box;
 }
 

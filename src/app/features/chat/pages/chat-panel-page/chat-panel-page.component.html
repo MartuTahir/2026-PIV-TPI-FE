@@ -64,6 +64,30 @@
             <generic-icon name="trash" [size]="16" />
           </button>
         }
+        @if (direct.isFriendGroup()) {
+          <button
+            genericIconButton
+            type="button"
+            size="sm"
+            class="panel-header-action"
+            [attr.aria-label]="'chat.friendGroup.invite' | t"
+            [attr.title]="'chat.friendGroup.invite' | t"
+            (click)="direct.openInvite()"
+          >
+            <generic-icon name="users" [size]="16" />
+          </button>
+          <button
+            genericIconButton
+            type="button"
+            size="sm"
+            class="panel-header-action"
+            [attr.aria-label]="'chat.friendGroup.leave' | t"
+            [attr.title]="'chat.friendGroup.leave' | t"
+            (click)="direct.confirmingLeave.set(true)"
+          >
+            <generic-icon name="logout" [size]="16" />
+          </button>
+        }
         <app-chat-mute-toggle
           class="panel-header-action"
           [muted]="direct.muted()"

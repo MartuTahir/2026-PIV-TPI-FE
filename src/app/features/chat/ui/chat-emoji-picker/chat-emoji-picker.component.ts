@@ -1,16 +1,6 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  ElementRef,
-  HostListener,
-  inject,
-  input,
-  model,
-  output,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, model, output, signal } from '@angular/core';
 
-import { GenericButtonStyle } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericPopover } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import {
@@ -68,24 +58,21 @@ function buildGroups(): readonly EmojiGroupView[] {
 @Component({
   selector: 'app-chat-emoji-picker',
   standalone: true,
-  imports: [GenericButtonStyle, TPipe],
+  imports: [GenericButtonStyle, GenericPopover, TPipe],
   template: `
-    <button
-      genericButton
-      variant="ghost"
-      iconOnly
-      type="button"
-      class="tpi-btn-icon emoji-trigger"
+    <generic-popover
+      [triggerLabel]="'chat.emoji.trigger' | t"
+      [panelLabel]="'chat.emoji.panel' | t"
+      [open]="open()"
+      (openChange)="open.set($event)"
+      (opened)="onOpened()"
+      placement="top"
+      alignment="start"
+      triggerAppearance="ghost-icon"
       [disabled]="disabled()"
-      [attr.aria-label]="'chat.emoji.trigger' | t"
-      [attr.title]="'chat.emoji.trigger' | t"
-      [attr.aria-expanded]="open()"
-      (click)="toggle()"
+      [width]="360"
     >
-      &#128578;
-    </button>
-
-    @if (open()) {
+      <span popoverTrigger class="emoji-trigger-content" aria-hidden="true">&#128578;</span>
       <div class="picker" [attr.aria-label]="'chat.emoji.panel' | t">
         @for (group of groups; track group.id) {
           <div class="group" role="group" [attr.aria-label]="'chat.emoji.groups.' + group.id | t">
@@ -111,14 +98,12 @@ function buildGroups(): readonly EmojiGroupView[] {
           </div>
         }
       </div>
-    }
+    </generic-popover>
   `,
   styleUrl: './chat-emoji-picker.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChatEmojiPickerComponent {
-  private readonly host = inject(ElementRef<HTMLElement>);
-
   /** True while the composer cannot take text, so it cannot take an emoji either. */
   readonly disabled = input(false);
 
@@ -133,15 +118,15 @@ export class ChatEmojiPickerComponent {
 
   protected readonly groups = buildGroups();
 
-  private readonly cellsInOrder = this.groups.flatMap(group => group.cells);
+  protected onOpened(): void {
+    this.active.set(0);
+    queueMicrotask(() => this.focusActiveCell());
+  }
 
-  protected toggle(): void {
-    if (this.disabled()) return;
-    const next = !this.open();
-    this.open.set(next);
-    if (next) {
-      this.active.set(0);
-    }
+  private focusActiveCell(): void {
+    const panel = document.querySelector<HTMLElement>('.picker');
+    const cells = panel ? Array.from(panel.querySelectorAll<HTMLButtonElement>('.cell')) : [];
+    cells[this.active()]?.focus();
   }
 
   /** Hands the emoji up and closes. */
@@ -154,36 +139,23 @@ export class ChatEmojiPickerComponent {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       this.pick(cell.display);
+      return;
     }
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      this.open.set(false);
-    }
+    this.moveWithinGroup(event, cell);
   }
 
   /**
-   * Walks the grid with arrow keys while focus is inside this picker.
+   * Walks the grid with the arrow keys, keeping the focus inside the emoji's own group.
    */
-  @HostListener('keydown', ['$event'])
-  protected onPickerKeydown(event: KeyboardEvent): void {
+  private moveWithinGroup(event: KeyboardEvent, cell: EmojiCell): void {
     const step = ARROW_STEP[event.key];
     if (step === undefined || !this.open()) {
       return;
     }
-    const root = this.host.nativeElement as HTMLElement;
-    const picker = root.querySelector<HTMLElement>('.picker');
-    const targetNode = event.target;
-    if (!picker || !(targetNode instanceof Node) || !picker.contains(targetNode)) {
-      return;
-    }
     event.preventDefault();
-    const buttons = Array.from(picker.querySelectorAll<HTMLButtonElement>('.cell'));
-    const focused = buttons.findIndex(button => button === document.activeElement);
-    const from = this.cellsInOrder[focused === -1 ? this.active() : focused];
-    if (!from) return;
-    const targetIndex = Math.min(Math.max(from.index + step, from.groupStart), from.groupEnd);
-    this.active.set(targetIndex);
-    buttons[targetIndex]?.focus();
+    const target = Math.min(Math.max(cell.index + step, cell.groupStart), cell.groupEnd);
+    this.active.set(target);
+    const picker = (event.currentTarget as HTMLElement | null)?.closest('.picker');
+    picker?.querySelectorAll<HTMLButtonElement>('.cell')[target]?.focus();
   }
 }

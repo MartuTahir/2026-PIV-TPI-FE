@@ -1,10 +1,20 @@
 <div
   class="filters"
   [class.filters-compact]="variant() === 'compact'"
-  [class.filters-full]="variant() === 'full'"
   role="group"
   [attr.aria-label]="'notifications.filters.label' | t"
 >
+  @if (variant() === 'full') {
+    <generic-search-field
+      class="filters-search"
+      [label]="'notifications.filters.search' | t"
+      [placeholder]="'notifications.filters.searchPlaceholder' | t"
+      [clearLabel]="'notifications.filters.clearSearch' | t"
+      [value]="query()"
+      (valueChange)="setQuery($event)"
+    />
+  }
+
   <div class="filters-tabs" role="tablist" [attr.aria-label]="'notifications.filters.category' | t">
     @for (tab of tabs; track tab.id) {
       <button
@@ -23,23 +33,32 @@
   </div>
 
   @if (variant() === 'full') {
-    <div class="filters-toolbar-row">
-      <div class="filters-search-group">
-        <generic-search-field
-          class="filters-search"
-          [label]="'notifications.filters.search' | t"
-          [placeholder]="'notifications.filters.searchPlaceholder' | t"
-          [clearLabel]="'notifications.filters.clearSearch' | t"
-          [value]="query()"
-          (valueChange)="setQuery($event)"
-        />
-        <div class="filters-slot filters-slot-filter">
-          <ng-content select="[filterAction]" />
-        </div>
-      </div>
-      <div class="filters-slot filters-slot-mark">
-        <ng-content select="[markAllAction]" />
-      </div>
+    <generic-checkbox
+      class="filters-unread check-end"
+      [label]="'notifications.filters.unreadShort' | t"
+      [checked]="filters().unreadOnly"
+      (checkedChange)="setUnreadOnly($event)"
+    />
+
+    <div class="filters-dates">
+      <generic-input
+        class="filters-date"
+        type="date"
+        [label]="'notifications.filters.from' | t"
+        [value]="fromDraft()"
+        (valueChange)="setFrom($event)"
+      />
+      <generic-input
+        class="filters-date"
+        type="date"
+        [label]="'notifications.filters.to' | t"
+        [value]="toDraft()"
+        (valueChange)="setTo($event)"
+      />
     </div>
+
+    @if (invalidRange()) {
+      <p class="filters-error" role="alert">{{ 'notifications.filters.invalidRange' | t }}</p>
+    }
   }
 </div>
