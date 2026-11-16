@@ -596,9 +596,9 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
       : roadmapsVisibleToGroup(this.roadmaps(), this.selectedGroupId()),
   );
 
-  /** Students and a commission filter depend on the roadmap list to know what to show. */
+  /** Only viewers who request the list can derive an empty state from its response. */
   private readonly dependsOnRoadmapList = computed(
-    () => this.isStudent() || !!this.selectedGroupId(),
+    () => !!this.roadmapCourseIdSignal() && (this.isStudent() || !!this.selectedGroupId()),
   );
 
   /** Only the list can say there is no roadmap: its empty answer, or a404 that says so by
