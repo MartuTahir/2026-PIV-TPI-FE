@@ -6307,6 +6307,11 @@
       "trustedDevices": {
         "title": "Dispositivos confiáveis",
         "step1": "Nestes navegadores não solicitamos o código de verificação quando você faz login."
+      },
+      "gitCredentials": {
+        "title": "Minhas credenciais de Git",
+        "step1": "Estas credenciais permitem clonar seus repositórios de desafios no seu computador.",
+        "step2": "Elas são criadas no botão Clonar de um desafio prático."
       }
     },
     "aiKeys": {
@@ -6322,6 +6327,7 @@
       "adminDataFailed": "Não foi possível carregar todos os dados deste usuário. Alguns podem estar faltando; Atualize a página para tentar novamente."
     },
     "gitCredentials": {
+      "back": "Voltar ao perfil",
       "title": "Minhas credenciais de Git",
       "intro": "Estas credenciais permitem clonar seus repositórios de desafios no seu computador. Elas são criadas no botão Clonar de um desafio prático.",
       "summary": {
@@ -6331,7 +6337,8 @@
         "expired": "Vencidas",
         "revoked": "Revogadas",
         "groups": "Grupos",
-        "pendingBootstrap": "Bootstraps pendentes"
+        "pendingBootstrap": "Bootstraps pendentes",
+        "line": "Total: {{ total }} · Ativas: {{ active }} · Vencidas: {{ expired }} · Revogadas: {{ revoked }} · Grupos: {{ groups }} · Bootstraps pendentes: {{ pendingBootstrap }}"
       },
       "tabs": {
         "label": "Seções de credenciais",
@@ -6430,12 +6437,26 @@
         "challengeUnavailable": "Desafio indisponível"
       },
       "actions": {
+        "viewDetail": "Ver detalhe",
         "edit": "Editar",
         "reduce": "Reduzir para somente leitura",
         "revoke": "Revogar",
         "revokeSelected": "Revogar selecionadas",
         "revokeAll": "Revogar todas as minhas credenciais",
-        "clearSelection": "Limpar seleção"
+        "clearSelection": "Limpar seleção",
+        "allActions": "Mais ações",
+        "assignGroup": "Agrupar"
+      },
+      "assign": {
+        "title": "Mover para um grupo",
+        "action": "Agrupar",
+        "noGroup": "Sem grupo",
+        "orNew": "Ou crie um novo",
+        "nameLabel": "Nome do grupo",
+        "namePlaceholder": "Nome do grupo",
+        "create": "Criar",
+        "success": "{{ count }} credenciais movidas.",
+        "createSuccess": "Grupo {{ name }} criado e {{ count }} credenciais movidas."
       },
       "edit": {
         "title": "Editar credencial",
@@ -6569,13 +6590,31 @@
           "allOutcomes": "Todos os resultados",
           "from": "De",
           "to": "Até",
-          "clear": "Limpar filtros"
+          "clear": "Limpar filtros",
+          "button": "Filtros",
+          "period": {
+            "label": "Período",
+            "all": "Tudo",
+            "last24h": "Últimas 24 h",
+            "last7d": "Últimos 7 dias",
+            "last30d": "Últimos 30 dias",
+            "custom": "Personalizado"
+          }
         },
         "unknownAction": "Ação desconhecida",
         "unknownReason": "Motivo não informado",
         "device": "Dispositivo: {{ device }}",
         "group": "Grupo: {{ group }}",
-        "reason": "Motivo"
+        "reason": "Motivo",
+        "tableCaption": "Histórico de credenciais Git",
+        "columns": {
+          "occurredAt": "Data e hora",
+          "action": "Ação",
+          "outcome": "Resultado",
+          "credentialOrGroup": "Credencial ou grupo",
+          "device": "Dispositivo",
+          "detail": "Detalhe"
+        }
       },
       "error": {
         "mutationTitle": "Não foi possível concluir a ação",
@@ -31754,7 +31793,6 @@
       "typescriptRefactoringReadme": "# Ingressos: tabela de preços\n\nProjeto de exemplo em TypeScript (Node 22 e Vitest) para um desafio de **refatoração**.\n\n## O que faz\n\n`priceCents`, em `src/ticket-pricer.ts`, calcula o preço de um ingresso em centavos (inteiros) conforme a idade, se a pessoa é estudante, se é fim de semana e se é sócia.\n\n## Regras (o comportamento atual está correto)\n\n| Categoria | Quem | Preço base | Acréscimo de fim de semana |\n| --- | --- | --- | --- |\n| Criança | menos de 12 anos | 600 | 100 |\n| Idoso | 65 anos ou mais | 800 | 100 |\n| Estudante | de 12 a 64 anos, estudante | 900 | 200 |\n| Geral | os demais | 1200 | 200 |\n\n- A idade decide antes do indicador de estudante.\n- Ser sócio desconta 100 centavos de qualquer ingresso.\n- Uma idade negativa é rejeitada com `RangeError`.\n\n## O que se pede\n\nRefatore `priceCents` para que o código fique mais simples e menos repetitivo **sem mudar nenhum preço**. Os testes que você não vê verificam que o comportamento é mantido e a política do desafio mede quanto o código melhorou.\n\n## Como validar\n\n```\nnpm ci\nnpm run build\nnpm test\n```\n\nUm erro de compilação do TypeScript, ou um `npm` que não inicia, não faz parte do exercício: revise seu código antes de continuar.",
       "unavailableNotJava": "O exemplo de desafio existe para Java e, em correção de erros e refatoração, também para TypeScript e C#; em correção de erros, também para JavaScript: este desafio usa outra linguagem ou tipo.",
       "unavailableBackendExcluded": "O exemplo de desafio é o projeto Java e a avaliação não seleciona o backend. Adicione-o a selected_components em tests/composition-evaluation.json para carregá-lo.",
-
       "unavailableComposed": "O exemplo de desafio não é oferecido sobre um projeto composto (pasta components/), porque o deixaria com duas árvores incompatíveis.",
       "unavailablePending": "Espere o modelo do repositório terminar de ser preparado: depois você poderá carregar o exemplo.",
       "tooltipBugFixing": "Substitui os arquivos por um exemplo de correção de erros: seu código inicial tem um erro que um teste privado detecta de propósito",

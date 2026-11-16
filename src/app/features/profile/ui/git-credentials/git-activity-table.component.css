@@ -1,0 +1,15 @@
+:host {
+  display: block;
+}
+
+.skeletons {
+  display: grid;
+  gap: var(--space-4);
+  padding-block: var(--space-4);
+}
+
+.pagination {
+  display: flex;
+  justify-content: center;
+  padding-block: var(--space-4);
+}

@@ -89,7 +89,6 @@ describe('GitCredentialsPageComponent', () => {
   let host: HTMLElement;
   let credentials: FakeHttpResource<PaginatedResponse<GitCredential> | undefined>;
   let summaryResource: FakeHttpResource<ApiResponse<GitCredentialSummary> | undefined>;
-  let groupsTab: FakeHttpResource<PaginatedResponse<GitCredentialGroup> | undefined>;
   let pickerGroups: FakeHttpResource<PaginatedResponse<GitCredentialGroup> | undefined>;
   let history: FakeHttpResource<PaginatedResponse<GitCredentialActivity> | undefined>;
   let detail: FakeHttpResource<ApiResponse<GitCredential> | undefined>;
@@ -114,9 +113,6 @@ describe('GitCredentialsPageComponent', () => {
     summaryResource = fakeHttpResource<ApiResponse<GitCredentialSummary> | undefined>(
       single(summary()),
     );
-    groupsTab = fakeHttpResource<PaginatedResponse<GitCredentialGroup> | undefined>(
-      page([group()]),
-    );
     pickerGroups = fakeHttpResource<PaginatedResponse<GitCredentialGroup> | undefined>(
       page([group()]),
     );
@@ -125,7 +121,6 @@ describe('GitCredentialsPageComponent', () => {
     detailHistory = fakeHttpResource<PaginatedResponse<GitCredentialActivity> | undefined>(
       page([]),
     );
-    const groupResources = [groupsTab, pickerGroups];
     const activityResources = [history, detailHistory];
     service = {
       credentialsResource: vi.fn((filters: () => unknown) => {
@@ -133,7 +128,7 @@ describe('GitCredentialsPageComponent', () => {
         return credentials;
       }),
       summaryResource: vi.fn(() => summaryResource),
-      groupsResource: vi.fn(() => groupResources.shift() ?? pickerGroups),
+      groupsResource: vi.fn(() => pickerGroups),
       activityResource: vi.fn(() => activityResources.shift() ?? detailHistory),
       credentialResource: vi.fn(() => detail),
       updateCredential: vi.fn(() => of(single(credential()))),
@@ -156,7 +151,11 @@ describe('GitCredentialsPageComponent', () => {
         },
         {
           provide: TokenStoreService,
-          useValue: { organizationId: org, organizationSlug: (): string => 'tup' },
+          useValue: {
+            organizationId: org,
+            organizationSlug: (): string => 'tup',
+            roles: (): string[] => [],
+          },
         },
         { provide: AuthService, useValue: { currentUser: signal({ id: 'user-1' }) } },
       ],
@@ -180,7 +179,6 @@ describe('GitCredentialsPageComponent', () => {
     render();
 
     expect(host.textContent).toContain('Notebook personal');
-    expect(host.textContent).toContain('abcdef…');
     expect(host.textContent).toContain('Desafío práctico');
     expect(host.textContent).toContain('Notebook');
     expect(host.textContent).not.toContain('secret');
@@ -288,11 +286,19 @@ describe('GitCredentialsPageComponent', () => {
       }),
     ]);
 
-    expect(host.textContent).toContain(i18n.t('profile.gitCredentials.credential.legacyPrefix'));
     expect(host.textContent).toContain(i18n.t('profile.gitCredentials.credential.neverExpires'));
-    detail.value.set(single(credential({ historyComplete: false })));
+    detail.value.set(
+      single(
+        credential({
+          tokenPrefix: null,
+          historyComplete: false,
+          expiresAt: null,
+        }),
+      ),
+    );
     fixture.componentInstance.openDetail(credential());
     fixture.detectChanges();
+    expect(host.textContent).toContain(i18n.t('profile.gitCredentials.credential.legacyPrefix'));
     expect(host.textContent).toContain(i18n.t('profile.gitCredentials.detail.historyIncomplete'));
   });
 
@@ -305,35 +311,29 @@ describe('GitCredentialsPageComponent', () => {
       pageSize: 10,
     });
     expect(host.querySelectorAll('generic-table tbody tr')).toHaveLength(1);
-    expect(host.querySelector('generic-view-toggle')).toBeNull();
-    expect(host.querySelectorAll('generic-table th').length).toBe(9);
+    expect(host.querySelectorAll('generic-table th').length).toBe(7);
     const headers = [...host.querySelectorAll('generic-table th')].map(header =>
       header.textContent?.trim(),
     );
-    expect(headers[2]).toBe(i18n.t('profile.gitCredentials.detail.fields.status'));
+    expect(headers[3]).toBe(i18n.t('profile.gitCredentials.detail.fields.status'));
     expect(host.querySelector('generic-table tbody')?.textContent).toContain(
       i18n.t('profile.gitCredentials.status.active'),
     );
-    expect(host.querySelector('generic-table th')?.textContent?.trim()).toBe('');
-    expect(host.querySelector('generic-table')?.textContent).toContain(
-      i18n.t('profile.gitCredentials.detail.fields.createdAt'),
-    );
     expect(host.querySelector('generic-table')?.textContent).toContain(i18n.t('kit.table.actions'));
-    expect(
-      host.querySelector('generic-table input[type="checkbox"]')?.closest('label')?.textContent,
-    ).toContain('Notebook personal');
+    const checkbox = host.querySelector<HTMLInputElement>(
+      'generic-table tbody input[type="checkbox"]',
+    );
+    expect(checkbox).not.toBeNull();
+    expect(checkbox?.getAttribute('aria-label')).toContain('Notebook personal');
   });
 
   it('opens the detail from its row without showing a revoke button in the table', () => {
     render();
-    const button = [...host.querySelectorAll<HTMLButtonElement>('generic-table button')].find(
-      element => element.textContent?.trim() === i18n.t('profile.gitCredentials.list.viewDetails'),
-    );
-    expect(button).toBeDefined();
-    button?.click();
+    const component = fixture.componentInstance;
+    component.onRowAction(credential(), { id: 'detail', label: 'Ver detalle' });
     fixture.detectChanges();
     expect(service['revokeCredential']).not.toHaveBeenCalled();
-    expect(fixture.componentInstance.detailId()).toBe('auth-1');
+    expect(component.detailId()).toBe('auth-1');
     expect(host.querySelector('generic-table')?.textContent).not.toContain(
       i18n.t('profile.gitCredentials.list.revoke'),
     );
@@ -370,35 +370,72 @@ describe('GitCredentialsPageComponent', () => {
     expect(component.selectedCount()).toBe(0);
   });
 
-  it('opens the history "Hasta" on the end of today, asking for no end until it changes', () => {
+  it('computes history query from and to via historyPeriodRange and resets page on filter change', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(2026, 10, 3, 9, 15));
+    const fixedNow = new Date('2026-11-03T12:00:00.000Z');
+    vi.setSystemTime(fixedNow);
     render();
     const component = fixture.componentInstance;
     const historyRequest = service['activityResource'].mock.calls[0]?.[0] as () =>
-      { from?: string; to?: string } | undefined;
+      { from?: string; to?: string; page?: number; pageSize?: number } | undefined;
     component.tab.set('history');
+    component.setHistoryPage(2);
     fixture.detectChanges();
-    const clearButton = (): Element | null => host.querySelector('.history-filters generic-button');
 
-    expect(component.historyFrom()).toBe('');
-    expect(component.historyTo()).toBe('2026-11-03T23:59');
-    expect(historyRequest()).toBeDefined();
+    expect(component.historyPeriod()).toBe('all');
     expect(historyRequest()?.from).toBeUndefined();
     expect(historyRequest()?.to).toBeUndefined();
-    // The end it opens with is not a filter: there is nothing to clear.
-    expect(clearButton()).toBeNull();
+    expect(historyRequest()?.pageSize).toBe(component.historyPageSize());
 
-    component.setHistoryTo('2026-11-02T18:00');
+    component.setHistoryPeriod('24h');
     fixture.detectChanges();
-    expect(historyRequest()?.to).toBe(new Date('2026-11-02T18:00').toISOString());
-    expect(clearButton()).not.toBeNull();
+    expect(component.historyPage()).toBe(0);
+    expect(historyRequest()?.from).toBe(
+      new Date(fixedNow.getTime() - 24 * 60 * 60 * 1000).toISOString(),
+    );
 
+    component.setHistoryPeriod('custom');
+    component.setHistoryFrom('2026-11-01');
+    component.setHistoryTo('2026-11-02');
+    fixture.detectChanges();
+    expect(historyRequest()?.from).toBeDefined();
+    expect(historyRequest()?.to).toBeDefined();
+
+    component.setHistoryPage(3);
     component.clearHistoryFilters();
     fixture.detectChanges();
-    expect(component.historyTo()).toBe('2026-11-03T23:59');
+    expect(component.historyPeriod()).toBe('all');
+    expect(component.historyFrom()).toBe('');
+    expect(component.historyTo()).toBe('');
+    expect(component.historyPage()).toBe(0);
+    expect(historyRequest()?.from).toBeUndefined();
     expect(historyRequest()?.to).toBeUndefined();
-    expect(clearButton()).toBeNull();
+  });
+
+  it('updates history page size and resets page', () => {
+    render();
+    const component = fixture.componentInstance;
+    const historyRequest = service['activityResource'].mock.calls[0]?.[0] as () =>
+      { page?: number; pageSize?: number } | undefined;
+    component.tab.set('history');
+    component.setHistoryPage(2);
+
+    component.setHistoryPageSize(25);
+    expect(component.historyPageSize()).toBe(25);
+    expect(component.historyPage()).toBe(0);
+    expect(historyRequest()?.pageSize).toBe(25);
+  });
+
+  it('renders history filters trigger in tabs row and activity table in history panel', () => {
+    render();
+    const component = fixture.componentInstance;
+    expect(host.querySelector('app-git-history-filters')).toBeNull();
+
+    component.tab.set('history');
+    fixture.detectChanges();
+
+    expect(host.querySelector('.tabs-row app-git-history-filters')).not.toBeNull();
+    expect(host.querySelector('app-git-activity-table')).not.toBeNull();
   });
 
   it('selects only revocable rows on the page and caps the explicit selection at 100', () => {
@@ -449,22 +486,6 @@ describe('GitCredentialsPageComponent', () => {
     expect(service['revokeCredentials']).toHaveBeenCalledWith({ scope: 'ALL' });
   });
 
-  it('moves to the last remaining group page after deleting its only row', () => {
-    render();
-    const component = fixture.componentInstance;
-    component.tab.set('groups');
-    component.groupsTabPage.set(1);
-    groupsTab.value.set({
-      ...page([group({ groupId: 'group-9', name: 'Último grupo' })]),
-      pagination: { page: 1, pageSize: 10, totalItems: 11, totalPages: 2 },
-    });
-
-    component.askDeleteGroup(group({ groupId: 'group-9', name: 'Último grupo' }));
-    component.runConfirmed();
-
-    expect(component.groupsTabPage()).toBe(0);
-  });
-
   it('shows a revoke failure in the active confirmation and clears it for a new confirmation', () => {
     render();
     const component = fixture.componentInstance;
@@ -507,28 +528,66 @@ describe('GitCredentialsPageComponent', () => {
     expect(service['reduceAccess']).toHaveBeenCalledWith('auth-1');
   });
 
-  it('creates, renames and deletes groups from the groups tab, never issuing credentials', () => {
+  it('moves selected credentials to another group', () => {
     render();
     const component = fixture.componentInstance;
-    component.tab.set('groups');
+    component.toggleSelection('auth-1', true);
     fixture.detectChanges();
 
-    component.openCreateGroup();
-    component.submitGroupForm('Notebook nueva');
-    expect(service['createGroup']).toHaveBeenCalledWith('Notebook nueva');
-    expect(service['revokeCredentials']).not.toHaveBeenCalled();
+    component.moveToGroup('group-2');
 
-    service['createGroup'].mockClear();
-    component.openRenameGroup(group());
-    component.submitGroupForm('Renombrado');
-    expect(service['renameGroup']).toHaveBeenCalledWith('group-1', 'Renombrado');
+    expect(service['updateCredential']).toHaveBeenCalledWith('auth-1', { groupId: 'group-2' });
+    expect(component.selectedCount()).toBe(0);
+    expect(credentials.reload).toHaveBeenCalled();
+  });
 
-    component.askDeleteGroup(group());
-    expect(component.confirmMessage()).toContain(
-      i18n.t('profile.gitCredentials.groups.deleteMessage', { count: 2, cancelled: 1 }),
-    );
-    component.runConfirmed();
-    expect(service['deleteGroup']).toHaveBeenCalledWith('group-1');
+  it('creates a new group and assigns selected credentials to it', () => {
+    render();
+    const component = fixture.componentInstance;
+    component.toggleSelection('auth-1', true);
+    fixture.detectChanges();
+
+    component.createAndMoveToGroup('Nuevo Grupo');
+
+    expect(service['createGroup']).toHaveBeenCalledWith('Nuevo Grupo');
+    expect(service['updateCredential']).toHaveBeenCalledWith('auth-1', { groupId: 'group-1' });
+    expect(component.selectedCount()).toBe(0);
+    expect(credentials.reload).toHaveBeenCalled();
+  });
+
+  it('shows the selection bar only when at least one row is selected', () => {
+    render();
+    const component = fixture.componentInstance;
+    expect(host.querySelector('.selection-bar')).toBeNull();
+
+    component.toggleSelection('auth-1', true);
+    fixture.detectChanges();
+    expect(host.querySelector('.selection-bar')).not.toBeNull();
+
+    component.clearSelection();
+    fixture.detectChanges();
+    expect(host.querySelector('.selection-bar')).toBeNull();
+  });
+
+  it('triggers reduce and revoke from row action menu items', () => {
+    render();
+    const component = fixture.componentInstance;
+    const items = component.rowMenuItems(credential());
+    expect(items.map(i => i.id)).toEqual(['detail', 'reduce', 'revoke']);
+
+    component.onRowAction(credential(), { id: 'reduce', label: 'Reducir' });
+    expect(component.confirm()?.kind).toBe('reduce');
+
+    component.cancelConfirm();
+    component.onRowAction(credential(), { id: 'revoke', label: 'Revocar' });
+    expect(component.confirm()?.kind).toBe('revoke');
+  });
+
+  it('triggers revoke all from toolbar action menu item', () => {
+    render();
+    const component = fixture.componentInstance;
+    component.onToolbarAction({ id: 'revokeAll', label: 'Revocar todas' });
+    expect(component.confirm()?.kind).toBe('revokeAll');
   });
 
   it('clears selection and the detail when the organization changes', () => {
@@ -553,11 +612,7 @@ describe('GitCredentialsPageComponent', () => {
     pickerGroups.error.set(new Error('down'));
     fixture.detectChanges();
 
-    const picker = host.querySelector('app-git-group-picker');
-    expect(picker?.querySelector('generic-select')).not.toBeNull();
-    expect(picker?.textContent).toContain(i18n.t('profile.gitCredentials.group.none'));
     expect(componentGroupFilter()).toBe('__all');
-
     fixture.componentInstance.setGroupFilter('__none');
     expect(componentGroupFilter()).toBe('__none');
   });
@@ -566,7 +621,7 @@ describe('GitCredentialsPageComponent', () => {
     render([credential()], ['viewPersonalGitCredentials']);
 
     expect(host.textContent).not.toContain(i18n.t('profile.gitCredentials.revoke.allAction'));
-    expect(host.textContent).not.toContain(i18n.t('profile.gitCredentials.groups.create'));
     expect(host.textContent).not.toContain('Crear credencial');
+    expect(host.querySelector('.selection-bar')).toBeNull();
   });
 });
