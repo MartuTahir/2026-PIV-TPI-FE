@@ -103,7 +103,7 @@ export class TeacherPanelRiskSummaryComponent {
 
   protected readonly chartHeight = CHART_HEIGHT;
 
-  readonly approvalText = computed(() => {
+  protected readonly approvalText = computed(() => {
     this.i18n.lang();
     return approvalRateLabel(this.approvalRate(), this.i18n);
   });

@@ -494,7 +494,6 @@ describe('TeacherPanelRiskSummaryComponent language formatting', () => {
     // THEN
     expect(host.textContent).toContain('72.5 %');
     expect(host.textContent).not.toContain('72,5 %');
-    expect(fixture.componentInstance.approvalText()).toBe('72.5 %');
   });
 
   it('help_languageChanges_namesAndExplainsTheDonutAndTheCardsInTheNewLanguage', async () => {

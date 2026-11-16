@@ -14,7 +14,7 @@ import { GenericChart } from '@2026-p4-fe/ui';
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import {
   SystemSettingsStub,
-  provideSystemSettingsTesting,
+  createSystemSettingsStub,
 } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
@@ -84,8 +84,10 @@ const WEEKS = answerWith([
 describe('TeacherPanelCourseInsightsComponent', () => {
   let fixture: ComponentFixture<TeacherPanelCourseInsightsComponent>;
   let http: HttpTestingController;
+  let settings: SystemSettingsStub;
 
   beforeEach(async () => {
+    settings = createSystemSettingsStub();
     // Only the clock is fixed: requests and rendering keep their real timers.
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(TODAY);
@@ -95,7 +97,7 @@ describe('TeacherPanelCourseInsightsComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideSpanishI18n(),
-        provideSystemSettingsTesting(),
+        { provide: SystemSettingsService, useValue: settings },
       ],
     }).compileComponents();
     // A role that may read the titles of the challenges from T03.
@@ -149,8 +151,7 @@ describe('TeacherPanelCourseInsightsComponent', () => {
   const bodyOf = (request: TestRequest): ReportRunRequest =>
     request.request.body as ReportRunRequest;
 
-  const settingsStub = (): SystemSettingsStub =>
-    TestBed.inject(SystemSettingsService) as unknown as SystemSettingsStub;
+  const settingsStub = (): SystemSettingsStub => settings;
 
   /**
    * The type the kit draws each chart of the weekly block with, in the order they are on screen:
