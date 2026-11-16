@@ -3436,6 +3436,28 @@ describe('ChallengeCreatePageComponent', () => {
       expect(component.aiHidden()).toBe(true);
     });
 
+    it('14) Theoretical challenge: hides the AI block even when the node and the course allow it', async () => {
+      const { httpMock } = await setupAiTest({
+        origin: 'course',
+        courseCohortId: COHORT_A,
+        usesAi: 'true',
+      });
+      httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, true));
+      await settleAi();
+      const aiBlock = (): HTMLElement | null =>
+        (fixture.nativeElement as HTMLElement).querySelector('generic-filter-chips.ai-uses');
+
+      component.type.set('THEORETICAL');
+      await settleAi();
+      expect(component.aiHidden()).toBe(true);
+      expect(aiBlock()).toBeNull();
+
+      component.type.set('PRACTICAL');
+      await settleAi();
+      expect(component.aiHidden()).toBe(false);
+      expect(aiBlock()).not.toBeNull();
+    });
+
     it('10) Evaluator intention: adds aiEvaluator=LLM to navigation only when aiEvaluator is true and aiPermission is allowed', async () => {
       const { httpMock } = await setupAiTest({
         origin: 'course',

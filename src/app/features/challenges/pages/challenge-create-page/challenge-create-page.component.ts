@@ -392,11 +392,14 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   /** What the roadmap node said about AI; absent when the page was not opened from a node. */
   readonly nodeUsesAi = computed(() => this.authoringContext().usesAi);
   /**
-   * AI is not offered at all when the node was not configured with it or the course has none.
-   * Nothing is shown to choose, so nothing can be saved by mistake.
+   * AI is not offered at all when the node was not configured with it, the course has none, or the
+   * challenge is theoretical. Nothing is shown to choose, so nothing can be saved by mistake.
    */
   readonly aiHidden = computed(
-    () => this.nodeUsesAi() === false || ['none', 'denied'].includes(this.aiPermission()),
+    () =>
+      this.nodeUsesAi() === false ||
+      ['none', 'denied'].includes(this.aiPermission()) ||
+      this.type() === 'THEORETICAL',
   );
 
   readonly aiEvaluator = this.form.aiEvaluator;
