@@ -1206,9 +1206,6 @@ export class LlmFunctionsPanelComponent {
   /** Retry after the screen failed to load. */
   retry(): void {
     this.cards.reload();
-    if (this.functionModes.error()) {
-      this.functionModes.reload();
-    }
     if (this.isCourse()) {
       this.courseAssignments.reload();
       this.courseDeployments.reload();

@@ -35,10 +35,14 @@ import {
 } from '../../../admin/slices/09-llm-providers/data-access/llm-provider.models';
 import { LlmProvidersService } from '../../../admin/slices/09-llm-providers/data-access/llm-providers.service';
 import {
+  CourseModelItem,
   courseSlotsOf,
   EvaluatorSlot,
 } from '../../../admin/slices/10-llm-models/data-access/evaluator-slots';
-import { CalibrationModelsService } from '../../../course-calibration/data-access/calibration-models';
+import {
+  CalibrationModelsService,
+  isPlatformModel,
+} from '../../../course-calibration/data-access/calibration-models';
 import {
   choicesOf,
   DEPLOYMENT_KIND_MISMATCH,
@@ -198,7 +202,12 @@ export class CourseAiPanelComponent {
   readonly evaluatorPlaces = computed<readonly EvaluatorSlot[] | null>(() =>
     this.calibrationModels.error() || !this.calibrationModels.value()
       ? null
-      : courseSlotsOf(this.calibrationModels.value()?.items ?? []),
+      : // The teacher's own models are not evaluator places.
+        courseSlotsOf(
+          (this.calibrationModels.value()?.items ?? []).filter(
+            (item): item is typeof item & CourseModelItem => isPlatformModel(item),
+          ),
+        ),
   );
   /** How each function stands in the course today, and what is scheduled. */
   readonly aiFunctions = this.models.courseAiFunctionsResource(() => this.courseId());

@@ -2154,7 +2154,5 @@ describe('LlmFunctionsPanelComponent', () => {
       const host = render(COURSE);
       expect(host.textContent).not.toContain('Modelos habilitados para keys de alumnos');
     });
-
-    });
   });
 });

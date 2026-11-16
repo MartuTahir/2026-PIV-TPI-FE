@@ -555,7 +555,7 @@ describe('PersonalKeyUseComponent', () => {
     it('theOwnerSeesTheButton', () => {
       const host = render({ row: row({ state: 'mine', activation: activation() }) });
 
-      expect(buttons(host)).toContain('Volver a la IA de la plataforma');
+      expect(buttons(host)).toContain('Volver a la IA de la organización');
     });
 
     it('aManagerSeesItOnAnotherTeachersKey', () => {
@@ -564,7 +564,7 @@ describe('PersonalKeyUseComponent', () => {
         row: row({ state: 'other', activation: activation({ mine: false }) }),
       });
 
-      expect(buttons(host)).toContain('Volver a la IA de la plataforma');
+      expect(buttons(host)).toContain('Volver a la IA de la organización');
     });
 
     it('anotherTeacherThatIsNotAManagerDoesNot_andIsToldWhy', () => {
@@ -572,7 +572,7 @@ describe('PersonalKeyUseComponent', () => {
         row: row({ state: 'other', activation: activation({ mine: false }) }),
       });
 
-      expect(buttons(host)).not.toContain('Volver a la IA de la plataforma');
+      expect(buttons(host)).not.toContain('Volver a la IA de la organización');
       expect(host.textContent).toContain(
         'Solo el docente que la activó o quien gestiona el curso puede desactivarla.',
       );
@@ -584,7 +584,7 @@ describe('PersonalKeyUseComponent', () => {
         row: row({ use: 'generator', state: 'other', activation: activation({ mine: false }) }),
       });
 
-      expect(buttons(host)).not.toContain('Volver a la IA de la plataforma');
+      expect(buttons(host)).not.toContain('Volver a la IA de la organización');
     });
 
     it('aForbiddenAnswerIsExplainedInTheDrawer', () => {

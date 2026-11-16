@@ -1,3 +1,4 @@
+import { AdminCourseCatalogService } from '../../../admin/data-access/admin-course-catalog.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
@@ -96,6 +97,13 @@ describe('CourseAiPanelComponent', () => {
       courseDeploymentsResource: vi.fn(() => deployments),
       personalKeysResource: vi.fn(() => activations),
       courseAiFunctionsResource: vi.fn(() => aiFunctions),
+      // The function card (admin slice) reads course exceptions only in its admin drawer.
+      coursePoliciesResource: vi.fn(() => ({
+        value: (): never[] => [],
+        error: (): undefined => undefined,
+        isLoading: (): boolean => false,
+        reload: vi.fn(),
+      })),
       personalKeyTermsResource: vi.fn(() => terms),
       embeddingReindexEstimateResource: vi.fn(() => estimate),
       updatePersonalKeyStudentCap: vi.fn(() => of({})),
@@ -111,6 +119,8 @@ describe('CourseAiPanelComponent', () => {
         provideRouter([]),
         { provide: LlmProvidersService, useValue: providers },
         { provide: FunctionModelsService, useValue: models },
+        // The function card reads the admin course catalog only for course exceptions.
+        { provide: AdminCourseCatalogService, useValue: { entries: () => [], ensureLoaded: vi.fn() } },
         { provide: ToastService, useValue: toast },
         {
           provide: TokenStoreService,
@@ -868,7 +878,7 @@ describe('CourseAiPanelComponent', () => {
 
       const text = item('TUTOR', root).textContent;
       expect(text).toContain('Cambia el 15/12/2026');
-      expect(text).toContain('Solo con key del docente');
+      expect(text).toContain('API key del docente');
     });
 
     it('showsTheFallbackBalanceWithItsCapAndPeriod', () => {
