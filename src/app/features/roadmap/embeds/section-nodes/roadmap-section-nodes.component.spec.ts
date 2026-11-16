@@ -1778,7 +1778,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       // A material that is not a node yet has nothing to move.
       expect(labels).toEqual(['Crear nodo', 'Editar datos', 'Reemplazar archivo', 'Eliminar']);
       // Rules are edited inside the node dialog now: the row's only buttons are the two actions.
-      expect(buttonTexts(rowOf(fixture, FILE.title))).toEqual(['Crear nodo', 'Eliminar']);
+      expect(buttonTexts(rowOf(fixture, FILE.title))).toEqual(['Editar', 'Eliminar']);
     });
 
     /** The visible text of each button inside a row. */
@@ -1788,12 +1788,20 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       );
     }
 
-    it('shows «Crear nodo» and «Eliminar» on a material without node', () => {
+    it('shows «Editar» and «Eliminar» on a material without node', () => {
       const { fixture } = mountWith([FILE]);
-      expect(buttonTexts(rowOf(fixture, FILE.title))).toEqual(['Crear nodo', 'Eliminar']);
+      expect(buttonTexts(rowOf(fixture, FILE.title))).toEqual(['Editar', 'Eliminar']);
     });
 
-    it('starts the node of a material from «Crear nodo»', () => {
+    it('says «Sin límite de tiempo» and «Sin requisito» for a material without node', () => {
+      const { fixture } = mountWith([FILE]);
+      const row = rowOf(fixture, FILE.title);
+
+      expect(row.querySelector('.node-avail')?.textContent?.trim()).toBe('Sin límite de tiempo');
+      expect(row.querySelector('.node-req')?.textContent?.trim()).toBe('Sin requisito');
+    });
+
+    it('starts the node of a material from «Editar»', () => {
       const { fixture } = mountWith([FILE]);
       const component = fixture.componentInstance;
       const edit = vi.spyOn(component, 'edit').mockImplementation(() => undefined);
@@ -1836,7 +1844,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(removed).toEqual([FILE.id]);
     });
 
-    it('shows no «Crear nodo» or «Eliminar» on the rows that already are nodes', () => {
+    it('shows one «Editar» on every row and «Eliminar» only on the material without node', () => {
       const { fixture } = mountWith([FILE]);
       const component = fixture.componentInstance;
       expect(component.rows().some(r => r.kind === 'node')).toBe(true);
@@ -1844,9 +1852,50 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
         (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('generic-button'),
       ).map(button => (button.textContent ?? '').trim());
 
-      // Only the material's row carries the two actions.
-      expect(labels.filter(label => label === 'Crear nodo')).toHaveLength(1);
+      expect(labels.filter(label => label === 'Editar')).toHaveLength(component.rows().length);
+      // Only the material's row carries the delete action.
       expect(labels.filter(label => label === 'Eliminar')).toHaveLength(1);
+    });
+
+    it('offers «Agregar recursos» under the list, which asks for the alta of a file', () => {
+      const { fixture } = mountWith([FILE]);
+      const component = fixture.componentInstance;
+      fixture.componentRef.setInput('canLeaveToCreate', true);
+      fixture.detectChanges();
+      const added: string[] = [];
+      component.addResource.subscribe(target => added.push(target));
+      const add = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('generic-button'),
+      ).find(button => button.textContent?.includes('Agregar recursos'));
+      if (!add) throw new Error('no «Agregar recursos» button');
+      add.click();
+
+      expect(added).toEqual(['file']);
+    });
+
+    it('reads the availability of a node row from its dates, in words', () => {
+      const { fixture } = mountWith([FILE]);
+      const component = fixture.componentInstance;
+      const node = component.rows().find(r => r.kind === 'node');
+      if (node?.kind !== 'node') throw new Error('no node row');
+      const withWindow = {
+        kind: 'node' as const,
+        node: {
+          ...node.node,
+          availableFrom: '2026-11-18T12:00:00Z',
+          availableUntil: '2026-11-30T12:00:00Z',
+        },
+      };
+      const fromOnly = {
+        kind: 'node' as const,
+        node: { ...node.node, availableFrom: '2026-11-18T12:00:00Z', availableUntil: undefined },
+      };
+
+      expect(component.availabilityText(node)).toBe('Sin límite de tiempo');
+      expect(component.isLimited(node)).toBe(false);
+      expect(component.availabilityText(withWindow)).toBe('Del 18/11/2026 al 30/11/2026');
+      expect(component.isLimited(withWindow)).toBe(true);
+      expect(component.availabilityText(fromOnly)).toBe('Desde el 18/11/2026');
     });
 
     it('offers «Editar enlace o video» for a link and nothing to replace in a repository', () => {

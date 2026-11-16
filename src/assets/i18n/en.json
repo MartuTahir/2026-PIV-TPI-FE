@@ -27974,6 +27974,20 @@
     "createNodeFromResource": "Create node",
     "createNodeFromResourceAria": "Create node for {{ name }}",
     "deleteResourceAria": "Delete {{ name }}",
+    "edit": "Edit",
+    "editAria": "Edit {{ name }}",
+    "addResources": "Add resources",
+    "addResourcesAria": "Add resources to {{ title }}",
+    "availability": {
+      "always": "No time limit",
+      "from": "From {{ date }}",
+      "until": "Until {{ date }}",
+      "range": "From {{ from }} to {{ to }}"
+    },
+    "requirement": {
+      "none": "No requirement",
+      "after": "After “{{ name }}”"
+    },
     "movedTo": "“{{ name }}” is now in position {{ position }} of {{ total }}.",
     "studentStatus": {
       "resolved": "Resolved",

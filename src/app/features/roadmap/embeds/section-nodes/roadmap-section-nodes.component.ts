@@ -1,4 +1,4 @@
-import { DOCUMENT, Location, NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, formatDate, Location, NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ApplicationRef,
@@ -604,6 +604,47 @@ export class RoadmapSectionNodesComponent {
     if (row.kind !== 'node') return 'book';
     // The recovery node gives lives back: the heart is the cue the student's map list uses.
     return row.node.livesPolicy === 'RECOVERY' ? 'heart' : NODE_TYPE_LIST_ICON[row.node.type];
+  }
+
+  /** Whether the row opens only in a window of dates; a row without node is always open. */
+  isLimited(row: NodeRow): boolean {
+    if (row.kind !== 'node') return false;
+    return !!(row.node.availableFrom ?? row.node.availableUntil);
+  }
+
+  /** When the row is open, in the words of the unit list: «Sin límite de tiempo», «Desde el …», «Del … al …». */
+  availabilityText(row: NodeRow): string {
+    const from = row.kind === 'node' ? row.node.availableFrom : undefined;
+    const until = row.kind === 'node' ? row.node.availableUntil : undefined;
+    if (from && until) {
+      return this.i18n.t('roadmapNodes.availability.range', {
+        from: this.dateText(from),
+        to: this.dateText(until),
+      });
+    }
+    if (from) return this.i18n.t('roadmapNodes.availability.from', { date: this.dateText(from) });
+    if (until)
+      return this.i18n.t('roadmapNodes.availability.until', { date: this.dateText(until) });
+    return this.i18n.t('roadmapNodes.availability.always');
+  }
+
+  /**
+   * What the row requires, in the words of the unit list: «Sin requisito» or «Después de «X»».
+   * Null when the requirement is a rule or several prerequisites: the badges below tell those.
+   */
+  requirementText(row: NodeRow): string | null {
+    if (row.kind !== 'node') return this.i18n.t('roadmapNodes.requirement.none');
+    if (row.node.rule) return null;
+    const chips = this.prerequisiteChips().get(row.node.id)?.chips ?? [];
+    if (chips.length === 0) return this.i18n.t('roadmapNodes.requirement.none');
+    if (chips.length === 1) {
+      return this.i18n.t('roadmapNodes.requirement.after', { name: chips[0].name });
+    }
+    return null;
+  }
+
+  private dateText(value: string): string {
+    return formatDate(value, 'dd/MM/yyyy', this.i18n.locale());
   }
 
   /** Rows that are nodes, in order: the keyboard moves a node only among these. */

@@ -93,6 +93,19 @@
             } @else if (resource?.kindLabel; as kind) {
               <span class="node-type node-kind">{{ kind }}</span>
             }
+            <!-- When the row can be seen and when it is unlocked, in the words of the unit list. -->
+            <span class="node-when">
+              <span class="node-avail" [class.node-avail-limited]="isLimited(row)">
+                <generic-icon name="clock" [size]="12" aria-hidden="true" />
+                {{ availabilityText(row) }}
+              </span>
+              @if (requirementText(row); as requirement) {
+                <span class="node-req">
+                  <generic-icon name="lock" [size]="12" aria-hidden="true" />
+                  {{ requirement }}
+                </span>
+              }
+            </span>
             <!-- A file or link of the section that no node reads yet: not a node, so it says so. -->
             @if (!node) {
               <generic-badge class="node-flag" tone="gold" size="sm">
@@ -139,6 +152,16 @@
                   <generic-icon name="edit" [size]="16" />
                 </generic-button>
               }
+              <!-- One visible «Editar» per row: a material without node creates its node from here. -->
+              <generic-button
+                variant="secondary"
+                size="sm"
+                [disabled]="!un"
+                [ariaLabel]="'roadmapNodes.editAria' | t: { name: titleOf(row) }"
+                (click)="edit(row)"
+              >
+                {{ 'roadmapNodes.edit' | t }}
+              </generic-button>
               @if (node && un && (canMoveUp(row) || canMoveDown(row))) {
                 <!-- Single-pointer alternative to dragging (WCAG 2.5.7): two small arrows. -->
                 <span class="move-arrows">
@@ -166,19 +189,7 @@
                   </generic-button>
                 </span>
               }
-              <!-- A material without node: the two actions a teacher needs are visible, not hidden in the ⋮ menu. -->
               @if (!node) {
-                <generic-button
-                  variant="secondary"
-                  size="sm"
-                  [disabled]="!un"
-                  [ariaLabel]="
-                    'roadmapNodes.createNodeFromResourceAria' | t: { name: titleOf(row) }
-                  "
-                  (click)="edit(row)"
-                >
-                  {{ 'roadmapNodes.createNodeFromResource' | t }}
-                </generic-button>
                 <generic-button
                   variant="ghost"
                   size="sm"
@@ -215,6 +226,18 @@
       }
     </ul>
   </div>
+  @if (canWrite() && canLeaveToCreate()) {
+    <div class="add-resources">
+      <generic-button
+        variant="secondary"
+        [disabled]="!un"
+        [ariaLabel]="'roadmapNodes.addResourcesAria' | t: { title: sectionTitle() }"
+        (click)="addResource.emit('file')"
+      >
+        {{ 'roadmapNodes.addResources' | t }}
+      </generic-button>
+    </div>
+  }
 </section>
 
 <!--

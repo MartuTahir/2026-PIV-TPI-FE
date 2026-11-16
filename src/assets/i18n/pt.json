@@ -27974,6 +27974,20 @@
     "createNodeFromResource": "Criar nó",
     "createNodeFromResourceAria": "Criar nó para {{ name }}",
     "deleteResourceAria": "Excluir {{ name }}",
+    "edit": "Editar",
+    "editAria": "Editar {{ name }}",
+    "addResources": "Adicionar recursos",
+    "addResourcesAria": "Adicionar recursos a {{ title }}",
+    "availability": {
+      "always": "Sem limite de tempo",
+      "from": "A partir de {{ date }}",
+      "until": "Até {{ date }}",
+      "range": "De {{ from }} a {{ to }}"
+    },
+    "requirement": {
+      "none": "Sem requisito",
+      "after": "Depois de «{{ name }}»"
+    },
     "movedTo": "«{{ name }}» ficou na posição {{ position }} de {{ total }}.",
     "studentStatus": {
       "resolved": "Resolvido",
