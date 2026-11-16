@@ -28185,8 +28185,6 @@
     "deleteResourceAria": "Eliminar {{ name }}",
     "edit": "Editar",
     "editAria": "Editar {{ name }}",
-    "addResources": "Agregar recursos",
-    "addResourcesAria": "Agregar recursos a {{ title }}",
     "availability": {
       "always": "Sin límite de tiempo",
       "from": "Desde el {{ date }}",

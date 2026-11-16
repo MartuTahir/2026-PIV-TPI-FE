@@ -177,12 +177,6 @@ li.empty {
   color: var(--tpi-warning);
 }
 
-.add-resources {
-  display: flex;
-  justify-content: center;
-  margin-top: var(--space-2);
-}
-
 .node-actions {
   display: flex;
   flex-wrap: wrap;

@@ -1854,23 +1854,18 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(labels.filter(label => label === 'Eliminar')).toHaveLength(1);
     });
 
-    it('offers «Agregar recursos» under the list, which opens the wizard of one resource', () => {
+    it('has no button under the list: the assistant opens from «Actividad o recurso»', () => {
       const { fixture } = mountWith([FILE]);
       const component = fixture.componentInstance;
       fixture.componentRef.setInput('canLeaveToCreate', true);
       fixture.detectChanges();
-      const added: string[] = [];
-      component.addResource.subscribe(target => added.push(target));
-      const add = Array.from(
+      const buttons = Array.from(
         (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('generic-button'),
-      ).find(button => button.textContent?.includes('Agregar recursos'));
-      if (!add) throw new Error('no «Agregar recursos» button');
-      add.click();
-      fixture.detectChanges();
+      );
 
-      expect(component.resourceWizardOpen()).toBe(true);
-      expect(document.querySelector('app-resource-wizard-host')).not.toBeNull();
-      expect(added).toEqual([]);
+      expect(buttons.some(button => button.textContent?.includes('Agregar recursos'))).toBe(false);
+      expect(component.resourceWizardOpen()).toBe(false);
+      expect(document.querySelector('app-resource-wizard-host')).toBeNull();
     });
 
     it('the wizard of a resource reads the unit as it is, and closes when it is left', () => {

@@ -228,18 +228,6 @@
       }
     </ul>
   </div>
-  @if (canWrite() && canLeaveToCreate()) {
-    <div class="add-resources">
-      <generic-button
-        variant="secondary"
-        [disabled]="!un"
-        [ariaLabel]="'roadmapNodes.addResourcesAria' | t: { title: sectionTitle() }"
-        (click)="openResourceWizard()"
-      >
-        {{ 'roadmapNodes.addResources' | t }}
-      </generic-button>
-    </div>
-  }
 </section>
 
 <!--

@@ -28185,8 +28185,6 @@
     "deleteResourceAria": "Delete {{ name }}",
     "edit": "Edit",
     "editAria": "Edit {{ name }}",
-    "addResources": "Add resources",
-    "addResourcesAria": "Add resources to {{ title }}",
     "availability": {
       "always": "No time limit",
       "from": "From {{ date }}",
