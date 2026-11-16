@@ -33984,7 +33984,6 @@
         "created": "Foram criados {{ count }} testes.",
         "split": "Pontos distribuídos igualmente.",
         "button": "Desfazer",
-        "closeAriaLabel": "Fechar aviso",
         "pendingCount": "({{ count }} aguardando)"
       },
       "nouns": {
