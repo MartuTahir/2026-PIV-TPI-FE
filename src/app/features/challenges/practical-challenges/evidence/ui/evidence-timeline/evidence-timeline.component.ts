@@ -1068,7 +1068,7 @@ const PREFETCH_THRESHOLD_ROWS = 10;
       }
       .timeline__folded-title {
         margin: 0 0 var(--space-2);
-        font-size: var(--font-size-sm, 0.875rem);
+        font-size: var(--fs-small);
         font-weight: 600;
       }
       /* The whole row is the selection control: it opens the evidence beside the list. */
