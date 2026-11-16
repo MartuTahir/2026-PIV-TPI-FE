@@ -1,0 +1,209 @@
+import { HttpContext } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+
+import { type Observable, catchError, tap, throwError, timeout } from 'rxjs';
+
+import { HttpGenericService } from '../../../core/http';
+import { errorCode, errorStatus } from '../../../core/http/user-error-message';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import type {
+  CreditActivationInput,
+  CreditAdminContributionInput,
+  CreditCheckpointInput,
+  CreditCommandResult,
+  CreditFundingBackingInput,
+  CreditFundingCancellationInput,
+  CreditFundingDecisionInput,
+  CreditFundingLimitInput,
+  CreditFundingRequestInput,
+  CreditFundingSubstitutionInput,
+} from './credit-economy-v2.models';
+import { creditEconomyBase } from './credit-economy-v2.service';
+
+/** Wait for a command answer, as the V1 credit commands do; past it the outcome is unknown. */
+export const CREDIT_FUNDING_TIMEOUT_MS = 30_000;
+
+/** Longest evidence or reference the service accepts (`Checkpoint.MAX_REFERENCE_LENGTH`). */
+export const CREDIT_REFERENCE_MAX_LENGTH = 200;
+
+/** Positive exact USD with up to four decimals, the shape `amount_usd` accepts. */
+export function isValidFundingAmount(value: string): boolean {
+  return /^\d+(\.\d{1,4})?$/.test(value) && /[1-9]/.test(value);
+}
+
+/** A required evidence or reference: not blank and within the service limit. */
+export function isValidCreditReference(value: string): boolean {
+  const reference = value.trim();
+  return !!reference && reference.length <= CREDIT_REFERENCE_MAX_LENGTH;
+}
+
+/**
+ * Codes that prove the command was refused and nothing was written, so the next submission is a new
+ * operation. `credit_state_conflict` is not among them: it also covers a concurrent duplicate whose
+ * replay with the same key returns the original result.
+ */
+const DEFINITIVE_CONFLICTS: readonly string[] = [
+  'credit_funding_credential_unavailable',
+  'credit_funding_limits_required',
+  'credit_funding_limit_exhausted',
+];
+
+/**
+ * Credit economy V2 commands of teachers and ADMIN. Each submission carries an `Idempotency-Key`
+ * tied to its cohort, path and exact body: a retry after a lost answer reuses it, so the service
+ * applies the command once; a different body gets a new key. An accepted command only means the
+ * service recorded it: the screen must re-read the position, never add amounts optimistically.
+ */
+@Injectable({ providedIn: 'root' })
+export class CreditFundingV2Service {
+  private readonly http = inject(HttpGenericService);
+  /** Keys of unresolved submissions, kept across navigation and dropped once the outcome is known. */
+  private readonly keys = new Map<string, string>();
+
+  /** `POST /funding/requests` (teacher): ask to fund the cohort with an own personal key. */
+  request(cohortId: string, input: CreditFundingRequestInput): Observable<CreditCommandResult> {
+    if (
+      !isValidFundingAmount(input.amountUsd) ||
+      !isValidCreditReference(input.evidence) ||
+      !input.credential
+    )
+      return invalid();
+    return this.send(cohortId, '/funding/requests', { ...input, evidence: input.evidence.trim() });
+  }
+
+  /** `POST /funding/cancellations` (teacher): withdraw an own pending request. */
+  cancel(cohortId: string, input: CreditFundingCancellationInput): Observable<CreditCommandResult> {
+    if (!input.source || !isValidCreditReference(input.evidence)) return invalid();
+    return this.send(cohortId, '/funding/cancellations', {
+      ...input,
+      evidence: input.evidence.trim(),
+    });
+  }
+
+  /** `POST /funding/admin-contribution` (ADMIN). */
+  contribute(
+    cohortId: string,
+    input: CreditAdminContributionInput,
+  ): Observable<CreditCommandResult> {
+    if (!isValidFundingAmount(input.amountUsd) || !isValidCreditReference(input.evidence))
+      return invalid();
+    return this.send(cohortId, '/funding/admin-contribution', {
+      ...input,
+      evidence: input.evidence.trim(),
+    });
+  }
+
+  /** `POST /funding/decisions` (ADMIN): approve or reject a pending source. */
+  decide(cohortId: string, input: CreditFundingDecisionInput): Observable<CreditCommandResult> {
+    if (!input.source || !isValidCreditReference(input.evidence)) return invalid();
+    return this.send(cohortId, '/funding/decisions', { ...input, evidence: input.evidence.trim() });
+  }
+
+  /** `POST /funding/limits` (ADMIN). */
+  setLimit(cohortId: string, input: CreditFundingLimitInput): Observable<CreditCommandResult> {
+    if (
+      !input.subject ||
+      !/^\d+(\.\d{1,4})?$/.test(input.amountUsd) ||
+      !isValidCreditReference(input.evidence)
+    )
+      return invalid();
+    return this.send(cohortId, '/funding/limits', { ...input, evidence: input.evidence.trim() });
+  }
+
+  /** `POST /funding/backing` (ADMIN): freeze or reactivate a source. */
+  changeBacking(
+    cohortId: string,
+    input: CreditFundingBackingInput,
+  ): Observable<CreditCommandResult> {
+    // A credential replacement only travels with reactivation; the service rejects it otherwise.
+    if (
+      !input.source ||
+      !isValidCreditReference(input.evidence) ||
+      (input.credential && input.state !== 'ACTIVE')
+    )
+      return invalid();
+    return this.send(cohortId, '/funding/backing', { ...input, evidence: input.evidence.trim() });
+  }
+
+  /** `POST /funding/substitutions` (ADMIN): institutional replacement of a source's backing. */
+  substitute(
+    cohortId: string,
+    input: CreditFundingSubstitutionInput,
+  ): Observable<CreditCommandResult> {
+    if (
+      !input.source ||
+      !isValidFundingAmount(input.amountUsd) ||
+      !isValidCreditReference(input.evidence)
+    )
+      return invalid();
+    return this.send(cohortId, '/funding/substitutions', {
+      ...input,
+      evidence: input.evidence.trim(),
+    });
+  }
+
+  /** `POST /economy/checkpoint` (ADMIN). */
+  checkpoint(cohortId: string, input: CreditCheckpointInput): Observable<CreditCheckpointInput> {
+    if (!isValidCreditReference(input.reference)) return invalid();
+    return this.send(cohortId, '/economy/checkpoint', { reference: input.reference.trim() });
+  }
+
+  /** `POST /economy/activation` (ADMIN): explicit MANAGED activation after the diagnosis. */
+  activate(cohortId: string, input: CreditActivationInput): Observable<CreditCommandResult> {
+    const references = [
+      input.checkpointReference,
+      input.transitionReference,
+      input.compatibilityReference,
+      input.reason,
+    ];
+    if (
+      !references.every(isValidCreditReference) ||
+      !Number.isInteger(input.version) ||
+      input.version < 1
+    )
+      return invalid();
+    return this.send(cohortId, '/economy/activation', {
+      checkpointReference: input.checkpointReference.trim(),
+      transitionReference: input.transitionReference.trim(),
+      compatibilityReference: input.compatibilityReference.trim(),
+      reason: input.reason.trim(),
+      version: input.version,
+    });
+  }
+
+  private send<T>(cohortId: string, path: string, body: object): Observable<T> {
+    if (!cohortId) return invalid();
+    const identity = fingerprint(cohortId, path, body);
+    const key = this.keys.get(identity) ?? crypto.randomUUID();
+    this.keys.set(identity, key);
+    return this.http
+      .post<T>(creditEconomyBase(cohortId) + path, body, {
+        headers: { 'Idempotency-Key': key },
+        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      })
+      .pipe(
+        // A timeout has no status: like a network failure, the outcome is unknown and the key stays.
+        timeout(CREDIT_FUNDING_TIMEOUT_MS),
+        tap(() => this.keys.delete(identity)),
+        catchError((error: unknown) => {
+          if (isDefinitiveRejection(error)) this.keys.delete(identity);
+          return throwError(() => error);
+        }),
+      );
+  }
+}
+
+/** Whether a failure proves nothing was applied, so the key can be forgotten. */
+export function isDefinitiveRejection(error: unknown): boolean {
+  const status = errorStatus(error);
+  if (status === 409) return DEFINITIVE_CONFLICTS.includes(errorCode(error) ?? '');
+  return status >= 400 && status < 500;
+}
+
+function fingerprint(cohortId: string, path: string, body: unknown): string {
+  return JSON.stringify([cohortId, path, body]);
+}
+
+function invalid<T>(): Observable<T> {
+  return throwError(() => new Error('Credit funding command unavailable or invalid'));
+}
