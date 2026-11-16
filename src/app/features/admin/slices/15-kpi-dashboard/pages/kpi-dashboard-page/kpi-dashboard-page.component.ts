@@ -14,7 +14,6 @@ import {
   GenericCallout,
   GenericChartPoint,
   GenericEmptyState,
-  GenericInput,
   GenericSkeleton,
   GenericTabItem,
   GenericTabs,
@@ -28,22 +27,9 @@ import { backofficeErrorText } from '../../../08-resilience-error-api';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { CourseLookupService, isCohortId } from '../../../../data-access/course-lookup.service';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
-import {
-  PERIOD_TOO_LONG_KEY,
-  PERIOD_TOO_SHORT_KEY,
-  createLinkedDateRange,
-  defaultPeriodStartIsoDate,
-  periodDays as countPeriodDays,
-  todayIsoDate,
-  validatePeriodBounds,
-} from '../../../../utils/date-range.util';
 import { formatCount, formatNps, formatPercent } from '../../../../utils/kpi-format.util';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { ExportService } from '../../../../../../core/services/export.service';
-import {
-  DEFAULT_SYSTEM_SETTINGS,
-  SystemSettingsService,
-} from '../../../../../../core/config/system-settings';
 import { CsatKpi, CsatKpiStatus, NpsKpi, csatKpiStatus } from '../../data-access/csat-kpi.models';
 import {
   KpiDashboardService,
@@ -62,6 +48,9 @@ const STAR_KEYS = ['1', '2', '3', '4', '5'];
 
 /** Height in pixels of the charts: without it the kit stretches them to the width of the page. */
 const CHART_HEIGHT = 240;
+
+/** Fixed height in pixels of each chart view (drawing + caption), so both side-by-side blocks stay aligned across views. */
+const CHART_VIEW_HEIGHT = 293;
 
 /** NPS scores of each group, as the Backoffice counts them: promoters 9-10, passives 7-8, detractors 1-6. */
 const NPS_PROMOTER_SCORES = ['9', '10'];
@@ -96,7 +85,6 @@ const KPI_TAB_IDS: readonly KpiTab[] = ['general', 'courses'];
     GenericButton,
     GenericCallout,
     GenericEmptyState,
-    GenericInput,
     GenericSkeleton,
     GenericTabs,
     GenericTitle,
@@ -119,31 +107,15 @@ export class KpiDashboardPageComponent {
   private readonly toastService = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly systemSettings = inject(SystemSettingsService, { optional: true });
 
   /** Help of the heading of the page and of the distribution. */
   protected readonly help = KPI_DASHBOARD_HELP_TOPICS;
 
-  readonly reportLimits = computed(
-    () => this.systemSettings?.settings().reportLimits ?? DEFAULT_SYSTEM_SETTINGS.reportLimits,
-  );
-
-  private readonly defaultFromDate = computed(() =>
-    defaultPeriodStartIsoDate(new Date(), this.reportLimits().defaultDays),
-  );
-
-  private readonly defaultRange = computed(() => ({
-    from: this.defaultFromDate(),
-    to: todayIsoDate(),
-  }));
-
-  private readonly dateRange = createLinkedDateRange(this.defaultRange);
-
-  /** Star keys of the distribution. */
-  readonly stars = STAR_KEYS;
-
   /** Height of the star chart and of the NPS chart. */
   protected readonly chartHeight = CHART_HEIGHT;
+
+  /** Shared view height of both charts across bar, donut, horizontal and table modes. */
+  protected readonly chartViewHeight = CHART_VIEW_HEIGHT;
 
   /** Formatters of the KPI values, shared with the course cards. */
   readonly formatPercent = formatPercent;
@@ -237,50 +209,6 @@ export class KpiDashboardPageComponent {
     ];
   });
 
-  /** Start of the period selector: the last N configured days by default (SYS-05 / S3-24). */
-  readonly fromDate = this.dateRange.from;
-
-  /** End of the period selector. */
-  readonly toDate = this.dateRange.to;
-
-  /** Calendar days of the selected period, both ends included, as the backend counts them. */
-  readonly periodDays = computed(() => countPeriodDays(this.fromDate(), this.toDate()));
-
-  /** Validation error message for the selected period, or null when valid. */
-  readonly periodError = computed<string | null>(() => {
-    this.i18n.lang();
-    const limits = this.reportLimits();
-    const from = this.fromDate();
-    const to = this.toDate();
-    if (!from || !to) {
-      return this.i18n.t('admin.kpiDashboard.period.missing');
-    }
-    if (to < from) {
-      // ISO dates (yyyy-MM-dd) order lexicographically like the calendar.
-      return this.i18n.t('admin.kpiDashboard.period.reversed');
-    }
-    const violation = validatePeriodBounds(from, to, limits);
-    if (violation === 'PERIOD_TOO_SHORT') {
-      return this.i18n.t(PERIOD_TOO_SHORT_KEY, {
-        min: limits.minDays,
-      });
-    }
-    if (violation === 'PERIOD_TOO_LONG') {
-      return this.i18n.t(PERIOD_TOO_LONG_KEY, {
-        max: limits.maxDays,
-      });
-    }
-    return null;
-  });
-
-  /** Restores the date range to the configured SYS-05 default reporting period. */
-  resetDates(): void {
-    this.dateRange.reset();
-  }
-
-  /** Whether the current date range is invalid. */
-  readonly isPeriodInvalid = computed(() => this.periodError() !== null);
-
   /** Whether a KPI file is being downloaded. */
   readonly isDownloading = signal(false);
 
@@ -357,7 +285,7 @@ export class KpiDashboardPageComponent {
 
   /**
    * Downloads the KPIs of a course, or of the platform, in the format picked (HU22). The KPIs
-   * have no period, so the period selector neither travels nor blocks the download.
+   * have no period: the screen offers no date controls that the API would ignore.
    *
    * @param request the course (null for the platform) and the format.
    */

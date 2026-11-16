@@ -13126,10 +13126,18 @@
           "description": "As opiniões aparecem quando a pesquisa fecha e há respostas suficientes."
         },
         "error": "Não foi possível carregar as opiniões. Verifique sua conexão.",
-        "moreError": "Não foi possível carregar mais opiniões.",
-        "loadMore": "Carregar mais opiniões",
-        "loadedMore": "Novas opiniões carregadas: {{ count }}. Total exibido: {{ total }}.",
-        "truncated": "Há mais opiniões do que podem ser lidas: só as 1000 mais recentes são exibidas."
+        "loaded": "Opiniões carregadas: {{ count }}.",
+        "noun": "opiniões",
+        "listLabel": "Lista de opiniões",
+        "view": {
+          "label": "Visualização das opiniões",
+          "cards": "Cartões",
+          "cardsTitle": "Ver como cartões",
+          "list": "Lista",
+          "listTitle": "Ver como lista"
+        },
+        "truncated": "Nem todas as opiniões são exibidas. Foram carregadas {{ count }}; o limite de leitura é {{ max }}.",
+        "reportedTotal": "Total informado por Cursos: {{ total }}."
       },
       "empty": {
         "title": "Sem KPIs",
@@ -13211,6 +13219,12 @@
           "step1": "Mostra quantas respostas cada nota recebeu, de 1 a 5 estrelas.",
           "step2": "Conta apenas as respostas emitidas, sem abstenções, e aparece quando os percentuais não estão ocultos.",
           "staff": "Quantas respostas cada nota recebeu, de 1 a 5 estrelas, sem abstenções. Aparece quando os percentuais não estão ocultos."
+        },
+        "npsDistribution": {
+          "title": "Distribuição do NPS",
+          "step1": "Mostra quantas respostas corresponderam a Promotores (notas 9 e 10), Neutros (7 e 8) e Detratores (1 a 6).",
+          "step2": "É contabilizada em quantidade de respostas e aparece apenas quando a pesquisa foi encerrada e atinge o mínimo de respostas (PAR-18, 5 por padrão).",
+          "staff": "Quantidade de respostas por grupo: Promotores (9-10), Neutros (7-8) e Detratores (1-6). Aparece quando a pesquisa encerra e atinge o mínimo PAR-18."
         }
       }
     },

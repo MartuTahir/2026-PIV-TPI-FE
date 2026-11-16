@@ -13126,10 +13126,18 @@
           "description": "Comments appear once the survey closes and enough students answered it."
         },
         "error": "The comments could not be loaded. Check your connection.",
-        "moreError": "More comments could not be loaded.",
-        "loadMore": "Load more comments",
-        "loadedMore": "New comments loaded: {{ count }}. Total shown: {{ total }}.",
-        "truncated": "There are more comments than can be read: only the 1000 most recent are shown."
+        "loaded": "Comments loaded: {{ count }}.",
+        "noun": "comments",
+        "listLabel": "Comments list",
+        "view": {
+          "label": "Comments view",
+          "cards": "Cards",
+          "cardsTitle": "View as cards",
+          "list": "List",
+          "listTitle": "View as list"
+        },
+        "truncated": "Not all comments are shown. {{ count }} were loaded; the reading limit is {{ max }}.",
+        "reportedTotal": "Total reported by Courses: {{ total }}."
       },
       "empty": {
         "title": "No KPIs",
@@ -13211,6 +13219,12 @@
           "step1": "It shows how many answers each score received, from 1 to 5 stars.",
           "step2": "It counts only answers given, without abstentions, and appears when the percentages are not hidden.",
           "staff": "How many answers each score received, from 1 to 5 stars, without abstentions. It appears when the percentages are not hidden."
+        },
+        "npsDistribution": {
+          "title": "NPS distribution",
+          "step1": "It shows how many answers fell into Promoters (scores 9 and 10), Passives (7 and 8) and Detractors (1 to 6).",
+          "step2": "It counts answer totals and appears only once the survey has closed and reaches the minimum number of responses (PAR-18, 5 by default).",
+          "staff": "Answer counts by group: Promoters (9-10), Passives (7-8) and Detractors (1-6). Appears after survey close once PAR-18 is met."
         }
       }
     },
