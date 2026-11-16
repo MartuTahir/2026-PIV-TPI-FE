@@ -63,6 +63,66 @@ const BASE_MIXED = 'assets/harbor/cosmetics/mixed/';
 const BASE_PETS = 'assets/harbor/mascotas/';
 const BASE_STARS = 'assets/harbor/cosmetics/stars/';
 
+const PRELOAD_JERSEYS = [
+  'Jersey_Belgrano',
+  'Jersey_River',
+  'Jersey_Independiente',
+  'Jersey_MercadoLibre',
+] as const;
+
+const PRELOAD_BODY_CLASSES = [
+  ...PRELOAD_JERSEYS,
+  'Knight',
+  'Barbarian',
+  'Mage',
+  'Ranger',
+  'Rogue',
+  'Rogue_Hooded',
+  'Mannequin',
+] as const;
+
+const PRELOAD_BACK_GEAR = [
+  'guitar_A.gltf',
+  'guitar_B.gltf',
+  'shield_badge.gltf',
+  'shield_badge_color.gltf',
+  'shield_round.gltf',
+  'shield_round_barbarian.gltf',
+  'shield_round_color.gltf',
+  'shield_spikes.gltf',
+  'shield_square.gltf',
+  'Skeleton_Shield_Small_A.gltf',
+  'Skeleton_Shield_Large_A.gltf',
+] as const;
+
+const PRELOAD_HAND_GEAR = [
+  'sword_1handed.gltf',
+  'sword_2handed.gltf',
+  'axe_1handed.gltf',
+  'axe_2handed.gltf',
+  'dagger.gltf',
+  'staff.gltf',
+  'wand.gltf',
+  'bow_withString.gltf',
+  'crossbow_1handed.gltf',
+  'Skeleton_Blade.gltf',
+  'Skeleton_Axe.gltf',
+  'Skeleton_Staff.gltf',
+  'Skeleton_Crossbow.gltf',
+  'mug_full.gltf',
+  'puzzlecube_complete.gltf',
+] as const;
+
+const PRELOAD_HEAD_STARS = ['yellow', 'blue', 'green', 'red'] as const;
+const PRELOAD_HEAD_FLOWERS = ['flax_flower_A.gltf', 'flax_flower_B.gltf'] as const;
+const PRELOAD_HEAD_CLASSES = [
+  'Knight',
+  'Barbarian',
+  'Skeleton_Warrior',
+  'Skeleton_Mage',
+  'Skeleton_Rogue',
+] as const;
+
 /** Assembled character ready to enter the scene.. */
 export interface AvatarBuild {
   /** Player group (rig + modular parts + cosmetics + flying pet). */
@@ -115,6 +175,7 @@ export class AvatarModularService {
   private readonly petPromises = new Map<string, Promise<THREE.Group | null>>();
   private readonly petClips = new Map<string, THREE.AnimationClip[]>();
   private readonly starsCache = new Map<string, THREE.Group | null>();
+  private readonly starPromises = new Map<string, Promise<THREE.Group | null>>();
   private readonly faceGeomCache = new Map<string, THREE.BufferGeometry>();
   private readonly legGeomCache = new Map<
     string,
@@ -126,7 +187,7 @@ export class AvatarModularService {
   private readonly preloadedSubtabs = new Set<string>();
   private readonly queuedPreloadTasks: (() => Promise<unknown>)[] = [];
   private activePreloadWorkers = 0;
-  private readonly MAX_CONCURRENT_PRELOADS = 4;
+  private readonly MAX_CONCURRENT_PRELOADS = 2;
   protected preloadTaskDelayMs = 0;
   private readonly hatsCache = new Map<
     string,
@@ -240,20 +301,13 @@ export class AvatarModularService {
   /**
    * Pre-warms the core avatar editor assets (all football jerseys / remeras,
    * popular accessories, and base character archetypes) with bounded
-   * concurrency so as not to saturate network bandwidth or server capacity.
+   * concurrency (max 2 workers) so as not to saturate network bandwidth or server capacity.
    */
   preloadEditorAssets(): void {
     if (this.preloadingStarted) return;
     this.preloadingStarted = true;
 
     // 1. High-priority editor targets: all football jerseys (remeras) and most common accessories
-    const immediateJerseys = [
-      'Jersey_Belgrano',
-      'Jersey_River',
-      'Jersey_Independiente',
-      'Jersey_MercadoLibre',
-    ];
-
     const popularAccessories: (() => Promise<unknown>)[] = [
       (): Promise<unknown> => this.loadMixedGltf('guitar_A.gltf'),
       (): Promise<unknown> => this.loadMixedGltf('guitar_B.gltf'),
@@ -277,7 +331,7 @@ export class AvatarModularService {
     ];
 
     const tasks: (() => Promise<unknown>)[] = [
-      ...immediateJerseys.map(
+      ...PRELOAD_JERSEYS.map(
         (cls: string): (() => Promise<unknown>) =>
           (): Promise<unknown> =>
             this.getClass(cls),
@@ -304,6 +358,42 @@ export class AvatarModularService {
     this.enqueuePreloadTasks(petTasks, false);
   }
 
+  private buildBackGearPreloadTasks(): (() => Promise<unknown>)[] {
+    return PRELOAD_BACK_GEAR.map(
+      (file: string): (() => Promise<unknown>) =>
+        (): Promise<unknown> =>
+          file.startsWith('guitar_') ? this.loadMixedGltf(file) : this.loadGearGltf(file),
+    );
+  }
+
+  private buildHandGearPreloadTasks(): (() => Promise<unknown>)[] {
+    return PRELOAD_HAND_GEAR.map(
+      (file: string): (() => Promise<unknown>) =>
+        (): Promise<unknown> =>
+          file === 'puzzlecube_complete.gltf' ? this.loadMixedGltf(file) : this.loadGearGltf(file),
+    );
+  }
+
+  private buildHeadPreloadTasks(): (() => Promise<unknown>)[] {
+    return [
+      ...PRELOAD_HEAD_STARS.map(
+        (color: string): (() => Promise<unknown>) =>
+          (): Promise<unknown> =>
+            this.loadStar(color),
+      ),
+      ...PRELOAD_HEAD_FLOWERS.map(
+        (file: string): (() => Promise<unknown>) =>
+          (): Promise<unknown> =>
+            this.loadMixedGltf(file),
+      ),
+      ...PRELOAD_HEAD_CLASSES.map(
+        (cls: string): (() => Promise<unknown>) =>
+          (): Promise<unknown> =>
+            this.getClass(cls),
+      ),
+    ];
+  }
+
   /**
    * Warms up assets specific to an editor category when the user focuses or switches tabs,
    * giving on-demand responsiveness without downloading entire catalogues upfront.
@@ -316,21 +406,8 @@ export class AvatarModularService {
 
     switch (category) {
       case 'body': {
-        const bodyClasses = [
-          'Jersey_Belgrano',
-          'Jersey_River',
-          'Jersey_Independiente',
-          'Jersey_MercadoLibre',
-          'Knight',
-          'Barbarian',
-          'Mage',
-          'Ranger',
-          'Rogue',
-          'Rogue_Hooded',
-          'Mannequin',
-        ];
         tasks.push(
-          ...bodyClasses.map(
+          ...PRELOAD_BODY_CLASSES.map(
             (cls: string): (() => Promise<unknown>) =>
               (): Promise<unknown> =>
                 this.getClass(cls),
@@ -339,69 +416,15 @@ export class AvatarModularService {
         break;
       }
       case 'back': {
-        const backGear = [
-          'guitar_A.gltf',
-          'guitar_B.gltf',
-          'shield_badge.gltf',
-          'shield_badge_color.gltf',
-          'shield_round.gltf',
-          'shield_round_barbarian.gltf',
-          'shield_round_color.gltf',
-          'shield_spikes.gltf',
-          'shield_square.gltf',
-          'Skeleton_Shield_Small_A.gltf',
-          'Skeleton_Shield_Large_A.gltf',
-        ];
-        for (const file of backGear) {
-          if (file.startsWith('guitar_')) {
-            tasks.push((): Promise<unknown> => this.loadMixedGltf(file));
-          } else {
-            tasks.push((): Promise<unknown> => this.loadGearGltf(file));
-          }
-        }
+        tasks.push(...this.buildBackGearPreloadTasks());
         break;
       }
       case 'hands': {
-        const handGear = [
-          'sword_1handed.gltf',
-          'sword_2handed.gltf',
-          'axe_1handed.gltf',
-          'axe_2handed.gltf',
-          'dagger.gltf',
-          'staff.gltf',
-          'wand.gltf',
-          'bow_withString.gltf',
-          'crossbow_1handed.gltf',
-          'Skeleton_Blade.gltf',
-          'Skeleton_Axe.gltf',
-          'Skeleton_Staff.gltf',
-          'Skeleton_Crossbow.gltf',
-          'mug_full.gltf',
-          'puzzlecube_complete.gltf',
-        ];
-        for (const file of handGear) {
-          if (file === 'puzzlecube_complete.gltf') {
-            tasks.push((): Promise<unknown> => this.loadMixedGltf(file));
-          } else {
-            tasks.push((): Promise<unknown> => this.loadGearGltf(file));
-          }
-        }
+        tasks.push(...this.buildHandGearPreloadTasks());
         break;
       }
       case 'head': {
-        tasks.push(
-          (): Promise<unknown> => this.loadStar('yellow'),
-          (): Promise<unknown> => this.loadStar('blue'),
-          (): Promise<unknown> => this.loadStar('green'),
-          (): Promise<unknown> => this.loadStar('red'),
-          (): Promise<unknown> => this.loadMixedGltf('flax_flower_A.gltf'),
-          (): Promise<unknown> => this.loadMixedGltf('flax_flower_B.gltf'),
-          (): Promise<unknown> => this.getClass('Knight'),
-          (): Promise<unknown> => this.getClass('Barbarian'),
-          (): Promise<unknown> => this.getClass('Skeleton_Warrior'),
-          (): Promise<unknown> => this.getClass('Skeleton_Mage'),
-          (): Promise<unknown> => this.getClass('Skeleton_Rogue'),
-        );
+        tasks.push(...this.buildHeadPreloadTasks());
         break;
       }
       case 'pet': {
@@ -428,14 +451,8 @@ export class AvatarModularService {
     const tasks: (() => Promise<unknown>)[] = [];
     switch (subtab) {
       case 'topStyle': {
-        const jerseys = [
-          'Jersey_Belgrano',
-          'Jersey_River',
-          'Jersey_Independiente',
-          'Jersey_MercadoLibre',
-        ];
         tasks.push(
-          ...jerseys.map(
+          ...PRELOAD_JERSEYS.map(
             (j: string): (() => Promise<unknown>) =>
               (): Promise<unknown> =>
                 this.getClass(j),
@@ -444,70 +461,16 @@ export class AvatarModularService {
         break;
       }
       case 'backItem': {
-        const gear = [
-          'guitar_A.gltf',
-          'guitar_B.gltf',
-          'shield_badge.gltf',
-          'shield_badge_color.gltf',
-          'shield_round.gltf',
-          'shield_round_barbarian.gltf',
-          'shield_round_color.gltf',
-          'shield_spikes.gltf',
-          'shield_square.gltf',
-          'Skeleton_Shield_Small_A.gltf',
-          'Skeleton_Shield_Large_A.gltf',
-        ];
-        for (const f of gear) {
-          if (f.startsWith('guitar_')) {
-            tasks.push((): Promise<unknown> => this.loadMixedGltf(f));
-          } else {
-            tasks.push((): Promise<unknown> => this.loadGearGltf(f));
-          }
-        }
+        tasks.push(...this.buildBackGearPreloadTasks());
         break;
       }
       case 'rightHandItem':
       case 'leftHandItem': {
-        const weapons = [
-          'sword_1handed.gltf',
-          'sword_2handed.gltf',
-          'axe_1handed.gltf',
-          'axe_2handed.gltf',
-          'dagger.gltf',
-          'staff.gltf',
-          'wand.gltf',
-          'bow_withString.gltf',
-          'crossbow_1handed.gltf',
-          'Skeleton_Blade.gltf',
-          'Skeleton_Axe.gltf',
-          'Skeleton_Staff.gltf',
-          'Skeleton_Crossbow.gltf',
-          'mug_full.gltf',
-          'puzzlecube_complete.gltf',
-        ];
-        for (const w of weapons) {
-          if (w === 'puzzlecube_complete.gltf') {
-            tasks.push((): Promise<unknown> => this.loadMixedGltf(w));
-          } else {
-            tasks.push((): Promise<unknown> => this.loadGearGltf(w));
-          }
-        }
+        tasks.push(...this.buildHandGearPreloadTasks());
         break;
       }
       case 'headItem': {
-        tasks.push(
-          (): Promise<unknown> => this.loadStar('yellow'),
-          (): Promise<unknown> => this.loadStar('blue'),
-          (): Promise<unknown> => this.loadStar('green'),
-          (): Promise<unknown> => this.loadStar('red'),
-          (): Promise<unknown> => this.loadMixedGltf('flax_flower_A.gltf'),
-          (): Promise<unknown> => this.loadMixedGltf('flax_flower_B.gltf'),
-          (): Promise<unknown> => this.getClass('Knight'),
-          (): Promise<unknown> => this.getClass('Barbarian'),
-          (): Promise<unknown> => this.getClass('Skeleton_Warrior'),
-          (): Promise<unknown> => this.getClass('Skeleton_Mage'),
-          (): Promise<unknown> => this.getClass('Skeleton_Rogue'),
-        );
+        tasks.push(...this.buildHeadPreloadTasks());
         break;
       }
     }
@@ -655,6 +618,7 @@ export class AvatarModularService {
     this.petPromises.clear();
     this.petClips.clear();
     this.starsCache.clear();
+    this.starPromises.clear();
     this.faceGeomCache.clear();
     this.legGeomCache.clear();
     this.hatsCache.clear();
@@ -790,7 +754,6 @@ export class AvatarModularService {
         this.classCache.set(className, gltf);
         return gltf;
       } catch {
-        this.classCache.set(className, null);
         return null;
       } finally {
         this.classPromises.delete(className);
@@ -816,7 +779,6 @@ export class AvatarModularService {
         this.mixed.set(fileName, gltf.scene);
         return gltf.scene;
       } catch {
-        this.mixed.set(fileName, null);
         return null;
       } finally {
         this.mixedPromises.delete(fileName);
@@ -864,7 +826,6 @@ export class AvatarModularService {
           this.petsCache.set(key, src);
           return src;
         } catch {
-          this.petsCache.set(key, null);
           return null;
         } finally {
           this.petPromises.delete(key);
@@ -1330,7 +1291,10 @@ export class AvatarModularService {
 
     this.bullGltfPromise ??= this.loader
       .loadAsync(BASE_PETS + 'bull.glb')
-      .catch((): GLTF | null => null);
+      .catch((): GLTF | null => {
+        this.bullGltfPromise = null;
+        return null;
+      });
     void this.bullGltfPromise.then(bullGltf => {
       if (!bullGltf) return;
       const bull = SkeletonUtils.clone(bullGltf.scene) as THREE.Group;
@@ -1382,20 +1346,27 @@ export class AvatarModularService {
     };
   }
 
-  private async loadStar(color: string): Promise<THREE.Group | null> {
+  private loadStar(color: string): Promise<THREE.Group | null> {
     const hit = this.starsCache.get(color);
-    if (hit !== undefined) return hit;
-    try {
-      const gltf = await this.loader.loadAsync(BASE_STARS + 'star_' + color + '.gltf');
-      gltf.scene.traverse(c => {
-        if ((c as THREE.Mesh).isMesh) c.castShadow = true;
-      });
-      this.starsCache.set(color, gltf.scene);
-      return gltf.scene;
-    } catch {
-      this.starsCache.set(color, null);
-      return null;
-    }
+    if (hit !== undefined) return Promise.resolve(hit);
+    const existing = this.starPromises.get(color);
+    if (existing) return existing;
+    const p = (async (): Promise<THREE.Group | null> => {
+      try {
+        const gltf = await this.loader.loadAsync(BASE_STARS + 'star_' + color + '.gltf');
+        gltf.scene.traverse(c => {
+          if ((c as THREE.Mesh).isMesh) c.castShadow = true;
+        });
+        this.starsCache.set(color, gltf.scene);
+        return gltf.scene;
+      } catch {
+        return null;
+      } finally {
+        this.starPromises.delete(color);
+      }
+    })();
+    this.starPromises.set(color, p);
+    return p;
   }
 
   private readonly loadStarScene: LoadSceneFn = async (fileName: string) => {
@@ -2097,7 +2068,6 @@ export class AvatarModularService {
         this.gearCache.set(fileName, gltf.scene);
         return gltf.scene;
       } catch {
-        this.gearCache.set(fileName, null);
         return null;
       } finally {
         this.gearPromises.delete(fileName);

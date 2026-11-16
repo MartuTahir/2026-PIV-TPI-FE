@@ -153,9 +153,6 @@ export class CharacterModalComponent {
       if (this.open()) {
         this.applied.set(false);
         this.avatars.preloadEditorAssets?.();
-        this.avatars.preloadCategory?.('head');
-        this.avatars.preloadCategory?.('body');
-        this.avatars.preloadSubtab?.('topStyle');
         void this.loadCharacter();
       }
     });

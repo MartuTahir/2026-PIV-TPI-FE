@@ -405,6 +405,14 @@ describe('AvatarModularService handslot synthesis and weapon orientation', () =>
 });
 
 interface PreloadServiceAccess {
+  loader: {
+    loadAsync(url: string): Promise<unknown>;
+  };
+  classCache: Map<string, unknown>;
+  gearCache: Map<string, unknown>;
+  mixed: Map<string, unknown>;
+  starsCache: Map<string, unknown>;
+  petsCache: Map<string, unknown>;
   preloadTaskDelayMs: number;
   flushPreloadQueue(): Promise<void>;
   getClass(name: string): Promise<unknown>;
@@ -500,7 +508,7 @@ describe('AvatarModularService - editor preload bounded concurrency', () => {
     expect(getGearSpy).toHaveBeenCalledWith('shield_spikes.gltf');
   });
 
-  it('bounds concurrent worker requests to max 4', async () => {
+  it('bounds concurrent worker requests to max 2', async () => {
     let active = 0;
     let maxObserved = 0;
 
@@ -523,6 +531,57 @@ describe('AvatarModularService - editor preload bounded concurrency', () => {
     await new Promise<void>((resolve): void => {
       setTimeout(resolve, 80);
     });
-    expect(maxObserved).toBeLessThanOrEqual(4);
+    expect(maxObserved).toBeLessThanOrEqual(2);
+  });
+
+  it('does not permanently cache null on preload failure, allowing user selection to retry and succeed', async () => {
+    let attempts = 0;
+    const mockScene = new THREE.Group();
+    mockScene.name = 'shield_round';
+
+    vi.spyOn(srvAccess.loader, 'loadAsync').mockImplementation((url: string): Promise<unknown> => {
+      if (url.includes('shield_round.gltf')) {
+        attempts++;
+        if (attempts === 1) {
+          return Promise.reject(new Error('Transient network error during preload'));
+        }
+        return Promise.resolve({ scene: mockScene });
+      }
+      return Promise.resolve({ scene: new THREE.Group() });
+    });
+
+    // 1. Speculative warmup fails transitorily
+    srv.preloadCategory('back');
+    await srv.flushPreloadQueue();
+
+    expect(attempts).toBe(1);
+    // Cache must NOT have poisoned the entry with null
+    expect(srvAccess.gearCache.has('shield_round.gltf')).toBe(false);
+
+    // 2. Network recovered: user explicitly selects the accessory
+    const result = await srvAccess.loadGearGltf('shield_round.gltf');
+
+    expect(attempts).toBe(2);
+    expect(result).toBe(mockScene);
+    expect(srvAccess.gearCache.get('shield_round.gltf')).toBe(mockScene);
+  });
+
+  it('does not cache null on transient failures for classes, mixed assets, stars or pets', async () => {
+    vi.spyOn(srvAccess.loader, 'loadAsync').mockRejectedValue(new Error('Network drop'));
+
+    const classRes = await srvAccess.getClass('Jersey_River');
+    const mixedRes = await srvAccess.loadMixedGltf('guitar_A.gltf');
+    const starRes = await srvAccess.loadStar('yellow');
+    const petRes = await srvAccess.loadPet('fox', 'A');
+
+    expect(classRes).toBeNull();
+    expect(mixedRes).toBeNull();
+    expect(starRes).toBeNull();
+    expect(petRes).toBeNull();
+
+    expect(srvAccess.classCache.has('Jersey_River')).toBe(false);
+    expect(srvAccess.mixed.has('guitar_A.gltf')).toBe(false);
+    expect(srvAccess.starsCache.has('yellow')).toBe(false);
+    expect(srvAccess.petsCache.has('fox')).toBe(false);
   });
 });
