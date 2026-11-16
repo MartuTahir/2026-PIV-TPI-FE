@@ -13622,6 +13622,9 @@
           "usageTitle": "Uso de IA no período",
           "physicalCost": "Custo físico registrado",
           "costIncomplete": "(subtotal conhecido · incompleto)",
+          "attemptsNote": "«Tentativas» conta cada pedido a um modelo feito para este curso, também com keys pessoais. Não coincide com as «Chamadas» de Funcionalidades, que não as incluem.",
+          "costUnpriced": "Sem preço",
+          "costUnpricedHint": "(os modelos usados não têm preço cadastrado)",
           "featuresTitle": "Por funcionalidade",
           "partialValue": "{{ value }} (incompleto)",
           "columns": {
@@ -13643,7 +13646,7 @@
           "invalid": "Preencha as duas datas, com «De» anterior ou igual a «Até» e até 366 dias."
         },
         "summary": {
-          "asOf": "Saldo consultado: {{ date }} UTC",
+          "asOf": "Saldo consultado: {{ date }}",
           "discrepancyTitle": "Informação financeira incompleta",
           "discrepancy": "Não recebemos alguns valores obrigatórios. Não podemos confirmar o saldo completo. Eles não são substituídos por zero.",
           "amountsTitle": "Ver detalhe financeiro",

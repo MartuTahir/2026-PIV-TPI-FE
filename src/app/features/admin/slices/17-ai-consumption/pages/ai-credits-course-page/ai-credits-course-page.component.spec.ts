@@ -10,6 +10,9 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 
+import en from '../../../../../../../assets/i18n/en.json';
+import es from '../../../../../../../assets/i18n/es.json';
+import pt from '../../../../../../../assets/i18n/pt.json';
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
@@ -31,13 +34,17 @@ describe('AiCreditsCoursePageComponent', () => {
   let fixture: ComponentFixture<AiCreditsCoursePageComponent>;
   let http: HttpTestingController;
 
-  function setup(query: Record<string, string> = {}, route?: object): void {
+  function setup(
+    query: Record<string, string> = {},
+    route?: object,
+    dictionary: Record<string, string> = {},
+  ): void {
     TestBed.configureTestingModule({
       imports: [AiCreditsCoursePageComponent],
       providers: [
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
-        provideFakeI18n(),
+        provideFakeI18n(dictionary),
         provideSystemSettingsTesting(),
         provideRouter([]),
         { provide: PermissionsService, useValue: { can: (): boolean => true } },
@@ -152,12 +159,102 @@ describe('AiCreditsCoursePageComponent', () => {
     expect(page.physicalCost()).toEqual({
       value: creditUsdText('0.06010000', 'es-AR', ''),
       complete: false,
+      unpriced: false,
     });
     expect(page.features().map(feature => feature.key)).toEqual(
       course.physical.domains.map(group => group.key ?? ''),
     );
     expect(text()).not.toContain('aiCredits.');
     http.expectNone(POLICY_URL);
+  });
+
+  /** Opens the usage detail of the course ("Consumo por curso"), which shows cost and features. */
+  function setupUsageDetail(): void {
+    setup(
+      {},
+      {
+        snapshot: {
+          data: { usageDetail: true },
+          paramMap: convertToParamMap({ courseId: COURSE }),
+          queryParamMap: convertToParamMap({}),
+        },
+        paramMap: new BehaviorSubject(convertToParamMap({ courseId: COURSE })),
+      },
+    );
+  }
+
+  it('asOf_shownInThePlatformTimeZone_carriesNoUtcLabel', async () => {
+    // GIVEN the Spanish text of the line and a balance read at 21:16 UTC (18:16 in Córdoba)
+    const key = 'admin.aiConsumption.credits.summary.asOf';
+    setup({ course: COURSE }, undefined, { [key]: es.admin.aiConsumption.credits.summary.asOf });
+
+    // WHEN
+    expectOne(SUMMARY_URL).flush({ ...course, as_of: '2026-11-16T21:16:00Z' });
+    await settle();
+
+    // THEN the hour is the one of the platform zone, so the line must not call it UTC
+    expect(text()).toContain('Saldo consultado: 16/11/2026 18:16');
+    expect(text()).not.toContain('18:16 UTC');
+    for (const dictionary of [es, en, pt]) {
+      expect(dictionary.admin.aiConsumption.credits.summary.asOf).not.toContain('UTC');
+    }
+  });
+
+  it('unpricedCost_inAFeatureWithNothingPriced_readsUnpricedInsteadOfZero', async () => {
+    // GIVEN the practical grader used a model without a price: cost null, nothing known
+    setupUsageDetail();
+
+    // WHEN
+    expectOne(SUMMARY_URL).flush(course);
+    await settle();
+
+    // THEN its row names it as unpriced; the tutor keeps its exact cost
+    const rows = fixture.componentInstance.features();
+    const grader = rows.find(row => row.key === 'practical_grader');
+    const tutor = rows.find(row => row.key === 'tutor');
+    expect(grader?.cost).toBe('admin.aiConsumption.credits.course.costUnpriced');
+    expect(grader?.cost).not.toContain('0,00');
+    expect(tutor?.cost).toBe(creditUsdText('0.06000000', 'es-AR', ''));
+  });
+
+  it('unpricedCost_inTheTotalOfThePeriod_readsUnpricedWithItsReason', async () => {
+    // GIVEN a period where no attempt could be priced
+    setupUsageDetail();
+    const unpriced = structuredClone(course);
+    unpriced.physical.totals.costs = {
+      ...unpriced.physical.totals.costs,
+      cost_usd: null,
+      known_cost_usd: '0.00000000',
+    };
+
+    // WHEN
+    expectOne(SUMMARY_URL).flush(unpriced);
+    await settle();
+
+    // THEN the total is not a zero and says why; "incomplete" is for a known part
+    expect(fixture.componentInstance.physicalCost()).toEqual({
+      value: 'admin.aiConsumption.credits.course.costUnpriced',
+      complete: false,
+      unpriced: true,
+    });
+    expect(text()).toContain('admin.aiConsumption.credits.course.costUnpricedHint');
+    expect(text()).not.toContain('admin.aiConsumption.credits.course.costIncomplete');
+  });
+
+  it('featuresTable_saysItCountsAttempts_notTheCallsOfTheFeaturesScreen', async () => {
+    // GIVEN
+    setupUsageDetail();
+
+    // WHEN
+    expectOne(SUMMARY_URL).flush(course);
+    await settle();
+
+    // THEN the measure is named next to the table, in the three languages
+    expect(text()).toContain('admin.aiConsumption.credits.course.attemptsNote');
+    expect(es.admin.aiConsumption.credits.course.attemptsNote).toContain('«Intentos»');
+    expect(es.admin.aiConsumption.credits.course.attemptsNote).toContain('«Llamadas»');
+    expect(en.admin.aiConsumption.credits.course.attemptsNote).toContain('Attempts');
+    expect(pt.admin.aiConsumption.credits.course.attemptsNote).toContain('«Tentativas»');
   });
 
   it('shows only the empty state when no accounts or financial amounts are recorded', async () => {

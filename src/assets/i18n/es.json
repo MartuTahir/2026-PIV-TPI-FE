@@ -14245,6 +14245,9 @@
           "physicalCost": "Costo físico registrado",
           "costIncomplete": "(subtotal conocido · incompleto)",
           "featuresTitle": "Por funcionalidad",
+          "attemptsNote": "«Intentos» cuenta cada pedido a un modelo hecho para este curso, también con keys personales. No coincide con las «Llamadas» de Funcionalidades, que no las incluyen.",
+          "costUnpriced": "Sin precio",
+          "costUnpricedHint": "(los modelos usados no tienen precio cargado)",
           "partialValue": "{{ value }} (incompleto)",
           "columns": {
             "feature": "Funcionalidad",
@@ -14265,7 +14268,7 @@
           "invalid": "Completá las dos fechas, con «Desde» anterior o igual a «Hasta» y hasta 366 días."
         },
         "summary": {
-          "asOf": "Saldo consultado: {{ date }} UTC",
+          "asOf": "Saldo consultado: {{ date }}",
           "discrepancyTitle": "Información financiera incompleta",
           "discrepancy": "No recibimos algunos importes requeridos. No podemos confirmar el saldo completo. No se reemplazan por cero.",
           "amountsTitle": "Ver detalle financiero",
