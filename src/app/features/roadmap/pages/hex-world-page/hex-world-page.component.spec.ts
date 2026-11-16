@@ -2735,7 +2735,9 @@ describe('PlayComponent', () => {
       ]);
       // A locked zone says so and why, with no way in
       expect(nav?.textContent).toContain('Cueva (cerrada)');
-      expect(nav?.querySelector('button')?.disabled).toBe(true);
+      const locked = nav?.querySelector<HTMLButtonElement>('button.hud-zone-link');
+      expect(locked).toBeTruthy();
+      expect(locked?.disabled).toBe(true);
     });
 
     it('links a zone back to the section that holds it and to its own zones (HU-58)', async () => {
@@ -2747,6 +2749,7 @@ describe('PlayComponent', () => {
         `/roadmap/play/${COURSE_SEED_ID}/u1`,
         `/roadmap/play/${COURSE_SEED_ID}/zone-a1`,
       ]);
+      expect(links[0].classList.contains('hud-zone-link')).toBe(true);
       expect(links[0].textContent).toContain(`Volver a ${roadmapSeed().sections[0].name}`);
     });
 
