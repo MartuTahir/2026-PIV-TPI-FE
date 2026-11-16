@@ -1154,7 +1154,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.unitEntries().filter(
       entry =>
         entry.completionCountable ??
-        isCountableStudentActivity(entry, entry.status, this.store.progress()?.currentLives),
+        isCountableStudentActivity(entry, this.store.progress()?.recoveryPending),
     ),
   );
   /**

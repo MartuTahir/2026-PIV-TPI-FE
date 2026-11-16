@@ -989,10 +989,10 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       );
       const activity = section?.activities.find(a => a.id === node.nodeId);
       if (!section || !activity) return node;
+      // The mock has no Accounting projection: no lives left stands for a pending recovery.
       const completionCountable = isCountableStudentActivity(
         activity,
-        node.status,
-        progress.currentLives,
+        progress.recoveryPending ?? progress.currentLives === 0,
       );
       if (node.status !== 'locked') return { ...node, completionCountable };
       const blockReason = blockReasonOf(roadmap, activity, progress);

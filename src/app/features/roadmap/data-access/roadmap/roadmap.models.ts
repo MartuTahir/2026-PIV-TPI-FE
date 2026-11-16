@@ -279,15 +279,18 @@ export function isCountableActivity(node: Activity): boolean {
   return isEditableActivity(node) && node.livesPolicy !== 'RECOVERY';
 }
 
-/** Student completion metric: count a recovery utility only while it is currently reachable. */
+/**
+ * Student completion metric, same rule as the backend's `completion_countable` (roadmap #478):
+ * boundaries never count and a recovery utility counts only while the enrollment has a recovery
+ * pending, whatever its status, so progress and health totals agree.
+ */
 export function isCountableStudentActivity(
   node: Pick<Activity, 'boundary' | 'livesPolicy'>,
-  status: NodeStatus,
-  currentLives: number | null | undefined,
+  recoveryPending: boolean | null | undefined,
 ): boolean {
   if (isBoundaryNode(node)) return false;
   if (node.livesPolicy !== 'RECOVERY') return true;
-  return currentLives === 0 && status !== 'locked';
+  return recoveryPending === true;
 }
 
 /** A Courses file a content node can be linked to (HU-04). */
@@ -739,6 +742,11 @@ export interface Progress {
    * {@link freeLivesOf}, which falls back to the balance.
    */
   freeLives?: number;
+  /**
+   * Whether the enrollment needs a recovery node now (backend `recovery_pending`). Decides whether
+   * recovery nodes count in completion totals. Absent when the backend does not report it.
+   */
+  recoveryPending?: boolean;
   /** Current streak of consecutive days with activity (HU-73, T-73.2). */
   currentStreak: number;
   /** Longest streak reached by the student in the cohort (HU-73, T-73.2). */

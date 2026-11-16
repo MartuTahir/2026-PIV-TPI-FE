@@ -398,6 +398,8 @@ export interface BackendStudentProgress {
   reservedLives?: number;
   /** Lives the student can still put in play (`currentLives - reservedLives`). */
   freeLives?: number;
+  /** Whether the enrollment needs a recovery node now. Optional: an older backend may omit it. */
+  recoveryPending?: boolean;
   /**
    * Current streak of consecutive days with activity (HU-73, T-73.2). Optional: an older backend
    * (or the streak flag off) may omit it, so the mapper defaults it to 0 instead of leaking
